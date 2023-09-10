@@ -4,9 +4,6 @@
 [submodule "tests/googletest"]
 	path = tests/googletest
 	url = https://github.com/google/googletest.git
-[submodule "logger"]
-	path = logger
-	url = https://github.com/Pugnator/SingletonLogger.git
 [submodule "externals/zlib-ng"]
 	path = externals/zlib-ng
 	url = https://github.com/zlib-ng/zlib-ng.git
