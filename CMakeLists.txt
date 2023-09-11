@@ -64,7 +64,7 @@ set(ZLIB_COMPAT ON)
 set(WITH_GTEST OFF)
 add_subdirectory(${ZLIB})
 
-set(YAML_BUILD_SHARED_LIBS OFF)
+set(YAML_BUILD_SHARED_LIBS ON)
 add_subdirectory(${YamlCpp})
 
 set(OPTIM "-Ofast")
