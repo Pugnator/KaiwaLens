@@ -16,7 +16,10 @@ set(TinyLogger externals/logger)
 set(YamlCpp externals/yaml-cpp)
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/wakadll/src/settings/basic_settings.yml)
 
-set(WAKA_WITH_TESTS ON CACHE BOOL "Build tests for waka.dll")
+set(WITH_WAKALIB ON CACHE BOOL "Build the project itself")
+set(WAKA_WITH_TESTS OFF CACHE BOOL "Build tests for waka.dll")
+set(WITH_QT_GUI ON CACHE BOOL "QT graphical interface for waka.dll")
+set(WITH_CMDTOOL OFF CACHE BOOL "Commandline interface for waka.dll")
 
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.6.tar.gz")
 
@@ -91,14 +94,15 @@ add_subdirectory(dicts)
 add_subdirectory(${TinyLogger})
 
 #Build waka library
-add_subdirectory(wakadll)
+if (WITH_WAKALIB)
+  add_subdirectory(wakadll)
+endif()
 
 #Build QT GUI
-set(WITH_QT_GUI OFF CACHE BOOL "QT graphical interface for waka.dll")
 if (WITH_QT_GUI)
   add_subdirectory(gui)
   target_include_directories(wakaGUI PUBLIC wakadll/src wakadll/include wakadll/include/dicts)
-  target_include_directories(wakaGUI PUBLIC gui/threads gui/wordcard gui/kanjicard gui/helpers)
+  target_include_directories(wakaGUI PUBLIC gui/main gui/threads gui/wordcard gui/kanjicard gui/helpers)
   add_dependencies(wakaGUI wakaDLL)
 endif()
 
@@ -125,7 +129,6 @@ target_include_directories(wakaDLL PUBLIC ${CMAKE_BINARY_DIR}/${ZLIB} ${CMAKE_BI
 
 
 #Build command-line tool
-set(WITH_CMDTOOL ON CACHE BOOL "Commandline interface for waka.dll")
 if(WITH_CMDTOOL)  
   add_subdirectory(wakacmd)
   target_include_directories(wakaCMD PUBLIC wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} ${TinyLogger} ${YamlCpp}/include)
