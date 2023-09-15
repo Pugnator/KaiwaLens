@@ -18,8 +18,8 @@ set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/wakadll/src/settings/basic_set
 
 set(WITH_WAKALIB ON CACHE BOOL "Build the project itself")
 set(WAKA_WITH_TESTS OFF CACHE BOOL "Build tests for waka.dll")
-set(WITH_QT_GUI ON CACHE BOOL "QT graphical interface for waka.dll")
-set(WITH_CMDTOOL OFF CACHE BOOL "Commandline interface for waka.dll")
+set(WITH_QT_GUI OFF CACHE BOOL "QT graphical interface for waka.dll")
+set(WITH_CMDTOOL ON CACHE BOOL "Commandline interface for waka.dll")
 
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.6.tar.gz")
 

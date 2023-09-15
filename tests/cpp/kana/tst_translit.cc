@@ -1,5 +1,5 @@
 #include <string>
-#include <nihongo/kana_proc.hpp>
+#include <kana_proc.hpp>
 #include "gtest/gtest.h"
 
 using namespace KanaProc;
