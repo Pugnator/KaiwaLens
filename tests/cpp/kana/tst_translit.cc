@@ -99,11 +99,11 @@ namespace
   {
     std::u32string test(U"ироханихохэто");
     std::u32string expected(U"いろはにほへと");
-    EXPECT_EQ(fromKiriji(test, false), expected);
+    EXPECT_EQ(fromKiriji(test, KanaProc::KanaType::Hiragana), expected);
 
     std::u32string test2(U"いろはにほへと");
     std::u32string expected2(U"いろはにほへと");
-    EXPECT_EQ(fromKiriji(test2, false), expected2);
+    EXPECT_EQ(fromKiriji(test2, KanaProc::KanaType::Hiragana), expected2);
   }
 
 } // namespace

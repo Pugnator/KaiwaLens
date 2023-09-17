@@ -1,4 +1,5 @@
-![MinGW build status](https://github.com/pugnator/libwaka/actions/workflows/windows_build.yml/badge.svg?branch=master)
+![Windows build](https://github.com/pugnator/libwaka/actions/workflows/windows_build.yml/badge.svg?branch=master)
+![Linux build](https://github.com/pugnator/libwaka/actions/workflows/linux_build.yml/badge.svg?branch=master)
 [![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/pugnator/libwaka?label=Tag&logo=GitHub)](https://github.com/pugnator/libwaka/releases)
 ## What is it
 
@@ -8,14 +9,14 @@ It's not intended to be used in something more than just to learn NLP and Japane
 
 ## Targets:
 
-* Japanese language dictionaries compiler.
-* Cross-search for the resulting unified database.
-* QT based GUI for the above.
-* Morphological inflection generation.
-* Basic grammar manipulations like stemming, conjugation back and forth.
-* Analytical string tokenizer using Coling longest matching rule.
-* Lua and python bindings
-* Telegram bot to use it all
+- [x] Japanese language dictionaries compiler.
+- [x] Cross-search for the resulting unified database.
+- [x] QT based GUI for the above.
+- [ ] Morphological inflection generation.
+- [ ] Basic grammar manipulations like stemming, conjugation back and forth.
+- [ ] Analytical string tokenizer using Coling longest matching rule.
+- [x] Lua bindings
+- [ ] Telegram bot to use it all
 
 
 ## Build
