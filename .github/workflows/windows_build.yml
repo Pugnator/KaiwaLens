@@ -6,14 +6,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
-  release:
-    types: [created]
-  
   workflow_dispatch:
 
 jobs:
   Windows-build:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && github.event.action == 'created')
     name: Build on Windows 2019
     runs-on: windows-2019
     
@@ -29,17 +25,13 @@ jobs:
     
     - uses: msys2/setup-msys2@v2
       with:
+        release: true
         msystem: UCRT64
-        #update: true
-        #install: git make mingw-w64-ucrt-x86_64-gcc mingw-w64-x86_64-cmake
+        update: true
+        install: make mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake    
 
-    #- name: build
-      #run: |
-        #make build
-      #run: |
-        #cmake -B build -G "MinGW Makefiles" -DDEBUG_ENABLE=0
-        #cmake --build build --clean-first
+    - name: Cmake configure and build
+      run: |
+        cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_TESTS=ON -DWITH_QT_GUI=OFF -DWITH_CMDTOOL=ON
+        cmake --build build --clean-first  
     
-    #- name: build_cpp_tests
-      #run: |
-        #make tests

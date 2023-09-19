@@ -26,19 +26,29 @@ jobs:
       with:
         fetch-depth: 1
         submodules: 'true'
-    
-    - name: gcc-13
+      
+    - name: Install GCC 13
       run: |
         sudo apt install gcc-13 g++-13
         sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100 --slave /usr/bin/g++ g++ /usr/bin/g++-13 --slave /usr/bin/gcov gcov /usr/bin/gcov-13
         sudo update-alternatives --set gcc /usr/bin/gcc-13
     
+    #- name: Install Qt
+      #uses: jurplel/install-qt-action@v2
+      #with:
+        #version: '6.2.0'
+        #host: 'linux'
+        #target: 'desktop'
+        #arch: 'gcc_64'
+        #dir: '${{github.workspace}}/qt/'
+        #install-deps: 'true'
 
-    - name: build      
+    #- name: List files in Qt
+      #run: find ${{env.Qt6_Dir}}
+
+    - name: Cmake configure and build
+      #env:
+        #CMAKE_PREFIX_PATH: ${{env.Qt6_Dir}}
       run: |
-        cmake -B build -DDEBUG_ENABLE=0
-        cmake --build build --clean-first
-    
-    #- name: build_cpp_tests
-      #run: |
-        #make tests
+        cmake -B build -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_TESTS=ON -DWITH_QT_GUI=OFF -DWITH_CMDTOOL=ON
+        cmake --build build --clean-first   
