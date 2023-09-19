@@ -1,8 +1,8 @@
-package.path = package.path .. ";tests/luaunit/?.lua"
+package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
 
-utf = require("utf_helpers")
-lu = require('luaunit')
 require("waka")
+utf = require("UnicodeHelpers")
+lu = require('luaunit')
 
 function conversionAndAssertion(latin, expectedKana)
     local utf32String = utf.toString32(latin)    

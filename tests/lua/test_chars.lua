@@ -1,72 +1,72 @@
-package.path = package.path .. ";tests/luaunit/?.lua"
+package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
 
-unicode = require("utf8")
-lu = require('luaunit')
 require("waka")
+utf = require("UnicodeHelpers")
+lu = require('luaunit')
 
 function test_isJCommonKanji()
-    lu.assertTrue(isJCommonKanji(unicode.codepoint("人")))
-    lu.assertFalse(isJCommonKanji(unicode.codepoint("A")))
+    lu.assertTrue(isJCommonKanji(utf8.codepoint("人")))
+    lu.assertFalse(isJCommonKanji(utf8.codepoint("A")))
 end
 
 function test_isJRareKanji()
-    lu.assertTrue(isJRareKanji(unicode.codepoint("㐁")))
-    lu.assertFalse(isJRareKanji(unicode.codepoint("A")))
+    lu.assertTrue(isJRareKanji(utf8.codepoint("㐁")))
+    lu.assertFalse(isJRareKanji(utf8.codepoint("A")))
 end
 
 function test_isJKanji()
-    lu.assertTrue(isJKanji(unicode.codepoint("山")))
-    lu.assertFalse(isJKanji(unicode.codepoint("A")))
+    lu.assertTrue(isJKanji(utf8.codepoint("山")))
+    lu.assertFalse(isJKanji(utf8.codepoint("A")))
 end
 
 function test_isJKatakana()
-    lu.assertTrue(isJKatakana(unicode.codepoint("カ")))
-    lu.assertFalse(isJKatakana(unicode.codepoint("A")))
+    lu.assertTrue(isJKatakana(utf8.codepoint("カ")))
+    lu.assertFalse(isJKatakana(utf8.codepoint("A")))
 end
 
 function test_isJHiragana()
-    lu.assertTrue(isJHiragana(unicode.codepoint("ひ")))
-    lu.assertFalse(isJHiragana(unicode.codepoint("A")))
+    lu.assertTrue(isJHiragana(utf8.codepoint("ひ")))
+    lu.assertFalse(isJHiragana(utf8.codepoint("A")))
 end
 
 function test_isJPunctuation()
-    lu.assertTrue(isJPunctuation(unicode.codepoint("、")))
-    lu.assertFalse(isJPunctuation(unicode.codepoint("A")))
+    lu.assertTrue(isJPunctuation(utf8.codepoint("、")))
+    lu.assertFalse(isJPunctuation(utf8.codepoint("A")))
 end
 
 function test_isCyrillic()
-    lu.assertTrue(isCyrillic(unicode.codepoint("т")))
-    lu.assertFalse(isCyrillic(unicode.codepoint("A")))
+    lu.assertTrue(isCyrillic(utf8.codepoint("т")))
+    lu.assertFalse(isCyrillic(utf8.codepoint("A")))
 end
 
 function test_isLatin()
-    lu.assertTrue(isLatin(unicode.codepoint("h")))
-    lu.assertFalse(isLatin(unicode.codepoint("П")))
+    lu.assertTrue(isLatin(utf8.codepoint("h")))
+    lu.assertFalse(isLatin(utf8.codepoint("П")))
 end
 
 function test_isEndsWithA()
-    lu.assertTrue(isEndsWithA(unicode.codepoint("な")))
-    lu.assertFalse(isEndsWithA(unicode.codepoint("る")))
+    lu.assertTrue(isEndsWithA(utf8.codepoint("な")))
+    lu.assertFalse(isEndsWithA(utf8.codepoint("る")))
 end
 
 function test_isEndsWithI()
-    lu.assertTrue(isEndsWithI(unicode.codepoint("し")))
-    lu.assertFalse(isEndsWithI(unicode.codepoint("る")))
+    lu.assertTrue(isEndsWithI(utf8.codepoint("し")))
+    lu.assertFalse(isEndsWithI(utf8.codepoint("る")))
 end
 
 function test_isEndsWithU()
-    lu.assertTrue(isEndsWithU(unicode.codepoint("す")))
-    lu.assertFalse(isEndsWithU(unicode.codepoint("あ")))
+    lu.assertTrue(isEndsWithU(utf8.codepoint("す")))
+    lu.assertFalse(isEndsWithU(utf8.codepoint("あ")))
 end
 
 function test_isEndsWithE()
-    lu.assertTrue(isEndsWithE(unicode.codepoint("け")))
-    lu.assertFalse(isEndsWithE(unicode.codepoint("む")))
+    lu.assertTrue(isEndsWithE(utf8.codepoint("け")))
+    lu.assertFalse(isEndsWithE(utf8.codepoint("む")))
 end
 
 function test_isEndsWithO()
-    lu.assertTrue(isEndsWithO(unicode.codepoint("ど")))
-    lu.assertFalse(isEndsWithO(unicode.codepoint("ぶ")))
+    lu.assertTrue(isEndsWithO(utf8.codepoint("ど")))
+    lu.assertFalse(isEndsWithO(utf8.codepoint("ぶ")))
 end
 
 -- Run the tests

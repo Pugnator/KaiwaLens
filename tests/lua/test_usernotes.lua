@@ -1,6 +1,8 @@
-package.path = package.path .. ";tests/luaunit/?.lua"
-package.path = package.path .. ";lua/dictionary/?.lua"
-package.path = package.path .. ";../waka.dll"
+package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
+
+require("waka")
+utf = require("UnicodeHelpers")
+lu = require('luaunit')
 
 lu = require('luaunit')
 require("waka")

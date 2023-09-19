@@ -1,12 +1,10 @@
-package.path = package.path .. ";luaunit/?.lua"
-package.path = package.path .. ";tests/luaunit/?.lua"
-package.path = package.path .. ";lua/dictionary/?.lua"
-package.path = package.path .. ";../waka.dll"
+package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
 
-lu = require('luaunit')
 require("waka")
+utf = require("UnicodeHelpers")
+lu = require('luaunit')
 
-local __words = require("wordsearch")
+local __words = require("WordSearch")
 local words = __words:new()
 
 local ids = words:possibleIDs('見る')
