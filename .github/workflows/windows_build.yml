@@ -15,20 +15,30 @@ jobs:
     
     defaults:
       run:
-        shell: bash
+        shell: msys2 {0}
 
     steps:
     - uses: actions/checkout@v3
       with:
         fetch-depth: 1
-        submodules: 'true'
+        submodules: 'true'       
+    
     
     - uses: msys2/setup-msys2@v2
       with:
         release: true
         msystem: UCRT64
         update: true
-        install: make mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake    
+        install: make mingw-w64-ucrt-x86_64-cmake
+    
+    - name: Download GCC 13.2.0
+      run: |
+        curl -LO https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gcc-13.2.0-2-any.pkg.tar.zst
+  
+    - name: Install GCC 13.2.0
+      run: |
+        pacman -U mingw-w64-ucrt-x86_64-gcc-13.2.0-2-any.pkg.tar.zst --noconfirm
+        
 
     - name: Cmake configure and build
       run: |
