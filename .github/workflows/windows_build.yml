@@ -1,0 +1,37 @@
+name: Windows CI
+
+concurrency:
+  # for PR's cancel the running task, if another commit is pushed
+  group: ${{ github.workflow }} ${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+on:
+  workflow_dispatch:
+
+jobs:
+  Windows-build:
+    name: Build on Windows 2019
+    runs-on: windows-2019
+    
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - uses: actions/checkout@v3
+      with:
+        fetch-depth: 1
+        submodules: 'true'
+    
+    - uses: msys2/setup-msys2@v2
+      with:
+        release: true
+        msystem: UCRT64
+        update: true
+        install: make mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake    
+
+    - name: Cmake configure and build
+      run: |
+        cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_TESTS=ON -DWITH_QT_GUI=OFF -DWITH_CMDTOOL=ON
+        cmake --build build --clean-first  
+    
