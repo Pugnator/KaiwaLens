@@ -8,16 +8,16 @@ romanizationTypes = RomanizationTypes()
 
 function convertH(hiragana, expectedTranslitered)
     local input32 = utf.toString32(hiragana)
-    local romaji32 = toRomaji(input32, romanizationTypes.Hepburn)    
-    local romaji8 = utf.fromString32(romaji32)    
-    lu.assertEquals(romaji8, expectedTranslitered)    
+    local romaji32 = toRomaji(input32, romanizationTypes.Hepburn)
+    local romaji8 = utf.fromString32(romaji32)
+    lu.assertEquals(romaji8, expectedTranslitered)
 end
 
 function convertK(katakana, expectedTranslitered)
     local input32 = utf.toString32(katakana)
-    local romaji32 = toRomaji(input32, romanizationTypes.Hepburn)    
-    local romaji8 = utf.fromString32(romaji32)    
-    lu.assertEquals(romaji8, expectedTranslitered)    
+    local romaji32 = toRomaji(input32, romanizationTypes.Hepburn)
+    local romaji8 = utf.fromString32(romaji32)
+    lu.assertEquals(romaji8, expectedTranslitered)
 end
 
 function convertTwoWaysH(hiragana, expectedTranslitered)

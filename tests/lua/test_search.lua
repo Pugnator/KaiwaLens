@@ -7,7 +7,7 @@ lu = require('luaunit')
 local __words = require("WordSearch")
 local words = __words:new()
 
-local ids = words:possibleIDs('見る')
+local ids = words:possibleIDs('oral sex')
 print('Printing the results')
 for k, v in ipairs(ids) do
     glosses = words:glossByID(v)

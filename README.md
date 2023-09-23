@@ -1,6 +1,6 @@
-![Windows build](https://github.com/pugnator/libwaka/actions/workflows/windows_build.yml/badge.svg?branch=master)
-![Linux build](https://github.com/pugnator/libwaka/actions/workflows/linux_build.yml/badge.svg?branch=master)
-[![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/pugnator/libwaka?label=Tag&logo=GitHub)](https://github.com/pugnator/libwaka/releases)
+[![Linux CI](https://github.com/Pugnator/libwaka/actions/workflows/linux_build.yml/badge.svg?branch=develop&event=status)](https://github.com/Pugnator/libwaka/actions/workflows/linux_build.yml)
+[![QT](https://github.com/Pugnator/libwaka/actions/workflows/qt_build.yml/badge.svg?branch=develop&event=status)](https://github.com/Pugnator/libwaka/actions/workflows/qt_build.yml)
+
 ## What is it
 
 An attempt to learn NLP (Natural Language Processing) via hacking.  
@@ -25,14 +25,12 @@ Waka uses CMake to support cross-platform building. Install CMake before proceed
 
  * Navigate into the source directory, create build folder and run CMake:
  ```Shell
-   mkdir build
-   cd build
-   cmake [-G generator] ..
+ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWAKA_WITH_TESTS=OFF -DWAKA_WITH_QT_GUI=OFF -DWAKA_WITH_CMDTOOL=ON
  ```
 
  * Build: 
  ```Shell
- cmake --build .
+ cmake --build build --clean-first
  ```
 
 

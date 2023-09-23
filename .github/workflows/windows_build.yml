@@ -8,6 +8,15 @@ concurrency:
 on:
   workflow_dispatch:
 
+  pull_request:
+    types: [opened, reopened]
+    branches:
+      - 'master'
+    paths:
+      - 'wakadll/**.cc'
+      - 'wakadll/**.hpp'
+      - 'lua/**.lua'
+
 jobs:
   Windows-build:
     name: Build on Windows 2019
@@ -29,8 +38,8 @@ jobs:
         release: true
         msystem: UCRT64
         update: true
+        install: make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
 
-        install: make mingw-w64-ucrt-x86_64-cmake
     
     - name: Download GCC 13.2.0
       run: |
@@ -38,11 +47,12 @@ jobs:
   
     - name: Install GCC 13.2.0
       run: |
-        pacman -U mingw-w64-ucrt-x86_64-gcc-13.2.0-2-any.pkg.tar.zst --noconfirm    
-
+        pacman -U mingw-w64-ucrt-x86_64-gcc-13.2.0-2-any.pkg.tar.zst --noconfirm        
 
     - name: Cmake configure and build
       run: |
-        cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_TESTS=ON -DWITH_QT_GUI=OFF -DWITH_CMDTOOL=ON
+        echo "/ucrt64/bin" >> $GITHUB_PATH
+        echo "/usr/bin" >> $GITHUB_PATH
+        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_TESTS=OFF -DWITH_QT_GUI=OFF -DWITH_CMDTOOL=ON
         cmake --build build --clean-first  
     
