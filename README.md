@@ -14,7 +14,7 @@ It's not intended to be used in something more than just to learn NLP and Japane
 - [x] QT based GUI for the above.
 - [ ] Morphological inflection generation.
 - [ ] Basic grammar manipulations like stemming, conjugation back and forth.
-- [ ] Analytical string tokenizer using Coling longest matching rule.
+- [ ] Analytical string tokenizer using Maximum Matching Method.
 - [x] Lua bindings
 - [ ] Telegram bot to use it all
 
