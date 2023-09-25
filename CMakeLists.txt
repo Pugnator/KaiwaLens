@@ -22,7 +22,7 @@ set(WAKA_WITH_WAKALIB ON CACHE BOOL "Build the project itself")
 set(WAKA_WITH_TESTS OFF CACHE BOOL "Build tests for waka.dll")
 set(WAKA_WITH_QT_GUI OFF CACHE BOOL "QT graphical interface for waka.dll")
 set(WAKA_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for waka.dll")
-set(WAKA_WITH_INSTALLER ON CACHE BOOL "Build the installer for the project")
+set(WAKA_WITH_INSTALLER OFF CACHE BOOL "Build the installer for the project")
 
 
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.6.tar.gz")

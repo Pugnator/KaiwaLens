@@ -13,9 +13,11 @@ on:
     types: [opened, reopened]
     branches:
       - 'develop'
+      - 'master'
     paths:
       - 'wakadll/**.cc'
       - 'wakadll/**.hpp'
+      - 'wakacmd/**.cc'
       - 'lua/**.lua'
   
   workflow_dispatch:    
@@ -37,11 +39,11 @@ jobs:
       
     - name: Install GCC 13
       run: |
-        sudo apt install gcc-13 g++-13
+        sudo apt install gcc-13 g++-13 ninja-build
         sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100 --slave /usr/bin/g++ g++ /usr/bin/g++-13 --slave /usr/bin/gcov gcov /usr/bin/gcov-13
         sudo update-alternatives --set gcc /usr/bin/gcc-13
 
     - name: Cmake configure and build
       run: |
-        cmake -B build -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_TESTS=ON -DWITH_QT_GUI=OFF -DWITH_CMDTOOL=ON
+        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWAKA_WITH_TESTS=OFF -DWITH_QT_GUI=OFF -DWITH_CMDTOOL=ON
         cmake --build build --clean-first   
