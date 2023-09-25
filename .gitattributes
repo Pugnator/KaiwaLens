@@ -1,3 +1,6 @@
 wakadll/src/miniz/* linguist-vendored=true
 wakadll/src/incbin.h linguist-vendored=true
 wakadll/src/incbin.c linguist-vendored=true
+wakadll/src/miniz/examples/* linguist-vendored=true
+wakadll/include/resources.h linguist-vendored=true
+wakacmd/resources.h linguist-vendored=true
