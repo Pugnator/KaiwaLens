@@ -1,5 +1,5 @@
-[![Linux CI](https://github.com/Pugnator/libwaka/actions/workflows/linux_build.yml/badge.svg?branch=develop&event=status)](https://github.com/Pugnator/libwaka/actions/workflows/linux_build.yml)
-[![QT](https://github.com/Pugnator/libwaka/actions/workflows/qt_build.yml/badge.svg?branch=develop&event=status)](https://github.com/Pugnator/libwaka/actions/workflows/qt_build.yml)
+[![Linux CI](https://github.com/Pugnator/libwaka/actions/workflows/linux_build/badge.svg?branch=develop&event=status)](https://github.com/Pugnator/libwaka/actions/workflows/linux_build.yml)
+[![QT](https://github.com/Pugnator/libwaka/actions/workflows/qt_build/badge.svg?branch=develop&event=status)](https://github.com/Pugnator/libwaka/actions/workflows/qt_build.yml)
 
 ## What is it
 
