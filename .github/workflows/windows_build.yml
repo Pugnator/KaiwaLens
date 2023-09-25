@@ -11,10 +11,12 @@ on:
   pull_request:
     types: [opened, reopened]
     branches:
+      - 'develop'
       - 'master'
     paths:
       - 'wakadll/**.cc'
       - 'wakadll/**.hpp'
+      - 'wakacmd/**.cc'
       - 'lua/**.lua'
 
 jobs:
