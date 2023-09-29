@@ -107,9 +107,9 @@ endif()
 #Build QT GUI
 if (WAKA_WITH_QT_GUI)
   add_subdirectory(gui)
-  target_include_directories(wakaGUI PUBLIC wakadll/src wakadll/include wakadll/include/dicts)
-  target_include_directories(wakaGUI PUBLIC gui/main gui/threads gui/wordcard gui/kanjicard gui/helpers)
-  add_dependencies(wakaGUI wakaDLL)
+  target_include_directories(WakaGUI PUBLIC wakadll/src wakadll/include wakadll/include/dicts)
+  target_include_directories(WakaGUI PUBLIC gui/main gui/threads gui/wordcard gui/kanjicard gui/helpers)
+  add_dependencies(WakaGUI wakaDLL)
 endif()
 
 if(WAKA_WITH_TESTS)

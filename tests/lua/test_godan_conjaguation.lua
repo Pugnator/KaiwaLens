@@ -3,7 +3,6 @@ lu = require('luaunit')
 require("waka")
 inflector = require("GodanInflector").conjugate
 
--- Helper function to create inflectors
 local function createInflector(verb)
     local inf, err = inflector:new(verb)
     lu.assertNotIsNil(inf)
@@ -33,6 +32,9 @@ local verbForms = {
     ["泳ぐ"] = {
         
     },    
+    話す
+    考える
+    飲む
 }
 
 function test_GodanPlainForm()
