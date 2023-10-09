@@ -43,9 +43,9 @@ jobs:
         sudo update-alternatives --set gcc /usr/bin/gcc-13
     
     - name: Install Qt
-      uses: jurplel/install-qt-action@v2
+      uses: jurplel/install-qt-action@v3
       with:
-        version: '6.5.0'
+        version: '6.3.0'
         host: 'linux'
         target: 'desktop'
         arch: 'gcc_64'
