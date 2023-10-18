@@ -40,21 +40,18 @@ This app uses the following files in conformance to their respective licences:
 
 **JMdict** ([CC BY-SA 3](https://creativecommons.org/licenses/by-sa/3.0/))  
 Copyright Jim Breen & The Electronic Dictionary Research and Development Group  
-Licence URL: http://www.edrdg.org/edrdg/licence.html  
-Source File URL: http://ftp.edrdg.org/pub/Nihongo/JMdict.gz _(JMdict)_
+http://ftp.edrdg.org/pub/Nihongo/JMdict.gz _(JMdict)_
 
 **KANJIDIC2** ([CC BY-SA 3](https://creativecommons.org/licenses/by-sa/3.0/))  
 Copyright Jim Breen & The Electronic Dictionary Research and Development Group  
-Licence URL: http://www.edrdg.org/edrdg/licence.html  
-Source File URL: http://ftp.edrdg.org/pub/Nihongo/kanjidic2.xml.gz _(kanjidic2.xml)_  
+http://ftp.edrdg.org/pub/Nihongo/kanjidic2.xml.gz _(kanjidic2.xml)_  
 
 **KanjiVG** ([CC BY-SA 3](https://creativecommons.org/licenses/by-sa/3.0/))  
 Copyright Ulrich Apel  
-Licence URL: http://kanjivg.tagaini.net/  
-Source File URL: https://github.com/KanjiVG/kanjivg/
+https://github.com/KanjiVG/kanjivg/
 
 **Tatoeba** ([CC-BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/deed.en))  
-Source File URL: https://tatoeba.org
+https://tatoeba.org
 
 
 ## External libraries used:
@@ -65,7 +62,6 @@ Source File URL: https://tatoeba.org
 **SQLiteCpp**
 **miniz**
 **zlib**
-**fmt**
 **curl**
 **Lua**
 
