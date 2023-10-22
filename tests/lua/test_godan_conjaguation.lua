@@ -1,7 +1,10 @@
 package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
+
 lu = require('luaunit')
+
 require("waka")
-inflector = require("GodanInflector").conjugate
+
+inflector = require("GodanInflectorMain").conjugate
 
 local function createInflector(verb)
     local inf, err = inflector:new(verb)

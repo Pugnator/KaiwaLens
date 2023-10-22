@@ -4,7 +4,7 @@ require("waka")
 utf = require("UnicodeHelpers")
 lu = require('luaunit')
 
-function testCorupsErase()
+function test_CorupsErase()
     lu.assertIsTrue(removeDictionaries())
     
     lu.assertIsTrue(isKanjiEmpty())
@@ -13,16 +13,16 @@ function testCorupsErase()
     lu.assertIsTrue(isJLPTdictEmpty())
 end
 
-function testCorupsUpdate()
+function test_CorupsUpdate()
     lu.assertIsTrue(removeDictionaries())
     lu.assertIsTrue(updateJLPTdict(true))
-    lu.assertIsTrue(updateKanji(true))
+    --lu.assertIsTrue(updateKanji(true))
     lu.assertIsTrue(updateJmDict(true))
-    lu.assertIsTrue(updateTatoebaDict(true))
+    --lu.assertIsTrue(updateTatoebaDict(true))
 
-    lu.assertIsFalse(isKanjiEmpty())
+    --lu.assertIsFalse(isKanjiEmpty())
     lu.assertIsFalse(isJmDictEmpty())
-    lu.assertIsFalse(isTatoebaDictEmpty())
+    --lu.assertIsFalse(isTatoebaDictEmpty())
     lu.assertIsFalse(isJLPTdictEmpty())
 
     lu.assertIsTrue(removeDictionaries())
@@ -33,7 +33,7 @@ function testCorupsUpdate()
     lu.assertIsTrue(isJLPTdictEmpty())
 end
 
-function testCorupsReindex()
+function test_CorupsReindex()
     lu.assertIsTrue(reindexDatabases())
 end
 

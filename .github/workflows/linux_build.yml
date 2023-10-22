@@ -47,3 +47,15 @@ jobs:
       run: |
         cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_TESTS=OFF -DWAKA_WITH_QT_GUI=OFF -DWAKA_WITH_CMDTOOL=ON
         cmake --build build
+    
+    - name: Check if binary is executable
+      run: |
+        if [[ -x "./build/bin/wakacmd" ]]; then
+          echo "Binary is executable"
+        else
+          echo "Binary is not executable" && exit 1
+        fi
+    
+    - name: Run Lua Tests
+      run: |
+        ./run_lua_tests.sh
