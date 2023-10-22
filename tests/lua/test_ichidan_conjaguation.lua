@@ -29,7 +29,45 @@ local verbForms = {
         causativePassive = "考えさせられる",
         iForm = "考えり"
 
-    }
+    },
+    ["手控える"] = {
+        presentPlain = "手控える",
+        presentPolite = "手控えます",
+        presentNegative = "手控えない",
+        presentNegativePolite = "手控えません",
+        pastPlain = "手控えた",
+        pastPlainPolite = "手控えました",
+        pastNegative = "手控えなかった",
+        pastNegativePolite = "手控えませんでした",
+        potential = "手控えられる",
+        te = "手控えて",
+        imperative = "手控えろ",
+        volitional = "手控えよう",
+        ba = "手控えれば",
+        causative = "手控えさせる",
+        passive = "手控えられる",
+        causativePassive = "手控えさせられる",
+        iForm = "手控えり"
+    },
+    ["魘れる"] = {
+        presentPlain = "魘れる",
+        presentPolite = "魘れます",
+        presentNegative = "魘れない",
+        presentNegativePolite = "魘れません",
+        pastPlain = "魘れた",
+        pastPlainPolite = "魘れました",
+        pastNegative = "魘れなかった",
+        pastNegativePolite = "魘れませんでした",
+        potential = "魘れられる",
+        te = "魘れて",
+        imperative = "魘れろ",
+        volitional = "魘れよう",
+        ba = "魘れれば",
+        causative = "魘れさせる",
+        passive = "魘れられる",
+        causativePassive = "魘れさせられる",
+        iForm = "魘れり"
+    },    
 }
 
 function test_IchidanPlainForm()
