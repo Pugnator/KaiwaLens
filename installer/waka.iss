@@ -2,7 +2,7 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "ProjectWaka"
-#define MyAppVersion "0.15"
+#define MyAppVersion "0.16"
 #define MyAppPublisher "432 Works"
 #define MyAppURL "https://github.com/Pugnator/libwaka"
 
@@ -24,18 +24,27 @@ LicenseFile="..\LICENSE"
 OutputDir=".\"
 OutputBaseFilename="waka_installer"
 SetupIconFile=".\waka.ico"
+UninstallDisplayIcon={app}\waka.ico
 Compression=lzma
 SolidCompression=yes
+
+[UninstallDelete]
+Type: files; Name: "{app}\waka.ico"
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "..\build\bin\*"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\bin\images\*"; DestDir: "{app}\images"; Flags: ignoreversion
+Source: "..\build\bin\generic\*"; DestDir: "{app}\generic"; Flags: ignoreversion
+Source: "..\build\bin\iconengines\*"; DestDir: "{app}\iconengines"; Flags: ignoreversion
+Source: "..\build\bin\imageformats\*"; DestDir: "{app}\imageformats"; Flags: ignoreversion
+Source: "..\build\bin\networkinformation\*"; DestDir: "{app}\networkinformation"; Flags: ignoreversion
+Source: "..\build\bin\platforms\*"; DestDir: "{app}\platforms"; Flags: ignoreversion
+Source: "..\build\bin\styles\*"; DestDir: "{app}\styles"; Flags: ignoreversion
+Source: "..\build\bin\tls\*"; DestDir: "{app}\tls"; Flags: ignoreversion
 Source: "waka.ico"; DestDir: "{app}"; Flags: ignoreversion
-
-[Icons]
-Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 
 [Dirs]
 Name: "{app}\db"; Flags: uninsneveruninstall
@@ -44,6 +53,15 @@ Name: "{app}\Docs"
 [Messages]
 BeveledLabel=Pugnator
 FinishedLabel=You have to update dictionaries in order to start working with the software.
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\wakagui.exe"
+Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\wakagui.exe"
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\waka.ico"
+
 
 [Code]
 
