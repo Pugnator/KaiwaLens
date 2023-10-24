@@ -1,5 +1,9 @@
 #!/bin/bash
 
+LD_LIBRARY_PATH="$(pwd)/build/lib"
+export LD_LIBRARY_PATH
+export LUA_CPATH="./build/lib/?.so;;"
+
 # List of tests to skip
 declare -a skip_tests=(
     "tests/lua/test_update.lua",
