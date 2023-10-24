@@ -10,7 +10,7 @@ foreach(CurrentDictFile IN LISTS DICTIONARIES)
     get_filename_component(CurrentDictFileBaseName ${CurrentDictFile} NAME_WE)
     add_custom_command(TARGET Dictionaries
         COMMENT "Copying dictionary: ${CurrentDictFile}"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CurrentDictFile} "${CMAKE_BINARY_DIR}/wakadll/dicts/jlpt/${CurrentDictFileBaseName}.csv"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CurrentDictFile} "${CMAKE_BINARY_DIR}/dicts/jlpt/${CurrentDictFileBaseName}.csv"
     )
 endforeach()
 

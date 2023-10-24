@@ -8,6 +8,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
 
+set(CMAKE_MAKE_PROGRAM make)
+SET(CMAKE_USE_RELATIVE_PATHS ON)
+
 set(SQLPP externals/SQLiteCpp)
 set(ZLIB externals/zlib-ng)
 set(CURL externals/curl)
@@ -16,10 +19,12 @@ set(TinyLogger externals/logger)
 set(YamlCpp externals/yaml-cpp)
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/wakadll/src/settings/basic_settings.yml)
 
-set(WITH_WAKALIB ON CACHE BOOL "Build the project itself")
+set(WAKA_WITH_WAKALIB ON CACHE BOOL "Build the project itself")
 set(WAKA_WITH_TESTS OFF CACHE BOOL "Build tests for waka.dll")
-set(WITH_QT_GUI OFF CACHE BOOL "QT graphical interface for waka.dll")
-set(WITH_CMDTOOL ON CACHE BOOL "Commandline interface for waka.dll")
+set(WAKA_WITH_QT_GUI OFF CACHE BOOL "QT graphical interface for waka.dll")
+set(WAKA_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for waka.dll")
+set(WAKA_WITH_INSTALLER OFF CACHE BOOL "Build the installer for the project")
+
 
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.6.tar.gz")
 
@@ -29,11 +34,15 @@ elseif(UNIX)
   set(LUA_BUILD_CMD cd ${CMAKE_BINARY_DIR}/externals/lua/src && make linux MYCFLAGS=-fPIC)
 endif()
 
+SET(LUA_INCLUDE_DIR ${CMAKE_BINARY_DIR}/externals/lua/src)
+SET(LUA_LIB_DIR ${CMAKE_BINARY_DIR}/externals/lua/src)
+
 ExternalProject_Add(LuaCompiler
     URL ${LUA_URL}
     SOURCE_DIR ${CMAKE_BINARY_DIR}/externals/lua
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ${LUA_BUILD_CMD}
+    BUILD_BYPRODUCTS ${LUA_LIB_DIR}/liblua.a
     BUILD_ALWAYS false
     BUILD_IN_SOURCE true
     DOWNLOAD_EXTRACT_TIMESTAMP true
@@ -41,11 +50,9 @@ ExternalProject_Add(LuaCompiler
 	EXCLUDE_FROM_ALL TRUE
 )
 
-SET(LUA_INCLUDE_DIR ${CMAKE_BINARY_DIR}/externals/lua/src)
-SET(LUA_LIB_DIR ${CMAKE_BINARY_DIR}/externals/lua/src)
-
 add_library(liblua STATIC IMPORTED)
 set_target_properties(liblua PROPERTIES IMPORTED_LOCATION ${LUA_LIB_DIR}/liblua.a)
+add_dependencies(liblua LuaCompiler)
 ExternalProject_Get_property(LuaCompiler SOURCE_DIR)
 message("Lua will be found at \'${SOURCE_DIR}/src\'")
 
@@ -69,10 +76,10 @@ add_subdirectory(${ZLIB})
 
 set(YAML_BUILD_SHARED_LIBS OFF)
 set(YAML_CPP_BUILD_TESTS=OFF)
+set(YAML_CPP_BUILD_TOOLS=OFF)
+set(YAML_CPP_BUILD_CONTRIB=OFF)
 add_subdirectory(${YamlCpp})
 
-set(OPTIM "-Ofast")
-#Build Curl
 set(BUILD_CURL_EXE OFF)
 set(BUILD_TESTING OFF)
 
@@ -94,16 +101,16 @@ add_subdirectory(dicts)
 add_subdirectory(${TinyLogger})
 
 #Build waka library
-if (WITH_WAKALIB)
+if (WAKA_WITH_WAKALIB)
   add_subdirectory(wakadll)
 endif()
 
 #Build QT GUI
-if (WITH_QT_GUI)
+if (WAKA_WITH_QT_GUI)
   add_subdirectory(gui)
-  target_include_directories(wakaGUI PUBLIC wakadll/src wakadll/include wakadll/include/dicts)
-  target_include_directories(wakaGUI PUBLIC gui/main gui/threads gui/wordcard gui/kanjicard gui/helpers)
-  add_dependencies(wakaGUI wakaDLL)
+  target_include_directories(WakaGUI PUBLIC wakadll/src wakadll/include wakadll/include/dicts)
+  target_include_directories(WakaGUI PUBLIC gui/main gui/threads gui/wordcard gui/kanjicard gui/helpers)
+  add_dependencies(WakaGUI wakaDLL)
 endif()
 
 if(WAKA_WITH_TESTS)
@@ -111,12 +118,20 @@ if(WAKA_WITH_TESTS)
   target_include_directories(wakaTest PUBLIC externals wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} ${TinyLogger})
 endif()
 
+if(WAKA_WITH_INSTALLER)  
+  set(INNO_SETUP_SCRIPT_PATH "installer/waka.iss")
+  add_custom_target(BuildInstaller 
+                    COMMAND ISCC.exe ${INNO_SETUP_SCRIPT_PATH}
+                    COMMENT "Building the installer using Inno Setup..."
+  )
+  add_dependencies(BuildInstaller wakaDLL)
+endif()
 
 add_custom_target(BasicSettings ALL DEPENDS ${BasicSettingsFile})
 get_filename_component(BasicSettingsFileName ${BasicSettingsFile} NAME_WE)
 add_custom_command(TARGET BasicSettings        
         COMMENT "Copying settings file ${BasicSettingsFile}"
-        COMMAND ${CMAKE_COMMAND} -E copy ${BasicSettingsFile} "${CMAKE_BINARY_DIR}/wakadll/${BasicSettingsFileName}.yml"
+        COMMAND ${CMAKE_COMMAND} -E copy ${BasicSettingsFile} "${CMAKE_BINARY_DIR}/${BasicSettingsFileName}.yml"
 )
 
 target_include_directories(wakaDLL PUBLIC ${CMAKE_BINARY_DIR}/lua)
@@ -129,8 +144,8 @@ target_include_directories(wakaDLL PUBLIC ${CMAKE_BINARY_DIR}/${ZLIB} ${CMAKE_BI
 
 
 #Build command-line tool
-if(WITH_CMDTOOL)  
+if(WAKA_WITH_CMDTOOL)  
   add_subdirectory(wakacmd)
   target_include_directories(wakaCMD PUBLIC wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} ${TinyLogger} ${YamlCpp}/include)
-  add_dependencies(wakaCMD wakaDLL)
+  add_dependencies(wakaCMD wakaDLL)  
 endif()

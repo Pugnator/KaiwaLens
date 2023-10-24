@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "nihongo/dict_search.hpp"
+#include "dict_search.hpp"
 
 namespace
 {

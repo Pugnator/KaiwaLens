@@ -1,6 +1,7 @@
-![Windows build](https://github.com/pugnator/libwaka/actions/workflows/windows_build.yml/badge.svg?branch=master)
-![Linux build](https://github.com/pugnator/libwaka/actions/workflows/linux_build.yml/badge.svg?branch=master)
-[![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/pugnator/libwaka?label=Tag&logo=GitHub)](https://github.com/pugnator/libwaka/releases)
+[![Linux CI](https://github.com/Pugnator/libwaka/actions/workflows/linux_build.yml/badge.svg)](https://github.com/Pugnator/libwaka/actions/workflows/linux_build.yml)
+[![Windows CI](https://github.com/Pugnator/libwaka/actions/workflows/windows_build.yml/badge.svg)](https://github.com/Pugnator/libwaka/actions/workflows/windows_build.yml)
+[![QT CI](https://github.com/Pugnator/libwaka/actions/workflows/qt_build.yml/badge.svg)](https://github.com/Pugnator/libwaka/actions/workflows/qt_build.yml)
+
 ## What is it
 
 An attempt to learn NLP (Natural Language Processing) via hacking.  
@@ -14,7 +15,7 @@ It's not intended to be used in something more than just to learn NLP and Japane
 - [x] QT based GUI for the above.
 - [ ] Morphological inflection generation.
 - [ ] Basic grammar manipulations like stemming, conjugation back and forth.
-- [ ] Analytical string tokenizer using Coling longest matching rule.
+- [ ] Analytical string tokenizer using Maximum Matching Method.
 - [x] Lua bindings
 - [ ] Telegram bot to use it all
 
@@ -25,14 +26,12 @@ Waka uses CMake to support cross-platform building. Install CMake before proceed
 
  * Navigate into the source directory, create build folder and run CMake:
  ```Shell
-   mkdir build
-   cd build
-   cmake [-G generator] ..
+ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWAKA_WITH_TESTS=OFF -DWAKA_WITH_QT_GUI=OFF -DWAKA_WITH_CMDTOOL=ON
  ```
 
  * Build: 
  ```Shell
- cmake --build .
+ cmake --build build --clean-first
  ```
 
 
@@ -41,21 +40,18 @@ This app uses the following files in conformance to their respective licences:
 
 **JMdict** ([CC BY-SA 3](https://creativecommons.org/licenses/by-sa/3.0/))  
 Copyright Jim Breen & The Electronic Dictionary Research and Development Group  
-Licence URL: http://www.edrdg.org/edrdg/licence.html  
-Source File URL: http://ftp.edrdg.org/pub/Nihongo/JMdict.gz _(JMdict)_
+http://ftp.edrdg.org/pub/Nihongo/JMdict.gz _(JMdict)_
 
 **KANJIDIC2** ([CC BY-SA 3](https://creativecommons.org/licenses/by-sa/3.0/))  
 Copyright Jim Breen & The Electronic Dictionary Research and Development Group  
-Licence URL: http://www.edrdg.org/edrdg/licence.html  
-Source File URL: http://ftp.edrdg.org/pub/Nihongo/kanjidic2.xml.gz _(kanjidic2.xml)_  
+http://ftp.edrdg.org/pub/Nihongo/kanjidic2.xml.gz _(kanjidic2.xml)_  
 
 **KanjiVG** ([CC BY-SA 3](https://creativecommons.org/licenses/by-sa/3.0/))  
 Copyright Ulrich Apel  
-Licence URL: http://kanjivg.tagaini.net/  
-Source File URL: https://github.com/KanjiVG/kanjivg/
+https://github.com/KanjiVG/kanjivg/
 
 **Tatoeba** ([CC-BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/deed.en))  
-Source File URL: https://tatoeba.org
+https://tatoeba.org
 
 
 ## External libraries used:
@@ -66,7 +62,6 @@ Source File URL: https://tatoeba.org
 **SQLiteCpp**
 **miniz**
 **zlib**
-**fmt**
 **curl**
 **Lua**
 

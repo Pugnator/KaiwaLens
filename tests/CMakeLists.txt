@@ -41,5 +41,4 @@ target_include_directories(wakaTest PUBLIC ${GTestIncludes})
 add_test(NAME wakaTest COMMAND Test)
 target_link_libraries(wakaTest PUBLIC wakaDLL)
 
-
-gtest_discover_tests(wakaTest)
+#gtest_discover_tests(wakaTest)

@@ -148,3 +148,5 @@ FakesAssemblies/
 /python/.idea
 /tests/.idea
 *.db3
+/CmakeBuild
+/.PVS-Studio

@@ -1,0 +1,66 @@
+name: QT CI
+
+concurrency:
+  # for PR's cancel the running task, if another commit is pushed
+  group: ${{ github.workflow }} ${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+on:  
+  workflow_dispatch:
+  
+  release:
+    types: [created]
+  
+  pull_request:
+    types: [opened, reopened]
+    branches:
+      - 'develop'
+      - 'master'
+    paths:
+      - 'gui/**.cc'
+      - 'gui/**.hpp'
+      - 'gui/**.ui'
+
+jobs:
+  QT-build:
+    name: QT on Ubuntu
+    runs-on: ubuntu-latest
+    
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - uses: actions/checkout@v3
+      with:
+        fetch-depth: 1
+        submodules: 'true'
+      
+    - name: Install GCC 13
+      run: |
+        sudo apt install gcc-13 g++-13 ninja-build
+        sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100 --slave /usr/bin/g++ g++ /usr/bin/g++-13 --slave /usr/bin/gcov gcov /usr/bin/gcov-13
+        sudo update-alternatives --set gcc /usr/bin/gcc-13
+    
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v3
+      with:
+        version: '6.3.0'
+        host: 'linux'
+        target: 'desktop'
+        arch: 'gcc_64'
+        dir: '${{github.workspace}}/qt/'
+        install-deps: 'true'
+
+    - name: List files in Qt
+      run: find ${{env.Qt6_Dir}}
+    
+    - name: Set Qt6_Dir env
+      run: echo "Qt6_Dir=${{github.workspace}}/qt/" >> $GITHUB_ENV
+
+    - name: Cmake configure and build
+      env:
+        CMAKE_PREFIX_PATH: ${{env.Qt6_Dir}}
+      run: |
+        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_TESTS=OFF -DWAKA_WITH_QT_GUI=ON -DWAKA_WITH_CMDTOOL=OFF
+        cmake --build build

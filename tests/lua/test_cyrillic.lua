@@ -4,11 +4,9 @@ require("waka")
 utf = require("UnicodeHelpers")
 lu = require('luaunit')
 
-function convertH(hiragana, expectedTranslitered)
-    local utf32String = utf.toString32(hiragana)
-    local transliteredResult = toKiriji(utf32String)
-    local result32 = utf.fromString32(transliteredResult)
-    lu.assertEquals(result32, expectedTranslitered)
+function convertH(hiragana, expectedTranslitered)    
+    local transliteredResult = toKiriji(hiragana)    
+    lu.assertEquals(transliteredResult, expectedTranslitered)
 end
 
 function test_SokuonHiraganaPolivanov()
