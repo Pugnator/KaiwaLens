@@ -70,106 +70,106 @@ local verbForms = {
     },    
 }
 
-function test_IchidanPlainForm()
+function test_IchidanPlain()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:presentPlainForm()
+        local result = inf:presentPlain()
         lu.assertEquals(result, forms.presentPlain)
     end
 end
 
-function test_IchidanPresentNegativeForm()
+function test_IchidanPresentNegative()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:presentNegativeForm()
+        local result = inf:presentPlain({isNegative = true, isPast = false})
         lu.assertEquals(result, forms.presentNegative)
     end
 end
 
-function test_IchidanPastPlainForm()
+function test_IchidanPastPlain()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:pastPlainForm()
+        local result = inf:presentPlain({isNegative = false, isPast = true})
         lu.assertEquals(result, forms.pastPlain)
     end
 end
 
-function test_IchidanPastNegativeForm()
+function test_IchidanPastNegative()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:pastNegativeForm()
+        local result = inf:presentPlain({isNegative = true, isPast = true})
         lu.assertEquals(result, forms.pastNegative)
     end
 end
 
-function test_IchidanPresumptiveVolitionalForm()
+function test_IchidanPresumptiveVolitional()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:presumptiveVolitionalForm()
+        local result = inf:presumptiveVolitional()
         lu.assertEquals(result, forms.volitional)
     end
 end
 
-function test_IchidanPastPresumptiveForm()
+function test_IchidanPastPresumptive()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:pastPresumptiveForm()
+        local result = inf:pastPresumptive()
         lu.assertEquals(result, forms.ba)
     end
 end
 
-function test_IchidanTeFormForm()
+function test_IchidanTeForm()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:teFormForm()
+        local result = inf:te()
         lu.assertEquals(result, forms.te)
     end
 end
 
-function test_IchidanPassiveForm()
+function test_IchidanPassive()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:passiveForm()
+        local result = inf:passive()
         lu.assertEquals(result, forms.passive)
     end
 end
 
-function test_IchidanPotentialForm()
+function test_IchidanPotential()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:potentialForm()
+        local result = inf:potential()
         lu.assertEquals(result, forms.potential)
     end
 end
 
-function test_IchidanCausativeForm()
+function test_IchidanCausative()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:causativeForm()
+        local result = inf:causative()
         lu.assertEquals(result, forms.causative)
     end
 end
 
-function test_IchidanCausativePassiveForm()
+function test_IchidanCausativePassive()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:causativePassiveForm()
+        local result = inf:causativePassive()
         lu.assertEquals(result, forms.causativePassive)
     end
 end
 
-function test_IchidanIForm()
+function test_IchidanI()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:iForm()
+        local result = inf:i()
         lu.assertEquals(result, forms.iForm)
     end
 end
 
-function  test_IchidanImperativeForm()
+function  test_IchidanImperative()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:imperativeForm()
+        local result = inf:imperative()
         lu.assertEquals(result, forms.imperative)
     end    
 end

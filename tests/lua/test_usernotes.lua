@@ -4,9 +4,6 @@ require("waka")
 utf = require("UnicodeHelpers")
 lu = require('luaunit')
 
-lu = require('luaunit')
-require("waka")
-
 notes = UserNotesBase()
 
 function testRemoveAllWords()
