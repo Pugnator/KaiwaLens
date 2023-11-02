@@ -17,7 +17,7 @@ set(CURL externals/curl)
 set(LIBXML2 externals/libxml2)
 set(TinyLogger externals/logger)
 set(YamlCpp externals/yaml-cpp)
-set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/wakadll/src/settings/basic_settings.yml)
+set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/wakadll/cpp/settings/basic_settings.yml)
 
 set(WAKA_WITH_WAKALIB ON CACHE BOOL "Build the project itself")
 set(WAKA_WITH_TESTS OFF CACHE BOOL "Build tests for waka.dll")
@@ -92,7 +92,7 @@ endif()
 add_subdirectory(${CURL})
 
 #Build Lua modules
-add_subdirectory(lua)
+add_subdirectory(wakadll/lua)
 
 #Build dictionaries
 add_subdirectory(dicts)
@@ -108,14 +108,14 @@ endif()
 #Build QT GUI
 if (WAKA_WITH_QT_GUI)
   add_subdirectory(gui)
-  target_include_directories(WakaGUI PUBLIC wakadll/src wakadll/include wakadll/include/dicts)
+  target_include_directories(WakaGUI PUBLIC wakadll/cpp wakadll/include wakadll/include/dicts)
   target_include_directories(WakaGUI PUBLIC gui/main gui/threads gui/wordcard gui/kanjicard gui/helpers)
   add_dependencies(WakaGUI wakaDLL)
 endif()
 
 if(WAKA_WITH_TESTS)
   add_subdirectory(tests)  
-  target_include_directories(wakaTest PUBLIC externals wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} ${TinyLogger})
+  target_include_directories(wakaTest PUBLIC externals wakadll/cpp wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} ${TinyLogger})
 endif()
 
 if(WAKA_WITH_INSTALLER)  
