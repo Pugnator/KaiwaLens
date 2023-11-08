@@ -1,13 +1,13 @@
 package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
 
-local waka = require("waka")
+require("waka")
 local utf = require("UnicodeHelpers")
 local lu = require('luaunit')
 
 -- Utility function to perform conversion and verification for both directions.
 local function convertAndAssert(hiragana, expectedTransliterated)
-    local kiriji = waka.toKiriji(hiragana)
-    local hiragana2 = waka.fromKiriji(kiriji)
+    local kiriji = toKiriji(hiragana)
+    local hiragana2 = fromKiriji(kiriji)
     lu.assertEquals(kiriji, expectedTransliterated)
     lu.assertEquals(hiragana2, hiragana)
 end
@@ -40,8 +40,8 @@ function test_EdgeCases()
     -- Testing single characters.
     convertAndAssert("あ", "а")
     -- Testing invalid characters (assuming your functions should handle them).
-    lu.assertError(waka.toKiriji, "🙂")
-    lu.assertError(waka.fromKiriji, "123")
+    lu.assertError(toKiriji, "🙂")
+    lu.assertError(fromKiriji, "123")
 end
 
 -- Running all the tests.
