@@ -81,7 +81,7 @@ end
 function test_IchidanPresentNegative()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:presentPlain({isNegative = true, isPast = false})
+        local result = inf:presentNegative()
         lu.assertEquals(result, forms.presentNegative)
     end
 end
@@ -89,7 +89,7 @@ end
 function test_IchidanPastPlain()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:presentPlain({isNegative = false, isPast = true})
+        local result = inf:past()
         lu.assertEquals(result, forms.pastPlain)
     end
 end
@@ -97,7 +97,7 @@ end
 function test_IchidanPastNegative()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:presentPlain({isNegative = true, isPast = true})
+        local result = inf:pastNegative()
         lu.assertEquals(result, forms.pastNegative)
     end
 end
