@@ -89,7 +89,7 @@ end
 function test_IchidanPastPlain()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:past()
+        local result = inf:pastPlain()
         lu.assertEquals(result, forms.pastPlain)
     end
 end
