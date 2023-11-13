@@ -18,6 +18,7 @@ set(LIBXML2 externals/libxml2)
 set(TinyLogger externals/logger)
 set(YamlCpp externals/yaml-cpp)
 set(TelegramBot externals/tgbot-cpp)
+set(LibreSSL externals/libressl)
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/wakadll/cpp/settings/basic_settings.yml)
 
 set(WAKA_WITH_WAKALIB ON CACHE BOOL "Build the project itself")
@@ -92,7 +93,8 @@ endif()
 
 add_subdirectory(${CURL})
 
-add_subdirectory(${TelegramBot})
+#add_subdirectory(${LibreSSL})
+#add_subdirectory(${TelegramBot})
 
 #Build Lua modules
 add_subdirectory(wakadll/lua)
