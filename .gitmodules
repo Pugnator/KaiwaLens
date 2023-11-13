@@ -22,3 +22,6 @@
 [submodule "externals/logger"]
 	path = externals/logger
 	url = https://github.com/Pugnator/SingletonLogger.git
+[submodule "externals/tgbot-cpp"]
+	path = externals/tgbot-cpp
+	url = https://github.com/reo7sp/tgbot-cpp.git
