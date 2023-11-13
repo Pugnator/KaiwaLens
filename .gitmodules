@@ -25,3 +25,6 @@
 [submodule "externals/tgbot-cpp"]
 	path = externals/tgbot-cpp
 	url = https://github.com/reo7sp/tgbot-cpp.git
+[submodule "externals/libressl"]
+	path = externals/libressl
+	url = https://github.com/libressl/portable.git
