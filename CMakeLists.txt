@@ -17,15 +17,14 @@ set(CURL externals/curl)
 set(LIBXML2 externals/libxml2)
 set(TinyLogger externals/logger)
 set(YamlCpp externals/yaml-cpp)
-set(TelegramBot externals/tgbot-cpp)
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/wakadll/cpp/settings/basic_settings.yml)
 
 set(WAKA_WITH_WAKALIB ON CACHE BOOL "Build the project itself")
 set(WAKA_WITH_TESTS OFF CACHE BOOL "Build tests for waka.dll")
 set(WAKA_WITH_QT_GUI OFF CACHE BOOL "QT graphical interface for waka.dll")
-set(WAKA_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for waka.dll")
-set(WAKA_WITH_INSTALLER OFF CACHE BOOL "Build the installer for the project")
-
+set(WAKA_WITH_CMDTOOL OFF CACHE BOOL "Commandline interface for waka.dll")
+set(WAKA_WITH_INSTALLER OFF CACHE BOOL "Build the Windows installer for the project")
+set(WAKA_WITH_TELEGRAM_BOT OFF CACHE BOOL "Build the telegram bot interface for waka.dll")
 
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.6.tar.gz")
 
@@ -92,8 +91,6 @@ endif()
 
 add_subdirectory(${CURL})
 
-#add_subdirectory(${TelegramBot})
-
 #Build Lua modules
 add_subdirectory(wakadll/lua)
 
@@ -102,6 +99,13 @@ add_subdirectory(dicts)
 
 #Build logger
 add_subdirectory(${TinyLogger})
+
+if(UNIX)
+  if (WAKA_WITH_TELEGRAM_BOT)
+    add_subdirectory(wakabot)
+    target_include_directories(wakaBOT PUBLIC ${TinyLogger} wakadll/include)
+  endif()
+endif()
 
 #Build waka library
 if (WAKA_WITH_WAKALIB)
@@ -137,6 +141,13 @@ add_custom_command(TARGET BasicSettings
         COMMAND ${CMAKE_COMMAND} -E copy ${BasicSettingsFile} "${CMAKE_BINARY_DIR}/${BasicSettingsFileName}.yml"
 )
 
+#Build command-line tool
+if(WAKA_WITH_CMDTOOL)  
+  add_subdirectory(wakacmd)
+  target_include_directories(wakaCMD PUBLIC wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} ${TinyLogger} ${YamlCpp}/include)
+  add_dependencies(wakaCMD wakaDLL)  
+endif()
+
 target_include_directories(wakaDLL PUBLIC ${CMAKE_BINARY_DIR}/lua)
 target_include_directories(wakaDLL PUBLIC externals)
 target_include_directories(wakaDLL PUBLIC ${CURL}/include ${MINIZ} ${ZLIB} ${GZIP} ${LIBXML2}/include)
@@ -144,11 +155,4 @@ target_include_directories(wakaDLL PUBLIC ${LUA_INCLUDE_DIR} ${ZLIB} ${SQLPP}/in
 target_include_directories(wakaDLL PUBLIC ${TinyLogger})
 target_include_directories(wakaDLL PUBLIC ${YamlCpp}/include)
 target_include_directories(wakaDLL PUBLIC ${CMAKE_BINARY_DIR}/${ZLIB} ${CMAKE_BINARY_DIR}/${LIBXML2})
-
-
-#Build command-line tool
-if(WAKA_WITH_CMDTOOL)  
-  add_subdirectory(wakacmd)
-  target_include_directories(wakaCMD PUBLIC wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} ${TinyLogger} ${YamlCpp}/include)
-  add_dependencies(wakaCMD wakaDLL)  
-endif()
+target_include_directories(wakaBOT PUBLIC ${SQLPP}/include)
