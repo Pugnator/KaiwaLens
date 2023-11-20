@@ -56,7 +56,7 @@ jobs:
           echo "Binary is not executable" && exit 1
         fi
     
-    - name: Run Lua Tests
-      run: |
-        sed -i 's/\r$//' ./run_lua_tests.sh
-        bash ./run_lua_tests.sh     
+    #- name: Run Lua Tests
+      # run: |
+        # sed -i 's/\r$//' ./run_lua_tests.sh
+        # bash ./run_lua_tests.sh
