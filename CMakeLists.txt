@@ -5,7 +5,7 @@ project(WakaProject)
 include(ExternalProject)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
 
 set(CMAKE_MAKE_PROGRAM make)
@@ -102,8 +102,10 @@ add_subdirectory(${TinyLogger})
 
 if(UNIX)
   if (WAKA_WITH_TELEGRAM_BOT)
+    add_definitions(-DHAVE_CURL)
     add_subdirectory(wakabot)
-    target_include_directories(wakaBOT PUBLIC ${TinyLogger} wakadll/include)
+    target_include_directories(wakaBOT PUBLIC ${TinyLogger} wakadll/include)    
+    target_link_libraries(wakaBOT PUBLIC TgBot ${OPENSSL_LIBRARIES} ${Boost_LIBRARIES} ${CURL_LIBRARIES} tinyLog SQLiteCpp wakaDLL)
   endif()
 endif()
 
