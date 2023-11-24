@@ -1,8 +1,5 @@
-package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
-
-require("waka")
 utf = require("UnicodeHelpers")
-lu = require('luaunit')
+lu = require('LuaUnit')
 
 function testRemoveAllWords()
     lu.assertIsNil(UserNotes:wordNotesClear())
