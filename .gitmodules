@@ -22,3 +22,6 @@
 [submodule "externals/logger"]
 	path = externals/logger
 	url = https://github.com/Pugnator/TinyLog.git
+[submodule "wakadll/lua/luaunit"]
+	path = wakadll/lua/luaunit
+	url = https://github.com/bluebird75/luaunit.git
