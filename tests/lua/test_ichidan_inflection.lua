@@ -1,6 +1,4 @@
-package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
-lu = require('luaunit')
-require("waka")
+lu = require('LuaUnit')
 inflector = require("IchidanInflectorMain").conjugate
 
 local function createInflector(verb)
@@ -67,7 +65,7 @@ local verbForms = {
         passive = "魘れられる",
         causativePassive = "魘れさせられる",
         iForm = "魘れり"
-    },    
+    }
 }
 
 function test_IchidanPlain()
@@ -166,12 +164,12 @@ function test_IchidanI()
     end
 end
 
-function  test_IchidanImperative()
+function test_IchidanImperative()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
         local result = inf:imperative()
         lu.assertEquals(result, forms.imperative)
-    end    
+    end
 end
 
 os.exit(lu.LuaUnit.run())

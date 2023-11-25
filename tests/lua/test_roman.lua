@@ -1,31 +1,28 @@
-package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
-
-require("waka")
-utf = require("UnicodeHelpers")
-lu = require('luaunit')
+utf = require("UtfChars")
+lu = require('LuaUnit')
 
 romanizationTypes = RomanizationTypes()
 
-function convertH(hiragana, expectedTranslitered)    
-    local romaji = toRomaji(hiragana, romanizationTypes.Hepburn)    
-    lu.assertEquals(romaji, expectedTranslitered)
-end
-
-function convertK(katakana, expectedTranslitered)    
-    local romaji = toRomaji(katakana, romanizationTypes.Hepburn)    
-    lu.assertEquals(romaji, expectedTranslitered)
-end
-
-function convertTwoWaysH(hiragana, expectedTranslitered)    
+function convertH(hiragana, expectedTranslitered)
     local romaji = toRomaji(hiragana, romanizationTypes.Hepburn)
-    local hiraganaConverted = fromRomaji(romaji, false)    
+    lu.assertEquals(romaji, expectedTranslitered)
+end
+
+function convertK(katakana, expectedTranslitered)
+    local romaji = toRomaji(katakana, romanizationTypes.Hepburn)
+    lu.assertEquals(romaji, expectedTranslitered)
+end
+
+function convertTwoWaysH(hiragana, expectedTranslitered)
+    local romaji = toRomaji(hiragana, romanizationTypes.Hepburn)
+    local hiraganaConverted = fromRomaji(romaji, false)
     lu.assertEquals(romaji, expectedTranslitered)
     lu.assertEquals(hiraganaConverted, hiragana)
 end
 
-function convertTwoWaysK(katakana, expectedTranslitered)    
+function convertTwoWaysK(katakana, expectedTranslitered)
     local romaji = toRomaji(katakana, romanizationTypes.Hepburn)
-    local katakanaConverted = fromRomaji(romaji, true)    
+    local katakanaConverted = fromRomaji(romaji, true)
     lu.assertEquals(romaji, expectedTranslitered)
     lu.assertEquals(katakanaConverted, katakana)
 end
@@ -171,7 +168,6 @@ function test_RomanizationPerformance()
         local result = toRomaji(test, romanizationTypes.Hepburn)
     end
     local finish = os.clock()
-    print("Conversion speed, Hepburn: " .. finish - start .. " seconds\n")
     -- lu.assertEvalToTrue(finish - start < 1.0)
 end
 

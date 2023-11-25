@@ -1,10 +1,5 @@
-package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
-
-lu = require('luaunit')
-
-require("waka")
-
-inflector = require("GodanInflectorMain").conjugate
+lu = require('LuaUnit')
+local inflector = require("GodanInflectorMain").conjugate
 
 local function createInflector(verb)
     local inf, err = inflector:new(verb)
@@ -28,8 +23,8 @@ local verbForms = {
         volitional = "書こう",
         ba = "書けば",
         causative = "書かせる",
-        passive = "書かれる",        
-        causativePassive = "書かせられる",        
+        passive = "書かれる",
+        causativePassive = "書かせられる",
         iForm = "書き"
     },
     ["泳ぐ"] = {
@@ -47,8 +42,8 @@ local verbForms = {
         volitional = "泳ごう",
         ba = "泳げば",
         causative = "泳がせる",
-        passive = "泳がれる",        
-        causativePassive = "泳がせられる",        
+        passive = "泳がれる",
+        causativePassive = "泳がせられる",
         iForm = "泳ぎ"
     },
     ["話す"] = {
@@ -66,8 +61,8 @@ local verbForms = {
         volitional = "話そう",
         ba = "話せば",
         causative = "話させる",
-        passive = "話される",        
-        causativePassive = "話させられる",        
+        passive = "話される",
+        causativePassive = "話させられる",
         iForm = "話し"
     },
     ["飲む"] = {
@@ -85,17 +80,17 @@ local verbForms = {
         volitional = "飲もう",
         ba = "飲めば",
         causative = "飲ませる",
-        passive = "飲まれる",        
-        causativePassive = "飲ませられる",        
+        passive = "飲まれる",
+        causativePassive = "飲ませられる",
         iForm = "飲み"
-        
-    },
+
+    }
 }
 
 function test_GodanPlainForm()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:presentPlainForm()
+        local result = inf:presentPlain()
         lu.assertEquals(result, forms.presentPlain)
     end
 end
@@ -103,7 +98,7 @@ end
 function test_GodanPresentNegativeForm()
     for verb, forms in pairs(verbForms) do
         local inf = createInflector(verb)
-        local result = inf:presentNegativeForm()
+        local result = inf:presentNegative()
         lu.assertEquals(result, forms.presentNegative)
     end
 end
