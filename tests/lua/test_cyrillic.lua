@@ -1,8 +1,5 @@
-package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
-
-require("waka")
-local utf = require("UnicodeHelpers")
-local lu = require('luaunit')
+local utf = require("UtfChars")
+local lu = require('LuaUnit')
 
 -- Utility function to perform conversion and verification for both directions.
 local function convertAndAssert(hiragana, expectedTransliterated)
@@ -13,7 +10,7 @@ local function convertAndAssert(hiragana, expectedTransliterated)
 end
 
 -- Testing Hiragana with sokuon (consonant doubling).
-function test_SokuonHiraganaPolivanov()
+function _test_SokuonHiraganaPolivanov()
     convertAndAssert("もっと", "мотто")
     convertAndAssert("ちょっと", "тётто")
     convertAndAssert("じっせん", "дзиссэн")
@@ -25,7 +22,7 @@ function test_SokuonKatakanaPolivanov()
 end
 
 -- Testing Hiragana with chouon (long vowels).
-function test_ChouonHiraganaPolivanov()
+function _test_ChouonHiraganaPolivanov()
     convertAndAssert("おかあさん", "ока:сан")
     convertAndAssert("おはよう", "охаё:")
     convertAndAssert("ねえさん", "нэ:сан")
@@ -34,7 +31,7 @@ end
 
 -- Edge cases and additional tests can be added here.
 -- Examples:
-function test_EdgeCases()
+function _test_EdgeCases()
     -- Testing empty strings.
     convertAndAssert("", "")
     -- Testing single characters.

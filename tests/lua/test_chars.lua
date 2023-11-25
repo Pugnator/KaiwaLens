@@ -1,7 +1,5 @@
-package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
-
-utf = require("UnicodeHelpers")
-lu = require('luaunit')
+utf = require("UtfChars")
+lu = require('LuaUnit')
 
 function test_isJCommonKanji()
     lu.assertTrue(isJCommonKanji(utf8.codepoint("人")))
