@@ -1,5 +1,5 @@
-lu = require('LuaUnit')
-inflector = require("InflectorMain").ichidan
+local lu = require('LuaUnit')
+local inflector = require("IchidanInflector")
 
 local function createInflector(verb)
     local inf, err = inflector:new(verb)
