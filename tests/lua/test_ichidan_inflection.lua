@@ -1,5 +1,5 @@
 lu = require('LuaUnit')
-inflector = require("IchidanInflectorMain").conjugate
+inflector = require("InflectorMain").ichidan
 
 local function createInflector(verb)
     local inf, err = inflector:new(verb)
@@ -170,6 +170,17 @@ function test_IchidanImperative()
         local result = inf:imperative()
         lu.assertEquals(result, forms.imperative)
     end
+end
+
+function test_IchidanIrregular()      
+    local inf, err = inflector:new("考える")
+    lu.assertNotIsNil(inf)
+    inf, err = inflector:new("爾り")
+    lu.assertNotIsNil(inf)
+    inf, err = inflector:new("往ぬ")
+    lu.assertNotIsNil(inf)
+    inf, err = inflector:new("飲む")
+    lu.assertIsNil(inf)
 end
 
 os.exit(lu.LuaUnit.run())

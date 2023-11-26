@@ -1,5 +1,5 @@
 lu = require('LuaUnit')
-local inflector = require("GodanInflectorMain").conjugate
+local inflector = require("InflectorMain").godan
 
 local function createInflector(verb)
     local inf, err = inflector:new(verb)
