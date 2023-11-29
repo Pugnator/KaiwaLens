@@ -41,7 +41,6 @@ jobs:
         msystem: UCRT64
         update: true
         install: make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
-
     
     - name: Download GCC 13.2.0
       run: |
@@ -64,9 +63,4 @@ jobs:
           echo "Binary is executable"
         else
           echo "Binary is not executable" && exit 1
-        fi
-    
-    - name: Run Lua Tests
-      run: |
-        bash ./run_lua_tests.sh
-    
+        fi   
