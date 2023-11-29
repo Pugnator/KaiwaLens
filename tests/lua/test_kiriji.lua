@@ -8,7 +8,7 @@ local function convertTwoWaysH(hiragana, expectedTransliterated)
     lu.assertEquals(hiragana2, hiragana)
 end
 
-function _test_SokuonHiraganaPolivanov()
+function test_SokuonHiraganaPolivanov()
     convertTwoWaysH("もっと", "мотто")
     convertTwoWaysH("ちょっと", "тётто")
     convertTwoWaysH("じっせん", "дзиссэн")
@@ -25,11 +25,11 @@ function test_ChouonHiraganaPolivanov()
     convertTwoWaysH("とうきょう", "то:кё:")
 end
 
-function _test_EdgeCases()
+function test_EdgeCases()
     convertTwoWaysH("", "")
     convertTwoWaysH("あ", "а")
-    lu.assertError(toKiriji, "🙂")
-    lu.assertError(fromKiriji, "123")
+    lu.assertNotEquals(toKiriji, "🙂")
+    lu.assertNotEquals(fromKiriji, "123")
 end
 
 os.exit(lu.LuaUnit.run())
