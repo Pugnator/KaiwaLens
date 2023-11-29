@@ -126,6 +126,7 @@ function test_ChouonHiragana()
     convertTwoWaysH("おとうさん", "otōsan")
     convertTwoWaysH("おじいさん", "ojīsan")
     convertTwoWaysH("どうも", "dōmo")
+    convertTwoWaysH("ねえさん", "nēsan")
 end
 
 function test_ChouonKatakana()
@@ -158,17 +159,6 @@ end
 
 function test_MixedKana()
     convertH("おオ", "ō")
-end
-
-function test_RomanizationPerformance()
-    local test =
-        "いろはにほへとちりぬるをわかよたれそつねならむうゐのおくやまけふこえてあさきゆめみしゑひもせすいろはにほへとちりぬるをわかよたれそつねならむうゐのおくやまけふこえてあさきゆめみしゑひもせす"
-    local start = os.clock()
-    for i = 1, 10000 do
-        local result = toRomaji(test, romanizationTypes.Hepburn)
-    end
-    local finish = os.clock()
-    -- lu.assertEvalToTrue(finish - start < 1.0)
 end
 
 os.exit(lu.LuaUnit.run())
