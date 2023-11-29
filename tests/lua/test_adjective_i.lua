@@ -85,4 +85,9 @@ function test_AdjectiveNegativePastPolite()
     end
 end
 
+local result = isJmDictEmpty()
+if result == true then
+	print("JMDICT dictionary is empty, updating")
+	updateJmDict()
+end
 os.exit(lu.LuaUnit.run())

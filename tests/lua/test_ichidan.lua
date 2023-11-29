@@ -183,4 +183,9 @@ function test_IchidanIrregular()
     lu.assertIsNil(inf)
 end
 
+local result = isJmDictEmpty()
+if result == true then
+	print("JMDICT dictionary is empty, updating")
+	updateJmDict()
+end
 os.exit(lu.LuaUnit.run())
