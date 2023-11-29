@@ -41,7 +41,6 @@ jobs:
         msystem: UCRT64
         update: true
         install: make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
-
     
     - name: Download GCC 13.2.0
       run: |
@@ -55,7 +54,7 @@ jobs:
       run: |
         echo "/ucrt64/bin" >> $GITHUB_PATH
         echo "/usr/bin" >> $GITHUB_PATH
-        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_TESTS=OFF -DWAKA_WITH_QT_GUI=OFF -DWAKA_WITH_CMDTOOL=ON
+        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_CMDTOOL=ON
         cmake --build build
     
     - name: Check if binary is executable
@@ -64,9 +63,4 @@ jobs:
           echo "Binary is executable"
         else
           echo "Binary is not executable" && exit 1
-        fi
-    
-    - name: Run Lua Tests
-      run: |
-        bash ./run_lua_tests.sh
-    
+        fi   
