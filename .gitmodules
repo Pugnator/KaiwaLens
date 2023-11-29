@@ -10,15 +10,18 @@
 [submodule "externals/yaml-cpp"]
 	path = externals/yaml-cpp
 	url = https://github.com/jbeder/yaml-cpp.git
-[submodule "tests/luaunit"]
-	path = tests/luaunit
-	url = https://github.com/bluebird75/luaunit.git
 [submodule "externals/libxml2"]
 	path = externals/libxml2
 	url = https://github.com/GNOME/libxml2.git
 [submodule "externals/curl"]
 	path = externals/curl
 	url = https://github.com/curl/curl.git
+[submodule "wakabot/tgbot-cpp"]
+	path = wakabot/tgbot-cpp
+	url = https://github.com/reo7sp/tgbot-cpp.git
 [submodule "externals/logger"]
 	path = externals/logger
-	url = https://github.com/Pugnator/SingletonLogger.git
+	url = https://github.com/Pugnator/TinyLog.git
+[submodule "wakadll/lua/luaunit"]
+	path = wakadll/lua/luaunit
+	url = https://github.com/bluebird75/luaunit.git

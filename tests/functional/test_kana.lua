@@ -1,8 +1,5 @@
-package.path = package.path .. ";tests/luaunit/?.lua;../tests/luaunit/?.lua"
-
-require("waka")
-utf = require("UnicodeHelpers")
-lu = require('luaunit')
+utf = require("UtfChars")
+lu = require('LuaUnit')
 romanizationTypes = RomanizationTypes()
 
 local __words = require("JmdictSearch")
