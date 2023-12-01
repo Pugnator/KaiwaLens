@@ -14,19 +14,37 @@ local verbForms = {
     }
 }
 
-function test_GodanPlainForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentSimpleForm()
-        lu.assertEquals(result, forms.presentSimpleForm)
+local function testGodanVerbForms(verb, forms)
+    local inf = createInflector(verb)
+    for formName, expectedValue in pairs(forms) do
+        if inf[formName] then
+            local result = inf[formName](inf)
+            lu.assertEquals(result, expectedValue, "Failed on form: " .. formName)
+        else
+            lu.fail("Method not found for form: " .. formName)
+        end
     end
 end
 
-function test_GodanPresentNegativeForm()
+local function verifyAllGodanMethodsTested()
+    local inf = createInflector("書く") -- Use a representative verb
+    for methodName, _ in pairs(getmetatable(inf).__index) do
+        if type(inf[methodName]) == "function" then
+            local isTested = false
+            for _, forms in pairs(verbForms) do
+                if forms[methodName] then
+                    isTested = true
+                    break
+                end
+            end
+            lu.assertTrue(isTested, "Method not tested: " .. methodName)
+        end
+    end
+end
+
+function test_GodanVerbs()
     for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentSimpleNegativeForm()
-        lu.assertEquals(result, forms.presentSimpleNegativeForm)
+        testGodanVerbForms(verb, forms)
     end
 end
 
