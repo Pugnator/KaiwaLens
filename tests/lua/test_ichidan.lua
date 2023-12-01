@@ -6,7 +6,6 @@ local function createInflector(verb)
     lu.assertNotIsNil(inf)
     return inf
 end
-
 local verbForms = {
     ["見る"] = {
         presentSimpleForm = "見る",
@@ -31,182 +30,47 @@ local verbForms = {
         difficultyOfActionForm = "見難い",
         excessiveActionForm = "見過ぎる",
         simultaneousActionForm = "見ながら",
+        politeImperativeForm = "見なさい",
+        preparednessForm = "見ておく",
+        completedAndRemainsForm = "見てある",
+        attemptForm = "見てみる",
+        emphatizedCompletedForm = "見てしまう",
+        accidentalForm = "見ちゃう",
     }
 }
 
-function test_IchidanPlain()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentSimpleForm()
-        lu.assertEquals(result, forms.presentSimpleForm)
+local function testVerbForms(verb, forms)
+    local inf = createInflector(verb)
+    for formName, expectedValue in pairs(forms) do
+        print("Testing form: " .. formName)
+        if inf[formName] then
+            local result = inf[formName](inf)
+            lu.assertEquals(result, expectedValue, "Failed on form: " .. formName)
+        else
+            lu.fail("Method not found for form: " .. formName)
+        end
     end
 end
 
-function test_IchidanPresentNegative()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentSimpleNegativeForm()
-        lu.assertEquals(result, forms.presentSimpleNegativeForm)
+local function verifyAllMethodsTested()
+    local inf = createInflector("見る") -- Use a dummy verb
+    for methodName, _ in pairs(getmetatable(inf).__index) do
+        if type(inf[methodName]) == "function" then
+            local isTested = false
+            for _, forms in pairs(verbForms) do
+                if forms[methodName] then
+                    isTested = true
+                    break
+                end
+            end
+            lu.assertTrue(isTested, "Method not tested: " .. methodName)
+        end
     end
 end
 
-function test_IchidanPastPlain()
+function test_IchidanVerbs()
     for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:pastSimpleForm()
-        lu.assertEquals(result, forms.pastSimpleForm)
-    end
-end
-
-function test_IchidanPastNegative()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:pastSimpleNegativeForm()
-        lu.assertEquals(result, forms.pastSimpleNegativeForm)
-    end
-end
-
-function test_IchidanPresumptiveVolitional()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:volitionalSuggestiveForm()
-        lu.assertEquals(result, forms.volitionalSuggestiveForm)
-    end
-end
-
-function test_IchidanTeForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:gerundForm()
-        lu.assertEquals(result, forms.gerundForm)
-    end
-end
-
-function test_IchidanPassive()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:passiveForm()
-        lu.assertEquals(result, forms.passiveForm)
-    end
-end
-
-function test_IchidanPotential()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:potentialForm()
-        lu.assertEquals(result, forms.potentialForm)
-    end
-end
-
-function test_IchidanCausative()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:causativeForm()
-        lu.assertEquals(result, forms.causativeForm)
-    end
-end
-
-function test_IchidanCausativePassive()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:causativePassiveForm()
-        lu.assertEquals(result, forms.causativePassiveForm)
-    end
-end
-
-function test_IchidanI()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:formalConjunctiveForm()
-        lu.assertEquals(result, forms.formalConjunctiveForm)
-    end
-end
-
-function test_IchidanImperative()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:imperativeForm()
-        lu.assertEquals(result, forms.imperativeForm)
-    end
-end
-
-function test_IchidanPresentPolite()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentPoliteForm()
-        lu.assertEquals(result, forms.presentPoliteForm)
-    end
-end
-
-function test_IchidanPresentNegativePolite()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentNegativePoliteForm()
-        lu.assertEquals(result, forms.presentNegativePoliteForm)
-    end
-end
-
-function test_IchidanPastPolite()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:pastPoliteForm()
-        lu.assertEquals(result, forms.pastPoliteForm)
-    end
-end
-
-function test_IchidanPastNegativePolite()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:pastNegativePoliteForm()
-        lu.assertEquals(result, forms.pastNegativePoliteForm)
-    end
-end
-
-function test_IchidanDesireForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:desireForm()
-        lu.assertEquals(result, forms.desireForm)
-    end
-end
-
-function test_IchidanEaseOfActionForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:easeOfActionForm()
-        lu.assertEquals(result, forms.easeOfActionForm)
-    end
-end
-
-function test_IchidanDifficultyOfActionForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:difficultyOfActionForm()
-        lu.assertEquals(result, forms.difficultyOfActionForm)
-    end
-end
-
-function test_IchidanExcessiveActionForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:excessiveActionForm()
-        lu.assertEquals(result, forms.excessiveActionForm)
-    end
-end
-
-function test_IchidanSimultaneousActionForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:simultaneousActionForm()
-        lu.assertEquals(result, forms.simultaneousActionForm)
-    end
-end
-
-function test_IchidanConditionalForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:conditionalForm()
-        lu.assertEquals(result, forms.conditionalForm)
+        testVerbForms(verb, forms)
     end
 end
 
