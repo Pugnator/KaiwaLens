@@ -9,79 +9,87 @@ end
 
 local adjectiveForms = {
     ["高い"] = {
-        presentPlain = "高い",
-        presentPolite = "高いです",
-        pastPlain = "高かった",
-        pastPolite = "高かったです",
-        negativePresentPlain = "高くない",
-        negativePresentPolite = "高くないです",
-        negativePastPlain = "高くなかった",
-        negativePastPolite = "高くなかったです",
-        teForm = "高くて"
+        presentSimpleForm = "高い",
+        presentPoliteForm = "高いです",
+        pastSimpleForm = "高かった",
+        pastPoliteForm = "高かったです",
+        presentSimpleNegativeForm = "高くない",
+        presentNegativePoliteForm = "高くありません",
+        pastSimpleNegativeForm = "高くなかった",
+        pastNegativePoliteForm = "高くなかったです",
+        gerundForm = "高くて"
     }
 }
 
 function test_AdjectivePresentPlain()
     for adjective, forms in pairs(adjectiveForms) do
         local inf = createAdjectiveInflector(adjective)
-        local result = inf:presentPlain()
-        lu.assertEquals(result, forms.presentPlain)
+        local result = inf:presentSimpleForm()
+        lu.assertEquals(result, forms.presentSimpleForm)
     end
 end
 
 function test_AdjectivePresentPolite()
     for adjective, forms in pairs(adjectiveForms) do
         local inf = createAdjectiveInflector(adjective)
-        local result = inf:presentPolite()
-        lu.assertEquals(result, forms.presentPolite)
+        local result = inf:presentPoliteForm()
+        lu.assertEquals(result, forms.presentPoliteForm)
     end
 end
 
 function test_AdjectivePastPlain()
     for adjective, forms in pairs(adjectiveForms) do
         local inf = createAdjectiveInflector(adjective)
-        local result = inf:pastPlain()
-        lu.assertEquals(result, forms.pastPlain)
+        local result = inf:pastSimpleForm()
+        lu.assertEquals(result, forms.pastSimpleForm)
     end
 end
 
 function test_AdjectivePastPolite()
     for adjective, forms in pairs(adjectiveForms) do
         local inf = createAdjectiveInflector(adjective)
-        local result = inf:pastPolite()
-        lu.assertEquals(result, forms.pastPolite)
+        local result = inf:pastPoliteForm()
+        lu.assertEquals(result, forms.pastPoliteForm)
     end
 end
 
 function test_AdjectiveNegativePresentPlain()
     for adjective, forms in pairs(adjectiveForms) do
         local inf = createAdjectiveInflector(adjective)
-        local result = inf:negativePresentPlain()
-        lu.assertEquals(result, forms.negativePresentPlain)
+        local result = inf:presentSimpleNegativeForm()
+        lu.assertEquals(result, forms.presentSimpleNegativeForm)
     end
 end
 
 function test_AdjectiveNegativePresentPolite()
     for adjective, forms in pairs(adjectiveForms) do
         local inf = createAdjectiveInflector(adjective)
-        local result = inf:negativePresentPolite()
-        lu.assertEquals(result, forms.negativePresentPolite)
+        local result = inf:presentNegativePoliteForm()
+        lu.assertEquals(result, forms.presentNegativePoliteForm)
     end
 end
 
 function test_AdjectiveNegativePastPlain()
     for adjective, forms in pairs(adjectiveForms) do
         local inf = createAdjectiveInflector(adjective)
-        local result = inf:negativePastPlain()
-        lu.assertEquals(result, forms.negativePastPlain)
+        local result = inf:pastSimpleNegativeForm()
+        lu.assertEquals(result, forms.pastSimpleNegativeForm)
     end
 end
 
 function test_AdjectiveNegativePastPolite()
     for adjective, forms in pairs(adjectiveForms) do
         local inf = createAdjectiveInflector(adjective)
-        local result = inf:negativePastPolite()
-        lu.assertEquals(result, forms.negativePastPolite)
+        local result = inf:pastNegativePoliteForm()
+        lu.assertEquals(result, forms.pastNegativePoliteForm)
+    end
+end
+
+function test_AdjectiveGerund()
+    for adjective, forms in pairs(adjectiveForms) do
+        local inf = createAdjectiveInflector(adjective)
+        local result = inf:gerundForm()
+        lu.assertEquals(result, forms.gerundForm)
     end
 end
 
