@@ -42,13 +42,14 @@ jobs:
         update: true
         install: make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
     
-    - name: Download GCC 13.2.0
+    - name: Download GCC 13
       run: |
-        curl -LO https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gcc-13.2.0-2-any.pkg.tar.zst
+        curl -LO https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gcc-13.2.0-3-any.pkg.tar.zst
   
-    - name: Install GCC 13.2.0
+    - name: Install GCC 13
       run: |
-        pacman -U mingw-w64-ucrt-x86_64-gcc-13.2.0-2-any.pkg.tar.zst --noconfirm        
+        pacman -Syu --noconfirm
+        pacman -U mingw-w64-ucrt-x86_64-gcc-13.2.0-3-any.pkg.tar.zst --noconfirm        
 
     - name: Cmake configure and build
       run: |
