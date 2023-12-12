@@ -151,3 +151,4 @@ FakesAssemblies/
 /CmakeBuild
 /.PVS-Studio
 /wakabot/token.txt
+/wakabot/token_prod.txt
