@@ -22,3 +22,6 @@
 [submodule "externals/libarchive"]
 	path = externals/libarchive
 	url = https://github.com/libarchive/libarchive.git
+[submodule "wakabot2"]
+	path = wakabot
+	url = https://github.com/Pugnator/wakabot.git
