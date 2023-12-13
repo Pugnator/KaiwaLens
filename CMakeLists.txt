@@ -95,6 +95,8 @@ add_subdirectory(dicts)
 #Build logger
 add_subdirectory(${TinyLogger})
 
+#add_subdirectory(externals/libgrapheme)
+
 #Build dictionaries
 set(BUILD_SHARED_LIBS ON)
 add_subdirectory(externals/libarchive)
