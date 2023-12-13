@@ -13,7 +13,7 @@ It's not intended to be used in something more than just to learn NLP and Japane
 - [x] Japanese language dictionaries compiler.
 - [x] Cross-search for the resulting unified database.
 - [x] QT based GUI for the above.
-- [ ] Morphological inflection generation.
+- [x] Morphological inflection generation.
 - [x] Basic grammar manipulations like stemming, conjugation back and forth.
 - [ ] Analytical string tokenizer using Maximum Matching Method.
 - [x] Lua bindings

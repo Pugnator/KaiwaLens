@@ -13,9 +13,6 @@
 [submodule "externals/curl"]
 	path = externals/curl
 	url = https://github.com/curl/curl.git
-[submodule "wakabot/tgbot-cpp"]
-	path = wakabot/tgbot-cpp
-	url = https://github.com/reo7sp/tgbot-cpp.git
 [submodule "externals/logger"]
 	path = externals/logger
 	url = https://github.com/Pugnator/TinyLog.git
