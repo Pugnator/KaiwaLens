@@ -35,7 +35,31 @@ set(TESTCASE_KANA_MANIP
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kana/tst_kana_endings.cc
 )
 
-add_executable(wakaTest main.cc ${TESTCASE_KANA_MANIP} ${GTestFiles})
+set(TESTCASE_USER_NOTES
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/notes/tst_usernotes.cc
+)
+
+set(TESTCASE_DICT_SEARCH
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/search/tst_basic_search.cc
+)
+
+set(TESTCASE_DICT_UPDATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update.cc
+)
+
+set(TESTCASE_JLPT_TRAINING
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/training/tst_training.cc
+)
+
+set(ALL_TESTS
+    ${TESTCASE_KANA_MANIP}
+    ${TESTCASE_USER_NOTES}
+    ${TESTCASE_DICT_SEARCH}
+    ${TESTCASE_DICT_UPDATE}
+    ${TESTCASE_JLPT_TRAINING}    
+)
+
+add_executable(wakaTest main.cc ${ALL_TESTS} ${GTestFiles})
 
 target_include_directories(wakaTest PUBLIC ${GTestIncludes})
 add_test(NAME wakaTest COMMAND Test)

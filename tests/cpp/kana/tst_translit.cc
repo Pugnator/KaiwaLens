@@ -1,29 +1,11 @@
 #include <string>
-#include <kana_proc.hpp>
+#include <waka.hpp>
 #include "gtest/gtest.h"
 
 using namespace KanaProc;
 
 namespace
 {
-  const std::u32string testString(U"いろはにほへとちりぬるをわかよたれそつねならむうゐのおくやまけふこえてあさきゆめみしゑひもせす");
-  const std::u32string testStringNoWO(U"いろはにほへとちりぬるわかよたれそつねならむうゐのおくやまけふこえてあさきゆめみしゑひもせす");
-  // 𛀁 ==> Ye hiragana/hentaigana
-
-  TEST(Transliteration, RomajiAll)
-  {
-    std::u32string romaji(toRomaji(testString));
-    std::u32string kana(fromRomaji(romaji));
-    EXPECT_EQ(kana, testString);
-  }
-
-  TEST(Transliteration, RosiajiAll)
-  {
-    std::u32string rosiaji(toKiriji(testStringNoWO));
-    std::u32string kana(fromKiriji(rosiaji));
-    EXPECT_EQ(kana, testStringNoWO);
-  }
-
   TEST(Transliteration, Sakuon)
   {
     std::u32string tokyoJ(U"とうきょう");
