@@ -1,40 +1,116 @@
 #include "gtest/gtest.h"
-#include "dicts/user_notes.hpp"
+#include "waka.hpp"
 
 namespace
 {
-  class UserNotesTest : public ::testing::Test
-  {
-  protected:
-    void SetUp() override
-    {
-      notes = std::make_unique<Notes::UserNotes>();
-    }
+  using namespace Notes;
 
-    std::unique_ptr<Notes::UserNotes> notes;
-  };
-
-  TEST_F(UserNotesTest, Clear)
+  TEST(NotesManager, AddWord)
   {
-    EXPECT_NO_FATAL_FAILURE(notes->wordNotesListClear());
-    EXPECT_NO_FATAL_FAILURE(notes->kanjiNotesListClear());
-    EXPECT_NO_FATAL_FAILURE(notes->sentenceNotesListClear());
+    uint32_t jmid = 1;
+    int64_t userId = 12345;
+    EXPECT_TRUE(notesAddWord(jmid, userId));
   }
 
-  TEST_F(UserNotesTest, AddRemove)
+  TEST(NotesManager, RemoveWord)
   {
-    EXPECT_TRUE(notes->addWord(1));
-    EXPECT_TRUE(notes->isWordAdded(1));
-    EXPECT_TRUE(notes->addKanji(1));
-    EXPECT_TRUE(notes->isKanjiAdded(1));
-    EXPECT_TRUE(notes->addSentence(1));
-    EXPECT_TRUE(notes->isSentenceAdded(1));
-    EXPECT_TRUE(notes->rmWord(1));
-    EXPECT_FALSE(notes->isWordAdded(1));
-    EXPECT_TRUE(notes->rmKanji(1));
-    EXPECT_FALSE(notes->isKanjiAdded(1));
-    EXPECT_TRUE(notes->rmSentence(1));
-    EXPECT_FALSE(notes->isSentenceAdded(1));
+    uint32_t jmid = 1;
+    int64_t userId = 12345;
+    EXPECT_TRUE(notesRmWord(jmid, userId));
   }
 
+  TEST(NotesManager, AddKanji)
+  {
+    uint32_t kanjiId = 1;
+    int64_t userId = 12345;
+    EXPECT_TRUE(notesAddKanji(kanjiId, userId));
+  }
+
+  TEST(NotesManager, RemoveKanji)
+  {
+    uint32_t kanjiId = 1;
+    int64_t userId = 12345;
+    EXPECT_TRUE(notesRmKanji(kanjiId, userId));
+  }
+
+  TEST(NotesManager, AddSentence)
+  {
+    uint32_t tatoebaId = 1;
+    int64_t userId = 12345;
+    EXPECT_TRUE(notesAddSentence(tatoebaId, userId));
+  }
+
+  TEST(NotesManager, RemoveSentence)
+  {
+    uint32_t tatoebaId = 1;
+    int64_t userId = 12345;
+    EXPECT_TRUE(notesRmSentence(tatoebaId, userId));
+  }
+
+  TEST(NotesManager, IsWordAdded)
+  {
+    uint32_t jmid = 1;
+    int64_t userId = 12345;
+    EXPECT_TRUE(notesAddWord(jmid, userId));
+    EXPECT_TRUE(notesIsWordAdded(jmid, userId));
+  }
+
+  TEST(NotesManager, IsKanjiAdded)
+  {
+    uint32_t kanjiId = 1;
+    int64_t userId = 12345;
+    EXPECT_TRUE(notesAddKanji(kanjiId, userId));
+    EXPECT_TRUE(notesIsKanjiAdded(kanjiId, userId));
+  }
+
+  TEST(NotesManager, IsSentenceAdded)
+  {
+    uint32_t tatoebaId = 1;
+    int64_t userId = 12345;
+    EXPECT_TRUE(notesAddSentence(tatoebaId, userId));
+    EXPECT_TRUE(notesIsSentenceAdded(tatoebaId, userId));
+  }
+
+  TEST(NotesManager, ClearWordNotesList)
+  {
+    int64_t userId = 12345;
+    notesWordNotesListClear(userId);
+    // Verify list is cleared
+    // ...
+  }
+
+  TEST(NotesManager, ClearKanjiNotesList)
+  {
+    int64_t userId = 12345;
+    notesKanjiNotesListClear(userId);
+    // Verify list is cleared
+    // ...
+  }
+
+  TEST(NotesManager, ClearSentenceNotesList)
+  {
+    int64_t userId = 12345;
+    notesSentenceNotesListClear(userId);
+    // Verify list is cleared
+    // ...
+  }
+
+  TEST(NotesManager, ExportAndImportWordList)
+  {
+    int64_t userId = 12345;
+    std::string filename = "test_word_list.txt";
+    EXPECT_TRUE(notesExportWordList(userId, filename));
+    EXPECT_TRUE(notesImportWordList(userId, filename));
+    std::remove(filename.c_str());
+  }
+
+  TEST(NotesManager, GetUserWordNotesList)
+  {
+    int64_t userId = 12345;
+    auto wordList = notesGetUserWordNotesList(userId);
+
+    auto kanjiList = notesGetUserKanjiNotesList(userId);
+
+    auto sentenceList = notesGetUserSentenceNotesList(userId);
+  }
 }

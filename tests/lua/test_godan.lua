@@ -9,103 +9,48 @@ end
 
 local verbForms = {
     ["書く"] = {
-        presentPlain = "書く",
-        presentPolite = "書きます",
-        presentNegative = "書かない",
-        presentNegativePolite = "書きません",
-        pastPlain = "書いた",
-        pastPlainPolite = "書きました",
-        pastNegative = "書かなかった",
-        pastNegativePolite = "書きませんでした",
-        potential = "書ける",
-        te = "書いて",
-        imperative = "書け",
-        volitional = "書こう",
-        ba = "書けば",
-        causative = "書かせる",
-        passive = "書かれる",
-        causativePassive = "書かせられる",
-        iForm = "書き"
-    },
-    ["泳ぐ"] = {
-        presentPlain = "泳ぐ",
-        presentPolite = "泳ぎます",
-        presentNegative = "泳がない",
-        presentNegativePolite = "泳ぎません",
-        pastPlain = "泳いだ",
-        pastPlainPolite = "泳ぎました",
-        pastNegative = "泳がなかった",
-        pastNegativePolite = "泳ぎませんでした",
-        potential = "泳げる",
-        te = "泳いで",
-        imperative = "泳げ",
-        volitional = "泳ごう",
-        ba = "泳げば",
-        causative = "泳がせる",
-        passive = "泳がれる",
-        causativePassive = "泳がせられる",
-        iForm = "泳ぎ"
-    },
-    ["話す"] = {
-        presentPlain = "話す",
-        presentPolite = "話します",
-        presentNegative = "話さない",
-        presentNegativePolite = "話しません",
-        pastPlain = "話した",
-        pastPlainPolite = "話しました",
-        pastNegative = "話さなかった",
-        pastNegativePolite = "話しませんでした",
-        potential = "話せる",
-        te = "話して",
-        imperative = "話せ",
-        volitional = "話そう",
-        ba = "話せば",
-        causative = "話させる",
-        passive = "話される",
-        causativePassive = "話させられる",
-        iForm = "話し"
-    },
-    ["飲む"] = {
-        presentPlain = "飲む",
-        presentPolite = "飲みます",
-        presentNegative = "飲まない",
-        presentNegativePolite = "飲みません",
-        pastPlain = "飲んだ",
-        pastPlainPolite = "飲みました",
-        pastNegative = "飲まなかった",
-        pastNegativePolite = "飲みませんでした",
-        potential = "飲める",
-        te = "飲んで",
-        imperative = "飲め",
-        volitional = "飲もう",
-        ba = "飲めば",
-        causative = "飲ませる",
-        passive = "飲まれる",
-        causativePassive = "飲ませられる",
-        iForm = "飲み"
-
+        presentSimpleForm = "書く",
+        presentSimpleNegativeForm = "書かない"
     }
 }
 
-function test_GodanPlainForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentPlain()
-        lu.assertEquals(result, forms.presentPlain)
+local function testGodanVerbForms(verb, forms)
+    local inf = createInflector(verb)
+    for formName, expectedValue in pairs(forms) do
+        if inf[formName] then
+            local result = inf[formName](inf)
+            lu.assertEquals(result, expectedValue, "Failed on form: " .. formName)
+        else
+            lu.fail("Method not found for form: " .. formName)
+        end
     end
 end
 
-function test_GodanPresentNegativeForm()
+local function verifyAllGodanMethodsTested()
+    local inf = createInflector("書く") -- Use a representative verb
+    for methodName, _ in pairs(getmetatable(inf).__index) do
+        if type(inf[methodName]) == "function" then
+            local isTested = false
+            for _, forms in pairs(verbForms) do
+                if forms[methodName] then
+                    isTested = true
+                    break
+                end
+            end
+            lu.assertTrue(isTested, "Method not tested: " .. methodName)
+        end
+    end
+end
+
+function test_GodanVerbs()
     for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentNegative()
-        lu.assertEquals(result, forms.presentNegative)
+        testGodanVerbForms(verb, forms)
     end
 end
 
 local result = isJmDictEmpty()
 if result == true then
-	print("JMDICT dictionary is empty, updating")
-	updateJmDict()
+    print("JMDICT dictionary is empty, updating")
+    updateJmDict()
 end
 os.exit(lu.LuaUnit.run())

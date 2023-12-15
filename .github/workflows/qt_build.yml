@@ -36,8 +36,9 @@ jobs:
         fetch-depth: 1
         submodules: 'true'
       
-    - name: Install GCC 13
+    - name: Install Build Environment
       run: |
+        sudo apt-get update
         sudo apt install gcc-13 g++-13 ninja-build
         sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100 --slave /usr/bin/g++ g++ /usr/bin/g++-13 --slave /usr/bin/gcov gcov /usr/bin/gcov-13
         sudo update-alternatives --set gcc /usr/bin/gcc-13

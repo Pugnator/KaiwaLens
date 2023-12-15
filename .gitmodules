@@ -4,9 +4,6 @@
 [submodule "tests/googletest"]
 	path = tests/googletest
 	url = https://github.com/google/googletest.git
-[submodule "externals/zlib-ng"]
-	path = externals/zlib-ng
-	url = https://github.com/zlib-ng/zlib-ng.git
 [submodule "externals/yaml-cpp"]
 	path = externals/yaml-cpp
 	url = https://github.com/jbeder/yaml-cpp.git
@@ -16,12 +13,15 @@
 [submodule "externals/curl"]
 	path = externals/curl
 	url = https://github.com/curl/curl.git
-[submodule "wakabot/tgbot-cpp"]
-	path = wakabot/tgbot-cpp
-	url = https://github.com/reo7sp/tgbot-cpp.git
 [submodule "externals/logger"]
 	path = externals/logger
 	url = https://github.com/Pugnator/TinyLog.git
 [submodule "wakadll/lua/luaunit"]
 	path = wakadll/lua/luaunit
 	url = https://github.com/bluebird75/luaunit.git
+[submodule "externals/libarchive"]
+	path = externals/libarchive
+	url = https://github.com/libarchive/libarchive.git
+[submodule "wakabot2"]
+	path = wakabot
+	url = https://github.com/Pugnator/wakabot.git

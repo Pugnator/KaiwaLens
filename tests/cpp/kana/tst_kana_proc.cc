@@ -1,5 +1,5 @@
 #include <string>
-#include <kana_proc.hpp>
+#include <waka.hpp>
 #include "gtest/gtest.h"
 
 using namespace KanaProc;

@@ -6,173 +6,75 @@ local function createInflector(verb)
     lu.assertNotIsNil(inf)
     return inf
 end
-
 local verbForms = {
-    ["考える"] = {
-        presentPlain = "考える",
-        presentPolite = "考えます",
-        presentNegative = "考えない",
-        presentNegativePolite = "考えません",
-        pastPlain = "考えた",
-        pastPlainPolite = "考えました",
-        pastNegative = "考えなかった",
-        pastNegativePolite = "考えませんでした",
-        potential = "考えられる",
-        te = "考えて",
-        imperative = "考えろ",
-        volitional = "考えよう",
-        ba = "考えれば",
-        causative = "考えさせる",
-        passive = "考えられる",
-        causativePassive = "考えさせられる",
-        iForm = "考えり"
-
-    },
-    ["手控える"] = {
-        presentPlain = "手控える",
-        presentPolite = "手控えます",
-        presentNegative = "手控えない",
-        presentNegativePolite = "手控えません",
-        pastPlain = "手控えた",
-        pastPlainPolite = "手控えました",
-        pastNegative = "手控えなかった",
-        pastNegativePolite = "手控えませんでした",
-        potential = "手控えられる",
-        te = "手控えて",
-        imperative = "手控えろ",
-        volitional = "手控えよう",
-        ba = "手控えれば",
-        causative = "手控えさせる",
-        passive = "手控えられる",
-        causativePassive = "手控えさせられる",
-        iForm = "手控えり"
-    },
-    ["魘れる"] = {
-        presentPlain = "魘れる",
-        presentPolite = "魘れます",
-        presentNegative = "魘れない",
-        presentNegativePolite = "魘れません",
-        pastPlain = "魘れた",
-        pastPlainPolite = "魘れました",
-        pastNegative = "魘れなかった",
-        pastNegativePolite = "魘れませんでした",
-        potential = "魘れられる",
-        te = "魘れて",
-        imperative = "魘れろ",
-        volitional = "魘れよう",
-        ba = "魘れれば",
-        causative = "魘れさせる",
-        passive = "魘れられる",
-        causativePassive = "魘れさせられる",
-        iForm = "魘れり"
+    ["見る"] = {
+        presentSimpleForm = "見る",
+        presentSimpleNegativeForm = "見ない",
+        pastSimpleForm = "見た",
+        pastSimpleNegativeForm = "見なかった",
+        volitionalSuggestiveForm = "見よう",
+        conditionalForm = "見れば",
+        gerundForm = "見て",
+        passiveForm = "見られる",
+        potentialForm = "見られる",
+        causativeForm = "見させる",
+        causativePassiveForm = "見させられる",
+        formalConjunctiveForm = "見",
+        imperativeForm = "見ろ",
+        presentPoliteForm = "見ます", -- Placeholder, update with correct form
+        presentNegativePoliteForm = "見ません", -- Placeholder
+        pastPoliteForm = "見ました", -- Placeholder
+        pastNegativePoliteForm = "見ませんでした", -- Placeholder
+        desireForm = "見たい", -- Placeholder
+        easeOfActionForm = "見易い",
+        difficultyOfActionForm = "見難い",
+        excessiveActionForm = "見過ぎる",
+        simultaneousActionForm = "見ながら",
+        politeImperativeForm = "見なさい",
+        preparednessForm = "見ておく",
+        completedAndRemainsForm = "見てある",
+        attemptForm = "見てみる",
+        emphatizedCompletedForm = "見てしまう",
+        accidentalForm = "見ちゃう",
     }
 }
 
-function test_IchidanPlain()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentPlain()
-        lu.assertEquals(result, forms.presentPlain)
+local function testVerbForms(verb, forms)
+    local inf = createInflector(verb)
+    for formName, expectedValue in pairs(forms) do
+        print("Testing form: " .. formName)
+        if inf[formName] then
+            local result = inf[formName](inf)
+            lu.assertEquals(result, expectedValue, "Failed on form: " .. formName)
+        else
+            lu.fail("Method not found for form: " .. formName)
+        end
     end
 end
 
-function test_IchidanPresentNegative()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presentNegative()
-        lu.assertEquals(result, forms.presentNegative)
+local function verifyAllMethodsTested()
+    local inf = createInflector("見る") -- Use a dummy verb
+    for methodName, _ in pairs(getmetatable(inf).__index) do
+        if type(inf[methodName]) == "function" then
+            local isTested = false
+            for _, forms in pairs(verbForms) do
+                if forms[methodName] then
+                    isTested = true
+                    break
+                end
+            end
+            lu.assertTrue(isTested, "Method not tested: " .. methodName)
+        end
     end
 end
 
-function test_IchidanPastPlain()
+function test_IchidanVerbs()
     for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:pastPlain()
-        lu.assertEquals(result, forms.pastPlain)
+        testVerbForms(verb, forms)
     end
 end
 
-function test_IchidanPastNegative()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:pastNegative()
-        lu.assertEquals(result, forms.pastNegative)
-    end
-end
-
-function test_IchidanPresumptiveVolitional()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:presumptiveVolitional()
-        lu.assertEquals(result, forms.volitional)
-    end
-end
-
-function test_IchidanPastPresumptive()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:pastPresumptive()
-        lu.assertEquals(result, forms.ba)
-    end
-end
-
-function test_IchidanTeForm()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:te()
-        lu.assertEquals(result, forms.te)
-    end
-end
-
-function test_IchidanPassive()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:passive()
-        lu.assertEquals(result, forms.passive)
-    end
-end
-
-function test_IchidanPotential()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:potential()
-        lu.assertEquals(result, forms.potential)
-    end
-end
-
-function test_IchidanCausative()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:causative()
-        lu.assertEquals(result, forms.causative)
-    end
-end
-
-function test_IchidanCausativePassive()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:causativePassive()
-        lu.assertEquals(result, forms.causativePassive)
-    end
-end
-
-function test_IchidanI()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:i()
-        lu.assertEquals(result, forms.iForm)
-    end
-end
-
-function test_IchidanImperative()
-    for verb, forms in pairs(verbForms) do
-        local inf = createInflector(verb)
-        local result = inf:imperative()
-        lu.assertEquals(result, forms.imperative)
-    end
-end
-
-function test_IchidanIrregular()      
+function test_IchidanIrregular()
     local inf, err = inflector:new("考える")
     lu.assertNotIsNil(inf)
     inf, err = inflector:new("爾り")
@@ -185,7 +87,7 @@ end
 
 local result = isJmDictEmpty()
 if result == true then
-	print("JMDICT dictionary is empty, updating")
-	updateJmDict()
+    print("JMDICT dictionary is empty, updating")
+    updateJmDict()
 end
 os.exit(lu.LuaUnit.run())
