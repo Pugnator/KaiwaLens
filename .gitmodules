@@ -25,3 +25,6 @@
 [submodule "wakabot2"]
 	path = wakabot
 	url = https://github.com/Pugnator/wakabot.git
+[submodule "externals/bzip2"]
+	path = externals/bzip2
+	url = https://github.com/libarchive/bzip2.git

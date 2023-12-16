@@ -93,15 +93,12 @@ add_subdirectory(wakadll/lua)
 add_subdirectory(dicts)
 
 add_subdirectory(externals/bzip2)
-
 #Build logger
 add_subdirectory(${TinyLogger})
 
 #add_subdirectory(externals/libgrapheme)
 
 #Build dictionaries
-set(ENABLE_BZip2 ON)
-set(BUILD_SHARED_LIBS ON)
 add_subdirectory(externals/libarchive)
 
 if(UNIX)
@@ -151,7 +148,7 @@ add_custom_command(TARGET BasicSettings
 if(WAKA_WITH_CMDTOOL)  
   add_subdirectory(wakacmd)
   target_include_directories(wakaCMD PUBLIC wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} ${TinyLogger} ${YamlCpp}/include)
-  add_dependencies(wakaCMD wakaDLL)  
+  add_dependencies(wakaCMD wakaDLL)
 endif()
 
 if (WAKA_WITH_WAKALIB)  
@@ -160,7 +157,7 @@ if (WAKA_WITH_WAKALIB)
   target_include_directories(wakaDLL PUBLIC ${CURL}/include ${MINIZ} ${LIBXML2}/include)
   target_include_directories(wakaDLL PUBLIC ${LUA_INCLUDE_DIR} ${SQLPP}/include)
   target_include_directories(wakaDLL PUBLIC ${TinyLogger})
-  target_include_directories(wakaDLL PUBLIC externals/libarchive/libarchive)
+  target_include_directories(wakaDLL PUBLIC externals/libarchive/libarchive externals/bzip2)
   target_include_directories(wakaDLL PUBLIC ${YamlCpp}/include)
   target_include_directories(wakaDLL PUBLIC ${CMAKE_BINARY_DIR}/${LIBXML2})
 endif()
