@@ -92,12 +92,16 @@ add_subdirectory(wakadll/lua)
 #Build dictionaries
 add_subdirectory(dicts)
 
+set(ENABLE_APP ON)
+add_subdirectory(externals/bzip2)
+
 #Build logger
 add_subdirectory(${TinyLogger})
 
 #add_subdirectory(externals/libgrapheme)
 
 #Build dictionaries
+set(ENABLE_BZip2 ON)
 set(BUILD_SHARED_LIBS ON)
 add_subdirectory(externals/libarchive)
 
