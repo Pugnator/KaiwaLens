@@ -92,7 +92,6 @@ add_subdirectory(wakadll/lua)
 #Build dictionaries
 add_subdirectory(dicts)
 
-set(ENABLE_APP ON)
 add_subdirectory(externals/bzip2)
 
 #Build logger
