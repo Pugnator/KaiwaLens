@@ -40,21 +40,10 @@ jobs:
         release: true
         msystem: UCRT64
         update: true
-        install: make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
-    
-    - name: Download GCC 13
-      run: |
-        curl -LO https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gcc-13.2.0-3-any.pkg.tar.zst
-  
-    - name: Install GCC 13
-      run: |
-        pacman -Syu --noconfirm
-        pacman -U mingw-w64-ucrt-x86_64-gcc-13.2.0-3-any.pkg.tar.zst --noconfirm        
+        install: make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc       
 
     - name: Cmake configure and build
       run: |
-        echo "/ucrt64/bin" >> $GITHUB_PATH
-        echo "/usr/bin" >> $GITHUB_PATH
         cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DWAKA_WITH_CMDTOOL=ON
         cmake --build build
     
