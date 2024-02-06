@@ -55,6 +55,21 @@ add_dependencies(liblua LuaCompiler)
 ExternalProject_Get_property(LuaCompiler SOURCE_DIR)
 message("Lua will be found at \'${SOURCE_DIR}/src\'")
 
+add_definitions(-DASIO_STANDALONE)
+add_definitions(-DASIO_HAS_STD_ADDRESSOF)
+add_definitions(-DASIO_HAS_STD_ARRAY)
+add_definitions(-DASIO_HAS_CSTDINT)
+add_definitions(-DASIO_HAS_STD_SHARED_PTR)
+add_definitions(-DASIO_HAS_STD_TYPE_TRAITS)
+add_definitions(-DASIO_HAS_VARIADIC_TEMPLATES)
+add_definitions(-DASIO_HAS_STD_FUNCTION)
+add_definitions(-DASIO_HAS_STD_CHRONO)
+add_definitions(-DBOOST_ALL_NO_LIB)
+add_definitions(-D_WIN32_WINNT=0x0501)
+add_definitions(-D_WINSOCK_DEPRECATED_NO_WARNINGS)
+
+set(ASIO_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/externals/asio-1.28.0/include)
+
 #Build LibXml2
 set(LIBXML2_WITH_LZMA OFF)
 set(LIBXML2_WITH_ZLIB OFF)
@@ -96,7 +111,10 @@ add_subdirectory(externals/bzip2)
 #Build logger
 add_subdirectory(${TinyLogger})
 
-#add_subdirectory(externals/libgrapheme)
+if(UNIX)
+  add_subdirectory(wakaquiz/Crow)
+  add_subdirectory(wakaquiz)
+endif()
 
 #Build dictionaries
 add_subdirectory(externals/libarchive)

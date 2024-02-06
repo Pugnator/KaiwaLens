@@ -28,3 +28,6 @@
 [submodule "externals/bzip2"]
 	path = externals/bzip2
 	url = https://github.com/libarchive/bzip2.git
+[submodule "wakaquiz/Crow"]
+	path = wakaquiz/Crow
+	url = https://github.com/CrowCpp/Crow.git
