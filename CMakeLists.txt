@@ -25,6 +25,12 @@ set(WAKA_WITH_CMDTOOL OFF CACHE BOOL "Commandline interface for waka.dll")
 set(WAKA_WITH_INSTALLER OFF CACHE BOOL "Build the Windows installer for the project")
 set(WAKA_WITH_TELEGRAM_BOT OFF CACHE BOOL "Build the telegram bot interface for waka.dll")
 
+if(WIN32)
+  add_definitions("-D_WIN32_WINNT=_WIN32_WINNT_VISTA")
+  add_definitions("-D_CRT_SECURE_NO_WARNINGS")
+  add_definitions("-D_CRT_NONSTDC_NO_DEPRECATE")
+endif()
+
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.6.tar.gz")
 
 if(WIN32)
@@ -92,7 +98,7 @@ add_subdirectory(${YamlCpp})
 
 set(BUILD_CURL_EXE OFF)
 set(BUILD_TESTING OFF)
-
+add_definitions(-DCURL_STATICLIB)
 if(WIN32)
   set(CURL_USE_SCHANNEL ON)
 elseif(UNIX)
@@ -107,6 +113,8 @@ add_subdirectory(wakadll/lua)
 #Build dictionaries
 add_subdirectory(dicts)
 
+set(ENABLE_STATIC_LIB ON)
+set(ENABLE_LIB_ONLY ON)
 add_subdirectory(externals/bzip2)
 #Build logger
 add_subdirectory(${TinyLogger})
