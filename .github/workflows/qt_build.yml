@@ -39,14 +39,14 @@ jobs:
     - name: Install Build Environment
       run: |
         sudo apt-get update
-        sudo apt install gcc-13 g++-13 ninja-build
+        sudo apt install gcc-13 g++-13 ninja-build libboost-system-dev libssl-dev zlib1g-dev libcurl4-openssl-dev libyaml-cpp-dev libbz2-dev libarchive-dev -y
         sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100 --slave /usr/bin/g++ g++ /usr/bin/g++-13 --slave /usr/bin/gcov gcov /usr/bin/gcov-13
         sudo update-alternatives --set gcc /usr/bin/gcc-13
     
     - name: Install Qt
       uses: jurplel/install-qt-action@v3
       with:
-        version: '6.3.0'
+        version: '6.5.3'
         host: 'linux'
         target: 'desktop'
         arch: 'gcc_64'

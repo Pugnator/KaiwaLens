@@ -4,9 +4,6 @@
 [submodule "tests/googletest"]
 	path = tests/googletest
 	url = https://github.com/google/googletest.git
-[submodule "externals/yaml-cpp"]
-	path = externals/yaml-cpp
-	url = https://github.com/jbeder/yaml-cpp.git
 [submodule "externals/libxml2"]
 	path = externals/libxml2
 	url = https://github.com/GNOME/libxml2.git
@@ -19,15 +16,9 @@
 [submodule "wakadll/lua/luaunit"]
 	path = wakadll/lua/luaunit
 	url = https://github.com/bluebird75/luaunit.git
-[submodule "externals/libarchive"]
-	path = externals/libarchive
-	url = https://github.com/libarchive/libarchive.git
 [submodule "wakabot2"]
 	path = wakabot
 	url = https://github.com/Pugnator/wakabot.git
-[submodule "externals/bzip2"]
-	path = externals/bzip2
-	url = https://github.com/libarchive/bzip2.git
 [submodule "wakaquiz/Crow"]
 	path = wakaquiz/Crow
 	url = https://github.com/CrowCpp/Crow.git
