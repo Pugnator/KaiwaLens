@@ -23,7 +23,7 @@ set(WAKA_WITH_TELEGRAM_BOT OFF CACHE BOOL "Build the telegram bot interface for 
 if(WIN32)
   add_definitions("-D_WIN32_WINNT=_WIN32_WINNT_VISTA")
   add_definitions("-D_CRT_SECURE_NO_WARNINGS")
-  #add_definitions("-D_CRT_NONSTDC_NO_DEPRECATE")
+  add_definitions("-D_CRT_NONSTDC_NO_DEPRECATE")
 endif()
 
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.6.tar.gz")
