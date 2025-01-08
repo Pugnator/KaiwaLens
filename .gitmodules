@@ -22,3 +22,6 @@
 [submodule "externals/Crow"]
 	path = externals/Crow
 	url = https://github.com/CrowCpp/Crow.git
+[submodule "wakasrv/Crow"]
+	path = wakasrv/Crow
+	url = https://github.com/CrowCpp/Crow.git
