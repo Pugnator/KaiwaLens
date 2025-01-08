@@ -19,6 +19,7 @@ set(WAKA_WITH_QT_GUI OFF CACHE BOOL "QT graphical interface for waka.dll")
 set(WAKA_WITH_CMDTOOL OFF CACHE BOOL "Commandline interface for waka.dll")
 set(WAKA_WITH_INSTALLER OFF CACHE BOOL "Build the Windows installer for the project")
 set(WAKA_WITH_TELEGRAM_BOT OFF CACHE BOOL "Build the telegram bot interface for waka.dll")
+set(WAKA_WITH_SERVER ON CACHE BOOL "Build the server for waka.dll")
 
 if(WIN32)
   add_definitions("-D_WIN32_WINNT=_WIN32_WINNT_VISTA")
@@ -157,6 +158,15 @@ if (WAKA_WITH_WAKALIB)
   target_include_directories(wakaDLL PUBLIC externals/yaml-cpp/include)
   target_include_directories(wakaDLL PUBLIC ${CMAKE_BINARY_DIR}/externals/libxml2)
 endif()
+
+if (WAKA_WITH_SERVER)
+  add_subdirectory(wakasrv)
+  target_include_directories(wakaServer PUBLIC wakasrv/Crow/include)
+  target_include_directories(wakaServer PUBLIC wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
+  add_dependencies(wakaServer wakaDLL)
+endif()
+
+
 
 if (WAKA_WITH_TELEGRAM_BOT)
   target_include_directories(wakaDLL PUBLIC wakabot)
