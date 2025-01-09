@@ -25,3 +25,6 @@
 [submodule "wakasrv/jwt"]
 	path = wakasrv/jwt
 	url = https://github.com/Thalhammer/jwt-cpp.git
+[submodule "externals/jsoncpp"]
+	path = externals/jsoncpp
+	url = https://github.com/nlohmann/json.git
