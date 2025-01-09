@@ -25,3 +25,6 @@
 [submodule "wakasrv/Crow"]
 	path = wakasrv/Crow
 	url = https://github.com/CrowCpp/Crow.git
+[submodule "wakasrv/jwt"]
+	path = wakasrv/jwt
+	url = https://github.com/Thalhammer/jwt-cpp.git

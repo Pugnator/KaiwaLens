@@ -9,7 +9,8 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
 
 set(CMAKE_MAKE_PROGRAM make)
-SET(CMAKE_USE_RELATIVE_PATHS ON)
+set(CMAKE_USE_RELATIVE_PATHS ON)
+#set(CMAKE_FIND_DEBUG_MODE TRUE)
 
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/wakadll/cpp/settings/basic_settings.yml)
 
@@ -161,7 +162,7 @@ endif()
 
 if (WAKA_WITH_SERVER)
   add_subdirectory(wakasrv)
-  target_include_directories(wakaServer PUBLIC wakasrv/Crow/include)
+  target_include_directories(wakaServer PUBLIC wakasrv/Crow/include wakasrv/jwt/include)
   target_include_directories(wakaServer PUBLIC wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
   add_dependencies(wakaServer wakaDLL)
 endif()
