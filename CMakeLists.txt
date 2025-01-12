@@ -96,8 +96,6 @@ endif()
 
 add_subdirectory(externals/curl)
 
-add_subdirectory(externals/jsoncpp)
-
 add_subdirectory(wakadll/lua)
 add_subdirectory(dicts)
 
@@ -163,8 +161,8 @@ if (WAKA_WITH_WAKALIB)
 endif()
 
 if (WAKA_WITH_SERVER)
-  add_subdirectory(wakasrv)
-  target_include_directories(wakaServer PUBLIC wakasrv/Crow/include wakasrv/jwt/include externals/jsoncpp)
+  add_subdirectory(wakasrv)  
+  target_include_directories(wakaServer PUBLIC wakasrv/Crow/include wakasrv/jwt/include)
   target_include_directories(wakaServer PUBLIC wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
   add_dependencies(wakaServer wakaDLL)
 endif()
