@@ -167,9 +167,6 @@ if (WAKA_WITH_SERVER)
   add_dependencies(wakaServer wakaDLL)
 endif()
 
-
-
 if (WAKA_WITH_TELEGRAM_BOT)
   target_include_directories(wakaDLL PUBLIC wakabot)
 endif()
-
