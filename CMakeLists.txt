@@ -16,10 +16,8 @@ set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/wakadll/cpp/settings/basic_set
 
 set(WAKA_WITH_WAKALIB ON CACHE BOOL "Build the project itself")
 set(WAKA_WITH_TESTS OFF CACHE BOOL "Build tests for waka.dll")
-set(WAKA_WITH_QT_GUI OFF CACHE BOOL "QT graphical interface for waka.dll")
-set(WAKA_WITH_CMDTOOL OFF CACHE BOOL "Commandline interface for waka.dll")
+set(WAKA_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for waka.dll")
 set(WAKA_WITH_INSTALLER OFF CACHE BOOL "Build the Windows installer for the project")
-set(WAKA_WITH_TELEGRAM_BOT OFF CACHE BOOL "Build the telegram bot interface for waka.dll")
 set(WAKA_WITH_SERVER ON CACHE BOOL "Build the server for waka.dll")
 
 if(WIN32)
@@ -96,29 +94,13 @@ endif()
 
 add_subdirectory(externals/curl)
 
-add_subdirectory(wakadll/lua)
+#add_subdirectory(wakadll/lua)
 add_subdirectory(dicts)
 
 add_subdirectory(externals/logger)
 
-if(UNIX)
-  if (WAKA_WITH_TELEGRAM_BOT)
-    add_definitions(-DHAVE_CURL)
-    add_subdirectory(wakabot)
-    target_include_directories(wakaBOT PUBLIC externals/logger wakadll/include)    
-    target_link_libraries(wakaBOT PUBLIC TgBot ${OPENSSL_LIBRARIES} ${Boost_LIBRARIES} ${CURL_LIBRARIES} tinyLog SQLiteCpp wakaDLL)
-  endif()
-endif()
-
 if (WAKA_WITH_WAKALIB)
   add_subdirectory(wakadll)
-endif()
-
-if (WAKA_WITH_QT_GUI)
-  add_subdirectory(gui)
-  target_include_directories(WakaGUI PUBLIC wakadll/cpp wakadll/include wakadll/include/dicts)
-  target_include_directories(WakaGUI PUBLIC gui/main gui/threads gui/wordcard gui/kanjicard gui/helpers)
-  add_dependencies(WakaGUI wakaDLL)
 endif()
 
 if(WAKA_WITH_TESTS)
@@ -165,8 +147,4 @@ if (WAKA_WITH_SERVER)
   target_include_directories(wakaServer PUBLIC wakasrv/Crow/include wakasrv/jwt/include)
   target_include_directories(wakaServer PUBLIC wakadll/src wakadll/include wakadll/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
   add_dependencies(wakaServer wakaDLL)
-endif()
-
-if (WAKA_WITH_TELEGRAM_BOT)
-  target_include_directories(wakaDLL PUBLIC wakabot)
 endif()

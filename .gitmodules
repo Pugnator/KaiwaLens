@@ -16,9 +16,6 @@
 [submodule "wakadll/lua/luaunit"]
 	path = wakadll/lua/luaunit
 	url = https://github.com/bluebird75/luaunit.git
-[submodule "wakabot2"]
-	path = wakabot
-	url = https://github.com/Pugnator/wakabot.git
 [submodule "wakasrv/Crow"]
 	path = wakasrv/Crow
 	url = https://github.com/CrowCpp/Crow.git
