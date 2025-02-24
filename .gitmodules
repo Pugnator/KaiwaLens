@@ -25,3 +25,9 @@
 [submodule "externals/jsoncpp"]
 	path = externals/jsoncpp
 	url = https://github.com/nlohmann/json.git
+[submodule "client/imgui"]
+	path = client/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "client/glfw"]
+	path = client/glfw
+	url = https://github.com/glfw/glfw.git
