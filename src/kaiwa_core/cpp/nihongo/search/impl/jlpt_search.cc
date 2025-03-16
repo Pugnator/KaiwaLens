@@ -1,0 +1,120 @@
+#include "nihongo/jlpt_search.hpp"
+#include "nihongo/unicode_convert.hpp"
+#include "logger/log.hpp"
+#include <SQLiteCpp/SQLiteCpp.h>
+#include "metrics/profiler.hpp"
+namespace Search
+{
+  static const std::vector<char32_t> delims = {U'{', U'(', U'|', U'['};
+
+  size_t JlptSearch::stringDelimeter(const std::u32string &str)
+  {
+    RECORD_CALL();
+    size_t earlier_pos = std::string::npos;
+    for (const auto &d : delims)
+    {
+      auto pos = str.find(d);
+      if (pos != std::string::npos)
+      {
+        if (earlier_pos > pos)
+        {
+          earlier_pos = pos;
+        }
+      }
+    }
+    return earlier_pos == std::string::npos ? std::string::npos : earlier_pos;
+  }
+
+  std::vector<uint32_t> JlptSearch::get_words(uint32_t level)
+  {
+    RECORD_CALL();
+    try
+    {
+      std::vector<std::uint32_t> result;
+      if (level == 0)
+      {
+        LOG_DEBUG("Level is 0, returning the whole list\n");
+        SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM JLPT;");
+        while (entryIDs.executeStep())
+        {
+          result.push_back(std::stoi(entryIDs.getColumn("ID")));
+        }
+        return result;
+      }
+
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM JLPT WHERE level=?;");
+      entryIDs.bind(1, level);
+      while (entryIDs.executeStep())
+      {
+        result.push_back(std::stoi(entryIDs.getColumn("ID")));
+      }
+      return result;
+    }
+    catch (const std::exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      return std::vector<uint32_t>();
+    }
+  }
+
+  std::vector<uint32_t> JlptSearch::get_voiced_words(uint32_t level)
+  {
+    RECORD_CALL();
+    try
+    {
+      std::vector<std::uint32_t> result;
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM JLPT WHERE level=? and word in (select plain_form from TatoebaIndices where TatoebaID in (SELECT ID from TatoebaAudio))");
+      entryIDs.bind(1, level);
+      while (entryIDs.executeStep())
+      {
+        result.push_back(std::stoi(entryIDs.getColumn("ID")));
+      }
+      return result;
+    }
+    catch (const std::exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      return std::vector<uint32_t>();
+    }
+  }
+
+  std::string JlptSearch::get_word_by_id(uint32_t id)
+  {
+    RECORD_CALL();
+    try
+    {
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT word FROM JLPT WHERE ID=?;");
+      entryIDs.bind(1, id);
+      if (entryIDs.executeStep())
+      {
+        return entryIDs.getColumn("word");
+      }
+      return std::string();
+    }
+    catch (const std::exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      return 0;
+    }
+  }
+
+  uint32_t JlptSearch::get_id_by_word(std::string word)
+  {
+    RECORD_CALL();
+    try
+    {
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM JLPT WHERE word=?;");
+      entryIDs.bind(1, word);
+      if (entryIDs.executeStep())
+      {
+        return std::stoi(entryIDs.getColumn("ID"));
+      }
+      return 0;
+    }
+    catch (const std::exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      return 0;
+    }
+  }
+}

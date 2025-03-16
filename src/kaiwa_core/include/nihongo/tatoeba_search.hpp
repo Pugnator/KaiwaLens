@@ -1,0 +1,93 @@
+#pragma once
+
+#include "dicts/corpus_base.hpp"
+#include "search_request.hpp"
+
+namespace Search
+{
+  class TatoebaSearch
+  {
+  public:
+    using Ptr = std::unique_ptr<TatoebaSearch>;
+    TatoebaSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
+
+    std::vector<uint32_t> example_ids_by_reading(const std::string &reading);
+    std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading);
+    std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form);
+    std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form);
+    std::vector<uint32_t> example_ids_by_inflected_form(const std::string &actual_form);
+    std::vector<uint32_t> example_ids_by_inflected_form_with_audio(const std::string &inflected);
+    std::string tatoeba_example(uint32_t id);
+    std::vector<std::string> tatoeba_translation_eng(uint32_t id);
+    std::vector<std::string> tatoeba_translation_rus(uint32_t id);
+    uint32_t audio_for_example(uint32_t id);
+    std::string url_for_audio_example(uint32_t id);
+    std::string author_for_audio_example(uint32_t id);
+    std::string license_for_audio_example(uint32_t id);
+    std::vector<uint32_t> search(const SearchRequest::Ptr request);
+
+  private:
+    Nihongo::CorpusBase *base_;
+  };
+}
+
+namespace TatoebaSearchStrategies
+{
+  class ReadingStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Reading"; }
+  };
+
+  class KanjiStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Kanji"; }
+  };
+
+  class TranslationStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    TranslationStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Translation"; }
+  };
+
+  class InflectionStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    InflectionStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Inflected form"; }
+  };
+
+  class CompositeStrategy : public Search::SearchStrategy
+  {
+    std::vector<std::shared_ptr<Search::SearchStrategy>> strategies;
+
+  public:
+    CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
+        : strategies(strategiesList) {}
+
+    template <typename Iterator>
+    CompositeStrategy(Iterator begin, Iterator end)
+        : strategies(begin, end) {}
+
+    void addStrategy(const std::shared_ptr<Search::SearchStrategy> &strategy)
+    {
+      strategies.push_back(strategy);
+    }
+
+    std::string name() const override { return "Composite"; }
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+  };
+}

@@ -1,0 +1,144 @@
+Substance
+        Material substance
+            Body(or Object)
+                Functional body
+    Circuit element
+    Circuit device
+    Device
+    or System
+    Material
+    Particle
+    Abstract group
+    Phenomenon
+    Wavy phenomenon
+    Electric phenomenon
+    Functional phenomenon
+    Other phenomenon
+    Attribute phenomenon
+    Ideal substance
+    View points
+    Characteristic
+    Type
+    Quantity
+    Impedance
+    Wavy quantity
+    State
+    Property
+    Shape
+    Degree
+    Value
+    Content
+    Number
+    Method
+    Space
+    Direction
+    Place
+    Terminal
+    Pass
+    Boundary
+    Part of substance
+    Scope
+    Time
+    Temporal point
+    Time interval
+    Attribute
+    Dynamic attribute
+    Operation
+    Concrete
+    operator gvent
+    Change
+    Process of change
+    Effect of change
+    Remove
+    Place of removal
+    Input / Output
+    Input
+    Output
+    Continuation
+    Movement
+    Concrete movement
+    Display
+    Start and stop
+    Generation of relation
+    Connection
+    Switching
+    Composition
+    Addition
+    Separation
+    Action
+    Usage
+    Judgement
+    Determination
+    Passive
+    Static attribute
+    Possibility
+    Difference of quality
+    Property
+    Relational attribute
+    Positional reletion
+    Difference
+    Conformity
+    Dependency
+    Possession
+    Opposition
+    Necessity
+    Temporal relation
+    Other relation
+    gxlstence
+    Comparison of degree
+    Circumstances
+    Rank
+    Abstract situation
+    Relation
+    Positioi ~Front and rear
+    Nidway
+    Reference
+    Complement
+    Causal relation
+    Correspondence ~lole and part
+    Part
+    Arithmetic relatlon
+
+    Simple connection between substance and attribute
+    Object of action or operation
+    Starting point in action
+    Finishing point in action
+    Opponent in mutual action
+    Standard or reference
+    Way or means
+    Spatial positioning
+    Temporal positioning
+    Order of substance
+    Number of substance
+    Property of substance
+    Material of substance
+    Unit of substance
+    Various connection among attributes
+
+    Affirmative judgement
+    Negative judgement
+    Special judgement
+    Universal Judgement
+    Purpose or aim
+    Will
+    Assumption
+    Certification
+    Inference
+    Desire
+    Natural judgement
+    Instance toward ideal premises
+    Limitation toward ideal premises
+    Exess toward ideal premises
+
+    Cognizin S object O faithfully
+    Cognizlng attribute a as suhstance
+    Cognizing static attribute a dynamically
+    Cognizing dynamic attribute a statically
+    CognizIng causal relation of events backward
+    Cognizing U as objective substance ideally
+    Cognizln S U as objective attribute ideally
+    Cognizing one object concretely and abstractly
+    Cognizing a degree of attribute as quantity
+    Cognizing one object from the various view points
+    Conjunctive enumeration
+    Disjunctive enumeration

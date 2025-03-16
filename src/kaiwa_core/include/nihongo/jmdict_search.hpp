@@ -1,0 +1,92 @@
+#pragma once
+
+#include "dicts/corpus_base.hpp"
+#include "search_request.hpp"
+#include "nihongo.hpp"
+
+namespace Search
+{
+  class JmdictSearch
+  {
+  public:
+    using Ptr = std::unique_ptr<JmdictSearch>;
+    JmdictSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
+
+    std::vector<uint32_t> search(SearchRequest::Ptr request);
+    std::vector<std::string> gloss_by_id(uint32_t id);
+    std::vector<std::string> read_by_id(uint32_t id);
+    std::vector<std::string> misc_by_id(uint32_t id);
+    std::vector<std::string> sense_info_by_id(uint32_t id);
+    std::vector<std::string> kanji_by_id(uint32_t id);
+
+    std::vector<uint32_t> cross_refs_by_id(uint32_t origId);
+    std::vector<std::string> misc_list();
+    std::vector<std::string> dialect_list();
+    std::vector<std::string> fields_list();
+    std::vector<std::string> pos_list();
+    std::vector<std::string> pos_by_id(uint32_t id);
+
+    std::vector<uint32_t> id_by_kanji(const std::string &word);
+    std::vector<uint32_t> id_by_reading(const std::string &word);
+    std::vector<uint32_t> id_by_glossary(const std::string &word);
+    std::vector<uint32_t> id_by_field(const std::string &field);
+    std::vector<uint32_t> id_by_pos(const std::string &pos);
+    std::vector<uint32_t> id_by_misc(const std::string &misc);
+    std::vector<uint32_t> id_by_dialect(const std::string &dialect);
+
+  private:
+    Nihongo::CorpusBase *base_;
+  };
+}
+
+namespace JMdictSearchStrategies
+{
+  class ReadingStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Reading"; }
+  };
+
+  class KanjiStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Kanji"; }
+  };
+
+  class GlossaryStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    GlossaryStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Glossary"; }
+  };
+
+  class CompositeStrategy : public Search::SearchStrategy
+  {
+    std::vector<std::shared_ptr<Search::SearchStrategy>> strategies;
+
+  public:
+    CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
+        : strategies(strategiesList) {}
+
+    template <typename Iterator>
+    CompositeStrategy(Iterator begin, Iterator end)
+        : strategies(begin, end) {}
+
+    void addStrategy(const std::shared_ptr<Search::SearchStrategy> &strategy)
+    {
+      strategies.push_back(strategy);
+    }
+
+    std::string name() const override { return "Composite"; }
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+  };
+}

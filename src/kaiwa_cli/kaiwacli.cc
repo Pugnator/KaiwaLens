@@ -1,0 +1,168 @@
+#include "logger/log.hpp"
+#include "kaiwalens.hpp"
+#include "nihongo/unicode_convert.hpp"
+#include <iostream>
+#include <algorithm>
+#include "dict_search.hpp"
+#include <CLI/CLI.hpp>
+
+#if _WIN32
+#define YAML_CPP_STATIC_DEFINE
+#endif
+#include "settings/manager.hpp"
+
+#if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
+BOOL ctrlCHandler(DWORD ctrlType)
+{
+  if (ctrlType == CTRL_C_EVENT)
+  {
+    /*
+    LOG_DEBUG("OUCH, did you hit Ctrl-C?\n"
+              "Do you really want to quit? [y/n] ");
+
+    auto c = getchar();
+    if (c == 'y' || c == 'Y')
+    {
+      exit(0);
+    }
+    else
+      return FALSE;
+
+    getchar();
+    return TRUE;
+    */
+    LOG_DEBUG("User pressed Ctrl-C.\n");
+    exit(0);
+  }
+  return FALSE;
+}
+#endif
+
+int main(int argc, char *argv[])
+{
+  Log::get().configure(TraceType::console);
+  Log::get().set_level(TraceSeverity::debug);
+#if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
+  if (!SetConsoleCtrlHandler((PHANDLER_ROUTINE)ctrlCHandler, TRUE))
+  {
+    LOG_DEBUG("Error setting Ctrl-C handler.\n");
+  }
+#endif
+
+#ifdef WAKA_DEBUG
+  LOG_DEBUG("The tool is running in debug mode.\n");
+#endif
+  /*
+  try
+  {
+
+    auto inflector = std::make_unique<Grammar::AnyInflector>("食べる")->createInflector();
+    if (!inflector)
+    {
+      LOG_DEBUG("Failed to create inflector.\n");
+      return 1;
+    }
+
+    inflector->presentNegative();
+    inflector->pastPlain();
+    inflector->presentNegative();
+    inflector->presentPlain();
+    inflector->pastPlain();
+    inflector->pastNegative();
+    inflector->presentNegativeContinous();
+    inflector->presumptiveVolitional();
+    inflector->pastPresumptive();
+    inflector->passive();
+    inflector->potential();
+    inflector->causative();
+    inflector->causativePassive();
+    inflector->imperative();
+    inflector->politeForm();
+    inflector->desire();
+    inflector->easyToDo();
+    inflector->difficultyToDo();
+    inflector->excessiveness();
+    inflector->simultaneous();
+    inflector->politeImparative();
+    LOG_DEBUG("Result: {}\n", inflector->getResult());
+  }
+  catch (std::runtime_error &e)
+  {
+    LOG_DEBUG("Inflector failed: {}\n", e.what());
+  }
+
+  return 0;
+  */
+
+  CLI::App app{"Wakacmd - Japanese language tool"};
+  std::string luaScript;
+  std::string userInput;
+  bool doUpdate = false, force = false;
+  bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
+
+  app.add_option("--script", luaScript, "Run a Lua script from a file");
+  app.add_option("--string", userInput, "Input string for conversion");
+  app.add_flag("--katakana", toKatakana, "Convert input to katakana");
+  app.add_flag("--hiragana", toHiragana, "Convert input to hiragana");
+  app.add_flag("--romaji", toRomaji, "Convert input to romaji");
+  app.add_flag("--kiriji", toKiriji, "Convert input to kiriji");
+  app.add_flag("-u,--update", doUpdate, "Update databases");
+  app.add_flag("-f,--force", force, "Force update");
+
+  CLI11_PARSE(app, argc, argv);
+
+  if (doUpdate)
+  {
+    LOG_DEBUG("Updating databases.\n");
+    DictManagement::updateDatabases();
+    return 0;
+  }
+  else if (!luaScript.empty())
+  {
+    LOG_DEBUG("Running script: {}\n", luaScript);
+    if (!runScriptFromTextFile(luaScript.c_str()))
+    {
+      LOG_DEBUG("Error occurred while running script.\n");
+      return 1;
+    }
+  }
+  else if (!userInput.empty())
+  {
+    if ((toKatakana + toHiragana + toRomaji + toKiriji) > 1)
+    {
+      LOG_DEBUG("Only one conversion type can be specified.\n");
+      return 1;
+    }
+    else if (toKatakana)
+    {
+      LOG_DEBUG("Converting to katakana.\n");
+      LOG_DEBUG("Katakana: {}", KanaProc::fromRomaji(userInput, KanaProc::KanaType::Katakana));
+    }
+    else if (toHiragana)
+    {
+      LOG_DEBUG("Converting to hiragana.\n");
+      LOG_DEBUG("Hiragana: {}", KanaProc::fromRomaji(userInput, KanaProc::KanaType::Hiragana));
+    }
+    else if (toRomaji)
+    {
+      LOG_DEBUG("Converting to romaji.\n");
+      LOG_DEBUG("Romaji: {}", KanaProc::toRomaji(userInput, KanaProc::RomanizationType::Hepburn));
+    }
+    else if (toKiriji)
+    {
+      LOG_DEBUG("Converting to kiriji.\n");
+      LOG_DEBUG("Kiriji: {}", KanaProc::toKiriji(userInput));
+    }
+    else
+    {
+      LOG_DEBUG("No conversion type was specified.\n");
+      return 1;
+    }
+  }
+  else
+  {
+    LOG_DEBUG("No command was specified.\n");
+  }
+
+  return 0;
+}

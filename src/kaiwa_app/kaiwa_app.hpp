@@ -1,0 +1,60 @@
+#pragma once
+#include "windows.h"
+#include <vector>
+#include <string>
+#include <atomic>
+#include <nlohmann/json.hpp>
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+
+//__declspec(dllimport) int call_ocr();
+
+extern bool selection_started;
+extern double initial_x;
+extern double initial_y;
+extern double current_x;
+extern double current_y;
+
+struct OCRRequest
+{
+  std::vector<BYTE> imageData;
+  double initial_x;
+  double initial_y;
+  double width;
+  double height;
+  bool ready;
+};
+
+extern std::map<std::string, OCRRequest> ocrids;
+extern NOTIFYICONDATA nid;
+
+#define WM_TRAYICON (WM_USER + 1)
+#define ID_TRAYICON 1
+#define HOTKEY_CAPTURE_SCREEN 1
+#define HOTKEY_GET_TEXT 2
+
+
+extern std::atomic<bool> running;
+extern HWND mainHhiddenWindow;
+extern GLFWwindow *screenOverlay;
+extern GLFWwindow *textOverlay;
+extern GLFWwindow *popupWindow;
+
+GLFWwindow *captureOverlayInit();
+GLFWwindow *captureTextOverlayInit();
+GLFWwindow *createPopUp();
+HWND CreateHiddenWindow();
+
+LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+void MinimizeToTray(HWND hWnd);
+void RestoreFromTray(HWND hWnd);
+
+nlohmann::json http_get_json(const std::string &url);
+nlohmann::json http_post_image(const std::string &url, const std::vector<BYTE> &imageData);
+
+std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format);
+CLSID GetEncoderClsid(const wchar_t *format);
+HBITMAP take_screenshot(double x, double y, double width, double height);
+void save_image_to_file(const std::vector<BYTE> &imageData, const std::string &filename);
+
+std::wstring getClipboardText();

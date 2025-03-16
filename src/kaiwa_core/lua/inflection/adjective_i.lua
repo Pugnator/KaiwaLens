@@ -1,0 +1,101 @@
+--[[
+keiyoushi (adjective) inflection
+]] 
+
+local utf = require("UtfChars")
+local vowels = require("Vowels")
+
+AdjectiveInflector = {}
+AdjectiveInflector.__index = AdjectiveInflector
+
+function AdjectiveInflector:new(inputWord)
+    if not inputWord then
+        return nil, "No input word provided."
+    end
+    local self = setmetatable({}, AdjectiveInflector)
+
+    -- check if the word ends with い but not with えい
+	local postfix = utf.getPostfix(inputWord, 2)
+	if utf.getPostfix(inputWord) ~= "い" or utf.getPostfix(inputWord, 2) == "えい" then
+		return nil, "The provided word is not a keiyoushi adjective."
+	end
+	
+	-- is it いい/よい?
+	if inputWord == "いい" then
+		self.terminalForm = inputWord
+		self.bareStem = "よ"
+		return self
+	end
+
+	-- Check the type of the word in dictionary
+    if self:isAdjectiveInDictionary(inputWord) then
+        self.terminalForm = inputWord
+		self.bareStem = inputWord:sub(1, utf8.offset(inputWord, -1) - 1)
+        return self
+    end
+    return nil, "The provided word is not a keiyoushi adjective."
+end
+
+function AdjectiveInflector:isAdjectiveInDictionary(inputWord)
+    local ids = JmdictSearch:IDbyKanji(inputWord)
+    if ids == nil then
+        return false
+    end
+
+    for _, id in ipairs(ids) do
+        local posList = JmdictSearch:posByID(id)
+        local prefix = "adjective (keiyoushi)"
+        for __, pos in ipairs(posList) do
+            if pos:sub(1, #prefix) == prefix then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function AdjectiveInflector:presentSimpleForm()
+	return self.terminalForm
+end
+
+function AdjectiveInflector:presentPoliteForm()
+	return self.terminalForm .. "です"
+end
+
+function AdjectiveInflector:pastSimpleForm()
+	return self.bareStem .. "かった"
+end
+
+function AdjectiveInflector:pastPoliteForm()
+	return self.bareStem .. "かったです"
+end
+
+function AdjectiveInflector:presentSimpleNegativeForm()
+	return self.bareStem .. "く" .. "ない"
+end
+
+function AdjectiveInflector:presentSimpleNegativeForm2()
+	return self.bareStem .. "く" .. "ないです"
+end
+
+function AdjectiveInflector:presentNegativePoliteForm()
+	return self.bareStem .. "く" .. "ありません"
+end
+
+function AdjectiveInflector:pastSimpleNegativeForm()
+	return self.bareStem .. "く" .. "なかった"
+end
+
+function AdjectiveInflector:pastNegativePoliteForm()
+	return self.bareStem .. "く" .. "なかったです"
+end
+
+function AdjectiveInflector:pastNegativePoliteForm2()
+	return self.bareStem .. "く" .. "ありませんでした"
+end
+
+function AdjectiveInflector:gerundForm()
+	return self.bareStem .. "く" .. "て"
+end
+
+return AdjectiveInflector

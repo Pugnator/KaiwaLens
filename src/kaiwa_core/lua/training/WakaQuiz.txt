@@ -1,0 +1,70 @@
+Terms of Reference for JLPT Training Minigame
+
+Overview:
+
+This document outlines the design and functionality of a JLPT training minigame aimed at facilitating the learning of Japanese kanji, vocabulary, and grammar. 
+The game employs various innovative techniques to enhance the learning experience and ensure deep understanding.
+
+Technical Framework:
+
+Main Engine and Database Manipulation:
+	Development: Created using C++, ensuring robust performance and flexibility.
+	Functionality: Manages game logic, resource manipulation, and database interactions for dynamic content delivery and user data management.
+	Features: A library to be used by Lua engine via module.
+
+Interface Design:
+	Implementation: Crafted in C++, the interface is designed for intuitive user interaction and engaging visual presentation.
+	Features: QT based inyterafce for Windows, Linux and a telegram bot.
+
+Linguistic Subsystem:
+	Development: Written in Lua, facilitating easier scripting and adaptability for language-related features.
+	Purpose: Handles language-specific tasks like sentence construction, kanji decomposition, and vocabulary challenges.
+	Features: Exposes methods to be used in C++.
+
+Game Modules:
+
+Kanji Meaning with Radicals:
+	Objective: To promote a deeper understanding of kanji by analyzing its radicals.
+	Implementation: Develop an algorithm that selects kanji based on shared radicals but distinct meanings, preventing reliance on pattern recognition and encouraging comprehension of kanji components.
+
+Word Reading and Meaning with Decoys:
+	Objective: To refine the ability to differentiate between similar-looking or sounding words.
+	Method: Utilize the Levenshtein distance algorithm to identify words that are phonetically or visually similar, enhancing attention to detail in reading and listening.
+
+Add Missing Radicals:
+	Objective: To test and reinforce knowledge of kanji structure.
+	Gameplay: Present kanji with missing radicals and prompt users to identify and insert the correct radicals, fostering a critical understanding of kanji formation.
+
+Find Synonyms/Antonyms:
+	Objective: To expand vocabulary and grasp nuances in meaning.
+	Challenge: Offer a word and ask users to select its synonym or antonym from a list, including subtly different words at higher levels to test understanding of nuanced meanings.
+
+Translate a Sentence:
+	Approach: Leverage Tatoeba sentences and Google SentencePiece for variation handling.
+	Development: Train a neural model to facilitate this feature, enhancing practical translation skills.
+
+Insert Missing Words/Inflate the Word Correspondingly:
+	Objective: To test vocabulary and grammar comprehension.
+	Method: Use authentic sentences from sources like Tatoeba, challenging users to complete or expand sentences.
+
+Wordle-style Puzzle:
+    Objective: Encourages pattern recognition and memory recall of characters and meanings.
+	Gameplay: A daily challenge where players guess a kanji or vocabulary word within limited attempts.    
+	Method:
+	Development:
+	Features:
+
+Audition-style Listening Comprehension:    
+    Objective: Enhances listening skills and understanding of spoken Japanese.
+	Gameplay: Players listen to words or sentences and select the correct kanji or meaning.
+
+Difficulty Scaling Mechanism:
+
+    Beginner Level: Focus on basic vocabulary, simple sentences, high-frequency kanji, and common grammatical structures. Target JLPT 5.
+    Intermediate Level: Introduce complex grammar, less common vocabulary, and kanji with more radicals. Target JLPT 4.
+    Advanced Level: Feature idiomatic expressions, advanced grammar, rare kanji, and longer translation challenges. Target JLPT 1-2-3.
+
+Gamification Elements:
+
+    Features: Incorporate timed challenges, streak points, leaderboards, randomization, adaptive difficulty, feedback mechanisms, and progress tracking.
+    Benefits: These elements enhance engagement, provide achievement motivation, and track learning progress.

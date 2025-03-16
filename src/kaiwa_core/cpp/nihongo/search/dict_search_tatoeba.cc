@@ -1,0 +1,116 @@
+#include <locale>
+#include <codecvt>
+#include <regex>
+#include <iostream>
+
+#include "dict_search.hpp"
+#include "kana_proc.hpp"
+#include "nihongo/nihongo.hpp"
+#include "nihongo/unicode_convert.hpp"
+
+#include "nihongo/jmdict_search.hpp"
+#include "nihongo/kanjidict_search.hpp"
+#include "nihongo/jlpt_search.hpp"
+#include "nihongo/graphics_search.hpp"
+#include "nihongo/tatoeba_search.hpp"
+
+#include "logger/log.hpp"
+#include "metrics/profiler.hpp"
+
+#include <SQLiteCpp/SQLiteCpp.h>
+
+namespace Search
+{
+  DictSearch::TATOEBA::TATOEBA(Nihongo::CorpusBase *base)
+  {
+    tatoeba_ = std::make_unique<TatoebaSearch>(base);
+  }
+
+  DictSearch::TATOEBA::~TATOEBA()
+  {
+  }
+
+  std::string DictSearch::TATOEBA::tatoeba_example(uint32_t id)
+  {
+    RECORD_CALL();
+    return tatoeba_->tatoeba_example(id);
+  }
+
+  std::vector<uint32_t> DictSearch::TATOEBA::examples_for_plain_form(const std::string &plain_form)
+  {
+    RECORD_CALL();
+    return tatoeba_->examples_for_plain_form(plain_form);
+  }
+
+  std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_plain_form(const std::string &plain_form)
+  {
+    RECORD_CALL();
+    return tatoeba_->voiced_examples_for_plain_form(plain_form);
+  }
+
+  std::string DictSearch::TATOEBA::url_for_audio_example(uint32_t id)
+  {
+    RECORD_CALL();
+    return tatoeba_->url_for_audio_example(id);
+  }
+
+  std::vector<uint32_t> DictSearch::TATOEBA::examples_for_reading(const std::string &reading)
+  {
+    RECORD_CALL();
+    return tatoeba_->example_ids_by_reading(reading);
+  }
+
+  std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_reading(const std::string &reading)
+  {
+    RECORD_CALL();
+    return tatoeba_->example_ids_by_reading_with_audio(reading);
+  }
+
+  std::vector<uint32_t> DictSearch::TATOEBA::examples_for_inflected_form(const std::string &inflected)
+  {
+    RECORD_CALL();
+    return tatoeba_->example_ids_by_inflected_form(inflected);
+  }
+
+  std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_inflected_form(const std::string &inflected)
+  {
+    RECORD_CALL();
+    return tatoeba_->example_ids_by_inflected_form_with_audio(inflected);
+  }
+
+  std::vector<std::string> DictSearch::TATOEBA::tatoeba_translation_eng(uint32_t id)
+  {
+    RECORD_CALL();
+    return tatoeba_->tatoeba_translation_eng(id);
+  }
+
+  std::vector<std::string> DictSearch::TATOEBA::tatoeba_translation_rus(uint32_t id)
+  {
+    RECORD_CALL();
+    return tatoeba_->tatoeba_translation_rus(id);
+  }
+
+  uint32_t DictSearch::TATOEBA::audio_for_example(uint32_t id)
+  {
+    RECORD_CALL();
+    return tatoeba_->audio_for_example(id);
+  }
+
+  std::string DictSearch::TATOEBA::author_for_audio_example(uint32_t id)
+  {
+    RECORD_CALL();
+    return tatoeba_->author_for_audio_example(id);
+  }
+
+  std::string DictSearch::TATOEBA::license_for_audio_example(uint32_t id)
+  {
+    RECORD_CALL();
+    return tatoeba_->license_for_audio_example(id);
+  }
+
+  std::vector<uint32_t> DictSearch::TATOEBA::search(SearchRequest::Ptr request)
+  {
+    RECORD_CALL();
+    return tatoeba_->search(std::move(request));
+  }
+}

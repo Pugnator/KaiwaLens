@@ -8,7 +8,7 @@ add_custom_target(Dictionaries ALL DEPENDS ${DICTIONARIES})
 
 foreach(CurrentDictFile IN LISTS DICTIONARIES)
     get_filename_component(CurrentDictFileBaseName ${CurrentDictFile} NAME_WE)
-    add_custom_command(TARGET Dictionaries
+    add_custom_command(TARGET Dictionaries PRE_BUILD
         COMMENT "Copying dictionary: ${CurrentDictFile}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CurrentDictFile} "${CMAKE_BINARY_DIR}/dicts/jlpt/${CurrentDictFileBaseName}.csv"
     )

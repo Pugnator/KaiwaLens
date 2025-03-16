@@ -2,7 +2,7 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "ProjectWaka"
-#define MyAppVersion "0.16"
+#define MyAppVersion "0.2"
 #define MyAppPublisher "432 Works"
 #define MyAppURL "https://github.com/Pugnator/libwaka"
 

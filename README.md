@@ -1,6 +1,5 @@
 [![Linux CI](https://github.com/Pugnator/libwaka/actions/workflows/linux_build.yml/badge.svg)](https://github.com/Pugnator/libwaka/actions/workflows/linux_build.yml)
 [![Windows CI](https://github.com/Pugnator/libwaka/actions/workflows/windows_build.yml/badge.svg)](https://github.com/Pugnator/libwaka/actions/workflows/windows_build.yml)
-[![QT CI](https://github.com/Pugnator/libwaka/actions/workflows/qt_build.yml/badge.svg)](https://github.com/Pugnator/libwaka/actions/workflows/qt_build.yml)
 
 ## What is it
 
