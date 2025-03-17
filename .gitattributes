@@ -3,3 +3,6 @@ src/wakaiwa_corekadll/cpp/incbin.c linguist-vendored
 src/kaiwa_core/include/resources.h linguist-vendored
 src/kaiwa_core/resources.h linguist-vendored
 src/kaiwa_app/glad/glad.c linguist-vendored
+src/kaiwa_app/glad/glad.h linguist-vendored
+src/kaiwa_core/cpp/incbin.h linguist-vendored
+src/kaiwa_app/glad/khrplatform.h linguist-vendored
