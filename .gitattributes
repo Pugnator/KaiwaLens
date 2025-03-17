@@ -1,5 +1,5 @@
-src/wakadll/cpp/incbin.h linguist-vendored
-src/wakadll/cpp/incbin.c linguist-vendored
-src/wakadll/include/resources.h linguist-vendored
-src/wakacmd/resources.h linguist-vendored
-src/kaiwa_app/glad/** linguist-vendored
+src/kaiwa_core/cpp/incbin.h linguist-vendored
+src/wakaiwa_corekadll/cpp/incbin.c linguist-vendored
+src/kaiwa_core/include/resources.h linguist-vendored
+src/kaiwa_core/resources.h linguist-vendored
+src/kaiwa_app/glad/glad.c linguist-vendored
