@@ -11,7 +11,6 @@ function(separate_release_and_debug TARGET)
         COMMAND ${CMAKE_OBJCOPY} ARGS --strip-debug $<TARGET_FILE:${TARGET}>
         # Link the Separate Debug Information with the Final Release
         COMMAND ${CMAKE_OBJCOPY} ARGS --add-gnu-debuglink=$<TARGET_FILE:${TARGET}>.dbg $<TARGET_FILE:${TARGET}>
-        DEPENDS ${TARGET}
         POST_BUILD
     )
     # NOTE: Add this to the clean target
