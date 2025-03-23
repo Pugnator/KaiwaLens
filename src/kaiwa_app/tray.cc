@@ -20,7 +20,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     switch (lParam)
     {
     case WM_LBUTTONDBLCLK:
-    LOG_DEBUG("Tray icon double clicked\n");
+      LOG_DEBUG("Tray icon double clicked\n");
       break;
     }
     break;
@@ -35,7 +35,6 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       break;
     default:
       return DefWindowProc(hWnd, uMsg, wParam, lParam);
-      break;
     }
     break;
   case WM_CLIPBOARDUPDATE:
@@ -55,12 +54,12 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       LOG_DEBUG("Session locked\n");
       break;
     case WTS_SESSION_UNLOCK:
-    LOG_DEBUG("Session unlocked\n");
+      LOG_DEBUG("Session unlocked\n");
       break;
     }
+    break;
   default:
     return DefWindowProc(hWnd, uMsg, wParam, lParam);
-    break;
   }
 
   return 0;
