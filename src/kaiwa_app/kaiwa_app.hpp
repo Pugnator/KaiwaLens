@@ -15,6 +15,15 @@ extern double initial_y;
 extern double current_x;
 extern double current_y;
 
+enum class KaiwaMode
+{
+  Idle,
+  OCR,
+  Lookup,
+};
+
+extern KaiwaMode kaiwaCurrentMode;
+
 struct OCRRequest
 {
   std::vector<BYTE> imageData;
@@ -36,9 +45,7 @@ extern NOTIFYICONDATA nid;
 
 extern std::atomic<bool> running;
 extern HWND mainHhiddenWindow;
-extern GLFWwindow *screenOverlay;
-extern GLFWwindow *textOverlay;
-extern GLFWwindow *popupWindow;
+extern GLFWwindow *overlayWindow;
 
 GLFWwindow *captureOverlayInit();
 GLFWwindow *captureTextOverlayInit();

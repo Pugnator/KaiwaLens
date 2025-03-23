@@ -21,13 +21,20 @@ double initial_y = 0;
 double current_x = 0;
 double current_y = 0;
 
-double popup_cp_x = 0;
-double popup_cp_y = 0;
 std::atomic<bool> running(true);
-GLFWwindow *screenOverlay;
-GLFWwindow *textOverlay;
-GLFWwindow *popupWindow;
+GLFWwindow *overlayWindow;
+KaiwaMode kaiwaCurrentMode = KaiwaMode::Lookup;
 std::map<std::string, OCRRequest> ocrids;
+
+void overlay_focus_callback(GLFWwindow *window, int focused)
+{
+
+  // else keep focus on the overlay window
+  if (!focused)
+  {
+    LOG_DEBUG("Overlay window lost focus\n");
+  }
+}
 
 void cursor_position_callback(GLFWwindow *window, double x, double y)
 {
@@ -40,68 +47,45 @@ void cursor_position_callback(GLFWwindow *window, double x, double y)
 
 void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
 {
-  if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+  if (kaiwaCurrentMode == KaiwaMode::OCR)
   {
-    glfwGetCursorPos(window, &initial_x, &initial_y);
-    current_x = initial_x;
-    current_y = initial_y;
-    selection_started = true;
-  }
-  if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
-  {
-    selection_started = false;
-    double x, y;
-    glfwGetCursorPos(window, &x, &y);
-    if (x - initial_x < 10 || y - initial_y < 10)
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
     {
-      return;
+      glfwGetCursorPos(window, &initial_x, &initial_y);
+      current_x = initial_x;
+      current_y = initial_y;
+      selection_started = true;
     }
-
-    HBITMAP bitmap = take_screenshot(initial_x, initial_y, x - initial_x, y - initial_y);
-    CLSID pngClsid = GetEncoderClsid(L"image/png");
-    std::vector<BYTE> imageData = HBITMAPToByteArray(bitmap, &pngClsid);
-    LOG_DEBUG("Image size: {}\n", imageData.size());
-    nlohmann::json response = http_post_image("http://localhost:6868/ocr", imageData);
-    if (response.empty())
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
     {
-      LOG_DEBUG("Empty response\n");
-      return;
+      selection_started = false;
+      double x, y;
+      glfwGetCursorPos(window, &x, &y);
+      if (x - initial_x < 10 || y - initial_y < 10)
+      {
+        return;
+      }
+
+      HBITMAP bitmap = take_screenshot(initial_x, initial_y, x - initial_x, y - initial_y);
+      CLSID pngClsid = GetEncoderClsid(L"image/png");
+      std::vector<BYTE> imageData = HBITMAPToByteArray(bitmap, &pngClsid);
+      LOG_DEBUG("Image size: {}\n", imageData.size());
+      nlohmann::json response = http_post_image("http://localhost:6868/ocr", imageData);
+      if (response.empty())
+      {
+        LOG_DEBUG("Empty response\n");
+        return;
+      }
+
+      if (response.contains("id"))
+      {
+        ocrids[response["id"].get<std::string>().c_str()] = {imageData, initial_x, initial_y, x - initial_x, y - initial_y, true};
+        LOG_DEBUG("Response: {}\n", response.dump());
+      }
+
+      DeleteObject(bitmap);
+      MinimizeToTray(glfwGetWin32Window(window));
     }
-
-    if (response.contains("id"))
-    {
-      ocrids[response["id"].get<std::string>().c_str()] = {imageData, initial_x, initial_y, x - initial_x, y - initial_y, true};
-      LOG_DEBUG("Response: {}\n", response.dump());
-    }
-
-    DeleteObject(bitmap);
-    MinimizeToTray(glfwGetWin32Window(window));
-  }
-}
-
-void popup_cursor_position_callback(GLFWwindow *window, double x, double y)
-{
-  if (popup_moving)
-  {
-    int w_posx, w_posy;
-    glfwGetWindowPos(window, &w_posx, &w_posy);
-    glfwSetWindowPos(window, floor(x) - popup_cp_x + w_posx, floor(y) - popup_cp_y + w_posy);
-  }
-}
-
-void popup_mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
-{
-  if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
-  {
-    popup_moving = true;
-    double x, y;
-    glfwGetCursorPos(window, &x, &y);
-    popup_cp_x = floor(x);
-    popup_cp_y = floor(y);
-  }
-  if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
-  {
-    popup_moving = false;
   }
 }
 
@@ -115,10 +99,7 @@ void keystroke_callback(GLFWwindow *window, int key, int scancode, int action, i
   {
     LOG_DEBUG("Exiting application\n");
     running = false;
-    glfwSetWindowShouldClose(screenOverlay, GLFW_TRUE);
-    glfwSetWindowShouldClose(textOverlay, GLFW_TRUE);
-    if (popupWindow)
-      glfwSetWindowShouldClose(popupWindow, GLFW_TRUE);
+    glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
   }
 }
 
@@ -126,8 +107,7 @@ void popup_keystroke_callback(GLFWwindow *window, int key, int scancode, int act
 {
   if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
   {
-    LOG_DEBUG("Exiting popup\n");
-    glfwSetWindowShouldClose(window, GLFW_TRUE);
+    glfwHideWindow(window);
   }
 }
 
@@ -231,73 +211,11 @@ GLFWwindow *captureOverlayInit()
   // glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
   glfwSetCursorPosCallback(win, cursor_position_callback);
   glfwSetMouseButtonCallback(win, mouse_button_callback);
+  glfwSetWindowFocusCallback(win, overlay_focus_callback);
+  glfwSetCursorEnterCallback(win, overlay_focus_callback);
   glfwSetKeyCallback(win, keystroke_callback);
   glfwSetWindowPos(win, 0, 0);
-  SetForegroundWindow(glfwGetWin32Window(win));
-  return win;
-}
-
-GLFWwindow *captureTextOverlayInit()
-{
-  GLFWmonitor *display = glfwGetPrimaryMonitor();
-  // glfwGetMonitors(&count)
-  const GLFWvidmode *mode = glfwGetVideoMode(display);
-
-  GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptr, nullptr);
-  if (!win)
-  {
-    glfwTerminate();
-    return nullptr;
-  }
-
-  glfwMakeContextCurrent(win);
-  glfwSetWindowOpacity(win, 0.1f);
-
-  glfwSetWindowAttrib(win, GLFW_FLOATING, GLFW_TRUE);
-  glfwSetWindowAttrib(win, GLFW_RESIZABLE, GLFW_FALSE);
-  glfwSetWindowAttrib(win, GLFW_DECORATED, GLFW_FALSE);
-  glfwSetWindowAttrib(win, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
-  glfwSetCursorPosCallback(win, cursor_position_callback);
-  // glfwSetMouseButtonCallback(win, mouse_button_callback);
-  glfwSetKeyCallback(win, keystroke_callback);
-  glfwSetWindowPos(win, 0, 0);
-  return win;
-}
-
-GLFWwindow *createPopUp()
-{
-  GLFWmonitor *display = glfwGetPrimaryMonitor();
-  GLFWwindow *win = glfwCreateWindow(400, 400, "KaiwaLens", nullptr, nullptr);
-  if (!win)
-  {
-    glfwTerminate();
-    return nullptr;
-  }
-
-  glfwMakeContextCurrent(win);
-
-  // Set black background
-  glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-  glClear(GL_COLOR_BUFFER_BIT);
-  glfwSwapBuffers(win);
-
-  glfwSetWindowAttrib(win, GLFW_FLOATING, GLFW_TRUE);
-  glfwSetWindowAttrib(win, GLFW_RESIZABLE, GLFW_TRUE);
-  glfwSetWindowAttrib(win, GLFW_DECORATED, GLFW_FALSE);
-  glfwSetWindowAttrib(win, GLFW_FOCUS_ON_SHOW, GLFW_TRUE);
-  glfwSetKeyCallback(win, popup_keystroke_callback);
-  glfwSetMouseButtonCallback(win, popup_mouse_button_callback);
-  glfwSetCursorPosCallback(win, popup_cursor_position_callback);
-  double xpos, ypos;
-  glfwGetCursorPos(win, &xpos, &ypos);
-  glfwSetWindowPos(win, xpos, ypos);
   glfwFocusWindow(win);
-  ShowWindow(glfwGetWin32Window(win), SW_RESTORE);
-  SetForegroundWindow(glfwGetWin32Window(win));
-
-  HICON hIcon = LoadIcon(GetModuleHandle(NULL), MAKEINTRESOURCE(AppIcon));
-  SendMessage(glfwGetWin32Window(win), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
-
   return win;
 }
 

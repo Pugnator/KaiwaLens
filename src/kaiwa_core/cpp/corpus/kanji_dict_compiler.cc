@@ -420,7 +420,7 @@ bool KanjiDictCompiler::parseDictionary(const std::string &filename)
   return true;
 }
 
-KanjiDictCompiler::KanjiDictCompiler(const std::string &filename) : BaseDictCompiler(filename)
+KanjiDictCompiler::KanjiDictCompiler(const std::string &filename) : BaseDictCompiler(filename), kanjiID(0)
 {
 }
 

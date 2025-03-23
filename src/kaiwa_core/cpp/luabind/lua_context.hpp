@@ -16,11 +16,7 @@ namespace LuaScripting
   class LuaContextManager
   {
   public:
-    static LuaContextManager &getInstance()
-    {
-      static LuaContextManager instance;
-      return instance;
-    }
+    static LuaContextManager &getInstance();
 
     lua_State *getLuaState() const;
 

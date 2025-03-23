@@ -13,6 +13,12 @@ INCTXT(BasicSettings, "basic_settings.yml");
 
 namespace Settings
 {
+  SettingsManager& SettingsManager::get()
+  {
+    static SettingsManager instance;
+    return instance;
+  }
+
   SettingsManager::SettingsManager()
   {
     const std::string defaultSettingsFileName = "config.yml";

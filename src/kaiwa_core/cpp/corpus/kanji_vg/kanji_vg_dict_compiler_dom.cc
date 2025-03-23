@@ -244,7 +244,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
     }
 
     // Skip everything but group entry
-    if (strcmp(_s(cur_node->name), "g"))
+    if (strcmp(_s(cur_node->name), "g") != 0)
     {
       LOG_DEBUG("Skipping {}\n", _s(cur_node->name));
       continue;
@@ -346,17 +346,17 @@ void KanjiVgDictCompilerDom::iterateDoc(xmlDocPtr doc, const std::string &namesp
     return;
   }
 
-  uint32_t totalNodes = 0;
+  uint32_t totalNodesCtr = 0;
 
   for (xmlNode *cur_node = root->children; cur_node; cur_node = cur_node->next)
   {
     if (cur_node->type == XML_ELEMENT_NODE && !strcmp(reinterpret_cast<const char *>(cur_node->name), "kanji"))
     {
-      totalNodes++;
+      totalNodesCtr++;
     }
   }
 
-  if (!totalNodes)
+  if (!totalNodesCtr)
   {
     LOG_DEBUG("Nothing found in the KanjiVG XML\n");
     return;
@@ -373,7 +373,7 @@ void KanjiVgDictCompilerDom::iterateDoc(xmlDocPtr doc, const std::string &namesp
     }
 
     // KanjiVG kanji entry
-    if (strcmp(NODENAME, "kanji"))
+    if (!strcmp(NODENAME, "kanji"))
     {
       continue;
     }
@@ -381,7 +381,7 @@ void KanjiVgDictCompilerDom::iterateDoc(xmlDocPtr doc, const std::string &namesp
     handleKanjiEntry(cur_node, namespaceURI);
 
     processedNodes++;
-    uint32_t progress = (processedNodes * 100) / totalNodes;
+    uint32_t progress = (processedNodes * 100) / totalNodesCtr;
 
     if (progress - lastLoggedProgress >= 1)
     {

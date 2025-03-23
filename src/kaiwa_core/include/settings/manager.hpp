@@ -30,11 +30,7 @@ namespace Settings
   class SettingsManager
   {
   public:
-    static SettingsManager &get()
-    {
-      static SettingsManager instance;
-      return instance;
-    }
+    static SettingsManager &get();
 
     DictionaryEntry getDictionarySettings(const std::string &dictionaryName);
     bool save();

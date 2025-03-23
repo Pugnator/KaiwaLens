@@ -14,7 +14,7 @@ namespace LuaScripting
   public:
     using Ptr = std::unique_ptr<LuaTableFacade>;
 
-    LuaTableFacade(const std::string &module);
+    LuaTableFacade(const std::string &luaModule);
     ~LuaTableFacade();
 
     LuaTableFacade(const LuaTableFacade &) = delete;

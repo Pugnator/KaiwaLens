@@ -220,7 +220,6 @@ namespace Search
   {
     RECORD_CALL();
     uint32_t id = 0;
-    uint32_t idCount = 0;
     try
     {
       SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE literal=?;");
@@ -228,12 +227,7 @@ namespace Search
       if (entryIDs.executeStep())
       {
         id = std::stoi(entryIDs.getColumn("ID"));
-        idCount++;
-      }
-      if (idCount > 1)
-      {
-        throw LexError("Kanji literal is not unique");
-      }
+      }      
     }
     catch (const std::exception &e)
     {

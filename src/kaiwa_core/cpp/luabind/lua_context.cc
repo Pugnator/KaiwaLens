@@ -40,6 +40,12 @@ namespace LuaScripting
     return L_;
   }
 
+  LuaContextManager& LuaContextManager::getInstance()
+  {
+    static LuaContextManager instance; 
+    return instance;
+  }
+
   LuaContextManager::LuaContextManager()
   {
     LOG_DEBUG("Creating Lua context\n");

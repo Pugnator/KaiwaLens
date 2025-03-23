@@ -96,7 +96,7 @@ namespace KanaProc
     for (size_t pos = 0; pos < result.size(); ++pos)
     {
       // check for uvular n
-      if (pos < result.size() && result[pos] == U'ん')
+      if (result[pos] == U'ん')
       {
         result.replace(pos, 1, 1, U'n');
 

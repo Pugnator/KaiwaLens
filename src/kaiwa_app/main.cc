@@ -51,7 +51,7 @@ namespace
   {
     LOG_DEBUG("Signal received: {}\n", signum);
     running = false;
-    glfwSetWindowShouldClose(screenOverlay, GLFW_TRUE);
+    glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
   }
 
   void hotkeyListener()
@@ -68,7 +68,6 @@ namespace
       return;
     }
 
-
     MSG msg;
     DWORD timeout = 1000;
     for (; running;)
@@ -80,7 +79,13 @@ namespace
           if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_CAPTURE_SCREEN)
           {
             LOG_DEBUG("Ctrl + Alt + X pressed!\n");
-            RestoreFromTray(glfwGetWin32Window(screenOverlay));
+            glfwRestoreWindow(overlayWindow);
+            glfwMaximizeWindow(overlayWindow);
+            glfwFocusWindow(overlayWindow);
+            glfwSwapBuffers(overlayWindow);
+            glfwSetWindowOpacity(overlayWindow, 0.3f);
+            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+            kaiwaCurrentMode = KaiwaMode::OCR;
           }
 
           if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_GET_TEXT)
@@ -102,6 +107,82 @@ namespace
 static void glfw_error_callback(int error, const char *description)
 {
   LOG_DEBUG("Glfw Error {}: {}\n", error, description);
+}
+
+void overlayRefresh()
+{
+  glfwSwapBuffers(overlayWindow);
+}
+
+void drawOCR_UI()
+{
+  ImGui_ImplOpenGL3_NewFrame();
+  ImGui_ImplGlfw_NewFrame();
+  ImGui::NewFrame();
+  if (selection_started)
+  {
+    auto *draw_list = ImGui::GetForegroundDrawList();
+    draw_list->AddRect(ImVec2(initial_x, initial_y), ImVec2(current_x, current_y), IM_COL32(0, 255, 0, 255), 0.0f, 0, 2.0f);
+  }
+
+  ImGui::Render();
+  int display_w, display_h;
+  glfwGetFramebufferSize(overlayWindow, &display_w, &display_h);
+  glViewport(0, 0, display_w, display_h);
+  glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+  glClear(GL_COLOR_BUFFER_BIT);
+  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+  glfwSwapBuffers(overlayWindow);
+}
+
+void drawKaiwa_UI()
+{
+  std::string snippet = KaiwaSnippetProcessor::get().getProcessedSnippet();
+  if (!snippet.empty())
+  {
+    if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
+    {
+      glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+      glfwRestoreWindow(overlayWindow);
+      glfwFocusWindow(overlayWindow);
+      glfwSetWindowSize(overlayWindow, 400, 200);
+      double x = 0, y = 0;
+      glfwGetCursorPos(overlayWindow, &x, &y);
+      glfwSetWindowPos(overlayWindow, x, y);
+      glfwSetWindowOpacity(overlayWindow, 0.8f);
+    }
+  }
+
+  ImGuiIO &io = ImGui::GetIO();
+  io.Fonts->Clear();
+  io.Fonts->AddFontDefault()->Scale = 1.5f;
+  ImGui_ImplOpenGL3_CreateFontsTexture();
+
+  ImGui_ImplOpenGL3_NewFrame();
+  ImGui_ImplGlfw_NewFrame();
+  ImGui::NewFrame();
+
+  int display_w, display_h;
+  glfwGetFramebufferSize(overlayWindow, &display_w, &display_h);
+  glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+  ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+  ImGui::SetNextWindowSize(ImVec2(display_w, display_h), ImGuiCond_Always);
+
+  ImGui::Begin("KaiwaLens", nullptr,
+               ImGuiWindowFlags_NoCollapse |
+                   ImGuiWindowFlags_NoResize |
+                   ImGuiWindowFlags_NoMove |
+                   ImGuiWindowFlags_NoTitleBar);
+
+  ImGui::Text("Test!!!!!!!!!!!!!!!!!!!!");
+
+  ImGui::End();
+  ImGui::Render();
+
+  glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+  glClear(GL_COLOR_BUFFER_BIT);
+  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+  glfwSwapBuffers(overlayWindow);
 }
 
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
@@ -140,16 +221,10 @@ int main()
   if (!glfwInit())
     return 1;
 
-  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-  glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-  screenOverlay = captureOverlayInit();
-  textOverlay = captureTextOverlayInit();
+  overlayWindow = captureOverlayInit();
 
   HICON hIcon = LoadIcon(GetModuleHandle(NULL), MAKEINTRESOURCE(AppIcon));
-  SendMessage(glfwGetWin32Window(screenOverlay), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
-  SendMessage(glfwGetWin32Window(textOverlay), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
+  SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
   nid.cbSize = sizeof(NOTIFYICONDATA);
   nid.hWnd = mainHhiddenWindow;
   nid.uID = 1;
@@ -167,53 +242,37 @@ int main()
 
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
-  ImGui_ImplGlfw_InitForOpenGL(screenOverlay, true);
-
   ImGui_ImplOpenGL3_Init("#version 330");
+
+  ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
+  glfwMakeContextCurrent(overlayWindow);
 
   std::thread poller(OCRpoller);
   poller.detach();
   std::signal(SIGTERM, SignalHandler);
   std::signal(SIGINT, SignalHandler);
-  MinimizeToTray(glfwGetWin32Window(screenOverlay));
-
-  while (!glfwWindowShouldClose(screenOverlay))
+  MinimizeToTray(glfwGetWin32Window(overlayWindow));
+  while (running)
   {
     glfwPollEvents();
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
 
-    // ############################
-
-    if (selection_started)
+    if (kaiwaCurrentMode == KaiwaMode::OCR)
     {
-      auto *draw_list = ImGui::GetForegroundDrawList();
-      draw_list->AddRect(ImVec2(initial_x, initial_y), ImVec2(current_x, current_y), IM_COL32(0, 255, 0, 255), 0.0f, 0, 2.0f);
+      drawOCR_UI();
+      continue;
     }
 
-    std::string snippet = KaiwaSnippetProcessor::get().getProcessedSnippet();
-    if (!snippet.empty())
+    if (kaiwaCurrentMode == KaiwaMode::Lookup)
     {
-      LOG_DEBUG("Snippet: {}\n", snippet);
-      popupWindow = createPopUp();
+      drawKaiwa_UI();
     }
-
-    // ############################
-
-    ImGui::Render();
-    int display_w, display_h;
-    glfwGetFramebufferSize(screenOverlay, &display_w, &display_h);
-    glViewport(0, 0, display_w, display_h);
-    glClear(GL_COLOR_BUFFER_BIT);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-    glfwSwapBuffers(screenOverlay);
   }
+
   LOG_DEBUG("Cleaning up...\n");
   ImGui_ImplOpenGL3_Shutdown();
   ImGui_ImplGlfw_Shutdown();
   ImGui::DestroyContext();
-  glfwDestroyWindow(screenOverlay);
+  glfwDestroyWindow(overlayWindow);
   glfwTerminate();
   Gdiplus::GdiplusShutdown(gdiplusToken);
   KaiwaSnippetProcessor::get().stop();

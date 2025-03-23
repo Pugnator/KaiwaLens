@@ -389,7 +389,7 @@ bool JmdictCompiler::parseDictionary(const std::string &filename)
       return false;
     }
 
-    xmlDocPtr doc = xmlReadFile(unpackedFilename.c_str(), "UTF-8", XML_PARSE_HUGE | XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT);
+    xmlDocPtr doc = xmlReadFile(unpackedFilename.c_str(), "UTF-8", XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT);
 
     if (doc == nullptr)
     {
@@ -483,7 +483,7 @@ std::unique_ptr<JmdictCompiler> JmdictCompiler::JmdictCompilerPtr(const std::str
   throw std::runtime_error("Filename is empty");
 }
 
-JmdictCompiler::JmdictCompiler(const std::string &filename) : BaseDictCompiler(filename)
+JmdictCompiler::JmdictCompiler(const std::string &filename) : BaseDictCompiler(filename), entryID(0)
 {
 }
 

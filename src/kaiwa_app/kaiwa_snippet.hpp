@@ -10,11 +10,7 @@ using namespace moodycamel;
 class KaiwaSnippetProcessor
 {
 public:
-  static KaiwaSnippetProcessor &get()
-  {
-    static KaiwaSnippetProcessor instance;
-    return instance;
-  }
+  static KaiwaSnippetProcessor &get();
 
   bool addSnippet(const std::string &snippetText);
   bool addSnippet(const std::wstring &snippetText);

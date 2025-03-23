@@ -1040,7 +1040,6 @@ namespace KanaProc
     }
 
     // Find possible OO/OH spots and replace them with OO
-    temp = input;
     lastChar = 0;
     for (auto &c : temp)
     {

@@ -59,7 +59,7 @@ jobs:
     
     - name: Check if binary is executable
       run: |
-        if [[ -x "./build/bin/wakacmd" ]]; then
+        if [[ -x "./build/bin/kaiwa_cli" ]]; then
           echo "Binary is executable"
         else
           echo "Binary is not executable" && exit 1

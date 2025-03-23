@@ -30,7 +30,7 @@ class Profiler
 public:
   static Profiler &getInstance()
   {
-    static Profiler instance;
+    static Profiler instance; //TODO: V1096 https://pvs-studio.com/en/docs/warnings/V1096/ The 'instance' variable with static storage duration is declared inside the inline function with external linkage. This may lead to ODR violation.
     return instance;
   }
 

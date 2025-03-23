@@ -17,6 +17,12 @@ KaiwaSnippetProcessor::~KaiwaSnippetProcessor()
     }
 }
 
+KaiwaSnippetProcessor& KaiwaSnippetProcessor::get()
+{
+    static KaiwaSnippetProcessor instance;
+    return instance;
+}
+
 void KaiwaSnippetProcessor::workerThread()
 {
     LOG_DEBUG("Snippet processor thread started\n");

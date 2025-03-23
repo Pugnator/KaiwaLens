@@ -364,7 +364,6 @@ namespace DictManagement
 
   bool reindexDatabases()
   {
-    return true;
     RECORD_CALL();
     LOG_DEBUG("Starting dictionary reindex\n");
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
