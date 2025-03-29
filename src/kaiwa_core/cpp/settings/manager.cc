@@ -401,4 +401,4 @@ namespace Settings
   }
 
 } // namespace Settings
-// Path: wakadll/include/settings/manager.hpp
+// Path: kaiwa_core/include/settings/manager.hpp

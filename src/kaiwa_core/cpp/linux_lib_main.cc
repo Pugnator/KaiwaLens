@@ -7,7 +7,7 @@
 #if not defined(_WIN32) and not defined(__MINGW32__) and not defined(__MINGW64__)
 __attribute__((constructor)) void init(void)
 {
-  puts("waka.so: Initializing the library.");
+  puts("kaiwa_core.so: Initializing the library.");
   int traceType = Settings::SettingsManager::get().getLoggingTypeSettings();
   switch (traceType)
   {

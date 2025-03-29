@@ -9,10 +9,10 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(CODE_COVERAGE "-fprofile-arcs -ftest-coverage")
     set(LIBCODE_COVERAGE "-lgcov --coverage")
     set(OPTIM "-ggdb -Og")
-    add_definitions(-DWAKA_DEBUG)
+    add_definitions(-DKAIWA_DEBUG)
 else()
     set(OPTIM "-Ofast")
-    add_definitions(-DWAKA_RELEASE)
+    add_definitions(-DKAIWA_RELEASE)
 endif()
 
 set(CFLAGS "${CFLAGS} ${OPTIM}")
@@ -34,7 +34,7 @@ separate_release_and_debug(KAIWA_SERVER)
 set_target_properties(KAIWA_SERVER PROPERTIES OUTPUT_NAME "kaiwa_server")
 
 target_link_libraries(KAIWA_SERVER PUBLIC 
-    wakaDLL 
+    KAIWA_CORE 
     tinyLog 
     Crow::Crow 
     jwt-cpp 

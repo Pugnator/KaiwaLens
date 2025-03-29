@@ -22,7 +22,7 @@ BEGIN
             VALUE "CompanyName", "432 works"
             VALUE "FileDescription", "KaiwaLens"
             VALUE "FileVersion", STRFILEVER
-            VALUE "InternalName", "libWaka"
+            VALUE "InternalName", "KaiwaLens"
             VALUE "LegalCopyright", "Lavrentii Ivanov"
             VALUE "OriginalFilename", "kaiwa_core.dll"
             VALUE "ProductName", "KaiwaLens"

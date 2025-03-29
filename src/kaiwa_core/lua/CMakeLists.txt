@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 project(LuaBytecode)
 
 set(LUA_SRC_DIR "${CMAKE_CURRENT_BINARY_DIR}/../../../externals/lua/src")
-set(LUA_BIN_DIR ${CMAKE_BINARY_DIR}/wakadll/lua)
+set(LUA_BIN_DIR ${CMAKE_BINARY_DIR}/kaiwa_core/lua)
 set(LUA_EXECUTABLE "${LUA_SRC_DIR}/luac")
 
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/lua_sources.lst LUA_FILES_LIST)

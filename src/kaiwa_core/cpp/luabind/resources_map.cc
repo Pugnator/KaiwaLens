@@ -2,34 +2,34 @@
 #define INCBIN_PREFIX lua_
 #include "incbin.h"
 
-INCBIN(LuaUnit, "wakadll/lua/luaunit/luaunit.luac");
-INCBIN(TableHelpers, "wakadll/lua/training/helpers.luac");
+INCBIN(LuaUnit, "kaiwa_core/lua/luaunit/luaunit.luac");
+INCBIN(TableHelpers, "kaiwa_core/lua/training/helpers.luac");
 
-INCBIN(DictManager, "wakadll/lua/dictionary/manager.luac");
-INCBIN(SearchRequest, "wakadll/lua/dictionary/requests.luac");
-INCBIN(UtfChars, "wakadll/lua/morphology/utf_chars.luac");
+INCBIN(DictManager, "kaiwa_core/lua/dictionary/manager.luac");
+INCBIN(SearchRequest, "kaiwa_core/lua/dictionary/requests.luac");
+INCBIN(UtfChars, "kaiwa_core/lua/morphology/utf_chars.luac");
 
-INCBIN(Inflector, "wakadll/lua/inflection/main.luac");
-INCBIN(IchidanInflector, "wakadll/lua/inflection/ichidan.luac");
-INCBIN(GodanInflector, "wakadll/lua/inflection/godan.luac");
-INCBIN(IrregularInflector, "wakadll/lua/inflection/irregular.luac");
-INCBIN(IAdjectiveInflector, "wakadll/lua/inflection/adjective_i.luac");
-INCBIN(NaAdjectiveInflector, "wakadll/lua/inflection/adjective_na.luac");
-INCBIN(Vowels, "wakadll/lua/inflection/vowels.luac");
+INCBIN(Inflector, "kaiwa_core/lua/inflection/main.luac");
+INCBIN(IchidanInflector, "kaiwa_core/lua/inflection/ichidan.luac");
+INCBIN(GodanInflector, "kaiwa_core/lua/inflection/godan.luac");
+INCBIN(IrregularInflector, "kaiwa_core/lua/inflection/irregular.luac");
+INCBIN(IAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_i.luac");
+INCBIN(NaAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_na.luac");
+INCBIN(Vowels, "kaiwa_core/lua/inflection/vowels.luac");
 
-INCBIN(Deinflector, "wakadll/lua/deinflection/main.luac");
-INCBIN(MayBePosDeinflector, "wakadll/lua/deinflection/maybe_pos.luac");
+INCBIN(Deinflector, "kaiwa_core/lua/deinflection/main.luac");
+INCBIN(MayBePosDeinflector, "kaiwa_core/lua/deinflection/maybe_pos.luac");
 
-INCBIN(TrainingTranslation, "wakadll/lua/training/training_translation.luac");
-INCBIN(TrainingReading, "wakadll/lua/training/training_reading.luac");
-INCBIN(TrainingKana, "wakadll/lua/training/training_kana.luac");
-INCBIN(TrainingExamples, "wakadll/lua/training/training_examples.luac");
-INCBIN(TrainingNumeral, "wakadll/lua/training/training_numeral.luac");
-INCBIN(JlptTraining, "wakadll/lua/training/main_logic.luac");
+INCBIN(TrainingTranslation, "kaiwa_core/lua/training/training_translation.luac");
+INCBIN(TrainingReading, "kaiwa_core/lua/training/training_reading.luac");
+INCBIN(TrainingKana, "kaiwa_core/lua/training/training_kana.luac");
+INCBIN(TrainingExamples, "kaiwa_core/lua/training/training_examples.luac");
+INCBIN(TrainingNumeral, "kaiwa_core/lua/training/training_numeral.luac");
+INCBIN(JlptTraining, "kaiwa_core/lua/training/main_logic.luac");
 
-INCBIN(Lexicon, "wakadll/lua/lexicon/main.luac");
-INCBIN(LexiconPOS, "wakadll/lua/lexicon/word_pos.luac");
-INCBIN(LexiconNumerals, "wakadll/lua/lexicon/numerals.luac");
+INCBIN(Lexicon, "kaiwa_core/lua/lexicon/main.luac");
+INCBIN(LexiconPOS, "kaiwa_core/lua/lexicon/word_pos.luac");
+INCBIN(LexiconNumerals, "kaiwa_core/lua/lexicon/numerals.luac");
 
 const std::vector<std::string> modulesToPreload =
     {

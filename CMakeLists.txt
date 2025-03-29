@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(WakaProject)
+project(KaiwaLens)
 
 include(ExternalProject)
 include(cmake/objdump.cmake)
@@ -19,7 +19,7 @@ set(CMAKE_USE_RELATIVE_PATHS ON)
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/cpp/settings/basic_settings.yml)
 
 set(KAIWA_LENS_WITH_KAIWALIB ON CACHE BOOL "Build the project itself")
-set(KAIWA_LENS_WITH_TESTS OFF CACHE BOOL "Build tests for waka.dll")
+set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for waka.dll")
 set(KAIWA_LENS_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for waka.dll")
 set(KAIWA_LENS_WITH_INSTALLER OFF CACHE BOOL "Build the Windows installer for the project")
 set(KAIWA_LENS_WITH_SERVER OFF CACHE BOOL "Build the server for waka.dll")
@@ -139,12 +139,12 @@ if (KAIWA_LENS_WITH_KAIWALIB)
 endif()
 
 if(KAIWA_LENS_WITH_TESTS)
-  add_subdirectory(tests)  
-  target_include_directories(wakaTest PUBLIC externals src/kaiwa_core/cpp src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger)
+  add_subdirectory(tests)
+  target_include_directories(KaiwaCPP_tests PUBLIC externals src/kaiwa_core/cpp src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger)
 endif()
 
 if(KAIWA_LENS_WITH_INSTALLER)  
-  set(INNO_SETUP_SCRIPT_PATH "installer/waka.iss")
+  set(INNO_SETUP_SCRIPT_PATH "installer/kaiwa.iss")
   add_custom_target(BuildInstaller 
                     COMMAND ISCC.exe ${INNO_SETUP_SCRIPT_PATH}
                     COMMENT "Building the installer using Inno Setup..."
@@ -180,9 +180,9 @@ endif()
 
 if (KAIWA_LENS_WITH_SERVER)
   add_subdirectory(src/kaiwa_server)  
-  target_include_directories(wakaServer PUBLIC kaiwa_server/Crow/include kaiwa_server/jwt/include)
-  target_include_directories(wakaServer PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
-  add_dependencies(wakaServer KAIWA_CORE)
+  target_include_directories(KAIWA_SERVER PUBLIC kaiwa_server/Crow/include kaiwa_server/jwt/include)
+  target_include_directories(KAIWA_SERVER PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
+  add_dependencies(KAIWA_SERVER KAIWA_CORE)
 endif()
 
 if (KAIWA_LENS_WITH_APP)

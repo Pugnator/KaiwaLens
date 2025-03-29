@@ -14,30 +14,30 @@ namespace Notes
     UserNotes();
     ~UserNotes() = default;
 
-    bool addWord(const uint32_t jmid, int64_t userId);
-    bool rmWord(const uint32_t jmid, int64_t userId);
-    bool addKanji(const uint32_t kanjiId, int64_t userId);
-    bool rmKanji(const uint32_t kanjiId, int64_t userId);
-    bool addSentence(const uint32_t tatoebaId, int64_t userId);
-    bool rmSentence(const uint32_t tatoebaId, int64_t userId);
-    bool isWordAdded(const uint32_t jmid, int64_t userId);
-    bool isKanjiAdded(const uint32_t kanjiId, int64_t userId);
-    bool isSentenceAdded(const uint32_t tatoebaId, int64_t userId);
+    bool addWord(const uint32_t jmid, int64_t userId) const;
+    bool rmWord(const uint32_t jmid, int64_t userId) const;
+    bool addKanji(const uint32_t kanjiId, int64_t userId) const;
+    bool rmKanji(const uint32_t kanjiId, int64_t userId) const;
+    bool addSentence(const uint32_t tatoebaId, int64_t userId) const;
+    bool rmSentence(const uint32_t tatoebaId, int64_t userId) const;
+    bool isWordAdded(const uint32_t jmid, int64_t userId) const;
+    bool isKanjiAdded(const uint32_t kanjiId, int64_t userId) const;
+    bool isSentenceAdded(const uint32_t tatoebaId, int64_t userId) const;
 
-    void wordNotesListClear(int64_t userId);
-    void kanjiNotesListClear(int64_t userId);
-    void sentenceNotesListClear(int64_t userId);
+    void wordNotesListClear(int64_t userId) const;
+    void kanjiNotesListClear(int64_t userId) const;
+    void sentenceNotesListClear(int64_t userId) const;
 
-    bool exportWordList(int64_t userId, const std::string &filename);
-    bool exportKanjiList(int64_t userId, const std::string &filename);
-    bool exportSentenceList(int64_t userId, const std::string &filename);
-    bool importWordList(int64_t userId, const std::string &filename);
-    bool importKanjiList(int64_t userId, const std::string &filename);
-    bool importSentenceList(int64_t userId, const std::string &filename);
+    bool exportWordList(int64_t userId, const std::string &filename) const;
+    bool exportKanjiList(int64_t userId, const std::string &filename) const;
+    bool exportSentenceList(int64_t userId, const std::string &filename) const;
+    bool importWordList(int64_t userId, const std::string &filename) const;
+    bool importKanjiList(int64_t userId, const std::string &filename) const;
+    bool importSentenceList(int64_t userId, const std::string &filename) const;
 
-    std::vector<uint32_t> getUserWordNotesList(int64_t userId);
-    std::vector<uint32_t> getUserKanjiNotesList(int64_t userId);
-    std::vector<uint32_t> getUserSentenceNotesList(int64_t userId);
+    std::vector<uint32_t> getUserWordNotesList(int64_t userId) const;
+    std::vector<uint32_t> getUserKanjiNotesList(int64_t userId) const;
+    std::vector<uint32_t> getUserSentenceNotesList(int64_t userId) const;
 
   private:
     std::shared_ptr<SQLite::Database> db;

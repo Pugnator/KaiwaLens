@@ -37,7 +37,7 @@ static void requireAllModules(lua_State *L)
     lua_pushstring(L, moduleName.c_str());
     if (lua_pcall(L, 1, 1, 0) != 0)
     {
-      LOG_DEBUG("Error requiring 'waka': {}\n", lua_tostring(L, -1));
+      LOG_DEBUG("Error requiring 'kaiwa_core': {}\n", lua_tostring(L, -1));
       lua_pop(L, 1);
       throw LuaScripting::LuaException("Error requiring the module");
     }

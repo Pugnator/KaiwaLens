@@ -31,13 +31,13 @@ namespace Notes
       db->exec(SQL_OPTIONS);
       db->exec(SQL_SCHEME);
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Corpus startup exception: {}\r\n", e.what());
     }
   }
 
-  bool UserNotes::addWord(const uint32_t id, int64_t userId)
+  bool UserNotes::addWord(const uint32_t id, int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -47,7 +47,7 @@ namespace Notes
       sqlStmt.bind(2, userId);
       sqlStmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to add word {}: {}\r\n", id, e.what());
       return false;
@@ -55,7 +55,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::rmWord(const uint32_t id, int64_t userId)
+  bool UserNotes::rmWord(const uint32_t id, int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -65,7 +65,7 @@ namespace Notes
       sqlStmt.bind(2, userId);
       sqlStmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to remove the word {}: {}\r\n", id, e.what());
       return false;
@@ -73,7 +73,7 @@ namespace Notes
     return true;
   }
 
-  std::vector<uint32_t> UserNotes::getUserWordNotesList(int64_t userId)
+  std::vector<uint32_t> UserNotes::getUserWordNotesList(int64_t userId) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
@@ -87,7 +87,7 @@ namespace Notes
         result.emplace_back(id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to get word list: {0}\r\n", e.what());
       return std::vector<uint32_t>();
@@ -95,7 +95,7 @@ namespace Notes
     return result;
   }
 
-  std::vector<uint32_t> UserNotes::getUserKanjiNotesList(int64_t userId)
+  std::vector<uint32_t> UserNotes::getUserKanjiNotesList(int64_t userId) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
@@ -109,7 +109,7 @@ namespace Notes
         result.emplace_back(id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to get kanji list: {0}\r\n", e.what());
       return std::vector<uint32_t>();
@@ -117,7 +117,7 @@ namespace Notes
     return result;
   }
 
-  std::vector<uint32_t> UserNotes::getUserSentenceNotesList(int64_t userId)
+  std::vector<uint32_t> UserNotes::getUserSentenceNotesList(int64_t userId) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
@@ -131,7 +131,7 @@ namespace Notes
         result.emplace_back(id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to get sentence list: {0}\r\n", e.what());
       return std::vector<uint32_t>();
@@ -139,7 +139,7 @@ namespace Notes
     return result;
   }
 
-  bool UserNotes::addKanji(const uint32_t kanjiId, int64_t userId)
+  bool UserNotes::addKanji(const uint32_t kanjiId, int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -149,7 +149,7 @@ namespace Notes
       sqlStmt.bind(2, userId);
       sqlStmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to add kanji {}: {}\r\n", kanjiId, e.what());
       return false;
@@ -157,7 +157,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::rmKanji(const uint32_t kanjiId, int64_t userId)
+  bool UserNotes::rmKanji(const uint32_t kanjiId, int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -167,7 +167,7 @@ namespace Notes
       sqlStmt.bind(2, userId);
       sqlStmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to remove the word {}: {}\r\n", kanjiId, e.what());
       return false;
@@ -175,7 +175,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::addSentence(const uint32_t tatoebaId, int64_t userId)
+  bool UserNotes::addSentence(const uint32_t tatoebaId, int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -185,7 +185,7 @@ namespace Notes
       sqlStmt.bind(2, userId);
       sqlStmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to add sentence {}: {}\r\n", tatoebaId, e.what());
       return false;
@@ -193,7 +193,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::rmSentence(const uint32_t tatoebaId, int64_t userId)
+  bool UserNotes::rmSentence(const uint32_t tatoebaId, int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -203,7 +203,7 @@ namespace Notes
       sqlStmt.bind(2, userId);
       sqlStmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to remove the word {}: {}\r\n", tatoebaId, e.what());
       return false;
@@ -211,7 +211,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::isWordAdded(const uint32_t id, int64_t userId)
+  bool UserNotes::isWordAdded(const uint32_t id, int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -226,14 +226,14 @@ namespace Notes
       }
       return false;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to remove the word {}: {}\r\n", id, e.what());
       return false;
     }
   }
 
-  bool UserNotes::isKanjiAdded(const uint32_t kanjiId, int64_t userId)
+  bool UserNotes::isKanjiAdded(const uint32_t kanjiId, int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -248,14 +248,14 @@ namespace Notes
       }
       return false;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to remove the word {}: {}\r\n", kanjiId, e.what());
       return false;
     }
   }
 
-  bool UserNotes::isSentenceAdded(const uint32_t tatoebaId, int64_t userId)
+  bool UserNotes::isSentenceAdded(const uint32_t tatoebaId, int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -270,14 +270,14 @@ namespace Notes
       }
       return false;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to remove the sentence {}: {}\r\n", tatoebaId, e.what());
       return false;
     }
   }
 
-  void UserNotes::wordNotesListClear(int64_t userId)
+  void UserNotes::wordNotesListClear(int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -286,13 +286,13 @@ namespace Notes
       sqlStmt.bind(1, userId);
       sqlStmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to remove the word notes: {}\r\n", e.what());
     }
   }
 
-  void UserNotes::kanjiNotesListClear(int64_t userId)
+  void UserNotes::kanjiNotesListClear(int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -301,13 +301,13 @@ namespace Notes
       sqlStmt.bind(1, userId);
       sqlStmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to remove the kanji notes: {}\r\n", e.what());
     }
   }
 
-  void UserNotes::sentenceNotesListClear(int64_t userId)
+  void UserNotes::sentenceNotesListClear(int64_t userId) const
   {
     RECORD_CALL();
     try
@@ -316,13 +316,13 @@ namespace Notes
       sqlStmt.bind(1, userId);
       sqlStmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to remove the sentence notes: {}\r\n", e.what());
     }
   }
 
-  bool UserNotes::exportWordList(int64_t userId, const std::string &filename)
+  bool UserNotes::exportWordList(int64_t userId, const std::string &filename) const
   {
     RECORD_CALL();
     try
@@ -345,7 +345,7 @@ namespace Notes
 
       csvFile.close();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to export Word notes: {}\r\n", e.what());
       return false;
@@ -353,7 +353,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::exportKanjiList(int64_t userId, const std::string &filename)
+  bool UserNotes::exportKanjiList(int64_t userId, const std::string &filename) const
   {
     RECORD_CALL();
     try
@@ -376,7 +376,7 @@ namespace Notes
 
       csvFile.close();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to export Kanji notes: {}\r\n", e.what());
       return false;
@@ -384,7 +384,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::exportSentenceList(int64_t userId, const std::string &filename)
+  bool UserNotes::exportSentenceList(int64_t userId, const std::string &filename) const
   {
     RECORD_CALL();
     try
@@ -407,7 +407,7 @@ namespace Notes
 
       csvFile.close();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_INFO("Failed to export Sentence notes: {}\r\n", e.what());
       return false;
@@ -415,7 +415,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::importWordList(int64_t userId, const std::string &filename)
+  bool UserNotes::importWordList(int64_t userId, const std::string &filename) const
   {
     RECORD_CALL();
     try
@@ -439,7 +439,7 @@ namespace Notes
 
       csvFile.close();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Notes import", e);
       return false;
@@ -447,7 +447,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::importKanjiList(int64_t userId, const std::string &filename)
+  bool UserNotes::importKanjiList(int64_t userId, const std::string &filename) const
   {
     RECORD_CALL();
     try
@@ -471,7 +471,7 @@ namespace Notes
 
       csvFile.close();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Notes import", e);
       return false;
@@ -479,7 +479,7 @@ namespace Notes
     return true;
   }
 
-  bool UserNotes::importSentenceList(int64_t userId, const std::string &filename)
+  bool UserNotes::importSentenceList(int64_t userId, const std::string &filename) const
   {
     RECORD_CALL();
     try
@@ -503,7 +503,7 @@ namespace Notes
 
       csvFile.close();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Notes import", e);
       return false;
@@ -514,147 +514,147 @@ namespace Notes
   bool notesAddWord(const uint32_t jmid, int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->addWord(jmid, userId);
   }
 
   bool notesRmWord(const uint32_t jmid, int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->rmWord(jmid, userId);
   }
 
   bool notesAddKanji(const uint32_t kanjiId, int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->addKanji(kanjiId, userId);
   }
 
   bool notesRmKanji(const uint32_t kanjiId, int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->rmKanji(kanjiId, userId);
   }
 
   bool notesAddSentence(const uint32_t tatoebaId, int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->addSentence(tatoebaId, userId);
   }
 
   bool notesRmSentence(const uint32_t tatoebaId, int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->rmSentence(tatoebaId, userId);
   }
 
   bool notesIsWordAdded(const uint32_t jmid, int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->isWordAdded(jmid, userId);
   }
 
   bool notesIsKanjiAdded(const uint32_t kanjiId, int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->isKanjiAdded(kanjiId, userId);
   }
 
   bool notesIsSentenceAdded(const uint32_t tatoebaId, int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->isSentenceAdded(tatoebaId, userId);
   }
 
   void notesWordNotesListClear(int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     userNotes->wordNotesListClear(userId);
   }
 
   void notesKanjiNotesListClear(int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     userNotes->kanjiNotesListClear(userId);
   }
 
   void notesSentenceNotesListClear(int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     userNotes->sentenceNotesListClear(userId);
   }
 
   bool notesExportWordList(int64_t userId, const std::string &filename)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->exportWordList(userId, filename);
   }
 
   bool notesExportKanjiList(int64_t userId, const std::string &filename)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->exportKanjiList(userId, filename);
   }
 
   bool notesExportSentenceList(int64_t userId, const std::string &filename)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->exportSentenceList(userId, filename);
   }
 
   bool notesImportWordList(int64_t userId, const std::string &filename)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->importWordList(userId, filename);
   }
 
   bool notesImportKanjiList(int64_t userId, const std::string &filename)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->importKanjiList(userId, filename);
   }
 
   bool notesImportSentenceList(int64_t userId, const std::string &filename)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->importSentenceList(userId, filename);
   }
 
   std::vector<uint32_t> notesGetUserWordNotesList(int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->getUserWordNotesList(userId);
   }
 
   std::vector<uint32_t> notesGetUserKanjiNotesList(int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->getUserKanjiNotesList(userId);
   }
 
   std::vector<uint32_t> notesGetUserSentenceNotesList(int64_t userId)
   {
     RECORD_CALL();
-    UserNotes::Ptr userNotes = std::make_shared<UserNotes>();
+    auto userNotes = std::make_shared<UserNotes>();
     return userNotes->getUserSentenceNotesList(userId);
   }
 }

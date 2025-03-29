@@ -104,7 +104,7 @@ std::string getTempFileName()
   GetTempPath(MAX_PATH, tempPath);
 
   char tempFileName[MAX_PATH];
-  UINT uniqueNum = GetTempFileNameA(tempPath, "wakalib", 0, tempFileName);
+  UINT uniqueNum = GetTempFileNameA(tempPath, "kaiwalens", 0, tempFileName);
   if (uniqueNum == 0)
   {
     return std::string();

@@ -2,7 +2,7 @@
 
 #include <string>
 
-#define USEWAKALIBRARY
+#define USEKAIWALIBRARY
 #include "kaiwa_api.hpp"
 
 #include <functional>

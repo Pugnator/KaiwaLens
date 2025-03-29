@@ -1,0 +1,19 @@
+name: Cppcheck Static Analysis
+
+on: [pull_request]
+
+jobs:
+  cppcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Cppcheck
+        run: sudo apt-get install -y cppcheck
+
+      - name: Configure CMake
+        run: cmake -B build
+
+      - name: Run Cppcheck
+        run: cmake --build build --target cppcheck

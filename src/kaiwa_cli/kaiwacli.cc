@@ -49,7 +49,7 @@ int main(int argc, char *argv[])
   }
 #endif
 
-#ifdef WAKA_DEBUG
+#ifdef KAIWA_DEBUG
   LOG_DEBUG("The tool is running in debug mode.\n");
 #endif
   /*
@@ -94,7 +94,7 @@ int main(int argc, char *argv[])
   return 0;
   */
 
-  CLI::App app{"Wakacmd - Japanese language tool"};
+  CLI::App app{"Kaiwa_cli - Japanese language tool"};
   std::string luaScript;
   std::string userInput;
   bool doUpdate = false, force = false;

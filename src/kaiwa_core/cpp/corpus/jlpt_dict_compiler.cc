@@ -7,7 +7,7 @@
 #include "metrics/profiler.hpp"
 #include <ranges>
 
-#define INCBIN_PREFIX waka_
+#define INCBIN_PREFIX kaiwa_
 #include "incbin.h"
 
 INCBIN(DictN1, "dicts/jlpt/n1.csv");
@@ -94,24 +94,24 @@ void JlptCompiler::processJLPTlevel(uint32_t level)
   switch (level)
   {
   case 1:
-    start = waka_DictN1Data;
-    size = waka_DictN1Size;
+    start = kaiwa_DictN1Data;
+    size = kaiwa_DictN1Size;
     break;
   case 2:
-    start = waka_DictN2Data;
-    size = waka_DictN2Size;
+    start = kaiwa_DictN2Data;
+    size = kaiwa_DictN2Size;
     break;
   case 3:
-    start = waka_DictN3Data;
-    size = waka_DictN3Size;
+    start = kaiwa_DictN3Data;
+    size = kaiwa_DictN3Size;
     break;
   case 4:
-    start = waka_DictN4Data;
-    size = waka_DictN4Size;
+    start = kaiwa_DictN4Data;
+    size = kaiwa_DictN4Size;
     break;
   case 5:
-    start = waka_DictN5Data;
-    size = waka_DictN5Size;
+    start = kaiwa_DictN5Data;
+    size = kaiwa_DictN5Size;
     break;
   default:
     return;
