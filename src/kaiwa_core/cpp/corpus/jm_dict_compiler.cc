@@ -38,7 +38,7 @@ bool JmdictCompiler::createTables()
   {
     base_->getDatabase()->exec(createTablesQ);
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return false;
@@ -112,7 +112,7 @@ void JmdictCompiler::senseNode(xmlNode *sense)
         glossStmt.bind(1, entryID);
         glossStmt.exec();
       }
-      catch (const std::exception &e)
+      catch (const SQLite::Exception &e)
       {
         LOG_EXCEPTION("Exception", e);
         return;
@@ -142,7 +142,7 @@ void JmdictCompiler::senseNode(xmlNode *sense)
         posStmt.bind(2, entryID);
         posStmt.exec();
       }
-      catch (const std::exception &e)
+      catch (const SQLite::Exception &e)
       {
         LOG_EXCEPTION("Exception", e);
         return;
@@ -158,7 +158,7 @@ void JmdictCompiler::senseNode(xmlNode *sense)
         miscStmt.bind(2, entryID);
         miscStmt.exec();
       }
-      catch (const std::exception &e)
+      catch (const SQLite::Exception &e)
       {
         LOG_EXCEPTION("Exception", e);
         return;
@@ -187,7 +187,7 @@ void JmdictCompiler::senseNode(xmlNode *sense)
     stmt.bind(1, entryID);
     stmt.exec();
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return;
@@ -232,7 +232,7 @@ void JmdictCompiler::readNode(xmlNode *read)
     stmt.bind(1, entryID);
     stmt.exec();
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return;
@@ -276,7 +276,7 @@ void JmdictCompiler::kanjiNode(xmlNode *kanji)
     stmt.bind(1, entryID);
     stmt.exec();
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return;
@@ -356,7 +356,7 @@ void JmdictCompiler::iterateXmlDoc(xmlDocPtr doc)
       {
         entryNode(cur_node);
       }
-      catch (const std::exception &e)
+      catch (const SQLite::Exception &e)
       {
         LOG_DEBUG("exception: {0}\n", e.what());
       }

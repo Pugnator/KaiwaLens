@@ -52,7 +52,7 @@ bool JlptCompiler::createTables()
   {
     base_->getDatabase()->exec(createTablesQ);
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return false;
@@ -135,7 +135,7 @@ void JlptCompiler::processJLPTlevel(uint32_t level)
       query.bind(2, trim(word));
       query.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       break;

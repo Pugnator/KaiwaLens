@@ -43,7 +43,7 @@ bool TatoebaAudioCompiler::createTables()
   {
     base_->getDatabase()->exec(createTablesQ);
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return false;
@@ -156,7 +156,7 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
       ids.push_back(tatoebaID);
       stmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       break;

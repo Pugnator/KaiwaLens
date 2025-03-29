@@ -37,7 +37,7 @@ bool KanjiDictCompiler::createTables()
   {
     base_->getDatabase()->exec(createTablesQ);
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return false;
@@ -222,7 +222,7 @@ void KanjiDictCompiler::reading_meaning(xmlNode *entry)
         stmt.bind(2, kanjiID);
         stmt.exec();
       }
-      catch (const std::exception &e)
+      catch (const SQLite::Exception &e)
       {
         LOG_EXCEPTION("Exception", e);
       }
@@ -243,7 +243,7 @@ void KanjiDictCompiler::reading_meaning(xmlNode *entry)
               stmt.bind(2, kanjiID);
               stmt.exec();
             }
-            catch (const std::exception &e)
+            catch (const SQLite::Exception &e)
             {
               LOG_EXCEPTION("Exception", e);
               return;
@@ -258,7 +258,7 @@ void KanjiDictCompiler::reading_meaning(xmlNode *entry)
               stmt.bind(2, kanjiID);
               stmt.exec();
             }
-            catch (const std::exception &e)
+            catch (const SQLite::Exception &e)
             {
               LOG_EXCEPTION("Exception", e);
               return;
@@ -276,7 +276,7 @@ void KanjiDictCompiler::reading_meaning(xmlNode *entry)
             stmt.bind(3, kanjiID);
             stmt.exec();
           }
-          catch (const std::exception &e)
+          catch (const SQLite::Exception &e)
           {
             LOG_EXCEPTION("Exception", e);
             return;
@@ -351,7 +351,7 @@ void KanjiDictCompiler::iterateXmlDoc(xmlDocPtr doc)
         SQLite::Statement stmt(*base_->getDatabase(), sqlQuery);
         stmt.exec();
       }
-      catch (const std::exception &e)
+      catch (const SQLite::Exception &e)
       {
         LOG_DEBUG("KanjiDict SQL exception: {} in query: {}:{}\n", e.what(), __FUNCTION__, __LINE__);
         return;

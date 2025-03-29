@@ -38,7 +38,7 @@ bool TatoebaCompiler::createTables()
   {
     base_->getDatabase()->exec(createTablesQ);
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return false;

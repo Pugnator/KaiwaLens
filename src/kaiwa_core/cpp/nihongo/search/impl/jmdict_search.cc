@@ -32,7 +32,7 @@ namespace JMdictSearchStrategies
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -59,7 +59,7 @@ namespace JMdictSearchStrategies
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -87,7 +87,7 @@ namespace JMdictSearchStrategies
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -151,7 +151,7 @@ namespace Search
         result.emplace_back(targetId);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -177,7 +177,7 @@ namespace Search
         result.emplace_back(gloss);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -199,7 +199,7 @@ namespace Search
         result.emplace_back(id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -221,7 +221,7 @@ namespace Search
         result.emplace_back(id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -243,7 +243,7 @@ namespace Search
         result.emplace_back(id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -265,7 +265,7 @@ namespace Search
         result.emplace_back(id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -289,7 +289,7 @@ namespace Search
         result.emplace_back(id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -310,7 +310,7 @@ namespace Search
         result.emplace_back(misc);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -331,7 +331,7 @@ namespace Search
         result.emplace_back(pos);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -353,7 +353,7 @@ namespace Search
         result.emplace_back(field);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -375,7 +375,7 @@ namespace Search
         result.emplace_back(dial);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
@@ -400,7 +400,7 @@ namespace Search
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -423,7 +423,7 @@ namespace Search
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -446,7 +446,7 @@ namespace Search
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -469,7 +469,7 @@ namespace Search
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -493,7 +493,7 @@ namespace Search
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -516,7 +516,7 @@ namespace Search
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -539,7 +539,7 @@ namespace Search
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();

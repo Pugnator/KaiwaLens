@@ -19,7 +19,7 @@ namespace Search
         result.push_back(query.getColumn(0).getText());
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -38,7 +38,7 @@ namespace Search
         result.push_back(query.getColumn(0).getText());
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }

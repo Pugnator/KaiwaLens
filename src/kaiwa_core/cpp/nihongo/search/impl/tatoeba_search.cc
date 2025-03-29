@@ -41,7 +41,7 @@ namespace TatoebaSearchStrategies
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -78,7 +78,7 @@ namespace TatoebaSearchStrategies
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -116,7 +116,7 @@ namespace TatoebaSearchStrategies
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -153,7 +153,7 @@ namespace TatoebaSearchStrategies
         result.emplace_back(posid);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -194,7 +194,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -220,7 +220,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -248,7 +248,7 @@ namespace Search
         return entryIDs.getColumn("Author");
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("SQL Exception", e);
     }
@@ -268,7 +268,7 @@ namespace Search
         return entryIDs.getColumn("License");
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("SQL Exception", e);
     }
@@ -290,7 +290,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -312,7 +312,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -343,7 +343,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -378,7 +378,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -398,7 +398,7 @@ namespace Search
         return entryIDs.getColumn("example");
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("SQL exception: {0}\r\n", e.what());
     }
@@ -424,7 +424,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -450,7 +450,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -469,7 +469,7 @@ namespace Search
         return entryIDs.getColumn("AudioID").getUInt();
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }

@@ -143,60 +143,32 @@ namespace DictManagement
   {
     RECORD_CALL();
     auto temp = getTempFileName();
-    try
-    {
-      auto compiler = JmdictCompiler::JmdictCompilerPtr(temp);
-      return updateDictionary(compiler.get(), force);
-    }
-    catch (const std::exception &e)
-    {
-      return false;
-    }
+    auto compiler = JmdictCompiler::JmdictCompilerPtr(temp);
+    return updateDictionary(compiler.get(), force);
   }
 
   bool updateTatoebaDict(bool force)
   {
     RECORD_CALL();
     auto temp = getTempFileName();
-    try
-    {
-      auto compiler = TatoebaCompiler::TatoebaCompilerPtr(temp);
-      return updateDictionary(compiler.get(), force);
-    }
-    catch (const std::exception &e)
-    {
-      return false;
-    }
+    auto compiler = TatoebaCompiler::TatoebaCompilerPtr(temp);
+    return updateDictionary(compiler.get(), force);
   }
 
   bool updateTatoebaAudio(bool force)
   {
     RECORD_CALL();
     auto temp = getTempFileName();
-    try
-    {
-      auto compiler = TatoebaAudioCompiler::TatoebaAudioCompilerPtr(temp);
-      return updateDictionary(compiler.get(), force);
-    }
-    catch (const std::exception &e)
-    {
-      return false;
-    }
+    auto compiler = TatoebaAudioCompiler::TatoebaAudioCompilerPtr(temp);
+    return updateDictionary(compiler.get(), force);
   }
 
   bool updateWordNetSynonyms(bool force)
   {
     RECORD_CALL();
     auto temp = getTempFileName();
-    try
-    {
-      auto compiler = WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(temp);
-      return updateDictionary(compiler.get(), force);
-    }
-    catch (const std::exception &e)
-    {
-      return false;
-    }
+    auto compiler = WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(temp);
+    return updateDictionary(compiler.get(), force);
   }
 
   bool updateJLPTdict()
@@ -251,7 +223,7 @@ namespace DictManagement
       query.executeStep();
       result = query.getColumn(0).getInt() == 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to check if KanjiVG is empty with {0}\n", e.what());
     }
@@ -273,7 +245,7 @@ namespace DictManagement
       query.executeStep();
       result = query.getColumn(0).getInt() == 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to check if KanjiVG is empty with {0}\n", e.what());
     }
@@ -298,7 +270,7 @@ namespace DictManagement
       query.executeStep();
       result = query.getColumn(0).getInt() == 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to check if JM dict is empty with {0}\n", e.what());
     }
@@ -319,7 +291,7 @@ namespace DictManagement
       query.executeStep();
       result = query.getColumn(0).getInt() == 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to check if Tatoeba dict is empty with {0}\n", e.what());
     }
@@ -337,7 +309,7 @@ namespace DictManagement
       query.executeStep();
       result = query.getColumn(0).getInt() == 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to check if JLPT dict is empty with {0}\n", e.what());
     }
@@ -355,7 +327,7 @@ namespace DictManagement
       query.executeStep();
       result = query.getColumn(0).getInt() == 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to check if UniDic is empty with {0}\n", e.what());
     }
@@ -404,7 +376,7 @@ namespace DictManagement
       base_->getDatabase()->exec(Nihongo::SQL_VACUUM);
       base_->getDatabase()->exec(Nihongo::SQL_CHECKPOINT);
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Database reindex failed with: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
       return false;
@@ -429,64 +401,126 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(10, "Updating the JLPT dictionary");
 
-    try
+    // Create a vector to store the results
+    if(updateJLPTdict())
     {
-      // Create a vector to store the results
-      updateJLPTdict();
-
-      if (progressCallback != nullptr)
-        progressCallback(20, "Updating the JM dict");
-
-      updateJmDict();
-
-      if (progressCallback != nullptr)
-        progressCallback(30, "Updating the Tatoeba dict");
-
-      updateTatoebaDict();
-
-      if (progressCallback != nullptr)
-        progressCallback(40, "Updating the Tatoeba audio");
-
-      updateTatoebaAudio();
-
-      if (progressCallback != nullptr)
-        progressCallback(50, "Updating the Kanji dict");
-
-      updateKanji();
-
-      if (progressCallback != nullptr)
-        progressCallback(60, "Updating the KanjiVG dict");
-
-      updateKanjiVG();
-
-      if (progressCallback != nullptr)
-        progressCallback(70, "Updating the WordNet synonyms");
-
-      updateWordNetSynonyms();
-
-      if (progressCallback != nullptr)
-        progressCallback(80, "Updating the UniDic");
-
-      updateUniDic();
-
-      if (progressCallback != nullptr)
-        progressCallback(90, "Updating the settings");
-
-      reindexDatabases();
-
-      if (progressCallback != nullptr)
-        progressCallback(95, "Updating the settings");
+      LOG_DEBUG("JLPT dictionary updated successfully\n");
     }
-    catch (const std::exception &e)
+    else
     {
-      LOG_INFO("Database update failed with {0}\n", e.what());
-
-      if (progressCallback != nullptr)
-        progressCallback(0, "Error occurred during update");
-
+      LOG_DEBUG("Failed to update JLPT dictionary\n");
       return false;
     }
-    std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
+
+    if (progressCallback != nullptr)
+      progressCallback(20, "Updating the JM dict");
+
+    if(updateJmDict())
+    {
+      LOG_DEBUG("JM dictionary updated successfully\n");
+    }
+    else
+    {
+      LOG_DEBUG("Failed to update JM dictionary\n");
+      return false;
+    }
+
+    if (progressCallback != nullptr)
+      progressCallback(30, "Updating the Tatoeba dict");
+
+    if(updateTatoebaDict())
+    {
+      LOG_DEBUG("Tatoeba dictionary updated successfully\n");
+    }
+    else
+    {
+      LOG_DEBUG("Failed to update Tatoeba dictionary\n");
+      return false;
+    }
+
+    if (progressCallback != nullptr)
+      progressCallback(40, "Updating the Tatoeba audio");
+
+    if(updateTatoebaAudio())
+    {
+      LOG_DEBUG("Tatoeba audio updated successfully\n");
+    }
+    else
+    {
+      LOG_DEBUG("Failed to update Tatoeba audio\n");
+      return false;
+    }
+
+    if (progressCallback != nullptr)
+      progressCallback(50, "Updating the Kanji dict");
+
+    if(updateKanji())
+    {
+      LOG_DEBUG("Kanji dictionary updated successfully\n");
+    }
+    else
+    {
+      LOG_DEBUG("Failed to update Kanji dictionary\n");
+      return false;
+    }
+
+    if (progressCallback != nullptr)
+      progressCallback(60, "Updating the KanjiVG dict");
+
+    if(updateKanjiVG())
+    {
+      LOG_DEBUG("KanjiVG dictionary updated successfully\n");
+    }
+    else
+    {
+      LOG_DEBUG("Failed to update KanjiVG dictionary\n");
+      return false;
+    }
+
+    if (progressCallback != nullptr)
+      progressCallback(70, "Updating the WordNet synonyms");
+
+    if(updateWordNetSynonyms())
+    {
+      LOG_DEBUG("WordNet synonyms updated successfully\n");
+    }
+    else
+    {
+      LOG_DEBUG("Failed to update WordNet synonyms\n");
+      return false;
+    }
+
+    if (progressCallback != nullptr)
+      progressCallback(80, "Updating the UniDic");
+
+    if(updateUniDic())
+    {
+      LOG_DEBUG("UniDic updated successfully\n");
+    }
+    else
+    {
+      LOG_DEBUG("Failed to update UniDic\n");
+      return false;
+    }
+
+    if (progressCallback != nullptr)
+      progressCallback(90, "Updating the settings");
+
+    if(reindexDatabases())
+    {
+      LOG_DEBUG("Databases reindexed successfully\n");
+    }
+    else
+    {
+      LOG_DEBUG("Failed to reindex databases\n");
+      return false;
+    }
+
+    if (progressCallback != nullptr)
+      progressCallback(95, "Updating the settings");
+
+    // Update the settings
+    auto end = std::chrono::steady_clock::now();
     LOG_DEBUG("In total the update took {0}s\n", std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
 
     if (progressCallback != nullptr)

@@ -47,7 +47,7 @@ bool TatoebaCompiler::parseJPNRUSLinks(const std::string &filename)
       stmt.exec();
       stmt.reset();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("SQL Exception", e);
       break;
@@ -103,7 +103,7 @@ bool TatoebaCompiler::parseJPNENGLinks(const std::string &filename)
       stmt.exec();
       stmt.reset();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("SQL Exception", e);
       break;

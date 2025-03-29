@@ -50,7 +50,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -71,7 +71,7 @@ namespace Search
       }
       return result;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<uint32_t>();
@@ -91,7 +91,7 @@ namespace Search
       }
       return std::string();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return 0;
@@ -111,7 +111,7 @@ namespace Search
       }
       return 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return 0;

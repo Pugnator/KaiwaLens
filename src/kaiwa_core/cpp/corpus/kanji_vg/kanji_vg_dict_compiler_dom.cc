@@ -42,7 +42,7 @@ bool KanjiVgDictCompilerDom::createTables()
   {
     base_->getDatabase()->exec(createTablesQ);
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return false;
@@ -145,7 +145,7 @@ uint32_t getGroupID(std::string &attrib)
   {
     result = std::stoi(id);
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_DEBUG("Failed to convert the number {} [{}]\n", attrib, id);
   }
@@ -175,7 +175,7 @@ uint32_t getStrokeID(std::string &attrib)
   {
     result = std::stoi(id);
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_DEBUG("Failed to convert the number {} [{}]\n", attrib, id);
   }
@@ -196,7 +196,7 @@ void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry)
     stmt.bind(1, idstr);
     stmt.exec();
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return;
@@ -218,7 +218,7 @@ void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry)
       stmt.bind(2, idstr);
       stmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return;
@@ -274,7 +274,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
       stmt.bind(2, groupNumber);
       stmt.exec();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return;
@@ -297,7 +297,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
         stmt.bind(3, groupNumber);
         stmt.exec();
       }
-      catch (const std::exception &e)
+      catch (const SQLite::Exception &e)
       {
         LOG_EXCEPTION("Exception", e);
         return;

@@ -59,7 +59,7 @@ namespace Search
       }
       return std::string();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::string();
@@ -79,7 +79,7 @@ namespace Search
       }
       return std::vector<std::string>();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();

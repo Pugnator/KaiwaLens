@@ -57,7 +57,7 @@ bool TatoebaCompiler::parseSentences(const std::string &filename, TableName tabl
       stmt.exec();
       stmt.reset();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("SQL Exception", e);
       success = false;

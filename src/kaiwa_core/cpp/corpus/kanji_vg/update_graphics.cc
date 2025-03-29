@@ -51,7 +51,7 @@ void KanjiVgDictCompilerDom::updateGraphics(std::string &kanjiId)
     stmt.bind(2, encodedSVG);
     stmt.exec();
   }
-  catch (const std::exception &e)
+  catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
     return;
