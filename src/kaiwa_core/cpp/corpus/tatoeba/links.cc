@@ -13,7 +13,7 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
-bool TatoebaCompiler::parseJPNRUSLinks(const std::string &filename)
+bool TatoebaDictCompiler::parseJPNRUSLinks(const std::string &filename) const
 {
   RECORD_CALL();
   LOG_DEBUG("Opening Links file {0} for parsing\n", filename);
@@ -69,7 +69,7 @@ bool TatoebaCompiler::parseJPNRUSLinks(const std::string &filename)
   return true;
 }
 
-bool TatoebaCompiler::parseJPNENGLinks(const std::string &filename)
+bool TatoebaDictCompiler::parseJPNENGLinks(const std::string &filename) const
 {
   RECORD_CALL();
   LOG_DEBUG("Opening Links file {0} for parsing\n", filename);

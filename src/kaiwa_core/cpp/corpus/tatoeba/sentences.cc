@@ -13,7 +13,7 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
-bool TatoebaCompiler::parseSentences(const std::string &filename, TableName tableName)
+bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName tableName) const
 {
   RECORD_CALL();
   LOG_DEBUG("Opening Sentence file {0} for parsing\n", filename);

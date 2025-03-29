@@ -45,11 +45,11 @@ private:
     \param element XML node element.
   */
   //! Handle a single character element.
-  void character(xmlNode *character, KanjiMap &kmap);
-  void radical(xmlNode *character, KanjiMap &kmap);
-  void codepoint(xmlNode *character, KanjiMap &kmap);
-  void misc_group(xmlNode *misc, KanjiMap &kmap);
-  void reading_meaning(xmlNode *reading);
+  void character(xmlNode *character, KanjiMap &kmap) const;
+  void radical(xmlNode *character, KanjiMap &kmap) const;
+  void codepoint(xmlNode *character, KanjiMap &kmap) const;
+  void misc_group(xmlNode *misc, KanjiMap &kmap) const;
+  void reading_meaning(xmlNode *reading) const;
   void iterateXmlDoc(xmlDocPtr doc);
 
   uint32_t kanjiID;

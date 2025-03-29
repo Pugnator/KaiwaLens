@@ -4,19 +4,19 @@
 #include "base_dict_compiler.hpp"
 #include <optional>
 
-class JlptCompiler : public BaseDictCompiler
+class JlptDictCompiler : public BaseDictCompiler
 {
 private:
-  explicit JlptCompiler(const std::string &filename = std::string());
+  explicit JlptDictCompiler(const std::string &filename = std::string());
 
 public:
-  ~JlptCompiler();
+  ~JlptDictCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;
 
-  static std::unique_ptr<JlptCompiler> JlptCompilerPtr(const std::string &filename = std::string())
+  static std::unique_ptr<JlptDictCompiler> JlptCompilerPtr(const std::string &filename = std::string())
   {
-    return std::unique_ptr<JlptCompiler>(new JlptCompiler(filename));
+    return std::unique_ptr<JlptDictCompiler>(new JlptDictCompiler(filename));
   }
 
   const std::string getSelfName() const {return "JLPT";};
@@ -25,6 +25,6 @@ public:
 private:
   [[nodiscard]] bool createTables() final;
   [[nodiscard]] bool parseDictionary(const std::string &filename = std::string()) final;
-  void processJLPTlevel(uint32_t level);
+  void processJLPTlevel(uint32_t level) const;
   std::shared_ptr<Nihongo::CorpusBase> base_;
 };

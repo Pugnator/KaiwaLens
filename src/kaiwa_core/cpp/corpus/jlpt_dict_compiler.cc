@@ -35,7 +35,7 @@ namespace
   }
 }
 
-bool JlptCompiler::createTables()
+bool JlptDictCompiler::createTables()
 {
   RECORD_CALL();
   if (!drop())
@@ -60,7 +60,7 @@ bool JlptCompiler::createTables()
   return true;
 }
 
-bool JlptCompiler::drop()
+bool JlptDictCompiler::drop()
 {
   RECORD_CALL();
   LOG_DEBUG("Removing JLPT\n");
@@ -68,7 +68,7 @@ bool JlptCompiler::drop()
   return true;
 }
 
-UpdateResult JlptCompiler::compile(bool force)
+UpdateResult JlptDictCompiler::compile(bool force)
 {
   RECORD_CALL();
   if (!createTables())
@@ -83,7 +83,7 @@ UpdateResult JlptCompiler::compile(bool force)
   return UpdateResult::Success;
 }
 
-void JlptCompiler::processJLPTlevel(uint32_t level)
+void JlptDictCompiler::processJLPTlevel(uint32_t level) const
 {
   RECORD_CALL();
   LOG_DEBUG("preparing JLPT{0} records\n", level);
@@ -143,7 +143,7 @@ void JlptCompiler::processJLPTlevel(uint32_t level)
   }
 }
 
-bool JlptCompiler::parseDictionary(const std::string &filename)
+bool JlptDictCompiler::parseDictionary(const std::string &filename)
 {
   RECORD_CALL();
   for (auto level = 1; level < 6; level++)
@@ -154,13 +154,13 @@ bool JlptCompiler::parseDictionary(const std::string &filename)
   return true;
 }
 
-JlptCompiler::JlptCompiler(const std::string &filename) : BaseDictCompiler(filename)
+JlptDictCompiler::JlptDictCompiler(const std::string &filename) : BaseDictCompiler(filename)
 {
   LOG_DEBUG("Opening the dictionary JLPT as {}\n", filename);
   base_ = Nihongo::CorpusBaseFactory::create(filename);
 }
 
-JlptCompiler::~JlptCompiler()
+JlptDictCompiler::~JlptDictCompiler()
 {
   LOG_DEBUG("Closing the dictionary JLPT\n");
   std::remove(getSelfFileNameRef().c_str());

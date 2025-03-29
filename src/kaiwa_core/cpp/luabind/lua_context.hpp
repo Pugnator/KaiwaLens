@@ -9,7 +9,7 @@ namespace LuaScripting
   class LuaException : public std::runtime_error
   {
   public:
-    LuaException(const std::string &message)
+    explicit LuaException(const std::string &message)
         : std::runtime_error("LuaException: " + message) {}
   };
 

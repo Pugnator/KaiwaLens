@@ -106,7 +106,7 @@ UpdateResult KanjiDictCompiler::compile(bool force)
   return UpdateResult::Success;
 }
 
-void KanjiDictCompiler::character(xmlNode *entry, KanjiMap &kmap)
+void KanjiDictCompiler::character(xmlNode *entry, KanjiMap &kmap) const
 {
   RECORD_CALL();
   for (xmlNode *cur_node = entry->children; cur_node; cur_node = cur_node->next)
@@ -139,7 +139,7 @@ void KanjiDictCompiler::character(xmlNode *entry, KanjiMap &kmap)
   }
 }
 
-void KanjiDictCompiler::misc_group(xmlNode *entry, KanjiMap &kmap)
+void KanjiDictCompiler::misc_group(xmlNode *entry, KanjiMap &kmap) const
 {
   RECORD_CALL();
   for (xmlNode *cur_node = entry->children; cur_node; cur_node = cur_node->next)
@@ -168,7 +168,7 @@ void KanjiDictCompiler::misc_group(xmlNode *entry, KanjiMap &kmap)
   }
 }
 
-void KanjiDictCompiler::codepoint(xmlNode *entry, KanjiMap &kmap)
+void KanjiDictCompiler::codepoint(xmlNode *entry, KanjiMap &kmap) const
 {
   RECORD_CALL();
   for (xmlNode *cur_node = entry->children; cur_node; cur_node = cur_node->next)
@@ -185,7 +185,7 @@ void KanjiDictCompiler::codepoint(xmlNode *entry, KanjiMap &kmap)
   }
 }
 
-void KanjiDictCompiler::radical(xmlNode *entry, KanjiMap &kmap)
+void KanjiDictCompiler::radical(xmlNode *entry, KanjiMap &kmap) const
 {
   RECORD_CALL();
   for (xmlNode *cur_node = entry->children; cur_node; cur_node = cur_node->next)
@@ -203,7 +203,7 @@ void KanjiDictCompiler::radical(xmlNode *entry, KanjiMap &kmap)
   }
 }
 
-void KanjiDictCompiler::reading_meaning(xmlNode *entry)
+void KanjiDictCompiler::reading_meaning(xmlNode *entry) const
 {
   RECORD_CALL();
   for (xmlNode *cur_node = entry->children; cur_node; cur_node = cur_node->next)

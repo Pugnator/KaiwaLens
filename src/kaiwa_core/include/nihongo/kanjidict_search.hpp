@@ -8,7 +8,7 @@ namespace Search
   {
   public:
     using Ptr = std::unique_ptr<KanjiDictSearch>;
-    KanjiDictSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
+    explicit KanjiDictSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
 
     uint32_t id_by_literal(const char32_t literal) const;
     uint32_t id_by_UCS(const uint32_t ucs) const;

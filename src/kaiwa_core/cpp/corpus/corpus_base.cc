@@ -17,7 +17,7 @@ namespace Nihongo
 {
   constexpr size_t DATABASE_BUSY_TIMEOUT = 10000;
 
-  CorpusBaseSQLite::CorpusBaseSQLite(const std::string &dictFile)
+  CorpusAccessPoint::CorpusAccessPoint(const std::string &dictFile)
   {
     RECORD_CALL();
     try
@@ -41,7 +41,7 @@ namespace Nihongo
     }
   }
 
-  void CorpusBaseSQLite::dropAll()
+  void CorpusAccessPoint::dropAll()
   {
     RECORD_CALL();
     try
@@ -71,7 +71,7 @@ namespace Nihongo
     }
   }
 
-  bool CorpusBaseSQLite::mergeDatabase(const std::string &dictFile)
+  bool CorpusAccessPoint::mergeDatabase(const std::string &dictFile)
   {
     RECORD_CALL();
     LOG_DEBUG("Merging the database {}\n", dictFile);
@@ -126,7 +126,7 @@ namespace Nihongo
     return result;
   }
 
-  void CorpusBaseSQLite::preloadCache()
+  void CorpusAccessPoint::preloadCache()
   {
     RECORD_CALL();
     LOG_DEBUG("Preloading the corpus\n");
@@ -159,7 +159,7 @@ namespace Nihongo
     }
   }
 
-  void CorpusBaseSQLite::dropTable(const char *name)
+  void CorpusAccessPoint::dropTable(const char *name)
   {
     RECORD_CALL();
     LOG_DEBUG("Deleting content of the table {0}\n", name);
@@ -185,7 +185,7 @@ namespace Nihongo
     }
   }
 
-  void CorpusBaseSQLite::dropIndex()
+  void CorpusAccessPoint::dropIndex()
   {
     RECORD_CALL();
     LOG_DEBUG("Removing all indexes in the database\n");
@@ -217,7 +217,7 @@ namespace Nihongo
     }
   }
 
-  bool CorpusBaseSQLite::isEmpty()
+  bool CorpusAccessPoint::isEmpty()
   {
     RECORD_CALL();
     static bool isFirstRun = true;

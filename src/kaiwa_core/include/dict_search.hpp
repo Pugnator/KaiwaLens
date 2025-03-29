@@ -30,7 +30,7 @@ namespace Search
     using Ptr = std::shared_ptr<DictSearch>;
 
   public:
-    DictSearch();
+    explicit DictSearch();
     void preload();
 
     /// @brief JMDIC search methods nested class

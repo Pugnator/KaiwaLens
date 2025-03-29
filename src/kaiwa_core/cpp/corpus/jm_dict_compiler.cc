@@ -59,7 +59,7 @@ bool JmdictCompiler::drop()
   return true;
 }
 
-void JmdictCompiler::senseNode(xmlNode *sense)
+void JmdictCompiler::senseNode(xmlNode *sense) const
 {
   RECORD_CALL();
   std::initializer_list<std::string> senseElementsNames = {"stagk", "stagr", "xref", "field", "s_inf", "dial"};
@@ -194,7 +194,7 @@ void JmdictCompiler::senseNode(xmlNode *sense)
   }
 }
 
-void JmdictCompiler::readNode(xmlNode *read)
+void JmdictCompiler::readNode(xmlNode *read) const
 {
   RECORD_CALL();
   xmlNode *cur_node = nullptr;
@@ -239,7 +239,7 @@ void JmdictCompiler::readNode(xmlNode *read)
   }
 }
 
-void JmdictCompiler::kanjiNode(xmlNode *kanji)
+void JmdictCompiler::kanjiNode(xmlNode *kanji) const
 {
   RECORD_CALL();
   std::initializer_list<std::string> kanjiElementsNames = {"keb", "ke_inf", "ke_pri"};

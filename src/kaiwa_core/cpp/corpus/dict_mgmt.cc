@@ -151,7 +151,7 @@ namespace DictManagement
   {
     RECORD_CALL();
     auto temp = getTempFileName();
-    auto compiler = TatoebaCompiler::TatoebaCompilerPtr(temp);
+    auto compiler = TatoebaDictCompiler::TatoebaCompilerPtr(temp);
     return updateDictionary(compiler.get(), force);
   }
 
@@ -175,7 +175,7 @@ namespace DictManagement
   {
     RECORD_CALL();
     auto temp = getTempFileName();
-    auto compiler = JlptCompiler::JlptCompilerPtr(temp);
+    auto compiler = JlptDictCompiler::JlptCompilerPtr(temp);
     auto result = updateDictionary(compiler.get());
     return result;
   }

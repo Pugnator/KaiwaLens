@@ -27,13 +27,13 @@ namespace Search
     using Ptr = std::unique_ptr<SearchRequest>;
 
   public:
-    SearchRequest(const std::string &word = "") : stringToSearch(word)
+    explicit SearchRequest(const std::string &word = "") : stringToSearch(word)
     {
       stringToSearch = replaceWildCards(stringToSearch);
-      if(stringToSearch == word)
+      if (stringToSearch == word)
       {
         // No wildcards found, add * to the beginning
-        //stringToSearch = "%" + stringToSearch;
+        // stringToSearch = "%" + stringToSearch;
       }
 
       if (stringToSearch.empty() || (!searchInWriting && !searchInReading && !searchInGlossary && !searchInExamples))
@@ -55,10 +55,10 @@ namespace Search
     SearchRequest &setSearchQuery(const std::string &word)
     {
       stringToSearch = replaceWildCards(word);
-      if(stringToSearch == word)
+      if (stringToSearch == word)
       {
         // No wildcards found, add * to the beginning
-        //stringToSearch = "%" + stringToSearch;
+        // stringToSearch = "%" + stringToSearch;
       }
       return *this;
     }

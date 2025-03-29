@@ -40,7 +40,7 @@ private:
   void handleKanjiGroup(xmlNode *entry, const std::string &namespaceURI);
   void handleStrokeGroup(xmlNode *entry);
   void updateGraphics(std::string &kanjiId);
-  std::string file2base64(std::string &filename);
+  std::string file2base64(std::string &filename) const;
   std::shared_ptr<Nihongo::CorpusBase> base_;
   std::string currentID;
   uint32_t totalNodes = 0;

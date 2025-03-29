@@ -252,33 +252,33 @@ namespace LuaScripting
   }
 
   void registerKanaProcessor(lua_State *ctx)
-  {    
-    LUA_REGISTER_FUNCTION(ctx, "isJCommonKanji", l_isJCommonKanji);
-    LUA_REGISTER_FUNCTION(ctx, "isJRareKanji", l_isJRareKanji);
-    LUA_REGISTER_FUNCTION(ctx, "isJKanji", l_isJKanji);    
-    LUA_REGISTER_FUNCTION(ctx, "isJKatakana", l_isJKatakana);
-    LUA_REGISTER_FUNCTION(ctx, "isJHiragana", l_isJHiragana);
-    LUA_REGISTER_FUNCTION(ctx, "isJPunctuation", l_isJPunctuation);
-    LUA_REGISTER_FUNCTION(ctx, "isLPunctuation", l_isLPunctuation);
-    LUA_REGISTER_FUNCTION(ctx, "isCyrillic", l_isCyrillic);
-    LUA_REGISTER_FUNCTION(ctx, "isLatin", l_isLatin);
-    LUA_REGISTER_FUNCTION(ctx, "isEndsWithA", l_isEndsWithA);
-    LUA_REGISTER_FUNCTION(ctx, "isEndsWithI", l_isEndsWithI);
-    LUA_REGISTER_FUNCTION(ctx, "isEndsWithU", l_isEndsWithU);
-    LUA_REGISTER_FUNCTION(ctx, "isEndsWithE", l_isEndsWithE);
-    LUA_REGISTER_FUNCTION(ctx, "isEndsWithO", l_isEndsWithO);
+  {
+    LUA_REGISTER_FUNCTION(ctx, "isJCommonKanji", l_isJCommonKanji)
+    LUA_REGISTER_FUNCTION(ctx, "isJRareKanji", l_isJRareKanji)
+    LUA_REGISTER_FUNCTION(ctx, "isJKanji", l_isJKanji)
+    LUA_REGISTER_FUNCTION(ctx, "isJKatakana", l_isJKatakana)
+    LUA_REGISTER_FUNCTION(ctx, "isJHiragana", l_isJHiragana)
+    LUA_REGISTER_FUNCTION(ctx, "isJPunctuation", l_isJPunctuation)
+    LUA_REGISTER_FUNCTION(ctx, "isLPunctuation", l_isLPunctuation)
+    LUA_REGISTER_FUNCTION(ctx, "isCyrillic", l_isCyrillic)
+    LUA_REGISTER_FUNCTION(ctx, "isLatin", l_isLatin)
+    LUA_REGISTER_FUNCTION(ctx, "isEndsWithA", l_isEndsWithA)
+    LUA_REGISTER_FUNCTION(ctx, "isEndsWithI", l_isEndsWithI)
+    LUA_REGISTER_FUNCTION(ctx, "isEndsWithU", l_isEndsWithU)
+    LUA_REGISTER_FUNCTION(ctx, "isEndsWithE", l_isEndsWithE)
+    LUA_REGISTER_FUNCTION(ctx, "isEndsWithO", l_isEndsWithO)
 
-    LUA_REGISTER_FUNCTION(ctx, "toRomaji", l_toRomaji_string);
-    LUA_REGISTER_FUNCTION(ctx, "fromRomaji", l_fromRomaji_string);
-    LUA_REGISTER_FUNCTION(ctx, "toKiriji", l_toKiriji_string);
-    LUA_REGISTER_FUNCTION(ctx, "fromKiriji", l_fromKiriji_string);
-    LUA_REGISTER_FUNCTION(ctx, "katakanaToHiragana", l_katakanaToHiragana_string);
-    LUA_REGISTER_FUNCTION(ctx, "hiraganaToKatakana", l_hiraganaToKatakana_string);
+    LUA_REGISTER_FUNCTION(ctx, "toRomaji", l_toRomaji_string)
+    LUA_REGISTER_FUNCTION(ctx, "fromRomaji", l_fromRomaji_string)
+    LUA_REGISTER_FUNCTION(ctx, "toKiriji", l_toKiriji_string)
+    LUA_REGISTER_FUNCTION(ctx, "fromKiriji", l_fromKiriji_string)
+    LUA_REGISTER_FUNCTION(ctx, "katakanaToHiragana", l_katakanaToHiragana_string)
+    LUA_REGISTER_FUNCTION(ctx, "hiraganaToKatakana", l_hiraganaToKatakana_string)
 
-    LUA_REGISTER_FUNCTION(ctx, "generateKanaString", l_generateKanaString_string);
-    LUA_REGISTER_FUNCTION(ctx, "generateRomajiString", l_generateRomajiString_string);
-    LUA_REGISTER_FUNCTION(ctx, "generateKirijiString", l_generateKirijiString_string);
+    LUA_REGISTER_FUNCTION(ctx, "generateKanaString", l_generateKanaString_string)
+    LUA_REGISTER_FUNCTION(ctx, "generateRomajiString", l_generateRomajiString_string)
+    LUA_REGISTER_FUNCTION(ctx, "generateKirijiString", l_generateKirijiString_string)
 
-    LUA_REGISTER_FUNCTION(ctx, "RomanizationTypes", exposeRomanizationTypes);
+    LUA_REGISTER_FUNCTION(ctx, "RomanizationTypes", exposeRomanizationTypes)
   }
 }

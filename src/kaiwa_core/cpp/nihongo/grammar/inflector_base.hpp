@@ -18,7 +18,7 @@ namespace Grammar
   class BaseInflector
   {
   protected:
-    KAIWA_API BaseInflector(InflectorType type);
+    KAIWA_API explicit BaseInflector(InflectorType type);
 
   public:
     using Ptr = std::unique_ptr<BaseInflector>;
@@ -55,11 +55,11 @@ namespace Grammar
     class Impl;
     std::unique_ptr<Impl> pimpl_;
   };
-  
+
   class AnyInflector
   {
   public:
-    KAIWA_API AnyInflector(const std::string &plainForm);
+    KAIWA_API explicit AnyInflector(const std::string &plainForm);
     KAIWA_API BaseInflector::Ptr createInflector();
 
   private:

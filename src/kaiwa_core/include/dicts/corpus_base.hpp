@@ -53,13 +53,13 @@ namespace Nihongo
     std::shared_ptr<SQLite::Database> db;
   };
 
-  class KAIWA_API CorpusBaseSQLite : public CorpusBase
+  class KAIWA_API CorpusAccessPoint : public CorpusBase
   {
   public:
-    using Ptr = std::shared_ptr<CorpusBaseSQLite>;
+    using Ptr = std::shared_ptr<CorpusAccessPoint>;
 
   public:
-    explicit CorpusBaseSQLite(const std::string &dictFile = std::string());
+    explicit CorpusAccessPoint(const std::string &dictFile = std::string());
 
     bool isEmpty() override;
     void dropAll() override;
@@ -69,10 +69,10 @@ namespace Nihongo
     bool mergeDatabase(const std::string &dictFile) override;
 
   private:
-    CorpusBaseSQLite(const CorpusBaseSQLite &) = delete;
-    CorpusBaseSQLite &operator=(const CorpusBaseSQLite &) = delete;
-    CorpusBaseSQLite(CorpusBaseSQLite &&) = delete;
-    CorpusBaseSQLite &operator=(CorpusBaseSQLite &&) = delete;
+    CorpusAccessPoint(const CorpusAccessPoint &) = delete;
+    CorpusAccessPoint &operator=(const CorpusAccessPoint &) = delete;
+    CorpusAccessPoint(CorpusAccessPoint &&) = delete;
+    CorpusAccessPoint &operator=(CorpusAccessPoint &&) = delete;
   };
 
   class CorpusBaseFactory
@@ -80,7 +80,7 @@ namespace Nihongo
   public:
     static std::shared_ptr<CorpusBase> create(const std::string &dictFile = std::string())
     {
-      return std::make_shared<CorpusBaseSQLite>(dictFile);
+      return std::make_shared<CorpusAccessPoint>(dictFile);
     }
   };
 }

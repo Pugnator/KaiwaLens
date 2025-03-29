@@ -13,7 +13,7 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
-bool TatoebaCompiler::createTables()
+bool TatoebaDictCompiler::createTables()
 {
   RECORD_CALL();
   if (!drop())
@@ -46,7 +46,7 @@ bool TatoebaCompiler::createTables()
   return true;
 }
 
-bool TatoebaCompiler::drop()
+bool TatoebaDictCompiler::drop()
 {
   RECORD_CALL();
   base_->dropTable(SQLBuilder::TableNameToString(TableName::TatoebaJPNExamples).c_str());
@@ -59,22 +59,22 @@ bool TatoebaCompiler::drop()
   return true;
 }
 
-TatoebaCompiler::TatoebaCompiler(const std::string &filename) : BaseDictCompiler(filename)
+TatoebaDictCompiler::TatoebaDictCompiler(const std::string &filename) : BaseDictCompiler(filename)
 {
 }
 
-std::unique_ptr<TatoebaCompiler> TatoebaCompiler::TatoebaCompilerPtr(const std::string &filename)
+std::unique_ptr<TatoebaDictCompiler> TatoebaDictCompiler::TatoebaCompilerPtr(const std::string &filename)
 {
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<TatoebaCompiler>(new TatoebaCompiler(filename));
+    return std::unique_ptr<TatoebaDictCompiler>(new TatoebaDictCompiler(filename));
   }
 
   throw std::runtime_error("Filename is empty");
 }
 
-TatoebaCompiler::~TatoebaCompiler()
+TatoebaDictCompiler::~TatoebaDictCompiler()
 {
   LOG_DEBUG("Closing the dictionary Tatoeba\n");
   std::remove(getSelfFileNameRef().c_str());

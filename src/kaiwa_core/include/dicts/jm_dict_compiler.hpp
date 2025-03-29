@@ -34,9 +34,9 @@ private:
   [[nodiscard]] bool parseDictionary(const std::string &filename) final;
   void iterate_elements(xmlNode *element){};
   void entryNode(xmlNode *entry);
-  void senseNode(xmlNode *sense);
-  void readNode(xmlNode *read);
-  void kanjiNode(xmlNode *kanji);
+  void senseNode(xmlNode *sense) const;
+  void readNode(xmlNode *read) const;
+  void kanjiNode(xmlNode *kanji) const;
   void iterateXmlDoc(xmlDocPtr doc);
 
   uint32_t entryID;

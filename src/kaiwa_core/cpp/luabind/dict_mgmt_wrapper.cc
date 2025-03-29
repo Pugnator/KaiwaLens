@@ -140,19 +140,19 @@ namespace LuaScripting
 
   void registerDictManagement(lua_State *ctx)
   {
-    LUA_REGISTER_FUNCTION(ctx, "updateDatabases", DictMgmt_updateDatabases);
-    LUA_REGISTER_FUNCTION(ctx, "reindexDatabases", DictMgmt_reindexDatabases);
-    LUA_REGISTER_FUNCTION(ctx, "removeDictionaries", DictMgmt_removeDictionaries);
-    LUA_REGISTER_FUNCTION(ctx, "updateKanji", DictMgmt_updateKanji);
-    LUA_REGISTER_FUNCTION(ctx, "updateKanjiVG", DictMgmt_updateKanjiVG);
-    LUA_REGISTER_FUNCTION(ctx, "updateJmDict", DictMgmt_updateJmDict);
-    LUA_REGISTER_FUNCTION(ctx, "updateTatoebaDict", DictMgmt_updateTatoebaDict);
-    LUA_REGISTER_FUNCTION(ctx, "updateJLPTdict", DictMgmt_updateJLPTdict);
-    LUA_REGISTER_FUNCTION(ctx, "updateWordNetSynDict", DictMgmt_updateWordNetSynDict);
-    LUA_REGISTER_FUNCTION(ctx, "isKanjiEmpty", DictMgmt_isKanjiEmpty);
-    LUA_REGISTER_FUNCTION(ctx, "isKanjiVGEmpty", DictMgmt_isKanjiVGEmpty);
-    LUA_REGISTER_FUNCTION(ctx, "isJmDictEmpty", DictMgmt_isJmDictEmpty);
-    LUA_REGISTER_FUNCTION(ctx, "isTatoebaDictEmpty", DictMgmt_isTatoebaDictEmpty);
-    LUA_REGISTER_FUNCTION(ctx, "isJLPTdictEmpty", DictMgmt_isJLPTdictEmpty);
+    LUA_REGISTER_FUNCTION(ctx, "updateDatabases", DictMgmt_updateDatabases)
+    LUA_REGISTER_FUNCTION(ctx, "reindexDatabases", DictMgmt_reindexDatabases)
+    LUA_REGISTER_FUNCTION(ctx, "removeDictionaries", DictMgmt_removeDictionaries)
+    LUA_REGISTER_FUNCTION(ctx, "updateKanji", DictMgmt_updateKanji)
+    LUA_REGISTER_FUNCTION(ctx, "updateKanjiVG", DictMgmt_updateKanjiVG)
+    LUA_REGISTER_FUNCTION(ctx, "updateJmDict", DictMgmt_updateJmDict)
+    LUA_REGISTER_FUNCTION(ctx, "updateTatoebaDict", DictMgmt_updateTatoebaDict)
+    LUA_REGISTER_FUNCTION(ctx, "updateJLPTdict", DictMgmt_updateJLPTdict)
+    LUA_REGISTER_FUNCTION(ctx, "updateWordNetSynDict", DictMgmt_updateWordNetSynDict)
+    LUA_REGISTER_FUNCTION(ctx, "isKanjiEmpty", DictMgmt_isKanjiEmpty)
+    LUA_REGISTER_FUNCTION(ctx, "isKanjiVGEmpty", DictMgmt_isKanjiVGEmpty)
+    LUA_REGISTER_FUNCTION(ctx, "isJmDictEmpty", DictMgmt_isJmDictEmpty)
+    LUA_REGISTER_FUNCTION(ctx, "isTatoebaDictEmpty", DictMgmt_isTatoebaDictEmpty)
+    LUA_REGISTER_FUNCTION(ctx, "isJLPTdictEmpty", DictMgmt_isJLPTdictEmpty)
   }
 } // namespace LuaScripting

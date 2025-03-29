@@ -11,7 +11,7 @@ namespace Grammar
     using Ptr = std::unique_ptr<BaseStemmer>;
 
   protected:
-    KAIWA_API BaseStemmer(std::string word);
+    KAIWA_API explicit BaseStemmer(std::string word);
     KAIWA_API BaseStemmer(const BaseStemmer &) = delete;
     KAIWA_API BaseStemmer &operator=(const BaseStemmer &) = delete;
   };

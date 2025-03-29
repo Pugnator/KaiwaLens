@@ -9,7 +9,7 @@ namespace Search
   {
   public:
     using Ptr = std::unique_ptr<TatoebaSearch>;
-    TatoebaSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
+    explicit TatoebaSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
 
     std::vector<uint32_t> example_ids_by_reading(const std::string &reading);
     std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading);
@@ -36,7 +36,7 @@ namespace TatoebaSearchStrategies
   class ReadingStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    explicit ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Reading"; }
@@ -45,7 +45,7 @@ namespace TatoebaSearchStrategies
   class KanjiStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    explicit KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Kanji"; }
@@ -54,7 +54,7 @@ namespace TatoebaSearchStrategies
   class TranslationStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    TranslationStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    explicit TranslationStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Translation"; }
@@ -63,7 +63,7 @@ namespace TatoebaSearchStrategies
   class InflectionStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    InflectionStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    explicit InflectionStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Inflected form"; }
@@ -74,7 +74,7 @@ namespace TatoebaSearchStrategies
     std::vector<std::shared_ptr<Search::SearchStrategy>> strategies;
 
   public:
-    CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
+    explicit CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
         : strategies(strategiesList) {}
 
     template <typename Iterator>

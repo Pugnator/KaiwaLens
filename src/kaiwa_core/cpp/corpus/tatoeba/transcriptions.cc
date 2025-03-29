@@ -15,7 +15,7 @@
 #include "metrics/profiler.hpp"
 
 //     Sentence id [tab] Lang [tab] Script name [tab] Username [tab] Transcription
-bool TatoebaCompiler::parseTranscriptions(const std::string &filename)
+bool TatoebaDictCompiler::parseTranscriptions(const std::string &filename) const
 {
   RECORD_CALL();
   LOG_DEBUG("Opening Transcriptions file {0} for parsing\n", filename);

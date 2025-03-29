@@ -105,6 +105,6 @@ namespace Search
     }
 
     auto strategy = std::make_shared<GraphicsSearchStrategies::CompositeStrategy>(strategies.begin(), strategies.end());
-    return strategy->search(request->getStringToSearch());
+    return strategy->search(*request);
   }
 }

@@ -13,7 +13,7 @@ namespace Grammar
   class BaseInflector::Impl
   {
   public:
-    Impl(InflectorType type) : facade_(std::make_unique<LuaScripting::LuaTableFacade>(getFacadeNameForType(type)))
+    explicit Impl(InflectorType type) : facade_(std::make_unique<LuaScripting::LuaTableFacade>(getFacadeNameForType(type)))
     {
     }
 

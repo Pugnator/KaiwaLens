@@ -18,17 +18,17 @@ namespace
   static const std::string DICT_NAME = "TATOEBA";
 }
 
-const std::string TatoebaCompiler::getSelfName() const
+const std::string TatoebaDictCompiler::getSelfName() const
 {
   return DICT_NAME;
 }
 
-bool TatoebaCompiler::postProcess()
+bool TatoebaDictCompiler::postProcess() const
 {
   return true;
 }
 
-UpdateResult TatoebaCompiler::compile(bool force)
+UpdateResult TatoebaDictCompiler::compile(bool force)
 {
   RECORD_CALL();
   LOG_DEBUG("Starting {}update of {}\n", force ? "forced " : "", DICT_NAME);

@@ -13,7 +13,7 @@
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "metrics/profiler.hpp"
 
-std::string KanjiVgDictCompilerDom::file2base64(std::string &filename)
+std::string KanjiVgDictCompilerDom::file2base64(std::string &filename) const
 {
   RECORD_CALL();
   std::string unpackedFilename = filenameVG_ + ".unpacked";

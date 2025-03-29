@@ -51,7 +51,7 @@ namespace
 }
 
 //    Sentence id [tab] Meaning id [tab] Text
-bool TatoebaCompiler::parseIndices(const std::string &filename)
+bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
 {
   RECORD_CALL();
   LOG_DEBUG("Opening Indices file {0} for parsing\n", filename);

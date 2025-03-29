@@ -9,7 +9,7 @@ namespace Search
   {
   public:
     using Ptr = std::unique_ptr<JlptSearch>;
-    JlptSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
+    explicit JlptSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
 
     size_t stringDelimeter(const std::u32string &str);
     std::vector<uint32_t> get_words(uint32_t level);

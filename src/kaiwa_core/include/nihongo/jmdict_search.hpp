@@ -10,7 +10,7 @@ namespace Search
   {
   public:
     using Ptr = std::unique_ptr<JmdictSearch>;
-    JmdictSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
+    explicit JmdictSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
 
     std::vector<uint32_t> search(SearchRequest::Ptr request);
     std::vector<std::string> gloss_by_id(uint32_t id);
@@ -44,7 +44,7 @@ namespace JMdictSearchStrategies
   class ReadingStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    explicit ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Reading"; }
@@ -53,7 +53,7 @@ namespace JMdictSearchStrategies
   class KanjiStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    explicit KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Kanji"; }
@@ -62,7 +62,7 @@ namespace JMdictSearchStrategies
   class GlossaryStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    GlossaryStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    explicit GlossaryStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Glossary"; }
@@ -73,7 +73,7 @@ namespace JMdictSearchStrategies
     std::vector<std::shared_ptr<Search::SearchStrategy>> strategies;
 
   public:
-    CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
+    explicit CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
         : strategies(strategiesList) {}
 
     template <typename Iterator>
