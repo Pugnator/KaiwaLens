@@ -7,6 +7,7 @@
 #include "metrics/profiler.hpp"
 #include <filesystem>
 #include <map>
+#include <sstream>
 
 void sleepMs(int milliseconds)
 {
@@ -110,7 +111,7 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
   LOG_DEBUG("Downloading {} to {}\n", url, targetFilename);
   errno = 0;
   FILE *targetFile;
-  errno_t fileErr = fopen_s(&targetFile, targetFilename.c_str(), "wb");
+  int fileErr = fopen_s(&targetFile, targetFilename.c_str(), "wb");
   if (fileErr != 0)
   {
     LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, strerror(errno));
