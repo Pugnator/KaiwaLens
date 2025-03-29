@@ -223,7 +223,7 @@ namespace LuaScripting
   void registerKanjiSearch(lua_State *L)
   {
     luaL_newlib(L, DictSearchMethodsLib);
-    lua_setglobal(L, "KanjiSearch");
+    lua_setglobal(L, "KanjiDictSearch");
     lua_pop(L, 1);
   }
 }

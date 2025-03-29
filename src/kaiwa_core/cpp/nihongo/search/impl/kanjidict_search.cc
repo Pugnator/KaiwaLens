@@ -14,7 +14,7 @@
 
 namespace Search
 {
-  uint32_t KanjiSearch::id_by_UCS(const uint32_t ucs)
+  uint32_t KanjiDictSearch::id_by_UCS(const uint32_t ucs) const
   {
     RECORD_CALL();
     uint32_t id = 0;
@@ -32,7 +32,7 @@ namespace Search
         throw LexError(std::format("Kanji literal is not unique: {:x}", ucs));
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return 0;
@@ -40,7 +40,7 @@ namespace Search
     return id;
   }
 
-  uint32_t KanjiSearch::UCS_by_id(const uint32_t id)
+  uint32_t KanjiDictSearch::UCS_by_id(const uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -51,18 +51,19 @@ namespace Search
       {
         uint32_t cp_value = 0;
         std::string cpString = entryIDs.getColumn("cp_value").getString();
-        auto [ptr, ec] { std::from_chars(cpString.data(), cpString.data() + cpString.size(), cp_value, 16) };
+        std::from_chars(cpString.data(), cpString.data() + cpString.size(), cp_value, 16);
         return cp_value;
       }
       return 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
+      LOG_DEBUG("Failed to find kanji {} with {}\r\n", id, e.what());
       return 0;
     }
   }
 
-  uint32_t KanjiSearch::id_by_literal(const char32_t literal)
+  uint32_t KanjiDictSearch::id_by_literal(const char32_t literal) const
   {
     RECORD_CALL();
     if (!KanaProc::isJKanji(literal))
@@ -77,7 +78,6 @@ namespace Search
     {
       SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE literal=?;");
       entryIDs.bind(1, _U8(lit32));
-      // LOG_DEBUG("Expanded: {}\r\n", entryIDs.getExpandedSQL());
       while (entryIDs.executeStep())
       {
         id = std::stoi(entryIDs.getColumn("ID"));
@@ -88,7 +88,7 @@ namespace Search
         throw LexError("Kanji literal is not unique");
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return 0;
@@ -96,10 +96,10 @@ namespace Search
     return id;
   }
 
-  std::vector<std::uint32_t> KanjiSearch::id_list_in_string(const std::string &word)
+  std::vector<uint32_t> KanjiDictSearch::id_list_in_string(const std::string &word) const
   {
     RECORD_CALL();
-    std::vector<std::uint32_t> result;
+    std::vector<uint32_t> result;
     std::wstring_convert<std::codecvt_utf8<char32_t>, char32_t> convert;
     std::u32string word32 = convert.from_bytes(word);
     for (const auto &l : word32)
@@ -112,7 +112,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::uint32_t> KanjiSearch::list_by_stroke_number(uint32_t strokes)
+  std::vector<std::uint32_t> KanjiDictSearch::list_by_stroke_number(uint32_t strokes) const
   {
     RECORD_CALL();
     std::vector<std::uint32_t> result;
@@ -125,7 +125,7 @@ namespace Search
         result.push_back(std::stoi(entryIDs.getColumn("ID")));
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::uint32_t>{};
@@ -133,7 +133,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::uint32_t> KanjiSearch::list_by_jlpt(uint32_t jlpt)
+  std::vector<std::uint32_t> KanjiDictSearch::list_by_jlpt(uint32_t jlpt) const
   {
     RECORD_CALL();
     std::vector<std::uint32_t> result;
@@ -146,7 +146,7 @@ namespace Search
         result.push_back(std::stoi(entryIDs.getColumn("ID")));
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::uint32_t>{};
@@ -154,7 +154,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::uint32_t> KanjiSearch::list_by_grade(uint32_t grade)
+  std::vector<std::uint32_t> KanjiDictSearch::list_by_grade(uint32_t grade) const
   {
     RECORD_CALL();
     std::vector<std::uint32_t> result;
@@ -167,7 +167,7 @@ namespace Search
         result.push_back(std::stoi(entryIDs.getColumn("ID")));
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::uint32_t>{};
@@ -175,7 +175,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::uint32_t> KanjiSearch::list_by_freq(uint32_t freq, uint32_t range)
+  std::vector<std::uint32_t> KanjiDictSearch::list_by_freq(uint32_t freq, uint32_t range) const
   {
     RECORD_CALL();
     std::vector<std::uint32_t> result;
@@ -189,7 +189,7 @@ namespace Search
         result.push_back(std::stoi(entryIDs.getColumn("ID")));
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_CALL("SQL exception: {} at {} {}:{}\n", e.what(), __PRETTY_FUNCTION__, __FILE__, __LINE__);
       return std::vector<std::uint32_t>{};
@@ -197,7 +197,7 @@ namespace Search
     return result;
   }
 
-  std::string KanjiSearch::literal(uint32_t id)
+  std::string KanjiDictSearch::literal(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -210,13 +210,13 @@ namespace Search
       }
       return std::string();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       return std::string();
     }
   }
 
-  uint32_t KanjiSearch::id_by_literal(const std::string &literal)
+  uint32_t KanjiDictSearch::id_by_literal(const std::string &literal) const
   {
     RECORD_CALL();
     uint32_t id = 0;
@@ -229,15 +229,15 @@ namespace Search
         id = std::stoi(entryIDs.getColumn("ID"));
       }      
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
-      LOG_DEBUG("Failed to find kanji {} with {}\r\n", literal, e.what());
+      LOG_EXCEPTION("Exception", e);
       return 0;
     }
     return id;
   }
 
-  std::vector<std::string> KanjiSearch::kun(uint32_t id)
+  std::vector<std::string> KanjiDictSearch::kun(uint32_t id) const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -247,19 +247,19 @@ namespace Search
       entryIDs.bind(1, id);
       while (entryIDs.executeStep())
       {
-        std::string id = entryIDs.getColumn("read");
-        result.emplace_back(id);
+        std::string new_id = entryIDs.getColumn("read");
+        result.emplace_back(new_id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
-      LOG_DEBUG("kun exception: {0}\r\n", e.what());
+      LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
     }
     return result;
   }
 
-  std::vector<std::string> KanjiSearch::on(uint32_t id)
+  std::vector<std::string> KanjiDictSearch::on(uint32_t id) const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -269,19 +269,19 @@ namespace Search
       entryIDs.bind(1, id);
       while (entryIDs.executeStep())
       {
-        std::string id = entryIDs.getColumn("read");
-        result.emplace_back(id);
+        std::string new_id = entryIDs.getColumn("read");
+        result.emplace_back(new_id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
-      LOG_CALL("on exception: {0}\r\n", e.what());
+      LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
     }
     return result;
   }
 
-  std::vector<std::string> KanjiSearch::nanori(uint32_t id)
+  std::vector<std::string> KanjiDictSearch::nanori(uint32_t id) const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -291,19 +291,19 @@ namespace Search
       entryIDs.bind(1, id);
       while (entryIDs.executeStep())
       {
-        std::string id = entryIDs.getColumn("read");
-        result.emplace_back(id);
+        std::string new_id = entryIDs.getColumn("read");
+        result.emplace_back(new_id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
-      LOG_DEBUG("nanori exception: {0}\r\n", e.what());
+      LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
     }
     return result;
   }
 
-  std::vector<std::string> KanjiSearch::meaning(uint32_t id)
+  std::vector<std::string> KanjiDictSearch::meaning(uint32_t id) const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -313,19 +313,19 @@ namespace Search
       entryIDs.bind(1, id);
       while (entryIDs.executeStep())
       {
-        std::string id = entryIDs.getColumn("translation");
-        result.emplace_back(id);
+        std::string new_id = entryIDs.getColumn("translation");
+        result.emplace_back(new_id);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
-      LOG_DEBUG("meaning exception: {0}\r\n", e.what());
+      LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
     }
     return result;
   }
 
-  uint32_t KanjiSearch::strokes_number(uint32_t id)
+  uint32_t KanjiDictSearch::strokes_number(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -338,13 +338,14 @@ namespace Search
       }
       return 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
+      LOG_EXCEPTION("Exception", e);
       return 0;
     }
   }
 
-  uint32_t KanjiSearch::jlpt(uint32_t id)
+  uint32_t KanjiDictSearch::jlpt(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -357,13 +358,14 @@ namespace Search
       }
       return 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
+      LOG_EXCEPTION("Exception", e);
       return 0;
     }
   }
 
-  uint32_t KanjiSearch::grade(uint32_t id)
+  uint32_t KanjiDictSearch::grade(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -376,13 +378,14 @@ namespace Search
       }
       return 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
+      LOG_EXCEPTION("Exception", e);
       return 0;
     }
   }
 
-  uint32_t KanjiSearch::freq(uint32_t id)
+  uint32_t KanjiDictSearch::freq(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -395,13 +398,14 @@ namespace Search
       }
       return 0;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
+      LOG_EXCEPTION("Exception", e);
       return 0;
     }
   }
 
-  std::vector<std::uint32_t> KanjiSearch::id_list()
+  std::vector<std::uint32_t> KanjiDictSearch::id_list() const
   {
     RECORD_CALL();
     std::vector<std::uint32_t> result;
@@ -413,7 +417,7 @@ namespace Search
         result.push_back(std::stoi(entryIDs.getColumn("ID")));
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::uint32_t>{};

@@ -69,6 +69,7 @@ set(LUABIND_SRCS
 set(CORPUS_SRCS
   ${SRCDIR}/corpus/user_notes.cc
   ${SRCDIR}/corpus/base64.cc
+  ${SRCDIR}/corpus/errors.cc
   ${SRCDIR}/corpus/utils.cc
   ${SRCDIR}/corpus/dict_mgmt.cc
   ${SRCDIR}/corpus/unpacker.cc
@@ -104,7 +105,7 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/search/impl/jlpt_search.cc
   ${SRCDIR}/nihongo/search/impl/synonyms_search.cc
   ${SRCDIR}/nihongo/search/impl/jmdict_search.cc
-  ${SRCDIR}/nihongo/search/impl/kanji_search.cc
+  ${SRCDIR}/nihongo/search/impl/kanjidict_search.cc
   ${SRCDIR}/nihongo/search/impl/graphics_search.cc
   ${SRCDIR}/nihongo/search/impl/tatoeba_search.cc
   ${SRCDIR}/nihongo/unicode/unicode_convert.cc

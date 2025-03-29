@@ -25,7 +25,7 @@ for test in tests/lua/*.lua; do
         continue
     fi
 
-    ./build/bin/wakacmd --script="$test"
+    ./build/bin/kaiwa_cli --script="$test"
     if [[ $? -ne 0 ]]; then
         echo "Test $test failed!"
         exit 1

@@ -5,15 +5,26 @@ on: [pull_request]
 jobs:
   cppcheck:
     runs-on: ubuntu-latest
+    container: gcc:13
+    
+    defaults:
+      run:
+        shell: bash
+
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+        submodules: 'recursive'
 
-      - name: Install Cppcheck
-        run: sudo apt-get install -y cppcheck
 
-      - name: Configure CMake
-        run: cmake -B build
+    - name: Install Cppcheck
+      run: |
+        apt update -y
+        apt install -y cmake ninja-build cppcheck
 
-      - name: Run Cppcheck
-        run: cmake --build build --target cppcheck
+    - name: Configure CMake
+      run: cmake -B build
+
+    - name: Run Cppcheck
+      run: cmake --build build --target cppcheck

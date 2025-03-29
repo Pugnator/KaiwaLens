@@ -13,7 +13,7 @@ namespace Nihongo
 namespace Search
 {
   class JmdictSearch;
-  class KanjiSearch;
+  class KanjiDictSearch;
   class JlptSearch;
   class GraphicsSearch;
   class TatoebaSearch;
@@ -101,7 +101,7 @@ namespace Search
       std::vector<std::string> nanori_by_id(uint32_t id);
 
     private:
-      std::shared_ptr<KanjiSearch> kanjidict_;
+      std::shared_ptr<KanjiDictSearch> kanjidict_;
     };
 
     /// @brief JLPT helpers search methods nested class

@@ -22,7 +22,7 @@ namespace Search
 {
   DictSearch::KANJIDICT::KANJIDICT(Nihongo::CorpusBase *base)
   {
-    kanjidict_ = std::make_unique<KanjiSearch>(base);
+    kanjidict_ = std::make_unique<KanjiDictSearch>(base);
   }
 
   DictSearch::KANJIDICT::~KANJIDICT()

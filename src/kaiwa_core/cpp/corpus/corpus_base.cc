@@ -39,10 +39,6 @@ namespace Nihongo
     {
       LOG_DEBUG("SQLite exception: {} at {} {}:{}\n", e.what(), __PRETTY_FUNCTION__, __FILE__, __LINE__);
     }
-    catch (const std::exception &e)
-    {
-      LOG_DEBUG("General exception: {} at {} {}:{}\n", e.what(), __PRETTY_FUNCTION__, __FILE__, __LINE__);
-    }
   }
 
   void CorpusBaseSQLite::dropAll()
@@ -69,7 +65,7 @@ namespace Nihongo
       LOG_DEBUG("Drop query {}\n", dropTableQuery);
       db->exec(dropTableQuery);
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to drop all tables: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
     }
@@ -111,7 +107,7 @@ namespace Nihongo
         db->exec(createTableQuery);
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to merge database {}: {} {}:{}\n", dictFile, e.what(), __FUNCTION__, __LINE__);
       result = false;
@@ -122,7 +118,7 @@ namespace Nihongo
     {
       db->exec(detachQuery);
     }
-    catch(const std::exception& e)
+    catch(const SQLite::Exception& e)
     {
       LOG_DEBUG("Failed to detach the database: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
     }    
@@ -157,7 +153,7 @@ namespace Nihongo
         db->exec(std::format("SELECT * FROM {};", t));
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to preload table: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
     }
@@ -183,7 +179,7 @@ namespace Nihongo
           "PRAGMA writable_schema = 0;",
           name));
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
     }
@@ -202,8 +198,6 @@ namespace Nihongo
     try
     {
       SQLite::Statement indexNames(*db, "SELECT name FROM sqlite_master WHERE type = 'index';");
-      std::vector<std::string> idxs;
-
       while (indexNames.executeStep())
       {
         std::string res = indexNames.getColumn(0);
@@ -214,16 +208,12 @@ namespace Nihongo
       for (const auto &i : idxs)
       {
         LOG_DEBUG("Dropping index {}\n", i);
-        db->exec(std::format("DROP INDEX `{0}`;", i));
+        db->exec(std::format("DROP INDEX `{}`;", i));
       }
     }
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-    }
-    catch (const std::exception &e)
-    {
-      LOG_DEBUG("System exception: {} at {} {}:{}\n", e.what(), __PRETTY_FUNCTION__, __FILE__, __LINE__);
     }
   }
 
@@ -248,7 +238,7 @@ namespace Nihongo
       uint32_t count = std::stoi(result);
       isDBempty_ = count > 0 ? false : true;
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Corpus Base", e);
       isDBempty_ = true;

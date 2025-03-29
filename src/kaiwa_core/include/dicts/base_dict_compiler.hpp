@@ -284,23 +284,23 @@ enum class WordNetSynonymsColumn
 enum class UniDicColumn
 {
   ID,
-  surface,                  // 表層形 (Surface form)
-  left_id,                  // 左文脈ID (Left context ID)
-  right_id,                 // 右文脈ID (Right context ID)
-  cost,                     // コスト (Cost)
-  POS1,                     // 品詞大分類 (Major POS classification)
-  POS2,                     // 品詞中分類 (Middle POS classification)
-  POS3,                     // 品詞小分類 (Small POS classification)
-  POS4,                     // 品詞細分類 (Fine POS classification)
-  conjugation_type,         // 活用型 (Conjugation type)
-  conjugation_form,         // 活用形 (Conjugation form)
-  lemma_reading,            // 語彙素読み (Lexeme reading)
-  lemma,                    // 語彙素 (Lexeme)
-  surface_form,             // 書字形出現形 (Orthography appearance type)
-  pronunciation_form,       // 発音形出現形 (Pronunciation appearance type)
-  surface_base,             // 書字形基本形 (Orthography basic type)
-  pronunciation_base,       // 発音形基本形 (Pronunciation basic type)
-  language_type,            // 語種 (Word type)
+  surface,            // 表層形 (Surface form)
+  left_id,            // 左文脈ID (Left context ID)
+  right_id,           // 右文脈ID (Right context ID)
+  cost,               // コスト (Cost)
+  POS1,               // 品詞大分類 (Major POS classification)
+  POS2,               // 品詞中分類 (Middle POS classification)
+  POS3,               // 品詞小分類 (Small POS classification)
+  POS4,               // 品詞細分類 (Fine POS classification)
+  conjugation_type,   // 活用型 (Conjugation type)
+  conjugation_form,   // 活用形 (Conjugation form)
+  lemma_reading,      // 語彙素読み (Lexeme reading)
+  lemma,              // 語彙素 (Lexeme)
+  surface_form,       // 書字形出現形 (Orthography appearance type)
+  pronunciation_form, // 発音形出現形 (Pronunciation appearance type)
+  surface_base,       // 書字形基本形 (Orthography basic type)
+  pronunciation_base, // 発音形基本形 (Pronunciation basic type)
+  language_type,      // 語種 (Word type)
 };
 
 #define _s(X) reinterpret_cast<const char *>(X)
@@ -312,7 +312,21 @@ using ColumnKey = std::variant<UniDicColumn, KanjiElementColumn, KanjiDictColumn
                                TatoebaENGExamplesColumn, TatoebaTranscriptionsColumn, TatoebaJPNRUSLinksColumn, TatoebaJPNENGLinksColumn,
                                TatoebaIndicesColumn, JLPTColumn, WordNetSynonymsColumn, ReadElementColumn, POSColumn, GLOSSColumn, MISCColumn, TatoebaAudioColumn>;
 
-extern const std::map<TableName, std::string> tableNames;
+
+
+class corpus_file_open_error : public std::exception
+{
+public:
+  explicit corpus_file_open_error(const std::string &what_arg);
+  explicit corpus_file_open_error(const char *what_arg);
+  virtual const char *what() const noexcept override
+  {
+    return what_.c_str();
+  }
+
+private:
+  std::string what_;
+};
 
 class BaseDictCompiler
 {
@@ -326,13 +340,13 @@ public:
 
 protected:
   virtual bool createTables() = 0;
-  std::vector<std::string> splitString(const std::string &s, char delim);
-  std::string downloadURL(const std::string &url, const std::string &target = std::string(), bool force = false);
-  time_t urlGetDatetime(const std::string &url);
-  std::string quoteEscape(std::string const &line);
-  std::string openFile(std::string const &filename);
+  std::vector<std::string> splitString(const std::string &s, char delim) const;
+  std::string downloadURL(const std::string &url, const std::string &target = std::string(), bool force = false) const;
+  time_t urlGetDatetime(const std::string &url) const;
+  std::string quoteEscape(std::string const &line) const;
+  std::string readFile(std::string const &filename) const;
   virtual bool parseDictionary(const std::string &filename) = 0;
-  static size_t downloadCallback(void *ptr, size_t size, size_t nmemb, void *stream);
+  static size_t downloadCallback(void const *ptr, size_t size, size_t nmemb, void const *stream);
   void setSelfFileName(const std::string &filename) { selfFileName_ = filename; };
 
 private:
@@ -344,6 +358,7 @@ private:
   std::string selfFileName_;
 };
 
+extern const std::map<TableName, std::string> tableNames;
 class SQLBuilder
 {
 private:

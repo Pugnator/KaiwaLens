@@ -13,7 +13,7 @@ void sleepMs(int milliseconds)
   std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
 }
 
-size_t BaseDictCompiler::downloadCallback(void *ptr, size_t size, size_t nmemb, void *stream)
+size_t BaseDictCompiler::downloadCallback(void const *ptr, size_t size, size_t nmemb, void const *stream)
 {
   if (!stream)
   {
@@ -23,7 +23,7 @@ size_t BaseDictCompiler::downloadCallback(void *ptr, size_t size, size_t nmemb, 
   return written;
 }
 
-std::vector<std::string> BaseDictCompiler::splitString(const std::string &s, char delim)
+std::vector<std::string> BaseDictCompiler::splitString(const std::string &s, char delim) const
 {
   RECORD_CALL();
   std::stringstream ss(s);
@@ -36,7 +36,7 @@ std::vector<std::string> BaseDictCompiler::splitString(const std::string &s, cha
   return elems;
 }
 
-time_t BaseDictCompiler::urlGetDatetime(const std::string &url)
+time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
 {
   RECORD_CALL();
   curl_global_init(CURL_GLOBAL_ALL);
@@ -52,8 +52,11 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url)
   curl_easy_setopt(curl_handle, CURLOPT_ERRORBUFFER, errbuf);
   time_t filetime = 0;
 
-  CURLcode retcode = curl_easy_perform(curl_handle);
-  if (CURLE_OK != retcode)
+  if (CURLcode retcode = curl_easy_perform(curl_handle); retcode != CURLE_OK)
+  {
+    LOG_DEBUG("CURL error: {} ({})\n", (uint32_t)retcode, errbuf[0] ? errbuf : curl_easy_strerror(retcode));
+  }
+  else if (errbuf[0])
   {
     LOG_DEBUG("CURL error: {0}\n", errbuf);
   }
@@ -66,7 +69,7 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url)
   return filetime;
 }
 
-std::string BaseDictCompiler::downloadURL(const std::string &url, const std::string &targetFilename, bool force)
+std::string BaseDictCompiler::downloadURL(const std::string &url, const std::string &targetFilename, bool force) const
 {
   RECORD_CALL();
   if (targetFilename.empty())
@@ -81,12 +84,12 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     return targetFilename;
   }
 
-  static bool curlInitialized = false;
-  if (!curlInitialized)
+  if (static bool curlInitialized = false; !curlInitialized)
   {
     curl_global_init(CURL_GLOBAL_ALL);
     curlInitialized = true;
   }
+
   CURL *curl_handle = curl_easy_init();
   curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl_handle, CURLOPT_VERBOSE, 0L);
@@ -106,36 +109,37 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
 
   LOG_DEBUG("Downloading {} to {}\n", url, targetFilename);
   errno = 0;
-  FILE *targetFile = fopen(targetFilename.c_str(), "wb");
-  if (!targetFile)
+  FILE *targetFile;
+  errno_t fileErr = fopen_s(&targetFile, targetFilename.c_str(), "wb");
+  if (fileErr != 0)
   {
-    LOG_DEBUG("Error occurred while opening file.\n");
+    LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, strerror(errno));
     return std::string();
   }
+
+  if (targetFile == nullptr)
+  {
+    LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, strerror(errno));
+    return std::string();
+  }
+
   curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, targetFile);
   const int max_attempts = 5;
   CURLcode retcode = CURLE_FAILED_INIT;
 
   for (int i = 1; i <= max_attempts; i++)
   {
-    try
+    retcode = curl_easy_perform(curl_handle);
+    long response_code = 0;
+    curl_easy_getinfo(curl_handle, CURLINFO_RESPONSE_CODE, &response_code);
+    LOG_DEBUG("HTTP Response Code: {}\n", response_code);
+    if (retcode == CURLE_OK)
     {
-      retcode = curl_easy_perform(curl_handle);
-      long response_code = 0;
-      curl_easy_getinfo(curl_handle, CURLINFO_RESPONSE_CODE, &response_code);
-      LOG_DEBUG("HTTP Response Code: {}\n", response_code);
-      if (retcode == CURLE_OK)
-      {
-        break;
-      }
-      LOG_DEBUG("CURL error: {} ({})\n", (uint32_t)retcode, errbuf[0] ? errbuf : curl_easy_strerror(retcode));
-      sleepMs(10000);
-    }
-    catch (...)
-    {
-      LOG_DEBUG("Exception occurred while downloading file.\n");
       break;
     }
+    LOG_DEBUG("CURL error: {} ({})\n", (uint32_t)retcode, errbuf[0] ? errbuf : curl_easy_strerror(retcode));
+    sleepMs(5000 * i);
+    LOG_DEBUG("Retrying download... Attempt {}/{}\n", i, max_attempts);
   }
 
   if (CURLE_OK != retcode)
@@ -148,7 +152,7 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
   return CURLE_OK == retcode ? targetFilename : std::string();
 }
 
-std::string BaseDictCompiler::quoteEscape(std::string const &line)
+std::string BaseDictCompiler::quoteEscape(std::string const &line) const
 {
   RECORD_CALL();
   std::string escaped;
@@ -168,12 +172,12 @@ std::string BaseDictCompiler::quoteEscape(std::string const &line)
   return escaped;
 }
 
-std::string BaseDictCompiler::openFile(std::string const &filename)
+std::string BaseDictCompiler::readFile(std::string const &filename) const
 {
   std::ifstream stream(filename, std::ios_base::in | std::ios_base::binary);
   if (!stream.is_open())
   {
-    throw std::runtime_error("could not open: '" + filename + "'");
+    throw corpus_file_open_error("could not open: '" + filename + "'");
   }
   std::string data((std::istreambuf_iterator<char>(stream.rdbuf())),
                    std::istreambuf_iterator<char>());
