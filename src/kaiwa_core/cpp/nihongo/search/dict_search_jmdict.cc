@@ -1,0 +1,146 @@
+#include <locale>
+#include <codecvt>
+#include <regex>
+#include <iostream>
+
+#include "dict_search.hpp"
+#include "kana_proc.hpp"
+#include "nihongo/nihongo.hpp"
+#include "nihongo/unicode_convert.hpp"
+
+#include "nihongo/jmdict_search.hpp"
+#include "nihongo/kanjidict_search.hpp"
+#include "nihongo/jlpt_search.hpp"
+#include "nihongo/graphics_search.hpp"
+#include "nihongo/tatoeba_search.hpp"
+
+#include "logger/log.hpp"
+#include "metrics/profiler.hpp"
+
+#include <SQLiteCpp/SQLiteCpp.h>
+
+namespace Search
+{
+  DictSearch::JMDICT::JMDICT(Nihongo::CorpusBase *base)
+  {
+    jmdict_ = std::make_unique<JmdictSearch>(base);
+  }
+
+  DictSearch::JMDICT::~JMDICT()
+  {
+  }
+
+  std::vector<uint32_t> DictSearch::JMDICT::search(SearchRequest::Ptr request)
+  {
+    RECORD_CALL();
+    return jmdict_->search(std::move(request));
+  }
+
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_kanji(const std::string &word)
+  {
+    RECORD_CALL();
+    return jmdict_->id_by_kanji(word);
+  }
+
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_reading(const std::string &word)
+  {
+    RECORD_CALL();
+    return jmdict_->id_by_reading(word);
+  }
+
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_glossary(const std::string &word)
+  {
+    RECORD_CALL();
+    return jmdict_->id_by_glossary(word);
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::gloss_by_id(uint32_t id)
+  {
+    RECORD_CALL();
+    return jmdict_->gloss_by_id(id);
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::reading_by_id(uint32_t id)
+  {
+    RECORD_CALL();
+    return jmdict_->read_by_id(id);
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::relevantInfo_by_id(uint32_t id)
+  {
+    RECORD_CALL();
+    return jmdict_->misc_by_id(id);
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::sense_info_by_id(uint32_t id)
+  {
+    RECORD_CALL();
+    return jmdict_->sense_info_by_id(id);
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::kanji_by_id(uint32_t id)
+  {
+    RECORD_CALL();
+    return jmdict_->kanji_by_id(id);
+  }
+
+  std::vector<uint32_t> DictSearch::JMDICT::cross_refs_by_id(uint32_t id)
+  {
+    RECORD_CALL();
+    return jmdict_->cross_refs_by_id(id);
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::all_possible_relevantInfo_values()
+  {
+    RECORD_CALL();
+    return jmdict_->misc_list();
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::all_possible_dialect_values()
+  {
+    RECORD_CALL();
+    return jmdict_->dialect_list();
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::all_possible_fieldOfApplication_values()
+  {
+    RECORD_CALL();
+    return jmdict_->fields_list();
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::all_possible_pos_values()
+  {
+    RECORD_CALL();
+    return jmdict_->pos_list();
+  }
+
+  std::vector<std::string> DictSearch::JMDICT::pos_by_id(uint32_t id)
+  {
+    RECORD_CALL();
+    return jmdict_->pos_by_id(id);
+  }
+
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_fieldOfApplication(const std::string &field)
+  {
+    RECORD_CALL();
+    return jmdict_->id_by_field(field);
+  }
+
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_pos(const std::string &pos)
+  {
+    RECORD_CALL();
+    return jmdict_->id_by_pos(pos);
+  }
+
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_relevantInfo(const std::string &misc)
+  {
+    RECORD_CALL();
+    return jmdict_->id_by_misc(misc);
+  }
+
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_dialect(const std::string &dialect)
+  {
+    RECORD_CALL();
+    return jmdict_->id_by_dialect(dialect);
+  }
+}

@@ -1,0 +1,23 @@
+/*! \file jlpt_search.hpp*/
+#pragma once
+
+#include "dicts/corpus_base.hpp"
+/*! A JLPT search class */
+namespace Search
+{
+  class JlptSearch
+  {
+  public:
+    using Ptr = std::unique_ptr<JlptSearch>;
+    explicit JlptSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
+
+    size_t stringDelimeter(const std::u32string &str);
+    std::vector<uint32_t> get_words(uint32_t level);
+    std::vector<uint32_t> get_voiced_words(uint32_t level);
+    std::string get_word_by_id(uint32_t id);
+    uint32_t get_id_by_word(std::string word);
+
+  private:
+    Nihongo::CorpusBase *base_;
+  };
+}

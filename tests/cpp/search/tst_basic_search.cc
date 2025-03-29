@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "dict_search.hpp"
+#include "kaiwalens.hpp"
 
 namespace
 {

@@ -1,0 +1,217 @@
+cmake_minimum_required(VERSION 3.21)
+
+file(STRINGS "VERSION.txt" KAIWA_VERSION)
+message(STATUS "VERSION: ${KAIWA_VERSION}")
+
+project(KAIWA_CORE VERSION ${KAIWA_VERSION} LANGUAGES C CXX)
+
+if(NOT CMAKE_GENERATOR)
+    set(CMAKE_GENERATOR "Ninja" CACHE INTERNAL "" FORCE)
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+set(BUILD_SHARED_LIBS ON)
+
+option(BUILD_TESTS "Enable building tests" OFF)
+
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    add_definitions(-DKAIWA_DEBUG)
+    set(CMAKE_CXX_FLAGS_DEBUG  "-ggdb -Og")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -Og -fPIC -fprofile-arcs -ftest-coverage")
+    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -lgcov --coverage -Wl,--build-id")
+    
+    message("**********************************************************")
+    message("Debug optimisation is on. Pausing for 5 seconds...")
+    message("**********************************************************")
+    execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 5)
+else()
+    add_definitions(-DKAIWA_RELEASE)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Ofast")
+    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--build-id")
+    message("**********************************************************")
+    message("Release optimisation is on. Pausing for 5 seconds...")
+    message("**********************************************************")
+    execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 5)
+endif()
+
+add_definitions(-DKAIWA_VERSION="${KAIWA_VERSION}")
+
+set(CFLAGS "${CFLAGS} ${OPTIM}")
+set(CXXFLAGS "${CXXFLAGS} ${OPTIM}")
+
+set(SRCDIR cpp)
+
+# Luabind Block
+set(LUABIND_SRCS
+  ${SRCDIR}/luabind/lua_script_executor.cc
+  ${SRCDIR}/luabind/lua_pushers.cc
+  ${SRCDIR}/luabind/kaiwa_module.cc
+  ${SRCDIR}/luabind/bytecode_loader.cc
+  ${SRCDIR}/luabind/lua_context.cc
+  ${SRCDIR}/luabind/lua_facade.cc
+  ${SRCDIR}/luabind/dict_mgmt_wrapper.cc
+  ${SRCDIR}/luabind/dict_search_jmdict_wrapper.cc
+  ${SRCDIR}/luabind/dict_search_synonyms_wrapper.cc
+  ${SRCDIR}/luabind/dict_search_kanjidict_wrapper.cc
+  ${SRCDIR}/luabind/dict_search_jlpt_wrapper.cc
+  ${SRCDIR}/luabind/dict_search_tatoeba_wrapper.cc
+  ${SRCDIR}/luabind/dict_search_kanjivg_wrapper.cc
+  ${SRCDIR}/luabind/resources_map.cc
+  ${SRCDIR}/luabind/kana_proc_wrapper.cc
+  ${SRCDIR}/luabind/user_notes_wrapper.cc
+)
+
+# Corpus Block
+set(CORPUS_SRCS
+  ${SRCDIR}/corpus/user_notes.cc
+  ${SRCDIR}/corpus/base64.cc
+  ${SRCDIR}/corpus/errors.cc
+  ${SRCDIR}/corpus/utils.cc
+  ${SRCDIR}/corpus/dict_mgmt.cc
+  ${SRCDIR}/corpus/unpacker.cc
+  ${SRCDIR}/corpus/base_dict_compiler.cc
+  ${SRCDIR}/corpus/tatoeba/tatoeba_dict_compiler.cc
+  ${SRCDIR}/corpus/tatoeba/sentences.cc
+  ${SRCDIR}/corpus/tatoeba/links.cc
+  ${SRCDIR}/corpus/tatoeba/transcriptions.cc
+  ${SRCDIR}/corpus/tatoeba/indices.cc
+  ${SRCDIR}/corpus/tatoeba/compiler.cc
+  ${SRCDIR}/corpus/tatoeba/tatoeba_audio_compiler.cc
+  ${SRCDIR}/corpus/jm_dict_compiler.cc
+  ${SRCDIR}/corpus/kanji_dict_compiler.cc
+  ${SRCDIR}/corpus/wordnet_syn_dict_compiler.cc
+  ${SRCDIR}/corpus/kanji_vg/kanji_vg_dict_compiler_dom.cc
+  ${SRCDIR}/corpus/kanji_vg/update_graphics.cc
+  ${SRCDIR}/corpus/jlpt_dict_compiler.cc
+  ${SRCDIR}/corpus/uni_dict_compiler.cc
+  ${SRCDIR}/corpus/corpus_base.cc
+  ${SRCDIR}/corpus/xml_content.cc
+  ${SRCDIR}/corpus/xml_helper.cc
+)
+
+# Nihongo Block
+set(NIHONGO_SRCS
+  ${SRCDIR}/nihongo/search/dict_search.cc
+  ${SRCDIR}/nihongo/search/dict_search_jlpt.cc
+  ${SRCDIR}/nihongo/search/dict_search_jmdict.cc
+  ${SRCDIR}/nihongo/search/dict_search_kanjidict.cc
+  ${SRCDIR}/nihongo/search/dict_search_tatoeba.cc
+  ${SRCDIR}/nihongo/search/dict_search_kanjivg.cc
+  ${SRCDIR}/nihongo/search/dict_search_synonyms.cc
+  ${SRCDIR}/nihongo/search/impl/jlpt_search.cc
+  ${SRCDIR}/nihongo/search/impl/synonyms_search.cc
+  ${SRCDIR}/nihongo/search/impl/jmdict_search.cc
+  ${SRCDIR}/nihongo/search/impl/kanjidict_search.cc
+  ${SRCDIR}/nihongo/search/impl/graphics_search.cc
+  ${SRCDIR}/nihongo/search/impl/tatoeba_search.cc
+  ${SRCDIR}/nihongo/unicode/unicode_convert.cc
+  ${SRCDIR}/nihongo/kana/kana_proc.cc
+  ${SRCDIR}/nihongo/kana/kana.cc
+  ${SRCDIR}/nihongo/kana/string_generator.cc
+  ${SRCDIR}/nihongo/kana/romaji.cc
+  ${SRCDIR}/nihongo/kana/kiriji.cc
+  ${SRCDIR}/nihongo/kana/gojuuon_kiriji.cc
+  ${SRCDIR}/nihongo/kana/gojuuon_romaji.cc
+  ${SRCDIR}/nihongo/kana/chouon.cc
+  ${SRCDIR}/nihongo/kana/chouon_irregular.cc
+  ${SRCDIR}/nihongo/kana/sokuon.cc
+  ${SRCDIR}/nihongo/kana/tokushuon.cc
+  ${SRCDIR}/nihongo/kana/youon_kiriji.cc
+  ${SRCDIR}/nihongo/kana/youon_romaji.cc
+  ${SRCDIR}/nihongo/kana/hatsuon.cc
+  ${SRCDIR}/nihongo/kana/kurikaeshi.cc
+  ${SRCDIR}/nihongo/grammar/inflector_base.cc
+  ${SRCDIR}/nihongo/grammar/stemmer_base.cc
+)
+
+set(TRAINING_SRCS
+  ${SRCDIR}/nihongo/training/jlpt_training.cc
+)
+
+# Settings Block
+set(SETTINGS_SRCS
+  ${SRCDIR}/settings/manager.cc
+)
+
+# Misc Block
+set(MISC_SRCS
+  ${SRCDIR}/kaiwa_core.rc
+)
+
+# Combine all the source blocks
+set(CPPSRC
+  ${SRCDIR}/events/event.cc
+  ${LUABIND_SRCS}
+  ${CORPUS_SRCS}
+  ${NIHONGO_SRCS}
+  ${TRAINING_SRCS}
+  ${SETTINGS_SRCS}
+  ${MISC_SRCS}
+)
+
+
+if(WIN32)
+  list (APPEND CPPSRC ${SRCDIR}/dllmain.cc)
+else()
+  list (APPEND CPPSRC ${SRCDIR}/linux_lib_main.cc)
+endif()
+
+add_library(KAIWA_CORE SHARED ${CPPSRC})
+separate_release_and_debug(KAIWA_CORE)
+set_property(TARGET KAIWA_CORE PROPERTY POSITION_INDEPENDENT_CODE 1)
+set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
+
+set_target_properties(KAIWA_CORE PROPERTIES PREFIX "")
+set_target_properties(KAIWA_CORE PROPERTIES OUTPUT_NAME "kaiwa_core")
+
+include_directories(${SRCDIR} include include/dicts cpp/luabind)
+
+add_subdirectory(lua)
+
+set(CPP_SOURCE_WITH_EMBEDDED_LUA "${SRCDIR}/luabind/resources_map.cc")
+set_source_files_properties(
+  ${CPP_SOURCE_WITH_EMBEDDED_LUA}
+  PROPERTIES
+  OBJECT_DEPENDS LuaBytecode
+)
+
+set(SOURCE_LIST_WITH_EMBEDDED_LUA "${CMAKE_CURRENT_SOURCE_DIR}/lua/lua_sources.lst")
+set_source_files_properties(
+  ${SOURCE_LIST_WITH_EMBEDDED_LUA}
+  PROPERTIES
+  OBJECT_DEPENDS LuaBytecode
+)
+
+add_dependencies(KAIWA_CORE LuaCompiler)
+add_dependencies(KAIWA_CORE liblua)
+add_dependencies(KAIWA_CORE BasicSettings)
+add_dependencies(KAIWA_CORE Dictionaries)
+add_dependencies(KAIWA_CORE LuaBytecode)
+
+add_dependencies(KAIWA_CORE LibXml2 SQLiteCpp sqlite3 libcurl)
+
+target_link_libraries(KAIWA_CORE PRIVATE
+    liblua
+    LibXml2
+    SQLiteCpp
+    sqlite3
+    libcurl
+    yaml-cpp
+    tinyLog    
+    archive
+    bz2
+    $<$<CONFIG:Debug>:gcov>
+)
+
+if(WIN32)
+  get_filename_component(COMPILER_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  set(STD_CPP_DLL_PATH "${COMPILER_DIR}/libstdc++-6.dll")
+  add_custom_command(TARGET KAIWA_CORE POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${STD_CPP_DLL_PATH}"
+          $<TARGET_FILE_DIR:KAIWA_CORE>)
+endif()

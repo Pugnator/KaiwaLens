@@ -1,0 +1,422 @@
+#pragma once
+#include <fstream>
+#include <vector>
+#include <sstream>
+#include <string>
+#include <map>
+#include <variant>
+
+enum class UpdateResult
+{
+  Success,
+  NoUpdateRequired,
+  Disabled,
+  SQLerror,
+  NetworkError,
+  ParseError,
+  Error
+};
+
+enum class TableName
+{
+  NotFound,
+  KanjiElement,
+  ReadElement,
+  SenseElement,
+  POS,
+  GLOSS,
+  MISC,
+  KanjiDict,
+  KanjiDictMeaning,
+  KanjiDictNanori,
+  KanjiDictOn,
+  KanjiDictKun,
+  GlobalEvents,
+  KanjiVG,
+  KanjiVG_group,
+  KanjiVG_stroke,
+  TatoebaJPNExamples,
+  TatoebaRUSExamples,
+  TatoebaENGExamples,
+  TatoebaTranscriptions,
+  TatoebaJPNRUSLinks,
+  TatoebaJPNENGLinks,
+  TatoebaIndices,
+  TatoebaAudio,
+  WordNetSynonyms,
+  UniDic,
+  JLPT,
+};
+
+enum class KanjiElementColumn
+{
+  ID,
+  entry_id,
+  keb,
+  ke_inf,
+  ke_pri
+};
+
+enum class ReadElementColumn
+{
+  ID,
+  entry_id,
+  reb,
+  re_nokanji,
+  re_restr,
+  re_inf,
+  re_pri
+};
+
+enum class SenseElementColumn
+{
+  ID,
+  entry_id,
+  stagk,
+  stagr,
+  xref,
+  ant,
+  field,
+  s_inf,
+  lsource,
+  ls_lang,
+  ls_wasei,
+  ls_type,
+  dial
+};
+
+enum class POSColumn
+{
+  ID,
+  entry_id,
+  pos
+};
+
+enum class GLOSSColumn
+{
+  ID,
+  entry_id,
+  gloss,
+  g_lang,
+  g_gend,
+  g_type
+};
+
+enum class MISCColumn
+{
+  ID,
+  entry_id,
+  misc
+};
+
+enum class KanjiDictColumn
+{
+  ID,
+  literal,
+  rad_value,
+  cp_value,
+  jlpt,
+  freq,
+  stroke_count,
+  grade
+};
+
+enum class KanjiDictMeaningColumn
+{
+  ID,
+  translation,
+  m_lang,
+  kanjiID
+};
+
+enum class KanjiDictNanoriColumn
+{
+  ID,
+  read,
+  kanjiID
+};
+
+enum class KanjiDictOnColumn
+{
+  ID,
+  read,
+  kanjiID
+};
+
+enum class KanjiDictKunColumn
+{
+  ID,
+  read,
+  kanjiID
+};
+
+enum class GlobalEventsColumn
+{
+  ID,
+  eventType,
+  eventSource,
+  eventStartTime,
+  eventDesc,
+  eventResult,
+  eventProgress
+};
+
+enum class KanjiVGColumn
+{
+  ID,
+  KVG,
+  SVG
+};
+
+enum class KanjiVGGroupColumn
+{
+  ID,
+  groupID,
+  groupNUM,
+  bottom,
+  element,
+  jis,
+  kamae,
+  left,
+  nelson,
+  number,
+  nyo,
+  nyoc,
+  original,
+  part,
+  partial,
+  phon,
+  position,
+  radical,
+  radicalForm,
+  right,
+  tare,
+  tarec,
+  top,
+  tradForm,
+  tradit,
+  variant
+};
+
+enum class KanjiVGStrokeColumn
+{
+  ID,
+  strokeID,
+  type,
+  d
+};
+
+enum class TatoebaJPNExamplesColumn
+{
+  ID,
+  example
+};
+
+enum class TatoebaRUSExamplesColumn
+{
+  ID,
+  example
+};
+
+enum class TatoebaENGExamplesColumn
+{
+  ID,
+  example
+};
+
+enum class TatoebaJPNRUSLinksColumn
+{
+  ID,
+  JPNID,
+  RUSID
+};
+
+enum class TatoebaJPNENGLinksColumn
+{
+  ID,
+  JPNID,
+  ENGID
+};
+
+enum class TatoebaTranscriptionsColumn
+{
+  ID,
+  TatoebaID,
+  transcription
+};
+
+enum class TatoebaAudioColumn
+{
+  ID,
+  AudioID,
+  Author,
+  License,
+  AuthorLink
+};
+
+enum class TatoebaIndicesColumn
+{
+  ID,
+  plain_form,
+  reading,
+  sense,
+  as_written,
+  good_example,
+  TatoebaID
+};
+
+enum class JLPTColumn
+{
+  ID,
+  level,
+  word
+};
+
+enum class WordNetSynonymsColumn
+{
+  ID,
+  wordID,
+  wordLemma,
+  synonymID,
+  synonymLemma
+};
+
+enum class UniDicColumn
+{
+  ID,
+  surface,            // 表層形 (Surface form)
+  left_id,            // 左文脈ID (Left context ID)
+  right_id,           // 右文脈ID (Right context ID)
+  cost,               // コスト (Cost)
+  POS1,               // 品詞大分類 (Major POS classification)
+  POS2,               // 品詞中分類 (Middle POS classification)
+  POS3,               // 品詞小分類 (Small POS classification)
+  POS4,               // 品詞細分類 (Fine POS classification)
+  conjugation_type,   // 活用型 (Conjugation type)
+  conjugation_form,   // 活用形 (Conjugation form)
+  lemma_reading,      // 語彙素読み (Lexeme reading)
+  lemma,              // 語彙素 (Lexeme)
+  surface_form,       // 書字形出現形 (Orthography appearance type)
+  pronunciation_form, // 発音形出現形 (Pronunciation appearance type)
+  surface_base,       // 書字形基本形 (Orthography basic type)
+  pronunciation_base, // 発音形基本形 (Pronunciation basic type)
+  language_type,      // 語種 (Word type)
+};
+
+#define _s(X) reinterpret_cast<const char *>(X)
+#define _q(X) quoteEscape(X)
+
+using ColumnKey = std::variant<UniDicColumn, KanjiElementColumn, KanjiDictColumn,
+                               KanjiDictMeaningColumn, KanjiDictNanoriColumn, KanjiDictOnColumn, SenseElementColumn, KanjiDictKunColumn, GlobalEventsColumn,
+                               KanjiVGColumn, KanjiVGGroupColumn, KanjiVGStrokeColumn, TatoebaJPNExamplesColumn, TatoebaRUSExamplesColumn,
+                               TatoebaENGExamplesColumn, TatoebaTranscriptionsColumn, TatoebaJPNRUSLinksColumn, TatoebaJPNENGLinksColumn,
+                               TatoebaIndicesColumn, JLPTColumn, WordNetSynonymsColumn, ReadElementColumn, POSColumn, GLOSSColumn, MISCColumn, TatoebaAudioColumn>;
+
+
+
+class corpus_file_open_error : public std::exception
+{
+public:
+  explicit corpus_file_open_error(const std::string &what_arg);
+  explicit corpus_file_open_error(const char *what_arg);
+  virtual const char *what() const noexcept override
+  {
+    return what_.c_str();
+  }
+
+private:
+  std::string what_;
+};
+
+class BaseDictCompiler
+{
+public:
+  explicit BaseDictCompiler(const std::string &filename = std::string()) : selfFileName_(filename) {};
+
+  virtual UpdateResult compile(bool force = false) = 0;
+  virtual bool drop() = 0;
+  const std::string &getSelfFileNameRef() const { return selfFileName_; };
+  virtual const std::string getSelfName() const = 0;
+
+protected:
+  virtual bool createTables() = 0;
+  std::vector<std::string> splitString(const std::string &s, char delim) const;
+  std::string downloadURL(const std::string &url, const std::string &target = std::string(), bool force = false) const;
+  time_t urlGetDatetime(const std::string &url) const;
+  std::string quoteEscape(std::string const &line) const;
+  std::string readFile(std::string const &filename) const;
+  virtual bool parseDictionary(const std::string &filename) = 0;
+  static size_t downloadCallback(void const *ptr, size_t size, size_t nmemb, void const *stream);
+  void setSelfFileName(const std::string &filename) { selfFileName_ = filename; };
+
+private:
+  BaseDictCompiler(const BaseDictCompiler &) = delete;
+  BaseDictCompiler &operator=(const BaseDictCompiler &) = delete;
+  BaseDictCompiler(BaseDictCompiler &&) = delete;
+  BaseDictCompiler &operator=(BaseDictCompiler &&) = delete;
+
+  std::string selfFileName_;
+};
+
+extern const std::map<TableName, std::string> tableNames;
+class SQLBuilder
+{
+private:
+  static const std::map<TableName, std::map<ColumnKey, std::string>> tableColumnNames;
+
+public:
+  static std::string CreateTableQuery(TableName table)
+  {
+    std::string query = "CREATE TABLE " + TableNameToString(table) + " (";
+
+    bool isFirstColumn = true;
+    for (const auto &[columnID, columnNameStr] : tableColumnNames.at(table))
+    {
+      if (!isFirstColumn)
+      {
+        query += ", ";
+      }
+      isFirstColumn = false;
+      bool isPrimaryKey = std::visit([](auto &&id) -> bool
+                                     {
+        using T = std::decay_t<decltype(id)>;
+        if constexpr (std::is_enum_v<T>)
+        {
+            return static_cast<int>(id) == 0;
+        }
+        return false; }, columnID);
+
+      if (isPrimaryKey)
+      {
+        query += columnNameStr + " INTEGER PRIMARY KEY AUTOINCREMENT";
+        continue;
+      }
+      query += columnNameStr + " TEXT";
+    }
+
+    query += ");";
+    return query;
+  }
+
+  static std::string TableNameToString(TableName table)
+  {
+    return tableNames.at(table);
+  }
+
+  static TableName StringToTableName(const std::string_view &tableName)
+  {
+    for (const auto &entry : tableNames)
+    {
+      if (entry.second == tableName)
+      {
+        return entry.first;
+      }
+    }
+    return TableName::NotFound;
+  }
+
+  static std::string TableColumnName(TableName table, ColumnKey column)
+  {
+    return tableColumnNames.at(table).at(column);
+  }
+};

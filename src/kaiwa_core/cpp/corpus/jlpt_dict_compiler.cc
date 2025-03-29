@@ -1,0 +1,167 @@
+#include "jlpt_dict_compiler.hpp"
+#include "dict_mgmt.hpp"
+#include <format>
+#include <chrono>
+#include <SQLiteCpp/SQLiteCpp.h>
+#include "logger/log.hpp"
+#include "metrics/profiler.hpp"
+#include <ranges>
+
+#define INCBIN_PREFIX kaiwa_
+#include "incbin.h"
+
+INCBIN(DictN1, "dicts/jlpt/n1.csv");
+INCBIN(DictN2, "dicts/jlpt/n2.csv");
+INCBIN(DictN3, "dicts/jlpt/n3.csv");
+INCBIN(DictN4, "dicts/jlpt/n4.csv");
+INCBIN(DictN5, "dicts/jlpt/n5.csv");
+
+namespace
+{
+  std::string trim(const std::string &str)
+  {
+    auto is_not_space = [](unsigned char ch)
+    { return !std::isspace(ch); };
+
+    auto start = std::ranges::find_if(str, is_not_space);
+    auto end = std::ranges::find_if(std::ranges::reverse_view(str), is_not_space).base();
+
+    if (start >= end)
+    { // Check if the entire string is whitespace
+      return "";
+    }
+
+    return std::string(start, end);
+  }
+}
+
+bool JlptDictCompiler::createTables()
+{
+  RECORD_CALL();
+  if (!drop())
+    return false;
+
+  std::string createTablesQ;
+  for (const TableName &table : {TableName::JLPT})
+  {
+    std::string query = SQLBuilder::CreateTableQuery(table);
+    createTablesQ += query + "\n";
+  }
+  LOG_DEBUG("Creating tables\r\n{}\n", createTablesQ);
+  try
+  {
+    base_->getDatabase()->exec(createTablesQ);
+  }
+  catch (const SQLite::Exception &e)
+  {
+    LOG_EXCEPTION("Exception", e);
+    return false;
+  }
+  return true;
+}
+
+bool JlptDictCompiler::drop()
+{
+  RECORD_CALL();
+  LOG_DEBUG("Removing JLPT\n");
+  base_->dropTable(SQLBuilder::TableNameToString(TableName::JLPT).c_str());
+  return true;
+}
+
+UpdateResult JlptDictCompiler::compile(bool force)
+{
+  RECORD_CALL();
+  if (!createTables())
+    return UpdateResult::Error;
+
+  SQLite::Transaction tr(*base_->getDatabase());
+
+  if (!parseDictionary())
+    return UpdateResult::ParseError;
+
+  tr.commit();
+  return UpdateResult::Success;
+}
+
+void JlptDictCompiler::processJLPTlevel(uint32_t level) const
+{
+  RECORD_CALL();
+  LOG_DEBUG("preparing JLPT{0} records\n", level);
+
+  const unsigned char *start = nullptr;
+  size_t size = 0;
+
+  switch (level)
+  {
+  case 1:
+    start = kaiwa_DictN1Data;
+    size = kaiwa_DictN1Size;
+    break;
+  case 2:
+    start = kaiwa_DictN2Data;
+    size = kaiwa_DictN2Size;
+    break;
+  case 3:
+    start = kaiwa_DictN3Data;
+    size = kaiwa_DictN3Size;
+    break;
+  case 4:
+    start = kaiwa_DictN4Data;
+    size = kaiwa_DictN4Size;
+    break;
+  case 5:
+    start = kaiwa_DictN5Data;
+    size = kaiwa_DictN5Size;
+    break;
+  default:
+    return;
+  }
+
+  std::string jlptDict(reinterpret_cast<const char *>(start), size);
+
+  std::istringstream inputStream(jlptDict);
+  std::string word;
+  uint32_t counter = 0;
+
+  while (std::getline(inputStream, word))
+  {
+    if (word.empty())
+      continue;
+
+    try
+    {
+      SQLite::Statement query(*base_->getDatabase(), std::format("INSERT OR REPLACE INTO {}(level, word) VALUES (?, ?);", SQLBuilder::TableNameToString(TableName::JLPT)));
+      query.bind(1, level);
+      query.bind(2, trim(word));
+      query.exec();
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      break;
+    }
+  }
+}
+
+bool JlptDictCompiler::parseDictionary(const std::string &filename)
+{
+  RECORD_CALL();
+  for (auto level = 1; level < 6; level++)
+  {
+    processJLPTlevel(level);
+  }
+
+  return true;
+}
+
+JlptDictCompiler::JlptDictCompiler(const std::string &filename) : BaseDictCompiler(filename)
+{
+  LOG_DEBUG("Opening the dictionary JLPT as {}\n", filename);
+  base_ = Nihongo::CorpusBaseFactory::create(filename);
+}
+
+JlptDictCompiler::~JlptDictCompiler()
+{
+  LOG_DEBUG("Closing the dictionary JLPT\n");
+  std::remove(getSelfFileNameRef().c_str());
+}

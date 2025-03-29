@@ -1,0 +1,50 @@
+#include <locale>
+#include <codecvt>
+#include <regex>
+#include <iostream>
+
+#include "dict_search.hpp"
+#include "kana_proc.hpp"
+#include "nihongo/nihongo.hpp"
+#include "nihongo/unicode_convert.hpp"
+
+#include "nihongo/jmdict_search.hpp"
+#include "nihongo/kanjidict_search.hpp"
+#include "nihongo/jlpt_search.hpp"
+#include "nihongo/graphics_search.hpp"
+#include "nihongo/tatoeba_search.hpp"
+
+#include "logger/log.hpp"
+#include "metrics/profiler.hpp"
+
+#include <SQLiteCpp/SQLiteCpp.h>
+
+namespace Search
+{
+  DictSearch::KANJI_SVG::KANJI_SVG(Nihongo::CorpusBase *base)
+  {
+    graphics_ = std::make_unique<GraphicsSearch>(base);
+  }
+
+  DictSearch::KANJI_SVG::~KANJI_SVG()
+  {
+  }
+
+  std::string DictSearch::KANJI_SVG::vector_graphics_for_code_point(uint32_t id)
+  {
+    RECORD_CALL();
+    return graphics_->svg_by_cp(id);
+  }
+
+  std::vector<std::string> DictSearch::KANJI_SVG::radical_list_by_code_point(uint32_t cp)
+  {
+    RECORD_CALL();
+    return graphics_->radicals_by_cp(cp);
+  }
+
+  std::vector<uint32_t> DictSearch::KANJI_SVG::search(SearchRequest::Ptr request)
+  {
+    RECORD_CALL();
+    return graphics_->search(std::move(request));
+  } 
+}

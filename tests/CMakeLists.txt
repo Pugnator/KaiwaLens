@@ -1,13 +1,12 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(wakaTest LANGUAGES CXX)
+project(KaiwaCPP_tests LANGUAGES CXX)
 
-include(FetchContent)
 include(GoogleTest)
 include(CTest)
 enable_testing()
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(GTEST ${CMAKE_CURRENT_SOURCE_DIR}/googletest)
@@ -59,10 +58,10 @@ set(ALL_TESTS
     ${TESTCASE_JLPT_TRAINING}    
 )
 
-add_executable(wakaTest main.cc ${ALL_TESTS} ${GTestFiles})
+add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${GTestFiles})
 
-target_include_directories(wakaTest PUBLIC ${GTestIncludes})
-add_test(NAME wakaTest COMMAND Test)
-target_link_libraries(wakaTest PUBLIC wakaDLL)
+target_include_directories(KaiwaCPP_tests PUBLIC ${GTestIncludes})
+add_test(NAME KaiwaCPP_tests COMMAND Test)
+target_link_libraries(KaiwaCPP_tests PUBLIC KAIWA_CORE)
 
-#gtest_discover_tests(wakaTest)
+#gtest_discover_tests(KaiwaCPP_tests)

@@ -1,0 +1,73 @@
+#pragma once
+
+#include "dicts/corpus_base.hpp"
+#include "search_request.hpp"
+
+namespace Search
+{
+  class GraphicsSearch
+  {
+  public:
+    using Ptr = std::unique_ptr<GraphicsSearch>;
+    explicit GraphicsSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
+
+    std::string svg_by_cp(uint32_t id);
+    std::vector<std::string> radicals_by_cp(uint32_t id);
+    std::vector<uint32_t> search(SearchRequest::Ptr request);
+
+  private:
+    Nihongo::CorpusBase *base_;
+  };
+}
+
+namespace GraphicsSearchStrategies
+{
+  class ReadingStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    explicit ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Reading"; }
+  };
+
+  class KanjiStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    explicit KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Kanji"; }
+  };
+
+  class GlossaryStrategy : public Search::DatabaseSearchStrategy
+  {
+  public:
+    explicit GlossaryStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+    std::string name() const override { return "Glossary"; }
+  };
+
+  class CompositeStrategy : public Search::SearchStrategy
+  {
+    std::vector<std::shared_ptr<Search::SearchStrategy>> strategies;
+
+  public:
+    explicit CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
+        : strategies(strategiesList) {}
+
+    template <typename Iterator>
+    CompositeStrategy(Iterator begin, Iterator end)
+        : strategies(begin, end) {}
+
+    void addStrategy(const std::shared_ptr<Search::SearchStrategy> &strategy)
+    {
+      strategies.push_back(strategy);
+    }
+
+    std::string name() const override { return "Composite"; }
+
+    std::vector<uint32_t> search(const Search::SearchRequest &request) override;
+  };
+}

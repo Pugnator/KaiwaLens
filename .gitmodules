@@ -13,15 +13,42 @@
 [submodule "externals/logger"]
 	path = externals/logger
 	url = https://github.com/Pugnator/TinyLog.git
-[submodule "wakadll/lua/luaunit"]
-	path = wakadll/lua/luaunit
-	url = https://github.com/bluebird75/luaunit.git
-[submodule "wakasrv/Crow"]
-	path = wakasrv/Crow
-	url = https://github.com/CrowCpp/Crow.git
-[submodule "wakasrv/jwt"]
-	path = wakasrv/jwt
-	url = https://github.com/Thalhammer/jwt-cpp.git
 [submodule "externals/jsoncpp"]
 	path = externals/jsoncpp
 	url = https://github.com/nlohmann/json.git
+[submodule "externals/yaml-cpp"]
+	path = externals/yaml-cpp
+	url = https://github.com/jbeder/yaml-cpp.git
+[submodule "externals/zlib-ng"]
+	path = externals/zlib-ng
+	url = https://github.com/zlib-ng/zlib-ng.git
+[submodule "externals/rapidcsv"]
+	path = externals/rapidcsv
+	url = https://github.com/d99kris/rapidcsv.git
+[submodule "externals/asio"]
+	path = externals/asio
+	url = https://github.com/chriskohlhoff/asio.git
+[submodule "src/wakasrv/jwt-cpp"]
+	path = src/kaiwa_server/jwt-cpp
+	url = https://github.com/Thalhammer/jwt-cpp.git
+[submodule "src/wakasrv/Crow"]
+	path = src/kaiwa_server/Crow
+	url = https://github.com/CrowCpp/Crow.git
+[submodule "src/wakadll/lua/luaunit"]
+	path = src/kaiwa_core/lua/luaunit
+	url = https://github.com/bluebird75/luaunit.git
+[submodule "src/wakacmd/CLI11"]
+	path = src/kaiwa_cli/CLI11
+	url = https://github.com/CLIUtils/CLI11.git
+[submodule "src/application/imgui"]
+	path = src/kaiwa_app/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "src/application/glfw"]
+	path = src/kaiwa_app/glfw
+	url = https://github.com/glfw/glfw.git
+[submodule "src/kaiwa_app/sentencepiece"]
+	path = src/kaiwa_app/sentencepiece
+	url = https://github.com/google/sentencepiece.git
+[submodule "src/kaiwa_app/readerwriterqueue"]
+	path = src/kaiwa_app/readerwriterqueue
+	url = https://github.com/cameron314/readerwriterqueue.git

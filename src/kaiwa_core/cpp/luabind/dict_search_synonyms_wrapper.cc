@@ -1,0 +1,43 @@
+#include <lua.hpp>
+#include "dict_search.hpp"
+#include "luabind/lua_bind.hpp"
+#include "logger/log.hpp"
+#include "metrics/profiler.hpp"
+
+namespace LuaScripting
+{
+  static std::shared_ptr<Search::DictSearch> instance;
+
+  static void checkDictSearchInstance()
+  {
+    if (!instance)
+    {
+      instance = std::make_shared<Search::DictSearch>();
+    }
+  }
+
+  static int DictSearch_synonyms_by_word(lua_State *L)
+  {
+    std::string word = luaL_checkstring(L, -1);
+    std::vector<std::string> synonyms = instance->synonyms->synonyms_by_word(word);
+    return luaPushVectorString(L, synonyms);
+  }
+
+  static int DictSearch_synonyms_all_words(lua_State *L)
+  {
+    std::vector<std::string> words = instance->synonyms->all_words();
+    return luaPushVectorString(L, words);
+  }
+
+  static const luaL_Reg DictSearchMethodsLib[] = {
+      {"synonyms_by_word", DictSearch_synonyms_by_word},
+      {"all_words", DictSearch_synonyms_all_words},
+      {NULL, NULL}};
+
+  void registerSynonymsSearch(lua_State *L)
+  {
+    luaL_newlib(L, DictSearchMethodsLib);
+    lua_setglobal(L, "SynonymsSearch");
+    lua_pop(L, 1);
+  }
+}

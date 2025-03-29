@@ -1,0 +1,156 @@
+#pragma once
+#include <memory>
+#include <string>
+#include <optional>
+#include <algorithm>
+
+namespace Nihongo
+{
+  class CorpusBase;
+}
+
+namespace Search
+{
+  class SearchRequest
+  {
+  private:
+    std::string stringToSearch;
+    std::string language = "eng";
+    bool searchInWriting = false;
+    bool searchInReading = false;
+    bool searchInGlossary = false;
+    bool searchInExamples = false;
+    bool searchOnlyGoodExamples = false;
+    bool dummyRequest = true;
+
+  public:
+    using Ptr = std::unique_ptr<SearchRequest>;
+
+  public:
+    explicit SearchRequest(const std::string &word = "") : stringToSearch(word)
+    {
+      stringToSearch = replaceWildCards(stringToSearch);
+      if (stringToSearch == word)
+      {
+        // No wildcards found, add * to the beginning
+        // stringToSearch = "%" + stringToSearch;
+      }
+
+      if (stringToSearch.empty() || (!searchInWriting && !searchInReading && !searchInGlossary && !searchInExamples))
+        dummyRequest = true;
+      else
+        dummyRequest = false;
+    }
+
+    bool isDummyRequest() const
+    {
+      return dummyRequest;
+    }
+
+    std::string getStringToSearch() const
+    {
+      return stringToSearch;
+    }
+
+    SearchRequest &setSearchQuery(const std::string &word)
+    {
+      stringToSearch = replaceWildCards(word);
+      if (stringToSearch == word)
+      {
+        // No wildcards found, add * to the beginning
+        // stringToSearch = "%" + stringToSearch;
+      }
+      return *this;
+    }
+
+    SearchRequest &enableSearchInWriting(bool enable = true)
+    {
+      searchInWriting = enable;
+      return *this;
+    }
+
+    SearchRequest &enableSearchInReading(bool enable = true)
+    {
+      searchInReading = enable;
+      return *this;
+    }
+
+    SearchRequest &enableSearchInGlossary(bool enable = true)
+    {
+      searchInGlossary = enable;
+      return *this;
+    }
+
+    SearchRequest &enableSearchInExamples(bool enable = true)
+    {
+      searchInExamples = enable;
+      return *this;
+    }
+
+    SearchRequest &enableSearchOnlyGoodExamples(bool enable = true)
+    {
+      searchOnlyGoodExamples = enable;
+      return *this;
+    }
+
+    SearchRequest &setLanguage(const std::string &lang)
+    {
+      language = lang;
+      return *this;
+    }
+
+    std::string getLanguage() const
+    {
+      return language;
+    }
+
+    bool shouldSearchInKanji() const
+    {
+      return searchInWriting;
+    }
+
+    bool shouldSearchInReading() const
+    {
+      return searchInReading;
+    }
+
+    bool shouldSearchInGlossary() const
+    {
+      return searchInGlossary;
+    }
+
+    bool shouldSearchInExamples() const
+    {
+      return searchInExamples;
+    }
+
+    bool shouldSearchOnlyGoodExamples() const
+    {
+      return searchOnlyGoodExamples;
+    }
+
+    std::string replaceWildCards(const std::string_view input)
+    {
+      std::string output(input);
+      std::replace(output.begin(), output.end(), '*', '%');
+      std::replace(output.begin(), output.end(), '?', '_');
+      return output;
+    }
+  };
+
+  class SearchStrategy
+  {
+  public:
+    virtual std::vector<uint32_t> search(const SearchRequest &request) = 0;
+    virtual std::string name() const = 0;
+  };
+
+  class DatabaseSearchStrategy : public SearchStrategy
+  {
+  protected:
+    const Nihongo::CorpusBase *db;
+
+  public:
+    DatabaseSearchStrategy(const Nihongo::CorpusBase *db) : db(db) {}
+  };
+}

@@ -1,6 +1,8 @@
-wakadll/cpp/miniz/* linguist-vendored=true
-wakadll/cpp/incbin.h linguist-vendored=true
-wakadll/cpp/incbin.c linguist-vendored=true
-wakadll/cpp/miniz/examples/* linguist-vendored=true
-wakadll/include/resources.h linguist-vendored=true
-wakacmd/resources.h linguist-vendored=true
+src/kaiwa_core/cpp/incbin.h linguist-vendored
+src/wakaiwa_corekadll/cpp/incbin.c linguist-vendored
+src/kaiwa_core/include/resources.h linguist-vendored
+src/kaiwa_core/resources.h linguist-vendored
+src/kaiwa_app/glad/glad.c linguist-vendored
+src/kaiwa_app/glad/glad.h linguist-vendored
+src/kaiwa_core/cpp/incbin.h linguist-vendored
+src/kaiwa_app/glad/khrplatform.h linguist-vendored
