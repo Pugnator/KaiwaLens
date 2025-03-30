@@ -43,12 +43,14 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
   curl_global_init(CURL_GLOBAL_ALL);
   CURL *curl_handle = curl_easy_init();
   curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
-  curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 0L);
+  curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 1L);
   curl_easy_setopt(curl_handle, CURLOPT_VERBOSE, 0L);
-  curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, &downloadCallback);
+
+  // Set HEAD request - this is the key change
+  curl_easy_setopt(curl_handle, CURLOPT_NOBODY, 1L);
+
   curl_easy_setopt(curl_handle, CURLOPT_FILETIME, 1L);
   curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);
-  curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, nullptr);
   char errbuf[CURL_ERROR_SIZE] = {0};
   curl_easy_setopt(curl_handle, CURLOPT_ERRORBUFFER, errbuf);
   time_t filetime = 0;
@@ -111,6 +113,8 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
   LOG_DEBUG("Downloading {} to {}\n", url, targetFilename);
   errno = 0;
   FILE *targetFile;
+
+  #ifdef _WIN32
   int fileErr = fopen_s(&targetFile, targetFilename.c_str(), "wb");
   if (fileErr != 0)
   {
@@ -123,6 +127,14 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, strerror(errno));
     return std::string();
   }
+  #else
+  targetFile = fopen(targetFilename.c_str(), "wb");
+  if (targetFile == nullptr)
+  {
+    LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, errno);
+    return std::string();
+  }
+  #endif
 
   curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, targetFile);
   const int max_attempts = 5;

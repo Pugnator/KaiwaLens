@@ -39,6 +39,7 @@ namespace Nihongo
 
     virtual bool isEmpty() = 0;
     virtual void dropAll() = 0;
+    virtual void vacuum() = 0;
     virtual void dropTable(const char *name) = 0;
     virtual void dropIndex() = 0;
     virtual void preloadCache() = 0;
@@ -63,6 +64,7 @@ namespace Nihongo
 
     bool isEmpty() override;
     void dropAll() override;
+    void vacuum() override;
     void dropTable(const char *name) override;
     void dropIndex() override;
     void preloadCache() override;

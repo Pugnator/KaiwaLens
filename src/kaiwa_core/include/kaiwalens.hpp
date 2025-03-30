@@ -28,24 +28,146 @@ enum class Mode
   Any
 };
 
+/**
+ * @namespace DictManagement
+ * @brief Provides functions for managing various linguistic and dictionary-related databases.
+ *
+ * This namespace includes functions to update, reindex, and remove dictionaries, as well as
+ * check the status of specific dictionary components. It supports operations on Kanji data,
+ * JMDict, Tatoeba, JLPT dictionaries, UniDic, and WordNet synonyms.
+ */
+
+/**
+ * @brief Updates all databases with optional progress reporting.
+ * @param progressCallback A callback function to report progress (default is nullptr).
+ * @return True if the update was successful, false otherwise.
+ */
 namespace DictManagement
 {
   bool updateDatabases(ProgressCallback progressCallback = nullptr);
+
+  /**
+   * @brief Reindexes all databases.
+   * @return True if the reindexing was successful, false otherwise.
+   */
   bool reindexDatabases();
+
+  /**
+   * @brief Removes all dictionaries.
+   * @return True if the removal was successful, false otherwise.
+   */
   bool removeDictionaries();
+
+  /**
+   * @brief Updates Kanji data.
+   * @param force If true, forces the update even if data is up-to-date (default is false).
+   * @return True if the update was successful, false otherwise.
+   */
   bool updateKanji(bool force = false);
+
+  /**
+   * @brief Updates KanjiVG data.
+   * @param force If true, forces the update even if data is up-to-date (default is false).
+   * @return True if the update was successful, false otherwise.
+   */
   bool updateKanjiVG(bool force = false);
+
+  /**
+   * @brief Updates the JMDict dictionary.
+   * @param force If true, forces the update even if data is up-to-date (default is false).
+   * @return True if the update was successful, false otherwise.
+   */
   bool updateJmDict(bool force = false);
+
+  /**
+   * @brief Updates the Tatoeba dictionary.
+   * @param force If true, forces the update even if data is up-to-date (default is false).
+   * @return True if the update was successful, false otherwise.
+   */
   bool updateTatoebaDict(bool force = false);
+
+  /**
+   * @brief Updates Tatoeba audio data.
+   * @param force If true, forces the update even if data is up-to-date (default is false).
+   * @return True if the update was successful, false otherwise.
+   */
   bool updateTatoebaAudio(bool force = false);
+
+  /**
+   * @brief Updates the JLPT dictionary.
+   * @return True if the update was successful, false otherwise.
+   */
   bool updateJLPTdict();
+
+  /**
+   * @brief Updates the UniDic dictionary.
+   * @param force If true, forces the update even if data is up-to-date (default is false).
+   * @return True if the update was successful, false otherwise.
+   */
+  bool updateUniDic(bool force = false);
+
+  /**
+   * @brief Updates WordNet synonyms.
+   * @param force If true, forces the update even if data is up-to-date (default is false).
+   * @return True if the update was successful, false otherwise.
+   */
   bool updateWordNetSynonyms(bool force = false);
 
+  /**
+   * @brief Updates a specific dictionary by name.
+   * @param dictName The name of the dictionary to update.
+   * @param force If true, forces the update even if data is up-to-date (default is false).
+   * @return True if the update was successful, false otherwise.
+   */
+  bool updateOneDictionary(const std::string &dictName, bool force = false);
+
+  /**
+   * @brief Checks if the KanjiVG data is empty.
+   * @return True if the KanjiVG data is empty, false otherwise.
+   */
   bool isKanjiVGEmpty();
+
+  /**
+   * @brief Checks if the Kanji data is empty.
+   * @return True if the Kanji data is empty, false otherwise.
+   */
   bool isKanjiEmpty();
+
+  /**
+   * @brief Checks if the JMDict dictionary is empty.
+   * @return True if the JMDict dictionary is empty, false otherwise.
+   */
   bool isJmDictEmpty();
+
+  /**
+   * @brief Checks if the Tatoeba dictionary is empty.
+   * @return True if the Tatoeba dictionary is empty, false otherwise.
+   */
   bool isTatoebaDictEmpty();
+
+  /**
+   * @brief Checks if the Tatoeba audio data is empty.
+   * @return True if the Tatoeba audio data is empty, false otherwise.
+   */
+  bool isTatoebaAudioEmpty();
+
+  /**
+   * @brief Checks if the JLPT dictionary is empty.
+   * @return True if the JLPT dictionary is empty, false otherwise.
+   */
   bool isJLPTdictEmpty();
+
+  /**
+   * @brief Checks if the UniDic dictionary is empty.
+   * @return True if the UniDic dictionary is empty, false otherwise.
+   */
+  bool isUniDicEmpty();
+
+  /**
+   * @brief Checks if the WordNet synonyms data is empty.
+   * @return True if the WordNet synonyms data is empty, false otherwise.
+   */
+  bool isWordNetSynonymsEmpty();
 }
 
 namespace Notes

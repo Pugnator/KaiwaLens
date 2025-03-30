@@ -45,9 +45,9 @@ static void requireAllModules(lua_State *L)
   }
 }
 
-extern "C" KAIWA_API int luaopen_waka(lua_State *L)
+extern "C" KAIWA_API int luaopen_kaiwa_core(lua_State *L)
 {
-  LOG_DEBUG("Loading Waka module\n");
+  LOG_DEBUG("Loading Kaiwa module\n");
   luaL_openlibs(L);
   // Logging from Lua function
   lua_pushcfunction(L, lua_print);

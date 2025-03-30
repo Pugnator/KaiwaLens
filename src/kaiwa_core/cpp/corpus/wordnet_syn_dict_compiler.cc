@@ -52,7 +52,7 @@ UpdateResult WordNetSynonymsCompiler::compile(bool force)
   RECORD_CALL();
   LOG_DEBUG("Starting {}update of {}\n", force ? "forced " : "", DICT_NAME);
   auto dict = Settings::SettingsManager::get().getDictionarySettings(DICT_NAME);
-  if (!dict.enabled)
+  if (!force && !dict.enabled)
   {
     LOG_DEBUG("Dictionary {} is disabled\n", DICT_NAME);
     return UpdateResult::Disabled;
@@ -181,7 +181,9 @@ std::unique_ptr<WordNetSynonymsCompiler> WordNetSynonymsCompiler::WordNetSynonym
     return std::unique_ptr<WordNetSynonymsCompiler>(new WordNetSynonymsCompiler(filename));
   }
 
-  throw std::runtime_error("Filename is empty");
+  LOG_DEBUG("Filename is empty, using temporary filename\n");
+  auto temp = getTempFileName();
+  return std::unique_ptr<WordNetSynonymsCompiler>(new WordNetSynonymsCompiler(temp));
 }
 
 WordNetSynonymsCompiler::~WordNetSynonymsCompiler()

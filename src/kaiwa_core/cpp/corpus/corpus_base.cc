@@ -71,6 +71,26 @@ namespace Nihongo
     }
   }
 
+  void CorpusAccessPoint::vacuum()
+  {
+    RECORD_CALL();
+    LOG_DEBUG("Vacuuming the database\n");
+    if (!db)
+    {
+      LOG_DEBUG("Database is not initialized\n");
+      return;
+    }
+    try
+    {
+      db->exec(Nihongo::SQL_VACUUM);
+      db->exec(Nihongo::SQL_CHECKPOINT);
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_DEBUG("Failed to vacuum the database: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
+    }
+  }
+
   bool CorpusAccessPoint::mergeDatabase(const std::string &dictFile)
   {
     RECORD_CALL();

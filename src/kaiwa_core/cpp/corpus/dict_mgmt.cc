@@ -24,6 +24,46 @@
 
 namespace DictManagement
 {
+  bool updateOneDictionary (const std::string &dictName, bool force)
+  {
+    RECORD_CALL();
+    std::unique_ptr<BaseDictCompiler> compiler;
+    if (dictName == "JMdict")
+    {
+      compiler = JmdictCompiler::JmdictCompilerPtr();
+    }
+    else if (dictName == "KanjiVG")
+    {
+      compiler = KanjiVgDictCompilerDom::KanjiVgDictCompilerPtr();
+    }
+    else if (dictName == "Tatoeba")
+    {
+      compiler = TatoebaDictCompiler::TatoebaCompilerPtr();
+    }
+    else if (dictName == "TatoebaAudio")
+    {
+      compiler = TatoebaAudioCompiler::TatoebaAudioCompilerPtr();
+    }
+    else if (dictName == "WordNetSynonyms")
+    {
+      compiler = WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr();
+    }
+    else if (dictName == "JLPT")
+    {
+      compiler = JlptDictCompiler::JlptCompilerPtr();
+    }
+    else if (dictName == "UniDic")
+    {
+      compiler = UniDictCompiler::UniDictCompilerPtr();
+    }
+    else
+    {
+      LOG_DEBUG("Unknown dictionary name: {}\n", dictName);
+      return false;
+    }
+    updateDictionary(compiler.get(), force);
+    return true;
+  }
   struct DictUpdateResult
   {
     bool success;
@@ -89,6 +129,7 @@ namespace DictManagement
   bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate)
   {
     RECORD_CALL();
+    
     auto result = compiler->compile(forceUpdate);
     if (result == UpdateResult::NoUpdateRequired)
     {
@@ -124,8 +165,7 @@ namespace DictManagement
   bool updateKanji(bool force)
   {
     RECORD_CALL();
-    auto temp = getTempFileName();
-    auto compiler = KanjiDictCompiler::KanjiDictCompilerPtr(temp);
+    auto compiler = KanjiDictCompiler::KanjiDictCompilerPtr();
     auto result = updateDictionary(compiler.get(), force);
     return result;
   }
@@ -133,8 +173,7 @@ namespace DictManagement
   bool updateKanjiVG(bool force)
   {
     RECORD_CALL();
-    auto temp = getTempFileName();
-    auto compiler = KanjiVgDictCompilerDom::KanjiVgDictCompilerPtr(temp);
+    auto compiler = KanjiVgDictCompilerDom::KanjiVgDictCompilerPtr();
     auto result = updateDictionary(compiler.get(), force);
     return result;
   }
@@ -142,40 +181,35 @@ namespace DictManagement
   bool updateJmDict(bool force)
   {
     RECORD_CALL();
-    auto temp = getTempFileName();
-    auto compiler = JmdictCompiler::JmdictCompilerPtr(temp);
+    auto compiler = JmdictCompiler::JmdictCompilerPtr();
     return updateDictionary(compiler.get(), force);
   }
 
   bool updateTatoebaDict(bool force)
   {
     RECORD_CALL();
-    auto temp = getTempFileName();
-    auto compiler = TatoebaDictCompiler::TatoebaCompilerPtr(temp);
+    auto compiler = TatoebaDictCompiler::TatoebaCompilerPtr();
     return updateDictionary(compiler.get(), force);
   }
 
   bool updateTatoebaAudio(bool force)
   {
     RECORD_CALL();
-    auto temp = getTempFileName();
-    auto compiler = TatoebaAudioCompiler::TatoebaAudioCompilerPtr(temp);
+    auto compiler = TatoebaAudioCompiler::TatoebaAudioCompilerPtr();
     return updateDictionary(compiler.get(), force);
   }
 
   bool updateWordNetSynonyms(bool force)
   {
     RECORD_CALL();
-    auto temp = getTempFileName();
-    auto compiler = WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(temp);
+    auto compiler = WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr();
     return updateDictionary(compiler.get(), force);
   }
 
   bool updateJLPTdict()
   {
     RECORD_CALL();
-    auto temp = getTempFileName();
-    auto compiler = JlptDictCompiler::JlptCompilerPtr(temp);
+    auto compiler = JlptDictCompiler::JlptCompilerPtr();
     auto result = updateDictionary(compiler.get());
     return result;
   }
@@ -183,8 +217,7 @@ namespace DictManagement
   bool updateUniDic(bool force)
   {
     RECORD_CALL();
-    auto temp = getTempFileName();
-    auto compiler = UniDictCompiler::UniDictCompilerPtr(temp);
+    auto compiler = UniDictCompiler::UniDictCompilerPtr();
     auto result = updateDictionary(compiler.get(), force);
     return result;
   }
@@ -197,6 +230,7 @@ namespace DictManagement
     {
       auto base = Nihongo::CorpusBaseFactory::create();
       base->dropAll();
+      base->vacuum();
     }
     catch (const std::exception &e)
     {
@@ -225,7 +259,7 @@ namespace DictManagement
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_DEBUG("Failed to check if KanjiVG is empty with {0}\n", e.what());
+      LOG_DEBUG("Failed to check if KanjiDict is empty with {}\n", e.what());
     }
     return result;
   }
@@ -298,6 +332,26 @@ namespace DictManagement
     return result;
   }
 
+  bool isTatoebaAudioEmpty()
+  {
+    RECORD_CALL();
+    bool result = true;
+    LOG_DEBUG("Checking if Tatoeba audio is empty\n");
+    try
+    {
+      auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
+      SQLite::Statement query(*db, "SELECT COUNT(*) FROM TatoebaAudio");
+      query.executeStep();
+      result = query.getColumn(0).getInt() == 0;
+      LOG_DEBUG("TatoebaAudio count: {}\n", query.getColumn(0).getInt());
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_DEBUG("Failed to check if Tatoeba audio is empty with {0}\n", e.what());
+    }
+    return result;
+  }
+
   bool isJLPTdictEmpty()
   {
     RECORD_CALL();
@@ -329,7 +383,25 @@ namespace DictManagement
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_DEBUG("Failed to check if UniDic is empty with {0}\n", e.what());
+      LOG_DEBUG("Failed to check if UniDic is empty with {}\n", e.what());
+    }
+    return result;
+  }
+
+  bool isWordNetSynonymsEmpty()
+  {
+    RECORD_CALL();
+    bool result = true;
+    try
+    {
+      auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
+      SQLite::Statement query(*db, "SELECT COUNT(*) FROM WordNetSynonyms");
+      query.executeStep();
+      result = query.getColumn(0).getInt() == 0;
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_DEBUG("Failed to check if WordNet synonyms is empty with {}\n", e.what());
     }
     return result;
   }
@@ -402,7 +474,7 @@ namespace DictManagement
       progressCallback(10, "Updating the JLPT dictionary");
 
     // Create a vector to store the results
-    if(updateJLPTdict())
+    if (updateJLPTdict())
     {
       LOG_DEBUG("JLPT dictionary updated successfully\n");
     }
@@ -415,7 +487,7 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(20, "Updating the JM dict");
 
-    if(updateJmDict())
+    if (updateJmDict())
     {
       LOG_DEBUG("JM dictionary updated successfully\n");
     }
@@ -428,7 +500,7 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(30, "Updating the Tatoeba dict");
 
-    if(updateTatoebaDict())
+    if (updateTatoebaDict())
     {
       LOG_DEBUG("Tatoeba dictionary updated successfully\n");
     }
@@ -441,7 +513,7 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(40, "Updating the Tatoeba audio");
 
-    if(updateTatoebaAudio())
+    if (updateTatoebaAudio())
     {
       LOG_DEBUG("Tatoeba audio updated successfully\n");
     }
@@ -454,7 +526,7 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(50, "Updating the Kanji dict");
 
-    if(updateKanji())
+    if (updateKanji())
     {
       LOG_DEBUG("Kanji dictionary updated successfully\n");
     }
@@ -467,7 +539,7 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(60, "Updating the KanjiVG dict");
 
-    if(updateKanjiVG())
+    if (updateKanjiVG())
     {
       LOG_DEBUG("KanjiVG dictionary updated successfully\n");
     }
@@ -480,7 +552,7 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(70, "Updating the WordNet synonyms");
 
-    if(updateWordNetSynonyms())
+    if (updateWordNetSynonyms())
     {
       LOG_DEBUG("WordNet synonyms updated successfully\n");
     }
@@ -493,7 +565,7 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(80, "Updating the UniDic");
 
-    if(updateUniDic())
+    if (updateUniDic())
     {
       LOG_DEBUG("UniDic updated successfully\n");
     }
@@ -506,7 +578,7 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(90, "Updating the settings");
 
-    if(reindexDatabases())
+    if (reindexDatabases())
     {
       LOG_DEBUG("Databases reindexed successfully\n");
     }
