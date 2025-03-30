@@ -15,10 +15,11 @@ on:
       - 'develop'
       - 'master'
     paths:
-      - 'wakadll/**.cc'
-      - 'wakadll/**.hpp'
-      - 'wakacmd/**.cc'
-      - 'lua/**.lua'
+      - 'src/kaiwa_core/**.cc'
+      - 'src/kaiwa_core/**.hpp'
+      - 'src/kaiwa_app/**.cc'
+      - 'src/kaiwa_app/**.hpp'
+      - 'src/kaiwa_core/lua/**.lua'
   
   workflow_dispatch:    
 

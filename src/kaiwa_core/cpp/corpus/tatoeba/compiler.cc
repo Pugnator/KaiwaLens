@@ -39,7 +39,7 @@ UpdateResult TatoebaDictCompiler::compile(bool force)
     return UpdateResult::Error;
   }
 
-  if (!dict.enabled)
+  if (!force && !dict.enabled)
   {
     LOG_DEBUG("Dictionary {} is disabled\n", DICT_NAME);
     return UpdateResult::Disabled;

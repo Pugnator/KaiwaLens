@@ -2,6 +2,7 @@
 #include "dict_mgmt.hpp"
 #include <format>
 #include <chrono>
+#include <utils.hpp>
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
@@ -152,6 +153,18 @@ bool JlptDictCompiler::parseDictionary(const std::string &filename)
   }
 
   return true;
+}
+
+std::unique_ptr<JlptDictCompiler> JlptDictCompiler::JlptCompilerPtr(const std::string &filename)
+{
+  RECORD_CALL();
+  if (!filename.empty())
+  {
+    return std::unique_ptr<JlptDictCompiler>(new JlptDictCompiler(filename));
+  }
+  LOG_DEBUG("Filename is empty, using temporary filename\n");
+  auto temp = getTempFileName();
+  return std::unique_ptr<JlptDictCompiler>(new JlptDictCompiler(temp));
 }
 
 JlptDictCompiler::JlptDictCompiler(const std::string &filename) : BaseDictCompiler(filename)

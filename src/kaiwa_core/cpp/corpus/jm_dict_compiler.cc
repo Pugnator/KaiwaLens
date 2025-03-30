@@ -428,7 +428,7 @@ UpdateResult JmdictCompiler::compile(bool force)
   RECORD_CALL();
   LOG_DEBUG("Starting {}update of {}\n", force ? "forced " : "", DICT_NAME);
   auto dict = Settings::SettingsManager::get().getDictionarySettings(DICT_NAME);
-  if (!dict.enabled)
+  if (!force && !dict.enabled)
   {
     LOG_DEBUG("Dictionary {} is disabled\n", DICT_NAME);
     return UpdateResult::Disabled;
@@ -470,7 +470,7 @@ UpdateResult JmdictCompiler::compile(bool force)
   }
 
   transaction.commit();
-  std::remove(dictFile.c_str()); 
+  std::remove(dictFile.c_str());
   return UpdateResult::Success;
 }
 
@@ -478,9 +478,13 @@ std::unique_ptr<JmdictCompiler> JmdictCompiler::JmdictCompilerPtr(const std::str
 {
   RECORD_CALL();
   if (!filename.empty())
+  {
     return std::unique_ptr<JmdictCompiler>(new JmdictCompiler(filename));
+  }
 
-  throw std::runtime_error("Filename is empty");
+  LOG_DEBUG("Filename is empty, using temporary filename\n");
+  auto temp = getTempFileName();
+  return std::unique_ptr<JmdictCompiler>(new JmdictCompiler(temp));
 }
 
 JmdictCompiler::JmdictCompiler(const std::string &filename) : BaseDictCompiler(filename), entryID(0)

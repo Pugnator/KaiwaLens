@@ -3,6 +3,7 @@
 #include "nihongo/unicode_convert.hpp"
 #include <iostream>
 #include <algorithm>
+#include <ranges>
 #include "dict_search.hpp"
 #include <CLI/CLI.hpp>
 
@@ -95,8 +96,7 @@ int main(int argc, char *argv[])
   */
 
   CLI::App app{"Kaiwa_cli - Japanese language tool"};
-  std::string luaScript;
-  std::string userInput;
+  std::string luaScript, dictName, userInput;
   bool doUpdate = false, force = false;
   bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
 
@@ -107,14 +107,24 @@ int main(int argc, char *argv[])
   app.add_flag("--romaji", toRomaji, "Convert input to romaji");
   app.add_flag("--kiriji", toKiriji, "Convert input to kiriji");
   app.add_flag("-u,--update", doUpdate, "Update databases");
+  app.add_option("--dict", dictName, "Input dictionary name to update");
   app.add_flag("-f,--force", force, "Force update");
 
   CLI11_PARSE(app, argc, argv);
 
   if (doUpdate)
   {
-    LOG_DEBUG("Updating databases.\n");
-    DictManagement::updateDatabases();
+    if (dictName.empty())
+    {
+      LOG_DEBUG("No dictionary name specified, updating all\n");
+      DictManagement::updateDatabases();
+    }
+    else
+    {
+      LOG_DEBUG("Updating dictionary: {}\n", dictName);
+      DictManagement::updateOneDictionary(dictName, force);
+    }
+
     return 0;
   }
   else if (!luaScript.empty())

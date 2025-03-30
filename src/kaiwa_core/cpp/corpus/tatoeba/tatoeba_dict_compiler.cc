@@ -71,7 +71,9 @@ std::unique_ptr<TatoebaDictCompiler> TatoebaDictCompiler::TatoebaCompilerPtr(con
     return std::unique_ptr<TatoebaDictCompiler>(new TatoebaDictCompiler(filename));
   }
 
-  throw std::runtime_error("Filename is empty");
+  LOG_DEBUG("Filename is empty, using temporary filename\n");
+  auto temp = getTempFileName();
+  return std::unique_ptr<TatoebaDictCompiler>(new TatoebaDictCompiler(temp));
 }
 
 TatoebaDictCompiler::~TatoebaDictCompiler()

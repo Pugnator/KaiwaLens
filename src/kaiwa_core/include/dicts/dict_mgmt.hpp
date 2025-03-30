@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <memory>
 
 #define USEKAIWALIBRARY
 #include "kaiwa_api.hpp"
@@ -15,6 +16,7 @@ namespace DictManagement
   const std::string MAIN_DATABASE_BACKUP_FILENAME = "corpus.db3.bak"; 
 
   std::string getFilePath(const std::string &url);
+  KAIWA_API bool updateOneDictionary (const std::string &dictName, bool force = false);
 
   bool backupDatabase();
   bool recoverDatabase();
@@ -27,7 +29,7 @@ namespace DictManagement
   KAIWA_API bool updateTatoebaDict(bool force = false);
   KAIWA_API bool updateTatoebaAudio(bool force = false);
   KAIWA_API bool updateJLPTdict();
-  KAIWA_API bool updateUniDic(bool force = false);
+  KAIWA_API bool updateUniDic(bool force = false);  
   KAIWA_API bool updateWordNetSynonyms(bool force = false);
   
   KAIWA_API bool removeDictionaries();
@@ -36,5 +38,8 @@ namespace DictManagement
   KAIWA_API bool isKanjiEmpty();
   KAIWA_API bool isJmDictEmpty();
   KAIWA_API bool isTatoebaDictEmpty();
+  KAIWA_API bool isTatoebaAudioEmpty();
   KAIWA_API bool isJLPTdictEmpty();
+  KAIWA_API bool isUniDicEmpty();
+  KAIWA_API bool isWordNetSynonymsEmpty();
 }

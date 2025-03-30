@@ -29,10 +29,7 @@ public:
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;
 
-  static std::unique_ptr<KanjiDictCompiler> KanjiDictCompilerPtr(const std::string &filename = std::string())
-  {
-    return std::unique_ptr<KanjiDictCompiler>(new KanjiDictCompiler(filename));
-  }
+  static std::unique_ptr<KanjiDictCompiler> KanjiDictCompilerPtr(const std::string &filename = std::string());
 
   const std::string getSelfName() const;
 

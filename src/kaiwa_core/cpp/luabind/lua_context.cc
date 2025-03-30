@@ -14,7 +14,7 @@ namespace
 {
 #if defined(__GNUC__) && (__GNUC__ >= 4)
 #if not defined(_WIN32) and not defined(__MINGW32__) and not defined(__MINGW64__)
-  std::string getWakaLibPath()
+  std::string getKaiwaLibPath()
   {
     char exePath[PATH_MAX];
     ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
@@ -26,7 +26,7 @@ namespace
     exePath[len] = '\0';
     char *exeDir = dirname(strdup(exePath));
     char libPath[PATH_MAX];
-    snprintf(libPath, sizeof(libPath), "%s/waka.so", exeDir);
+    snprintf(libPath, sizeof(libPath), "%s/kaiwa_core.so", exeDir);
     return libPath;
   }
 #endif
@@ -57,8 +57,8 @@ namespace LuaScripting
 
 #if defined(__GNUC__) && (__GNUC__ >= 4)
 #if not defined(_WIN32) and not defined(__MINGW32__) and not defined(__MINGW64__)
-    std::string wakaPath = getWakaLibPath();
-    LOG_DEBUG("Waka library is located at {}\n", wakaPath);
+    std::string wakaPath = getKaiwaLibPath();
+    LOG_DEBUG("Kaiwa library is located at {}\n", wakaPath);
     lua_getglobal(L_, "package");
     lua_getfield(L_, -1, "cpath");
     lua_pushfstring(L_, ";%s", wakaPath.c_str());
@@ -69,12 +69,12 @@ namespace LuaScripting
 #endif
 
     lua_getglobal(L_, "require");
-    lua_pushstring(L_, "waka");
+    lua_pushstring(L_, "kaiwa_core");
     if (lua_pcall(L_, 1, 1, 0) != 0)
     {
-      LOG_DEBUG("Error requiring 'waka': {}\n", lua_tostring(L_, -1));
+      LOG_DEBUG("Error requiring 'kaiwa_core': {}\n", lua_tostring(L_, -1));
       lua_pop(L_, 1);
-      throw LuaException("Error requiring 'waka'");
+      throw LuaException("Error requiring 'kaiwa_core'");
     }
 
     LOG_DEBUG("Lua context created\n");

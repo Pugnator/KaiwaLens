@@ -18,17 +18,10 @@ private:
 
 public:
   ~KanjiVgDictCompilerDom();
+  static std::unique_ptr<KanjiVgDictCompilerDom> KanjiVgDictCompilerPtr(const std::string &filename = std::string());
 
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;
-
-  static std::unique_ptr<KanjiVgDictCompilerDom> KanjiVgDictCompilerPtr(const std::string &filename = std::string())
-  {
-    if (!filename.empty())
-      return std::unique_ptr<KanjiVgDictCompilerDom>(new KanjiVgDictCompilerDom(filename));
-
-    throw std::runtime_error("Filename is empty");
-  }
 
   const std::string getSelfName() const;
 

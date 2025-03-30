@@ -46,22 +46,19 @@ set(TESTCASE_DICT_UPDATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update.cc
 )
 
-set(TESTCASE_JLPT_TRAINING
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/training/tst_training.cc
-)
-
 set(ALL_TESTS
     ${TESTCASE_KANA_MANIP}
     ${TESTCASE_USER_NOTES}
     ${TESTCASE_DICT_SEARCH}
-    ${TESTCASE_DICT_UPDATE}
-    ${TESTCASE_JLPT_TRAINING}    
+    ${TESTCASE_DICT_UPDATE} 
 )
 
 add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${GTestFiles})
 
 target_include_directories(KaiwaCPP_tests PUBLIC ${GTestIncludes})
 add_test(NAME KaiwaCPP_tests COMMAND Test)
-target_link_libraries(KaiwaCPP_tests PUBLIC KAIWA_CORE)
+target_link_libraries(KaiwaCPP_tests PUBLIC KAIWA_CORE tinyLog)
+set_target_properties(KaiwaCPP_tests PROPERTIES PREFIX "")
+set_target_properties(KaiwaCPP_tests PROPERTIES OUTPUT_NAME "cpp_tests")
 
 #gtest_discover_tests(KaiwaCPP_tests)

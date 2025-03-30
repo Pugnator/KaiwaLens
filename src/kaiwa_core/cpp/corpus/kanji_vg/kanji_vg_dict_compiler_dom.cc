@@ -1,4 +1,26 @@
 
+/**
+ * @class KanjiVgDictCompilerDom
+ * @brief A class responsible for compiling and managing the KanjiVG dictionary.
+ *
+ * This class provides functionality to download, parse, and store KanjiVG data
+ * into a SQLite database. It handles XML parsing, table creation, and data insertion
+ * for KanjiVG entries, groups, and strokes.
+ *
+ * @details
+ * The class interacts with external resources such as URLs for downloading KanjiVG
+ * data and uses SQLite for database operations. It also supports namespace handling
+ * in XML documents and provides detailed logging for debugging purposes.
+ *
+ * Key functionalities include:
+ * - Downloading and extracting KanjiVG data.
+ * - Parsing XML documents to extract KanjiVG entries, groups, and strokes.
+ * - Creating and managing SQLite tables for storing KanjiVG data.
+ * - Handling errors during database operations, XML parsing, and network requests.
+ *
+ * @note This class is designed to work with the KanjiVG dictionary format and assumes
+ * specific XML structure and database schema.
+ */
 #include "base64.hpp"
 #include "error.hpp"
 #include "dict_mgmt.hpp"
@@ -59,12 +81,32 @@ bool KanjiVgDictCompilerDom::drop()
   return true;
 }
 
+/**
+ * @brief Compiles the KanjiVG dictionary, updating its data if necessary.
+ * 
+ * This function checks whether the dictionary needs to be updated based on 
+ * the last update timestamp and the server's dictionary timestamp. If an 
+ * update is required or forced, it downloads the necessary files, parses 
+ * the dictionary, and updates the database. The function ensures proper 
+ * transaction handling and cleans up temporary files after processing.
+ * 
+ * @param force A boolean flag indicating whether to force the update 
+ *              regardless of timestamps.
+ * 
+ * @return UpdateResult 
+ *         - UpdateResult::Disabled: The dictionary is disabled and no update is performed.
+ *         - UpdateResult::NoUpdateRequired: The dictionary is already up-to-date.
+ *         - UpdateResult::SQLerror: An error occurred while creating database tables.
+ *         - UpdateResult::NetworkError: An error occurred while downloading files.
+ *         - UpdateResult::ParseError: An error occurred while parsing the dictionary.
+ *         - UpdateResult::Success: The dictionary was successfully updated.
+ */
 UpdateResult KanjiVgDictCompilerDom::compile(bool force)
 {
   RECORD_CALL();
   LOG_DEBUG("Starting {}update of {}\n", force ? "forced " : "", DICT_NAME);
   auto dict = Settings::SettingsManager::get().getDictionarySettings(DICT_NAME);
-  if (!dict.enabled)
+  if (!force && !dict.enabled)
   {
     LOG_DEBUG("Dictionary {} is disabled\n", DICT_NAME);
     return UpdateResult::Disabled;
@@ -330,6 +372,21 @@ void KanjiVgDictCompilerDom::handleKanjiEntry(xmlNode *entry, const std::string 
   }
 }
 
+/**
+ * @brief Iterates through the XML document and processes KanjiVG entries.
+ *
+ * This function processes an XML document, specifically looking for "kanji" elements
+ * within the document's root node. It counts the total number of "kanji" nodes,
+ * logs progress as it processes each node, and handles each "kanji" entry using
+ * the `handleKanjiEntry` method.
+ *
+ * @param doc Pointer to the XML document to be processed. If the document is null
+ *            or has no root element, the function logs an appropriate message and returns.
+ * @param namespaceURI The namespace URI to be used when processing the "kanji" entries.
+ *
+ * @note The function logs debug messages for various stages, including when the document
+ *       is empty, when no "kanji" nodes are found, and the progress percentage during processing.
+ */
 void KanjiVgDictCompilerDom::iterateDoc(xmlDocPtr doc, const std::string &namespaceURI)
 {
   RECORD_CALL();
@@ -362,6 +419,8 @@ void KanjiVgDictCompilerDom::iterateDoc(xmlDocPtr doc, const std::string &namesp
     return;
   }
 
+  LOG_DEBUG("Total nodes: {}\n", totalNodesCtr);
+
   uint32_t processedNodes = 0;
   uint32_t lastLoggedProgress = 0;
 
@@ -373,7 +432,7 @@ void KanjiVgDictCompilerDom::iterateDoc(xmlDocPtr doc, const std::string &namesp
     }
 
     // KanjiVG kanji entry
-    if (!strcmp(NODENAME, "kanji"))
+    if (strcmp(NODENAME, "kanji"))
     {
       continue;
     }
@@ -463,6 +522,16 @@ KanjiVgDictCompilerDom::KanjiVgDictCompilerDom(const std::string &filename) : Ba
 
 KanjiVgDictCompilerDom::~KanjiVgDictCompilerDom()
 {
-  LOG_DEBUG("Closing the dictionary KanjiVG\n");  
+  LOG_DEBUG("Closing the dictionary KanjiVG\n");
   std::remove(getSelfFileNameRef().c_str());
+}
+
+std::unique_ptr<KanjiVgDictCompilerDom> KanjiVgDictCompilerDom::KanjiVgDictCompilerPtr(const std::string &filename)
+{
+  if (!filename.empty())
+    return std::unique_ptr<KanjiVgDictCompilerDom>(new KanjiVgDictCompilerDom(filename));
+
+  LOG_DEBUG("Filename is empty, using temporary filename\n");
+  auto temp = getTempFileName();
+  return std::unique_ptr<KanjiVgDictCompilerDom>(new KanjiVgDictCompilerDom(temp));
 }

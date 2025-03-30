@@ -61,7 +61,7 @@ UpdateResult KanjiDictCompiler::compile(bool force)
   RECORD_CALL();
   LOG_DEBUG("Starting {}update of {}\n", force ? "forced " : "", DICT_NAME);
   auto dict = Settings::SettingsManager::get().getDictionarySettings(DICT_NAME);
-  if (!dict.enabled)
+  if (!force && !dict.enabled)
   {
     LOG_DEBUG("Dictionary {} is disabled\n", DICT_NAME);
     return UpdateResult::Disabled;
@@ -313,6 +313,7 @@ void KanjiDictCompiler::iterateXmlDoc(xmlDocPtr doc)
 
   if (!totalNodes)
   {
+    LOG_DEBUG("Nothing found in the KanjiDict XML\n");
     return;
   }
 
@@ -428,4 +429,15 @@ KanjiDictCompiler::~KanjiDictCompiler()
 {
   LOG_DEBUG("Closing the dictionary\n");
   std::remove(getSelfFileNameRef().c_str());
+}
+
+std::unique_ptr<KanjiDictCompiler> KanjiDictCompiler::KanjiDictCompilerPtr(const std::string &filename)
+{
+  if (!filename.empty())
+  {
+    return std::unique_ptr<KanjiDictCompiler>(new KanjiDictCompiler(filename));
+  }
+  LOG_DEBUG("Filename is empty, using temporary filename\n");
+  auto temp = getTempFileName();
+  return std::unique_ptr<KanjiDictCompiler>(new KanjiDictCompiler(temp));
 }
