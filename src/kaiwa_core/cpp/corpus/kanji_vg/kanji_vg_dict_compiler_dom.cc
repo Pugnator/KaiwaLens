@@ -83,17 +83,17 @@ bool KanjiVgDictCompilerDom::drop()
 
 /**
  * @brief Compiles the KanjiVG dictionary, updating its data if necessary.
- * 
- * This function checks whether the dictionary needs to be updated based on 
- * the last update timestamp and the server's dictionary timestamp. If an 
- * update is required or forced, it downloads the necessary files, parses 
- * the dictionary, and updates the database. The function ensures proper 
+ *
+ * This function checks whether the dictionary needs to be updated based on
+ * the last update timestamp and the server's dictionary timestamp. If an
+ * update is required or forced, it downloads the necessary files, parses
+ * the dictionary, and updates the database. The function ensures proper
  * transaction handling and cleans up temporary files after processing.
- * 
- * @param force A boolean flag indicating whether to force the update 
+ *
+ * @param force A boolean flag indicating whether to force the update
  *              regardless of timestamps.
- * 
- * @return UpdateResult 
+ *
+ * @return UpdateResult
  *         - UpdateResult::Disabled: The dictionary is disabled and no update is performed.
  *         - UpdateResult::NoUpdateRequired: The dictionary is already up-to-date.
  *         - UpdateResult::SQLerror: An error occurred while creating database tables.
@@ -470,6 +470,7 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
 
     if (doc == nullptr)
     {
+      std::remove(unpackedFilename.c_str());
       throw XMLerror("Failed to parse XML");
     }
     LOG_DEBUG("Iterating the dict\n");
@@ -493,25 +494,70 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
     }
 
     xmlFreeDoc(doc);
-
+    std::remove(unpackedFilename.c_str());
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
     LOG_DEBUG("Operation took {0}s\n", std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
   }
   catch (const std::runtime_error &e)
   {
     LOG_DEBUG("Decompression failed: {}\n", e.what());
+    std::remove(unpackedFilename.c_str());
     return false;
   }
   catch (std::bad_alloc &exception)
   {
     LOG_DEBUG("Allocation exception: {0}\n", exception.what());
+    std::remove(unpackedFilename.c_str());
     return false;
   }
   catch (const XMLerror &e)
   {
     LOG_DEBUG("XML error: {0}\n", e.what());
+    std::remove(unpackedFilename.c_str());
     return false;
   }
+  return true;
+}
+
+bool KanjiVgDictCompilerDom::parseDictionary_v2(const std::string &filename)
+{
+  LOG_DEBUG("Loading the archive {}\n", filename);
+  std::string unpackedFilename = filename + ".unpacked";
+
+  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename);
+  if (!extractor->extract(unpackedFilename))
+  {
+    LOG_DEBUG("Could not extract file {}\n", filename);
+    return false;
+  }
+  xmlTextReaderPtr reader = xmlReaderForFile(unpackedFilename.c_str(), NULL,
+                                             XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT);
+
+  if (!reader)
+  {
+    throw XMLerror("Failed to create XML reader");
+  }
+
+  int ret;
+  while ((ret = xmlTextReaderRead(reader)) == 1)
+  {
+    if (xmlTextReaderNodeType(reader) == XML_READER_TYPE_ELEMENT)
+    {
+      const xmlChar *nsUri = xmlTextReaderNamespaceUri(reader);
+      if (nsUri && xmlStrcmp(nsUri, BAD_CAST "kvg") == 0)
+      {
+
+        // Process your elements here
+        const char *name = (const char *)xmlTextReaderConstName(reader);
+        LOG_DEBUG("Found namespace: {}\n", name);
+        // ... your processing logic
+      }
+    }
+  }
+
+  xmlFreeTextReader(reader);
+  std::remove(unpackedFilename.c_str());
+  
   return true;
 }
 

@@ -23,7 +23,7 @@ local inflectionSuffixes = {
     emphatizedCompletedForm = "しまう", -- Emphatized completed.
     excessiveActionForm = "過ぎる", -- Excessive action.
     formalConjunctiveForm = "", -- Formal conjunctive, uses bare stem.
-    gerundForm = "て", -- Gerund/Te form.
+    conjunctiveForm = "て", -- Gerund/Te form.
     imperativeForm = "ろ", -- Imperative.
     passiveForm = "られる", -- Passive.
     pastNegativePoliteForm = "ませんでした", -- Polite past negative.
@@ -35,7 +35,7 @@ local inflectionSuffixes = {
     potentialForm = "られる", -- Potential.
     preparednessForm = "おく", -- Preparedness.
     presentContinuousForm = "いる", -- Present continuous.
-    presentContinuousNegativeForm = "ず", -- Present continuous negative.
+    presentContinuousNegativeForm = "いない", -- Present continuous negative.
     presentNegativePoliteForm = "ません", -- Polite present negative.
     presentPoliteForm = "ます", -- Polite present.
     presentSimpleNegativeForm = "ない", -- Negative form.
@@ -50,14 +50,14 @@ function IchidanInflector:new(inputWord)
     end
     local self = setmetatable({}, IchidanInflector)
     self.bareStem = nil
-    self.terminalForm = nil
+    self.conjugatedForm = nil
     self.current = nil
 
     print("IchidanInflector:new() called with inputWord: " .. inputWord)
 
     -- Step 0. Check if the verb is irregular.
     if self:isIrregularIchidan(inputWord) then
-        self.terminalForm = inputWord
+        self.originalForm = inputWord
         self.bareStem = inputWord:sub(1, utf8.offset(inputWord, -1) - 1)
         self.current = self.bareStem
         return self
@@ -66,7 +66,7 @@ function IchidanInflector:new(inputWord)
     -- Step 1. Try to find the word in the dictionary.
     -- I assume the verb is given in a plain form.
     if self:isIchidanInDictionary(inputWord) then
-        self.terminalForm = inputWord
+        self.originalForm = inputWord
         self.bareStem = inputWord:sub(1, utf8.offset(inputWord, -1) - 1)
         self.current = self.bareStem
         return self
@@ -76,7 +76,7 @@ function IchidanInflector:new(inputWord)
 
     local lastChar = utf.getPostfix(inputWord)
     if lastChar and lastChar == "る" then
-        self.terminalForm = inputWord
+        self.originalForm = inputWord
         self.bareStem = inputWord:sub(1, utf8.offset(inputWord, -1) - 1)
         self.current = self.bareStem
         -- at least it looks like an ichidan verb
@@ -132,16 +132,39 @@ end
 -- NOMINALIZATION FORM
 
 function nominalizationForm(self)
-    return self.terminalForm .. "の"
+    return self.current .. "の"
 end
 
 function nominalizationForm2(self)
-    return self.terminalForm .. "こと"
+    return self.current .. "こと"
+end
+
+-- CONJUGATION FORMS
+
+function IchidanInflector:reset()
+
+end
+
+function IchidanInflector:negativeForm()
+    return self.current .. "ない"
+end
+
+function IchidanInflector:pastForm()
+    local lastChar = utf.getPostfix(self.current)
+    if lastChar == "い" then
+       local verb = self.current:sub(1, utf8.offset(self.current, -1) - 1)
+        return verb .. "かった"
+    end
+    return self.current .. "た"
+end
+
+function IchidanInflector:imperativeForm() -- "Eat!"
+    return self.current .. inflectionSuffixes.imperativeForm
 end
 
 -- Imperfective (未然形) - incomplete form
 function IchidanInflector:presentSimpleForm() -- "I eat."
-    return self.terminalForm
+    return self.current
 end
 
 function IchidanInflector:presentSimpleNegativeForm() -- "I don't eat."
@@ -159,27 +182,27 @@ end
 -- Gerund (連用形) - connective form
 
 function IchidanInflector:presentContinuousForm() -- "I'm not eating eat."
-    return self:presentSimpleForm() .. inflectionSuffixes.gerundForm .. inflectionSuffixes.presentContinuousForm
+    return self:presentSimpleForm() .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.presentContinuousForm
 end
 
 function IchidanInflector:presentContinuousNegativeForm() -- "I'm not eating eat."
-    return self:presentSimpleForm() .. inflectionSuffixes.presentContinuousNegativeForm
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.presentContinuousNegativeForm
 end
 
 function IchidanInflector:preparednessForm()
-    return self.current .. inflectionSuffixes.gerundForm .. inflectionSuffixes.preparednessForm
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.preparednessForm
 end
 
 function IchidanInflector:completedAndRemainsForm()
-    return self.current .. inflectionSuffixes.gerundForm .. inflectionSuffixes.completedAndRemainsForm
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.completedAndRemainsForm
 end
 
 function IchidanInflector:attemptForm()
-    return self.current .. inflectionSuffixes.gerundForm .. inflectionSuffixes.attemptForm
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.attemptForm
 end
 
 function IchidanInflector:emphatizedCompletedForm()
-    return self.current .. inflectionSuffixes.gerundForm .. inflectionSuffixes.emphatizedCompletedForm
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.emphatizedCompletedForm
 end
 
 function IchidanInflector:accidentalForm()
@@ -190,8 +213,8 @@ function IchidanInflector:volitionalSuggestiveForm() -- "I think I'll eat." or "
     return self.current .. inflectionSuffixes.volitionalSuggestiveForm
 end
 
-function IchidanInflector:gerundForm() -- Used in many contexts e.g., "while eating"
-    return self.current .. inflectionSuffixes.gerundForm
+function IchidanInflector:conjunctiveForm() -- Used in many contexts e.g., "while eating"
+    return self.current .. inflectionSuffixes.conjunctiveForm
 end
 
 function IchidanInflector:conditionalForm() -- "If I eat."
@@ -212,10 +235,6 @@ end
 
 function IchidanInflector:causativePassiveForm() -- "I am/was made to eat by someone."
     return self.current .. inflectionSuffixes.causativePassiveForm
-end
-
-function IchidanInflector:imperativeForm() -- "Eat!"
-    return self.current .. inflectionSuffixes.imperativeForm
 end
 
 function IchidanInflector:formalConjunctiveForm() -- "Eat, and..."

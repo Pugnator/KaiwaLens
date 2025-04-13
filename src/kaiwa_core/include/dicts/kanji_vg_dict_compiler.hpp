@@ -28,6 +28,7 @@ public:
 private:
   [[nodiscard]] bool createTables() final;
   [[nodiscard]] bool parseDictionary(const std::string &filename) final;
+  [[nodiscard]] bool parseDictionary_v2(const std::string &filename);
   void iterateDoc(xmlDocPtr doc, const std::string &namespaceURI);
   void handleKanjiEntry(xmlNode *entry, const std::string &namespaceURI);
   void handleKanjiGroup(xmlNode *entry, const std::string &namespaceURI);

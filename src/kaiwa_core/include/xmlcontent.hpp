@@ -3,6 +3,7 @@
 #include <string>
 #include <cstring>
 #include <libxml/parser.h>
+#include <libxml/xmlreader.h>
 
 #define _s(X) reinterpret_cast<const char *>(X)
 #define NODENAME _s(cur_node->name)

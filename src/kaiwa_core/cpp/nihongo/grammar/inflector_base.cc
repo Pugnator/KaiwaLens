@@ -21,7 +21,7 @@ namespace Grammar
     std::string plainForm_ = std::string();
     std::string inflectedForm_ = std::string();
 
-    void setPlainForm(const std::string &plainForm)
+    void set(const std::string &plainForm)
     {
       this->plainForm_ = plainForm;
       this->inflectedForm_ = plainForm;
@@ -77,9 +77,9 @@ namespace Grammar
 
   BaseInflector::~BaseInflector() = default;
 
-  BaseInflector &BaseInflector::setPlainForm(const std::string &plainForm)
+  BaseInflector &BaseInflector::plainForm(const std::string &plainForm)
   {
-    pimpl_->setPlainForm(plainForm);
+    pimpl_->set(plainForm);
     return *this;
   }
 
@@ -91,7 +91,7 @@ namespace Grammar
 
   BaseInflector &BaseInflector::presentPlain()
   {
-    // Implement similar to presentNegative
+    //TODO: check if this is correct
     return *this;
   }
 
@@ -140,6 +140,12 @@ namespace Grammar
   BaseInflector &BaseInflector::causative()
   {
     pimpl_->inflectedForm_ = pimpl_->callMethod("causativeForm");
+    return *this;
+  }
+
+  BaseInflector &BaseInflector::conjunctive()
+  {
+    pimpl_->inflectedForm_ = pimpl_->callMethod("conjunctiveForm");
     return *this;
   }
 
@@ -197,7 +203,25 @@ namespace Grammar
     return *this;
   }
 
-  std::string BaseInflector::getResult()
+  BaseInflector &BaseInflector::negative()
+  {
+    pimpl_->inflectedForm_ = pimpl_->callMethod("negativeForm");
+    return *this;
+  }
+
+  BaseInflector &BaseInflector::past()
+  {
+    pimpl_->inflectedForm_ = pimpl_->callMethod("pastForm");
+    return *this;
+  }
+
+  BaseInflector &BaseInflector::restart()
+  {
+    pimpl_->inflectedForm_ = pimpl_->plainForm_;
+    return *this;
+  }
+
+  std::string BaseInflector::String()
   {
     return pimpl_->inflectedForm_;
   }
@@ -213,7 +237,7 @@ namespace Grammar
     try
     {
       inflector = std::make_unique<Grammar::IchidanInflector>();
-      inflector->setPlainForm(plainForm_);
+      inflector->plainForm(plainForm_);
       return inflector;
     }
     catch (const LuaScripting::LuaException &e)
@@ -224,7 +248,7 @@ namespace Grammar
     try
     {
       inflector = std::make_unique<Grammar::GodanInflector>();
-      inflector->setPlainForm(plainForm_);
+      inflector->plainForm(plainForm_);
       return inflector;
     }
     catch (const LuaScripting::LuaException &e)

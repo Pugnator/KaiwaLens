@@ -85,7 +85,7 @@ int main(int argc, char *argv[])
     inflector->excessiveness();
     inflector->simultaneous();
     inflector->politeImparative();
-    LOG_DEBUG("Result: {}\n", inflector->getResult());
+    LOG_DEBUG("Result: {}\n", inflector->String());
   }
   catch (std::runtime_error &e)
   {

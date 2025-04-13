@@ -92,7 +92,7 @@ class ExpectListener : public ::testing::EmptyTestEventListener
 int main(int argc, char *argv[])
 {
   ::testing::InitGoogleTest(&argc, argv);
-  //::testing::GTEST_FLAG(filter) = "Update.updateTatoebaAudio";
+  ::testing::GTEST_FLAG(filter) = "Conjugation.Ichidan";
   ::testing::TestEventListeners &listeners = ::testing::UnitTest::GetInstance()->listeners();
   ::testing::AddGlobalTestEnvironment(new LoggingEnvironment);
   delete listeners.Release(listeners.default_result_printer());
