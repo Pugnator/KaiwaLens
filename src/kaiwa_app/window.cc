@@ -21,9 +21,9 @@ double initial_y = 0;
 double current_x = 0;
 double current_y = 0;
 
-std::atomic<bool> running(true);
+std::atomic<bool> isAppRunning(true);
 GLFWwindow *overlayWindow;
-KaiwaMode kaiwaCurrentMode = KaiwaMode::Lookup;
+KaiwaMode kaiwaCurrentMode = KaiwaMode::Idle;
 std::map<std::string, OCRRequest> ocrids;
 
 void overlay_focus_callback(GLFWwindow *window, int focused)
@@ -33,6 +33,10 @@ void overlay_focus_callback(GLFWwindow *window, int focused)
   if (!focused)
   {
     LOG_DEBUG("Overlay window lost focus\n");
+  }
+  else
+  {
+    LOG_DEBUG("Overlay window gained focus\n");
   }
 }
 
@@ -95,11 +99,18 @@ void keystroke_callback(GLFWwindow *window, int key, int scancode, int action, i
   {
     LOG_DEBUG("Shift pressed\n");
   }
-  if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
+
+  if (key == GLFW_KEY_F10 && action == GLFW_PRESS)
   {
     LOG_DEBUG("Exiting application\n");
-    running = false;
+    isAppRunning = false;
     glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
+  }
+
+  if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
+  {
+    LOG_DEBUG("Closing popup window\n");
+    kaiwaCurrentMode = KaiwaMode::Idle;
   }
 }
 

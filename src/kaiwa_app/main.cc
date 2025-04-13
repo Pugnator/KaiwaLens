@@ -36,7 +36,7 @@ namespace
 
   void OCRpoller()
   {
-    while (running)
+    while (isAppRunning)
     {
       for (auto &[id, ocr] : ocrids)
       {
@@ -50,7 +50,7 @@ namespace
   void SignalHandler(int signum)
   {
     LOG_DEBUG("Signal received: {}\n", signum);
-    running = false;
+    isAppRunning = false;
     glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
   }
 
@@ -70,7 +70,7 @@ namespace
 
     MSG msg;
     DWORD timeout = 1000;
-    for (; running;)
+    for (; isAppRunning;)
     {
       if (MsgWaitForMultipleObjects(0, NULL, FALSE, timeout, QS_ALLINPUT) == WAIT_OBJECT_0)
       {
@@ -90,7 +90,8 @@ namespace
 
           if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_GET_TEXT)
           {
-            LOG_DEBUG("Shift + C pressed!\n");
+            LOG_DEBUG("Shift + C pressed!\n");           
+            kaiwaCurrentMode = KaiwaMode::Lookup; 
           }
 
           DispatchMessage(&msg);
@@ -149,9 +150,9 @@ void drawKaiwa_UI()
       double x = 0, y = 0;
       glfwGetCursorPos(overlayWindow, &x, &y);
       glfwSetWindowPos(overlayWindow, x, y);
-      glfwSetWindowOpacity(overlayWindow, 0.8f);
     }
   }
+  glfwSetWindowOpacity(overlayWindow, 0.8f);
 
   ImGuiIO &io = ImGui::GetIO();
   io.Fonts->Clear();
@@ -174,7 +175,7 @@ void drawKaiwa_UI()
                    ImGuiWindowFlags_NoMove |
                    ImGuiWindowFlags_NoTitleBar);
 
-  ImGui::Text("Test!!!!!!!!!!!!!!!!!!!!");
+  ImGui::Text(snippet.c_str());
 
   ImGui::End();
   ImGui::Render();
@@ -252,7 +253,7 @@ int main()
   std::signal(SIGTERM, SignalHandler);
   std::signal(SIGINT, SignalHandler);
   MinimizeToTray(glfwGetWin32Window(overlayWindow));
-  while (running)
+  while (isAppRunning)
   {
     glfwPollEvents();
 
@@ -265,6 +266,15 @@ int main()
     if (kaiwaCurrentMode == KaiwaMode::Lookup)
     {
       drawKaiwa_UI();
+      continue;
+    }
+
+    if (kaiwaCurrentMode == KaiwaMode::Idle)
+    {
+      if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
+      {
+        glfwSetWindowOpacity(overlayWindow, 0.0f);
+      }
     }
   }
 

@@ -43,7 +43,7 @@ extern NOTIFYICONDATA nid;
 #define HOTKEY_GET_TEXT 2
 
 
-extern std::atomic<bool> running;
+extern std::atomic<bool> isAppRunning;
 extern HWND mainHhiddenWindow;
 extern GLFWwindow *overlayWindow;
 
