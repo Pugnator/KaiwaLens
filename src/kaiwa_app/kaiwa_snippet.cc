@@ -17,7 +17,7 @@ KaiwaSnippetProcessor::~KaiwaSnippetProcessor()
     }
 }
 
-KaiwaSnippetProcessor& KaiwaSnippetProcessor::get()
+KaiwaSnippetProcessor &KaiwaSnippetProcessor::get()
 {
     static KaiwaSnippetProcessor instance;
     return instance;
@@ -57,7 +57,7 @@ bool KaiwaSnippetProcessor::addSnippet(const std::wstring &text)
     return addSnippet(wstring_to_utf8(text));
 }
 
-std::string KaiwaSnippetProcessor::getProcessedSnippet() const
+std::string KaiwaSnippetProcessor::getNextSnippet()
 {
     /*
     auto search = std::make_unique<Search::DictSearch>();
@@ -70,10 +70,9 @@ std::string KaiwaSnippetProcessor::getProcessedSnippet() const
     std::string *item = resultsQ_->peek();
     if (item)
     {
-        resultsQ_->pop();
-        return *item;
+        resultsQ_->try_dequeue(processedSnippet_);
     }
-    return std::string();
+    return processedSnippet_;
 }
 
 std::string KaiwaSnippetProcessor::wstring_to_utf8(const std::wstring &str)

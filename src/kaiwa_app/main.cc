@@ -90,8 +90,8 @@ namespace
 
           if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_GET_TEXT)
           {
-            LOG_DEBUG("Shift + C pressed!\n");           
-            kaiwaCurrentMode = KaiwaMode::Lookup; 
+            LOG_DEBUG("Shift + C pressed!\n");
+            kaiwaCurrentMode = KaiwaMode::Lookup;
           }
 
           DispatchMessage(&msg);
@@ -138,7 +138,7 @@ void drawOCR_UI()
 
 void drawKaiwa_UI()
 {
-  std::string snippet = KaiwaSnippetProcessor::get().getProcessedSnippet();
+  std::string snippet = KaiwaSnippetProcessor::get().getNextSnippet();
   if (!snippet.empty())
   {
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
@@ -156,7 +156,11 @@ void drawKaiwa_UI()
 
   ImGuiIO &io = ImGui::GetIO();
   io.Fonts->Clear();
-  io.Fonts->AddFontDefault()->Scale = 1.5f;
+  ImVector<ImWchar> ranges;
+  ImFontGlyphRangesBuilder builder;
+  builder.AddRanges(io.Fonts->GetGlyphRangesJapanese()); // Add one of the default ranges
+  builder.BuildRanges(&ranges);
+  io.Fonts->AddFontFromFileTTF("NotoSansJP-Regular.ttf", 21.0f, nullptr, ranges.Data)->Scale = 2.0f;
   ImGui_ImplOpenGL3_CreateFontsTexture();
 
   ImGui_ImplOpenGL3_NewFrame();

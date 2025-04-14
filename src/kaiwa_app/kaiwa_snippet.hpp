@@ -1,4 +1,5 @@
 #pragma once
+
 #include <string>
 #include "kaiwalens.hpp"
 #include "logger/log.hpp"
@@ -14,7 +15,7 @@ public:
 
   bool addSnippet(const std::string &snippetText);
   bool addSnippet(const std::wstring &snippetText);
-  std::string getProcessedSnippet() const;
+  std::string getNextSnippet();
   void stop() { shouldStop_ = true; }
 
 private:
@@ -31,4 +32,6 @@ private:
   std::unique_ptr<ReaderWriterQueue<std::string>> snipQ_;
   std::unique_ptr<ReaderWriterQueue<std::string>> resultsQ_;
   std::thread workerThread_;
+
+  std::string processedSnippet_;
 };

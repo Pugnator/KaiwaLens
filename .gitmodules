@@ -52,3 +52,6 @@
 [submodule "src/kaiwa_app/readerwriterqueue"]
 	path = src/kaiwa_app/readerwriterqueue
 	url = https://github.com/cameron314/readerwriterqueue.git
+[submodule "src/kaiwa_app/tesseract"]
+	path = src/kaiwa_app/tesseract
+	url = https://github.com/tesseract-ocr/tesseract.git
