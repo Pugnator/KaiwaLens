@@ -57,6 +57,7 @@ set(CPPSRC
   ocr.cc
   tray.cc
   http.cc
+  overlay.cc
   kanal.rc
   kaiwa_snippet.cc
 )

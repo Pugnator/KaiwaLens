@@ -26,7 +26,7 @@ GLFWwindow *overlayWindow;
 KaiwaMode kaiwaCurrentMode = KaiwaMode::Idle;
 std::map<std::string, OCRRequest> ocrids;
 
-void overlay_focus_callback(GLFWwindow *window, int focused)
+void overlayWindowFocusCb(GLFWwindow *window, int focused)
 {
 
   // else keep focus on the overlay window
@@ -40,7 +40,7 @@ void overlay_focus_callback(GLFWwindow *window, int focused)
   }
 }
 
-void cursor_position_callback(GLFWwindow *window, double x, double y)
+void captureOverlayCursorPositionCb(GLFWwindow *window, double x, double y)
 {
   if (selection_started)
   {
@@ -49,51 +49,65 @@ void cursor_position_callback(GLFWwindow *window, double x, double y)
   }
 }
 
-void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
+void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 {
-  if (kaiwaCurrentMode == KaiwaMode::OCR)
+  double relativeCursorX = 0.0;
+  double relativeCursorY = 0.0;
+  glfwGetCursorPos(window, &relativeCursorX, &relativeCursorY);
+  int windowTopLeftX = 0;
+  int windowTopLeftY = 0;
+  glfwGetWindowPos(window, &windowTopLeftX, &windowTopLeftY);
+  *x = windowTopLeftX + static_cast<int>(std::floor(relativeCursorX));
+  *y = windowTopLeftY + static_cast<int>(std::floor(relativeCursorY));
+}
+
+void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int mods)
+{
+  if (kaiwaCurrentMode != KaiwaMode::OCR)
   {
-    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+    return;
+  }
+
+  if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+  {
+    glfwGetCursorPos(window, &initial_x, &initial_y);
+    current_x = initial_x;
+    current_y = initial_y;
+    selection_started = true;
+  }
+  if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+  {
+    selection_started = false;
+    double x, y;
+    glfwGetCursorPos(window, &x, &y);
+    if (x - initial_x < 10 || y - initial_y < 10)
     {
-      glfwGetCursorPos(window, &initial_x, &initial_y);
-      current_x = initial_x;
-      current_y = initial_y;
-      selection_started = true;
+      return;
     }
-    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+
+    HBITMAP bitmap = takeScreenshot(initial_x, initial_y, x - initial_x, y - initial_y);
+    CLSID pngClsid = GetEncoderClsid(L"image/png");
+    std::vector<BYTE> imageData = HBITMAPToByteArray(bitmap, &pngClsid);
+    LOG_DEBUG("Image size: {}\n", imageData.size());
+    nlohmann::json response = http_post_image("http://localhost:6868/ocr", imageData);
+    if (response.empty())
     {
-      selection_started = false;
-      double x, y;
-      glfwGetCursorPos(window, &x, &y);
-      if (x - initial_x < 10 || y - initial_y < 10)
-      {
-        return;
-      }
-
-      HBITMAP bitmap = take_screenshot(initial_x, initial_y, x - initial_x, y - initial_y);
-      CLSID pngClsid = GetEncoderClsid(L"image/png");
-      std::vector<BYTE> imageData = HBITMAPToByteArray(bitmap, &pngClsid);
-      LOG_DEBUG("Image size: {}\n", imageData.size());
-      nlohmann::json response = http_post_image("http://localhost:6868/ocr", imageData);
-      if (response.empty())
-      {
-        LOG_DEBUG("Empty response\n");
-        return;
-      }
-
-      if (response.contains("id"))
-      {
-        ocrids[response["id"].get<std::string>().c_str()] = {imageData, initial_x, initial_y, x - initial_x, y - initial_y, true};
-        LOG_DEBUG("Response: {}\n", response.dump());
-      }
-
-      DeleteObject(bitmap);
-      MinimizeToTray(glfwGetWin32Window(window));
+      LOG_DEBUG("Empty response\n");
+      return;
     }
+
+    if (response.contains("id"))
+    {
+      ocrids[response["id"].get<std::string>().c_str()] = {imageData, initial_x, initial_y, x - initial_x, y - initial_y, true};
+      LOG_DEBUG("Response: {}\n", response.dump());
+    }
+
+    DeleteObject(bitmap);
+    MinimizeToTray(glfwGetWin32Window(window));
   }
 }
 
-void keystroke_callback(GLFWwindow *window, int key, int scancode, int action, int mods)
+void captureOverlayKeystrokeCb(GLFWwindow *window, int key, int scancode, int action, int mods)
 {
   if (key == GLFW_KEY_LEFT_SHIFT && action == GLFW_PRESS)
   {
@@ -111,14 +125,6 @@ void keystroke_callback(GLFWwindow *window, int key, int scancode, int action, i
   {
     LOG_DEBUG("Closing popup window\n");
     kaiwaCurrentMode = KaiwaMode::Idle;
-  }
-}
-
-void popup_keystroke_callback(GLFWwindow *window, int key, int scancode, int action, int mods)
-{
-  if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
-  {
-    glfwHideWindow(window);
   }
 }
 
@@ -171,7 +177,7 @@ CLSID GetEncoderClsid(const wchar_t *format)
   return CLSID();
 }
 
-HBITMAP take_screenshot(double x, double y, double width, double height)
+HBITMAP takeScreenshot(double x, double y, double width, double height)
 {
   HDC hScreenDC = GetDC(nullptr);
   HDC hMemoryDC = CreateCompatibleDC(hScreenDC);
@@ -185,7 +191,7 @@ HBITMAP take_screenshot(double x, double y, double width, double height)
   return hBitmap;
 }
 
-void save_image_to_file(const std::vector<BYTE> &imageData, const std::string &filename)
+void saveImage2File(const std::vector<BYTE> &imageData, const std::string &filename)
 {
   std::ofstream file(filename, std::ios::binary);
   if (file)
@@ -217,14 +223,15 @@ GLFWwindow *captureOverlayInit()
   glfwSetWindowOpacity(win, 0.3f);
 
   glfwSetWindowAttrib(win, GLFW_FLOATING, GLFW_TRUE);
-  glfwSetWindowAttrib(win, GLFW_RESIZABLE, GLFW_FALSE);
+  glfwSetWindowAttrib(win, GLFW_RESIZABLE, GLFW_TRUE);
   glfwSetWindowAttrib(win, GLFW_DECORATED, GLFW_FALSE);
+  glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
   // glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
-  glfwSetCursorPosCallback(win, cursor_position_callback);
-  glfwSetMouseButtonCallback(win, mouse_button_callback);
-  glfwSetWindowFocusCallback(win, overlay_focus_callback);
-  glfwSetCursorEnterCallback(win, overlay_focus_callback);
-  glfwSetKeyCallback(win, keystroke_callback);
+  glfwSetCursorPosCallback(win, captureOverlayCursorPositionCb);
+  glfwSetMouseButtonCallback(win, captureOverlayMouseButtonCb);
+  glfwSetWindowFocusCallback(win, overlayWindowFocusCb);
+  glfwSetCursorEnterCallback(win, overlayWindowFocusCb);
+  glfwSetKeyCallback(win, captureOverlayKeystrokeCb);
   glfwSetWindowPos(win, 0, 0);
   glfwFocusWindow(win);
   return win;

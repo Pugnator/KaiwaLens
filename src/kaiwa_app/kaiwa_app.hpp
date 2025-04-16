@@ -42,15 +42,19 @@ extern NOTIFYICONDATA nid;
 #define HOTKEY_CAPTURE_SCREEN 1
 #define HOTKEY_GET_TEXT 2
 
-
 extern std::atomic<bool> isAppRunning;
 extern HWND mainHhiddenWindow;
 extern GLFWwindow *overlayWindow;
 
+void getGlobalMousePosX(GLFWwindow *window, double *x, double *y);
+
 GLFWwindow *captureOverlayInit();
-GLFWwindow *captureTextOverlayInit();
-GLFWwindow *createPopUp();
 HWND CreateHiddenWindow();
+
+void drawKaiwa_UI();
+void drawOCR_UI();
+void overlayRefresh();
+void systemHotkeyListener();
 
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void MinimizeToTray(HWND hWnd);
@@ -61,7 +65,7 @@ nlohmann::json http_post_image(const std::string &url, const std::vector<BYTE> &
 
 std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format);
 CLSID GetEncoderClsid(const wchar_t *format);
-HBITMAP take_screenshot(double x, double y, double width, double height);
-void save_image_to_file(const std::vector<BYTE> &imageData, const std::string &filename);
+HBITMAP takeScreenshot(double x, double y, double width, double height);
+void saveImage2File(const std::vector<BYTE> &imageData, const std::string &filename);
 
 std::wstring getClipboardText();

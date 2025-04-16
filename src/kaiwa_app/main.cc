@@ -54,140 +54,10 @@ namespace
     glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
   }
 
-  void hotkeyListener()
+  static void glfw_error_callback(int error, const char *description)
   {
-    if (!RegisterHotKey(NULL, HOTKEY_CAPTURE_SCREEN, MOD_CONTROL | MOD_ALT, 'X'))
-    {
-      LOG_DEBUG("Failed to register hotkey!\n");
-      return;
-    }
-
-    if (!RegisterHotKey(NULL, HOTKEY_GET_TEXT, MOD_SHIFT, 'C'))
-    {
-      LOG_DEBUG("Failed to register hotkey!\n");
-      return;
-    }
-
-    MSG msg;
-    DWORD timeout = 1000;
-    for (; isAppRunning;)
-    {
-      if (MsgWaitForMultipleObjects(0, NULL, FALSE, timeout, QS_ALLINPUT) == WAIT_OBJECT_0)
-      {
-        while (PeekMessage(&msg, 0, 0, 0, PM_REMOVE))
-        {
-          if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_CAPTURE_SCREEN)
-          {
-            LOG_DEBUG("Ctrl + Alt + X pressed!\n");
-            glfwRestoreWindow(overlayWindow);
-            glfwMaximizeWindow(overlayWindow);
-            glfwFocusWindow(overlayWindow);
-            glfwSwapBuffers(overlayWindow);
-            glfwSetWindowOpacity(overlayWindow, 0.3f);
-            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-            kaiwaCurrentMode = KaiwaMode::OCR;
-          }
-
-          if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_GET_TEXT)
-          {
-            LOG_DEBUG("Shift + C pressed!\n");
-            kaiwaCurrentMode = KaiwaMode::Lookup;
-          }
-
-          DispatchMessage(&msg);
-        }
-      }
-    }
-
-    LOG_DEBUG("Hotkey listener stopped\n");
-    UnregisterHotKey(NULL, HOTKEY_CAPTURE_SCREEN);
-    UnregisterHotKey(NULL, HOTKEY_GET_TEXT);
+    LOG_DEBUG("Glfw Error {}: {}\n", error, description);
   }
-}
-
-static void glfw_error_callback(int error, const char *description)
-{
-  LOG_DEBUG("Glfw Error {}: {}\n", error, description);
-}
-
-void overlayRefresh()
-{
-  glfwSwapBuffers(overlayWindow);
-}
-
-void drawOCR_UI()
-{
-  ImGui_ImplOpenGL3_NewFrame();
-  ImGui_ImplGlfw_NewFrame();
-  ImGui::NewFrame();
-  if (selection_started)
-  {
-    auto *draw_list = ImGui::GetForegroundDrawList();
-    draw_list->AddRect(ImVec2(initial_x, initial_y), ImVec2(current_x, current_y), IM_COL32(0, 255, 0, 255), 0.0f, 0, 2.0f);
-  }
-
-  ImGui::Render();
-  int display_w, display_h;
-  glfwGetFramebufferSize(overlayWindow, &display_w, &display_h);
-  glViewport(0, 0, display_w, display_h);
-  glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-  glClear(GL_COLOR_BUFFER_BIT);
-  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-  glfwSwapBuffers(overlayWindow);
-}
-
-void drawKaiwa_UI()
-{
-  std::string snippet = KaiwaSnippetProcessor::get().getNextSnippet();
-  if (!snippet.empty())
-  {
-    if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
-    {
-      glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
-      glfwRestoreWindow(overlayWindow);
-      glfwFocusWindow(overlayWindow);
-      glfwSetWindowSize(overlayWindow, 400, 200);
-      double x = 0, y = 0;
-      glfwGetCursorPos(overlayWindow, &x, &y);
-      glfwSetWindowPos(overlayWindow, x, y);
-    }
-  }
-  glfwSetWindowOpacity(overlayWindow, 0.8f);
-
-  ImGuiIO &io = ImGui::GetIO();
-  io.Fonts->Clear();
-  ImVector<ImWchar> ranges;
-  ImFontGlyphRangesBuilder builder;
-  builder.AddRanges(io.Fonts->GetGlyphRangesJapanese()); // Add one of the default ranges
-  builder.BuildRanges(&ranges);
-  io.Fonts->AddFontFromFileTTF("NotoSansJP-Regular.ttf", 21.0f, nullptr, ranges.Data)->Scale = 2.0f;
-  ImGui_ImplOpenGL3_CreateFontsTexture();
-
-  ImGui_ImplOpenGL3_NewFrame();
-  ImGui_ImplGlfw_NewFrame();
-  ImGui::NewFrame();
-
-  int display_w, display_h;
-  glfwGetFramebufferSize(overlayWindow, &display_w, &display_h);
-  glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
-  ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
-  ImGui::SetNextWindowSize(ImVec2(display_w, display_h), ImGuiCond_Always);
-
-  ImGui::Begin("KaiwaLens", nullptr,
-               ImGuiWindowFlags_NoCollapse |
-                   ImGuiWindowFlags_NoResize |
-                   ImGuiWindowFlags_NoMove |
-                   ImGuiWindowFlags_NoTitleBar);
-
-  ImGui::Text(snippet.c_str());
-
-  ImGui::End();
-  ImGui::Render();
-
-  glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
-  glClear(GL_COLOR_BUFFER_BIT);
-  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-  glfwSwapBuffers(overlayWindow);
 }
 
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
@@ -216,7 +86,7 @@ int main()
     LOG_DEBUG("Failed to add clipboard listener\n");
   }
 
-  std::thread hotkeyThread(hotkeyListener);
+  std::thread hotkeyThread(systemHotkeyListener);
   hotkeyThread.detach();
 
   ULONG_PTR gdiplusToken;
@@ -249,6 +119,16 @@ int main()
   ImGui::CreateContext();
   ImGui_ImplOpenGL3_Init("#version 330");
 
+  // Init fonts, important for rendering japanese characters
+  ImGuiIO &io = ImGui::GetIO();
+  io.Fonts->Clear();
+  ImVector<ImWchar> ranges;
+  ImFontGlyphRangesBuilder builder;
+  builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
+  builder.BuildRanges(&ranges);
+  io.Fonts->AddFontFromFileTTF("NotoSansJP-Regular.ttf", 21.0f, nullptr, ranges.Data)->Scale = 2.0f;
+  ImGui_ImplOpenGL3_CreateFontsTexture();
+
   ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
   glfwMakeContextCurrent(overlayWindow);
 
@@ -264,13 +144,11 @@ int main()
     if (kaiwaCurrentMode == KaiwaMode::OCR)
     {
       drawOCR_UI();
-      continue;
     }
 
     if (kaiwaCurrentMode == KaiwaMode::Lookup)
     {
       drawKaiwa_UI();
-      continue;
     }
 
     if (kaiwaCurrentMode == KaiwaMode::Idle)
@@ -280,6 +158,8 @@ int main()
         glfwSetWindowOpacity(overlayWindow, 0.0f);
       }
     }
+    glfwSwapBuffers(overlayWindow);
+    
   }
 
   LOG_DEBUG("Cleaning up...\n");

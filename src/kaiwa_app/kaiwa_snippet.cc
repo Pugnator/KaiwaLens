@@ -32,7 +32,13 @@ void KaiwaSnippetProcessor::workerThread()
         while (snipQ_->try_dequeue(snippetText))
         {
             LOG_DEBUG("Processing snippet '{}'\n", snippetText);
-            bool result = resultsQ_->try_enqueue("Hello!");
+            auto search = std::make_unique<Search::DictSearch>();
+            auto results = search->jmdict->id_by_kanji(snippetText);
+            for (auto &result : results)
+            {
+                printf("ID: %d\n", result);
+            }
+            bool result = resultsQ_->try_enqueue(snippetText);
             if (!result)
             {
                 LOG_DEBUG("Failed to enqueue processed snippet");
@@ -59,14 +65,6 @@ bool KaiwaSnippetProcessor::addSnippet(const std::wstring &text)
 
 std::string KaiwaSnippetProcessor::getNextSnippet()
 {
-    /*
-    auto search = std::make_unique<Search::DictSearch>();
-    auto results = search->jmdict->id_by_kanji(snippetText_);
-    for (auto &result : results)
-    {
-        printf("ID: %d\n", result);
-    }
-    */
     std::string *item = resultsQ_->peek();
     if (item)
     {
