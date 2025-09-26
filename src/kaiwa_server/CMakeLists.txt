@@ -21,7 +21,7 @@ set(CXXFLAGS "${CXXFLAGS} ${OPTIM}")
 add_definitions(-DCROW_ENABLE_DEBUG)
 set(JWT_BUILD_EXAMPLES OFF)
 set(CPP_JWT_BUILD_TESTS OFF)
-add_subdirectory(jwt)
+add_subdirectory(jwt-cpp)
 add_subdirectory(Crow)
 
 set(CPPSRC

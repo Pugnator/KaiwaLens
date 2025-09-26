@@ -9,6 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_MAKE_PROGRAM make)
 set(CMAKE_USE_RELATIVE_PATHS ON)
+find_package(CURL 7.58.0)
 
 set(app_icon_resource_windows ${CMAKE_CURRENT_SOURCE_DIR}/KAIWA_APP.rc)
 
@@ -54,10 +55,13 @@ set(CPPSRC
   main.cc
   capture.cc
   window.cc
-  ocr.cc
+  hotkeys.cc
+  ocr_processor.cc
   tray.cc
-  http.cc
-  overlay.cc
+  ocr_http.cc
+  ocr_overlay_window.cc
+  word_info_window.cc
+  dictionary_window.cc
   kanal.rc
   kaiwa_snippet.cc
 )

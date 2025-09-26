@@ -1,15 +1,17 @@
 #include "kaiwa_snippet.hpp"
+#include <set>
 #include <codecvt>
 
-KaiwaSnippetProcessor::KaiwaSnippetProcessor() : shouldStop_(false)
+SnippetProcessor::SnippetProcessor() : shouldStop_(false)
 {
     const int maxSnippets = 3;
     snipQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
     resultsQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
-    workerThread_ = std::thread(&KaiwaSnippetProcessor::workerThread, this);
+    workerThread_ = std::thread(&SnippetProcessor::workerThread, this);
+    search_.reset(new Search::DictSearch());
 }
 
-KaiwaSnippetProcessor::~KaiwaSnippetProcessor()
+SnippetProcessor::~SnippetProcessor()
 {
     if (workerThread_.joinable())
     {
@@ -17,13 +19,13 @@ KaiwaSnippetProcessor::~KaiwaSnippetProcessor()
     }
 }
 
-KaiwaSnippetProcessor &KaiwaSnippetProcessor::get()
+SnippetProcessor &SnippetProcessor::get()
 {
-    static KaiwaSnippetProcessor instance;
+    static SnippetProcessor instance;
     return instance;
 }
 
-void KaiwaSnippetProcessor::workerThread()
+void SnippetProcessor::workerThread()
 {
     LOG_DEBUG("Snippet processor thread started\n");
     std::string snippetText;
@@ -31,13 +33,8 @@ void KaiwaSnippetProcessor::workerThread()
     {
         while (snipQ_->try_dequeue(snippetText))
         {
-            LOG_DEBUG("Processing snippet '{}'\n", snippetText);
-            auto search = std::make_unique<Search::DictSearch>();
-            auto results = search->jmdict->id_by_kanji(snippetText);
-            for (auto &result : results)
-            {
-                printf("ID: %d\n", result);
-            }
+            LOG_DEBUG("Processing user snippet '{}'\n", snippetText);
+            //! TODO: Normalize the snippet here
             bool result = resultsQ_->try_enqueue(snippetText);
             if (!result)
             {
@@ -49,7 +46,31 @@ void KaiwaSnippetProcessor::workerThread()
     LOG_DEBUG("Snippet processor thread stopped\n");
 }
 
-bool KaiwaSnippetProcessor::addSnippet(const std::string &text)
+SnippetInfo SnippetProcessor::processInfo()
+{
+    if (info_.ok)
+    {
+        return info_;
+    }
+
+    info_.clear();
+    // Search words by kanji writing AND kana reading as it could be writen in both ways
+    auto ids = search_->jmdict->id_by_kanji(processedSnippet_);
+    auto read_ids = search_->jmdict->id_by_reading(processedSnippet_);
+    ids.insert(ids.end(), read_ids.begin(), read_ids.end());
+    // Remove duplicates
+    std::set<uint32_t> unique_ids(ids.begin(), ids.end());
+    for (const auto &id : unique_ids)
+    {
+        LOG_DEBUG("Detected word ID: {}\n", id);
+        WordInfo wordInfo(id);
+        info_.addWordInfo(wordInfo);
+    }
+    info_.ok = true;
+    return info_;
+}
+
+bool SnippetProcessor::addSnippet(const std::string &text)
 {
     if (!snipQ_->try_enqueue(text))
     {
@@ -58,23 +79,47 @@ bool KaiwaSnippetProcessor::addSnippet(const std::string &text)
     return true;
 }
 
-bool KaiwaSnippetProcessor::addSnippet(const std::wstring &text)
+bool SnippetProcessor::addSnippet(const std::wstring &text)
 {
     return addSnippet(wstring_to_utf8(text));
 }
 
-std::string KaiwaSnippetProcessor::getNextSnippet()
+void SnippetProcessor::clearSnippet()
 {
-    std::string *item = resultsQ_->peek();
-    if (item)
+    LOG_DEBUG("Clearing snippet\n");
+    processedSnippet_.clear();
+    info_.clear();
+}
+
+std::string SnippetProcessor::getNextWordSnippet()
+{
+    auto *item = resultsQ_->peek();
+    if (!item)
     {
-        resultsQ_->try_dequeue(processedSnippet_);
+        return processedSnippet_;
     }
+    info_.ok = false;
+    std::string normilizdSnippet;
+    resultsQ_->try_dequeue(normilizdSnippet);
+    LOG_DEBUG("Dequeued snippet: {}\n", normilizdSnippet);
+    processedSnippet_ = normilizdSnippet;
     return processedSnippet_;
 }
 
-std::string KaiwaSnippetProcessor::wstring_to_utf8(const std::wstring &str)
+std::string SnippetProcessor::wstring_to_utf8(const std::wstring &str)
 {
     std::wstring_convert<std::codecvt_utf8<wchar_t>> myconv;
     return myconv.to_bytes(str);
 }
+
+WordInfo::WordInfo(uint32_t id)
+{
+    id_ = id;
+    auto glosses = SnippetProcessor::get().getSearch()->jmdict->gloss_by_id(id);
+    addMeaning(glosses);
+    auto kanji = SnippetProcessor::get().getSearch()->jmdict->kanji_by_id(id);
+    addKanji(kanji);
+    auto readings = SnippetProcessor::get().getSearch()->jmdict->reading_by_id(id);
+    addReading(readings);
+}
+   

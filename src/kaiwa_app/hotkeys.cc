@@ -1,0 +1,80 @@
+#include "kaiwa_app.hpp"
+#include "logger/log.hpp"
+
+/*
+ * System-wide hotkey listener
+ * Listens for:
+ * Ctrl + Alt + X for screen capture OCR
+ * Shift + C for clipboard text parsing
+ */
+
+namespace
+{
+  void SendCtrlCKeystroke()
+  {
+    HWND hwndTarget = GetForegroundWindow();
+    if (hwndTarget == NULL)
+    {
+      return;
+    }
+    
+    SendMessage(hwndTarget, WM_COPY, 0, 0); // same effect as Ctrl+C for most controls
+  }
+}
+
+void systemHotkeyListener()
+{
+  if (!RegisterHotKey(NULL, HOTKEY_CAPTURE_SCREEN, MOD_CONTROL | MOD_ALT, 'X'))
+  {
+    LOG_DEBUG("Failed to register hotkey!\n");
+    return;
+  }
+
+  if (!RegisterHotKey(NULL, HOTKEY_DICTIONARY, MOD_CONTROL | MOD_ALT, 'S'))
+  {
+    LOG_DEBUG("Failed to register hotkey!\n");
+    return;
+  }
+
+  if (!RegisterHotKey(NULL, HOTKEY_GET_TEXT, MOD_SHIFT, 'C'))
+  {
+    LOG_DEBUG("Failed to register hotkey!\n");
+    return;
+  }
+
+  MSG msg;
+  DWORD timeout = 1000;
+  for (; isAppRunning;)
+  {
+    if (MsgWaitForMultipleObjects(0, NULL, FALSE, timeout, QS_ALLINPUT) == WAIT_OBJECT_0)
+    {
+      while (PeekMessage(&msg, 0, 0, 0, PM_REMOVE))
+      {
+        if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_CAPTURE_SCREEN)
+        {
+          LOG_DEBUG("OCR requested\n");
+          kaiwaCurrentMode.store(KaiwaMode::OCR, std::memory_order_relaxed);
+        }
+
+        if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_GET_TEXT)
+        {
+          LOG_DEBUG("Parsing words\n");
+          SendCtrlCKeystroke();
+          kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
+        }
+
+        if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_DICTIONARY)
+        {
+          LOG_DEBUG("Dictionary lookup requested\n");
+          kaiwaCurrentMode.store(KaiwaMode::Dictionary, std::memory_order_relaxed);
+        }
+
+        DispatchMessage(&msg);
+      }
+    }
+  }
+
+  LOG_DEBUG("Hotkey listener stopped\n");
+  UnregisterHotKey(NULL, HOTKEY_CAPTURE_SCREEN);
+  UnregisterHotKey(NULL, HOTKEY_GET_TEXT);
+}

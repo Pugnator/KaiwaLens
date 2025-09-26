@@ -22,7 +22,7 @@ namespace Nihongo
     RECORD_CALL();
     try
     {
-      LOG_DEBUG("Creating the database '{}'\n", dictFile);
+      LOG_DEBUG("Creating the database '{}'\n", dictFile.empty()? Settings::getMainDatabasePath() : dictFile);
       db = std::make_shared<SQLite::Database>(
           dictFile.empty()? Settings::getMainDatabasePath() : dictFile,
           SQLite::OPEN_READWRITE |

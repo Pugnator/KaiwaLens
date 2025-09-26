@@ -11,6 +11,8 @@
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <glfw/glfw3native.h>
 #include "glad/glad.h"
+#include "kaiwa_snippet.hpp"
+#include "kaiwa_ocr.hpp"
 #include <nlohmann/json.hpp>
 #include "logger/log.hpp"
 
@@ -23,7 +25,7 @@ double current_y = 0;
 
 std::atomic<bool> isAppRunning(true);
 GLFWwindow *overlayWindow;
-KaiwaMode kaiwaCurrentMode = KaiwaMode::Idle;
+std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
 std::map<std::string, OCRRequest> ocrids;
 
 void overlayWindowFocusCb(GLFWwindow *window, int focused)
@@ -32,11 +34,11 @@ void overlayWindowFocusCb(GLFWwindow *window, int focused)
   // else keep focus on the overlay window
   if (!focused)
   {
-    LOG_DEBUG("Overlay window lost focus\n");
+    ///LOG_DEBUG("Overlay window lost focus\n");
   }
   else
   {
-    LOG_DEBUG("Overlay window gained focus\n");
+    //LOG_DEBUG("Overlay window gained focus\n");
   }
 }
 
@@ -63,7 +65,7 @@ void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 
 void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int mods)
 {
-  if (kaiwaCurrentMode != KaiwaMode::OCR)
+  if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::OCR)
   {
     return;
   }
@@ -85,24 +87,9 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
       return;
     }
 
-    HBITMAP bitmap = takeScreenshot(initial_x, initial_y, x - initial_x, y - initial_y);
-    CLSID pngClsid = GetEncoderClsid(L"image/png");
-    std::vector<BYTE> imageData = HBITMAPToByteArray(bitmap, &pngClsid);
-    LOG_DEBUG("Image size: {}\n", imageData.size());
-    nlohmann::json response = http_post_image("http://localhost:6868/ocr", imageData);
-    if (response.empty())
-    {
-      LOG_DEBUG("Empty response\n");
-      return;
-    }
-
-    if (response.contains("id"))
-    {
-      ocrids[response["id"].get<std::string>().c_str()] = {imageData, initial_x, initial_y, x - initial_x, y - initial_y, true};
-      LOG_DEBUG("Response: {}\n", response.dump());
-    }
-
-    DeleteObject(bitmap);
+    std::thread ocrThread(ocrWindowSector, x, y);
+    ocrThread.detach();
+    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
     MinimizeToTray(glfwGetWin32Window(window));
   }
 }
@@ -123,8 +110,12 @@ void captureOverlayKeystrokeCb(GLFWwindow *window, int key, int scancode, int ac
 
   if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
   {
-    LOG_DEBUG("Closing popup window\n");
-    kaiwaCurrentMode = KaiwaMode::Idle;
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+    {
+      SnippetProcessor::get().clearSnippet();
+    }    
+    
+    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
   }
 }
 

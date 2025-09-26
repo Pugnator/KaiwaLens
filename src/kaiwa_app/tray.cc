@@ -19,8 +19,60 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
   case WM_TRAYICON:
     switch (lParam)
     {
+    case WM_LBUTTONDOWN:
+      LOG_DEBUG("Tray icon clicked\n");
+      break;
     case WM_LBUTTONDBLCLK:
       LOG_DEBUG("Tray icon double clicked\n");
+      break;
+    case WM_RBUTTONDOWN:
+      LOG_DEBUG("Tray icon right button clicked\n");
+      {
+        POINT curPoint;
+        GetCursorPos(&curPoint);
+        SetForegroundWindow(hWnd);
+        HMENU hMenu = CreatePopupMenu();
+        if (hMenu)
+        {
+          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 1, "Pause OCR");
+          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 2, "Settings");
+          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 3, "Update");
+          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 4, "Restart OCR Service");
+          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 5, "Exit");
+          UINT clicked = TrackPopupMenu(
+              hMenu,
+              TPM_RETURNCMD | TPM_NONOTIFY,
+              curPoint.x,
+              curPoint.y,
+              0,
+              hWnd,
+              NULL);
+          switch (clicked)
+          {
+          case 1:
+            LOG_DEBUG("Pause OCR clicked\n");
+            break;
+          case 2:
+            LOG_DEBUG("Settings clicked\n");
+            break;
+          case 3:
+            LOG_DEBUG("Update clicked\n");
+            break;
+          case 4:
+            LOG_DEBUG("Restart OCR Service clicked\n");
+            break;
+          case 5:
+            LOG_DEBUG("Exit clicked\n");
+            isAppRunning = false;
+          default:
+            break;
+          }
+
+          DestroyMenu(hMenu);
+        }
+      }
+      break;
+    default:
       break;
     }
     break;
@@ -44,7 +96,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     {
       break;
     }
-    KaiwaSnippetProcessor::get().addSnippet(text);
+    SnippetProcessor::get().addSnippet(text);
     break;
   }
   case WM_WTSSESSION_CHANGE:

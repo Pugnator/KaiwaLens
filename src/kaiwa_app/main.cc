@@ -34,19 +34,6 @@ namespace
 {
   using json = nlohmann::json;
 
-  void OCRpoller()
-  {
-    while (isAppRunning)
-    {
-      for (auto &[id, ocr] : ocrids)
-      {
-        LOG_DEBUG("ID {}\n", id);
-      }
-      std::this_thread::sleep_for(std::chrono::seconds(1));
-    }
-    LOG_DEBUG("Poller stopped\n");
-  }
-
   void SignalHandler(int signum)
   {
     LOG_DEBUG("Signal received: {}\n", signum);
@@ -119,7 +106,7 @@ int main()
   ImGui::CreateContext();
   ImGui_ImplOpenGL3_Init("#version 330");
 
-  // Init fonts, important for rendering japanese characters
+  // FONTS
   ImGuiIO &io = ImGui::GetIO();
   io.Fonts->Clear();
   ImVector<ImWchar> ranges;
@@ -127,40 +114,57 @@ int main()
   builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
   builder.BuildRanges(&ranges);
   io.Fonts->AddFontFromFileTTF("NotoSansJP-Regular.ttf", 21.0f, nullptr, ranges.Data)->Scale = 2.0f;
-  ImGui_ImplOpenGL3_CreateFontsTexture();
+
+  // OPENGLFW
 
   ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
   glfwMakeContextCurrent(overlayWindow);
 
-  std::thread poller(OCRpoller);
+  // THREADS
+
+  std::thread poller(ocrProcessorThread);
   poller.detach();
   std::signal(SIGTERM, SignalHandler);
   std::signal(SIGINT, SignalHandler);
   MinimizeToTray(glfwGetWin32Window(overlayWindow));
+
+  // MAIN LOOP
+  LOG_DEBUG("Entering main loop...\n");
   while (isAppRunning)
   {
     glfwPollEvents();
 
-    if (kaiwaCurrentMode == KaiwaMode::OCR)
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR)
     {
       drawOCR_UI();
     }
 
-    if (kaiwaCurrentMode == KaiwaMode::Lookup)
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR_result)
     {
-      drawKaiwa_UI();
+      drawOCR_Results();
     }
 
-    if (kaiwaCurrentMode == KaiwaMode::Idle)
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+    {
+      drawKaiwa_wordInfoWindow();
+    }
+
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Dictionary)
+    {
+      drawKaiwa_dictionaryWindow();
+    }
+
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {
       if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
       {
         glfwSetWindowOpacity(overlayWindow, 0.0f);
       }
     }
+
+
     glfwSwapBuffers(overlayWindow);
-    
-  }
+    }
 
   LOG_DEBUG("Cleaning up...\n");
   ImGui_ImplOpenGL3_Shutdown();
@@ -169,7 +173,8 @@ int main()
   glfwDestroyWindow(overlayWindow);
   glfwTerminate();
   Gdiplus::GdiplusShutdown(gdiplusToken);
-  KaiwaSnippetProcessor::get().stop();
+  SnippetProcessor::get().stop();
+  Shell_NotifyIcon(NIM_DELETE, &nid);
   LOG_DEBUG("Exiting...\n");
   return 0;
 }

@@ -30,7 +30,7 @@ std::wstring getClipboardText()
     return L"";
   }
  
-  std::wstring utf16_text(pszText); // Read UTF-16 string from the clipboard
+  std::wstring utf16_text(pszText); 
   GlobalUnlock(hData);
   CloseClipboard();
 

@@ -2,6 +2,7 @@
 #include "windows.h"
 #include <vector>
 #include <string>
+#include <shared_mutex>
 #include <atomic>
 #include <nlohmann/json.hpp>
 #define GLFW_INCLUDE_NONE
@@ -19,28 +20,20 @@ enum class KaiwaMode
 {
   Idle,
   OCR,
+  OCR_result,
   Lookup,
+  Dictionary
 };
 
-extern KaiwaMode kaiwaCurrentMode;
+extern std::atomic<KaiwaMode> kaiwaCurrentMode;
 
-struct OCRRequest
-{
-  std::vector<BYTE> imageData;
-  double initial_x;
-  double initial_y;
-  double width;
-  double height;
-  bool ready;
-};
-
-extern std::map<std::string, OCRRequest> ocrids;
 extern NOTIFYICONDATA nid;
 
 #define WM_TRAYICON (WM_USER + 1)
 #define ID_TRAYICON 1
 #define HOTKEY_CAPTURE_SCREEN 1
 #define HOTKEY_GET_TEXT 2
+#define HOTKEY_DICTIONARY 3
 
 extern std::atomic<bool> isAppRunning;
 extern HWND mainHhiddenWindow;
@@ -51,9 +44,11 @@ void getGlobalMousePosX(GLFWwindow *window, double *x, double *y);
 GLFWwindow *captureOverlayInit();
 HWND CreateHiddenWindow();
 
-void drawKaiwa_UI();
+void drawKaiwa_wordInfoWindow();
+void drawKaiwa_dictionaryWindow();
 void drawOCR_UI();
-void overlayRefresh();
+void drawOCR_Results();
+void ocrWindowSector(double x, double y);
 void systemHotkeyListener();
 
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -69,3 +64,5 @@ HBITMAP takeScreenshot(double x, double y, double width, double height);
 void saveImage2File(const std::vector<BYTE> &imageData, const std::string &filename);
 
 std::wstring getClipboardText();
+
+void ocrProcessorThread();

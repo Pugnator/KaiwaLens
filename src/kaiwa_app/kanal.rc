@@ -19,14 +19,14 @@ BEGIN
     BEGIN
         BLOCK "041904b0"
         BEGIN
-        	VALUE "Comments", "Mouse Mover\0"
-            VALUE "CompanyName", "Pugnator"
-            VALUE "FileDescription", "Application"
+        	VALUE "Comments", "OCR tool\0"
+            VALUE "CompanyName", "432 works"
+            VALUE "FileDescription", "OCR tool for KaiwaLens"
             VALUE "FileVersion", STRFILEVER
-            VALUE "InternalName", "Mouse Mover"
-            VALUE "LegalCopyright", "�2023"
-            VALUE "OriginalFilename", "neversleep.exe"
-            VALUE "ProductName", "Mouse Mover"
+            VALUE "InternalName", "OCR tool"
+            VALUE "LegalCopyright", "Lavrentii Ivanov"
+            VALUE "OriginalFilename", "kaiwa_app.exe"
+            VALUE "ProductName", "OCR tool"
             VALUE "ProductVersion", STRPRODUCTVER
         END
     END
