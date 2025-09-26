@@ -32,7 +32,7 @@ namespace LuaScripting
   static const luaL_Reg DictSearchMethodsLib[] = {
       {"synonyms_by_word", DictSearch_synonyms_by_word},
       {"all_words", DictSearch_synonyms_all_words},
-      {NULL, NULL}};
+      {nullptr, nullptr}};
 
   void registerSynonymsSearch(lua_State *L)
   {

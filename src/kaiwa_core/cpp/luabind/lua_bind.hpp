@@ -9,7 +9,7 @@
 #define LINT (&lua_isnumber)
 #define LUSER (&lua_islightuserdata)
 #define LTABLE (&lua_istable)
-#define LNONE (NULL)
+#define LNONE (nullptr)
 
 #define LUA_REGISTER_FUNCTION(ctx, funcName, cFunc) \
   lua_pushcfunction(ctx, cFunc);                    \

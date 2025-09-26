@@ -519,48 +519,6 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
   return true;
 }
 
-bool KanjiVgDictCompilerDom::parseDictionary_v2(const std::string &filename)
-{
-  LOG_DEBUG("Loading the archive {}\n", filename);
-  std::string unpackedFilename = filename + ".unpacked";
-
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename);
-  if (!extractor->extract(unpackedFilename))
-  {
-    LOG_DEBUG("Could not extract file {}\n", filename);
-    return false;
-  }
-  xmlTextReaderPtr reader = xmlReaderForFile(unpackedFilename.c_str(), NULL,
-                                             XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT);
-
-  if (!reader)
-  {
-    throw XMLerror("Failed to create XML reader");
-  }
-
-  int ret;
-  while ((ret = xmlTextReaderRead(reader)) == 1)
-  {
-    if (xmlTextReaderNodeType(reader) == XML_READER_TYPE_ELEMENT)
-    {
-      const xmlChar *nsUri = xmlTextReaderNamespaceUri(reader);
-      if (nsUri && xmlStrcmp(nsUri, BAD_CAST "kvg") == 0)
-      {
-
-        // Process your elements here
-        const char *name = (const char *)xmlTextReaderConstName(reader);
-        LOG_DEBUG("Found namespace: {}\n", name);
-        // ... your processing logic
-      }
-    }
-  }
-
-  xmlFreeTextReader(reader);
-  std::remove(unpackedFilename.c_str());
-  
-  return true;
-}
-
 KanjiVgDictCompilerDom::KanjiVgDictCompilerDom(const std::string &filename) : BaseDictCompiler(filename)
 {
   currentID = std::string();

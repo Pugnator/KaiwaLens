@@ -37,7 +37,7 @@ namespace LuaScripting
   static const luaL_Reg DictSearchMethodsLib[] = {
       {"KanjiVectorImageByCP", DictSearch_vector_graphics_for_code_point},
       {"KanjiRadicalListByCP", DictSearch_radical_list_for_code_point},
-      {NULL, NULL}};
+      {nullptr, nullptr}};
 
   void registerKanjiVgSearch(lua_State *L)
   {

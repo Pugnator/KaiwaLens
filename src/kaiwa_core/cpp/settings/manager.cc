@@ -237,10 +237,10 @@ namespace Settings
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, subkey.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
     {
       DWORD dataSize;
-      if (RegQueryValueExA(hKey, "InstallLocation", 0, NULL, NULL, &dataSize) == ERROR_SUCCESS)
+      if (RegQueryValueExA(hKey, "InstallLocation", 0, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
       {
         std::vector<char> data(dataSize);
-        if (RegQueryValueExA(hKey, "InstallLocation", 0, NULL, reinterpret_cast<LPBYTE>(data.data()), &dataSize) == ERROR_SUCCESS)
+        if (RegQueryValueExA(hKey, "InstallLocation", 0, nullptr, reinterpret_cast<LPBYTE>(data.data()), &dataSize) == ERROR_SUCCESS)
         {
           path = data.data();
         }
@@ -255,7 +255,7 @@ namespace Settings
   {
 #ifdef _WIN32
     std::vector<char> buffer(MAX_PATH);
-    DWORD length = GetModuleFileNameA(NULL, &buffer[0], buffer.size());
+    DWORD length = GetModuleFileNameA(nullptr, &buffer[0], buffer.size());
 
     if (length == 0 || length == buffer.size())
     {
@@ -344,7 +344,7 @@ namespace Settings
 #ifdef _WIN32
     if (!appDir.empty() && !dictDir.empty())
     {
-      SHCreateDirectoryExA(NULL, (appDir + "\\" + dictDir).c_str(), NULL);
+      SHCreateDirectoryExA(nullptr, (appDir + "\\" + dictDir).c_str(), nullptr);
     }
 #endif
 

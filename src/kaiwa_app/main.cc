@@ -53,7 +53,7 @@ int main()
   Log::get().configure(TraceType::console);
   Log::get().set_level(TraceSeverity::debug);
   HWND mainHhiddenWindow = CreateHiddenWindow();
-  if (mainHhiddenWindow == NULL)
+  if (mainHhiddenWindow == nullptr)
   {
     LOG_DEBUG("Window creation failed.\n");
     return 0;
@@ -78,14 +78,14 @@ int main()
 
   ULONG_PTR gdiplusToken;
   Gdiplus::GdiplusStartupInput gdiplusStartupInput;
-  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
+  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptrptr);
   glfwSetErrorCallback(glfw_error_callback);
   if (!glfwInit())
     return 1;
 
   overlayWindow = captureOverlayInit();
 
-  HICON hIcon = LoadIcon(GetModuleHandle(NULL), MAKEINTRESOURCE(AppIcon));
+  HICON hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(AppIcon));
   SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
   nid.cbSize = sizeof(NOTIFYICONDATA);
   nid.hWnd = mainHhiddenWindow;
@@ -113,7 +113,7 @@ int main()
   ImFontGlyphRangesBuilder builder;
   builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
   builder.BuildRanges(&ranges);
-  io.Fonts->AddFontFromFileTTF("NotoSansJP-Regular.ttf", 21.0f, nullptr, ranges.Data)->Scale = 2.0f;
+  io.Fonts->AddFontFromFileTTF("NotoSansJP-Regular.ttf", 21.0f, nullptrptr, ranges.Data)->Scale = 2.0f;
 
   // OPENGLFW
 

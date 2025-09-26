@@ -66,7 +66,7 @@ namespace LuaScripting
       {"jlptVoicedWordList", DictSearch_jlpt_get_voiced_words},
       {"jlptWordById", DictSearch_get_word_by_id},
       {"jlptIdByWord", DictSearch_get_id_by_word},
-      {NULL, NULL}};
+      {nullptr, nullptr}};
 
   void registerJlptSearch(lua_State *L)
   {

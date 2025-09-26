@@ -218,7 +218,7 @@ namespace LuaScripting
       {"OnByID", DictSearch_on_by_id},
       {"MeaningByID", DictSearch_meaning_by_id},
       {"NanoriByID", DictSearch_nanori_by_id},
-      {NULL, NULL}};
+      {nullptr, nullptr}};
 
   void registerKanjiSearch(lua_State *L)
   {

@@ -13,7 +13,7 @@ namespace
   void SendCtrlCKeystroke()
   {
     HWND hwndTarget = GetForegroundWindow();
-    if (hwndTarget == NULL)
+    if (hwndTarget == nullptr)
     {
       return;
     }
@@ -24,19 +24,19 @@ namespace
 
 void systemHotkeyListener()
 {
-  if (!RegisterHotKey(NULL, HOTKEY_CAPTURE_SCREEN, MOD_CONTROL | MOD_ALT, 'X'))
+  if (!RegisterHotKey(nullptr, HOTKEY_CAPTURE_SCREEN, MOD_CONTROL | MOD_ALT, 'X'))
   {
     LOG_DEBUG("Failed to register hotkey!\n");
     return;
   }
 
-  if (!RegisterHotKey(NULL, HOTKEY_DICTIONARY, MOD_CONTROL | MOD_ALT, 'S'))
+  if (!RegisterHotKey(nullptr, HOTKEY_DICTIONARY, MOD_CONTROL | MOD_ALT, 'S'))
   {
     LOG_DEBUG("Failed to register hotkey!\n");
     return;
   }
 
-  if (!RegisterHotKey(NULL, HOTKEY_GET_TEXT, MOD_SHIFT, 'C'))
+  if (!RegisterHotKey(nullptr, HOTKEY_GET_TEXT, MOD_SHIFT, 'C'))
   {
     LOG_DEBUG("Failed to register hotkey!\n");
     return;
@@ -46,7 +46,7 @@ void systemHotkeyListener()
   DWORD timeout = 1000;
   for (; isAppRunning;)
   {
-    if (MsgWaitForMultipleObjects(0, NULL, FALSE, timeout, QS_ALLINPUT) == WAIT_OBJECT_0)
+    if (MsgWaitForMultipleObjects(0, nullptr, FALSE, timeout, QS_ALLINPUT) == WAIT_OBJECT_0)
     {
       while (PeekMessage(&msg, 0, 0, 0, PM_REMOVE))
       {
@@ -75,6 +75,6 @@ void systemHotkeyListener()
   }
 
   LOG_DEBUG("Hotkey listener stopped\n");
-  UnregisterHotKey(NULL, HOTKEY_CAPTURE_SCREEN);
-  UnregisterHotKey(NULL, HOTKEY_GET_TEXT);
+  UnregisterHotKey(nullptr, HOTKEY_CAPTURE_SCREEN);
+  UnregisterHotKey(nullptr, HOTKEY_GET_TEXT);
 }

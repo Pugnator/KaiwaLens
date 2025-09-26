@@ -46,7 +46,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
               curPoint.y,
               0,
               hWnd,
-              NULL);
+              nullptr);
           switch (clicked)
           {
           case 1:

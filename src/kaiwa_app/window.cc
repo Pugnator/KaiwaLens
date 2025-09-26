@@ -124,13 +124,13 @@ std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format)
   std::vector<BYTE> buffer;
   Gdiplus::GdiplusStartupInput gdiplusStartupInput;
   ULONG_PTR gdiplusToken;
-  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
+  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptrptr);
 
-  Gdiplus::Bitmap bitmap(hBitmap, nullptr);
-  IStream *stream = nullptr;
-  CreateStreamOnHGlobal(nullptr, TRUE, &stream);
+  Gdiplus::Bitmap bitmap(hBitmap, nullptrptr);
+  IStream *stream = nullptrptr;
+  CreateStreamOnHGlobal(nullptrptr, TRUE, &stream);
 
-  bitmap.Save(stream, format, nullptr);
+  bitmap.Save(stream, format, nullptrptr);
 
   // Copy stream content to byte array
   STATSTG statstg;
@@ -139,8 +139,8 @@ std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format)
   buffer.resize(size);
 
   LARGE_INTEGER liZero = {};
-  stream->Seek(liZero, STREAM_SEEK_SET, nullptr);
-  stream->Read(buffer.data(), size, nullptr);
+  stream->Seek(liZero, STREAM_SEEK_SET, nullptrptr);
+  stream->Read(buffer.data(), size, nullptrptr);
 
   stream->Release();
   Gdiplus::GdiplusShutdown(gdiplusToken);
@@ -178,7 +178,7 @@ HBITMAP takeScreenshot(double x, double y, double width, double height)
   hBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hOldBitmap));
   SelectObject(hMemoryDC, hBitmap);
   DeleteDC(hMemoryDC);
-  ReleaseDC(NULL, hScreenDC);
+  ReleaseDC(nullptr, hScreenDC);
   return hBitmap;
 }
 
@@ -203,11 +203,11 @@ GLFWwindow *captureOverlayInit()
   // glfwGetMonitors(&count)
   const GLFWvidmode *mode = glfwGetVideoMode(display);
 
-  GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptr, nullptr);
+  GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptrptr, nullptrptr);
   if (!win)
   {
     glfwTerminate();
-    return nullptr;
+    return nullptrptr;
   }
 
   glfwMakeContextCurrent(win);
@@ -234,19 +234,19 @@ HWND CreateHiddenWindow()
   WNDCLASSEX wcex = {sizeof(WNDCLASSEX)};
   wcex.style = CS_HREDRAW | CS_VREDRAW;
   wcex.lpfnWndProc = WindowProc;
-  wcex.hInstance = GetModuleHandle(NULL);
-  wcex.hCursor = LoadCursor(NULL, IDC_ARROW);
+  wcex.hInstance = GetModuleHandle(nullptr);
+  wcex.hCursor = LoadCursor(nullptr, IDC_ARROW);
   wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
   wcex.lpszClassName = className;
 
   if (!RegisterClassEx(&wcex))
   {
-    MessageBox(NULL, "Window registration failed.", "Error", MB_OK | MB_ICONERROR);
-    return NULL;
+    MessageBox(nullptr, "Window registration failed.", "Error", MB_OK | MB_ICONERROR);
+    return nullptr;
   }
 
   HWND hWnd = CreateWindowEx(0, className, "Hidden Window", WS_OVERLAPPEDWINDOW,
-                             CW_USEDEFAULT, CW_USEDEFAULT, 300, 200, NULL, NULL,
-                             GetModuleHandle(NULL), NULL);
+                             CW_USEDEFAULT, CW_USEDEFAULT, 300, 200, nullptr, nullptr,
+                             GetModuleHandle(nullptr), nullptr);
   return hWnd;
 }

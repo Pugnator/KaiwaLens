@@ -271,7 +271,7 @@ namespace LuaScripting
       {"importWordList", UserNotes_importWordList},
       {"importKanjiList", UserNotes_importKanjiList},
       {"importSentenceList", UserNotes_importSentenceList},
-      {NULL, NULL}};
+      {nullptr, nullptr}};
 
   void registerUserNotes(lua_State *L)
   {

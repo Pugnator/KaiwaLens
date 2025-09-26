@@ -334,7 +334,7 @@ namespace LuaScripting
       {"IDbyPOS", DictSearch_id_by_pos},
       {"IDbyMisc", DictSearch_id_by_misc},
       {"IDbyDialect", DictSearch_id_by_dialect},
-      {NULL, NULL}};
+      {nullptr, nullptr}};
 
   void registerDictSearch(lua_State *L)
   {

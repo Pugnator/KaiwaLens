@@ -147,10 +147,9 @@ namespace Search
 
   class DatabaseSearchStrategy : public SearchStrategy
   {
-  protected:
-    const Nihongo::CorpusBase *db;
 
   public:
-    DatabaseSearchStrategy(const Nihongo::CorpusBase *db) : db(db) {}
+    explicit DatabaseSearchStrategy(const Nihongo::CorpusBase *db) : db(db) {}
+    const Nihongo::CorpusBase *db;
   };
 }

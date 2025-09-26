@@ -118,7 +118,7 @@ namespace LuaScripting
       {"rusTranslationByID", DictSearch_rus_translation_by_id},
       {"audioByTatoebaID", DictSearch_audio_by_tatoeba_id},
       {"audioLinkbyID", DictSearch_audio_link_by_id},
-      {NULL, NULL}};
+      {nullptr, nullptr}};
 
   void registerExamplesSearch(lua_State *L)
   {
