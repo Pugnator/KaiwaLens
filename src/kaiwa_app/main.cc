@@ -28,6 +28,14 @@
 #include "kaiwa_snippet.hpp"
 #include "kaiwa_app.hpp"
 
+#define INCBIN_PREFIX font_
+#include "../kaiwa_core/cpp/incbin.h"
+
+INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
+
+HHOOK g_mouseHook = nullptr;
+LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam);
+
 // https://paddleocr.bj.bcebos.com/PP-OCRv3/multilingual/Multilingual_PP-OCRv3_det_infer.tar
 
 namespace
@@ -39,6 +47,8 @@ namespace
     LOG_DEBUG("Signal received: {}\n", signum);
     isAppRunning = false;
     glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
+    UnhookWindowsHookEx(g_mouseHook);
+    glfwPostEmptyEvent();
   }
 
   static void glfw_error_callback(int error, const char *description)
@@ -78,7 +88,7 @@ int main()
 
   ULONG_PTR gdiplusToken;
   Gdiplus::GdiplusStartupInput gdiplusStartupInput;
-  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptrptr);
+  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
   glfwSetErrorCallback(glfw_error_callback);
   if (!glfwInit())
     return 1;
@@ -113,7 +123,21 @@ int main()
   ImFontGlyphRangesBuilder builder;
   builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
   builder.BuildRanges(&ranges);
-  io.Fonts->AddFontFromFileTTF("NotoSansJP-Regular.ttf", 21.0f, nullptrptr, ranges.Data)->Scale = 2.0f;
+  std::vector<BYTE> fontData(font_FontNotoSansSize);
+  std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
+  io.Fonts->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, nullptr, ranges.Data)->Scale = 2.0f;
+
+  // Text selection
+
+  g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouseProc, GetModuleHandleW(nullptr), 0);
+  if (g_mouseHook == nullptr)
+  {
+    LOG_DEBUG("Failed to set event hook\n");
+  }
+  else
+  {
+    LOG_DEBUG("Event hook set successfully\n");
+  }
 
   // OPENGLFW
 
@@ -132,6 +156,21 @@ int main()
   LOG_DEBUG("Entering main loop...\n");
   while (isAppRunning)
   {
+    MSG msg;
+    while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
+    {
+      if (msg.message == WM_QUIT)
+      {
+        isAppRunning = false;
+        break;
+      }
+      TranslateMessage(&msg);
+      DispatchMessage(&msg);
+    }
+    if (!isAppRunning)
+      break;
+
+
     glfwPollEvents();
 
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR)
@@ -162,9 +201,8 @@ int main()
       }
     }
 
-
     glfwSwapBuffers(overlayWindow);
-    }
+  }
 
   LOG_DEBUG("Cleaning up...\n");
   ImGui_ImplOpenGL3_Shutdown();

@@ -46,7 +46,7 @@ namespace GraphicsSearchStrategies
 
 namespace Search
 {
-  std::string GraphicsSearch::svg_by_cp(uint32_t cp)
+  std::string GraphicsSearch::svg_by_cp(uint32_t cp) const
   {
     RECORD_CALL();
     LOG_DEBUG("Searchig for SVG image for codepoint {:05x}\n", cp);
@@ -66,7 +66,7 @@ namespace Search
     }
   }
 
-  std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp)
+  std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const
   {
     RECORD_CALL();
     LOG_DEBUG("Searchig for radicals for codepoint {:x}", cp);
@@ -86,7 +86,7 @@ namespace Search
     }
   }
 
-  std::vector<uint32_t> GraphicsSearch::search(SearchRequest::Ptr request)
+  std::vector<uint32_t> GraphicsSearch::search(SearchRequest::Ptr request) const
   {
     RECORD_CALL();
     std::vector<std::shared_ptr<SearchStrategy>> strategies;

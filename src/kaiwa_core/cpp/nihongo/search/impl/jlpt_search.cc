@@ -7,7 +7,7 @@ namespace Search
 {
   static const std::vector<char32_t> delims = {U'{', U'(', U'|', U'['};
 
-  size_t JlptSearch::stringDelimeter(const std::u32string &str)
+  size_t JlptSearch::stringDelimeter(const std::u32string &str) const
   {
     RECORD_CALL();
     size_t earlier_pos = std::string::npos;
@@ -25,7 +25,7 @@ namespace Search
     return earlier_pos == std::string::npos ? std::string::npos : earlier_pos;
   }
 
-  std::vector<uint32_t> JlptSearch::get_words(uint32_t level)
+  std::vector<uint32_t> JlptSearch::get_words(uint32_t level) const
   {
     RECORD_CALL();
     try
@@ -57,7 +57,7 @@ namespace Search
     }
   }
 
-  std::vector<uint32_t> JlptSearch::get_voiced_words(uint32_t level)
+  std::vector<uint32_t> JlptSearch::get_voiced_words(uint32_t level) const
   {
     RECORD_CALL();
     try
@@ -78,7 +78,7 @@ namespace Search
     }
   }
 
-  std::string JlptSearch::get_word_by_id(uint32_t id)
+  std::string JlptSearch::get_word_by_id(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -98,7 +98,7 @@ namespace Search
     }
   }
 
-  uint32_t JlptSearch::get_id_by_word(std::string word)
+  uint32_t JlptSearch::get_id_by_word(std::string word) const
   {
     RECORD_CALL();
     try

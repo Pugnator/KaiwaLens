@@ -139,6 +139,7 @@ add_subdirectory(externals/curl)
 add_subdirectory(externals/yaml-cpp)
 #add_subdirectory(kaiwa_core/lua)
 add_subdirectory(dicts)
+add_subdirectory(fonts)
 
 add_subdirectory(externals/logger)
 

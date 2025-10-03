@@ -11,20 +11,20 @@ namespace Search
     using Ptr = std::unique_ptr<TatoebaSearch>;
     explicit TatoebaSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
 
-    std::vector<uint32_t> example_ids_by_reading(const std::string &reading);
-    std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading);
-    std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form);
-    std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form);
-    std::vector<uint32_t> example_ids_by_inflected_form(const std::string &actual_form);
-    std::vector<uint32_t> example_ids_by_inflected_form_with_audio(const std::string &inflected);
-    std::string tatoeba_example(uint32_t id);
-    std::vector<std::string> tatoeba_translation_eng(uint32_t id);
-    std::vector<std::string> tatoeba_translation_rus(uint32_t id);
-    uint32_t audio_for_example(uint32_t id);
-    std::string url_for_audio_example(uint32_t id);
-    std::string author_for_audio_example(uint32_t id);
-    std::string license_for_audio_example(uint32_t id);
-    std::vector<uint32_t> search(const SearchRequest::Ptr request);
+  std::vector<uint32_t> example_ids_by_reading(const std::string &reading) const;
+  std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading) const;
+  std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form) const;
+  std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form) const;
+  std::vector<uint32_t> example_ids_by_inflected_form(const std::string &actual_form) const;
+  std::vector<uint32_t> example_ids_by_inflected_form_with_audio(const std::string &inflected) const;
+  std::string tatoeba_example(uint32_t id) const;
+  std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
+  std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
+  uint32_t audio_for_example(uint32_t id) const;
+  std::string url_for_audio_example(uint32_t id) const;
+  std::string author_for_audio_example(uint32_t id) const;
+  std::string license_for_audio_example(uint32_t id) const;
+  std::vector<uint32_t> search(const SearchRequest::Ptr request) const;
 
   private:
     Nihongo::CorpusBase *base_;

@@ -26,7 +26,7 @@ namespace
     // the word form, as the word appears in the example sentence, in kana or kanji.
     std::string wordForm;
     // whether the example is considered a good example of the usage of the word.
-    bool isGoodExample;
+  bool isGoodExample = false;
   };
 
   WordIndex parseSingleIndex(const std::string &index)
@@ -70,7 +70,6 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
   std::string indicesTXT;
 
   size_t rows = doc.GetRowCount();
-  size_t cols = doc.GetColumnCount();
 
   uint32_t totalNodes = rows;
   uint32_t processedNodes = 0;

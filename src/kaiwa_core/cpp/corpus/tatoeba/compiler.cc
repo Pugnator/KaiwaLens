@@ -54,11 +54,10 @@ UpdateResult TatoebaDictCompiler::compile(bool force)
   auto jpnRusLinksURL = dict.urls[6];
 
   auto dictTime = dict.last_update;
-  time_t serverTime = 0;
   LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
   if (dictTime)
   {
-    time_t serverTime = urlGetDatetime(jpnSentencesURL);
+    const time_t serverTime = urlGetDatetime(jpnSentencesURL);
     LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
     if (!force && dictTime <= serverTime)
     {

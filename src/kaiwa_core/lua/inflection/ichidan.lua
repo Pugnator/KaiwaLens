@@ -41,7 +41,7 @@ local inflectionSuffixes = {
     presentSimpleNegativeForm = "ない", -- Negative form.
     simultaneousActionForm = "ながら", -- Simultaneous action.
     volitionalSuggestiveForm = "よう", -- Volitional.
-    presentSimpleForm = "" -- Basic form, no suffix.
+    presentSimpleForm = "る" -- Basic form.
 }
 
 function IchidanInflector:new(inputWord)
@@ -164,7 +164,7 @@ end
 
 -- Imperfective (未然形) - incomplete form
 function IchidanInflector:presentSimpleForm() -- "I eat."
-    return self.current
+    return self.current .. inflectionSuffixes.presentSimpleForm
 end
 
 function IchidanInflector:presentSimpleNegativeForm() -- "I don't eat."

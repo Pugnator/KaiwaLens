@@ -106,7 +106,7 @@ namespace DictManagement
     }
 
     int bzError;
-    BZFILE *bzipInput = BZ2_bzReadOpen(&bzError, inputFile, 0, 0, NULL, 0);
+  BZFILE *bzipInput = BZ2_bzReadOpen(&bzError, inputFile, 0, 0, nullptr, 0);
     if (bzError != BZ_OK)
     {
       fclose(inputFile);

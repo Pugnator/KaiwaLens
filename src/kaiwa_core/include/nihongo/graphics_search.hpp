@@ -11,9 +11,9 @@ namespace Search
     using Ptr = std::unique_ptr<GraphicsSearch>;
     explicit GraphicsSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
 
-    std::string svg_by_cp(uint32_t id);
-    std::vector<std::string> radicals_by_cp(uint32_t id);
-    std::vector<uint32_t> search(SearchRequest::Ptr request);
+  std::string svg_by_cp(uint32_t id) const;
+  std::vector<std::string> radicals_by_cp(uint32_t id) const;
+  std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
   private:
     Nihongo::CorpusBase *base_;

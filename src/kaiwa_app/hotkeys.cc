@@ -10,15 +10,27 @@
 
 namespace
 {
-  void SendCtrlCKeystroke()
+  static void SendCtrlC()
   {
-    HWND hwndTarget = GetForegroundWindow();
-    if (hwndTarget == nullptr)
+    HWND fg = GetForegroundWindow();
+    if (!fg)
     {
+      LOG_DEBUG("No foreground window\n");
       return;
     }
-    
-    SendMessage(hwndTarget, WM_COPY, 0, 0); // same effect as Ctrl+C for most controls
+      
+
+    DWORD tid = GetWindowThreadProcessId(fg, nullptr);
+    GUITHREADINFO gti{sizeof(gti)};
+    if (!GetGUIThreadInfo(tid, &gti) || !gti.hwndFocus)
+    {
+      LOG_DEBUG("Failed to get GUI thread info\n");
+      return;
+    }
+
+    DWORD_PTR r = 0;
+    SendMessageTimeoutW(gti.hwndFocus, WM_COPY, 0, 0,
+                       SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &r);
   }
 }
 
@@ -59,7 +71,7 @@ void systemHotkeyListener()
         if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_GET_TEXT)
         {
           LOG_DEBUG("Parsing words\n");
-          SendCtrlCKeystroke();
+          SendCtrlC();
           kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
         }
 
@@ -74,7 +86,8 @@ void systemHotkeyListener()
     }
   }
 
-  LOG_DEBUG("Hotkey listener stopped\n");
   UnregisterHotKey(nullptr, HOTKEY_CAPTURE_SCREEN);
   UnregisterHotKey(nullptr, HOTKEY_GET_TEXT);
+  UnregisterHotKey(nullptr, HOTKEY_DICTIONARY);
+  LOG_DEBUG("Hotkey listener stopped\n");
 }

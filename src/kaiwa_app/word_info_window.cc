@@ -1,5 +1,5 @@
-#include "imgui.h"
 #include "backends/imgui_impl_glfw.h"
+#include "misc/cpp/imgui_stdlib.h"
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
@@ -81,6 +81,8 @@ void drawKaiwa_wordInfoWindow()
         for (const auto &reading : wordInfo.getReadings())
         {
           ImGui::Text("%s", reading.c_str());
+          std::string readingCopy = reading;
+          //ImGui::InputText(snippet.c_str(), &readingCopy, ImGuiInputTextFlags_ReadOnly);
         }
       }
       ImGui::EndTabItem();

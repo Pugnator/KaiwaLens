@@ -30,7 +30,7 @@ void llm_smoke_test()
     ggml_backend_load_all(); // ok if present
     llama_backend_init();    // new-ish API
     llama_numa_init(GGML_NUMA_STRATEGY_DISABLED);
-    llama_log_set(llamaLogCallbackNull, NULL);
+    llama_log_set(llamaLogCallbackNull, nullptr);
 
     // ---- Load model ----
     llama_model_params modelParams = llama_model_default_params();

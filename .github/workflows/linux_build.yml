@@ -51,7 +51,9 @@ jobs:
     - name: Install Build Environment
       run: |
         apt update -y
-        apt install -y cmake ninja-build libboost-system-dev libssl-dev zlib1g-dev libcurl4-openssl-dev libyaml-cpp-dev libbz2-dev libarchive-dev nlohmann-json3-dev
+        apt install -y cmake ninja-build libboost-system-dev libssl-dev 
+        apt install -y zlib1g-dev libcurl4-openssl-dev libyaml-cpp-dev 
+        apt install -y libbz2-dev libarchive-dev nlohmann-json3-dev
 
     - name: Cmake configure and build
       run: |

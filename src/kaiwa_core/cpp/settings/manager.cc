@@ -100,7 +100,7 @@ namespace Settings
     return false;
   }
 
-  DictionaryEntry SettingsManager::getDictionarySettings(const std::string &dictionaryName)
+  DictionaryEntry SettingsManager::getDictionarySettings(const std::string &dictionaryName) const
   {
     DictionaryEntry entry;
     std::shared_lock<std::shared_mutex> lock(configMutex);
@@ -134,7 +134,7 @@ namespace Settings
     return false;
   }
 
-  RomanizationEntry SettingsManager::getRomanizationSettings()
+  RomanizationEntry SettingsManager::getRomanizationSettings() const
   {
     RomanizationEntry entry;
     std::shared_lock<std::shared_mutex> lock(configMutex);
@@ -146,7 +146,7 @@ namespace Settings
     return entry;
   }
 
-  std::vector<DictionaryEntry> SettingsManager::getDictionaries()
+  std::vector<DictionaryEntry> SettingsManager::getDictionaries() const
   {
     std::vector<DictionaryEntry> dictionaries;
     std::shared_lock<std::shared_mutex> lock(configMutex);
@@ -159,7 +159,7 @@ namespace Settings
     return dictionaries;
   }
 
-  int SettingsManager::getLoggingLevelSettings()
+  int SettingsManager::getLoggingLevelSettings() const
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
     const auto &level = config_["log_level"].as<std::string>();
@@ -175,7 +175,7 @@ namespace Settings
     return 0;
   }
 
-  int SettingsManager::getLoggingTypeSettings()
+  int SettingsManager::getLoggingTypeSettings() const
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
     const auto &type = config_["log_type"].as<std::string>();
@@ -189,19 +189,19 @@ namespace Settings
     return 0;
   }
 
-  int SettingsManager::getConfigVersion()
+  int SettingsManager::getConfigVersion() const
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
     return config_["version"].as<int>();
   }
 
-  std::string SettingsManager::getAppKey()
+  std::string SettingsManager::getAppKey() const
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
     return config_["app_key"].as<std::string>();
   }
 
-  std::string SettingsManager::getAppDir()
+  std::string SettingsManager::getAppDir() const
   {
 #ifdef _WIN32
     auto key = getAppKey();
@@ -215,19 +215,19 @@ namespace Settings
 #endif
   }
 
-  std::string SettingsManager::getDictDir()
+  std::string SettingsManager::getDictDir() const
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
     return config_["dict_dir"].as<std::string>();
   }
 
-  std::string SettingsManager::getDictFile()
+  std::string SettingsManager::getDictFile() const
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
     return config_["dict_file"].as<std::string>();
   }
 
-  std::string SettingsManager::getInstallationPathFromRegistry(const std::string &appKey)
+  std::string SettingsManager::getInstallationPathFromRegistry(const std::string &appKey) const
   {
     std::string path;
 #ifdef _WIN32
@@ -251,7 +251,7 @@ namespace Settings
     return path;
   }
 
-  std::string SettingsManager::getRunningProcessDirectory()
+  std::string SettingsManager::getRunningProcessDirectory() const
   {
 #ifdef _WIN32
     std::vector<char> buffer(MAX_PATH);

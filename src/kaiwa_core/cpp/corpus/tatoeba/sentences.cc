@@ -40,8 +40,6 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
   uint32_t processedNodes = 0;
   uint32_t lastLoggedProgress = 0;
 
-  bool success = true;
-
   for (int i = 0; i < rows; i++)
   {
     tatoebaID = doc.GetCell<uint32_t>(0, i);
@@ -60,8 +58,8 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("SQL Exception", e);
-      success = false;
-      break;
+      std::remove(unpackedFilename.c_str());
+      return false;
     }
     processedNodes++;
 

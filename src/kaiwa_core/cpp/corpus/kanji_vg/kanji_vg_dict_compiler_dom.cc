@@ -113,12 +113,11 @@ UpdateResult KanjiVgDictCompilerDom::compile(bool force)
   }
 
   auto dictTime = dict.last_update;
-  time_t serverTime = 0;
   auto kanjiSVG = dict.urls[0];
   LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
   if (dictTime)
   {
-    time_t serverTime = urlGetDatetime(kanjiSVG);
+    const time_t serverTime = urlGetDatetime(kanjiSVG);
     LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
     if (!force && dictTime <= serverTime)
     {
@@ -230,8 +229,6 @@ void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry)
   xmlContent groupID = xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id"));
   std::string idstr = groupID.str();
   idstr.erase(0, 4);
-  uint32_t ID = getStrokeID(idstr);
-
   try
   {
     SQLite::Statement stmt(*base_->getDatabase(), "INSERT INTO KanjiVG_stroke (strokeID) VALUES (?);");

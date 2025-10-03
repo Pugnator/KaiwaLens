@@ -237,7 +237,7 @@ namespace DictManagement
       LOG_DEBUG("Failed to drop all tables with {0}\n", e.what());
       result = false;
     }
-    return true;
+    return result;
   }
 
   bool isKanjiEmpty()

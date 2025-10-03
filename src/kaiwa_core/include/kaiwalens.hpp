@@ -111,24 +111,24 @@ namespace Training
     JlptTraining(const JlptTraining &) = delete;
     JlptTraining &operator=(const JlptTraining &) = delete;
 
-    std::string getRandomWord();
-    std::string getRandomKanaWord(uint32_t len, float hiraganaPercentage = 0.5f);
-    std::string getRandomRomajiWord(uint32_t len);
-    std::string getRandomKirijiWord(uint32_t len);
-    std::string getRandomExampleForWord(const std::string &word);
-    uint32_t getRandomExampleIDForLevel();
-    uint32_t getRandomAudioExampleIDForLevel();
-    uint32_t getRandomCounterSuffix();
-    std::vector<std::string> getCounterDescription(uint32_t id);
-    uint64_t getRandomNumber();
-    std::string getNumberString(uint64_t number);
-    uint64_t getNumberFromKanjiString(const std::string &number);
-    std::vector<std::string> getRandomTranslation(uint32_t numTranslations = 4);
-    std::vector<std::string> getExamplesForWord(const std::string &word);
-    std::vector<std::string> getWordTranslations(const std::string &word);
-    std::vector<std::string> getWordReadings(const std::string &word);
-    std::vector<std::string> prepareQuizTranslationsForWord(const std::string &word, uint32_t numTranslations = 4);
-    std::vector<std::string> prepareQuizReadingsForWord(const std::string &word, uint32_t numTranslations = 4);
+    std::string getRandomWord() const;
+    std::string getRandomKanaWord(uint32_t len, float hiraganaPercentage = 0.5f) const;
+    std::string getRandomRomajiWord(uint32_t len) const;
+    std::string getRandomKirijiWord(uint32_t len) const;
+    std::string getRandomExampleForWord(const std::string &word) const;
+    uint32_t getRandomExampleIDForLevel() const;
+    uint32_t getRandomAudioExampleIDForLevel() const;
+    uint32_t getRandomCounterSuffix() const;
+    std::vector<std::string> getCounterDescription(uint32_t id) const;
+    uint64_t getRandomNumber() const;
+    std::string getNumberString(uint64_t number) const;
+    uint64_t getNumberFromKanjiString(const std::string &number) const;
+    std::vector<std::string> getRandomTranslation(uint32_t numTranslations = 4) const;
+    std::vector<std::string> getExamplesForWord(const std::string &word) const;
+    std::vector<std::string> getWordTranslations(const std::string &word) const;
+    std::vector<std::string> getWordReadings(const std::string &word) const;
+    std::vector<std::string> prepareQuizTranslationsForWord(const std::string &word, uint32_t numTranslations = 4) const;
+    std::vector<std::string> prepareQuizReadingsForWord(const std::string &word, uint32_t numTranslations = 4) const;
   };
 }
 

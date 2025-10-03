@@ -124,13 +124,13 @@ std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format)
   std::vector<BYTE> buffer;
   Gdiplus::GdiplusStartupInput gdiplusStartupInput;
   ULONG_PTR gdiplusToken;
-  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptrptr);
+  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
 
-  Gdiplus::Bitmap bitmap(hBitmap, nullptrptr);
-  IStream *stream = nullptrptr;
-  CreateStreamOnHGlobal(nullptrptr, TRUE, &stream);
+  Gdiplus::Bitmap bitmap(hBitmap, nullptr);
+  IStream *stream = nullptr;
+  CreateStreamOnHGlobal(nullptr, TRUE, &stream);
 
-  bitmap.Save(stream, format, nullptrptr);
+  bitmap.Save(stream, format, nullptr);
 
   // Copy stream content to byte array
   STATSTG statstg;
@@ -139,8 +139,8 @@ std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format)
   buffer.resize(size);
 
   LARGE_INTEGER liZero = {};
-  stream->Seek(liZero, STREAM_SEEK_SET, nullptrptr);
-  stream->Read(buffer.data(), size, nullptrptr);
+  stream->Seek(liZero, STREAM_SEEK_SET, nullptr);
+  stream->Read(buffer.data(), size, nullptr);
 
   stream->Release();
   Gdiplus::GdiplusShutdown(gdiplusToken);
@@ -203,11 +203,11 @@ GLFWwindow *captureOverlayInit()
   // glfwGetMonitors(&count)
   const GLFWvidmode *mode = glfwGetVideoMode(display);
 
-  GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptrptr, nullptrptr);
+  GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptr, nullptr);
   if (!win)
   {
     glfwTerminate();
-    return nullptrptr;
+    return nullptr;
   }
 
   glfwMakeContextCurrent(win);

@@ -1,0 +1,2 @@
+removeDictionaries()
+updateJmDict(true)

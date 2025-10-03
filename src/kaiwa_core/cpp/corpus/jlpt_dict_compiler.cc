@@ -122,7 +122,6 @@ void JlptDictCompiler::processJLPTlevel(uint32_t level) const
 
   std::istringstream inputStream(jlptDict);
   std::string word;
-  uint32_t counter = 0;
 
   while (std::getline(inputStream, word))
   {

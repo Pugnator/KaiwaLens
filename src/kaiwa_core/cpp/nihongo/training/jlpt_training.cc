@@ -270,92 +270,92 @@ namespace Training
   {
   }
 
-  std::string JlptTraining::getRandomWord()
+  std::string JlptTraining::getRandomWord() const
   {
     return pimpl_->getRandomWord();
   }
 
-  std::string JlptTraining::getRandomExampleForWord(const std::string &word)
+  std::string JlptTraining::getRandomExampleForWord(const std::string &word) const
   {
     return pimpl_->getRandomExampleForWord(word);
   }
 
-  uint32_t JlptTraining::getRandomExampleIDForLevel()
+  uint32_t JlptTraining::getRandomExampleIDForLevel() const
   {
     return pimpl_->getRandomExampleForLevel();
   }
 
-  uint32_t JlptTraining::getRandomAudioExampleIDForLevel()
+  uint32_t JlptTraining::getRandomAudioExampleIDForLevel() const
   {
     return pimpl_->getRandomAudioExampleIDForLevel();
   }
 
-  std::vector<std::string> JlptTraining::getExamplesForWord(const std::string &word)
+  std::vector<std::string> JlptTraining::getExamplesForWord(const std::string &word) const
   {
     return pimpl_->getExamplesForWord(word);
   }
 
-  std::vector<std::string> JlptTraining::getWordTranslations(const std::string &word)
+  std::vector<std::string> JlptTraining::getWordTranslations(const std::string &word) const
   {
     return pimpl_->getWordTranslations(word);
   }
 
-  std::vector<std::string> JlptTraining::getRandomTranslation(unsigned numTranslations)
+  std::vector<std::string> JlptTraining::getRandomTranslation(unsigned numTranslations) const
   {
     return pimpl_->getRandomTranslation(numTranslations);
   }
 
-  std::vector<std::string> JlptTraining::prepareQuizTranslationsForWord(const std::string &word, unsigned numTranslations)
+  std::vector<std::string> JlptTraining::prepareQuizTranslationsForWord(const std::string &word, unsigned numTranslations) const
   {
     return pimpl_->prepareQuizTranslationsForWord(word, numTranslations);
   }
 
-  std::string JlptTraining::getRandomKanaWord(unsigned len, float hiraganaPercentage /*= 0.5f*/)
+  std::string JlptTraining::getRandomKanaWord(unsigned len, float hiraganaPercentage /*= 0.5f*/) const
   {
     return pimpl_->getRandomKanaWord(len, hiraganaPercentage);
   }
 
-  std::string JlptTraining::getRandomRomajiWord(unsigned len)
+  std::string JlptTraining::getRandomRomajiWord(unsigned len) const
   {
     return pimpl_->getRandomRomajiWord(len);
   }
 
-  std::string JlptTraining::getRandomKirijiWord(unsigned len)
+  std::string JlptTraining::getRandomKirijiWord(unsigned len) const
   {
     return pimpl_->getRandomKirijiWord(len);
   }
 
-  std::vector<std::string> JlptTraining::getWordReadings(const std::string &word)
+  std::vector<std::string> JlptTraining::getWordReadings(const std::string &word) const
   {
     return pimpl_->getWordReadings(word);
   }
 
-  std::vector<std::string> JlptTraining::prepareQuizReadingsForWord(const std::string &word, unsigned numReadings /*= 4*/)
+  std::vector<std::string> JlptTraining::prepareQuizReadingsForWord(const std::string &word, unsigned numReadings /*= 4*/) const
   {
     return pimpl_->prepareQuizReadingsForWord(word, numReadings);
   }
 
-  std::string JlptTraining::getNumberString(uint64_t number)
+  std::string JlptTraining::getNumberString(uint64_t number) const
   {
     return pimpl_->getNumberString(number);
   }
 
-  uint64_t JlptTraining::getNumberFromKanjiString(const std::string &number)
+  uint64_t JlptTraining::getNumberFromKanjiString(const std::string &number) const
   {
     return pimpl_->getNumberFromKanjiString(number);
   }
 
-  uint64_t JlptTraining::getRandomNumber()
+  uint64_t JlptTraining::getRandomNumber() const
   {
     return pimpl_->getRandomNumber();
   }
 
-  uint32_t JlptTraining::getRandomCounterSuffix()
+  uint32_t JlptTraining::getRandomCounterSuffix() const
   {
     return pimpl_->getRandomCounterSuffix();
   }
 
-  std::vector<std::string> JlptTraining::getCounterDescription(uint32_t id)
+  std::vector<std::string> JlptTraining::getCounterDescription(uint32_t id) const
   {
     return pimpl_->getCounterDescription(id);
   }

@@ -32,18 +32,18 @@ namespace Settings
   public:
     static SettingsManager &get();
 
-    DictionaryEntry getDictionarySettings(const std::string &dictionaryName);
+  DictionaryEntry getDictionarySettings(const std::string &dictionaryName) const;
     bool save();
     bool setDictionarySettings(const std::string &dictionaryName, DictionaryEntry &entry);
-    std::vector<DictionaryEntry> getDictionaries();
-    RomanizationEntry getRomanizationSettings();
-    int getLoggingLevelSettings();
-    int getLoggingTypeSettings();
-    int getConfigVersion();
-    std::string getAppKey();
-    std::string getAppDir();
-    std::string getDictDir();
-    std::string getDictFile();
+  std::vector<DictionaryEntry> getDictionaries() const;
+  RomanizationEntry getRomanizationSettings() const;
+  int getLoggingLevelSettings() const;
+  int getLoggingTypeSettings() const;
+  int getConfigVersion() const;
+  std::string getAppKey() const;
+  std::string getAppDir() const;
+  std::string getDictDir() const;
+  std::string getDictFile() const;
 
   private:
     SettingsManager();
@@ -53,12 +53,12 @@ namespace Settings
     SettingsManager(SettingsManager &&) = delete;
     SettingsManager &operator=(SettingsManager &&) = delete;
 
-    std::string getInstallationPathFromRegistry(const std::string &appKey);
-    std::string getRunningProcessDirectory();
+    std::string getInstallationPathFromRegistry(const std::string &appKey) const;
+    std::string getRunningProcessDirectory() const;
 
     YAML::Node config_;
     std::string configPath_;
-    std::shared_mutex configMutex;
+    mutable std::shared_mutex configMutex;
     bool wasChanged;
   };
 }

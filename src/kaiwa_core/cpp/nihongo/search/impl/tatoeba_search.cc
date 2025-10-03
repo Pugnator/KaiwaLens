@@ -179,7 +179,7 @@ namespace TatoebaSearchStrategies
 
 namespace Search
 {
-  std::vector<uint32_t> TatoebaSearch::examples_for_plain_form(const std::string &plain_form)
+  std::vector<uint32_t> TatoebaSearch::examples_for_plain_form(const std::string &plain_form) const
   {
     RECORD_CALL();
     try
@@ -201,7 +201,7 @@ namespace Search
     return std::vector<uint32_t>();
   }
 
-  std::vector<uint32_t> TatoebaSearch::voiced_examples_for_plain_form(const std::string &plain_form)
+  std::vector<uint32_t> TatoebaSearch::voiced_examples_for_plain_form(const std::string &plain_form) const
   {
     RECORD_CALL();
     LOG_DEBUG("Searching for the plain form '{}' with audio\n", plain_form);
@@ -227,7 +227,7 @@ namespace Search
     return std::vector<uint32_t>();
   }
 
-  std::string TatoebaSearch::url_for_audio_example(uint32_t id)
+  std::string TatoebaSearch::url_for_audio_example(uint32_t id) const
   {
     RECORD_CALL();
     std::string url = std::format("https://tatoeba.org/en/audio/download/{}", id);
@@ -235,7 +235,7 @@ namespace Search
     return url;
   }
 
-  std::string TatoebaSearch::author_for_audio_example(uint32_t id)
+  std::string TatoebaSearch::author_for_audio_example(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -255,7 +255,7 @@ namespace Search
     return std::string();
   }
 
-  std::string TatoebaSearch::license_for_audio_example(uint32_t id)
+  std::string TatoebaSearch::license_for_audio_example(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -275,7 +275,7 @@ namespace Search
     return std::string();
   }
 
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading(const std::string &reading)
+  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading(const std::string &reading) const
   {
     RECORD_CALL();
     try
@@ -297,7 +297,7 @@ namespace Search
     return std::vector<uint32_t>();
   }
 
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading_with_audio(const std::string &reading)
+  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading_with_audio(const std::string &reading) const
   {
     RECORD_CALL();
     try
@@ -319,7 +319,7 @@ namespace Search
     return std::vector<uint32_t>();
   }
 
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form(const std::string &inflected)
+  std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form(const std::string &inflected) const
   {
     RECORD_CALL();
     try
@@ -350,7 +350,7 @@ namespace Search
     return std::vector<uint32_t>();
   }
 
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form_with_audio(const std::string &inflected)
+  std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form_with_audio(const std::string &inflected) const
   {
     RECORD_CALL();
     try
@@ -385,7 +385,7 @@ namespace Search
     return std::vector<uint32_t>();
   }
 
-  std::string TatoebaSearch::tatoeba_example(uint32_t id)
+  std::string TatoebaSearch::tatoeba_example(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -405,7 +405,7 @@ namespace Search
     return std::string();
   }
 
-  std::vector<std::string> TatoebaSearch::tatoeba_translation_eng(uint32_t id)
+  std::vector<std::string> TatoebaSearch::tatoeba_translation_eng(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -431,7 +431,7 @@ namespace Search
     return std::vector<std::string>();
   }
 
-  std::vector<std::string> TatoebaSearch::tatoeba_translation_rus(uint32_t id)
+  std::vector<std::string> TatoebaSearch::tatoeba_translation_rus(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -457,7 +457,7 @@ namespace Search
     return std::vector<std::string>();
   }
 
-  uint32_t TatoebaSearch::audio_for_example(uint32_t id)
+  uint32_t TatoebaSearch::audio_for_example(uint32_t id) const
   {
     RECORD_CALL();
     try
@@ -476,7 +476,7 @@ namespace Search
     return 0;
   }
 
-  std::vector<uint32_t> TatoebaSearch::search(const SearchRequest::Ptr request)
+  std::vector<uint32_t> TatoebaSearch::search(const SearchRequest::Ptr request) const
   {
     RECORD_CALL();
     std::vector<std::shared_ptr<SearchStrategy>> strategies;

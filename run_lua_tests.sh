@@ -5,8 +5,8 @@ export LD_LIBRARY_PATH
 export LUA_CPATH="./build/lib/?.so;;"
 
 declare -a skip_tests=(
-    "tests/lua/test_update.lua",
-    "tests/lua/test_kana.lua"
+    "tests/lua/prepare_dict.lua",
+    "tests/lua/cleanup_dict.lua"
 )
 
 should_skip() {
@@ -18,6 +18,8 @@ should_skip() {
     done
     return 1
 }
+
+./build/bin/kaiwa_cli --script=./tests/lua/prepare_dict.lua
 
 for test in tests/lua/*.lua; do
     if should_skip "$test"; then
@@ -31,3 +33,5 @@ for test in tests/lua/*.lua; do
         exit 1
     fi
 done
+
+./build/bin/kaiwa_cli --script=./tests/lua/cleanup_dict.lua

@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <chrono>
 
-//#define PROFILER_ENABLED
+// #define PROFILER_ENABLED
 
 class Timer;
 
@@ -30,7 +30,7 @@ class Profiler
 public:
   static Profiler &getInstance()
   {
-    static Profiler instance; //TODO: V1096 https://pvs-studio.com/en/docs/warnings/V1096/ The 'instance' variable with static storage duration is declared inside the inline function with external linkage. This may lead to ODR violation.
+    static Profiler instance; // TODO: V1096 https://pvs-studio.com/en/docs/warnings/V1096/ The 'instance' variable with static storage duration is declared inside the inline function with external linkage. This may lead to ODR violation.
     return instance;
   }
 
@@ -48,7 +48,7 @@ public:
   void dumpTextReport(const std::string &filename) const
   {
     if (profileData.empty())
-    {      
+    {
       return;
     }
 
@@ -107,7 +107,14 @@ public:
   {
     auto end = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-    refProfiler.recordTimeAndCalls(funcName, fileName, lineNo, duration);
+    try
+    {
+      refProfiler.recordTimeAndCalls(funcName, fileName, lineNo, duration);
+    }
+    catch (const std::exception &e)
+    {
+      std::cerr << e.what() << '\n';
+    }
   }
 
 private:
