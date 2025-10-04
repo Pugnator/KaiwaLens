@@ -2,6 +2,7 @@
 #include <set>
 #include <regex>
 #include <iostream>
+#include <cstddef>
 
 #include "utils.hpp"
 #include "nihongo/tatoeba_search.hpp"
@@ -179,14 +180,25 @@ namespace TatoebaSearchStrategies
 
 namespace Search
 {
-  std::vector<uint32_t> TatoebaSearch::examples_for_plain_form(const std::string &plain_form) const
+  std::vector<uint32_t> TatoebaSearch::examples_for_plain_form(const std::string &plain_form, std::size_t limit) const
   {
     RECORD_CALL();
     try
     {
       std::vector<uint32_t> result;
-      SQLite::Statement requestStmt(*base_->getDatabase(), "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=?;");
+      std::string query = "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC";
+      if (limit > 0)
+      {
+        query.append(" LIMIT ?");
+      }
+      query.push_back(';');
+
+      SQLite::Statement requestStmt(*base_->getDatabase(), query);
       requestStmt.bind(1, plain_form);
+      if (limit > 0)
+      {
+        requestStmt.bind(2, static_cast<int>(limit));
+      }
 
       while (requestStmt.executeStep())
       {
@@ -201,19 +213,31 @@ namespace Search
     return std::vector<uint32_t>();
   }
 
-  std::vector<uint32_t> TatoebaSearch::voiced_examples_for_plain_form(const std::string &plain_form) const
+  std::vector<uint32_t> TatoebaSearch::voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit) const
   {
     RECORD_CALL();
     LOG_DEBUG("Searching for the plain form '{}' with audio\n", plain_form);
     try
     {
       std::vector<uint32_t> result;
-      SQLite::Statement requestStmt(*base_->getDatabase(),
-                                    "SELECT TatoebaID "
-                                    "FROM TatoebaIndices "
-                                    "WHERE plain_form = ? "
-                                    "AND TatoebaID IN (SELECT ID FROM TatoebaAudio);");
+      std::string query =
+          "SELECT TatoebaID "
+          "FROM TatoebaIndices "
+          "WHERE plain_form = ? "
+          "AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
+          "ORDER BY TatoebaID ASC";
+      if (limit > 0)
+      {
+        query.append(" LIMIT ?");
+      }
+      query.push_back(';');
+
+      SQLite::Statement requestStmt(*base_->getDatabase(), query);
       requestStmt.bind(1, plain_form);
+      if (limit > 0)
+      {
+        requestStmt.bind(2, static_cast<int>(limit));
+      }
       while (requestStmt.executeStep())
       {
         result.push_back(requestStmt.getColumn("TatoebaID"));
@@ -275,14 +299,25 @@ namespace Search
     return std::string();
   }
 
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading(const std::string &reading) const
+  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading(const std::string &reading, std::size_t limit) const
   {
     RECORD_CALL();
     try
     {
       std::vector<uint32_t> result;
-      SQLite::Statement requestStmt(*base_->getDatabase(), "SELECT TatoebaID FROM TatoebaIndices WHERE reading=?;");
+      std::string query = "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? ORDER BY TatoebaID ASC";
+      if (limit > 0)
+      {
+        query.append(" LIMIT ?");
+      }
+      query.push_back(';');
+
+      SQLite::Statement requestStmt(*base_->getDatabase(), query);
       requestStmt.bind(1, reading);
+      if (limit > 0)
+      {
+        requestStmt.bind(2, static_cast<int>(limit));
+      }
 
       while (requestStmt.executeStep())
       {
@@ -297,14 +332,27 @@ namespace Search
     return std::vector<uint32_t>();
   }
 
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading_with_audio(const std::string &reading) const
+  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading_with_audio(const std::string &reading, std::size_t limit) const
   {
     RECORD_CALL();
     try
     {
       std::vector<uint32_t> result;
-      SQLite::Statement requestStmt(*base_->getDatabase(), "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? AND TatoebaID IN (SELECT ID FROM TatoebaAudio);");
+      std::string query =
+          "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
+          "ORDER BY TatoebaID ASC";
+      if (limit > 0)
+      {
+        query.append(" LIMIT ?");
+      }
+      query.push_back(';');
+
+      SQLite::Statement requestStmt(*base_->getDatabase(), query);
       requestStmt.bind(1, reading);
+      if (limit > 0)
+      {
+        requestStmt.bind(2, static_cast<int>(limit));
+      }
 
       while (requestStmt.executeStep())
       {

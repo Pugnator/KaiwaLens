@@ -22,11 +22,13 @@ namespace Search
 {
   DictSearch::KANJIDICT::KANJIDICT(Nihongo::CorpusBase *base)
   {
+    RECORD_CALL();
     kanjidict_ = std::make_unique<KanjiDictSearch>(base);
   }
 
   DictSearch::KANJIDICT::~KANJIDICT()
   {
+    RECORD_CALL();
   }
 
   std::vector<uint32_t> DictSearch::KANJIDICT::all_ids()

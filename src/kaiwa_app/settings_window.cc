@@ -1,0 +1,217 @@
+#include "imgui.h"
+#include "backends/imgui_impl_glfw.h"
+#include "backends/imgui_impl_opengl3.h"
+#include "glad/glad.h"
+#include <GLFW/glfw3.h>
+#include <glfw/glfw3native.h>
+#include <algorithm>
+#include <ctime>
+#include <iomanip>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "kaiwa_app.hpp"
+#include "kaiwalens.hpp"
+
+namespace
+{
+  struct DictionaryDisplayEntry
+  {
+    std::string name;
+    size_t sourceCount;
+    bool enabled;
+    time_t lastUpdate;
+  };
+
+  std::string formatTimestamp(time_t timestamp)
+  {
+    if (timestamp == 0)
+    {
+      return "Never";
+    }
+
+    std::tm timeInfo{};
+#if defined(_WIN32)
+    localtime_s(&timeInfo, &timestamp);
+#else
+    timeInfo = *std::localtime(&timestamp);
+#endif
+    char buffer[64] = {0};
+    if (std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", &timeInfo) == 0)
+    {
+      return "Unknown";
+    }
+    return buffer;
+  }
+}
+
+void drawKaiwa_settingsWindow()
+{
+  static bool initialized = false;
+  static std::vector<DictionaryDisplayEntry> cachedDictionaries;
+  static std::string statusMessage;
+  static bool lastUpdateResultApplied = false;
+
+  auto refreshDictionaries = []() {
+    std::vector<DictionaryDisplayEntry> refreshed;
+    auto dictionaryNames = Settings::getDictionaryNames();
+    refreshed.reserve(dictionaryNames.size());
+    for (const auto &name : dictionaryNames)
+    {
+      DictionaryDisplayEntry entry;
+      entry.name = name;
+      entry.enabled = Settings::isDictionaryEnabled(name);
+      auto urls = Settings::getDictionaryUrls(name);
+      entry.sourceCount = urls.size();
+      entry.lastUpdate = Settings::getDictionaryLastUpdate(name);
+      refreshed.emplace_back(std::move(entry));
+    }
+    cachedDictionaries = std::move(refreshed);
+  };
+
+  if (!initialized)
+  {
+    refreshDictionaries();
+    statusMessage = "Ready.";
+    initialized = true;
+  }
+
+  DictionaryUpdateView updateView = getDictionaryUpdateView();
+  if (!updateView.hasResult)
+  {
+    lastUpdateResultApplied = false;
+  }
+  else if (!lastUpdateResultApplied && !updateView.running)
+  {
+    refreshDictionaries();
+    statusMessage = updateView.message;
+    lastUpdateResultApplied = true;
+  }
+
+  if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
+    glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
+  glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_TRUE);
+
+  if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
+  {
+    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+    glfwRestoreWindow(overlayWindow);
+    glfwFocusWindow(overlayWindow);
+  }
+
+  glfwSetWindowPos(overlayWindow, 400, 220);
+  glfwSetWindowSize(overlayWindow, 660, 480);
+  glfwSetWindowOpacity(overlayWindow, 0.9f);
+  ImGui_ImplOpenGL3_NewFrame();
+  ImGui_ImplGlfw_NewFrame();
+  ImGui::NewFrame();
+  glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+  ImGui::SetNextWindowSize(ImVec2(660, 480), ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+
+  const ImGuiWindowFlags kInnerFlags =
+      ImGuiWindowFlags_NoTitleBar |
+      ImGuiWindowFlags_NoMove |
+      ImGuiWindowFlags_NoResize |
+      ImGuiWindowFlags_NoCollapse;
+
+  ImGui::Begin("KaiwaLens", nullptr, kInnerFlags);
+
+  if (ImGui::BeginChild("SettingsContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
+  {
+    ImGui::TextUnformatted("Settings");
+    ImGui::Separator();
+
+    ImGui::Text("Database path: %s", Settings::getMainDatabasePath().c_str());
+    ImGui::Text("Romanization mode: %s", Settings::getRomanizationMode().c_str());
+
+    ImGui::Spacing();
+    if (ImGui::Button("Reload settings"))
+    {
+      refreshDictionaries();
+      statusMessage = "Settings reloaded.";
+    }
+    ImGui::SameLine();
+    if (updateView.running)
+      ImGui::BeginDisabled();
+    if (ImGui::Button("Update dictionaries"))
+    {
+      bool launched = startDictionaryUpdate(false);
+      statusMessage = "Updating dictionaries...";
+      if (launched)
+      {
+        lastUpdateResultApplied = false;
+      }
+    }
+    if (updateView.running)
+      ImGui::EndDisabled();
+
+    ImGui::Spacing();
+    if (updateView.running && !updateView.message.empty())
+    {
+      ImGui::TextWrapped("%s", updateView.message.c_str());
+    }
+    else if (!statusMessage.empty())
+    {
+      ImGui::TextWrapped("%s", statusMessage.c_str());
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    drawDictionaryUpdateContent(false);
+
+    ImGui::Spacing();
+    ImGui::TextUnformatted("Dictionaries");
+    if (ImGui::BeginTable("DictionariesTable", 4, ImGuiTableFlags_BordersOuter | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable))
+    {
+      ImGui::TableSetupColumn("Name");
+      ImGui::TableSetupColumn("Enabled", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+      ImGui::TableSetupColumn("Sources", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+      ImGui::TableSetupColumn("Last update");
+      ImGui::TableHeadersRow();
+
+      for (const auto &entry : cachedDictionaries)
+      {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::TextUnformatted(entry.name.c_str());
+        ImGui::TableSetColumnIndex(1);
+        ImGui::TextUnformatted(entry.enabled ? "Yes" : "No");
+        ImGui::TableSetColumnIndex(2);
+        ImGui::Text("%zu", entry.sourceCount);
+        ImGui::TableSetColumnIndex(3);
+        std::string formattedTime = formatTimestamp(entry.lastUpdate);
+        ImGui::TextUnformatted(formattedTime.c_str());
+      }
+
+      ImGui::EndTable();
+    }
+    else if (cachedDictionaries.empty())
+    {
+      ImGui::TextUnformatted("No dictionaries found in configuration.");
+    }
+
+    ImGui::Spacing();
+    if (ImGui::Button("Close"))
+    {
+      if (isDictionaryUpdateWindowVisible())
+      {
+        kaiwaCurrentMode.store(KaiwaMode::Update, std::memory_order_relaxed);
+      }
+      else
+      {
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        glfwSetWindowOpacity(overlayWindow, 0.0f);
+      }
+    }
+  }
+  ImGui::EndChild();
+
+  ImGui::End();
+  ImGui::Render();
+
+  glClear(GL_COLOR_BUFFER_BIT);
+  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}

@@ -1,10 +1,12 @@
 #pragma once
 
 #include <string>
+#include <algorithm>
 #include "kaiwalens.hpp"
 #include "logger/log.hpp"
 #include <atomic>
 #include <thread>
+#include <mutex>
 #include <readerwriterqueue.h>
 
 using namespace moodycamel;
@@ -12,7 +14,7 @@ using namespace moodycamel;
 class WordInfo
 {
 public:
-  WordInfo(uint32_t id);
+  explicit WordInfo(uint32_t id, bool includeExamples = true);
   void addReading(const std::string &reading) { readings_.push_back(reading); }
   void addReading(const std::vector<std::string> &readings)
   {
@@ -28,10 +30,24 @@ public:
   {
     examples_.insert(examples_.end(), examples.begin(), examples.end());
   }
-  void addKanji(const std::string &kanji) { kanji_.push_back(kanji); }
+  void addKanji(const std::string &kanji)
+  {
+    if (kanji.empty())
+    {
+      return;
+    }
+
+    if (std::find(kanji_.begin(), kanji_.end(), kanji) == kanji_.end())
+    {
+      kanji_.push_back(kanji);
+    }
+  }
   void addKanji(const std::vector<std::string> &kanji)
   {
-    kanji_.insert(kanji_.end(), kanji.begin(), kanji.end());
+    for (const auto &literal : kanji)
+    {
+      addKanji(literal);
+    }
   }
   void clear()
   {
@@ -95,8 +111,12 @@ public:
   Search::DictSearch *getSearch() { return search_.get(); }
   void clearSnippet();
   void stop() { shouldStop_ = true; }
+  void setFetchExamples(bool enable) { fetchExamples_.store(enable, std::memory_order_release); }
+  bool shouldFetchExamples() const { return fetchExamples_.load(std::memory_order_acquire); }
+  bool isLoading() const { return isLoading_.load(std::memory_order_acquire); }
 
 private:
+  SnippetInfo buildInfoForSnippet(const std::string &snippetText);
   std::string wstring_to_utf8(const std::wstring &str);
   void workerThread();
   SnippetProcessor();
@@ -115,4 +135,7 @@ private:
 
   std::string processedSnippet_;
   SnippetInfo info_;
+  mutable std::mutex infoMutex_;
+  std::atomic<bool> isLoading_;
+  std::atomic<bool> fetchExamples_;
 };

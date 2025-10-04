@@ -17,6 +17,7 @@ namespace
 
 const std::string JmdictCompiler::getSelfName() const
 {
+  RECORD_CALL();
   return DICT_NAME;
 }
 
@@ -488,10 +489,12 @@ std::unique_ptr<JmdictCompiler> JmdictCompiler::JmdictCompilerPtr(const std::str
 
 JmdictCompiler::JmdictCompiler(const std::string &filename) : BaseDictCompiler(filename), entryID(0)
 {
+  RECORD_CALL();
 }
 
 JmdictCompiler::~JmdictCompiler()
 {
+  RECORD_CALL();
   LOG_DEBUG("Closing the dictionary JMDict\n");
   std::remove(getSelfFileNameRef().c_str());
 }

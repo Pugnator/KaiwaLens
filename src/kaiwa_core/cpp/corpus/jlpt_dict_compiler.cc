@@ -168,12 +168,14 @@ std::unique_ptr<JlptDictCompiler> JlptDictCompiler::JlptCompilerPtr(const std::s
 
 JlptDictCompiler::JlptDictCompiler(const std::string &filename) : BaseDictCompiler(filename)
 {
+  RECORD_CALL();
   LOG_DEBUG("Opening the dictionary JLPT as {}\n", filename);
   base_ = Nihongo::CorpusBaseFactory::create(filename);
 }
 
 JlptDictCompiler::~JlptDictCompiler()
 {
+  RECORD_CALL();
   LOG_DEBUG("Closing the dictionary JLPT\n");
   std::remove(getSelfFileNameRef().c_str());
 }

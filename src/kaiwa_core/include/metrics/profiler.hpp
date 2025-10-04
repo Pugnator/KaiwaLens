@@ -10,6 +10,7 @@
 #include <fstream>
 #include <algorithm>
 #include <chrono>
+#include <vector>
 
 // #define PROFILER_ENABLED
 
@@ -30,7 +31,7 @@ class Profiler
 public:
   static Profiler &getInstance()
   {
-    static Profiler instance; // TODO: V1096 https://pvs-studio.com/en/docs/warnings/V1096/ The 'instance' variable with static storage duration is declared inside the inline function with external linkage. This may lead to ODR violation.
+    static Profiler instance;
     return instance;
   }
 
@@ -47,9 +48,14 @@ public:
 
   void dumpTextReport(const std::string &filename) const
   {
-    if (profileData.empty())
+    std::vector<std::pair<std::string, ProfileInfo>> entries;
     {
-      return;
+      std::lock_guard<std::mutex> lock(mtx);
+      if (profileData.empty())
+      {
+        return;
+      }
+      entries.assign(profileData.begin(), profileData.end());
     }
 
     std::ofstream outFile(filename);
@@ -58,8 +64,6 @@ public:
       std::cerr << "Failed to open file for writing: " << filename << std::endl;
       return;
     }
-
-    std::vector<std::pair<std::string, ProfileInfo>> entries(profileData.begin(), profileData.end());
     std::sort(entries.begin(), entries.end(),
               [](const std::pair<std::string, ProfileInfo> &a, const std::pair<std::string, ProfileInfo> &b)
               {
@@ -97,11 +101,7 @@ class Timer
 public:
   Timer(const std::string &functionName, const std::string &fileName, int lineNo, Profiler &profiler)
       : funcName(functionName), fileName(fileName), lineNo(lineNo), refProfiler(profiler), start(std::chrono::high_resolution_clock::now())
-  {
-    std::stringstream ss;
-    ss << fileName << ":" << lineNo << ":" << functionName;
-    logStr = ss.str();
-  }
+  {}
 
   ~Timer()
   {
@@ -120,7 +120,6 @@ public:
 private:
   size_t lineNo;
 
-  std::string logStr;
   std::string funcName;
   std::string fileName;
 

@@ -23,11 +23,13 @@ namespace Search
 {
   DictSearch::KANJI_SVG::KANJI_SVG(Nihongo::CorpusBase *base)
   {
+    RECORD_CALL();
     graphics_ = std::make_unique<GraphicsSearch>(base);
   }
 
   DictSearch::KANJI_SVG::~KANJI_SVG()
   {
+    RECORD_CALL();
   }
 
   std::string DictSearch::KANJI_SVG::vector_graphics_for_code_point(uint32_t id)

@@ -43,7 +43,7 @@ jobs:
         install: | 
           make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc 
           mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
-          mingw-w64-ucrt-x86_64-nlohmann-json
+          mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
 
     - name: Cmake configure and build
       run: |
@@ -57,3 +57,7 @@ jobs:
         else
           echo "Binary is not executable" && exit 1
         fi   
+
+    - name: Run integration tests
+      run: |
+        python3 scripts/run_integration_tests.py --config Release

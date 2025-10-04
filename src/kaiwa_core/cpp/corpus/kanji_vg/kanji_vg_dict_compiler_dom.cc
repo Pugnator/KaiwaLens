@@ -44,6 +44,7 @@ namespace
 
 const std::string KanjiVgDictCompilerDom::getSelfName() const
 {
+  RECORD_CALL();
   return DICT_NAME;
 }
 
@@ -516,23 +517,26 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
   return true;
 }
 
-KanjiVgDictCompilerDom::KanjiVgDictCompilerDom(const std::string &filename) : BaseDictCompiler(filename)
-{
-  currentID = std::string();
-}
-
-KanjiVgDictCompilerDom::~KanjiVgDictCompilerDom()
-{
-  LOG_DEBUG("Closing the dictionary KanjiVG\n");
-  std::remove(getSelfFileNameRef().c_str());
-}
-
 std::unique_ptr<KanjiVgDictCompilerDom> KanjiVgDictCompilerDom::KanjiVgDictCompilerPtr(const std::string &filename)
 {
+  RECORD_CALL();
   if (!filename.empty())
     return std::unique_ptr<KanjiVgDictCompilerDom>(new KanjiVgDictCompilerDom(filename));
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
   return std::unique_ptr<KanjiVgDictCompilerDom>(new KanjiVgDictCompilerDom(temp));
+}
+
+KanjiVgDictCompilerDom::KanjiVgDictCompilerDom(const std::string &filename) : BaseDictCompiler(filename)
+{
+  RECORD_CALL();
+  currentID = std::string();
+}
+
+KanjiVgDictCompilerDom::~KanjiVgDictCompilerDom()
+{
+  RECORD_CALL();
+  LOG_DEBUG("Closing the dictionary KanjiVG\n");
+  std::remove(getSelfFileNameRef().c_str());
 }

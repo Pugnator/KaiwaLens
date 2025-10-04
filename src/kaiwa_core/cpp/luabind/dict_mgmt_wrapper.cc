@@ -29,6 +29,21 @@ namespace LuaScripting
     return 1;
   }
 
+  static int DictMgmt_cancelUpdate(lua_State *L)
+  {
+    RECORD_CALL();
+    DictManagement::cancelUpdate();
+    return 0;
+  }
+
+  static int DictMgmt_isUpdateCancelled(lua_State *L)
+  {
+    RECORD_CALL();
+    bool result = DictManagement::isUpdateCancelled();
+    lua_pushboolean(L, result);
+    return 1;
+  }
+
   static int DictMgmt_updateKanji(lua_State *L)
   {
     RECORD_CALL();
@@ -142,6 +157,8 @@ namespace LuaScripting
   {
     LUA_REGISTER_FUNCTION(ctx, "updateDatabases", DictMgmt_updateDatabases)
     LUA_REGISTER_FUNCTION(ctx, "reindexDatabases", DictMgmt_reindexDatabases)
+  LUA_REGISTER_FUNCTION(ctx, "cancelUpdate", DictMgmt_cancelUpdate)
+  LUA_REGISTER_FUNCTION(ctx, "isUpdateCancelled", DictMgmt_isUpdateCancelled)
     LUA_REGISTER_FUNCTION(ctx, "removeDictionaries", DictMgmt_removeDictionaries)
     LUA_REGISTER_FUNCTION(ctx, "updateKanji", DictMgmt_updateKanji)
     LUA_REGISTER_FUNCTION(ctx, "updateKanjiVG", DictMgmt_updateKanjiVG)

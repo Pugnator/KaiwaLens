@@ -23,11 +23,13 @@ namespace Search
 {
   DictSearch::JMDICT::JMDICT(Nihongo::CorpusBase *base)
   {
+    RECORD_CALL();
     jmdict_ = std::make_unique<JmdictSearch>(base);
   }
 
   DictSearch::JMDICT::~JMDICT()
   {
+    RECORD_CALL();
   }
 
   std::vector<uint32_t> DictSearch::JMDICT::search(SearchRequest::Ptr request)

@@ -61,6 +61,7 @@ bool TatoebaDictCompiler::drop()
 
 TatoebaDictCompiler::TatoebaDictCompiler(const std::string &filename) : BaseDictCompiler(filename)
 {
+  RECORD_CALL();
 }
 
 std::unique_ptr<TatoebaDictCompiler> TatoebaDictCompiler::TatoebaCompilerPtr(const std::string &filename)
@@ -78,6 +79,7 @@ std::unique_ptr<TatoebaDictCompiler> TatoebaDictCompiler::TatoebaCompilerPtr(con
 
 TatoebaDictCompiler::~TatoebaDictCompiler()
 {
+  RECORD_CALL();
   LOG_DEBUG("Closing the dictionary Tatoeba\n");
   std::remove(getSelfFileNameRef().c_str());
 }

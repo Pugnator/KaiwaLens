@@ -21,6 +21,8 @@ namespace DictManagement
   bool backupDatabase();
   bool recoverDatabase();
   KAIWA_API bool updateDatabases(ProgressCallback progressCallback = nullptr);
+  KAIWA_API void cancelUpdate();
+  KAIWA_API bool isUpdateCancelled();
   KAIWA_API bool reindexDatabases();
   bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate = false);
   KAIWA_API bool updateKanji(bool force = false);

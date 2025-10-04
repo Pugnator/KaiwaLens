@@ -31,6 +31,8 @@ enum class Mode
 namespace DictManagement
 {
   bool updateDatabases(ProgressCallback progressCallback = nullptr);
+  void cancelUpdate();
+  bool isUpdateCancelled();
   bool reindexDatabases();
   bool reindexDatabases();
   bool removeDictionaries();

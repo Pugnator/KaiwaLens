@@ -181,8 +181,8 @@ end
 
 -- Gerund (連用形) - connective form
 
-function IchidanInflector:presentContinuousForm() -- "I'm not eating eat."
-    return self:presentSimpleForm() .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.presentContinuousForm
+function IchidanInflector:presentContinuousForm() -- "I'm eating."
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.presentContinuousForm
 end
 
 function IchidanInflector:presentContinuousNegativeForm() -- "I'm not eating eat."

@@ -22,7 +22,9 @@ enum class KaiwaMode
   OCR,
   OCR_result,
   Lookup,
-  Dictionary
+  Dictionary,
+  Settings,
+  Update
 };
 
 extern std::atomic<KaiwaMode> kaiwaCurrentMode;
@@ -46,6 +48,26 @@ HWND CreateHiddenWindow();
 
 void drawKaiwa_wordInfoWindow();
 void drawKaiwa_dictionaryWindow();
+void drawKaiwa_settingsWindow();
+void drawKaiwa_updateWindow();
+bool startDictionaryUpdate(bool showWindow = false);
+void requestDictionaryUpdateCancel();
+bool isDictionaryUpdateRunning();
+bool isDictionaryUpdateWindowVisible();
+
+struct DictionaryUpdateView
+{
+  bool running;
+  bool windowVisible;
+  bool cancelRequested;
+  bool hasResult;
+  bool success;
+  int progress;
+  std::string message;
+};
+
+DictionaryUpdateView getDictionaryUpdateView();
+bool drawDictionaryUpdateContent(bool showCloseButton);
 void drawOCR_UI();
 void drawOCR_Results();
 void ocrWindowSector(double x, double y);

@@ -19,6 +19,7 @@ namespace
 
 const std::string UniDictCompiler::getSelfName() const
 {
+  RECORD_CALL();
   return DICT_NAME;
 }
 
@@ -257,6 +258,7 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
 
 UniDictCompiler::UniDictCompiler(const std::string &filename) : BaseDictCompiler(filename)
 {
+  RECORD_CALL();
 }
 
 std::unique_ptr<UniDictCompiler> UniDictCompiler::UniDictCompilerPtr(const std::string &filename)
@@ -274,6 +276,7 @@ std::unique_ptr<UniDictCompiler> UniDictCompiler::UniDictCompilerPtr(const std::
 
 UniDictCompiler::~UniDictCompiler()
 {
+  RECORD_CALL();
   LOG_DEBUG("Closing the dictionary UniDic\n");
   std::remove(getSelfFileNameRef().c_str());
 }

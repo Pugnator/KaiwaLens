@@ -18,6 +18,7 @@ namespace
 
 const std::string KanjiDictCompiler::getSelfName() const
 {
+  RECORD_CALL();
   return DICT_NAME;
 }
 
@@ -420,18 +421,9 @@ bool KanjiDictCompiler::parseDictionary(const std::string &filename)
   return true;
 }
 
-KanjiDictCompiler::KanjiDictCompiler(const std::string &filename) : BaseDictCompiler(filename), kanjiID(0)
-{
-}
-
-KanjiDictCompiler::~KanjiDictCompiler()
-{
-  LOG_DEBUG("Closing the dictionary\n");
-  std::remove(getSelfFileNameRef().c_str());
-}
-
 std::unique_ptr<KanjiDictCompiler> KanjiDictCompiler::KanjiDictCompilerPtr(const std::string &filename)
 {
+  RECORD_CALL();
   if (!filename.empty())
   {
     return std::unique_ptr<KanjiDictCompiler>(new KanjiDictCompiler(filename));
@@ -439,4 +431,16 @@ std::unique_ptr<KanjiDictCompiler> KanjiDictCompiler::KanjiDictCompilerPtr(const
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
   return std::unique_ptr<KanjiDictCompiler>(new KanjiDictCompiler(temp));
+}
+
+KanjiDictCompiler::KanjiDictCompiler(const std::string &filename) : BaseDictCompiler(filename), kanjiID(0)
+{
+  RECORD_CALL();
+}
+
+KanjiDictCompiler::~KanjiDictCompiler()
+{
+  RECORD_CALL();
+  LOG_DEBUG("Closing the dictionary\n");
+  std::remove(getSelfFileNameRef().c_str());
 }

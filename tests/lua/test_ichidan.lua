@@ -21,11 +21,11 @@ local verbForms = {
         causativePassiveForm = "見させられる",
         formalConjunctiveForm = "見",
         imperativeForm = "見ろ",
-        presentPoliteForm = "見ます", -- Placeholder, update with correct form
-        presentNegativePoliteForm = "見ません", -- Placeholder
-        pastPoliteForm = "見ました", -- Placeholder
-        pastNegativePoliteForm = "見ませんでした", -- Placeholder
-        desireForm = "見たい", -- Placeholder
+        presentPoliteForm = "見ます", 
+        presentNegativePoliteForm = "見ません",
+        pastPoliteForm = "見ました",
+        pastNegativePoliteForm = "見ませんでした",
+        desireForm = "見たい",
         easeOfActionForm = "見易い",
         difficultyOfActionForm = "見難い",
         excessiveActionForm = "見過ぎる",
@@ -53,7 +53,7 @@ local function testVerbForms(verb, forms)
 end
 
 local function verifyAllMethodsTested()
-    local inf = createInflector("見る") -- Use a dummy verb
+    local inf = createInflector("見る")
     for methodName, _ in pairs(getmetatable(inf).__index) do
         if type(inf[methodName]) == "function" then
             local isTested = false

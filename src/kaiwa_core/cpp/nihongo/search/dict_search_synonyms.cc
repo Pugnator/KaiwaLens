@@ -23,11 +23,13 @@ namespace Search
 {
   DictSearch::SYNONYMS::SYNONYMS(Nihongo::CorpusBase *base)
   {
+    RECORD_CALL();
     synonyms_ = std::make_unique<SynonymsSearch>(base);
   }
 
   DictSearch::SYNONYMS::~SYNONYMS()
   {
+    RECORD_CALL();
   }
 
   std::vector<std::string> DictSearch::SYNONYMS::synonyms_by_word(const std::string &word)

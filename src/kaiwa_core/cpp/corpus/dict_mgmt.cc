@@ -21,9 +21,32 @@
 #include "libxml/xmlmemory.h"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "utils.hpp"
+#include <atomic>
 
 namespace DictManagement
 {
+  namespace
+  {
+    std::atomic<bool> g_cancelRequested{false};
+    std::atomic<bool> g_cancelledLastRun{false};
+
+    bool shouldCancel(ProgressCallback progressCallback, int progressValue = 100, const char *message = "Update cancelled.")
+    {
+      if (!g_cancelRequested.load(std::memory_order_relaxed))
+      {
+        return false;
+      }
+
+      g_cancelledLastRun.store(true, std::memory_order_relaxed);
+      if (progressCallback != nullptr)
+      {
+        progressCallback(progressValue, message);
+      }
+      g_cancelRequested.store(false, std::memory_order_relaxed);
+      return true;
+    }
+  }
+
   bool updateOneDictionary (const std::string &dictName, bool force)
   {
     RECORD_CALL();
@@ -462,6 +485,7 @@ namespace DictManagement
   {
     RECORD_CALL();
     LOG_DEBUG("Starting dictionary update\n");
+  g_cancelledLastRun.store(false, std::memory_order_relaxed);
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
     // custom memory allocation functions. For better error handling.
     if (xmlMemSetup(&xmlFreeFuncEx, &xmlMallocFuncEx, &xmlReallocFuncEx, &xmlStrdupFuncEx))
@@ -470,8 +494,15 @@ namespace DictManagement
       return false;
     }
 
+    auto checkCancel = [&](int progressValue) {
+      return shouldCancel(progressCallback, progressValue, "Cancelling update...");
+    };
+
     if (progressCallback != nullptr)
       progressCallback(10, "Updating the JLPT dictionary");
+
+    if (checkCancel(10))
+      return false;
 
     // Create a vector to store the results
     if (updateJLPTdict())
@@ -487,6 +518,9 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(20, "Updating the JM dict");
 
+    if (checkCancel(20))
+      return false;
+
     if (updateJmDict())
     {
       LOG_DEBUG("JM dictionary updated successfully\n");
@@ -499,6 +533,9 @@ namespace DictManagement
 
     if (progressCallback != nullptr)
       progressCallback(30, "Updating the Tatoeba dict");
+
+    if (checkCancel(30))
+      return false;
 
     if (updateTatoebaDict())
     {
@@ -513,6 +550,9 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(40, "Updating the Tatoeba audio");
 
+    if (checkCancel(40))
+      return false;
+
     if (updateTatoebaAudio())
     {
       LOG_DEBUG("Tatoeba audio updated successfully\n");
@@ -525,6 +565,9 @@ namespace DictManagement
 
     if (progressCallback != nullptr)
       progressCallback(50, "Updating the Kanji dict");
+
+    if (checkCancel(50))
+      return false;
 
     if (updateKanji())
     {
@@ -539,6 +582,9 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(60, "Updating the KanjiVG dict");
 
+    if (checkCancel(60))
+      return false;
+
     if (updateKanjiVG())
     {
       LOG_DEBUG("KanjiVG dictionary updated successfully\n");
@@ -551,6 +597,9 @@ namespace DictManagement
 
     if (progressCallback != nullptr)
       progressCallback(70, "Updating the WordNet synonyms");
+
+    if (checkCancel(70))
+      return false;
 
     if (updateWordNetSynonyms())
     {
@@ -565,6 +614,9 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(80, "Updating the UniDic");
 
+    if (checkCancel(80))
+      return false;
+
     if (updateUniDic())
     {
       LOG_DEBUG("UniDic updated successfully\n");
@@ -577,6 +629,9 @@ namespace DictManagement
 
     if (progressCallback != nullptr)
       progressCallback(90, "Updating the settings");
+
+    if (checkCancel(90))
+      return false;
 
     if (reindexDatabases())
     {
@@ -591,6 +646,9 @@ namespace DictManagement
     if (progressCallback != nullptr)
       progressCallback(95, "Updating the settings");
 
+    if (checkCancel(95))
+      return false;
+
     // Update the settings
     auto end = std::chrono::steady_clock::now();
     LOG_DEBUG("In total the update took {0}s\n", std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
@@ -599,5 +657,15 @@ namespace DictManagement
       progressCallback(100, "Update completed");
 
     return true;
+  }
+
+  void cancelUpdate()
+  {
+    g_cancelRequested.store(true, std::memory_order_relaxed);
+  }
+
+  bool isUpdateCancelled()
+  {
+    return g_cancelledLastRun.load(std::memory_order_relaxed);
   }
 }

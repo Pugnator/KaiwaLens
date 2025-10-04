@@ -5,6 +5,7 @@
 #include "kaiwa_snippet.hpp"
 #include <iostream>
 #include "imgui.h"
+#include <GLFW/glfw3.h>
 
 NOTIFYICONDATA nid;
 
@@ -54,9 +55,18 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             break;
           case 2:
             LOG_DEBUG("Settings clicked\n");
+            kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+            glfwRestoreWindow(overlayWindow);
+            glfwFocusWindow(overlayWindow);
             break;
           case 3:
             LOG_DEBUG("Update clicked\n");
+            startDictionaryUpdate(true);
+            kaiwaCurrentMode.store(KaiwaMode::Update, std::memory_order_relaxed);
+            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+            glfwRestoreWindow(overlayWindow);
+            glfwFocusWindow(overlayWindow);
             break;
           case 4:
             LOG_DEBUG("Restart OCR Service clicked\n");

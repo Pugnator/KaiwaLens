@@ -19,6 +19,7 @@ namespace
 
 const std::string WordNetSynonymsCompiler::getSelfName() const
 {
+  RECORD_CALL();
   return DICT_NAME;
 }
 
@@ -171,6 +172,7 @@ bool WordNetSynonymsCompiler::parseDictionary(const std::string &filename)
 
 WordNetSynonymsCompiler::WordNetSynonymsCompiler(const std::string &filename) : BaseDictCompiler(filename)
 {
+  RECORD_CALL();
 }
 
 std::unique_ptr<WordNetSynonymsCompiler> WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(const std::string &filename)
@@ -188,6 +190,7 @@ std::unique_ptr<WordNetSynonymsCompiler> WordNetSynonymsCompiler::WordNetSynonym
 
 WordNetSynonymsCompiler::~WordNetSynonymsCompiler()
 {
+  RECORD_CALL();
   LOG_DEBUG("Closing the dictionary WordNetSynonyms\n");
   std::remove(getSelfFileNameRef().c_str());
 }

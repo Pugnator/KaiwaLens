@@ -3,6 +3,8 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
+#include <algorithm>
+#include <cfloat>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <glfw/glfw3native.h>
 #include "kaiwa_app.hpp"
@@ -10,8 +12,10 @@
 
 void drawKaiwa_wordInfoWindow()
 {
-  std::string snippet = SnippetProcessor::get().getNextWordSnippet();
-  if (snippet.empty())
+  auto &snippetProcessor = SnippetProcessor::get();
+  std::string snippet = snippetProcessor.getNextWordSnippet();
+  bool isLoading = snippetProcessor.isLoading();
+  if (snippet.empty() && !isLoading)
   {
     return;
   }
@@ -62,27 +66,69 @@ void drawKaiwa_wordInfoWindow()
   // What to display:
   // 1. The word info (kanji, reading, meaning)
   // 2. The snippet (the text that was selected)
-  auto info = SnippetProcessor::get().processInfo();
-  if (!info.ok)
-  {
-    ImGui::Text("No word info available");
-    ImGui::End();
-    return;
-  }
+  auto info = snippetProcessor.processInfo();
+  const bool hasWordInfo = info.ok && !info.getWords().empty();
+  const char *snippetTabLabel = snippet.empty() ? "Word" : snippet.c_str();
+
+  auto computeSingleLineWidth = [] (const std::string &text) {
+    const ImGuiStyle &style = ImGui::GetStyle();
+    ImVec2 textSize = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size());
+    float width = textSize.x + style.FramePadding.x * 2.0f;
+    float avail = ImGui::GetContentRegionAvail().x;
+    if (avail > 0.0f)
+    {
+      width = (std::min)(width, avail);
+    }
+    float minWidth = ImGui::GetFrameHeight() + style.FramePadding.x * 2.0f;
+    width = (std::max)(width, minWidth);
+    return width;
+  };
+
+  auto computeMultilineSize = [] (const std::string &text) {
+    const ImGuiStyle &style = ImGui::GetStyle();
+    ImVec2 textSize = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size(), false, -1.0f);
+    float avail = ImGui::GetContentRegionAvail().x;
+    float width = textSize.x + style.FramePadding.x * 2.0f;
+    if (avail > 0.0f)
+    {
+      width = (std::min)(width, avail);
+    }
+    float minWidth = ImGui::GetFrameHeight() * 3.0f;
+    width = (std::max)(width, minWidth);
+    float height = textSize.y + style.FramePadding.y * 2.0f;
+    float minHeight = ImGui::GetTextLineHeightWithSpacing() * 2.0f;
+    height = (std::max)(height, minHeight);
+    return ImVec2(width, height);
+  };
 
   if (ImGui::BeginTabBar("MainTabs"))
   {
-    if (ImGui::BeginTabItem(snippet.c_str()))
+    if (ImGui::BeginTabItem(snippetTabLabel))
     {
       ImGui::SetItemTooltip("Brief info about the word");
-      for (const auto &word : info.getWords())
+      if (isLoading)
       {
-        WordInfo wordInfo(word);
-        for (const auto &reading : wordInfo.getReadings())
+        ImGui::TextUnformatted("Loading word details...");
+      }
+      else if (!hasWordInfo)
+      {
+        ImGui::TextUnformatted("No word info available.");
+      }
+      else
+      {
+        for (const auto &wordInfo : info.getWords())
         {
-          ImGui::Text("%s", reading.c_str());
-          std::string readingCopy = reading;
-          //ImGui::InputText(snippet.c_str(), &readingCopy, ImGuiInputTextFlags_ReadOnly);
+          ImGui::PushID(static_cast<int>(wordInfo.getId()));
+          size_t readingIndex = 0;
+          for (const auto &reading : wordInfo.getReadings())
+          {
+            ImGui::PushID(static_cast<int>(readingIndex++));
+            float inputWidth = computeSingleLineWidth(reading);
+            ImGui::SetNextItemWidth(inputWidth);
+            ImGui::InputText("##Reading", const_cast<char *>(reading.c_str()), reading.size() + 1, ImGuiInputTextFlags_ReadOnly);
+            ImGui::PopID();
+          }
+          ImGui::PopID();
         }
       }
       ImGui::EndTabItem();
@@ -91,12 +137,36 @@ void drawKaiwa_wordInfoWindow()
     if (ImGui::BeginTabItem("意味"))
     {
       ImGui::SetItemTooltip("Meaning of the word");
-      for (const auto &word : info.getWords())
+      if (isLoading)
       {
-        WordInfo wordInfo(word);
-        for (const auto &meaning : wordInfo.getMeanings())
+        ImGui::TextUnformatted("Loading meanings...");
+      }
+      else if (!hasWordInfo)
+      {
+        ImGui::TextUnformatted("No meaning entries available.");
+      }
+      else
+      {
+        bool hasMeaning = false;
+        for (const auto &wordInfo : info.getWords())
         {
-          ImGui::Text(meaning.c_str());
+          ImGui::PushID(static_cast<int>(wordInfo.getId()));
+          size_t meaningIndex = 0;
+          for (const auto &meaning : wordInfo.getMeanings())
+          {
+            ImGui::PushID(static_cast<int>(meaningIndex++));
+            hasMeaning = true;
+            ImVec2 size = computeMultilineSize(meaning);
+            ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
+                                       ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+            ImGui::Spacing();
+            ImGui::PopID();
+          }
+          ImGui::PopID();
+        }
+        if (!hasMeaning)
+        {
+          ImGui::TextUnformatted("No meaning entries available.");
         }
       }
 
@@ -105,11 +175,113 @@ void drawKaiwa_wordInfoWindow()
     if (ImGui::BeginTabItem("字"))
     {
       ImGui::SetItemTooltip("Kanji of the word");
+      if (isLoading)
+      {
+        ImGui::TextUnformatted("Loading kanji information...");
+      }
+      else if (!hasWordInfo)
+      {
+        ImGui::TextUnformatted("No kanji entries available.");
+      }
+      else
+      {
+        bool hasKanji = false;
+        bool needsSeparator = false;
+        for (const auto &wordInfo : info.getWords())
+        {
+          const auto &kanjiList = wordInfo.getKanji();
+          if (kanjiList.empty())
+          {
+            continue;
+          }
+
+          hasKanji = true;
+          if (info.getWords().size() > 1)
+          {
+            if (needsSeparator)
+            {
+              ImGui::Separator();
+            }
+            ImGui::Text("Entry %u", wordInfo.getId());
+            needsSeparator = true;
+          }
+
+          ImGui::PushID(static_cast<int>(wordInfo.getId()));
+          size_t kanjiIndex = 0;
+          for (const auto &kanji : kanjiList)
+          {
+            ImGui::PushID(static_cast<int>(kanjiIndex++));
+            ImGui::Bullet();
+            ImGui::SameLine();
+            float inputWidth = computeSingleLineWidth(kanji);
+            ImGui::SetNextItemWidth(inputWidth);
+            ImGui::InputText("##Kanji", const_cast<char *>(kanji.c_str()), kanji.size() + 1, ImGuiInputTextFlags_ReadOnly);
+            ImGui::PopID();
+          }
+          ImGui::PopID();
+        }
+
+        if (!hasKanji)
+        {
+          ImGui::TextUnformatted("No kanji entries available.");
+        }
+      }
       ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("例文"))
     {
       ImGui::SetItemTooltip("Example sentences of the word");
+      if (isLoading)
+      {
+        ImGui::TextUnformatted("Loading example sentences...");
+      }
+      else if (!hasWordInfo)
+      {
+        ImGui::TextUnformatted("No example sentences available.");
+      }
+      else
+      {
+        bool hasExamples = false;
+        bool needsSeparator = false;
+        for (const auto &wordInfo : info.getWords())
+        {
+          const auto &examples = wordInfo.getExamples();
+          if (examples.empty())
+          {
+            continue;
+          }
+
+          hasExamples = true;
+          if (info.getWords().size() > 1)
+          {
+            if (needsSeparator)
+            {
+              ImGui::Separator();
+            }
+            ImGui::Text("Entry %u", wordInfo.getId());
+            needsSeparator = true;
+          }
+
+          ImGui::PushID(static_cast<int>(wordInfo.getId()));
+          size_t exampleIndex = 0;
+          for (const auto &example : examples)
+          {
+            ImGui::PushID(static_cast<int>(exampleIndex++));
+            ImVec2 size = computeMultilineSize(example);
+            ImGui::InputTextMultiline("##Example", const_cast<char *>(example.c_str()), example.size() + 1,
+                                       ImVec2(size.x, ImGui::GetTextLineHeightWithSpacing() * 4.0f),
+                                       ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+            ImGui::Spacing();
+            ImGui::PopID();
+          }
+          ImGui::PopID();
+        }
+
+        if (!hasExamples)
+        {
+          ImGui::TextUnformatted("No example sentences available.");
+        }
+      }
       ImGui::EndTabItem();
     }
 

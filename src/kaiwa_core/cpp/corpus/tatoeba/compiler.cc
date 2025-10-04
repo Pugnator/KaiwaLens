@@ -20,11 +20,13 @@ namespace
 
 const std::string TatoebaDictCompiler::getSelfName() const
 {
+  RECORD_CALL();
   return DICT_NAME;
 }
 
 bool TatoebaDictCompiler::postProcess() const
 {
+  RECORD_CALL();
   return true;
 }
 

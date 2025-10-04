@@ -23,11 +23,13 @@ namespace Search
 {
   DictSearch::JLPT::JLPT(Nihongo::CorpusBase *base)
   {
+    RECORD_CALL();
     jlptdict_ = std::make_unique<JlptSearch>(base);
   }
 
   DictSearch::JLPT::~JLPT()
   {
+    RECORD_CALL();
   }
 
   std::vector<uint32_t> DictSearch::JLPT::get_words(uint32_t level)

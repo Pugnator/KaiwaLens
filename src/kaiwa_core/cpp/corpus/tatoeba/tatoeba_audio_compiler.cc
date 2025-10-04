@@ -23,6 +23,7 @@ namespace
 
 const std::string TatoebaAudioCompiler::getSelfName() const
 {
+  RECORD_CALL();
   return DICT_NAME;
 }
 
@@ -180,6 +181,7 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
 
 TatoebaAudioCompiler::TatoebaAudioCompiler(const std::string &filename) : BaseDictCompiler(filename)
 {
+  RECORD_CALL();
 }
 
 std::unique_ptr<TatoebaAudioCompiler> TatoebaAudioCompiler::TatoebaAudioCompilerPtr(const std::string &filename)
@@ -197,6 +199,7 @@ std::unique_ptr<TatoebaAudioCompiler> TatoebaAudioCompiler::TatoebaAudioCompiler
 
 TatoebaAudioCompiler::~TatoebaAudioCompiler()
 {
+  RECORD_CALL();
   LOG_DEBUG("Closing the dictionary Tatoeba Audio\n");
   std::remove(getSelfFileNameRef().c_str());
 }

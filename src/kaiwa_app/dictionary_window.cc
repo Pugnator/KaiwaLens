@@ -3,6 +3,10 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
+#include <algorithm>
+#include <set>
+#include <string>
+#include <vector>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <glfw/glfw3native.h>
 #include "kaiwa_app.hpp"
@@ -10,6 +14,66 @@
 
 void drawKaiwa_dictionaryWindow()
 {
+  struct DictionarySearchState
+  {
+    char queryBuf[256];
+    std::vector<WordInfo> results;
+    int selectedIndex;
+    std::string statusMessage;
+  };
+
+  static DictionarySearchState state = {{0}, {}, -1, "Enter a query to begin."};
+
+  auto performSearch = [](DictionarySearchState &state, const std::string &queryText) {
+    std::string query = queryText;
+    state.results.clear();
+    state.selectedIndex = -1;
+    state.statusMessage.clear();
+
+    auto trimPos = query.find_first_not_of(" \t\n\r");
+    if (trimPos == std::string::npos)
+    {
+      state.statusMessage = "Please enter a search term.";
+      return;
+    }
+    auto trimEnd = query.find_last_not_of(" \t\n\r");
+    query = query.substr(trimPos, trimEnd - trimPos + 1);
+
+    auto *search = SnippetProcessor::get().getSearch();
+    if (!search || !search->jmdict)
+    {
+      state.statusMessage = "Dictionary search engine is unavailable.";
+      return;
+    }
+
+    std::vector<uint32_t> ids = search->jmdict->id_by_kanji(query);
+    auto readingIds = search->jmdict->id_by_reading(query);
+    ids.insert(ids.end(), readingIds.begin(), readingIds.end());
+    auto glossIds = search->jmdict->id_by_glossary(query);
+    ids.insert(ids.end(), glossIds.begin(), glossIds.end());
+
+    std::set<uint32_t> uniqueIds(ids.begin(), ids.end());
+    if (uniqueIds.empty())
+    {
+      state.statusMessage = "No results found for '" + query + "'.";
+      return;
+    }
+
+    constexpr std::size_t kMaxResults = 64;
+    std::size_t count = 0;
+    state.results.reserve((std::min)(uniqueIds.size(), kMaxResults));
+    for (uint32_t id : uniqueIds)
+    {
+      state.results.emplace_back(id, false);
+      if (++count >= kMaxResults)
+      {
+        break;
+      }
+    }
+
+    state.selectedIndex = state.results.empty() ? -1 : 0;
+    state.statusMessage = std::to_string(state.results.size()) + " result(s).";
+  };
 
   if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
     glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
@@ -41,26 +105,71 @@ void drawKaiwa_dictionaryWindow()
   ImGui::Begin("KaiwaLens", nullptr,
                kInnerFlags);
 
-  // 2) Make all inner content fill the window
-  // Start a child covering all available area; it auto-resizes with the window.
   if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
   {
-    static char queryBuf[256] = {0};
-
     if (ImGui::BeginTabBar("MainTabs"))
     {
-      // Tab 1: Search
       if (ImGui::BeginTabItem("Search"))
       {
-        static char queryBuf[256] = {0};
-        ImGui::TextUnformatted("Enter query:");
+        auto computeSingleLineWidth = [] (const std::string &text) {
+          const ImGuiStyle &style = ImGui::GetStyle();
+          ImVec2 size = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size());
+          float width = size.x + style.FramePadding.x * 2.0f;
+          float avail = ImGui::GetContentRegionAvail().x;
+          if (avail > 0.0f)
+          {
+            width = (std::min)(width, avail);
+          }
+          float minWidth = ImGui::GetFrameHeight() + style.FramePadding.x * 2.0f;
+          width = (std::max)(width, minWidth);
+          return width;
+        };
 
-        // Input + button on one line
+        auto computeMultilineSize = [] (const std::string &text) {
+          const ImGuiStyle &style = ImGui::GetStyle();
+          ImVec2 size = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size(), false, -1.0f);
+          float avail = ImGui::GetContentRegionAvail().x;
+          float width = size.x + style.FramePadding.x * 2.0f;
+          if (avail > 0.0f)
+          {
+            width = (std::min)(width, avail);
+          }
+          float minWidth = ImGui::GetFrameHeight() * 3.0f;
+          width = (std::max)(width, minWidth);
+          float height = size.y + style.FramePadding.y * 2.0f;
+          float minHeight = ImGui::GetTextLineHeightWithSpacing() * 2.0f;
+          height = (std::max)(height, minHeight);
+          return ImVec2(width, height);
+        };
+
+        auto buildSummary = [] (const WordInfo &word) {
+          std::string summary;
+          if (!word.getKanji().empty())
+          {
+            summary = word.getKanji().front();
+          }
+          else if (!word.getReadings().empty())
+          {
+            summary = word.getReadings().front();
+          }
+          else
+          {
+            summary = "Entry " + std::to_string(word.getId());
+          }
+
+          if (!word.getMeanings().empty())
+          {
+            summary.append(" — ");
+            summary.append(word.getMeanings().front());
+          }
+
+          return summary;
+        };
+
+        ImGui::TextUnformatted("Enter query:");
         ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue;
         ImGuiStyle &style = ImGui::GetStyle();
         ImVec2 avail = ImGui::GetContentRegionAvail();
-
-        // Button natural size
         ImVec2 btn = ImGui::CalcTextSize("Search");
         btn.x += style.FramePadding.x * 2.0f;
         btn.y = ImGui::GetFrameHeight();
@@ -70,17 +179,98 @@ void drawKaiwa_dictionaryWindow()
           inputWidth = 100.0f;
 
         ImGui::SetNextItemWidth(inputWidth);
-        bool submitted = ImGui::InputText("##query", queryBuf, IM_ARRAYSIZE(queryBuf), flags);
+        bool submitted = ImGui::InputText("##query", state.queryBuf, IM_ARRAYSIZE(state.queryBuf), flags);
         ImGui::SameLine();
         bool clicked = ImGui::Button("Search", btn);
 
         if (submitted || clicked)
         {
-          auto onSearch = [](const char * /*q*/)
+          performSearch(state, state.queryBuf);
+        }
+
+        ImGui::Spacing();
+        if (!state.statusMessage.empty())
+        {
+          ImGui::TextUnformatted(state.statusMessage.c_str());
+        }
+
+        if (!state.results.empty())
+        {
+          ImGui::Separator();
+          ImGui::TextUnformatted("Results");
+          ImGui::BeginChild("ResultsList", ImVec2(0, 150.0f), true, ImGuiWindowFlags_None);
+          for (std::size_t i = 0; i < state.results.size(); ++i)
           {
-            // TODO: implement search action
-          };
-          onSearch(queryBuf);
+            const auto &wordInfo = state.results[i];
+            std::string summary = buildSummary(wordInfo);
+            std::string label = summary + "##Result" + std::to_string(i);
+            if (ImGui::Selectable(label.c_str(), state.selectedIndex == static_cast<int>(i)))
+            {
+              state.selectedIndex = static_cast<int>(i);
+            }
+          }
+          ImGui::EndChild();
+        }
+
+        if (state.selectedIndex >= 0 && state.selectedIndex < static_cast<int>(state.results.size()))
+        {
+          ImGui::Separator();
+          auto &wordInfo = state.results[state.selectedIndex];
+          ImGui::Text("Entry %u", wordInfo.getId());
+
+          if (!wordInfo.getReadings().empty())
+          {
+            ImGui::Spacing();
+            ImGui::TextUnformatted("Readings");
+            ImGui::Indent();
+            std::size_t idx = 0;
+            for (const auto &reading : wordInfo.getReadings())
+            {
+              ImGui::PushID(static_cast<int>(idx++));
+              float width = computeSingleLineWidth(reading);
+              ImGui::SetNextItemWidth(width);
+              ImGui::InputText("##Reading", const_cast<char *>(reading.c_str()), reading.size() + 1, ImGuiInputTextFlags_ReadOnly);
+              ImGui::PopID();
+            }
+            ImGui::Unindent();
+          }
+
+          if (!wordInfo.getMeanings().empty())
+          {
+            ImGui::Spacing();
+            ImGui::TextUnformatted("Meanings");
+            ImGui::Indent();
+            std::size_t idx = 0;
+            for (const auto &meaning : wordInfo.getMeanings())
+            {
+              ImGui::PushID(static_cast<int>(idx++));
+              ImVec2 size = computeMultilineSize(meaning);
+              ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
+                                         ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+              ImGui::Spacing();
+              ImGui::PopID();
+            }
+            ImGui::Unindent();
+          }
+
+          if (!wordInfo.getExamples().empty())
+          {
+            ImGui::Spacing();
+            ImGui::TextUnformatted("Example sentences");
+            ImGui::Indent();
+            std::size_t idx = 0;
+            for (const auto &example : wordInfo.getExamples())
+            {
+              ImGui::PushID(static_cast<int>(idx++));
+              ImVec2 size = computeMultilineSize(example);
+              size.y = (std::max)(size.y, ImGui::GetTextLineHeightWithSpacing() * 4.0f);
+              ImGui::InputTextMultiline("##Example", const_cast<char *>(example.c_str()), example.size() + 1, size,
+                                         ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+              ImGui::Spacing();
+              ImGui::PopID();
+            }
+            ImGui::Unindent();
+          }
         }
 
         ImGui::EndTabItem();

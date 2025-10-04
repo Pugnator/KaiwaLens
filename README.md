@@ -30,3 +30,29 @@ KaiwaLens uses CMake for building. The basic steps to build are:
  ```Shell
  cmake --build build
  ```
+
+## Integration tests
+
+Run both Lua regressions and C++ integration tests with the unified script:
+
+```Shell
+python scripts/run_integration_tests.py
+```
+
+### Useful flags
+
+- `--skip-lua` or `--skip-cpp` – run only one side of the suite.
+- `--lua-test test_ichidan` – target specific Lua tests (name or path).
+- `--skip-build` – assume artifacts are already built.
+- `--build-dir <dir>` / `--config <cfg>` – point to custom build trees.
+- `--fresh-dict` – drop and rebuild dictionaries before running the suites (equivalent to `KAIWA_FORCE_DICT_RESET=1`).
+
+On first Lua run the script refreshes JMdict; expect a short download and
+database rebuild. The tool respects the existing Ninja build (default `build/`)
+and will recompile `LuaBytecode` and `KaiwaCPP_tests` unless `--skip-build`
+is provided.
+
+By default the runner now preserves downloaded dictionaries between invocations
+to avoid redundant rebuilds. Set the environment variable
+`KAIWA_FORCE_DICT_RESET=1` (or use `--fresh-dict`) when a clean corpus is
+required.

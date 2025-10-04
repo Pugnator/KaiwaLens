@@ -2,6 +2,7 @@
 
 #include "dicts/corpus_base.hpp"
 #include "search_request.hpp"
+#include <cstddef>
 
 namespace Search
 {
@@ -11,10 +12,10 @@ namespace Search
     using Ptr = std::unique_ptr<TatoebaSearch>;
     explicit TatoebaSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
 
-  std::vector<uint32_t> example_ids_by_reading(const std::string &reading) const;
-  std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading) const;
-  std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form) const;
-  std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form) const;
+  std::vector<uint32_t> example_ids_by_reading(const std::string &reading, std::size_t limit = 0) const;
+  std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading, std::size_t limit = 0) const;
+  std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
+  std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
   std::vector<uint32_t> example_ids_by_inflected_form(const std::string &actual_form) const;
   std::vector<uint32_t> example_ids_by_inflected_form_with_audio(const std::string &inflected) const;
   std::string tatoeba_example(uint32_t id) const;
