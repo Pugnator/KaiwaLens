@@ -1,6 +1,6 @@
 #include "kaiwa_snippet.hpp"
+#include "nihongo/unicode_convert.hpp"
 #include <set>
-#include <codecvt>
 #include <cstddef>
 #include <mutex>
 #include <utility>
@@ -165,8 +165,12 @@ SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText
 
 std::string SnippetProcessor::wstring_to_utf8(const std::wstring &str)
 {
-    std::wstring_convert<std::codecvt_utf8<wchar_t>> myconv;
-    return myconv.to_bytes(str);
+    if (str.empty())
+    {
+        return std::string();
+    }
+
+    return UnicodeConvert::toUTF8(str);
 }
 
 WordInfo::WordInfo(uint32_t id, bool includeExamples)
