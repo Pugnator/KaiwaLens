@@ -4,6 +4,34 @@
 #include "metrics/profiler.hpp"
 #include <algorithm>
 
+namespace
+{
+  constexpr char32_t toLowerLatinCyrillic(char32_t c) noexcept
+  {
+    if (c >= U'A' && c <= U'Z')
+    {
+      return static_cast<char32_t>(c + (U'a' - U'A'));
+    }
+    if (c >= U'А' && c <= U'Я')
+    {
+      return static_cast<char32_t>(c + (U'а' - U'А'));
+    }
+    if (c == U'Ё')
+    {
+      return U'ё';
+    }
+    return c;
+  }
+
+  void normalizeKirijiString(std::u32string &text)
+  {
+    for (auto &ch : text)
+    {
+      ch = toLowerLatinCyrillic(ch);
+    }
+  }
+} // namespace
+
 namespace KanaProc
 {
   std::u32string toKiriji(const std::u32string &input)
@@ -73,12 +101,12 @@ namespace KanaProc
         auto vowelsReplacement = vowelsSubstitution.find(match);
         if (vowelsReplacement != vowelsSubstitution.end())
         {
-          result.replace(pos, vowelsReplacement->second.size(), vowelsReplacement->second);
+          result.replace(pos, 1, vowelsReplacement->second);
         }
         auto komojiReplacement = komojiSubstitution.find(match);
         if (komojiReplacement != komojiSubstitution.end())
         {
-          result.replace(pos, komojiReplacement->second.size(), komojiReplacement->second);
+          result.replace(pos, 1, komojiReplacement->second);
         }
       }
     }
@@ -105,10 +133,8 @@ namespace KanaProc
     auto vowelsSubstitution = kana == KanaType::Katakana ? kirijiKatakanaVowels : kirijiHiraganaVowels;
     auto consonantPhonemesSubstitution = kana == KanaType::Katakana ? kirijiKatakanaConsonantPhonemes : kirijiHiraganaConsonantPhonemes;
 
-    std::u32string result = input;
-    std::transform(result.begin(), result.end(), result.begin(),
-                   [](char32_t c)
-                   { return std::tolower(c); });
+  std::u32string result = input;
+  normalizeKirijiString(result);
 
     for (size_t pos = 0; pos < result.size(); ++pos)
     {

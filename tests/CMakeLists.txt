@@ -50,12 +50,17 @@ set(TESTCASE_VERB_CONJ
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/morph/tst_conj.cc
 )
 
+set(TESTCASE_UNICODE
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_unicode_convert.cc
+)
+
 set(ALL_TESTS
     ${TESTCASE_KANA_MANIP}
     ${TESTCASE_USER_NOTES}
     ${TESTCASE_DICT_SEARCH}
     ${TESTCASE_DICT_UPDATE}
     ${TESTCASE_VERB_CONJ}
+    ${TESTCASE_UNICODE}
 )
 
 add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${GTestFiles})

@@ -88,4 +88,18 @@ namespace
     EXPECT_EQ(fromKiriji(test2, KanaProc::KanaType::Hiragana), expected2);
   }
 
+  TEST(Transliteration, FromRomajiUppercase)
+  {
+    std::u32string input(U"OHAYŌ");
+    std::u32string expected(U"おはよう");
+    EXPECT_EQ(fromRomaji(input), expected);
+  }
+
+  TEST(Transliteration, FromKirijiUppercase)
+  {
+    std::u32string input(U"ИРОХАНИХОХЭТО");
+    std::u32string expected(U"いろはにほへと");
+    EXPECT_EQ(fromKiriji(input, KanaProc::KanaType::Hiragana), expected);
+  }
+
 } // namespace

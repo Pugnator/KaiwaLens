@@ -5,6 +5,37 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
+namespace
+{
+  constexpr char32_t toLowerRomajiChar(char32_t c) noexcept
+  {
+    if (c >= U'A' && c <= U'Z')
+    {
+      return static_cast<char32_t>(c + (U'a' - U'A'));
+    }
+
+    switch (c)
+    {
+    case U'Ā': return U'ā';
+    case U'Ē': return U'ē';
+    case U'Ī': return U'ī';
+    case U'Ō': return U'ō';
+    case U'Ū': return U'ū';
+    default: break;
+    }
+
+    return c;
+  }
+
+  void normalizeRomaji(std::u32string &text)
+  {
+    for (auto &ch : text)
+    {
+      ch = toLowerRomajiChar(ch);
+    }
+  }
+} // namespace
+
 namespace KanaProc
 {
   std::u32string fromRomaji(const std::u32string &input, KanaType kana)
@@ -19,12 +50,8 @@ namespace KanaProc
     auto consonantPhonemesSubstitution = kana == KanaType::Katakana ? romajiKatakanaConsonantPhonemes : romajiHiraganaConsonantPhonemes;
     auto youonSubstitution = kana == KanaType::Katakana ? romajiKatakanaYouon : romajiHiraganaYouon;
     auto vowelsSubstitution = kana == KanaType::Katakana ? romajiKatakanaVowels : romajiHiraganaVowels;
-    auto komojiSubstitution = kana == KanaType::Katakana ? romajiKatakanaKomoji : romajiHiraganaKomoji;
-
     std::u32string result = input;
-    std::transform(result.begin(), result.end(), result.begin(),
-                   [](char32_t c)
-                   { return std::tolower(c); });
+  normalizeRomaji(result);
 
     result = (kana == KanaType::Katakana) ? addChouonKatakana(result) : addChouonHiragana(result);
     // Search for 3-character matches
@@ -145,12 +172,12 @@ namespace KanaProc
         auto vowelsReplacement = vowelsSubstitution.find(match);
         if (vowelsReplacement != vowelsSubstitution.end())
         {
-          result.replace(pos, vowelsReplacement->second.size(), vowelsReplacement->second);
+          result.replace(pos, 1, vowelsReplacement->second);
         }
         auto komojiReplacement = komojiSubstitution.find(match);
         if (komojiReplacement != komojiSubstitution.end())
         {
-          result.replace(pos, komojiReplacement->second.size(), komojiReplacement->second);
+          result.replace(pos, 1, komojiReplacement->second);
         }
       }
     }

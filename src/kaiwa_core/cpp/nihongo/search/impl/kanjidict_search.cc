@@ -9,8 +9,6 @@
 #include <format>
 #include <regex>
 #include <iostream>
-#include <locale>
-#include <codecvt>
 
 namespace Search
 {
@@ -100,8 +98,13 @@ namespace Search
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
-    std::wstring_convert<std::codecvt_utf8<char32_t>, char32_t> convert;
-    std::u32string word32 = convert.from_bytes(word);
+    const auto word32 = UnicodeConvert::toUTF32(word);
+    if (word32.empty() && !word.empty())
+    {
+      LOG_DEBUG("Failed to decode UTF-8 word '{}' while collecting kanji IDs", word);
+      return result;
+    }
+
     for (const auto &l : word32)
     {
       if (KanaProc::isJKanji(l))
