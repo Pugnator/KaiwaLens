@@ -128,6 +128,14 @@ function test_AllListUniqueness()
         lu.assertNil(seenMixed[base], "Duplicate base detected in combined list: " .. base)
         seenMixed[base] = true
     end
+
+    local noun = stemmer.getPlainForms("日本")
+    lu.assertTrue(listContains(noun.all, "日本"))
+    local seenNoun = {}
+    for _, base in ipairs(noun.all) do
+        lu.assertNil(seenNoun[base], "Duplicate base detected in combined list: " .. base)
+        seenNoun[base] = true
+    end
 end
 
 os.exit(lu.LuaUnit.run())

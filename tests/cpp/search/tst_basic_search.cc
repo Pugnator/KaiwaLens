@@ -109,23 +109,24 @@ namespace
   TEST_F(DictSearchTest, SearchTatoeba)
   {
     ASSERT_NE(search, nullptr);
-    EXPECT_FALSE(search->example->examples_for_plain_form("食べる").empty());
-    EXPECT_FALSE(search->example->voiced_examples_for_plain_form("食べる").empty());
+    EXPECT_FALSE(search->example->examples_for_plain_form("為る").empty());
+    EXPECT_FALSE(search->example->voiced_examples_for_plain_form("為る").empty());
     EXPECT_TRUE(search->example->examples_for_plain_form("nonexistentword").empty());
     EXPECT_TRUE(search->example->voiced_examples_for_plain_form("nonexistentword").empty());
-    EXPECT_FALSE(search->example->examples_for_reading("たべる").empty());
-    EXPECT_FALSE(search->example->voiced_examples_for_reading("たべる").empty());
+    EXPECT_FALSE(search->example->examples_for_reading("する").empty());
+    EXPECT_FALSE(search->example->voiced_examples_for_reading("する").empty());
     EXPECT_TRUE(search->example->examples_for_reading("nonexistentword").empty());
     EXPECT_TRUE(search->example->voiced_examples_for_reading("nonexistentword").empty());
-    EXPECT_FALSE(search->example->examples_for_inflected_form("食べた").empty());
-    EXPECT_FALSE(search->example->voiced_examples_for_inflected_form("食べた").empty());
+    EXPECT_FALSE(search->example->examples_for_inflected_form("した").empty());
+    EXPECT_FALSE(search->example->voiced_examples_for_inflected_form("した").empty());
     EXPECT_TRUE(search->example->examples_for_inflected_form("nonexistentword").empty());
     EXPECT_TRUE(search->example->voiced_examples_for_inflected_form("nonexistentword").empty());
-    EXPECT_FALSE(search->example->tatoeba_example(1).empty());
+    constexpr uint32_t kSampleTatoebaIdWithAudio = 77409;
+    EXPECT_FALSE(search->example->tatoeba_example(kSampleTatoebaIdWithAudio).empty());
     EXPECT_TRUE(search->example->tatoeba_example(999999).empty());
-    EXPECT_FALSE(search->example->tatoeba_translation_eng(1).empty());
+    EXPECT_FALSE(search->example->tatoeba_translation_eng(kSampleTatoebaIdWithAudio).empty());
     EXPECT_TRUE(search->example->tatoeba_translation_eng(999999).empty());
-    EXPECT_FALSE(search->example->tatoeba_translation_rus(1).empty());
+    EXPECT_FALSE(search->example->tatoeba_translation_rus(kSampleTatoebaIdWithAudio).empty());
     EXPECT_TRUE(search->example->tatoeba_translation_rus(999999).empty());
   }
 }

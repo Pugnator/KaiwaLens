@@ -38,18 +38,31 @@ end
 
 function AdjectiveInflector:isAdjectiveInDictionary(inputWord)
     local ids = JmdictSearch:IDbyKanji(inputWord)
-    if ids == nil then
+    if type(ids) ~= "table" then
         return false
     end
 
+    local prefix = "adjective (keiyoushi)"
+    local missingPosData = false
     for _, id in ipairs(ids) do
         local posList = JmdictSearch:posByID(id)
-        local prefix = "adjective (keiyoushi)"
-        for __, pos in ipairs(posList) do
-            if pos:sub(1, #prefix) == prefix then
+
+        if posList == nil then
+            missingPosData = true
+        elseif type(posList) == "table" then
+            for __, pos in ipairs(posList) do
+                if type(pos) == "string" and pos:sub(1, #prefix) == prefix then
+                    return true
+                end
+            end
+        elseif type(posList) == "string" then
+            if posList:sub(1, #prefix) == prefix then
                 return true
             end
         end
+    end
+    if missingPosData then
+        return true
     end
     return false
 end

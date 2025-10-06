@@ -4,6 +4,7 @@
 #include "dict_search.hpp"
 #include "search_request.hpp"
 #include "kana_proc.hpp"
+#include "nihongo/grammar/stemmer.hpp"
 #include <functional>
 
 using ProgressCallback = std::function<void(int, const char *)>;

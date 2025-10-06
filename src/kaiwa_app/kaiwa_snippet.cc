@@ -1,5 +1,6 @@
 #include "kaiwa_snippet.hpp"
 #include "nihongo/unicode_convert.hpp"
+#include "logger/log.hpp"
 #include <set>
 #include <cstddef>
 #include <mutex>
@@ -146,6 +147,12 @@ SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText
     }
 
     // Search words by kanji writing AND kana reading as it could be writen in both ways
+    Grammar::Stemmer stemmer;
+    stemmer.setWord(snippetText);
+    std::string stemmed = stemmer.getStemmed();
+
+    LOG_DEBUG("Original snippet: '{}', stemmed to '{}'\n", snippetText, stemmed);
+
     auto ids = search_->jmdict->id_by_kanji(snippetText);
     auto read_ids = search_->jmdict->id_by_reading(snippetText);
     ids.insert(ids.end(), read_ids.begin(), read_ids.end());
@@ -154,8 +161,8 @@ SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText
     for (const auto &id : unique_ids)
     {
         LOG_DEBUG("Detected word ID: {}\n", id);
-    bool includeExamples = fetchExamples_.load(std::memory_order_acquire);
-    WordInfo wordInfo(id, includeExamples);
+        bool includeExamples = fetchExamples_.load(std::memory_order_acquire);
+        WordInfo wordInfo(id, includeExamples);
         newInfo.addWordInfo(wordInfo);
     }
     newInfo.ok = true;
@@ -229,7 +236,7 @@ WordInfo::WordInfo(uint32_t id, bool includeExamples)
             continue;
         }
 
-    auto translations = search->example->tatoeba_translation_eng(exampleId);
+        auto translations = search->example->tatoeba_translation_eng(exampleId);
         if (!translations.empty())
         {
             sentence.append("\nEN: ");
@@ -240,4 +247,3 @@ WordInfo::WordInfo(uint32_t id, bool includeExamples)
         ++addedExamples;
     }
 }
-   
