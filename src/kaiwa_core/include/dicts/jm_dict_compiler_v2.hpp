@@ -34,6 +34,7 @@ private:
 
   struct EntryData;
   void flushEntry(const EntryData &entry);
+  [[nodiscard]] bool validatePopulatedTables() const;
 
   void logProgress(uint32_t entriesProcessed, uint32_t totalEstimate) const;
 

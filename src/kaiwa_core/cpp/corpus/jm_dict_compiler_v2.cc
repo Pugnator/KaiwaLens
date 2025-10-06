@@ -1,5 +1,6 @@
 #include "dicts/jm_dict_compiler_v2.hpp"
 
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +25,7 @@
 namespace
 {
   const std::string DICT_NAME = "JMDICT";
+  constexpr int XML_READER_FLAGS = XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT | XML_PARSE_NOENT | XML_PARSE_DTDATTR;
 
   void bindOptional(SQLite::Statement &stmt, int index, const std::string &value)
   {
@@ -309,6 +311,67 @@ void JmdictCompilerV2::flushEntry(const EntryData &entry)
   }
 }
 
+namespace
+{
+  struct TableValidationRule
+  {
+    const char *tableName;
+    const char *columnName;
+    bool requireNonEmptyText;
+  };
+}
+
+bool JmdictCompilerV2::validatePopulatedTables() const
+{
+  RECORD_CALL();
+  static constexpr std::array<TableValidationRule, 6> kValidationRules = {
+      TableValidationRule{"KanjiElement", "keb", true},
+      TableValidationRule{"ReadElement", "reb", true},
+      TableValidationRule{"SenseElement", "entry_id", false},
+      TableValidationRule{"GLOSS", "gloss", true},
+      TableValidationRule{"POS", "pos", true},
+      TableValidationRule{"MISC", "misc", true}};
+
+  try
+  {
+    auto &database = *base_->getDatabase();
+    for (const auto &rule : kValidationRules)
+    {
+      std::string query = "SELECT COUNT(*) FROM ";
+      query.append(rule.tableName);
+      if (rule.requireNonEmptyText)
+      {
+        query.append(" WHERE ");
+        query.append(rule.columnName);
+        query.append(" IS NOT NULL AND LENGTH(TRIM(");
+        query.append(rule.columnName);
+        query.append(")) > 0");
+      }
+
+      SQLite::Statement statement(database, query);
+      if (!statement.executeStep())
+      {
+        Log::get().log(TraceSeverity::error, "JMdict validation query failed for table {}", rule.tableName);
+        return false;
+      }
+
+      const auto count = statement.getColumn(0).getInt64();
+      if (count == 0)
+      {
+        Log::get().log(TraceSeverity::error, "JMdict validation failed: column {} in table {} is empty", rule.columnName, rule.tableName);
+        return false;
+      }
+    }
+  }
+  catch (const SQLite::Exception &e)
+  {
+    LOG_EXCEPTION("Exception", e);
+    return false;
+  }
+
+  return true;
+}
+
 void JmdictCompilerV2::logProgress(uint32_t entriesProcessed, uint32_t totalEstimate) const
 {
   if (entriesProcessed == 0)
@@ -338,7 +401,7 @@ namespace
 {
   uint32_t countEntries(const std::string &unpackedFilename)
   {
-    xmlTextReaderPtr reader = xmlReaderForFile(unpackedFilename.c_str(), "UTF-8", XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT);
+    xmlTextReaderPtr reader = xmlReaderForFile(unpackedFilename.c_str(), "UTF-8", XML_READER_FLAGS);
     if (!reader)
     {
       return 0;
@@ -379,7 +442,7 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
 
     const uint32_t totalEstimate = countEntries(unpackedFilename);
 
-    xmlTextReaderPtr reader = xmlReaderForFile(unpackedFilename.c_str(), "UTF-8", XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT);
+    xmlTextReaderPtr reader = xmlReaderForFile(unpackedFilename.c_str(), "UTF-8", XML_READER_FLAGS);
     if (!reader)
     {
       std::remove(unpackedFilename.c_str());
@@ -504,7 +567,7 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
         std::string name(Jmdict::getLocalName(reader));
         handleEndElement(name);
       }
-      else if (nodeType == XML_READER_TYPE_TEXT || nodeType == XML_READER_TYPE_SIGNIFICANT_WHITESPACE)
+  else if (nodeType == XML_READER_TYPE_TEXT || nodeType == XML_READER_TYPE_SIGNIFICANT_WHITESPACE || nodeType == XML_READER_TYPE_ENTITY_REFERENCE)
       {
         if (elementStack.empty())
         {
@@ -707,6 +770,11 @@ UpdateResult JmdictCompilerV2::compile(bool force)
   {
     SQLite::Transaction transaction(*base_->getDatabase());
     if (!parseDictionary(dictFile))
+    {
+      transaction.rollback();
+      result = UpdateResult::ParseError;
+    }
+    else if (!validatePopulatedTables())
     {
       transaction.rollback();
       result = UpdateResult::ParseError;

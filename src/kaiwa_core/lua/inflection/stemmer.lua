@@ -1,4 +1,5 @@
 local utf = require("UtfChars")
+local utf8 = require("utf8")
 local inflectors = require("Inflector")
 
 local Stemmer = {}
@@ -24,6 +25,18 @@ end
 
 local function create_collection()
     return {list = {}, index = {}}
+end
+
+local function contains_kana(text)
+    if type(text) ~= "string" or text == "" then
+        return false
+    end
+    for _, codepoint in utf8.codes(text) do
+        if (codepoint >= 0x3040 and codepoint <= 0x309F) or (codepoint >= 0x30A0 and codepoint <= 0x30FF) then
+            return true
+        end
+    end
+    return false
 end
 
 local function collection_add(collection, base, matchedForm)
@@ -223,7 +236,7 @@ local function collect_ichidan(word, collection)
     end
 
     local lastKana = utf.getPostfix(word)
-    if lastKana ~= "る" then
+    if contains_kana(word) and lastKana ~= "る" then
         local bareCandidate = word .. "る"
         local instance = get_inflector_instance("ichidan", bareCandidate)
         if instance and method_matches(instance, "formalConjunctiveForm", word) then
@@ -318,6 +331,10 @@ function Stemmer.getPlainForms(word)
     append_all(ichidanList)
     append_all(godanList)
     append_all(irregularList)
+
+    if #all == 0 then
+        table.insert(all, word)
+    end
 
     return {
         ichidan = ichidanList,

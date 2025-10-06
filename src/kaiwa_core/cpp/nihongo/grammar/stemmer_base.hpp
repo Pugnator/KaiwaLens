@@ -5,6 +5,10 @@
 
 #include "kaiwa_api.hpp"
 
+/*
+ * Base class for Japanese word stemmers.
+*/
+  
 namespace Grammar
 {
   struct StemMatch
