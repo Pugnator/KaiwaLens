@@ -5,18 +5,20 @@ project(KAIWA_CLI LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+
+if(NOT MSVC)
+  if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(CODE_COVERAGE "-fprofile-arcs -ftest-coverage")
     set(LIBCODE_COVERAGE "-lgcov --coverage")
     set(OPTIM "-ggdb -Og")
     add_definitions(-DKAIWA_DEBUG)
-else()
+  else()
     set(OPTIM "-Ofast")
     add_definitions(-DKAIWA_RELEASE)
+  endif()
+  set(CFLAGS "${CFLAGS} ${OPTIM}")
+  set(CXXFLAGS "${CXXFLAGS} ${OPTIM}")
 endif()
-
-set(CFLAGS "${CFLAGS} ${OPTIM}")
-set(CXXFLAGS "${CXXFLAGS} ${OPTIM}")
 
 set(CPPSRC
   kaiwacli.cc  
@@ -27,4 +29,17 @@ add_executable(KAIWA_CLI ${CPPSRC})
 separate_release_and_debug(KAIWA_CLI)
 set_target_properties(KAIWA_CLI PROPERTIES OUTPUT_NAME "kaiwa_cli")
 target_include_directories(KAIWA_CLI PRIVATE CLI11/include)
-target_link_libraries(KAIWA_CLI PUBLIC KAIWA_CORE tinyLog -Wl,--build-id)
+target_link_libraries(KAIWA_CLI PUBLIC KAIWA_CORE tinyLog)
+
+target_compile_definitions(KAIWA_CLI PRIVATE
+  $<$<CONFIG:Debug>:KAIWA_DEBUG>
+  $<$<NOT:$<CONFIG:Debug>>:KAIWA_RELEASE>)
+
+if(MSVC)
+  target_compile_options(KAIWA_CLI PRIVATE /bigobj)
+else()
+  target_compile_options(KAIWA_CLI PRIVATE
+    $<$<CONFIG:Debug>:-ggdb;-Og>
+    $<$<NOT:$<CONFIG:Debug>>:-Ofast>)
+  target_link_options(KAIWA_CLI PRIVATE -Wl,--build-id)
+endif()

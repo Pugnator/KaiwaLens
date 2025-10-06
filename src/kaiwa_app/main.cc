@@ -198,11 +198,6 @@ int main()
       drawKaiwa_settingsWindow();
     }
 
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Update)
-    {
-      drawKaiwa_updateWindow();
-    }
-
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {
       if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)

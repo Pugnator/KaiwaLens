@@ -247,7 +247,6 @@ void drawKaiwa_dictionaryWindow()
               ImVec2 size = computeMultilineSize(meaning);
               ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
                                          ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
-              ImGui::Spacing();
               ImGui::PopID();
             }
             ImGui::Unindent();

@@ -52,6 +52,7 @@ set(TESTCASE_VERB_CONJ
 
 set(TESTCASE_UNICODE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_unicode_convert.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_stemmer.cc
 )
 
 set(ALL_TESTS

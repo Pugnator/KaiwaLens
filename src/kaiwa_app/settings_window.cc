@@ -137,7 +137,7 @@ void drawKaiwa_settingsWindow()
       ImGui::BeginDisabled();
     if (ImGui::Button("Update dictionaries"))
     {
-      bool launched = startDictionaryUpdate(false);
+      bool launched = startDictionaryUpdate();
       statusMessage = "Updating dictionaries...";
       if (launched)
       {
@@ -172,13 +172,24 @@ void drawKaiwa_settingsWindow()
       ImGui::TableSetupColumn("Last update");
       ImGui::TableHeadersRow();
 
-      for (const auto &entry : cachedDictionaries)
+      for (auto &entry : cachedDictionaries)
       {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         ImGui::TextUnformatted(entry.name.c_str());
         ImGui::TableSetColumnIndex(1);
-        ImGui::TextUnformatted(entry.enabled ? "Yes" : "No");
+        ImGui::PushID(entry.name.c_str());
+        if (updateView.running)
+          ImGui::BeginDisabled();
+        bool changed = ImGui::Checkbox("##Enabled", &entry.enabled);
+        if (updateView.running)
+          ImGui::EndDisabled();
+        if (changed)
+        {
+          Settings::setDictionaryEnabled(entry.name, entry.enabled);
+          statusMessage = entry.enabled ? (entry.name + " enabled.") : (entry.name + " disabled.");
+        }
+        ImGui::PopID();
         ImGui::TableSetColumnIndex(2);
         ImGui::Text("%zu", entry.sourceCount);
         ImGui::TableSetColumnIndex(3);
@@ -196,15 +207,8 @@ void drawKaiwa_settingsWindow()
     ImGui::Spacing();
     if (ImGui::Button("Close"))
     {
-      if (isDictionaryUpdateWindowVisible())
-      {
-        kaiwaCurrentMode.store(KaiwaMode::Update, std::memory_order_relaxed);
-      }
-      else
-      {
-        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-        glfwSetWindowOpacity(overlayWindow, 0.0f);
-      }
+      kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+      glfwSetWindowOpacity(overlayWindow, 0.0f);
     }
   }
   ImGui::EndChild();

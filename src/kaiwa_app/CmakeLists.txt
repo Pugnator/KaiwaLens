@@ -7,8 +7,6 @@ include(ExternalProject)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(CMAKE_MAKE_PROGRAM make)
-set(CMAKE_USE_RELATIVE_PATHS ON)
 find_package(CURL 7.58.0)
 
 set(app_icon_resource_windows ${CMAKE_CURRENT_SOURCE_DIR}/KAIWA_APP.rc)
@@ -18,33 +16,20 @@ if(WIN32)
   add_definitions("-D_CRT_NONSTDC_NO_DEPRECATE")
 endif()
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(CODE_COVERAGE "-fprofile-arcs -ftest-coverage")
-    set(LIBCODE_COVERAGE "-lgcov --coverage")
-    set(OPTIM "-ggdb -Og")
-    add_definitions(-DKAIWA_APP_DEBUG)
-else()
-    set(OPTIM "-Ofast")
-    add_definitions(-DKAIWA_APP_RELEASE)
-endif()
-
-set(CFLAGS "${CFLAGS} ${OPTIM}" -mwindows)
-set(CXXFLAGS "${CXXFLAGS} ${OPTIM}" -mwindows)
-SET(CMAKE_EXE_LINKER_FLAGS  "${CMAKE_EXE_LINKER_FLAGS} -Wl,--build-id")
 set(OpenCV_DLL_DIR "C:/Dev/opencv/build/x64/vc16/bin")
 
 add_subdirectory(glfw)
 set(SPM_ENABLE_SHARED ON)
-#add_subdirectory(sentencepiece)
+add_subdirectory(sentencepiece)
 add_subdirectory(readerwriterqueue)
 include_directories(readerwriterqueue)
 
 set(IMGUI
-	imgui/imgui.cpp
-	imgui/imgui_demo.cpp
-	imgui/imgui_draw.cpp
-	imgui/imgui_tables.cpp
-	imgui/imgui_widgets.cpp
+  imgui/imgui.cpp
+  imgui/imgui_demo.cpp
+  imgui/imgui_draw.cpp
+  imgui/imgui_tables.cpp
+  imgui/imgui_widgets.cpp
   imgui/misc/cpp/imgui_stdlib.cpp
   imgui/backends/imgui_impl_glfw.cpp
   imgui/backends/imgui_impl_opengl3.cpp
@@ -69,14 +54,23 @@ set(CPPSRC
   kaiwa_snippet.cc
 )
 
-add_executable(KAIWA_APP WIN32 ${CPPSRC})
+add_executable(KAIWA_APP ${CPPSRC})
 separate_release_and_debug(KAIWA_APP)
 target_include_directories(KAIWA_APP PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS})
+add_dependencies(KAIWA_APP Fonts)
 
 set_target_properties(KAIWA_APP PROPERTIES OUTPUT_NAME "kaiwa_app")
-set_target_properties(KAIWA_APP PROPERTIES WIN32_EXECUTABLE OFF)
-target_link_libraries(KAIWA_APP PUBLIC glfw $<$<CXX_COMPILER_ID:GNU>:opengl32.a> libcurl Wtsapi32 gdiplus readerwriterqueue)
+target_link_libraries(KAIWA_APP PUBLIC glfw opengl32 libcurl Wtsapi32 gdiplus readerwriterqueue)
 
+target_compile_definitions(KAIWA_APP PRIVATE
+  $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>
+  $<$<NOT:$<CONFIG:Debug>>:KAIWA_APP_RELEASE>)
 
-#include(ppocr.cmake)
-#add_dependencies(KAIWA_APP ppocr)
+if(MSVC)
+  target_compile_options(KAIWA_APP PRIVATE /bigobj)
+else()
+  target_compile_options(KAIWA_APP PRIVATE
+    $<$<CONFIG:Debug>:-ggdb;-Og>
+    $<$<NOT:$<CONFIG:Debug>>:-Ofast>)
+  target_link_options(KAIWA_APP PRIVATE -Wl,--build-id)
+endif()

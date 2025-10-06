@@ -1,6 +1,10 @@
 #pragma once
-#include <tuple>
 #include <optional>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 #include "lua_context.hpp"
 #include "kaiwa_api.hpp"
@@ -21,91 +25,137 @@ namespace LuaScripting
     LuaTableFacade &operator=(const LuaTableFacade &) = delete;
 
     template <typename Ret, typename... Args>
-    Ret callMethod(const std::string &methodName, Args... args)
+    Ret callMethod(const std::string &methodName, Args &&... args)
     {
-      // Push the Lua table onto the stack using the stored reference
-      lua_rawgeti(L_, LUA_REGISTRYINDEX, tableRef_);
-      if (!lua_istable(L_, -1))
-      {
-        throw LuaException("Not a table");
-      }
+      return callInternal<Ret>(CallMode::Method, methodName, std::forward<Args>(args)...);
+    }
 
-      // Push the method onto the stack
-      lua_getfield(L_, -1, methodName.c_str());
-      if (!lua_isfunction(L_, -1))
-      {
-        throw LuaException("Not a function");
-      }
-
-      lua_pushvalue(L_, -2);
-      (luaPushArgs(args), ...);
-      if (lua_pcall(L_, sizeof...(Args) + 1, 1, 0) != 0)
-      {
-        std::string message;
-        int errorType = lua_type(L_, -1);
-        switch (errorType)
-        {
-        case LUA_TSTRING:
-          // Error is a string
-          message = lua_tostring(L_, -1);
-          break;
-        case LUA_TTABLE:
-          // Handle table error object
-          // [Your table extraction logic here]
-          break;
-        // Add cases for other types as needed
-        case LUA_TNUMBER:
-          message = "Error object is a number: " + std::to_string(lua_tonumber(L_, -1));
-          break;
-        case LUA_TBOOLEAN:
-          message = "Error object is a boolean: " + std::string(lua_toboolean(L_, -1) ? "true" : "false");
-          break;
-        // Add more cases for other Lua types
-        default:
-          message = "Unknown error type: " + std::string(lua_typename(L_, errorType));
-          break;
-        }
-
-        luaL_traceback(L_, L_, message.c_str(), 1);
-        const char *traceback = lua_tostring(L_, -1);
-        std::string error = traceback ? traceback : "Error with no traceback";
-        lua_pop(L_, 2); // Pop error message and traceback
-        throw LuaException(error);
-      }
-      Ret returnValue = getReturnValue<Ret>(-1);
-      lua_pop(L_, 2);
-      return returnValue;
+    template <typename Ret, typename... Args>
+    Ret callFunction(const std::string &functionName, Args &&... args)
+    {
+      return callInternal<Ret>(CallMode::Function, functionName, std::forward<Args>(args)...);
     }
 
     void newSelfInstance(int newReference);
 
   private:
-    lua_State *L_ = nullptr;
-    int tableRef_ = LUA_NOREF;
+    enum class CallMode
+    {
+      Method,
+      Function
+    };
+
+  lua_State *L_ = nullptr;
+  int tableRef_ = LUA_NOREF;
+
+    template <typename Ret, typename... Args>
+    Ret callInternal(CallMode mode, const std::string &name, Args &&... args)
+    {
+      struct StackRestore
+      {
+        explicit StackRestore(lua_State *state) : L(state), top(lua_gettop(state)) {}
+        ~StackRestore() { lua_settop(L, top); }
+
+        lua_State *L;
+        int top;
+      } restore(L_);
+
+      lua_rawgeti(L_, LUA_REGISTRYINDEX, tableRef_);
+      if (!lua_istable(L_, -1))
+      {
+        throw LuaException("Lua facade target is not a table");
+      }
+
+      lua_getfield(L_, -1, name.c_str());
+      if (!lua_isfunction(L_, -1))
+      {
+        throw LuaException("Member '" + name + "' is not callable");
+      }
+
+      if (mode == CallMode::Method)
+      {
+        lua_pushvalue(L_, -2);
+      }
+
+      (luaPushArgs(std::forward<Args>(args)), ...);
+
+      const int argCount = static_cast<int>(sizeof...(Args)) + (mode == CallMode::Method ? 1 : 0);
+      const int results = std::is_void_v<Ret> ? 0 : 1;
+      if (lua_pcall(L_, argCount, results, 0) != LUA_OK)
+      {
+        std::string message;
+        const int errorType = lua_type(L_, -1);
+        switch (errorType)
+        {
+        case LUA_TSTRING:
+          message = lua_tostring(L_, -1);
+          break;
+        case LUA_TTABLE:
+          lua_getfield(L_, -1, "message");
+          if (lua_isstring(L_, -1))
+          {
+            message = lua_tostring(L_, -1);
+          }
+          lua_pop(L_, 1);
+          if (message.empty())
+          {
+            message = "error table returned from Lua";
+          }
+          break;
+        case LUA_TNUMBER:
+          message = "error number returned from Lua: " + std::to_string(lua_tonumber(L_, -1));
+          break;
+        case LUA_TBOOLEAN:
+          message = std::string("error boolean returned from Lua: ") + (lua_toboolean(L_, -1) ? "true" : "false");
+          break;
+        default:
+          message = std::string("error value of type ") + lua_typename(L_, errorType);
+          break;
+        }
+
+        luaL_traceback(L_, L_, message.c_str(), 1);
+        const char *traceback = lua_tostring(L_, -1);
+        std::string error = std::string("Error calling '") + name + "': " + (traceback ? traceback : message);
+        lua_pop(L_, 1);
+        lua_pop(L_, 1);
+        throw LuaException(error);
+      }
+
+      if constexpr (std::is_void_v<Ret>)
+      {
+        return;
+      }
+      else
+      {
+        return getReturnValue<Ret>(-1);
+      }
+    }
 
     template <typename T>
-    void luaPushArgs(T value)
+    void luaPushArgs(T &&value)
     {
-      if constexpr (std::is_integral_v<T>)
+      using Arg = std::decay_t<T>;
+
+      if constexpr (std::is_integral_v<Arg>)
       {
         lua_pushinteger(L_, static_cast<lua_Integer>(value));
       }
-      else if constexpr (std::is_floating_point_v<T>)
+      else if constexpr (std::is_floating_point_v<Arg>)
       {
         lua_pushnumber(L_, static_cast<lua_Number>(value));
       }
-      else if constexpr (std::is_same_v<T, const char *>)
+      else if constexpr (std::is_same_v<Arg, const char *>)
       {
         lua_pushstring(L_, value);
       }
-      else if constexpr (std::is_same_v<T, std::string>)
+      else if constexpr (std::is_same_v<Arg, std::string>)
       {
         lua_pushstring(L_, value.c_str());
       }
       else
       {
-        static_assert(std::is_integral_v<T> || std::is_floating_point_v<T> ||
-                          std::is_same_v<T, const char *> || std::is_same_v<T, std::string>,
+        static_assert(std::is_integral_v<Arg> || std::is_floating_point_v<Arg> ||
+                          std::is_same_v<Arg, const char *> || std::is_same_v<Arg, std::string>,
                       "Unsupported argument type for luaPushArgs");
       }
     }

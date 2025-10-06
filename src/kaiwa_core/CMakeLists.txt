@@ -14,17 +14,20 @@ set(BUILD_SHARED_LIBS ON)
 
 option(BUILD_TESTS "Enable building tests" OFF)
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(MSVC)
+  add_compile_definitions($<$<CONFIG:Debug>:KAIWA_DEBUG> $<$<NOT:$<CONFIG:Debug>>:KAIWA_RELEASE>)
+else()
+  if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_definitions(-DKAIWA_DEBUG)
     set(CMAKE_CXX_FLAGS_DEBUG  "-ggdb -Og")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -Og -fPIC -fprofile-arcs -ftest-coverage")
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -lgcov --coverage -Wl,--build-id")
-    
+
     message("**********************************************************")
     message("Debug optimisation is on. Pausing for 5 seconds...")
     message("**********************************************************")
     execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 5)
-else()
+  else()
     add_definitions(-DKAIWA_RELEASE)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Ofast")
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--build-id")
@@ -32,12 +35,15 @@ else()
     message("Release optimisation is on. Pausing for 5 seconds...")
     message("**********************************************************")
     execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 5)
+  endif()
 endif()
 
 add_definitions(-DKAIWA_VERSION="${KAIWA_VERSION}")
 
-set(CFLAGS "${CFLAGS} ${OPTIM}")
-set(CXXFLAGS "${CXXFLAGS} ${OPTIM}")
+if(NOT MSVC)
+  set(CFLAGS "${CFLAGS} ${OPTIM}")
+  set(CXXFLAGS "${CXXFLAGS} ${OPTIM}")
+endif()
 
 set(SRCDIR cpp)
 
@@ -78,9 +84,11 @@ set(CORPUS_SRCS
   ${SRCDIR}/corpus/tatoeba/compiler.cc
   ${SRCDIR}/corpus/tatoeba/tatoeba_audio_compiler.cc
   ${SRCDIR}/corpus/jm_dict_compiler.cc
+  ${SRCDIR}/corpus/jm_dict_compiler_v2.cc
   ${SRCDIR}/corpus/kanji_dict_compiler.cc
   ${SRCDIR}/corpus/wordnet_syn_dict_compiler.cc
   ${SRCDIR}/corpus/kanji_vg/kanji_vg_dict_compiler_dom.cc
+  ${SRCDIR}/corpus/kanji_vg/kanji_vg_dict_compiler_v2.cc
   ${SRCDIR}/corpus/kanji_vg/update_graphics.cc
   ${SRCDIR}/corpus/jlpt_dict_compiler.cc
   ${SRCDIR}/corpus/uni_dict_compiler.cc
@@ -157,6 +165,9 @@ else()
 endif()
 
 add_library(KAIWA_CORE SHARED ${CPPSRC})
+if(MSVC)
+  target_compile_options(KAIWA_CORE PRIVATE /bigobj)
+endif()
 separate_release_and_debug(KAIWA_CORE)
 set_property(TARGET KAIWA_CORE PROPERTY POSITION_INDEPENDENT_CODE 1)
 set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
@@ -197,13 +208,13 @@ target_link_libraries(KAIWA_CORE PRIVATE
     sqlite3
     libcurl
     yaml-cpp
-    tinyLog    
+  tinyLog    
     archive
     bz2
-    $<$<CONFIG:Debug>:gcov>
+  $<$<AND:$<CONFIG:Debug>,$<CXX_COMPILER_ID:GNU>>:gcov>
 )
 
-if(WIN32)
+if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   get_filename_component(COMPILER_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
   set(STD_CPP_DLL_PATH "${COMPILER_DIR}/libstdc++-6.dll")
   add_custom_command(TARGET KAIWA_CORE POST_BUILD

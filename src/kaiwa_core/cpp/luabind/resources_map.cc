@@ -15,6 +15,7 @@ INCBIN(GodanInflector, "kaiwa_core/lua/inflection/godan.luac");
 INCBIN(IrregularInflector, "kaiwa_core/lua/inflection/irregular.luac");
 INCBIN(IAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_i.luac");
 INCBIN(NaAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_na.luac");
+INCBIN(Stemmer, "kaiwa_core/lua/inflection/stemmer.luac");
 INCBIN(Vowels, "kaiwa_core/lua/inflection/vowels.luac");
 
 INCBIN(Deinflector, "kaiwa_core/lua/deinflection/main.luac");
@@ -43,6 +44,7 @@ const std::vector<std::string> modulesToPreload =
         "Deinflector",
         "MayBePosDeinflector",
         "IrregularInflector",
+    "Stemmer",
         "IAdjectiveInflector",
         "NaAdjectiveInflector",
         "Vowels",
@@ -68,6 +70,7 @@ const std::map<std::string, Resource> resourceMap =
         {"IchidanInflector", {reinterpret_cast<const char *>(lua_IchidanInflectorData), lua_IchidanInflectorSize}},
         {"GodanInflector", {reinterpret_cast<const char *>(lua_GodanInflectorData), lua_GodanInflectorSize}},
         {"IrregularInflector", {reinterpret_cast<const char *>(lua_IrregularInflectorData), lua_IrregularInflectorSize}},
+    {"Stemmer", {reinterpret_cast<const char *>(lua_StemmerData), lua_StemmerSize}},
         {"Deinflector", {reinterpret_cast<const char *>(lua_DeinflectorData), lua_DeinflectorSize}},
         {"MayBePosDeinflector", {reinterpret_cast<const char *>(lua_MayBePosDeinflectorData), lua_MayBePosDeinflectorSize}},
         {"IAdjectiveInflector", {reinterpret_cast<const char *>(lua_IAdjectiveInflectorData), lua_IAdjectiveInflectorSize}},

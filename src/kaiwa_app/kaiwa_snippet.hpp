@@ -2,6 +2,8 @@
 
 #include <string>
 #include <algorithm>
+#include <cctype>
+#include <utility>
 #include "kaiwalens.hpp"
 #include "logger/log.hpp"
 #include <atomic>
@@ -11,35 +13,84 @@
 
 using namespace moodycamel;
 
+inline std::string trimTrailingWhitespaceCopy(const std::string &value)
+{
+  std::string result = value;
+  while (!result.empty())
+  {
+    unsigned char ch = static_cast<unsigned char>(result.back());
+    if (!std::isspace(ch))
+    {
+      break;
+    }
+    result.pop_back();
+  }
+  return result;
+}
+
 class WordInfo
 {
 public:
   explicit WordInfo(uint32_t id, bool includeExamples = true);
-  void addReading(const std::string &reading) { readings_.push_back(reading); }
+  void addReading(const std::string &reading)
+  {
+    auto cleaned = trimTrailingWhitespaceCopy(reading);
+    if (!cleaned.empty())
+    {
+      readings_.push_back(std::move(cleaned));
+    }
+  }
   void addReading(const std::vector<std::string> &readings)
   {
-    readings_.insert(readings_.end(), readings.begin(), readings.end());
+    readings_.reserve(readings_.size() + readings.size());
+    for (const auto &value : readings)
+    {
+      addReading(value);
+    }
   }
-  void addMeaning(const std::string &meaning) { meanings_.push_back(meaning); }
+  void addMeaning(const std::string &meaning)
+  {
+    auto cleaned = trimTrailingWhitespaceCopy(meaning);
+    if (!cleaned.empty())
+    {
+      meanings_.push_back(std::move(cleaned));
+    }
+  }
   void addMeaning(const std::vector<std::string> &meanings)
   {
-    meanings_.insert(meanings_.end(), meanings.begin(), meanings.end());
+    meanings_.reserve(meanings_.size() + meanings.size());
+    for (const auto &value : meanings)
+    {
+      addMeaning(value);
+    }
   }
-  void addExample(const std::string &example) { examples_.push_back(example); }
+  void addExample(const std::string &example)
+  {
+    auto cleaned = trimTrailingWhitespaceCopy(example);
+    if (!cleaned.empty())
+    {
+      examples_.push_back(std::move(cleaned));
+    }
+  }
   void addExample(const std::vector<std::string> &examples)
   {
-    examples_.insert(examples_.end(), examples.begin(), examples.end());
+    examples_.reserve(examples_.size() + examples.size());
+    for (const auto &value : examples)
+    {
+      addExample(value);
+    }
   }
   void addKanji(const std::string &kanji)
   {
-    if (kanji.empty())
+    auto cleaned = trimTrailingWhitespaceCopy(kanji);
+    if (cleaned.empty())
     {
       return;
     }
 
-    if (std::find(kanji_.begin(), kanji_.end(), kanji) == kanji_.end())
+    if (std::find(kanji_.begin(), kanji_.end(), cleaned) == kanji_.end())
     {
-      kanji_.push_back(kanji);
+      kanji_.push_back(std::move(cleaned));
     }
   }
   void addKanji(const std::vector<std::string> &kanji)

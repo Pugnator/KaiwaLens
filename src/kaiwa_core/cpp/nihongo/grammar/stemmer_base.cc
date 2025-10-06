@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "lua_context.hpp"
+
 #include "lua_facade.hpp"
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
@@ -10,7 +12,79 @@ namespace Grammar
 {
   namespace
   {
-    constexpr const char *kDefaultStemmerModule = "MayBePosDeinflector";
+    constexpr const char *kDefaultStemmerModule = "Stemmer";
+
+    std::vector<std::string> readStringField(lua_State *L, int tableIndex, const char *field)
+    {
+      std::vector<std::string> result;
+      const int absIndex = lua_absindex(L, tableIndex);
+      lua_getfield(L, absIndex, field);
+      if (lua_istable(L, -1))
+      {
+        const int arrayIndex = lua_absindex(L, -1);
+        lua_pushnil(L);
+        while (lua_next(L, arrayIndex) != 0)
+        {
+          if (lua_isstring(L, -1))
+          {
+            size_t len = 0;
+            const char *value = lua_tolstring(L, -1, &len);
+            result.emplace_back(value, len);
+          }
+          lua_pop(L, 1);
+        }
+      }
+      lua_pop(L, 1);
+      return result;
+    }
+
+    void readMatchDetails(lua_State *L, int detailsIndex, const char *field, std::vector<StemMatch> &out)
+    {
+      lua_getfield(L, detailsIndex, field);
+      if (lua_istable(L, -1))
+      {
+        const int listIndex = lua_absindex(L, -1);
+        lua_pushnil(L);
+        while (lua_next(L, listIndex) != 0)
+        {
+          if (lua_istable(L, -1))
+          {
+            StemMatch detail;
+
+            lua_getfield(L, -1, "base");
+            if (lua_isstring(L, -1))
+            {
+              size_t len = 0;
+              const char *value = lua_tolstring(L, -1, &len);
+              detail.base.assign(value, len);
+            }
+            lua_pop(L, 1);
+
+            lua_getfield(L, -1, "matches");
+            if (lua_istable(L, -1))
+            {
+              const int matchesIndex = lua_absindex(L, -1);
+              lua_pushnil(L);
+              while (lua_next(L, matchesIndex) != 0)
+              {
+                if (lua_isstring(L, -1))
+                {
+                  size_t len = 0;
+                  const char *matchValue = lua_tolstring(L, -1, &len);
+                  detail.matches.emplace_back(matchValue, len);
+                }
+                lua_pop(L, 1);
+              }
+            }
+            lua_pop(L, 1);
+
+            out.emplace_back(std::move(detail));
+          }
+          lua_pop(L, 1);
+        }
+      }
+      lua_pop(L, 1);
+    }
   }
 
   class BaseStemmer::Impl
@@ -34,27 +108,64 @@ namespace Grammar
       terminalForm_.clear();
       stems_.clear();
       possiblePos_.clear();
+      ichidan_.clear();
+      godan_.clear();
+      irregular_.clear();
+      all_.clear();
+      ichidanDetails_.clear();
+      godanDetails_.clear();
+      irregularDetails_.clear();
+      bestPlainForm_.clear();
 
       if (input_.empty())
       {
         return;
       }
 
-      int tableObj = facade_->callMethod<LuaScripting::TableReference>("new", input_);
+      LuaScripting::TableReference tableRef = LUA_NOREF;
+      auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
       try
       {
-        facade_->newSelfInstance(tableObj);
+  tableRef = facade_->callFunction<LuaScripting::TableReference>("getPlainForms", input_);
+        parseResults(tableRef);
+  bestPlainForm_ = facade_->callFunction<std::string>("getBestPlainForm", input_);
       }
       catch (const LuaScripting::LuaException &e)
       {
+        if (tableRef != LUA_NOREF)
+        {
+          luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
+        }
         LOG_DEBUG("BaseStemmer Lua exception: {}\n", e.what());
-        throw e;
+        throw;
       }
 
-      bareStem_ = callLua<std::string>("getBareStem");
-      terminalForm_ = callLua<std::string>("getTerminalForm");
-      stems_ = callLua<std::vector<std::string>>("getStems");
-      possiblePos_ = callLua<std::vector<std::string>>("getPossiblePos");
+      if (tableRef != LUA_NOREF)
+      {
+        luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
+      }
+
+      if (bestPlainForm_.empty() && !all_.empty())
+      {
+        bestPlainForm_ = all_.front();
+      }
+
+      bareStem_ = bestPlainForm_;
+      terminalForm_ = input_;
+      stems_ = all_;
+
+      if (!ichidan_.empty())
+      {
+        possiblePos_.push_back("Ichidan");
+      }
+      if (!godan_.empty())
+      {
+        possiblePos_.push_back("Godan");
+      }
+      if (!irregular_.empty())
+      {
+        possiblePos_.push_back("Irregular");
+      }
 
       if (bareStem_.empty())
       {
@@ -95,20 +206,76 @@ namespace Grammar
       return possiblePos_;
     }
 
-  private:
-    template <typename T>
-    T callLua(const std::string &method)
+    const std::vector<std::string> &ichidan() const
     {
-      RECORD_CALL();
-      try
+      return ichidan_;
+    }
+
+    const std::vector<std::string> &godan() const
+    {
+      return godan_;
+    }
+
+    const std::vector<std::string> &irregular() const
+    {
+      return irregular_;
+    }
+
+    const std::vector<std::string> &all() const
+    {
+      return all_;
+    }
+
+    const std::vector<StemMatch> &ichidanDetails() const
+    {
+      return ichidanDetails_;
+    }
+
+    const std::vector<StemMatch> &godanDetails() const
+    {
+      return godanDetails_;
+    }
+
+    const std::vector<StemMatch> &irregularDetails() const
+    {
+      return irregularDetails_;
+    }
+
+    const std::string &bestPlainForm() const
+    {
+      return bestPlainForm_;
+    }
+
+  private:
+    void parseResults(LuaScripting::TableReference tableRef)
+    {
+      auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
+      lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
+      const int resultsIndex = lua_gettop(L);
+
+      ichidan_ = readStringField(L, resultsIndex, "ichidan");
+      godan_ = readStringField(L, resultsIndex, "godan");
+      irregular_ = readStringField(L, resultsIndex, "irregular");
+      all_ = readStringField(L, resultsIndex, "all");
+
+      lua_getfield(L, resultsIndex, "details");
+      if (lua_istable(L, -1))
       {
-        return facade_->callMethod<T>(method);
+        const int detailsIndex = lua_absindex(L, -1);
+        readMatchDetails(L, detailsIndex, "ichidan", ichidanDetails_);
+        readMatchDetails(L, detailsIndex, "godan", godanDetails_);
+        readMatchDetails(L, detailsIndex, "irregular", irregularDetails_);
       }
-      catch (const LuaScripting::LuaException &e)
+      lua_pop(L, 1);
+
+      if (all_.empty())
       {
-        LOG_DEBUG("Error calling BaseStemmer method {}: {}\n", method, e.what());
+        all_ = ichidan_;
+        all_.insert(all_.end(), godan_.begin(), godan_.end());
+        all_.insert(all_.end(), irregular_.begin(), irregular_.end());
       }
-      return T();
+
+      lua_pop(L, 1);
     }
 
     LuaScripting::LuaTableFacade::Ptr facade_;
@@ -117,6 +284,14 @@ namespace Grammar
     std::string terminalForm_;
     std::vector<std::string> stems_;
     std::vector<std::string> possiblePos_;
+    std::vector<std::string> ichidan_;
+    std::vector<std::string> godan_;
+    std::vector<std::string> irregular_;
+    std::vector<std::string> all_;
+    std::vector<StemMatch> ichidanDetails_;
+    std::vector<StemMatch> godanDetails_;
+    std::vector<StemMatch> irregularDetails_;
+    std::string bestPlainForm_;
   };
 
   BaseStemmer::BaseStemmer(std::string word)
@@ -143,7 +318,11 @@ namespace Grammar
 
   std::string BaseStemmer::String() const
   {
-    const auto &stemList = pimpl_->stems();
+    if (!pimpl_->bestPlainForm().empty())
+    {
+      return pimpl_->bestPlainForm();
+    }
+    const auto &stemList = pimpl_->all();
     if (!stemList.empty())
     {
       return stemList.front();
@@ -169,5 +348,45 @@ namespace Grammar
   std::vector<std::string> BaseStemmer::possiblePos() const
   {
     return pimpl_->possiblePos();
+  }
+
+  std::vector<std::string> BaseStemmer::ichidanPlainForms() const
+  {
+    return pimpl_->ichidan();
+  }
+
+  std::vector<std::string> BaseStemmer::godanPlainForms() const
+  {
+    return pimpl_->godan();
+  }
+
+  std::vector<std::string> BaseStemmer::irregularPlainForms() const
+  {
+    return pimpl_->irregular();
+  }
+
+  std::vector<std::string> BaseStemmer::allPlainForms() const
+  {
+    return pimpl_->all();
+  }
+
+  std::vector<StemMatch> BaseStemmer::ichidanDetails() const
+  {
+    return pimpl_->ichidanDetails();
+  }
+
+  std::vector<StemMatch> BaseStemmer::godanDetails() const
+  {
+    return pimpl_->godanDetails();
+  }
+
+  std::vector<StemMatch> BaseStemmer::irregularDetails() const
+  {
+    return pimpl_->irregularDetails();
+  }
+
+  std::string BaseStemmer::bestPlainForm() const
+  {
+    return pimpl_->bestPlainForm();
   }
 } // namespace Grammar

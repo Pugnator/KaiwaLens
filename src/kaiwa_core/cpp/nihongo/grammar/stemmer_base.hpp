@@ -7,6 +7,12 @@
 
 namespace Grammar
 {
+  struct StemMatch
+  {
+    std::string base;
+    std::vector<std::string> matches;
+  };
+
   class BaseStemmer
   {
   public:
@@ -31,6 +37,14 @@ namespace Grammar
     KAIWA_API std::string terminalForm() const;
     KAIWA_API std::vector<std::string> stems() const;
     KAIWA_API std::vector<std::string> possiblePos() const;
+    KAIWA_API std::vector<std::string> ichidanPlainForms() const;
+    KAIWA_API std::vector<std::string> godanPlainForms() const;
+    KAIWA_API std::vector<std::string> irregularPlainForms() const;
+    KAIWA_API std::vector<std::string> allPlainForms() const;
+    KAIWA_API std::vector<StemMatch> ichidanDetails() const;
+    KAIWA_API std::vector<StemMatch> godanDetails() const;
+    KAIWA_API std::vector<StemMatch> irregularDetails() const;
+    KAIWA_API std::string bestPlainForm() const;
 
   private:
     class Impl;

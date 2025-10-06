@@ -13,7 +13,6 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
 set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "" FORCE)
 
 set(CMAKE_USE_RELATIVE_PATHS ON)
-#set(CMAKE_FIND_DEBUG_MODE TRUE)
 
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/cpp/settings/basic_settings.yml)
 
@@ -22,14 +21,15 @@ set(KAIWA_LENS_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for kaiwa_core"
 if(WIN32)
   set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
-elseif(UNIX)
+endif()
+
+if(UNIX)
   set(KAIWA_LENS_WITH_BOT ON CACHE BOOL "Build the telegram bot for kaiwa_core")
   set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
   set(KAIWA_LENS_WITH_SERVER ON CACHE BOOL "Build the server for kaiwa_core")
 endif()
 
 if(WIN32)
-  #add_definitions("-D_WIN32_WINNT=_WIN32_WINNT_VISTA")
   add_definitions("-D_WIN32_WINNT_VISTA=0x0600")
   add_definitions("-D_WIN32_WINNT_WIN7=0x0601")
   add_definitions("-D_WIN32_WINNT_WIN8=0x0602")
@@ -39,34 +39,46 @@ if(WIN32)
 endif()
 
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.8.tar.gz")
+set(LUA_SOURCE_DIR ${CMAKE_BINARY_DIR}/externals/lua/src)
 
-if(WIN32)
-  set(LUA_BUILD_CMD cd ${CMAKE_BINARY_DIR}/externals/lua/src && make mingw)
-elseif(UNIX)
-  set(LUA_BUILD_CMD cd ${CMAKE_BINARY_DIR}/externals/lua/src && make linux MYCFLAGS=-fPIC)
+if(MSVC)
+  set(LUA_BUILD_CMD ${CMAKE_COMMAND} -E chdir ${LUA_SOURCE_DIR} cmd /C msvcbuild.bat)
+  set(LUA_BUILD_BYPRODUCTS ${LUA_SOURCE_DIR}/lua54.lib ${LUA_SOURCE_DIR}/lua54.dll)
+  set(LUA_RUNTIME_LOCATION ${LUA_SOURCE_DIR}/lua54.dll)
+elseif(WIN32)
+  set(LUA_BUILD_CMD ${CMAKE_COMMAND} -E chdir ${LUA_SOURCE_DIR} make mingw)
+  set(LUA_BUILD_BYPRODUCTS ${LUA_SOURCE_DIR}/liblua.a)
+else()
+  set(LUA_BUILD_CMD ${CMAKE_COMMAND} -E chdir ${LUA_SOURCE_DIR} make linux MYCFLAGS=-fPIC)
+  set(LUA_BUILD_BYPRODUCTS ${LUA_SOURCE_DIR}/liblua.a)
 endif()
 
-SET(LUA_INCLUDE_DIR ${CMAKE_BINARY_DIR}/externals/lua/src)
-SET(LUA_LIB_DIR ${CMAKE_BINARY_DIR}/externals/lua/src)
+set(LUA_INCLUDE_DIR ${LUA_SOURCE_DIR})
+set(LUA_LIB_DIR ${LUA_SOURCE_DIR})
 
 ExternalProject_Add(LuaCompiler
     URL ${LUA_URL}
     SOURCE_DIR ${CMAKE_BINARY_DIR}/externals/lua
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ${LUA_BUILD_CMD}
-    BUILD_BYPRODUCTS ${LUA_LIB_DIR}/liblua.a
+  BUILD_BYPRODUCTS ${LUA_BUILD_BYPRODUCTS}
     BUILD_ALWAYS false
     BUILD_IN_SOURCE true
     DOWNLOAD_EXTRACT_TIMESTAMP true
-	INSTALL_COMMAND cmake -E echo "Skipping install step."
-	EXCLUDE_FROM_ALL TRUE
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
+    EXCLUDE_FROM_ALL TRUE
 )
 
-add_library(liblua STATIC IMPORTED)
-set_target_properties(liblua PROPERTIES IMPORTED_LOCATION ${LUA_LIB_DIR}/liblua.a)
+if(MSVC)
+  add_library(liblua SHARED IMPORTED)
+  set_target_properties(liblua PROPERTIES IMPORTED_LOCATION ${LUA_RUNTIME_LOCATION} IMPORTED_IMPLIB ${LUA_LIB_DIR}/lua54.lib)
+else()
+  add_library(liblua STATIC IMPORTED)
+  set_target_properties(liblua PROPERTIES IMPORTED_LOCATION ${LUA_LIB_DIR}/liblua.a)
+endif()
 add_dependencies(liblua LuaCompiler)
 ExternalProject_Get_property(LuaCompiler SOURCE_DIR)
-message("Lua will be found at \'${SOURCE_DIR}/src\'")
+message("Lua will be found at '${SOURCE_DIR}/src'")
 
 add_definitions(-DASIO_STANDALONE)
 add_definitions(-DASIO_HAS_STD_ADDRESSOF)
@@ -136,6 +148,8 @@ set(CMAKE_USE_OPENSSL ON)
 set(CURL_USE_OPENSSL ON CACHE BOOL "Enable OpenSSL for SSL/TLS" FORCE)
 set(CURL_SSL_BACKENDS "openssl" CACHE STRING "SSL backends to enable" FORCE)
 add_subdirectory(externals/curl)
+set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "Disable yaml-cpp helper executables" FORCE)
+set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "Disable yaml-cpp tests" FORCE)
 add_subdirectory(externals/yaml-cpp)
 #add_subdirectory(kaiwa_core/lua)
 add_subdirectory(dicts)

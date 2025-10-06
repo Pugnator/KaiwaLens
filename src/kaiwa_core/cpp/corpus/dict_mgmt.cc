@@ -8,10 +8,10 @@
 #include "tatoeba_dict_compiler.hpp"
 #include "tatoeba_audio_compiler.hpp"
 #include "wordnet_syn_dict_compiler.hpp"
-#include "jm_dict_compiler.hpp"
+#include "jm_dict_compiler_v2.hpp"
 #include "kanji_dict_compiler.hpp"
 #include "jlpt_dict_compiler.hpp"
-#include "kanji_vg_dict_compiler.hpp"
+#include "kanji_vg_dict_compiler_v2.hpp"
 #include "uni_dict_compiler.hpp"
 
 #include "logger/log.hpp"
@@ -53,11 +53,11 @@ namespace DictManagement
     std::unique_ptr<BaseDictCompiler> compiler;
     if (dictName == "JMdict")
     {
-      compiler = JmdictCompiler::JmdictCompilerPtr();
+  compiler = JmdictCompilerV2::Create();
     }
     else if (dictName == "KanjiVG")
     {
-      compiler = KanjiVgDictCompilerDom::KanjiVgDictCompilerPtr();
+      compiler = KanjiVgDictCompilerV2::Create();
     }
     else if (dictName == "Tatoeba")
     {
@@ -196,7 +196,7 @@ namespace DictManagement
   bool updateKanjiVG(bool force)
   {
     RECORD_CALL();
-    auto compiler = KanjiVgDictCompilerDom::KanjiVgDictCompilerPtr();
+  auto compiler = KanjiVgDictCompilerV2::Create();
     auto result = updateDictionary(compiler.get(), force);
     return result;
   }
@@ -204,7 +204,7 @@ namespace DictManagement
   bool updateJmDict(bool force)
   {
     RECORD_CALL();
-    auto compiler = JmdictCompiler::JmdictCompilerPtr();
+  auto compiler = JmdictCompilerV2::Create();
     return updateDictionary(compiler.get(), force);
   }
 

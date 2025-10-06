@@ -18,8 +18,6 @@ namespace
     std::mutex mutex;
   std::future<bool> worker;
   bool running = false;
-  bool windowVisible = false;
-  bool shouldFocusWindow = false;
   bool cancelRequested = false;
   bool hasResult = false;
   bool success = false;
@@ -74,17 +72,11 @@ namespace
   }
 }
 
-bool startDictionaryUpdate(bool showWindow)
+bool startDictionaryUpdate()
 {
   auto &s = state();
   {
     std::lock_guard<std::mutex> lock(s.mutex);
-    if (showWindow)
-    {
-      s.windowVisible = true;
-      s.shouldFocusWindow = true;
-    }
-
     if (s.running)
     {
       return false;
@@ -96,11 +88,6 @@ bool startDictionaryUpdate(bool showWindow)
     s.success = false;
     s.progress = 0;
     s.message = "Preparing dictionary update...";
-    if (showWindow)
-    {
-      s.windowVisible = true;
-      s.shouldFocusWindow = true;
-    }
   }
 
   auto worker = std::async(std::launch::async, []() {
@@ -126,13 +113,6 @@ bool isDictionaryUpdateRunning()
   return s.running;
 }
 
-bool isDictionaryUpdateWindowVisible()
-{
-  auto &s = state();
-  std::lock_guard<std::mutex> lock(s.mutex);
-  return s.windowVisible;
-}
-
 void requestDictionaryUpdateCancel()
 {
   requestCancel();
@@ -144,7 +124,6 @@ DictionaryUpdateView getDictionaryUpdateView()
   std::lock_guard<std::mutex> lock(s.mutex);
   return DictionaryUpdateView{
       .running = s.running,
-      .windowVisible = s.windowVisible,
       .cancelRequested = s.cancelRequested,
       .hasResult = s.hasResult,
       .success = s.success,
@@ -205,75 +184,4 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
   }
 
   return requestClose;
-}
-
-void drawKaiwa_updateWindow()
-{
-  auto &s = state();
-  bool windowVisible = false;
-  bool shouldFocus = false;
-  {
-    std::lock_guard<std::mutex> lock(s.mutex);
-    windowVisible = s.windowVisible;
-    shouldFocus = s.shouldFocusWindow;
-    s.shouldFocusWindow = false;
-  }
-
-  if (!windowVisible)
-  {
-    glfwSetWindowOpacity(overlayWindow, 0.0f);
-    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-    return;
-  }
-
-  if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
-    glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
-  glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_TRUE);
-
-  if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
-  {
-    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-    glfwRestoreWindow(overlayWindow);
-  }
-
-  glfwSetWindowOpacity(overlayWindow, 0.95f);
-  // Resize the GLFW window to snugly fit the ImGui content.
-  const ImVec2 desiredSize = ImVec2(520.0f, 200.0f);
-  glfwSetWindowSize(overlayWindow, static_cast<int>(desiredSize.x), static_cast<int>(desiredSize.y));
-  ImGui_ImplOpenGL3_NewFrame();
-  ImGui_ImplGlfw_NewFrame();
-  ImGui::NewFrame();
-  glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
-  ImGui::SetNextWindowSize(ImVec2(desiredSize.x - 30.0f, 0.0f), ImGuiCond_Appearing);
-  if (shouldFocus)
-  {
-    ImGui::SetNextWindowFocus();
-  }
-
-  bool windowOpen = true;
-  if (ImGui::Begin("Dictionary Update", &windowOpen, ImGuiWindowFlags_NoCollapse))
-  {
-    bool closeRequested = drawDictionaryUpdateContent(true);
-    if (closeRequested && !isDictionaryUpdateRunning())
-    {
-      windowOpen = false;
-    }
-  }
-  ImGui::End();
-
-  ImGui::Render();
-  glClear(GL_COLOR_BUFFER_BIT);
-  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-
-  if (!windowOpen)
-  {
-    std::lock_guard<std::mutex> lock(s.mutex);
-    s.windowVisible = false;
-  }
-
-  if (!isDictionaryUpdateWindowVisible())
-  {
-    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-    glfwSetWindowOpacity(overlayWindow, 0.0f);
-  }
 }

@@ -3,33 +3,47 @@
 namespace LuaScripting
 {
   LuaTableFacade::LuaTableFacade(const std::string &luaModule)
+      : L_(LuaContextManager::getInstance().getLuaState())
   {
-    LOG_DEBUG("Loading module {}\n", luaModule);    
-    L_ = LuaContextManager::getInstance().getLuaState();
-    if(!lua_getglobal(L_, "require"))
+    if (!L_)
     {
-      throw LuaException("Error requiring module: require not found");
+      throw LuaException("Lua state is not initialised");
     }
-    lua_pushstring(L_, luaModule.c_str());
-    if (lua_pcall(L_, 1, 1, 0) != 0)
+
+    LOG_DEBUG("Loading module {}\n", luaModule);
+
+    const int requireType = lua_getglobal(L_, "require");
+    if (requireType != LUA_TFUNCTION)
     {
-      std::string error = lua_tostring(L_, -1);
       lua_pop(L_, 1);
-      throw LuaException("Error requiring module: " + error);
+      throw LuaException("Error requiring module: global 'require' is not callable");
     }
-    LOG_DEBUG("Module {} required successfully\n", luaModule);
-    tableRef_ = luaL_ref(L_, LUA_REGISTRYINDEX);
-    if (!checkLuaTable(L_, tableRef_))
+
+    lua_pushstring(L_, luaModule.c_str());
+    if (lua_pcall(L_, 1, 1, 0) != LUA_OK)
     {
-      LOG_DEBUG("Module {} is not a table\n", luaModule);
-      throw LuaException("Error loading module: not a table");
+      const char *error = lua_tostring(L_, -1);
+      std::string message = error ? error : "unknown error";
+      lua_pop(L_, 1);
+      throw LuaException("Error requiring module '" + luaModule + "': " + message);
     }
+
+    if (!lua_istable(L_, -1))
+    {
+      lua_pop(L_, 1);
+      throw LuaException("Error loading module '" + luaModule + "': require did not return a table");
+    }
+
+    tableRef_ = luaL_ref(L_, LUA_REGISTRYINDEX);
     LOG_DEBUG("Module {} loaded successfully\n", luaModule);
   }
 
   LuaTableFacade::~LuaTableFacade()
   {
-    luaL_unref(L_, LUA_REGISTRYINDEX, tableRef_);
+    if (tableRef_ != LUA_NOREF)
+    {
+      luaL_unref(L_, LUA_REGISTRYINDEX, tableRef_);
+    }
   }
 
   void LuaTableFacade::newSelfInstance(int self)

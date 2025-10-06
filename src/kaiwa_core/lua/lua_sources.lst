@@ -14,6 +14,7 @@ training/main_logic.lua
 inflection/main.lua
 inflection/ichidan.lua
 inflection/godan.lua
+inflection/stemmer.lua
 inflection/vowels.lua
 inflection/irregular.lua
 inflection/adjective_i.lua

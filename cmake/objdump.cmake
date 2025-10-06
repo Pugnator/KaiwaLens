@@ -1,4 +1,8 @@
 function(separate_release_and_debug TARGET)
+    if(NOT CMAKE_OBJCOPY)
+        message(STATUS "Skipping debug symbol separation for ${TARGET}: objcopy not available on this toolchain.")
+        return()
+    endif()
     # NOTE: The dbg extension is used solely because it is used as a standard
     # NOTE: In Linux documentation etc.
     # NOTE: Obtained from https://www.man7.org/linux/man-pages/man1/objcopy.1.html
