@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 
-file(STRINGS "VERSION.txt" KAIWA_VERSION)
+if(NOT DEFINED KAIWA_VERSION)
+  file(STRINGS "VERSION.txt" KAIWA_VERSION)
+  string(STRIP "${KAIWA_VERSION}" KAIWA_VERSION)
+endif()
 message(STATUS "VERSION: ${KAIWA_VERSION}")
 
 project(KAIWA_CORE VERSION ${KAIWA_VERSION} LANGUAGES C CXX)
@@ -181,7 +184,7 @@ set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
 set_target_properties(KAIWA_CORE PROPERTIES PREFIX "")
 set_target_properties(KAIWA_CORE PROPERTIES OUTPUT_NAME "kaiwa_core")
 
-include_directories(${SRCDIR} include include/dicts cpp/luabind)
+include_directories(include include/dicts ${SRCDIR})
 
 add_subdirectory(lua)
 
@@ -206,6 +209,8 @@ add_dependencies(KAIWA_CORE Dictionaries)
 add_dependencies(KAIWA_CORE LuaBytecode)
 
 add_dependencies(KAIWA_CORE LibXml2 SQLiteCpp sqlite3 libcurl)
+
+target_link_libraries(KAIWA_CORE PUBLIC KaiwaVersion)
 
 target_link_libraries(KAIWA_CORE PRIVATE
     liblua

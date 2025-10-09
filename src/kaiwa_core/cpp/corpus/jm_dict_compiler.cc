@@ -5,7 +5,7 @@
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "xmlcontent.hpp"
 #include "dict_mgmt.hpp"
-#include "unpacker.hpp"
+#include "dicts/unpacker.hpp"
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
 #include "metrics/profiler.hpp"

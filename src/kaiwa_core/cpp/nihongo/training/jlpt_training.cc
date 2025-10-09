@@ -1,5 +1,5 @@
-#include "jlpt_training.hpp"
-#include "lua_facade.hpp"
+#include "nihongo/training/jlpt_training.hpp"
+#include "luabind/lua_facade.hpp"
 #include "logger/log.hpp"
 
 namespace Training

@@ -1,4 +1,4 @@
-#include "luabind/lua_bind.hpp"
+#include <luabind/lua_bind.hpp>
 #include "metrics/profiler.hpp"
 
 namespace LuaScripting

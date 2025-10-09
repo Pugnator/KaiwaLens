@@ -32,7 +32,7 @@
 #include <chrono>
 #include <format>
 #include "utils.hpp"
-#include "../unpacker.hpp"
+#include <dicts/unpacker.hpp>
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "settings/manager.hpp"
 #include "metrics/profiler.hpp"

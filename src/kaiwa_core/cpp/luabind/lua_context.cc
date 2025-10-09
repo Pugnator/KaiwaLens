@@ -7,7 +7,7 @@
 #endif
 #endif
 
-#include "lua_context.hpp"
+#include <luabind/lua_context.hpp>
 #include "logger/log.hpp"
 
 namespace

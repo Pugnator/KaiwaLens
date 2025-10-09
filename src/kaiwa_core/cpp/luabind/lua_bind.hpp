@@ -1,4 +1,5 @@
 #pragma once
+#error "Use <luabind/lua_bind.hpp> instead of including from cpp tree"
 #include <lua.hpp>
 #include <vector>
 #include <string>

@@ -1,10 +1,10 @@
 #include <lua.hpp>
-#include "luabind/lua_bind.hpp"
+#include <luabind/lua_bind.hpp>
 #include "logger/log.hpp"
 #include "kaiwa_api.hpp"
 #include "settings/manager.hpp"
-#include "module_config.hpp"
-#include "lua_context.hpp"
+#include <luabind/module_config.hpp>
+#include <luabind/lua_context.hpp>
 
 static int lua_print(lua_State *L)
 {

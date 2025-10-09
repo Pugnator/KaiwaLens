@@ -16,6 +16,57 @@ set(CMAKE_USE_RELATIVE_PATHS ON)
 
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/cpp/settings/basic_settings.yml)
 
+set(KAIWA_VERSION_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/VERSION.txt)
+if(NOT EXISTS ${KAIWA_VERSION_FILE})
+  message(FATAL_ERROR "Kaiwa version file not found: ${KAIWA_VERSION_FILE}")
+endif()
+
+file(STRINGS "${KAIWA_VERSION_FILE}" KAIWA_VERSION_RAW LIMIT_COUNT 1)
+string(STRIP "${KAIWA_VERSION_RAW}" KAIWA_VERSION_RAW)
+set(KAIWA_VERSION "${KAIWA_VERSION_RAW}" CACHE STRING "KaiwaLens version" FORCE)
+
+string(REPLACE "." ";" _kaiwa_version_parts "${KAIWA_VERSION}")
+list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
+while(_kaiwa_version_part_count LESS 4)
+  list(APPEND _kaiwa_version_parts 0)
+  list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
+endwhile()
+
+foreach(_kaiwa_index RANGE 0 3)
+  list(GET _kaiwa_version_parts ${_kaiwa_index} _kaiwa_part)
+  string(REGEX MATCH "^[0-9]+" _kaiwa_digits "${_kaiwa_part}")
+  if(_kaiwa_digits STREQUAL "")
+    set(_kaiwa_digits 0)
+  endif()
+  if(_kaiwa_index EQUAL 0)
+    set(KAIWA_VERSION_MAJOR ${_kaiwa_digits})
+  elseif(_kaiwa_index EQUAL 1)
+    set(KAIWA_VERSION_MINOR ${_kaiwa_digits})
+  elseif(_kaiwa_index EQUAL 2)
+    set(KAIWA_VERSION_PATCH ${_kaiwa_digits})
+  else()
+    set(KAIWA_VERSION_BUILD ${_kaiwa_digits})
+  endif()
+endforeach()
+
+set(KAIWA_VERSION_MAJOR ${KAIWA_VERSION_MAJOR} CACHE INTERNAL "KaiwaLens version (major)")
+set(KAIWA_VERSION_MINOR ${KAIWA_VERSION_MINOR} CACHE INTERNAL "KaiwaLens version (minor)")
+set(KAIWA_VERSION_PATCH ${KAIWA_VERSION_PATCH} CACHE INTERNAL "KaiwaLens version (patch)")
+set(KAIWA_VERSION_BUILD ${KAIWA_VERSION_BUILD} CACHE INTERNAL "KaiwaLens version (build)")
+set(KAIWA_VERSION_STRING4 "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}.${KAIWA_VERSION_BUILD}" CACHE INTERNAL "KaiwaLens 4-part version string")
+
+if(NOT TARGET KaiwaVersion)
+  add_library(KaiwaVersion INTERFACE)
+  target_compile_definitions(KaiwaVersion INTERFACE
+    KAIWA_VERSION="${KAIWA_VERSION}"
+    KAIWA_VERSION_MAJOR=${KAIWA_VERSION_MAJOR}
+    KAIWA_VERSION_MINOR=${KAIWA_VERSION_MINOR}
+    KAIWA_VERSION_PATCH=${KAIWA_VERSION_PATCH}
+    KAIWA_VERSION_BUILD=${KAIWA_VERSION_BUILD}
+    KAIWA_VERSION_STRING4="${KAIWA_VERSION_STRING4}"
+  )
+endif()
+
 set(KAIWA_LENS_WITH_KAIWALIB ON CACHE BOOL "Build the project itself")
 set(KAIWA_LENS_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for kaiwa_core")
 if(WIN32)
@@ -164,7 +215,13 @@ endif()
 
 if(KAIWA_LENS_WITH_TESTS)
   add_subdirectory(tests)
-  target_include_directories(KaiwaCPP_tests PUBLIC externals src/kaiwa_core/cpp src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger)
+  target_include_directories(KaiwaCPP_tests PUBLIC
+    src/kaiwa_core/include
+    src/kaiwa_core/include/dicts
+    src/kaiwa_core/cpp
+    externals
+    ${LUA_INCLUDE_DIR}
+    externals/logger)
 endif()
 
 if(KAIWA_LENS_WITH_INSTALLER)  
@@ -186,7 +243,15 @@ add_custom_command(TARGET BasicSettings PRE_BUILD
 #Build command-line tool
 if(KAIWA_LENS_WITH_CMDTOOL)  
   add_subdirectory(src/kaiwa_cli)
-  target_include_directories(KAIWA_CLI PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
+  target_include_directories(KAIWA_CLI PUBLIC
+    src/kaiwa_core/include
+    src/kaiwa_core/include/dicts
+    src/kaiwa_core/cpp
+    src/kaiwa_core/src
+    ${LUA_INCLUDE_DIR}
+    externals/logger
+    externals/yaml-cpp/include)
+  target_link_libraries(KAIWA_CLI PUBLIC KaiwaVersion)
   add_dependencies(KAIWA_CLI KAIWA_CORE)
 endif()
 
@@ -205,15 +270,29 @@ endif()
 if (KAIWA_LENS_WITH_SERVER)
   add_subdirectory(src/kaiwa_server)  
   target_include_directories(KAIWA_SERVER PUBLIC kaiwa_server/Crow/include kaiwa_server/jwt/include)
-  target_include_directories(KAIWA_SERVER PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
+  target_include_directories(KAIWA_SERVER PUBLIC
+    src/kaiwa_core/include
+    src/kaiwa_core/include/dicts
+    src/kaiwa_core/cpp
+    src/kaiwa_core/src
+    ${LUA_INCLUDE_DIR}
+    externals/logger
+    externals/yaml-cpp/include)
   add_dependencies(KAIWA_SERVER KAIWA_CORE)
 endif()
 
 if (KAIWA_LENS_WITH_APP)
   if (WIN32)
     add_subdirectory(src/kaiwa_app)
-    target_include_directories(KAIWA_APP PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
-    target_link_libraries(KAIWA_APP PUBLIC KAIWA_CORE tinyLog)
+    target_include_directories(KAIWA_APP PUBLIC
+      src/kaiwa_core/include
+      src/kaiwa_core/include/dicts
+      src/kaiwa_core/cpp
+      src/kaiwa_core/src
+      ${LUA_INCLUDE_DIR}
+      externals/logger
+      externals/yaml-cpp/include)
+    target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
     add_dependencies(KAIWA_APP KAIWA_CORE)
   endif()
 endif()
@@ -221,7 +300,14 @@ endif()
 if (KAIWA_LENS_WITH_BOT)
   if (NOT WIN32)
     add_subdirectory(src/kaiwa_bot)
-    target_include_directories(KAIWA_BOT PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
+    target_include_directories(KAIWA_BOT PUBLIC
+      src/kaiwa_core/include
+      src/kaiwa_core/include/dicts
+      src/kaiwa_core/cpp
+      src/kaiwa_core/src
+      ${LUA_INCLUDE_DIR}
+      externals/logger
+      externals/yaml-cpp/include)
     target_link_libraries(KAIWA_BOT PUBLIC KAIWA_CORE tinyLog)
     add_dependencies(KAIWA_BOT KAIWA_CORE)
   else()

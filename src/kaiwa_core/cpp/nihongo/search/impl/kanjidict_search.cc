@@ -184,7 +184,7 @@ namespace Search
     std::vector<std::uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE CAST(freq as integer)>=? ORDER BY freq ASC LIMIT ?;");
+  SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE freq>=? ORDER BY freq ASC LIMIT ?;");
       entryIDs.bind(1, freq);
       entryIDs.bind(2, range);
       while (entryIDs.executeStep())

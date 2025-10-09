@@ -1,6 +1,6 @@
 #pragma once
 
-#include "stemmer_base.hpp"
+#include "nihongo/grammar/stemmer_base.hpp"
 
 namespace Grammar
 {

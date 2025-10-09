@@ -12,7 +12,7 @@
 #include "dict_mgmt.hpp"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "settings/manager.hpp"
-#include "../unpacker.hpp"
+#include <dicts/unpacker.hpp>
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 

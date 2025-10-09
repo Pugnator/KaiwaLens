@@ -14,9 +14,9 @@ namespace SQLite
 namespace Nihongo
 {
   inline constexpr const char *const SQL_OPTIONS =
-      "PRAGMA main.page_size=1024;"
+      "PRAGMA main.page_size=8192;"
       "PRAGMA main.cache_size=-307200;"
-      "PRAGMA main.synchronous=OFF;"
+      "PRAGMA main.synchronous=NORMAL;"
       "PRAGMA foreign_keys=OFF;"
       "PRAGMA main.journal_mode=WAL;"
       "PRAGMA main.temp_store=FILE;";

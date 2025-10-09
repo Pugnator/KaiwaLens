@@ -2,7 +2,7 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "KaiwaLens"
-#define MyAppVersion "0.2"
+#define MyAppVersion "0.23"
 #define MyAppPublisher "432 Works"
 #define MyAppURL "https://github.com/Pugnator/KaiwaLens"
 
@@ -22,29 +22,24 @@ DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 LicenseFile="..\LICENSE"
 OutputDir=".\"
-OutputBaseFilename="waka_installer"
-SetupIconFile=".\waka.ico"
-UninstallDisplayIcon={app}\waka.ico
+OutputBaseFilename="KaiwaLensInstaller"
+SetupIconFile=".\kaiwa.ico"
+UninstallDisplayIcon={app}\kaiwa.ico
 Compression=lzma
 SolidCompression=yes
 
 [UninstallDelete]
-Type: files; Name: "{app}\waka.ico"
+Type: files; Name: "{app}\kaiwa.ico"
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\build\bin\*"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\build\bin\images\*"; DestDir: "{app}\images"; Flags: ignoreversion
-Source: "..\build\bin\generic\*"; DestDir: "{app}\generic"; Flags: ignoreversion
-Source: "..\build\bin\iconengines\*"; DestDir: "{app}\iconengines"; Flags: ignoreversion
-Source: "..\build\bin\imageformats\*"; DestDir: "{app}\imageformats"; Flags: ignoreversion
-Source: "..\build\bin\networkinformation\*"; DestDir: "{app}\networkinformation"; Flags: ignoreversion
-Source: "..\build\bin\platforms\*"; DestDir: "{app}\platforms"; Flags: ignoreversion
-Source: "..\build\bin\styles\*"; DestDir: "{app}\styles"; Flags: ignoreversion
-Source: "..\build\bin\tls\*"; DestDir: "{app}\tls"; Flags: ignoreversion
-Source: "waka.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\bin\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs Excludes:"*.dbg"
+Source: "..\build\basic_settings.yml"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
 Name: "{app}\db"; Flags: uninsneveruninstall
@@ -58,9 +53,9 @@ FinishedLabel=You have to update dictionaries in order to start working with the
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\wakagui.exe"
-Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\wakagui.exe"
-Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\waka.ico"
+Name: "{group}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
+Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kaiwa.ico"
 
 
 [Code]

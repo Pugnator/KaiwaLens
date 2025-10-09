@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,7 +57,7 @@ namespace Jmdict
       return std::string();
     }
     std::string result = reinterpret_cast<const char *>(value);
-    xmlFree(value);
+  xmlFree((void *)value);
     return result;
   }
 }

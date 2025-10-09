@@ -12,6 +12,7 @@ function test_SokuonHiraganaPolivanov()
     convertTwoWaysH("もっと", "мотто")
     convertTwoWaysH("ちょっと", "тётто")
     convertTwoWaysH("じっせん", "дзиссэн")
+    convertTwoWaysH("でんしこうがく", "дэнсико:гаку")
 end
 
 function test_SokuonKatakanaPolivanov()

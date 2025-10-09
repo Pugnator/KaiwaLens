@@ -1,6 +1,6 @@
 #include <lua.hpp>
 #include "dict_search.hpp"
-#include "luabind/lua_bind.hpp"
+#include <luabind/lua_bind.hpp>
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 

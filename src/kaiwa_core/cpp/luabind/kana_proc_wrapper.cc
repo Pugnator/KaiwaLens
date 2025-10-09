@@ -1,7 +1,7 @@
 #include <lua.hpp>
 #include "kana_proc.hpp"
 #include "logger/log.hpp"
-#include "luabind/lua_bind.hpp"
+#include <luabind/lua_bind.hpp>
 #include "dict_search.hpp"
 #include "metrics/profiler.hpp"
 

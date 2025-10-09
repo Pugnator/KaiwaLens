@@ -3,9 +3,60 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 #include <algorithm>
+#include <cctype>
+#include <string>
 
 namespace
 {
+  bool startsWithVowelSound(const std::u32string &romaji)
+  {
+    if (romaji.empty())
+    {
+      return false;
+    }
+
+    const auto leadChar = static_cast<char>(romaji.front());
+    const auto lead = static_cast<char>(std::tolower(static_cast<unsigned char>(leadChar)));
+    switch (lead)
+    {
+    case 'a':
+    case 'e':
+    case 'i':
+    case 'o':
+    case 'u':
+    case 'y':
+      return true;
+    default:
+      return false;
+    }
+  }
+
+  std::u32string nasalizedVowelReplacement(const std::u32string &romaji)
+  {
+    if (romaji.empty())
+    {
+      return std::u32string();
+    }
+
+    const auto vowelChar = static_cast<char>(romaji.back());
+    const auto vowel = static_cast<char>(std::tolower(static_cast<unsigned char>(vowelChar)));
+    switch (vowel)
+    {
+    case 'a':
+      return U"ъа";
+    case 'i':
+      return U"ъи";
+    case 'u':
+      return U"ъу";
+    case 'e':
+      return U"ъэ";
+    case 'o':
+      return U"ъо";
+    default:
+      return std::u32string();
+    }
+  }
+
   constexpr char32_t toLowerLatinCyrillic(char32_t c) noexcept
   {
     if (c >= U'A' && c <= U'Z')
@@ -59,28 +110,19 @@ namespace KanaProc
         if (pos + 1 < result.size())
         {
           char32_t nextChar = result[pos + 1];
+          const std::u32string nextRomaji = KanaProc::toRomaji(std::u32string(1, nextChar));
 
-          if (isEndsWithA(nextChar))
+          if (!startsWithVowelSound(nextRomaji))
           {
-            result.replace(pos + 1, 1, U"ъа");
+            continue;
           }
-          else if (isEndsWithI(nextChar))
+
+          const std::u32string replacement = nasalizedVowelReplacement(nextRomaji);
+          if (!replacement.empty())
           {
-            result.replace(pos + 1, 1, U"ъи");
+            result.replace(pos + 1, 1, replacement);
+            pos++;
           }
-          else if (isEndsWithU(nextChar))
-          {
-            result.replace(pos + 1, 1, U"ъу");
-          }
-          else if (isEndsWithE(nextChar))
-          {
-            result.replace(pos + 1, 1, U"ъэ");
-          }
-          else if (isEndsWithO(nextChar))
-          {
-            result.replace(pos + 1, 1, U"ъо");
-          }
-          pos++;
         }
       }
 
