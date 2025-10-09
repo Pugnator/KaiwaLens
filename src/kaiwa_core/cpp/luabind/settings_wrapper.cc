@@ -1,0 +1,94 @@
+#include "kaiwalens.hpp"
+#include "settings/manager.hpp"
+#include "luabind/lua_bind.hpp"
+#include "logger/log.hpp"
+#include "metrics/profiler.hpp"
+
+namespace LuaScripting
+{
+  static int Settings_getDictionaryNames(lua_State *L)
+  {
+    RECORD_CALL();
+    auto names = Settings::getDictionaryNames();
+    return luaPushVectorString(L, names);
+  }
+
+  static int Settings_getDictionaryUrls(lua_State *L)
+  {
+    RECORD_CALL();
+    const char *dictionaryName = luaL_checkstring(L, 1);
+    auto urls = Settings::getDictionaryUrls(dictionaryName);
+    return luaPushVectorString(L, urls);
+  }
+
+  static int Settings_isDictionaryEnabled(lua_State *L)
+  {
+    RECORD_CALL();
+    const char *dictionaryName = luaL_checkstring(L, 1);
+    bool result = Settings::isDictionaryEnabled(dictionaryName);
+    lua_pushboolean(L, result);
+    return 1;
+  }
+
+  static int Settings_setDictionaryEnabled(lua_State *L)
+  {
+    RECORD_CALL();
+    const char *dictionaryName = luaL_checkstring(L, 1);
+    bool enabled = lua_toboolean(L, 2) != 0;
+    Settings::setDictionaryEnabled(dictionaryName, enabled);
+    return 0;
+  }
+
+  static int Settings_getDictionaryLastUpdate(lua_State *L)
+  {
+    RECORD_CALL();
+    const char *dictionaryName = luaL_checkstring(L, 1);
+    time_t value = Settings::getDictionaryLastUpdate(dictionaryName);
+    lua_pushinteger(L, static_cast<lua_Integer>(value));
+    return 1;
+  }
+
+  static int Settings_setDictionaryLastUpdate(lua_State *L)
+  {
+    RECORD_CALL();
+    const char *dictionaryName = luaL_checkstring(L, 1);
+    time_t value = static_cast<time_t>(luaL_checkinteger(L, 2));
+    bool result = Settings::setDictionaryLastUpdate(dictionaryName, value);
+    lua_pushboolean(L, result);
+    return 1;
+  }
+
+  static int Settings_getRomanizationMode(lua_State *L)
+  {
+    RECORD_CALL();
+    std::string mode = Settings::getRomanizationMode();
+    lua_pushlstring(L, mode.c_str(), mode.size());
+    return 1;
+  }
+
+  static int Settings_getMainDatabasePath(lua_State *L)
+  {
+    RECORD_CALL();
+    std::string path = Settings::getMainDatabasePath();
+    lua_pushlstring(L, path.c_str(), path.size());
+    return 1;
+  }
+
+  void registerSettings(lua_State *L)
+  {
+    static const luaL_Reg settingsLib[] = {
+        {"getDictionaryNames", Settings_getDictionaryNames},
+        {"getDictionaryUrls", Settings_getDictionaryUrls},
+        {"isDictionaryEnabled", Settings_isDictionaryEnabled},
+        {"setDictionaryEnabled", Settings_setDictionaryEnabled},
+        {"getDictionaryLastUpdate", Settings_getDictionaryLastUpdate},
+        {"setDictionaryLastUpdate", Settings_setDictionaryLastUpdate},
+        {"getRomanizationMode", Settings_getRomanizationMode},
+        {"getMainDatabasePath", Settings_getMainDatabasePath},
+        {nullptr, nullptr}};
+
+    luaL_newlib(L, settingsLib);
+    lua_setglobal(L, "Settings");
+    lua_pop(L, 1);
+  }
+}

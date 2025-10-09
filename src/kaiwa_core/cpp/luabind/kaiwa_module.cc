@@ -57,6 +57,12 @@ extern "C" KAIWA_API int luaopen_kaiwa_core(lua_State *L)
   LuaScripting::registerKanaProcessor(L);
   LuaScripting::registerDictSearch(L);
   LuaScripting::registerUserNotes(L);
+  LuaScripting::registerNotes(L);
+  LuaScripting::registerSettings(L);
+  LuaScripting::registerUnicode(L);
+  LuaScripting::registerJlptTraining(L);
+  LuaScripting::registerGrammar(L);
+  LuaScripting::registerScriptUtilities(L);
 
   for (const auto &moduleName : modulesToPreload)
   {

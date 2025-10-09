@@ -65,6 +65,12 @@ set(LUABIND_SRCS
   ${SRCDIR}/luabind/resources_map.cc
   ${SRCDIR}/luabind/kana_proc_wrapper.cc
   ${SRCDIR}/luabind/user_notes_wrapper.cc
+  ${SRCDIR}/luabind/notes_wrapper.cc
+  ${SRCDIR}/luabind/settings_wrapper.cc
+  ${SRCDIR}/luabind/unicode_wrapper.cc
+  ${SRCDIR}/luabind/training_wrapper.cc
+  ${SRCDIR}/luabind/grammar_wrapper.cc
+  ${SRCDIR}/luabind/script_utils_wrapper.cc
 )
 
 # Corpus Block
