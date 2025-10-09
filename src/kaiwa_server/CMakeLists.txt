@@ -41,4 +41,5 @@ target_link_libraries(KAIWA_SERVER PUBLIC
     ssl 
     libcurl 
     $<$<PLATFORM_ID:Windows>:ws2_32>
+    $<$<PLATFORM_ID:Windows>:mswsock>
 )

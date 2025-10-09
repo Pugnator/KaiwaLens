@@ -5,6 +5,7 @@
 #include "notes_routes.hpp"
 #include "settings_routes.hpp"
 #include "search_routes.hpp"
+#include "utilities_routes.hpp"
 
 using Session = crow::SessionMiddleware<crow::InMemoryStore>;
 
@@ -19,6 +20,7 @@ int main()
   NotesRoutes::initRoutes(app);
   SettingsRoutes::initRoutes(app);
   SearchRoutes::initRoutes(app);
+  UtilityRoutes::initRoutes(app);
 
   auto token = jwt::create()
                    .set_type("JWS")
