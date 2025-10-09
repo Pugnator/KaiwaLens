@@ -62,7 +62,7 @@ namespace LuaScripting
   {
     lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
     bool isTable = lua_istable(L, -1);
-    lua_pop(L, 1); // Remove the table (or non-table) from the stack
+    lua_pop(L, 1); // Remove the table (or non-table) from the stack!
     return isTable;
   }
 }
