@@ -94,12 +94,7 @@ namespace LuaScripting
   int luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec)
   {
     RECORD_CALL();
-    if (vec.size() == 0)
-    {
-      lua_pushnil(L);
-      return 1;
-    }
-
+    // Always create a table, even if empty - return empty table not nil
     lua_createtable(L, vec.size(), 0);
     int newTable = lua_gettop(L);
 

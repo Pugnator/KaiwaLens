@@ -69,13 +69,14 @@ endif()
 
 set(KAIWA_LENS_WITH_KAIWALIB ON CACHE BOOL "Build the project itself")
 set(KAIWA_LENS_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for kaiwa_core")
+set(KAIWA_LENS_WITH_BOT ON CACHE BOOL "Build the telegram bot for kaiwa_core")
+
 if(WIN32)
   set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
 endif()
 
 if(UNIX)
-  set(KAIWA_LENS_WITH_BOT ON CACHE BOOL "Build the telegram bot for kaiwa_core")
   set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
   set(KAIWA_LENS_WITH_SERVER ON CACHE BOOL "Build the server for kaiwa_core")
 endif()
@@ -267,18 +268,10 @@ if (KAIWA_LENS_WITH_KAIWALIB)
   target_include_directories(KAIWA_CORE PUBLIC ${CMAKE_BINARY_DIR}/externals/libxml2)
 endif()
 
+# KaiwaLens Web Application (Mini App Server)
 if (KAIWA_LENS_WITH_SERVER)
-  add_subdirectory(src/kaiwa_server)  
-  target_include_directories(KAIWA_SERVER PUBLIC kaiwa_server/Crow/include kaiwa_server/jwt/include)
-  target_include_directories(KAIWA_SERVER PUBLIC
-    src/kaiwa_core/include
-    src/kaiwa_core/include/dicts
-    src/kaiwa_core/cpp
-    src/kaiwa_core/src
-    ${LUA_INCLUDE_DIR}
-    externals/logger
-    externals/yaml-cpp/include)
-  add_dependencies(KAIWA_SERVER KAIWA_CORE)
+  add_subdirectory(src/kaiwa_webapp)
+  add_dependencies(KAIWA_WEBAPP KAIWA_CORE)
 endif()
 
 if (KAIWA_LENS_WITH_APP)
@@ -298,8 +291,9 @@ if (KAIWA_LENS_WITH_APP)
 endif()
 
 if (KAIWA_LENS_WITH_BOT)
-  if (NOT WIN32)
-    add_subdirectory(src/kaiwa_bot)
+  add_subdirectory(src/kaiwa_bot)
+  if(UNIX)
+    # Only configure KAIWA_BOT executable on Linux (miniapp library is cross-platform)
     target_include_directories(KAIWA_BOT PUBLIC
       src/kaiwa_core/include
       src/kaiwa_core/include/dicts
@@ -310,8 +304,6 @@ if (KAIWA_LENS_WITH_BOT)
       externals/yaml-cpp/include)
     target_link_libraries(KAIWA_BOT PUBLIC KAIWA_CORE tinyLog)
     add_dependencies(KAIWA_BOT KAIWA_CORE)
-  else()
-    message(AUTHOR_WARNING "Window platform is not supported yet, skipping.")
   endif()
 endif()
 

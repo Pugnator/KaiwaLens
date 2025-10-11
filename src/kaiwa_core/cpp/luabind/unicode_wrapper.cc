@@ -103,6 +103,6 @@ namespace LuaScripting
 
     luaL_newlib(L, unicodeLib);
     lua_setglobal(L, "Unicode");
-    lua_pop(L, 1);
+    // Note: lua_setglobal already pops the table
   }
 }

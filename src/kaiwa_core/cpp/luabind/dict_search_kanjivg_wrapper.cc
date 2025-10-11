@@ -43,6 +43,6 @@ namespace LuaScripting
   {
     luaL_newlib(L, DictSearchMethodsLib);
     lua_setglobal(L, "GraphicsSearch");
-    lua_pop(L, 1);
+    // Note: lua_setglobal already pops the table
   }
 }

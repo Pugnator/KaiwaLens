@@ -505,6 +505,57 @@ namespace Search
     return std::vector<std::string>();
   }
 
+  std::vector<uint32_t> TatoebaSearch::examples_by_english_text(const std::string &english_text, std::size_t limit) const
+  {
+    RECORD_CALL();
+    LOG_DEBUG("Searching for examples by English text: '{}'\n", english_text);
+    
+    // Return empty vector if search text is empty
+    if (english_text.empty()) {
+      return std::vector<uint32_t>();
+    }
+    
+    try
+    {
+      // Search for English translations that contain the search text (case-insensitive)
+      // Then get the corresponding Japanese example IDs
+      std::string query = 
+        "SELECT DISTINCT TatoebaJPNENGLinks.JPNID "
+        "FROM TatoebaENGExamples "
+        "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
+        "WHERE TatoebaENGExamples.example LIKE ? COLLATE NOCASE "
+        "ORDER BY TatoebaJPNENGLinks.JPNID ASC";
+      
+      if (limit > 0)
+      {
+        query += " LIMIT " + std::to_string(limit);
+      }
+      
+      SQLite::Statement entryIDs(*base_->getDatabase(), query);
+      
+      // Use LIKE with wildcards for substring matching
+      std::string search_pattern = "%" + english_text + "%";
+      entryIDs.bind(1, search_pattern);
+      
+      LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
+      
+      std::vector<uint32_t> result;
+      while (entryIDs.executeStep())
+      {
+        uint32_t jpn_id = entryIDs.getColumn(0).getUInt();
+        result.push_back(jpn_id);
+      }
+      
+      LOG_DEBUG("Found {} examples for English text '{}'\n", result.size(), english_text);
+      return result;
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+    }
+    return std::vector<uint32_t>();
+  }
+
   uint32_t TatoebaSearch::audio_for_example(uint32_t id) const
   {
     RECORD_CALL();

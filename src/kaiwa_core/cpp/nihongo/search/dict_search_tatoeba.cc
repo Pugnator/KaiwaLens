@@ -75,6 +75,12 @@ namespace Search
     return tatoeba_->example_ids_by_inflected_form_with_audio(inflected);
   }
 
+  std::vector<uint32_t> DictSearch::TATOEBA::examples_by_english_text(const std::string &english_text, std::size_t limit)
+  {
+    RECORD_CALL();
+    return tatoeba_->examples_by_english_text(english_text, limit);
+  }
+
   std::vector<std::string> DictSearch::TATOEBA::tatoeba_translation_eng(uint32_t id)
   {
     RECORD_CALL();

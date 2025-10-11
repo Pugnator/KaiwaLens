@@ -277,6 +277,6 @@ namespace LuaScripting
   {
     luaL_newlib(L, NotesSearchMethodsLib);
     lua_setglobal(L, "UserNotes");
-    lua_pop(L, 1);
+    // Note: lua_setglobal already pops the table
   }
 }

@@ -165,6 +165,7 @@ namespace Search
   std::vector<uint32_t> voiced_examples_for_reading(const std::string &reading, std::size_t limit = 0);
       std::vector<uint32_t> examples_for_inflected_form(const std::string &actual_form);
       std::vector<uint32_t> voiced_examples_for_inflected_form(const std::string &actual_form);
+      std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0);
 
     private:
       std::unique_ptr<TatoebaSearch> tatoeba_;

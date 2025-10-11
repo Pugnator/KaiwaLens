@@ -226,8 +226,8 @@ namespace LuaScripting
   {
     LUA_REGISTER_FUNCTION(ctx, "updateDatabases", DictMgmt_updateDatabases)
     LUA_REGISTER_FUNCTION(ctx, "reindexDatabases", DictMgmt_reindexDatabases)
-  LUA_REGISTER_FUNCTION(ctx, "cancelUpdate", DictMgmt_cancelUpdate)
-  LUA_REGISTER_FUNCTION(ctx, "isUpdateCancelled", DictMgmt_isUpdateCancelled)
+    LUA_REGISTER_FUNCTION(ctx, "cancelUpdate", DictMgmt_cancelUpdate)
+    LUA_REGISTER_FUNCTION(ctx, "isUpdateCancelled", DictMgmt_isUpdateCancelled)
     LUA_REGISTER_FUNCTION(ctx, "removeDictionaries", DictMgmt_removeDictionaries)
     LUA_REGISTER_FUNCTION(ctx, "updateKanji", DictMgmt_updateKanji)
     LUA_REGISTER_FUNCTION(ctx, "updateKanjiVG", DictMgmt_updateKanjiVG)

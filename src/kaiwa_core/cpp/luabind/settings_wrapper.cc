@@ -89,6 +89,6 @@ namespace LuaScripting
 
     luaL_newlib(L, settingsLib);
     lua_setglobal(L, "Settings");
-    lua_pop(L, 1);
+    // Note: lua_setglobal already pops the table
   }
 }

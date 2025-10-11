@@ -44,7 +44,7 @@ const std::vector<std::string> modulesToPreload =
         "Deinflector",
         "MayBePosDeinflector",
         "IrregularInflector",
-    "Stemmer",
+        "Stemmer",
         "IAdjectiveInflector",
         "NaAdjectiveInflector",
         "Vowels",

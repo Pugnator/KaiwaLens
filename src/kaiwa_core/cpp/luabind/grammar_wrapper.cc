@@ -389,6 +389,6 @@ namespace LuaScripting
     lua_setfield(L, -2, "InflectorType");
 
     lua_setglobal(L, "Grammar");
-    lua_pop(L, 1);
+    // Note: lua_setglobal already pops the table, don't pop again!
   }
 }

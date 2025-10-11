@@ -48,20 +48,33 @@ static void requireAllModules(lua_State *L)
 extern "C" KAIWA_API int luaopen_kaiwa_core(lua_State *L)
 {
   LOG_DEBUG("Loading Kaiwa module\n");
-  luaL_openlibs(L);
+  
+  // Note: luaL_openlibs should already be called by the Lua state creator
+  // Don't call it again here as it's wasteful and can cause issues
+  
   // Logging from Lua function
   lua_pushcfunction(L, lua_print);
   lua_setglobal(L, "print");
 
+  LOG_DEBUG("Registering DictManagement\n");
   LuaScripting::registerDictManagement(L);
+  LOG_DEBUG("Registering KanaProcessor\n");
   LuaScripting::registerKanaProcessor(L);
+  LOG_DEBUG("Registering DictSearch\n");
   LuaScripting::registerDictSearch(L);
+  LOG_DEBUG("Registering UserNotes\n");
   LuaScripting::registerUserNotes(L);
+  LOG_DEBUG("Registering Notes\n");
   LuaScripting::registerNotes(L);
+  LOG_DEBUG("Registering Settings\n");
   LuaScripting::registerSettings(L);
+  LOG_DEBUG("Registering Unicode\n");
   LuaScripting::registerUnicode(L);
+  LOG_DEBUG("Registering JlptTraining\n");
   LuaScripting::registerJlptTraining(L);
+  LOG_DEBUG("Registering Grammar\n");
   LuaScripting::registerGrammar(L);
+  LOG_DEBUG("Registering ScriptUtilities\n");
   LuaScripting::registerScriptUtilities(L);
 
   for (const auto &moduleName : modulesToPreload)
@@ -74,7 +87,6 @@ extern "C" KAIWA_API int luaopen_kaiwa_core(lua_State *L)
   }
 
   // Seed the random generator
-
   lua_getglobal(L, "os");
   lua_getfield(L, -1, "time");
   if (lua_pcall(L, 0, 1, 0) != LUA_OK)
