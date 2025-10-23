@@ -57,16 +57,12 @@ RUN apt-get update \
 
 WORKDIR /opt/kaiwa
 
-# Copy entire build tree (executables + assets)
 COPY --from=builder /src/build/bin ./bin
-# Remove unnecessary source files to reduce image size
-RUN rm -rf /src
 
 ENV PATH="/opt/kaiwa/bin:${PATH}"
 
 WORKDIR /opt/kaiwa/bin/
 ENV LD_LIBRARY_PATH="/opt/kaiwa/bin"
-RUN ./kaiwa_cli -u
+#RUN ./kaiwa_cli -u
 
-# Start the server by default
 CMD ["miniapp_server"]
