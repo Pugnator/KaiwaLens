@@ -45,12 +45,12 @@ dictionaries:
     last_update: 0    
 
 app_key: "7C4A4BA2-380B-4DA3-A600-31F195D8753F"
-dict_dir: db
+dict_dir: /db/
 dict_file: corpus.db3
 romanization:
   mode: hepburn
 jlpt_level: 5
 last_update: 0
 log_level: "debug"
-log_type: "console"
+log_type: "file"
 version: 1

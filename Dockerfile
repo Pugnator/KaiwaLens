@@ -58,13 +58,12 @@ RUN apt-get update \
 WORKDIR /opt/kaiwa
 
 COPY --from=builder /project/build/bin ./bin
-COPY --from=builder /project/src/kaiwa_webapp/static ./bin
-COPY --from=builder /project/src/kaiwa_webapp/public ./bin
+COPY --from=builder /project/src/kaiwa_webapp/static ./bin/static
+COPY --from=builder /project/src/kaiwa_webapp/public ./bin/public
 
 ENV PATH="/opt/kaiwa/bin:${PATH}"
 
 WORKDIR /opt/kaiwa/bin/
 ENV LD_LIBRARY_PATH="/opt/kaiwa/bin"
-#RUN ./kaiwa_cli -u
 
 CMD ["miniapp_server"]
