@@ -26,7 +26,7 @@ RUN apt-get update \
     ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /src
+WORKDIR /project
 COPY . .
 
 # Configure and build (no autotests)
@@ -57,9 +57,9 @@ RUN apt-get update \
 
 WORKDIR /opt/kaiwa
 
-COPY --from=builder /src/build/bin ./bin
-COPY --from=builder /src/kaiwa_webapp/static ./bin
-COPY --from=builder /src/kaiwa_webapp/public ./bin
+COPY --from=builder /project/build/bin ./bin
+COPY --from=builder /project/src/kaiwa_webapp/static ./bin
+COPY --from=builder /project/src/kaiwa_webapp/public ./bin
 
 ENV PATH="/opt/kaiwa/bin:${PATH}"
 

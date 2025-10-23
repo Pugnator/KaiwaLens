@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KaiwaLens - Japanese Dictionary</title>
+    
+    <!-- Telegram WebApp Script -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Main Container -->
+    <div id="app" class="app-container">
+        
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1 class="app-title">
+                    <span class="kanji">会話</span>
+                    <span class="romaji">KaiwaLens</span>
+                </h1>
+                <p class="app-subtitle">Japanese Dictionary & Examples</p>
+            </div>
+        </header>
+
+        <!-- Search Section -->
+        <section class="search-section">
+            <div class="search-container">
+                <div class="search-box">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <path d="m21 21-4.35-4.35"></path>
+                    </svg>
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        class="search-input" 
+                        placeholder="Search in Japanese or English..."
+                        autocomplete="off"
+                        autocorrect="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                    >
+                    <button id="clearButton" class="clear-button" style="display: none;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Mode Selector -->
+                <div class="mode-selector">
+                    <button class="mode-button active" data-mode="dict">
+                        <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                        </svg>
+                        <span>Dictionary</span>
+                    </button>
+                    <button class="mode-button" data-mode="example">
+                        <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="17" y1="10" x2="3" y2="10"></line>
+                            <line x1="21" y1="6" x2="3" y2="6"></line>
+                            <line x1="21" y1="14" x2="3" y2="14"></line>
+                            <line x1="17" y1="18" x2="3" y2="18"></line>
+                        </svg>
+                        <span>Examples</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results Section -->
+        <section class="results-section">
+            <!-- Loading State -->
+            <div id="loadingState" class="loading-state" style="display: none;">
+                <div class="spinner"></div>
+                <p class="loading-text">Searching...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="empty-state">
+                <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.35-4.35"></path>
+                </svg>
+                <h3 class="empty-title">Search Japanese Words</h3>
+                <p class="empty-description">
+                    Type in kanji (猫), hiragana (ねこ), romaji (neko), or English (cat) to find definitions and example sentences.
+                </p>
+                <div class="example-searches">
+                    <p class="example-label">Try these:</p>
+                    <div class="example-chips">
+                        <button class="example-chip" data-query="食べる">食べる</button>
+                        <button class="example-chip" data-query="猫">猫</button>
+                        <button class="example-chip" data-query="行く">行く</button>
+                        <button class="example-chip" data-query="beautiful">beautiful</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error State -->
+            <div id="errorState" class="error-state" style="display: none;">
+                <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <h3 class="error-title">Something went wrong</h3>
+                <p class="error-description" id="errorMessage">Please try again later.</p>
+                <button class="retry-button" id="retryButton">Try Again</button>
+            </div>
+
+            <!-- No Results State -->
+            <div id="noResultsState" class="no-results-state" style="display: none;">
+                <svg class="no-results-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.35-4.35"></path>
+                    <line x1="9" y1="9" x2="13" y2="13"></line>
+                    <line x1="13" y1="9" x2="9" y2="13"></line>
+                </svg>
+                <h3 class="no-results-title">No results found</h3>
+                <p class="no-results-description">
+                    We couldn't find any matches for "<span id="noResultsQuery"></span>". Try a different search term.
+                </p>
+            </div>
+
+            <!-- Results Container -->
+            <div id="resultsContainer" class="results-container" style="display: none;">
+                <!-- Results Header -->
+                <div class="results-header">
+                    <p class="results-info">
+                        <span id="resultCount">0</span> result<span id="resultPlural">s</span> for 
+                        <strong id="resultQuery"></strong>
+                        <span class="result-time">(<span id="resultLatency">0</span>ms)</span>
+                    </p>
+                </div>
+
+                <!-- Results List (populated by JavaScript) -->
+                <div id="resultsList" class="results-list"></div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Footer Info -->
+    <footer class="footer">
+        <p class="footer-text">
+            Powered by <strong>JMdict</strong> & <strong>Tatoeba</strong>
+        </p>
+    </footer>
+
+    <!-- JavaScript -->
+    <script src="app.js"></script>
+</body>
+</html>
