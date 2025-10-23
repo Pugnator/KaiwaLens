@@ -58,6 +58,8 @@ RUN apt-get update \
 WORKDIR /opt/kaiwa
 
 COPY --from=builder /src/build/bin ./bin
+COPY --from=builder /src/kaiwa_webapp/static ./bin
+COPY --from=builder /src/kaiwa_webapp/public ./bin
 
 ENV PATH="/opt/kaiwa/bin:${PATH}"
 
