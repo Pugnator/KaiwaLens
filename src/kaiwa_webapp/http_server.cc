@@ -10,16 +10,54 @@
 #include <sstream>
 #include <fstream>
 #include <filesystem>
+#include <cstdlib>
+#include <system_error>
+#include <stdexcept>
 
 namespace KaiwaLens {
 namespace MiniApp {
 
 HttpServer::HttpServer(uint16_t port)
-    : app_(std::make_unique<crow::SimpleApp>())
+    : app_(std::make_unique<CrowApp>())
     , port_(port)
 {
     MINIAPP_LOG_INFO("Initializing HTTP server on port " + std::to_string(port));
     
+#ifdef CROW_ENABLE_SSL
+    const char* cert_env = std::getenv("KAIWA_TLS_CERT");
+    const char* key_env = std::getenv("KAIWA_TLS_KEY");
+
+    cert_path_ = (cert_env && *cert_env) ? std::string{cert_env} : std::string{"/certs/server.crt"};
+    key_path_ = (key_env && *key_env) ? std::string{key_env} : std::string{"/certs/server.key"};
+
+    std::error_code fs_error;
+    if (!std::filesystem::exists(cert_path_, fs_error) || fs_error)
+    {
+        MINIAPP_LOG_ERROR("TLS certificate not found at " + cert_path_);
+        throw std::runtime_error("TLS certificate missing: " + cert_path_);
+    }
+
+    fs_error.clear();
+    if (!std::filesystem::exists(key_path_, fs_error) || fs_error)
+    {
+        MINIAPP_LOG_ERROR("TLS private key not found at " + key_path_);
+        throw std::runtime_error("TLS private key missing: " + key_path_);
+    }
+
+    tls_enabled_ = true;
+    MINIAPP_LOG_INFO("TLS enabled using certificate " + cert_path_);
+
+    try
+    {
+        app_->ssl_file(cert_path_, key_path_);
+    }
+    catch (const std::exception& e)
+    {
+        MINIAPP_LOG_ERROR("Failed to configure TLS context: " + std::string(e.what()));
+        throw;
+    }
+#endif
+
     setupMiddleware();
     setupRoutes();
 }
@@ -276,16 +314,30 @@ crow::response HttpServer::serveStaticFile(const std::string& file_path, const s
 void HttpServer::serverThread() {
     try {
         MINIAPP_LOG_INFO("HTTP server thread started");
-        
-        // Configure Crow app
-        app_->port(port_)
+
+        auto& server = app_->port(port_)
             .multithreaded()
-            .loglevel(crow::LogLevel::Debug);  // Enable debug logging to see what's happening
+            .loglevel(crow::LogLevel::Debug);
+
+#ifdef CROW_ENABLE_SSL
+        if (tls_enabled_)
+        {
+            MINIAPP_LOG_INFO("TLS context configured; accepting HTTPS connections");
+        }
+#endif
+
+#ifdef CROW_ENABLE_SSL
+        if (tls_enabled_)
+        {
+            MINIAPP_LOG_INFO("Configuring TLS context with cert " + cert_path_ + " and key " + key_path_);
+            server.ssl_file(cert_path_, key_path_);
+        }
+#endif
         
         MINIAPP_LOG_INFO("Calling app->run() on port " + std::to_string(port_));
         
         // Run server (blocking call)
-        app_->run();
+        server.run();
         
         MINIAPP_LOG_INFO("HTTP server thread exiting normally (app->run() returned)");
     }

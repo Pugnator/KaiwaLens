@@ -2,7 +2,7 @@
  * @file miniapp_server.cc
  * @brief Telegram Mini App HTTP server executable
  *
- * Starts the Crow HTTP server for the Telegram Mini App on localhost:8080
+ * Starts the Crow HTTP server for the Telegram Mini App on HTTPS (default 8443)
  * Provides dictionary lookup and example search endpoints via kaiwa_core
  */
 
@@ -69,7 +69,14 @@ int main(int argc, char *argv[])
   auto &logger = Log::get();
   logger.configure(TraceType::console);
 
-  uint16_t port = 8080;
+  uint16_t port =
+#ifdef CROW_ENABLE_SSL
+      8443;
+  const char *scheme = "https";
+#else
+      8080;
+  const char *scheme = "http";
+#endif
   if (argc > 1)
   {
     try
@@ -90,10 +97,10 @@ int main(int argc, char *argv[])
 
   try
   {
-    MINIAPP_LOG_INFO("Starting HTTP server on port {}", port);
+  MINIAPP_LOG_INFO("Starting HTTP server on port {}", port);
     g_server = std::make_unique<HttpServer>(port);
 
-    std::cout << "🚀 Server starting on http://localhost:" << port << "\n\n";
+  std::cout << "🚀 Server starting on " << scheme << "://localhost:" << port << "\n\n";
 
     if (!g_server->start())
     {

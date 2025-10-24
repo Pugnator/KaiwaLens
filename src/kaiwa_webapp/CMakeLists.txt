@@ -7,6 +7,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Crow requires threading support
 find_package(Threads REQUIRED)
+find_package(OpenSSL)
+
+set(KAIWA_MINIAPP_ENABLE_TLS OFF)
+if(OpenSSL_FOUND)
+    set(KAIWA_MINIAPP_ENABLE_TLS ON)
+else()
+    message(WARNING "OpenSSL not found – building miniapp_server without HTTPS support")
+endif()
 
 # Webapp sources
 set(WEBAPP_SOURCES
@@ -52,6 +60,11 @@ target_link_libraries(KAIWA_WEBAPP PUBLIC
     Threads::Threads  # Threading support for Crow
 )
 
+if(KAIWA_MINIAPP_ENABLE_TLS)
+    target_link_libraries(KAIWA_WEBAPP PUBLIC OpenSSL::SSL OpenSSL::Crypto)
+    target_compile_definitions(KAIWA_WEBAPP PRIVATE CROW_ENABLE_SSL)
+endif()
+
 # Add Windows socket library for ASIO/Crow networking
 if(WIN32)
     target_link_libraries(KAIWA_WEBAPP PRIVATE ws2_32 mswsock)
@@ -87,6 +100,10 @@ target_link_libraries(miniapp_test PRIVATE
 target_compile_definitions(miniapp_test PRIVATE
     ASIO_STANDALONE
 )
+if(KAIWA_MINIAPP_ENABLE_TLS)
+    target_link_libraries(miniapp_test PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+    target_compile_definitions(miniapp_test PRIVATE CROW_ENABLE_SSL)
+endif()
 if(WIN32)
     target_link_libraries(miniapp_test PRIVATE ws2_32 mswsock)
 endif()

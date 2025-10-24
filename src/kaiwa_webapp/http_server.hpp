@@ -18,6 +18,8 @@
 namespace KaiwaLens {
 namespace MiniApp {
 
+using CrowApp = crow::SimpleApp;
+
 /**
  * @brief HTTP server for Mini App API endpoints
  * 
@@ -69,6 +71,10 @@ public:
      * @return true if server thread is active and accepting connections
      */
     bool isRunning() const noexcept { return running_.load(); }
+
+#ifdef CROW_ENABLE_SSL
+    bool isTlsEnabled() const noexcept { return tls_enabled_; }
+#endif
     
     /**
      * @brief Get the port number server is listening on
@@ -101,10 +107,16 @@ private:
     static crow::response serveStaticFile(const std::string& file_path, const std::string& content_type);
     
     // Crow application instance
-    std::unique_ptr<crow::SimpleApp> app_;
+    std::unique_ptr<CrowApp> app_;
     
     // Server configuration
     uint16_t port_;
+
+#ifdef CROW_ENABLE_SSL
+    bool tls_enabled_{false};
+    std::string cert_path_;
+    std::string key_path_;
+#endif
     
     // Thread management
     std::unique_ptr<std::thread> server_thread_;
