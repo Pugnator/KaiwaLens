@@ -23,11 +23,77 @@
 #include "utils.hpp"
 #include <atomic>
 #include <vector>
+#include <functional>
+#include <unordered_map>
+#include <algorithm>
+#include <cctype>
+#include <sstream>
 
 namespace DictManagement
 {
   namespace
   {
+    struct DictionaryFactoryEntry
+    {
+      std::string displayName;
+      std::vector<std::string> aliases;
+      std::function<std::unique_ptr<BaseDictCompiler>()> factory;
+    };
+
+    std::string normalizeDictionaryName(const std::string &name)
+    {
+      std::string normalized;
+      normalized.reserve(name.size());
+      for (unsigned char ch : name)
+      {
+        if (std::isalnum(ch))
+        {
+          normalized.push_back(static_cast<char>(std::tolower(ch)));
+        }
+      }
+      return normalized;
+    }
+
+    const std::vector<DictionaryFactoryEntry> &dictionaryRegistry()
+    {
+      static const std::vector<DictionaryFactoryEntry> registry = {
+          {"JMDICT", {}, []() { return JmdictCompilerV2::Create(); }},
+          {"KANJIDICT", {}, []() { return KanjiDictCompiler::KanjiDictCompilerPtr(); }},
+          {"KANJI_VG", {}, []() { return KanjiVgDictCompilerV2::Create(); }},
+          {"TATOEBA", {}, []() { return TatoebaDictCompiler::TatoebaCompilerPtr(); }},
+          {"TATOEBA_AUDIO", {}, []() { return TatoebaAudioCompiler::TatoebaAudioCompilerPtr(); }},
+          {"WORDNET_SYN", {"WORDNETSYNONYMS"}, []() { return WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(); }},
+          {"JLPT", {}, []() { return JlptDictCompiler::JlptCompilerPtr(); }},
+          {"UNIDIC", {}, []() { return UniDictCompiler::UniDictCompilerPtr(); }}};
+      return registry;
+    }
+
+    const DictionaryFactoryEntry *resolveDictionaryEntry(const std::string &dictName)
+    {
+      auto normalizedInput = normalizeDictionaryName(dictName);
+      if (normalizedInput.empty())
+      {
+        return nullptr;
+      }
+
+      for (const auto &entry : dictionaryRegistry())
+      {
+        if (normalizeDictionaryName(entry.displayName) == normalizedInput)
+        {
+          return &entry;
+        }
+        for (const auto &alias : entry.aliases)
+        {
+          if (normalizeDictionaryName(alias) == normalizedInput)
+          {
+            return &entry;
+          }
+        }
+      }
+
+      return nullptr;
+    }
+
     std::atomic<bool> g_cancelRequested{false};
     std::atomic<bool> g_cancelledLastRun{false};
 
@@ -48,45 +114,52 @@ namespace DictManagement
     }
   }
 
-  bool updateOneDictionary (const std::string &dictName, bool force)
+  bool updateOneDictionary(const std::string &dictName, bool force)
   {
     RECORD_CALL();
-    std::unique_ptr<BaseDictCompiler> compiler;
-    if (dictName == "JMdict")
-    {
-  compiler = JmdictCompilerV2::Create();
-    }
-    else if (dictName == "KanjiVG")
-    {
-      compiler = KanjiVgDictCompilerV2::Create();
-    }
-    else if (dictName == "Tatoeba")
-    {
-      compiler = TatoebaDictCompiler::TatoebaCompilerPtr();
-    }
-    else if (dictName == "TatoebaAudio")
-    {
-      compiler = TatoebaAudioCompiler::TatoebaAudioCompilerPtr();
-    }
-    else if (dictName == "WordNetSynonyms")
-    {
-      compiler = WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr();
-    }
-    else if (dictName == "JLPT")
-    {
-      compiler = JlptDictCompiler::JlptCompilerPtr();
-    }
-    else if (dictName == "UniDic")
-    {
-      compiler = UniDictCompiler::UniDictCompilerPtr();
-    }
-    else
+    const auto *entry = resolveDictionaryEntry(dictName);
+    if (entry == nullptr)
     {
       LOG_DEBUG("Unknown dictionary name: {}\n", dictName);
+      auto available = getAvailableDictionaryNames();
+      if (!available.empty())
+      {
+        std::ostringstream oss;
+        for (size_t i = 0; i < available.size(); ++i)
+        {
+          if (i > 0)
+          {
+            oss << ", ";
+          }
+          oss << available[i];
+        }
+        LOG_DEBUG("Available dictionaries: {}\n", oss.str());
+      }
       return false;
     }
+
+    auto compiler = entry->factory();
+    if (!compiler)
+    {
+      LOG_DEBUG("Failed to construct compiler for {}\n", entry->displayName);
+      return false;
+    }
+
     updateDictionary(compiler.get(), force);
     return true;
+  }
+
+  std::vector<std::string> getAvailableDictionaryNames()
+  {
+    std::vector<std::string> names;
+    const auto &registry = dictionaryRegistry();
+    names.reserve(registry.size());
+    for (const auto &entry : registry)
+    {
+      names.push_back(entry.displayName);
+    }
+    std::sort(names.begin(), names.end());
+    return names;
   }
   struct DictUpdateResult
   {

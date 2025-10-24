@@ -98,6 +98,7 @@ int main(int argc, char *argv[])
   CLI::App app{"Kaiwa_cli - Japanese language tool"};
   std::string luaScript, dictName, userInput;
   bool doUpdate = false, force = false;
+  bool listDictionaries = false;
   bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
 
   app.add_option("--script", luaScript, "Run a Lua script from a file");
@@ -109,8 +110,27 @@ int main(int argc, char *argv[])
   app.add_flag("-u,--update", doUpdate, "Update databases");
   app.add_option("--dict", dictName, "Input dictionary name to update");
   app.add_flag("-f,--force", force, "Force update");
+  app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
 
   CLI11_PARSE(app, argc, argv);
+
+  if (listDictionaries)
+  {
+    auto dictionaries = DictManagement::getAvailableDictionaryNames();
+    if (dictionaries.empty())
+    {
+      std::cout << "No dictionaries are currently configured." << std::endl;
+    }
+    else
+    {
+      std::cout << "Available dictionaries:" << std::endl;
+      for (const auto &name : dictionaries)
+      {
+        std::cout << "  - " << name << std::endl;
+      }
+    }
+    return 0;
+  }
 
   if (doUpdate)
   {
@@ -122,7 +142,11 @@ int main(int argc, char *argv[])
     else
     {
       LOG_DEBUG("Updating dictionary: {}\n", dictName);
-      DictManagement::updateOneDictionary(dictName, force);
+      if (!DictManagement::updateOneDictionary(dictName, force))
+      {
+        LOG_DEBUG("Failed to update dictionary {}\n", dictName);
+        return 1;
+      }
     }
 
     return 0;

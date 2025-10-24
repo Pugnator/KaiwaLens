@@ -2,6 +2,7 @@
 
 #include <string>
 #include <memory>
+#include <vector>
 
 #define USEKAIWALIBRARY
 #include "kaiwa_api.hpp"
@@ -17,6 +18,7 @@ namespace DictManagement
 
   std::string getFilePath(const std::string &url);
   KAIWA_API bool updateOneDictionary (const std::string &dictName, bool force = false);
+  KAIWA_API std::vector<std::string> getAvailableDictionaryNames();
 
   bool backupDatabase();
   bool recoverDatabase();

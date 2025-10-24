@@ -1,6 +1,12 @@
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
 #include "kaiwa_api.hpp"
+#include <filesystem>
+#include <array>
+#ifndef _WIN32
+#include <unistd.h>
+#include <limits.h>
+#endif
 #ifdef _WIN32
 #include <Windows.h>
 #include <Shlobj.h>
@@ -271,6 +277,16 @@ namespace Settings
       return fullPath.substr(0, lastIndex);
     }
 #endif
+#ifndef _WIN32
+    std::array<char, PATH_MAX> pathBuffer{};
+    ssize_t length = ::readlink("/proc/self/exe", pathBuffer.data(), pathBuffer.size() - 1);
+    if (length > 0)
+    {
+      pathBuffer[length] = '\0';
+      std::filesystem::path fullPath(pathBuffer.data());
+      return fullPath.parent_path().string();
+    }
+#endif
     return std::string();
   }
 
@@ -341,40 +357,93 @@ namespace Settings
     std::string defaultDictFileName(MAIN_DATABASE_FILENAME);
     LOG_DEBUG("Dict file: {}\n", dictFileName);
 
-#ifdef _WIN32
-    if (!appDir.empty() && !dictDir.empty())
+    auto resolveBasePath = [&]() -> std::filesystem::path
     {
-      SHCreateDirectoryExA(nullptr, (appDir + "\\" + dictDir).c_str(), nullptr);
-    }
-#endif
+      std::filesystem::path basePath;
 
-    std::string fullPath;
-    if (!appDir.empty() && !dictDir.empty() && !dictFileName.empty())
+      if (!dictDir.empty())
+      {
+        std::filesystem::path configuredDir(dictDir);
+
+        if (configuredDir.is_absolute())
+        {
+          basePath = configuredDir;
+        }
+        else if (!appDir.empty())
+        {
+          basePath = std::filesystem::path(appDir) / configuredDir;
+        }
+        else
+        {
+          basePath = configuredDir;
+        }
+      }
+      else if (!appDir.empty())
+      {
+        basePath = std::filesystem::path(appDir);
+      }
+
+      return basePath;
+    };
+
+    std::filesystem::path basePath = resolveBasePath();
+
+    if (!basePath.empty())
     {
 #ifdef _WIN32
-      fullPath = appDir + "\\" + dictDir + "\\" + dictFileName;
+      SHCreateDirectoryExA(nullptr, basePath.string().c_str(), nullptr);
 #else
-      fullPath = appDir + "/" + dictDir + "/" + dictFileName;
+      std::error_code dirEc;
+      std::filesystem::create_directories(basePath, dirEc);
+      if (dirEc)
+      {
+        LOG_DEBUG("Failed to create dictionary directory {}: {}\n", basePath.string(), dirEc.message());
+      }
 #endif
-      LOG_DEBUG("Full path: {}\n", fullPath);
     }
 
-    if (fullPath.empty() && !appDir.empty())
+    std::filesystem::path resultPath;
+
+    if (!dictFileName.empty())
     {
-#ifdef _WIN32
-      fullPath = appDir + "\\" + defaultDictFileName;
-#else
-      fullPath = appDir + "/" + defaultDictFileName;
-#endif
-      LOG_DEBUG("Full path: {}\n", fullPath);
+      std::filesystem::path filePath(dictFileName);
+      if (filePath.is_absolute())
+      {
+        resultPath = filePath;
+      }
+      else if (!basePath.empty())
+      {
+        resultPath = basePath / filePath;
+      }
+      else
+      {
+        resultPath = filePath;
+      }
+    }
+    else if (!basePath.empty())
+    {
+      resultPath = basePath / defaultDictFileName;
     }
 
-    if (fullPath.empty())
+    if (resultPath.empty())
     {
       LOG_DEBUG("Full path is empty, using default\n");
+      return MAIN_DATABASE_FILENAME;
     }
 
-    return fullPath.empty() ? MAIN_DATABASE_FILENAME : fullPath;
+    auto parentPath = resultPath.parent_path();
+    if (!parentPath.empty())
+    {
+      std::error_code parentEc;
+      std::filesystem::create_directories(parentPath, parentEc);
+      if (parentEc)
+      {
+        LOG_DEBUG("Failed to create directory for {}: {}\n", resultPath.string(), parentEc.message());
+      }
+    }
+
+    LOG_DEBUG("Full path: {}\n", resultPath.string());
+    return resultPath.string();
   }
 
   KAIWA_API std::string getUserDatabasePath()
@@ -385,19 +454,59 @@ namespace Settings
     std::string dictDir(Settings::SettingsManager::get().getDictDir());
     std::string defaultDictFileName(USER_DATABASE_FILENAME);
 
-    std::string fullPath;
+    std::filesystem::path basePath;
 
-    if (!appDir.empty() && !dictDir.empty())
+    if (!dictDir.empty())
     {
-      fullPath = appDir + "/" + dictDir + "/" + USER_DATABASE_FILENAME;
+      std::filesystem::path configuredDir(dictDir);
+      if (configuredDir.is_absolute())
+      {
+        basePath = configuredDir;
+      }
+      else if (!appDir.empty())
+      {
+        basePath = std::filesystem::path(appDir) / configuredDir;
+      }
+      else
+      {
+        basePath = configuredDir;
+      }
+    }
+    else if (!appDir.empty())
+    {
+      basePath = std::filesystem::path(appDir);
     }
 
-    if (fullPath.empty() && !appDir.empty())
+    std::filesystem::path resultPath;
+
+    if (!basePath.empty())
     {
-      fullPath = appDir + "/" + defaultDictFileName;
+      std::error_code dirEc;
+      std::filesystem::create_directories(basePath, dirEc);
+      if (dirEc)
+      {
+        LOG_DEBUG("Failed to create user dictionary directory {}: {}\n", basePath.string(), dirEc.message());
+      }
+      resultPath = basePath / USER_DATABASE_FILENAME;
     }
 
-    return fullPath.empty() ? USER_DATABASE_FILENAME : fullPath;
+    if (resultPath.empty())
+    {
+      resultPath = USER_DATABASE_FILENAME;
+    }
+
+    auto parentPath = resultPath.parent_path();
+    if (!parentPath.empty())
+    {
+      std::error_code parentEc;
+      std::filesystem::create_directories(parentPath, parentEc);
+      if (parentEc)
+      {
+        LOG_DEBUG("Failed to create directory for {}: {}\n", resultPath.string(), parentEc.message());
+      }
+    }
+
+    return resultPath.string();
   }
 
 } // namespace Settings

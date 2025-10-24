@@ -49,6 +49,7 @@ namespace DictManagement
   bool updateUniDic(bool force = false);
   bool updateWordNetSynonyms(bool force = false);
   bool updateOneDictionary(const std::string &dictName, bool force = false);
+  std::vector<std::string> getAvailableDictionaryNames();
   bool isKanjiVGEmpty();
   bool isKanjiEmpty();
   bool isJmDictEmpty();
