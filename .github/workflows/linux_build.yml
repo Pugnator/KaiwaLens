@@ -6,6 +6,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
+  push:
+    branches:
+      - 'develop'
+
   release:
     types: [created]
   
