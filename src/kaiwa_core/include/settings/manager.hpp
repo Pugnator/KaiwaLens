@@ -32,18 +32,20 @@ namespace Settings
   public:
     static SettingsManager &get();
 
-  DictionaryEntry getDictionarySettings(const std::string &dictionaryName) const;
+    DictionaryEntry getDictionarySettings(const std::string &dictionaryName) const;
     bool save();
     bool setDictionarySettings(const std::string &dictionaryName, DictionaryEntry &entry);
-  std::vector<DictionaryEntry> getDictionaries() const;
-  RomanizationEntry getRomanizationSettings() const;
-  int getLoggingLevelSettings() const;
-  int getLoggingTypeSettings() const;
-  int getConfigVersion() const;
-  std::string getAppKey() const;
-  std::string getAppDir() const;
-  std::string getDictDir() const;
-  std::string getDictFile() const;
+    std::vector<DictionaryEntry> getDictionaries() const;
+    RomanizationEntry getRomanizationSettings() const;
+    int getLoggingLevelSettings() const;
+    int getLoggingTypeSettings() const;
+    int getConfigVersion() const;
+    std::string getAppKey() const;
+    std::string getAppDir() const;
+    std::string getDictDir() const;
+    std::string getDictFile() const;
+    bool reloadFromFile(const std::string &path, bool createIfMissing = true);
+    std::string getConfigPath() const;
 
   private:
     SettingsManager();
@@ -53,8 +55,9 @@ namespace Settings
     SettingsManager(SettingsManager &&) = delete;
     SettingsManager &operator=(SettingsManager &&) = delete;
 
-    std::string getInstallationPathFromRegistry(const std::string &appKey) const;
-    std::string getRunningProcessDirectory() const;
+  std::string getInstallationPathFromRegistry(const std::string &appKey) const;
+  std::string getRunningProcessDirectory() const;
+  bool loadConfigFromPath(const std::string &path, bool createIfMissing);
 
     YAML::Node config_;
     std::string configPath_;

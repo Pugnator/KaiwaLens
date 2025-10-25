@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <ranges>
 #include "dict_search.hpp"
+#include <filesystem>
 #include <CLI/CLI.hpp>
 
 #if _WIN32
@@ -96,7 +97,7 @@ int main(int argc, char *argv[])
   */
 
   CLI::App app{"Kaiwa_cli - Japanese language tool"};
-  std::string luaScript, dictName, userInput;
+  std::string luaScript, dictName, userInput, configOverride;
   bool doUpdate = false, force = false;
   bool listDictionaries = false;
   bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
@@ -111,8 +112,26 @@ int main(int argc, char *argv[])
   app.add_option("--dict", dictName, "Input dictionary name to update");
   app.add_flag("-f,--force", force, "Force update");
   app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
+  app.add_option("--config", configOverride, "Override configuration file path");
 
   CLI11_PARSE(app, argc, argv);
+
+  if (!configOverride.empty())
+  {
+    std::filesystem::path overridePath = std::filesystem::u8path(configOverride);
+    if (!std::filesystem::exists(overridePath))
+    {
+      LOG_DEBUG("Configuration override '{}' not found.\n", overridePath.string());
+      std::cerr << "Configuration file '" << overridePath.string() << "' not found." << std::endl;
+      return 1;
+    }
+
+    if (!Settings::SettingsManager::get().reloadFromFile(overridePath.string(), false))
+    {
+      std::cerr << "Failed to load configuration file '" << overridePath.string() << "'." << std::endl;
+      return 1;
+    }
+  }
 
   if (listDictionaries)
   {

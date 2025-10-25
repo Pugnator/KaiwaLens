@@ -3,6 +3,7 @@
 #include "kaiwa_api.hpp"
 #include <filesystem>
 #include <array>
+#include <fstream>
 #ifndef _WIN32
 #include <unistd.h>
 #include <limits.h>
@@ -25,56 +26,24 @@ namespace Settings
     return instance;
   }
 
+  namespace
+  {
+    YAML::Node loadDefaultSettingsTemplate()
+    {
+      return YAML::Load(settings_BasicSettingsData);
+    }
+  }
+
   SettingsManager::SettingsManager()
   {
     const std::string defaultSettingsFileName = "config.yml";
-    std::string procDir(getRunningProcessDirectory());
-    std::string settingsFile(defaultSettingsFileName);
-    auto settingsFullPath = procDir + "/" + settingsFile;
-    if (!procDir.empty())
-    {
-      configPath_ = settingsFullPath;
-    }
-    else
-    {
-      configPath_ = defaultSettingsFileName;
-    }
+    const std::string procDir(getRunningProcessDirectory());
+    const std::string initialPath = procDir.empty() ? defaultSettingsFileName : procDir + "/" + defaultSettingsFileName;
 
     wasChanged = false;
-    try
+    if (!loadConfigFromPath(initialPath, true))
     {
-      config_ = YAML::LoadFile(configPath_);
-      auto defaultConfig = YAML::Load(settings_BasicSettingsData);
-
-      auto currentVersion = config_["version"].as<int>();
-      auto builtinVersion = defaultConfig["version"].as<int>();
-
-      if (builtinVersion > currentVersion)
-      {
-        LOG_DEBUG("Settings file has to be updated\n");
-      }
-    }
-    catch (const YAML::Exception &e)
-    {
-      LOG_DEBUG("Error loading config.yml: {}, recreating\n", e.what());
-      YAML::Node defaultConfig = YAML::Load(settings_BasicSettingsData);
-      config_ = defaultConfig;
-      try
-      {
-        LOG_DEBUG("Saving settings\n");
-        std::ofstream fout(configPath_);
-        if (!fout.is_open())
-        {
-          LOG_DEBUG("Failed to open settings file for writing.\n");
-          return; // Abort the saving process
-        }
-        fout << config_ << std::flush;
-        fout.close();
-      }
-      catch (const std::exception &e)
-      {
-        LOG_DEBUG("An error occurred while saving settings: {}", e.what());
-      }
+      LOG_DEBUG("Failed to initialize settings from {}\n", initialPath);
     }
   }
 
@@ -231,6 +200,17 @@ namespace Settings
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
     return config_["dict_file"].as<std::string>();
+  }
+
+  bool SettingsManager::reloadFromFile(const std::string &path, bool createIfMissing)
+  {
+    return loadConfigFromPath(path, createIfMissing);
+  }
+
+  std::string SettingsManager::getConfigPath() const
+  {
+    std::shared_lock<std::shared_mutex> lock(configMutex);
+    return configPath_;
   }
 
   std::string SettingsManager::getInstallationPathFromRegistry(const std::string &appKey) const
@@ -510,4 +490,69 @@ namespace Settings
   }
 
 } // namespace Settings
+
+namespace Settings
+{
+  bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfMissing)
+  {
+    YAML::Node loadedConfig;
+    try
+    {
+      loadedConfig = YAML::LoadFile(path);
+    }
+    catch (const YAML::Exception &e)
+    {
+      if (!createIfMissing)
+      {
+        LOG_DEBUG("Error loading {}: {}\n", path, e.what());
+        return false;
+      }
+
+      loadedConfig = loadDefaultSettingsTemplate();
+      LOG_DEBUG("Error loading {}: {}, recreating\n", path, e.what());
+      try
+      {
+        std::ofstream fout(path);
+        if (!fout.is_open())
+        {
+          LOG_DEBUG("Failed to open settings file {} for writing.\n", path);
+          return false;
+        }
+        fout << loadedConfig << std::flush;
+      }
+      catch (const std::exception &writeError)
+      {
+        LOG_DEBUG("An error occurred while saving settings: {}", writeError.what());
+        return false;
+      }
+    }
+
+    try
+    {
+      const auto defaultConfig = loadDefaultSettingsTemplate();
+      if (loadedConfig["version"] && defaultConfig["version"])
+      {
+        const auto currentVersion = loadedConfig["version"].as<int>();
+        const auto builtinVersion = defaultConfig["version"].as<int>();
+        if (builtinVersion > currentVersion)
+        {
+          LOG_DEBUG("Settings file has to be updated\n");
+        }
+      }
+    }
+    catch (const YAML::Exception &versionError)
+    {
+      LOG_DEBUG("Failed to validate settings version for {}: {}\n", path, versionError.what());
+    }
+
+    {
+      std::unique_lock<std::shared_mutex> lock(configMutex);
+      config_ = loadedConfig;
+      configPath_ = path;
+      wasChanged = false;
+    }
+
+    return true;
+  }
+}
 // Path: kaiwa_core/include/settings/manager.hpp

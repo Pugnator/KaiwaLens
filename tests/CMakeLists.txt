@@ -55,6 +55,10 @@ set(TESTCASE_UNICODE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_stemmer.cc
 )
 
+set(TESTCASE_SETTINGS
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_settings_manager.cc
+)
+
 set(TESTCASE_MINIAPP
     # Miniapp tests disabled on Linux - Crow wvalue API differences
     # ${CMAKE_CURRENT_SOURCE_DIR}/cpp/miniapp/tst_core_wrapper.cc
@@ -70,6 +74,7 @@ set(ALL_TESTS
     ${TESTCASE_DICT_UPDATE}
     ${TESTCASE_VERB_CONJ}
     ${TESTCASE_UNICODE}
+    ${TESTCASE_SETTINGS}
     # ${TESTCASE_MINIAPP}  # Disabled on Linux
 )
 
