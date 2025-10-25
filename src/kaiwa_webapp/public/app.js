@@ -8,7 +8,6 @@
 // ============================================
 
 const API_BASE_URL = window.location.origin;
-const SEARCH_DEBOUNCE_MS = 500;
 const MAX_RESULTS = 10;
 
 // ============================================
@@ -89,8 +88,7 @@ const state = {
     currentMode: 'dict',
     lastQuery: '',
     isLoading: false,
-    results: [],
-    searchTimeout: null
+    results: []
 };
 
 // ============================================
@@ -100,6 +98,7 @@ const state = {
 const elements = {
     searchInput: document.getElementById('searchInput'),
     clearButton: document.getElementById('clearButton'),
+    searchButton: document.getElementById('searchButton'),
     modeButtons: document.querySelectorAll('.mode-button'),
     loadingState: document.getElementById('loadingState'),
     emptyState: document.getElementById('emptyState'),
@@ -153,14 +152,25 @@ function showState(stateName) {
     });
 }
 
+function updateSearchButtonState() {
+    if (!elements.searchButton) {
+        return;
+    }
+
+    const hasQuery = elements.searchInput.value && elements.searchInput.value.trim().length > 0;
+    elements.searchButton.disabled = !hasQuery || state.isLoading;
+}
+
 function showLoading() {
     state.isLoading = true;
     showState('loadingState');
+    updateSearchButtonState();
 }
 
 function showEmpty() {
     state.isLoading = false;
     showState('emptyState');
+    updateSearchButtonState();
 }
 
 function showError(message = 'Something went wrong. Please try again.') {
@@ -168,17 +178,20 @@ function showError(message = 'Something went wrong. Please try again.') {
     elements.errorMessage.textContent = message;
     showState('errorState');
     triggerHapticFeedback('error');
+    updateSearchButtonState();
 }
 
 function showNoResults(query) {
     state.isLoading = false;
     elements.noResultsQuery.textContent = query;
     showState('noResultsState');
+    updateSearchButtonState();
 }
 
 function showResults() {
     state.isLoading = false;
     showState('resultsContainer');
+    updateSearchButtonState();
 }
 
 // ============================================
@@ -320,11 +333,6 @@ async function performSearch(query, mode) {
 
     query = query.trim();
     
-    // Don't search if same as last query
-    if (query === state.lastQuery && mode === state.currentMode) {
-        return;
-    }
-
     state.lastQuery = query;
     state.currentMode = mode;
 
@@ -341,33 +349,25 @@ async function performSearch(query, mode) {
     } catch (error) {
         console.error('Search error:', error);
         showError(`Failed to search: ${error.message}`);
-    }
 }
-
-function debouncedSearch(query, mode) {
-    // Clear existing timeout
-    if (state.searchTimeout) {
-        clearTimeout(state.searchTimeout);
     }
-
-    // Set new timeout
-    state.searchTimeout = setTimeout(() => {
-        performSearch(query, mode);
-    }, SEARCH_DEBOUNCE_MS);
-}
 
 // ============================================
 // Event Handlers
 // ============================================
 
 function handleSearchInput(event) {
-    const query = event.target.value;
-    
-    // Show/hide clear button
-    elements.clearButton.style.display = query ? 'flex' : 'none';
-    
-    // Perform debounced search
-    debouncedSearch(query, state.currentMode);
+    const rawValue = event.target.value;
+    const trimmedValue = rawValue.trim();
+
+    elements.clearButton.style.display = trimmedValue ? 'flex' : 'none';
+
+    if (!trimmedValue && state.lastQuery) {
+        state.lastQuery = '';
+        showEmpty();
+    }
+
+    updateSearchButtonState();
 }
 
 function handleClearButton() {
@@ -376,6 +376,17 @@ function handleClearButton() {
     state.lastQuery = '';
     showEmpty();
     elements.searchInput.focus();
+    triggerHapticFeedback('light');
+    updateSearchButtonState();
+}
+
+function handleSearchButton() {
+    const query = elements.searchInput.value.trim();
+    if (!query) {
+        return;
+    }
+
+    performSearch(query, state.currentMode);
     triggerHapticFeedback('light');
 }
 
@@ -403,6 +414,7 @@ function handleModeChange(mode) {
 function handleExampleChipClick(query) {
     elements.searchInput.value = query;
     elements.clearButton.style.display = 'flex';
+    updateSearchButtonState();
     performSearch(query, state.currentMode);
     elements.searchInput.focus();
     triggerHapticFeedback('light');
@@ -414,6 +426,7 @@ function handleRetry() {
         performSearch(query, state.currentMode);
     }
     triggerHapticFeedback('light');
+    updateSearchButtonState();
 }
 
 // ============================================
@@ -426,6 +439,9 @@ function attachEventListeners() {
     
     // Clear button
     elements.clearButton.addEventListener('click', handleClearButton);
+    
+    // Search button
+    elements.searchButton.addEventListener('click', handleSearchButton);
     
     // Mode buttons
     elements.modeButtons.forEach(btn => {
@@ -440,17 +456,14 @@ function attachEventListeners() {
     // Retry button
     elements.retryButton.addEventListener('click', handleRetry);
     
-    // Enter key to search immediately (skip debounce)
+    // Enter key triggers manual search
     elements.searchInput.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') {
             event.preventDefault();
             const query = event.target.value.trim();
             if (query) {
-                // Cancel debounce and search immediately
-                if (state.searchTimeout) {
-                    clearTimeout(state.searchTimeout);
-                }
                 performSearch(query, state.currentMode);
+                triggerHapticFeedback('light');
             }
         }
     });
@@ -471,6 +484,7 @@ function init() {
     
     // Show initial empty state
     showEmpty();
+    updateSearchButtonState();
     
     // Focus search input
     elements.searchInput.focus();

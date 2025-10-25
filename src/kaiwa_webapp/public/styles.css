@@ -215,6 +215,35 @@ body {
     height: 18px;
 }
 
+.search-button {
+    margin-left: var(--spacing-sm);
+    padding: var(--spacing-xs) var(--spacing-lg);
+    background-color: var(--primary-color);
+    color: #ffffff;
+    border: none;
+    border-radius: var(--radius-full);
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 88px;
+}
+
+.search-button:disabled {
+    background-color: var(--tg-theme-secondary-bg-color);
+    color: var(--tg-theme-hint-color);
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+.search-button:not(:disabled):hover {
+    background-color: var(--primary-hover);
+}
+
 /* Mode Selector */
 .mode-selector {
     display: flex;
