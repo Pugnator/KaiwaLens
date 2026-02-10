@@ -8,11 +8,12 @@
 #endif
 #endif
 #include "yaml-cpp/yaml.h"
+#include "kaiwa_api.hpp"
 
 namespace Settings
 {
-  std::string getMainDatabasePath();
-  std::string getUserDatabasePath();
+  std::string KAIWA_API getMainDatabasePath();
+  std::string KAIWA_API getUserDatabasePath();
 
   struct DictionaryEntry
   {
@@ -27,7 +28,7 @@ namespace Settings
     std::string mode;
   };
 
-  class SettingsManager
+  class KAIWA_API SettingsManager
   {
   public:
     static SettingsManager &get();

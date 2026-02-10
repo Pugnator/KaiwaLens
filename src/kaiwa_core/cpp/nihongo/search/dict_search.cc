@@ -13,6 +13,7 @@
 #include "nihongo/jlpt_search.hpp"
 #include "nihongo/graphics_search.hpp"
 #include "nihongo/tatoeba_search.hpp"
+#include "nihongo/unidic_search.hpp"
 
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
@@ -31,6 +32,7 @@ namespace Search
     jlpt = std::make_unique<JLPT>(base_.get());
     graph = std::make_unique<KANJI_SVG>(base_.get());
     synonyms = std::make_unique<SYNONYMS>(base_.get());
+    unidict = std::make_unique<UNIDICT>(base_.get());
   }
 
   void DictSearch::preload()

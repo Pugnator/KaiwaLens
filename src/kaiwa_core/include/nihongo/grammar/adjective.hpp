@@ -1,3 +1,8 @@
+/**
+ * @file adjective.hpp
+ * @brief Japanese adjective inflector (i-adjectives and na-adjectives)
+ */
+
 #pragma once
 
 #include <memory>
@@ -7,6 +12,13 @@
 
 namespace Grammar
 {
+  /**
+   * @brief Inflector for Japanese adjectives (形容詞) like 高い, 美しい
+   *
+   * Handles both i-adjective and na-adjective conjugation.
+   * All conjugation logic is inherited from BaseInflector;
+   * this subclass selects the Lua AdjectiveInflector backend.
+   */
   class AdjectiveInflector : public BaseInflector
   {
   public:

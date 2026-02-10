@@ -351,6 +351,8 @@ namespace LuaScripting
     registerKanjiVgSearch(L);
     // Synonyms
     registerSynonymsSearch(L);
+    // Unidict
+    registerUnidicSearch(L);
     
   }
 }

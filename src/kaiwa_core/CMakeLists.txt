@@ -65,6 +65,7 @@ set(LUABIND_SRCS
   ${SRCDIR}/luabind/dict_search_jlpt_wrapper.cc
   ${SRCDIR}/luabind/dict_search_tatoeba_wrapper.cc
   ${SRCDIR}/luabind/dict_search_kanjivg_wrapper.cc
+  ${SRCDIR}/luabind/dict_search_unidict_wrapper.cc
   ${SRCDIR}/luabind/resources_map.cc
   ${SRCDIR}/luabind/kana_proc_wrapper.cc
   ${SRCDIR}/luabind/user_notes_wrapper.cc
@@ -115,12 +116,14 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/search/dict_search_tatoeba.cc
   ${SRCDIR}/nihongo/search/dict_search_kanjivg.cc
   ${SRCDIR}/nihongo/search/dict_search_synonyms.cc
+  ${SRCDIR}/nihongo/search/dict_search_unidict.cc
   ${SRCDIR}/nihongo/search/impl/jlpt_search.cc
   ${SRCDIR}/nihongo/search/impl/synonyms_search.cc
   ${SRCDIR}/nihongo/search/impl/jmdict_search.cc
   ${SRCDIR}/nihongo/search/impl/kanjidict_search.cc
   ${SRCDIR}/nihongo/search/impl/graphics_search.cc
   ${SRCDIR}/nihongo/search/impl/tatoeba_search.cc
+  ${SRCDIR}/nihongo/search/impl/unidic_search.cc
   ${SRCDIR}/nihongo/unicode/unicode_convert.cc
   ${SRCDIR}/nihongo/kana/kana_proc.cc
   ${SRCDIR}/nihongo/kana/kana.cc
@@ -139,6 +142,7 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/kana/kurikaeshi.cc
   ${SRCDIR}/nihongo/grammar/inflector_base.cc
   ${SRCDIR}/nihongo/grammar/stemmer_base.cc
+  ${SRCDIR}/nihongo/grammar/word_analyzer.cc
 )
 
 set(TRAINING_SRCS

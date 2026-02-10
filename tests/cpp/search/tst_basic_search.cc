@@ -1,5 +1,6 @@
 #include "gtest/gtest.h"
 #include "kaiwalens.hpp"
+#include "nihongo/unidic_search.hpp"
 
 namespace
 {
@@ -27,6 +28,10 @@ namespace
       if (DictManagement::isTatoebaAudioEmpty())
       {
         DictManagement::updateTatoebaAudio(true);
+      }
+      if (DictManagement::isUniDicEmpty())
+      {
+        DictManagement::updateUniDic(true);
       }
       search = std::make_unique<Search::DictSearch>();
     }
@@ -128,5 +133,89 @@ namespace
     EXPECT_TRUE(search->example->tatoeba_translation_eng(999999).empty());
     EXPECT_FALSE(search->example->tatoeba_translation_rus(kSampleTatoebaIdWithAudio).empty());
     EXPECT_TRUE(search->example->tatoeba_translation_rus(999999).empty());
+  }
+
+  TEST_F(DictSearchTest, SearchUniDicBySurface)
+  {
+    ASSERT_NE(search, nullptr);
+    ASSERT_NE(search->unidict, nullptr);
+
+    const std::string surface_word = "食べろ"; // ichidan imperative form
+    auto ids = search->unidict->id_by_surface(surface_word);
+    EXPECT_FALSE(ids.empty());
+
+    const uint32_t id = ids.front();
+    EXPECT_EQ(search->unidict->surface_by_id(id), surface_word);
+    EXPECT_EQ(search->unidict->lemma_by_id(id), "食べる");
+    EXPECT_EQ(search->unidict->lemma_reading_by_id(id), "タベル");
+
+    auto entry = search->unidict->get_entry(id);
+    EXPECT_TRUE(entry.found);
+    EXPECT_EQ(entry.surface, surface_word);
+    EXPECT_EQ(entry.lemma, "食べる");
+    EXPECT_EQ(search->unidict->conjugation_form_by_id(id), entry.conjugation_form);
+    EXPECT_EQ(search->unidict->pos1_by_id(id), entry.pos1);
+    EXPECT_FALSE(entry.conjugation_type.empty());
+    EXPECT_FALSE(entry.pos1.empty());
+    EXPECT_FALSE(entry.conjugation_form.empty());
+  }
+
+  TEST_F(DictSearchTest, SearchUniDicByLemma)
+  {
+    ASSERT_NE(search, nullptr);
+    ASSERT_NE(search->unidict, nullptr);
+
+    const std::string lemma_word = "行く";
+    auto ids = search->unidict->id_by_lemma(lemma_word);
+    EXPECT_FALSE(ids.empty());
+
+    bool foundMatchingLemma = false;
+    Search::UniDicEntry entry{};
+
+    for (auto candidateId : ids)
+    {
+      auto lemma = search->unidict->lemma_by_id(candidateId);
+      if (lemma == lemma_word)
+      {
+        entry = search->unidict->get_entry(candidateId);
+        foundMatchingLemma = entry.found;
+        break;
+      }
+    }
+
+    EXPECT_TRUE(foundMatchingLemma);
+    EXPECT_EQ(entry.lemma, lemma_word);
+    EXPECT_FALSE(entry.surface.empty());
+    EXPECT_FALSE(entry.pos1.empty());
+    EXPECT_FALSE(entry.conjugation_type.empty());
+    EXPECT_FALSE(entry.conjugation_form.empty());
+  }
+
+  TEST_F(DictSearchTest, SearchUniDicLookupFirst)
+  {
+    ASSERT_NE(search, nullptr);
+    ASSERT_NE(search->unidict, nullptr);
+
+    const std::string word = "した"; // irregular form of する
+    auto entry = search->unidict->lookup_first(word);
+    EXPECT_TRUE(entry.found);
+    EXPECT_EQ(entry.surface, word);
+    EXPECT_FALSE(entry.lemma.empty());
+    EXPECT_FALSE(entry.pos1.empty());
+    EXPECT_FALSE(entry.conjugation_type.empty());
+    EXPECT_FALSE(entry.lemma_reading.empty());
+
+    auto ids = search->unidict->lookup(word);
+    EXPECT_FALSE(ids.empty());
+    bool hasLemma = false;
+    for (auto candidateId : ids)
+    {
+      if (!search->unidict->lemma_by_id(candidateId).empty())
+      {
+        hasLemma = true;
+        break;
+      }
+    }
+    EXPECT_TRUE(hasLemma);
   }
 }

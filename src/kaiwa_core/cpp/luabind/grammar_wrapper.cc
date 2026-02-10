@@ -2,6 +2,7 @@
 #include "luabind/lua_bind.hpp"
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
+#include "nihongo/grammar/word_analyzer.hpp"
 
 namespace LuaScripting
 {
@@ -327,6 +328,132 @@ namespace LuaScripting
     return 1;
   }
 
+  /**
+   * @brief Analyze a Japanese word and return comprehensive grammatical information
+   * 
+   * Lua API: Grammar.analyzeWord(word) -> result_table
+   * 
+   * @param L Lua state
+   *   Stack[1]: Japanese word to analyze (string)
+   * @return Number of return values (1: result table or nil on error)
+   * 
+   * Result table structure:
+   * {
+   *   input = "食べた",
+   *   dictionary_form = "食べる",
+   *   pos = "Ichidan verb",
+   *   conjugation = {
+   *     tense = "past",
+   *     polarity = "positive",
+   *     formality = "plain",
+   *     form_type = "plain past"
+   *   },
+   *   conjugation_table = {
+   *     {form = "dictionary form", conjugation = "食べる"},
+   *     {form = "plain past", conjugation = "食べた"},
+   *     ...
+   *   },
+   *   confidence = 1.0,  -- optional
+   *   note = ""          -- optional
+   * }
+   */
+  static int Grammar_analyzeWord(lua_State *L)
+  {
+    RECORD_CALL();
+    const char *word = luaL_checkstring(L, 1);
+    
+    try
+    {
+      // Create analyzer and perform analysis
+      Grammar::WordAnalyzer analyzer;
+      auto result = analyzer.analyze(word);
+
+      // Create result table
+      lua_newtable(L);
+
+      // Set input field
+      pushString(L, result.input);
+      lua_setfield(L, -2, "input");
+
+      // Set dictionary_form field
+      pushString(L, result.dictionary_form);
+      lua_setfield(L, -2, "dictionary_form");
+
+      // Set pos field
+      pushString(L, result.pos);
+      lua_setfield(L, -2, "pos");
+
+      // Set conjugation field (optional, nested table)
+      if (result.conjugation.has_value())
+      {
+        lua_newtable(L);
+        const auto& conj = result.conjugation.value();
+        
+        pushString(L, conj.tense);
+        lua_setfield(L, -2, "tense");
+        
+        pushString(L, conj.polarity);
+        lua_setfield(L, -2, "polarity");
+        
+        pushString(L, conj.formality);
+        lua_setfield(L, -2, "formality");
+        
+        pushString(L, conj.form_type);
+        lua_setfield(L, -2, "form_type");
+        
+        lua_setfield(L, -2, "conjugation");
+      }
+      else
+      {
+        lua_pushnil(L);
+        lua_setfield(L, -2, "conjugation");
+      }
+
+      // Set conjugation_table field (array of tables)
+      lua_newtable(L);
+      for (size_t i = 0; i < result.conjugation_table.size(); ++i)
+      {
+        lua_newtable(L);
+        const auto& form = result.conjugation_table[i];
+        
+        pushString(L, form.form_label);
+        lua_setfield(L, -2, "form");
+        
+        pushString(L, form.conjugation);
+        lua_setfield(L, -2, "conjugation");
+        
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1)); // Lua arrays are 1-indexed
+      }
+      lua_setfield(L, -2, "conjugation_table");
+
+      // Set confidence field (optional)
+      if (result.confidence.has_value())
+      {
+        lua_pushnumber(L, static_cast<lua_Number>(result.confidence.value()));
+        lua_setfield(L, -2, "confidence");
+      }
+      else
+      {
+        lua_pushnil(L);
+        lua_setfield(L, -2, "confidence");
+      }
+
+      // Set note field
+      pushString(L, result.note);
+      lua_setfield(L, -2, "note");
+
+      return 1; // Return result table
+    }
+    catch (const std::exception& e)
+    {
+      return luaL_error(L, "Failed to analyze word: %s", e.what());
+    }
+    catch (...)
+    {
+      return luaL_error(L, "Failed to analyze word: unknown error");
+    }
+  }
+
   static const luaL_Reg Grammar_inflectorMethods[] = {
       {"__gc", Grammar_inflector_gc},
       {"plainForm", Grammar_inflector_plainForm},
@@ -363,6 +490,7 @@ namespace LuaScripting
       {"createAdjectiveInflector", Grammar_createAdjective},
       {"createAdverbInflector", Grammar_createAdverb},
       {"createAnyInflector", Grammar_createAny},
+      {"analyzeWord", Grammar_analyzeWord},
       {nullptr, nullptr}};
 
   void registerGrammar(lua_State *L)

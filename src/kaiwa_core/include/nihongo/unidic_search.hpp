@@ -1,0 +1,211 @@
+#pragma once
+
+#include "dicts/corpus_base.hpp"
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace Search
+{
+  /**
+   * @brief Lightweight result structure for UniDic lookups
+   * 
+   * Represents a single entry from the UniDic dictionary with all relevant
+   * morphological and lexical information.
+   */
+  struct UniDicEntry
+  {
+    uint32_t id;                    // Database ID
+    std::string surface;            // 表層形 (Surface form - word as written)
+    std::string lemma;              // 語彙素 (Lexeme - dictionary form)
+    std::string lemma_reading;      // 語彙素読み (Lexeme reading in kana)
+    std::string pos1;               // 品詞大分類 (Major POS: 動詞, 名詞, etc.)
+    std::string pos2;               // 品詞中分類 (Middle POS: 一般, 固有名詞, etc.)
+    std::string pos3;               // 品詞小分類 (Small POS classification)
+    std::string pos4;               // 品詞細分類 (Fine POS classification)
+    std::string conjugation_type;   // 活用型 (Conjugation type: 五段-カ行, etc.)
+    std::string conjugation_form;   // 活用形 (Conjugation form: 終止形, etc.)
+    bool found;                     // Indicates if entry exists
+  };
+
+  /**
+   * @brief Search interface for UniDic dictionary
+   * 
+   * Provides lookup and data retrieval methods for the UniDic morphological
+   * dictionary. UniDic contains both dictionary forms and conjugated forms
+   * as separate entries, making it ideal for word analysis and validation.
+   * 
+   * Design follows JmdictSearch pattern:
+   * - Constructor takes CorpusBase pointer
+   * - Lookup methods return vector<uint32_t> (entry IDs)
+   * - Accessor methods retrieve data by ID
+   * - UniDicEntry struct provides convenient full-entry access
+   * 
+   * Usage example:
+   * @code
+   *   UniDicSearch search(corpus);
+   *   auto entry = search.lookup_first("行く");
+   *   if (entry.found) {
+   *     std::cout << "POS: " << entry.pos1 << std::endl;        // "動詞"
+   *     std::cout << "Lemma: " << entry.lemma << std::endl;     // "行く"
+   *     std::cout << "Reading: " << entry.lemma_reading << std::endl; // "イク"
+   *   }
+   * @endcode
+   */
+  class UniDicSearch
+  {
+  public:
+    using Ptr = std::unique_ptr<UniDicSearch>;
+    
+    /**
+     * @brief Construct a new UniDicSearch object
+     * @param corpus Pointer to the corpus database containing UniDic table
+     */
+    explicit UniDicSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
+
+    // ========================================================================
+    // Lookup Methods (return vector of matching entry IDs)
+    // ========================================================================
+
+    /**
+     * @brief Lookup entries by surface form (word as written)
+     * @param word The word to search for (e.g., "行った", "行く")
+     * @return Vector of matching entry IDs, empty if not found
+     * 
+     * Searches for exact matches in the 'surface' column.
+     * Use for inflected forms or exact word matching.
+     */
+    std::vector<uint32_t> id_by_surface(const std::string &word);
+
+    /**
+     * @brief Lookup entries by lemma (dictionary form)
+     * @param lemma The dictionary form to search for (e.g., "行く")
+     * @return Vector of matching entry IDs, empty if not found
+     * 
+     * Searches for exact matches in the 'lemma' column.
+     * Use when you already know the dictionary form.
+     */
+    std::vector<uint32_t> id_by_lemma(const std::string &lemma);
+
+    /**
+     * @brief Combined lookup by both surface and lemma
+     * @param word The word to search for (any form)
+     * @return Vector of matching entry IDs, empty if not found
+     * 
+     * Searches both 'surface' and 'lemma' columns (UNION).
+     * This is the most flexible lookup - handles both dictionary forms
+     * and inflected forms in a single query.
+     */
+    std::vector<uint32_t> lookup(const std::string &word);
+
+    // ========================================================================
+    // Data Accessors (retrieve data by ID)
+    // ========================================================================
+
+    /**
+     * @brief Get surface form (表層形) by entry ID
+     * @param id Entry ID from lookup result
+     * @return Surface form string, empty if ID not found
+     */
+    std::string surface_by_id(uint32_t id);
+
+    /**
+     * @brief Get lemma/dictionary form (語彙素) by entry ID
+     * @param id Entry ID from lookup result
+     * @return Lemma string, empty if ID not found
+     */
+    std::string lemma_by_id(uint32_t id);
+
+    /**
+     * @brief Get lemma reading (語彙素読み) by entry ID
+     * @param id Entry ID from lookup result
+     * @return Reading in katakana, empty if ID not found
+     */
+    std::string lemma_reading_by_id(uint32_t id);
+
+    /**
+     * @brief Get major POS classification (品詞大分類) by entry ID
+     * @param id Entry ID from lookup result
+     * @return POS1 string (e.g., "動詞", "名詞", "形容詞"), empty if not found
+     * 
+     * This is the primary POS classification and should be sufficient
+     * for most word analysis tasks.
+     */
+    std::string pos1_by_id(uint32_t id);
+
+    /**
+     * @brief Get middle POS classification (品詞中分類) by entry ID
+     * @param id Entry ID from lookup result
+     * @return POS2 string (e.g., "一般", "固有名詞"), empty if not found
+     */
+    std::string pos2_by_id(uint32_t id);
+
+    /**
+     * @brief Get small POS classification (品詞小分類) by entry ID
+     * @param id Entry ID from lookup result
+     * @return POS3 string, empty if not found
+     */
+    std::string pos3_by_id(uint32_t id);
+
+    /**
+     * @brief Get fine POS classification (品詞細分類) by entry ID
+     * @param id Entry ID from lookup result
+     * @return POS4 string, empty if not found
+     */
+    std::string pos4_by_id(uint32_t id);
+
+    /**
+     * @brief Get conjugation type (活用型) by entry ID
+     * @param id Entry ID from lookup result
+     * @return Conjugation type (e.g., "五段-カ行", "下一段-バ行"), empty if not found
+     * 
+     * For verbs, this indicates the conjugation class:
+     * - "五段-*": Godan verbs (u-verbs)
+     * - "上一段-*"/"下一段-*": Ichidan verbs (ru-verbs)
+     * - "*変格": Irregular verbs (する, 来る)
+     */
+    std::string conjugation_type_by_id(uint32_t id);
+
+    /**
+     * @brief Get conjugation form (活用形) by entry ID
+     * @param id Entry ID from lookup result
+     * @return Conjugation form (e.g., "終止形-一般", "連用形-促音便"), empty if not found
+     * 
+     * Indicates the specific inflection:
+     * - "終止形": Dictionary form
+     * - "連用形": Conjunctive form (te-form, ta-form)
+     * - "仮定形": Conditional form
+     * - etc.
+     */
+    std::string conjugation_form_by_id(uint32_t id);
+
+    // ========================================================================
+    // Convenience Methods
+    // ========================================================================
+
+    /**
+     * @brief Get full entry data by ID
+     * @param id Entry ID from lookup result
+     * @return UniDicEntry struct with all fields populated, found=false if not found
+     * 
+     * Retrieves all morphological data in a single query.
+     * More efficient than calling individual accessors multiple times.
+     */
+    UniDicEntry get_entry(uint32_t id);
+
+    /**
+     * @brief Lookup word and return first matching entry
+     * @param word The word to search for (any form)
+     * @return UniDicEntry struct with all fields, found=false if not found
+     * 
+     * Convenience method that combines lookup() and get_entry().
+     * Returns the first match if multiple entries exist.
+     * 
+     * This is the recommended method for simple word lookups.
+     */
+    UniDicEntry lookup_first(const std::string &word);
+
+  private:
+    Nihongo::CorpusBase *base_;  ///< Database connection
+  };
+}

@@ -5,6 +5,13 @@ local inflectors = require("Inflector")
 local Stemmer = {}
 Stemmer.__index = Stemmer
 
+local ichidan_suffix_source = {}
+if inflectors.ichidan and inflectors.ichidan.getSuffixes then
+    ichidan_suffix_source = inflectors.ichidan:getSuffixes() or {}
+end
+
+local ichidan_conjunctive_suffix = ichidan_suffix_source.conjunctiveForm or ""
+
 local function ends_with(word, suffix)
     if not suffix or suffix == "" then
         return false
@@ -24,7 +31,10 @@ local function shallow_copy(source)
 end
 
 local function create_collection()
-    return {list = {}, index = {}}
+    return {
+        list = {},
+        index = {}
+    }
 end
 
 local function contains_kana(text)
@@ -45,13 +55,29 @@ local function collection_add(collection, base, matchedForm)
     end
     local position = collection.index[base]
     if not position then
-        table.insert(collection.list, {base = base, matches = matchedForm and {matchedForm}})
+        local matches = nil
+        if matchedForm then
+            matches = {matchedForm}
+        end
+        table.insert(collection.list, {
+            base = base,
+            matches = matches
+        })
         collection.index[base] = #collection.list
     else
         local entry = collection.list[position]
         entry.matches = entry.matches or {}
         if matchedForm then
-            table.insert(entry.matches, matchedForm)
+            local alreadyPresent = false
+            for _, existing in ipairs(entry.matches) do
+                if existing == matchedForm then
+                    alreadyPresent = true
+                    break
+                end
+            end
+            if not alreadyPresent then
+                table.insert(entry.matches, matchedForm)
+            end
         end
     end
 end
@@ -80,7 +106,12 @@ local function load_irregular_catalog()
                 if type(fn) == "function" and methodName ~= "new" then
                     local ok, value = pcall(fn, instance)
                     if ok and type(value) == "string" and value ~= "" then
-                        catalog[base][value] = methodName
+                        local bucket = catalog[base][value]
+                        if bucket == nil then
+                            bucket = {}
+                            catalog[base][value] = bucket
+                        end
+                        table.insert(bucket, methodName)
                     end
                 end
             end
@@ -96,7 +127,7 @@ local function build_ichidan_catalog()
         return suffixes
     end
 
-    local rawSuffixes = shallow_copy(inflectors.ichidan:getSuffixes())
+    local rawSuffixes = shallow_copy(ichidan_suffix_source)
     for methodName, suffix in pairs(rawSuffixes) do
         if suffix ~= nil and suffix ~= "" then
             suffixes[suffix] = suffixes[suffix] or {}
@@ -107,17 +138,16 @@ local function build_ichidan_catalog()
     return suffixes
 end
 
-local godan_samples = {
-    "書く", -- く group
-    "泳ぐ", -- ぐ group
-    "話す", -- す group
-    "待つ", -- つ group
-    "死ぬ", -- ぬ group
-    "遊ぶ", -- ぶ group
-    "読む", -- む group
-    "走る", -- る group
-    "買う", -- う group
-    "行く"  -- special く te/ta
+local godan_samples = {"書く", -- く group
+"泳ぐ", -- ぐ group
+"話す", -- す group
+"待つ", -- つ group
+"死ぬ", -- ぬ group
+"遊ぶ", -- ぶ group
+"読む", -- む group
+"走る", -- る group
+"買う", -- う group
+"行く" -- special く te/ta
 }
 
 local function build_godan_catalog()
@@ -219,24 +249,50 @@ local function collect_ichidan(word, collection)
     end
 
     for stem, descriptors in pairs(stemSuffixMap) do
-        local base = stem .. "る"
-        local instance = get_inflector_instance("ichidan", base)
         for _, descriptor in ipairs(descriptors) do
-            local matched = false
-            if instance then
-                matched = method_matches(instance, descriptor.method, word)
+            local baseStemCandidates = {stem}
+            if ichidan_conjunctive_suffix ~= "" then
+                if stem:sub(-#ichidan_conjunctive_suffix) == ichidan_conjunctive_suffix then
+                    local trimmed = stem:sub(1, #stem - #ichidan_conjunctive_suffix)
+                    if trimmed ~= stem then
+                        table.insert(baseStemCandidates, trimmed)
+                    end
+                end
             end
-            if not matched then
-                matched = word == (stem .. descriptor.suffix)
+
+            local added = false
+            for _, baseStem in ipairs(baseStemCandidates) do
+                local base = baseStem .. "る"
+                local instance = get_inflector_instance("ichidan", base)
+                if instance and method_matches(instance, descriptor.method, word) then
+                    collection_add(collection, base, descriptor.method)
+                    added = true
+                    break
+                end
             end
-            if matched then
-                collection_add(collection, base, descriptor.method)
+
+            if not added and word == (stem .. descriptor.suffix) then
+                local fallbackStem = baseStemCandidates[#baseStemCandidates]
+                collection_add(collection, fallbackStem .. "る", descriptor.method)
             end
         end
     end
 
     local lastKana = utf.getPostfix(word)
-    if contains_kana(word) and lastKana ~= "る" then
+    -- Only try the bare-stem → ichidan formalConjunctiveForm heuristic when the
+    -- word could plausibly be an ichidan verb stem (i.e. the part before る).
+    -- Legitimate ichidan stems either end in kana (食べ → 食べる, 起き → 起きる)
+    -- or are a single kanji (見 → 見る).  Multi-character words ending in kanji
+    -- like お茶 or 日本 are nouns, not verb stems.
+    local lastIsKana = false
+    if lastKana and lastKana ~= "" then
+        local cp = utf8.codepoint(lastKana)
+        if cp then
+            lastIsKana = (cp >= 0x3040 and cp <= 0x309F) or (cp >= 0x30A0 and cp <= 0x30FF)
+        end
+    end
+    local wordLen = utf8.len(word) or 0
+    if (lastIsKana or wordLen == 1) and lastKana ~= "る" then
         local bareCandidate = word .. "る"
         local instance = get_inflector_instance("ichidan", bareCandidate)
         if instance and method_matches(instance, "formalConjunctiveForm", word) then
@@ -281,9 +337,13 @@ end
 
 local function collect_irregular(word, collection)
     for base, forms in pairs(irregular_catalog) do
-        local methodName = forms[word]
-        if methodName then
-            collection_add(collection, base, methodName)
+        local entries = forms[word]
+        if type(entries) == "table" then
+            for _, methodName in ipairs(entries) do
+                collection_add(collection, base, methodName)
+            end
+        elseif type(entries) == "string" then
+            collection_add(collection, base, entries)
         end
     end
 end

@@ -5,6 +5,7 @@
 
 #include "http_server.hpp"
 #include "lookup_handler.hpp"
+#include "word_info_handler.hpp"
 #include "log_wrapper.hpp"
 #include <chrono>
 #include <sstream>
@@ -177,6 +178,13 @@ void HttpServer::setupRoutes() {
         return handleLookup(req);
     });
     
+    // Word info endpoint (grammatical analysis)
+    CROW_ROUTE((*app_), "/api/word-info")
+    .methods("GET"_method)
+    ([](const crow::request& req) {
+        return handleWordInfo(req);
+    });
+    
     // Health check endpoint
     CROW_ROUTE((*app_), "/api/health")
     .methods("GET"_method)
@@ -199,6 +207,13 @@ void HttpServer::setupRoutes() {
         return serveStaticFile("public/index.html", "text/html");
     });
     
+    // Word Info page
+    CROW_ROUTE((*app_), "/word-info")
+    .methods("GET"_method)
+    ([]() {
+        return serveStaticFile("public/word-info.html", "text/html");
+    });
+    
     // Static file serving for CSS, JS, etc.
     CROW_ROUTE((*app_), "/styles.css")
     .methods("GET"_method)
@@ -210,6 +225,12 @@ void HttpServer::setupRoutes() {
     .methods("GET"_method)
     ([]() {
         return serveStaticFile("public/app.js", "application/javascript");
+    });
+    
+    CROW_ROUTE((*app_), "/word-info.js")
+    .methods("GET"_method)
+    ([]() {
+        return serveStaticFile("public/word-info.js", "application/javascript");
     });
     
     // Generic static file handler for any other files in public/

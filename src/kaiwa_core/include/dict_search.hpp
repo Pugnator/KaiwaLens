@@ -20,6 +20,7 @@ namespace Search
   class TatoebaSearch;
   class SynonymsSearch;
   class UniDicSearch;
+  struct UniDicEntry;
 }
 
 namespace Search
@@ -187,12 +188,40 @@ namespace Search
       std::unique_ptr<SynonymsSearch> synonyms_;
     };
 
+    class KAIWA_API UNIDICT
+    {
+    public:
+      using Ptr = std::unique_ptr<UNIDICT>;
+
+      explicit UNIDICT(Nihongo::CorpusBase *base);
+      ~UNIDICT();
+
+      std::vector<uint32_t> lookup(const std::string &word);
+      std::vector<uint32_t> id_by_surface(const std::string &word);
+      std::vector<uint32_t> id_by_lemma(const std::string &lemma);
+
+      std::string surface_by_id(uint32_t id);
+      std::string lemma_by_id(uint32_t id);
+      std::string lemma_reading_by_id(uint32_t id);
+      std::string pos1_by_id(uint32_t id);
+      std::string pos2_by_id(uint32_t id);
+      std::string conjugation_type_by_id(uint32_t id);
+      std::string conjugation_form_by_id(uint32_t id);
+
+      Search::UniDicEntry get_entry(uint32_t id);
+      Search::UniDicEntry lookup_first(const std::string &word);
+
+    private:
+      std::unique_ptr<Search::UniDicSearch> unidict_;
+    };
+
     JMDICT::Ptr jmdict;
     KANJIDICT::Ptr kanjidict;
     JLPT::Ptr jlpt;
     KANJI_SVG::Ptr graph;
     TATOEBA::Ptr example;
     SYNONYMS::Ptr synonyms;
+    UNIDICT::Ptr unidict;
 
   private:
     std::shared_ptr<Nihongo::CorpusBase> base_;

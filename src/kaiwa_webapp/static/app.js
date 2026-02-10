@@ -206,8 +206,22 @@ function displayDictionaryResults(entries) {
             entryDiv.appendChild(metadata);
         }
         
+        // Add "Analyze Grammar" button
+        const analyzeBtn = document.createElement('button');
+        analyzeBtn.className = 'btn-analyze-grammar';
+        analyzeBtn.textContent = '📝 Analyze Grammar';
+        analyzeBtn.onclick = () => openWordInfo(entry.headword);
+        entryDiv.appendChild(analyzeBtn);
+        
         elements.resultsContainer.appendChild(entryDiv);
     });
+}
+
+/**
+ * Open Word Info page with pre-populated query
+ */
+function openWordInfo(word) {
+    window.location.href = `/word-info?q=${encodeURIComponent(word)}`;
 }
 
 function displayExampleResults(examples) {

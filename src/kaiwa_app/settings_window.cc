@@ -107,7 +107,7 @@ void drawKaiwa_settingsWindow()
   ImGui_ImplGlfw_NewFrame();
   ImGui::NewFrame();
   glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
-  ImGui::SetNextWindowSize(ImVec2(660, 480), ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
   ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 
   const ImGuiWindowFlags kInnerFlags =

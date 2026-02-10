@@ -49,6 +49,7 @@ namespace LuaScripting
   void registerExamplesSearch(lua_State *L);
   void registerKanjiVgSearch(lua_State *L);
   void registerSynonymsSearch(lua_State *L);
+  void registerUnidicSearch(lua_State *L);
 
   void registerUserNotes(lua_State *L);
   void registerNotes(lua_State *L);

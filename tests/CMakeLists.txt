@@ -58,6 +58,9 @@ set(TESTCASE_UNICODE
 set(TESTCASE_SETTINGS
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_settings_manager.cc
 )
+set(TESTCASE_GRAMMAR
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_analyzer.cc
+)
 
 set(TESTCASE_MINIAPP
     # Miniapp tests disabled on Linux - Crow wvalue API differences
@@ -75,6 +78,7 @@ set(ALL_TESTS
     ${TESTCASE_VERB_CONJ}
     ${TESTCASE_UNICODE}
     ${TESTCASE_SETTINGS}
+    ${TESTCASE_GRAMMAR}
     # ${TESTCASE_MINIAPP}  # Disabled on Linux
 )
 

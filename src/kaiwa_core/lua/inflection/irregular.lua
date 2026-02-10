@@ -91,12 +91,21 @@ function IrregularInflector:presentSimpleNegativeForm()
     return self.conjugations.presentSimpleNegativeForm
 end
 
+function IrregularInflector:presentPoliteForm()
+    return self.conjugations.presentPoliteForm
+end
+
+function IrregularInflector:presentNegativePoliteForm()
+    return self.conjugations.presentPoliteNegative
+end
+
+-- Legacy aliases kept for backward compatibility with older Lua scripts.
 function IrregularInflector:presentPolite()
-    return self.conjugations.presentPolite
+    return self:presentPoliteForm()
 end
 
 function IrregularInflector:presentPoliteNegative()
-    return self.conjugations.presentPoliteNegative
+    return self:presentNegativePoliteForm()
 end
 
 function IrregularInflector:pastSimpleForm()

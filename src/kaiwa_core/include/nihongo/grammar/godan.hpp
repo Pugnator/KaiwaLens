@@ -1,3 +1,8 @@
+/**
+ * @file godan.hpp
+ * @brief Godan (五段) verb inflector
+ */
+
 #pragma once
 
 #include <memory>
@@ -7,6 +12,12 @@
 
 namespace Grammar
 {
+  /**
+   * @brief Inflector for godan (五段 / u-verbs) like 書く, 読む, 話す
+   *
+   * All conjugation logic is inherited from BaseInflector;
+   * this subclass simply selects the Lua GodanInflector backend.
+   */
   class GodanInflector : public BaseInflector
   {
   public:

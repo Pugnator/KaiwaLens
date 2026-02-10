@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Word Info - KaiwaLens</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="header">
+            <h1>📚 KaiwaLens</h1>
+            <p class="subtitle">Word Info Analyzer</p>
+            <nav class="nav-links">
+                <a href="/" class="nav-link">Search</a>
+                <a href="/word-info" class="nav-link active">Word Info</a>
+            </nav>
+        </header>
+
+        <!-- Word Info Section -->
+        <section class="word-info-section">
+            <!-- Input Form -->
+            <form id="word-info-form" class="word-info-form">
+                <div class="search-box">
+                    <input 
+                        type="text" 
+                        id="word-input" 
+                        placeholder="Enter Japanese word (e.g., 食べた, 行く, 楽しい)"
+                        autocomplete="off"
+                        spellcheck="false"
+                        required
+                    >
+                    <button type="submit" id="btn-analyze" class="search-btn">
+                        Analyze
+                    </button>
+                </div>
+            </form>
+
+            <!-- Loading Indicator -->
+            <div id="loading" class="loading hidden">
+                <div class="spinner"></div>
+                <p>Analyzing...</p>
+            </div>
+
+            <!-- Error Message -->
+            <div id="error" class="error hidden"></div>
+
+            <!-- Results Section -->
+            <section id="results" class="word-info-results hidden">
+                <div class="results-header">
+                    <h2>Analysis Results</h2>
+                    <button id="btn-back" class="btn-secondary">← Back to Search</button>
+                </div>
+
+                <!-- Main Word Info -->
+                <div class="word-info-card">
+                    <div class="word-info-row">
+                        <label>Input Word:</label>
+                        <span id="result-input" class="word-info-value"></span>
+                    </div>
+                    <div class="word-info-row">
+                        <label>Dictionary Form:</label>
+                        <span id="result-dict-form" class="word-info-value highlight"></span>
+                    </div>
+                    <div class="word-info-row">
+                        <label>Part of Speech:</label>
+                        <span id="result-pos" class="word-info-value pos-badge"></span>
+                    </div>
+                </div>
+
+                <!-- Conjugation Info (if applicable) -->
+                <div id="conjugation-info" class="word-info-card hidden">
+                    <h3>Conjugation Details</h3>
+                    <div class="word-info-row">
+                        <label>Tense:</label>
+                        <span id="result-tense" class="word-info-value"></span>
+                    </div>
+                    <div class="word-info-row">
+                        <label>Polarity:</label>
+                        <span id="result-polarity" class="word-info-value"></span>
+                    </div>
+                    <div class="word-info-row">
+                        <label>Formality:</label>
+                        <span id="result-formality" class="word-info-value"></span>
+                    </div>
+                </div>
+
+                <!-- Conjugation Table -->
+                <div id="conjugation-table-section" class="word-info-card hidden">
+                    <h3>Conjugation Table</h3>
+                    <div class="table-wrapper">
+                        <table id="conjugation-table" class="conjugation-table">
+                            <thead>
+                                <tr>
+                                    <th>Form</th>
+                                    <th>Conjugation</th>
+                                </tr>
+                            </thead>
+                            <tbody id="conjugation-table-body">
+                                <!-- Populated by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Additional Info -->
+                <div class="word-info-card">
+                    <div class="word-info-row">
+                        <label>Confidence:</label>
+                        <span id="result-confidence" class="word-info-value"></span>
+                    </div>
+                    <div id="result-note-row" class="word-info-row hidden">
+                        <label>Note:</label>
+                        <span id="result-note" class="word-info-value note"></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state">
+                <div class="empty-icon">✏️</div>
+                <p>Enter a Japanese word to analyze its grammar</p>
+                <p class="empty-hint">Try: 食べた (past tense), 行く (dictionary form), 楽しい (adjective)</p>
+            </div>
+        </section>
+    </div>
+
+    <script src="word-info.js"></script>
+</body>
+</html>

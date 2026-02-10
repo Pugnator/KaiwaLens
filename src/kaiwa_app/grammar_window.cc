@@ -1,0 +1,261 @@
+/**
+ * @file grammar_window.cc
+ * @brief ImGui overlay window for Japanese word grammar analysis
+ *
+ * Provides an interactive grammar analysis UI using Grammar::WordAnalyzer.
+ * Displays POS, dictionary form, conjugation info, and conjugation tables.
+ * Activated via Ctrl+Alt+G hotkey (KaiwaMode::GrammarAnalysis).
+ */
+
+#include "imgui.h"
+#include "backends/imgui_impl_glfw.h"
+#include "backends/imgui_impl_opengl3.h"
+#include "glad/glad.h"
+#include <GLFW/glfw3.h>
+#include <algorithm>
+#include <string>
+#include <optional>
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <glfw/glfw3native.h>
+#include "kaiwa_app.hpp"
+#include "nihongo/grammar/word_analyzer.hpp"
+#include "logger/log.hpp"
+
+namespace
+{
+  struct GrammarAnalysisState
+  {
+    char inputBuf[256] = {0};
+    std::optional<Grammar::WordAnalysisResult> result;
+    std::string statusMessage{"Enter a Japanese word to analyze."};
+    bool analysisRequested = false;
+  };
+
+  static GrammarAnalysisState s_state;
+  static Grammar::WordAnalyzer s_analyzer;
+}
+
+void drawKaiwa_grammarWindow()
+{
+  if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
+    glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
+  glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_TRUE);
+
+  if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
+  {
+    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+    glfwRestoreWindow(overlayWindow);
+    glfwFocusWindow(overlayWindow);
+  }
+
+  // If an external clipboard request wrote to inputBuf, trigger analysis
+  if (s_state.analysisRequested)
+  {
+    s_state.analysisRequested = false;
+    std::string word(s_state.inputBuf);
+    if (!word.empty())
+    {
+      LOG_DEBUG("Grammar analysis requested for: {}", word);
+      s_state.result = s_analyzer.analyze(word);
+      s_state.statusMessage.clear();
+    }
+  }
+
+  glfwSetWindowPos(overlayWindow, 600, 400);
+  glfwSetWindowSize(overlayWindow, 620, 480);
+  glfwSetWindowOpacity(overlayWindow, 0.8f);
+  ImGui_ImplOpenGL3_NewFrame();
+  ImGui_ImplGlfw_NewFrame();
+  ImGui::NewFrame();
+  glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+  ImGui::SetNextWindowSize(ImVec2(620, 480), ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+
+  const ImGuiWindowFlags kInnerFlags =
+      ImGuiWindowFlags_NoTitleBar |
+      ImGuiWindowFlags_NoMove |
+      ImGuiWindowFlags_NoResize |
+      ImGuiWindowFlags_NoCollapse;
+
+  ImGui::Begin("KaiwaLens - Grammar", nullptr, kInnerFlags);
+
+  if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
+  {
+    if (ImGui::BeginTabBar("GrammarTabs"))
+    {
+      // ─── Tab: Analyze ─────────────────────────────────
+      if (ImGui::BeginTabItem("Analyze"))
+      {
+        ImGui::TextUnformatted("Enter Japanese word:");
+
+        ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue;
+        ImGuiStyle &style = ImGui::GetStyle();
+        ImVec2 avail = ImGui::GetContentRegionAvail();
+        ImVec2 btnSize = ImGui::CalcTextSize("Analyze");
+        btnSize.x += style.FramePadding.x * 2.0f;
+        btnSize.y = ImGui::GetFrameHeight();
+
+        float inputWidth = avail.x - btnSize.x - style.ItemSpacing.x;
+        if (inputWidth < 100.0f)
+          inputWidth = 100.0f;
+
+        ImGui::SetNextItemWidth(inputWidth);
+        bool submitted = ImGui::InputText("##grammarInput", s_state.inputBuf,
+                                           IM_ARRAYSIZE(s_state.inputBuf), flags);
+        ImGui::SameLine();
+        bool clicked = ImGui::Button("Analyze", btnSize);
+
+        if (submitted || clicked)
+        {
+          std::string word(s_state.inputBuf);
+          auto trimPos = word.find_first_not_of(" \t\n\r");
+          if (trimPos == std::string::npos)
+          {
+            s_state.statusMessage = "Please enter a word.";
+            s_state.result.reset();
+          }
+          else
+          {
+            auto trimEnd = word.find_last_not_of(" \t\n\r");
+            word = word.substr(trimPos, trimEnd - trimPos + 1);
+            LOG_DEBUG("Analyzing word: {}", word);
+            s_state.result = s_analyzer.analyze(word);
+            s_state.statusMessage.clear();
+          }
+        }
+
+        ImGui::Spacing();
+
+        if (!s_state.statusMessage.empty())
+        {
+          ImGui::TextUnformatted(s_state.statusMessage.c_str());
+        }
+
+        if (s_state.result.has_value())
+        {
+          const auto &r = s_state.result.value();
+
+          ImGui::Separator();
+          ImGui::Spacing();
+
+          // ── Summary section ────────────────────────────
+          auto drawField = [&](const char *label, const std::string &value) {
+            if (value.empty())
+              return;
+            ImGui::TextUnformatted(label);
+            ImGui::SameLine();
+
+            const ImGuiStyle &st = ImGui::GetStyle();
+            ImVec2 textSize = ImGui::CalcTextSize(value.c_str(),
+                                                   value.c_str() + value.size());
+            float width = textSize.x + st.FramePadding.x * 2.0f;
+            float availW = ImGui::GetContentRegionAvail().x;
+            if (availW > 0.0f)
+              width = (std::min)(width, availW);
+            float minW = ImGui::GetFrameHeight() + st.FramePadding.x * 2.0f;
+            width = (std::max)(width, minW);
+            ImGui::SetNextItemWidth(width);
+            ImGui::InputText(("##" + std::string(label)).c_str(),
+                             const_cast<char *>(value.c_str()),
+                             value.size() + 1,
+                             ImGuiInputTextFlags_ReadOnly);
+          };
+
+          drawField("Input:", r.input);
+          drawField("Part of Speech:", r.pos);
+          drawField("Dictionary Form:", r.dictionary_form);
+
+          if (!r.note.empty())
+          {
+            drawField("Note:", r.note);
+          }
+
+          if (r.confidence.has_value())
+          {
+            std::string confStr = std::to_string(static_cast<int>(r.confidence.value() * 100)) + "%";
+            drawField("Confidence:", confStr);
+          }
+
+          // ── Conjugation details ────────────────────────
+          if (r.conjugation.has_value())
+          {
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::TextUnformatted("Conjugation Details");
+            ImGui::Indent();
+
+            const auto &conj = r.conjugation.value();
+            drawField("Tense:", conj.tense);
+            drawField("Polarity:", conj.polarity);
+            drawField("Formality:", conj.formality);
+            drawField("Form Type:", conj.form_type);
+
+            ImGui::Unindent();
+          }
+        }
+
+        ImGui::EndTabItem();
+      }
+
+      // ─── Tab: Conjugation Table ───────────────────────
+      if (ImGui::BeginTabItem("Conjugation Table"))
+      {
+        ImGui::SetItemTooltip("Full conjugation reference table");
+
+        if (!s_state.result.has_value())
+        {
+          ImGui::TextUnformatted("Run an analysis first to see conjugation table.");
+        }
+        else
+        {
+          const auto &r = s_state.result.value();
+
+          if (r.conjugation_table.empty())
+          {
+            ImGui::TextWrapped("No conjugation table available for \"%s\" (%s).",
+                               r.input.c_str(), r.pos.c_str());
+          }
+          else
+          {
+            ImGui::Text("Conjugations for: %s (%s)", r.dictionary_form.c_str(), r.pos.c_str());
+            ImGui::Spacing();
+
+            constexpr ImGuiTableFlags tableFlags =
+                ImGuiTableFlags_Borders |
+                ImGuiTableFlags_RowBg |
+                ImGuiTableFlags_Resizable |
+                ImGuiTableFlags_SizingStretchProp;
+
+            if (ImGui::BeginTable("ConjTable", 2, tableFlags))
+            {
+              ImGui::TableSetupColumn("Form", ImGuiTableColumnFlags_WidthStretch, 0.4f);
+              ImGui::TableSetupColumn("Conjugation", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+              ImGui::TableHeadersRow();
+
+              for (const auto &form : r.conjugation_table)
+              {
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::TextUnformatted(form.form_label.c_str());
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(form.conjugation.c_str());
+              }
+              ImGui::EndTable();
+            }
+          }
+        }
+
+        ImGui::EndTabItem();
+      }
+
+      ImGui::EndTabBar();
+    }
+  }
+  ImGui::EndChild();
+
+  ImGui::End();
+  ImGui::Render();
+
+  glClear(GL_COLOR_BUFFER_BIT);
+  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}

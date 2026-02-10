@@ -49,6 +49,7 @@ set(CPPSRC
   word_info_window.cc
   dictionary_window.cc
   settings_window.cc
+  grammar_window.cc
   update_window.cc
   kanal.rc
   kaiwa_snippet.cc

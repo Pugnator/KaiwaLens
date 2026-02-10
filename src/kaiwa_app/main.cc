@@ -86,6 +86,13 @@ int main()
   std::thread hotkeyThread(systemHotkeyListener);
   hotkeyThread.detach();
 
+  LOG_INFO("=== KaiwaLens Hotkeys ===\n");
+  LOG_INFO("  Ctrl+Alt+X   Screen capture OCR\n");
+  LOG_INFO("  Shift+C      Copy selection & look up\n");
+  LOG_INFO("  Ctrl+Alt+S   Dictionary search\n");
+  LOG_INFO("  Ctrl+Alt+G   Grammar analysis\n");
+  LOG_INFO("=========================\n");
+
   ULONG_PTR gdiplusToken;
   Gdiplus::GdiplusStartupInput gdiplusStartupInput;
   Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
@@ -196,6 +203,11 @@ int main()
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Settings)
     {
       drawKaiwa_settingsWindow();
+    }
+
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::GrammarAnalysis)
+    {
+      drawKaiwa_grammarWindow();
     }
 
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)

@@ -1,3 +1,8 @@
+/**
+ * @file adverb.hpp
+ * @brief Japanese adverb inflector
+ */
+
 #pragma once
 
 #include <memory>
@@ -7,6 +12,12 @@
 
 namespace Grammar
 {
+  /**
+   * @brief Inflector for Japanese adverbs (副詞)
+   *
+   * All conjugation logic is inherited from BaseInflector;
+   * this subclass selects the Lua AdverbInflector backend.
+   */
   class AdverbInflector : public BaseInflector
   {
   public:

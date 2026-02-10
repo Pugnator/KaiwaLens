@@ -25,6 +25,7 @@ set(WEBAPP_SOURCES
     json_helpers.cc
     request_parser.cc
     lookup_handler.cc
+    word_info_handler.cc
 )
 
 set(WEBAPP_HEADERS
@@ -34,6 +35,7 @@ set(WEBAPP_HEADERS
     json_helpers.hpp
     request_parser.hpp
     lookup_handler.hpp
+    word_info_handler.hpp
     models.hpp
     log_wrapper.hpp
 )

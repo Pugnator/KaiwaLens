@@ -1,3 +1,8 @@
+/**
+ * @file copula.hpp
+ * @brief Japanese copula (だ/です) inflector
+ */
+
 #pragma once
 
 #include <memory>
@@ -7,6 +12,12 @@
 
 namespace Grammar
 {
+  /**
+   * @brief Inflector for the Japanese copula (だ/です)
+   *
+   * All conjugation logic is inherited from BaseInflector;
+   * this subclass selects the Lua CopulaInflector backend.
+   */
   class CopulaInflector : public BaseInflector
   {
   public:

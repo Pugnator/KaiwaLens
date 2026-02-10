@@ -61,6 +61,9 @@ COPY --from=builder /project/build/bin ./bin
 COPY --from=builder /project/src/kaiwa_webapp/static ./bin/static
 COPY --from=builder /project/src/kaiwa_webapp/public ./bin/public
 
+# Copy production configuration
+COPY config.production.yml ./bin/config.yml
+
 ENV PATH="/opt/kaiwa/bin:${PATH}"
 EXPOSE 8443
 
