@@ -1,0 +1,47 @@
+{
+  "result": [
+    {
+      "noteId": 1496198395707,
+      "modelName": "KaiwaLens Vocab",
+      "tags": ["kaiwalens", "kaiwalens::jlpt-n5"],
+      "fields": {
+        "Expression": {"value": "食べる", "order": 0},
+        "Reading": {"value": "たべる", "order": 1},
+        "Meaning": {"value": "to eat", "order": 2},
+        "SentenceJa": {"value": "毎日朝ごはんを食べる。", "order": 3},
+        "SentenceEn": {"value": "I eat breakfast every day.", "order": 4}
+      },
+      "cards": [1496198395710],
+      "mod": 1700000000
+    },
+    {
+      "noteId": 1496198395708,
+      "modelName": "KaiwaLens Vocab",
+      "tags": ["kaiwalens", "kaiwalens::jlpt-n4"],
+      "fields": {
+        "Expression": {"value": "飲む", "order": 0},
+        "Reading": {"value": "のむ", "order": 1},
+        "Meaning": {"value": "to drink", "order": 2},
+        "SentenceJa": {"value": "水を飲む。", "order": 3},
+        "SentenceEn": {"value": "Drink water.", "order": 4}
+      },
+      "cards": [1496198395711],
+      "mod": 1700000001
+    },
+    {
+      "noteId": 1496198395709,
+      "modelName": "KaiwaLens Vocab",
+      "tags": ["kaiwalens", "kaiwalens::jlpt-n5"],
+      "fields": {
+        "Expression": {"value": "見る", "order": 0},
+        "Reading": {"value": "みる", "order": 1},
+        "Meaning": {"value": "to see; to look at", "order": 2},
+        "SentenceJa": {"value": "映画を見る。", "order": 3},
+        "SentenceEn": {"value": "Watch a movie.", "order": 4}
+      },
+      "cards": [1496198395712, 1496198395713],
+      "mod": 1700000002
+    }
+  ],
+  "error": null
+}

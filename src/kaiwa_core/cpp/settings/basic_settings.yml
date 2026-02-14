@@ -51,4 +51,28 @@ romanization:
   mode: hepburn
 log_level: "debug"
 log_type: "file"
-version: 1
+
+anki:
+  enabled: false
+  consent_shown: false
+  host: "127.0.0.1"
+  port: 8765
+  timeout_ms: 5000
+  deck: "Japanese"
+  model: "KaiwaLens Vocab"
+  tag_prefix: "kaiwalens"
+  auto_tag_jlpt: true
+  auto_tag_pos: false
+  field_mapping:
+    surface: "Expression"
+    reading: "Reading"
+    meaning: "Meaning"
+    example_ja: "SentenceJa"
+    example_en: "SentenceEn"
+  game:
+    source_deck: ""
+    source_tag: ""
+    session_limit: 30
+    include_new: true
+
+version: 2

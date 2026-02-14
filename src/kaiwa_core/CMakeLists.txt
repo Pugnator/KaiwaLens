@@ -149,6 +149,20 @@ set(TRAINING_SRCS
   ${SRCDIR}/nihongo/training/jlpt_training.cc
 )
 
+# AnkiConnect Block
+set(ANKI_SRCS
+  ${SRCDIR}/nihongo/anki/ac_json.cc
+  ${SRCDIR}/nihongo/anki/ac_http.cc
+  ${SRCDIR}/nihongo/anki/ac_protocol.cc
+  ${SRCDIR}/nihongo/anki/ac_store.cc
+  ${SRCDIR}/nihongo/anki/ac_worker.cc
+  ${SRCDIR}/nihongo/anki/ac_exporter.cc
+  ${SRCDIR}/nihongo/anki/ac_importer.cc
+  ${SRCDIR}/nihongo/anki/ac_session.cc
+  ${SRCDIR}/nihongo/anki/ac_context.cc
+  ${SRCDIR}/nihongo/anki/ankiconnect_api.cc
+)
+
 # Settings Block
 set(SETTINGS_SRCS
   ${SRCDIR}/settings/manager.cc
@@ -166,6 +180,7 @@ set(CPPSRC
   ${CORPUS_SRCS}
   ${NIHONGO_SRCS}
   ${TRAINING_SRCS}
+  ${ANKI_SRCS}
   ${SETTINGS_SRCS}
   ${MISC_SRCS}
 )
@@ -188,7 +203,7 @@ set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
 set_target_properties(KAIWA_CORE PROPERTIES PREFIX "")
 set_target_properties(KAIWA_CORE PROPERTIES OUTPUT_NAME "kaiwa_core")
 
-include_directories(include include/dicts ${SRCDIR})
+include_directories(include include/dicts include/nihongo/anki ${SRCDIR})
 
 add_subdirectory(lua)
 

@@ -1,0 +1,41 @@
+{
+  "result": [
+    {
+      "noteId": 1496198395707,
+      "modelName": "KaiwaLens Vocab",
+      "tags": ["kaiwalens"],
+      "fields": {
+        "Expression": {"value": "食べる", "order": 0},
+        "Reading": {"value": "たべる", "order": 1},
+        "Meaning": {"value": "to eat", "order": 2},
+        "SentenceJa": {"value": "", "order": 3},
+        "SentenceEn": {"value": "", "order": 4}
+      },
+      "cards": [1496198395710],
+      "mod": 1700000000
+    },
+    {
+      "noteId": 1496198395708,
+      "modelName": "Basic",
+      "tags": [],
+      "fields": {
+        "Front": {"value": "走る", "order": 0},
+        "Back": {"value": "to run", "order": 1}
+      },
+      "cards": [1496198395711],
+      "mod": 1700000001
+    },
+    {
+      "noteId": 1496198395709,
+      "modelName": "Cloze",
+      "tags": ["vocabulary"],
+      "fields": {
+        "Text": {"value": "{{c1::聞く}} means to listen", "order": 0},
+        "Extra": {"value": "きく", "order": 1}
+      },
+      "cards": [1496198395712],
+      "mod": 1700000002
+    }
+  ],
+  "error": null
+}

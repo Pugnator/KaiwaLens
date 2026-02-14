@@ -210,6 +210,11 @@ int main()
       drawKaiwa_grammarWindow();
     }
 
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::AnkiDeckBrowser)
+    {
+      drawKaiwa_ankiDeckWindow();
+    }
+
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {
       if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)

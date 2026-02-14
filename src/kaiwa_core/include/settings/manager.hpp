@@ -28,6 +28,39 @@ namespace Settings
     std::string mode;
   };
 
+  struct AnkiFieldMapping
+  {
+    std::string surface   = "Expression";
+    std::string reading   = "Reading";
+    std::string meaning   = "Meaning";
+    std::string exampleJa = "SentenceJa";
+    std::string exampleEn = "SentenceEn";
+  };
+
+  struct AnkiGameSettings
+  {
+    std::string sourceDeck;
+    std::string sourceTag;
+    int sessionLimit   = 30;
+    bool includeNew    = true;
+  };
+
+  struct AnkiSettings
+  {
+    bool enabled        = false;
+    bool consentShown   = false;
+    std::string host    = "127.0.0.1";
+    int port            = 8765;
+    int timeoutMs       = 5000;
+    std::string deck    = "Japanese";
+    std::string model   = "KaiwaLens Vocab";
+    std::string tagPrefix = "kaiwalens";
+    bool autoTagJlpt    = true;
+    bool autoTagPos     = false;
+    AnkiFieldMapping fieldMapping;
+    AnkiGameSettings game;
+  };
+
   class KAIWA_API SettingsManager
   {
   public:
@@ -47,6 +80,14 @@ namespace Settings
     std::string getDictFile() const;
     bool reloadFromFile(const std::string &path, bool createIfMissing = true);
     std::string getConfigPath() const;
+
+    // Anki settings
+    AnkiSettings getAnkiSettings() const;
+    bool setAnkiSettings(const AnkiSettings& settings);
+    bool isAnkiEnabled() const;
+    void setAnkiEnabled(bool enabled);
+    bool isAnkiConsentShown() const;
+    void setAnkiConsentShown(bool shown);
 
   private:
     SettingsManager();

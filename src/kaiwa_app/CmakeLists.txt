@@ -53,6 +53,7 @@ set(CPPSRC
   update_window.cc
   kanal.rc
   kaiwa_snippet.cc
+  anki_deck_window.cc
 )
 
 add_executable(KAIWA_APP ${CPPSRC})

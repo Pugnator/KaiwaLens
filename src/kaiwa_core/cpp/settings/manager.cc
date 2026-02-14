@@ -493,6 +493,107 @@ namespace Settings
 
 namespace Settings
 {
+  // ──────── Anki Settings ────────
+
+  AnkiSettings SettingsManager::getAnkiSettings() const
+  {
+    AnkiSettings s;
+    std::shared_lock<std::shared_mutex> lock(configMutex);
+    const auto& anki = config_["anki"];
+    if (!anki) return s;
+
+    if (anki["enabled"])        s.enabled       = anki["enabled"].as<bool>();
+    if (anki["consent_shown"])  s.consentShown  = anki["consent_shown"].as<bool>();
+    if (anki["host"])           s.host          = anki["host"].as<std::string>();
+    if (anki["port"])           s.port          = anki["port"].as<int>();
+    if (anki["timeout_ms"])     s.timeoutMs     = anki["timeout_ms"].as<int>();
+    if (anki["deck"])           s.deck          = anki["deck"].as<std::string>();
+    if (anki["model"])          s.model         = anki["model"].as<std::string>();
+    if (anki["tag_prefix"])     s.tagPrefix     = anki["tag_prefix"].as<std::string>();
+    if (anki["auto_tag_jlpt"])  s.autoTagJlpt   = anki["auto_tag_jlpt"].as<bool>();
+    if (anki["auto_tag_pos"])   s.autoTagPos    = anki["auto_tag_pos"].as<bool>();
+
+    const auto& fm = anki["field_mapping"];
+    if (fm)
+    {
+      if (fm["surface"])    s.fieldMapping.surface   = fm["surface"].as<std::string>();
+      if (fm["reading"])    s.fieldMapping.reading   = fm["reading"].as<std::string>();
+      if (fm["meaning"])    s.fieldMapping.meaning   = fm["meaning"].as<std::string>();
+      if (fm["example_ja"]) s.fieldMapping.exampleJa = fm["example_ja"].as<std::string>();
+      if (fm["example_en"]) s.fieldMapping.exampleEn = fm["example_en"].as<std::string>();
+    }
+
+    const auto& game = anki["game"];
+    if (game)
+    {
+      if (game["source_deck"])    s.game.sourceDeck   = game["source_deck"].as<std::string>();
+      if (game["source_tag"])     s.game.sourceTag    = game["source_tag"].as<std::string>();
+      if (game["session_limit"])  s.game.sessionLimit  = game["session_limit"].as<int>();
+      if (game["include_new"])    s.game.includeNew    = game["include_new"].as<bool>();
+    }
+
+    return s;
+  }
+
+  bool SettingsManager::setAnkiSettings(const AnkiSettings& settings)
+  {
+    std::unique_lock<std::shared_mutex> lock(configMutex);
+    config_["anki"]["enabled"]        = settings.enabled;
+    config_["anki"]["consent_shown"]  = settings.consentShown;
+    config_["anki"]["host"]           = settings.host;
+    config_["anki"]["port"]           = settings.port;
+    config_["anki"]["timeout_ms"]     = settings.timeoutMs;
+    config_["anki"]["deck"]           = settings.deck;
+    config_["anki"]["model"]          = settings.model;
+    config_["anki"]["tag_prefix"]     = settings.tagPrefix;
+    config_["anki"]["auto_tag_jlpt"]  = settings.autoTagJlpt;
+    config_["anki"]["auto_tag_pos"]   = settings.autoTagPos;
+
+    config_["anki"]["field_mapping"]["surface"]    = settings.fieldMapping.surface;
+    config_["anki"]["field_mapping"]["reading"]    = settings.fieldMapping.reading;
+    config_["anki"]["field_mapping"]["meaning"]    = settings.fieldMapping.meaning;
+    config_["anki"]["field_mapping"]["example_ja"] = settings.fieldMapping.exampleJa;
+    config_["anki"]["field_mapping"]["example_en"] = settings.fieldMapping.exampleEn;
+
+    config_["anki"]["game"]["source_deck"]   = settings.game.sourceDeck;
+    config_["anki"]["game"]["source_tag"]    = settings.game.sourceTag;
+    config_["anki"]["game"]["session_limit"] = settings.game.sessionLimit;
+    config_["anki"]["game"]["include_new"]   = settings.game.includeNew;
+
+    wasChanged = true;
+    return save();
+  }
+
+  bool SettingsManager::isAnkiEnabled() const
+  {
+    std::shared_lock<std::shared_mutex> lock(configMutex);
+    const auto& anki = config_["anki"];
+    if (!anki || !anki["enabled"]) return false;
+    return anki["enabled"].as<bool>();
+  }
+
+  void SettingsManager::setAnkiEnabled(bool enabled)
+  {
+    std::unique_lock<std::shared_mutex> lock(configMutex);
+    config_["anki"]["enabled"] = enabled;
+    wasChanged = true;
+  }
+
+  bool SettingsManager::isAnkiConsentShown() const
+  {
+    std::shared_lock<std::shared_mutex> lock(configMutex);
+    const auto& anki = config_["anki"];
+    if (!anki || !anki["consent_shown"]) return false;
+    return anki["consent_shown"].as<bool>();
+  }
+
+  void SettingsManager::setAnkiConsentShown(bool shown)
+  {
+    std::unique_lock<std::shared_mutex> lock(configMutex);
+    config_["anki"]["consent_shown"] = shown;
+    wasChanged = true;
+  }
+
   bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfMissing)
   {
     YAML::Node loadedConfig;
