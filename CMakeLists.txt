@@ -16,15 +16,68 @@ set(CMAKE_USE_RELATIVE_PATHS ON)
 
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/cpp/settings/basic_settings.yml)
 
+set(KAIWA_VERSION_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/VERSION.txt)
+if(NOT EXISTS ${KAIWA_VERSION_FILE})
+  message(FATAL_ERROR "Kaiwa version file not found: ${KAIWA_VERSION_FILE}")
+endif()
+
+file(STRINGS "${KAIWA_VERSION_FILE}" KAIWA_VERSION_RAW LIMIT_COUNT 1)
+string(STRIP "${KAIWA_VERSION_RAW}" KAIWA_VERSION_RAW)
+set(KAIWA_VERSION "${KAIWA_VERSION_RAW}" CACHE STRING "KaiwaLens version" FORCE)
+
+string(REPLACE "." ";" _kaiwa_version_parts "${KAIWA_VERSION}")
+list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
+while(_kaiwa_version_part_count LESS 4)
+  list(APPEND _kaiwa_version_parts 0)
+  list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
+endwhile()
+
+foreach(_kaiwa_index RANGE 0 3)
+  list(GET _kaiwa_version_parts ${_kaiwa_index} _kaiwa_part)
+  string(REGEX MATCH "^[0-9]+" _kaiwa_digits "${_kaiwa_part}")
+  if(_kaiwa_digits STREQUAL "")
+    set(_kaiwa_digits 0)
+  endif()
+  if(_kaiwa_index EQUAL 0)
+    set(KAIWA_VERSION_MAJOR ${_kaiwa_digits})
+  elseif(_kaiwa_index EQUAL 1)
+    set(KAIWA_VERSION_MINOR ${_kaiwa_digits})
+  elseif(_kaiwa_index EQUAL 2)
+    set(KAIWA_VERSION_PATCH ${_kaiwa_digits})
+  else()
+    set(KAIWA_VERSION_BUILD ${_kaiwa_digits})
+  endif()
+endforeach()
+
+set(KAIWA_VERSION_MAJOR ${KAIWA_VERSION_MAJOR} CACHE INTERNAL "KaiwaLens version (major)")
+set(KAIWA_VERSION_MINOR ${KAIWA_VERSION_MINOR} CACHE INTERNAL "KaiwaLens version (minor)")
+set(KAIWA_VERSION_PATCH ${KAIWA_VERSION_PATCH} CACHE INTERNAL "KaiwaLens version (patch)")
+set(KAIWA_VERSION_BUILD ${KAIWA_VERSION_BUILD} CACHE INTERNAL "KaiwaLens version (build)")
+set(KAIWA_VERSION_STRING4 "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}.${KAIWA_VERSION_BUILD}" CACHE INTERNAL "KaiwaLens 4-part version string")
+
+if(NOT TARGET KaiwaVersion)
+  add_library(KaiwaVersion INTERFACE)
+  target_compile_definitions(KaiwaVersion INTERFACE
+    KAIWA_VERSION="${KAIWA_VERSION}"
+    KAIWA_VERSION_MAJOR=${KAIWA_VERSION_MAJOR}
+    KAIWA_VERSION_MINOR=${KAIWA_VERSION_MINOR}
+    KAIWA_VERSION_PATCH=${KAIWA_VERSION_PATCH}
+    KAIWA_VERSION_BUILD=${KAIWA_VERSION_BUILD}
+    KAIWA_VERSION_STRING4="${KAIWA_VERSION_STRING4}"
+  )
+endif()
+
 set(KAIWA_LENS_WITH_KAIWALIB ON CACHE BOOL "Build the project itself")
 set(KAIWA_LENS_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for kaiwa_core")
+set(KAIWA_LENS_WITH_BOT ON CACHE BOOL "Build the telegram bot for kaiwa_core")
+
 if(WIN32)
   set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
+  set(KAIWA_WITH_PADDLEOCR ON CACHE BOOL "Build with PaddleOCR native inference (ONNX Runtime)")
 endif()
 
 if(UNIX)
-  set(KAIWA_LENS_WITH_BOT ON CACHE BOOL "Build the telegram bot for kaiwa_core")
   set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
   set(KAIWA_LENS_WITH_SERVER ON CACHE BOOL "Build the server for kaiwa_core")
 endif()
@@ -157,6 +210,12 @@ add_subdirectory(fonts)
 
 add_subdirectory(externals/logger)
 
+# PaddleOCR native inference via ONNX Runtime
+if(KAIWA_WITH_PADDLEOCR AND WIN32)
+  include(cmake/onnxruntime.cmake)
+  include(cmake/ppocr_models.cmake)
+endif()
+
 
 if (KAIWA_LENS_WITH_KAIWALIB)
   add_subdirectory(src/kaiwa_core)
@@ -164,7 +223,13 @@ endif()
 
 if(KAIWA_LENS_WITH_TESTS)
   add_subdirectory(tests)
-  target_include_directories(KaiwaCPP_tests PUBLIC externals src/kaiwa_core/cpp src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger)
+  target_include_directories(KaiwaCPP_tests PUBLIC
+    src/kaiwa_core/include
+    src/kaiwa_core/include/dicts
+    src/kaiwa_core/cpp
+    externals
+    ${LUA_INCLUDE_DIR}
+    externals/logger)
 endif()
 
 if(KAIWA_LENS_WITH_INSTALLER)  
@@ -186,7 +251,15 @@ add_custom_command(TARGET BasicSettings PRE_BUILD
 #Build command-line tool
 if(KAIWA_LENS_WITH_CMDTOOL)  
   add_subdirectory(src/kaiwa_cli)
-  target_include_directories(KAIWA_CLI PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
+  target_include_directories(KAIWA_CLI PUBLIC
+    src/kaiwa_core/include
+    src/kaiwa_core/include/dicts
+    src/kaiwa_core/cpp
+    src/kaiwa_core/src
+    ${LUA_INCLUDE_DIR}
+    externals/logger
+    externals/yaml-cpp/include)
+  target_link_libraries(KAIWA_CLI PUBLIC KaiwaVersion)
   add_dependencies(KAIWA_CLI KAIWA_CORE)
 endif()
 
@@ -202,30 +275,164 @@ if (KAIWA_LENS_WITH_KAIWALIB)
   target_include_directories(KAIWA_CORE PUBLIC ${CMAKE_BINARY_DIR}/externals/libxml2)
 endif()
 
+# KaiwaLens Web Application (Mini App Server)
 if (KAIWA_LENS_WITH_SERVER)
-  add_subdirectory(src/kaiwa_server)  
-  target_include_directories(KAIWA_SERVER PUBLIC kaiwa_server/Crow/include kaiwa_server/jwt/include)
-  target_include_directories(KAIWA_SERVER PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
-  add_dependencies(KAIWA_SERVER KAIWA_CORE)
+  add_subdirectory(src/kaiwa_webapp)
+  add_dependencies(KAIWA_WEBAPP KAIWA_CORE)
 endif()
 
 if (KAIWA_LENS_WITH_APP)
   if (WIN32)
     add_subdirectory(src/kaiwa_app)
-    target_include_directories(KAIWA_APP PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
-    target_link_libraries(KAIWA_APP PUBLIC KAIWA_CORE tinyLog)
+    target_include_directories(KAIWA_APP PUBLIC
+      src/kaiwa_core/include
+      src/kaiwa_core/include/dicts
+      src/kaiwa_core/cpp
+      src/kaiwa_core/src
+      ${LUA_INCLUDE_DIR}
+      externals/logger
+      externals/yaml-cpp/include)
+    target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
     add_dependencies(KAIWA_APP KAIWA_CORE)
   endif()
 endif()
 
+# ─── PaddleOCR Smoke Tests (Win32 only, needs ONNX Runtime + OpenCV) ───
+if(KAIWA_WITH_PADDLEOCR AND WIN32)
+  # Find OpenCV in root scope for the test target
+  find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  if(NOT OpenCV_FOUND)
+    set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
+    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  endif()
+
+  if(OpenCV_FOUND)
+    set(GTEST_DIR ${CMAKE_SOURCE_DIR}/tests/googletest)
+    set(GTEST_SRC ${GTEST_DIR}/googletest)
+    set(GMOCK_SRC ${GTEST_DIR}/googlemock)
+
+    set(OCR_SRC_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_app)
+    set(OCR_SMOKE_SOURCES
+      tests/cpp/ocr/tst_ppocr_smoke.cc
+      tests/cpp/ocr/tst_ppocr_engine.cc
+      tests/cpp/ocr/tst_image_utils.cc
+      ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
+      ${OCR_SRC_DIR}/ocr/preprocess.cc
+      ${OCR_SRC_DIR}/ocr/postprocess.cc
+      ${OCR_SRC_DIR}/ocr/image_utils.cc
+      ${GTEST_SRC}/src/gtest-all.cc
+      ${GMOCK_SRC}/src/gmock-all.cc
+    )
+
+    add_executable(ocr_smoke_tests tests/main.cc ${OCR_SMOKE_SOURCES})
+
+    set_target_properties(ocr_smoke_tests PROPERTIES
+      CXX_STANDARD 20
+      CXX_STANDARD_REQUIRED ON
+      OUTPUT_NAME "ocr_smoke_tests"
+    )
+
+    target_include_directories(ocr_smoke_tests PRIVATE
+      ${GTEST_SRC} ${GTEST_SRC}/include
+      ${GMOCK_SRC} ${GMOCK_SRC}/include
+      ${OCR_SRC_DIR}
+      src/kaiwa_core/include
+      externals/logger
+      externals
+      ${OpenCV_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(ocr_smoke_tests PRIVATE
+      KAIWA_CORE tinyLog
+      onnxruntime::onnxruntime
+      ${OpenCV_LIBS}
+    )
+
+    target_compile_definitions(ocr_smoke_tests PRIVATE
+      KAIWA_HAS_PADDLEOCR
+      PPOCR_MODEL_DIR="${CMAKE_BINARY_DIR}/models/ppocr"
+      OCR_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data"
+    )
+
+    # Copy ONNX Runtime DLL next to test binary
+    add_custom_command(TARGET ocr_smoke_tests POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${ONNXRUNTIME_DLL_PATH}"
+        "$<TARGET_FILE_DIR:ocr_smoke_tests>/onnxruntime.dll"
+      COMMENT "Copying onnxruntime.dll for OCR smoke tests")
+
+    add_dependencies(ocr_smoke_tests PaddleOCRModels KAIWA_CORE)
+
+    # ─── OCR Factory & Type Unit Tests ───
+    set(OCR_UNIT_SOURCES
+      tests/cpp/ocr/tst_ocr_factory.cc
+      tests/cpp/ocr/tst_ocr_types.cc
+      ${OCR_SRC_DIR}/ocr/ocr_engine_factory.cc
+      ${OCR_SRC_DIR}/ocr/http_ocr_engine.cc
+      ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
+      ${OCR_SRC_DIR}/ocr/preprocess.cc
+      ${OCR_SRC_DIR}/ocr/postprocess.cc
+      ${GTEST_SRC}/src/gtest-all.cc
+      ${GMOCK_SRC}/src/gmock-all.cc
+    )
+
+    add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})
+
+    set_target_properties(ocr_unit_tests PROPERTIES
+      CXX_STANDARD 20
+      CXX_STANDARD_REQUIRED ON
+      OUTPUT_NAME "ocr_unit_tests"
+    )
+
+    target_include_directories(ocr_unit_tests PRIVATE
+      ${GTEST_SRC} ${GTEST_SRC}/include
+      ${GMOCK_SRC} ${GMOCK_SRC}/include
+      ${OCR_SRC_DIR}
+      src/kaiwa_core/include
+      externals/logger
+      externals
+      externals/curl/include
+      ${OpenCV_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(ocr_unit_tests PRIVATE
+      KAIWA_CORE tinyLog
+      onnxruntime::onnxruntime
+      ${OpenCV_LIBS}
+      libcurl
+    )
+
+    target_compile_definitions(ocr_unit_tests PRIVATE
+      KAIWA_HAS_PADDLEOCR
+    )
+
+    add_custom_command(TARGET ocr_unit_tests POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${ONNXRUNTIME_DLL_PATH}"
+        "$<TARGET_FILE_DIR:ocr_unit_tests>/onnxruntime.dll"
+      COMMENT "Copying onnxruntime.dll for OCR unit tests")
+
+    add_dependencies(ocr_unit_tests PaddleOCRModels KAIWA_CORE)
+
+  else()
+    message(STATUS "OpenCV not found — OCR smoke tests will not be built")
+  endif()
+endif()
+
 if (KAIWA_LENS_WITH_BOT)
-  if (NOT WIN32)
-    add_subdirectory(src/kaiwa_bot)
-    target_include_directories(KAIWA_BOT PUBLIC src/kaiwa_core/src src/kaiwa_core/include src/kaiwa_core/include/dicts ${LUA_INCLUDE_DIR} externals/logger externals/yaml-cpp/include)
+  add_subdirectory(src/kaiwa_bot)
+  if(UNIX)
+    # Only configure KAIWA_BOT executable on Linux (miniapp library is cross-platform)
+    target_include_directories(KAIWA_BOT PUBLIC
+      src/kaiwa_core/include
+      src/kaiwa_core/include/dicts
+      src/kaiwa_core/cpp
+      src/kaiwa_core/src
+      ${LUA_INCLUDE_DIR}
+      externals/logger
+      externals/yaml-cpp/include)
     target_link_libraries(KAIWA_BOT PUBLIC KAIWA_CORE tinyLog)
     add_dependencies(KAIWA_BOT KAIWA_CORE)
-  else()
-    message(AUTHOR_WARNING "Window platform is not supported yet, skipping.")
   endif()
 endif()
 

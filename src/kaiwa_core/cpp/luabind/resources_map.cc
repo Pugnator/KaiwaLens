@@ -1,4 +1,4 @@
-#include "module_config.hpp"
+#include <luabind/module_config.hpp>
 #define INCBIN_PREFIX lua_
 #include "incbin.h"
 
@@ -44,7 +44,7 @@ const std::vector<std::string> modulesToPreload =
         "Deinflector",
         "MayBePosDeinflector",
         "IrregularInflector",
-    "Stemmer",
+        "Stemmer",
         "IAdjectiveInflector",
         "NaAdjectiveInflector",
         "Vowels",

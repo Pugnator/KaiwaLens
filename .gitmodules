@@ -58,3 +58,6 @@
 [submodule "src/kaiwa_bot/llama.cpp"]
 	path = src/kaiwa_bot/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp.git
+[submodule "src/kaiwa_webapp/Crow"]
+	path = src/kaiwa_webapp/Crow
+	url = https://github.com/CrowCpp/Crow.git

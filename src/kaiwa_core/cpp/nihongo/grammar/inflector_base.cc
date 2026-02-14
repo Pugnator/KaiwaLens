@@ -1,12 +1,12 @@
-#include "inflector_base.hpp"
-#include "lua_facade.hpp"
+#include "nihongo/grammar/inflector_base.hpp"
+#include "luabind/lua_facade.hpp"
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
-#include "ichidan.hpp"
-#include "godan.hpp"
-#include "adjective.hpp"
-#include "adverb.hpp"
-#include "copula.hpp"
+#include "nihongo/grammar/ichidan.hpp"
+#include "nihongo/grammar/godan.hpp"
+#include "nihongo/grammar/adjective.hpp"
+#include "nihongo/grammar/adverb.hpp"
+#include "nihongo/grammar/copula.hpp"
 
 namespace Grammar
 {
@@ -32,8 +32,8 @@ namespace Grammar
       }
       catch (const LuaScripting::LuaException &e)
       {
-        LOG_DEBUG("BaseInflector Lua exception: {}\n", e.what());
-        throw e;
+        LOG_DEBUG("BaseInflector Lua exception: {}", e.what());
+        throw;
       }
     }
 
@@ -46,7 +46,7 @@ namespace Grammar
       }
       catch (const LuaScripting::LuaException &e)
       {
-        LOG_DEBUG("Error calling a method {}: {}\n", methodName, e.what());
+        LOG_DEBUG("Error calling a method {}: {}", methodName, e.what());
       }
       return std::string();
     }
@@ -91,7 +91,9 @@ namespace Grammar
 
   BaseInflector &BaseInflector::presentPlain()
   {
-    //TODO: check if this is correct
+    // No-op: the plain present form is the dictionary form itself,
+    // which is already set by plainForm(). This method exists for
+    // API completeness in fluent conjugation chains.
     return *this;
   }
 
@@ -242,7 +244,7 @@ namespace Grammar
     }
     catch (const LuaScripting::LuaException &e)
     {
-      LOG_DEBUG("Not an ichidan verb\n");
+      LOG_DEBUG("Not an ichidan verb");
     }
 
     try
@@ -253,7 +255,7 @@ namespace Grammar
     }
     catch (const LuaScripting::LuaException &e)
     {
-      LOG_DEBUG("Not a godan verb\n");
+      LOG_DEBUG("Not a godan verb");
     }
 
     return nullptr;

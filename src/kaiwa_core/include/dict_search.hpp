@@ -20,6 +20,7 @@ namespace Search
   class TatoebaSearch;
   class SynonymsSearch;
   class UniDicSearch;
+  struct UniDicEntry;
 }
 
 namespace Search
@@ -165,6 +166,7 @@ namespace Search
   std::vector<uint32_t> voiced_examples_for_reading(const std::string &reading, std::size_t limit = 0);
       std::vector<uint32_t> examples_for_inflected_form(const std::string &actual_form);
       std::vector<uint32_t> voiced_examples_for_inflected_form(const std::string &actual_form);
+      std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0);
 
     private:
       std::unique_ptr<TatoebaSearch> tatoeba_;
@@ -186,12 +188,40 @@ namespace Search
       std::unique_ptr<SynonymsSearch> synonyms_;
     };
 
+    class KAIWA_API UNIDICT
+    {
+    public:
+      using Ptr = std::unique_ptr<UNIDICT>;
+
+      explicit UNIDICT(Nihongo::CorpusBase *base);
+      ~UNIDICT();
+
+      std::vector<uint32_t> lookup(const std::string &word);
+      std::vector<uint32_t> id_by_surface(const std::string &word);
+      std::vector<uint32_t> id_by_lemma(const std::string &lemma);
+
+      std::string surface_by_id(uint32_t id);
+      std::string lemma_by_id(uint32_t id);
+      std::string lemma_reading_by_id(uint32_t id);
+      std::string pos1_by_id(uint32_t id);
+      std::string pos2_by_id(uint32_t id);
+      std::string conjugation_type_by_id(uint32_t id);
+      std::string conjugation_form_by_id(uint32_t id);
+
+      Search::UniDicEntry get_entry(uint32_t id);
+      Search::UniDicEntry lookup_first(const std::string &word);
+
+    private:
+      std::unique_ptr<Search::UniDicSearch> unidict_;
+    };
+
     JMDICT::Ptr jmdict;
     KANJIDICT::Ptr kanjidict;
     JLPT::Ptr jlpt;
     KANJI_SVG::Ptr graph;
     TATOEBA::Ptr example;
     SYNONYMS::Ptr synonyms;
+    UNIDICT::Ptr unidict;
 
   private:
     std::shared_ptr<Nihongo::CorpusBase> base_;

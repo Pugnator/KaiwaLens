@@ -1,0 +1,34 @@
+# Build artifacts
+build/
+.git/
+.vscode/
+
+# Dependencies
+node_modules/
+externals/onnxruntime/
+
+# Models (downloaded at runtime)
+models/
+
+# Logs and temp
+*.log
+*.tmp
+.env*
+log.txt
+test_output.txt
+
+# IDE
+.vs/
+.idea/
+*.suo
+*.user
+
+# Specs and docs
+specs/
+installer/
+coverage_report.sh
+docker_build.sh
+
+# Database
+db/
+*.db3

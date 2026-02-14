@@ -7,7 +7,7 @@
 #endif
 #endif
 
-#include "lua_context.hpp"
+#include <luabind/lua_context.hpp>
 #include "logger/log.hpp"
 
 namespace
@@ -68,7 +68,14 @@ namespace LuaScripting
 #endif
 #endif
 
+    // Verify require is available
     lua_getglobal(L_, "require");
+    if (!lua_isfunction(L_, -1)) {
+      LOG_DEBUG("Error: 'require' function not available after luaL_openlibs\n");
+      lua_pop(L_, 1);
+      throw LuaException("Error: 'require' function not available");
+    }
+    
     lua_pushstring(L_, "kaiwa_core");
     if (lua_pcall(L_, 1, 1, 0) != 0)
     {

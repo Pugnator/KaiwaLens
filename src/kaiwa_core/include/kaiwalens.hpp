@@ -1,11 +1,15 @@
 #pragma once
 #include <memory>
+#include <cstdint>
+#include <ctime>
+#include <functional>
+#include <string>
+#include <vector>
 
 #include "dict_search.hpp"
 #include "search_request.hpp"
 #include "kana_proc.hpp"
 #include "nihongo/grammar/stemmer.hpp"
-#include <functional>
 
 using ProgressCallback = std::function<void(int, const char *)>;
 
@@ -35,7 +39,6 @@ namespace DictManagement
   void cancelUpdate();
   bool isUpdateCancelled();
   bool reindexDatabases();
-  bool reindexDatabases();
   bool removeDictionaries();
   bool updateKanji(bool force = false);
   bool updateKanjiVG(bool force = false);
@@ -46,6 +49,7 @@ namespace DictManagement
   bool updateUniDic(bool force = false);
   bool updateWordNetSynonyms(bool force = false);
   bool updateOneDictionary(const std::string &dictName, bool force = false);
+  std::vector<std::string> getAvailableDictionaryNames();
   bool isKanjiVGEmpty();
   bool isKanjiEmpty();
   bool isJmDictEmpty();

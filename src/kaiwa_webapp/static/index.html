@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KaiwaLens - Japanese Dictionary</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="header">
+            <h1>📚 KaiwaLens</h1>
+            <p class="subtitle">Japanese Dictionary</p>
+            <nav class="nav-links">
+                <a href="/" class="nav-link active">Search</a>
+                <a href="/word-info" class="nav-link">Word Info</a>
+            </nav>
+        </header>
+
+        <!-- Search Section -->
+        <section class="search-section">
+            <!-- Mode Toggle -->
+            <div class="mode-toggle">
+                <button id="btn-dict" class="mode-btn active" data-mode="dict">
+                    Dictionary
+                </button>
+                <button id="btn-example" class="mode-btn" data-mode="example">
+                    Examples
+                </button>
+            </div>
+
+            <!-- Search Input -->
+            <div class="search-box">
+                <input 
+                    type="text" 
+                    id="search-input" 
+                    placeholder="Enter Japanese or English..."
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+                <button id="btn-search" class="search-btn">
+                    Search
+                </button>
+            </div>
+        </section>
+
+        <!-- Loading Indicator -->
+        <div id="loading" class="loading hidden">
+            <div class="spinner"></div>
+            <p>Searching...</p>
+        </div>
+
+        <!-- Error Message -->
+        <div id="error" class="error hidden"></div>
+
+        <!-- Results Section -->
+        <section id="results" class="results hidden">
+            <div id="results-container"></div>
+        </section>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="empty-state">
+            <div class="empty-icon">🔍</div>
+            <p>Enter a Japanese word or phrase to search</p>
+            <p class="empty-hint">Try: 食べる, 行く, こんにちは</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

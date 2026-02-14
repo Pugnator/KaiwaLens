@@ -1,6 +1,6 @@
 #include <lua.hpp>
 #include "dict_search.hpp"
-#include "luabind/lua_bind.hpp"
+#include <luabind/lua_bind.hpp>
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
@@ -43,6 +43,6 @@ namespace LuaScripting
   {
     luaL_newlib(L, DictSearchMethodsLib);
     lua_setglobal(L, "GraphicsSearch");
-    lua_pop(L, 1);
+    // Note: lua_setglobal already pops the table
   }
 }

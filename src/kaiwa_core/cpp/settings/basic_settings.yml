@@ -2,12 +2,12 @@ dictionaries:
   JMDICT:
     urls:
       - ftp://ftp.edrdg.org/pub/Nihongo/JMdict.gz
-    enabled: false
+    enabled: true
     last_update: 0
   KANJIDICT:
     urls:
       - http://www.edrdg.org/kanjidic/kanjidic2.xml.gz
-    enabled: false
+    enabled: true
     last_update: 0
   TATOEBA:
     urls:
@@ -18,7 +18,7 @@ dictionaries:
       - https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences.tsv.bz2
       - https://downloads.tatoeba.org/exports/per_language/jpn/jpn-eng_links.tsv.bz2
       - https://downloads.tatoeba.org/exports/per_language/jpn/jpn-rus_links.tsv.bz2
-    enabled: false
+    enabled: true
     last_update: 0
   TATOEBA_AUDIO:
     urls:
@@ -41,16 +41,56 @@ dictionaries:
   WORDNET_SYN:
     urls:
       - https://github.com/bond-lab/wnja/releases/download/v1.1/wnjpn-syn-database.1.0.zip
-    enabled: false
+    enabled: true
     last_update: 0    
 
 app_key: "7C4A4BA2-380B-4DA3-A600-31F195D8753F"
-dict_dir: db
+dict_dir: ./db/
 dict_file: corpus.db3
 romanization:
   mode: hepburn
-jlpt_level: 5
-last_update: 0
 log_level: "debug"
-log_type: "console"
+log_type: "file"
 version: 1
+
+ocr:
+  engine: "paddleocr"
+  confidence_threshold: 0.5
+  paddleocr:
+    det_model: "models/ppocr/det.onnx"
+    rec_model: "models/ppocr/rec.onnx"
+    rec_dict: "models/ppocr/japan_dict.txt"
+    use_gpu: false
+    cpu_threads: 4
+    precision: "fp32"
+  http:
+    post_url: "http://localhost:8080/v1/chat/completions"
+    poll_url: "http://localhost:6868/ocr"
+  overlay:
+    opacity_selection: 0.3
+    opacity_results: 0.7
+
+anki:
+  enabled: false
+  consent_shown: false
+  host: "127.0.0.1"
+  port: 8765
+  timeout_ms: 5000
+  deck: "Japanese"
+  model: "KaiwaLens Vocab"
+  tag_prefix: "kaiwalens"
+  auto_tag_jlpt: true
+  auto_tag_pos: false
+  field_mapping:
+    surface: "Expression"
+    reading: "Reading"
+    meaning: "Meaning"
+    example_ja: "SentenceJa"
+    example_en: "SentenceEn"
+  game:
+    source_deck: ""
+    source_tag: ""
+    session_limit: 30
+    include_new: true
+
+version: 2

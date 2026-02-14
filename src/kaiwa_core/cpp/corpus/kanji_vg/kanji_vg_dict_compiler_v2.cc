@@ -22,7 +22,7 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 #include "settings/manager.hpp"
-#include "../unpacker.hpp"
+#include <dicts/unpacker.hpp>
 #include "utils.hpp"
 
 namespace

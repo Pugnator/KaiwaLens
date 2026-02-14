@@ -8,11 +8,12 @@
 #endif
 #endif
 #include "yaml-cpp/yaml.h"
+#include "kaiwa_api.hpp"
 
 namespace Settings
 {
-  std::string getMainDatabasePath();
-  std::string getUserDatabasePath();
+  std::string KAIWA_API getMainDatabasePath();
+  std::string KAIWA_API getUserDatabasePath();
 
   struct DictionaryEntry
   {
@@ -27,23 +28,71 @@ namespace Settings
     std::string mode;
   };
 
-  class SettingsManager
+  struct AnkiFieldMapping
+  {
+    std::string surface   = "Expression";
+    std::string reading   = "Reading";
+    std::string meaning   = "Meaning";
+    std::string exampleJa = "SentenceJa";
+    std::string exampleEn = "SentenceEn";
+  };
+
+  struct AnkiGameSettings
+  {
+    std::string sourceDeck;
+    std::string sourceTag;
+    int sessionLimit   = 30;
+    bool includeNew    = true;
+  };
+
+  struct AnkiSettings
+  {
+    bool enabled        = false;
+    bool consentShown   = false;
+    std::string host    = "127.0.0.1";
+    int port            = 8765;
+    int timeoutMs       = 5000;
+    std::string deck    = "Japanese";
+    std::string model   = "KaiwaLens Vocab";
+    std::string tagPrefix = "kaiwalens";
+    bool autoTagJlpt    = true;
+    bool autoTagPos     = false;
+    AnkiFieldMapping fieldMapping;
+    AnkiGameSettings game;
+  };
+
+  class KAIWA_API SettingsManager
   {
   public:
     static SettingsManager &get();
 
-  DictionaryEntry getDictionarySettings(const std::string &dictionaryName) const;
+    DictionaryEntry getDictionarySettings(const std::string &dictionaryName) const;
     bool save();
     bool setDictionarySettings(const std::string &dictionaryName, DictionaryEntry &entry);
-  std::vector<DictionaryEntry> getDictionaries() const;
-  RomanizationEntry getRomanizationSettings() const;
-  int getLoggingLevelSettings() const;
-  int getLoggingTypeSettings() const;
-  int getConfigVersion() const;
-  std::string getAppKey() const;
-  std::string getAppDir() const;
-  std::string getDictDir() const;
-  std::string getDictFile() const;
+    std::vector<DictionaryEntry> getDictionaries() const;
+    RomanizationEntry getRomanizationSettings() const;
+    int getLoggingLevelSettings() const;
+    int getLoggingTypeSettings() const;
+    int getConfigVersion() const;
+    std::string getAppKey() const;
+    std::string getAppDir() const;
+    std::string getDictDir() const;
+    std::string getDictFile() const;
+    bool reloadFromFile(const std::string &path, bool createIfMissing = true);
+    std::string getConfigPath() const;
+
+    // Generic value accessors (dot-notation keys, e.g. "ocr.engine")
+    std::string getString(const std::string &key, const std::string &defaultValue = "") const;
+    int getInt(const std::string &key, int defaultValue = 0) const;
+    bool getBool(const std::string &key, bool defaultValue = false) const;
+    float getFloat(const std::string &key, float defaultValue = 0.f) const;
+    // Anki settings
+    AnkiSettings getAnkiSettings() const;
+    bool setAnkiSettings(const AnkiSettings& settings);
+    bool isAnkiEnabled() const;
+    void setAnkiEnabled(bool enabled);
+    bool isAnkiConsentShown() const;
+    void setAnkiConsentShown(bool shown);
 
   private:
     SettingsManager();
@@ -53,8 +102,9 @@ namespace Settings
     SettingsManager(SettingsManager &&) = delete;
     SettingsManager &operator=(SettingsManager &&) = delete;
 
-    std::string getInstallationPathFromRegistry(const std::string &appKey) const;
-    std::string getRunningProcessDirectory() const;
+  std::string getInstallationPathFromRegistry(const std::string &appKey) const;
+  std::string getRunningProcessDirectory() const;
+  bool loadConfigFromPath(const std::string &path, bool createIfMissing);
 
     YAML::Node config_;
     std::string configPath_;

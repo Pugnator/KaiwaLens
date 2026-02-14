@@ -152,3 +152,20 @@ FakesAssemblies/
 /.PVS-Studio
 /wakabot/token.txt
 /wakabot/token_prod.txt
+
+# ONNX Runtime (auto-downloaded by CMake)
+externals/onnxruntime/
+
+# PaddleOCR ONNX models (auto-downloaded by CMake)
+models/ppocr/*.onnx
+models/ppocr/*.txt
+models/ppocr/*.tar
+
+# Environment files
+.env*
+
+# Temp files
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db

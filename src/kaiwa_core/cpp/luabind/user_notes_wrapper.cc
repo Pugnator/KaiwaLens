@@ -1,5 +1,5 @@
 #include "user_notes.hpp"
-#include "luabind/lua_bind.hpp"
+#include <luabind/lua_bind.hpp>
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
@@ -277,6 +277,6 @@ namespace LuaScripting
   {
     luaL_newlib(L, NotesSearchMethodsLib);
     lua_setglobal(L, "UserNotes");
-    lua_pop(L, 1);
+    // Note: lua_setglobal already pops the table
   }
 }

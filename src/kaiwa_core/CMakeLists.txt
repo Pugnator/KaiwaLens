@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 
-file(STRINGS "VERSION.txt" KAIWA_VERSION)
+if(NOT DEFINED KAIWA_VERSION)
+  file(STRINGS "VERSION.txt" KAIWA_VERSION)
+  string(STRIP "${KAIWA_VERSION}" KAIWA_VERSION)
+endif()
 message(STATUS "VERSION: ${KAIWA_VERSION}")
 
 project(KAIWA_CORE VERSION ${KAIWA_VERSION} LANGUAGES C CXX)
@@ -62,9 +65,16 @@ set(LUABIND_SRCS
   ${SRCDIR}/luabind/dict_search_jlpt_wrapper.cc
   ${SRCDIR}/luabind/dict_search_tatoeba_wrapper.cc
   ${SRCDIR}/luabind/dict_search_kanjivg_wrapper.cc
+  ${SRCDIR}/luabind/dict_search_unidict_wrapper.cc
   ${SRCDIR}/luabind/resources_map.cc
   ${SRCDIR}/luabind/kana_proc_wrapper.cc
   ${SRCDIR}/luabind/user_notes_wrapper.cc
+  ${SRCDIR}/luabind/notes_wrapper.cc
+  ${SRCDIR}/luabind/settings_wrapper.cc
+  ${SRCDIR}/luabind/unicode_wrapper.cc
+  ${SRCDIR}/luabind/training_wrapper.cc
+  ${SRCDIR}/luabind/grammar_wrapper.cc
+  ${SRCDIR}/luabind/script_utils_wrapper.cc
 )
 
 # Corpus Block
@@ -106,12 +116,14 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/search/dict_search_tatoeba.cc
   ${SRCDIR}/nihongo/search/dict_search_kanjivg.cc
   ${SRCDIR}/nihongo/search/dict_search_synonyms.cc
+  ${SRCDIR}/nihongo/search/dict_search_unidict.cc
   ${SRCDIR}/nihongo/search/impl/jlpt_search.cc
   ${SRCDIR}/nihongo/search/impl/synonyms_search.cc
   ${SRCDIR}/nihongo/search/impl/jmdict_search.cc
   ${SRCDIR}/nihongo/search/impl/kanjidict_search.cc
   ${SRCDIR}/nihongo/search/impl/graphics_search.cc
   ${SRCDIR}/nihongo/search/impl/tatoeba_search.cc
+  ${SRCDIR}/nihongo/search/impl/unidic_search.cc
   ${SRCDIR}/nihongo/unicode/unicode_convert.cc
   ${SRCDIR}/nihongo/kana/kana_proc.cc
   ${SRCDIR}/nihongo/kana/kana.cc
@@ -130,10 +142,25 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/kana/kurikaeshi.cc
   ${SRCDIR}/nihongo/grammar/inflector_base.cc
   ${SRCDIR}/nihongo/grammar/stemmer_base.cc
+  ${SRCDIR}/nihongo/grammar/word_analyzer.cc
 )
 
 set(TRAINING_SRCS
   ${SRCDIR}/nihongo/training/jlpt_training.cc
+)
+
+# AnkiConnect Block
+set(ANKI_SRCS
+  ${SRCDIR}/nihongo/anki/ac_json.cc
+  ${SRCDIR}/nihongo/anki/ac_http.cc
+  ${SRCDIR}/nihongo/anki/ac_protocol.cc
+  ${SRCDIR}/nihongo/anki/ac_store.cc
+  ${SRCDIR}/nihongo/anki/ac_worker.cc
+  ${SRCDIR}/nihongo/anki/ac_exporter.cc
+  ${SRCDIR}/nihongo/anki/ac_importer.cc
+  ${SRCDIR}/nihongo/anki/ac_session.cc
+  ${SRCDIR}/nihongo/anki/ac_context.cc
+  ${SRCDIR}/nihongo/anki/ankiconnect_api.cc
 )
 
 # Settings Block
@@ -153,6 +180,7 @@ set(CPPSRC
   ${CORPUS_SRCS}
   ${NIHONGO_SRCS}
   ${TRAINING_SRCS}
+  ${ANKI_SRCS}
   ${SETTINGS_SRCS}
   ${MISC_SRCS}
 )
@@ -175,7 +203,7 @@ set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
 set_target_properties(KAIWA_CORE PROPERTIES PREFIX "")
 set_target_properties(KAIWA_CORE PROPERTIES OUTPUT_NAME "kaiwa_core")
 
-include_directories(${SRCDIR} include include/dicts cpp/luabind)
+include_directories(include include/dicts include/nihongo/anki ${SRCDIR})
 
 add_subdirectory(lua)
 
@@ -200,6 +228,8 @@ add_dependencies(KAIWA_CORE Dictionaries)
 add_dependencies(KAIWA_CORE LuaBytecode)
 
 add_dependencies(KAIWA_CORE LibXml2 SQLiteCpp sqlite3 libcurl)
+
+target_link_libraries(KAIWA_CORE PUBLIC KaiwaVersion)
 
 target_link_libraries(KAIWA_CORE PRIVATE
     liblua

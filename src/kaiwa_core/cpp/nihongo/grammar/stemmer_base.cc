@@ -1,10 +1,10 @@
-#include "stemmer_base.hpp"
+#include "nihongo/grammar/stemmer_base.hpp"
 
 #include <utility>
 
-#include "lua_context.hpp"
+#include "luabind/lua_context.hpp"
 
-#include "lua_facade.hpp"
+#include "luabind/lua_facade.hpp"
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 

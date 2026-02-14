@@ -1,0 +1,87 @@
+# Test data for Word Info Analyzer feature
+# Format: word,expected_pos,expected_dict_form,notes
+# This file contains 55 Japanese words covering all major parts of speech and conjugation types
+
+# === ICHIDAN VERBS (る-ending) ===
+食べる,Ichidan verb,食べる,dictionary form
+食べた,Ichidan verb,食べる,plain past
+食べます,Ichidan verb,食べる,polite present
+食べない,Ichidan verb,食べる,plain negative
+食べて,Ichidan verb,食べる,te-form
+見る,Ichidan verb,見る,dictionary form
+見た,Ichidan verb,見る,plain past
+見ます,Ichidan verb,見る,polite present
+起きる,Ichidan verb,起きる,dictionary form
+寝る,Ichidan verb,寝る,dictionary form
+教える,Ichidan verb,教える,to teach
+
+# === GODAN VERBS (う-ending) ===
+行く,Godan verb,行く,dictionary form
+行った,Godan verb,行く,plain past
+行きます,Godan verb,行く,polite present
+行かない,Godan verb,行く,plain negative
+行って,Godan verb,行く,te-form
+書く,Godan verb,書く,dictionary form
+書いた,Godan verb,書く,plain past
+話す,Godan verb,話す,dictionary form
+話した,Godan verb,話す,plain past
+読む,Godan verb,読む,dictionary form
+読んだ,Godan verb,読む,plain past
+飲む,Godan verb,飲む,dictionary form
+飲んだ,Godan verb,飲む,plain past
+買う,Godan verb,買う,dictionary form
+買った,Godan verb,買う,plain past
+待つ,Godan verb,待つ,dictionary form
+待った,Godan verb,待つ,plain past
+死ぬ,Godan verb,死ぬ,dictionary form
+遊ぶ,Godan verb,遊ぶ,dictionary form
+
+# === IRREGULAR VERBS ===
+する,Irregular verb,する,to do
+した,Irregular verb,する,plain past
+します,Irregular verb,する,polite present
+来る,Irregular verb,来る,to come (kuru)
+来た,Irregular verb,来る,plain past (kita)
+来ます,Irregular verb,来る,polite present (kimasu)
+
+# === I-ADJECTIVES ===
+楽しい,I-adjective,楽しい,dictionary form (fun/enjoyable)
+楽しかった,I-adjective,楽しい,plain past
+楽しくない,I-adjective,楽しい,plain negative
+高い,I-adjective,高い,dictionary form (expensive/tall)
+高かった,I-adjective,高い,plain past
+寒い,I-adjective,寒い,dictionary form (cold)
+暑い,I-adjective,暑い,dictionary form (hot)
+美味しい,I-adjective,美味しい,dictionary form (delicious)
+難しい,I-adjective,難しい,dictionary form (difficult)
+優しい,I-adjective,優しい,dictionary form (kind/gentle)
+
+# === NA-ADJECTIVES ===
+静か,Na-adjective,静か,dictionary form (quiet)
+綺麗,Na-adjective,綺麗,dictionary form (beautiful/clean)
+便利,Na-adjective,便利,dictionary form (convenient)
+元気,Na-adjective,元気,dictionary form (healthy/energetic)
+
+# === NOUNS ===
+本,Noun,本,book
+猫,Noun,猫,cat
+学生,Noun,学生,student
+先生,Noun,先生,teacher
+水,Noun,水,water
+
+# === PARTICLES ===
+は,Particle,は,topic marker (wa)
+を,Particle,を,object marker (wo)
+に,Particle,に,location/time/indirect object marker
+が,Particle,が,subject marker
+
+# === ADVERBS ===
+とても,Adverb,とても,very
+少し,Adverb,少し,a little
+もう,Adverb,もう,already/anymore
+まだ,Adverb,まだ,still/not yet
+
+# === EDGE CASES ===
+食べなかった,Ichidan verb,食べる,plain past negative
+行けます,Godan verb,行く,potential polite (can go)
+読まれる,Godan verb,読む,passive form (to be read)

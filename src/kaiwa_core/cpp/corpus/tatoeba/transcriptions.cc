@@ -8,7 +8,7 @@
 #include "rapidcsv.h"
 #include "utils.hpp"
 #include "dict_mgmt.hpp"
-#include "../unpacker.hpp"
+#include <dicts/unpacker.hpp>
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "settings/manager.hpp"
 #include "logger/log.hpp"

@@ -1,11 +1,14 @@
 #include <format>
 #include <chrono>
+#include <cctype>
+#include <cstdlib>
+#include <optional>
 
 #include "kanji_dict_compiler.hpp"
 #include "utils.hpp"
 #include "dict_mgmt.hpp"
 #include "xmlcontent.hpp"
-#include "unpacker.hpp"
+#include "dicts/unpacker.hpp"
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
 #include "metrics/profiler.hpp"
@@ -14,6 +17,50 @@
 namespace
 {
   static const std::string DICT_NAME = "KANJIDICT";
+
+  bool isNumericKanjiField(const std::string &field)
+  {
+    return field == "grade" || field == "stroke_count" || field == "freq" || field == "jlpt";
+  }
+
+  std::string trimWhitespace(const std::string &value)
+  {
+    auto begin = value.begin();
+    while (begin != value.end() && std::isspace(static_cast<unsigned char>(*begin)))
+    {
+      ++begin;
+    }
+
+    auto end = value.end();
+    while (end != begin && std::isspace(static_cast<unsigned char>(*(end - 1))))
+    {
+      --end;
+    }
+
+    if (begin == end)
+    {
+      return std::string();
+    }
+
+    return std::string(begin, end);
+  }
+
+  std::optional<long> parseNumericField(const std::string &raw)
+  {
+    std::string trimmed = trimWhitespace(raw);
+    if (trimmed.empty())
+    {
+      return std::nullopt;
+    }
+
+    char *parseEnd = nullptr;
+    const long parsed = std::strtol(trimmed.c_str(), &parseEnd, 10);
+    if (parseEnd == trimmed.c_str() || (parseEnd != nullptr && *parseEnd != '\0'))
+    {
+      return std::nullopt;
+    }
+    return parsed;
+  }
 }
 
 const std::string KanjiDictCompiler::getSelfName() const
@@ -335,9 +382,23 @@ void KanjiDictCompiler::iterateXmlDoc(xmlDocPtr doc)
       std::string columns, values;
       for (auto const &m : kmap)
       {
-        std::string s = m.second;
-        values += ('\'' + _q(s) + "\',");
         columns += (m.first + ',');
+        if (isNumericKanjiField(m.first))
+        {
+          auto numericValue = parseNumericField(m.second.str());
+          if (numericValue.has_value())
+          {
+            values += std::to_string(numericValue.value()) + ',';
+          }
+          else
+          {
+            values += "NULL,";
+          }
+          continue;
+        }
+
+        std::string s = m.second;
+        values += ('\'' + _q(s) + "',");
       }
       if (kmap.empty())
       {

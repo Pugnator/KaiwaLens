@@ -1,6 +1,10 @@
+
 name: Cppcheck Static Analysis
 
-on: [pull_request]
+on:
+  push:
+    branches:
+      - master
 
 jobs:
   cppcheck:
@@ -21,7 +25,7 @@ jobs:
     - name: Install Cppcheck
       run: |
         apt update -y
-        apt install -y cmake ninja-build cppcheck
+        apt install -y cmake libboost-system-dev ninja-build cppcheck
 
     - name: Configure CMake
       run: cmake -B build

@@ -54,6 +54,12 @@ void systemHotkeyListener()
     return;
   }
 
+  if (!RegisterHotKey(nullptr, HOTKEY_GRAMMAR, MOD_CONTROL | MOD_ALT, 'G'))
+  {
+    LOG_DEBUG("Failed to register grammar hotkey!\n");
+    return;
+  }
+
   MSG msg;
   DWORD timeout = 1000;
   for (; isAppRunning;)
@@ -81,6 +87,12 @@ void systemHotkeyListener()
           kaiwaCurrentMode.store(KaiwaMode::Dictionary, std::memory_order_relaxed);
         }
 
+        if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_GRAMMAR)
+        {
+          LOG_DEBUG("Grammar analysis requested\n");
+          kaiwaCurrentMode.store(KaiwaMode::GrammarAnalysis, std::memory_order_relaxed);
+        }
+
         DispatchMessage(&msg);
       }
     }
@@ -89,5 +101,6 @@ void systemHotkeyListener()
   UnregisterHotKey(nullptr, HOTKEY_CAPTURE_SCREEN);
   UnregisterHotKey(nullptr, HOTKEY_GET_TEXT);
   UnregisterHotKey(nullptr, HOTKEY_DICTIONARY);
+  UnregisterHotKey(nullptr, HOTKEY_GRAMMAR);
   LOG_DEBUG("Hotkey listener stopped\n");
 }

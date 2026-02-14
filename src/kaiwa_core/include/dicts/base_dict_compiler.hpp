@@ -5,6 +5,7 @@
 #include <string>
 #include <map>
 #include <variant>
+#include <type_traits>
 
 enum class UpdateResult
 {
@@ -391,7 +392,7 @@ public:
         query += columnNameStr + " INTEGER PRIMARY KEY AUTOINCREMENT";
         continue;
       }
-      query += columnNameStr + " TEXT";
+      query += columnNameStr + " " + ColumnAffinity(table, columnID);
     }
 
     query += ");";
@@ -418,5 +419,44 @@ public:
   static std::string TableColumnName(TableName table, ColumnKey column)
   {
     return tableColumnNames.at(table).at(column);
+  }
+
+  static std::string ColumnAffinity([[maybe_unused]] TableName table, const ColumnKey &column)
+  {
+    return std::visit([](auto &&col) -> std::string
+                      {
+      using ColumnEnum = std::decay_t<decltype(col)>;
+      if constexpr (std::is_same_v<ColumnEnum, KanjiDictColumn>)
+      {
+        switch (col)
+        {
+        case KanjiDictColumn::jlpt:
+        case KanjiDictColumn::freq:
+        case KanjiDictColumn::stroke_count:
+        case KanjiDictColumn::grade:
+          return "INTEGER";
+        default:
+          break;
+        }
+      }
+      else if constexpr (std::is_same_v<ColumnEnum, JLPTColumn>)
+      {
+        if (col == JLPTColumn::level)
+        {
+          return "INTEGER";
+        }
+      }
+      else if constexpr (std::is_same_v<ColumnEnum, TatoebaIndicesColumn>)
+      {
+        switch (col)
+        {
+        case TatoebaIndicesColumn::good_example:
+        case TatoebaIndicesColumn::TatoebaID:
+          return "INTEGER";
+        default:
+          break;
+        }
+      }
+      return "TEXT"; }, column);
   }
 };

@@ -22,11 +22,78 @@
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "utils.hpp"
 #include <atomic>
+#include <vector>
+#include <functional>
+#include <unordered_map>
+#include <algorithm>
+#include <cctype>
+#include <sstream>
 
 namespace DictManagement
 {
   namespace
   {
+    struct DictionaryFactoryEntry
+    {
+      std::string displayName;
+      std::vector<std::string> aliases;
+      std::function<std::unique_ptr<BaseDictCompiler>()> factory;
+    };
+
+    std::string normalizeDictionaryName(const std::string &name)
+    {
+      std::string normalized;
+      normalized.reserve(name.size());
+      for (unsigned char ch : name)
+      {
+        if (std::isalnum(ch))
+        {
+          normalized.push_back(static_cast<char>(std::tolower(ch)));
+        }
+      }
+      return normalized;
+    }
+
+    const std::vector<DictionaryFactoryEntry> &dictionaryRegistry()
+    {
+      static const std::vector<DictionaryFactoryEntry> registry = {
+          {"JMDICT", {}, []() { return JmdictCompilerV2::Create(); }},
+          {"KANJIDICT", {}, []() { return KanjiDictCompiler::KanjiDictCompilerPtr(); }},
+          {"KANJI_VG", {}, []() { return KanjiVgDictCompilerV2::Create(); }},
+          {"TATOEBA", {}, []() { return TatoebaDictCompiler::TatoebaCompilerPtr(); }},
+          {"TATOEBA_AUDIO", {}, []() { return TatoebaAudioCompiler::TatoebaAudioCompilerPtr(); }},
+          {"WORDNET_SYN", {"WORDNETSYNONYMS"}, []() { return WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(); }},
+          {"JLPT", {}, []() { return JlptDictCompiler::JlptCompilerPtr(); }},
+          {"UNIDIC", {}, []() { return UniDictCompiler::UniDictCompilerPtr(); }}};
+      return registry;
+    }
+
+    const DictionaryFactoryEntry *resolveDictionaryEntry(const std::string &dictName)
+    {
+      auto normalizedInput = normalizeDictionaryName(dictName);
+      if (normalizedInput.empty())
+      {
+        return nullptr;
+      }
+
+      for (const auto &entry : dictionaryRegistry())
+      {
+        if (normalizeDictionaryName(entry.displayName) == normalizedInput)
+        {
+          return &entry;
+        }
+        for (const auto &alias : entry.aliases)
+        {
+          if (normalizeDictionaryName(alias) == normalizedInput)
+          {
+            return &entry;
+          }
+        }
+      }
+
+      return nullptr;
+    }
+
     std::atomic<bool> g_cancelRequested{false};
     std::atomic<bool> g_cancelledLastRun{false};
 
@@ -47,45 +114,52 @@ namespace DictManagement
     }
   }
 
-  bool updateOneDictionary (const std::string &dictName, bool force)
+  bool updateOneDictionary(const std::string &dictName, bool force)
   {
     RECORD_CALL();
-    std::unique_ptr<BaseDictCompiler> compiler;
-    if (dictName == "JMdict")
-    {
-  compiler = JmdictCompilerV2::Create();
-    }
-    else if (dictName == "KanjiVG")
-    {
-      compiler = KanjiVgDictCompilerV2::Create();
-    }
-    else if (dictName == "Tatoeba")
-    {
-      compiler = TatoebaDictCompiler::TatoebaCompilerPtr();
-    }
-    else if (dictName == "TatoebaAudio")
-    {
-      compiler = TatoebaAudioCompiler::TatoebaAudioCompilerPtr();
-    }
-    else if (dictName == "WordNetSynonyms")
-    {
-      compiler = WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr();
-    }
-    else if (dictName == "JLPT")
-    {
-      compiler = JlptDictCompiler::JlptCompilerPtr();
-    }
-    else if (dictName == "UniDic")
-    {
-      compiler = UniDictCompiler::UniDictCompilerPtr();
-    }
-    else
+    const auto *entry = resolveDictionaryEntry(dictName);
+    if (entry == nullptr)
     {
       LOG_DEBUG("Unknown dictionary name: {}\n", dictName);
+      auto available = getAvailableDictionaryNames();
+      if (!available.empty())
+      {
+        std::ostringstream oss;
+        for (size_t i = 0; i < available.size(); ++i)
+        {
+          if (i > 0)
+          {
+            oss << ", ";
+          }
+          oss << available[i];
+        }
+        LOG_DEBUG("Available dictionaries: {}\n", oss.str());
+      }
       return false;
     }
+
+    auto compiler = entry->factory();
+    if (!compiler)
+    {
+      LOG_DEBUG("Failed to construct compiler for {}\n", entry->displayName);
+      return false;
+    }
+
     updateDictionary(compiler.get(), force);
     return true;
+  }
+
+  std::vector<std::string> getAvailableDictionaryNames()
+  {
+    std::vector<std::string> names;
+    const auto &registry = dictionaryRegistry();
+    names.reserve(registry.size());
+    for (const auto &entry : registry)
+    {
+      names.push_back(entry.displayName);
+    }
+    std::sort(names.begin(), names.end());
+    return names;
   }
   struct DictUpdateResult
   {
@@ -448,25 +522,130 @@ namespace DictManagement
         {
           continue;
         }
-        std::string indexQuery;
+
+        std::vector<std::string> indexQueries;
         switch (SQLBuilder::StringToTableName(tableName))
         {
         case TableName::GLOSS:
-          indexQuery = "CREATE INDEX idx_gloss_entry_lang ON GLOSS(entry_id, g_lang, gloss);";
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);"};
           break;
         case TableName::ReadElement:
-          indexQuery = "CREATE INDEX idx_readelement_entryid ON ReadElement(entry_id);";
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_readelement_entryid ON ReadElement(entry_id);",
+              "CREATE INDEX IF NOT EXISTS idx_readelement_reb ON ReadElement(reb COLLATE NOCASE);"};
+          break;
+        case TableName::KanjiElement:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_kanjielement_entryid ON KanjiElement(entry_id);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjielement_keb ON KanjiElement(keb COLLATE NOCASE);"};
+          break;
+        case TableName::SenseElement:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_sense_entry ON SenseElement(entry_id);",
+              "CREATE INDEX IF NOT EXISTS idx_sense_field ON SenseElement(field COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_sense_dial ON SenseElement(dial COLLATE NOCASE);"};
+          break;
+        case TableName::POS:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_pos_entry ON POS(entry_id);",
+              "CREATE INDEX IF NOT EXISTS idx_pos_pos ON POS(pos COLLATE NOCASE);"};
+          break;
+        case TableName::MISC:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_misc_entry ON MISC(entry_id);"};
           break;
         case TableName::KanjiDict:
-          indexQuery = "CREATE INDEX idx_kanjidict_id ON KanjiDict(ID);";
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_literal ON KanjiDict(literal COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_cp_value ON KanjiDict(cp_value COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_jlpt ON KanjiDict(jlpt);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_strokes ON KanjiDict(stroke_count);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_grade ON KanjiDict(grade);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_freq ON KanjiDict(freq);"};
           break;
-
+        case TableName::KanjiDictMeaning:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_kanjidictmeaning_kanjiId ON KanjiDictMeaning(kanjiID);"};
+          break;
+        case TableName::KanjiDictNanori:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_kanjidictnanori_kanjiId ON KanjiDictNanori(kanjiID);"};
+          break;
+        case TableName::KanjiDictOn:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_kanjidicton_kanjiId ON KanjiDictOn(kanjiID);"};
+          break;
+        case TableName::KanjiDictKun:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_kanjidictkun_kanjiId ON KanjiDictKun(kanjiID);"};
+          break;
+        case TableName::KanjiVG:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_kanjivg_id ON KanjiVG(ID);"};
+          break;
+        case TableName::KanjiVG_group:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_kanjivg_group_groupId ON KanjiVG_group(groupID);"};
+          break;
+        case TableName::KanjiVG_stroke:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_kanjivg_stroke_strokeId ON KanjiVG_stroke(strokeID);"};
+          break;
+        case TableName::TatoebaIndices:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_good_example ON TatoebaIndices(good_example);"};
+          break;
+        case TableName::TatoebaJPNENGLinks:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_engid ON TatoebaJPNENGLinks(ENGID);"};
+          break;
+        case TableName::TatoebaJPNRUSLinks:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_jpnid ON TatoebaJPNRUSLinks(JPNID);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_rusid ON TatoebaJPNRUSLinks(RUSID);"};
+          break;
+        case TableName::TatoebaTranscriptions:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_transcriptions_id ON TatoebaTranscriptions(TatoebaID);"};
+          break;
+        case TableName::TatoebaAudio:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_audio_audioid ON TatoebaAudio(AudioID);"};
+          break;
+        case TableName::JLPT:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_jlpt_level ON JLPT(level);",
+              "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word COLLATE NOCASE);"};
+          break;
+        case TableName::WordNetSynonyms:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_wordnet_wordlemma ON WordNetSynonyms(wordLemma COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymlemma ON WordNetSynonyms(synonymLemma COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_wordnet_wordid ON WordNetSynonyms(wordID);",
+              "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymid ON WordNetSynonyms(synonymID);"};
+          break;
+        case TableName::UniDic:
+          indexQueries = {
+              "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form COLLATE NOCASE);"};
+          break;
         default:
-          continue;
+          break;
         }
-        SQLite::Statement indexSt(*base_->getDatabase(), indexQuery);
-        indexSt.exec();
-        indexSt.reset();
+
+        for (const auto &indexQuery : indexQueries)
+        {
+          SQLite::Statement indexSt(*base_->getDatabase(), indexQuery);
+          indexSt.exec();
+        }
       }
       base_->getDatabase()->exec(Nihongo::SQL_VACUUM);
       base_->getDatabase()->exec(Nihongo::SQL_CHECKPOINT);

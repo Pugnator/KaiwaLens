@@ -1,6 +1,6 @@
 #include <curl/curl.h>
-#include <iostream>
 #include "kaiwa_app.hpp"
+#include "ocr/ocr_log.hpp"
 
 using json = nlohmann::json;
 
@@ -16,7 +16,7 @@ json http_post_image(const std::string &url, const std::vector<BYTE> &imageData)
   CURL *curl = curl_easy_init();
   if (!curl)
   {
-    std::cerr << "Failed to initialize CURL\n";
+    LOG_ERROR("http_post_image: Failed to initialize CURL");
     return json();
   }
 
@@ -37,7 +37,7 @@ json http_post_image(const std::string &url, const std::vector<BYTE> &imageData)
   CURLcode res = curl_easy_perform(curl);
   if (res != CURLE_OK)
   {
-    std::cerr << "CURL error: " << curl_easy_strerror(res) << "\n";
+    LOG_ERROR("http_post_image CURL error: {}", curl_easy_strerror(res));
   }
 
   curl_slist_free_all(headers);
@@ -49,7 +49,7 @@ json http_post_image(const std::string &url, const std::vector<BYTE> &imageData)
   }
   catch (json::parse_error &e)
   {
-    std::cerr << "JSON parsing error: " << e.what() << "\n";
+    LOG_ERROR("http_post_image JSON parse error: {}", e.what());
   }
   return result;
 }
@@ -59,7 +59,7 @@ json http_get_json(const std::string &url)
   CURL *curl = curl_easy_init();
   if (!curl)
   {
-    std::cerr << "Failed to initialize CURL\n";
+    LOG_ERROR("http_get_json: Failed to initialize CURL");
     return json();
   }
 
@@ -72,7 +72,7 @@ json http_get_json(const std::string &url)
   json result;
   if (res != CURLE_OK)
   {
-    std::cerr << "CURL error: " << curl_easy_strerror(res) << "\n";
+    LOG_ERROR("http_get_json CURL error: {}", curl_easy_strerror(res));
   }
   else
   {
@@ -82,7 +82,7 @@ json http_get_json(const std::string &url)
     }
     catch (json::parse_error &e)
     {
-      std::cerr << "JSON parsing error: " << e.what() << "\n";
+      LOG_ERROR("http_get_json JSON parse error: {}", e.what());
     }
   }
 

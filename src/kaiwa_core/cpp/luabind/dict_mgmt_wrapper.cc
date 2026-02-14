@@ -1,6 +1,6 @@
 #include <lua.hpp>
 #include "dict_mgmt.hpp"
-#include "luabind/lua_bind.hpp"
+#include <luabind/lua_bind.hpp>
 #include "metrics/profiler.hpp"
 
 namespace LuaScripting
@@ -97,6 +97,19 @@ namespace LuaScripting
     return 1;
   }
 
+  static int DictMgmt_updateTatoebaAudio(lua_State *L)
+  {
+    RECORD_CALL();
+    bool force = false;
+    if (lua_isboolean(L, -1))
+    {
+      force = lua_toboolean(L, -1);
+    }
+    bool result = DictManagement::updateTatoebaAudio(force);
+    lua_pushboolean(L, result);
+    return 1;
+  }
+
   static int DictMgmt_updateJLPTdict(lua_State *L)
   {
     RECORD_CALL();
@@ -105,10 +118,42 @@ namespace LuaScripting
     return 1;
   }
 
-  static int DictMgmt_updateWordNetSynDict(lua_State *L)
+  static int DictMgmt_updateWordNetSynonyms(lua_State *L)
   {
     RECORD_CALL();
     bool result = DictManagement::updateWordNetSynonyms();
+    lua_pushboolean(L, result);
+    return 1;
+  }
+
+  static int DictMgmt_updateWordNetSynDict(lua_State *L)
+  {
+    return DictMgmt_updateWordNetSynonyms(L);
+  }
+
+  static int DictMgmt_updateUniDic(lua_State *L)
+  {
+    RECORD_CALL();
+    bool force = false;
+    if (lua_isboolean(L, -1))
+    {
+      force = lua_toboolean(L, -1);
+    }
+    bool result = DictManagement::updateUniDic(force);
+    lua_pushboolean(L, result);
+    return 1;
+  }
+
+  static int DictMgmt_updateOneDictionary(lua_State *L)
+  {
+    RECORD_CALL();
+    const char *dictName = luaL_checkstring(L, 1);
+    bool force = false;
+    if (lua_gettop(L) >= 2 && lua_isboolean(L, 2))
+    {
+      force = lua_toboolean(L, 2);
+    }
+    bool result = DictManagement::updateOneDictionary(dictName, force);
     lua_pushboolean(L, result);
     return 1;
   }
@@ -145,6 +190,14 @@ namespace LuaScripting
     return 1;
   }
 
+  static int DictMgmt_isTatoebaAudioEmpty(lua_State *L)
+  {
+    RECORD_CALL();
+    bool result = DictManagement::isTatoebaAudioEmpty();
+    lua_pushboolean(L, result);
+    return 1;
+  }
+
   static int DictMgmt_isJLPTdictEmpty(lua_State *L)
   {
     RECORD_CALL();
@@ -153,23 +206,46 @@ namespace LuaScripting
     return 1;
   }
 
+  static int DictMgmt_isUniDicEmpty(lua_State *L)
+  {
+    RECORD_CALL();
+    bool result = DictManagement::isUniDicEmpty();
+    lua_pushboolean(L, result);
+    return 1;
+  }
+
+  static int DictMgmt_isWordNetSynonymsEmpty(lua_State *L)
+  {
+    RECORD_CALL();
+    bool result = DictManagement::isWordNetSynonymsEmpty();
+    lua_pushboolean(L, result);
+    return 1;
+  }
+
   void registerDictManagement(lua_State *ctx)
   {
     LUA_REGISTER_FUNCTION(ctx, "updateDatabases", DictMgmt_updateDatabases)
     LUA_REGISTER_FUNCTION(ctx, "reindexDatabases", DictMgmt_reindexDatabases)
-  LUA_REGISTER_FUNCTION(ctx, "cancelUpdate", DictMgmt_cancelUpdate)
-  LUA_REGISTER_FUNCTION(ctx, "isUpdateCancelled", DictMgmt_isUpdateCancelled)
+    LUA_REGISTER_FUNCTION(ctx, "cancelUpdate", DictMgmt_cancelUpdate)
+    LUA_REGISTER_FUNCTION(ctx, "isUpdateCancelled", DictMgmt_isUpdateCancelled)
     LUA_REGISTER_FUNCTION(ctx, "removeDictionaries", DictMgmt_removeDictionaries)
     LUA_REGISTER_FUNCTION(ctx, "updateKanji", DictMgmt_updateKanji)
     LUA_REGISTER_FUNCTION(ctx, "updateKanjiVG", DictMgmt_updateKanjiVG)
     LUA_REGISTER_FUNCTION(ctx, "updateJmDict", DictMgmt_updateJmDict)
+    LUA_REGISTER_FUNCTION(ctx, "updateTatoebaAudio", DictMgmt_updateTatoebaAudio)
     LUA_REGISTER_FUNCTION(ctx, "updateTatoebaDict", DictMgmt_updateTatoebaDict)
-    LUA_REGISTER_FUNCTION(ctx, "updateJLPTdict", DictMgmt_updateJLPTdict)
+    LUA_REGISTER_FUNCTION(ctx, "updateWordNetSynonyms", DictMgmt_updateWordNetSynonyms)
+    LUA_REGISTER_FUNCTION(ctx, "updateWordNetSynDict", DictMgmt_updateWordNetSynonyms)
+    LUA_REGISTER_FUNCTION(ctx, "updateUniDic", DictMgmt_updateUniDic)
+    LUA_REGISTER_FUNCTION(ctx, "updateOneDictionary", DictMgmt_updateOneDictionary)
     LUA_REGISTER_FUNCTION(ctx, "updateWordNetSynDict", DictMgmt_updateWordNetSynDict)
     LUA_REGISTER_FUNCTION(ctx, "isKanjiEmpty", DictMgmt_isKanjiEmpty)
     LUA_REGISTER_FUNCTION(ctx, "isKanjiVGEmpty", DictMgmt_isKanjiVGEmpty)
     LUA_REGISTER_FUNCTION(ctx, "isJmDictEmpty", DictMgmt_isJmDictEmpty)
+    LUA_REGISTER_FUNCTION(ctx, "isTatoebaAudioEmpty", DictMgmt_isTatoebaAudioEmpty)
     LUA_REGISTER_FUNCTION(ctx, "isTatoebaDictEmpty", DictMgmt_isTatoebaDictEmpty)
+    LUA_REGISTER_FUNCTION(ctx, "isUniDicEmpty", DictMgmt_isUniDicEmpty)
+    LUA_REGISTER_FUNCTION(ctx, "isWordNetSynonymsEmpty", DictMgmt_isWordNetSynonymsEmpty)
     LUA_REGISTER_FUNCTION(ctx, "isJLPTdictEmpty", DictMgmt_isJLPTdictEmpty)
   }
 } // namespace LuaScripting

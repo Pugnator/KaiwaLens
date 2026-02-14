@@ -28,6 +28,11 @@
 #include "kaiwa_snippet.hpp"
 #include "kaiwa_app.hpp"
 
+#ifdef KAIWA_HAS_PADDLEOCR
+#include "ocr/ocr_manager.hpp"
+#include "settings/manager.hpp"
+#endif
+
 #define INCBIN_PREFIX font_
 #include "../kaiwa_core/cpp/incbin.h"
 
@@ -85,6 +90,13 @@ int main()
 
   std::thread hotkeyThread(systemHotkeyListener);
   hotkeyThread.detach();
+
+  LOG_INFO("=== KaiwaLens Hotkeys ===\n");
+  LOG_INFO("  Ctrl+Alt+X   Screen capture OCR\n");
+  LOG_INFO("  Shift+C      Copy selection & look up\n");
+  LOG_INFO("  Ctrl+Alt+S   Dictionary search\n");
+  LOG_INFO("  Ctrl+Alt+G   Grammar analysis\n");
+  LOG_INFO("=========================\n");
 
   ULONG_PTR gdiplusToken;
   Gdiplus::GdiplusStartupInput gdiplusStartupInput;
@@ -144,10 +156,39 @@ int main()
   ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
   glfwMakeContextCurrent(overlayWindow);
 
-  // THREADS
+  // THREADS — OCR engine
+#ifdef KAIWA_HAS_PADDLEOCR
+  {
+    auto& sm = Settings::SettingsManager::get();
+    auto& ocrMgr = Kaiwa::OCR::OCRManager::get();
+    ocrMgr.setCompletionCallback([]() {
+      kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+    });
+    ocrMgr.start(sm);
+    LOG_INFO("OCR engine: {} ({})\n",
+             ocrMgr.engineName(),
+             ocrMgr.isReady() ? "ready" : "not ready");
 
+    // Update tray tooltip with OCR engine status
+    {
+      std::string tip = "KaiwaLens - OCR: ";
+      if (ocrMgr.isReady()) {
+        tip += ocrMgr.engineName() + " ready";
+      } else {
+        tip += "unavailable";
+      }
+      // Truncate to NOTIFYICONDATA szTip limit (128 chars)
+      if (tip.size() >= sizeof(nid.szTip))
+        tip.resize(sizeof(nid.szTip) - 1);
+      strncpy(nid.szTip, tip.c_str(), sizeof(nid.szTip) - 1);
+      nid.szTip[sizeof(nid.szTip) - 1] = '\0';
+      Shell_NotifyIcon(NIM_MODIFY, &nid);
+    }
+  }
+#else
   std::thread poller(ocrProcessorThread);
   poller.detach();
+#endif
   std::signal(SIGTERM, SignalHandler);
   std::signal(SIGINT, SignalHandler);
   MinimizeToTray(glfwGetWin32Window(overlayWindow));
@@ -198,6 +239,16 @@ int main()
       drawKaiwa_settingsWindow();
     }
 
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::GrammarAnalysis)
+    {
+      drawKaiwa_grammarWindow();
+    }
+
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::AnkiDeckBrowser)
+    {
+      drawKaiwa_ankiDeckWindow();
+    }
+
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {
       if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
@@ -210,6 +261,9 @@ int main()
   }
 
   LOG_DEBUG("Cleaning up...\n");
+#ifdef KAIWA_HAS_PADDLEOCR
+  Kaiwa::OCR::OCRManager::get().stop();
+#endif
   ImGui_ImplOpenGL3_Shutdown();
   ImGui_ImplGlfw_Shutdown();
   ImGui::DestroyContext();

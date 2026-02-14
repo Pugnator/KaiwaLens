@@ -23,7 +23,9 @@ enum class KaiwaMode
   OCR_result,
   Lookup,
   Dictionary,
-  Settings
+  Settings,
+  GrammarAnalysis,
+  AnkiDeckBrowser
 };
 
 extern std::atomic<KaiwaMode> kaiwaCurrentMode;
@@ -35,6 +37,7 @@ extern NOTIFYICONDATA nid;
 #define HOTKEY_CAPTURE_SCREEN 1
 #define HOTKEY_GET_TEXT 2
 #define HOTKEY_DICTIONARY 3
+#define HOTKEY_GRAMMAR 4
 
 extern std::atomic<bool> isAppRunning;
 extern HWND mainHhiddenWindow;
@@ -48,6 +51,8 @@ HWND CreateHiddenWindow();
 void drawKaiwa_wordInfoWindow();
 void drawKaiwa_dictionaryWindow();
 void drawKaiwa_settingsWindow();
+void drawKaiwa_grammarWindow();
+void drawKaiwa_ankiDeckWindow();
 bool startDictionaryUpdate();
 void requestDictionaryUpdateCancel();
 bool isDictionaryUpdateRunning();

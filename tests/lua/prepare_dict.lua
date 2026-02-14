@@ -26,3 +26,17 @@ if empty then
 else
 	print("[prepare_dict] JMdict already populated; skipping update.")
 end
+
+-- Check and prepare Tatoeba dictionary (needed for English search tests)
+local ok_tatoeba, empty_tatoeba = pcall(isTatoebaEmpty)
+if not ok_tatoeba then
+	print(string.format("[prepare_dict] Failed to check Tatoeba state (%s); rebuilding.", tostring(empty_tatoeba)))
+	empty_tatoeba = true
+end
+
+if empty_tatoeba then
+	print("[prepare_dict] Tatoeba is empty; running update.")
+	updateTatoebaDict(true)
+else
+	print("[prepare_dict] Tatoeba already populated; skipping update.")
+end
