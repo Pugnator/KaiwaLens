@@ -13,6 +13,11 @@
 
 #include "kaiwa_app.hpp"
 #include "kaiwalens.hpp"
+#include "settings/manager.hpp"
+
+#ifdef KAIWA_HAS_PADDLEOCR
+#include "ocr/ocr_manager.hpp"
+#endif
 
 namespace
 {
@@ -203,6 +208,41 @@ void drawKaiwa_settingsWindow()
     {
       ImGui::TextUnformatted("No dictionaries found in configuration.");
     }
+
+    // ── OCR Engine Section ───────────────────────────────────────────
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    ImGui::TextUnformatted("OCR Engine");
+
+#ifdef KAIWA_HAS_PADDLEOCR
+    {
+      auto& ocrMgr = Kaiwa::OCR::OCRManager::get();
+      std::string engineName = ocrMgr.engineName();
+      bool ready = ocrMgr.isReady();
+      std::string statusLabel = ready ? "Ready" : "Not Available";
+
+      ImGui::Text("Engine: %s", engineName.c_str());
+      ImGui::Text("Status: %s", statusLabel.c_str());
+
+      // Confidence threshold slider
+      static float confThreshold = 0.5f;
+      ImGui::SliderFloat("Confidence threshold", &confThreshold, 0.0f, 1.0f, "%.2f");
+
+      // Model paths (read-only)
+      auto& sm = Settings::SettingsManager::get();
+      std::string detPath = sm.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
+      std::string recPath = sm.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
+      std::string dictPath = sm.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");
+
+      ImGui::Text("Det model: %s", detPath.c_str());
+      ImGui::Text("Rec model: %s", recPath.c_str());
+      ImGui::Text("Dictionary: %s", dictPath.c_str());
+    }
+#else
+    ImGui::TextUnformatted("Engine: HTTP OCR (legacy)");
+    ImGui::TextUnformatted("Status: Active (server required)");
+#endif
 
     ImGui::Spacing();
     if (ImGui::Button("Close"))

@@ -6,9 +6,12 @@
 #include "kaiwa_ocr.hpp"
 #include "kaiwa_snippet.hpp"
 
+#ifndef KAIWA_HAS_PADDLEOCR
 std::shared_mutex ocrids_mutex;
+#endif
 std::string base64_encode(char const *bytes_to_encode, size_t in_len);
 
+#ifndef KAIWA_HAS_PADDLEOCR
 void ocrProcessorThread()
 {
   std::string processedID = "";
@@ -108,7 +111,9 @@ void ocrWindowSector(double x, double y)
 
   DeleteObject(bitmap);
 }
+#endif // !KAIWA_HAS_PADDLEOCR
 
+#ifndef KAIWA_HAS_PADDLEOCR
 OCRProcessor &OCRProcessor::get()
 {
   static OCRProcessor instance;
@@ -136,3 +141,4 @@ OCRResult OCRProcessor::getResult()
   OCRResult result = it->second;
   return result;
 }
+#endif // !KAIWA_HAS_PADDLEOCR

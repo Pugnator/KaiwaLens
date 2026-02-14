@@ -8,6 +8,24 @@
 #include "kaiwa_app.hpp"
 #include "kaiwa_ocr.hpp"
 #include "kaiwa_snippet.hpp"
+#include "logger/log.hpp"
+
+#ifdef KAIWA_HAS_PADDLEOCR
+#include "ocr/ocr_manager.hpp"
+#endif
+
+#include "settings/manager.hpp"
+
+// Overlay opacity defaults – overridable via settings
+static constexpr float kDefaultSelectionOpacity = 0.3f;
+static constexpr float kDefaultResultOpacity    = 0.7f;
+
+static float getSelectionOpacity() {
+    return Settings::SettingsManager::get().getFloat("ocr.selection_opacity", kDefaultSelectionOpacity);
+}
+static float getResultOpacity() {
+    return Settings::SettingsManager::get().getFloat("ocr.result_opacity", kDefaultResultOpacity);
+}
 
 void drawOCR_UI()
 {
@@ -25,7 +43,7 @@ void drawOCR_UI()
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
     glfwSetWindowPos(overlayWindow, 0, 0);
     glfwSetWindowSize(overlayWindow, mode->width - 1, mode->height - 1);
-    glfwSetWindowOpacity(overlayWindow, 0.3f);
+    glfwSetWindowOpacity(overlayWindow, getSelectionOpacity());
 
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
@@ -36,6 +54,29 @@ void drawOCR_UI()
         auto *draw_list = ImGui::GetForegroundDrawList();
         draw_list->AddRect(ImVec2(initial_x, initial_y), ImVec2(current_x, current_y), IM_COL32(0, 255, 0, 255), 0.0f, 0, 2.0f);
     }
+
+#ifdef KAIWA_HAS_PADDLEOCR
+    // Show OCR engine status indicator
+    {
+        auto& ocrMgr = Kaiwa::OCR::OCRManager::get();
+        const char* statusText = nullptr;
+        ImU32 statusColor = IM_COL32(200, 200, 200, 180);
+
+        if (ocrMgr.isProcessing()) {
+            statusText = "Recognizing...";
+            statusColor = IM_COL32(255, 255, 100, 220);
+        } else if (!ocrMgr.isReady()) {
+            statusText = "OCR unavailable";
+            statusColor = IM_COL32(255, 100, 100, 220);
+        }
+
+        if (statusText) {
+            auto* draw_list = ImGui::GetForegroundDrawList();
+            ImVec2 textPos(10.f, 10.f);
+            draw_list->AddText(textPos, statusColor, statusText);
+        }
+    }
+#endif
 
     ImGui::Render();
 
@@ -60,11 +101,47 @@ void drawOCR_Results()
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
     glfwSetWindowPos(overlayWindow, 0, 0);
     glfwSetWindowSize(overlayWindow, mode->width - 1, mode->height - 1);
-    glfwSetWindowOpacity(overlayWindow, 0.7f);
+    glfwSetWindowOpacity(overlayWindow, getResultOpacity());
 
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
+
+#ifdef KAIWA_HAS_PADDLEOCR
+    auto& ocrMgr = Kaiwa::OCR::OCRManager::get();
+    if (ocrMgr.hasResult()) {
+        auto region = ocrMgr.lastCaptureRegion();
+        auto result = ocrMgr.popResult();
+        for (const auto &item : result.items) {
+            if (item.confidence < 0.5)
+                continue;
+            if (item.polygon.size() < 4)
+                continue;
+
+            float left_top_x = item.polygon[0].x;
+            float left_top_y = item.polygon[0].y;
+            float right_bottom_x = item.polygon[2].x;
+            float right_bottom_y = item.polygon[2].y;
+
+            float width = right_bottom_x - left_top_x;
+            float height = right_bottom_y - left_top_y;
+            float ox = static_cast<float>(region.x) + left_top_x;
+            float oy = static_cast<float>(region.y) + left_top_y;
+            ImGui::SetNextWindowPos(ImVec2(ox, oy), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_Always);
+            ImGui::Begin(item.text.c_str(), nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoDecoration);
+            ImGui::SetCursorScreenPos(ImVec2(ox, oy - 7));
+            if (ImGui::InvisibleButton(item.text.c_str(), ImVec2(width, height)))
+            {
+                LOG_DEBUG("Clicked on: {}\n", item.text);
+                SnippetProcessor::get().addSnippet(item.text);
+            }
+            ImGui::SetCursorScreenPos(ImVec2(ox, oy - 7));
+            ImGui::Text("%s", item.text.c_str());
+            ImGui::End();
+        }
+    }
+#else
     OCRProcessor &ocrProcessor = OCRProcessor::get();
     OCRResult result = ocrProcessor.getResult();
     if (!result.id.empty())
@@ -93,11 +170,10 @@ void drawOCR_Results()
             }
             ImGui::SetCursorScreenPos(ImVec2(result.request.initial_x + left_top_x, result.request.initial_y + left_top_y - 7));
             ImGui::Text(item.text.c_str());
-            
-            
             ImGui::End();
         }
     }
+#endif
 
     ImGui::Render();
 

@@ -8,21 +8,31 @@ concurrency:
 on:
   workflow_dispatch:
 
+  push:
+    branches:
+      - 'develop'
+
   pull_request:
     types: [opened, reopened, synchronize]
     branches:
       - 'develop'
       - 'master'
     paths:
-      - 'wakadll/**.cc'
-      - 'wakadll/**.hpp'
-      - 'wakacmd/**.cc'
+      - 'src/kaiwa_core/**.cc'
+      - 'src/kaiwa_core/**.hpp'
+      - 'src/kaiwa_app/**.cc'
+      - 'src/kaiwa_app/**.hpp'
+      - 'src/kaiwa_cli/**.cc'
+      - 'tests/**.cc'
+      - 'tests/**.hpp'
       - 'lua/**.lua'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
 
 jobs:
   Windows-build:
-    name: Build on Windows 2019
-    runs-on: windows-2019
+    name: Build on Windows 2022
+    runs-on: windows-2022
     
     defaults:
       run:
@@ -44,7 +54,16 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-corpus-
 
-    
+    - name: Restore OCR model cache
+      id: cache-ocr-models
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          build/models/ppocr
+        key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}
+        restore-keys: |
+          ${{ runner.os }}-ppocr-models-
+
     - uses: msys2/setup-msys2@v2
       with:
         release: true
@@ -54,10 +73,11 @@ jobs:
           make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc 
           mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
           mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
+          mingw-w64-ucrt-x86_64-opencv
 
-    - name: Cmake configure and build
+    - name: CMake configure and build
       run: |
-        cmake -B build -G Ninja
+        cmake -B build -G Ninja -DKAIWA_WITH_PADDLEOCR=ON
         cmake --build build --config release
     
     - name: Check if binary is executable
@@ -67,6 +87,14 @@ jobs:
         else
           echo "Binary is not executable" && exit 1
         fi   
+
+    - name: Run OCR unit tests
+      run: |
+        echo "=== OCR Unit Tests (factory, types) ==="
+        ./build/bin/ocr_unit_tests.exe
+        echo ""
+        echo "=== OCR Smoke Tests (inference, image utils) ==="
+        ./build/bin/ocr_smoke_tests.exe
 
     - name: Run integration tests
       run: |
@@ -79,3 +107,11 @@ jobs:
         path: |
           db
         key: ${{ runner.os }}-corpus-${{ hashFiles('scripts/run_integration_tests.py', 'tests/lua/**') }}
+
+    - name: Save OCR model cache
+      if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          build/models/ppocr
+        key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}

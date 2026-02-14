@@ -51,6 +51,24 @@ romanization:
   mode: hepburn
 log_level: "debug"
 log_type: "file"
+version: 1
+
+ocr:
+  engine: "paddleocr"
+  confidence_threshold: 0.5
+  paddleocr:
+    det_model: "models/ppocr/det.onnx"
+    rec_model: "models/ppocr/rec.onnx"
+    rec_dict: "models/ppocr/japan_dict.txt"
+    use_gpu: false
+    cpu_threads: 4
+    precision: "fp32"
+  http:
+    post_url: "http://localhost:8080/v1/chat/completions"
+    poll_url: "http://localhost:6868/ocr"
+  overlay:
+    opacity_selection: 0.3
+    opacity_results: 0.7
 
 anki:
   enabled: false

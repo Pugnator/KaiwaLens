@@ -16,6 +16,11 @@
 #include <nlohmann/json.hpp>
 #include "logger/log.hpp"
 
+#ifdef KAIWA_HAS_PADDLEOCR
+#include "ocr/ocr_manager.hpp"
+#include "ocr/image_utils.hpp"
+#endif
+
 bool selection_started = false;
 bool popup_moving = false;
 double initial_x = 0;
@@ -26,7 +31,9 @@ double current_y = 0;
 std::atomic<bool> isAppRunning(true);
 GLFWwindow *overlayWindow;
 std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
+#ifndef KAIWA_HAS_PADDLEOCR
 std::map<std::string, OCRRequest> ocrids;
+#endif
 
 void overlayWindowFocusCb(GLFWwindow *window, int focused)
 {
@@ -82,13 +89,33 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
     selection_started = false;
     double x, y;
     glfwGetCursorPos(window, &x, &y);
-    if (x - initial_x < 10 || y - initial_y < 10)
+
+    // DPI-aware minimum selection threshold (10 logical px)
+    float xscale = 1.0f, yscale = 1.0f;
+    glfwGetWindowContentScale(window, &xscale, &yscale);
+    const double minW = 10.0 * xscale;
+    const double minH = 10.0 * yscale;
+    if (x - initial_x < minW || y - initial_y < minH)
     {
       return;
     }
 
+#ifdef KAIWA_HAS_PADDLEOCR
+    // Capture screen region and submit to OCR engine
+    double w = x - initial_x;
+    double h = y - initial_y;
+    HBITMAP bitmap = takeScreenshot(initial_x, initial_y, w, h);
+    if (bitmap) {
+      cv::Mat mat = Kaiwa::OCR::hbitmapToMat(bitmap);
+      ::DeleteObject(bitmap);
+      if (!mat.empty()) {
+        Kaiwa::OCR::OCRManager::get().submitCapture(mat, initial_x, initial_y, w, h);
+      }
+    }
+#else
     std::thread ocrThread(ocrWindowSector, x, y);
     ocrThread.detach();
+#endif
     kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
     MinimizeToTray(glfwGetWin32Window(window));
   }

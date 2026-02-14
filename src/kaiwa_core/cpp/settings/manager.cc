@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <array>
 #include <fstream>
+#include <sstream>
 #ifndef _WIN32
 #include <unistd.h>
 #include <limits.h>
@@ -655,5 +656,66 @@ namespace Settings
 
     return true;
   }
+
+  // -----------------------------------------------------------------------
+  // Generic value accessors (dot-notation key navigation)
+  // -----------------------------------------------------------------------
+
+  namespace {
+    /// Navigate a YAML::Node tree using dot-separated keys.
+    /// E.g. "ocr.paddleocr.det_model" → config_["ocr"]["paddleocr"]["det_model"]
+    YAML::Node resolveKey(const YAML::Node& root, const std::string& key) {
+      YAML::Node node = YAML::Clone(root);
+      std::istringstream stream(key);
+      std::string part;
+      while (std::getline(stream, part, '.')) {
+        if (!node.IsMap() || !node[part])
+          return YAML::Node();
+        node = node[part];
+      }
+      return node;
+    }
+  }
+
+  std::string SettingsManager::getString(const std::string& key, const std::string& defaultValue) const {
+    std::shared_lock<std::shared_mutex> lock(configMutex);
+    try {
+      auto node = resolveKey(config_, key);
+      if (node.IsDefined() && !node.IsNull())
+        return node.as<std::string>();
+    } catch (const YAML::Exception&) {}
+    return defaultValue;
+  }
+
+  int SettingsManager::getInt(const std::string& key, int defaultValue) const {
+    std::shared_lock<std::shared_mutex> lock(configMutex);
+    try {
+      auto node = resolveKey(config_, key);
+      if (node.IsDefined() && !node.IsNull())
+        return node.as<int>();
+    } catch (const YAML::Exception&) {}
+    return defaultValue;
+  }
+
+  bool SettingsManager::getBool(const std::string& key, bool defaultValue) const {
+    std::shared_lock<std::shared_mutex> lock(configMutex);
+    try {
+      auto node = resolveKey(config_, key);
+      if (node.IsDefined() && !node.IsNull())
+        return node.as<bool>();
+    } catch (const YAML::Exception&) {}
+    return defaultValue;
+  }
+
+  float SettingsManager::getFloat(const std::string& key, float defaultValue) const {
+    std::shared_lock<std::shared_mutex> lock(configMutex);
+    try {
+      auto node = resolveKey(config_, key);
+      if (node.IsDefined() && !node.IsNull())
+        return node.as<float>();
+    } catch (const YAML::Exception&) {}
+    return defaultValue;
+  }
+
 }
 // Path: kaiwa_core/include/settings/manager.hpp

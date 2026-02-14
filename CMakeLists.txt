@@ -74,6 +74,7 @@ set(KAIWA_LENS_WITH_BOT ON CACHE BOOL "Build the telegram bot for kaiwa_core")
 if(WIN32)
   set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
+  set(KAIWA_WITH_PADDLEOCR ON CACHE BOOL "Build with PaddleOCR native inference (ONNX Runtime)")
 endif()
 
 if(UNIX)
@@ -209,6 +210,12 @@ add_subdirectory(fonts)
 
 add_subdirectory(externals/logger)
 
+# PaddleOCR native inference via ONNX Runtime
+if(KAIWA_WITH_PADDLEOCR AND WIN32)
+  include(cmake/onnxruntime.cmake)
+  include(cmake/ppocr_models.cmake)
+endif()
+
 
 if (KAIWA_LENS_WITH_KAIWALIB)
   add_subdirectory(src/kaiwa_core)
@@ -287,6 +294,128 @@ if (KAIWA_LENS_WITH_APP)
       externals/yaml-cpp/include)
     target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
     add_dependencies(KAIWA_APP KAIWA_CORE)
+  endif()
+endif()
+
+# ─── PaddleOCR Smoke Tests (Win32 only, needs ONNX Runtime + OpenCV) ───
+if(KAIWA_WITH_PADDLEOCR AND WIN32)
+  # Find OpenCV in root scope for the test target
+  find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  if(NOT OpenCV_FOUND)
+    set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
+    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  endif()
+
+  if(OpenCV_FOUND)
+    set(GTEST_DIR ${CMAKE_SOURCE_DIR}/tests/googletest)
+    set(GTEST_SRC ${GTEST_DIR}/googletest)
+    set(GMOCK_SRC ${GTEST_DIR}/googlemock)
+
+    set(OCR_SRC_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_app)
+    set(OCR_SMOKE_SOURCES
+      tests/cpp/ocr/tst_ppocr_smoke.cc
+      tests/cpp/ocr/tst_ppocr_engine.cc
+      tests/cpp/ocr/tst_image_utils.cc
+      ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
+      ${OCR_SRC_DIR}/ocr/preprocess.cc
+      ${OCR_SRC_DIR}/ocr/postprocess.cc
+      ${OCR_SRC_DIR}/ocr/image_utils.cc
+      ${GTEST_SRC}/src/gtest-all.cc
+      ${GMOCK_SRC}/src/gmock-all.cc
+    )
+
+    add_executable(ocr_smoke_tests tests/main.cc ${OCR_SMOKE_SOURCES})
+
+    set_target_properties(ocr_smoke_tests PROPERTIES
+      CXX_STANDARD 20
+      CXX_STANDARD_REQUIRED ON
+      OUTPUT_NAME "ocr_smoke_tests"
+    )
+
+    target_include_directories(ocr_smoke_tests PRIVATE
+      ${GTEST_SRC} ${GTEST_SRC}/include
+      ${GMOCK_SRC} ${GMOCK_SRC}/include
+      ${OCR_SRC_DIR}
+      src/kaiwa_core/include
+      externals/logger
+      externals
+      ${OpenCV_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(ocr_smoke_tests PRIVATE
+      KAIWA_CORE tinyLog
+      onnxruntime::onnxruntime
+      ${OpenCV_LIBS}
+    )
+
+    target_compile_definitions(ocr_smoke_tests PRIVATE
+      KAIWA_HAS_PADDLEOCR
+      PPOCR_MODEL_DIR="${CMAKE_BINARY_DIR}/models/ppocr"
+      OCR_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data"
+    )
+
+    # Copy ONNX Runtime DLL next to test binary
+    add_custom_command(TARGET ocr_smoke_tests POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${ONNXRUNTIME_DLL_PATH}"
+        "$<TARGET_FILE_DIR:ocr_smoke_tests>/onnxruntime.dll"
+      COMMENT "Copying onnxruntime.dll for OCR smoke tests")
+
+    add_dependencies(ocr_smoke_tests PaddleOCRModels KAIWA_CORE)
+
+    # ─── OCR Factory & Type Unit Tests ───
+    set(OCR_UNIT_SOURCES
+      tests/cpp/ocr/tst_ocr_factory.cc
+      tests/cpp/ocr/tst_ocr_types.cc
+      ${OCR_SRC_DIR}/ocr/ocr_engine_factory.cc
+      ${OCR_SRC_DIR}/ocr/http_ocr_engine.cc
+      ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
+      ${OCR_SRC_DIR}/ocr/preprocess.cc
+      ${OCR_SRC_DIR}/ocr/postprocess.cc
+      ${GTEST_SRC}/src/gtest-all.cc
+      ${GMOCK_SRC}/src/gmock-all.cc
+    )
+
+    add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})
+
+    set_target_properties(ocr_unit_tests PROPERTIES
+      CXX_STANDARD 20
+      CXX_STANDARD_REQUIRED ON
+      OUTPUT_NAME "ocr_unit_tests"
+    )
+
+    target_include_directories(ocr_unit_tests PRIVATE
+      ${GTEST_SRC} ${GTEST_SRC}/include
+      ${GMOCK_SRC} ${GMOCK_SRC}/include
+      ${OCR_SRC_DIR}
+      src/kaiwa_core/include
+      externals/logger
+      externals
+      externals/curl/include
+      ${OpenCV_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(ocr_unit_tests PRIVATE
+      KAIWA_CORE tinyLog
+      onnxruntime::onnxruntime
+      ${OpenCV_LIBS}
+      libcurl
+    )
+
+    target_compile_definitions(ocr_unit_tests PRIVATE
+      KAIWA_HAS_PADDLEOCR
+    )
+
+    add_custom_command(TARGET ocr_unit_tests POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${ONNXRUNTIME_DLL_PATH}"
+        "$<TARGET_FILE_DIR:ocr_unit_tests>/onnxruntime.dll"
+      COMMENT "Copying onnxruntime.dll for OCR unit tests")
+
+    add_dependencies(ocr_unit_tests PaddleOCRModels KAIWA_CORE)
+
+  else()
+    message(STATUS "OpenCV not found — OCR smoke tests will not be built")
   endif()
 endif()
 

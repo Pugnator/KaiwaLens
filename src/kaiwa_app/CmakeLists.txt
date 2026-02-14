@@ -7,7 +7,8 @@ include(ExternalProject)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(CURL 7.58.0)
+# NOTE: We use the vendored libcurl target built from externals/curl,
+# NOT system CURL. Do not add find_package(CURL) here.
 
 set(app_icon_resource_windows ${CMAKE_CURRENT_SOURCE_DIR}/KAIWA_APP.rc)
 
@@ -17,6 +18,37 @@ if(WIN32)
 endif()
 
 set(OpenCV_DLL_DIR "C:/Dev/opencv/build/x64/vc16/bin")
+
+# PaddleOCR native OCR sources (ONNX Runtime)
+if(KAIWA_WITH_PADDLEOCR)
+  set(OCR_NATIVE_SOURCES
+    ocr/paddleocr_engine.cc
+    ocr/preprocess.cc
+    ocr/postprocess.cc
+    ocr/image_utils.cc
+    ocr/http_ocr_engine.cc
+    ocr/ocr_engine_factory.cc
+    ocr/ocr_manager.cc
+  )
+  # Find OpenCV (prefer MSYS2 ucrt64 install)
+  find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  if(NOT OpenCV_FOUND)
+    # Fallback: try MSYS2 ucrt64 path explicitly
+    set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
+    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  endif()
+  if(NOT OpenCV_FOUND)
+    message(WARNING
+      "OpenCV not found. Install via: pacman -S mingw-w64-ucrt-x86_64-opencv\n"
+      "Or set OpenCV_DIR to your OpenCV CMake config directory.")
+    set(OCR_NATIVE_SOURCES "")
+    set(KAIWA_WITH_PADDLEOCR OFF)
+  else()
+    message(STATUS "OpenCV found: ${OpenCV_VERSION} at ${OpenCV_DIR}")
+  endif()
+else()
+  set(OCR_NATIVE_SOURCES "")
+endif()
 
 add_subdirectory(glfw)
 set(SPM_ENABLE_SHARED ON)
@@ -38,6 +70,7 @@ set(IMGUI
 
 set(CPPSRC
   ${IMGUI}
+  ${OCR_NATIVE_SOURCES}
   main.cc
   capture.cc
   window.cc
@@ -58,11 +91,26 @@ set(CPPSRC
 
 add_executable(KAIWA_APP ${CPPSRC})
 separate_release_and_debug(KAIWA_APP)
-target_include_directories(KAIWA_APP PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS})
+target_include_directories(KAIWA_APP PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS}
+  ${CMAKE_CURRENT_SOURCE_DIR})
 add_dependencies(KAIWA_APP Fonts)
 
 set_target_properties(KAIWA_APP PROPERTIES OUTPUT_NAME "kaiwa_app")
 target_link_libraries(KAIWA_APP PUBLIC glfw opengl32 libcurl Wtsapi32 gdiplus readerwriterqueue)
+
+# PaddleOCR: link ONNX Runtime + OpenCV
+if(KAIWA_WITH_PADDLEOCR)
+  target_link_libraries(KAIWA_APP PUBLIC onnxruntime::onnxruntime ${OpenCV_LIBS})
+  target_compile_definitions(KAIWA_APP PRIVATE KAIWA_HAS_PADDLEOCR)
+  target_include_directories(KAIWA_APP PRIVATE ${OpenCV_INCLUDE_DIRS})
+  # Copy ONNX Runtime DLL to output directory
+  add_custom_command(TARGET KAIWA_APP POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${ONNXRUNTIME_DLL_PATH}"
+      "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/onnxruntime.dll"
+    COMMENT "Copying onnxruntime.dll to bin/")
+  add_dependencies(KAIWA_APP PaddleOCRModels)
+endif()
 
 target_compile_definitions(KAIWA_APP PRIVATE
   $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>

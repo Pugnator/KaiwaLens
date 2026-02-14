@@ -81,6 +81,11 @@ namespace Settings
     bool reloadFromFile(const std::string &path, bool createIfMissing = true);
     std::string getConfigPath() const;
 
+    // Generic value accessors (dot-notation keys, e.g. "ocr.engine")
+    std::string getString(const std::string &key, const std::string &defaultValue = "") const;
+    int getInt(const std::string &key, int defaultValue = 0) const;
+    bool getBool(const std::string &key, bool defaultValue = false) const;
+    float getFloat(const std::string &key, float defaultValue = 0.f) const;
     // Anki settings
     AnkiSettings getAnkiSettings() const;
     bool setAnkiSettings(const AnkiSettings& settings);
