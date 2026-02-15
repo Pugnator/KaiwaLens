@@ -10,55 +10,60 @@
 #include "paddleocr_engine.hpp"
 #endif
 
-namespace Kaiwa::OCR {
-
-std::unique_ptr<IOCREngine> createEngine(const std::string& engineName,
-                                         const Settings::SettingsManager& settings)
+namespace Kaiwa::OCR
 {
-    if (engineName == "none") {
-        LOG_INFO("OCR engine disabled by settings");
-        return nullptr;
+
+  std::unique_ptr<IOCREngine> createEngine(const std::string &engineName,
+                                           const Settings::SettingsManager &settings)
+  {
+    if (engineName == "none")
+    {
+      LOG_INFO("OCR engine disabled by settings\n");
+      return nullptr;
     }
 
-    if (engineName == "paddleocr") {
+    if (engineName == "paddleocr")
+    {
 #ifdef KAIWA_HAS_PADDLEOCR
-        PaddleOCRConfig cfg;
-        cfg.det_model_path = settings.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
-        cfg.rec_model_path = settings.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
-        cfg.dict_path      = settings.getString("ocr.paddleocr.rec_dict",  "models/ppocr/japan_dict.txt");
-        cfg.use_gpu        = settings.getBool("ocr.paddleocr.use_gpu", false);
-        cfg.cpu_threads    = settings.getInt("ocr.paddleocr.cpu_threads", 4);
-        cfg.precision      = settings.getString("ocr.paddleocr.precision", "fp32");
-        cfg.det_thresh     = settings.getFloat("ocr.confidence_threshold", 0.5f);
-        cfg.rec_thresh     = settings.getFloat("ocr.confidence_threshold", 0.5f);
+      PaddleOCRConfig cfg;
+      cfg.det_model_path = settings.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
+      cfg.rec_model_path = settings.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
+      cfg.dict_path = settings.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");
+      cfg.use_gpu = settings.getBool("ocr.paddleocr.use_gpu", false);
+      cfg.cpu_threads = settings.getInt("ocr.paddleocr.cpu_threads", 4);
+      cfg.precision = settings.getString("ocr.paddleocr.precision", "fp32");
+      cfg.det_thresh = settings.getFloat("ocr.confidence_threshold", 0.5f);
+      cfg.rec_thresh = settings.getFloat("ocr.confidence_threshold", 0.5f);
 
-        auto engine = std::make_unique<PaddleOCREngine>(cfg);
-        LOG_INFO("Created PaddleOCR engine (ONNX Runtime)");
-        return engine;
+      auto engine = std::make_unique<PaddleOCREngine>(cfg);
+      LOG_INFO("Created PaddleOCR engine (ONNX Runtime)\n");
+      return engine;
 #else
-        LOG_WARN("PaddleOCR requested but KAIWA_HAS_PADDLEOCR not defined; falling back to HTTP");
-        // Fall through to HTTP
+      LOG_WARN("PaddleOCR requested but KAIWA_HAS_PADDLEOCR not defined; falling back to HTTP\n");
+      // Fall through to HTTP
 #endif
     }
 
-    if (engineName == "http" || engineName == "paddleocr") {
-        HttpOCRConfig http_cfg;
-        http_cfg.post_url   = settings.getString("ocr.http.post_url", "http://localhost:8080/v1/chat/completions");
-        http_cfg.poll_url   = settings.getString("ocr.http.poll_url", "http://localhost:6868/ocr");
-        http_cfg.timeout_ms = 30000;
+    if (engineName == "http" || engineName == "paddleocr")
+    {
+      HttpOCRConfig http_cfg;
+      http_cfg.post_url = settings.getString("ocr.http.post_url", "http://localhost:8080/v1/chat/completions");
+      http_cfg.poll_url = settings.getString("ocr.http.poll_url", "http://localhost:6868/ocr");
+      http_cfg.timeout_ms = 30000;
 
-        auto engine = std::make_unique<HttpOCREngine>(http_cfg);
-        LOG_INFO("Created HTTP OCR engine (legacy fallback)");
-        return engine;
+      auto engine = std::make_unique<HttpOCREngine>(http_cfg);
+      LOG_INFO("Created HTTP OCR engine (legacy fallback)\n");
+      return engine;
     }
 
-    LOG_ERROR("Unknown OCR engine: '{}' — disabling OCR", engineName);
+    LOG_ERROR("Unknown OCR engine: '{}' — disabling OCR\n", engineName);
     return nullptr;
-}
+  }
 
-std::unique_ptr<IOCREngine> createEngine(const Settings::SettingsManager& settings) {
+  std::unique_ptr<IOCREngine> createEngine(const Settings::SettingsManager &settings)
+  {
     std::string engineName = settings.getString("ocr.engine", "paddleocr");
     return createEngine(engineName, settings);
-}
+  }
 
 } // namespace Kaiwa::OCR

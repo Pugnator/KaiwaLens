@@ -48,7 +48,7 @@ OCREngineResult HttpOCREngine::recognizeRaw(
     const uint8_t* bgrData, int width, int height, int stride) {
     // For HTTP engine without OpenCV: just return empty
     // The HTTP engine historically got PNG data from GDI+, not raw pixels
-    LOG_WARN("HttpOCREngine::recognizeRaw not implemented for raw pixels");
+    LOG_WARN("HttpOCREngine::recognizeRaw not implemented for raw pixels\n");
     return {};
 }
 
@@ -59,7 +59,7 @@ OCREngineResult HttpOCREngine::doRecognize(const std::vector<uint8_t>& pngData) 
     // POST the image
     CURL* curl = curl_easy_init();
     if (!curl) {
-        LOG_ERROR("HttpOCR: curl_easy_init failed");
+        LOG_ERROR("HttpOCR: curl_easy_init failed\n");
         return result;
     }
 
@@ -80,14 +80,14 @@ OCREngineResult HttpOCREngine::doRecognize(const std::vector<uint8_t>& pngData) 
     curl_slist_free_all(headers);
 
     if (res != CURLE_OK) {
-        LOG_ERROR("HttpOCR POST failed: {}", curl_easy_strerror(res));
+        LOG_ERROR("HttpOCR POST failed: {}\n", curl_easy_strerror(res));
         curl_easy_cleanup(curl);
         return result;
     }
 
     // Extract job ID from response (implementation depends on server API)
     // For now, just log that HTTP engine was called
-    LOG_DEBUG("HttpOCR: POST response ({} bytes)", response.size());
+    LOG_DEBUG("HttpOCR: POST response ({} bytes)\n", response.size());
 
     // TODO: Implement poll loop for job ID + result extraction
     // This is a placeholder — the real implementation would:

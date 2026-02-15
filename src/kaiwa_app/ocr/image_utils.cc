@@ -12,13 +12,13 @@ namespace Kaiwa::OCR {
 
 cv::Mat hbitmapToMat(HBITMAP hBitmap) {
     if (!hBitmap) {
-        LOG_ERROR("hbitmapToMat: null HBITMAP");
+        LOG_ERROR("hbitmapToMat: null HBITMAP\n");
         return {};
     }
 
     BITMAP bm{};
     if (!::GetObject(hBitmap, sizeof(BITMAP), &bm)) {
-        LOG_ERROR("hbitmapToMat: GetObject failed");
+        LOG_ERROR("hbitmapToMat: GetObject failed\n");
         return {};
     }
 
@@ -34,7 +34,7 @@ cv::Mat hbitmapToMat(HBITMAP hBitmap) {
 
     HDC hdc = ::GetDC(nullptr);
     if (!hdc) {
-        LOG_ERROR("hbitmapToMat: GetDC failed");
+        LOG_ERROR("hbitmapToMat: GetDC failed\n");
         return {};
     }
 
@@ -45,7 +45,7 @@ cv::Mat hbitmapToMat(HBITMAP hBitmap) {
     ::ReleaseDC(nullptr, hdc);
 
     if (lines == 0) {
-        LOG_ERROR("hbitmapToMat: GetDIBits returned 0 lines");
+        LOG_ERROR("hbitmapToMat: GetDIBits returned 0 lines\n");
         return {};
     }
 
@@ -56,7 +56,7 @@ cv::Mat hbitmapToMat(HBITMAP hBitmap) {
 
 cv::Mat byteArrayToMat(const std::vector<BYTE>& pngData) {
     if (pngData.empty()) {
-        LOG_ERROR("byteArrayToMat: empty input");
+        LOG_ERROR("byteArrayToMat: empty input\n");
         return {};
     }
 
@@ -64,7 +64,7 @@ cv::Mat byteArrayToMat(const std::vector<BYTE>& pngData) {
                 const_cast<BYTE*>(pngData.data()));
     cv::Mat img = cv::imdecode(buf, cv::IMREAD_COLOR);
     if (img.empty()) {
-        LOG_ERROR("byteArrayToMat: cv::imdecode failed");
+        LOG_ERROR("byteArrayToMat: cv::imdecode failed\n");
     }
     return img;
 }

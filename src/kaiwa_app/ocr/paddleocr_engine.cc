@@ -42,15 +42,15 @@ bool PaddleOCREngine::loadModels() {
 
     // Validate paths
     if (!fs::exists(config_.det_model_path)) {
-        LOG_ERROR("Detection model not found: {}", config_.det_model_path);
+        LOG_ERROR("Detection model not found: {}\n", config_.det_model_path);
         return false;
     }
     if (!fs::exists(config_.rec_model_path)) {
-        LOG_ERROR("Recognition model not found: {}", config_.rec_model_path);
+        LOG_ERROR("Recognition model not found: {}\n", config_.rec_model_path);
         return false;
     }
     if (!fs::exists(config_.dict_path)) {
-        LOG_ERROR("Character dictionary not found: {}", config_.dict_path);
+        LOG_ERROR("Character dictionary not found: {}\n", config_.dict_path);
         return false;
     }
 
@@ -75,22 +75,22 @@ bool PaddleOCREngine::loadModels() {
         // Load dictionary
         dictionary_ = loadDictionary(config_.dict_path);
         if (dictionary_.empty()) {
-            LOG_ERROR("Failed to load character dictionary");
+            LOG_ERROR("Failed to load character dictionary\n");
             return false;
         }
 
         auto t1 = std::chrono::high_resolution_clock::now();
         double load_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-        LOG_INFO("PaddleOCR models loaded in {:.0f}ms (det: {}, rec: {}, dict: {} chars)",
+        LOG_INFO("PaddleOCR models loaded in {:.0f}ms (det: {}, rec: {}, dict: {} chars)\n",
                  load_ms, config_.det_model_path, config_.rec_model_path, dictionary_.size());
 
         ready_ = true;
 
     } catch (const Ort::Exception& e) {
-        LOG_ERROR("ONNX Runtime error loading models: {}", e.what());
+        LOG_ERROR("ONNX Runtime error loading models: {}\n", e.what());
         ready_ = false;
     } catch (const std::exception& e) {
-        LOG_ERROR("Error loading PaddleOCR models: {}", e.what());
+        LOG_ERROR("Error loading PaddleOCR models: {}\n", e.what());
         ready_ = false;
     }
 
@@ -101,12 +101,12 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat& image) {
     OCREngineResult result;
 
     if (!ready_ && !loadModels()) {
-        LOG_ERROR("PaddleOCR engine not ready");
+        LOG_ERROR("PaddleOCR engine not ready\n");
         return result;
     }
 
     if (image.empty()) {
-        LOG_WARN("PaddleOCR: empty input image");
+        LOG_WARN("PaddleOCR: empty input image\n");
         return result;
     }
 
@@ -118,7 +118,7 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat& image) {
 
         auto det_pre = detPreprocess(image, config_.max_side);
         if (det_pre.tensor.empty()) {
-            LOG_WARN("Detection preprocessing produced empty tensor");
+            LOG_WARN("Detection preprocessing produced empty tensor\n");
             return result;
         }
 
@@ -155,13 +155,13 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat& image) {
 
         auto t_det_end = std::chrono::high_resolution_clock::now();
         double det_ms = std::chrono::duration<double, std::milli>(t_det_end - t_det_start).count();
-        LOG_DEBUG("PaddleOCR detection: {} boxes in {:.1f}ms", boxes.size(), det_ms);
+        LOG_DEBUG("PaddleOCR detection: {} boxes in {:.1f}ms\n", boxes.size(), det_ms);
 
         if (boxes.empty()) {
             auto t_end = std::chrono::high_resolution_clock::now();
             result.elapsed_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
             last_inference_ms_ = result.elapsed_ms;
-            LOG_DEBUG("PaddleOCR: no text detected ({:.0f}ms)", result.elapsed_ms);
+            LOG_DEBUG("PaddleOCR: no text detected ({:.0f}ms)\n", result.elapsed_ms);
             return result;
         }
 
@@ -224,23 +224,23 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat& image) {
 
         auto t_rec_end = std::chrono::high_resolution_clock::now();
         double rec_ms = std::chrono::duration<double, std::milli>(t_rec_end - t_rec_start).count();
-        LOG_DEBUG("PaddleOCR recognition: {} texts in {:.1f}ms ({} regions)", 
+        LOG_DEBUG("PaddleOCR recognition: {} texts in {:.1f}ms ({} regions)\n", 
                   result.items.size(), rec_ms, boxes.size());
 
         auto t_end = std::chrono::high_resolution_clock::now();
         result.elapsed_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
         last_inference_ms_ = result.elapsed_ms;
 
-        LOG_DEBUG("PaddleOCR: {} texts in {:.0f}ms", result.items.size(), result.elapsed_ms);
+        LOG_DEBUG("PaddleOCR: {} texts in {:.0f}ms\n", result.items.size(), result.elapsed_ms);
 
         if (result.elapsed_ms > 2000.0) {
-            LOG_WARN("PaddleOCR inference took {:.0f}ms (>2s threshold)", result.elapsed_ms);
+            LOG_WARN("PaddleOCR inference took {:.0f}ms (>2s threshold)\n", result.elapsed_ms);
         }
 
     } catch (const Ort::Exception& e) {
-        LOG_ERROR("ONNX Runtime error during inference: {}", e.what());
+        LOG_ERROR("ONNX Runtime error during inference: {}\n", e.what());
     } catch (const std::exception& e) {
-        LOG_ERROR("Error during PaddleOCR inference: {}", e.what());
+        LOG_ERROR("Error during PaddleOCR inference: {}\n", e.what());
     }
 
     return result;

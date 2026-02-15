@@ -18,19 +18,19 @@ OCRManager::~OCRManager() {
 
 void OCRManager::start(const Settings::SettingsManager& settings) {
     if (running_.load()) {
-        LOG_WARN("OCRManager already running");
+        LOG_WARN("OCRManager already running\n");
         return;
     }
 
     engine_ = createEngine(settings);
     if (!engine_) {
-        LOG_INFO("OCR engine is disabled");
+        LOG_INFO("OCR engine is disabled\n");
         return;
     }
 
     running_.store(true);
     worker_ = std::thread(&OCRManager::workerLoop, this);
-    LOG_INFO("OCRManager started with engine: {}", engine_->name());
+    LOG_INFO("OCRManager started with engine: {}\n", engine_->name());
 }
 
 void OCRManager::stop() {
@@ -49,13 +49,13 @@ void OCRManager::stop() {
     }
 
     engine_.reset();
-    LOG_INFO("OCRManager stopped");
+    LOG_INFO("OCRManager stopped\n");
 }
 
 #ifdef KAIWA_HAS_PADDLEOCR
 void OCRManager::submitCapture(cv::Mat image, double x, double y, double w, double h) {
     if (!engine_ || !running_.load()) {
-        LOG_WARN("OCRManager: cannot submit — not running");
+        LOG_WARN("OCRManager: cannot submit — not running\n");
         return;
     }
 
@@ -66,7 +66,7 @@ void OCRManager::submitCapture(cv::Mat image, double x, double y, double w, doub
         has_pending_ = true;
     }
     cv_.notify_one();
-    LOG_DEBUG("OCRManager: capture submitted ({:.0f}x{:.0f} at {:.0f},{:.0f})", w, h, x, y);
+    LOG_DEBUG("OCRManager: capture submitted ({:.0f}x{:.0f} at {:.0f},{:.0f})\n", w, h, x, y);
 }
 #endif
 
@@ -101,7 +101,7 @@ void OCRManager::cancel() {
 }
 
 void OCRManager::workerLoop() {
-    LOG_DEBUG("OCRManager worker thread started");
+    LOG_DEBUG("OCRManager worker thread started\n");
 
     while (running_.load()) {
         // Wait for work
@@ -140,10 +140,10 @@ void OCRManager::workerLoop() {
                 if (!cancelled_.load(std::memory_order_acquire)) {
                     ocr_result = future.get();
                 } else {
-                    LOG_WARN("OCRManager: inference cancelled");
+                    LOG_WARN("OCRManager: inference cancelled\n");
                 }
             } else {
-                LOG_WARN("OCRManager: inference timed out after {} ms", timeout_ms_.load());
+                LOG_WARN("OCRManager: inference timed out after {} ms\n", timeout_ms_.load());
                 // The async thread will eventually finish on its own;
                 // we just discard its result.
                 future.wait();  // must wait before image goes out of scope
@@ -151,8 +151,13 @@ void OCRManager::workerLoop() {
         }
 #else
         OCREngineResult ocr_result;
-        LOG_WARN("OCR capture submitted but KAIWA_HAS_PADDLEOCR not defined");
+        LOG_WARN("OCR capture submitted but KAIWA_HAS_PADDLEOCR not defined\n");
 #endif
+
+        // Print detected text to console
+        for (const auto& item : ocr_result.items) {
+            LOG_INFO("[OCR] {}\n", item.text);
+        }
 
         // Store result
         {
@@ -170,7 +175,7 @@ void OCRManager::workerLoop() {
         }
     }
 
-    LOG_DEBUG("OCRManager worker thread exiting");
+    LOG_DEBUG("OCRManager worker thread exiting\n");
 }
 
 } // namespace Kaiwa::OCR
