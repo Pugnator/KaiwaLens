@@ -38,6 +38,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
           InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 1, "Pause OCR");
           InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 2, "Settings");
           InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 5, "Anki Deck Browser");
+          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 6, "\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\x83\x90\xe3\x83\x88\xe3\x83\xab");
           InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 3, "Restart OCR Service");
           InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 4, "Exit");
           UINT clicked = TrackPopupMenu(
@@ -70,6 +71,13 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
           case 5:
             LOG_DEBUG("Anki Deck Browser clicked\n");
             kaiwaCurrentMode.store(KaiwaMode::AnkiDeckBrowser, std::memory_order_relaxed);
+            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+            glfwRestoreWindow(overlayWindow);
+            glfwFocusWindow(overlayWindow);
+            break;
+          case 6:
+            LOG_DEBUG("KotobaBattle clicked\n");
+            kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
             glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
             glfwRestoreWindow(overlayWindow);
             glfwFocusWindow(overlayWindow);

@@ -103,7 +103,9 @@ void drawKaiwa_grammarWindow()
         bool submitted = ImGui::InputText("##grammarInput", s_state.inputBuf,
                                            IM_ARRAYSIZE(s_state.inputBuf), flags);
         ImGui::SameLine();
+        ImGui::SetWindowFontScale(0.5f);
         bool clicked = ImGui::Button("Analyze", btnSize);
+        ImGui::SetWindowFontScale(1.0f);
 
         if (submitted || clicked)
         {

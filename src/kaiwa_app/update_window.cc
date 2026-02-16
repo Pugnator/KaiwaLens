@@ -165,6 +165,7 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
   if (showCloseButton)
   {
     ImGui::Spacing();
+    ImGui::SetWindowFontScale(0.5f);
     ImGui::BeginDisabled(!view.running);
     if (ImGui::Button(view.cancelRequested ? "Cancelling..." : "Cancel", ImVec2(120.0f, 0.0f)))
     {
@@ -181,6 +182,7 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
       requestClose = true;
     }
     ImGui::EndDisabled();
+    ImGui::SetWindowFontScale(1.0f);
   }
 
   return requestClose;

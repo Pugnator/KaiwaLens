@@ -213,6 +213,7 @@ add_subdirectory(externals/logger)
 # PaddleOCR native inference via ONNX Runtime
 if(KAIWA_WITH_PADDLEOCR AND WIN32)
   include(cmake/onnxruntime.cmake)
+  include(cmake/paddle2onnx.cmake)
   include(cmake/ppocr_models.cmake)
 endif()
 

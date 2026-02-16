@@ -165,9 +165,8 @@ int main()
       kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
     });
     ocrMgr.start(sm);
-    LOG_INFO("OCR engine: {} ({})\n",
-             ocrMgr.engineName(),
-             ocrMgr.isReady() ? "ready" : "not ready");
+    LOG_INFO("OCR engine: {} (loading in background)\n",
+             ocrMgr.engineName());
 
     // Update tray tooltip with OCR engine status
     {
@@ -247,6 +246,11 @@ int main()
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::AnkiDeckBrowser)
     {
       drawKaiwa_ankiDeckWindow();
+    }
+
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::KotobaBattle)
+    {
+      drawKaiwa_kotobaBattleWindow();
     }
 
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)

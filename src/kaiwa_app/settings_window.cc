@@ -132,6 +132,7 @@ void drawKaiwa_settingsWindow()
     ImGui::Text("Romanization mode: %s", Settings::getRomanizationMode().c_str());
 
     ImGui::Spacing();
+    ImGui::SetWindowFontScale(0.5f);
     if (ImGui::Button("Reload settings"))
     {
       refreshDictionaries();
@@ -151,6 +152,7 @@ void drawKaiwa_settingsWindow()
     }
     if (updateView.running)
       ImGui::EndDisabled();
+    ImGui::SetWindowFontScale(1.0f);
 
     ImGui::Spacing();
     if (updateView.running && !updateView.message.empty())
@@ -245,11 +247,13 @@ void drawKaiwa_settingsWindow()
 #endif
 
     ImGui::Spacing();
+    ImGui::SetWindowFontScale(0.5f);
     if (ImGui::Button("Close"))
     {
       kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
       glfwSetWindowOpacity(overlayWindow, 0.0f);
     }
+    ImGui::SetWindowFontScale(1.0f);
   }
   ImGui::EndChild();
 

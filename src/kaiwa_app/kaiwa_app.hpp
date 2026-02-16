@@ -25,7 +25,8 @@ enum class KaiwaMode
   Dictionary,
   Settings,
   GrammarAnalysis,
-  AnkiDeckBrowser
+  AnkiDeckBrowser,
+  KotobaBattle
 };
 
 extern std::atomic<KaiwaMode> kaiwaCurrentMode;
@@ -53,6 +54,7 @@ void drawKaiwa_dictionaryWindow();
 void drawKaiwa_settingsWindow();
 void drawKaiwa_grammarWindow();
 void drawKaiwa_ankiDeckWindow();
+void drawKaiwa_kotobaBattleWindow();
 bool startDictionaryUpdate();
 void requestDictionaryUpdateCancel();
 bool isDictionaryUpdateRunning();

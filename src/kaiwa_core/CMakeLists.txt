@@ -163,6 +163,14 @@ set(ANKI_SRCS
   ${SRCDIR}/nihongo/anki/ankiconnect_api.cc
 )
 
+# Kotoba Battle Block
+set(KOTOBA_SRCS
+  ${SRCDIR}/nihongo/kotoba_battle.cc
+  ${SRCDIR}/nihongo/kotoba_feedback.cc
+  ${SRCDIR}/nihongo/kotoba_store.cc
+  ${SRCDIR}/nihongo/kotoba_crossword.cc
+)
+
 # Settings Block
 set(SETTINGS_SRCS
   ${SRCDIR}/settings/manager.cc
@@ -181,6 +189,7 @@ set(CPPSRC
   ${NIHONGO_SRCS}
   ${TRAINING_SRCS}
   ${ANKI_SRCS}
+  ${KOTOBA_SRCS}
   ${SETTINGS_SRCS}
   ${MISC_SRCS}
 )

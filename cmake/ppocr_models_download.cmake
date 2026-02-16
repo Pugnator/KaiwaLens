@@ -1,18 +1,26 @@
 # cmake/ppocr_models_download.cmake
 # Script-mode cmake file called by the PaddleOCRModels target.
-# Downloads PP-OCR models and converts to ONNX if needed.
+# Downloads PP-OCR models and converts to ONNX using the C++ paddle2onnx converter.
+#
+# Required variables (passed via -D):
+#   PPOCR_MODELS_DIR        — output directory for models
+#   PPOCR_DET_URL           — detection model tar URL
+#   PPOCR_REC_URL           — recognition model tar URL
+#   PPOCR_KEYS_URL          — character dictionary URL
+#   PADDLE2ONNX_CONVERTER   — path to the C++ converter executable
 
 set(_DET_ONNX "${PPOCR_MODELS_DIR}/det.onnx")
 set(_REC_ONNX "${PPOCR_MODELS_DIR}/rec.onnx")
 set(_KEYS_FILE "${PPOCR_MODELS_DIR}/japan_dict.txt")
 
 # ---------------------------------------------------------------------------
-# Helper: download a Paddle model tar, extract, convert to ONNX
+# Helper: download a Paddle model tar, extract, convert to ONNX with C++ tool
 # ---------------------------------------------------------------------------
-macro(download_and_convert_model MODEL_URL MODEL_NAME OUTPUT_ONNX)
+macro(download_and_convert_model MODEL_URL MODEL_NAME ORIGINAL_DIR_PATTERN OUTPUT_ONNX)
     set(_TAR_FILE "${PPOCR_MODELS_DIR}/${MODEL_NAME}.tar")
     set(_MODEL_DIR "${PPOCR_MODELS_DIR}/${MODEL_NAME}")
 
+    # Download
     if(NOT EXISTS "${_TAR_FILE}" AND NOT EXISTS "${_MODEL_DIR}")
         message(STATUS "Downloading ${MODEL_NAME} ...")
         file(DOWNLOAD "${MODEL_URL}" "${_TAR_FILE}"
@@ -25,6 +33,7 @@ macro(download_and_convert_model MODEL_URL MODEL_NAME OUTPUT_ONNX)
         endif()
     endif()
 
+    # Extract
     if(EXISTS "${_TAR_FILE}" AND NOT EXISTS "${_MODEL_DIR}")
         message(STATUS "Extracting ${MODEL_NAME} ...")
         execute_process(
@@ -37,43 +46,56 @@ macro(download_and_convert_model MODEL_URL MODEL_NAME OUTPUT_ONNX)
         endif()
     endif()
 
-    # Find the extracted directory (may have different name)
+    # The tar may extract to original dir name (e.g. ch_PP-OCRv4_det_infer)
+    # Rename to our canonical name if needed
     if(NOT EXISTS "${_MODEL_DIR}")
-        file(GLOB _extracted_dirs "${PPOCR_MODELS_DIR}/ch_PP-OCR*${MODEL_NAME}*")
+        file(GLOB _extracted_dirs "${PPOCR_MODELS_DIR}/${ORIGINAL_DIR_PATTERN}*")
         list(LENGTH _extracted_dirs _num_dirs)
         if(_num_dirs GREATER 0)
             list(GET _extracted_dirs 0 _found_dir)
-            file(RENAME "${_found_dir}" "${_MODEL_DIR}")
+            # Only rename if it's not already our target
+            if(NOT "${_found_dir}" STREQUAL "${_MODEL_DIR}")
+                file(RENAME "${_found_dir}" "${_MODEL_DIR}")
+            endif()
         endif()
     endif()
 
+    # Convert using C++ paddle2onnx converter
     if(EXISTS "${_MODEL_DIR}/inference.pdmodel" AND NOT EXISTS "${OUTPUT_ONNX}")
-        # Try paddle2onnx conversion — prefer system Python over MSYS2 Python
-        find_program(_PYTHON NAMES python3 python
-            HINTS "C:/Program Files/Python312" "C:/Program Files/Python311"
-                  "C:/Program Files/Python310" "$ENV{LOCALAPPDATA}/Programs/Python"
-            NO_CMAKE_FIND_ROOT_PATH)
-        if(NOT _PYTHON)
-            find_program(_PYTHON NAMES python3 python)
+        if(NOT PADDLE2ONNX_CONVERTER OR NOT EXISTS "${PADDLE2ONNX_CONVERTER}")
+            message(WARNING
+                "paddle2onnx_converter not found at: ${PADDLE2ONNX_CONVERTER}\n"
+                "Build the paddle2onnx_converter target first.\n"
+                "Cannot convert ${MODEL_NAME} to ONNX.")
+            return()
         endif()
-        if(_PYTHON)
-            message(STATUS "Converting ${MODEL_NAME} to ONNX ...")
-            execute_process(
-                COMMAND "${_PYTHON}" -c
-                    "import sys; from paddle2onnx.command import main; sys.argv=['paddle2onnx','--model_dir','${_MODEL_DIR}','--model_filename','inference.pdmodel','--params_filename','inference.pdiparams','--save_file','${OUTPUT_ONNX}','--opset_version','11']; main()"
-                RESULT_VARIABLE _conv_rc
-                OUTPUT_VARIABLE _conv_out
-                ERROR_VARIABLE _conv_err)
-            if(NOT _conv_rc EQUAL 0)
-                message(WARNING
-                    "paddle2onnx conversion failed for ${MODEL_NAME}.\n"
-                    "Install with: pip install paddle2onnx\n"
-                    "Error: ${_conv_err}")
-            else()
-                message(STATUS "Created ${OUTPUT_ONNX}")
-            endif()
+
+        message(STATUS "Converting ${MODEL_NAME} to ONNX (C++ converter) ...")
+        execute_process(
+            COMMAND "${PADDLE2ONNX_CONVERTER}"
+                "${_MODEL_DIR}/inference.pdmodel"
+                "${_MODEL_DIR}/inference.pdiparams"
+                "${OUTPUT_ONNX}"
+                "11"
+            RESULT_VARIABLE _conv_rc
+            OUTPUT_VARIABLE _conv_out
+            ERROR_VARIABLE _conv_err
+            TIMEOUT 300)
+
+        if(NOT _conv_rc EQUAL 0)
+            message(WARNING
+                "paddle2onnx conversion failed for ${MODEL_NAME} (exit code ${_conv_rc}).\n"
+                "stdout: ${_conv_out}\n"
+                "stderr: ${_conv_err}")
         else()
-            message(WARNING "Python not found. Cannot convert ${MODEL_NAME} to ONNX.")
+            message(STATUS "Created ${OUTPUT_ONNX}")
+            # Cleanup Paddle model dir and tar after successful conversion
+            if(EXISTS "${_TAR_FILE}")
+                file(REMOVE "${_TAR_FILE}")
+            endif()
+            if(EXISTS "${_MODEL_DIR}")
+                file(REMOVE_RECURSE "${_MODEL_DIR}")
+            endif()
         endif()
     endif()
 endmacro()
@@ -93,47 +115,25 @@ if(NOT EXISTS "${_KEYS_FILE}")
 endif()
 
 # ---------------------------------------------------------------------------
-# 2. Try Python download script first (handles everything)
-# ---------------------------------------------------------------------------
-if(NOT EXISTS "${_DET_ONNX}" OR NOT EXISTS "${_REC_ONNX}")
-    if(EXISTS "${PPOCR_CONVERT_SCRIPT}")
-        find_program(_PYTHON2 NAMES python3 python
-            HINTS "C:/Program Files/Python312" "C:/Program Files/Python311"
-                  "C:/Program Files/Python310" "$ENV{LOCALAPPDATA}/Programs/Python"
-            NO_CMAKE_FIND_ROOT_PATH)
-        if(NOT _PYTHON2)
-            find_program(_PYTHON2 NAMES python3 python)
-        endif()
-        if(_PYTHON2)
-            message(STATUS "Running model download/conversion script ...")
-            execute_process(
-                COMMAND "${_PYTHON2}" "${PPOCR_CONVERT_SCRIPT}"
-                    --output-dir "${PPOCR_MODELS_DIR}"
-                RESULT_VARIABLE _script_rc
-                OUTPUT_VARIABLE _script_out
-                ERROR_VARIABLE _script_err)
-            if(_script_rc EQUAL 0 AND EXISTS "${_DET_ONNX}" AND EXISTS "${_REC_ONNX}")
-                message(STATUS "Models ready via conversion script.")
-                return()
-            else()
-                message(STATUS "Conversion script did not produce all models. Trying manual download...")
-                if(_script_err)
-                    message(STATUS "Script output: ${_script_err}")
-                endif()
-            endif()
-        endif()
-    endif()
-endif()
-
-# ---------------------------------------------------------------------------
-# 3. Fallback: download and convert individually
+# 2. Download and convert detection model
 # ---------------------------------------------------------------------------
 if(NOT EXISTS "${_DET_ONNX}")
-    download_and_convert_model("${PPOCR_DET_URL}" "det_infer" "${_DET_ONNX}")
+    download_and_convert_model(
+        "${PPOCR_DET_URL}"
+        "det_infer"
+        "ch_PP-OCR"
+        "${_DET_ONNX}")
 endif()
 
+# ---------------------------------------------------------------------------
+# 3. Download and convert recognition model
+# ---------------------------------------------------------------------------
 if(NOT EXISTS "${_REC_ONNX}")
-    download_and_convert_model("${PPOCR_REC_URL}" "rec_infer" "${_REC_ONNX}")
+    download_and_convert_model(
+        "${PPOCR_REC_URL}"
+        "rec_infer"
+        "japan_PP-OCR"
+        "${_REC_ONNX}")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -142,11 +142,8 @@ endif()
 if(NOT EXISTS "${_DET_ONNX}" OR NOT EXISTS "${_REC_ONNX}")
     message(WARNING
         "PP-OCR ONNX models not found. OCR will be disabled at runtime.\n"
-        "To convert models manually:\n"
-        "  pip install paddle2onnx\n"
-        "  paddle2onnx --model_dir <paddle_model> --model_filename inference.pdmodel "
-        "--params_filename inference.pdiparams --save_file ${PPOCR_MODELS_DIR}/det.onnx --opset_version 11\n"
-        "Or place pre-converted .onnx files at:\n"
+        "Ensure paddle2onnx_converter is built and the PaddleOCRModels target succeeds.\n"
+        "Expected files:\n"
         "  ${_DET_ONNX}\n"
         "  ${_REC_ONNX}\n"
         "  ${_KEYS_FILE}")

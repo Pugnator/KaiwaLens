@@ -347,10 +347,12 @@ namespace
 
       ImGui::Spacing();
       ImGui::Separator();
+      ImGui::SetWindowFontScale(0.5f);
       if (ImGui::Button("Close##CardPreview", ImVec2(100, 0)))
       {
         showCardPreview = false;
       }
+      ImGui::SetWindowFontScale(1.0f);
     }
     ImGui::End();
 
@@ -413,6 +415,7 @@ void drawKaiwa_ankiDeckWindow()
     ImGui::Spacing();
 
     // Toolbar
+    ImGui::SetWindowFontScale(0.5f);
     if (ImGui::Button("Refresh"))
     {
       if (connectionOk)
@@ -449,6 +452,7 @@ void drawKaiwa_ankiDeckWindow()
     }
     if (!canPreview)
       ImGui::EndDisabled();
+    ImGui::SetWindowFontScale(1.0f);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -495,12 +499,14 @@ void drawKaiwa_ankiDeckWindow()
       ImGui::Text("%d deck(s) selected", selectedCount);
       ImGui::SameLine();
     }
+    ImGui::SetWindowFontScale(0.5f);
     if (ImGui::Button("Close"))
     {
       cleanup();
       kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
       glfwSetWindowOpacity(overlayWindow, 0.0f);
     }
+    ImGui::SetWindowFontScale(1.0f);
   }
   ImGui::EndChild();
 

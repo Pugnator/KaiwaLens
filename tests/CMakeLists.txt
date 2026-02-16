@@ -73,6 +73,11 @@ set(TESTCASE_ANKICONNECT
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_store_stress.cc
 )
 
+set(TESTCASE_KOTOBA
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_feedback.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_battle.cc
+)
+
 # AnkiConnect internal sources compiled directly into the test binary
 # (needed because CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS doesn't export C++ class
 # symbols from kaiwa_core.dll on MinGW/GCC)
@@ -82,6 +87,12 @@ set(ANKI_INTERNAL_SRCS
     ${ANKI_CORE_DIR}/ac_protocol.cc
     ${ANKI_CORE_DIR}/ac_store.cc
     ${ANKI_CORE_DIR}/ac_session.cc
+)
+
+# Kotoba Battle internal sources (feedback algorithm uses internal header)
+set(KOTOBA_CORE_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp/nihongo)
+set(KOTOBA_INTERNAL_SRCS
+    ${KOTOBA_CORE_DIR}/kotoba_feedback.cc
 )
 
 set(TESTCASE_MINIAPP
@@ -102,10 +113,11 @@ set(ALL_TESTS
     ${TESTCASE_SETTINGS}
     ${TESTCASE_GRAMMAR}
     ${TESTCASE_ANKICONNECT}
+    ${TESTCASE_KOTOBA}
     # ${TESTCASE_MINIAPP}  # Disabled on Linux
 )
 
-add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${GTestFiles})
+add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${KOTOBA_INTERNAL_SRCS} ${GTestFiles})
 
 target_include_directories(KaiwaCPP_tests PUBLIC 
     ${GTestIncludes}

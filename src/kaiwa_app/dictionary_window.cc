@@ -181,7 +181,9 @@ void drawKaiwa_dictionaryWindow()
         ImGui::SetNextItemWidth(inputWidth);
         bool submitted = ImGui::InputText("##query", state.queryBuf, IM_ARRAYSIZE(state.queryBuf), flags);
         ImGui::SameLine();
+        ImGui::SetWindowFontScale(0.5f);
         bool clicked = ImGui::Button("Search", btn);
+        ImGui::SetWindowFontScale(1.0f);
 
         if (submitted || clicked)
         {
