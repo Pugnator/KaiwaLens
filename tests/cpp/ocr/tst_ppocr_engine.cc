@@ -245,4 +245,114 @@ TEST(PPOCREngine, LastInferenceMsTracked) {
     std::cout << "[  INFO  ] Last inference: " << engine.lastInferenceMs() << " ms\n";
 }
 
+// ──────────────────────────────────────────────────────────────────────
+// Test: vertical Japanese text is detected and recognised.
+//
+// Test image: "心に、京都を。" written vertically.
+// The detection model should find at least 1 region, and the
+// recognition pipeline should produce Japanese characters after
+// the vertical-crop rotation.
+// ──────────────────────────────────────────────────────────────────────
+static const std::string kVerticalImage = kTestData + "/ocr_test_vertical.png";
+
+#define SKIP_IF_NO_VERTICAL_IMAGE()                                       \
+    do {                                                                  \
+        if (!fs::exists(kVerticalImage)) {                                \
+            GTEST_SKIP() << "Vertical test image not found: "            \
+                         << kVerticalImage;                               \
+        }                                                                 \
+    } while (0)
+
+TEST(PPOCREngine, VerticalTextDetected) {
+    SKIP_IF_NO_MODELS();
+    SKIP_IF_NO_VERTICAL_IMAGE();
+
+    cv::Mat img = cv::imread(kVerticalImage, cv::IMREAD_COLOR);
+    ASSERT_FALSE(img.empty()) << "Failed to load vertical test image";
+
+    Kaiwa::OCR::PaddleOCRConfig cfg;
+    cfg.det_model_path = kDetModel;
+    cfg.rec_model_path = kRecModel;
+    cfg.dict_path      = kDict;
+    cfg.cpu_threads    = 2;
+    cfg.det_thresh     = 0.2f;
+    cfg.rec_thresh     = 0.1f;  // Low to capture all for diagnostics
+
+    Kaiwa::OCR::PaddleOCREngine engine(cfg);
+    ASSERT_TRUE(engine.init());
+
+    auto result = engine.recognize(img);
+
+    std::cout << "[  INFO  ] Vertical image: " << result.items.size()
+              << " items in " << result.elapsed_ms << " ms\n";
+    for (size_t i = 0; i < result.items.size(); ++i) {
+        const auto& it = result.items[i];
+        std::cout << "[  INFO  ]   [" << i << "] \"" << it.text
+                  << "\"  conf=" << it.confidence;
+        if (it.polygon.size() >= 4) {
+            float w = std::abs(it.polygon[1].x - it.polygon[0].x);
+            float h = std::abs(it.polygon[3].y - it.polygon[0].y);
+            std::cout << "  box=" << w << "x" << h;
+        }
+        std::cout << "\n";
+    }
+
+    ASSERT_GE(result.items.size(), 1u)
+        << "Should detect at least 1 text region in the vertical image";
+
+    // Verify the detected region is vertically oriented (H > W)
+    bool has_vertical_box = false;
+    for (const auto& it : result.items) {
+        if (it.polygon.size() >= 4) {
+            float w = std::abs(it.polygon[1].x - it.polygon[0].x);
+            float h = std::abs(it.polygon[3].y - it.polygon[0].y);
+            if (h > w * 1.2f) { has_vertical_box = true; break; }
+        }
+    }
+    EXPECT_TRUE(has_vertical_box)
+        << "At least one detected region should be vertically oriented";
+}
+
+TEST(PPOCREngine, VerticalTextRecognised) {
+    SKIP_IF_NO_MODELS();
+    SKIP_IF_NO_VERTICAL_IMAGE();
+
+    cv::Mat img = cv::imread(kVerticalImage, cv::IMREAD_COLOR);
+    ASSERT_FALSE(img.empty());
+
+    Kaiwa::OCR::PaddleOCRConfig cfg;
+    cfg.det_model_path = kDetModel;
+    cfg.rec_model_path = kRecModel;
+    cfg.dict_path      = kDict;
+    cfg.cpu_threads    = 2;
+    cfg.det_thresh     = 0.2f;
+    cfg.rec_thresh     = 0.1f;  // Low threshold for artistic/calligraphic text
+
+    Kaiwa::OCR::PaddleOCREngine engine(cfg);
+    ASSERT_TRUE(engine.init());
+    auto result = engine.recognize(img);
+    ASSERT_FALSE(result.items.empty());
+
+    // The image contains 心に、京都を。in artistic calligraphy.
+    // PP-OCR may not perfectly recognise stylised text, but after the
+    // vertical-crop rotation fix the pipeline should at least produce
+    // non-empty Japanese text rather than empty/garbage output.
+    bool has_text = false;
+    for (const auto& item : result.items) {
+        if (!item.text.empty()) {
+            has_text = true;
+            // Verify text contains multi-byte (Japanese) characters,
+            // not just ASCII noise.
+            bool has_japanese = false;
+            for (unsigned char c : item.text) {
+                if (c >= 0x80) { has_japanese = true; break; }
+            }
+            EXPECT_TRUE(has_japanese)
+                << "Recognised text should contain Japanese characters, got: \""
+                << item.text << "\"";
+        }
+    }
+    EXPECT_TRUE(has_text) << "At least one result should have non-empty text";
+}
+
 #endif // KAIWA_HAS_PADDLEOCR

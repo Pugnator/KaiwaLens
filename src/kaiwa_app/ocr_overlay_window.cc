@@ -18,6 +18,41 @@
 
 #include "settings/manager.hpp"
 
+// ── UTF-8 helpers for vertical text ─────────────────────────────────
+
+// Count UTF-8 codepoints in a null-terminated string
+static int utf8CharCount(const char* s) {
+    int count = 0;
+    while (*s) {
+        unsigned char c = static_cast<unsigned char>(*s);
+        if      (c < 0x80)  s += 1;
+        else if (c < 0xE0)  s += 2;
+        else if (c < 0xF0)  s += 3;
+        else                 s += 4;
+        ++count;
+    }
+    return count;
+}
+
+// Insert '\n' between each UTF-8 codepoint so ImGui renders one char per line
+static std::string verticalizeText(const std::string& text) {
+    std::string result;
+    result.reserve(text.size() * 2);
+    bool first = true;
+    const unsigned char* s = reinterpret_cast<const unsigned char*>(text.c_str());
+    while (*s) {
+        if (!first) result += '\n';
+        first = false;
+        int len = 1;
+        if      (*s >= 0xF0) len = 4;
+        else if (*s >= 0xE0) len = 3;
+        else if (*s >= 0xC0) len = 2;
+        result.append(reinterpret_cast<const char*>(s), len);
+        s += len;
+    }
+    return result;
+}
+
 // Overlay opacity defaults – overridable via settings
 static constexpr float kDefaultSelectionOpacity = 0.3f;
 static constexpr float kDefaultResultOpacity    = 0.7f;
@@ -151,7 +186,7 @@ void drawOCR_Results()
 
         for (size_t i = 0; i < cachedOcrResult.items.size(); ++i) {
             const auto &item = cachedOcrResult.items[i];
-            if (item.confidence < 0.5)
+            if (item.confidence < 0.3f)
                 continue;
             if (item.polygon.size() < 4)
                 continue;
@@ -184,8 +219,61 @@ void drawOCR_Results()
             const ImU32 boxColor = IM_COL32(0, 255, 100, 220);
             draw_list->AddRect(ImVec2(left, top), ImVec2(right, bottom), boxColor, 0.0f, 0, 2.0f);
 
-            // Compute unscaled base font size that, after global factors,
-            // will make the text fit the bounding box.
+            // ── Detect vertical text from aspect ratio ──────────────
+            const int numChars = utf8CharCount(item.text.c_str());
+            const bool isVertical = (boxH > boxW * 1.5f) && (numChars >= 2);
+
+            if (isVertical) {
+                // Vertical: scale so one char fills box width, all chars stack in box height
+                constexpr float kPad = 6.0f;
+                float scaleByW = (boxW - kPad) / refSize;
+                float scaleByH = (boxH - kPad) / (numChars * refSize);
+                float fitScale  = (std::min)(scaleByW, scaleByH);
+                float targetBaseSize = refSize * fitScale / fontScale;
+                if (targetBaseSize < 2.0f) targetBaseSize = 2.0f;
+
+                float renderedChar = refSize * fitScale;
+                float totalH = numChars * renderedChar;
+                float padX = (boxW - renderedChar) * 0.5f;
+                float padY = (boxH - totalH) * 0.5f;
+                if (padX < 1.0f) padX = 1.0f;
+                if (padY < 1.0f) padY = 1.0f;
+
+                std::string vertText = verticalizeText(item.text);
+
+                std::string winId = "##ocr_label_" + std::to_string(i);
+                ImGui::SetNextWindowPos(ImVec2(left, top), ImGuiCond_Always);
+                ImGui::SetNextWindowSize(ImVec2(boxW, boxH), ImGuiCond_Always);
+                ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0.55f));
+                ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(padX, padY));
+                ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
+                ImGui::Begin(winId.c_str(), nullptr,
+                    ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
+                    ImGuiWindowFlags_NoScrollbar);
+
+                ImGui::PushFont(nullptr, targetBaseSize);
+
+                std::string inputId = "##ocr_vtxt_" + std::to_string(i);
+                ImGui::InputTextMultiline(inputId.c_str(),
+                    vertText.data(), vertText.size() + 1,
+                    ImVec2(boxW - padX * 2, boxH - padY * 2),
+                    ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+
+                bool clicked = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)
+                            && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+                ImGui::PopFont();
+                ImGui::End();
+                ImGui::PopStyleVar(2);
+                ImGui::PopStyleColor(3);
+                if (clicked) {
+                    LOG_DEBUG("Clicked vertical: {}\n", item.text);
+                    SnippetProcessor::get().addSnippet(item.text);
+                }
+            } else {
+            // ── Horizontal (existing logic) ─────────────────────────
             constexpr float kPad = 6.0f;
             ImVec2 refMeasure = font->CalcTextSizeA(refSize, FLT_MAX, -1.0f,
                                                     item.text.c_str());
@@ -229,15 +317,17 @@ void drawOCR_Results()
                              ImGuiInputTextFlags_ReadOnly);
             ImGui::PopItemWidth();
 
-            if (ImGui::IsItemClicked()) {
-                LOG_DEBUG("Clicked on: {}\n", item.text);
-                SnippetProcessor::get().addSnippet(item.text);
-            }
-
+            bool clicked = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)
+                        && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
             ImGui::PopFont();
             ImGui::End();
             ImGui::PopStyleVar(2);
             ImGui::PopStyleColor(3);
+            if (clicked) {
+                LOG_DEBUG("Clicked on: {}\n", item.text);
+                SnippetProcessor::get().addSnippet(item.text);
+            }
+            } // else horizontal
         }
     }
 #else
@@ -253,7 +343,7 @@ void drawOCR_Results()
         for (size_t i = 0; i < result.results.size(); ++i)
         {
             const auto &item = result.results[i];
-            if (item.confidence < 0.5)
+            if (item.confidence < 0.3f)
                 continue;
             if (item.box.size() < 4)
                 continue;
@@ -286,7 +376,60 @@ void drawOCR_Results()
             const ImU32 boxColor = IM_COL32(0, 255, 100, 220);
             draw_list->AddRect(ImVec2(left, top), ImVec2(right, bottom), boxColor, 0.0f, 0, 2.0f);
 
-            // Compute unscaled base font size that fits the bounding box
+            // ── Detect vertical text from aspect ratio ──────────────
+            const int numChars = utf8CharCount(item.text.c_str());
+            const bool isVertical = (boxH > boxW * 1.5f) && (numChars >= 2);
+
+            if (isVertical) {
+                constexpr float kPad = 6.0f;
+                float scaleByW = (boxW - kPad) / refSize;
+                float scaleByH = (boxH - kPad) / (numChars * refSize);
+                float fitScale  = (std::min)(scaleByW, scaleByH);
+                float targetBaseSize = refSize * fitScale / fontScale;
+                if (targetBaseSize < 2.0f) targetBaseSize = 2.0f;
+
+                float renderedChar = refSize * fitScale;
+                float totalH = numChars * renderedChar;
+                float padX = (boxW - renderedChar) * 0.5f;
+                float padY = (boxH - totalH) * 0.5f;
+                if (padX < 1.0f) padX = 1.0f;
+                if (padY < 1.0f) padY = 1.0f;
+
+                std::string vertText = verticalizeText(item.text);
+
+                std::string winId = "##ocr_label_l_" + std::to_string(i);
+                ImGui::SetNextWindowPos(ImVec2(left, top), ImGuiCond_Always);
+                ImGui::SetNextWindowSize(ImVec2(boxW, boxH), ImGuiCond_Always);
+                ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0.55f));
+                ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(padX, padY));
+                ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
+                ImGui::Begin(winId.c_str(), nullptr,
+                    ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
+                    ImGuiWindowFlags_NoScrollbar);
+
+                ImGui::PushFont(nullptr, targetBaseSize);
+
+                std::string inputId = "##ocr_vtxt_l_" + std::to_string(i);
+                ImGui::InputTextMultiline(inputId.c_str(),
+                    vertText.data(), vertText.size() + 1,
+                    ImVec2(boxW - padX * 2, boxH - padY * 2),
+                    ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+
+                bool clicked = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)
+                            && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+                ImGui::PopFont();
+                ImGui::End();
+                ImGui::PopStyleVar(2);
+                ImGui::PopStyleColor(3);
+                if (clicked) {
+                    LOG_DEBUG("Clicked vertical: {}\n", item.text);
+                    SnippetProcessor::get().addSnippet(item.text);
+                }
+            } else {
+            // ── Horizontal (existing logic) ─────────────────────────
             constexpr float kPad = 6.0f;
             ImVec2 refMeasure = font->CalcTextSizeA(refSize, FLT_MAX, -1.0f,
                                                     item.text.c_str());
@@ -328,15 +471,17 @@ void drawOCR_Results()
                              ImGuiInputTextFlags_ReadOnly);
             ImGui::PopItemWidth();
 
-            if (ImGui::IsItemClicked()) {
-                LOG_DEBUG("Clicked on: {}\n", item.text);
-                SnippetProcessor::get().addSnippet(item.text);
-            }
-
+            bool clicked = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)
+                        && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
             ImGui::PopFont();
             ImGui::End();
             ImGui::PopStyleVar(2);
             ImGui::PopStyleColor(3);
+            if (clicked) {
+                LOG_DEBUG("Clicked on: {}\n", item.text);
+                SnippetProcessor::get().addSnippet(item.text);
+            }
+            } // else horizontal
         }
     }
 #endif

@@ -21,8 +21,8 @@ struct PaddleOCRConfig {
     bool        use_gpu    = false;
     int         cpu_threads = 4;
     std::string precision  = "fp32";  ///< "fp32" | "fp16"
-    float       det_thresh = 0.6f;
-    float       rec_thresh = 0.5f;
+    float       det_thresh = 0.3f;
+    float       rec_thresh = 0.3f;
     int         max_side   = 960;
     int         rec_height = 48;
     int         rec_width  = 1280;   ///< Max rec input width; model supports dynamic dims

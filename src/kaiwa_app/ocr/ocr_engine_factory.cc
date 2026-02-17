@@ -32,8 +32,8 @@ namespace Kaiwa::OCR
       cfg.use_gpu = settings.getBool("ocr.paddleocr.use_gpu", false);
       cfg.cpu_threads = settings.getInt("ocr.paddleocr.cpu_threads", 4);
       cfg.precision = settings.getString("ocr.paddleocr.precision", "fp32");
-      cfg.det_thresh = settings.getFloat("ocr.confidence_threshold", 0.5f);
-      cfg.rec_thresh = settings.getFloat("ocr.confidence_threshold", 0.5f);
+      cfg.det_thresh = settings.getFloat("ocr.det_threshold", 0.3f);
+      cfg.rec_thresh = settings.getFloat("ocr.rec_threshold", 0.3f);
 
       auto engine = std::make_unique<PaddleOCREngine>(cfg);
       LOG_INFO("Created PaddleOCR engine (ONNX Runtime)\n");

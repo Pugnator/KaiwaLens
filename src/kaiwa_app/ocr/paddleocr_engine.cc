@@ -180,6 +180,36 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat& image) {
             cv::Mat cropped = cropTextRegion(image, cv_polygon);
             if (cropped.empty()) continue;
 
+            // Vertical text: if the crop is taller than wide, tile the
+            // character cells horizontally so the CRNN sees upright glyphs
+            // in a left-to-right strip instead of rotated characters.
+            bool verticalRotated = false;
+            if (cropped.rows > cropped.cols * 1.5f) {
+                int charSize = cropped.cols;  // Japanese chars ≈ square
+                int numChars = (std::max)(1, static_cast<int>(
+                    std::round(static_cast<double>(cropped.rows) / charSize)));
+                int sliceH = cropped.rows / numChars;
+
+                cv::Mat horizontal(sliceH, charSize * numChars, cropped.type(),
+                                   cv::Scalar(0, 0, 0));
+                for (int ci = 0; ci < numChars; ++ci) {
+                    int y = ci * sliceH;
+                    int h = (ci == numChars - 1) ? (cropped.rows - y) : sliceH;
+                    cv::Mat slice = cropped(cv::Rect(0, y, cropped.cols, h));
+                    cv::Mat dst_roi = horizontal(
+                        cv::Rect(ci * charSize, 0, charSize, sliceH));
+                    if (h <= sliceH) {
+                        cv::Mat padded(sliceH, charSize, cropped.type(),
+                                       cv::Scalar(0, 0, 0));
+                        slice.copyTo(padded(cv::Rect(0, 0, slice.cols,
+                                                     (std::min)(h, sliceH))));
+                        padded.copyTo(dst_roi);
+                    }
+                }
+                cropped = horizontal;
+                verticalRotated = true;
+            }
+
             // Preprocess for recognition
             auto rec_pre = recPreprocess(cropped, config_.rec_height, config_.rec_width);
             if (rec_pre.tensor.empty()) continue;
@@ -209,6 +239,10 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat& image) {
             int num_chars = static_cast<int>(rec_dims.size() > 2 ? rec_dims[2] : 1);
 
             auto rec_result = recPostprocess(rec_data, seq_len, num_chars, dictionary_);
+
+            LOG_DEBUG("PaddleOCR rec region: {}x{} (cropped) → text=\"{}\" conf={:.3f} thresh={:.3f}{}\n",
+                      cropped.cols, cropped.rows, rec_result.text, rec_result.confidence, config_.rec_thresh,
+                      verticalRotated ? " [vertical]" : "");
 
             if (!rec_result.text.empty() && rec_result.confidence >= config_.rec_thresh) {
                 OCRTextResult item;
