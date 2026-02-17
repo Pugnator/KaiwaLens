@@ -10,6 +10,8 @@
 #include "kaiwa_snippet.hpp"
 #include "logger/log.hpp"
 
+#include <algorithm>
+
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
 #endif
@@ -141,6 +143,11 @@ void drawOCR_Results()
 
     if (hasCachedOcrResult) {
         auto* draw_list = ImGui::GetForegroundDrawList();
+        ImFont* font = ImGui::GetFont();
+        // LegacySize is the raw pixel size passed to AddFont (before Scale)
+        const float refSize = font->LegacySize;
+        // PushFont applies the font's Scale on top, so divide it out
+        const float fontScale = ImGui::GetFontSize() / refSize;
 
         for (size_t i = 0; i < cachedOcrResult.items.size(); ++i) {
             const auto &item = cachedOcrResult.items[i];
@@ -156,52 +163,70 @@ void drawOCR_Results()
                 pts[j].y = static_cast<float>(cachedOcrRegion.y) + item.polygon[j].y;
             }
 
-            // Draw bounding box outline
-            const ImU32 boxColor = IM_COL32(0, 255, 100, 220);
-            draw_list->AddQuad(pts[0], pts[1], pts[2], pts[3], boxColor, 2.0f);
+            // Compute axis-aligned bounding box from all 4 polygon points
+            float left   = (std::min)({pts[0].x, pts[1].x, pts[2].x, pts[3].x});
+            float top    = (std::min)({pts[0].y, pts[1].y, pts[2].y, pts[3].y});
+            float right  = (std::max)({pts[0].x, pts[1].x, pts[2].x, pts[3].x});
+            float bottom = (std::max)({pts[0].y, pts[1].y, pts[2].y, pts[3].y});
 
-            // Compute box dimensions from polygon
-            float left   = pts[0].x;
-            float top    = pts[0].y;
-            float right  = pts[2].x;
-            float bottom = pts[2].y;
+            constexpr float kBoxPad = 4.0f;
+            left   -= kBoxPad;
+            top    -= kBoxPad;
+            right  += kBoxPad;
+            bottom += kBoxPad;
+
             float boxW   = right - left;
             float boxH   = bottom - top;
             if (boxW <= 0 || boxH <= 0)
                 continue;
 
-            // Compute font scale to fit text inside the box
-            ImVec2 naturalSize = ImGui::CalcTextSize(item.text.c_str());
-            float scaleX = (naturalSize.x > 0) ? (boxW - 4.0f) / naturalSize.x : 1.0f;
-            float scaleY = (naturalSize.y > 0) ? (boxH - 2.0f) / naturalSize.y : 1.0f;
-            float fontScale = (std::min)(scaleX, scaleY);
-            if (fontScale < 0.3f) fontScale = 0.3f;
-            if (fontScale > 4.0f) fontScale = 4.0f;
+            // Draw bounding box outline
+            const ImU32 boxColor = IM_COL32(0, 255, 100, 220);
+            draw_list->AddRect(ImVec2(left, top), ImVec2(right, bottom), boxColor, 0.0f, 0, 2.0f);
 
-            // Window inside the bounding box with scaled selectable text
+            // Compute unscaled base font size that, after global factors,
+            // will make the text fit the bounding box.
+            constexpr float kPad = 6.0f;
+            ImVec2 refMeasure = font->CalcTextSizeA(refSize, FLT_MAX, -1.0f,
+                                                    item.text.c_str());
+            float scaleX = (refMeasure.x > 0) ? (boxW - kPad) / refMeasure.x : 1.0f;
+            float scaleY = (refMeasure.y > 0) ? (boxH - kPad) / refMeasure.y : 1.0f;
+            float fitScale = (std::min)(scaleX, scaleY);
+            // PushFont renders at targetBaseSize * fontScale, so compensate
+            float targetBaseSize = refSize * fitScale / fontScale;
+            if (targetBaseSize < 2.0f)  targetBaseSize = 2.0f;
+
+            // Predict rendered text size for centering (at actual pixel size)
+            ImVec2 renderedSize = font->CalcTextSizeA(
+                refSize * fitScale, FLT_MAX, -1.0f, item.text.c_str());
+            float padX = (boxW - renderedSize.x) * 0.5f;
+            float padY = (boxH - renderedSize.y) * 0.5f;
+            if (padX < 1.0f) padX = 1.0f;
+            if (padY < 1.0f) padY = 1.0f;
+
+            // Window inside the bounding box with selectable text
             std::string winId = "##ocr_label_" + std::to_string(i);
             ImGui::SetNextWindowPos(ImVec2(left, top), ImGuiCond_Always);
             ImGui::SetNextWindowSize(ImVec2(boxW, boxH), ImGuiCond_Always);
             ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.55f));
             ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(2.0f, 1.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(padX, padY));
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
             ImGui::Begin(winId.c_str(), nullptr,
                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
                 ImGuiWindowFlags_NoScrollbar);
 
-            ImGui::SetWindowFontScale(fontScale);
+            // PushFont(NULL, baseSize) sets unscaled size; global factors apply on top
+            ImGui::PushFont(nullptr, targetBaseSize);
 
-            // Read-only input so the user can select & copy
             std::string inputId = "##ocr_txt_" + std::to_string(i);
-            float scaledTextW = naturalSize.x * fontScale + 4.0f;
-            ImGui::PushItemWidth(scaledTextW);
+            ImGui::PushItemWidth(boxW);
             ImGui::InputText(inputId.c_str(),
                              const_cast<char*>(item.text.c_str()),
                              item.text.size() + 1,
-                             ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_AutoSelectAll);
+                             ImGuiInputTextFlags_ReadOnly);
             ImGui::PopItemWidth();
 
             if (ImGui::IsItemClicked()) {
@@ -209,7 +234,7 @@ void drawOCR_Results()
                 SnippetProcessor::get().addSnippet(item.text);
             }
 
-            ImGui::SetWindowFontScale(1.0f);
+            ImGui::PopFont();
             ImGui::End();
             ImGui::PopStyleVar(2);
             ImGui::PopStyleColor(3);
@@ -221,6 +246,10 @@ void drawOCR_Results()
     if (!result.id.empty())
     {
         auto* draw_list = ImGui::GetForegroundDrawList();
+        ImFont* font = ImGui::GetFont();
+        const float refSize = font->LegacySize;
+        const float fontScale = ImGui::GetFontSize() / refSize;
+
         for (size_t i = 0; i < result.results.size(); ++i)
         {
             const auto &item = result.results[i];
@@ -236,51 +265,67 @@ void drawOCR_Results()
                 pts[j].y = static_cast<float>(result.request.initial_y) + item.box[j].y;
             }
 
-            // Draw bounding box outline
-            const ImU32 boxColor = IM_COL32(0, 255, 100, 220);
-            draw_list->AddQuad(pts[0], pts[1], pts[2], pts[3], boxColor, 2.0f);
+            // Compute axis-aligned bounding box from all 4 polygon points
+            float left   = (std::min)({pts[0].x, pts[1].x, pts[2].x, pts[3].x});
+            float top    = (std::min)({pts[0].y, pts[1].y, pts[2].y, pts[3].y});
+            float right  = (std::max)({pts[0].x, pts[1].x, pts[2].x, pts[3].x});
+            float bottom = (std::max)({pts[0].y, pts[1].y, pts[2].y, pts[3].y});
 
-            // Compute box dimensions from polygon
-            float left   = pts[0].x;
-            float top    = pts[0].y;
-            float right  = pts[2].x;
-            float bottom = pts[2].y;
+            constexpr float kBoxPad = 4.0f;
+            left   -= kBoxPad;
+            top    -= kBoxPad;
+            right  += kBoxPad;
+            bottom += kBoxPad;
+
             float boxW   = right - left;
             float boxH   = bottom - top;
             if (boxW <= 0 || boxH <= 0)
                 continue;
 
-            // Compute font scale to fit text inside the box
-            ImVec2 naturalSize = ImGui::CalcTextSize(item.text.c_str());
-            float scaleX = (naturalSize.x > 0) ? (boxW - 4.0f) / naturalSize.x : 1.0f;
-            float scaleY = (naturalSize.y > 0) ? (boxH - 2.0f) / naturalSize.y : 1.0f;
-            float fontScale = (std::min)(scaleX, scaleY);
-            if (fontScale < 0.3f) fontScale = 0.3f;
-            if (fontScale > 4.0f) fontScale = 4.0f;
+            // Draw bounding box outline
+            const ImU32 boxColor = IM_COL32(0, 255, 100, 220);
+            draw_list->AddRect(ImVec2(left, top), ImVec2(right, bottom), boxColor, 0.0f, 0, 2.0f);
 
-            // Window inside the bounding box with scaled selectable text
+            // Compute unscaled base font size that fits the bounding box
+            constexpr float kPad = 6.0f;
+            ImVec2 refMeasure = font->CalcTextSizeA(refSize, FLT_MAX, -1.0f,
+                                                    item.text.c_str());
+            float scaleX = (refMeasure.x > 0) ? (boxW - kPad) / refMeasure.x : 1.0f;
+            float scaleY = (refMeasure.y > 0) ? (boxH - kPad) / refMeasure.y : 1.0f;
+            float fitScale = (std::min)(scaleX, scaleY);
+            float targetBaseSize = refSize * fitScale / fontScale;
+            if (targetBaseSize < 2.0f)  targetBaseSize = 2.0f;
+
+            // Predict rendered text size for centering (at actual pixel size)
+            ImVec2 renderedSize = font->CalcTextSizeA(
+                refSize * fitScale, FLT_MAX, -1.0f, item.text.c_str());
+            float padX = (boxW - renderedSize.x) * 0.5f;
+            float padY = (boxH - renderedSize.y) * 0.5f;
+            if (padX < 1.0f) padX = 1.0f;
+            if (padY < 1.0f) padY = 1.0f;
+
+            // Window inside the bounding box with selectable text
             std::string winId = "##ocr_label_l_" + std::to_string(i);
             ImGui::SetNextWindowPos(ImVec2(left, top), ImGuiCond_Always);
             ImGui::SetNextWindowSize(ImVec2(boxW, boxH), ImGuiCond_Always);
             ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.55f));
             ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(2.0f, 1.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(padX, padY));
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
             ImGui::Begin(winId.c_str(), nullptr,
                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
                 ImGuiWindowFlags_NoScrollbar);
 
-            ImGui::SetWindowFontScale(fontScale);
+            ImGui::PushFont(nullptr, targetBaseSize);
 
             std::string inputId = "##ocr_txt_l_" + std::to_string(i);
-            float scaledTextW = naturalSize.x * fontScale + 4.0f;
-            ImGui::PushItemWidth(scaledTextW);
+            ImGui::PushItemWidth(boxW);
             ImGui::InputText(inputId.c_str(),
                              const_cast<char*>(item.text.c_str()),
                              item.text.size() + 1,
-                             ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_AutoSelectAll);
+                             ImGuiInputTextFlags_ReadOnly);
             ImGui::PopItemWidth();
 
             if (ImGui::IsItemClicked()) {
@@ -288,7 +333,7 @@ void drawOCR_Results()
                 SnippetProcessor::get().addSnippet(item.text);
             }
 
-            ImGui::SetWindowFontScale(1.0f);
+            ImGui::PopFont();
             ImGui::End();
             ImGui::PopStyleVar(2);
             ImGui::PopStyleColor(3);
