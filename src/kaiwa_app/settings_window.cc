@@ -101,12 +101,11 @@ void drawKaiwa_settingsWindow()
   if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
   {
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+    glfwSetWindowPos(overlayWindow, 400, 220);
+    glfwSetWindowSize(overlayWindow, 660, 480);
     glfwRestoreWindow(overlayWindow);
     glfwFocusWindow(overlayWindow);
   }
-
-  glfwSetWindowPos(overlayWindow, 400, 220);
-  glfwSetWindowSize(overlayWindow, 660, 480);
   glfwSetWindowOpacity(overlayWindow, 0.9f);
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();
