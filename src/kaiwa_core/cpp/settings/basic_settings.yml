@@ -94,3 +94,8 @@ anki:
     include_new: true
 
 version: 2
+
+update:
+  url: "https://kaiwalens.org/update/latest.json"
+  enabled: true
+  check_on_startup: true

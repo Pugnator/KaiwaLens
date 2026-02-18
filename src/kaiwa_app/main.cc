@@ -194,6 +194,9 @@ int main()
   // Pre-initialize SnippetProcessor so first OCR click doesn't stall.
   SnippetProcessor::get();
 
+  // Check for application updates in the background.
+  startBackgroundUpdateCheck();
+
   std::signal(SIGTERM, SignalHandler);
   std::signal(SIGINT, SignalHandler);
   MinimizeToTray(glfwGetWin32Window(overlayWindow));
@@ -267,6 +270,9 @@ int main()
     {
       drawKaiwa_kotobaBattleWindow();
     }
+
+    // Always render update prompt overlay (mode-independent)
+    drawKaiwa_appUpdatePrompt();
 
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {

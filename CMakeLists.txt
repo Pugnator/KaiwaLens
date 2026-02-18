@@ -295,6 +295,12 @@ if (KAIWA_LENS_WITH_APP)
       externals/yaml-cpp/include)
     target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
     add_dependencies(KAIWA_APP KAIWA_CORE)
+
+    # Updater tool
+    add_subdirectory(src/kaiwa_updater)
+    target_include_directories(KAIWA_UPDATER PRIVATE
+        externals/picosha2)
+    add_dependencies(KAIWA_UPDATER libcurl)
   endif()
 endif()
 

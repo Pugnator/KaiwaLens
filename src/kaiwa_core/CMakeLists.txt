@@ -171,6 +171,11 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_crossword.cc
 )
 
+# Update Block
+set(UPDATE_SRCS
+  ${SRCDIR}/update/update_checker.cc
+)
+
 # Settings Block
 set(SETTINGS_SRCS
   ${SRCDIR}/settings/manager.cc
@@ -190,6 +195,7 @@ set(CPPSRC
   ${TRAINING_SRCS}
   ${ANKI_SRCS}
   ${KOTOBA_SRCS}
+  ${UPDATE_SRCS}
   ${SETTINGS_SRCS}
   ${MISC_SRCS}
 )
@@ -212,7 +218,7 @@ set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
 set_target_properties(KAIWA_CORE PROPERTIES PREFIX "")
 set_target_properties(KAIWA_CORE PROPERTIES OUTPUT_NAME "kaiwa_core")
 
-include_directories(include include/dicts include/nihongo/anki ${SRCDIR})
+include_directories(include include/dicts include/nihongo/anki include/update ${SRCDIR})
 
 add_subdirectory(lua)
 
