@@ -35,7 +35,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
       break;
     default:
       Log::get().set_level(TraceSeverity::info);
-      break;      
+      break;
     }
   }
   break;

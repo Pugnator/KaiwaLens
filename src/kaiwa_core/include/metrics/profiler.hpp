@@ -101,7 +101,8 @@ class Timer
 public:
   Timer(const std::string &functionName, const std::string &fileName, int lineNo, Profiler &profiler)
       : funcName(functionName), fileName(fileName), lineNo(lineNo), refProfiler(profiler), start(std::chrono::high_resolution_clock::now())
-  {}
+  {
+  }
 
   ~Timer()
   {

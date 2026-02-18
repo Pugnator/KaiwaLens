@@ -16,12 +16,18 @@ namespace
 
     switch (c)
     {
-    case U'Ā': return U'ā';
-    case U'Ē': return U'ē';
-    case U'Ī': return U'ī';
-    case U'Ō': return U'ō';
-    case U'Ū': return U'ū';
-    default: break;
+    case U'Ā':
+      return U'ā';
+    case U'Ē':
+      return U'ē';
+    case U'Ī':
+      return U'ī';
+    case U'Ō':
+      return U'ō';
+    case U'Ū':
+      return U'ū';
+    default:
+      break;
     }
 
     return c;
@@ -41,17 +47,17 @@ namespace KanaProc
   std::u32string fromRomaji(const std::u32string &input, KanaType kana)
   {
     RECORD_CALL();
-    if(input.empty())
+    if (input.empty())
     {
       LOG_DEBUG("Input is empty");
       return std::u32string();
-    }    
+    }
 
     auto consonantPhonemesSubstitution = kana == KanaType::Katakana ? romajiKatakanaConsonantPhonemes : romajiHiraganaConsonantPhonemes;
     auto youonSubstitution = kana == KanaType::Katakana ? romajiKatakanaYouon : romajiHiraganaYouon;
     auto vowelsSubstitution = kana == KanaType::Katakana ? romajiKatakanaVowels : romajiHiraganaVowels;
     std::u32string result = input;
-  normalizeRomaji(result);
+    normalizeRomaji(result);
 
     result = (kana == KanaType::Katakana) ? addChouonKatakana(result) : addChouonHiragana(result);
     // Search for 3-character matches
@@ -108,12 +114,12 @@ namespace KanaProc
   std::u32string toRomaji(const std::u32string &input, RomanizationType type)
   {
     RECORD_CALL();
-    if(input.empty())
+    if (input.empty())
     {
       LOG_DEBUG("Input is empty");
       return std::u32string();
     }
-    
+
     std::u32string result = handleYouonRomaji(input);
 
     auto vowelsSubstitution = mergeMaps(romajiKatakanaVowels, romajiHiraganaVowels);

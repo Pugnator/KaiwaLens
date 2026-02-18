@@ -32,7 +32,7 @@ __attribute__((constructor)) void init(void)
     break;
   default:
     Log::get().set_level(TraceSeverity::info);
-    break;      
+    break;
   }
 }
 

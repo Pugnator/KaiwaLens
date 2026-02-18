@@ -1,8 +1,6 @@
 --[[
     keiyō-dōshi (形容動詞) inflection module for Lua.
-]] 
-
-local utf = require("UtfChars")
+]] local utf = require("UtfChars")
 local vowels = require("Vowels")
 
 AdjectiveInflector = {}

@@ -38,7 +38,7 @@ bool TatoebaDictCompiler::parseTranscriptions(const std::string &filename) const
   uint32_t processedNodes = 0;
   uint32_t lastLoggedProgress = 0;
 
-  for(int i = 0; i < totalNodes; i++)
+  for (int i = 0; i < totalNodes; i++)
   {
     tatoebaID = doc.GetCell<uint32_t>(0, i);
     langTag = doc.GetCell<std::string>(1, i);

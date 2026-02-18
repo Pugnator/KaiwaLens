@@ -97,10 +97,10 @@ int main(int argc, char *argv[])
 
   try
   {
-  MINIAPP_LOG_INFO("Starting HTTP server on port {}", port);
+    MINIAPP_LOG_INFO("Starting HTTP server on port {}", port);
     g_server = std::make_unique<HttpServer>(port);
 
-  std::cout << "🚀 Server starting on " << scheme << "://localhost:" << port << "\n\n";
+    std::cout << "🚀 Server starting on " << scheme << "://localhost:" << port << "\n\n";
 
     if (!g_server->start())
     {
@@ -126,7 +126,7 @@ int main(int argc, char *argv[])
     MINIAPP_LOG_INFO("Initiating graceful shutdown");
 
     if (!g_server->stop(2000))
-    { 
+    {
       std::cout << "⚠️  Server shutdown timeout - exiting immediately\n";
       std::cout << "   (This is a known Crow framework issue on Windows)\n";
       MINIAPP_LOG_WARNING("Server shutdown timeout - exiting anyway");

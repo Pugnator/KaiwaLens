@@ -30,9 +30,9 @@ namespace Settings
 
   struct AnkiFieldMapping
   {
-    std::string surface   = "Expression";
-    std::string reading   = "Reading";
-    std::string meaning   = "Meaning";
+    std::string surface = "Expression";
+    std::string reading = "Reading";
+    std::string meaning = "Meaning";
     std::string exampleJa = "SentenceJa";
     std::string exampleEn = "SentenceEn";
   };
@@ -41,36 +41,36 @@ namespace Settings
   {
     std::string sourceDeck;
     std::string sourceTag;
-    int sessionLimit   = 30;
-    bool includeNew    = true;
+    int sessionLimit = 30;
+    bool includeNew = true;
   };
 
   struct AnkiSettings
   {
-    bool enabled        = false;
-    bool consentShown   = false;
-    std::string host    = "127.0.0.1";
-    int port            = 8765;
-    int timeoutMs       = 5000;
-    std::string deck    = "Japanese";
-    std::string model   = "KaiwaLens Vocab";
+    bool enabled = false;
+    bool consentShown = false;
+    std::string host = "127.0.0.1";
+    int port = 8765;
+    int timeoutMs = 5000;
+    std::string deck = "Japanese";
+    std::string model = "KaiwaLens Vocab";
     std::string tagPrefix = "kaiwalens";
-    bool autoTagJlpt    = true;
-    bool autoTagPos     = false;
+    bool autoTagJlpt = true;
+    bool autoTagPos = false;
     AnkiFieldMapping fieldMapping;
     AnkiGameSettings game;
   };
 
   struct KotobaBattleSettings
   {
-    std::string wordSource    = "dictionary"; // "anki" or "dictionary"
-    std::string jlptFilter;                   // "" = any, "N5".."N1"
-    std::string deckFilter;                   // "" = all decks
-    int         posFilter     = 0;            // 0=All, 1=Nouns, 2=Verbs, 3=Adj, 4=Adv
-    bool        excludeLoanWords = false;
-    int         wordLenMin    = 2;
-    int         wordLenMax    = 8;
-    int         minReviewCount = 0;
+    std::string wordSource = "dictionary"; // "anki" or "dictionary"
+    std::string jlptFilter;                // "" = any, "N5".."N1"
+    std::string deckFilter;                // "" = all decks
+    int posFilter = 0;                     // 0=All, 1=Nouns, 2=Verbs, 3=Adj, 4=Adv
+    bool excludeLoanWords = false;
+    int wordLenMin = 2;
+    int wordLenMax = 8;
+    int minReviewCount = 0;
   };
 
   class KAIWA_API SettingsManager
@@ -100,7 +100,7 @@ namespace Settings
     float getFloat(const std::string &key, float defaultValue = 0.f) const;
     // Anki settings
     AnkiSettings getAnkiSettings() const;
-    bool setAnkiSettings(const AnkiSettings& settings);
+    bool setAnkiSettings(const AnkiSettings &settings);
     bool isAnkiEnabled() const;
     void setAnkiEnabled(bool enabled);
     bool isAnkiConsentShown() const;
@@ -108,7 +108,7 @@ namespace Settings
 
     // KotobaBattle settings
     KotobaBattleSettings getKotobaBattleSettings() const;
-    bool setKotobaBattleSettings(const KotobaBattleSettings& settings);
+    bool setKotobaBattleSettings(const KotobaBattleSettings &settings);
 
   private:
     SettingsManager();
@@ -118,9 +118,9 @@ namespace Settings
     SettingsManager(SettingsManager &&) = delete;
     SettingsManager &operator=(SettingsManager &&) = delete;
 
-  std::string getInstallationPathFromRegistry(const std::string &appKey) const;
-  std::string getRunningProcessDirectory() const;
-  bool loadConfigFromPath(const std::string &path, bool createIfMissing);
+    std::string getInstallationPathFromRegistry(const std::string &appKey) const;
+    std::string getRunningProcessDirectory() const;
+    bool loadConfigFromPath(const std::string &path, bool createIfMissing);
 
     YAML::Node config_;
     std::string configPath_;

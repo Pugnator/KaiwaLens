@@ -1,1 +1,4 @@
-{"result": null, "error": "model was not found: NonExistentModel"}
+{
+    "result": null,
+    "error": "model was not found: NonExistentModel"
+}

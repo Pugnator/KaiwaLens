@@ -11,19 +11,20 @@
 #include <cstdint>
 #include <string>
 
-namespace Anki {
+namespace Anki
+{
 
-/**
- * Retrieves study items and applies deterministic shuffle.
- *
- * @param store       Store to query.
- * @param config      Session configuration (seed, limit, filters).
- * @param outCount    Output: number of items returned.
- * @return            Heap-allocated array of AcStudyItem (caller frees via
- *                    ac_free_items). NULL if no items.
- */
-AcStudyItem* getSessionItems(AcStore& store, const AcSessionConfig& config,
-                             int* outCount);
+    /**
+     * Retrieves study items and applies deterministic shuffle.
+     *
+     * @param store       Store to query.
+     * @param config      Session configuration (seed, limit, filters).
+     * @param outCount    Output: number of items returned.
+     * @return            Heap-allocated array of AcStudyItem (caller frees via
+     *                    ac_free_items). NULL if no items.
+     */
+    AcStudyItem *getSessionItems(AcStore &store, const AcSessionConfig &config,
+                                 int *outCount);
 
 } // namespace Anki
 

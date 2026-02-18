@@ -24,7 +24,8 @@ void drawKaiwa_dictionaryWindow()
 
   static DictionarySearchState state = {{0}, {}, -1, "Enter a query to begin."};
 
-  auto performSearch = [](DictionarySearchState &state, const std::string &queryText) {
+  auto performSearch = [](DictionarySearchState &state, const std::string &queryText)
+  {
     std::string query = queryText;
     state.results.clear();
     state.selectedIndex = -1;
@@ -91,10 +92,13 @@ void drawKaiwa_dictionaryWindow()
   glfwSetWindowOpacity(overlayWindow, 0.8f);
 
   // Skip frame if framebuffer is in a transient invalid state
-  { int fbW=0,fbH=0,wW=0,wH=0;
-    glfwGetFramebufferSize(overlayWindow,&fbW,&fbH);
-    glfwGetWindowSize(overlayWindow,&wW,&wH);
-    if (fbW<=0||fbH<=0||wW<=0||wH<=0) return; }
+  {
+    int fbW = 0, fbH = 0, wW = 0, wH = 0;
+    glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
+    glfwGetWindowSize(overlayWindow, &wW, &wH);
+    if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
+      return;
+  }
 
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();
@@ -118,7 +122,8 @@ void drawKaiwa_dictionaryWindow()
     {
       if (ImGui::BeginTabItem("Search"))
       {
-        auto computeSingleLineWidth = [] (const std::string &text) {
+        auto computeSingleLineWidth = [](const std::string &text)
+        {
           const ImGuiStyle &style = ImGui::GetStyle();
           ImVec2 size = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size());
           float width = size.x + style.FramePadding.x * 2.0f;
@@ -132,7 +137,8 @@ void drawKaiwa_dictionaryWindow()
           return width;
         };
 
-        auto computeMultilineSize = [] (const std::string &text) {
+        auto computeMultilineSize = [](const std::string &text)
+        {
           const ImGuiStyle &style = ImGui::GetStyle();
           ImVec2 size = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size(), false, -1.0f);
           float avail = ImGui::GetContentRegionAvail().x;
@@ -149,7 +155,8 @@ void drawKaiwa_dictionaryWindow()
           return ImVec2(width, height);
         };
 
-        auto buildSummary = [] (const WordInfo &word) {
+        auto buildSummary = [](const WordInfo &word)
+        {
           std::string summary;
           if (!word.getKanji().empty())
           {
@@ -255,7 +262,7 @@ void drawKaiwa_dictionaryWindow()
               ImGui::PushID(static_cast<int>(idx++));
               ImVec2 size = computeMultilineSize(meaning);
               ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
-                                         ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+                                        ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
               ImGui::PopID();
             }
             ImGui::Unindent();
@@ -273,7 +280,7 @@ void drawKaiwa_dictionaryWindow()
               ImVec2 size = computeMultilineSize(example);
               size.y = (std::max)(size.y, ImGui::GetTextLineHeightWithSpacing() * 4.0f);
               ImGui::InputTextMultiline("##Example", const_cast<char *>(example.c_str()), example.size() + 1, size,
-                                         ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+                                        ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
               ImGui::Spacing();
               ImGui::PopID();
             }

@@ -21,7 +21,7 @@ INCTXT(BasicSettings, "basic_settings.yml");
 
 namespace Settings
 {
-  SettingsManager& SettingsManager::get()
+  SettingsManager &SettingsManager::get()
   {
     static SettingsManager instance;
     return instance;
@@ -314,7 +314,7 @@ namespace Settings
   }
 
   KAIWA_API bool setDictionaryLastUpdate(const std::string &dictionaryName,
-                                        time_t updateTime)
+                                         time_t updateTime)
   {
     auto dictOptions = Settings::SettingsManager::get().getDictionarySettings(dictionaryName);
     dictOptions.last_update = updateTime;
@@ -500,66 +500,86 @@ namespace Settings
   {
     AnkiSettings s;
     std::shared_lock<std::shared_mutex> lock(configMutex);
-    const auto& anki = config_["anki"];
-    if (!anki) return s;
+    const auto &anki = config_["anki"];
+    if (!anki)
+      return s;
 
-    if (anki["enabled"])        s.enabled       = anki["enabled"].as<bool>();
-    if (anki["consent_shown"])  s.consentShown  = anki["consent_shown"].as<bool>();
-    if (anki["host"])           s.host          = anki["host"].as<std::string>();
-    if (anki["port"])           s.port          = anki["port"].as<int>();
-    if (anki["timeout_ms"])     s.timeoutMs     = anki["timeout_ms"].as<int>();
-    if (anki["deck"])           s.deck          = anki["deck"].as<std::string>();
-    if (anki["model"])          s.model         = anki["model"].as<std::string>();
-    if (anki["tag_prefix"])     s.tagPrefix     = anki["tag_prefix"].as<std::string>();
-    if (anki["auto_tag_jlpt"])  s.autoTagJlpt   = anki["auto_tag_jlpt"].as<bool>();
-    if (anki["auto_tag_pos"])   s.autoTagPos    = anki["auto_tag_pos"].as<bool>();
+    if (anki["enabled"])
+      s.enabled = anki["enabled"].as<bool>();
+    if (anki["consent_shown"])
+      s.consentShown = anki["consent_shown"].as<bool>();
+    if (anki["host"])
+      s.host = anki["host"].as<std::string>();
+    if (anki["port"])
+      s.port = anki["port"].as<int>();
+    if (anki["timeout_ms"])
+      s.timeoutMs = anki["timeout_ms"].as<int>();
+    if (anki["deck"])
+      s.deck = anki["deck"].as<std::string>();
+    if (anki["model"])
+      s.model = anki["model"].as<std::string>();
+    if (anki["tag_prefix"])
+      s.tagPrefix = anki["tag_prefix"].as<std::string>();
+    if (anki["auto_tag_jlpt"])
+      s.autoTagJlpt = anki["auto_tag_jlpt"].as<bool>();
+    if (anki["auto_tag_pos"])
+      s.autoTagPos = anki["auto_tag_pos"].as<bool>();
 
-    const auto& fm = anki["field_mapping"];
+    const auto &fm = anki["field_mapping"];
     if (fm)
     {
-      if (fm["surface"])    s.fieldMapping.surface   = fm["surface"].as<std::string>();
-      if (fm["reading"])    s.fieldMapping.reading   = fm["reading"].as<std::string>();
-      if (fm["meaning"])    s.fieldMapping.meaning   = fm["meaning"].as<std::string>();
-      if (fm["example_ja"]) s.fieldMapping.exampleJa = fm["example_ja"].as<std::string>();
-      if (fm["example_en"]) s.fieldMapping.exampleEn = fm["example_en"].as<std::string>();
+      if (fm["surface"])
+        s.fieldMapping.surface = fm["surface"].as<std::string>();
+      if (fm["reading"])
+        s.fieldMapping.reading = fm["reading"].as<std::string>();
+      if (fm["meaning"])
+        s.fieldMapping.meaning = fm["meaning"].as<std::string>();
+      if (fm["example_ja"])
+        s.fieldMapping.exampleJa = fm["example_ja"].as<std::string>();
+      if (fm["example_en"])
+        s.fieldMapping.exampleEn = fm["example_en"].as<std::string>();
     }
 
-    const auto& game = anki["game"];
+    const auto &game = anki["game"];
     if (game)
     {
-      if (game["source_deck"])    s.game.sourceDeck   = game["source_deck"].as<std::string>();
-      if (game["source_tag"])     s.game.sourceTag    = game["source_tag"].as<std::string>();
-      if (game["session_limit"])  s.game.sessionLimit  = game["session_limit"].as<int>();
-      if (game["include_new"])    s.game.includeNew    = game["include_new"].as<bool>();
+      if (game["source_deck"])
+        s.game.sourceDeck = game["source_deck"].as<std::string>();
+      if (game["source_tag"])
+        s.game.sourceTag = game["source_tag"].as<std::string>();
+      if (game["session_limit"])
+        s.game.sessionLimit = game["session_limit"].as<int>();
+      if (game["include_new"])
+        s.game.includeNew = game["include_new"].as<bool>();
     }
 
     return s;
   }
 
-  bool SettingsManager::setAnkiSettings(const AnkiSettings& settings)
+  bool SettingsManager::setAnkiSettings(const AnkiSettings &settings)
   {
     std::unique_lock<std::shared_mutex> lock(configMutex);
-    config_["anki"]["enabled"]        = settings.enabled;
-    config_["anki"]["consent_shown"]  = settings.consentShown;
-    config_["anki"]["host"]           = settings.host;
-    config_["anki"]["port"]           = settings.port;
-    config_["anki"]["timeout_ms"]     = settings.timeoutMs;
-    config_["anki"]["deck"]           = settings.deck;
-    config_["anki"]["model"]          = settings.model;
-    config_["anki"]["tag_prefix"]     = settings.tagPrefix;
-    config_["anki"]["auto_tag_jlpt"]  = settings.autoTagJlpt;
-    config_["anki"]["auto_tag_pos"]   = settings.autoTagPos;
+    config_["anki"]["enabled"] = settings.enabled;
+    config_["anki"]["consent_shown"] = settings.consentShown;
+    config_["anki"]["host"] = settings.host;
+    config_["anki"]["port"] = settings.port;
+    config_["anki"]["timeout_ms"] = settings.timeoutMs;
+    config_["anki"]["deck"] = settings.deck;
+    config_["anki"]["model"] = settings.model;
+    config_["anki"]["tag_prefix"] = settings.tagPrefix;
+    config_["anki"]["auto_tag_jlpt"] = settings.autoTagJlpt;
+    config_["anki"]["auto_tag_pos"] = settings.autoTagPos;
 
-    config_["anki"]["field_mapping"]["surface"]    = settings.fieldMapping.surface;
-    config_["anki"]["field_mapping"]["reading"]    = settings.fieldMapping.reading;
-    config_["anki"]["field_mapping"]["meaning"]    = settings.fieldMapping.meaning;
+    config_["anki"]["field_mapping"]["surface"] = settings.fieldMapping.surface;
+    config_["anki"]["field_mapping"]["reading"] = settings.fieldMapping.reading;
+    config_["anki"]["field_mapping"]["meaning"] = settings.fieldMapping.meaning;
     config_["anki"]["field_mapping"]["example_ja"] = settings.fieldMapping.exampleJa;
     config_["anki"]["field_mapping"]["example_en"] = settings.fieldMapping.exampleEn;
 
-    config_["anki"]["game"]["source_deck"]   = settings.game.sourceDeck;
-    config_["anki"]["game"]["source_tag"]    = settings.game.sourceTag;
+    config_["anki"]["game"]["source_deck"] = settings.game.sourceDeck;
+    config_["anki"]["game"]["source_tag"] = settings.game.sourceTag;
     config_["anki"]["game"]["session_limit"] = settings.game.sessionLimit;
-    config_["anki"]["game"]["include_new"]   = settings.game.includeNew;
+    config_["anki"]["game"]["include_new"] = settings.game.includeNew;
 
     wasChanged = true;
     return save();
@@ -568,8 +588,9 @@ namespace Settings
   bool SettingsManager::isAnkiEnabled() const
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
-    const auto& anki = config_["anki"];
-    if (!anki || !anki["enabled"]) return false;
+    const auto &anki = config_["anki"];
+    if (!anki || !anki["enabled"])
+      return false;
     return anki["enabled"].as<bool>();
   }
 
@@ -583,8 +604,9 @@ namespace Settings
   bool SettingsManager::isAnkiConsentShown() const
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
-    const auto& anki = config_["anki"];
-    if (!anki || !anki["consent_shown"]) return false;
+    const auto &anki = config_["anki"];
+    if (!anki || !anki["consent_shown"])
+      return false;
     return anki["consent_shown"].as<bool>();
   }
 
@@ -599,32 +621,45 @@ namespace Settings
   {
     std::shared_lock<std::shared_mutex> lock(configMutex);
     KotobaBattleSettings s;
-    const auto& kb = config_["kotoba_battle"];
-    if (!kb) return s;
-    try {
-      if (kb["word_source"])       s.wordSource       = kb["word_source"].as<std::string>();
-      if (kb["jlpt_filter"])       s.jlptFilter       = kb["jlpt_filter"].as<std::string>();
-      if (kb["deck_filter"])       s.deckFilter       = kb["deck_filter"].as<std::string>();
-      if (kb["pos_filter"])        s.posFilter        = kb["pos_filter"].as<int>();
-      if (kb["exclude_loan_words"])s.excludeLoanWords = kb["exclude_loan_words"].as<bool>();
-      if (kb["word_len_min"])      s.wordLenMin       = kb["word_len_min"].as<int>();
-      if (kb["word_len_max"])      s.wordLenMax       = kb["word_len_max"].as<int>();
-      if (kb["min_review_count"])  s.minReviewCount   = kb["min_review_count"].as<int>();
-    } catch (const YAML::Exception&) {}
+    const auto &kb = config_["kotoba_battle"];
+    if (!kb)
+      return s;
+    try
+    {
+      if (kb["word_source"])
+        s.wordSource = kb["word_source"].as<std::string>();
+      if (kb["jlpt_filter"])
+        s.jlptFilter = kb["jlpt_filter"].as<std::string>();
+      if (kb["deck_filter"])
+        s.deckFilter = kb["deck_filter"].as<std::string>();
+      if (kb["pos_filter"])
+        s.posFilter = kb["pos_filter"].as<int>();
+      if (kb["exclude_loan_words"])
+        s.excludeLoanWords = kb["exclude_loan_words"].as<bool>();
+      if (kb["word_len_min"])
+        s.wordLenMin = kb["word_len_min"].as<int>();
+      if (kb["word_len_max"])
+        s.wordLenMax = kb["word_len_max"].as<int>();
+      if (kb["min_review_count"])
+        s.minReviewCount = kb["min_review_count"].as<int>();
+    }
+    catch (const YAML::Exception &)
+    {
+    }
     return s;
   }
 
-  bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings& s)
+  bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings &s)
   {
     std::unique_lock<std::shared_mutex> lock(configMutex);
-    config_["kotoba_battle"]["word_source"]       = s.wordSource;
-    config_["kotoba_battle"]["jlpt_filter"]       = s.jlptFilter;
-    config_["kotoba_battle"]["deck_filter"]       = s.deckFilter;
-    config_["kotoba_battle"]["pos_filter"]        = s.posFilter;
-    config_["kotoba_battle"]["exclude_loan_words"]= s.excludeLoanWords;
-    config_["kotoba_battle"]["word_len_min"]      = s.wordLenMin;
-    config_["kotoba_battle"]["word_len_max"]      = s.wordLenMax;
-    config_["kotoba_battle"]["min_review_count"]  = s.minReviewCount;
+    config_["kotoba_battle"]["word_source"] = s.wordSource;
+    config_["kotoba_battle"]["jlpt_filter"] = s.jlptFilter;
+    config_["kotoba_battle"]["deck_filter"] = s.deckFilter;
+    config_["kotoba_battle"]["pos_filter"] = s.posFilter;
+    config_["kotoba_battle"]["exclude_loan_words"] = s.excludeLoanWords;
+    config_["kotoba_battle"]["word_len_min"] = s.wordLenMin;
+    config_["kotoba_battle"]["word_len_max"] = s.wordLenMax;
+    config_["kotoba_battle"]["min_review_count"] = s.minReviewCount;
     wasChanged = true;
     return save();
   }
@@ -695,14 +730,17 @@ namespace Settings
   // Generic value accessors (dot-notation key navigation)
   // -----------------------------------------------------------------------
 
-  namespace {
+  namespace
+  {
     /// Navigate a YAML::Node tree using dot-separated keys.
     /// E.g. "ocr.paddleocr.det_model" → config_["ocr"]["paddleocr"]["det_model"]
-    YAML::Node resolveKey(const YAML::Node& root, const std::string& key) {
+    YAML::Node resolveKey(const YAML::Node &root, const std::string &key)
+    {
       YAML::Node node = YAML::Clone(root);
       std::istringstream stream(key);
       std::string part;
-      while (std::getline(stream, part, '.')) {
+      while (std::getline(stream, part, '.'))
+      {
         if (!node.IsMap() || !node[part])
           return YAML::Node();
         node = node[part];
@@ -711,43 +749,63 @@ namespace Settings
     }
   }
 
-  std::string SettingsManager::getString(const std::string& key, const std::string& defaultValue) const {
+  std::string SettingsManager::getString(const std::string &key, const std::string &defaultValue) const
+  {
     std::shared_lock<std::shared_mutex> lock(configMutex);
-    try {
+    try
+    {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<std::string>();
-    } catch (const YAML::Exception&) {}
+    }
+    catch (const YAML::Exception &)
+    {
+    }
     return defaultValue;
   }
 
-  int SettingsManager::getInt(const std::string& key, int defaultValue) const {
+  int SettingsManager::getInt(const std::string &key, int defaultValue) const
+  {
     std::shared_lock<std::shared_mutex> lock(configMutex);
-    try {
+    try
+    {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<int>();
-    } catch (const YAML::Exception&) {}
+    }
+    catch (const YAML::Exception &)
+    {
+    }
     return defaultValue;
   }
 
-  bool SettingsManager::getBool(const std::string& key, bool defaultValue) const {
+  bool SettingsManager::getBool(const std::string &key, bool defaultValue) const
+  {
     std::shared_lock<std::shared_mutex> lock(configMutex);
-    try {
+    try
+    {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<bool>();
-    } catch (const YAML::Exception&) {}
+    }
+    catch (const YAML::Exception &)
+    {
+    }
     return defaultValue;
   }
 
-  float SettingsManager::getFloat(const std::string& key, float defaultValue) const {
+  float SettingsManager::getFloat(const std::string &key, float defaultValue) const
+  {
     std::shared_lock<std::shared_mutex> lock(configMutex);
-    try {
+    try
+    {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<float>();
-    } catch (const YAML::Exception&) {}
+    }
+    catch (const YAML::Exception &)
+    {
+    }
     return defaultValue;
   }
 

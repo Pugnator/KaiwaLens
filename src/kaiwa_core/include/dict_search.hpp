@@ -160,10 +160,10 @@ namespace Search
       std::string author_for_audio_example(uint32_t id);
       std::string license_for_audio_example(uint32_t id);
 
-  std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0);
-  std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0);
-  std::vector<uint32_t> examples_for_reading(const std::string &reading, std::size_t limit = 0);
-  std::vector<uint32_t> voiced_examples_for_reading(const std::string &reading, std::size_t limit = 0);
+      std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0);
+      std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0);
+      std::vector<uint32_t> examples_for_reading(const std::string &reading, std::size_t limit = 0);
+      std::vector<uint32_t> voiced_examples_for_reading(const std::string &reading, std::size_t limit = 0);
       std::vector<uint32_t> examples_for_inflected_form(const std::string &actual_form);
       std::vector<uint32_t> voiced_examples_for_inflected_form(const std::string &actual_form);
       std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0);

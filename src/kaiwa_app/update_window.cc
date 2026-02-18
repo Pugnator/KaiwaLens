@@ -16,13 +16,13 @@ namespace
   struct UpdateState
   {
     std::mutex mutex;
-  std::future<bool> worker;
-  bool running = false;
-  bool cancelRequested = false;
-  bool hasResult = false;
-  bool success = false;
-  int progress = 0;
-  std::string message = "Ready.";
+    std::future<bool> worker;
+    bool running = false;
+    bool cancelRequested = false;
+    bool hasResult = false;
+    bool success = false;
+    int progress = 0;
+    std::string message = "Ready.";
   };
 
   UpdateState &state()
@@ -90,13 +90,13 @@ bool startDictionaryUpdate()
     s.message = "Preparing dictionary update...";
   }
 
-  auto worker = std::async(std::launch::async, []() {
+  auto worker = std::async(std::launch::async, []()
+                           {
     bool ok = DictManagement::updateDatabases([](int pct, const char *msg) {
       updateProgressFromCallback(pct, msg);
     });
     markUpdateFinished(ok);
-    return ok;
-  });
+    return ok; });
 
   {
     std::lock_guard<std::mutex> lock(s.mutex);

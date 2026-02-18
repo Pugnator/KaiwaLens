@@ -1,1 +1,9 @@
-{"result": ["Default", "Japanese", "Japanese::JLPT N3", "Mining"], "error": null}
+{
+    "result": [
+        "Default",
+        "Japanese",
+        "Japanese::JLPT N3",
+        "Mining"
+    ],
+    "error": null
+}

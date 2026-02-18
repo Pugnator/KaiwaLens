@@ -22,33 +22,38 @@ namespace fs = std::filesystem;
 #define OCR_TEST_DATA_DIR "tests/data"
 #endif
 
-static const std::string kModelDir  = PPOCR_MODEL_DIR;
-static const std::string kTestData  = OCR_TEST_DATA_DIR;
+static const std::string kModelDir = PPOCR_MODEL_DIR;
+static const std::string kTestData = OCR_TEST_DATA_DIR;
 
-static const std::string kDetModel  = kModelDir + "/det.onnx";
-static const std::string kRecModel  = kModelDir + "/rec.onnx";
-static const std::string kDict      = kModelDir + "/japan_dict.txt";
+static const std::string kDetModel = kModelDir + "/det.onnx";
+static const std::string kRecModel = kModelDir + "/rec.onnx";
+static const std::string kDict = kModelDir + "/japan_dict.txt";
 static const std::string kTestImage = kTestData + "/ocr_test.png";
 
-#define SKIP_IF_NO_MODELS()                                               \
-    do {                                                                  \
-        if (!fs::exists(kDetModel) || !fs::exists(kRecModel) ||          \
-            !fs::exists(kDict)) {                                         \
-            GTEST_SKIP() << "ONNX models not found at " << kModelDir;    \
-        }                                                                 \
+#define SKIP_IF_NO_MODELS()                                           \
+    do                                                                \
+    {                                                                 \
+        if (!fs::exists(kDetModel) || !fs::exists(kRecModel) ||       \
+            !fs::exists(kDict))                                       \
+        {                                                             \
+            GTEST_SKIP() << "ONNX models not found at " << kModelDir; \
+        }                                                             \
     } while (0)
 
-#define SKIP_IF_NO_IMAGE()                                                \
-    do {                                                                  \
-        if (!fs::exists(kTestImage)) {                                    \
-            GTEST_SKIP() << "Test image not found: " << kTestImage;      \
-        }                                                                 \
+#define SKIP_IF_NO_IMAGE()                                          \
+    do                                                              \
+    {                                                               \
+        if (!fs::exists(kTestImage))                                \
+        {                                                           \
+            GTEST_SKIP() << "Test image not found: " << kTestImage; \
+        }                                                           \
     } while (0)
 
 // ──────────────────────────────────────────────────────────────────────
 // Test: recognize() returns results for Japanese test image.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCREngine, RecognizeReturnsResults) {
+TEST(PPOCREngine, RecognizeReturnsResults)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
@@ -58,10 +63,10 @@ TEST(PPOCREngine, RecognizeReturnsResults) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
-    cfg.det_thresh     = 0.3f;
-    cfg.rec_thresh     = 0.3f;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    cfg.det_thresh = 0.3f;
+    cfg.rec_thresh = 0.3f;
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -79,7 +84,8 @@ TEST(PPOCREngine, RecognizeReturnsResults) {
 // ──────────────────────────────────────────────────────────────────────
 // Test: at least 1 result has confidence > 0.5
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCREngine, ConfidenceAboveHalf) {
+TEST(PPOCREngine, ConfidenceAboveHalf)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
@@ -89,10 +95,10 @@ TEST(PPOCREngine, ConfidenceAboveHalf) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
-    cfg.det_thresh     = 0.3f;
-    cfg.rec_thresh     = 0.3f;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    cfg.det_thresh = 0.3f;
+    cfg.rec_thresh = 0.3f;
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -100,8 +106,10 @@ TEST(PPOCREngine, ConfidenceAboveHalf) {
     ASSERT_FALSE(result.items.empty());
 
     bool found_high = false;
-    for (const auto& item : result.items) {
-        if (item.confidence > 0.5f) {
+    for (const auto &item : result.items)
+    {
+        if (item.confidence > 0.5f)
+        {
             found_high = true;
             break;
         }
@@ -112,7 +120,8 @@ TEST(PPOCREngine, ConfidenceAboveHalf) {
 // ──────────────────────────────────────────────────────────────────────
 // Test: bounding polygon has 4 points per result
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCREngine, PolygonFourPoints) {
+TEST(PPOCREngine, PolygonFourPoints)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
@@ -122,17 +131,18 @@ TEST(PPOCREngine, PolygonFourPoints) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
-    cfg.det_thresh     = 0.3f;
-    cfg.rec_thresh     = 0.3f;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    cfg.det_thresh = 0.3f;
+    cfg.rec_thresh = 0.3f;
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
     auto result = engine.recognize(img);
     ASSERT_FALSE(result.items.empty());
 
-    for (size_t i = 0; i < result.items.size(); ++i) {
+    for (size_t i = 0; i < result.items.size(); ++i)
+    {
         EXPECT_EQ(result.items[i].polygon.size(), 4u)
             << "Item " << i << " should have 4 polygon points";
     }
@@ -142,7 +152,8 @@ TEST(PPOCREngine, PolygonFourPoints) {
 // Test: recognized text matches expected content (fuzzy: at least one
 //       item contains text with known Japanese characters).
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCREngine, RecognizedTextFuzzyMatch) {
+TEST(PPOCREngine, RecognizedTextFuzzyMatch)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
@@ -152,10 +163,10 @@ TEST(PPOCREngine, RecognizedTextFuzzyMatch) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
-    cfg.det_thresh     = 0.3f;
-    cfg.rec_thresh     = 0.3f;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    cfg.det_thresh = 0.3f;
+    cfg.rec_thresh = 0.3f;
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -165,8 +176,9 @@ TEST(PPOCREngine, RecognizedTextFuzzyMatch) {
     // Look for known substrings that should appear:
     // "東京" (Tokyo) and "行" (go/iku) are in the test image
     bool found_tokyo = false;
-    bool found_iku   = false;
-    for (const auto& item : result.items) {
+    bool found_iku = false;
+    for (const auto &item : result.items)
+    {
         // 東京 in UTF-8
         if (item.text.find("\xe6\x9d\xb1\xe4\xba\xac") != std::string::npos)
             found_tokyo = true;
@@ -175,17 +187,18 @@ TEST(PPOCREngine, RecognizedTextFuzzyMatch) {
             found_iku = true;
     }
     EXPECT_TRUE(found_tokyo) << "Expected to find '東京' in at least one result";
-    EXPECT_TRUE(found_iku)   << "Expected to find '行' in at least one result";
+    EXPECT_TRUE(found_iku) << "Expected to find '行' in at least one result";
 }
 
 // ──────────────────────────────────────────────────────────────────────
 // Test: tests skip gracefully when models not found.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCREngine, SkipWhenModelsNotFound) {
+TEST(PPOCREngine, SkipWhenModelsNotFound)
+{
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = "/nonexistent/path/det.onnx";
     cfg.rec_model_path = "/nonexistent/path/rec.onnx";
-    cfg.dict_path      = "/nonexistent/path/dict.txt";
+    cfg.dict_path = "/nonexistent/path/dict.txt";
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     EXPECT_FALSE(engine.init());
@@ -195,7 +208,8 @@ TEST(PPOCREngine, SkipWhenModelsNotFound) {
 // ──────────────────────────────────────────────────────────────────────
 // Test: recognizeRaw() works with raw BGR pixel data.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCREngine, RecognizeRawWorks) {
+TEST(PPOCREngine, RecognizeRawWorks)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
@@ -206,10 +220,10 @@ TEST(PPOCREngine, RecognizeRawWorks) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
-    cfg.det_thresh     = 0.3f;
-    cfg.rec_thresh     = 0.3f;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    cfg.det_thresh = 0.3f;
+    cfg.rec_thresh = 0.3f;
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -222,7 +236,8 @@ TEST(PPOCREngine, RecognizeRawWorks) {
 // ──────────────────────────────────────────────────────────────────────
 // Test: lastInferenceMs() is updated after recognize()
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCREngine, LastInferenceMsTracked) {
+TEST(PPOCREngine, LastInferenceMsTracked)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
@@ -232,8 +247,8 @@ TEST(PPOCREngine, LastInferenceMsTracked) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -255,15 +270,18 @@ TEST(PPOCREngine, LastInferenceMsTracked) {
 // ──────────────────────────────────────────────────────────────────────
 static const std::string kVerticalImage = kTestData + "/ocr_test_vertical.png";
 
-#define SKIP_IF_NO_VERTICAL_IMAGE()                                       \
-    do {                                                                  \
-        if (!fs::exists(kVerticalImage)) {                                \
-            GTEST_SKIP() << "Vertical test image not found: "            \
-                         << kVerticalImage;                               \
-        }                                                                 \
+#define SKIP_IF_NO_VERTICAL_IMAGE()                           \
+    do                                                        \
+    {                                                         \
+        if (!fs::exists(kVerticalImage))                      \
+        {                                                     \
+            GTEST_SKIP() << "Vertical test image not found: " \
+                         << kVerticalImage;                   \
+        }                                                     \
     } while (0)
 
-TEST(PPOCREngine, VerticalTextDetected) {
+TEST(PPOCREngine, VerticalTextDetected)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_VERTICAL_IMAGE();
 
@@ -273,10 +291,10 @@ TEST(PPOCREngine, VerticalTextDetected) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
-    cfg.det_thresh     = 0.2f;
-    cfg.rec_thresh     = 0.1f;  // Low to capture all for diagnostics
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    cfg.det_thresh = 0.2f;
+    cfg.rec_thresh = 0.1f; // Low to capture all for diagnostics
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -285,11 +303,13 @@ TEST(PPOCREngine, VerticalTextDetected) {
 
     std::cout << "[  INFO  ] Vertical image: " << result.items.size()
               << " items in " << result.elapsed_ms << " ms\n";
-    for (size_t i = 0; i < result.items.size(); ++i) {
-        const auto& it = result.items[i];
+    for (size_t i = 0; i < result.items.size(); ++i)
+    {
+        const auto &it = result.items[i];
         std::cout << "[  INFO  ]   [" << i << "] \"" << it.text
                   << "\"  conf=" << it.confidence;
-        if (it.polygon.size() >= 4) {
+        if (it.polygon.size() >= 4)
+        {
             float w = std::abs(it.polygon[1].x - it.polygon[0].x);
             float h = std::abs(it.polygon[3].y - it.polygon[0].y);
             std::cout << "  box=" << w << "x" << h;
@@ -302,18 +322,25 @@ TEST(PPOCREngine, VerticalTextDetected) {
 
     // Verify the detected region is vertically oriented (H > W)
     bool has_vertical_box = false;
-    for (const auto& it : result.items) {
-        if (it.polygon.size() >= 4) {
+    for (const auto &it : result.items)
+    {
+        if (it.polygon.size() >= 4)
+        {
             float w = std::abs(it.polygon[1].x - it.polygon[0].x);
             float h = std::abs(it.polygon[3].y - it.polygon[0].y);
-            if (h > w * 1.2f) { has_vertical_box = true; break; }
+            if (h > w * 1.2f)
+            {
+                has_vertical_box = true;
+                break;
+            }
         }
     }
     EXPECT_TRUE(has_vertical_box)
         << "At least one detected region should be vertically oriented";
 }
 
-TEST(PPOCREngine, VerticalTextRecognised) {
+TEST(PPOCREngine, VerticalTextRecognised)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_VERTICAL_IMAGE();
 
@@ -323,10 +350,10 @@ TEST(PPOCREngine, VerticalTextRecognised) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
-    cfg.det_thresh     = 0.2f;
-    cfg.rec_thresh     = 0.1f;  // Low threshold for artistic/calligraphic text
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    cfg.det_thresh = 0.2f;
+    cfg.rec_thresh = 0.1f; // Low threshold for artistic/calligraphic text
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -338,14 +365,21 @@ TEST(PPOCREngine, VerticalTextRecognised) {
     // vertical-crop rotation fix the pipeline should at least produce
     // non-empty Japanese text rather than empty/garbage output.
     bool has_text = false;
-    for (const auto& item : result.items) {
-        if (!item.text.empty()) {
+    for (const auto &item : result.items)
+    {
+        if (!item.text.empty())
+        {
             has_text = true;
             // Verify text contains multi-byte (Japanese) characters,
             // not just ASCII noise.
             bool has_japanese = false;
-            for (unsigned char c : item.text) {
-                if (c >= 0x80) { has_japanese = true; break; }
+            for (unsigned char c : item.text)
+            {
+                if (c >= 0x80)
+                {
+                    has_japanese = true;
+                    break;
+                }
             }
             EXPECT_TRUE(has_japanese)
                 << "Recognised text should contain Japanese characters, got: \""

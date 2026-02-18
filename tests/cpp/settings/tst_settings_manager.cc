@@ -128,8 +128,8 @@ namespace
     }
 
     const std::string names[] = {
-      "kaiwa_cli",
-      "kaiwa_cli.exe"};
+        "kaiwa_cli",
+        "kaiwa_cli.exe"};
 
     for (const auto &dir : searchDirs)
     {

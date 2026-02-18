@@ -5,177 +5,208 @@
 #include "ocr_engine_factory.hpp"
 #include "ocr/ocr_log.hpp"
 
-namespace Kaiwa::OCR {
+namespace Kaiwa::OCR
+{
 
-OCRManager& OCRManager::get() {
-    static OCRManager instance;
-    return instance;
-}
-
-OCRManager::~OCRManager() {
-    stop();
-}
-
-void OCRManager::start(const Settings::SettingsManager& settings) {
-    if (running_.load()) {
-        LOG_WARN("OCRManager already running\n");
-        return;
-    }
-
-    engine_ = createEngine(settings);
-    if (!engine_) {
-        LOG_INFO("OCR engine is disabled\n");
-        return;
-    }
-
-    running_.store(true);
-    worker_ = std::thread(&OCRManager::workerLoop, this);
-    LOG_INFO("OCRManager started with engine: {}\n", engine_->name());
-}
-
-void OCRManager::stop() {
-    if (!running_.load()) return;
-
-    cancel();  // cancel any pending inference
-
+    OCRManager &OCRManager::get()
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        running_.store(false);
-    }
-    cv_.notify_all();
-
-    if (worker_.joinable()) {
-        worker_.join();
+        static OCRManager instance;
+        return instance;
     }
 
-    engine_.reset();
-    LOG_INFO("OCRManager stopped\n");
-}
-
-#ifdef KAIWA_HAS_PADDLEOCR
-void OCRManager::submitCapture(cv::Mat image, double x, double y, double w, double h) {
-    if (!engine_ || !running_.load()) {
-        LOG_WARN("OCRManager: cannot submit — not running\n");
-        return;
-    }
-
+    OCRManager::~OCRManager()
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        pending_image_ = std::move(image);
-        pending_region_ = {x, y, w, h};
-        has_pending_ = true;
+        stop();
     }
-    cv_.notify_one();
-    LOG_DEBUG("OCRManager: capture submitted ({:.0f}x{:.0f} at {:.0f},{:.0f})\n", w, h, x, y);
-}
-#endif
 
-OCREngineResult OCRManager::popResult() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    has_result_.store(false, std::memory_order_release);
-    return std::move(result_);
-}
-
-OCRManager::CaptureRegion OCRManager::lastCaptureRegion() const {
-    // No lock needed — reads are atomic-ish for POD; results are only read
-    // after has_result_ is true (which provides the ordering).
-    return result_region_;
-}
-
-std::string OCRManager::engineName() const {
-    return engine_ ? engine_->name() : "none";
-}
-
-bool OCRManager::isReady() const {
-    return engine_ && engine_->isReady();
-}
-
-void OCRManager::cancel() {
-    cancelled_.store(true, std::memory_order_release);
-    // clear pending so the worker doesn't pick up a stale capture
+    void OCRManager::start(const Settings::SettingsManager &settings)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        has_pending_ = false;
-    }
-    cv_.notify_all();
-}
-
-void OCRManager::workerLoop() {
-    LOG_DEBUG("OCRManager worker thread started\n");
-
-    while (running_.load()) {
-        // Wait for work
-#ifdef KAIWA_HAS_PADDLEOCR
-        cv::Mat image;
-#endif
-        CaptureRegion region;
-
+        if (running_.load())
         {
-            std::unique_lock<std::mutex> lock(mutex_);
-            cv_.wait(lock, [this] { return has_pending_ || !running_.load(); });
-
-            if (!running_.load()) break;
-            if (!has_pending_) continue;
-
-#ifdef KAIWA_HAS_PADDLEOCR
-            image = std::move(pending_image_);
-#endif
-            region = pending_region_;
-            has_pending_ = false;
+            LOG_WARN("OCRManager already running\n");
+            return;
         }
 
-        // Run OCR
-        processing_.store(true, std::memory_order_release);
-        cancelled_.store(false, std::memory_order_release);
-
-#ifdef KAIWA_HAS_PADDLEOCR
-        OCREngineResult ocr_result;
-        if (engine_) {
-            // Launch inference asynchronously so we can enforce a timeout
-            auto future = std::async(std::launch::async,
-                [this, &image]() { return engine_->recognize(image); });
-
-            auto deadline = std::chrono::milliseconds(timeout_ms_.load());
-            if (future.wait_for(deadline) == std::future_status::ready) {
-                if (!cancelled_.load(std::memory_order_acquire)) {
-                    ocr_result = future.get();
-                } else {
-                    LOG_WARN("OCRManager: inference cancelled\n");
-                }
-            } else {
-                LOG_WARN("OCRManager: inference timed out after {} ms\n", timeout_ms_.load());
-                // The async thread will eventually finish on its own;
-                // we just discard its result.
-                future.wait();  // must wait before image goes out of scope
-            }
-        }
-#else
-        OCREngineResult ocr_result;
-        LOG_WARN("OCR capture submitted but KAIWA_HAS_PADDLEOCR not defined\n");
-#endif
-
-        // Print detected text to console
-        for (const auto& item : ocr_result.items) {
-            LOG_INFO("[OCR] {}\n", item.text);
+        engine_ = createEngine(settings);
+        if (!engine_)
+        {
+            LOG_INFO("OCR engine is disabled\n");
+            return;
         }
 
-        // Store result
+        running_.store(true);
+        worker_ = std::thread(&OCRManager::workerLoop, this);
+        LOG_INFO("OCRManager started with engine: {}\n", engine_->name());
+    }
+
+    void OCRManager::stop()
+    {
+        if (!running_.load())
+            return;
+
+        cancel(); // cancel any pending inference
+
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            result_ = std::move(ocr_result);
-            result_region_ = region;
-            has_result_.store(true, std::memory_order_release);
+            running_.store(false);
+        }
+        cv_.notify_all();
+
+        if (worker_.joinable())
+        {
+            worker_.join();
         }
 
-        processing_.store(false, std::memory_order_release);
-
-        // Notify completion (e.g., to set KaiwaMode::OCR_result)
-        if (on_complete_) {
-            on_complete_();
-        }
+        engine_.reset();
+        LOG_INFO("OCRManager stopped\n");
     }
 
-    LOG_DEBUG("OCRManager worker thread exiting\n");
-}
+#ifdef KAIWA_HAS_PADDLEOCR
+    void OCRManager::submitCapture(cv::Mat image, double x, double y, double w, double h)
+    {
+        if (!engine_ || !running_.load())
+        {
+            LOG_WARN("OCRManager: cannot submit — not running\n");
+            return;
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            pending_image_ = std::move(image);
+            pending_region_ = {x, y, w, h};
+            has_pending_ = true;
+        }
+        cv_.notify_one();
+        LOG_DEBUG("OCRManager: capture submitted ({:.0f}x{:.0f} at {:.0f},{:.0f})\n", w, h, x, y);
+    }
+#endif
+
+    OCREngineResult OCRManager::popResult()
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        has_result_.store(false, std::memory_order_release);
+        return std::move(result_);
+    }
+
+    OCRManager::CaptureRegion OCRManager::lastCaptureRegion() const
+    {
+        // No lock needed — reads are atomic-ish for POD; results are only read
+        // after has_result_ is true (which provides the ordering).
+        return result_region_;
+    }
+
+    std::string OCRManager::engineName() const
+    {
+        return engine_ ? engine_->name() : "none";
+    }
+
+    bool OCRManager::isReady() const
+    {
+        return engine_ && engine_->isReady();
+    }
+
+    void OCRManager::cancel()
+    {
+        cancelled_.store(true, std::memory_order_release);
+        // clear pending so the worker doesn't pick up a stale capture
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            has_pending_ = false;
+        }
+        cv_.notify_all();
+    }
+
+    void OCRManager::workerLoop()
+    {
+        LOG_DEBUG("OCRManager worker thread started\n");
+
+        while (running_.load())
+        {
+            // Wait for work
+#ifdef KAIWA_HAS_PADDLEOCR
+            cv::Mat image;
+#endif
+            CaptureRegion region;
+
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                cv_.wait(lock, [this]
+                         { return has_pending_ || !running_.load(); });
+
+                if (!running_.load())
+                    break;
+                if (!has_pending_)
+                    continue;
+
+#ifdef KAIWA_HAS_PADDLEOCR
+                image = std::move(pending_image_);
+#endif
+                region = pending_region_;
+                has_pending_ = false;
+            }
+
+            // Run OCR
+            processing_.store(true, std::memory_order_release);
+            cancelled_.store(false, std::memory_order_release);
+
+#ifdef KAIWA_HAS_PADDLEOCR
+            OCREngineResult ocr_result;
+            if (engine_)
+            {
+                // Launch inference asynchronously so we can enforce a timeout
+                auto future = std::async(std::launch::async,
+                                         [this, &image]()
+                                         { return engine_->recognize(image); });
+
+                auto deadline = std::chrono::milliseconds(timeout_ms_.load());
+                if (future.wait_for(deadline) == std::future_status::ready)
+                {
+                    if (!cancelled_.load(std::memory_order_acquire))
+                    {
+                        ocr_result = future.get();
+                    }
+                    else
+                    {
+                        LOG_WARN("OCRManager: inference cancelled\n");
+                    }
+                }
+                else
+                {
+                    LOG_WARN("OCRManager: inference timed out after {} ms\n", timeout_ms_.load());
+                    // The async thread will eventually finish on its own;
+                    // we just discard its result.
+                    future.wait(); // must wait before image goes out of scope
+                }
+            }
+#else
+            OCREngineResult ocr_result;
+            LOG_WARN("OCR capture submitted but KAIWA_HAS_PADDLEOCR not defined\n");
+#endif
+
+            // Print detected text to console
+            for (const auto &item : ocr_result.items)
+            {
+                LOG_INFO("[OCR] {}\n", item.text);
+            }
+
+            // Store result
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                result_ = std::move(ocr_result);
+                result_region_ = region;
+                has_result_.store(true, std::memory_order_release);
+            }
+
+            processing_.store(false, std::memory_order_release);
+
+            // Notify completion (e.g., to set KaiwaMode::OCR_result)
+            if (on_complete_)
+            {
+                on_complete_();
+            }
+        }
+
+        LOG_DEBUG("OCRManager worker thread exiting\n");
+    }
 
 } // namespace Kaiwa::OCR

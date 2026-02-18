@@ -50,10 +50,10 @@ function initializeTelegram() {
         const tg = window.Telegram.WebApp;
         tg.ready();
         tg.expand();
-        
+
         // Apply Telegram theme
         document.body.style.backgroundColor = tg.themeParams.bg_color || '#ffffff';
-        
+
         console.log('Telegram WebApp initialized');
     }
 }
@@ -61,14 +61,14 @@ function initializeTelegram() {
 function attachEventListeners() {
     // Search button click
     elements.btnSearch.addEventListener('click', handleSearch);
-    
+
     // Enter key in search input
     elements.searchInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') {
             handleSearch();
         }
     });
-    
+
     // Mode toggle
     elements.btnDict.addEventListener('click', () => setMode('dict'));
     elements.btnExample.addEventListener('click', () => setMode('example'));
@@ -76,7 +76,7 @@ function attachEventListeners() {
 
 function setMode(mode) {
     state.currentMode = mode;
-    
+
     // Update UI
     if (mode === 'dict') {
         elements.btnDict.classList.add('active');
@@ -89,23 +89,23 @@ function setMode(mode) {
 
 async function handleSearch() {
     const query = elements.searchInput.value.trim();
-    
+
     if (!query) {
         showError('Please enter a search term');
         return;
     }
-    
+
     state.lastQuery = query;
-    
+
     try {
         showLoading();
         hideError();
         hideResults();
-        
+
         const results = await searchAPI(query, state.currentMode);
-        
+
         hideLoading();
-        
+
         if (results.results && results.results.length > 0) {
             displayResults(results);
         } else {
@@ -120,26 +120,26 @@ async function handleSearch() {
 
 async function searchAPI(query, mode) {
     const url = `${API_BASE}/api/lookup?q=${encodeURIComponent(query)}&mode=${mode}`;
-    
+
     const response = await fetch(url);
-    
+
     if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
     }
-    
+
     return await response.json();
 }
 
 function displayResults(data) {
     elements.resultsContainer.innerHTML = '';
-    
+
     if (state.currentMode === 'dict') {
         displayDictionaryResults(data.results);
     } else {
         displayExampleResults(data.results);
     }
-    
+
     showResults();
 }
 
@@ -147,13 +147,13 @@ function displayDictionaryResults(entries) {
     entries.forEach(entry => {
         const entryDiv = document.createElement('div');
         entryDiv.className = 'dict-entry';
-        
+
         // Headword
         const headword = document.createElement('div');
         headword.className = 'headword';
         headword.textContent = entry.headword;
         entryDiv.appendChild(headword);
-        
+
         // Readings
         if (entry.readings && entry.readings.length > 0) {
             const readings = document.createElement('div');
@@ -161,58 +161,58 @@ function displayDictionaryResults(entries) {
             readings.textContent = entry.readings.join('、');
             entryDiv.appendChild(readings);
         }
-        
+
         // Senses (meanings)
         if (entry.senses && entry.senses.length > 0) {
             entry.senses.forEach((sense, index) => {
                 const senseDiv = document.createElement('div');
                 senseDiv.className = 'sense';
-                
+
                 const gloss = document.createElement('div');
                 gloss.className = 'gloss';
                 gloss.textContent = `${index + 1}. ${sense.gloss}`;
                 senseDiv.appendChild(gloss);
-                
+
                 if (sense.pos) {
                     const pos = document.createElement('div');
                     pos.className = 'pos';
                     pos.textContent = sense.pos;
                     senseDiv.appendChild(pos);
                 }
-                
+
                 entryDiv.appendChild(senseDiv);
             });
         }
-        
+
         // Metadata (JLPT level, frequency)
         const metadata = document.createElement('div');
         metadata.className = 'metadata';
-        
+
         if (entry.jlpt_level) {
             const jlptBadge = document.createElement('span');
             jlptBadge.className = 'badge jlpt';
             jlptBadge.textContent = entry.jlpt_level;
             metadata.appendChild(jlptBadge);
         }
-        
+
         if (entry.frequency && entry.frequency > 0) {
             const freqBadge = document.createElement('span');
             freqBadge.className = 'badge freq';
             freqBadge.textContent = `Freq: ${entry.frequency}`;
             metadata.appendChild(freqBadge);
         }
-        
+
         if (metadata.children.length > 0) {
             entryDiv.appendChild(metadata);
         }
-        
+
         // Add "Analyze Grammar" button
         const analyzeBtn = document.createElement('button');
         analyzeBtn.className = 'btn-analyze-grammar';
         analyzeBtn.textContent = '📝 Analyze Grammar';
         analyzeBtn.onclick = () => openWordInfo(entry.headword);
         entryDiv.appendChild(analyzeBtn);
-        
+
         elements.resultsContainer.appendChild(entryDiv);
     });
 }

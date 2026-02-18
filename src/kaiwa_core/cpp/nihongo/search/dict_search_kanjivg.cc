@@ -48,5 +48,5 @@ namespace Search
   {
     RECORD_CALL();
     return graphics_->search(std::move(request));
-  } 
+  }
 }

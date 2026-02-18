@@ -107,7 +107,7 @@ void llm_smoke_test()
     sparams.no_perf = false;
     llama_sampler *smpl = llama_sampler_chain_init(sparams);
 
-   std::string grammar = loadGrammar("grammar.gbnf");
+    std::string grammar = loadGrammar("grammar.gbnf");
 
     llama_sampler *smpl_grammar = llama_sampler_init_grammar(vocab, grammar.c_str(), "root");
 

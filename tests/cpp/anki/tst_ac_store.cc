@@ -16,27 +16,31 @@ using namespace Anki;
 
 // ═══════════════════════════ Test Fixture ════════════════════════════════
 
-class AcStoreTest : public ::testing::Test {
+class AcStoreTest : public ::testing::Test
+{
 protected:
     std::string dbPath_;
     std::unique_ptr<AcStore> store_;
 
-    void SetUp() override {
+    void SetUp() override
+    {
         dbPath_ = (std::filesystem::temp_directory_path() /
-                   ("ac_store_test_" + std::to_string(
-                       std::chrono::steady_clock::now().time_since_epoch().count()) +
-                    ".db3")).string();
+                   ("ac_store_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
+                    ".db3"))
+                      .string();
         store_ = std::make_unique<AcStore>(dbPath_);
     }
 
-    void TearDown() override {
+    void TearDown() override
+    {
         store_.reset();
         std::filesystem::remove(dbPath_);
     }
 
     StudyItemData makeStudyItem(int64_t ankiNoteId,
-                                const std::string& surface,
-                                const std::string& deck = "Japanese") {
+                                const std::string &surface,
+                                const std::string &deck = "Japanese")
+    {
         StudyItemData item;
         item.ankiNoteId = ankiNoteId;
         item.surface = surface;
@@ -52,11 +56,13 @@ protected:
 
 // ═══════════════════════ Schema & Construction ══════════════════════════
 
-TEST_F(AcStoreTest, CreatesDatabase) {
+TEST_F(AcStoreTest, CreatesDatabase)
+{
     EXPECT_TRUE(std::filesystem::exists(dbPath_));
 }
 
-TEST_F(AcStoreTest, SchemaIsIdempotent) {
+TEST_F(AcStoreTest, SchemaIsIdempotent)
+{
     // Creating a second store on the same DB should not throw
     auto store2 = std::make_unique<AcStore>(dbPath_);
     EXPECT_TRUE(store2 != nullptr);
@@ -64,7 +70,8 @@ TEST_F(AcStoreTest, SchemaIsIdempotent) {
 
 // ═══════════════════════ Study Items (Import/Read) ═══════════════════════
 
-TEST_F(AcStoreTest, InsertAndQueryStudyItem) {
+TEST_F(AcStoreTest, InsertAndQueryStudyItem)
+{
     auto item = makeStudyItem(100, "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
     store_->insertOrReplaceStudyItem(item);
 
@@ -76,7 +83,8 @@ TEST_F(AcStoreTest, InsertAndQueryStudyItem) {
               "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b_reading");
 }
 
-TEST_F(AcStoreTest, UpsertSameNoteId) {
+TEST_F(AcStoreTest, UpsertSameNoteId)
+{
     auto item = makeStudyItem(100, "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
     store_->insertOrReplaceStudyItem(item);
 
@@ -89,7 +97,8 @@ TEST_F(AcStoreTest, UpsertSameNoteId) {
     EXPECT_EQ(results[0].meaning, "to eat (updated)");
 }
 
-TEST_F(AcStoreTest, QueryOrderedByAnkiNoteIdAsc) {
+TEST_F(AcStoreTest, QueryOrderedByAnkiNoteIdAsc)
+{
     store_->insertOrReplaceStudyItem(makeStudyItem(300, "c"));
     store_->insertOrReplaceStudyItem(makeStudyItem(100, "a"));
     store_->insertOrReplaceStudyItem(makeStudyItem(200, "b"));
@@ -101,8 +110,10 @@ TEST_F(AcStoreTest, QueryOrderedByAnkiNoteIdAsc) {
     EXPECT_EQ(results[2].ankiNoteId, 300);
 }
 
-TEST_F(AcStoreTest, QueryWithLimit) {
-    for (int i = 0; i < 10; ++i) {
+TEST_F(AcStoreTest, QueryWithLimit)
+{
+    for (int i = 0; i < 10; ++i)
+    {
         store_->insertOrReplaceStudyItem(
             makeStudyItem(100 + i, "item_" + std::to_string(i)));
     }
@@ -111,7 +122,8 @@ TEST_F(AcStoreTest, QueryWithLimit) {
     EXPECT_EQ(results.size(), 5u);
 }
 
-TEST_F(AcStoreTest, QueryWithDeckFilter) {
+TEST_F(AcStoreTest, QueryWithDeckFilter)
+{
     store_->insertOrReplaceStudyItem(makeStudyItem(100, "a", "Japanese"));
     store_->insertOrReplaceStudyItem(makeStudyItem(200, "b", "Mining"));
     store_->insertOrReplaceStudyItem(makeStudyItem(300, "c", "Japanese"));
@@ -122,7 +134,8 @@ TEST_F(AcStoreTest, QueryWithDeckFilter) {
     EXPECT_EQ(results[1].deckName, "Japanese");
 }
 
-TEST_F(AcStoreTest, QueryWithTagFilter) {
+TEST_F(AcStoreTest, QueryWithTagFilter)
+{
     auto item1 = makeStudyItem(100, "a");
     item1.tags = "kaiwalens kaiwalens::jlpt-n5";
     store_->insertOrReplaceStudyItem(item1);
@@ -136,15 +149,18 @@ TEST_F(AcStoreTest, QueryWithTagFilter) {
     EXPECT_EQ(results[0].ankiNoteId, 100);
 }
 
-TEST_F(AcStoreTest, GetStudyItemCount) {
-    for (int i = 0; i < 5; ++i) {
+TEST_F(AcStoreTest, GetStudyItemCount)
+{
+    for (int i = 0; i < 5; ++i)
+    {
         store_->insertOrReplaceStudyItem(
             makeStudyItem(100 + i, "item_" + std::to_string(i)));
     }
     EXPECT_EQ(store_->getStudyItemCount(), 5);
 }
 
-TEST_F(AcStoreTest, GetStudyItemCountWithDeckFilter) {
+TEST_F(AcStoreTest, GetStudyItemCountWithDeckFilter)
+{
     store_->insertOrReplaceStudyItem(makeStudyItem(100, "a", "Japanese"));
     store_->insertOrReplaceStudyItem(makeStudyItem(200, "b", "Mining"));
 
@@ -153,7 +169,8 @@ TEST_F(AcStoreTest, GetStudyItemCountWithDeckFilter) {
     EXPECT_EQ(store_->getStudyItemCount("NonExistent"), 0);
 }
 
-TEST_F(AcStoreTest, GetStudyItemById) {
+TEST_F(AcStoreTest, GetStudyItemById)
+{
     auto item = makeStudyItem(100, "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
     store_->insertOrReplaceStudyItem(item);
 
@@ -167,13 +184,16 @@ TEST_F(AcStoreTest, GetStudyItemById) {
     EXPECT_EQ(found->surface, "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
 }
 
-TEST_F(AcStoreTest, GetStudyItemByIdNotFound) {
+TEST_F(AcStoreTest, GetStudyItemByIdNotFound)
+{
     auto found = store_->getStudyItemById(99999);
     EXPECT_FALSE(found.has_value());
 }
 
-TEST_F(AcStoreTest, InsertManyStudyItems) {
-    for (int i = 0; i < 100; ++i) {
+TEST_F(AcStoreTest, InsertManyStudyItems)
+{
+    for (int i = 0; i < 100; ++i)
+    {
         store_->insertOrReplaceStudyItem(
             makeStudyItem(1000 + i, "item_" + std::to_string(i)));
     }
@@ -187,7 +207,8 @@ TEST_F(AcStoreTest, InsertManyStudyItems) {
 
 // ═══════════════════════ Exported Notes (Write Path) ═════════════════════
 
-TEST_F(AcStoreTest, InsertExportedNote) {
+TEST_F(AcStoreTest, InsertExportedNote)
+{
     ExportedNoteData note;
     note.surface = "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b";
     note.deckName = "Japanese";
@@ -198,7 +219,8 @@ TEST_F(AcStoreTest, InsertExportedNote) {
     EXPECT_GT(rowId, 0);
 }
 
-TEST_F(AcStoreTest, UpdateExportedNoteStatus) {
+TEST_F(AcStoreTest, UpdateExportedNoteStatus)
+{
     ExportedNoteData note;
     note.surface = "test";
     note.deckName = "Japanese";
@@ -212,7 +234,8 @@ TEST_F(AcStoreTest, UpdateExportedNoteStatus) {
     EXPECT_TRUE(store_->findExportedNote("test", "Japanese"));
 }
 
-TEST_F(AcStoreTest, FindExportedNoteByDecAndSurface) {
+TEST_F(AcStoreTest, FindExportedNoteByDecAndSurface)
+{
     ExportedNoteData note;
     note.surface = "abc";
     note.deckName = "Japanese";
@@ -229,18 +252,21 @@ TEST_F(AcStoreTest, FindExportedNoteByDecAndSurface) {
 
 // ═══════════════════════ Sync Meta ══════════════════════════════════════
 
-TEST_F(AcStoreTest, SyncMetaReadWriteRoundtrip) {
+TEST_F(AcStoreTest, SyncMetaReadWriteRoundtrip)
+{
     store_->writeSyncMeta("last_import_timestamp", "1700000000");
     auto val = store_->readSyncMeta("last_import_timestamp");
     EXPECT_EQ(val, "1700000000");
 }
 
-TEST_F(AcStoreTest, SyncMetaMissing) {
+TEST_F(AcStoreTest, SyncMetaMissing)
+{
     auto val = store_->readSyncMeta("nonexistent_key");
     EXPECT_TRUE(val.empty());
 }
 
-TEST_F(AcStoreTest, SyncMetaOverwrite) {
+TEST_F(AcStoreTest, SyncMetaOverwrite)
+{
     store_->writeSyncMeta("count", "10");
     store_->writeSyncMeta("count", "20");
     EXPECT_EQ(store_->readSyncMeta("count"), "20");

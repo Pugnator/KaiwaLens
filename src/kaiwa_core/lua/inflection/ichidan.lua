@@ -158,7 +158,7 @@ end
 function IchidanInflector:pastForm()
     local lastChar = utf.getPostfix(self.current)
     if lastChar == "い" then
-       local verb = self.current:sub(1, utf8.offset(self.current, -1) - 1)
+        local verb = self.current:sub(1, utf8.offset(self.current, -1) - 1)
         return verb .. "かった"
     end
     return self.current .. "た"

@@ -57,14 +57,22 @@ namespace DictManagement
     const std::vector<DictionaryFactoryEntry> &dictionaryRegistry()
     {
       static const std::vector<DictionaryFactoryEntry> registry = {
-          {"JMDICT", {}, []() { return JmdictCompilerV2::Create(); }},
-          {"KANJIDICT", {}, []() { return KanjiDictCompiler::KanjiDictCompilerPtr(); }},
-          {"KANJI_VG", {}, []() { return KanjiVgDictCompilerV2::Create(); }},
-          {"TATOEBA", {}, []() { return TatoebaDictCompiler::TatoebaCompilerPtr(); }},
-          {"TATOEBA_AUDIO", {}, []() { return TatoebaAudioCompiler::TatoebaAudioCompilerPtr(); }},
-          {"WORDNET_SYN", {"WORDNETSYNONYMS"}, []() { return WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(); }},
-          {"JLPT", {}, []() { return JlptDictCompiler::JlptCompilerPtr(); }},
-          {"UNIDIC", {}, []() { return UniDictCompiler::UniDictCompilerPtr(); }}};
+          {"JMDICT", {}, []()
+           { return JmdictCompilerV2::Create(); }},
+          {"KANJIDICT", {}, []()
+           { return KanjiDictCompiler::KanjiDictCompilerPtr(); }},
+          {"KANJI_VG", {}, []()
+           { return KanjiVgDictCompilerV2::Create(); }},
+          {"TATOEBA", {}, []()
+           { return TatoebaDictCompiler::TatoebaCompilerPtr(); }},
+          {"TATOEBA_AUDIO", {}, []()
+           { return TatoebaAudioCompiler::TatoebaAudioCompilerPtr(); }},
+          {"WORDNET_SYN", {"WORDNETSYNONYMS"}, []()
+           { return WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(); }},
+          {"JLPT", {}, []()
+           { return JlptDictCompiler::JlptCompilerPtr(); }},
+          {"UNIDIC", {}, []()
+           { return UniDictCompiler::UniDictCompilerPtr(); }}};
       return registry;
     }
 
@@ -226,7 +234,7 @@ namespace DictManagement
   bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate)
   {
     RECORD_CALL();
-    
+
     auto result = compiler->compile(forceUpdate);
     if (result == UpdateResult::NoUpdateRequired)
     {
@@ -270,7 +278,7 @@ namespace DictManagement
   bool updateKanjiVG(bool force)
   {
     RECORD_CALL();
-  auto compiler = KanjiVgDictCompilerV2::Create();
+    auto compiler = KanjiVgDictCompilerV2::Create();
     auto result = updateDictionary(compiler.get(), force);
     return result;
   }
@@ -278,7 +286,7 @@ namespace DictManagement
   bool updateJmDict(bool force)
   {
     RECORD_CALL();
-  auto compiler = JmdictCompilerV2::Create();
+    auto compiler = JmdictCompilerV2::Create();
     return updateDictionary(compiler.get(), force);
   }
 
@@ -664,7 +672,7 @@ namespace DictManagement
   {
     RECORD_CALL();
     LOG_DEBUG("Starting dictionary update\n");
-  g_cancelledLastRun.store(false, std::memory_order_relaxed);
+    g_cancelledLastRun.store(false, std::memory_order_relaxed);
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
     // custom memory allocation functions. For better error handling.
     if (xmlMemSetup(&xmlFreeFuncEx, &xmlMallocFuncEx, &xmlReallocFuncEx, &xmlStrdupFuncEx))
@@ -673,7 +681,8 @@ namespace DictManagement
       return false;
     }
 
-    auto checkCancel = [&](int progressValue) {
+    auto checkCancel = [&](int progressValue)
+    {
       return shouldCancel(progressCallback, progressValue, "Cancelling update...");
     };
 

@@ -353,6 +353,5 @@ namespace LuaScripting
     registerSynonymsSearch(L);
     // Unidict
     registerUnidicSearch(L);
-    
-  }
+    }
 }

@@ -175,8 +175,8 @@ namespace KanaProc
     auto vowelsSubstitution = kana == KanaType::Katakana ? kirijiKatakanaVowels : kirijiHiraganaVowels;
     auto consonantPhonemesSubstitution = kana == KanaType::Katakana ? kirijiKatakanaConsonantPhonemes : kirijiHiraganaConsonantPhonemes;
 
-  std::u32string result = input;
-  normalizeKirijiString(result);
+    std::u32string result = input;
+    normalizeKirijiString(result);
 
     for (size_t pos = 0; pos < result.size(); ++pos)
     {

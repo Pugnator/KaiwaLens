@@ -111,17 +111,17 @@ namespace LuaScripting
   {
     RECORD_CALL();
     checkDictSearchInstance();
-    
+
     // Get English text parameter (required)
     auto english_text = luaL_checkstring(L, 1);
-    
+
     // Get optional limit parameter (defaults to 0 = no limit)
     size_t limit = 0;
     if (lua_gettop(L) >= 2 && lua_isnumber(L, 2))
     {
       limit = static_cast<size_t>(luaL_checkinteger(L, 2));
     }
-    
+
     std::vector<uint32_t> result = instance->example->examples_by_english_text(english_text, limit);
     return luaPushVectorInt(L, result);
   }

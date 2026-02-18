@@ -124,7 +124,7 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
       return false;
     }
 
-    rapidcsv::Document doc(unpackedFilename,rapidcsv::LabelParams(-1, -1));
+    rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1));
     size_t rows = doc.GetRowCount();
     size_t cols = doc.GetColumnCount();
     LOG_DEBUG("Rows: {0}, Cols: {1}\n", rows, cols);

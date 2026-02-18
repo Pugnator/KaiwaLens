@@ -5,7 +5,7 @@ xmlContent::xmlContent(xmlChar *value)
 {
   RECORD_CALL();
   if (value != nullptr)
-  {    
+  {
     content = reinterpret_cast<const char *>(value);
     xmlFree(value);
   }

@@ -185,7 +185,8 @@ namespace Search
     RECORD_CALL();
 
     // LRU only for the default (no limit) case
-    if (limit == 0) {
+    if (limit == 0)
+    {
       if (auto hit = plainFormCache_.get(plain_form))
         return *hit;
     }
@@ -196,7 +197,7 @@ namespace Search
       if (limit > 0)
       {
         static constexpr const char SQL_LIM[] =
-          "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC LIMIT ?;";
+            "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC LIMIT ?;";
         auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_LIM);
         stmt.bind(1, plain_form);
         stmt.bind(2, static_cast<int>(limit));
@@ -206,7 +207,7 @@ namespace Search
       else
       {
         static constexpr const char SQL_ALL[] =
-          "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC;";
+            "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC;";
         auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_ALL);
         stmt.bind(1, plain_form);
         while (stmt.executeStep())
@@ -452,7 +453,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT example FROM TatoebaJPNExamples WHERE id=?;";
+          "SELECT example FROM TatoebaJPNExamples WHERE id=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
 
@@ -476,10 +477,10 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT TatoebaENGExamples.example "
-        "FROM TatoebaENGExamples "
-        "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
-        "WHERE TatoebaJPNENGLinks.JPNID = ?;";
+          "SELECT TatoebaENGExamples.example "
+          "FROM TatoebaENGExamples "
+          "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
+          "WHERE TatoebaJPNENGLinks.JPNID = ?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
 
@@ -503,10 +504,10 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT TatoebaRUSExamples.example "
-        "FROM TatoebaRUSExamples "
-        "JOIN TatoebaJPNRUSLinks ON TatoebaRUSExamples.ID = TatoebaJPNRUSLinks.RUSID "
-        "WHERE TatoebaJPNRUSLinks.JPNID = ?;";
+          "SELECT TatoebaRUSExamples.example "
+          "FROM TatoebaRUSExamples "
+          "JOIN TatoebaJPNRUSLinks ON TatoebaRUSExamples.ID = TatoebaJPNRUSLinks.RUSID "
+          "WHERE TatoebaJPNRUSLinks.JPNID = ?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
 
@@ -528,43 +529,44 @@ namespace Search
   {
     RECORD_CALL();
     LOG_DEBUG("Searching for examples by English text: '{}'\n", english_text);
-    
+
     // Return empty vector if search text is empty
-    if (english_text.empty()) {
+    if (english_text.empty())
+    {
       return std::vector<uint32_t>();
     }
-    
+
     try
     {
       // Search for English translations that contain the search text (case-insensitive)
       // Then get the corresponding Japanese example IDs
-      std::string query = 
-        "SELECT DISTINCT TatoebaJPNENGLinks.JPNID "
-        "FROM TatoebaENGExamples "
-        "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
-        "WHERE TatoebaENGExamples.example LIKE ? COLLATE NOCASE "
-        "ORDER BY TatoebaJPNENGLinks.JPNID ASC";
-      
+      std::string query =
+          "SELECT DISTINCT TatoebaJPNENGLinks.JPNID "
+          "FROM TatoebaENGExamples "
+          "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
+          "WHERE TatoebaENGExamples.example LIKE ? COLLATE NOCASE "
+          "ORDER BY TatoebaJPNENGLinks.JPNID ASC";
+
       if (limit > 0)
       {
         query += " LIMIT " + std::to_string(limit);
       }
-      
+
       SQLite::Statement entryIDs(*base_->getDatabase(), query);
-      
+
       // Use LIKE with wildcards for substring matching
       std::string search_pattern = "%" + english_text + "%";
       entryIDs.bind(1, search_pattern);
-      
+
       LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
-      
+
       std::vector<uint32_t> result;
       while (entryIDs.executeStep())
       {
         uint32_t jpn_id = entryIDs.getColumn(0).getUInt();
         result.push_back(jpn_id);
       }
-      
+
       LOG_DEBUG("Found {} examples for English text '{}'\n", result.size(), english_text);
       return result;
     }

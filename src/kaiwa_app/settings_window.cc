@@ -58,7 +58,8 @@ void drawKaiwa_settingsWindow()
   static std::string statusMessage;
   static bool lastUpdateResultApplied = false;
 
-  auto refreshDictionaries = []() {
+  auto refreshDictionaries = []()
+  {
     std::vector<DictionaryDisplayEntry> refreshed;
     auto dictionaryNames = Settings::getDictionaryNames();
     refreshed.reserve(dictionaryNames.size());
@@ -109,10 +110,13 @@ void drawKaiwa_settingsWindow()
   glfwSetWindowOpacity(overlayWindow, 0.9f);
 
   // Skip frame if framebuffer is in a transient invalid state
-  { int fbW=0,fbH=0,wW=0,wH=0;
-    glfwGetFramebufferSize(overlayWindow,&fbW,&fbH);
-    glfwGetWindowSize(overlayWindow,&wW,&wH);
-    if (fbW<=0||fbH<=0||wW<=0||wH<=0) return; }
+  {
+    int fbW = 0, fbH = 0, wW = 0, wH = 0;
+    glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
+    glfwGetWindowSize(overlayWindow, &wW, &wH);
+    if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
+      return;
+  }
 
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();
@@ -225,7 +229,7 @@ void drawKaiwa_settingsWindow()
 
 #ifdef KAIWA_HAS_PADDLEOCR
     {
-      auto& ocrMgr = Kaiwa::OCR::OCRManager::get();
+      auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
       std::string engineName = ocrMgr.engineName();
       bool ready = ocrMgr.isReady();
       std::string statusLabel = ready ? "Ready" : "Not Available";
@@ -238,7 +242,7 @@ void drawKaiwa_settingsWindow()
       ImGui::SliderFloat("Confidence threshold", &confThreshold, 0.0f, 1.0f, "%.2f");
 
       // Model paths (read-only)
-      auto& sm = Settings::SettingsManager::get();
+      auto &sm = Settings::SettingsManager::get();
       std::string detPath = sm.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
       std::string recPath = sm.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
       std::string dictPath = sm.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");

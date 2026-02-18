@@ -126,9 +126,9 @@ namespace Grammar
       auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
       try
       {
-  tableRef = facade_->callFunction<LuaScripting::TableReference>("getPlainForms", input_);
+        tableRef = facade_->callFunction<LuaScripting::TableReference>("getPlainForms", input_);
         parseResults(tableRef);
-  bestPlainForm_ = facade_->callFunction<std::string>("getBestPlainForm", input_);
+        bestPlainForm_ = facade_->callFunction<std::string>("getBestPlainForm", input_);
       }
       catch (const LuaScripting::LuaException &e)
       {

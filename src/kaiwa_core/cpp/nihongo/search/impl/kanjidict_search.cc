@@ -43,7 +43,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT cp_value FROM KanjiDict WHERE ID=?;";
+          "SELECT cp_value FROM KanjiDict WHERE ID=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       if (stmt.executeStep())
@@ -76,7 +76,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT ID FROM KanjiDict WHERE literal=?;";
+          "SELECT ID FROM KanjiDict WHERE literal=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, _U8(lit32));
       while (stmt.executeStep())
@@ -187,7 +187,7 @@ namespace Search
     std::vector<std::uint32_t> result;
     try
     {
-  SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE freq>=? ORDER BY freq ASC LIMIT ?;");
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE freq>=? ORDER BY freq ASC LIMIT ?;");
       entryIDs.bind(1, freq);
       entryIDs.bind(2, range);
       while (entryIDs.executeStep())
@@ -209,7 +209,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT literal FROM KanjiDict WHERE ID=?;";
+          "SELECT literal FROM KanjiDict WHERE ID=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       if (stmt.executeStep())
@@ -231,13 +231,13 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT ID FROM KanjiDict WHERE literal=?;";
+          "SELECT ID FROM KanjiDict WHERE literal=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, literal);
       if (stmt.executeStep())
       {
         id = stmt.getColumn("ID").getInt();
-      }      
+      }
     }
     catch (const SQLite::Exception &e)
     {
@@ -258,7 +258,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT read FROM KanjiDictKun WHERE KanjiId=?;";
+          "SELECT read FROM KanjiDictKun WHERE KanjiId=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       while (stmt.executeStep())
@@ -286,7 +286,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT read FROM KanjiDictOn WHERE KanjiId=?;";
+          "SELECT read FROM KanjiDictOn WHERE KanjiId=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       while (stmt.executeStep())
@@ -310,7 +310,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT read FROM KanjiDictNanori WHERE KanjiId=?;";
+          "SELECT read FROM KanjiDictNanori WHERE KanjiId=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       while (stmt.executeStep())
@@ -337,7 +337,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT translation FROM KanjiDictMeaning WHERE KanjiId=?;";
+          "SELECT translation FROM KanjiDictMeaning WHERE KanjiId=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       while (stmt.executeStep())
@@ -360,7 +360,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT stroke_count FROM KanjiDict WHERE ID=?;";
+          "SELECT stroke_count FROM KanjiDict WHERE ID=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       if (stmt.executeStep())
@@ -382,7 +382,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT jlpt FROM KanjiDict WHERE ID=?;";
+          "SELECT jlpt FROM KanjiDict WHERE ID=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       if (stmt.executeStep())
@@ -404,7 +404,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT grade FROM KanjiDict WHERE ID=?;";
+          "SELECT grade FROM KanjiDict WHERE ID=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       if (stmt.executeStep())
@@ -426,7 +426,7 @@ namespace Search
     try
     {
       static constexpr const char SQL[] =
-        "SELECT freq FROM KanjiDict WHERE ID=?;";
+          "SELECT freq FROM KanjiDict WHERE ID=?;";
       auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       if (stmt.executeStep())

@@ -92,14 +92,25 @@ namespace
   // Log callback: forward library logs to app logger
   void ankiLogCallback(int level, const char *message, void * /*user_data*/)
   {
-    if (!message) return;
+    if (!message)
+      return;
     switch (level)
     {
-    case AC_LOG_ERROR: LOG_DEBUG("[AnkiLib:ERR] {}\n", message); break;
-    case AC_LOG_WARN:  LOG_DEBUG("[AnkiLib:WRN] {}\n", message); break;
-    case AC_LOG_INFO:  LOG_DEBUG("[AnkiLib:INF] {}\n", message); break;
-    case AC_LOG_DEBUG: LOG_DEBUG("[AnkiLib:DBG] {}\n", message); break;
-    default:           LOG_DEBUG("[AnkiLib:???] {}\n", message); break;
+    case AC_LOG_ERROR:
+      LOG_DEBUG("[AnkiLib:ERR] {}\n", message);
+      break;
+    case AC_LOG_WARN:
+      LOG_DEBUG("[AnkiLib:WRN] {}\n", message);
+      break;
+    case AC_LOG_INFO:
+      LOG_DEBUG("[AnkiLib:INF] {}\n", message);
+      break;
+    case AC_LOG_DEBUG:
+      LOG_DEBUG("[AnkiLib:DBG] {}\n", message);
+      break;
+    default:
+      LOG_DEBUG("[AnkiLib:???] {}\n", message);
+      break;
     }
   }
 
@@ -107,7 +118,8 @@ namespace
   {
     LOG_DEBUG("[AnkiDeck] initAnki: creating context...\n");
     auto ankiDbPath = (std::filesystem::path(Settings::getMainDatabasePath())
-                           .parent_path() / "ankiconnect.db3")
+                           .parent_path() /
+                       "ankiconnect.db3")
                           .string();
     LOG_DEBUG("[AnkiDeck] initAnki: DB path={}\n", ankiDbPath);
     ankiCtx = ac_create(ankiDbPath.c_str());
@@ -158,10 +170,10 @@ namespace
     // Try multiple query strategies — AnkiConnect findNotes can be picky
     // about deck name quoting when names contain spaces or special chars
     std::vector<std::string> queries = {
-      "deck:\"" + deckName + "\"",          // deck:"Name"  (standard)
-      "\"deck:" + deckName + "\"",          // "deck:Name"  (full-phrase)
-      "deck:\"" + deckName + "\" card:1",   // with card:1 filter
-      "deck:\"" + deckName + "*\"",         // wildcard for sub-decks
+        "deck:\"" + deckName + "\"",        // deck:"Name"  (standard)
+        "\"deck:" + deckName + "\"",        // "deck:Name"  (full-phrase)
+        "deck:\"" + deckName + "\" card:1", // with card:1 filter
+        "deck:\"" + deckName + "*\"",       // wildcard for sub-decks
     };
 
     bool imported = false;
@@ -182,7 +194,7 @@ namespace
         AcResult lastResult = ac_get_last_result(ankiCtx);
         const char *lastErr = ac_get_last_error(ankiCtx);
         LOG_DEBUG("[AnkiDeck] import done. last_result: error_code={}, count={}, note_id={}\n",
-                 static_cast<int>(lastResult.error_code), lastResult.count, lastResult.note_id);
+                  static_cast<int>(lastResult.error_code), lastResult.count, lastResult.note_id);
         if (lastErr && lastErr[0])
           LOG_DEBUG("[AnkiDeck] last_error: \"{}\"\n", lastErr);
 
@@ -218,12 +230,12 @@ namespace
     cfg.tag_filter = nullptr;
 
     LOG_DEBUG("[AnkiDeck] ac_get_session_items: seed={}, limit={}, deck_filter=\"{}\"\n",
-             cfg.seed, cfg.limit, deckName);
+              cfg.seed, cfg.limit, deckName);
 
     int outCount = 0;
     AcStudyItem *items = ac_get_session_items(ankiCtx, &cfg, &outCount);
     LOG_DEBUG("[AnkiDeck] ac_get_session_items returned: items={}, outCount={}\n",
-             (items ? "non-null" : "null"), outCount);
+              (items ? "non-null" : "null"), outCount);
 
     // If deck filter returned nothing, try without filter (maybe stored deck name differs)
     if ((!items || outCount == 0) && afterCount == 0 && totalAll > 0)
@@ -242,8 +254,8 @@ namespace
         for (int di = 0; di < allCount; ++di)
         {
           LOG_DEBUG("[AnkiDeck]   item[{}]: deck=\"{}\", surface=\"{}\"\n", di,
-                   allItems[di].deck ? allItems[di].deck : "<null>",
-                   allItems[di].surface ? allItems[di].surface : "<null>");
+                    allItems[di].deck ? allItems[di].deck : "<null>",
+                    allItems[di].surface ? allItems[di].surface : "<null>");
         }
         ac_free_items(allItems, allCount);
       }
@@ -256,10 +268,10 @@ namespace
     if (items && outCount > 0)
     {
       LOG_DEBUG("[AnkiDeck] preview item[0]: local_id={}, surface=\"{}\", deck=\"{}\", reading=\"{}\"\n",
-               items[0].local_id,
-               items[0].surface ? items[0].surface : "<null>",
-               items[0].deck ? items[0].deck : "<null>",
-               items[0].reading ? items[0].reading : "<null>");
+                items[0].local_id,
+                items[0].surface ? items[0].surface : "<null>",
+                items[0].deck ? items[0].deck : "<null>",
+                items[0].reading ? items[0].reading : "<null>");
 
       // Free the old preview if any
       if (previewItem)
@@ -272,7 +284,7 @@ namespace
       if (previewItem)
       {
         LOG_DEBUG("[AnkiDeck] ac_get_item OK for local_id, deck=\"{}\"\n",
-                 previewItem->deck ? previewItem->deck : "<null>");
+                  previewItem->deck ? previewItem->deck : "<null>");
       }
       else
       {
@@ -285,7 +297,7 @@ namespace
     else
     {
       LOG_DEBUG("[AnkiDeck] NO CARDS FOUND for deck \"{}\" — outCount={}, items={}\n",
-               deckName, outCount, (items ? "non-null" : "null"));
+                deckName, outCount, (items ? "non-null" : "null"));
       statusMsg = "No cards found in \"" + deckName + "\".";
       showCardPreview = false;
     }
@@ -393,10 +405,13 @@ void drawKaiwa_ankiDeckWindow()
   glfwSetWindowOpacity(overlayWindow, 0.92f);
 
   // Skip frame if framebuffer is in a transient invalid state
-  { int fbW=0,fbH=0,wW=0,wH=0;
-    glfwGetFramebufferSize(overlayWindow,&fbW,&fbH);
-    glfwGetWindowSize(overlayWindow,&wW,&wH);
-    if (fbW<=0||fbH<=0||wW<=0||wH<=0) return; }
+  {
+    int fbW = 0, fbH = 0, wW = 0, wH = 0;
+    glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
+    glfwGetWindowSize(overlayWindow, &wW, &wH);
+    if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
+      return;
+  }
 
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();

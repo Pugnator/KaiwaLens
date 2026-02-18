@@ -15,24 +15,28 @@ using namespace Anki;
 
 // ═══════════════════════════ Test Fixture ════════════════════════════════
 
-class AcStoreStress : public ::testing::Test {
+class AcStoreStress : public ::testing::Test
+{
 protected:
     std::string dbPath_;
 
-    void SetUp() override {
+    void SetUp() override
+    {
         dbPath_ = (std::filesystem::temp_directory_path() /
-                   ("ac_stress_" + std::to_string(
-                       std::chrono::steady_clock::now().time_since_epoch().count()) +
-                    ".db3")).string();
+                   ("ac_stress_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
+                    ".db3"))
+                      .string();
         store_ = std::make_unique<AcStore>(dbPath_);
     }
 
-    void TearDown() override {
+    void TearDown() override
+    {
         store_.reset();
         std::filesystem::remove(dbPath_);
     }
 
-    StudyItemData makeItem(int64_t noteId, const std::string& surface) {
+    StudyItemData makeItem(int64_t noteId, const std::string &surface)
+    {
         StudyItemData item;
         item.ankiNoteId = noteId;
         item.surface = surface;
@@ -50,10 +54,12 @@ protected:
 
 // ═══════════════════════════ Bulk Insert ═════════════════════════════════
 
-TEST_F(AcStoreStress, Insert10000Items) {
+TEST_F(AcStoreStress, Insert10000Items)
+{
     auto start = std::chrono::steady_clock::now();
 
-    for (int i = 0; i < 10000; ++i) {
+    for (int i = 0; i < 10000; ++i)
+    {
         auto item = makeItem(static_cast<int64_t>(1000000 + i),
                              "word_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
@@ -78,9 +84,11 @@ TEST_F(AcStoreStress, Insert10000Items) {
 
 // ═══════════════════════════ Upsert Idempotency ═════════════════════════
 
-TEST_F(AcStoreStress, Upsert10000SameIds) {
+TEST_F(AcStoreStress, Upsert10000SameIds)
+{
     // Insert 10K items
-    for (int i = 0; i < 10000; ++i) {
+    for (int i = 0; i < 10000; ++i)
+    {
         auto item = makeItem(static_cast<int64_t>(2000000 + i),
                              "upsert_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
@@ -89,7 +97,8 @@ TEST_F(AcStoreStress, Upsert10000SameIds) {
     EXPECT_EQ(store_->getStudyItemCount(), 10000);
 
     // Upsert same IDs with updated meanings
-    for (int i = 0; i < 10000; ++i) {
+    for (int i = 0; i < 10000; ++i)
+    {
         auto item = makeItem(static_cast<int64_t>(2000000 + i),
                              "upsert_" + std::to_string(i));
         item.meaning = "updated_meaning_" + std::to_string(i);
@@ -107,8 +116,10 @@ TEST_F(AcStoreStress, Upsert10000SameIds) {
 
 // ═══════════════════════════ Session Determinism at Scale ═══════════════
 
-TEST_F(AcStoreStress, SessionDeterminismWith10000Items) {
-    for (int i = 0; i < 10000; ++i) {
+TEST_F(AcStoreStress, SessionDeterminismWith10000Items)
+{
+    for (int i = 0; i < 10000; ++i)
+    {
         auto item = makeItem(static_cast<int64_t>(3000000 + i),
                              "session_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
@@ -117,59 +128,64 @@ TEST_F(AcStoreStress, SessionDeterminismWith10000Items) {
     // Get session with seed
     AcSessionConfig config{};
     config.seed = 12345;
-    config.limit = 100;  // Take first 100 after shuffle
+    config.limit = 100; // Take first 100 after shuffle
     config.deck_filter = nullptr;
     config.tag_filter = nullptr;
 
     int count1 = 0;
-    auto* items1 = getSessionItems(*store_, config, &count1);
+    auto *items1 = getSessionItems(*store_, config, &count1);
     ASSERT_EQ(count1, 100);
 
     // Same seed → same order
     int count2 = 0;
-    auto* items2 = getSessionItems(*store_, config, &count2);
+    auto *items2 = getSessionItems(*store_, config, &count2);
     ASSERT_EQ(count2, 100);
 
-    for (int i = 0; i < 100; ++i) {
+    for (int i = 0; i < 100; ++i)
+    {
         ASSERT_STREQ(items1[i].surface, items2[i].surface)
             << "Mismatch at index " << i;
     }
 
     // Free items
-    for (int i = 0; i < count1; ++i) {
-        std::free(const_cast<char*>(items1[i].surface));
-        std::free(const_cast<char*>(items1[i].reading));
-        std::free(const_cast<char*>(items1[i].meaning));
-        std::free(const_cast<char*>(items1[i].example_ja));
-        std::free(const_cast<char*>(items1[i].example_en));
-        std::free(const_cast<char*>(items1[i].parts_of_speech));
-        std::free(const_cast<char*>(items1[i].tags));
-        std::free(const_cast<char*>(items1[i].jlpt_level));
-        std::free(const_cast<char*>(items1[i].deck));
-        std::free(const_cast<char*>(items1[i].model));
+    for (int i = 0; i < count1; ++i)
+    {
+        std::free(const_cast<char *>(items1[i].surface));
+        std::free(const_cast<char *>(items1[i].reading));
+        std::free(const_cast<char *>(items1[i].meaning));
+        std::free(const_cast<char *>(items1[i].example_ja));
+        std::free(const_cast<char *>(items1[i].example_en));
+        std::free(const_cast<char *>(items1[i].parts_of_speech));
+        std::free(const_cast<char *>(items1[i].tags));
+        std::free(const_cast<char *>(items1[i].jlpt_level));
+        std::free(const_cast<char *>(items1[i].deck));
+        std::free(const_cast<char *>(items1[i].model));
     }
     std::free(items1);
 
-    for (int i = 0; i < count2; ++i) {
-        std::free(const_cast<char*>(items2[i].surface));
-        std::free(const_cast<char*>(items2[i].reading));
-        std::free(const_cast<char*>(items2[i].meaning));
-        std::free(const_cast<char*>(items2[i].example_ja));
-        std::free(const_cast<char*>(items2[i].example_en));
-        std::free(const_cast<char*>(items2[i].parts_of_speech));
-        std::free(const_cast<char*>(items2[i].tags));
-        std::free(const_cast<char*>(items2[i].jlpt_level));
-        std::free(const_cast<char*>(items2[i].deck));
-        std::free(const_cast<char*>(items2[i].model));
+    for (int i = 0; i < count2; ++i)
+    {
+        std::free(const_cast<char *>(items2[i].surface));
+        std::free(const_cast<char *>(items2[i].reading));
+        std::free(const_cast<char *>(items2[i].meaning));
+        std::free(const_cast<char *>(items2[i].example_ja));
+        std::free(const_cast<char *>(items2[i].example_en));
+        std::free(const_cast<char *>(items2[i].parts_of_speech));
+        std::free(const_cast<char *>(items2[i].tags));
+        std::free(const_cast<char *>(items2[i].jlpt_level));
+        std::free(const_cast<char *>(items2[i].deck));
+        std::free(const_cast<char *>(items2[i].model));
     }
     std::free(items2);
 }
 
 // ═══════════════════════════ Deck Filter at Scale ═══════════════════════
 
-TEST_F(AcStoreStress, DeckFilterWith5000PerDeck) {
+TEST_F(AcStoreStress, DeckFilterWith5000PerDeck)
+{
     // Insert 5K items in "Japanese" and 5K in "Mining"
-    for (int i = 0; i < 5000; ++i) {
+    for (int i = 0; i < 5000; ++i)
+    {
         auto item = makeItem(static_cast<int64_t>(4000000 + i),
                              "jp_" + std::to_string(i));
         item.deckName = "Japanese";

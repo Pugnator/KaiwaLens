@@ -19,27 +19,32 @@ using namespace Anki;
 
 // ═══════════════════════════ Test Fixture ════════════════════════════════
 
-class AcSessionTest : public ::testing::Test {
+class AcSessionTest : public ::testing::Test
+{
 protected:
     std::string dbPath_;
     std::unique_ptr<AcStore> store_;
 
-    void SetUp() override {
+    void SetUp() override
+    {
         dbPath_ = (std::filesystem::temp_directory_path() /
-                   ("ac_session_test_" + std::to_string(
-                       std::chrono::steady_clock::now().time_since_epoch().count()) +
-                    ".db3")).string();
+                   ("ac_session_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
+                    ".db3"))
+                      .string();
         store_ = std::make_unique<AcStore>(dbPath_);
         populateItems(15);
     }
 
-    void TearDown() override {
+    void TearDown() override
+    {
         store_.reset();
         std::filesystem::remove(dbPath_);
     }
 
-    void populateItems(int count) {
-        for (int i = 0; i < count; ++i) {
+    void populateItems(int count)
+    {
+        for (int i = 0; i < count; ++i)
+        {
             StudyItemData item;
             item.ankiNoteId = 1000 + i;
             item.surface = "word_" + std::to_string(i);
@@ -53,26 +58,31 @@ protected:
         }
     }
 
-    void freeItems(AcStudyItem* items, int count) {
-        if (!items) return;
-        for (int i = 0; i < count; ++i) {
-            std::free(const_cast<char*>(items[i].surface));
-            std::free(const_cast<char*>(items[i].reading));
-            std::free(const_cast<char*>(items[i].meaning));
-            std::free(const_cast<char*>(items[i].example_ja));
-            std::free(const_cast<char*>(items[i].example_en));
-            std::free(const_cast<char*>(items[i].parts_of_speech));
-            std::free(const_cast<char*>(items[i].tags));
-            std::free(const_cast<char*>(items[i].jlpt_level));
-            std::free(const_cast<char*>(items[i].deck));
-            std::free(const_cast<char*>(items[i].model));
+    void freeItems(AcStudyItem *items, int count)
+    {
+        if (!items)
+            return;
+        for (int i = 0; i < count; ++i)
+        {
+            std::free(const_cast<char *>(items[i].surface));
+            std::free(const_cast<char *>(items[i].reading));
+            std::free(const_cast<char *>(items[i].meaning));
+            std::free(const_cast<char *>(items[i].example_ja));
+            std::free(const_cast<char *>(items[i].example_en));
+            std::free(const_cast<char *>(items[i].parts_of_speech));
+            std::free(const_cast<char *>(items[i].tags));
+            std::free(const_cast<char *>(items[i].jlpt_level));
+            std::free(const_cast<char *>(items[i].deck));
+            std::free(const_cast<char *>(items[i].model));
         }
         std::free(items);
     }
 
-    std::vector<std::string> getSurfaces(AcStudyItem* items, int count) {
+    std::vector<std::string> getSurfaces(AcStudyItem *items, int count)
+    {
         std::vector<std::string> result;
-        for (int i = 0; i < count; ++i) {
+        for (int i = 0; i < count; ++i)
+        {
             result.push_back(items[i].surface ? items[i].surface : "");
         }
         return result;
@@ -81,7 +91,8 @@ protected:
 
 // ═══════════════════════ Determinism Tests ═══════════════════════════════
 
-TEST_F(AcSessionTest, SameSeedSameOrder) {
+TEST_F(AcSessionTest, SameSeedSameOrder)
+{
     AcSessionConfig config{};
     config.seed = 42;
     config.limit = 0; // all items
@@ -89,8 +100,8 @@ TEST_F(AcSessionTest, SameSeedSameOrder) {
     config.tag_filter = nullptr;
 
     int count1 = 0, count2 = 0;
-    auto* items1 = getSessionItems(*store_, config, &count1);
-    auto* items2 = getSessionItems(*store_, config, &count2);
+    auto *items1 = getSessionItems(*store_, config, &count1);
+    auto *items2 = getSessionItems(*store_, config, &count2);
 
     ASSERT_EQ(count1, 15);
     ASSERT_EQ(count2, 15);
@@ -103,7 +114,8 @@ TEST_F(AcSessionTest, SameSeedSameOrder) {
     freeItems(items2, count2);
 }
 
-TEST_F(AcSessionTest, DifferentSeedDifferentOrder) {
+TEST_F(AcSessionTest, DifferentSeedDifferentOrder)
+{
     AcSessionConfig config1{};
     config1.seed = 42;
     config1.limit = 0;
@@ -113,8 +125,8 @@ TEST_F(AcSessionTest, DifferentSeedDifferentOrder) {
     config2.limit = 0;
 
     int count1 = 0, count2 = 0;
-    auto* items1 = getSessionItems(*store_, config1, &count1);
-    auto* items2 = getSessionItems(*store_, config2, &count2);
+    auto *items1 = getSessionItems(*store_, config1, &count1);
+    auto *items2 = getSessionItems(*store_, config2, &count2);
 
     ASSERT_EQ(count1, 15);
     ASSERT_EQ(count2, 15);
@@ -130,18 +142,19 @@ TEST_F(AcSessionTest, DifferentSeedDifferentOrder) {
     freeItems(items2, count2);
 }
 
-TEST_F(AcSessionTest, LimitLessThanTotal) {
+TEST_F(AcSessionTest, LimitLessThanTotal)
+{
     AcSessionConfig config{};
     config.seed = 42;
     config.limit = 5;
 
     int count = 0;
-    auto* items = getSessionItems(*store_, config, &count);
+    auto *items = getSessionItems(*store_, config, &count);
     EXPECT_EQ(count, 5);
 
     // Run again — should get same 5 items in same order
     int count2 = 0;
-    auto* items2 = getSessionItems(*store_, config, &count2);
+    auto *items2 = getSessionItems(*store_, config, &count2);
     EXPECT_EQ(count2, 5);
 
     auto s1 = getSurfaces(items, count);
@@ -152,19 +165,21 @@ TEST_F(AcSessionTest, LimitLessThanTotal) {
     freeItems(items2, count2);
 }
 
-TEST_F(AcSessionTest, LimitExceedsTotal) {
+TEST_F(AcSessionTest, LimitExceedsTotal)
+{
     AcSessionConfig config{};
     config.seed = 42;
     config.limit = 100; // more than the 15 items
 
     int count = 0;
-    auto* items = getSessionItems(*store_, config, &count);
+    auto *items = getSessionItems(*store_, config, &count);
     EXPECT_EQ(count, 15); // should return all 15
 
     freeItems(items, count);
 }
 
-TEST_F(AcSessionTest, EmptyDatabase) {
+TEST_F(AcSessionTest, EmptyDatabase)
+{
     // Create a fresh store with no items
     std::string emptyDbPath = dbPath_ + ".empty";
     auto emptyStore = std::make_unique<AcStore>(emptyDbPath);
@@ -174,7 +189,7 @@ TEST_F(AcSessionTest, EmptyDatabase) {
     config.limit = 0;
 
     int count = 0;
-    auto* items = getSessionItems(*emptyStore, config, &count);
+    auto *items = getSessionItems(*emptyStore, config, &count);
     EXPECT_EQ(count, 0);
     EXPECT_EQ(items, nullptr);
 
@@ -182,13 +197,14 @@ TEST_F(AcSessionTest, EmptyDatabase) {
     std::filesystem::remove(emptyDbPath);
 }
 
-TEST_F(AcSessionTest, SeedZeroUsesTimeBased) {
+TEST_F(AcSessionTest, SeedZeroUsesTimeBased)
+{
     AcSessionConfig config{};
     config.seed = 0; // time-based
     config.limit = 0;
 
     int count = 0;
-    auto* items = getSessionItems(*store_, config, &count);
+    auto *items = getSessionItems(*store_, config, &count);
     EXPECT_EQ(count, 15);
 
     // Can't verify order determinism with seed=0, but should not crash
@@ -198,13 +214,14 @@ TEST_F(AcSessionTest, SeedZeroUsesTimeBased) {
     freeItems(items, count);
 }
 
-TEST_F(AcSessionTest, ItemFieldsPopulated) {
+TEST_F(AcSessionTest, ItemFieldsPopulated)
+{
     AcSessionConfig config{};
     config.seed = 42;
     config.limit = 1;
 
     int count = 0;
-    auto* items = getSessionItems(*store_, config, &count);
+    auto *items = getSessionItems(*store_, config, &count);
     ASSERT_EQ(count, 1);
     ASSERT_NE(items, nullptr);
 
@@ -220,9 +237,11 @@ TEST_F(AcSessionTest, ItemFieldsPopulated) {
     freeItems(items, count);
 }
 
-TEST_F(AcSessionTest, DeckFilterApplied) {
+TEST_F(AcSessionTest, DeckFilterApplied)
+{
     // Add items to a second deck
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 5; ++i)
+    {
         StudyItemData item;
         item.ankiNoteId = 2000 + i;
         item.surface = "mining_" + std::to_string(i);
@@ -241,10 +260,11 @@ TEST_F(AcSessionTest, DeckFilterApplied) {
     config.deck_filter = deckFilter.c_str();
 
     int count = 0;
-    auto* items = getSessionItems(*store_, config, &count);
+    auto *items = getSessionItems(*store_, config, &count);
     EXPECT_EQ(count, 5);
 
-    for (int i = 0; i < count; ++i) {
+    for (int i = 0; i < count; ++i)
+    {
         EXPECT_STREQ(items[i].deck, "Mining");
     }
 

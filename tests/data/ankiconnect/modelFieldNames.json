@@ -1,1 +1,10 @@
-{"result": ["Expression", "Reading", "Meaning", "SentenceJa", "SentenceEn"], "error": null}
+{
+    "result": [
+        "Expression",
+        "Reading",
+        "Meaning",
+        "SentenceJa",
+        "SentenceEn"
+    ],
+    "error": null
+}

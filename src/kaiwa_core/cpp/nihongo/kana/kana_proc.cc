@@ -29,37 +29,37 @@ namespace KanaProc
 
   bool isJCommonKanji(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     return 0x4e00 <= character && 0x9fbf >= character;
   }
 
   bool isJRareKanji(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     return 0x3400 <= character && 0x4dbf >= character;
   }
 
   bool isJKanji(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     return isJCommonKanji(character) || isJRareKanji(character);
   }
 
   bool isJKatakana(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     return 0x30a0 <= character && 0x30ff >= character;
   }
 
   bool isJHiragana(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     return 0x3040 <= character && 0x309f >= character;
   }
 
   bool isKomoji(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     auto komoji = mergeMaps(romajiKatakanaKomoji, romajiHiraganaKomoji);
     std::u32string characterString(1, character);
     auto result = komoji.find(characterString);
@@ -71,13 +71,13 @@ namespace KanaProc
 
   bool isJPunctuation(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     return 0x3000 <= character && 0x303f >= character;
   }
 
   bool isLatinPunctuation(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     if (0x2000 <= character && 0x206F >= character)
       return true;
 
@@ -95,19 +95,19 @@ namespace KanaProc
 
   bool isCyrillic(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     return 0x0400 <= character && 0x04FF >= character;
   }
 
   bool isLatin(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     return (0x0041 <= character && 0x005A >= character) || (0x0061 <= character && 0x007A >= character);
   }
 
   bool isEndsWithA(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     std::u32string temp;
     temp.push_back(character);
     auto result = toRomaji(temp);
@@ -116,7 +116,7 @@ namespace KanaProc
 
   bool isEndsWithI(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     std::u32string temp;
     temp.push_back(character);
     auto result = toRomaji(temp);
@@ -125,7 +125,7 @@ namespace KanaProc
 
   bool isEndsWithU(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     std::u32string temp;
     temp.push_back(character);
     auto result = toRomaji(temp);
@@ -134,7 +134,7 @@ namespace KanaProc
 
   bool isEndsWithE(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     std::u32string temp;
     temp.push_back(character);
     auto result = toRomaji(temp);
@@ -143,7 +143,7 @@ namespace KanaProc
 
   bool isEndsWithO(const char32_t character)
   {
-	  RECORD_CALL();
+    RECORD_CALL();
     std::u32string temp;
     temp.push_back(character);
     auto result = toRomaji(temp);

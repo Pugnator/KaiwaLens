@@ -172,7 +172,7 @@ namespace Grammar
     BaseInflector &passive();
     BaseInflector &potential();
     BaseInflector &causative();
-    BaseInflector &causativePassive();    
+    BaseInflector &causativePassive();
     BaseInflector &politeForm();
     BaseInflector &desire();
     BaseInflector &easyToDo();

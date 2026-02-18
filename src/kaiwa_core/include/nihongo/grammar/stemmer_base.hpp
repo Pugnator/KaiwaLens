@@ -20,8 +20,8 @@ namespace Grammar
 	 */
 	struct StemMatch
 	{
-		std::string base;                  ///< Candidate base/dictionary form
-		std::vector<std::string> matches;  ///< Conjugation patterns that matched
+		std::string base;				  ///< Candidate base/dictionary form
+		std::vector<std::string> matches; ///< Conjugation patterns that matched
 	};
 
 	/**

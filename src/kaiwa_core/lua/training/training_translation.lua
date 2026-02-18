@@ -1,4 +1,4 @@
-require ("TableHelpers")
+require("TableHelpers")
 
 function JlptTraining:getWordTranslations(word)
     if not word then

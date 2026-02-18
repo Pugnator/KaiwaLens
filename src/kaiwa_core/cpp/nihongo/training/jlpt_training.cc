@@ -238,7 +238,7 @@ namespace Training
     {
       try
       {
-        return facade_->callMethod<uint32_t>("getRandomCounterSuffix");        
+        return facade_->callMethod<uint32_t>("getRandomCounterSuffix");
       }
       catch (const LuaScripting::LuaException &e)
       {
@@ -251,7 +251,7 @@ namespace Training
     {
       try
       {
-        return facade_->callMethod<std::vector<std::string>>("getCounterDescription", id);        
+        return facade_->callMethod<std::vector<std::string>>("getCounterDescription", id);
       }
       catch (const LuaScripting::LuaException &e)
       {

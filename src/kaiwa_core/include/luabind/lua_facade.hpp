@@ -25,13 +25,13 @@ namespace LuaScripting
     LuaTableFacade &operator=(const LuaTableFacade &) = delete;
 
     template <typename Ret, typename... Args>
-    Ret callMethod(const std::string &methodName, Args &&... args)
+    Ret callMethod(const std::string &methodName, Args &&...args)
     {
       return callInternal<Ret>(CallMode::Method, methodName, std::forward<Args>(args)...);
     }
 
     template <typename Ret, typename... Args>
-    Ret callFunction(const std::string &functionName, Args &&... args)
+    Ret callFunction(const std::string &functionName, Args &&...args)
     {
       return callInternal<Ret>(CallMode::Function, functionName, std::forward<Args>(args)...);
     }
@@ -49,7 +49,7 @@ namespace LuaScripting
     int tableRef_ = LUA_NOREF;
 
     template <typename Ret, typename... Args>
-    Ret callInternal(CallMode mode, const std::string &name, Args &&... args)
+    Ret callInternal(CallMode mode, const std::string &name, Args &&...args)
     {
       struct StackRestore
       {

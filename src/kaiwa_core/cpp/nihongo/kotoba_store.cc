@@ -12,67 +12,78 @@
 
 #include <stdexcept>
 
-namespace Kotoba {
-
-/* ── Schema version owned by this module ── */
-static constexpr int KOTOBA_SCHEMA_VERSION = 3;
-
-/* ═══════════════════════════ Lifecycle ══════════════════════════════════ */
-
-KotobaStore::KotobaStore(const std::string& dbPath)
+namespace Kotoba
 {
-    try {
-        db_ = std::make_unique<SQLite::Database>(
-            dbPath, SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
-        db_->exec("PRAGMA journal_mode = WAL");
-        db_->exec("PRAGMA synchronous = NORMAL");
-        db_->exec("PRAGMA foreign_keys = ON");
-        LOG_INFO("KotobaStore: opened database %s\n", dbPath.c_str());
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore: failed to open database: %s\n", e.what());
+
+    /* ── Schema version owned by this module ── */
+    static constexpr int KOTOBA_SCHEMA_VERSION = 3;
+
+    /* ═══════════════════════════ Lifecycle ══════════════════════════════════ */
+
+    KotobaStore::KotobaStore(const std::string &dbPath)
+    {
+        try
+        {
+            db_ = std::make_unique<SQLite::Database>(
+                dbPath, SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
+            db_->exec("PRAGMA journal_mode = WAL");
+            db_->exec("PRAGMA synchronous = NORMAL");
+            db_->exec("PRAGMA foreign_keys = ON");
+            LOG_INFO("KotobaStore: opened database %s\n", dbPath.c_str());
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore: failed to open database: %s\n", e.what());
+        }
     }
-}
 
-KotobaStore::~KotobaStore() = default;
+    KotobaStore::~KotobaStore() = default;
 
-/* ════════════════════════════ Schema (T010) ═════════════════════════════ */
+    /* ════════════════════════════ Schema (T010) ═════════════════════════════ */
 
-static int readSchemaVersion(SQLite::Database& db)
-{
-    try {
-        // sync_meta table may not exist yet if KotobaStore opens the DB
-        // before AcStore (e.g., in tests).  Guard with IF EXISTS.
-        db.exec(R"(
+    static int readSchemaVersion(SQLite::Database &db)
+    {
+        try
+        {
+            // sync_meta table may not exist yet if KotobaStore opens the DB
+            // before AcStore (e.g., in tests).  Guard with IF EXISTS.
+            db.exec(R"(
             CREATE TABLE IF NOT EXISTS sync_meta (
                 key   TEXT PRIMARY KEY,
                 value TEXT
             )
         )");
-        SQLite::Statement q(db, "SELECT value FROM sync_meta WHERE key = 'schema_version'");
-        if (q.executeStep())
-            return std::stoi(q.getColumn(0).getString());
-    } catch (...) {}
-    return 0;
-}
-
-bool KotobaStore::migrate()
-{
-    if (!db_) return false;
-
-    int version = readSchemaVersion(*db_);
-    if (version >= KOTOBA_SCHEMA_VERSION) {
-        LOG_DEBUG("KotobaStore::migrate(): already at version %d\n", version);
-        return true;
+            SQLite::Statement q(db, "SELECT value FROM sync_meta WHERE key = 'schema_version'");
+            if (q.executeStep())
+                return std::stoi(q.getColumn(0).getString());
+        }
+        catch (...)
+        {
+        }
+        return 0;
     }
 
-    LOG_INFO("KotobaStore::migrate(): upgrading from version %d to %d\n",
-             version, KOTOBA_SCHEMA_VERSION);
+    bool KotobaStore::migrate()
+    {
+        if (!db_)
+            return false;
 
-    try {
-        SQLite::Transaction tx(*db_);
+        int version = readSchemaVersion(*db_);
+        if (version >= KOTOBA_SCHEMA_VERSION)
+        {
+            LOG_DEBUG("KotobaStore::migrate(): already at version %d\n", version);
+            return true;
+        }
 
-        // ── game_rounds ──
-        db_->exec(R"(
+        LOG_INFO("KotobaStore::migrate(): upgrading from version %d to %d\n",
+                 version, KOTOBA_SCHEMA_VERSION);
+
+        try
+        {
+            SQLite::Transaction tx(*db_);
+
+            // ── game_rounds ──
+            db_->exec(R"(
             CREATE TABLE IF NOT EXISTS game_rounds (
                 id              INTEGER PRIMARY KEY AUTOINCREMENT,
                 mode            TEXT    NOT NULL,
@@ -94,8 +105,8 @@ bool KotobaStore::migrate()
             )
         )");
 
-        // ── player_profile (singleton) ──
-        db_->exec(R"(
+            // ── player_profile (singleton) ──
+            db_->exec(R"(
             CREATE TABLE IF NOT EXISTS player_profile (
                 id                INTEGER PRIMARY KEY DEFAULT 1,
                 total_games       INTEGER DEFAULT 0,
@@ -113,8 +124,8 @@ bool KotobaStore::migrate()
             )
         )");
 
-        // ── word_performance ──
-        db_->exec(R"(
+            // ── word_performance ──
+            db_->exec(R"(
             CREATE TABLE IF NOT EXISTS word_performance (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 reading       TEXT    NOT NULL UNIQUE,
@@ -128,8 +139,8 @@ bool KotobaStore::migrate()
             )
         )");
 
-        // ── badges ──
-        db_->exec(R"(
+            // ── badges ──
+            db_->exec(R"(
             CREATE TABLE IF NOT EXISTS badges (
                 id          TEXT PRIMARY KEY,
                 name        TEXT NOT NULL,
@@ -139,17 +150,17 @@ bool KotobaStore::migrate()
             )
         )");
 
-        // ── Indexes ──
-        db_->exec("CREATE INDEX IF NOT EXISTS idx_game_round_mode ON game_rounds(mode)");
-        db_->exec("CREATE INDEX IF NOT EXISTS idx_game_round_daily ON game_rounds(daily_date)");
-        db_->exec("CREATE INDEX IF NOT EXISTS idx_game_round_outcome ON game_rounds(outcome)");
-        db_->exec("CREATE INDEX IF NOT EXISTS idx_word_perf_weight ON word_performance(weight_boost DESC)");
-        db_->exec("CREATE INDEX IF NOT EXISTS idx_word_perf_last_shown ON word_performance(last_shown)");
+            // ── Indexes ──
+            db_->exec("CREATE INDEX IF NOT EXISTS idx_game_round_mode ON game_rounds(mode)");
+            db_->exec("CREATE INDEX IF NOT EXISTS idx_game_round_daily ON game_rounds(daily_date)");
+            db_->exec("CREATE INDEX IF NOT EXISTS idx_game_round_outcome ON game_rounds(outcome)");
+            db_->exec("CREATE INDEX IF NOT EXISTS idx_word_perf_weight ON word_performance(weight_boost DESC)");
+            db_->exec("CREATE INDEX IF NOT EXISTS idx_word_perf_last_shown ON word_performance(last_shown)");
 
-        // ── Default data ──
-        db_->exec("INSERT OR IGNORE INTO player_profile (id) VALUES (1)");
+            // ── Default data ──
+            db_->exec("INSERT OR IGNORE INTO player_profile (id) VALUES (1)");
 
-        db_->exec(R"(
+            db_->exec(R"(
             INSERT OR IGNORE INTO badges (id, name, description) VALUES
                 ('first_win',   'First Victory',  'Win your first round'),
                 ('streak_5',    'On Fire',        'Reach a 5-win streak'),
@@ -161,28 +172,31 @@ bool KotobaStore::migrate()
                 ('vocab_100',   'Century Club',   'Encounter 100 unique words in games')
         )");
 
-        // ── Bump schema version ──
-        db_->exec("INSERT OR REPLACE INTO sync_meta(key, value) VALUES('schema_version', '3')");
+            // ── Bump schema version ──
+            db_->exec("INSERT OR REPLACE INTO sync_meta(key, value) VALUES('schema_version', '3')");
 
-        tx.commit();
-        LOG_INFO("KotobaStore::migrate(): success\n");
-        return true;
-
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::migrate(): failed: %s\n", e.what());
-        return false;
+            tx.commit();
+            LOG_INFO("KotobaStore::migrate(): success\n");
+            return true;
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::migrate(): failed: %s\n", e.what());
+            return false;
+        }
     }
-}
 
-/* ═══════════════════════ Player Profile (T011) ═════════════════════════ */
+    /* ═══════════════════════ Player Profile (T011) ═════════════════════════ */
 
-PlayerProfile KotobaStore::loadProfile()
-{
-    PlayerProfile p;
-    if (!db_) return p;
+    PlayerProfile KotobaStore::loadProfile()
+    {
+        PlayerProfile p;
+        if (!db_)
+            return p;
 
-    try {
-        SQLite::Statement q(*db_, R"(
+        try
+        {
+            SQLite::Statement q(*db_, R"(
             SELECT total_games, total_wins, total_losses,
                    current_streak, best_streak,
                    total_xp, level,
@@ -190,30 +204,35 @@ PlayerProfile KotobaStore::loadProfile()
             FROM player_profile WHERE id = 1
         )");
 
-        if (q.executeStep()) {
-            p.totalGames      = q.getColumn(0).getInt();
-            p.totalWins        = q.getColumn(1).getInt();
-            p.totalLosses      = q.getColumn(2).getInt();
-            p.currentStreak    = q.getColumn(3).getInt();
-            p.bestStreak       = q.getColumn(4).getInt();
-            p.totalXp          = q.getColumn(5).getInt();
-            p.level            = q.getColumn(6).getInt();
-            p.dailyStreak      = q.getColumn(7).getInt();
-            p.bestDailyStreak  = q.getColumn(8).getInt();
-            p.lastDailyDate    = q.getColumn(9).getString();
+            if (q.executeStep())
+            {
+                p.totalGames = q.getColumn(0).getInt();
+                p.totalWins = q.getColumn(1).getInt();
+                p.totalLosses = q.getColumn(2).getInt();
+                p.currentStreak = q.getColumn(3).getInt();
+                p.bestStreak = q.getColumn(4).getInt();
+                p.totalXp = q.getColumn(5).getInt();
+                p.level = q.getColumn(6).getInt();
+                p.dailyStreak = q.getColumn(7).getInt();
+                p.bestDailyStreak = q.getColumn(8).getInt();
+                p.lastDailyDate = q.getColumn(9).getString();
+            }
         }
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::loadProfile(): %s\n", e.what());
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::loadProfile(): %s\n", e.what());
+        }
+        return p;
     }
-    return p;
-}
 
-bool KotobaStore::saveProfile(const PlayerProfile& profile)
-{
-    if (!db_) return false;
+    bool KotobaStore::saveProfile(const PlayerProfile &profile)
+    {
+        if (!db_)
+            return false;
 
-    try {
-        SQLite::Statement stmt(*db_, R"(
+        try
+        {
+            SQLite::Statement stmt(*db_, R"(
             UPDATE player_profile SET
                 total_games       = ?,
                 total_wins        = ?,
@@ -229,33 +248,36 @@ bool KotobaStore::saveProfile(const PlayerProfile& profile)
             WHERE id = 1
         )");
 
-        stmt.bind(1, profile.totalGames);
-        stmt.bind(2, profile.totalWins);
-        stmt.bind(3, profile.totalLosses);
-        stmt.bind(4, profile.currentStreak);
-        stmt.bind(5, profile.bestStreak);
-        stmt.bind(6, profile.totalXp);
-        stmt.bind(7, profile.level);
-        stmt.bind(8, profile.dailyStreak);
-        stmt.bind(9, profile.bestDailyStreak);
-        stmt.bind(10, profile.lastDailyDate);
-        stmt.exec();
-        return true;
-
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::saveProfile(): %s\n", e.what());
-        return false;
+            stmt.bind(1, profile.totalGames);
+            stmt.bind(2, profile.totalWins);
+            stmt.bind(3, profile.totalLosses);
+            stmt.bind(4, profile.currentStreak);
+            stmt.bind(5, profile.bestStreak);
+            stmt.bind(6, profile.totalXp);
+            stmt.bind(7, profile.level);
+            stmt.bind(8, profile.dailyStreak);
+            stmt.bind(9, profile.bestDailyStreak);
+            stmt.bind(10, profile.lastDailyDate);
+            stmt.exec();
+            return true;
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::saveProfile(): %s\n", e.what());
+            return false;
+        }
     }
-}
 
-/* ═══════════════════════ Game Rounds (T012) ═════════════════════════════ */
+    /* ═══════════════════════ Game Rounds (T012) ═════════════════════════════ */
 
-bool KotobaStore::insertRound(const GameRound& r)
-{
-    if (!db_) return false;
+    bool KotobaStore::insertRound(const GameRound &r)
+    {
+        if (!db_)
+            return false;
 
-    try {
-        SQLite::Statement stmt(*db_, R"(
+        try
+        {
+            SQLite::Statement stmt(*db_, R"(
             INSERT INTO game_rounds
                 (mode, target_reading, target_surface, target_meaning,
                  guesses, outcome, attempts_used, max_attempts, hints_used,
@@ -264,97 +286,112 @@ bool KotobaStore::insertRound(const GameRound& r)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         )");
 
-        stmt.bind(1,  r.mode);
-        stmt.bind(2,  r.targetReading);
-        stmt.bind(3,  r.targetSurface);
-        stmt.bind(4,  r.targetMeaning);
-        stmt.bind(5,  r.guessesJson);
-        stmt.bind(6,  r.outcome);
-        stmt.bind(7,  r.attemptsUsed);
-        stmt.bind(8,  r.maxAttempts);
-        stmt.bind(9,  r.hintsUsed);
-        stmt.bind(10, r.timeStarted);
-        stmt.bind(11, r.timeFinished);
-        stmt.bind(12, r.timeElapsedMs);
-        stmt.bind(13, r.pointsEarned);
-        stmt.bind(14, r.isBoss ? 1 : 0);
-        stmt.bind(15, r.isDaily ? 1 : 0);
-        stmt.bind(16, r.dailyDate);
-        stmt.exec();
-        return true;
-
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::insertRound(): %s\n", e.what());
-        return false;
+            stmt.bind(1, r.mode);
+            stmt.bind(2, r.targetReading);
+            stmt.bind(3, r.targetSurface);
+            stmt.bind(4, r.targetMeaning);
+            stmt.bind(5, r.guessesJson);
+            stmt.bind(6, r.outcome);
+            stmt.bind(7, r.attemptsUsed);
+            stmt.bind(8, r.maxAttempts);
+            stmt.bind(9, r.hintsUsed);
+            stmt.bind(10, r.timeStarted);
+            stmt.bind(11, r.timeFinished);
+            stmt.bind(12, r.timeElapsedMs);
+            stmt.bind(13, r.pointsEarned);
+            stmt.bind(14, r.isBoss ? 1 : 0);
+            stmt.bind(15, r.isDaily ? 1 : 0);
+            stmt.bind(16, r.dailyDate);
+            stmt.exec();
+            return true;
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::insertRound(): %s\n", e.what());
+            return false;
+        }
     }
-}
 
-bool KotobaStore::checkDailyCompleted(const std::string& date)
-{
-    if (!db_) return false;
+    bool KotobaStore::checkDailyCompleted(const std::string &date)
+    {
+        if (!db_)
+            return false;
 
-    try {
-        SQLite::Statement q(*db_, R"(
+        try
+        {
+            SQLite::Statement q(*db_, R"(
             SELECT COUNT(*) FROM game_rounds
             WHERE is_daily = 1 AND daily_date = ? AND outcome IN ('win', 'loss')
         )");
-        q.bind(1, date);
-        if (q.executeStep())
-            return q.getColumn(0).getInt() > 0;
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::checkDailyCompleted(): %s\n", e.what());
+            q.bind(1, date);
+            if (q.executeStep())
+                return q.getColumn(0).getInt() > 0;
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::checkDailyCompleted(): %s\n", e.what());
+        }
+        return false;
     }
-    return false;
-}
-/* T039: Return previous daily challenge points, or -1 if not played today. */
-int KotobaStore::getDailyResult(const std::string& date)
-{
-    if (!db_) return -1;
+    /* T039: Return previous daily challenge points, or -1 if not played today. */
+    int KotobaStore::getDailyResult(const std::string &date)
+    {
+        if (!db_)
+            return -1;
 
-    try {
-        SQLite::Statement q(*db_, R"(
+        try
+        {
+            SQLite::Statement q(*db_, R"(
             SELECT points_earned FROM game_rounds
             WHERE is_daily = 1 AND daily_date = ?
               AND outcome IN ('win', 'loss')
             ORDER BY id DESC LIMIT 1
         )");
-        q.bind(1, date);
-        if (q.executeStep())
-            return q.getColumn(0).getInt();
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::getDailyResult(): %s\n", e.what());
+            q.bind(1, date);
+            if (q.executeStep())
+                return q.getColumn(0).getInt();
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::getDailyResult(): %s\n", e.what());
+        }
+        return -1;
     }
-    return -1;
-}
-std::vector<std::string> KotobaStore::getDailyCompletedDates()
-{
-    std::vector<std::string> dates;
-    if (!db_) return dates;
-    try {
-        SQLite::Statement q(*db_, R"(
+    std::vector<std::string> KotobaStore::getDailyCompletedDates()
+    {
+        std::vector<std::string> dates;
+        if (!db_)
+            return dates;
+        try
+        {
+            SQLite::Statement q(*db_, R"(
             SELECT DISTINCT daily_date FROM game_rounds
             WHERE is_daily = 1 AND outcome IN ('win', 'loss')
             ORDER BY daily_date
         )");
-        while (q.executeStep())
-            dates.push_back(q.getColumn(0).getString());
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::getDailyCompletedDates(): %s\n", e.what());
+            while (q.executeStep())
+                dates.push_back(q.getColumn(0).getString());
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::getDailyCompletedDates(): %s\n", e.what());
+        }
+        return dates;
     }
-    return dates;
-}
 
-/* ═══════════════════ Word Performance (T013) ═══════════════════════════ */
+    /* ═══════════════════ Word Performance (T013) ═══════════════════════════ */
 
-bool KotobaStore::upsertWordPerformance(const std::string& reading,
-                                        const std::string& surface,
-                                        int correct, int failed,
-                                        float attempts, float weightBoost)
-{
-    if (!db_) return false;
+    bool KotobaStore::upsertWordPerformance(const std::string &reading,
+                                            const std::string &surface,
+                                            int correct, int failed,
+                                            float attempts, float weightBoost)
+    {
+        if (!db_)
+            return false;
 
-    try {
-        SQLite::Statement stmt(*db_, R"(
+        try
+        {
+            SQLite::Statement stmt(*db_, R"(
             INSERT INTO word_performance
                 (reading, surface, times_shown, times_correct, times_failed,
                  avg_attempts, last_shown, weight_boost)
@@ -368,132 +405,151 @@ bool KotobaStore::upsertWordPerformance(const std::string& reading,
                 weight_boost  = excluded.weight_boost
         )");
 
-        stmt.bind(1, reading);
-        stmt.bind(2, surface);
-        stmt.bind(3, correct);
-        stmt.bind(4, failed);
-        stmt.bind(5, static_cast<double>(attempts));
-        // Clamp weight_boost to [0.1, 10.0] per data-model.md validation rules
-        float clampedWeight = weightBoost < 0.1f ? 0.1f : (weightBoost > 10.0f ? 10.0f : weightBoost);
-        stmt.bind(6, static_cast<double>(clampedWeight));
-        stmt.exec();
-        return true;
-
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::upsertWordPerformance(): %s\n", e.what());
-        return false;
+            stmt.bind(1, reading);
+            stmt.bind(2, surface);
+            stmt.bind(3, correct);
+            stmt.bind(4, failed);
+            stmt.bind(5, static_cast<double>(attempts));
+            // Clamp weight_boost to [0.1, 10.0] per data-model.md validation rules
+            float clampedWeight = weightBoost < 0.1f ? 0.1f : (weightBoost > 10.0f ? 10.0f : weightBoost);
+            stmt.bind(6, static_cast<double>(clampedWeight));
+            stmt.exec();
+            return true;
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::upsertWordPerformance(): %s\n", e.what());
+            return false;
+        }
     }
-}
 
-std::vector<WordPerformance> KotobaStore::getWeightedWords(int limit)
-{
-    std::vector<WordPerformance> result;
-    if (!db_) return result;
+    std::vector<WordPerformance> KotobaStore::getWeightedWords(int limit)
+    {
+        std::vector<WordPerformance> result;
+        if (!db_)
+            return result;
 
-    try {
-        SQLite::Statement q(*db_, R"(
+        try
+        {
+            SQLite::Statement q(*db_, R"(
             SELECT reading, surface, times_shown, times_correct, times_failed,
                    avg_attempts, last_shown, weight_boost
             FROM word_performance
             ORDER BY weight_boost DESC, last_shown ASC
             LIMIT ?
         )");
-        q.bind(1, limit);
+            q.bind(1, limit);
 
-        while (q.executeStep()) {
-            WordPerformance wp;
-            wp.reading      = q.getColumn(0).getString();
-            wp.surface      = q.getColumn(1).getString();
-            wp.timesShown   = q.getColumn(2).getInt();
-            wp.timesCorrect = q.getColumn(3).getInt();
-            wp.timesFailed  = q.getColumn(4).getInt();
-            wp.avgAttempts  = static_cast<float>(q.getColumn(5).getDouble());
-            wp.lastShown    = q.getColumn(6).getString();
-            wp.weightBoost  = static_cast<float>(q.getColumn(7).getDouble());
-            result.push_back(std::move(wp));
+            while (q.executeStep())
+            {
+                WordPerformance wp;
+                wp.reading = q.getColumn(0).getString();
+                wp.surface = q.getColumn(1).getString();
+                wp.timesShown = q.getColumn(2).getInt();
+                wp.timesCorrect = q.getColumn(3).getInt();
+                wp.timesFailed = q.getColumn(4).getInt();
+                wp.avgAttempts = static_cast<float>(q.getColumn(5).getDouble());
+                wp.lastShown = q.getColumn(6).getString();
+                wp.weightBoost = static_cast<float>(q.getColumn(7).getDouble());
+                result.push_back(std::move(wp));
+            }
         }
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::getWeightedWords(): %s\n", e.what());
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::getWeightedWords(): %s\n", e.what());
+        }
+        return result;
     }
-    return result;
-}
 
-WordPerformance KotobaStore::getWordPerformance(const std::string& reading)
-{
-    WordPerformance wp{};
-    if (!db_) return wp;
+    WordPerformance KotobaStore::getWordPerformance(const std::string &reading)
+    {
+        WordPerformance wp{};
+        if (!db_)
+            return wp;
 
-    try {
-        SQLite::Statement q(*db_, R"(
+        try
+        {
+            SQLite::Statement q(*db_, R"(
             SELECT reading, surface, times_shown, times_correct, times_failed,
                    avg_attempts, last_shown, weight_boost
             FROM word_performance
             WHERE reading = ?
             LIMIT 1
         )");
-        q.bind(1, reading);
+            q.bind(1, reading);
 
-        if (q.executeStep()) {
-            wp.reading      = q.getColumn(0).getString();
-            wp.surface      = q.getColumn(1).getString();
-            wp.timesShown   = q.getColumn(2).getInt();
-            wp.timesCorrect = q.getColumn(3).getInt();
-            wp.timesFailed  = q.getColumn(4).getInt();
-            wp.avgAttempts  = static_cast<float>(q.getColumn(5).getDouble());
-            wp.lastShown    = q.getColumn(6).getString();
-            wp.weightBoost  = static_cast<float>(q.getColumn(7).getDouble());
+            if (q.executeStep())
+            {
+                wp.reading = q.getColumn(0).getString();
+                wp.surface = q.getColumn(1).getString();
+                wp.timesShown = q.getColumn(2).getInt();
+                wp.timesCorrect = q.getColumn(3).getInt();
+                wp.timesFailed = q.getColumn(4).getInt();
+                wp.avgAttempts = static_cast<float>(q.getColumn(5).getDouble());
+                wp.lastShown = q.getColumn(6).getString();
+                wp.weightBoost = static_cast<float>(q.getColumn(7).getDouble());
+            }
         }
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::getWordPerformance(): %s\n", e.what());
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::getWordPerformance(): %s\n", e.what());
+        }
+        return wp;
     }
-    return wp;
-}
 
-/* ══════════════════════════ Badges (T014) ═══════════════════════════════ */
+    /* ══════════════════════════ Badges (T014) ═══════════════════════════════ */
 
-std::vector<Badge> KotobaStore::loadBadges()
-{
-    std::vector<Badge> result;
-    if (!db_) return result;
+    std::vector<Badge> KotobaStore::loadBadges()
+    {
+        std::vector<Badge> result;
+        if (!db_)
+            return result;
 
-    try {
-        SQLite::Statement q(*db_, R"(
+        try
+        {
+            SQLite::Statement q(*db_, R"(
             SELECT id, name, description, unlocked, unlocked_at
             FROM badges
         )");
 
-        while (q.executeStep()) {
-            Badge b;
-            b.id          = q.getColumn(0).getString();
-            b.name        = q.getColumn(1).getString();
-            b.description = q.getColumn(2).getString();
-            b.unlocked    = q.getColumn(3).getInt() != 0;
-            b.unlockedAt  = q.getColumn(4).getString();
-            result.push_back(std::move(b));
+            while (q.executeStep())
+            {
+                Badge b;
+                b.id = q.getColumn(0).getString();
+                b.name = q.getColumn(1).getString();
+                b.description = q.getColumn(2).getString();
+                b.unlocked = q.getColumn(3).getInt() != 0;
+                b.unlockedAt = q.getColumn(4).getString();
+                result.push_back(std::move(b));
+            }
         }
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::loadBadges(): %s\n", e.what());
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::loadBadges(): %s\n", e.what());
+        }
+        return result;
     }
-    return result;
-}
 
-bool KotobaStore::unlockBadge(const std::string& id)
-{
-    if (!db_) return false;
+    bool KotobaStore::unlockBadge(const std::string &id)
+    {
+        if (!db_)
+            return false;
 
-    try {
-        SQLite::Statement stmt(*db_, R"(
+        try
+        {
+            SQLite::Statement stmt(*db_, R"(
             UPDATE badges SET unlocked = 1, unlocked_at = CURRENT_TIMESTAMP
             WHERE id = ? AND unlocked = 0
         )");
-        stmt.bind(1, id);
-        stmt.exec();
-        return db_->getChanges() > 0;
-
-    } catch (const std::exception& e) {
-        LOG_INFO("KotobaStore::unlockBadge(): %s\n", e.what());
-        return false;
+            stmt.bind(1, id);
+            stmt.exec();
+            return db_->getChanges() > 0;
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("KotobaStore::unlockBadge(): %s\n", e.what());
+            return false;
+        }
     }
-}
 
 } // namespace Kotoba

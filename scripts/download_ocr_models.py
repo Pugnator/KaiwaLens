@@ -71,7 +71,8 @@ def convert_to_onnx(model_dir: str, output_file: str) -> bool:
         return False
 
     cmd = [
-        sys.executable, "-c",
+        sys.executable,
+        "-c",
         "import sys; from paddle2onnx.command import main; sys.argv = ['paddle2onnx',"
         "'--model_dir', r'" + model_dir + "',"
         "'--model_filename', 'inference.pdmodel',"
@@ -88,8 +89,10 @@ def convert_to_onnx(model_dir: str, output_file: str) -> bool:
             return False
         return True
     except FileNotFoundError:
-        print("  ERROR: paddle2onnx not found. Install with: pip install paddle2onnx",
-              file=sys.stderr)
+        print(
+            "  ERROR: paddle2onnx not found. Install with: pip install paddle2onnx",
+            file=sys.stderr,
+        )
         return False
     except subprocess.TimeoutExpired:
         print("  ERROR: Conversion timed out", file=sys.stderr)
@@ -97,8 +100,12 @@ def convert_to_onnx(model_dir: str, output_file: str) -> bool:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Download and convert PP-OCR models to ONNX")
-    parser.add_argument("--output-dir", required=True, help="Output directory for ONNX models")
+    parser = argparse.ArgumentParser(
+        description="Download and convert PP-OCR models to ONNX"
+    )
+    parser.add_argument(
+        "--output-dir", required=True, help="Output directory for ONNX models"
+    )
     args = parser.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)

@@ -33,16 +33,16 @@
 using namespace Kotoba;
 
 // File-static AnkiConnect context — created once on first render
-static AcHandle s_ankiCtx    = nullptr;
+static AcHandle s_ankiCtx = nullptr;
 static std::atomic<bool> s_initialized{false};
 static std::atomic<bool> s_initInProgress{false};
-static bool     s_windowPlaced = false;
-static bool     s_syncDone    = false;  // true once full Anki import finished
-static bool     s_syncing     = false;  // true while async import in progress
-static int      s_syncCount   = 0;      // items imported in last sync
-static bool     s_decksLoaded = false;   // deck name list fetched from local DB
+static bool s_windowPlaced = false;
+static bool s_syncDone = false;              // true once full Anki import finished
+static bool s_syncing = false;               // true while async import in progress
+static int s_syncCount = 0;                  // items imported in last sync
+static bool s_decksLoaded = false;           // deck name list fetched from local DB
 static std::vector<std::string> s_deckNames; // cached deck names
-static int      s_deckIdx     = 0;       // selected deck index (0 = All)
+static int s_deckIdx = 0;                    // selected deck index (0 = All)
 static std::chrono::steady_clock::time_point s_lastPoolReload;
 
 // File-static flag for Dashboard <-> Menu transitions without engine API
@@ -54,16 +54,19 @@ static bool s_settingsApplied = false;
 /* ═══════════════════════════ Helpers ════════════════════════════════════ */
 
 /** Split a UTF-8 string into individual codepoint substrings. */
-static std::vector<std::string> utf8Split(const std::string& s)
+static std::vector<std::string> utf8Split(const std::string &s)
 {
     std::vector<std::string> out;
-    for (size_t i = 0; i < s.size(); )
+    for (size_t i = 0; i < s.size();)
     {
         auto c = static_cast<unsigned char>(s[i]);
         int len = 1;
-        if      (c >= 0xF0) len = 4;
-        else if (c >= 0xE0) len = 3;
-        else if (c >= 0xC0) len = 2;
+        if (c >= 0xF0)
+            len = 4;
+        else if (c >= 0xE0)
+            len = 3;
+        else if (c >= 0xC0)
+            len = 2;
         out.push_back(s.substr(i, len));
         i += len;
     }
@@ -75,10 +78,14 @@ static ImVec4 feedbackColor(CharFeedback fb)
 {
     switch (fb)
     {
-    case CharFeedback::Correct:       return ImVec4(0.42f, 0.67f, 0.39f, 1.0f); // #6aaa64
-    case CharFeedback::WrongPosition: return ImVec4(0.79f, 0.71f, 0.35f, 1.0f); // #c9b458
-    case CharFeedback::NotInWord:     return ImVec4(0.47f, 0.49f, 0.49f, 1.0f); // #787c7e
-    default:                          return ImVec4(0.22f, 0.22f, 0.24f, 1.0f); // empty
+    case CharFeedback::Correct:
+        return ImVec4(0.42f, 0.67f, 0.39f, 1.0f); // #6aaa64
+    case CharFeedback::WrongPosition:
+        return ImVec4(0.79f, 0.71f, 0.35f, 1.0f); // #c9b458
+    case CharFeedback::NotInWord:
+        return ImVec4(0.47f, 0.49f, 0.49f, 1.0f); // #787c7e
+    default:
+        return ImVec4(0.22f, 0.22f, 0.24f, 1.0f); // empty
     }
 }
 
@@ -86,8 +93,8 @@ static ImVec4 feedbackColor(CharFeedback fb)
 static void drawColourLegend()
 {
     float sz = ImGui::GetTextLineHeight();
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    auto drawSwatch = [&](ImVec4 col, const char* label)
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    auto drawSwatch = [&](ImVec4 col, const char *label)
     {
         ImVec2 p = ImGui::GetCursorScreenPos();
         dl->AddRectFilled(p, ImVec2(p.x + sz, p.y + sz),
@@ -96,9 +103,9 @@ static void drawColourLegend()
         ImGui::SameLine(0.0f, 4.0f);
         ImGui::TextUnformatted(label);
     };
-    drawSwatch(feedbackColor(CharFeedback::Correct),       "= right place");
+    drawSwatch(feedbackColor(CharFeedback::Correct), "= right place");
     drawSwatch(feedbackColor(CharFeedback::WrongPosition), "= wrong place");
-    drawSwatch(feedbackColor(CharFeedback::NotInWord),     "= not in word");
+    drawSwatch(feedbackColor(CharFeedback::NotInWord), "= not in word");
 }
 
 /* ── FR-019/FR-020: Virtual kana keyboard with Wordle-style highlighting ─ */
@@ -108,10 +115,10 @@ static void drawColourLegend()
  * by scanning the guess history.  Precedence: Correct > WrongPosition > NotInWord.
  */
 static std::unordered_map<std::string, CharFeedback>
-buildKanaFeedbackMap(const std::vector<GuessResult>& history)
+buildKanaFeedbackMap(const std::vector<GuessResult> &history)
 {
     std::unordered_map<std::string, CharFeedback> m;
-    for (auto& g : history)
+    for (auto &g : history)
     {
         auto chars = utf8Split(g.guess);
         for (size_t i = 0; i < chars.size() && i < g.feedback.size(); ++i)
@@ -127,8 +134,7 @@ buildKanaFeedbackMap(const std::vector<GuessResult>& history)
                 // Promote: Correct > WrongPosition > NotInWord
                 if (fb == CharFeedback::Correct)
                     it->second = CharFeedback::Correct;
-                else if (fb == CharFeedback::WrongPosition
-                         && it->second != CharFeedback::Correct)
+                else if (fb == CharFeedback::WrongPosition && it->second != CharFeedback::Correct)
                     it->second = CharFeedback::WrongPosition;
                 // NotInWord doesn't promote over anything
             }
@@ -140,8 +146,8 @@ buildKanaFeedbackMap(const std::vector<GuessResult>& history)
 // File-scope flags: set by the virtual keyboard when dakuten/small
 // buttons are pressed.  Crossword mode reads+clears them to modify
 // the previously-placed cell (since its buffer is cleared immediately).
-static bool s_kbdDakutenPressed   = false;
-static bool s_kbdSmallPressed     = false;
+static bool s_kbdDakutenPressed = false;
+static bool s_kbdSmallPressed = false;
 static bool s_kbdBackspacePressed = false;
 
 /**
@@ -149,11 +155,15 @@ static bool s_kbdBackspacePressed = false;
  * ka→ga, sa→za, ta→da, ha→ba→pa, u→vu, tsu→dzu, etc.
  * Returns true if a substitution was made.
  */
-static bool cycleDakuten(char* buf)
+static bool cycleDakuten(char *buf)
 {
     // Pairs: base → dakuten → (handakuten) → base
     // Each entry is {from_utf8, to_utf8}
-    struct Cycle { const char* from; const char* to; };
+    struct Cycle
+    {
+        const char *from;
+        const char *to;
+    };
     static const Cycle table[] = {
         // ka-row
         {"\xe3\x81\x8b", "\xe3\x81\x8c"}, // ka→ga
@@ -210,18 +220,20 @@ static bool cycleDakuten(char* buf)
     };
 
     size_t len = std::strlen(buf);
-    if (len == 0) return false;
+    if (len == 0)
+        return false;
 
     // Find start of last UTF-8 codepoint
     size_t pos = len;
     while (pos > 0 && (static_cast<unsigned char>(buf[pos - 1]) & 0xC0) == 0x80)
         --pos;
-    if (pos > 0) --pos;
+    if (pos > 0)
+        --pos;
 
-    const char* lastCp = buf + pos;
+    const char *lastCp = buf + pos;
     size_t cpLen = len - pos;
 
-    for (auto& cy : table)
+    for (auto &cy : table)
     {
         if (std::strlen(cy.from) == cpLen && std::memcmp(lastCp, cy.from, cpLen) == 0)
         {
@@ -240,9 +252,13 @@ static bool cycleDakuten(char* buf)
  * ya→ゃ, yu→ゅ, yo→ょ, tsu→っ, a→ぁ, i→ぃ, u→ぅ, e→ぇ, o→ぉ, wa→ゎ.
  * Returns true if a substitution was made.
  */
-static bool cycleSmallKana(char* buf)
+static bool cycleSmallKana(char *buf)
 {
-    struct Cycle { const char* from; const char* to; };
+    struct Cycle
+    {
+        const char *from;
+        const char *to;
+    };
     static const Cycle table[] = {
         // Vowels
         {"\xe3\x81\x82", "\xe3\x81\x81"}, // あ→ぁ
@@ -271,18 +287,20 @@ static bool cycleSmallKana(char* buf)
     };
 
     size_t len = std::strlen(buf);
-    if (len == 0) return false;
+    if (len == 0)
+        return false;
 
     // Find start of last UTF-8 codepoint
     size_t pos = len;
     while (pos > 0 && (static_cast<unsigned char>(buf[pos - 1]) & 0xC0) == 0x80)
         --pos;
-    if (pos > 0) --pos;
+    if (pos > 0)
+        --pos;
 
-    const char* lastCp = buf + pos;
+    const char *lastCp = buf + pos;
     size_t cpLen = len - pos;
 
-    for (auto& cy : table)
+    for (auto &cy : table)
     {
         if (std::strlen(cy.from) == cpLen && std::memcmp(lastCp, cy.from, cpLen) == 0)
         {
@@ -301,48 +319,144 @@ static bool cycleSmallKana(char* buf)
  * If `fbMap` is non-null, keys are colour-coded per Wordle feedback.
  */
 static void drawVirtualKeyboard(
-    char* buf, size_t bufSize,
-    const std::unordered_map<std::string, CharFeedback>* fbMap = nullptr)
+    char *buf, size_t bufSize,
+    const std::unordered_map<std::string, CharFeedback> *fbMap = nullptr)
 {
     static bool s_katakanaMode = false;
 
     // Hiragana gojuuon layout  (5 cols × 12 rows)
-    static const char* hiraRows[] = {
-        "\xe3\x81\x82", "\xe3\x81\x84", "\xe3\x81\x86", "\xe3\x81\x88", "\xe3\x81\x8a",  // a i u e o
-        "\xe3\x81\x8b", "\xe3\x81\x8d", "\xe3\x81\x8f", "\xe3\x81\x91", "\xe3\x81\x93",  // ka ki ku ke ko
-        "\xe3\x81\x95", "\xe3\x81\x97", "\xe3\x81\x99", "\xe3\x81\x9b", "\xe3\x81\x9d",  // sa shi su se so
-        "\xe3\x81\x9f", "\xe3\x81\xa1", "\xe3\x81\xa4", "\xe3\x81\xa6", "\xe3\x81\xa8",  // ta chi tsu te to
-        "\xe3\x81\xaa", "\xe3\x81\xab", "\xe3\x81\xac", "\xe3\x81\xad", "\xe3\x81\xae",  // na ni nu ne no
-        "\xe3\x81\xaf", "\xe3\x81\xb2", "\xe3\x81\xb5", "\xe3\x81\xb8", "\xe3\x81\xbb",  // ha hi fu he ho
-        "\xe3\x81\xbe", "\xe3\x81\xbf", "\xe3\x82\x80", "\xe3\x82\x81", "\xe3\x82\x82",  // ma mi mu me mo
-        "\xe3\x82\x84", nullptr,           "\xe3\x82\x86", nullptr,           "\xe3\x82\x88",  // ya _ yu _ yo
-        "\xe3\x82\x89", "\xe3\x82\x8a", "\xe3\x82\x8b", "\xe3\x82\x8c", "\xe3\x82\x8d",  // ra ri ru re ro
-        "\xe3\x82\x8f", nullptr,           nullptr,           nullptr,           "\xe3\x82\x92",  // wa _ _ _ wo
-        "\xe3\x82\x93", nullptr,           nullptr,           nullptr,           nullptr,           // n
-        "\xe3\x82\x83", "\xe3\x82\x85", "\xe3\x82\x87", "\xe3\x81\xa3", "\xe3\x83\xbc",  // ゃ ゅ ょ っ ー
+    static const char *hiraRows[] = {
+        "\xe3\x81\x82",
+        "\xe3\x81\x84",
+        "\xe3\x81\x86",
+        "\xe3\x81\x88",
+        "\xe3\x81\x8a", // a i u e o
+        "\xe3\x81\x8b",
+        "\xe3\x81\x8d",
+        "\xe3\x81\x8f",
+        "\xe3\x81\x91",
+        "\xe3\x81\x93", // ka ki ku ke ko
+        "\xe3\x81\x95",
+        "\xe3\x81\x97",
+        "\xe3\x81\x99",
+        "\xe3\x81\x9b",
+        "\xe3\x81\x9d", // sa shi su se so
+        "\xe3\x81\x9f",
+        "\xe3\x81\xa1",
+        "\xe3\x81\xa4",
+        "\xe3\x81\xa6",
+        "\xe3\x81\xa8", // ta chi tsu te to
+        "\xe3\x81\xaa",
+        "\xe3\x81\xab",
+        "\xe3\x81\xac",
+        "\xe3\x81\xad",
+        "\xe3\x81\xae", // na ni nu ne no
+        "\xe3\x81\xaf",
+        "\xe3\x81\xb2",
+        "\xe3\x81\xb5",
+        "\xe3\x81\xb8",
+        "\xe3\x81\xbb", // ha hi fu he ho
+        "\xe3\x81\xbe",
+        "\xe3\x81\xbf",
+        "\xe3\x82\x80",
+        "\xe3\x82\x81",
+        "\xe3\x82\x82", // ma mi mu me mo
+        "\xe3\x82\x84",
+        nullptr,
+        "\xe3\x82\x86",
+        nullptr,
+        "\xe3\x82\x88", // ya _ yu _ yo
+        "\xe3\x82\x89",
+        "\xe3\x82\x8a",
+        "\xe3\x82\x8b",
+        "\xe3\x82\x8c",
+        "\xe3\x82\x8d", // ra ri ru re ro
+        "\xe3\x82\x8f",
+        nullptr,
+        nullptr,
+        nullptr,
+        "\xe3\x82\x92", // wa _ _ _ wo
+        "\xe3\x82\x93",
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr, // n
+        "\xe3\x82\x83",
+        "\xe3\x82\x85",
+        "\xe3\x82\x87",
+        "\xe3\x81\xa3",
+        "\xe3\x83\xbc", // ゃ ゅ ょ っ ー
     };
     // Katakana gojuuon layout
-    static const char* kataRows[] = {
-        "\xe3\x82\xa2", "\xe3\x82\xa4", "\xe3\x82\xa6", "\xe3\x82\xa8", "\xe3\x82\xaa",  // ア イ ウ エ オ
-        "\xe3\x82\xab", "\xe3\x82\xad", "\xe3\x82\xaf", "\xe3\x82\xb1", "\xe3\x82\xb3",  // カ キ ク ケ コ
-        "\xe3\x82\xb5", "\xe3\x82\xb7", "\xe3\x82\xb9", "\xe3\x82\xbb", "\xe3\x82\xbd",  // サ シ ス セ ソ
-        "\xe3\x82\xbf", "\xe3\x83\x81", "\xe3\x83\x84", "\xe3\x83\x86", "\xe3\x83\x88",  // タ チ ツ テ ト
-        "\xe3\x83\x8a", "\xe3\x83\x8b", "\xe3\x83\x8c", "\xe3\x83\x8d", "\xe3\x83\x8e",  // ナ ニ ヌ ネ ノ
-        "\xe3\x83\x8f", "\xe3\x83\x92", "\xe3\x83\x95", "\xe3\x83\x98", "\xe3\x83\x9b",  // ハ ヒ フ ヘ ホ
-        "\xe3\x83\x9e", "\xe3\x83\x9f", "\xe3\x83\xa0", "\xe3\x83\xa1", "\xe3\x83\xa2",  // マ ミ ム メ モ
-        "\xe3\x83\xa4", nullptr,           "\xe3\x83\xa6", nullptr,           "\xe3\x83\xa8",  // ヤ _ ユ _ ヨ
-        "\xe3\x83\xa9", "\xe3\x83\xaa", "\xe3\x83\xab", "\xe3\x83\xac", "\xe3\x83\xad",  // ラ リ ル レ ロ
-        "\xe3\x83\xaf", nullptr,           nullptr,           nullptr,           "\xe3\x83\xb2",  // ワ _ _ _ ヲ
-        "\xe3\x83\xb3", nullptr,           nullptr,           nullptr,           nullptr,           // ン
-        "\xe3\x83\xa3", "\xe3\x83\xa5", "\xe3\x83\xa7", "\xe3\x83\x83", "\xe3\x83\xbc",  // ャ ュ ョ ッ ー
+    static const char *kataRows[] = {
+        "\xe3\x82\xa2",
+        "\xe3\x82\xa4",
+        "\xe3\x82\xa6",
+        "\xe3\x82\xa8",
+        "\xe3\x82\xaa", // ア イ ウ エ オ
+        "\xe3\x82\xab",
+        "\xe3\x82\xad",
+        "\xe3\x82\xaf",
+        "\xe3\x82\xb1",
+        "\xe3\x82\xb3", // カ キ ク ケ コ
+        "\xe3\x82\xb5",
+        "\xe3\x82\xb7",
+        "\xe3\x82\xb9",
+        "\xe3\x82\xbb",
+        "\xe3\x82\xbd", // サ シ ス セ ソ
+        "\xe3\x82\xbf",
+        "\xe3\x83\x81",
+        "\xe3\x83\x84",
+        "\xe3\x83\x86",
+        "\xe3\x83\x88", // タ チ ツ テ ト
+        "\xe3\x83\x8a",
+        "\xe3\x83\x8b",
+        "\xe3\x83\x8c",
+        "\xe3\x83\x8d",
+        "\xe3\x83\x8e", // ナ ニ ヌ ネ ノ
+        "\xe3\x83\x8f",
+        "\xe3\x83\x92",
+        "\xe3\x83\x95",
+        "\xe3\x83\x98",
+        "\xe3\x83\x9b", // ハ ヒ フ ヘ ホ
+        "\xe3\x83\x9e",
+        "\xe3\x83\x9f",
+        "\xe3\x83\xa0",
+        "\xe3\x83\xa1",
+        "\xe3\x83\xa2", // マ ミ ム メ モ
+        "\xe3\x83\xa4",
+        nullptr,
+        "\xe3\x83\xa6",
+        nullptr,
+        "\xe3\x83\xa8", // ヤ _ ユ _ ヨ
+        "\xe3\x83\xa9",
+        "\xe3\x83\xaa",
+        "\xe3\x83\xab",
+        "\xe3\x83\xac",
+        "\xe3\x83\xad", // ラ リ ル レ ロ
+        "\xe3\x83\xaf",
+        nullptr,
+        nullptr,
+        nullptr,
+        "\xe3\x83\xb2", // ワ _ _ _ ヲ
+        "\xe3\x83\xb3",
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr, // ン
+        "\xe3\x83\xa3",
+        "\xe3\x83\xa5",
+        "\xe3\x83\xa7",
+        "\xe3\x83\x83",
+        "\xe3\x83\xbc", // ャ ュ ョ ッ ー
     };
-    const char** rows = s_katakanaMode ? kataRows : hiraRows;
+    const char **rows = s_katakanaMode ? kataRows : hiraRows;
     static const int kCols = 5;
     static const int kRows = 12;
 
     const float keyW = 30.0f;
     const float keyH = 28.0f;
-    const float gap  = 2.0f;
+    const float gap = 2.0f;
 
     ImVec4 unusedBg(0.25f, 0.25f, 0.28f, 1.0f);
 
@@ -356,14 +470,15 @@ static void drawVirtualKeyboard(
     {
         for (int c = 0; c < kCols; ++c)
         {
-            const char* kana = rows[r * kCols + c];
+            const char *kana = rows[r * kCols + c];
             if (!kana)
             {
                 // Empty slot — invisible spacer with unique ID
                 char spId[16];
                 snprintf(spId, sizeof(spId), "##sp%d", r * kCols + c);
                 ImGui::InvisibleButton(spId, ImVec2(keyW, keyH));
-                if (c + 1 < kCols) ImGui::SameLine(0.0f, gap);
+                if (c + 1 < kCols)
+                    ImGui::SameLine(0.0f, gap);
                 continue;
             }
 
@@ -378,23 +493,24 @@ static void drawVirtualKeyboard(
 
             ImGui::PushStyleColor(ImGuiCol_Button, bg);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                ImVec4(bg.x + 0.12f, bg.y + 0.12f, bg.z + 0.12f, 1.0f));
+                                  ImVec4(bg.x + 0.12f, bg.y + 0.12f, bg.z + 0.12f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                ImVec4(bg.x + 0.20f, bg.y + 0.20f, bg.z + 0.20f, 1.0f));
+                                  ImVec4(bg.x + 0.20f, bg.y + 0.20f, bg.z + 0.20f, 1.0f));
 
             ImGui::PushID(r * kCols + c + 9000);
             if (ImGui::Button(kana, ImVec2(keyW, keyH)))
             {
                 // Append kana to buffer if space permits
                 size_t curLen = std::strlen(buf);
-                size_t kLen   = std::strlen(kana);
+                size_t kLen = std::strlen(kana);
                 if (curLen + kLen + 1 < bufSize)
                     std::strcat(buf, kana);
             }
             ImGui::PopID();
             ImGui::PopStyleColor(3);
 
-            if (c + 1 < kCols) ImGui::SameLine(0.0f, gap);
+            if (c + 1 < kCols)
+                ImGui::SameLine(0.0f, gap);
         }
     }
     ImGui::SetWindowFontScale(1.0f);
@@ -416,9 +532,9 @@ static void drawVirtualKeyboard(
     }
     ImGui::SameLine(0.0f, 4.0f);
     // Hiragana / Katakana switch
-    const char* kanaLabel = s_katakanaMode
-        ? "\xe3\x81\x82"   // あ (switch to hiragana)
-        : "\xe3\x82\xa2";  // ア (switch to katakana)
+    const char *kanaLabel = s_katakanaMode
+                                ? "\xe3\x81\x82"  // あ (switch to hiragana)
+                                : "\xe3\x82\xa2"; // ア (switch to katakana)
     if (ImGui::Button(kanaLabel, ImVec2(28, 28)))
         s_katakanaMode = !s_katakanaMode;
     ImGui::SameLine(0.0f, 4.0f);
@@ -432,7 +548,8 @@ static void drawVirtualKeyboard(
             size_t pos = len;
             while (pos > 0 && (static_cast<unsigned char>(buf[pos - 1]) & 0xC0) == 0x80)
                 --pos;
-            if (pos > 0) --pos;
+            if (pos > 0)
+                --pos;
             buf[pos] = '\0';
         }
         else
@@ -448,7 +565,7 @@ static void drawVirtualKeyboard(
 /* ══════════════════════ Screen renderers ════════════════════════════════ */
 
 /** T023 + T054: Menu screen — mode selection, profile stats, filter config. */
-static void drawMenuScreen(KotobaBattle& game)
+static void drawMenuScreen(KotobaBattle &game)
 {
     // Use 0.5× window font scale for the entire menu so that content (title,
     // help text, buttons, filters) fits comfortably in the 720 px window.
@@ -462,7 +579,7 @@ static void drawMenuScreen(KotobaBattle& game)
     ImGui::Spacing();
 
     // Show error if any
-    auto& err = game.getLastError();
+    auto &err = game.getLastError();
     if (!err.empty())
     {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
@@ -472,7 +589,7 @@ static void drawMenuScreen(KotobaBattle& game)
     }
 
     // F2: Show word pool source notification
-    auto& src = game.getWordPoolSource();
+    auto &src = game.getWordPoolSource();
     if (src == "jlpt")
     {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.85f, 0.4f, 1.0f));
@@ -497,7 +614,8 @@ static void drawMenuScreen(KotobaBattle& game)
         // When JLPT fallback words are loaded the game is playable, so keep
         // the help section collapsed to save vertical space.
         ImGuiTreeNodeFlags helpFlags = (game.getWordPoolSize() == 0)
-            ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None;
+                                           ? ImGuiTreeNodeFlags_DefaultOpen
+                                           : ImGuiTreeNodeFlags_None;
         if (ImGui::CollapsingHeader("How to connect your Anki decks",
                                     helpFlags))
         {
@@ -579,15 +697,17 @@ static void drawMenuScreen(KotobaBattle& game)
     // T041: Daily Challenge button
     {
         bool dailyDone = !game.isDailyAvailable();
-        if (dailyDone) ImGui::BeginDisabled();
+        if (dailyDone)
+            ImGui::BeginDisabled();
         if (ImGui::Button(dailyDone ? "Daily (done)" : "Daily Challenge",
                           ImVec2(200, 40)))
         {
             game.startDailyChallenge();
         }
-        if (dailyDone) ImGui::EndDisabled();
+        if (dailyDone)
+            ImGui::EndDisabled();
 
-        auto& prof2 = game.getProfile();
+        auto &prof2 = game.getProfile();
         if (prof2.dailyStreak > 0)
         {
             ImGui::SameLine();
@@ -609,7 +729,7 @@ static void drawMenuScreen(KotobaBattle& game)
     if (s_syncing)
     {
         float t = static_cast<float>(ImGui::GetTime());
-        const char* dots[] = {".", "..", "...", "....", "....."};
+        const char *dots[] = {".", "..", "...", "....", "....."};
         int di = static_cast<int>(t * 2.0f) % 5;
         ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f),
                            "Syncing Anki decks%s", dots[di]);
@@ -624,7 +744,7 @@ static void drawMenuScreen(KotobaBattle& game)
     ImGui::Spacing();
 
     // Profile stats
-    auto& prof = game.getProfile();
+    auto &prof = game.getProfile();
     ImGui::Text("Level: %d  |  XP: %d", prof.level, prof.totalXp);
     ImGui::Text("Streak: %d  |  Best: %d", prof.currentStreak, prof.bestStreak);
     ImGui::Text("Games: %d  |  W: %d  |  L: %d",
@@ -648,23 +768,29 @@ static void drawMenuScreen(KotobaBattle& game)
         {
             s_filtersLoaded = true;
             auto kbs = Settings::SettingsManager::get().getKotobaBattleSettings();
-            srcIdx       = (kbs.wordSource == "anki") ? 0 : 1;
-            posIdx       = kbs.posFilter;
-            excludeLoan  = kbs.excludeLoanWords;
-            wLenMin      = kbs.wordLenMin;
-            wLenMax      = kbs.wordLenMax;
-            minReview    = kbs.minReviewCount;
+            srcIdx = (kbs.wordSource == "anki") ? 0 : 1;
+            posIdx = kbs.posFilter;
+            excludeLoan = kbs.excludeLoanWords;
+            wLenMin = kbs.wordLenMin;
+            wLenMax = kbs.wordLenMax;
+            minReview = kbs.minReviewCount;
 
             // Map JLPT string to combo index: 0=Any, 1=N5, 2=N4, 3=N3, 4=N2, 5=N1
-            auto jlptToIdx = [](const std::string& f) -> int {
-                if (f == "N5") return 1;
-                if (f == "N4") return 2;
-                if (f == "N3") return 3;
-                if (f == "N2") return 4;
-                if (f == "N1") return 5;
+            auto jlptToIdx = [](const std::string &f) -> int
+            {
+                if (f == "N5")
+                    return 1;
+                if (f == "N4")
+                    return 2;
+                if (f == "N3")
+                    return 3;
+                if (f == "N2")
+                    return 4;
+                if (f == "N1")
+                    return 5;
                 return 0;
             };
-            jlptIdx     = jlptToIdx(kbs.jlptFilter);
+            jlptIdx = jlptToIdx(kbs.jlptFilter);
             dictJlptIdx = jlptToIdx(kbs.jlptFilter);
 
             // Also find the deck in the deck list
@@ -672,30 +798,36 @@ static void drawMenuScreen(KotobaBattle& game)
             {
                 for (int i = 0; i < static_cast<int>(s_deckNames.size()); ++i)
                 {
-                    if (s_deckNames[i] == kbs.deckFilter) { s_deckIdx = i; break; }
+                    if (s_deckNames[i] == kbs.deckFilter)
+                    {
+                        s_deckIdx = i;
+                        break;
+                    }
                 }
             }
         }
 
         // Helper lambda: read current filter state and persist to config.yml
-        auto saveFilters = [&]() {
+        auto saveFilters = [&]()
+        {
             Settings::KotobaBattleSettings kbs;
-            kbs.wordSource       = (srcIdx == 0) ? "anki" : "dictionary";
-            const char* jlptLabels[] = {"", "N5", "N4", "N3", "N2", "N1"};
-            kbs.jlptFilter       = (srcIdx == 0) ? jlptLabels[jlptIdx]
-                                                  : jlptLabels[dictJlptIdx];
-            kbs.deckFilter       = (s_deckIdx > 0 && s_deckIdx < static_cast<int>(s_deckNames.size()))
-                                       ? s_deckNames[s_deckIdx] : "";
-            kbs.posFilter        = posIdx;
+            kbs.wordSource = (srcIdx == 0) ? "anki" : "dictionary";
+            const char *jlptLabels[] = {"", "N5", "N4", "N3", "N2", "N1"};
+            kbs.jlptFilter = (srcIdx == 0) ? jlptLabels[jlptIdx]
+                                           : jlptLabels[dictJlptIdx];
+            kbs.deckFilter = (s_deckIdx > 0 && s_deckIdx < static_cast<int>(s_deckNames.size()))
+                                 ? s_deckNames[s_deckIdx]
+                                 : "";
+            kbs.posFilter = posIdx;
             kbs.excludeLoanWords = excludeLoan;
-            kbs.wordLenMin       = wLenMin;
-            kbs.wordLenMax       = wLenMax;
-            kbs.minReviewCount   = minReview;
+            kbs.wordLenMin = wLenMin;
+            kbs.wordLenMax = wLenMax;
+            kbs.minReviewCount = minReview;
             Settings::SettingsManager::get().setKotobaBattleSettings(kbs);
         };
 
         // Word source selector
-        const char* srcItems[] = {"Anki", "Dictionary"};
+        const char *srcItems[] = {"Anki", "Dictionary"};
         ImGui::SetNextItemWidth(140);
         if (ImGui::Combo("Source", &srcIdx, srcItems, 2))
         {
@@ -709,121 +841,129 @@ static void drawMenuScreen(KotobaBattle& game)
 
         if (srcIdx == 0)
         {
-        // ── Anki mode filters ──
-        // Deck selector — pre-cached from init; guarded against sync-in-progress
-        if (!s_decksLoaded && s_ankiCtx && !s_syncing)
-        {
-            char** names = nullptr;
-            int n = ac_get_deck_names(s_ankiCtx, &names);
-            if (n > 0 && names)
+            // ── Anki mode filters ──
+            // Deck selector — pre-cached from init; guarded against sync-in-progress
+            if (!s_decksLoaded && s_ankiCtx && !s_syncing)
             {
-                s_deckNames.clear();
-                s_deckNames.push_back("All decks");
-                for (int i = 0; i < n; ++i)
-                    if (names[i]) s_deckNames.push_back(names[i]);
-                ac_free_strings(names, n);
-            }
-            s_decksLoaded = true;
-        }
-
-        if (!s_deckNames.empty())
-        {
-            ImGui::SetNextItemWidth(280);
-            if (ImGui::BeginCombo("Deck", s_deckNames[s_deckIdx].c_str()))
-            {
-                for (int i = 0; i < static_cast<int>(s_deckNames.size()); ++i)
+                char **names = nullptr;
+                int n = ac_get_deck_names(s_ankiCtx, &names);
+                if (n > 0 && names)
                 {
-                    bool sel = (i == s_deckIdx);
-                    if (ImGui::Selectable(s_deckNames[i].c_str(), sel))
-                    {
-                        s_deckIdx = i;
-                        game.setDeckFilter(s_deckIdx == 0 ? "" : s_deckNames[s_deckIdx]);
-                        game.reloadWordPool();
-                        saveFilters();
-                    }
-                    if (sel) ImGui::SetItemDefaultFocus();
+                    s_deckNames.clear();
+                    s_deckNames.push_back("All decks");
+                    for (int i = 0; i < n; ++i)
+                        if (names[i])
+                            s_deckNames.push_back(names[i]);
+                    ac_free_strings(names, n);
                 }
-                ImGui::EndCombo();
+                s_decksLoaded = true;
             }
-        }
-        else
-        {
-            // Fallback free-text when no decks loaded
-            static char deckBuf[128] = "";
-            ImGui::SetNextItemWidth(200);
-            if (ImGui::InputText("Deck", deckBuf, sizeof(deckBuf),
-                                 ImGuiInputTextFlags_EnterReturnsTrue))
+
+            if (!s_deckNames.empty())
             {
-                game.setDeckFilter(deckBuf);
-                game.reloadWordPool();
+                ImGui::SetNextItemWidth(280);
+                if (ImGui::BeginCombo("Deck", s_deckNames[s_deckIdx].c_str()))
+                {
+                    for (int i = 0; i < static_cast<int>(s_deckNames.size()); ++i)
+                    {
+                        bool sel = (i == s_deckIdx);
+                        if (ImGui::Selectable(s_deckNames[i].c_str(), sel))
+                        {
+                            s_deckIdx = i;
+                            game.setDeckFilter(s_deckIdx == 0 ? "" : s_deckNames[s_deckIdx]);
+                            game.reloadWordPool();
+                            saveFilters();
+                        }
+                        if (sel)
+                            ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::EndCombo();
+                }
             }
-        }
+            else
+            {
+                // Fallback free-text when no decks loaded
+                static char deckBuf[128] = "";
+                ImGui::SetNextItemWidth(200);
+                if (ImGui::InputText("Deck", deckBuf, sizeof(deckBuf),
+                                     ImGuiInputTextFlags_EnterReturnsTrue))
+                {
+                    game.setDeckFilter(deckBuf);
+                    game.reloadWordPool();
+                }
+            }
 
-        const char* jlptItems[] = {"Any", "N5", "N4", "N3", "N2", "N1"};
-        ImGui::SetNextItemWidth(100);
-        if (ImGui::Combo("JLPT Level", &jlptIdx, jlptItems, 6))
-        {
-            game.setJlptFilter(jlptIdx == 0 ? "" : jlptItems[jlptIdx]);
-            game.reloadWordPool();
-            saveFilters();
-        }
+            const char *jlptItems[] = {"Any", "N5", "N4", "N3", "N2", "N1"};
+            ImGui::SetNextItemWidth(100);
+            if (ImGui::Combo("JLPT Level", &jlptIdx, jlptItems, 6))
+            {
+                game.setJlptFilter(jlptIdx == 0 ? "" : jlptItems[jlptIdx]);
+                game.reloadWordPool();
+                saveFilters();
+            }
 
-        ImGui::SetNextItemWidth(100);
-        if (ImGui::InputInt("Min Reviews", &minReview))
-        {
-            if (minReview < 0) minReview = 0;
-            game.setMinReviewCount(minReview);
-            game.reloadWordPool();
-            saveFilters();
-        }
+            ImGui::SetNextItemWidth(100);
+            if (ImGui::InputInt("Min Reviews", &minReview))
+            {
+                if (minReview < 0)
+                    minReview = 0;
+                game.setMinReviewCount(minReview);
+                game.reloadWordPool();
+                saveFilters();
+            }
         }
         else
         {
-        // ── Dictionary mode filters ──
-        const char* dictJlptItems[] = {"Any", "N5", "N4", "N3", "N2", "N1"};
-        ImGui::SetNextItemWidth(100);
-        if (ImGui::Combo("JLPT Level", &dictJlptIdx, dictJlptItems, 6))
-        {
-            game.setJlptFilter(dictJlptIdx == 0 ? "" : dictJlptItems[dictJlptIdx]);
-            game.reloadWordPool();
-            saveFilters();
-        }
+            // ── Dictionary mode filters ──
+            const char *dictJlptItems[] = {"Any", "N5", "N4", "N3", "N2", "N1"};
+            ImGui::SetNextItemWidth(100);
+            if (ImGui::Combo("JLPT Level", &dictJlptIdx, dictJlptItems, 6))
+            {
+                game.setJlptFilter(dictJlptIdx == 0 ? "" : dictJlptItems[dictJlptIdx]);
+                game.reloadWordPool();
+                saveFilters();
+            }
 
-        const char* posItems[] = {"All", "Nouns", "Verbs", "Adjectives", "Adverbs"};
-        ImGui::SetNextItemWidth(140);
-        if (ImGui::Combo("Part of Speech", &posIdx, posItems, 5))
-        {
-            game.setPosFilter(static_cast<Kotoba::PartOfSpeech>(posIdx));
-            game.reloadWordPool();
-            saveFilters();
-        }
+            const char *posItems[] = {"All", "Nouns", "Verbs", "Adjectives", "Adverbs"};
+            ImGui::SetNextItemWidth(140);
+            if (ImGui::Combo("Part of Speech", &posIdx, posItems, 5))
+            {
+                game.setPosFilter(static_cast<Kotoba::PartOfSpeech>(posIdx));
+                game.reloadWordPool();
+                saveFilters();
+            }
 
-        if (ImGui::Checkbox("Exclude loan words", &excludeLoan))
-        {
-            game.setExcludeLoanWords(excludeLoan);
-            game.reloadWordPool();
-            saveFilters();
-        }
+            if (ImGui::Checkbox("Exclude loan words", &excludeLoan))
+            {
+                game.setExcludeLoanWords(excludeLoan);
+                game.reloadWordPool();
+                saveFilters();
+            }
 
-        ImGui::SetNextItemWidth(80);
-        if (ImGui::InputInt("Min Length", &wLenMin))
-        {
-            if (wLenMin < 2) wLenMin = 2;
-            if (wLenMin > 8) wLenMin = 8;
-            if (wLenMax < wLenMin) wLenMax = wLenMin;
-            game.setWordLengthRange(wLenMin, wLenMax);
-            game.reloadWordPool();
-            saveFilters();
-        }
-        ImGui::SetNextItemWidth(80);
-        if (ImGui::InputInt("Max Length", &wLenMax))
-        {
-            if (wLenMax < wLenMin) wLenMax = wLenMin;
-            if (wLenMax > 8) wLenMax = 8;
-            game.setWordLengthRange(wLenMin, wLenMax);
-            game.reloadWordPool();
-            saveFilters();
-        }
+            ImGui::SetNextItemWidth(80);
+            if (ImGui::InputInt("Min Length", &wLenMin))
+            {
+                if (wLenMin < 2)
+                    wLenMin = 2;
+                if (wLenMin > 8)
+                    wLenMin = 8;
+                if (wLenMax < wLenMin)
+                    wLenMax = wLenMin;
+                game.setWordLengthRange(wLenMin, wLenMax);
+                game.reloadWordPool();
+                saveFilters();
+            }
+            ImGui::SetNextItemWidth(80);
+            if (ImGui::InputInt("Max Length", &wLenMax))
+            {
+                if (wLenMax < wLenMin)
+                    wLenMax = wLenMin;
+                if (wLenMax > 8)
+                    wLenMax = 8;
+                game.setWordLengthRange(wLenMin, wLenMax);
+                game.reloadWordPool();
+                saveFilters();
+            }
         }
 
         ImGui::Text("Pool: %d words", game.getWordPoolSize());
@@ -838,16 +978,16 @@ static void drawLoadingScreen()
     ImGui::Spacing();
     ImGui::Spacing();
     float t = static_cast<float>(ImGui::GetTime());
-    const char* dots[] = {".", "..", "...", "....", "....."};
+    const char *dots[] = {".", "..", "...", "....", "....."};
     int idx = static_cast<int>(t * 2.0f) % 5;
     ImGui::Text("Loading word pool%s", dots[idx]);
 }
 
 /** T024 + T029: Playing screen — guess grid, input row, submit. */
-static void drawPlayingScreen(KotobaBattle& game);
+static void drawPlayingScreen(KotobaBattle &game);
 
 /** T049: Crossword playing screen — grid + clues + virtual keyboard. */
-static void drawCrosswordScreen(KotobaBattle& game)
+static void drawCrosswordScreen(KotobaBattle &game)
 {
     ImGui::TextUnformatted("Mini Crossword");
     ImGui::Separator();
@@ -868,21 +1008,22 @@ static void drawCrosswordScreen(KotobaBattle& game)
     }
 
     // ── Crossword selection state ──
-    static int  s_cwSelClue   = -1;  // selected clue index (0-based), -1=none
-    static int  s_cwCurRow    = -1;  // keyboard cursor row
-    static int  s_cwCurCol    = -1;  // keyboard cursor col
-    static int  s_cwCurStep   = 0;   // how far along the selected word
+    static int s_cwSelClue = -1;     // selected clue index (0-based), -1=none
+    static int s_cwCurRow = -1;      // keyboard cursor row
+    static int s_cwCurCol = -1;      // keyboard cursor col
+    static int s_cwCurStep = 0;      // how far along the selected word
     static char s_cwKbdBuf[16] = ""; // buffer for virtual keyboard
 
     // Fetch clues once per frame
     auto clues = game.getCrosswordClues();
 
     // Helper: check if (r,c) belongs to the selected clue
-    auto isCellInSelectedClue = [&](int r, int c) -> bool {
+    auto isCellInSelectedClue = [&](int r, int c) -> bool
+    {
         if (s_cwSelClue < 0 || s_cwSelClue >= static_cast<int>(clues.size()))
             return false;
-        auto& cl = clues[s_cwSelClue];
-        int dr = (cl.direction == "Down")   ? 1 : 0;
+        auto &cl = clues[s_cwSelClue];
+        int dr = (cl.direction == "Down") ? 1 : 0;
         int dc = (cl.direction == "Across") ? 1 : 0;
         for (int k = 0; k < cl.length; ++k)
         {
@@ -893,18 +1034,20 @@ static void drawCrosswordScreen(KotobaBattle& game)
     };
 
     // Helper: advance cursor to the next empty cell in the selected word
-    auto advanceCursor = [&]() {
+    auto advanceCursor = [&]()
+    {
         if (s_cwSelClue < 0 || s_cwSelClue >= static_cast<int>(clues.size()))
             return;
-        auto& cl = clues[s_cwSelClue];
-        int dr = (cl.direction == "Down")   ? 1 : 0;
+        auto &cl = clues[s_cwSelClue];
+        int dr = (cl.direction == "Down") ? 1 : 0;
         int dc = (cl.direction == "Across") ? 1 : 0;
         // Move one step forward first
         s_cwCurStep++;
         // Find next empty cell from current step onward
         for (int tries = 0; tries < cl.length; ++tries)
         {
-            if (s_cwCurStep >= cl.length) s_cwCurStep = 0; // wrap
+            if (s_cwCurStep >= cl.length)
+                s_cwCurStep = 0; // wrap
             int nr = cl.row + dr * s_cwCurStep;
             int nc = cl.col + dc * s_cwCurStep;
             if (game.getCrosswordUserInput(nr, nc).empty())
@@ -921,7 +1064,8 @@ static void drawCrosswordScreen(KotobaBattle& game)
     };
 
     // Helper: select a clue and set cursor to its first empty cell
-    auto selectClue = [&](int clueIdx) {
+    auto selectClue = [&](int clueIdx)
+    {
         s_cwSelClue = clueIdx;
         s_cwKbdBuf[0] = '\0';
         if (clueIdx < 0 || clueIdx >= static_cast<int>(clues.size()))
@@ -929,8 +1073,8 @@ static void drawCrosswordScreen(KotobaBattle& game)
             s_cwCurRow = s_cwCurCol = -1;
             return;
         }
-        auto& cl = clues[clueIdx];
-        int dr = (cl.direction == "Down")   ? 1 : 0;
+        auto &cl = clues[clueIdx];
+        int dr = (cl.direction == "Down") ? 1 : 0;
         int dc = (cl.direction == "Across") ? 1 : 0;
         // Find first empty cell
         for (int k = 0; k < cl.length; ++k)
@@ -955,19 +1099,20 @@ static void drawCrosswordScreen(KotobaBattle& game)
     float kbdWidth = 175.0f;
     float cwAvail = ImGui::GetContentRegionAvail().x;
     float cwLeftW = cwAvail - kbdWidth - 12.0f;
-    if (cwLeftW < 200.0f) cwLeftW = 200.0f;
+    if (cwLeftW < 200.0f)
+        cwLeftW = 200.0f;
 
     ImGui::BeginChild("##cwField", ImVec2(cwLeftW, -60), false);
 
     // Scale cell size to fit left panel width, with 48px ideal and 28px minimum
-    float cellPad     = 2.0f;
-    float availWidth  = ImGui::GetContentRegionAvail().x;
-    float idealCell   = 48.0f;
-    float fitCell     = (availWidth - cellPad * (gw - 1)) / static_cast<float>(gw);
-    float cellSize    = (std::max)(28.0f, (std::min)(idealCell, fitCell));
+    float cellPad = 2.0f;
+    float availWidth = ImGui::GetContentRegionAvail().x;
+    float idealCell = 48.0f;
+    float fitCell = (availWidth - cellPad * (gw - 1)) / static_cast<float>(gw);
+    float cellSize = (std::max)(28.0f, (std::min)(idealCell, fitCell));
 
     // Highlight colour for selected word cells
-    ImVec4 hlBorder(0.35f, 0.65f, 1.0f, 1.0f); // blue highlight
+    ImVec4 hlBorder(0.35f, 0.65f, 1.0f, 1.0f);  // blue highlight
     ImVec4 cursorBg(0.30f, 0.50f, 0.75f, 1.0f); // active cursor cell
 
     // Draw the grid
@@ -975,11 +1120,11 @@ static void drawCrosswordScreen(KotobaBattle& game)
     {
         for (int c = 0; c < gw; ++c)
         {
-            const auto& cell = game.getCrosswordCell(r, c);
+            const auto &cell = game.getCrosswordCell(r, c);
             ImGui::PushID(r * gw + c);
 
             bool inSelected = isCellInSelectedClue(r, c);
-            bool isCursor   = (r == s_cwCurRow && c == s_cwCurCol);
+            bool isCursor = (r == s_cwCurRow && c == s_cwCurCol);
 
             if (cell.empty())
             {
@@ -992,7 +1137,7 @@ static void drawCrosswordScreen(KotobaBattle& game)
             }
             else
             {
-                const auto& userIn = game.getCrosswordUserInput(r, c);
+                const auto &userIn = game.getCrosswordUserInput(r, c);
                 // Determine cell colour
                 ImVec4 bg;
                 if (isCursor)
@@ -1015,18 +1160,18 @@ static void drawCrosswordScreen(KotobaBattle& game)
 
                 ImGui::PushStyleColor(ImGuiCol_Button, bg);
                 ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                    ImVec4(bg.x + 0.08f, bg.y + 0.08f, bg.z + 0.08f, 1.0f));
+                                      ImVec4(bg.x + 0.08f, bg.y + 0.08f, bg.z + 0.08f, 1.0f));
                 ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                    ImVec4(bg.x + 0.15f, bg.y + 0.15f, bg.z + 0.15f, 1.0f));
+                                      ImVec4(bg.x + 0.15f, bg.y + 0.15f, bg.z + 0.15f, 1.0f));
 
-                const char* label = userIn.empty() ? " " : userIn.c_str();
+                const char *label = userIn.empty() ? " " : userIn.c_str();
                 if (ImGui::Button(label, ImVec2(cellSize, cellSize)))
                 {
                     // Click on a cell: find which clue(s) it belongs to and select it
                     for (int ci = 0; ci < static_cast<int>(clues.size()); ++ci)
                     {
-                        auto& cl = clues[ci];
-                        int dr = (cl.direction == "Down")   ? 1 : 0;
+                        auto &cl = clues[ci];
+                        int dr = (cl.direction == "Down") ? 1 : 0;
                         int dc = (cl.direction == "Across") ? 1 : 0;
                         for (int k = 0; k < cl.length; ++k)
                         {
@@ -1038,8 +1183,8 @@ static void drawCrosswordScreen(KotobaBattle& game)
                                     // Try to find an alternate clue through this cell
                                     for (int aj = ci + 1; aj < static_cast<int>(clues.size()); ++aj)
                                     {
-                                        auto& al = clues[aj];
-                                        int adr = (al.direction == "Down")   ? 1 : 0;
+                                        auto &al = clues[aj];
+                                        int adr = (al.direction == "Down") ? 1 : 0;
                                         int adc = (al.direction == "Across") ? 1 : 0;
                                         for (int ak = 0; ak < al.length; ++ak)
                                         {
@@ -1062,7 +1207,7 @@ static void drawCrosswordScreen(KotobaBattle& game)
                             }
                         }
                     }
-                    done_cell_click:;
+                done_cell_click:;
                 }
 
                 ImGui::PopStyleColor(3);
@@ -1074,7 +1219,8 @@ static void drawCrosswordScreen(KotobaBattle& game)
             }
 
             ImGui::PopID();
-            if (c + 1 < gw) ImGui::SameLine(0.0f, cellPad);
+            if (c + 1 < gw)
+                ImGui::SameLine(0.0f, cellPad);
         }
     }
 
@@ -1096,7 +1242,7 @@ static void drawCrosswordScreen(KotobaBattle& game)
     ImGui::TextUnformatted("Clues:");
     for (int ci = 0; ci < static_cast<int>(clues.size()); ++ci)
     {
-        auto& cl = clues[ci];
+        auto &cl = clues[ci];
         bool selected = (ci == s_cwSelClue);
         if (selected)
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.35f, 0.75f, 1.0f, 1.0f));
@@ -1115,7 +1261,7 @@ static void drawCrosswordScreen(KotobaBattle& game)
     }
 
     // Show error
-    auto& errMsg = game.getLastError();
+    auto &errMsg = game.getLastError();
     if (!errMsg.empty())
     {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.5f, 0.3f, 1.0f));
@@ -1164,8 +1310,8 @@ static void drawCrosswordScreen(KotobaBattle& game)
     if (s_kbdBackspacePressed && s_cwSelClue >= 0 &&
         s_cwSelClue < static_cast<int>(clues.size()))
     {
-        auto& cl = clues[s_cwSelClue];
-        int dr = (cl.direction == "Down")   ? 1 : 0;
+        auto &cl = clues[s_cwSelClue];
+        int dr = (cl.direction == "Down") ? 1 : 0;
         int dc = (cl.direction == "Across") ? 1 : 0;
 
         // If cursor cell has content, clear it and stay
@@ -1214,16 +1360,16 @@ static void drawCrosswordScreen(KotobaBattle& game)
 }
 
 /** T024 + T029: Playing screen — guess grid, input row, submit. */
-static void drawPlayingScreen(KotobaBattle& game)
+static void drawPlayingScreen(KotobaBattle &game)
 {
-    int maxAttempts  = game.getMaxAttempts();
-    int targetLen    = game.getTargetLength();
-    auto& history    = game.getGuessHistory();
+    int maxAttempts = game.getMaxAttempts();
+    int targetLen = game.getTargetLength();
+    auto &history = game.getGuessHistory();
 
     // ── Per-cell input state (like crossword) ──
-    static std::vector<std::string> s_cells;   // one string per slot
-    static int  s_cursorPos  = 0;              // which cell is active
-    static char s_kbdBuf[16] = "";             // keyboard bridge buffer
+    static std::vector<std::string> s_cells; // one string per slot
+    static int s_cursorPos = 0;              // which cell is active
+    static char s_kbdBuf[16] = "";           // keyboard bridge buffer
 
     // Reset cells when target length changes (new round)
     if (static_cast<int>(s_cells.size()) != targetLen)
@@ -1236,11 +1382,11 @@ static void drawPlayingScreen(KotobaBattle& game)
     // T029: Show meaning clue prominently in Meaning Clue mode
     if (game.getMode() == GameMode::MeaningClue)
     {
-        auto& clue = game.getMeaningClue();
+        auto &clue = game.getMeaningClue();
         if (!clue.empty())
         {
             ImGui::PushStyleColor(ImGuiCol_Text,
-                ImVec4(0.55f, 0.82f, 1.0f, 1.0f)); // light blue
+                                  ImVec4(0.55f, 0.82f, 1.0f, 1.0f)); // light blue
             ImGui::TextWrapped("Clue: %s", clue.c_str());
             ImGui::PopStyleColor();
             ImGui::Spacing();
@@ -1254,7 +1400,7 @@ static void drawPlayingScreen(KotobaBattle& game)
         if (!revealed.empty())
         {
             ImGui::PushStyleColor(ImGuiCol_Text,
-                ImVec4(1.0f, 0.85f, 0.4f, 1.0f)); // warm yellow
+                                  ImVec4(1.0f, 0.85f, 0.4f, 1.0f)); // warm yellow
             ImGui::Text("Kanji: %s", revealed.c_str());
             ImGui::PopStyleColor();
             ImGui::Spacing();
@@ -1262,7 +1408,7 @@ static void drawPlayingScreen(KotobaBattle& game)
         else if (game.getAttempt() == 0)
         {
             ImGui::PushStyleColor(ImGuiCol_Text,
-                ImVec4(0.6f, 0.6f, 0.6f, 1.0f)); // grey hint
+                                  ImVec4(0.6f, 0.6f, 0.6f, 1.0f)); // grey hint
             ImGui::TextUnformatted("Kanji hints will appear after each wrong guess.");
             ImGui::PopStyleColor();
             ImGui::Spacing();
@@ -1279,29 +1425,30 @@ static void drawPlayingScreen(KotobaBattle& game)
     float kbdWidth = 175.0f;
     float avail = ImGui::GetContentRegionAvail().x;
     float leftW = avail - kbdWidth - 12.0f;
-    if (leftW < 200.0f) leftW = 200.0f;
+    if (leftW < 200.0f)
+        leftW = 200.0f;
 
     ImGui::BeginChild("##gameField", ImVec2(leftW, -60), false);
 
     float slotSize = 42.0f;
-    float spacing  = 4.0f;
+    float spacing = 4.0f;
 
     // ── Completed guess rows with feedback colours ──
-    for (auto& guess : history)
+    for (auto &guess : history)
     {
         auto chars = utf8Split(guess.guess);
         for (size_t c = 0; c < chars.size(); ++c)
         {
             CharFeedback fb = (c < guess.feedback.size())
-                ? guess.feedback[c] : CharFeedback::Empty;
+                                  ? guess.feedback[c]
+                                  : CharFeedback::Empty;
 
             ImVec4 bg = feedbackColor(fb);
             ImGui::PushStyleColor(ImGuiCol_Button, bg);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, bg);
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, bg);
 
-            ImGui::PushID(static_cast<int>(&guess - &history[0]) * 100
-                          + static_cast<int>(c));
+            ImGui::PushID(static_cast<int>(&guess - &history[0]) * 100 + static_cast<int>(c));
             ImGui::Button(chars[c].c_str(), ImVec2(slotSize, slotSize));
             ImGui::PopID();
 
@@ -1322,7 +1469,7 @@ static void drawPlayingScreen(KotobaBattle& game)
         for (int c = 0; c < targetLen; ++c)
         {
             bool isCursor = (c == s_cursorPos);
-            bool hasCh    = !s_cells[c].empty();
+            bool hasCh = !s_cells[c].empty();
 
             ImVec4 bg = isCursor ? cursorBg : (hasCh ? filledBg : emptyBg);
 
@@ -1334,11 +1481,11 @@ static void drawPlayingScreen(KotobaBattle& game)
 
             ImGui::PushStyleColor(ImGuiCol_Button, bg);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                ImVec4(bg.x + 0.08f, bg.y + 0.08f, bg.z + 0.08f, 1.0f));
+                                  ImVec4(bg.x + 0.08f, bg.y + 0.08f, bg.z + 0.08f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                ImVec4(bg.x + 0.15f, bg.y + 0.15f, bg.z + 0.15f, 1.0f));
+                                  ImVec4(bg.x + 0.15f, bg.y + 0.15f, bg.z + 0.15f, 1.0f));
 
-            const char* label = hasCh ? s_cells[c].c_str() : " ";
+            const char *label = hasCh ? s_cells[c].c_str() : " ";
             ImGui::PushID(5000 + c);
             if (ImGui::Button(label, ImVec2(slotSize, slotSize)))
             {
@@ -1353,7 +1500,8 @@ static void drawPlayingScreen(KotobaBattle& game)
                 ImGui::PopStyleVar();
             }
 
-            if (c + 1 < targetLen) ImGui::SameLine(0.0f, spacing);
+            if (c + 1 < targetLen)
+                ImGui::SameLine(0.0f, spacing);
         }
     }
 
@@ -1364,16 +1512,17 @@ static void drawPlayingScreen(KotobaBattle& game)
         for (int c = 0; c < targetLen; ++c)
         {
             ImGui::PushStyleColor(ImGuiCol_Button,
-                ImVec4(0.18f, 0.18f, 0.20f, 1.0f));
+                                  ImVec4(0.18f, 0.18f, 0.20f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                ImVec4(0.18f, 0.18f, 0.20f, 1.0f));
+                                  ImVec4(0.18f, 0.18f, 0.20f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                ImVec4(0.18f, 0.18f, 0.20f, 1.0f));
+                                  ImVec4(0.18f, 0.18f, 0.20f, 1.0f));
             ImGui::PushID(row * 100 + c);
             ImGui::Button(" ", ImVec2(slotSize, slotSize));
             ImGui::PopID();
             ImGui::PopStyleColor(3);
-            if (c + 1 < targetLen) ImGui::SameLine(0.0f, spacing);
+            if (c + 1 < targetLen)
+                ImGui::SameLine(0.0f, spacing);
         }
     }
 
@@ -1385,7 +1534,8 @@ static void drawPlayingScreen(KotobaBattle& game)
     {
         // Build guess string from cells
         std::string guess;
-        for (auto& ch : s_cells) guess += ch;
+        for (auto &ch : s_cells)
+            guess += ch;
         if (!guess.empty())
         {
             game.submitGuess(guess);
@@ -1402,7 +1552,7 @@ static void drawPlayingScreen(KotobaBattle& game)
     ImGui::SetWindowFontScale(1.0f);
 
     // Show validation error inline
-    auto& errMsg = game.getLastError();
+    auto &errMsg = game.getLastError();
     if (!errMsg.empty())
     {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.5f, 0.3f, 1.0f));
@@ -1433,8 +1583,10 @@ static void drawPlayingScreen(KotobaBattle& game)
             for (int tries = 0; tries < targetLen; ++tries)
             {
                 s_cursorPos++;
-                if (s_cursorPos >= targetLen) s_cursorPos = 0;
-                if (s_cells[s_cursorPos].empty()) break;
+                if (s_cursorPos >= targetLen)
+                    s_cursorPos = 0;
+                if (s_cells[s_cursorPos].empty())
+                    break;
             }
         }
         else
@@ -1510,12 +1662,12 @@ static void drawPlayingScreen(KotobaBattle& game)
 }
 
 /** T025: Round result screen — win/loss banner, word details, buttons. */
-static void drawRoundResultScreen(KotobaBattle& game)
+static void drawRoundResultScreen(KotobaBattle &game)
 {
     // ── Crossword result: show the filled grid with correct answers ──
     if (game.isCrosswordMode())
     {
-        auto& history = game.getGuessHistory();
+        auto &history = game.getGuessHistory();
         bool won = !history.empty() && history.back().isCorrect;
 
         if (won)
@@ -1538,7 +1690,7 @@ static void drawRoundResultScreen(KotobaBattle& game)
         int gw = game.getCrosswordWidth();
         int gh = game.getCrosswordHeight();
         float cellSize = 40.0f;
-        float cellPad  = 2.0f;
+        float cellPad = 2.0f;
 
         // Highlighted clue tracking (persists across frames, reset on new round)
         static int s_resultHlClue = -1; // 0-based clue index, -1 = none
@@ -1547,11 +1699,12 @@ static void drawRoundResultScreen(KotobaBattle& game)
         auto clues = game.getCrosswordClues();
 
         // Helper: check if (r,c) belongs to the highlighted clue
-        auto isCellHighlighted = [&](int r, int c) -> bool {
+        auto isCellHighlighted = [&](int r, int c) -> bool
+        {
             if (s_resultHlClue < 0 || s_resultHlClue >= static_cast<int>(clues.size()))
                 return false;
-            auto& cl = clues[s_resultHlClue];
-            int dr = (cl.direction == "Down")   ? 1 : 0;
+            auto &cl = clues[s_resultHlClue];
+            int dr = (cl.direction == "Down") ? 1 : 0;
             int dc = (cl.direction == "Across") ? 1 : 0;
             for (int k = 0; k < cl.length; ++k)
             {
@@ -1566,8 +1719,8 @@ static void drawRoundResultScreen(KotobaBattle& game)
         {
             for (int c = 0; c < gw; ++c)
             {
-                const auto& cell    = game.getCrosswordCell(r, c);
-                const auto& userIn  = game.getCrosswordUserInput(r, c);
+                const auto &cell = game.getCrosswordCell(r, c);
+                const auto &userIn = game.getCrosswordUserInput(r, c);
                 ImGui::PushID(r * gw + c);
 
                 if (cell.empty())
@@ -1601,7 +1754,8 @@ static void drawRoundResultScreen(KotobaBattle& game)
                 }
 
                 ImGui::PopID();
-                if (c + 1 < gw) ImGui::SameLine(0.0f, cellPad);
+                if (c + 1 < gw)
+                    ImGui::SameLine(0.0f, cellPad);
             }
         }
 
@@ -1610,7 +1764,7 @@ static void drawRoundResultScreen(KotobaBattle& game)
         // Show clues — clickable to highlight the word in the grid
         for (int ci = 0; ci < static_cast<int>(clues.size()); ++ci)
         {
-            auto& cl = clues[ci];
+            auto &cl = clues[ci];
             bool selected = (ci == s_resultHlClue);
 
             // Build label: "1 Across: absurd"
@@ -1654,7 +1808,7 @@ static void drawRoundResultScreen(KotobaBattle& game)
     }
 
     // ── Wordle-style result for non-crossword modes ──
-    auto& history = game.getGuessHistory();
+    auto &history = game.getGuessHistory();
     bool won = !history.empty() && history.back().isCorrect;
 
     // Boss indicator
@@ -1689,7 +1843,7 @@ static void drawRoundResultScreen(KotobaBattle& game)
     ImGui::Spacing();
 
     // Target word details
-    auto& target = game.getTargetWord();
+    auto &target = game.getTargetWord();
     ImGui::Text("Word:    %s", target.surface.c_str());
     ImGui::Text("Reading: %s", target.reading.c_str());
     if (!target.meaning.empty())
@@ -1728,19 +1882,20 @@ static void drawRoundResultScreen(KotobaBattle& game)
 
 /* ======== T034: Dashboard screen ======== */
 
-static void drawDashboardScreen(KotobaBattle& game)
+static void drawDashboardScreen(KotobaBattle &game)
 {
     ImGui::TextUnformatted("Dashboard");
     ImGui::Separator();
     ImGui::Spacing();
 
-    auto& prof = game.getProfile();
+    auto &prof = game.getProfile();
 
     // Stats table
     ImGui::Text("Total Games:  %d", prof.totalGames);
     ImGui::Text("Win Rate:     %.1f%%",
-        prof.totalGames > 0
-            ? 100.0f * prof.totalWins / prof.totalGames : 0.0f);
+                prof.totalGames > 0
+                    ? 100.0f * prof.totalWins / prof.totalGames
+                    : 0.0f);
     ImGui::Text("Current Streak: %d", prof.currentStreak);
     ImGui::Text("Best Streak:    %d", prof.bestStreak);
 
@@ -1750,19 +1905,29 @@ static void drawDashboardScreen(KotobaBattle& game)
     ImGui::Text("Level %d", prof.level);
     float xpProgress = 0.0f;
     {
-        auto threshold = [](int lv) -> int {
-            switch (lv) {
-            case 1: return 0; case 2: return 500; case 3: return 1500;
-            case 4: return 3500; case 5: return 7000;
-            default: return (lv > 5) ? 7000 + 3500 * (lv - 5) : 0;
+        auto threshold = [](int lv) -> int
+        {
+            switch (lv)
+            {
+            case 1:
+                return 0;
+            case 2:
+                return 500;
+            case 3:
+                return 1500;
+            case 4:
+                return 3500;
+            case 5:
+                return 7000;
+            default:
+                return (lv > 5) ? 7000 + 3500 * (lv - 5) : 0;
             }
         };
-        int curThresh  = threshold(prof.level);
+        int curThresh = threshold(prof.level);
         int nextThresh = threshold(prof.level + 1);
         int range = nextThresh - curThresh;
         if (range > 0)
-            xpProgress = static_cast<float>(prof.totalXp - curThresh)
-                       / static_cast<float>(range);
+            xpProgress = static_cast<float>(prof.totalXp - curThresh) / static_cast<float>(range);
     }
     ImGui::ProgressBar(xpProgress, ImVec2(300, 20));
     ImGui::SameLine();
@@ -1781,20 +1946,20 @@ static void drawDashboardScreen(KotobaBattle& game)
 
     // Badges
     ImGui::TextUnformatted("Badges");
-    auto& badges = game.getBadges();
-    for (auto& b : badges)
+    auto &badges = game.getBadges();
+    for (auto &b : badges)
     {
         if (b.unlocked)
         {
             ImGui::PushStyleColor(ImGuiCol_Text,
-                ImVec4(1.0f, 0.84f, 0.0f, 1.0f)); // gold
+                                  ImVec4(1.0f, 0.84f, 0.0f, 1.0f)); // gold
             ImGui::BulletText("%s - %s", b.name.c_str(), b.description.c_str());
             ImGui::PopStyleColor();
         }
         else
         {
             ImGui::PushStyleColor(ImGuiCol_Text,
-                ImVec4(0.5f, 0.5f, 0.5f, 1.0f)); // grey
+                                  ImVec4(0.5f, 0.5f, 0.5f, 1.0f)); // grey
             ImGui::BulletText("%s - %s", b.name.c_str(), b.description.c_str());
             ImGui::PopStyleColor();
         }
@@ -1808,16 +1973,16 @@ static void drawDashboardScreen(KotobaBattle& game)
     ImGui::TextUnformatted("Daily Streak Calendar");
     {
         // Get current date parts
-        auto now   = std::chrono::system_clock::now();
-        auto tt    = std::chrono::system_clock::to_time_t(now);
-        struct tm tmNow {};
+        auto now = std::chrono::system_clock::now();
+        auto tt = std::chrono::system_clock::to_time_t(now);
+        struct tm tmNow{};
 #ifdef _WIN32
         localtime_s(&tmNow, &tt);
 #else
         localtime_r(&tt, &tmNow);
 #endif
-        int year  = tmNow.tm_year + 1900;
-        int month = tmNow.tm_mon + 1;   // 1-12
+        int year = tmNow.tm_year + 1900;
+        int month = tmNow.tm_mon + 1; // 1-12
         int today = tmNow.tm_mday;
 
         // Days in current month
@@ -1828,9 +1993,9 @@ static void drawDashboardScreen(KotobaBattle& game)
             daysInMonth = 30;
 
         // Day of week for 1st of month (0=Sun)
-        struct tm tmFirst {};
+        struct tm tmFirst{};
         tmFirst.tm_year = year - 1900;
-        tmFirst.tm_mon  = month - 1;
+        tmFirst.tm_mon = month - 1;
         tmFirst.tm_mday = 1;
         mktime(&tmFirst);
         int startWday = tmFirst.tm_wday; // 0=Sun
@@ -1848,27 +2013,28 @@ static void drawDashboardScreen(KotobaBattle& game)
         snprintf(monthPrefix, sizeof(monthPrefix), "%04d-%02d-", year, month);
         std::string pfx(monthPrefix);
 
-        static const char* dayHeaders[] = {"Su","Mo","Tu","We","Th","Fr","Sa"};
+        static const char *dayHeaders[] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
         const float cellW = 28.0f;
         const float cellH = 22.0f;
 
         // Month/year header
-        static const char* monthNames[] = {
-            "","Jan","Feb","Mar","Apr","May","Jun",
-            "Jul","Aug","Sep","Oct","Nov","Dec"
-        };
+        static const char *monthNames[] = {
+            "", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
         ImGui::Text("%s %d", monthNames[month], year);
 
         // Day-of-week headers
         for (int d = 0; d < 7; ++d)
         {
-            if (d > 0) ImGui::SameLine(0, 4);
+            if (d > 0)
+                ImGui::SameLine(0, 4);
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (d == 0 ? 4.0f : 0.0f));
             ImVec2 sz = ImGui::CalcTextSize(dayHeaders[d]);
             float pad = (cellW - sz.x) * 0.5f;
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + pad);
             ImGui::TextUnformatted(dayHeaders[d]);
-            if (d < 6) ImGui::SameLine(0, 4);
+            if (d < 6)
+                ImGui::SameLine(0, 4);
         }
 
         // Calendar grid
@@ -1876,8 +2042,7 @@ static void drawDashboardScreen(KotobaBattle& game)
         // Indent first row for starting weekday
         if (col > 0)
         {
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX()
-                                 + col * (cellW + 4.0f));
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + col * (cellW + 4.0f));
         }
 
         for (int day = 1; day <= daysInMonth; ++day)
@@ -1886,31 +2051,36 @@ static void drawDashboardScreen(KotobaBattle& game)
             char dateBuf[16];
             snprintf(dateBuf, sizeof(dateBuf), "%s%02d", monthPrefix, day);
             bool completed = false;
-            for (auto& dt : dailyDates)
+            for (auto &dt : dailyDates)
             {
-                if (dt == dateBuf) { completed = true; break; }
+                if (dt == dateBuf)
+                {
+                    completed = true;
+                    break;
+                }
             }
 
             // Colour: green=completed, dim=future/empty, white=today, grey=past
             bool isToday = (day == today);
             if (completed)
                 ImGui::PushStyleColor(ImGuiCol_Text,
-                    ImVec4(0.2f, 1.0f, 0.2f, 1.0f)); // green
+                                      ImVec4(0.2f, 1.0f, 0.2f, 1.0f)); // green
             else if (isToday)
                 ImGui::PushStyleColor(ImGuiCol_Text,
-                    ImVec4(1.0f, 1.0f, 0.4f, 1.0f)); // bright yellow
+                                      ImVec4(1.0f, 1.0f, 0.4f, 1.0f)); // bright yellow
             else if (day > today)
                 ImGui::PushStyleColor(ImGuiCol_Text,
-                    ImVec4(0.35f, 0.35f, 0.35f, 1.0f)); // dim
+                                      ImVec4(0.35f, 0.35f, 0.35f, 1.0f)); // dim
             else
                 ImGui::PushStyleColor(ImGuiCol_Text,
-                    ImVec4(0.6f, 0.6f, 0.6f, 1.0f)); // past grey
+                                      ImVec4(0.6f, 0.6f, 0.6f, 1.0f)); // past grey
 
             char label[8];
             snprintf(label, sizeof(label), "%02d", day);
             ImVec2 sz = ImGui::CalcTextSize(label);
             float pad = (cellW - sz.x) * 0.5f;
-            if (pad > 0) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + pad);
+            if (pad > 0)
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + pad);
             ImGui::Text("%s%s", label, completed ? "*" : " ");
             ImGui::PopStyleColor();
 
@@ -1933,7 +2103,7 @@ static void drawDashboardScreen(KotobaBattle& game)
         ImGui::TextUnformatted("today");
         ImGui::PopStyleColor();
 
-        auto& p = game.getProfile();
+        auto &p = game.getProfile();
         if (p.dailyStreak > 0)
             ImGui::Text("Current daily streak: %d  |  Best: %d",
                         p.dailyStreak, p.bestDailyStreak);
@@ -1980,17 +2150,17 @@ void drawKaiwa_kotobaBattleWindow()
             return;
     }
 
-    auto& game = KotobaBattle::get();
+    auto &game = KotobaBattle::get();
 
     // Lazy-init: create AnkiConnect context + initialise engine on first render
-    if (!s_initialized.load(std::memory_order_acquire)
-        && !s_initInProgress.load(std::memory_order_acquire))
+    if (!s_initialized.load(std::memory_order_acquire) && !s_initInProgress.load(std::memory_order_acquire))
     {
         s_initInProgress.store(true, std::memory_order_release);
 
         // AnkiConnect HTTP setup — fast, stays on UI thread
         auto ankiDbPath = (std::filesystem::path(Settings::getMainDatabasePath())
-                               .parent_path() / "ankiconnect.db3")
+                               .parent_path() /
+                           "ankiconnect.db3")
                               .string();
         s_ankiCtx = ac_create(ankiDbPath.c_str());
         if (s_ankiCtx)
@@ -1999,14 +2169,15 @@ void drawKaiwa_kotobaBattleWindow()
             if (st == AC_STATUS_CONNECTED)
             {
                 // Pre-fetch deck names while Anki is idle (before import)
-                char** names = nullptr;
+                char **names = nullptr;
                 int n = ac_get_deck_names(s_ankiCtx, &names);
                 if (n > 0 && names)
                 {
                     s_deckNames.clear();
                     s_deckNames.push_back("All decks");
                     for (int i = 0; i < n; ++i)
-                        if (names[i]) s_deckNames.push_back(names[i]);
+                        if (names[i])
+                            s_deckNames.push_back(names[i]);
                     ac_free_strings(names, n);
                     s_decksLoaded = true;
                     LOG_INFO("KotobaBattle: pre-fetched {} deck names\n", n);
@@ -2030,8 +2201,9 @@ void drawKaiwa_kotobaBattleWindow()
         // Heavy init (DictSearch + reloadWordPool) in background thread
         // so the render loop stays responsive.
         AcHandle ankiCtx = s_ankiCtx;
-        Search::DictSearch* sharedDict = SnippetProcessor::get().getSearch();
-        std::thread([ankiCtx, sharedDict]() {
+        Search::DictSearch *sharedDict = SnippetProcessor::get().getSearch();
+        std::thread([ankiCtx, sharedDict]()
+                    {
             try {
                 auto& g = KotobaBattle::get();
                 // Apply saved filter settings BEFORE init() so that
@@ -2056,20 +2228,19 @@ void drawKaiwa_kotobaBattleWindow()
                 LOG_INFO("KotobaBattle: init thread unknown exception\n");
             }
             s_initialized.store(true, std::memory_order_release);
-            s_initInProgress.store(false, std::memory_order_release);
-        }).detach();
+            s_initInProgress.store(false, std::memory_order_release); })
+            .detach();
         s_lastPoolReload = std::chrono::steady_clock::now();
     }
 
     // Poll async sync progress — only after init is complete to avoid
     // racing with the background init thread.
-    if (s_initialized.load(std::memory_order_acquire)
-        && s_syncing && s_ankiCtx && !ac_is_busy(s_ankiCtx))
+    if (s_initialized.load(std::memory_order_acquire) && s_syncing && s_ankiCtx && !ac_is_busy(s_ankiCtx))
     {
         AcResult res = ac_get_last_result(s_ankiCtx);
         s_syncCount = res.count;
-        s_syncDone    = true;
-        s_syncing     = false;
+        s_syncDone = true;
+        s_syncing = false;
         // Deck names already cached from init; no reset needed.
         LOG_INFO("KotobaBattle: full sync complete — {} items imported\n", s_syncCount);
         game.reloadWordPool();
@@ -2077,14 +2248,14 @@ void drawKaiwa_kotobaBattleWindow()
                  game.getWordPoolSize(), game.getWordPoolSource());
     }
 
-    if (s_initialized.load(std::memory_order_acquire)
-        && !s_syncing && !s_syncDone && game.getWordPoolSize() == 0)
+    if (s_initialized.load(std::memory_order_acquire) && !s_syncing && !s_syncDone && game.getWordPoolSize() == 0)
     {
         // Retry pool reload at most once per 10 seconds — user may have
         // imported via Anki Deck Browser or changed filters since last try.
         auto now = std::chrono::steady_clock::now();
         if (std::chrono::duration_cast<std::chrono::seconds>(
-                now - s_lastPoolReload).count() >= 10)
+                now - s_lastPoolReload)
+                .count() >= 10)
         {
             s_lastPoolReload = now;
             LOG_INFO("KotobaBattle: pool empty, retrying reload\n");
@@ -2135,17 +2306,14 @@ void drawKaiwa_kotobaBattleWindow()
     glClearColor(0.12f, 0.12f, 0.14f, 1.0f);
 
     // Fill the GLFW viewport; user can resize the OS window freely
-    ImGuiIO& io = ImGui::GetIO();
+    ImGuiIO &io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
     ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
 
     ImGui::PushStyleColor(ImGuiCol_WindowBg,
-        ImVec4(0.12f, 0.12f, 0.14f, 1.0f));
+                          ImVec4(0.12f, 0.12f, 0.14f, 1.0f));
 
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse
-                           | ImGuiWindowFlags_NoTitleBar
-                           | ImGuiWindowFlags_NoResize
-                           | ImGuiWindowFlags_NoMove;
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
 
     bool open = true;
     if (ImGui::Begin("\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\x83\x90\xe3\x83\x88\xe3\x83\xab",
@@ -2161,7 +2329,7 @@ void drawKaiwa_kotobaBattleWindow()
             float winW = ImGui::GetWindowWidth();
             ImGui::SetCursorPosY(winH * 0.40f);
 
-            const char* loadText = "Loading word pool...";
+            const char *loadText = "Loading word pool...";
             float textW = ImGui::CalcTextSize(loadText).x;
             ImGui::SetCursorPosX((winW - textW) * 0.5f);
             ImGui::TextUnformatted(loadText);
@@ -2169,7 +2337,8 @@ void drawKaiwa_kotobaBattleWindow()
             // Animated dots
             int dots = static_cast<int>(ImGui::GetTime() * 2.0f) % 4;
             char buf[8] = {};
-            for (int d = 0; d < dots; ++d) buf[d] = '.';
+            for (int d = 0; d < dots; ++d)
+                buf[d] = '.';
             float dotsW = ImGui::CalcTextSize("...").x;
             ImGui::SetCursorPosX((winW - dotsW) * 0.5f);
             ImGui::TextUnformatted(buf);
@@ -2189,15 +2358,21 @@ void drawKaiwa_kotobaBattleWindow()
                 else
                     drawMenuScreen(game);
                 break;
-            case GameState::Loading:     drawLoadingScreen();         break;
+            case GameState::Loading:
+                drawLoadingScreen();
+                break;
             case GameState::Playing:
                 if (game.isCrosswordMode())
                     drawCrosswordScreen(game);
                 else
                     drawPlayingScreen(game);
                 break;
-            case GameState::RoundResult: drawRoundResultScreen(game); break;
-            case GameState::Dashboard:   drawDashboardScreen(game);   break;
+            case GameState::RoundResult:
+                drawRoundResultScreen(game);
+                break;
+            case GameState::Dashboard:
+                drawDashboardScreen(game);
+                break;
             }
         }
     }

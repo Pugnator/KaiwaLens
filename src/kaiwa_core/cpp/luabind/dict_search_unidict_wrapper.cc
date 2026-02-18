@@ -22,9 +22,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::lookup()
-   * 
+   *
    * Lua usage: local ids = Kaiwa.Unidict_lookup("行く")
-   * 
+   *
    * @param L Lua state with string argument on stack
    * @return Number of return values pushed to Lua stack (1 = array of IDs)
    */
@@ -48,9 +48,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::id_by_surface()
-   * 
+   *
    * Lua usage: local ids = Kaiwa.Unidict_id_by_surface("行った")
-   * 
+   *
    * @param L Lua state with string argument on stack
    * @return Number of return values pushed to Lua stack (1 = array of IDs)
    */
@@ -68,9 +68,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::id_by_lemma()
-   * 
+   *
    * Lua usage: local ids = Kaiwa.Unidict_id_by_lemma("行く")
-   * 
+   *
    * @param L Lua state with string argument on stack
    * @return Number of return values pushed to Lua stack (1 = array of IDs)
    */
@@ -92,9 +92,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::surface_by_id()
-   * 
+   *
    * Lua usage: local surface = Kaiwa.Unidict_surface_by_id(12345)
-   * 
+   *
    * @param L Lua state with integer ID on stack
    * @return Number of return values pushed to Lua stack (1 = string)
    */
@@ -113,9 +113,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::lemma_by_id()
-   * 
+   *
    * Lua usage: local lemma = Kaiwa.Unidict_lemma_by_id(12345)
-   * 
+   *
    * @param L Lua state with integer ID on stack
    * @return Number of return values pushed to Lua stack (1 = string)
    */
@@ -134,9 +134,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::lemma_reading_by_id()
-   * 
+   *
    * Lua usage: local reading = Kaiwa.Unidict_lemma_reading_by_id(12345)
-   * 
+   *
    * @param L Lua state with integer ID on stack
    * @return Number of return values pushed to Lua stack (1 = string)
    */
@@ -155,9 +155,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::pos1_by_id()
-   * 
+   *
    * Lua usage: local pos = Kaiwa.Unidict_pos1_by_id(12345)
-   * 
+   *
    * @param L Lua state with integer ID on stack
    * @return Number of return values pushed to Lua stack (1 = string)
    */
@@ -176,9 +176,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::pos2_by_id()
-   * 
+   *
    * Lua usage: local pos2 = Kaiwa.Unidict_pos2_by_id(12345)
-   * 
+   *
    * @param L Lua state with integer ID on stack
    * @return Number of return values pushed to Lua stack (1 = string)
    */
@@ -197,9 +197,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::conjugation_type_by_id()
-   * 
+   *
    * Lua usage: local conj_type = Kaiwa.Unidict_conjugation_type_by_id(12345)
-   * 
+   *
    * @param L Lua state with integer ID on stack
    * @return Number of return values pushed to Lua stack (1 = string)
    */
@@ -218,9 +218,9 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::conjugation_form_by_id()
-   * 
+   *
    * Lua usage: local conj_form = Kaiwa.Unidict_conjugation_form_by_id(12345)
-   * 
+   *
    * @param L Lua state with integer ID on stack
    * @return Number of return values pushed to Lua stack (1 = string)
    */
@@ -243,16 +243,16 @@ namespace LuaScripting
 
   /**
    * @brief Lua binding for UnidicSearch::get_entry()
-   * 
+   *
    * Returns a Lua table with all entry fields.
-   * 
-   * Lua usage: 
+   *
+   * Lua usage:
    *   local entry = Kaiwa.Unidict_get_entry(12345)
    *   if entry.found then
    *     print(entry.pos1)  -- "動詞"
    *     print(entry.lemma) -- "行く"
    *   end
-   * 
+   *
    * @param L Lua state with integer ID on stack
    * @return Number of return values pushed to Lua stack (1 = table)
    */
@@ -265,67 +265,67 @@ namespace LuaScripting
     LOG_DEBUG("[LUA] Unidict get_entry for ID {}\n", id);
 
     auto entry = instance->unidict->get_entry(id);
-    
+
     // Create Lua table
     lua_newtable(L);
-    
+
     // Add found flag
     lua_pushboolean(L, entry.found);
     lua_setfield(L, -2, "found");
-    
+
     if (entry.found)
     {
       // Add ID
       lua_pushinteger(L, entry.id);
       lua_setfield(L, -2, "id");
-      
+
       // Add surface
       lua_pushstring(L, entry.surface.c_str());
       lua_setfield(L, -2, "surface");
-      
+
       // Add lemma
       lua_pushstring(L, entry.lemma.c_str());
       lua_setfield(L, -2, "lemma");
-      
+
       // Add reading
       lua_pushstring(L, entry.lemma_reading.c_str());
       lua_setfield(L, -2, "reading");
-      
+
       // Add POS1
       lua_pushstring(L, entry.pos1.c_str());
       lua_setfield(L, -2, "pos1");
-      
+
       // Add POS2
       lua_pushstring(L, entry.pos2.c_str());
       lua_setfield(L, -2, "pos2");
-      
+
       // Add POS3
       lua_pushstring(L, entry.pos3.c_str());
       lua_setfield(L, -2, "pos3");
-      
+
       // Add POS4
       lua_pushstring(L, entry.pos4.c_str());
       lua_setfield(L, -2, "pos4");
-      
+
       // Add conjugation_type
       lua_pushstring(L, entry.conjugation_type.c_str());
       lua_setfield(L, -2, "conjugation_type");
-      
+
       // Add conjugation_form
       lua_pushstring(L, entry.conjugation_form.c_str());
       lua_setfield(L, -2, "conjugation_form");
     }
-    
-    return 1;  // Return the table
+
+    return 1; // Return the table
   }
 
   /**
    * @brief Lua binding for UnidicSearch::lookup_first()
-   * 
+   *
    * Returns a Lua table with the first matching entry, or a table with found=false.
    * This is the most convenient method for simple word lookups.
-   * 
-   * Lua usage: 
+   *
+   * Lua usage:
    *   local entry = Kaiwa.Unidict_lookup_first("行く")
    *   if entry.found then
    *     print(entry.pos1)  -- "動詞"
@@ -333,7 +333,7 @@ namespace LuaScripting
    *   else
    *     print("Word not found")
    *   end
-   * 
+   *
    * @param L Lua state with string word on stack
    * @return Number of return values pushed to Lua stack (1 = table)
    */
@@ -345,7 +345,7 @@ namespace LuaScripting
     if (!lua_isstring(L, -1))
     {
       LOG_INFO("[Lua Error]: Expected string argument. {}::{}()\n", __FILE__, __FUNCTION__);
-      
+
       // Return empty table with found=false
       lua_newtable(L);
       lua_pushboolean(L, false);
@@ -357,65 +357,65 @@ namespace LuaScripting
     LOG_DEBUG("[LUA] Unidict lookup_first for '{}'\n", word);
 
     auto entry = instance->unidict->lookup_first(word);
-    
+
     // Create Lua table (same structure as get_entry)
     lua_newtable(L);
-    
+
     // Add found flag
     lua_pushboolean(L, entry.found);
     lua_setfield(L, -2, "found");
-    
+
     if (entry.found)
     {
       // Add ID
       lua_pushinteger(L, entry.id);
       lua_setfield(L, -2, "id");
-      
+
       // Add surface
       lua_pushstring(L, entry.surface.c_str());
       lua_setfield(L, -2, "surface");
-      
+
       // Add lemma
       lua_pushstring(L, entry.lemma.c_str());
       lua_setfield(L, -2, "lemma");
-      
+
       // Add reading
       lua_pushstring(L, entry.lemma_reading.c_str());
       lua_setfield(L, -2, "reading");
-      
+
       // Add POS1
       lua_pushstring(L, entry.pos1.c_str());
       lua_setfield(L, -2, "pos1");
-      
+
       // Add POS2
       lua_pushstring(L, entry.pos2.c_str());
       lua_setfield(L, -2, "pos2");
-      
+
       // Add POS3
       lua_pushstring(L, entry.pos3.c_str());
       lua_setfield(L, -2, "pos3");
-      
+
       // Add POS4
       lua_pushstring(L, entry.pos4.c_str());
       lua_setfield(L, -2, "pos4");
-      
+
       // Add conjugation_type
       lua_pushstring(L, entry.conjugation_type.c_str());
       lua_setfield(L, -2, "conjugation_type");
-      
+
       // Add conjugation_form
       lua_pushstring(L, entry.conjugation_form.c_str());
       lua_setfield(L, -2, "conjugation_form");
-      
-      LOG_DEBUG("[LUA] Unidict lookup_first - Found: POS1='{}', lemma='{}'\n", 
+
+      LOG_DEBUG("[LUA] Unidict lookup_first - Found: POS1='{}', lemma='{}'\n",
                 entry.pos1, entry.lemma);
     }
     else
     {
       LOG_DEBUG("[LUA] Unidict lookup_first - Word '{}' not found\n", word);
     }
-    
-    return 1;  // Return the table
+
+    return 1; // Return the table
   }
 
   // ========================================================================
@@ -424,7 +424,7 @@ namespace LuaScripting
 
   /**
    * @brief Register all Unidict Lua functions
-   * 
+   *
    * Creates a global Lua table "UnidicSearch" with all binding functions.
    * Called during Lua initialization.
    */
@@ -447,10 +447,10 @@ namespace LuaScripting
   {
     RECORD_CALL();
     LOG_DEBUG("[LUA] Registering UnidicSearch module\n");
-    
+
     luaL_newlib(L, UnidicSearchMethodsLib);
     lua_setglobal(L, "UnidicSearch");
     // Note: lua_setglobal already pops the table
   }
 
-}  // namespace LuaScripting
+} // namespace LuaScripting

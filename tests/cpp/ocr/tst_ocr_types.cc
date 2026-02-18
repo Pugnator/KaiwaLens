@@ -9,7 +9,8 @@ using namespace Kaiwa::OCR;
 // ──────────────────────────────────────────────────────────────────────
 // Point2f: default construction
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRTypes, Point2fDefault) {
+TEST(OCRTypes, Point2fDefault)
+{
     Point2f p;
     EXPECT_FLOAT_EQ(p.x, 0.f);
     EXPECT_FLOAT_EQ(p.y, 0.f);
@@ -18,12 +19,12 @@ TEST(OCRTypes, Point2fDefault) {
 // ──────────────────────────────────────────────────────────────────────
 // OCRTextResult: polygon of 4 points is lossless
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRTypes, PolygonMappingLossless) {
+TEST(OCRTypes, PolygonMappingLossless)
+{
     OCRTextResult r;
     r.text = "test";
     r.confidence = 0.95f;
-    r.polygon = {{10.5f, 20.3f}, {100.7f, 20.3f},
-                 {100.7f, 50.8f}, {10.5f, 50.8f}};
+    r.polygon = {{10.5f, 20.3f}, {100.7f, 20.3f}, {100.7f, 50.8f}, {10.5f, 50.8f}};
 
     ASSERT_EQ(r.polygon.size(), 4u);
     EXPECT_FLOAT_EQ(r.polygon[0].x, 10.5f);
@@ -39,7 +40,8 @@ TEST(OCRTypes, PolygonMappingLossless) {
 // ──────────────────────────────────────────────────────────────────────
 // OCRTextResult → legacy Point conversion
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRTypes, ConvertToLegacyPoint) {
+TEST(OCRTypes, ConvertToLegacyPoint)
+{
     // Simulate converting OCR::Point2f to the legacy Point struct
     Point2f src{123.456f, 789.012f};
     // Legacy Point has float x/y too — verify it's lossless
@@ -52,7 +54,8 @@ TEST(OCRTypes, ConvertToLegacyPoint) {
 // ──────────────────────────────────────────────────────────────────────
 // Confidence boundary values
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRTypes, ConfidenceBoundaryZero) {
+TEST(OCRTypes, ConfidenceBoundaryZero)
+{
     OCRTextResult r;
     r.confidence = 0.0f;
     EXPECT_FLOAT_EQ(r.confidence, 0.0f);
@@ -60,7 +63,8 @@ TEST(OCRTypes, ConfidenceBoundaryZero) {
     EXPECT_GE(r.confidence, 0.0f);
 }
 
-TEST(OCRTypes, ConfidenceBoundaryHalf) {
+TEST(OCRTypes, ConfidenceBoundaryHalf)
+{
     OCRTextResult r;
     r.confidence = 0.5f;
     EXPECT_FLOAT_EQ(r.confidence, 0.5f);
@@ -69,14 +73,16 @@ TEST(OCRTypes, ConfidenceBoundaryHalf) {
     EXPECT_GE(r.confidence, threshold);
 }
 
-TEST(OCRTypes, ConfidenceBoundaryOne) {
+TEST(OCRTypes, ConfidenceBoundaryOne)
+{
     OCRTextResult r;
     r.confidence = 1.0f;
     EXPECT_FLOAT_EQ(r.confidence, 1.0f);
     EXPECT_LE(r.confidence, 1.0f);
 }
 
-TEST(OCRTypes, ConfidenceBelowThreshold) {
+TEST(OCRTypes, ConfidenceBelowThreshold)
+{
     OCRTextResult r;
     r.confidence = 0.49f;
     float threshold = 0.5f;
@@ -87,7 +93,8 @@ TEST(OCRTypes, ConfidenceBelowThreshold) {
 // ──────────────────────────────────────────────────────────────────────
 // OCREngineResult: empty aggregate
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRTypes, EngineResultDefaults) {
+TEST(OCRTypes, EngineResultDefaults)
+{
     OCREngineResult res;
     EXPECT_TRUE(res.items.empty());
     EXPECT_DOUBLE_EQ(res.elapsed_ms, 0.0);
@@ -96,11 +103,12 @@ TEST(OCRTypes, EngineResultDefaults) {
 // ──────────────────────────────────────────────────────────────────────
 // OCREngineResult → OCRResultList conversion
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRTypes, EngineResultToResultList) {
+TEST(OCRTypes, EngineResultToResultList)
+{
     OCREngineResult res;
     res.elapsed_ms = 42.5;
-    res.items.push_back({"hello", 0.8f, {{0,0},{10,0},{10,10},{0,10}}});
-    res.items.push_back({"world", 0.9f, {{20,0},{30,0},{30,10},{20,10}}});
+    res.items.push_back({"hello", 0.8f, {{0, 0}, {10, 0}, {10, 10}, {0, 10}}});
+    res.items.push_back({"world", 0.9f, {{20, 0}, {30, 0}, {30, 10}, {20, 10}}});
 
     ASSERT_EQ(res.items.size(), 2u);
     EXPECT_EQ(res.items[0].text, "hello");

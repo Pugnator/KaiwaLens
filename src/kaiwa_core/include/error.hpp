@@ -3,7 +3,7 @@
 
 struct LexError : public std::exception
 {
-  explicit LexError(const std::string &input) : message(input){};
+  explicit LexError(const std::string &input) : message(input) {};
   ~LexError() throw() = default;
   const char *what() const throw() final
   {
@@ -14,7 +14,7 @@ struct LexError : public std::exception
 
 struct SQLerror : public std::exception
 {
-  explicit SQLerror(const std::string &input) : message(input){};
+  explicit SQLerror(const std::string &input) : message(input) {};
   ~SQLerror() throw() = default;
   const char *what() const throw() final
   {
@@ -26,7 +26,7 @@ struct SQLerror : public std::exception
 class XMLerror : public std::exception
 {
 public:
-  explicit XMLerror(const std::string &input) : message(input){};
+  explicit XMLerror(const std::string &input) : message(input) {};
   ~XMLerror() throw() = default;
   const char *what() const throw() final
   {

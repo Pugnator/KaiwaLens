@@ -106,7 +106,7 @@ namespace Grammar
     BaseInflector::Ptr createInflectorForPos(const std::string &pos, const std::string &dictionaryForm) const;
     std::vector<FormCandidate> buildVerbConjugations(BaseInflector &inflector, const std::string &dictionaryForm) const;
     std::vector<FormCandidate> buildAdjectiveConjugations(BaseInflector &inflector, const std::string &dictionaryForm) const;
-  std::vector<FormCandidate> buildIAdjectiveFallback(const std::string &dictionaryForm) const;
+    std::vector<FormCandidate> buildIAdjectiveFallback(const std::string &dictionaryForm) const;
     std::vector<ConjugationForm> generateConjugationTable(const std::string &dictionaryForm, const std::string &pos) const;
 
     Search::DictSearch::Ptr dictSearch_;
@@ -190,7 +190,6 @@ namespace Grammar
         const bool posCompatible = isPosCompatible(candidate.type, attempt.pos);
         const int score = scoreCandidate(candidate, attempt, posCompatible);
 
-
         if (posCompatible)
         {
           LOG_INFO("WordAnalyzer::analyze - candidate '{}' validated via {} (compatible)", attempt.dictionary_form, attempt.source);
@@ -265,7 +264,6 @@ namespace Grammar
           // Generate conjugation table for verbs and adjectives
           result.conjugation_table = generateConjugationTable(result.dictionary_form, result.pos);
         }
-
       }
       else
       {
@@ -305,57 +303,57 @@ namespace Grammar
   std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates(const Grammar::Stemmer &stemmer, const std::string &word) const
   {
     std::vector<Candidate> ordered;
-      ordered.reserve(24);
+    ordered.reserve(24);
     std::unordered_set<std::string> seen;
 
-      auto pushCandidate = [&ordered, &seen](const std::string &form, CandidateType type)
+    auto pushCandidate = [&ordered, &seen](const std::string &form, CandidateType type)
     {
-        if (form.empty() || !seen.insert(form).second)
-        {
-          return;
-        }
-        ordered.push_back(Candidate{form, type});
-      };
-
-      if (!word.empty())
+      if (form.empty() || !seen.insert(form).second)
       {
-        pushCandidate(word, CandidateType::Original);
+        return;
       }
+      ordered.push_back(Candidate{form, type});
+    };
 
-      const auto bestForm = stemmer.bestPlainForm();
-      if (!bestForm.empty())
+    if (!word.empty())
+    {
+      pushCandidate(word, CandidateType::Original);
+    }
+
+    const auto bestForm = stemmer.bestPlainForm();
+    if (!bestForm.empty())
+    {
+      pushCandidate(bestForm, CandidateType::Generic);
+      LOG_DEBUG("WordAnalyzer::collectCandidates - best plain form '{}' inserted with priority", bestForm);
+    }
+
+    auto pushVector = [&pushCandidate](const std::vector<std::string> &source, CandidateType type)
+    {
+      for (const auto &entry : source)
       {
-        pushCandidate(bestForm, CandidateType::Generic);
-        LOG_DEBUG("WordAnalyzer::collectCandidates - best plain form '{}' inserted with priority", bestForm);
+        pushCandidate(entry, type);
       }
+    };
 
-      auto pushVector = [&pushCandidate](const std::vector<std::string> &source, CandidateType type)
-      {
-        for (const auto &entry : source)
-        {
-          pushCandidate(entry, type);
-        }
-      };
+    pushVector(stemmer.ichidanPlainForms(), CandidateType::Ichidan);
+    pushVector(stemmer.godanPlainForms(), CandidateType::Godan);
+    pushVector(stemmer.irregularPlainForms(), CandidateType::Irregular);
+    pushVector(stemmer.allPlainForms(), CandidateType::Generic);
 
-      pushVector(stemmer.ichidanPlainForms(), CandidateType::Ichidan);
-      pushVector(stemmer.godanPlainForms(), CandidateType::Godan);
-      pushVector(stemmer.irregularPlainForms(), CandidateType::Irregular);
-      pushVector(stemmer.allPlainForms(), CandidateType::Generic);
+    for (const auto &fallback : generateIAdjectiveFallbacks(word))
+    {
+      pushCandidate(fallback, CandidateType::Generic);
+    }
 
-      for (const auto &fallback : generateIAdjectiveFallbacks(word))
-      {
-        pushCandidate(fallback, CandidateType::Generic);
-      }
+    for (const auto &fallback : generateNaAdjectiveFallbacks(word))
+    {
+      pushCandidate(fallback, CandidateType::Generic);
+    }
 
-      for (const auto &fallback : generateNaAdjectiveFallbacks(word))
-      {
-        pushCandidate(fallback, CandidateType::Generic);
-      }
-
-      if (isLikelySuruConjugation(word))
-      {
-        pushCandidate("する", CandidateType::Irregular);
-      }
+    if (isLikelySuruConjugation(word))
+    {
+      pushCandidate("する", CandidateType::Irregular);
+    }
 
     LOG_DEBUG("WordAnalyzer::collectCandidates - '{}' produced {} unique candidates", word, ordered.size());
     for (const auto &candidate : ordered)
@@ -445,8 +443,8 @@ namespace Grammar
       return false;
     }
 
-  static const std::array<std::string_view, 8> suruForms = {
-    "する", "した", "して", "します", "しない", "しなかった", "しよう", "させる"};
+    static const std::array<std::string_view, 8> suruForms = {
+        "する", "した", "して", "します", "しない", "しなかった", "しよう", "させる"};
 
     for (const auto form : suruForms)
     {
@@ -458,7 +456,7 @@ namespace Grammar
 
     if (word.size() >= 6)
     {
-  static const std::string suffix = "する";
+      static const std::string suffix = "する";
       if (word.size() >= suffix.size() && word.compare(word.size() - suffix.size(), suffix.size(), suffix) == 0)
       {
         return true;
@@ -1330,7 +1328,7 @@ namespace Grammar
       stem.pop_back();
     }
 
-  const auto stemUtf8 = UnicodeConvert::detail::utf32ToUtf8(stem);
+    const auto stemUtf8 = UnicodeConvert::detail::utf32ToUtf8(stem);
 
     auto append = [&forms](const std::string &label, const std::string &value, const std::string &tense, const std::string &polarity, const std::string &formality)
     {

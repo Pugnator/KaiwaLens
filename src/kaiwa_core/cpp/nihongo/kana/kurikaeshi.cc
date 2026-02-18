@@ -1,5 +1,5 @@
 
 namespace KanaProc
 {
-  //TODO: implement me
+  // TODO: implement me
 }

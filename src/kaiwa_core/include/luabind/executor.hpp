@@ -24,7 +24,7 @@ namespace LuaScripting
     void safeExecute(void *curfunc);
 
     lua_State *luactx;
-  };    
+  };
 }
 
 KAIWA_API bool runScriptFromTextFile(const char *fileName);

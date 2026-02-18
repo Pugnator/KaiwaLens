@@ -114,7 +114,7 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
   errno = 0;
   FILE *targetFile;
 
-  #ifdef _WIN32
+#ifdef _WIN32
   int fileErr = fopen_s(&targetFile, targetFilename.c_str(), "wb");
   if (fileErr != 0)
   {
@@ -127,14 +127,14 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, strerror(errno));
     return std::string();
   }
-  #else
+#else
   targetFile = fopen(targetFilename.c_str(), "wb");
   if (targetFile == nullptr)
   {
     LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, errno);
     return std::string();
   }
-  #endif
+#endif
 
   curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, targetFile);
   const int max_attempts = 5;

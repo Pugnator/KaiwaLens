@@ -153,6 +153,6 @@ UpdateResult TatoebaDictCompiler::compile(bool force)
   std::remove(engJapLinksFile.c_str());
   std::remove(transcriptionsFile.c_str());
   std::remove(indicesFile.c_str());
- 
+
   return UpdateResult::Success;
 }

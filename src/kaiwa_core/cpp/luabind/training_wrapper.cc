@@ -244,30 +244,30 @@ namespace LuaScripting
 	}
 
 	static const luaL_Reg jlptTrainingMethods[] = {
-			{"__gc", JlptTraining_gc},
-			{"getRandomWord", JlptTraining_getRandomWord},
-			{"getRandomKanaWord", JlptTraining_getRandomKanaWord},
-			{"getRandomRomajiWord", JlptTraining_getRandomRomajiWord},
-			{"getRandomKirijiWord", JlptTraining_getRandomKirijiWord},
-			{"getRandomExampleForWord", JlptTraining_getRandomExampleForWord},
-			{"getRandomExampleIDForLevel", JlptTraining_getRandomExampleIDForLevel},
-			{"getRandomAudioExampleIDForLevel", JlptTraining_getRandomAudioExampleIDForLevel},
-			{"getRandomCounterSuffix", JlptTraining_getRandomCounterSuffix},
-			{"getCounterDescription", JlptTraining_getCounterDescription},
-			{"getRandomNumber", JlptTraining_getRandomNumber},
-			{"getNumberString", JlptTraining_getNumberString},
-			{"getNumberFromKanjiString", JlptTraining_getNumberFromKanjiString},
-			{"getRandomTranslation", JlptTraining_getRandomTranslation},
-			{"getExamplesForWord", JlptTraining_getExamplesForWord},
-			{"getWordTranslations", JlptTraining_getWordTranslations},
-			{"getWordReadings", JlptTraining_getWordReadings},
-			{"prepareQuizTranslationsForWord", JlptTraining_prepareQuizTranslationsForWord},
-			{"prepareQuizReadingsForWord", JlptTraining_prepareQuizReadingsForWord},
-			{nullptr, nullptr}};
+		{"__gc", JlptTraining_gc},
+		{"getRandomWord", JlptTraining_getRandomWord},
+		{"getRandomKanaWord", JlptTraining_getRandomKanaWord},
+		{"getRandomRomajiWord", JlptTraining_getRandomRomajiWord},
+		{"getRandomKirijiWord", JlptTraining_getRandomKirijiWord},
+		{"getRandomExampleForWord", JlptTraining_getRandomExampleForWord},
+		{"getRandomExampleIDForLevel", JlptTraining_getRandomExampleIDForLevel},
+		{"getRandomAudioExampleIDForLevel", JlptTraining_getRandomAudioExampleIDForLevel},
+		{"getRandomCounterSuffix", JlptTraining_getRandomCounterSuffix},
+		{"getCounterDescription", JlptTraining_getCounterDescription},
+		{"getRandomNumber", JlptTraining_getRandomNumber},
+		{"getNumberString", JlptTraining_getNumberString},
+		{"getNumberFromKanjiString", JlptTraining_getNumberFromKanjiString},
+		{"getRandomTranslation", JlptTraining_getRandomTranslation},
+		{"getExamplesForWord", JlptTraining_getExamplesForWord},
+		{"getWordTranslations", JlptTraining_getWordTranslations},
+		{"getWordReadings", JlptTraining_getWordReadings},
+		{"prepareQuizTranslationsForWord", JlptTraining_prepareQuizTranslationsForWord},
+		{"prepareQuizReadingsForWord", JlptTraining_prepareQuizReadingsForWord},
+		{nullptr, nullptr}};
 
 	static const luaL_Reg jlptTrainingLib[] = {
-			{"new", JlptTraining_new},
-			{nullptr, nullptr}};
+		{"new", JlptTraining_new},
+		{nullptr, nullptr}};
 
 	void registerJlptTraining(lua_State *L)
 	{

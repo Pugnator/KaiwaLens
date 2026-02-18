@@ -17,10 +17,10 @@ namespace UnicodeConvert
 
   namespace detail
   {
-  KAIWA_API std::string utf32ToUtf8(const std::u32string &source, bool *ok = nullptr);
-  KAIWA_API std::u32string utf8ToUtf32(const std::string &source, bool *ok = nullptr);
-  KAIWA_API std::u16string utf32ToUtf16(const std::u32string &source, bool *ok = nullptr);
-  KAIWA_API std::u32string utf16ToUtf32(const std::u16string &source, bool *ok = nullptr);
+    KAIWA_API std::string utf32ToUtf8(const std::u32string &source, bool *ok = nullptr);
+    KAIWA_API std::u32string utf8ToUtf32(const std::string &source, bool *ok = nullptr);
+    KAIWA_API std::u16string utf32ToUtf16(const std::u32string &source, bool *ok = nullptr);
+    KAIWA_API std::u32string utf16ToUtf32(const std::u16string &source, bool *ok = nullptr);
   }
 
   template <typename T>

@@ -11,7 +11,6 @@ request.searchInReading = true
 local ids = JmdictSearch:search(request)
 
 ]] --
-
 function createSearchRequest()
     return {
         stringToSearch = "",
@@ -20,7 +19,7 @@ function createSearchRequest()
         searchInKana = false,
         searchInReading = false,
         searchInGlossary = false,
-        searchInExamples = false,
+        searchInExamples = false
     }
 end
 

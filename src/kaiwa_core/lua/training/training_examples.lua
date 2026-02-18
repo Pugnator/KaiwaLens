@@ -13,7 +13,7 @@ function JlptTraining:getRandomAudioExampleForWord(word)
     if not word then
         return nil
     end
-    
+
     local idList = TatoebaSearch:audioExampleForWriting(word)
     if not idList or #idList == 0 then
         return nil

@@ -14,69 +14,75 @@
 #include <string>
 #include <vector>
 
-namespace Kotoba {
+namespace Kotoba
+{
 
-/* ═══════════════════════════ Data Types ═════════════════════════════════ */
+    /* ═══════════════════════════ Data Types ═════════════════════════════════ */
 
-enum class Direction { Horizontal, Vertical };
-
-/**
- * @brief A single word placement in the crossword grid.
- */
-struct Placement {
-    GameWord    word;       // The vocabulary item
-    int         row  = 0;   // Start row (0-indexed)
-    int         col  = 0;   // Start column (0-indexed)
-    Direction   dir  = Direction::Horizontal;
-    std::string clue;       // English definition (from word.meaning)
-};
-
-/**
- * @brief A generated crossword puzzle grid.
- */
-struct CrosswordGrid {
-    int  width  = 0;
-    int  height = 0;
+    enum class Direction
+    {
+        Horizontal,
+        Vertical
+    };
 
     /**
-     * 2D kana grid: cells[row][col].
-     * Empty string = blocked cell. Non-empty = a kana character.
+     * @brief A single word placement in the crossword grid.
      */
-    std::vector<std::vector<std::string>> cells;
+    struct Placement
+    {
+        GameWord word; // The vocabulary item
+        int row = 0;   // Start row (0-indexed)
+        int col = 0;   // Start column (0-indexed)
+        Direction dir = Direction::Horizontal;
+        std::string clue; // English definition (from word.meaning)
+    };
 
-    /** User input per cell (same dimensions as cells). */
-    std::vector<std::vector<std::string>> userInput;
+    /**
+     * @brief A generated crossword puzzle grid.
+     */
+    struct CrosswordGrid
+    {
+        int width = 0;
+        int height = 0;
 
-    /** All placed words with positions and clues. */
-    std::vector<Placement> placements;
+        /**
+         * 2D kana grid: cells[row][col].
+         * Empty string = blocked cell. Non-empty = a kana character.
+         */
+        std::vector<std::vector<std::string>> cells;
 
-    /** True when all non-blocked cells are correctly filled. */
-    bool completed = false;
-};
+        /** User input per cell (same dimensions as cells). */
+        std::vector<std::vector<std::string>> userInput;
 
-/* ═══════════════════════════ Generator ══════════════════════════════════ */
+        /** All placed words with positions and clues. */
+        std::vector<Placement> placements;
 
-/**
- * @brief Generate a crossword grid from a word pool.
- *
- * Backtracking approach:
- *  1. Sort words by reading length (descending).
- *  2. Place the longest word horizontally in the center.
- *  3. For each remaining word, try intersecting with an already-placed
- *     word at a shared kana character and alternating direction.
- *  4. Up to maxIterations backtrack attempts before stopping.
- *
- * @param words       Candidate words (at least 8 recommended).
- * @param gridWidth   Grid width (4–6).
- * @param gridHeight  Grid height (4–6).
- * @param targetWords Target number of words to place (4–8).
- * @param maxIterations Maximum backtracking iterations (default 1000).
- * @return A CrosswordGrid with placements. Empty placements on failure.
- */
-CrosswordGrid generateGrid(const std::vector<GameWord>& words,
-                           int gridWidth, int gridHeight,
-                           int targetWords  = 6,
-                           int maxIterations = 1000);
+        /** True when all non-blocked cells are correctly filled. */
+        bool completed = false;
+    };
+
+    /* ═══════════════════════════ Generator ══════════════════════════════════ */
+
+    /**
+     * @brief Generate a crossword grid from a word pool.
+     *
+     * Backtracking approach:
+     *  1. Sort words by reading length (descending).
+     *  2. Place the longest word horizontally in the center.
+     *  3. For each remaining word, try intersecting with an already-placed
+     *     word at a shared kana character and alternating direction.
+     *  4. Up to maxIterations backtrack attempts before stopping.
+     *
+     * @param words       Candidate words (at least 8 recommended).
+     * @param gridWidth   Grid width (4–6).
+     * @param gridHeight  Grid height (4–6).
+     * @param targetWords Target number of words to place (4–8).
+     * @param maxIterations Maximum backtracking iterations (default 1000).
+     * @return A CrosswordGrid with placements. Empty placements on failure.
+     */
+    CrosswordGrid generateGrid(const std::vector<GameWord> &words,
+                               int gridWidth, int gridHeight,
+                               int targetWords = 6,
+                               int maxIterations = 1000);
 
 } // namespace Kotoba
-

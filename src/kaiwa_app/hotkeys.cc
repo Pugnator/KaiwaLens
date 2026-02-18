@@ -18,7 +18,6 @@ namespace
       LOG_DEBUG("No foreground window\n");
       return;
     }
-      
 
     DWORD tid = GetWindowThreadProcessId(fg, nullptr);
     GUITHREADINFO gti{sizeof(gti)};
@@ -30,7 +29,7 @@ namespace
 
     DWORD_PTR r = 0;
     SendMessageTimeoutW(gti.hwndFocus, WM_COPY, 0, 0,
-                       SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &r);
+                        SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &r);
   }
 }
 

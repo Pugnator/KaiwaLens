@@ -322,8 +322,8 @@ bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename)
       return false;
     }
 
-  const uint32_t totalEstimate = countKanjiEntries(unpackedFilename);
-  lastProgress_ = 0;
+    const uint32_t totalEstimate = countKanjiEntries(unpackedFilename);
+    lastProgress_ = 0;
 
     xmlTextReaderPtr reader = xmlReaderForFile(unpackedFilename.c_str(), "UTF-8", XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT);
     if (!reader)

@@ -25,54 +25,60 @@ namespace fs = std::filesystem;
 #define OCR_TEST_DATA_DIR "tests/data"
 #endif
 
-static const std::string kModelDir  = PPOCR_MODEL_DIR;
-static const std::string kTestData  = OCR_TEST_DATA_DIR;
+static const std::string kModelDir = PPOCR_MODEL_DIR;
+static const std::string kTestData = OCR_TEST_DATA_DIR;
 
-static const std::string kDetModel  = kModelDir + "/det.onnx";
-static const std::string kRecModel  = kModelDir + "/rec.onnx";
-static const std::string kDict      = kModelDir + "/japan_dict.txt";
+static const std::string kDetModel = kModelDir + "/det.onnx";
+static const std::string kRecModel = kModelDir + "/rec.onnx";
+static const std::string kDict = kModelDir + "/japan_dict.txt";
 static const std::string kTestImage = kTestData + "/ocr_test.png";
 
 // Helper: skip test if models are not available.
-#define SKIP_IF_NO_MODELS()                                               \
-    do {                                                                  \
-        if (!fs::exists(kDetModel) || !fs::exists(kRecModel) ||          \
-            !fs::exists(kDict)) {                                         \
-            GTEST_SKIP() << "ONNX models not found at " << kModelDir     \
-                         << " — run cmake --build build --target "       \
-                            "PaddleOCRModels first.";                     \
-        }                                                                 \
+#define SKIP_IF_NO_MODELS()                                          \
+    do                                                               \
+    {                                                                \
+        if (!fs::exists(kDetModel) || !fs::exists(kRecModel) ||      \
+            !fs::exists(kDict))                                      \
+        {                                                            \
+            GTEST_SKIP() << "ONNX models not found at " << kModelDir \
+                         << " — run cmake --build build --target "   \
+                            "PaddleOCRModels first.";                \
+        }                                                            \
     } while (0)
 
-#define SKIP_IF_NO_IMAGE()                                                \
-    do {                                                                  \
-        if (!fs::exists(kTestImage)) {                                    \
-            GTEST_SKIP() << "Test image not found: " << kTestImage;      \
-        }                                                                 \
+#define SKIP_IF_NO_IMAGE()                                          \
+    do                                                              \
+    {                                                               \
+        if (!fs::exists(kTestImage))                                \
+        {                                                           \
+            GTEST_SKIP() << "Test image not found: " << kTestImage; \
+        }                                                           \
     } while (0)
 
 // ──────────────────────────────────────────────────────────────────────
 // Test: model files can be loaded and engine becomes ready.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCRSmoke, EngineInitialises) {
+TEST(PPOCRSmoke, EngineInitialises)
+{
     SKIP_IF_NO_MODELS();
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_FALSE(engine.isReady()) << "Should not be ready before init()";
-    ASSERT_TRUE(engine.init())     << "init() should succeed with valid models";
-    ASSERT_TRUE(engine.isReady())  << "Should be ready after init()";
+    ASSERT_TRUE(engine.init()) << "init() should succeed with valid models";
+    ASSERT_TRUE(engine.isReady()) << "Should be ready after init()";
 }
 
 // ──────────────────────────────────────────────────────────────────────
 // Test: dictionary loads with expected number of entries.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCRSmoke, DictionaryLoads) {
+TEST(PPOCRSmoke, DictionaryLoads)
+{
     SKIP_IF_NO_MODELS();
 
     auto dict = Kaiwa::OCR::loadDictionary(kDict);
@@ -85,7 +91,8 @@ TEST(PPOCRSmoke, DictionaryLoads) {
 // ──────────────────────────────────────────────────────────────────────
 // Test: detection preprocessing produces a valid tensor.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCRSmoke, DetPreprocessValidTensor) {
+TEST(PPOCRSmoke, DetPreprocessValidTensor)
+{
     SKIP_IF_NO_IMAGE();
 
     cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
@@ -96,7 +103,7 @@ TEST(PPOCRSmoke, DetPreprocessValidTensor) {
     EXPECT_GT(pre.height, 0);
     EXPECT_GT(pre.width, 0);
     EXPECT_EQ(pre.height % 32, 0) << "Height must be multiple of 32";
-    EXPECT_EQ(pre.width % 32, 0)  << "Width must be multiple of 32";
+    EXPECT_EQ(pre.width % 32, 0) << "Width must be multiple of 32";
     // CHW: 3 * H * W
     EXPECT_EQ(pre.tensor.size(),
               static_cast<size_t>(3 * pre.height * pre.width));
@@ -107,7 +114,8 @@ TEST(PPOCRSmoke, DetPreprocessValidTensor) {
 // ──────────────────────────────────────────────────────────────────────
 // Test: detection postprocess produces boxes from the model output.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCRSmoke, DetectionFindsBoxes) {
+TEST(PPOCRSmoke, DetectionFindsBoxes)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
@@ -118,10 +126,10 @@ TEST(PPOCRSmoke, DetectionFindsBoxes) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
-    cfg.det_thresh     = 0.3f;
-    cfg.rec_thresh     = 0.1f;  // Low threshold to capture all results
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    cfg.det_thresh = 0.3f;
+    cfg.rec_thresh = 0.1f; // Low threshold to capture all results
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -132,7 +140,8 @@ TEST(PPOCRSmoke, DetectionFindsBoxes) {
               << " items in " << result.elapsed_ms << " ms\n";
     EXPECT_GE(result.items.size(), 1u)
         << "Detection should find at least 1 text region";
-    for (size_t i = 0; i < result.items.size(); ++i) {
+    for (size_t i = 0; i < result.items.size(); ++i)
+    {
         std::cout << "[  INFO  ]   [" << i << "] \"" << result.items[i].text
                   << "\"  conf=" << result.items[i].confidence << "\n";
     }
@@ -152,7 +161,8 @@ TEST(PPOCRSmoke, DetectionFindsBoxes) {
 //
 // We assert exact text matches so any model/pipeline regression is caught.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCRSmoke, RecogniseTestImage) {
+TEST(PPOCRSmoke, RecogniseTestImage)
+{
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
@@ -162,10 +172,10 @@ TEST(PPOCRSmoke, RecogniseTestImage) {
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
-    cfg.det_thresh     = 0.3f;
-    cfg.rec_thresh     = 0.3f;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    cfg.det_thresh = 0.3f;
+    cfg.rec_thresh = 0.3f;
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -182,7 +192,8 @@ TEST(PPOCRSmoke, RecogniseTestImage) {
     // --- Exact text match assertions ---
     // Collect all recognised texts into a set for flexible ordering
     std::map<std::string, float> texts;
-    for (const auto& item : result.items) {
+    for (const auto &item : result.items)
+    {
         EXPECT_EQ(item.polygon.size(), 4u);
         EXPECT_GE(item.confidence, 0.3f);
         EXPECT_LE(item.confidence, 1.f);
@@ -205,10 +216,10 @@ TEST(PPOCRSmoke, RecogniseTestImage) {
     // The model may output fullwidth ？ (U+FF1F) or ASCII ? — check both
     const std::string itta_fw =
         "\xe8\xa1\x8c\xe3\x81\xa3\xe3\x81\x9f\xe3\x81\x93\xe3\x81\xa8"
-        "\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8b\xef\xbc\x9f";  // fullwidth ？
+        "\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8b\xef\xbc\x9f"; // fullwidth ？
     const std::string itta_ascii =
         "\xe8\xa1\x8c\xe3\x81\xa3\xe3\x81\x9f\xe3\x81\x93\xe3\x81\xa8"
-        "\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8b\x3f";            // ASCII ?
+        "\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8b\x3f"; // ASCII ?
     bool found_itta = texts.count(itta_fw) || texts.count(itta_ascii);
     ASSERT_TRUE(found_itta)
         << "Expected '行ったことがある？' or '行ったことがある?' in results";
@@ -216,10 +227,10 @@ TEST(PPOCRSmoke, RecogniseTestImage) {
     // "東京スカイッリー!" — main text (ツ→ッ substitution)
     const std::string tokyo_ascii =
         "\xe6\x9d\xb1\xe4\xba\xac\xe3\x82\xb9\xe3\x82\xab\xe3\x82\xa4"
-        "\xe3\x83\x83\xe3\x83\xaa\xe3\x83\xbc\x21";             // ASCII !
+        "\xe3\x83\x83\xe3\x83\xaa\xe3\x83\xbc\x21"; // ASCII !
     const std::string tokyo_fw =
         "\xe6\x9d\xb1\xe4\xba\xac\xe3\x82\xb9\xe3\x82\xab\xe3\x82\xa4"
-        "\xe3\x83\x83\xe3\x83\xaa\xe3\x83\xbc\xef\xbc\x81";     // fullwidth ！
+        "\xe3\x83\x83\xe3\x83\xaa\xe3\x83\xbc\xef\xbc\x81"; // fullwidth ！
     bool found_tokyo = texts.count(tokyo_ascii) || texts.count(tokyo_fw);
     ASSERT_TRUE(found_tokyo)
         << "Expected '東京スカイッリー!' in results";
@@ -235,11 +246,12 @@ TEST(PPOCRSmoke, RecogniseTestImage) {
 // ──────────────────────────────────────────────────────────────────────
 // Test: engine returns empty result for missing model paths.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCRSmoke, MissingModelsReturnEmpty) {
+TEST(PPOCRSmoke, MissingModelsReturnEmpty)
+{
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = "nonexistent/det.onnx";
     cfg.rec_model_path = "nonexistent/rec.onnx";
-    cfg.dict_path      = "nonexistent/dict.txt";
+    cfg.dict_path = "nonexistent/dict.txt";
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     EXPECT_FALSE(engine.init()) << "init() should fail with missing models";
@@ -254,14 +266,15 @@ TEST(PPOCRSmoke, MissingModelsReturnEmpty) {
 // ──────────────────────────────────────────────────────────────────────
 // Test: engine handles empty image gracefully.
 // ──────────────────────────────────────────────────────────────────────
-TEST(PPOCRSmoke, EmptyImageReturnsEmpty) {
+TEST(PPOCRSmoke, EmptyImageReturnsEmpty)
+{
     SKIP_IF_NO_MODELS();
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
-    cfg.dict_path      = kDict;
-    cfg.cpu_threads    = 2;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
@@ -276,7 +289,8 @@ TEST(PPOCRSmoke, EmptyImageReturnsEmpty) {
 
 #include <gtest/gtest.h>
 
-TEST(PPOCRSmoke, Disabled) {
+TEST(PPOCRSmoke, Disabled)
+{
     GTEST_SKIP() << "KAIWA_HAS_PADDLEOCR not defined — OCR tests skipped.";
 }
 

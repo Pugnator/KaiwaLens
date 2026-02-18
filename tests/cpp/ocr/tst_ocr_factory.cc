@@ -14,13 +14,14 @@ using namespace Kaiwa::OCR;
 
 /// Helper: we use the two-arg overload `createEngine(name, settings)` so we
 /// can test each branch without having to modify the singleton config.
-static auto& sm() { return Settings::SettingsManager::get(); }
+static auto &sm() { return Settings::SettingsManager::get(); }
 
 // ──────────────────────────────────────────────────────────────────────
 // engine="paddleocr" with KAIWA_HAS_PADDLEOCR defined → PaddleOCREngine
 // ──────────────────────────────────────────────────────────────────────
 #ifdef KAIWA_HAS_PADDLEOCR
-TEST(OCRFactory, PaddleOCRWhenAvailable) {
+TEST(OCRFactory, PaddleOCRWhenAvailable)
+{
     auto engine = createEngine("paddleocr", sm());
     ASSERT_NE(engine, nullptr) << "paddleocr should return a valid engine";
     EXPECT_EQ(engine->name(), "PaddleOCR (ONNX Runtime)");
@@ -33,7 +34,8 @@ TEST(OCRFactory, PaddleOCRWhenAvailable) {
 // ──────────────────────────────────────────────────────────────────────
 // engine="http" → HttpOCREngine
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRFactory, HttpEngineSelected) {
+TEST(OCRFactory, HttpEngineSelected)
+{
     auto engine = createEngine("http", sm());
     ASSERT_NE(engine, nullptr) << "http should return a valid engine";
     EXPECT_EQ(engine->name(), "HTTP OCR (legacy)");
@@ -44,7 +46,8 @@ TEST(OCRFactory, HttpEngineSelected) {
 // ──────────────────────────────────────────────────────────────────────
 // engine="none" → nullptr (OCR disabled)
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRFactory, NoneReturnsNullptr) {
+TEST(OCRFactory, NoneReturnsNullptr)
+{
     auto engine = createEngine("none", sm());
     EXPECT_EQ(engine, nullptr) << "engine='none' should return nullptr";
 }
@@ -52,7 +55,8 @@ TEST(OCRFactory, NoneReturnsNullptr) {
 // ──────────────────────────────────────────────────────────────────────
 // engine="unknown_garbage" → nullptr (unknown engine)
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRFactory, UnknownEngineReturnsNullptr) {
+TEST(OCRFactory, UnknownEngineReturnsNullptr)
+{
     auto engine = createEngine("unknown_garbage", sm());
     EXPECT_EQ(engine, nullptr) << "Unknown engine name should return nullptr";
 }
@@ -60,12 +64,14 @@ TEST(OCRFactory, UnknownEngineReturnsNullptr) {
 // ──────────────────────────────────────────────────────────────────────
 // Default engine (from settings) should not crash
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRFactory, DefaultFromSettings) {
+TEST(OCRFactory, DefaultFromSettings)
+{
     auto engine = createEngine(sm());
     // Default is "paddleocr"; at minimum it should not crash
     // The engine may or may not be ready depending on model availability
     // Just verify we get a non-null result (with KAIWA_HAS_PADDLEOCR or HTTP fallback)
-    if (engine) {
+    if (engine)
+    {
         EXPECT_FALSE(engine->name().empty());
     }
 }

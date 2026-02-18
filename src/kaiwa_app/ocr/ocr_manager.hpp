@@ -17,102 +17,108 @@
 #endif
 
 // Forward-declare
-namespace Settings { class SettingsManager; }
+namespace Settings
+{
+    class SettingsManager;
+}
 
-namespace Kaiwa::OCR {
+namespace Kaiwa::OCR
+{
 
-/// Thread-safe OCR manager.
-///
-/// Replaces global `ocrids` map, `OCRProcessor` singleton, and the detached
-/// poller thread with a clean, owned worker thread and condition-variable queue.
-///
-/// Usage:
-///   OCRManager::get().start(settings);
-///   OCRManager::get().submitCapture(mat, x, y, w, h);
-///   // … on main thread:
-///   if (OCRManager::get().hasResult()) {
-///       auto r = OCRManager::get().popResult();
-///       // render overlay
-///   }
-///   OCRManager::get().stop();
-class OCRManager {
-public:
-    static OCRManager& get();
+    /// Thread-safe OCR manager.
+    ///
+    /// Replaces global `ocrids` map, `OCRProcessor` singleton, and the detached
+    /// poller thread with a clean, owned worker thread and condition-variable queue.
+    ///
+    /// Usage:
+    ///   OCRManager::get().start(settings);
+    ///   OCRManager::get().submitCapture(mat, x, y, w, h);
+    ///   // … on main thread:
+    ///   if (OCRManager::get().hasResult()) {
+    ///       auto r = OCRManager::get().popResult();
+    ///       // render overlay
+    ///   }
+    ///   OCRManager::get().stop();
+    class OCRManager
+    {
+    public:
+        static OCRManager &get();
 
-    /// Start the worker thread and create the engine from settings.
-    void start(const Settings::SettingsManager& settings);
+        /// Start the worker thread and create the engine from settings.
+        void start(const Settings::SettingsManager &settings);
 
-    /// Signal the worker thread to stop and join it.
-    void stop();
+        /// Signal the worker thread to stop and join it.
+        void stop();
 
 #ifdef KAIWA_HAS_PADDLEOCR
-    /// Submit a captured image for OCR processing.
-    void submitCapture(cv::Mat image, double x, double y, double w, double h);
+        /// Submit a captured image for OCR processing.
+        void submitCapture(cv::Mat image, double x, double y, double w, double h);
 #endif
 
-    /// Whether a result is available for the UI to consume.
-    bool hasResult() const { return has_result_.load(std::memory_order_acquire); }
+        /// Whether a result is available for the UI to consume.
+        bool hasResult() const { return has_result_.load(std::memory_order_acquire); }
 
-    /// Pop the latest result (clears the stored result).
-    OCREngineResult popResult();
+        /// Pop the latest result (clears the stored result).
+        OCREngineResult popResult();
 
-    /// Capture region info (for overlay positioning).
-    struct CaptureRegion {
-        double x = 0, y = 0, w = 0, h = 0;
+        /// Capture region info (for overlay positioning).
+        struct CaptureRegion
+        {
+            double x = 0, y = 0, w = 0, h = 0;
+        };
+        CaptureRegion lastCaptureRegion() const;
+
+        /// Engine status queries.
+        std::string engineName() const;
+        bool isReady() const;
+        bool isProcessing() const { return processing_.load(std::memory_order_acquire); }
+
+        /// Cancel the current OCR operation (if any). Safe to call from any thread.
+        void cancel();
+
+        /// Maximum time to wait for a single OCR inference before giving up.
+        void setTimeoutMs(int ms) { timeout_ms_.store(ms, std::memory_order_relaxed); }
+        int timeoutMs() const { return timeout_ms_.load(std::memory_order_relaxed); }
+
+        /// Callback invoked on the worker thread when OCR completes.
+        /// The UI can use this to set KaiwaMode::OCR_result (via atomic).
+        using CompletionCallback = std::function<void()>;
+        void setCompletionCallback(CompletionCallback cb) { on_complete_ = std::move(cb); }
+
+    private:
+        OCRManager() = default;
+        ~OCRManager();
+
+        OCRManager(const OCRManager &) = delete;
+        OCRManager &operator=(const OCRManager &) = delete;
+
+        void workerLoop();
+
+        // Engine
+        std::unique_ptr<IOCREngine> engine_;
+
+        // Worker thread
+        std::thread worker_;
+        std::mutex mutex_;
+        std::condition_variable cv_;
+        std::atomic<bool> running_{false};
+        std::atomic<bool> processing_{false};
+        std::atomic<bool> cancelled_{false};
+        std::atomic<int> timeout_ms_{5000}; // default 5 s
+
+        // Pending capture (single-slot queue: latest capture wins)
+#ifdef KAIWA_HAS_PADDLEOCR
+        cv::Mat pending_image_;
+#endif
+        CaptureRegion pending_region_;
+        bool has_pending_ = false;
+
+        // Result
+        OCREngineResult result_;
+        CaptureRegion result_region_;
+        std::atomic<bool> has_result_{false};
+
+        CompletionCallback on_complete_;
     };
-    CaptureRegion lastCaptureRegion() const;
-
-    /// Engine status queries.
-    std::string engineName() const;
-    bool isReady() const;
-    bool isProcessing() const { return processing_.load(std::memory_order_acquire); }
-
-    /// Cancel the current OCR operation (if any). Safe to call from any thread.
-    void cancel();
-
-    /// Maximum time to wait for a single OCR inference before giving up.
-    void setTimeoutMs(int ms) { timeout_ms_.store(ms, std::memory_order_relaxed); }
-    int  timeoutMs() const    { return timeout_ms_.load(std::memory_order_relaxed); }
-
-    /// Callback invoked on the worker thread when OCR completes.
-    /// The UI can use this to set KaiwaMode::OCR_result (via atomic).
-    using CompletionCallback = std::function<void()>;
-    void setCompletionCallback(CompletionCallback cb) { on_complete_ = std::move(cb); }
-
-private:
-    OCRManager() = default;
-    ~OCRManager();
-
-    OCRManager(const OCRManager&) = delete;
-    OCRManager& operator=(const OCRManager&) = delete;
-
-    void workerLoop();
-
-    // Engine
-    std::unique_ptr<IOCREngine> engine_;
-
-    // Worker thread
-    std::thread worker_;
-    std::mutex mutex_;
-    std::condition_variable cv_;
-    std::atomic<bool> running_{false};
-    std::atomic<bool> processing_{false};
-    std::atomic<bool> cancelled_{false};
-    std::atomic<int>  timeout_ms_{5000}; // default 5 s
-
-    // Pending capture (single-slot queue: latest capture wins)
-#ifdef KAIWA_HAS_PADDLEOCR
-    cv::Mat pending_image_;
-#endif
-    CaptureRegion pending_region_;
-    bool has_pending_ = false;
-
-    // Result
-    OCREngineResult result_;
-    CaptureRegion result_region_;
-    std::atomic<bool> has_result_{false};
-
-    CompletionCallback on_complete_;
-};
 
 } // namespace Kaiwa::OCR

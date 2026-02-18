@@ -160,11 +160,10 @@ int main()
   // THREADS — OCR engine
 #ifdef KAIWA_HAS_PADDLEOCR
   {
-    auto& sm = Settings::SettingsManager::get();
-    auto& ocrMgr = Kaiwa::OCR::OCRManager::get();
-    ocrMgr.setCompletionCallback([]() {
-      kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
-    });
+    auto &sm = Settings::SettingsManager::get();
+    auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+    ocrMgr.setCompletionCallback([]()
+                                 { kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed); });
     ocrMgr.start(sm);
     LOG_INFO("OCR engine: {} (loading in background)\n",
              ocrMgr.engineName());
@@ -172,9 +171,12 @@ int main()
     // Update tray tooltip with OCR engine status
     {
       std::string tip = "KaiwaLens - OCR: ";
-      if (ocrMgr.isReady()) {
+      if (ocrMgr.isReady())
+      {
         tip += ocrMgr.engineName() + " ready";
-      } else {
+      }
+      else
+      {
         tip += "unavailable";
       }
       // Truncate to NOTIFYICONDATA szTip limit (128 chars)
@@ -213,7 +215,6 @@ int main()
     }
     if (!isAppRunning)
       break;
-
 
     glfwPollEvents();
 

@@ -26,7 +26,7 @@ namespace
     // the word form, as the word appears in the example sentence, in kana or kanji.
     std::string wordForm;
     // whether the example is considered a good example of the usage of the word.
-  bool isGoodExample = false;
+    bool isGoodExample = false;
   };
 
   WordIndex parseSingleIndex(const std::string &index)

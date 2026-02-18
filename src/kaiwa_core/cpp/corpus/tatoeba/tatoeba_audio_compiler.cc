@@ -135,7 +135,7 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
   uint32_t lastLoggedProgress = 0;
   std::vector<uint32_t> ids;
 
-  for(int i = 0; i < totalNodes; i++)
+  for (int i = 0; i < totalNodes; i++)
   {
     tatoebaID = doc.GetCell<uint32_t>(0, i);
     audIDX = doc.GetCell<uint32_t>(1, i);

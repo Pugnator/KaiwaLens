@@ -7,7 +7,8 @@
  * making use from them externally in other translation units.
  */
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 #ifndef INCBIN_HDR

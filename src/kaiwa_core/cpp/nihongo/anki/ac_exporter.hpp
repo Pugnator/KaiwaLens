@@ -14,50 +14,52 @@
 #include <string>
 #include <vector>
 
-namespace Anki {
+namespace Anki
+{
 
-class AcContext;
-
-/**
- * Handles adding notes to Anki with 3-layer deduplication.
- */
-class AcExporter {
-public:
-    explicit AcExporter(AcContext& ctx) : ctx_(ctx) {}
+    class AcContext;
 
     /**
-     * Add a single note to Anki.
-     *
-     * 1. Check local DB for duplicate (surface + deck).
-     * 2. Check Anki via findNotes for remote duplicate.
-     * 3. Send addNote with allowDuplicate=false.
-     *
-     * @param note     Note fields.
-     * @param cancel   Cancellation flag.
-     * @return         Result with note_id on success, AC_ERR_DUPLICATE if exists.
+     * Handles adding notes to Anki with 3-layer deduplication.
      */
-    AcResult addNote(const AcNoteFields& note, std::atomic<bool>& cancel);
+    class AcExporter
+    {
+    public:
+        explicit AcExporter(AcContext &ctx) : ctx_(ctx) {}
 
-    /**
-     * Add a batch of notes to Anki with progress and cancellation.
-     *
-     * Pre-fetches existing notes for dedup optimization.
-     *
-     * @param notes    Array of note fields.
-     * @param count    Number of notes.
-     * @param cancel   Cancellation flag.
-     * @return         Result with count of successfully added notes.
-     */
-    AcResult addBatch(const AcNoteFields* notes, int count, std::atomic<bool>& cancel);
+        /**
+         * Add a single note to Anki.
+         *
+         * 1. Check local DB for duplicate (surface + deck).
+         * 2. Check Anki via findNotes for remote duplicate.
+         * 3. Send addNote with allowDuplicate=false.
+         *
+         * @param note     Note fields.
+         * @param cancel   Cancellation flag.
+         * @return         Result with note_id on success, AC_ERR_DUPLICATE if exists.
+         */
+        AcResult addNote(const AcNoteFields &note, std::atomic<bool> &cancel);
 
-private:
-    std::string resolveField(const AcNoteFields& note, const char* val,
-                             const std::string& def) const;
-    std::map<std::string, std::string> buildFieldMap(const AcNoteFields& note) const;
-    std::vector<std::string> buildTags(const AcNoteFields& note) const;
+        /**
+         * Add a batch of notes to Anki with progress and cancellation.
+         *
+         * Pre-fetches existing notes for dedup optimization.
+         *
+         * @param notes    Array of note fields.
+         * @param count    Number of notes.
+         * @param cancel   Cancellation flag.
+         * @return         Result with count of successfully added notes.
+         */
+        AcResult addBatch(const AcNoteFields *notes, int count, std::atomic<bool> &cancel);
 
-    AcContext& ctx_;
-};
+    private:
+        std::string resolveField(const AcNoteFields &note, const char *val,
+                                 const std::string &def) const;
+        std::map<std::string, std::string> buildFieldMap(const AcNoteFields &note) const;
+        std::vector<std::string> buildTags(const AcNoteFields &note) const;
+
+        AcContext &ctx_;
+    };
 
 } // namespace Anki
 

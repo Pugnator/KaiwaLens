@@ -1,1 +1,9 @@
-{"result": ["Basic", "KaiwaLens Vocab", "Cloze", "Basic (and reversed card)"], "error": null}
+{
+    "result": [
+        "Basic",
+        "KaiwaLens Vocab",
+        "Cloze",
+        "Basic (and reversed card)"
+    ],
+    "error": null
+}

@@ -567,7 +567,7 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
         std::string name(Jmdict::getLocalName(reader));
         handleEndElement(name);
       }
-  else if (nodeType == XML_READER_TYPE_TEXT || nodeType == XML_READER_TYPE_SIGNIFICANT_WHITESPACE || nodeType == XML_READER_TYPE_ENTITY_REFERENCE)
+      else if (nodeType == XML_READER_TYPE_TEXT || nodeType == XML_READER_TYPE_SIGNIFICANT_WHITESPACE || nodeType == XML_READER_TYPE_ENTITY_REFERENCE)
       {
         if (elementStack.empty())
         {

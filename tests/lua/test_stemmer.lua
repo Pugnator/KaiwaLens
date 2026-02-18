@@ -57,57 +57,107 @@ local function findDetailEntry(details, base)
 end
 
 function test_IchidanStemmer()
-    local cases = {
-        {word = "食べます", base = "食べる", method = "presentPoliteForm"},
-        {word = "食べた", base = "食べる", method = "pastSimpleForm"},
-        {word = "食べない", base = "食べる", method = "presentSimpleNegativeForm"},
-        {word = "食べ", base = "食べる", method = "formalConjunctiveForm"},
-        {word = "見て", base = "見る", method = "conjunctiveForm"},
-        {word = "起きたい", base = "起きる", method = "desireForm"}
-    }
+    local cases = {{
+        word = "食べます",
+        base = "食べる",
+        method = "presentPoliteForm"
+    }, {
+        word = "食べた",
+        base = "食べる",
+        method = "pastSimpleForm"
+    }, {
+        word = "食べない",
+        base = "食べる",
+        method = "presentSimpleNegativeForm"
+    }, {
+        word = "食べ",
+        base = "食べる",
+        method = "formalConjunctiveForm"
+    }, {
+        word = "見て",
+        base = "見る",
+        method = "conjunctiveForm"
+    }, {
+        word = "起きたい",
+        base = "起きる",
+        method = "desireForm"
+    }}
 
     for _, caseInfo in ipairs(cases) do
         local results = stemmer.getPlainForms(caseInfo.word)
-        lu.assertTrue(listContains(results.ichidan, caseInfo.base), "Expected ichidan base not found for " .. caseInfo.word)
+        lu.assertTrue(listContains(results.ichidan, caseInfo.base),
+            "Expected ichidan base not found for " .. caseInfo.word)
         local entry = findDetailEntry(results.details.ichidan, caseInfo.base)
         lu.assertNotIsNil(entry, "Missing ichidan detail for base " .. caseInfo.base)
-        lu.assertTrue(listContains(entry.matches, caseInfo.method), string.format("Ichidan match %s not recorded for %s", caseInfo.method, caseInfo.word))
+        lu.assertTrue(listContains(entry.matches, caseInfo.method),
+            string.format("Ichidan match %s not recorded for %s", caseInfo.method, caseInfo.word))
     end
 end
 
 function test_GodanStemmer()
-    local cases = {
-        {word = "書いた", base = "書く", method = "pastSimpleForm"},
-        {word = "書いて", base = "書く", method = "conjunctiveForm"},
-        {word = "書いている", base = "書く", method = "presentContinuousForm"},
-        {word = "読んで", base = "読む", method = "conjunctiveForm"},
-        {word = "泳いだ", base = "泳ぐ", method = "pastSimpleForm"},
-        {word = "行った", base = "行く", method = "pastSimpleForm"}
-    }
+    local cases = {{
+        word = "書いた",
+        base = "書く",
+        method = "pastSimpleForm"
+    }, {
+        word = "書いて",
+        base = "書く",
+        method = "conjunctiveForm"
+    }, {
+        word = "書いている",
+        base = "書く",
+        method = "presentContinuousForm"
+    }, {
+        word = "読んで",
+        base = "読む",
+        method = "conjunctiveForm"
+    }, {
+        word = "泳いだ",
+        base = "泳ぐ",
+        method = "pastSimpleForm"
+    }, {
+        word = "行った",
+        base = "行く",
+        method = "pastSimpleForm"
+    }}
 
     for _, caseInfo in ipairs(cases) do
         local results = stemmer.getPlainForms(caseInfo.word)
         lu.assertTrue(listContains(results.godan, caseInfo.base), "Expected godan base not found for " .. caseInfo.word)
         local entry = findDetailEntry(results.details.godan, caseInfo.base)
         lu.assertNotIsNil(entry, "Missing godan detail for base " .. caseInfo.base)
-        lu.assertTrue(listContains(entry.matches, caseInfo.method), string.format("Godan match %s not recorded for %s", caseInfo.method, caseInfo.word))
+        lu.assertTrue(listContains(entry.matches, caseInfo.method),
+            string.format("Godan match %s not recorded for %s", caseInfo.method, caseInfo.word))
     end
 end
 
 function test_IrregularStemmer()
-    local cases = {
-        {word = "した", base = "する", method = "pastSimpleForm"},
-        {word = "しない", base = "する", method = "presentSimpleNegativeForm"},
-        {word = "こない", base = "くる", method = "presentSimpleNegativeForm"},
-        {word = "あった", base = "ある", method = "pastSimpleForm"}
-    }
+    local cases = {{
+        word = "した",
+        base = "する",
+        method = "pastSimpleForm"
+    }, {
+        word = "しない",
+        base = "する",
+        method = "presentSimpleNegativeForm"
+    }, {
+        word = "こない",
+        base = "くる",
+        method = "presentSimpleNegativeForm"
+    }, {
+        word = "あった",
+        base = "ある",
+        method = "pastSimpleForm"
+    }}
 
     for _, caseInfo in ipairs(cases) do
         local results = stemmer.getPlainForms(caseInfo.word)
-        lu.assertTrue(listContains(results.irregular, caseInfo.base), "Expected irregular base not found for " .. caseInfo.word)
+        lu.assertTrue(listContains(results.irregular, caseInfo.base),
+            "Expected irregular base not found for " .. caseInfo.word)
         local entry = findDetailEntry(results.details.irregular, caseInfo.base)
         lu.assertNotIsNil(entry, "Missing irregular detail for base " .. caseInfo.base)
-        lu.assertTrue(listContains(entry.matches, caseInfo.method), string.format("Irregular match %s not recorded for %s", caseInfo.method, caseInfo.word))
+        lu.assertTrue(listContains(entry.matches, caseInfo.method),
+            string.format("Irregular match %s not recorded for %s", caseInfo.method, caseInfo.word))
     end
 end
 

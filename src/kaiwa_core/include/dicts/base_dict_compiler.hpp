@@ -313,8 +313,6 @@ using ColumnKey = std::variant<UniDicColumn, KanjiElementColumn, KanjiDictColumn
                                TatoebaENGExamplesColumn, TatoebaTranscriptionsColumn, TatoebaJPNRUSLinksColumn, TatoebaJPNENGLinksColumn,
                                TatoebaIndicesColumn, JLPTColumn, WordNetSynonymsColumn, ReadElementColumn, POSColumn, GLOSSColumn, MISCColumn, TatoebaAudioColumn>;
 
-
-
 class corpus_file_open_error : public std::exception
 {
 public:

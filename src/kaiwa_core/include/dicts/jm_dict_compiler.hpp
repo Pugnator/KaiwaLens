@@ -20,19 +20,20 @@ class JmdictCompiler : public BaseDictCompiler
 {
 private:
   explicit JmdictCompiler(const std::string &filename = std::string());
+
 public:
   ~JmdictCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;
 
-  static std::unique_ptr<JmdictCompiler> JmdictCompilerPtr(const std::string &filename = std::string());  
+  static std::unique_ptr<JmdictCompiler> JmdictCompilerPtr(const std::string &filename = std::string());
 
   const std::string getSelfName() const;
 
 private:
   [[nodiscard]] bool createTables() final;
   [[nodiscard]] bool parseDictionary(const std::string &filename) final;
-  void iterate_elements(xmlNode *element){};
+  void iterate_elements(xmlNode *element) {};
   void entryNode(xmlNode *entry);
   void senseNode(xmlNode *sense) const;
   void readNode(xmlNode *read) const;

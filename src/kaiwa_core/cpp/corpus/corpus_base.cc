@@ -22,9 +22,9 @@ namespace Nihongo
     RECORD_CALL();
     try
     {
-      LOG_DEBUG("Creating the database '{}'\n", dictFile.empty()? Settings::getMainDatabasePath() : dictFile);
+      LOG_DEBUG("Creating the database '{}'\n", dictFile.empty() ? Settings::getMainDatabasePath() : dictFile);
       db = std::make_shared<SQLite::Database>(
-          dictFile.empty()? Settings::getMainDatabasePath() : dictFile,
+          dictFile.empty() ? Settings::getMainDatabasePath() : dictFile,
           SQLite::OPEN_READWRITE |
               SQLite::OPEN_CREATE |
               SQLite::OPEN_FULLMUTEX,
@@ -33,7 +33,6 @@ namespace Nihongo
 
       std::string query = SQLBuilder::CreateTableQuery(TableName::GlobalEvents);
       db->exec(query);
-      
     }
     catch (const SQLite::Exception &e)
     {
@@ -138,11 +137,11 @@ namespace Nihongo
     {
       db->exec(detachQuery);
     }
-    catch(const SQLite::Exception& e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to detach the database: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
-    }    
-    
+    }
+
     return result;
   }
 
@@ -355,8 +354,13 @@ namespace Nihongo
         LOG_DEBUG("ensureIndexes: migrating schema v{} → v{}\n", ver, kSchemaVersion);
         for (const auto &drop : kMigrationDrops)
         {
-          try { db->exec(drop); }
-          catch (const SQLite::Exception &) { /* table may not exist */ }
+          try
+          {
+            db->exec(drop);
+          }
+          catch (const SQLite::Exception &)
+          { /* table may not exist */
+          }
         }
         db->exec("PRAGMA user_version = " + std::to_string(kSchemaVersion) + ";");
       }
@@ -377,8 +381,13 @@ namespace Nihongo
       // Refresh query-planner statistics so indexe selectivity is known.
       // Without this, the optimizer may pick low-selectivity indexes
       // (e.g. g_lang on GLOSS) instead of entry_id.
-      try { db->exec("ANALYZE;"); }
-      catch (const SQLite::Exception &) {}
+      try
+      {
+        db->exec("ANALYZE;");
+      }
+      catch (const SQLite::Exception &)
+      {
+      }
 
       LOG_DEBUG("ensureIndexes: done, all DDL processed\n");
     }

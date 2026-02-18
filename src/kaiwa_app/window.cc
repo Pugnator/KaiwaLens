@@ -41,11 +41,11 @@ void overlayWindowFocusCb(GLFWwindow *window, int focused)
   // else keep focus on the overlay window
   if (!focused)
   {
-    ///LOG_DEBUG("Overlay window lost focus\n");
+    /// LOG_DEBUG("Overlay window lost focus\n");
   }
   else
   {
-    //LOG_DEBUG("Overlay window gained focus\n");
+    // LOG_DEBUG("Overlay window gained focus\n");
   }
 }
 
@@ -105,10 +105,12 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
     double w = x - initial_x;
     double h = y - initial_y;
     HBITMAP bitmap = takeScreenshot(initial_x, initial_y, w, h);
-    if (bitmap) {
+    if (bitmap)
+    {
       cv::Mat mat = Kaiwa::OCR::hbitmapToMat(bitmap);
       ::DeleteObject(bitmap);
-      if (!mat.empty()) {
+      if (!mat.empty())
+      {
         Kaiwa::OCR::OCRManager::get().submitCapture(mat, initial_x, initial_y, w, h);
       }
     }

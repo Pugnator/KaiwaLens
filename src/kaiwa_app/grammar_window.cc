@@ -66,10 +66,13 @@ void drawKaiwa_grammarWindow()
   glfwSetWindowOpacity(overlayWindow, 0.8f);
 
   // Skip frame if framebuffer is in a transient invalid state
-  { int fbW=0,fbH=0,wW=0,wH=0;
-    glfwGetFramebufferSize(overlayWindow,&fbW,&fbH);
-    glfwGetWindowSize(overlayWindow,&wW,&wH);
-    if (fbW<=0||fbH<=0||wW<=0||wH<=0) return; }
+  {
+    int fbW = 0, fbH = 0, wW = 0, wH = 0;
+    glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
+    glfwGetWindowSize(overlayWindow, &wW, &wH);
+    if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
+      return;
+  }
 
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();
@@ -108,7 +111,7 @@ void drawKaiwa_grammarWindow()
 
         ImGui::SetNextItemWidth(inputWidth);
         bool submitted = ImGui::InputText("##grammarInput", s_state.inputBuf,
-                                           IM_ARRAYSIZE(s_state.inputBuf), flags);
+                                          IM_ARRAYSIZE(s_state.inputBuf), flags);
         ImGui::SameLine();
         ImGui::SetWindowFontScale(0.5f);
         bool clicked = ImGui::Button("Analyze", btnSize);
@@ -148,7 +151,8 @@ void drawKaiwa_grammarWindow()
           ImGui::Spacing();
 
           // ── Summary section ────────────────────────────
-          auto drawField = [&](const char *label, const std::string &value) {
+          auto drawField = [&](const char *label, const std::string &value)
+          {
             if (value.empty())
               return;
             ImGui::TextUnformatted(label);
@@ -156,7 +160,7 @@ void drawKaiwa_grammarWindow()
 
             const ImGuiStyle &st = ImGui::GetStyle();
             ImVec2 textSize = ImGui::CalcTextSize(value.c_str(),
-                                                   value.c_str() + value.size());
+                                                  value.c_str() + value.size());
             float width = textSize.x + st.FramePadding.x * 2.0f;
             float availW = ImGui::GetContentRegionAvail().x;
             if (availW > 0.0f)

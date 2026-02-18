@@ -15,82 +15,85 @@
 #include <string>
 #include <vector>
 
-namespace Kotoba {
+namespace Kotoba
+{
 
-/**
- * @brief Internal representation of a completed game round for persistence.
- */
-struct GameRound {
-    std::string mode;
-    std::string targetReading;
-    std::string targetSurface;
-    std::string targetMeaning;
-    std::string guessesJson;    // JSON array of guess strings
-    std::string outcome;        // "win", "loss", "abandoned"
-    int         attemptsUsed = 0;
-    int         maxAttempts  = 6;
-    int         hintsUsed    = 0;
-    std::string timeStarted;
-    std::string timeFinished;
-    int         timeElapsedMs = 0;
-    int         pointsEarned  = 0;
-    bool        isBoss  = false;
-    bool        isDaily = false;
-    std::string dailyDate;
-};
-
-/**
- * @brief SQLite repository for ことばバトル game data.
- *
- * All methods are intended to be called from the game engine thread.
- * The database handle is shared with the AnkiConnect store (same .db3 file).
- */
-class KotobaStore {
-public:
     /**
-     * @brief Construct a KotobaStore with its own database connection.
-     * @param dbPath Path to the ankiconnect.db3 file.
+     * @brief Internal representation of a completed game round for persistence.
      */
-    explicit KotobaStore(const std::string& dbPath);
-    ~KotobaStore();
+    struct GameRound
+    {
+        std::string mode;
+        std::string targetReading;
+        std::string targetSurface;
+        std::string targetMeaning;
+        std::string guessesJson; // JSON array of guess strings
+        std::string outcome;     // "win", "loss", "abandoned"
+        int attemptsUsed = 0;
+        int maxAttempts = 6;
+        int hintsUsed = 0;
+        std::string timeStarted;
+        std::string timeFinished;
+        int timeElapsedMs = 0;
+        int pointsEarned = 0;
+        bool isBoss = false;
+        bool isDaily = false;
+        std::string dailyDate;
+    };
 
-    /* ── Schema ── */
+    /**
+     * @brief SQLite repository for ことばバトル game data.
+     *
+     * All methods are intended to be called from the game engine thread.
+     * The database handle is shared with the AnkiConnect store (same .db3 file).
+     */
+    class KotobaStore
+    {
+    public:
+        /**
+         * @brief Construct a KotobaStore with its own database connection.
+         * @param dbPath Path to the ankiconnect.db3 file.
+         */
+        explicit KotobaStore(const std::string &dbPath);
+        ~KotobaStore();
 
-    /** Run schema migration if schema_version < 3 (kotoba tables). */
-    bool migrate();
+        /* ── Schema ── */
 
-    /* ── Player Profile ── */
+        /** Run schema migration if schema_version < 3 (kotoba tables). */
+        bool migrate();
 
-    PlayerProfile loadProfile();
-    bool          saveProfile(const PlayerProfile& profile);
+        /* ── Player Profile ── */
 
-    /* ── Game Rounds ── */
+        PlayerProfile loadProfile();
+        bool saveProfile(const PlayerProfile &profile);
 
-    bool insertRound(const GameRound& round);
-    bool checkDailyCompleted(const std::string& date);
+        /* ── Game Rounds ── */
 
-    /** T039: Return the points earned for today's daily challenge, or -1 if not played. */
-    int  getDailyResult(const std::string& date);
+        bool insertRound(const GameRound &round);
+        bool checkDailyCompleted(const std::string &date);
 
-    /** Return all dates (YYYY-MM-DD) where the user completed a daily challenge. */
-    std::vector<std::string> getDailyCompletedDates();
+        /** T039: Return the points earned for today's daily challenge, or -1 if not played. */
+        int getDailyResult(const std::string &date);
 
-    /* ── Word Performance ── */
+        /** Return all dates (YYYY-MM-DD) where the user completed a daily challenge. */
+        std::vector<std::string> getDailyCompletedDates();
 
-    bool upsertWordPerformance(const std::string& reading,
-                               const std::string& surface,
-                               int correct, int failed,
-                               float attempts, float weightBoost);
-    std::vector<WordPerformance> getWeightedWords(int limit);
-    WordPerformance getWordPerformance(const std::string& reading);
+        /* ── Word Performance ── */
 
-    /* ── Badges ── */
+        bool upsertWordPerformance(const std::string &reading,
+                                   const std::string &surface,
+                                   int correct, int failed,
+                                   float attempts, float weightBoost);
+        std::vector<WordPerformance> getWeightedWords(int limit);
+        WordPerformance getWordPerformance(const std::string &reading);
 
-    std::vector<Badge> loadBadges();
-    bool               unlockBadge(const std::string& id);
+        /* ── Badges ── */
 
-private:
-    std::unique_ptr<SQLite::Database> db_;
-};
+        std::vector<Badge> loadBadges();
+        bool unlockBadge(const std::string &id);
+
+    private:
+        std::unique_ptr<SQLite::Database> db_;
+    };
 
 } // namespace Kotoba
