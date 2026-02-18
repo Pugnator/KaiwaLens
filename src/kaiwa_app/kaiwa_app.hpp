@@ -73,6 +73,7 @@ DictionaryUpdateView getDictionaryUpdateView();
 bool drawDictionaryUpdateContent(bool showCloseButton);
 void drawOCR_UI();
 void drawOCR_Results();
+void destroyOcrPopups();
 void ocrWindowSector(double x, double y);
 void systemHotkeyListener();
 

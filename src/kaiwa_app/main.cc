@@ -189,6 +189,9 @@ int main()
   std::thread poller(ocrProcessorThread);
   poller.detach();
 #endif
+  // Pre-initialize SnippetProcessor so first OCR click doesn't stall.
+  SnippetProcessor::get();
+
   std::signal(SIGTERM, SignalHandler);
   std::signal(SIGINT, SignalHandler);
   MinimizeToTray(glfwGetWin32Window(overlayWindow));
@@ -266,6 +269,7 @@ int main()
 
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {
+      destroyOcrPopups();
       if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
       {
         glfwSetWindowOpacity(overlayWindow, 0.0f);
@@ -276,6 +280,9 @@ int main()
   }
 
   LOG_DEBUG("Cleaning up...\n");
+
+  // Destroy any remaining OCR popup windows before teardown.
+  destroyOcrPopups();
 
   // Stop background threads FIRST so they don't touch torn-down resources.
   SnippetProcessor::get().stop();
