@@ -72,6 +72,37 @@ namespace Kotoba
         return chars;
     }
 
+    /** Decode a single UTF-8 codepoint starting at position i, advancing i. */
+    static char32_t decodeUtf8Cp(const std::string &s, size_t &i)
+    {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        char32_t cp = 0;
+        size_t len = 1;
+        if (c < 0x80)      { cp = c; }
+        else if (c < 0xE0) { cp = c & 0x1F; len = 2; }
+        else if (c < 0xF0) { cp = c & 0x0F; len = 3; }
+        else               { cp = c & 0x07; len = 4; }
+        for (size_t j = 1; j < len && i + j < s.size(); ++j)
+            cp = (cp << 6) | (static_cast<unsigned char>(s[i + j]) & 0x3F);
+        i += len;
+        return cp;
+    }
+
+    /** Check whether every codepoint in a UTF-8 string is katakana
+     *  (U+30A0–U+30FF) or prolonged sound mark (ー U+30FC). */
+    static bool isAllKatakana(const std::string &s)
+    {
+        if (s.empty()) return false;
+        for (size_t i = 0; i < s.size();)
+        {
+            char32_t cp = decodeUtf8Cp(s, i);
+            // Katakana block: U+30A0–U+30FF, Katakana phonetic ext: U+31F0–U+31FF
+            if (!((cp >= 0x30A0 && cp <= 0x30FF) || (cp >= 0x31F0 && cp <= 0x31FF)))
+                return false;
+        }
+        return true;
+    }
+
     /**
      * @brief Try to place a word on the grid, checking bounds and conflicts.
      * @return true if placement is valid and the word was placed.
@@ -193,7 +224,12 @@ namespace Kotoba
         {
             // Only consider words that fit in the grid
             if (w.charCount >= 2 && w.charCount <= (std::max)(gridWidth, gridHeight))
+            {
+                // Skip words written entirely in katakana (loan words etc.)
+                if (isAllKatakana(w.reading))
+                    continue;
                 sorted.push_back(&w);
+            }
         }
         std::shuffle(sorted.begin(), sorted.end(), rng);
         std::stable_sort(sorted.begin(), sorted.end(),
