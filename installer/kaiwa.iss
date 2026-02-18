@@ -2,7 +2,7 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "KaiwaLens"
-#define MyAppVersion "0.23"
+#define MyAppVersion "0.25"
 #define MyAppPublisher "432 Works"
 #define MyAppURL "https://github.com/Pugnator/KaiwaLens"
 
@@ -35,15 +35,18 @@ Type: files; Name: "{app}\kaiwa.ico"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\build\bin\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs Excludes:"*.dbg"
-Source: "..\build\basic_settings.yml"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\bin\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.dbg,ocr_smoke_tests.exe,ocr_unit_tests.exe,paddle2onnx_converter.exe,spm_*.exe,imgui.ini,log.txt,config.yml,*.db3-shm,*.db3-wal"
+Source: "..\build\basic_settings.yml"; DestDir: "{app}"; DestName: "config.yml"; Flags: ignoreversion
+Source: "..\build\dicts\jlpt\*.csv"; DestDir: "{app}\dicts\jlpt"; Flags: ignoreversion
+Source: "..\build\fonts\*.ttf"; DestDir: "{app}\fonts"; Flags: ignoreversion
 Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
 Name: "{app}\db"; Flags: uninsneveruninstall
-Name: "{app}\Docs"
+Name: "{app}\models"; Flags: uninsneveruninstall
+Name: "{app}\models\ppocr"; Flags: uninsneveruninstall
+Name: "{app}\dicts"; Flags: uninsneveruninstall
+Name: "{app}\dicts\jlpt"; Flags: uninsneveruninstall
 
 [Messages]
 BeveledLabel=Pugnator
@@ -54,7 +57,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
-Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
+Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"; Tasks: desktopicon
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kaiwa.ico"
 
 
