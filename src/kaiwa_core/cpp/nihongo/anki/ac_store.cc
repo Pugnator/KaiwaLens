@@ -200,6 +200,17 @@ int AcStore::getStudyItemCount(const std::string& deckFilter) {
     return 0;
 }
 
+std::vector<std::string> AcStore::getDistinctDeckNames() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<std::string> names;
+    SQLite::Statement stmt(*db_,
+        "SELECT DISTINCT deck_name FROM study_items ORDER BY deck_name");
+    while (stmt.executeStep()) {
+        names.push_back(stmt.getColumn(0).getString());
+    }
+    return names;
+}
+
 std::optional<StudyItemData> AcStore::getStudyItemById(int64_t localId) {
     std::lock_guard<std::mutex> lock(mutex_);
 

@@ -11,6 +11,7 @@
 #include "logger/log.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <random>
 #include <chrono>
 #include <unordered_set>
@@ -18,6 +19,26 @@
 namespace Kotoba {
 
 /* ═══════════════════════════ Helpers ════════════════════════════════════ */
+
+/** Normalize a meaning string for dedup: lowercase, strip HTML, trim. */
+static std::string normalizeMeaning(const std::string& s)
+{
+    std::string out;
+    out.reserve(s.size());
+    bool inTag = false;
+    for (char c : s)
+    {
+        if (c == '<') { inTag = true; continue; }
+        if (c == '>') { inTag = false; continue; }
+        if (!inTag)
+            out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    // Trim leading/trailing whitespace
+    size_t start = out.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos) return "";
+    size_t end = out.find_last_not_of(" \t\r\n");
+    return out.substr(start, end - start + 1);
+}
 
 /** Split a UTF-8 string into individual codepoint strings. */
 static std::vector<std::string> splitKana(const std::string& s)
@@ -147,7 +168,13 @@ CrosswordGrid generateGrid(const std::vector<GameWord>& words,
         return result;
     }
 
-    // Sort words by reading length (descending) — place longer words first
+    // RNG for randomising word order and placement tie-breaking
+    std::mt19937 rng(static_cast<unsigned>(
+        std::chrono::steady_clock::now().time_since_epoch().count()));
+
+    // Sort words by reading length (descending) — place longer words first.
+    // Shuffle before stable-sorting so that words of the same length appear
+    // in random order, producing a different grid layout each round.
     std::vector<const GameWord*> sorted;
     for (const auto& w : words)
     {
@@ -155,7 +182,8 @@ CrosswordGrid generateGrid(const std::vector<GameWord>& words,
         if (w.charCount >= 2 && w.charCount <= (std::max)(gridWidth, gridHeight))
             sorted.push_back(&w);
     }
-    std::sort(sorted.begin(), sorted.end(),
+    std::shuffle(sorted.begin(), sorted.end(), rng);
+    std::stable_sort(sorted.begin(), sorted.end(),
         [](const GameWord* a, const GameWord* b)
         { return a->charCount > b->charCount; });
 
@@ -165,10 +193,6 @@ CrosswordGrid generateGrid(const std::vector<GameWord>& words,
                  gridWidth, gridHeight);
         return result;
     }
-
-    // RNG for tie-breaking
-    std::mt19937 rng(static_cast<unsigned>(
-        std::chrono::steady_clock::now().time_since_epoch().count()));
 
     // Step 1: Place the first word horizontally, roughly centered
     {
@@ -201,6 +225,17 @@ CrosswordGrid generateGrid(const std::vector<GameWord>& words,
     std::unordered_set<std::string> placedReadings;
     placedReadings.insert(sorted[0]->reading);
 
+    // Track placed meanings to avoid clue repetitions (normalized for robust matching)
+    std::unordered_set<std::string> placedMeanings;
+    {
+        auto m = normalizeMeaning(sorted[0]->meaning);
+        if (!m.empty()) placedMeanings.insert(m);
+    }
+
+    // Track placed surfaces (kanji) to avoid synonyms with same kanji
+    std::unordered_set<std::string> placedSurfaces;
+    placedSurfaces.insert(sorted[0]->surface);
+
     while (static_cast<int>(result.placements.size()) < targetWords
            && wordIdx < sorted.size()
            && iterations < maxIterations)
@@ -210,6 +245,21 @@ CrosswordGrid generateGrid(const std::vector<GameWord>& words,
 
         // Skip duplicate words (same reading already placed)
         if (placedReadings.count(candidate->reading))
+        {
+            wordIdx++;
+            continue;
+        }
+
+        // Skip words with same surface (kanji form)
+        if (placedSurfaces.count(candidate->surface))
+        {
+            wordIdx++;
+            continue;
+        }
+
+        // Skip words with a meaning already used (avoids clue repetitions)
+        auto normMeaning = normalizeMeaning(candidate->meaning);
+        if (!normMeaning.empty() && placedMeanings.count(normMeaning))
         {
             wordIdx++;
             continue;
@@ -273,6 +323,9 @@ CrosswordGrid generateGrid(const std::vector<GameWord>& words,
                         p.clue = candidate->meaning;
                         result.placements.push_back(std::move(p));
                         placedReadings.insert(candidate->reading);
+                        placedSurfaces.insert(candidate->surface);
+                        if (!normMeaning.empty())
+                            placedMeanings.insert(normMeaning);
                         placed = true;
                     }
                     else

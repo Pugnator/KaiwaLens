@@ -19,7 +19,8 @@ namespace Nihongo
       "PRAGMA main.synchronous=NORMAL;"
       "PRAGMA foreign_keys=OFF;"
       "PRAGMA main.journal_mode=WAL;"
-      "PRAGMA main.temp_store=FILE;";
+      "PRAGMA main.temp_store=MEMORY;"
+      "PRAGMA main.mmap_size=268435456;";
 
   inline constexpr const char *const SQL_DROP_ALL =
       "PRAGMA writable_schema = 1;"
@@ -44,6 +45,7 @@ namespace Nihongo
     virtual void dropIndex() = 0;
     virtual void preloadCache() = 0;
     virtual bool mergeDatabase(const std::string &dictFile) = 0;
+    virtual void ensureIndexes() = 0;
     std::shared_ptr<SQLite::Database> getDatabase() const
     {
       return db;
@@ -69,6 +71,7 @@ namespace Nihongo
     void dropIndex() override;
     void preloadCache() override;
     bool mergeDatabase(const std::string &dictFile) override;
+    void ensureIndexes() override;
 
   private:
     CorpusAccessPoint(const CorpusAccessPoint &) = delete;

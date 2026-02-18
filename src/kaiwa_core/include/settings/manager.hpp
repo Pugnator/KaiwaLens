@@ -61,6 +61,18 @@ namespace Settings
     AnkiGameSettings game;
   };
 
+  struct KotobaBattleSettings
+  {
+    std::string wordSource    = "dictionary"; // "anki" or "dictionary"
+    std::string jlptFilter;                   // "" = any, "N5".."N1"
+    std::string deckFilter;                   // "" = all decks
+    int         posFilter     = 0;            // 0=All, 1=Nouns, 2=Verbs, 3=Adj, 4=Adv
+    bool        excludeLoanWords = false;
+    int         wordLenMin    = 2;
+    int         wordLenMax    = 8;
+    int         minReviewCount = 0;
+  };
+
   class KAIWA_API SettingsManager
   {
   public:
@@ -93,6 +105,10 @@ namespace Settings
     void setAnkiEnabled(bool enabled);
     bool isAnkiConsentShown() const;
     void setAnkiConsentShown(bool shown);
+
+    // KotobaBattle settings
+    KotobaBattleSettings getKotobaBattleSettings() const;
+    bool setKotobaBattleSettings(const KotobaBattleSettings& settings);
 
   private:
     SettingsManager();

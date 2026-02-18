@@ -121,7 +121,9 @@ int main(int argc, char *argv[])
   auto *ankiCmd = app.add_subcommand("anki", "AnkiConnect integration commands");
   ankiCmd->require_subcommand(1);
 
-  std::string ankiDbPath = "./ankiconnect.db3";
+  std::string ankiDbPath = (std::filesystem::path(Settings::getMainDatabasePath())
+                               .parent_path() / "ankiconnect.db3")
+                              .string();
   ankiCmd->add_option("--db", ankiDbPath, "AnkiConnect database path");
 
   // anki check

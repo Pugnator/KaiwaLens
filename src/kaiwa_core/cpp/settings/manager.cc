@@ -595,6 +595,40 @@ namespace Settings
     wasChanged = true;
   }
 
+  KotobaBattleSettings SettingsManager::getKotobaBattleSettings() const
+  {
+    std::shared_lock<std::shared_mutex> lock(configMutex);
+    KotobaBattleSettings s;
+    const auto& kb = config_["kotoba_battle"];
+    if (!kb) return s;
+    try {
+      if (kb["word_source"])       s.wordSource       = kb["word_source"].as<std::string>();
+      if (kb["jlpt_filter"])       s.jlptFilter       = kb["jlpt_filter"].as<std::string>();
+      if (kb["deck_filter"])       s.deckFilter       = kb["deck_filter"].as<std::string>();
+      if (kb["pos_filter"])        s.posFilter        = kb["pos_filter"].as<int>();
+      if (kb["exclude_loan_words"])s.excludeLoanWords = kb["exclude_loan_words"].as<bool>();
+      if (kb["word_len_min"])      s.wordLenMin       = kb["word_len_min"].as<int>();
+      if (kb["word_len_max"])      s.wordLenMax       = kb["word_len_max"].as<int>();
+      if (kb["min_review_count"])  s.minReviewCount   = kb["min_review_count"].as<int>();
+    } catch (const YAML::Exception&) {}
+    return s;
+  }
+
+  bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings& s)
+  {
+    std::unique_lock<std::shared_mutex> lock(configMutex);
+    config_["kotoba_battle"]["word_source"]       = s.wordSource;
+    config_["kotoba_battle"]["jlpt_filter"]       = s.jlptFilter;
+    config_["kotoba_battle"]["deck_filter"]       = s.deckFilter;
+    config_["kotoba_battle"]["pos_filter"]        = s.posFilter;
+    config_["kotoba_battle"]["exclude_loan_words"]= s.excludeLoanWords;
+    config_["kotoba_battle"]["word_len_min"]      = s.wordLenMin;
+    config_["kotoba_battle"]["word_len_max"]      = s.wordLenMax;
+    config_["kotoba_battle"]["min_review_count"]  = s.minReviewCount;
+    wasChanged = true;
+    return save();
+  }
+
   bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfMissing)
   {
     YAML::Node loadedConfig;

@@ -15,6 +15,7 @@
 #include <vector>
 #include <map>
 #include <optional>
+#include <unordered_map>
 
 namespace Anki {
 
@@ -73,6 +74,9 @@ std::string buildFindNotesRequest(const std::string& query);
 /** Build a "notesInfo" request. */
 std::string buildNotesInfoRequest(const std::vector<int64_t>& noteIds);
 
+/** Build a "cardsInfo" request. */
+std::string buildCardsInfoRequest(const std::vector<int64_t>& cardIds);
+
 // ═══════════════════════════ Response Parsers ════════════════════════════
 
 /**
@@ -104,6 +108,12 @@ std::vector<int64_t> parseFindNotesResponse(const std::string& json);
 
 /** Parse notesInfo response → vector of AnkiNoteInfo. */
 std::vector<AnkiNoteInfo> parseNotesInfoResponse(const std::string& json);
+
+/**
+ * Parse cardsInfo response → map of noteId → deckName.
+ * Each card carries its deck; we take the first card's deck per note.
+ */
+std::unordered_map<int64_t, std::string> parseCardsInfoDeckMap(const std::string& json);
 
 // ═══════════════════════════ Auto-Mapping ════════════════════════════════
 

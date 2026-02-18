@@ -154,6 +154,37 @@ AcResult AcImporter::importDue(const std::string& query, int limit,
 
         auto notes = parseNotesInfoResponse(infoRes.body);
 
+        // Step 3b: Fetch real deck names via cardsInfo for this chunk
+        {
+            std::vector<int64_t> allCardIds;
+            for (const auto& note : notes)
+                for (auto cid : note.cardIds)
+                    allCardIds.push_back(cid);
+
+            worker.log(AC_LOG_INFO, "Chunk " + std::to_string(chunk + 1)
+                + ": " + std::to_string(notes.size()) + " notes, "
+                + std::to_string(allCardIds.size()) + " card IDs for cardsInfo");
+
+            if (!allCardIds.empty()) {
+                std::string cardsReq = buildCardsInfoRequest(allCardIds);
+                auto cardsRes = httpPostJsonWithRetry(ctx_.url(), cardsReq, ctx_.timeoutMs(), 2, backoff);
+                if (cardsRes.ok()) {
+                    auto deckMap = parseCardsInfoDeckMap(cardsRes.body);
+                    worker.log(AC_LOG_INFO, "cardsInfo returned " + std::to_string(deckMap.size()) + " note→deck mappings");
+                    // Log first few deck names for diagnosis
+                    int logged = 0;
+                    for (auto& [nid, dk] : deckMap) {
+                        if (logged++ < 3)
+                            worker.log(AC_LOG_INFO, "  noteId=" + std::to_string(nid) + " → deck=\"" + dk + "\"");
+                    }
+                    noteIdToDeck_.insert(deckMap.begin(), deckMap.end());
+                } else {
+                    worker.log(AC_LOG_WARN, "cardsInfo HTTP failed for chunk " + std::to_string(chunk + 1)
+                        + ": " + cardsRes.error);
+                }
+            }
+        }
+
         // Step 4: Normalize and upsert
         for (const auto& note : notes) {
             auto item = normalize(note);
@@ -309,8 +340,14 @@ std::optional<StudyItemData> AcImporter::normalize(const AnkiNoteInfo& note) con
     cardIds += "]";
     item.ankiCardIds = cardIds;
 
-    // Deck name from query or context default
-    item.deckName = importedDeckName_.empty() ? ctx_.defaultDeck() : importedDeckName_;
+    // Deck name: prefer cardsInfo lookup, then query-extracted name, then default
+    auto deckIt = noteIdToDeck_.find(note.noteId);
+    if (deckIt != noteIdToDeck_.end())
+        item.deckName = deckIt->second;
+    else if (!importedDeckName_.empty())
+        item.deckName = importedDeckName_;
+    else
+        item.deckName = ctx_.defaultDeck();
 
     return item;
 }

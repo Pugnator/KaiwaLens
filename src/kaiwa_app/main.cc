@@ -27,6 +27,7 @@
 #include <fstream>
 #include "kaiwa_snippet.hpp"
 #include "kaiwa_app.hpp"
+#include <nihongo/kotoba_battle.hpp>
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
@@ -213,6 +214,16 @@ int main()
 
     glfwPollEvents();
 
+    // Handle OS close request (X button on decorated window, Alt+F4, etc.)
+    // Clear the flag and return to Idle rather than exiting the app.
+    if (glfwWindowShouldClose(overlayWindow))
+    {
+      glfwSetWindowShouldClose(overlayWindow, GLFW_FALSE);
+      glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+      glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
+      kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+    }
+
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR)
     {
       drawOCR_UI();
@@ -265,16 +276,20 @@ int main()
   }
 
   LOG_DEBUG("Cleaning up...\n");
+
+  // Stop background threads FIRST so they don't touch torn-down resources.
+  SnippetProcessor::get().stop();
+  Kotoba::KotobaBattle::get().shutdown();
 #ifdef KAIWA_HAS_PADDLEOCR
   Kaiwa::OCR::OCRManager::get().stop();
 #endif
+
   ImGui_ImplOpenGL3_Shutdown();
   ImGui_ImplGlfw_Shutdown();
   ImGui::DestroyContext();
   glfwDestroyWindow(overlayWindow);
   glfwTerminate();
   Gdiplus::GdiplusShutdown(gdiplusToken);
-  SnippetProcessor::get().stop();
   Shell_NotifyIcon(NIM_DELETE, &nid);
   LOG_DEBUG("Exiting...\n");
   return 0;

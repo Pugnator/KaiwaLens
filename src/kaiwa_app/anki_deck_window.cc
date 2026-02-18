@@ -14,6 +14,8 @@
 #include "imgui_html.hpp"
 #include <nihongo/anki/ankiconnect_api.h>
 #include "logger/log.hpp"
+#include <settings/manager.hpp>
+#include <filesystem>
 
 namespace
 {
@@ -104,7 +106,11 @@ namespace
   void initAnki()
   {
     LOG_DEBUG("[AnkiDeck] initAnki: creating context...\n");
-    ankiCtx = ac_create("./ankiconnect.db3");
+    auto ankiDbPath = (std::filesystem::path(Settings::getMainDatabasePath())
+                           .parent_path() / "ankiconnect.db3")
+                          .string();
+    LOG_DEBUG("[AnkiDeck] initAnki: DB path={}\n", ankiDbPath);
+    ankiCtx = ac_create(ankiDbPath.c_str());
     if (!ankiCtx)
     {
       LOG_DEBUG("[AnkiDeck] initAnki: ac_create FAILED\n");
@@ -385,6 +391,13 @@ void drawKaiwa_ankiDeckWindow()
   glfwSetWindowPos(overlayWindow, 350, 180);
   glfwSetWindowSize(overlayWindow, 700, 520);
   glfwSetWindowOpacity(overlayWindow, 0.92f);
+
+  // Skip frame if framebuffer is in a transient invalid state
+  { int fbW=0,fbH=0,wW=0,wH=0;
+    glfwGetFramebufferSize(overlayWindow,&fbW,&fbH);
+    glfwGetWindowSize(overlayWindow,&wW,&wH);
+    if (fbW<=0||fbH<=0||wW<=0||wH<=0) return; }
+
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();
   ImGui::NewFrame();

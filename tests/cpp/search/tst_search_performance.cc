@@ -157,8 +157,8 @@ namespace
     printStats("id_by_kanji", s);
 
     EXPECT_GT(hits, 40) << "Expected most words to be found";
-    EXPECT_LT(s.avg_ms, 100.0) << "Average lookup should be under 100 ms";
-    EXPECT_LT(s.p95_ms, 200.0) << "p95 lookup should be under 200 ms";
+    EXPECT_LT(s.avg_ms, 5.0) << "Average lookup should be under 5 ms";
+    EXPECT_LT(s.p95_ms, 10.0) << "p95 lookup should be under 10 ms";
   }
 
   TEST_F(DictSearchPerfTest, JmDictByReading)
@@ -181,8 +181,8 @@ namespace
     printStats("id_by_reading", s);
 
     EXPECT_GT(hits, 40);
-    EXPECT_LT(s.avg_ms, 100.0);
-    EXPECT_LT(s.p95_ms, 200.0);
+    EXPECT_LT(s.avg_ms, 5.0);
+    EXPECT_LT(s.p95_ms, 10.0);
   }
 
   TEST_F(DictSearchPerfTest, JmDictByGlossary)
@@ -205,8 +205,8 @@ namespace
     printStats("id_by_glossary", s);
 
     EXPECT_GT(hits, 30);
-    EXPECT_LT(s.avg_ms, 1200.0);
-    EXPECT_LT(s.p95_ms, 1600.0);
+    EXPECT_LT(s.avg_ms, 5.0);
+    EXPECT_LT(s.p95_ms, 10.0);
   }
 
   TEST_F(DictSearchPerfTest, JmDictDetailLookup)
@@ -244,8 +244,8 @@ namespace
     std::printf("\n[JmDict detail (gloss+reading+kanji+pos) — %d entries]\n", s.count);
     printStats("detail_by_id", s);
 
-    EXPECT_LT(s.avg_ms, 2500.0);
-    EXPECT_LT(s.p95_ms, 3000.0);
+    EXPECT_LT(s.avg_ms, 5.0);
+    EXPECT_LT(s.p95_ms, 15.0);
   }
 
   TEST_F(DictSearchPerfTest, KanjiDictLookup)
@@ -276,8 +276,8 @@ namespace
     printStats("kanji_lookup", s);
 
     EXPECT_GT(hits, 45);
-    EXPECT_LT(s.avg_ms, 100.0);
-    EXPECT_LT(s.p95_ms, 150.0);
+    EXPECT_LT(s.avg_ms, 5.0);
+    EXPECT_LT(s.p95_ms, 15.0);
   }
 
   TEST_F(DictSearchPerfTest, TatoebaExamples)
@@ -300,8 +300,8 @@ namespace
     printStats("tatoeba_examples", s);
 
     EXPECT_GT(hits, 20);
-    EXPECT_LT(s.avg_ms, 900.0);
-    EXPECT_LT(s.p95_ms, 1100.0);
+    EXPECT_LT(s.avg_ms, 30.0);
+    EXPECT_LT(s.p95_ms, 80.0);
   }
 
   TEST_F(DictSearchPerfTest, UniDicSurfaceLookup)
@@ -325,8 +325,8 @@ namespace
     printStats("unidict_lookup_first", s);
 
     EXPECT_GT(hits, 35);
-    EXPECT_LT(s.avg_ms, 1300.0);
-    EXPECT_LT(s.p95_ms, 1500.0);
+    EXPECT_LT(s.avg_ms, 5.0);
+    EXPECT_LT(s.p95_ms, 10.0);
   }
 
   TEST_F(DictSearchPerfTest, JlptWordRetrieval)
@@ -350,7 +350,7 @@ namespace
     std::printf("\n[JLPT get_words — 5 levels]\n");
     printStats("jlpt_get_words", s);
 
-    EXPECT_LT(s.max_ms, 500.0) << "No single level should take over 500 ms";
+    EXPECT_LT(s.max_ms, 30.0) << "No single level should take over 30 ms";
   }
 
   TEST_F(DictSearchPerfTest, FullPipelineLookup)
@@ -394,8 +394,8 @@ namespace
     std::printf("\n[Full pipeline (jmdict+tatoeba+kanji) — %d words]\n", s.count);
     printStats("full_pipeline", s);
 
-    EXPECT_LT(s.avg_ms, 3500.0) << "Full pipeline avg should be under 3500 ms";
-    EXPECT_LT(s.p95_ms, 5000.0) << "Full pipeline p95 should be under 5000 ms";
+    EXPECT_LT(s.avg_ms, 30.0) << "Full pipeline avg should be under 30 ms";
+    EXPECT_LT(s.p95_ms, 80.0) << "Full pipeline p95 should be under 80 ms";
     std::printf("  Total wall time for %d words: %.1f ms\n\n", s.count, s.total_ms);
   }
 }

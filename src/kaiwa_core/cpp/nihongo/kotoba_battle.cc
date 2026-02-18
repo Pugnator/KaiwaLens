@@ -1350,8 +1350,6 @@ bool KotobaBattle::reloadWordPool()
     auto poolStart = std::chrono::steady_clock::now();
     pImpl->wordPool.clear();
 
-    bool ankiFailed = false;
-
     if (pImpl->wordSource == WordSource::Anki)
     {
         /* ── Anki word pool ──────────────────────────────────────── */
@@ -1363,6 +1361,17 @@ bool KotobaBattle::reloadWordPool()
             cfg.deck_filter = pImpl->deckFilter.empty()
                                 ? nullptr : pImpl->deckFilter.c_str();
             cfg.tag_filter  = nullptr;
+
+            LOG_INFO("KotobaBattle: querying Anki items — deck_filter={}\n",
+                     cfg.deck_filter ? cfg.deck_filter : "(all)");
+
+            // Log total item count for diagnosis
+            int totalAll = ac_get_item_count(pImpl->ankiCtx, nullptr);
+            int totalDeck = cfg.deck_filter
+                ? ac_get_item_count(pImpl->ankiCtx, cfg.deck_filter)
+                : totalAll;
+            LOG_INFO("KotobaBattle: DB has {} total items, {} matching deck filter\n",
+                     totalAll, totalDeck);
 
             int count = 0;
             AcStudyItem* items = ac_get_session_items(
@@ -1395,19 +1404,35 @@ bool KotobaBattle::reloadWordPool()
             }
             LOG_INFO("KotobaBattle: {} words from AnkiConnect\n",
                      pImpl->wordPool.size());
+
+            // Diagnostic: if deck filter returned nothing but DB has items, log stored deck names
+            if (pImpl->wordPool.empty() && totalAll > 0 && cfg.deck_filter)
+            {
+                AcSessionConfig cfgAll{};
+                cfgAll.seed = 1;
+                cfgAll.limit = 5;
+                cfgAll.deck_filter = nullptr;
+                cfgAll.tag_filter  = nullptr;
+                int sampleCount = 0;
+                AcStudyItem* sample = ac_get_session_items(pImpl->ankiCtx, &cfgAll, &sampleCount);
+                if (sample && sampleCount > 0)
+                {
+                    for (int i = 0; i < sampleCount; ++i)
+                        LOG_INFO("KotobaBattle: DB sample[{}] deck=\"{}\" surface=\"{}\"\n",
+                                 i, sample[i].deck ? sample[i].deck : "<null>",
+                                 sample[i].surface ? sample[i].surface : "<null>");
+                    ac_free_items(sample, sampleCount);
+                }
+            }
         }
 
-        /* Anki fallback: if pool too small, switch to dictionary */
-        if (pImpl->wordPool.size() < 10)
+        if (pImpl->wordPool.empty())
         {
-            LOG_INFO("KotobaBattle: Anki pool too small ({}), falling back to Dictionary\n",
-                     pImpl->wordPool.size());
-            ankiFailed = true;
-            pImpl->wordPool.clear(); // rebuild from dictionary
+            LOG_INFO("KotobaBattle: Anki pool empty — user should sync or switch source\n");
         }
     }
 
-    if (pImpl->wordSource == WordSource::Dictionary || ankiFailed)
+    if (pImpl->wordSource == WordSource::Dictionary)
     {
         /* ── Dictionary word pool (JLPT + JMDict) ───────────────── */
         /* Uses DictSearch API (jlpt + jmdict modules) on the shared
@@ -1443,9 +1468,8 @@ bool KotobaBattle::reloadWordPool()
             }
 
             // Collect ALL JLPT word IDs first (cheap — just integer IDs)
-            // then shuffle and only do expensive JMDict lookups for a
-            // limited sample.  Pool cap keeps init fast on Dropbox storage.
-            constexpr size_t POOL_CAP = 20;
+            // then do JMDict lookups for every entry so the full pool is
+            // available from the start.
 
             struct JlptEntry { uint32_t wid; uint32_t level; };
             std::vector<JlptEntry> allIds;
@@ -1466,13 +1490,12 @@ bool KotobaBattle::reloadWordPool()
             // Shuffle so we get a random sample instead of always N5-first
             std::shuffle(allIds.begin(), allIds.end(), pImpl->rng);
 
-            LOG_INFO("KotobaBattle: {} JLPT IDs collected, sampling up to {}\n",
-                     allIds.size(), POOL_CAP);
+            LOG_INFO("KotobaBattle: {} JLPT IDs collected, loading all\n",
+                     allIds.size());
 
-            // Look up JMDict details only until we have enough words
+            // Look up JMDict details for every JLPT word
             for (const auto& entry : allIds)
             {
-                if (pImpl->wordPool.size() >= POOL_CAP) break;
 
                 std::string surf = pImpl->dictSearch->jlpt->get_word_by_id(entry.wid);
                 if (surf.empty()) continue;

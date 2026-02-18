@@ -96,7 +96,7 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
   CURL *curl_handle = curl_easy_init();
   curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl_handle, CURLOPT_VERBOSE, 0L);
-  curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 0L);
+  curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 1L);
   curl_easy_setopt(curl_handle, CURLOPT_FOLLOWLOCATION, 1L);
   curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, &downloadCallback);
   curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);

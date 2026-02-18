@@ -18,8 +18,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT ID FROM UniDic WHERE surface = ? ORDER BY ID ASC;");
+      static constexpr const char SQL[] =
+        "SELECT ID FROM UniDic WHERE surface = ? ORDER BY ID ASC;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, word);
       
       LOG_DEBUG("UniDicSearch::id_by_surface - Looking up surface '{}'", word);
@@ -50,8 +51,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT ID FROM UniDic WHERE lemma = ? ORDER BY ID ASC;");
+      static constexpr const char SQL[] =
+        "SELECT ID FROM UniDic WHERE lemma = ? ORDER BY ID ASC;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, lemma);
       
       LOG_DEBUG("UniDicSearch::id_by_lemma - Looking up lemma '{}'", lemma);
@@ -83,8 +85,9 @@ namespace Search
     try
     {
       // Search both surface and lemma columns (UNION for both inflected and dictionary forms)
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT ID FROM UniDic WHERE surface = ? OR lemma = ? ORDER BY ID ASC;");
+      static constexpr const char SQL[] =
+        "SELECT ID FROM UniDic WHERE surface = ? OR lemma = ? ORDER BY ID ASC;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, word);
       stmt.bind(2, word);
       
@@ -117,8 +120,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT surface FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT surface FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -140,8 +144,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT lemma FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT lemma FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -163,8 +168,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT lemma_reading FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT lemma_reading FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -186,8 +192,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT POS1 FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT POS1 FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -209,8 +216,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT POS2 FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT POS2 FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -232,8 +240,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT POS3 FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT POS3 FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -255,8 +264,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT POS4 FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT POS4 FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -278,8 +288,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT conjugation_type FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT conjugation_type FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -301,8 +312,9 @@ namespace Search
     
     try
     {
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT conjugation_form FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT conjugation_form FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -333,9 +345,10 @@ namespace Search
     try
     {
       // Retrieve all relevant fields in a single query for efficiency
-      SQLite::Statement stmt(*base_->getDatabase(),
-                             "SELECT surface, lemma, lemma_reading, POS1, POS2, POS3, POS4, "
-                             "conjugation_type, conjugation_form FROM UniDic WHERE ID = ?;");
+      static constexpr const char SQL[] =
+        "SELECT surface, lemma, lemma_reading, POS1, POS2, POS3, POS4, "
+        "conjugation_type, conjugation_form FROM UniDic WHERE ID = ?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, id);
       
       if (stmt.executeStep())
@@ -373,6 +386,9 @@ namespace Search
     
     LOG_DEBUG("UniDicSearch::lookup_first - Looking up '{}'", word);
     
+    if (auto hit = lookupFirstCache_.get(word))
+      return *hit;
+
     UniDicEntry entry{};
     entry.found = false;
 
@@ -380,15 +396,12 @@ namespace Search
     
     try
     {
-      // Prefer the entry whose surface matches the lookup word (dictionary form).
-      // When searching for "走る", many rows share lemma="走る" but only a few
-      // have surface="走る".  ORDER BY the surface-match flag DESC so an exact
-      // surface hit comes first; fall back to the lowest ID otherwise.
-      SQLite::Statement stmt(*base_->getDatabase(),
+      static constexpr const char SQL[] =
         "SELECT ID, surface, lemma, lemma_reading, POS1, POS2, POS3, POS4, "
         "conjugation_type, conjugation_form "
         "FROM UniDic WHERE surface = ? OR lemma = ? "
-        "ORDER BY (surface = ?) DESC, ID ASC LIMIT 1;");
+        "ORDER BY (surface = ?) DESC, ID ASC LIMIT 1;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
       stmt.bind(1, word);
       stmt.bind(2, word);
       stmt.bind(3, word);
@@ -420,6 +433,7 @@ namespace Search
       LOG_EXCEPTION("UniDicSearch::lookup_first", e);
     }
     
+    lookupFirstCache_.put(word, entry);
     return entry;
   }
 

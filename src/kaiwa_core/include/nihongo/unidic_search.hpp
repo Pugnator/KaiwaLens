@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dicts/corpus_base.hpp"
+#include "dicts/query_cache.hpp"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -207,5 +208,7 @@ namespace Search
 
   private:
     Nihongo::CorpusBase *base_;  ///< Database connection
+    Nihongo::PreparedStatementCache stmtCache_;
+    Nihongo::LRUCache<std::string, UniDicEntry> lookupFirstCache_{2048};
   };
 }

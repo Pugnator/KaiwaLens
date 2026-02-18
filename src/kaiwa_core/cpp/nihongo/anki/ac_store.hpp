@@ -84,6 +84,9 @@ public:
     /** Get total count of study items (with optional deck filter). */
     int getStudyItemCount(const std::string& deckFilter = "");
 
+    /** Get distinct deck names stored in the local DB. */
+    std::vector<std::string> getDistinctDeckNames();
+
     /** Get a single study item by local DB ID. */
     std::optional<StudyItemData> getStudyItemById(int64_t localId);
 

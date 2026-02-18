@@ -136,6 +136,25 @@ std::string buildNotesInfoRequest(const std::vector<int64_t>& noteIds) {
     return b.str();
 }
 
+std::string buildCardsInfoRequest(const std::vector<int64_t>& cardIds) {
+    JsonBuilder b;
+    b.beginObject()
+        .kv("action", "cardsInfo")
+        .kv("version", 6)
+        .key("params").beginObject()
+            .key("cards").beginArray();
+
+    for (auto id : cardIds) {
+        b.value(id);
+    }
+
+    b.endArray()
+     .endObject()  // params
+     .endObject();
+
+    return b.str();
+}
+
 // ═══════════════════════════ Response Parsers ════════════════════════════
 
 std::optional<AcResponse> parseResponse(const std::string& json) {
@@ -260,6 +279,29 @@ std::vector<AnkiNoteInfo> parseNotesInfoResponse(const std::string& json) {
         result.push_back(std::move(info));
     }
 
+    return result;
+}
+
+std::unordered_map<int64_t, std::string> parseCardsInfoDeckMap(const std::string& json) {
+    std::unordered_map<int64_t, std::string> result;
+    auto resp = parseResponse(json);
+    if (!resp || resp->hasError() || !resp->result.isArray()) return result;
+
+    for (size_t i = 0; i < resp->result.size(); ++i) {
+        const auto& card = resp->result[i];
+        if (!card.isObject()) continue;
+
+        int64_t noteId = 0;
+        std::string deckName;
+        if (card.has("note") && card["note"].isNumber())
+            noteId = card["note"].asInt();
+        if (card.has("deckName") && card["deckName"].isString())
+            deckName = card["deckName"].asString();
+
+        // Keep first card's deck per note (don't overwrite)
+        if (noteId != 0 && !deckName.empty())
+            result.emplace(noteId, std::move(deckName));
+    }
     return result;
 }
 

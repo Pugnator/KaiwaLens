@@ -528,29 +528,29 @@ namespace DictManagement
         {
         case TableName::GLOSS:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
               "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);"};
           break;
         case TableName::ReadElement:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_readelement_entryid ON ReadElement(entry_id);",
-              "CREATE INDEX IF NOT EXISTS idx_readelement_reb ON ReadElement(reb COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_readelement_reb ON ReadElement(reb);"};
           break;
         case TableName::KanjiElement:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjielement_entryid ON KanjiElement(entry_id);",
-              "CREATE INDEX IF NOT EXISTS idx_kanjielement_keb ON KanjiElement(keb COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_kanjielement_keb ON KanjiElement(keb);"};
           break;
         case TableName::SenseElement:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_sense_entry ON SenseElement(entry_id);",
-              "CREATE INDEX IF NOT EXISTS idx_sense_field ON SenseElement(field COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_sense_dial ON SenseElement(dial COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_sense_field ON SenseElement(field);",
+              "CREATE INDEX IF NOT EXISTS idx_sense_dial ON SenseElement(dial);"};
           break;
         case TableName::POS:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_pos_entry ON POS(entry_id);",
-              "CREATE INDEX IF NOT EXISTS idx_pos_pos ON POS(pos COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_pos_pos ON POS(pos);"};
           break;
         case TableName::MISC:
           indexQueries = {
@@ -558,8 +558,8 @@ namespace DictManagement
           break;
         case TableName::KanjiDict:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_kanjidict_literal ON KanjiDict(literal COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_kanjidict_cp_value ON KanjiDict(cp_value COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_literal ON KanjiDict(literal);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_cp_value ON KanjiDict(cp_value);",
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_jlpt ON KanjiDict(jlpt);",
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_strokes ON KanjiDict(stroke_count);",
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_grade ON KanjiDict(grade);",
@@ -595,10 +595,10 @@ namespace DictManagement
           break;
         case TableName::TatoebaIndices:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense);",
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_good_example ON TatoebaIndices(good_example);"};
           break;
         case TableName::TatoebaJPNENGLinks:
@@ -622,20 +622,20 @@ namespace DictManagement
         case TableName::JLPT:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_jlpt_level ON JLPT(level);",
-              "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word);"};
           break;
         case TableName::WordNetSynonyms:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_wordnet_wordlemma ON WordNetSynonyms(wordLemma COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymlemma ON WordNetSynonyms(synonymLemma COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_wordnet_wordlemma ON WordNetSynonyms(wordLemma);",
+              "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymlemma ON WordNetSynonyms(synonymLemma);",
               "CREATE INDEX IF NOT EXISTS idx_wordnet_wordid ON WordNetSynonyms(wordID);",
               "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymid ON WordNetSynonyms(synonymID);"};
           break;
         case TableName::UniDic:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface);",
+              "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
+              "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form);"};
           break;
         default:
           break;

@@ -64,6 +64,13 @@ void drawKaiwa_grammarWindow()
   glfwSetWindowPos(overlayWindow, 600, 400);
   glfwSetWindowSize(overlayWindow, 620, 480);
   glfwSetWindowOpacity(overlayWindow, 0.8f);
+
+  // Skip frame if framebuffer is in a transient invalid state
+  { int fbW=0,fbH=0,wW=0,wH=0;
+    glfwGetFramebufferSize(overlayWindow,&fbW,&fbH);
+    glfwGetWindowSize(overlayWindow,&wW,&wH);
+    if (fbW<=0||fbH<=0||wW<=0||wH<=0) return; }
+
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();
   ImGui::NewFrame();

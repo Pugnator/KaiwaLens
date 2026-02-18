@@ -12,6 +12,7 @@
 #include "ac_worker.hpp"
 #include <atomic>
 #include <string>
+#include <unordered_map>
 
 namespace Anki {
 
@@ -50,6 +51,7 @@ private:
 
     AcContext& ctx_;
     std::string importedDeckName_;  ///< Deck name extracted from import query
+    std::unordered_map<int64_t, std::string> noteIdToDeck_;  ///< noteId → real deck name from cardsInfo
 };
 
 } // namespace Anki

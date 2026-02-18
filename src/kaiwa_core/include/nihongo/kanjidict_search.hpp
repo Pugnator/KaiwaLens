@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dicts/corpus_base.hpp"
+#include "dicts/query_cache.hpp"
 
 namespace Search
 {
@@ -34,5 +35,10 @@ namespace Search
 
   private:
     Nihongo::CorpusBase *base_;
+    mutable Nihongo::PreparedStatementCache stmtCache_;
+    mutable Nihongo::UintCache idByLiteralCache_{512};
+    mutable Nihongo::StringVecCache meaningCache_{512};
+    mutable Nihongo::StringVecCache kunCache_{512};
+    mutable Nihongo::StringVecCache onCache_{512};
   };
 }

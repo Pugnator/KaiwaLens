@@ -223,6 +223,10 @@ namespace Search
     SYNONYMS::Ptr synonyms;
     UNIDICT::Ptr unidict;
 
+    /// Must destroy search sub-objects (and their PreparedStatementCache)
+    /// before the database connection is closed.
+    ~DictSearch();
+
   private:
     std::shared_ptr<Nihongo::CorpusBase> base_;
 
