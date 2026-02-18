@@ -55,7 +55,7 @@ static std::string verticalizeText(const std::string& text) {
 
 // Overlay opacity defaults – overridable via settings
 static constexpr float kDefaultSelectionOpacity = 0.3f;
-static constexpr float kDefaultResultOpacity    = 0.7f;
+static constexpr float kDefaultResultOpacity    = 0.1f;
 
 static float getSelectionOpacity() {
     return Settings::SettingsManager::get().getFloat("ocr.selection_opacity", kDefaultSelectionOpacity);
@@ -66,9 +66,12 @@ static float getResultOpacity() {
 
 void drawOCR_UI()
 {
+    // Always disable passthrough so mouse events reach the overlay,
+    // regardless of whether the window was already visible.
+    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
     {
-        glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
         glfwRestoreWindow(overlayWindow);
     }
 
