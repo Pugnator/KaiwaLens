@@ -12,7 +12,6 @@ SnippetProcessor::SnippetProcessor() : shouldStop_(false), isLoading_(false), fe
     snipQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
     resultsQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
     workerThread_ = std::thread(&SnippetProcessor::workerThread, this);
-    search_.reset(new Search::DictSearch());
     info_.clear();
 }
 
@@ -33,6 +32,13 @@ SnippetProcessor &SnippetProcessor::get()
 void SnippetProcessor::workerThread()
 {
     LOG_DEBUG("Snippet processor thread started\n");
+
+    // Initialise DictSearch on the worker thread so it doesn't block the
+    // GUI during startup (opening the SQLite DB + ensureIndexes + ANALYZE
+    // can take several seconds).
+    search_.reset(new Search::DictSearch());
+    LOG_DEBUG("DictSearch initialised on worker thread\n");
+
     std::string snippetText;
     while (!shouldStop_)
     {

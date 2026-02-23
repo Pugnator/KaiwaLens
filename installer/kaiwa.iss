@@ -21,7 +21,7 @@ DefaultDirName={userappdata}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 LicenseFile="..\LICENSE"
-OutputDir=".\"
+OutputDir="..\build\bin"
 OutputBaseFilename="KaiwaLensInstaller"
 SetupIconFile=".\kaiwa.ico"
 UninstallDisplayIcon={app}\kaiwa.ico
@@ -35,7 +35,7 @@ Type: files; Name: "{app}\kaiwa.ico"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\build\bin\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs Excludes:"*.dbg"
+Source: "..\build\bin\*"; DestDir: "{app}"; Excludes: "*.dbg,KaiwaLensInstaller.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\build\basic_settings.yml"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs

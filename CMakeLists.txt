@@ -234,12 +234,97 @@ if(KAIWA_LENS_WITH_TESTS)
 endif()
 
 if(KAIWA_LENS_WITH_INSTALLER)  
-  set(INNO_SETUP_SCRIPT_PATH "installer/kaiwa.iss")
+  set(INNO_SETUP_SCRIPT_PATH "${CMAKE_SOURCE_DIR}/installer/kaiwa.iss")
   add_custom_target(BuildInstaller 
                     COMMAND ISCC.exe ${INNO_SETUP_SCRIPT_PATH}
                     COMMENT "Building the installer using Inno Setup..."
   )
   add_dependencies(BuildInstaller KAIWA_CORE)
+  if(KAIWA_LENS_WITH_CMDTOOL)
+    add_dependencies(BuildInstaller KAIWA_CLI)
+  endif()
+  if(KAIWA_LENS_WITH_APP)
+    add_dependencies(BuildInstaller KAIWA_APP)
+  endif()
+endif()
+
+# ─── Copy UCRT64 / MinGW runtime DLLs into the output directory ───────────────
+# The installer copies everything from build/bin, so these must be present there.
+if(WIN32 AND MINGW)
+  get_filename_component(MINGW_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+
+  # Core MinGW runtime
+  set(UCRT64_RUNTIME_DLLS
+    libgcc_s_seh-1.dll
+    libstdc++-6.dll
+    libwinpthread-1.dll
+  )
+
+  # OpenSSL
+  list(APPEND UCRT64_RUNTIME_DLLS
+    libssl-3-x64.dll
+    libcrypto-3-x64.dll
+  )
+
+  # Compression / archive libraries (used by kaiwa_core via libarchive)
+  list(APPEND UCRT64_RUNTIME_DLLS
+    libarchive-13.dll
+    libbz2-1.dll
+    liblzma-5.dll
+    libzstd.dll
+    liblz4.dll
+    libb2-1.dll
+    zlib1.dll
+    libexpat-1.dll
+    libiconv-2.dll
+  )
+
+  # OpenCV + image codec dependencies (used by PaddleOCR path)
+  if(KAIWA_WITH_PADDLEOCR)
+    list(APPEND UCRT64_RUNTIME_DLLS
+      libopencv_core-412.dll
+      libopencv_imgproc-412.dll
+      libopencv_imgcodecs-412.dll
+      libjpeg-8.dll
+      libpng16-16.dll
+      libtiff-6.dll
+      libwebp-7.dll
+      libwebpdemux-2.dll
+      libwebpmux-3.dll
+      libsharpyuv-0.dll
+      libopenjp2-7.dll
+      libdeflate.dll
+      libjbig-0.dll
+      libLerc.dll
+      libtbb12.dll
+      libOpenEXR-3_3.dll
+      libOpenEXRCore-3_3.dll
+      libImath-3_1.dll
+      libIex-3_3.dll
+      libIlmThread-3_3.dll
+    )
+  endif()
+
+  set(_copy_commands)
+  foreach(_dll ${UCRT64_RUNTIME_DLLS})
+    if(EXISTS "${MINGW_BIN_DIR}/${_dll}")
+      list(APPEND _copy_commands
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${MINGW_BIN_DIR}/${_dll}"
+          "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${_dll}")
+    else()
+      message(WARNING "UCRT64 runtime DLL not found: ${MINGW_BIN_DIR}/${_dll}")
+    endif()
+  endforeach()
+
+  add_custom_target(CopyRuntimeDeps ALL
+    ${_copy_commands}
+    COMMENT "Copying UCRT64 runtime DLLs to ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
+  )
+
+  if(TARGET BuildInstaller)
+    add_dependencies(BuildInstaller CopyRuntimeDeps)
+  endif()
 endif()
 
 add_custom_target(BasicSettings ALL DEPENDS ${BasicSettingsFile})

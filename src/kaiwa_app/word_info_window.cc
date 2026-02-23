@@ -35,6 +35,13 @@ void drawKaiwa_wordInfoWindow()
     glfwFocusWindow(overlayWindow);
   }
 
+  // Ensure the word info overlay stays above OCR popup windows
+  {
+    HWND hwnd = glfwGetWin32Window(overlayWindow);
+    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  }
+
   if ((lastWindowX == 0 && lastWindowY == 0) || lastSnippet != snippet)
   {
     double x = 0, y = 0;

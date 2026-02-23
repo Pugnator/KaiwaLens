@@ -175,7 +175,7 @@ int main(int argc, char *argv[])
 
   if (!configOverride.empty())
   {
-    std::filesystem::path overridePath = std::filesystem::u8path(configOverride);
+    std::filesystem::path overridePath(reinterpret_cast<const char8_t *>(configOverride.c_str()));
     if (!std::filesystem::exists(overridePath))
     {
       LOG_DEBUG("Configuration override '{}' not found.\n", overridePath.string());

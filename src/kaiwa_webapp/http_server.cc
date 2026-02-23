@@ -254,6 +254,28 @@ namespace KaiwaLens
         
         return serveStaticFile(file_path, content_type); });
 
+            // Update channel — serves latest.json (and any future update metadata)
+            CROW_ROUTE((*app_), "/update/<path>")
+                .methods("GET"_method)([](const std::string &path)
+                                       {
+        // Only allow .json and .zip files from the update directory
+        if (!path.ends_with(".json") && !path.ends_with(".zip"))
+        {
+            crow::json::wvalue error;
+            error["error"] = "Forbidden";
+            error["code"]  = "FORBIDDEN";
+            crow::response res(403, error);
+            res.add_header("Content-Type", "application/json");
+            return res;
+        }
+
+        std::string file_path = "update/" + path;
+        std::string content_type = path.ends_with(".json")
+            ? "application/json"
+            : "application/zip";
+
+        return serveStaticFile(file_path, content_type); });
+
             // 404 handler (must be last)
             CROW_ROUTE((*app_), "/<path>")
                 .methods("GET"_method, "POST"_method)([](const crow::request &, const std::string &path)

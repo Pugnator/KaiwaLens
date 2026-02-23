@@ -78,6 +78,7 @@ bool drawDictionaryUpdateContent(bool showCloseButton);
 void drawOCR_UI();
 void drawOCR_Results();
 void destroyOcrPopups();
+bool hasOcrPopups();
 void ocrWindowSector(double x, double y);
 void systemHotkeyListener();
 

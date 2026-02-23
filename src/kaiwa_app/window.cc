@@ -142,6 +142,13 @@ void captureOverlayKeystrokeCb(GLFWwindow *window, int key, int scancode, int ac
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
     {
       SnippetProcessor::get().clearSnippet();
+      // If OCR popups are still open, return to OCR_result instead of Idle
+      // so only the word info window closes on the first ESC press.
+      if (hasOcrPopups())
+      {
+        kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+        return;
+      }
     }
 
     // Reset decorated-window attributes when leaving KotobaBattle so the

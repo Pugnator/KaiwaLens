@@ -221,7 +221,15 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
     {
         if (wParam == VK_ESCAPE)
         {
-            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+            {
+                SnippetProcessor::get().clearSnippet();
+                kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+            }
+            else
+            {
+                kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            }
             return 0;
         }
         if (wParam == VK_RETURN && data)
@@ -304,7 +312,15 @@ static LRESULT CALLBACK OcrPopupProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
     case WM_KEYDOWN:
         if (wParam == VK_ESCAPE)
         {
-            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+            {
+                SnippetProcessor::get().clearSnippet();
+                kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+            }
+            else
+            {
+                kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            }
             return 0;
         }
         break;
@@ -335,6 +351,11 @@ static void registerOcrPopupClass()
     wc.lpszClassName = OCR_POPUP_CLASSW;
     RegisterClassExW(&wc);
     g_ocrPopupRegistered = true;
+}
+
+bool hasOcrPopups()
+{
+    return !g_ocrPopups.empty();
 }
 
 void destroyOcrPopups()
