@@ -35,7 +35,14 @@ Type: files; Name: "{app}\kaiwa.ico"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\build\bin\*"; DestDir: "{app}"; Excludes: "*.dbg,KaiwaLensInstaller.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Executables
+Source: "..\build\bin\kaiwa_app.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\bin\kaiwa_cli.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Runtime DLLs
+Source: "..\build\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion
+; OCR / ML models
+Source: "..\build\bin\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+; Config & data
 Source: "..\build\basic_settings.yml"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
