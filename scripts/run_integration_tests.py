@@ -32,7 +32,7 @@ def run_command(
     cwd: Path | None = None,
     env: dict[str, str] | None = None,
 ) -> None:
-    print(f"→ {' '.join(command)}")
+    print(f"-> {' '.join(command)}")
     completed = subprocess.run(command, cwd=cwd, env=env)
     if completed.returncode != 0:
         raise CommandError(command, completed.returncode)
