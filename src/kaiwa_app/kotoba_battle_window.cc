@@ -2277,8 +2277,7 @@ void drawKaiwa_kotobaBattleWindow()
     // Set position/size only on first frame so the user can move freely
     if (!s_windowPlaced)
     {
-        glfwSetWindowPos(overlayWindow, 200, 80);
-        glfwSetWindowSize(overlayWindow, 860, 720);
+        centerWindowOnCursorMonitor(overlayWindow, 860, 720);
         glfwRestoreWindow(overlayWindow);
         glfwFocusWindow(overlayWindow);
         s_windowPlaced = true;

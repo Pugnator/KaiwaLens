@@ -94,13 +94,15 @@ void drawOCR_UI()
         glfwRestoreWindow(overlayWindow);
     }
 
-    GLFWmonitor *monitor = glfwGetPrimaryMonitor();
+    GLFWmonitor *monitor = getMonitorAtCursor();
     const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+    int monX = 0, monY = 0;
+    glfwGetMonitorPos(monitor, &monX, &monY);
 
     glViewport(0, 0, mode->width, mode->height);
     glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
-    glfwSetWindowPos(overlayWindow, 0, 0);
+    glfwSetWindowPos(overlayWindow, monX, monY);
     glfwSetWindowSize(overlayWindow, mode->width - 1, mode->height - 1);
     glfwSetWindowOpacity(overlayWindow, getSelectionOpacity());
 

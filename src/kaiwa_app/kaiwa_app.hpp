@@ -46,6 +46,13 @@ extern GLFWwindow *overlayWindow;
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y);
 
+/// Return the GLFW monitor that currently contains the mouse cursor.
+/// Falls back to the primary monitor if detection fails.
+GLFWmonitor *getMonitorAtCursor();
+
+/// Centre a window of the given size on the monitor under the cursor.
+void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH);
+
 GLFWwindow *captureOverlayInit();
 HWND CreateHiddenWindow();
 

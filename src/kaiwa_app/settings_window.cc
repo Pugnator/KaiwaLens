@@ -102,8 +102,7 @@ void drawKaiwa_settingsWindow()
   if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
   {
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-    glfwSetWindowPos(overlayWindow, 400, 220);
-    glfwSetWindowSize(overlayWindow, 660, 480);
+    centerWindowOnCursorMonitor(overlayWindow, 660, 480);
     glfwRestoreWindow(overlayWindow);
     glfwFocusWindow(overlayWindow);
   }

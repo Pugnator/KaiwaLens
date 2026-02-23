@@ -732,8 +732,18 @@ namespace Kotoba
             pImpl->meaningClue = pImpl->targetWord.meaning;
             pImpl->maxAttempts = 99; // Crossword has no attempt limit
             pImpl->state = GameState::Playing;
-            LOG_INFO("KotobaBattle: crossword started — {}x{}, {} words\n",
+            LOG_INFO("KotobaBattle: crossword started -- {}x{}, {} words\n",
                      gw, gh, pImpl->crossword.placements.size());
+            for (size_t pi = 0; pi < pImpl->crossword.placements.size(); ++pi)
+            {
+                const auto &pl = pImpl->crossword.placements[pi];
+                LOG_INFO("KotobaBattle: crossword[{}] reading='{}' surface='{}' "
+                         "meaning='{}' jlpt={} row={} col={} dir={}\n",
+                         pi, pl.word.reading, pl.word.surface,
+                         pl.word.meaning, pl.word.jlptLevel,
+                         pl.row, pl.col,
+                         pl.dir == Direction::Horizontal ? "H" : "V");
+            }
             return true;
         }
 
@@ -788,6 +798,13 @@ namespace Kotoba
             pImpl->state = GameState::Menu;
             return false;
         }
+
+        LOG_INFO("KotobaBattle: {} candidates after filtering (mode={}, pool={})\n",
+                 candidates.size(),
+                 mode == GameMode::Classic ? "Classic" :
+                 mode == GameMode::MeaningClue ? "MeaningClue" :
+                 mode == GameMode::KanjiReveal ? "KanjiReveal" : "Unknown",
+                 pImpl->wordPool.size());
 
         // T032: Boss word selection — prefer longer words or lower familiarity
         if (pImpl->bossRound && candidates.size() > 1)
@@ -879,7 +896,11 @@ namespace Kotoba
             }
 
             std::discrete_distribution<size_t> dist(weights.begin(), weights.end());
-            pImpl->targetWord = *candidates[dist(pImpl->rng)];
+            size_t chosenIdx = dist(pImpl->rng);
+            pImpl->targetWord = *candidates[chosenIdx];
+            LOG_INFO("KotobaBattle: weighted selection -- chose index {} (weight={:.2f}) "
+                     "from {} candidates\n",
+                     chosenIdx, weights[chosenIdx], candidates.size());
         }
         pImpl->meaningClue = pImpl->targetWord.meaning;
 
@@ -892,9 +913,11 @@ namespace Kotoba
 
         pImpl->state = GameState::Playing;
         pImpl->usedReadings.insert(pImpl->targetWord.reading);
-        LOG_INFO("KotobaBattle: round started \xe2\x80\x94 target='{}' ({}), {} chars{}{} [{}/{}]\n",
+        LOG_INFO("KotobaBattle: round started -- target='{}' surface='{}' "
+                 "meaning='{}' jlpt={} source={} chars={}{}{} [{}/{}]\n",
                  pImpl->targetWord.reading, pImpl->targetWord.surface,
-                 pImpl->targetWord.charCount,
+                 pImpl->targetWord.meaning, pImpl->targetWord.jlptLevel,
+                 pImpl->targetWord.source, pImpl->targetWord.charCount,
                  pImpl->bossRound ? " [BOSS]" : "",
                  mode == GameMode::KanjiReveal ? " [KANJI_REVEAL]" : "",
                  pImpl->usedReadings.size(), pImpl->wordPool.size());
@@ -904,9 +927,11 @@ namespace Kotoba
     /* T021 + T028 */
     RoundOutcome KotobaBattle::submitGuess(const std::string &kanaGuess)
     {
-        LOG_DEBUG("KotobaBattle::submitGuess: {}\n", kanaGuess);
+        LOG_INFO("KotobaBattle::submitGuess: input='{}' target='{}' attempt={}/{}\n",
+                kanaGuess, pImpl->targetWord.reading,
+                pImpl->attempt + 1, pImpl->maxAttempts);
 
-        // Normalize katakana → hiragana
+        // Normalize katakana -> hiragana
         std::string normalized = KanaProc::katakanaToHiragana(kanaGuess);
 
         // Validate: must be entirely kana
@@ -1000,6 +1025,19 @@ namespace Kotoba
 
         pImpl->guessHistory.push_back(std::move(result));
         pImpl->attempt++;
+
+        LOG_INFO("KotobaBattle: guess='{}' correct={} feedback=[{}]\n",
+                 normalized, isCorrect ? "yes" : "no",
+                 [&]() {
+                     std::string fb;
+                     for (auto f : pImpl->guessHistory.back().feedback) {
+                         if (!fb.empty()) fb += ',';
+                         fb += (f == CharFeedback::Correct ? "OK" :
+                                f == CharFeedback::WrongPosition ? "WP" :
+                                f == CharFeedback::NotInWord ? "NO" : "??");
+                     }
+                     return fb;
+                 }());
 
         if (isCorrect)
         {
@@ -1100,8 +1138,12 @@ namespace Kotoba
         pImpl->meaningClue = pImpl->targetWord.meaning;
 
         pImpl->state = GameState::Playing;
-        LOG_INFO("KotobaBattle: daily challenge started \xe2\x80\x94 target='{}' ({}), date={}\n",
-                 pImpl->targetWord.reading, pImpl->targetWord.surface, today);
+        LOG_INFO("KotobaBattle: daily challenge started -- target='{}' surface='{}' "
+                 "meaning='{}' jlpt={} source={} chars={} date={} pool_idx={}\n",
+                 pImpl->targetWord.reading, pImpl->targetWord.surface,
+                 pImpl->targetWord.meaning, pImpl->targetWord.jlptLevel,
+                 pImpl->targetWord.source, pImpl->targetWord.charCount,
+                 today, idx);
         return true;
     }
 

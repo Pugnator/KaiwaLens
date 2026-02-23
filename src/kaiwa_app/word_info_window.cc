@@ -52,7 +52,7 @@ void drawKaiwa_wordInfoWindow()
   }
 
   glfwSetWindowSize(overlayWindow, 600, 399);
-  glfwSetWindowOpacity(overlayWindow, 0.8f);
+  glfwSetWindowOpacity(overlayWindow, 1.0f);
 
   // Skip frame if framebuffer is in a transient invalid state
   {
