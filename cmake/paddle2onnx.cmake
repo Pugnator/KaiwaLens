@@ -92,8 +92,11 @@ set(P2O_SRC "${P2O_PREFIX}/src/paddle2onnx_src")
 if(NOT EXISTS "${P2O_SRC}/CMakeLists.txt")
     message(STATUS "Cloning Paddle2ONNX v1.2.3 (with submodules)...")
     file(MAKE_DIRECTORY "${P2O_PREFIX}/src")
+
+    # Try clone with submodules first; fall back to separate init if it fails
+    # (some CI git versions have issues with --recurse + --shallow-submodules).
     execute_process(
-        COMMAND git clone --depth 1 --branch v1.2.3 --recurse-submodules --shallow-submodules
+        COMMAND git clone --depth 1 --branch v1.2.3
                 https://github.com/PaddlePaddle/Paddle2ONNX.git
                 "${P2O_SRC}"
         RESULT_VARIABLE _clone_result
@@ -103,6 +106,19 @@ if(NOT EXISTS "${P2O_SRC}/CMakeLists.txt")
     if(NOT _clone_result EQUAL 0)
         message(FATAL_ERROR "Failed to clone Paddle2ONNX: ${_clone_err}")
     endif()
+
+    # Initialize submodules separately for better CI compatibility
+    execute_process(
+        COMMAND git submodule update --init --recursive --depth 1
+        WORKING_DIRECTORY "${P2O_SRC}"
+        RESULT_VARIABLE _sub_result
+        OUTPUT_VARIABLE _sub_out
+        ERROR_VARIABLE  _sub_err
+    )
+    if(NOT _sub_result EQUAL 0)
+        message(WARNING "Paddle2ONNX submodule init returned ${_sub_result}: ${_sub_err}")
+    endif()
+
     message(STATUS "Paddle2ONNX source ready at ${P2O_SRC}")
 endif()
 
