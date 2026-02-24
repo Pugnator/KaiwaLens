@@ -564,6 +564,25 @@ static void drawVirtualKeyboard(
 
 /* ══════════════════════ Screen renderers ════════════════════════════════ */
 
+// Async startRound: run pool reload + round init in a background thread
+// so the UI stays responsive when filters change.
+static std::atomic<bool> s_startingRound{false};
+
+static void startRoundAsync(KotobaBattle &game, GameMode mode, bool daily = false)
+{
+    if (s_startingRound.load(std::memory_order_acquire))
+        return; // already starting
+    s_startingRound.store(true, std::memory_order_release);
+    std::thread([&game, mode, daily]()
+                {
+        if (daily)
+            game.startDailyChallenge();
+        else
+            game.startRound(mode);
+        s_startingRound.store(false, std::memory_order_release); })
+        .detach();
+}
+
 /** T023 + T054: Menu screen — mode selection, profile stats, filter config. */
 static void drawMenuScreen(KotobaBattle &game)
 {
@@ -668,29 +687,43 @@ static void drawMenuScreen(KotobaBattle &game)
     ImGui::PopStyleColor();
     ImGui::Spacing();
 
+    // Disable game mode buttons while a round is starting in background
+    bool starting = s_startingRound.load(std::memory_order_acquire);
+    if (starting)
+    {
+        ImGui::BeginDisabled();
+        float t = static_cast<float>(ImGui::GetTime());
+        const char *dots[] = {".", "..", "...", "....", "....."};
+        int dotIdx = static_cast<int>(t * 2.0f) % 5;
+        ImGui::Text("Preparing round%s", dots[dotIdx]);
+    }
+
     if (ImGui::Button("Classic Kana", ImVec2(200, 40)))
     {
         LOG_INFO("KotobaBattle: Classic Kana button pressed\n");
-        game.startRound(GameMode::Classic);
+        startRoundAsync(game, GameMode::Classic);
     }
 
     // T029: Meaning Clue mode is now enabled
     if (ImGui::Button("Meaning Clue", ImVec2(200, 40)))
     {
-        game.startRound(GameMode::MeaningClue);
+        startRoundAsync(game, GameMode::MeaningClue);
     }
 
     // T037: Kanji Reveal mode is now enabled
     if (ImGui::Button("Kanji Reveal", ImVec2(200, 40)))
     {
-        game.startRound(GameMode::KanjiReveal);
+        startRoundAsync(game, GameMode::KanjiReveal);
     }
 
     // T049: Mini Crossword mode is now enabled
     if (ImGui::Button("Mini Crossword", ImVec2(200, 40)))
     {
-        game.startRound(GameMode::Crossword);
+        startRoundAsync(game, GameMode::Crossword);
     }
+
+    if (starting)
+        ImGui::EndDisabled();
 
     ImGui::Spacing();
 
@@ -702,7 +735,7 @@ static void drawMenuScreen(KotobaBattle &game)
         if (ImGui::Button(dailyDone ? "Daily (done)" : "Daily Challenge",
                           ImVec2(200, 40)))
         {
-            game.startDailyChallenge();
+            startRoundAsync(game, GameMode::Classic, true);
         }
         if (dailyDone)
             ImGui::EndDisabled();
@@ -833,7 +866,6 @@ static void drawMenuScreen(KotobaBattle &game)
         {
             game.setWordSource(srcIdx == 0 ? Kotoba::WordSource::Anki
                                            : Kotoba::WordSource::Dictionary);
-            game.reloadWordPool();
             saveFilters();
         }
 
@@ -871,7 +903,6 @@ static void drawMenuScreen(KotobaBattle &game)
                         {
                             s_deckIdx = i;
                             game.setDeckFilter(s_deckIdx == 0 ? "" : s_deckNames[s_deckIdx]);
-                            game.reloadWordPool();
                             saveFilters();
                         }
                         if (sel)
@@ -889,7 +920,6 @@ static void drawMenuScreen(KotobaBattle &game)
                                      ImGuiInputTextFlags_EnterReturnsTrue))
                 {
                     game.setDeckFilter(deckBuf);
-                    game.reloadWordPool();
                 }
             }
 
@@ -898,7 +928,6 @@ static void drawMenuScreen(KotobaBattle &game)
             if (ImGui::Combo("JLPT Level", &jlptIdx, jlptItems, 6))
             {
                 game.setJlptFilter(jlptIdx == 0 ? "" : jlptItems[jlptIdx]);
-                game.reloadWordPool();
                 saveFilters();
             }
 
@@ -908,7 +937,6 @@ static void drawMenuScreen(KotobaBattle &game)
                 if (minReview < 0)
                     minReview = 0;
                 game.setMinReviewCount(minReview);
-                game.reloadWordPool();
                 saveFilters();
             }
         }
@@ -920,7 +948,6 @@ static void drawMenuScreen(KotobaBattle &game)
             if (ImGui::Combo("JLPT Level", &dictJlptIdx, dictJlptItems, 6))
             {
                 game.setJlptFilter(dictJlptIdx == 0 ? "" : dictJlptItems[dictJlptIdx]);
-                game.reloadWordPool();
                 saveFilters();
             }
 
@@ -929,14 +956,12 @@ static void drawMenuScreen(KotobaBattle &game)
             if (ImGui::Combo("Part of Speech", &posIdx, posItems, 5))
             {
                 game.setPosFilter(static_cast<Kotoba::PartOfSpeech>(posIdx));
-                game.reloadWordPool();
                 saveFilters();
             }
 
             if (ImGui::Checkbox("Exclude loan words", &excludeLoan))
             {
                 game.setExcludeLoanWords(excludeLoan);
-                game.reloadWordPool();
                 saveFilters();
             }
 
@@ -950,7 +975,6 @@ static void drawMenuScreen(KotobaBattle &game)
                 if (wLenMax < wLenMin)
                     wLenMax = wLenMin;
                 game.setWordLengthRange(wLenMin, wLenMax);
-                game.reloadWordPool();
                 saveFilters();
             }
             ImGui::SetNextItemWidth(80);
@@ -961,12 +985,15 @@ static void drawMenuScreen(KotobaBattle &game)
                 if (wLenMax > 8)
                     wLenMax = 8;
                 game.setWordLengthRange(wLenMin, wLenMax);
-                game.reloadWordPool();
                 saveFilters();
             }
         }
 
-        ImGui::Text("Pool: %d words", game.getWordPoolSize());
+        if (game.isPoolDirty())
+            ImGui::Text("Pool: %d words (filters changed, will reload on start)",
+                        game.getWordPoolSize());
+        else
+            ImGui::Text("Pool: %d words", game.getWordPoolSize());
     }
 
     ImGui::SetWindowFontScale(1.0f); // restore for other screens
@@ -980,7 +1007,11 @@ static void drawLoadingScreen()
     float t = static_cast<float>(ImGui::GetTime());
     const char *dots[] = {".", "..", "...", "....", "....."};
     int idx = static_cast<int>(t * 2.0f) % 5;
-    ImGui::Text("Loading word pool%s", dots[idx]);
+    auto &game = KotobaBattle::get();
+    if (game.isPoolLoading() || game.isPoolDirty())
+        ImGui::Text("Loading word pool%s", dots[idx]);
+    else
+        ImGui::Text("Preparing round%s", dots[idx]);
 }
 
 /** T024 + T029: Playing screen — guess grid, input row, submit. */
@@ -2243,15 +2274,19 @@ void drawKaiwa_kotobaBattleWindow()
         s_syncing = false;
         // Deck names already cached from init; no reset needed.
         LOG_INFO("KotobaBattle: full sync complete — {} items imported\n", s_syncCount);
+        // Mark pool dirty so it reloads on next startRound (non-blocking)
         game.reloadWordPool();
         LOG_INFO("KotobaBattle: pool after sync — {} words, src={}\n",
                  game.getWordPoolSize(), game.getWordPoolSource());
     }
 
+    // If pool is empty and not syncing, no need to keep retrying on the
+    // render thread — the user must change filters (sets poolDirty) and
+    // startRound will reload automatically.
     if (s_initialized.load(std::memory_order_acquire) && !s_syncing && !s_syncDone && game.getWordPoolSize() == 0)
     {
-        // Retry pool reload at most once per 10 seconds — user may have
-        // imported via Anki Deck Browser or changed filters since last try.
+        // One-time retry after init in case Anki DB had data from a
+        // previous session that wasn't loaded during init.
         auto now = std::chrono::steady_clock::now();
         if (std::chrono::duration_cast<std::chrono::seconds>(
                 now - s_lastPoolReload)
@@ -2259,7 +2294,7 @@ void drawKaiwa_kotobaBattleWindow()
         {
             s_lastPoolReload = now;
             LOG_INFO("KotobaBattle: pool empty, retrying reload\n");
-            game.reloadWordPool();
+            std::thread([&game]() { game.reloadWordPool(); }).detach();
         }
     }
 

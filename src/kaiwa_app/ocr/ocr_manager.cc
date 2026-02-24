@@ -5,6 +5,10 @@
 #include "ocr_engine_factory.hpp"
 #include "ocr/ocr_log.hpp"
 
+#ifdef KAIWA_HAS_PADDLEOCR
+#include "paddleocr_engine.hpp"
+#endif
+
 namespace Kaiwa::OCR
 {
 
@@ -103,6 +107,59 @@ namespace Kaiwa::OCR
     bool OCRManager::isReady() const
     {
         return engine_ && engine_->isReady();
+    }
+
+    // ── Runtime OCR parameter forwarding ──────────────────────────
+    void OCRManager::setDetThreshold(float t)
+    {
+#ifdef KAIWA_HAS_PADDLEOCR
+        if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+            p->setDetThreshold(t);
+#else
+        (void)t;
+#endif
+    }
+    void OCRManager::setRecThreshold(float t)
+    {
+#ifdef KAIWA_HAS_PADDLEOCR
+        if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+            p->setRecThreshold(t);
+#else
+        (void)t;
+#endif
+    }
+    void OCRManager::setMaxSide(int s)
+    {
+#ifdef KAIWA_HAS_PADDLEOCR
+        if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+            p->setMaxSide(s);
+#else
+        (void)s;
+#endif
+    }
+    float OCRManager::detThreshold() const
+    {
+#ifdef KAIWA_HAS_PADDLEOCR
+        if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+            return p->config().det_thresh;
+#endif
+        return 0.3f;
+    }
+    float OCRManager::recThreshold() const
+    {
+#ifdef KAIWA_HAS_PADDLEOCR
+        if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+            return p->config().rec_thresh;
+#endif
+        return 0.3f;
+    }
+    int OCRManager::maxSide() const
+    {
+#ifdef KAIWA_HAS_PADDLEOCR
+        if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+            return p->config().max_side;
+#endif
+        return 960;
     }
 
     void OCRManager::cancel()

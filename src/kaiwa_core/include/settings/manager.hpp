@@ -98,6 +98,11 @@ namespace Settings
     int getInt(const std::string &key, int defaultValue = 0) const;
     bool getBool(const std::string &key, bool defaultValue = false) const;
     float getFloat(const std::string &key, float defaultValue = 0.f) const;
+
+    // Generic value setters (dot-notation keys, e.g. "ocr.det_threshold")
+    void setFloat(const std::string &key, float value);
+    void setInt(const std::string &key, int value);
+
     // Anki settings
     AnkiSettings getAnkiSettings() const;
     bool setAnkiSettings(const AnkiSettings &settings);

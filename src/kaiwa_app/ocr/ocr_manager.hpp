@@ -80,6 +80,14 @@ namespace Kaiwa::OCR
         void setTimeoutMs(int ms) { timeout_ms_.store(ms, std::memory_order_relaxed); }
         int timeoutMs() const { return timeout_ms_.load(std::memory_order_relaxed); }
 
+        /// Runtime OCR tuning (PaddleOCR only; no-ops for other engines).
+        void setDetThreshold(float t);
+        void setRecThreshold(float t);
+        void setMaxSide(int s);
+        float detThreshold() const;
+        float recThreshold() const;
+        int   maxSide() const;
+
         /// Callback invoked on the worker thread when OCR completes.
         /// The UI can use this to set KaiwaMode::OCR_result (via atomic).
         using CompletionCallback = std::function<void()>;

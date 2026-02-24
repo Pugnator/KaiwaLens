@@ -55,6 +55,14 @@ namespace Kaiwa::OCR
         /// Last inference time in milliseconds.
         double lastInferenceMs() const { return last_inference_ms_; }
 
+        /// Read-only access to the current configuration.
+        const PaddleOCRConfig &config() const { return config_; }
+
+        /// Update thresholds without reloading models (takes effect on next inference).
+        void setDetThreshold(float t) { config_.det_thresh = t; }
+        void setRecThreshold(float t) { config_.rec_thresh = t; }
+        void setMaxSide(int s) { config_.max_side = s; }
+
     private:
         bool loadModels();
 

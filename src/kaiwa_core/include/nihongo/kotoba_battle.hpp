@@ -217,6 +217,13 @@ namespace Kotoba
         int getWordLengthMax() const;
         bool reloadWordPool();
 
+        /** True when filters changed but pool hasn't been reloaded yet.
+         *  The pool is automatically reloaded on @c startRound(). */
+        bool isPoolDirty() const;
+
+        /** True while a background pool reload is in progress. */
+        bool isPoolLoading() const;
+
     private:
         KotobaBattle();
         ~KotobaBattle();

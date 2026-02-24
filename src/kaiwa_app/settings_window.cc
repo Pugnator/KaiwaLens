@@ -236,12 +236,61 @@ void drawKaiwa_settingsWindow()
       ImGui::Text("Engine: %s", engineName.c_str());
       ImGui::Text("Status: %s", statusLabel.c_str());
 
-      // Confidence threshold slider
-      static float confThreshold = 0.5f;
-      ImGui::SliderFloat("Confidence threshold", &confThreshold, 0.0f, 1.0f, "%.2f");
+      auto &sm = Settings::SettingsManager::get();
+
+      // ── Tuneable OCR parameters ──────────────────────────────────
+      ImGui::Spacing();
+      ImGui::TextUnformatted("Detection & Recognition");
+
+      // Detection threshold  (default 0.3)
+      static float detThresh = ocrMgr.detThreshold();
+      if (ImGui::SliderFloat("Det threshold", &detThresh, 0.05f, 0.95f, "%.2f"))
+      {
+        ocrMgr.setDetThreshold(detThresh);
+        sm.setFloat("ocr.det_threshold", detThresh);
+      }
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Minimum confidence for text detection boxes.\n"
+                          "Lower = more detections (may include noise).\n"
+                          "Higher = fewer, more confident detections.");
+
+      // Recognition threshold (default 0.3)
+      static float recThresh = ocrMgr.recThreshold();
+      if (ImGui::SliderFloat("Rec threshold", &recThresh, 0.05f, 0.95f, "%.2f"))
+      {
+        ocrMgr.setRecThreshold(recThresh);
+        sm.setFloat("ocr.rec_threshold", recThresh);
+      }
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Minimum confidence for recognized text.\n"
+                          "Lower = accept more uncertain results.\n"
+                          "Higher = only high-confidence text.");
+
+      // Max detection side length (default 960)
+      static int maxSide = ocrMgr.maxSide();
+      if (ImGui::SliderInt("Max side (px)", &maxSide, 320, 1920))
+      {
+        ocrMgr.setMaxSide(maxSide);
+        sm.setInt("ocr.paddleocr.max_side", maxSide);
+      }
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Maximum resolution for detection input.\n"
+                          "Higher = better for small text but slower.\n"
+                          "Lower = faster but may miss tiny text.");
+
+      // Inference timeout
+      static int timeoutMs = ocrMgr.timeoutMs();
+      if (ImGui::SliderInt("Timeout (ms)", &timeoutMs, 1000, 15000))
+      {
+        ocrMgr.setTimeoutMs(timeoutMs);
+      }
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Maximum time to wait for a single OCR inference.\n"
+                          "Increase if OCR times out on large captures.");
 
       // Model paths (read-only)
-      auto &sm = Settings::SettingsManager::get();
+      ImGui::Spacing();
+      ImGui::TextUnformatted("Model paths");
       std::string detPath = sm.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
       std::string recPath = sm.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
       std::string dictPath = sm.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");

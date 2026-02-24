@@ -3,6 +3,9 @@ local words = {"楽しい", "楽しかった", "楽しくない", "高い", "静
 for _, word in ipairs(words) do
     io.write(string.format("Word: %s\n", word))
     local ids = JmdictSearch.IDbyKanji(word)
+    if not ids or #ids == 0 then
+        ids = JmdictSearch.IDbyReading(word)
+    end
     if ids and #ids > 0 then
         io.write("  JMdict IDs: " .. table.concat(ids, ", ") .. "\n")
         local pos = JmdictSearch.posByID(ids[1])
@@ -16,6 +19,9 @@ for _, word in ipairs(words) do
     end
 
     local uids = UnidicSearch.IDbySurface(word)
+    if not uids or #uids == 0 then
+        uids = UnidicSearch.IDbyLemma(word)
+    end
     if uids and #uids > 0 then
         io.write("  UniDic IDs: " .. table.concat(uids, ", ") .. "\n")
         local entry = UnidicSearch.getEntry(uids[1])

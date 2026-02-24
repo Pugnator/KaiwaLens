@@ -359,6 +359,8 @@ namespace Kotoba
         int wordLenMin = 2;
         int wordLenMax = 8;
         int lastRoundPoints = 0;
+        std::atomic<bool> poolDirty{false};   // filters changed, reload on next startRound
+        std::atomic<bool> poolLoading{false}; // background pool reload in progress
         std::string wordPoolSource;                   // F2: "anki", "jlpt", or "mixed"
         std::unordered_set<std::string> usedReadings; // avoid repeating same word
         std::chrono::steady_clock::time_point roundStartTime;
@@ -683,6 +685,12 @@ namespace Kotoba
                      pImpl->profile.currentStreak);
         }
 
+        // Reload word pool if filters changed since last load
+        if (pImpl->poolDirty.load(std::memory_order_relaxed))
+        {
+            reloadWordPool();
+        }
+
         if (pImpl->wordPool.empty())
         {
             pImpl->lastError =
@@ -703,23 +711,49 @@ namespace Kotoba
                 pImpl->state = GameState::Menu;
                 return false;
             }
+
+            // Filter out recently-used words so crosswords don't repeat
+            std::vector<GameWord> freshPool;
+            freshPool.reserve(pImpl->wordPool.size());
+            for (const auto &w : pImpl->wordPool)
+            {
+                if (pImpl->usedReadings.find(w.reading) == pImpl->usedReadings.end())
+                    freshPool.push_back(w);
+            }
+            if (freshPool.size() < 8)
+            {
+                // Not enough fresh words — reset and use the full pool
+                LOG_INFO("KotobaBattle: crossword used-words reset "
+                         "({} fresh < 8, pool={})\n",
+                         freshPool.size(), pImpl->wordPool.size());
+                pImpl->usedReadings.clear();
+                freshPool = pImpl->wordPool;
+            }
+            else
+            {
+                LOG_INFO("KotobaBattle: crossword fresh pool {}/{} "
+                         "({} already used)\n",
+                         freshPool.size(), pImpl->wordPool.size(),
+                         pImpl->usedReadings.size());
+            }
+
             // Pick grid size based on pool size
             int gw = 5, gh = 5;
-            if (pImpl->wordPool.size() < 15)
+            if (freshPool.size() < 15)
             {
                 gw = 4;
                 gh = 4;
             }
-            else if (pImpl->wordPool.size() > 30)
+            else if (freshPool.size() > 30)
             {
                 gw = 6;
                 gh = 6;
             }
-            int target = (std::min)(8, static_cast<int>(pImpl->wordPool.size()) / 2);
+            int target = (std::min)(8, static_cast<int>(freshPool.size()) / 2);
             if (target < 4)
                 target = 4;
 
-            pImpl->crossword = generateGrid(pImpl->wordPool, gw, gh, target, 1000);
+            pImpl->crossword = generateGrid(freshPool, gw, gh, target, 1000);
             if (pImpl->crossword.placements.empty())
             {
                 pImpl->lastError = "Could not generate crossword from current pool. "
@@ -727,13 +761,20 @@ namespace Kotoba
                 pImpl->state = GameState::Menu;
                 return false;
             }
+
+            // Mark all placed words as used
+            for (const auto &pl : pImpl->crossword.placements)
+                pImpl->usedReadings.insert(pl.word.reading);
+
             // Use the first placed word as the nominal "target" for round record
             pImpl->targetWord = pImpl->crossword.placements[0].word;
             pImpl->meaningClue = pImpl->targetWord.meaning;
             pImpl->maxAttempts = 99; // Crossword has no attempt limit
             pImpl->state = GameState::Playing;
-            LOG_INFO("KotobaBattle: crossword started -- {}x{}, {} words\n",
-                     gw, gh, pImpl->crossword.placements.size());
+            LOG_INFO("KotobaBattle: crossword started -- {}x{}, {} words "
+                     "[{}/{} used]\n",
+                     gw, gh, pImpl->crossword.placements.size(),
+                     pImpl->usedReadings.size(), pImpl->wordPool.size());
             for (size_t pi = 0; pi < pImpl->crossword.placements.size(); ++pi)
             {
                 const auto &pl = pImpl->crossword.placements[pi];
@@ -774,6 +815,9 @@ namespace Kotoba
             }
             else
             {
+                LOG_INFO("KotobaBattle: fresh pool {}/{} ({} already used)\n",
+                         fresh.size(), candidates.size(),
+                         pImpl->usedReadings.size());
                 candidates = std::move(fresh);
             }
         }
@@ -1097,6 +1141,12 @@ namespace Kotoba
             return false;
         }
 
+        // Reload word pool if filters changed since last load
+        if (pImpl->poolDirty.load(std::memory_order_relaxed))
+        {
+            reloadWordPool();
+        }
+
         if (pImpl->wordPool.empty())
         {
             pImpl->lastError =
@@ -1377,37 +1427,44 @@ namespace Kotoba
     void KotobaBattle::setWordSource(WordSource src)
     {
         pImpl->wordSource = src;
+        pImpl->poolDirty.store(true, std::memory_order_relaxed);
     }
 
     void KotobaBattle::setDeckFilter(const std::string &deck)
     {
         pImpl->deckFilter = deck;
+        pImpl->poolDirty.store(true, std::memory_order_relaxed);
     }
 
     void KotobaBattle::setJlptFilter(const std::string &level)
     {
         pImpl->jlptFilter = level;
+        pImpl->poolDirty.store(true, std::memory_order_relaxed);
     }
 
     void KotobaBattle::setMinReviewCount(int count)
     {
         pImpl->minReviewCount = count;
+        pImpl->poolDirty.store(true, std::memory_order_relaxed);
     }
 
     void KotobaBattle::setPosFilter(PartOfSpeech pos)
     {
         pImpl->posFilter = pos;
+        pImpl->poolDirty.store(true, std::memory_order_relaxed);
     }
 
     void KotobaBattle::setExcludeLoanWords(bool exclude)
     {
         pImpl->excludeLoanWords = exclude;
+        pImpl->poolDirty.store(true, std::memory_order_relaxed);
     }
 
     void KotobaBattle::setWordLengthRange(int minLen, int maxLen)
     {
         pImpl->wordLenMin = (std::max)(minLen, 2);
         pImpl->wordLenMax = (std::max)(maxLen, pImpl->wordLenMin);
+        pImpl->poolDirty.store(true, std::memory_order_relaxed);
     }
 
     WordSource KotobaBattle::getWordSource() const
@@ -1435,9 +1492,20 @@ namespace Kotoba
         return pImpl->wordLenMax;
     }
 
+    bool KotobaBattle::isPoolDirty() const
+    {
+        return pImpl->poolDirty.load(std::memory_order_relaxed);
+    }
+
+    bool KotobaBattle::isPoolLoading() const
+    {
+        return pImpl->poolLoading.load(std::memory_order_relaxed);
+    }
+
     /* T015 + T016 + T017 + US2 Dictionary Source */
     bool KotobaBattle::reloadWordPool()
     {
+        pImpl->poolLoading.store(true, std::memory_order_relaxed);
         LOG_INFO("KotobaBattle::reloadWordPool() source={}\n",
                  pImpl->wordSource == WordSource::Anki ? "Anki" : "Dictionary");
         auto poolStart = std::chrono::steady_clock::now();
@@ -1734,6 +1802,8 @@ namespace Kotoba
                           .count();
         LOG_INFO("KotobaBattle: word pool ready — {} words (source: {}, {}ms)\n",
                  pImpl->wordPool.size(), pImpl->wordPoolSource, poolMs);
+        pImpl->poolDirty.store(false, std::memory_order_relaxed);
+        pImpl->poolLoading.store(false, std::memory_order_relaxed);
         return !pImpl->wordPool.empty();
     }
 

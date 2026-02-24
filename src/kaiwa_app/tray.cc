@@ -35,12 +35,11 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         HMENU hMenu = CreatePopupMenu();
         if (hMenu)
         {
-          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 1, "Pause OCR");
           InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 2, "Settings");
           InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 5, "Anki Deck Browser");
-          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 6, "\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\x83\x90\xe3\x83\x88\xe3\x83\xab");
+          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 6, "Word games");
           InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 7, "Check for Updates");
-          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 3, "Restart OCR Service");
+          InsertMenu(hMenu, -1, MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
           InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 4, "Exit");
           UINT clicked = TrackPopupMenu(
               hMenu,
@@ -52,18 +51,12 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
               nullptr);
           switch (clicked)
           {
-          case 1:
-            LOG_DEBUG("Pause OCR clicked\n");
-            break;
           case 2:
             LOG_DEBUG("Settings clicked\n");
             kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
             glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
             glfwRestoreWindow(overlayWindow);
             glfwFocusWindow(overlayWindow);
-            break;
-          case 3:
-            LOG_DEBUG("Restart OCR Service clicked\n");
             break;
           case 4:
             LOG_DEBUG("Exit clicked\n");

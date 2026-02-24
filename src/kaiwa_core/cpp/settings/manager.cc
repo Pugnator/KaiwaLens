@@ -747,6 +747,21 @@ namespace Settings
       }
       return node;
     }
+
+    /// Navigate a mutable YAML::Node tree, creating intermediate maps as needed.
+    YAML::Node resolveOrCreateKey(YAML::Node root, const std::string &key)
+    {
+      YAML::Node node = root;
+      std::istringstream stream(key);
+      std::string part;
+      while (std::getline(stream, part, '.'))
+      {
+        if (!node[part])
+          node[part] = YAML::Node(YAML::NodeType::Map);
+        node = node[part];
+      }
+      return node;
+    }
   }
 
   std::string SettingsManager::getString(const std::string &key, const std::string &defaultValue) const
@@ -807,6 +822,30 @@ namespace Settings
     {
     }
     return defaultValue;
+  }
+
+  void SettingsManager::setFloat(const std::string &key, float value)
+  {
+    std::unique_lock<std::shared_mutex> lock(configMutex);
+    try
+    {
+      auto node = resolveOrCreateKey(config_, key);
+      node = static_cast<double>(value);
+      wasChanged = true;
+    }
+    catch (const YAML::Exception &) {}
+  }
+
+  void SettingsManager::setInt(const std::string &key, int value)
+  {
+    std::unique_lock<std::shared_mutex> lock(configMutex);
+    try
+    {
+      auto node = resolveOrCreateKey(config_, key);
+      node = value;
+      wasChanged = true;
+    }
+    catch (const YAML::Exception &) {}
   }
 
 }

@@ -220,15 +220,24 @@ namespace Kotoba
         // Shuffle before stable-sorting so that words of the same length appear
         // in random order, producing a different grid layout each round.
         std::vector<const GameWord *> sorted;
-        for (const auto &w : words)
         {
-            // Only consider words that fit in the grid
-            if (w.charCount >= 2 && w.charCount <= (std::max)(gridWidth, gridHeight))
+            std::unordered_set<std::string> seenReading;
+            for (const auto &w : words)
             {
-                // Skip words written entirely in katakana (loan words etc.)
-                if (isAllKatakana(w.reading))
-                    continue;
-                sorted.push_back(&w);
+                // Only consider words that fit in the grid
+                if (w.charCount >= 2 && w.charCount <= (std::max)(gridWidth, gridHeight))
+                {
+                    // Skip words with empty meanings — they can't serve as clues
+                    if (w.meaning.empty())
+                        continue;
+                    // Skip words written entirely in katakana (loan words etc.)
+                    if (isAllKatakana(w.reading))
+                        continue;
+                    // Pre-deduplicate by reading so no duplicate can reach placement
+                    if (!seenReading.insert(w.reading).second)
+                        continue;
+                    sorted.push_back(&w);
+                }
             }
         }
         std::shuffle(sorted.begin(), sorted.end(), rng);
@@ -287,6 +296,24 @@ namespace Kotoba
         std::unordered_set<std::string> placedSurfaces;
         placedSurfaces.insert(sorted[0]->surface);
 
+        // Helper: advance wordIdx and wrap around if needed
+        auto advanceWordIdx = [&]() {
+            wordIdx++;
+            if (wordIdx >= sorted.size() &&
+                static_cast<int>(result.placements.size()) < targetWords &&
+                iterations < maxIterations)
+            {
+                std::shuffle(sorted.begin() + 1, sorted.end(), rng);
+                wordIdx = 1;
+            }
+        };
+
+        // Direction enforcement: when one direction is overrepresented,
+        // skip candidates that would add to the imbalance.  Only relax
+        // after cycling through all candidates without a valid preferred-
+        // direction placement.
+        int skippedForDirection = 0;
+
         while (static_cast<int>(result.placements.size()) < targetWords && wordIdx < sorted.size() && iterations < maxIterations)
         {
             iterations++;
@@ -295,14 +322,14 @@ namespace Kotoba
             // Skip duplicate words (same reading already placed)
             if (placedReadings.count(candidate->reading))
             {
-                wordIdx++;
+                advanceWordIdx();
                 continue;
             }
 
             // Skip words with same surface (kanji form)
             if (placedSurfaces.count(candidate->surface))
             {
-                wordIdx++;
+                advanceWordIdx();
                 continue;
             }
 
@@ -310,19 +337,46 @@ namespace Kotoba
             auto normMeaning = normalizeMeaning(candidate->meaning);
             if (!normMeaning.empty() && placedMeanings.count(normMeaning))
             {
-                wordIdx++;
+                advanceWordIdx();
                 continue;
             }
 
             auto candKana = splitKana(candidate->reading);
             bool placed = false;
 
-            // Try each placed word for intersection
-            // Shuffle placement order for variety
+            // Count current direction balance to prefer the underrepresented one
+            int hCount = 0, vCount = 0;
+            for (const auto &pl : result.placements)
+            {
+                if (pl.dir == Direction::Horizontal) ++hCount;
+                else ++vCount;
+            }
+            Direction preferredDir = (hCount <= vCount)
+                                        ? Direction::Horizontal
+                                        : Direction::Vertical;
+
+            // Enforce preferred direction when imbalanced AND we haven't
+            // exhausted all candidates without success.  This prevents
+            // the algorithm from piling words in the same direction by
+            // falling through to easy same-direction intersections.
+            bool dirImbalanced = (result.placements.size() >= 2) &&
+                                 (std::abs(hCount - vCount) >= 1) &&
+                                 (skippedForDirection < static_cast<int>(sorted.size()));
+
+            // Build placement order, prioritising intersections that
+            // produce the underrepresented direction (i.e. prefer crossing
+            // a word whose direction is opposite to what we need)
             std::vector<size_t> placedOrder(result.placements.size());
             for (size_t i = 0; i < placedOrder.size(); ++i)
                 placedOrder[i] = i;
             std::shuffle(placedOrder.begin(), placedOrder.end(), rng);
+            // Stable-sort so preferred-direction slots come first
+            std::stable_sort(placedOrder.begin(), placedOrder.end(),
+                             [&](size_t a, size_t b) {
+                                 bool aGood = (result.placements[a].dir != preferredDir);
+                                 bool bGood = (result.placements[b].dir != preferredDir);
+                                 return aGood > bGood;
+                             });
 
             for (size_t pi : placedOrder)
             {
@@ -335,6 +389,11 @@ namespace Kotoba
                 Direction newDir = (existing.dir == Direction::Horizontal)
                                        ? Direction::Vertical
                                        : Direction::Horizontal;
+
+                // When direction is imbalanced, only allow placements in
+                // the preferred direction — skip wrong-direction crossings
+                if (dirImbalanced && newDir != preferredDir)
+                    continue;
 
                 // Find shared characters between candidate and existing
                 for (int ci = 0; ci < static_cast<int>(candKana.size()); ++ci)
@@ -388,16 +447,14 @@ namespace Kotoba
                 }
             }
 
-            wordIdx++;
-
-            // If we've exhausted all candidates but haven't reached target,
-            // wrap around and try remaining words again (with different placement combos)
-            if (wordIdx >= sorted.size() && static_cast<int>(result.placements.size()) < targetWords && iterations < maxIterations)
-            {
-                // Shuffle for different attempt order
-                std::shuffle(sorted.begin() + 1, sorted.end(), rng);
-                wordIdx = 1;
+            // Track direction-forcing misses for relaxation
+            if (!placed && dirImbalanced) {
+                skippedForDirection++;
+            } else if (placed) {
+                skippedForDirection = 0;
             }
+
+            advanceWordIdx();
         }
 
         LOG_INFO("generateGrid: placed {}/{} words in {}x{} ({} iterations)\n",

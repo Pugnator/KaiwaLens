@@ -327,7 +327,7 @@ function validateCandidateInDictionaries(candidate)
 
     if (not success) or not (jmdictIds and #jmdictIds > 0) then
         local kanaSuccess, kanaIds = pcall(function()
-            return JmdictSearch.IDbyKana(candidate)
+            return JmdictSearch.IDbyReading(candidate)
         end)
         if kanaSuccess and kanaIds and #kanaIds > 0 then
             success = true
