@@ -85,7 +85,6 @@ void drawKaiwa_wordInfoWindow()
   // 2. The snippet (the text that was selected)
   auto info = snippetProcessor.processInfo();
   const bool hasWordInfo = info.ok && !info.getWords().empty();
-  const char *snippetTabLabel = snippet.empty() ? "Word" : snippet.c_str();
 
   auto computeSingleLineWidth = [](const std::string &text)
   {
@@ -122,9 +121,9 @@ void drawKaiwa_wordInfoWindow()
 
   if (ImGui::BeginTabBar("MainTabs"))
   {
-    if (ImGui::BeginTabItem(snippetTabLabel))
+    if (ImGui::BeginTabItem("Reading"))
     {
-      ImGui::SetItemTooltip("Brief info about the word");
+      ImGui::SetItemTooltip("Reading of the word");
       if (isLoading)
       {
         ImGui::TextUnformatted("Loading word details...");
@@ -153,7 +152,7 @@ void drawKaiwa_wordInfoWindow()
       ImGui::EndTabItem();
     }
 
-    if (ImGui::BeginTabItem("意味"))
+    if (ImGui::BeginTabItem("Meaning"))
     {
       ImGui::SetItemTooltip("Meaning of the word");
       if (isLoading)
@@ -191,7 +190,7 @@ void drawKaiwa_wordInfoWindow()
 
       ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem("字"))
+    if (ImGui::BeginTabItem("Kanji"))
     {
       ImGui::SetItemTooltip("Kanji of the word");
       if (isLoading)
@@ -247,7 +246,7 @@ void drawKaiwa_wordInfoWindow()
       }
       ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem("例文"))
+    if (ImGui::BeginTabItem("Examples"))
     {
       ImGui::SetItemTooltip("Example sentences of the word");
       if (isLoading)

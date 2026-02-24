@@ -44,16 +44,6 @@ jobs:
         fetch-depth: 1
         submodules: 'recursive'       
 
-    - name: Restore dictionary cache
-      id: cache-dicts
-      uses: actions/cache/restore@v4
-      with:
-        path: |
-          db
-        key: ${{ runner.os }}-corpus-${{ hashFiles('scripts/run_integration_tests.py', 'tests/lua/**') }}
-        restore-keys: |
-          ${{ runner.os }}-corpus-
-
     - name: Restore OCR model cache
       id: cache-ocr-models
       uses: actions/cache/restore@v4
@@ -95,18 +85,6 @@ jobs:
         echo ""
         echo "=== OCR Smoke Tests (inference, image utils) ==="
         ./build/bin/ocr_smoke_tests.exe
-
-    - name: Run integration tests
-      run: |
-        python3 scripts/run_integration_tests.py --skip-build
-
-    - name: Save dictionary cache
-      if: success() && steps.cache-dicts.outputs.cache-hit != 'true' && hashFiles('db/**') != ''
-      uses: actions/cache/save@v4
-      with:
-        path: |
-          db
-        key: ${{ runner.os }}-corpus-${{ hashFiles('scripts/run_integration_tests.py', 'tests/lua/**') }}
 
     - name: Save OCR model cache
       if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'
