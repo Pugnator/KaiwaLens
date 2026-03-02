@@ -21,7 +21,7 @@ public:
 
   [[nodiscard]] UpdateResult compile(bool force) override;
   [[nodiscard]] bool drop() override;
-  [[nodiscard]] const std::string getSelfName() const override;
+  [[nodiscard]] std::string getSelfName() const override;
 
 private:
   explicit KanjiVgDictCompilerV2(const std::string &filename);

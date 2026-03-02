@@ -129,7 +129,7 @@ namespace Search
       return searchOnlyGoodExamples;
     }
 
-    std::string replaceWildCards(const std::string_view input)
+    std::string replaceWildCards(const std::string_view input) const
     {
       std::string output(input);
       std::replace(output.begin(), output.end(), '*', '%');

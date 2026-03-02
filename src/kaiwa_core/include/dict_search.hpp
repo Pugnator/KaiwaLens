@@ -81,26 +81,26 @@ namespace Search
 
       // Complicated search methods
       std::vector<uint32_t> search(SearchRequest::Ptr request);
-      std::vector<uint32_t> all_ids();
-      std::vector<uint32_t> ids_by_grade(uint32_t grade);
-      std::vector<uint32_t> ids_by_freq(uint32_t freq, uint32_t range = 1);
-      std::vector<uint32_t> ids_in_string(const std::string &string);
-      std::vector<uint32_t> ids_by_jlpt(uint32_t jlpt);
-      std::vector<uint32_t> ids_by_stroke_number(uint32_t strokes);
+      std::vector<uint32_t> all_ids() const;
+      std::vector<uint32_t> ids_by_grade(uint32_t grade) const;
+      std::vector<uint32_t> ids_by_freq(uint32_t freq, uint32_t range = 1) const;
+      std::vector<uint32_t> ids_in_string(const std::string &string) const;
+      std::vector<uint32_t> ids_by_jlpt(uint32_t jlpt) const;
+      std::vector<uint32_t> ids_by_stroke_number(uint32_t strokes) const;
 
-      uint32_t id_by_literal(const char32_t literal);
-      uint32_t id_by_literal(const std::string &literal);
-      uint32_t id_by_code_point(const uint32_t ucs);
-      uint32_t code_point_by_id(const uint32_t id);
-      uint32_t stroke_number_by_id(uint32_t id);
-      uint32_t jlpt_by_id(uint32_t id);
-      uint32_t grade_by_id(uint32_t id);
-      uint32_t freq_by_id(uint32_t id);
-      std::string literal_by_id(uint32_t id);
-      std::vector<std::string> kun_by_id(uint32_t id);
-      std::vector<std::string> on_by_id(uint32_t id);
-      std::vector<std::string> meaning_by_id(uint32_t id);
-      std::vector<std::string> nanori_by_id(uint32_t id);
+      uint32_t id_by_literal(const char32_t literal) const;
+      uint32_t id_by_literal(const std::string &literal) const;
+      uint32_t id_by_code_point(const uint32_t ucs) const;
+      uint32_t code_point_by_id(const uint32_t id) const;
+      uint32_t stroke_number_by_id(uint32_t id) const;
+      uint32_t jlpt_by_id(uint32_t id) const;
+      uint32_t grade_by_id(uint32_t id) const;
+      uint32_t freq_by_id(uint32_t id) const;
+      std::string literal_by_id(uint32_t id) const;
+      std::vector<std::string> kun_by_id(uint32_t id) const;
+      std::vector<std::string> on_by_id(uint32_t id) const;
+      std::vector<std::string> meaning_by_id(uint32_t id) const;
+      std::vector<std::string> nanori_by_id(uint32_t id) const;
 
     private:
       std::shared_ptr<KanjiDictSearch> kanjidict_;
@@ -115,10 +115,10 @@ namespace Search
       explicit JLPT(Nihongo::CorpusBase *base);
       ~JLPT();
 
-      std::vector<uint32_t> get_words(uint32_t level);
-      std::vector<uint32_t> get_voiced_words(uint32_t level);
-      std::string get_word_by_id(uint32_t id);
-      uint32_t get_id_by_word(std::string word);
+      std::vector<uint32_t> get_words(uint32_t level) const;
+      std::vector<uint32_t> get_voiced_words(uint32_t level) const;
+      std::string get_word_by_id(uint32_t id) const;
+      uint32_t get_id_by_word(const std::string &word) const;
 
     private:
       std::shared_ptr<JlptSearch> jlptdict_;
@@ -133,9 +133,9 @@ namespace Search
       explicit KANJI_SVG(Nihongo::CorpusBase *base);
       ~KANJI_SVG();
 
-      std::string vector_graphics_for_code_point(uint32_t id);
-      std::vector<std::string> radical_list_by_code_point(uint32_t cp);
-      std::vector<uint32_t> search(SearchRequest::Ptr request);
+      std::string vector_graphics_for_code_point(uint32_t id) const;
+      std::vector<std::string> radical_list_by_code_point(uint32_t cp) const;
+      std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
     private:
       std::shared_ptr<GraphicsSearch> graphics_;
@@ -151,22 +151,22 @@ namespace Search
       ~TATOEBA();
 
       // Complicated search methods
-      std::vector<uint32_t> search(SearchRequest::Ptr request);
-      std::string tatoeba_example(uint32_t id);
-      std::vector<std::string> tatoeba_translation_eng(uint32_t id);
-      std::vector<std::string> tatoeba_translation_rus(uint32_t id);
-      uint32_t audio_for_example(uint32_t id);
-      std::string url_for_audio_example(uint32_t id);
-      std::string author_for_audio_example(uint32_t id);
-      std::string license_for_audio_example(uint32_t id);
+      std::vector<uint32_t> search(SearchRequest::Ptr request) const;
+      std::string tatoeba_example(uint32_t id) const;
+      std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
+      std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
+      uint32_t audio_for_example(uint32_t id) const;
+      std::string url_for_audio_example(uint32_t id) const;
+      std::string author_for_audio_example(uint32_t id) const;
+      std::string license_for_audio_example(uint32_t id) const;
 
-      std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0);
-      std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0);
-      std::vector<uint32_t> examples_for_reading(const std::string &reading, std::size_t limit = 0);
-      std::vector<uint32_t> voiced_examples_for_reading(const std::string &reading, std::size_t limit = 0);
-      std::vector<uint32_t> examples_for_inflected_form(const std::string &actual_form);
-      std::vector<uint32_t> voiced_examples_for_inflected_form(const std::string &actual_form);
-      std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0);
+      std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
+      std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
+      std::vector<uint32_t> examples_for_reading(const std::string &reading, std::size_t limit = 0) const;
+      std::vector<uint32_t> voiced_examples_for_reading(const std::string &reading, std::size_t limit = 0) const;
+      std::vector<uint32_t> examples_for_inflected_form(const std::string &actual_form) const;
+      std::vector<uint32_t> voiced_examples_for_inflected_form(const std::string &actual_form) const;
+      std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0) const;
 
     private:
       std::unique_ptr<TatoebaSearch> tatoeba_;
@@ -181,8 +181,8 @@ namespace Search
       explicit SYNONYMS(Nihongo::CorpusBase *base);
       ~SYNONYMS();
 
-      std::vector<std::string> synonyms_by_word(const std::string &word);
-      std::vector<std::string> all_words();
+      std::vector<std::string> synonyms_by_word(const std::string &word) const;
+      std::vector<std::string> all_words() const;
 
     private:
       std::unique_ptr<SynonymsSearch> synonyms_;

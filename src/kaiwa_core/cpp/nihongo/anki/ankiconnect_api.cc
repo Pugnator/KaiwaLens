@@ -236,16 +236,16 @@ extern "C"
             return;
         for (int i = 0; i < count; ++i)
         {
-            std::free(const_cast<char *>(items[i].surface));
-            std::free(const_cast<char *>(items[i].reading));
-            std::free(const_cast<char *>(items[i].meaning));
-            std::free(const_cast<char *>(items[i].example_ja));
-            std::free(const_cast<char *>(items[i].example_en));
-            std::free(const_cast<char *>(items[i].parts_of_speech));
-            std::free(const_cast<char *>(items[i].tags));
-            std::free(const_cast<char *>(items[i].jlpt_level));
-            std::free(const_cast<char *>(items[i].deck));
-            std::free(const_cast<char *>(items[i].model));
+            std::free(items[i].surface);
+            std::free(items[i].reading);
+            std::free(items[i].meaning);
+            std::free(items[i].example_ja);
+            std::free(items[i].example_en);
+            std::free(items[i].parts_of_speech);
+            std::free(items[i].tags);
+            std::free(items[i].jlpt_level);
+            std::free(items[i].deck);
+            std::free(items[i].model);
         }
         std::free(items);
     }
@@ -254,16 +254,16 @@ extern "C"
     {
         if (!item)
             return;
-        std::free(const_cast<char *>(item->surface));
-        std::free(const_cast<char *>(item->reading));
-        std::free(const_cast<char *>(item->meaning));
-        std::free(const_cast<char *>(item->example_ja));
-        std::free(const_cast<char *>(item->example_en));
-        std::free(const_cast<char *>(item->parts_of_speech));
-        std::free(const_cast<char *>(item->tags));
-        std::free(const_cast<char *>(item->jlpt_level));
-        std::free(const_cast<char *>(item->deck));
-        std::free(const_cast<char *>(item->model));
+        std::free(item->surface);
+        std::free(item->reading);
+        std::free(item->meaning);
+        std::free(item->example_ja);
+        std::free(item->example_en);
+        std::free(item->parts_of_speech);
+        std::free(item->tags);
+        std::free(item->jlpt_level);
+        std::free(item->deck);
+        std::free(item->model);
         std::free(item);
     }
 

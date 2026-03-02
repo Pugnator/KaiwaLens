@@ -135,7 +135,7 @@ namespace Search
     return strategy->search(*request);
   }
 
-  std::vector<uint32_t> JmdictSearch::cross_refs_by_id(uint32_t origId)
+  std::vector<uint32_t> JmdictSearch::cross_refs_by_id(uint32_t origId) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
@@ -240,7 +240,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::misc_by_id(uint32_t id)
+  std::vector<std::string> JmdictSearch::misc_by_id(uint32_t id) const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -288,7 +288,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::sense_info_by_id(uint32_t id)
+  std::vector<std::string> JmdictSearch::sense_info_by_id(uint32_t id) const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -310,7 +310,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::misc_list()
+  std::vector<std::string> JmdictSearch::misc_list() const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -331,7 +331,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::pos_list()
+  std::vector<std::string> JmdictSearch::pos_list() const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -352,7 +352,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::fields_list()
+  std::vector<std::string> JmdictSearch::fields_list() const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -374,7 +374,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::dialect_list()
+  std::vector<std::string> JmdictSearch::dialect_list() const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -396,7 +396,7 @@ namespace Search
     return result;
   }
 
-  std::vector<uint32_t> JmdictSearch::id_by_field(const std::string &field)
+  std::vector<uint32_t> JmdictSearch::id_by_field(const std::string &field) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
@@ -421,7 +421,7 @@ namespace Search
     return result;
   }
 
-  std::vector<uint32_t> JmdictSearch::id_by_pos(const std::string &field)
+  std::vector<uint32_t> JmdictSearch::id_by_pos(const std::string &field) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
@@ -524,7 +524,7 @@ namespace Search
     return result;
   }
 
-  std::vector<uint32_t> JmdictSearch::id_by_misc(const std::string &misc)
+  std::vector<uint32_t> JmdictSearch::id_by_misc(const std::string &misc) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
@@ -547,7 +547,7 @@ namespace Search
     return result;
   }
 
-  std::vector<uint32_t> JmdictSearch::id_by_dialect(const std::string &dial)
+  std::vector<uint32_t> JmdictSearch::id_by_dialect(const std::string &dial) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;

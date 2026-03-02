@@ -18,8 +18,8 @@ namespace Anki
     static const JsonValue kNullValue;
     static const std::string kEmptyStr;
 
-    JsonValue::JsonValue() : type_(JsonType::Null) {}
-    JsonValue::JsonValue(std::nullptr_t) : type_(JsonType::Null) {}
+    JsonValue::JsonValue() {}
+    JsonValue::JsonValue(std::nullptr_t) {}
     JsonValue::JsonValue(bool v) : type_(JsonType::Bool), boolVal_(v) {}
     JsonValue::JsonValue(int64_t v) : type_(JsonType::Number), numVal_(static_cast<double>(v)) {}
     JsonValue::JsonValue(double v) : type_(JsonType::Number), numVal_(v) {}
@@ -68,7 +68,7 @@ namespace Anki
 
     bool JsonValue::has(const std::string &key) const
     {
-        return isObject() && obj_.count(key) > 0;
+        return isObject() && obj_.contains(key);
     }
 
     const JsonValue &JsonValue::operator[](const std::string &key) const
@@ -107,10 +107,10 @@ namespace Anki
             switch (c)
             {
             case '"':
-                out += "\\\"";
+                out += R"(\")";
                 break;
             case '\\':
-                out += "\\\\";
+                out += R"(\\)";
                 break;
             case '\b':
                 out += "\\b";
@@ -224,10 +224,36 @@ namespace Anki
     namespace
     {
 
+        void appendCodePointUtf8(unsigned long cp, std::string &out)
+        {
+            if (cp < 0x80)
+            {
+                out += static_cast<char>(cp);
+            }
+            else if (cp < 0x800)
+            {
+                out += static_cast<char>(0xC0 | (cp >> 6));
+                out += static_cast<char>(0x80 | (cp & 0x3F));
+            }
+            else if (cp < 0x10000)
+            {
+                out += static_cast<char>(0xE0 | (cp >> 12));
+                out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+                out += static_cast<char>(0x80 | (cp & 0x3F));
+            }
+            else
+            {
+                out += static_cast<char>(0xF0 | (cp >> 18));
+                out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+                out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+                out += static_cast<char>(0x80 | (cp & 0x3F));
+            }
+        }
+
         class Parser
         {
         public:
-            explicit Parser(const std::string &input) : data_(input), pos_(0) {}
+            explicit Parser(const std::string &input) : data_(input) {}
 
             std::optional<JsonValue> parse()
             {
@@ -241,10 +267,19 @@ namespace Anki
 
         private:
             const std::string &data_;
-            size_t pos_;
+            size_t pos_ = 0;
 
             char peek() const { return pos_ < data_.size() ? data_[pos_] : '\0'; }
-            char next() { return pos_ < data_.size() ? data_[pos_++] : '\0'; }
+            char next()
+            {
+                if (pos_ < data_.size())
+                {
+                    char c = data_[pos_];
+                    ++pos_;
+                    return c;
+                }
+                return '\0';
+            }
             bool eof() const { return pos_ >= data_.size(); }
 
             void skipWhitespace()
@@ -364,6 +399,51 @@ namespace Anki
                 }
             }
 
+            bool parseUnicodeEscape(std::string &result)
+            {
+                if (pos_ + 4 > data_.size())
+                    return false;
+                std::string hex = data_.substr(pos_, 4);
+                pos_ += 4;
+                unsigned long cp = std::strtoul(hex.c_str(), nullptr, 16);
+
+                if (cp >= 0xD800 && cp <= 0xDBFF)
+                    return parseSurrogatePair(cp, result);
+
+                if (cp >= 0xDC00 && cp <= 0xDFFF)
+                {
+                    result += "\xEF\xBF\xBD";
+                    return true;
+                }
+
+                appendCodePointUtf8(cp, result);
+                return true;
+            }
+
+            bool parseSurrogatePair(unsigned long highSurrogate, std::string &result)
+            {
+                if (pos_ + 6 > data_.size() || data_[pos_] != '\\' || data_[pos_ + 1] != 'u')
+                {
+                    result += "\xEF\xBF\xBD";
+                    return true;
+                }
+
+                pos_ += 2;
+                std::string hex2 = data_.substr(pos_, 4);
+                pos_ += 4;
+                unsigned long cp2 = std::strtoul(hex2.c_str(), nullptr, 16);
+
+                if (cp2 < 0xDC00 || cp2 > 0xDFFF)
+                {
+                    result += "\xEF\xBF\xBD";
+                    return true;
+                }
+
+                unsigned long full = 0x10000 + ((highSurrogate - 0xD800) << 10) + (cp2 - 0xDC00);
+                appendCodePointUtf8(full, result);
+                return true;
+            }
+
             std::optional<JsonValue> parseString()
             {
                 if (!expect('"'))
@@ -374,102 +454,49 @@ namespace Anki
                     char c = next();
                     if (c == '"')
                         return JsonValue(std::move(result));
-                    if (c == '\\')
-                    {
-                        if (eof())
-                            return std::nullopt;
-                        char e = next();
-                        switch (e)
-                        {
-                        case '"':
-                            result += '"';
-                            break;
-                        case '\\':
-                            result += '\\';
-                            break;
-                        case '/':
-                            result += '/';
-                            break;
-                        case 'b':
-                            result += '\b';
-                            break;
-                        case 'f':
-                            result += '\f';
-                            break;
-                        case 'n':
-                            result += '\n';
-                            break;
-                        case 'r':
-                            result += '\r';
-                            break;
-                        case 't':
-                            result += '\t';
-                            break;
-                        case 'u':
-                        {
-                            // Parse 4 hex digits
-                            if (pos_ + 4 > data_.size())
-                                return std::nullopt;
-                            std::string hex = data_.substr(pos_, 4);
-                            pos_ += 4;
-                            unsigned long cp = std::strtoul(hex.c_str(), nullptr, 16);
-                            // Simple UTF-8 encoding
-                            if (cp < 0x80)
-                            {
-                                result += static_cast<char>(cp);
-                            }
-                            else if (cp < 0x800)
-                            {
-                                result += static_cast<char>(0xC0 | (cp >> 6));
-                                result += static_cast<char>(0x80 | (cp & 0x3F));
-                            }
-                            else
-                            {
-                                // Check for surrogate pair
-                                if (cp >= 0xD800 && cp <= 0xDBFF)
-                                {
-                                    // High surrogate — expect \uDCxx
-                                    if (pos_ + 6 <= data_.size() && data_[pos_] == '\\' && data_[pos_ + 1] == 'u')
-                                    {
-                                        pos_ += 2;
-                                        std::string hex2 = data_.substr(pos_, 4);
-                                        pos_ += 4;
-                                        unsigned long cp2 = std::strtoul(hex2.c_str(), nullptr, 16);
-                                        if (cp2 >= 0xDC00 && cp2 <= 0xDFFF)
-                                        {
-                                            unsigned long full = 0x10000 + ((cp - 0xD800) << 10) + (cp2 - 0xDC00);
-                                            result += static_cast<char>(0xF0 | (full >> 18));
-                                            result += static_cast<char>(0x80 | ((full >> 12) & 0x3F));
-                                            result += static_cast<char>(0x80 | ((full >> 6) & 0x3F));
-                                            result += static_cast<char>(0x80 | (full & 0x3F));
-                                        }
-                                        else
-                                        {
-                                            result += "\xEF\xBF\xBD"; // replacement char
-                                        }
-                                    }
-                                    else
-                                    {
-                                        result += "\xEF\xBF\xBD";
-                                    }
-                                }
-                                else
-                                {
-                                    result += static_cast<char>(0xE0 | (cp >> 12));
-                                    result += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                                    result += static_cast<char>(0x80 | (cp & 0x3F));
-                                }
-                            }
-                            break;
-                        }
-                        default:
-                            result += e;
-                            break;
-                        }
-                    }
-                    else
+                    if (c != '\\')
                     {
                         result += c;
+                        continue;
+                    }
+                    if (eof())
+                        return std::nullopt;
+                    char e = next();
+                    switch (e)
+                    {
+                    case '"':
+                        result += '"';
+                        break;
+                    case '\\':
+                        result += '\\';
+                        break;
+                    case '/':
+                        result += '/';
+                        break;
+                    case 'b':
+                        result += '\b';
+                        break;
+                    case 'f':
+                        result += '\f';
+                        break;
+                    case 'n':
+                        result += '\n';
+                        break;
+                    case 'r':
+                        result += '\r';
+                        break;
+                    case 't':
+                        result += '\t';
+                        break;
+                    case 'u':
+                    {
+                        if (!parseUnicodeEscape(result))
+                            return std::nullopt;
+                        break;
+                    }
+                    default:
+                        result += e;
+                        break;
                     }
                 }
                 return std::nullopt; // Unterminated string

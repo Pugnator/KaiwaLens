@@ -28,7 +28,8 @@ bool TatoebaDictCompiler::parseJPNRUSLinks(const std::string &filename) const
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
 
-  uint32_t jpnID, rusID;
+  uint32_t jpnID;
+  uint32_t rusID;
   uint32_t totalNodes = doc.GetRowCount();
 
   uint32_t processedNodes = 0;
@@ -83,7 +84,8 @@ bool TatoebaDictCompiler::parseJPNENGLinks(const std::string &filename) const
   }
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
-  uint32_t jpnID, engID;
+  uint32_t jpnID;
+  uint32_t engID;
 
   uint32_t totalNodes = doc.GetRowCount();
 

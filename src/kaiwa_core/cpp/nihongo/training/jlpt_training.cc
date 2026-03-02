@@ -7,8 +7,7 @@ namespace Training
   class JlptTraining::Impl
   {
   public:
-    Impl(unsigned level) : level_(level),
-                           facade_(std::make_unique<LuaScripting::LuaTableFacade>("JlptTraining"))
+    Impl(unsigned level) : level_(level)
     {
     }
 
@@ -261,7 +260,7 @@ namespace Training
     }
 
   private:
-    LuaScripting::LuaTableFacade::Ptr facade_;
+    LuaScripting::LuaTableFacade::Ptr facade_ = std::make_unique<LuaScripting::LuaTableFacade>("JlptTraining");
     unsigned level_;
   };
 

@@ -54,27 +54,23 @@ namespace DictManagement
       return normalized;
     }
 
-    const std::vector<DictionaryFactoryEntry> &dictionaryRegistry()
-    {
-      static const std::vector<DictionaryFactoryEntry> registry = {
-          {"JMDICT", {}, []()
-           { return JmdictCompilerV2::Create(); }},
-          {"KANJIDICT", {}, []()
-           { return KanjiDictCompiler::KanjiDictCompilerPtr(); }},
-          {"KANJI_VG", {}, []()
-           { return KanjiVgDictCompilerV2::Create(); }},
-          {"TATOEBA", {}, []()
-           { return TatoebaDictCompiler::TatoebaCompilerPtr(); }},
-          {"TATOEBA_AUDIO", {}, []()
-           { return TatoebaAudioCompiler::TatoebaAudioCompilerPtr(); }},
-          {"WORDNET_SYN", {"WORDNETSYNONYMS"}, []()
-           { return WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(); }},
-          {"JLPT", {}, []()
-           { return JlptDictCompiler::JlptCompilerPtr(); }},
-          {"UNIDIC", {}, []()
-           { return UniDictCompiler::UniDictCompilerPtr(); }}};
-      return registry;
-    }
+    const std::vector<DictionaryFactoryEntry> dictionaryRegistry = {
+        {"JMDICT", {}, []()
+         { return JmdictCompilerV2::Create(); }},
+        {"KANJIDICT", {}, []()
+         { return KanjiDictCompiler::KanjiDictCompilerPtr(); }},
+        {"KANJI_VG", {}, []()
+         { return KanjiVgDictCompilerV2::Create(); }},
+        {"TATOEBA", {}, []()
+         { return TatoebaDictCompiler::TatoebaCompilerPtr(); }},
+        {"TATOEBA_AUDIO", {}, []()
+         { return TatoebaAudioCompiler::TatoebaAudioCompilerPtr(); }},
+        {"WORDNET_SYN", {"WORDNETSYNONYMS"}, []()
+         { return WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(); }},
+        {"JLPT", {}, []()
+         { return JlptDictCompiler::JlptCompilerPtr(); }},
+        {"UNIDIC", {}, []()
+         { return UniDictCompiler::UniDictCompilerPtr(); }}};
 
     const DictionaryFactoryEntry *resolveDictionaryEntry(const std::string &dictName)
     {
@@ -84,7 +80,7 @@ namespace DictManagement
         return nullptr;
       }
 
-      for (const auto &entry : dictionaryRegistry())
+      for (const auto &entry : dictionaryRegistry)
       {
         if (normalizeDictionaryName(entry.displayName) == normalizedInput)
         {
@@ -105,7 +101,7 @@ namespace DictManagement
     std::atomic<bool> g_cancelRequested{false};
     std::atomic<bool> g_cancelledLastRun{false};
 
-    bool shouldCancel(ProgressCallback progressCallback, int progressValue = 100, const char *message = "Update cancelled.")
+    bool shouldCancel(const ProgressCallback &progressCallback, int progressValue = 100, const char *message = "Update cancelled.")
     {
       if (!g_cancelRequested.load(std::memory_order_relaxed))
       {
@@ -120,6 +116,47 @@ namespace DictManagement
       g_cancelRequested.store(false, std::memory_order_relaxed);
       return true;
     }
+
+    std::string formatDictionaryList(const std::vector<std::string> &names)
+    {
+      std::ostringstream oss;
+      for (size_t i = 0; i < names.size(); ++i)
+      {
+        if (i > 0)
+          oss << ", ";
+        oss << names[i];
+      }
+      return oss.str();
+    }
+
+    struct DictUpdateStep
+    {
+      int progressValue;
+      const char *progressMessage;
+      std::function<bool()> updateFunc;
+      const char *successMsg;
+      const char *failureMsg;
+    };
+
+    bool executeUpdateStep(const DictUpdateStep &step,
+                           const ProgressCallback &progressCallback,
+                           const std::function<bool(int)> &checkCancel)
+    {
+      if (progressCallback != nullptr)
+        progressCallback(step.progressValue, step.progressMessage);
+
+      if (checkCancel(step.progressValue))
+        return false;
+
+      if (!step.updateFunc())
+      {
+        LOG_DEBUG("{}\n", step.failureMsg);
+        return false;
+      }
+
+      LOG_DEBUG("{}\n", step.successMsg);
+      return true;
+    }
   }
 
   bool updateOneDictionary(const std::string &dictName, bool force)
@@ -131,18 +168,7 @@ namespace DictManagement
       LOG_DEBUG("Unknown dictionary name: {}\n", dictName);
       auto available = getAvailableDictionaryNames();
       if (!available.empty())
-      {
-        std::ostringstream oss;
-        for (size_t i = 0; i < available.size(); ++i)
-        {
-          if (i > 0)
-          {
-            oss << ", ";
-          }
-          oss << available[i];
-        }
-        LOG_DEBUG("Available dictionaries: {}\n", oss.str());
-      }
+        LOG_DEBUG("Available dictionaries: {}\n", formatDictionaryList(available));
       return false;
     }
 
@@ -160,7 +186,7 @@ namespace DictManagement
   std::vector<std::string> getAvailableDictionaryNames()
   {
     std::vector<std::string> names;
-    const auto &registry = dictionaryRegistry();
+    const auto &registry = dictionaryRegistry;
     names.reserve(registry.size());
     for (const auto &entry : registry)
     {
@@ -668,7 +694,7 @@ namespace DictManagement
     return true;
   }
 
-  bool updateDatabases(ProgressCallback progressCallback)
+  bool updateDatabases(const ProgressCallback &progressCallback)
   {
     RECORD_CALL();
     LOG_DEBUG("Starting dictionary update\n");
@@ -686,149 +712,49 @@ namespace DictManagement
       return shouldCancel(progressCallback, progressValue, "Cancelling update...");
     };
 
-    if (progressCallback != nullptr)
-      progressCallback(10, "Updating the JLPT dictionary");
+    const DictUpdateStep steps[] = {
+        {10, "Updating the JLPT dictionary",
+         []() { return updateJLPTdict(); },
+         "JLPT dictionary updated successfully",
+         "Failed to update JLPT dictionary"},
+        {20, "Updating the JM dict",
+         []() { return updateJmDict(); },
+         "JM dictionary updated successfully",
+         "Failed to update JM dictionary"},
+        {30, "Updating the Tatoeba dict",
+         []() { return updateTatoebaDict(); },
+         "Tatoeba dictionary updated successfully",
+         "Failed to update Tatoeba dictionary"},
+        {40, "Updating the Tatoeba audio",
+         []() { return updateTatoebaAudio(); },
+         "Tatoeba audio updated successfully",
+         "Failed to update Tatoeba audio"},
+        {50, "Updating the Kanji dict",
+         []() { return updateKanji(); },
+         "Kanji dictionary updated successfully",
+         "Failed to update Kanji dictionary"},
+        {60, "Updating the KanjiVG dict",
+         []() { return updateKanjiVG(); },
+         "KanjiVG dictionary updated successfully",
+         "Failed to update KanjiVG dictionary"},
+        {70, "Updating the WordNet synonyms",
+         []() { return updateWordNetSynonyms(); },
+         "WordNet synonyms updated successfully",
+         "Failed to update WordNet synonyms"},
+        {80, "Updating the UniDic",
+         []() { return updateUniDic(); },
+         "UniDic updated successfully",
+         "Failed to update UniDic"},
+        {90, "Updating the settings",
+         []() { return reindexDatabases(); },
+         "Databases reindexed successfully",
+         "Failed to reindex databases"},
+    };
 
-    if (checkCancel(10))
-      return false;
-
-    // Create a vector to store the results
-    if (updateJLPTdict())
+    for (const auto &step : steps)
     {
-      LOG_DEBUG("JLPT dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update JLPT dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(20, "Updating the JM dict");
-
-    if (checkCancel(20))
-      return false;
-
-    if (updateJmDict())
-    {
-      LOG_DEBUG("JM dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update JM dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(30, "Updating the Tatoeba dict");
-
-    if (checkCancel(30))
-      return false;
-
-    if (updateTatoebaDict())
-    {
-      LOG_DEBUG("Tatoeba dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update Tatoeba dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(40, "Updating the Tatoeba audio");
-
-    if (checkCancel(40))
-      return false;
-
-    if (updateTatoebaAudio())
-    {
-      LOG_DEBUG("Tatoeba audio updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update Tatoeba audio\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(50, "Updating the Kanji dict");
-
-    if (checkCancel(50))
-      return false;
-
-    if (updateKanji())
-    {
-      LOG_DEBUG("Kanji dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update Kanji dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(60, "Updating the KanjiVG dict");
-
-    if (checkCancel(60))
-      return false;
-
-    if (updateKanjiVG())
-    {
-      LOG_DEBUG("KanjiVG dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update KanjiVG dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(70, "Updating the WordNet synonyms");
-
-    if (checkCancel(70))
-      return false;
-
-    if (updateWordNetSynonyms())
-    {
-      LOG_DEBUG("WordNet synonyms updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update WordNet synonyms\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(80, "Updating the UniDic");
-
-    if (checkCancel(80))
-      return false;
-
-    if (updateUniDic())
-    {
-      LOG_DEBUG("UniDic updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update UniDic\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(90, "Updating the settings");
-
-    if (checkCancel(90))
-      return false;
-
-    if (reindexDatabases())
-    {
-      LOG_DEBUG("Databases reindexed successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to reindex databases\n");
-      return false;
+      if (!executeUpdateStep(step, progressCallback, checkCancel))
+        return false;
     }
 
     if (progressCallback != nullptr)

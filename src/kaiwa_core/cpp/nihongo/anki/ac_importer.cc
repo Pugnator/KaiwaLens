@@ -13,8 +13,190 @@
 namespace Anki
 {
 
+    namespace
+    {
+        // Extract deck name from query string (e.g. deck:"Japanese" -> "Japanese").
+        std::string extractDeckNameFromQuery(const std::string &query)
+        {
+            auto pos = query.find("deck:");
+            if (pos == std::string::npos)
+                return "";
+
+            size_t nameStart = pos + 5; // length of "deck:"
+            if (nameStart < query.size() && query[nameStart] == '"')
+            {
+                ++nameStart;
+                auto nameEnd = query.find('"', nameStart);
+                if (nameEnd != std::string::npos)
+                    return query.substr(nameStart, nameEnd - nameStart);
+                return "";
+            }
+
+            auto nameEnd = query.find(' ', nameStart);
+            return query.substr(nameStart,
+                                nameEnd == std::string::npos ? std::string::npos : nameEnd - nameStart);
+        }
+
+        // Augment query with deck/tag filters from settings.
+        std::string augmentQueryFromSettings(const std::string &baseQuery)
+        {
+            auto ankiSettings = Settings::SettingsManager::get().getAnkiSettings();
+            std::string result = baseQuery;
+            if (!ankiSettings.game.sourceDeck.empty())
+                result = "\"deck:" + ankiSettings.game.sourceDeck + "\" " + result;
+            if (!ankiSettings.game.sourceTag.empty())
+                result += " \"tag:" + ankiSettings.game.sourceTag + "\"";
+            return result;
+        }
+
+        // Try wildcard variant of deck query when original returns 0 results.
+        std::vector<int64_t> retryFindNotesWithWildcard(
+            AcContext &ctx, const std::string &baseQuery,
+            const int *backoff, int retries)
+        {
+            std::string wildcardQuery = baseQuery;
+            auto dqPos = wildcardQuery.find("deck:");
+            if (dqPos == std::string::npos)
+                return {};
+
+            size_t valStart = dqPos + 5;
+            if (valStart < wildcardQuery.size() && wildcardQuery[valStart] == '"')
+            {
+                auto closing = wildcardQuery.find('"', valStart + 1);
+                if (closing != std::string::npos)
+                    wildcardQuery.insert(closing, "*");
+            }
+
+            ctx.worker().log(AC_LOG_INFO, "Retrying with wildcard query: \"" + wildcardQuery + "\"");
+            std::string findReq = buildFindNotesRequest(wildcardQuery);
+            ctx.worker().log(AC_LOG_DEBUG, "findNotes retry request body: " + findReq);
+            auto httpRes = httpPostJsonWithRetry(ctx.url(), findReq, ctx.timeoutMs(), retries, backoff);
+            if (!httpRes.ok())
+                return {};
+
+            ctx.worker().log(AC_LOG_DEBUG, "findNotes retry response body: " + httpRes.body);
+            auto noteIds = parseFindNotesResponse(httpRes.body);
+            ctx.worker().log(AC_LOG_INFO, "Wildcard retry found " + std::to_string(noteIds.size()) + " note IDs");
+            return noteIds;
+        }
+
+        // Fetch real deck names via cardsInfo for a chunk of notes.
+        void fetchDeckMappings(AcContext &ctx, const std::vector<AnkiNoteInfo> &notes,
+                               size_t chunkIndex, const int *backoff, int retries,
+                               std::unordered_map<int64_t, std::string> &noteIdToDeck)
+        {
+            std::vector<int64_t> allCardIds;
+            for (const auto &note : notes)
+                for (auto cid : note.cardIds)
+                    allCardIds.push_back(cid);
+
+            ctx.worker().log(AC_LOG_INFO, "Chunk " + std::to_string(chunkIndex) + ": " +
+                                              std::to_string(notes.size()) + " notes, " +
+                                              std::to_string(allCardIds.size()) + " card IDs for cardsInfo");
+
+            if (allCardIds.empty())
+                return;
+
+            std::string cardsReq = buildCardsInfoRequest(allCardIds);
+            auto cardsRes = httpPostJsonWithRetry(ctx.url(), cardsReq, ctx.timeoutMs(), retries, backoff);
+            if (!cardsRes.ok())
+            {
+                ctx.worker().log(AC_LOG_WARN, "cardsInfo HTTP failed for chunk " +
+                                                  std::to_string(chunkIndex) + ": " + cardsRes.error);
+                return;
+            }
+
+            auto deckMap = parseCardsInfoDeckMap(cardsRes.body);
+            ctx.worker().log(AC_LOG_INFO, "cardsInfo returned " + std::to_string(deckMap.size()) + " note\xe2\x86\x92" "deck mappings");
+            int logged = 0;
+            for (const auto &[nid, dk] : deckMap)
+            {
+                if (logged++ >= 3)
+                    break;
+                ctx.worker().log(AC_LOG_INFO, "  noteId=" + std::to_string(nid) + " \xe2\x86\x92 deck=\"" + dk + "\"");
+            }
+            noteIdToDeck.insert(deckMap.begin(), deckMap.end());
+        }
+
+        // Find a field value by primary name with case-insensitive fallbacks.
+        std::string findFieldValue(const std::map<std::string, std::string> &fields,
+                                   const std::string &primaryField,
+                                   const std::vector<std::string> &fallbacks)
+        {
+            auto it = fields.find(primaryField);
+            if (it != fields.end() && !it->second.empty())
+                return it->second;
+
+            for (const auto &fb : fallbacks)
+            {
+                it = fields.find(fb);
+                if (it != fields.end() && !it->second.empty())
+                    return it->second;
+
+                std::string fbLower = fb;
+                std::transform(fbLower.begin(), fbLower.end(), fbLower.begin(),
+                               [](unsigned char c)
+                               { return static_cast<char>(std::tolower(c)); });
+                for (const auto &[key, val] : fields)
+                {
+                    std::string keyLower = key;
+                    std::transform(keyLower.begin(), keyLower.end(), keyLower.begin(),
+                                   [](unsigned char c)
+                                   { return static_cast<char>(std::tolower(c)); });
+                    if (keyLower == fbLower && !val.empty())
+                        return val;
+                }
+            }
+            return "";
+        }
+
+        // Detect JLPT level from tags (returns "N1"-"N5" or empty string).
+        std::string detectJlptLevel(const std::vector<std::string> &tags)
+        {
+            for (const auto &tag : tags)
+            {
+                std::string tagLower = tag;
+                std::transform(tagLower.begin(), tagLower.end(), tagLower.begin(),
+                               [](unsigned char c)
+                               { return static_cast<char>(std::tolower(c)); });
+                for (int n = 1; n <= 5; ++n)
+                {
+                    if (tagLower.find("n" + std::to_string(n)) != std::string::npos)
+                        return "N" + std::to_string(n);
+                }
+            }
+            return "";
+        }
+
+        // Log diagnostic info when surface field is empty.
+        void logEmptySurfaceWarning(AcWorker &worker, const AnkiNoteInfo &note)
+        {
+            std::string fieldNames;
+            for (const auto &fn : note.fieldOrder)
+            {
+                if (!fieldNames.empty())
+                    fieldNames += ", ";
+                fieldNames += "\"" + fn + "\"";
+            }
+            if (fieldNames.empty())
+            {
+                for (const auto &[k, v] : note.fields)
+                {
+                    if (!fieldNames.empty())
+                        fieldNames += ", ";
+                    fieldNames += "\"" + k + "\"";
+                }
+            }
+            worker.log(AC_LOG_WARN,
+                        "Skipping note " + std::to_string(note.noteId) +
+                            ": empty surface. Model=\"" + note.modelName +
+                            "\", fields=[" + fieldNames + "]");
+        }
+
+    } // anonymous namespace
+
     AcResult AcImporter::importDue(const std::string &query, int limit,
-                                   std::atomic<bool> &cancel)
+                                   const std::atomic<bool> &cancel)
     {
         AcResult result{};
         result.error_code = AC_OK;
@@ -27,42 +209,12 @@ namespace Anki
         // Build query: start with user-supplied query (or "is:due")
         std::string baseQuery = query.empty() ? "is:due" : query;
 
-        // Extract deck name from query for storage (e.g. deck:"Japanese" -> "Japanese")
-        importedDeckName_.clear();
-        {
-            auto pos = baseQuery.find("deck:");
-            if (pos != std::string::npos)
-            {
-                size_t nameStart = pos + 5; // length of "deck:"
-                if (nameStart < baseQuery.size() && baseQuery[nameStart] == '"')
-                {
-                    ++nameStart;
-                    auto nameEnd = baseQuery.find('"', nameStart);
-                    if (nameEnd != std::string::npos)
-                        importedDeckName_ = baseQuery.substr(nameStart, nameEnd - nameStart);
-                }
-                else
-                {
-                    auto nameEnd = baseQuery.find(' ', nameStart);
-                    importedDeckName_ = baseQuery.substr(nameStart,
-                                                         nameEnd == std::string::npos ? std::string::npos : nameEnd - nameStart);
-                }
-            }
-        }
+        // Extract deck name from query for storage
+        importedDeckName_ = extractDeckNameFromQuery(baseQuery);
 
         // Augment with settings-based filters if user query is the default
         if (query.empty())
-        {
-            auto ankiSettings = Settings::SettingsManager::get().getAnkiSettings();
-            if (!ankiSettings.game.sourceDeck.empty())
-            {
-                baseQuery = "\"deck:" + ankiSettings.game.sourceDeck + "\" " + baseQuery;
-            }
-            if (!ankiSettings.game.sourceTag.empty())
-            {
-                baseQuery += " \"tag:" + ankiSettings.game.sourceTag + "\"";
-            }
-        }
+            baseQuery = augmentQueryFromSettings(baseQuery);
 
         worker.log(AC_LOG_INFO, "Starting import: query=\"" + baseQuery + "\" limit=" + std::to_string(limit));
 
@@ -90,36 +242,7 @@ namespace Anki
 
         // Fallback: if deck query returned 0 notes, try with wildcard for sub-decks
         if (noteIds.empty() && baseQuery.find("deck:") != std::string::npos)
-        {
-            // Try with deck:* pattern to catch sub-decks (e.g. "deck:Parent::Child")
-            std::string wildcardQuery = baseQuery;
-            // Also try "deck:Name*" to match sub-decks
-            auto dqPos = wildcardQuery.find("deck:");
-            if (dqPos != std::string::npos)
-            {
-                // Find end of deck filter
-                size_t valStart = dqPos + 5;
-                if (valStart < wildcardQuery.size() && wildcardQuery[valStart] == '"')
-                {
-                    auto closing = wildcardQuery.find('"', valStart + 1);
-                    if (closing != std::string::npos)
-                    {
-                        // Insert * before closing quote: deck:"Name" -> deck:"Name*"
-                        wildcardQuery.insert(closing, "*");
-                    }
-                }
-            }
-            worker.log(AC_LOG_INFO, "Retrying with wildcard query: \"" + wildcardQuery + "\"");
-            findReq = buildFindNotesRequest(wildcardQuery);
-            worker.log(AC_LOG_DEBUG, "findNotes retry request body: " + findReq);
-            httpRes = httpPostJsonWithRetry(ctx_.url(), findReq, ctx_.timeoutMs(), 2, backoff);
-            if (httpRes.ok())
-            {
-                worker.log(AC_LOG_DEBUG, "findNotes retry response body: " + httpRes.body);
-                noteIds = parseFindNotesResponse(httpRes.body);
-                worker.log(AC_LOG_INFO, "Wildcard retry found " + std::to_string(noteIds.size()) + " note IDs");
-            }
-        }
+            noteIds = retryFindNotesWithWildcard(ctx_, baseQuery, backoff, 2);
 
         worker.reportProgress(10, "fetch", "Found " + std::to_string(noteIds.size()) + " note IDs");
 
@@ -177,37 +300,7 @@ namespace Anki
             auto notes = parseNotesInfoResponse(infoRes.body);
 
             // Step 3b: Fetch real deck names via cardsInfo for this chunk
-            {
-                std::vector<int64_t> allCardIds;
-                for (const auto &note : notes)
-                    for (auto cid : note.cardIds)
-                        allCardIds.push_back(cid);
-
-                worker.log(AC_LOG_INFO, "Chunk " + std::to_string(chunk + 1) + ": " + std::to_string(notes.size()) + " notes, " + std::to_string(allCardIds.size()) + " card IDs for cardsInfo");
-
-                if (!allCardIds.empty())
-                {
-                    std::string cardsReq = buildCardsInfoRequest(allCardIds);
-                    auto cardsRes = httpPostJsonWithRetry(ctx_.url(), cardsReq, ctx_.timeoutMs(), 2, backoff);
-                    if (cardsRes.ok())
-                    {
-                        auto deckMap = parseCardsInfoDeckMap(cardsRes.body);
-                        worker.log(AC_LOG_INFO, "cardsInfo returned " + std::to_string(deckMap.size()) + " note→deck mappings");
-                        // Log first few deck names for diagnosis
-                        int logged = 0;
-                        for (auto &[nid, dk] : deckMap)
-                        {
-                            if (logged++ < 3)
-                                worker.log(AC_LOG_INFO, "  noteId=" + std::to_string(nid) + " → deck=\"" + dk + "\"");
-                        }
-                        noteIdToDeck_.insert(deckMap.begin(), deckMap.end());
-                    }
-                    else
-                    {
-                        worker.log(AC_LOG_WARN, "cardsInfo HTTP failed for chunk " + std::to_string(chunk + 1) + ": " + cardsRes.error);
-                    }
-                }
-            }
+            fetchDeckMappings(ctx_, notes, chunk + 1, backoff, 2, noteIdToDeck_);
 
             // Step 4: Normalize and upsert
             for (const auto &note : notes)
@@ -243,41 +336,7 @@ namespace Anki
     {
         const auto &fm = ctx_.fieldMapping();
 
-        // Try configured field name first, then fallback order
-        auto getField = [&](const std::string &primaryField,
-                            const std::vector<std::string> &fallbacks) -> std::string
-        {
-            // Try primary
-            auto it = note.fields.find(primaryField);
-            if (it != note.fields.end() && !it->second.empty())
-                return it->second;
-
-            // Try fallbacks (case-insensitive)
-            for (const auto &fb : fallbacks)
-            {
-                // Exact match first
-                it = note.fields.find(fb);
-                if (it != note.fields.end() && !it->second.empty())
-                    return it->second;
-                // Case-insensitive match
-                std::string fbLower = fb;
-                std::transform(fbLower.begin(), fbLower.end(), fbLower.begin(),
-                               [](unsigned char c)
-                               { return static_cast<char>(std::tolower(c)); });
-                for (const auto &[key, val] : note.fields)
-                {
-                    std::string keyLower = key;
-                    std::transform(keyLower.begin(), keyLower.end(), keyLower.begin(),
-                                   [](unsigned char c)
-                                   { return static_cast<char>(std::tolower(c)); });
-                    if (keyLower == fbLower && !val.empty())
-                        return val;
-                }
-            }
-            return "";
-        };
-
-        std::string surface = getField(fm.surface, {
+        std::string surface = findFieldValue(note.fields, fm.surface, {
                                                        "Expression", "Front", "Word", "Vocabulary",
                                                        "Vocab-Expression", "VocabExpression", "Japanese",
                                                        "Kanji", "Term", "Question", "Prompt",
@@ -293,7 +352,6 @@ namespace Anki
             if (it != note.fields.end() && !it->second.empty())
             {
                 surface = it->second;
-                // Log this once via worker (only for first note, controlled by caller)
                 ctx_.worker().log(AC_LOG_INFO,
                                   "Using first field \"" + note.fieldOrder[0] + "\" as surface for model \"" + note.modelName + "\"");
             }
@@ -301,27 +359,7 @@ namespace Anki
 
         if (surface.empty())
         {
-            // Log all field names for diagnosis (first skip only via caller log)
-            std::string fieldNames;
-            for (const auto &fn : note.fieldOrder)
-            {
-                if (!fieldNames.empty())
-                    fieldNames += ", ";
-                fieldNames += "\"" + fn + "\"";
-            }
-            if (fieldNames.empty())
-            {
-                for (const auto &[k, v] : note.fields)
-                {
-                    if (!fieldNames.empty())
-                        fieldNames += ", ";
-                    fieldNames += "\"" + k + "\"";
-                }
-            }
-            ctx_.worker().log(AC_LOG_WARN,
-                              "Skipping note " + std::to_string(note.noteId) +
-                                  ": empty surface. Model=\"" + note.modelName +
-                                  "\", fields=[" + fieldNames + "]");
+            logEmptySurfaceWarning(ctx_.worker(), note);
             return std::nullopt;
         }
 
@@ -329,21 +367,21 @@ namespace Anki
         item.ankiNoteId = note.noteId;
         item.modelName = note.modelName;
         item.surface = surface;
-        item.reading = getField(fm.reading, {
+        item.reading = findFieldValue(note.fields, fm.reading, {
                                                 "Reading", "Kana", "Pronunciation",
                                                 "Vocab-Kana", "VocabKana", "Hiragana", "Furigana",
                                                 "\xe3\x81\x8b\xe3\x81\xaa", // かな
                                                 "\xe8\xaa\xad\xe3\x81\xbf"  // 読み
                                             });
-        item.meaning = getField(fm.meaning, {
+        item.meaning = findFieldValue(note.fields, fm.meaning, {
                                                 "Meaning", "Back", "English", "Definition", "Gloss",
                                                 "Vocab-Meaning", "VocabMeaning", "Translation", "Answer",
                                                 "\xe6\x84\x8f\xe5\x91\xb3" // 意味
                                             });
-        item.exampleJa = getField(fm.exampleJa, {"SentenceJa", "Sentence", "Example", "Context",
+        item.exampleJa = findFieldValue(note.fields, fm.exampleJa, {"SentenceJa", "Sentence", "Example", "Context",
                                                  "Vocab-Sentence-Ja", "VocabSentenceJa",
                                                  "Sentence-Ja", "ExampleSentence"});
-        item.exampleEn = getField(fm.exampleEn, {"SentenceEn", "SentenceTranslation", "ExampleTranslation",
+        item.exampleEn = findFieldValue(note.fields, fm.exampleEn, {"SentenceEn", "SentenceTranslation", "ExampleTranslation",
                                                  "Vocab-Sentence-En", "VocabSentenceEn",
                                                  "Sentence-En", "Sentence-English"});
         item.ankiMod = note.mod;
@@ -359,24 +397,7 @@ namespace Anki
         item.tags = tagStr;
 
         // Detect JLPT level from tags
-        for (const auto &tag : note.tags)
-        {
-            for (int n = 1; n <= 5; ++n)
-            {
-                std::string pattern = "n" + std::to_string(n);
-                std::string tagLower = tag;
-                std::transform(tagLower.begin(), tagLower.end(), tagLower.begin(),
-                               [](unsigned char c)
-                               { return static_cast<char>(std::tolower(c)); });
-                if (tagLower.find(pattern) != std::string::npos)
-                {
-                    item.jlptLevel = "N" + std::to_string(n);
-                    break;
-                }
-            }
-            if (!item.jlptLevel.empty())
-                break;
-        }
+        item.jlptLevel = detectJlptLevel(note.tags);
 
         // Card IDs as JSON array
         std::string cardIds = "[";

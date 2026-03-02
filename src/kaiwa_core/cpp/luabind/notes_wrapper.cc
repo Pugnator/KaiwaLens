@@ -9,7 +9,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     uint32_t jmid = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 2));
+    int64_t userId = luaL_checkinteger(L, 2);
     bool result = Notes::notesAddWord(jmid, userId);
     lua_pushboolean(L, result);
     return 1;
@@ -19,7 +19,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     uint32_t jmid = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 2));
+    int64_t userId = luaL_checkinteger(L, 2);
     bool result = Notes::notesRmWord(jmid, userId);
     lua_pushboolean(L, result);
     return 1;
@@ -29,7 +29,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     uint32_t kanjiId = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 2));
+    int64_t userId = luaL_checkinteger(L, 2);
     bool result = Notes::notesAddKanji(kanjiId, userId);
     lua_pushboolean(L, result);
     return 1;
@@ -39,7 +39,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     uint32_t kanjiId = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 2));
+    int64_t userId = luaL_checkinteger(L, 2);
     bool result = Notes::notesRmKanji(kanjiId, userId);
     lua_pushboolean(L, result);
     return 1;
@@ -49,7 +49,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     uint32_t tatoebaId = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 2));
+    int64_t userId = luaL_checkinteger(L, 2);
     bool result = Notes::notesAddSentence(tatoebaId, userId);
     lua_pushboolean(L, result);
     return 1;
@@ -59,7 +59,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     uint32_t tatoebaId = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 2));
+    int64_t userId = luaL_checkinteger(L, 2);
     bool result = Notes::notesRmSentence(tatoebaId, userId);
     lua_pushboolean(L, result);
     return 1;
@@ -69,7 +69,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     uint32_t jmid = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 2));
+    int64_t userId = luaL_checkinteger(L, 2);
     bool result = Notes::notesIsWordAdded(jmid, userId);
     lua_pushboolean(L, result);
     return 1;
@@ -79,7 +79,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     uint32_t kanjiId = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 2));
+    int64_t userId = luaL_checkinteger(L, 2);
     bool result = Notes::notesIsKanjiAdded(kanjiId, userId);
     lua_pushboolean(L, result);
     return 1;
@@ -89,7 +89,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     uint32_t tatoebaId = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 2));
+    int64_t userId = luaL_checkinteger(L, 2);
     bool result = Notes::notesIsSentenceAdded(tatoebaId, userId);
     lua_pushboolean(L, result);
     return 1;
@@ -98,7 +98,7 @@ namespace LuaScripting
   static int Notes_notesWordNotesListClear(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     Notes::notesWordNotesListClear(userId);
     return 0;
   }
@@ -106,7 +106,7 @@ namespace LuaScripting
   static int Notes_notesKanjiNotesListClear(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     Notes::notesKanjiNotesListClear(userId);
     return 0;
   }
@@ -114,7 +114,7 @@ namespace LuaScripting
   static int Notes_notesSentenceNotesListClear(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     Notes::notesSentenceNotesListClear(userId);
     return 0;
   }
@@ -122,7 +122,7 @@ namespace LuaScripting
   static int Notes_notesExportWordList(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     const char *filename = luaL_checkstring(L, 2);
     bool result = Notes::notesExportWordList(userId, filename);
     lua_pushboolean(L, result);
@@ -132,7 +132,7 @@ namespace LuaScripting
   static int Notes_notesExportKanjiList(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     const char *filename = luaL_checkstring(L, 2);
     bool result = Notes::notesExportKanjiList(userId, filename);
     lua_pushboolean(L, result);
@@ -142,7 +142,7 @@ namespace LuaScripting
   static int Notes_notesExportSentenceList(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     const char *filename = luaL_checkstring(L, 2);
     bool result = Notes::notesExportSentenceList(userId, filename);
     lua_pushboolean(L, result);
@@ -152,7 +152,7 @@ namespace LuaScripting
   static int Notes_notesImportWordList(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     const char *filename = luaL_checkstring(L, 2);
     bool result = Notes::notesImportWordList(userId, filename);
     lua_pushboolean(L, result);
@@ -162,7 +162,7 @@ namespace LuaScripting
   static int Notes_notesImportKanjiList(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     const char *filename = luaL_checkstring(L, 2);
     bool result = Notes::notesImportKanjiList(userId, filename);
     lua_pushboolean(L, result);
@@ -172,7 +172,7 @@ namespace LuaScripting
   static int Notes_notesImportSentenceList(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     const char *filename = luaL_checkstring(L, 2);
     bool result = Notes::notesImportSentenceList(userId, filename);
     lua_pushboolean(L, result);
@@ -182,7 +182,7 @@ namespace LuaScripting
   static int Notes_notesGetUserWordNotesList(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     auto list = Notes::notesGetUserWordNotesList(userId);
     return luaPushVectorInt(L, list);
   }
@@ -190,7 +190,7 @@ namespace LuaScripting
   static int Notes_notesGetUserKanjiNotesList(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     auto list = Notes::notesGetUserKanjiNotesList(userId);
     return luaPushVectorInt(L, list);
   }
@@ -198,7 +198,7 @@ namespace LuaScripting
   static int Notes_notesGetUserSentenceNotesList(lua_State *L)
   {
     RECORD_CALL();
-    int64_t userId = static_cast<int64_t>(luaL_checkinteger(L, 1));
+    int64_t userId = luaL_checkinteger(L, 1);
     auto list = Notes::notesGetUserSentenceNotesList(userId);
     return luaPushVectorInt(L, list);
   }

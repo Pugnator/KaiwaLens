@@ -38,7 +38,7 @@ namespace Anki
          * @param cancel   Cancellation flag.
          * @return         Result with note_id on success, AC_ERR_DUPLICATE if exists.
          */
-        AcResult addNote(const AcNoteFields &note, std::atomic<bool> &cancel);
+        AcResult addNote(const AcNoteFields &note, const std::atomic<bool> &cancel);
 
         /**
          * Add a batch of notes to Anki with progress and cancellation.

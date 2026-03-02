@@ -79,16 +79,16 @@ extern "C"
      */
     typedef struct
     {
-        const char *surface;         /**< Expression (required, non-NULL) */
-        const char *reading;         /**< Reading (may be NULL) */
-        const char *meaning;         /**< Meaning (may be NULL) */
-        const char *example_ja;      /**< Example JP sentence (may be NULL) */
-        const char *example_en;      /**< Example EN sentence (may be NULL) */
-        const char *parts_of_speech; /**< POS tags (may be NULL) */
-        const char *tags;            /**< Space-separated tags (may be NULL) */
-        const char *jlpt_level;      /**< "N1"–"N5" or NULL */
-        const char *deck;            /**< Deck name (may be NULL) */
-        const char *model;           /**< Model name (may be NULL) */
+        char *surface;         /**< Expression (required, non-NULL) */
+        char *reading;         /**< Reading (may be NULL) */
+        char *meaning;         /**< Meaning (may be NULL) */
+        char *example_ja;      /**< Example JP sentence (may be NULL) */
+        char *example_en;      /**< Example EN sentence (may be NULL) */
+        char *parts_of_speech; /**< POS tags (may be NULL) */
+        char *tags;            /**< Space-separated tags (may be NULL) */
+        char *jlpt_level;      /**< "N1"–"N5" or NULL */
+        char *deck;            /**< Deck name (may be NULL) */
+        char *model;           /**< Model name (may be NULL) */
         int64_t anki_note_id;        /**< Anki note ID (0 if not from Anki) */
         int64_t local_id;            /**< Local DB row ID (0 if not persisted) */
     } AcStudyItem;

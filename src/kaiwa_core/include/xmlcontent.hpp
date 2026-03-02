@@ -14,7 +14,7 @@ public:
   xmlContent() = default;
   xmlContent(const char *value);
   xmlContent(xmlChar *value);
-  xmlContent(xmlNode *node, const std::string &compare);
+  xmlContent(const xmlNode *node, const std::string &compare);
   ~xmlContent() = default;
 
   xmlContent &operator=(char *value)
@@ -29,7 +29,7 @@ public:
     return content.c_str();
   }
 
-  const std::string str() const
+  std::string str() const
   {
     return content;
   }

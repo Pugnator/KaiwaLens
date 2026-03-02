@@ -15,6 +15,7 @@ namespace LuaScripting
 			if (!ud || !*ud)
 			{
 				luaL_error(L, "Invalid JlptTraining userdata");
+				return nullptr; // unreachable: luaL_error does longjmp
 			}
 			return *ud;
 		}
@@ -70,7 +71,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomWord(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		pushString(L, self->getRandomWord());
 		return 1;
 	}
@@ -78,7 +79,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomKanaWord(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		uint32_t len = static_cast<uint32_t>(luaL_checkinteger(L, 2));
 		float ratio = 0.5f;
 		if (lua_gettop(L) >= 3 && lua_isnumber(L, 3))
@@ -92,7 +93,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomRomajiWord(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		uint32_t len = static_cast<uint32_t>(luaL_checkinteger(L, 2));
 		pushString(L, self->getRandomRomajiWord(len));
 		return 1;
@@ -101,7 +102,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomKirijiWord(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		uint32_t len = static_cast<uint32_t>(luaL_checkinteger(L, 2));
 		pushString(L, self->getRandomKirijiWord(len));
 		return 1;
@@ -110,7 +111,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomExampleForWord(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		const char *word = luaL_checkstring(L, 2);
 		pushString(L, self->getRandomExampleForWord(word));
 		return 1;
@@ -119,7 +120,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomExampleIDForLevel(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		pushUint(L, self->getRandomExampleIDForLevel());
 		return 1;
 	}
@@ -127,7 +128,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomAudioExampleIDForLevel(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		pushUint(L, self->getRandomAudioExampleIDForLevel());
 		return 1;
 	}
@@ -135,7 +136,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomCounterSuffix(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		pushUint(L, self->getRandomCounterSuffix());
 		return 1;
 	}
@@ -143,7 +144,7 @@ namespace LuaScripting
 	static int JlptTraining_getCounterDescription(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 2));
 		auto result = self->getCounterDescription(id);
 		return luaPushVectorString(L, result);
@@ -152,7 +153,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomNumber(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		pushUint(L, self->getRandomNumber());
 		return 1;
 	}
@@ -160,7 +161,7 @@ namespace LuaScripting
 	static int JlptTraining_getNumberString(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		uint64_t number = static_cast<uint64_t>(luaL_checkinteger(L, 2));
 		pushString(L, self->getNumberString(number));
 		return 1;
@@ -169,7 +170,7 @@ namespace LuaScripting
 	static int JlptTraining_getNumberFromKanjiString(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		const char *value = luaL_checkstring(L, 2);
 		pushUint(L, self->getNumberFromKanjiString(value));
 		return 1;
@@ -178,7 +179,7 @@ namespace LuaScripting
 	static int JlptTraining_getRandomTranslation(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		uint32_t count = 4;
 		if (lua_gettop(L) >= 2 && lua_isinteger(L, 2))
 		{
@@ -191,7 +192,7 @@ namespace LuaScripting
 	static int JlptTraining_getExamplesForWord(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		const char *word = luaL_checkstring(L, 2);
 		auto result = self->getExamplesForWord(word);
 		return luaPushVectorString(L, result);
@@ -200,7 +201,7 @@ namespace LuaScripting
 	static int JlptTraining_getWordTranslations(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		const char *word = luaL_checkstring(L, 2);
 		auto result = self->getWordTranslations(word);
 		return luaPushVectorString(L, result);
@@ -209,7 +210,7 @@ namespace LuaScripting
 	static int JlptTraining_getWordReadings(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		const char *word = luaL_checkstring(L, 2);
 		auto result = self->getWordReadings(word);
 		return luaPushVectorString(L, result);
@@ -218,7 +219,7 @@ namespace LuaScripting
 	static int JlptTraining_prepareQuizTranslationsForWord(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		const char *word = luaL_checkstring(L, 2);
 		uint32_t count = 4;
 		if (lua_gettop(L) >= 3 && lua_isinteger(L, 3))
@@ -232,7 +233,7 @@ namespace LuaScripting
 	static int JlptTraining_prepareQuizReadingsForWord(lua_State *L)
 	{
 		RECORD_CALL();
-		auto *self = checkTraining(L);
+		const auto *self = checkTraining(L);
 		const char *word = luaL_checkstring(L, 2);
 		uint32_t count = 4;
 		if (lua_gettop(L) >= 3 && lua_isinteger(L, 3))

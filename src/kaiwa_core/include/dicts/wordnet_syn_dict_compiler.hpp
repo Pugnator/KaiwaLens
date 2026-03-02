@@ -18,7 +18,7 @@ public:
 
   static std::unique_ptr<WordNetSynonymsCompiler> WordNetSynonymsCompilerPtr(const std::string &filename = std::string());
 
-  const std::string getSelfName() const;
+  std::string getSelfName() const override;
 
 private:
   [[nodiscard]] bool createTables() final;

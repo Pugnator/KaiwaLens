@@ -28,18 +28,18 @@ public:
 
   static std::unique_ptr<JmdictCompiler> JmdictCompilerPtr(const std::string &filename = std::string());
 
-  const std::string getSelfName() const;
+  std::string getSelfName() const override;
 
 private:
   [[nodiscard]] bool createTables() final;
   [[nodiscard]] bool parseDictionary(const std::string &filename) final;
-  void iterate_elements(xmlNode *element) {};
+  void iterate_elements(xmlNode *element) const {};
   void entryNode(xmlNode *entry);
   void senseNode(xmlNode *sense) const;
   void readNode(xmlNode *read) const;
   void kanjiNode(xmlNode *kanji) const;
   void iterateXmlDoc(xmlDocPtr doc);
 
-  uint32_t entryID;
+  uint32_t entryID = 0;
   std::shared_ptr<Nihongo::CorpusBase> base_;
 };

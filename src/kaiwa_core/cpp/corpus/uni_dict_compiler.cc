@@ -17,7 +17,7 @@ namespace
   static const std::string DICT_NAME = "UNIDIC";
 }
 
-const std::string UniDictCompiler::getSelfName() const
+std::string UniDictCompiler::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -129,24 +129,24 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
     size_t cols = doc.GetColumnCount();
     LOG_DEBUG("Rows: {0}, Cols: {1}\n", rows, cols);
 
-    std::string ID,
-        surface,
-        left_id,
-        right_id,
-        cost,
-        POS1,
-        POS2,
-        POS3,
-        POS4,
-        conjugation_type,
-        conjugation_form,
-        lemma_reading,
-        lemma,
-        surface_form,
-        pronunciation_form,
-        surface_base,
-        pronunciation_base,
-        language_type;
+    std::string ID;
+    std::string surface;
+    std::string left_id;
+    std::string right_id;
+    std::string cost;
+    std::string POS1;
+    std::string POS2;
+    std::string POS3;
+    std::string POS4;
+    std::string conjugation_type;
+    std::string conjugation_form;
+    std::string lemma_reading;
+    std::string lemma;
+    std::string surface_form;
+    std::string pronunciation_form;
+    std::string surface_base;
+    std::string pronunciation_base;
+    std::string language_type;
 
     uint32_t lastLoggedProgress = 0;
     for (size_t i = 0; i < rows; i++)

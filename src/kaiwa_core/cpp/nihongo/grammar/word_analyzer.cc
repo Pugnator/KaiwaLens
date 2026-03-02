@@ -109,11 +109,40 @@ namespace Grammar
     std::vector<FormCandidate> buildIAdjectiveFallback(const std::string &dictionaryForm) const;
     std::vector<ConjugationForm> generateConjugationTable(const std::string &dictionaryForm, const std::string &pos) const;
 
-    Search::DictSearch::Ptr dictSearch_;
+    // Extracted helpers for analyze() — reduce cognitive complexity
+    void appendNote(WordAnalysisResult &result, const std::string &text) const;
+    void applyNonConjugatingResult(WordAnalysisResult &result) const;
+    void applyConjugationDetection(const std::string &word, WordAnalysisResult &result) const;
+
+    // Extracted helpers for validateCandidate() — reduce cognitive complexity
+    ValidationResult validateViaJmdict(const Candidate &candidate) const;
+    ValidationResult validateViaUniDic(const Candidate &candidate) const;
+    std::string resolveJmdictDictionaryForm(uint32_t id) const;
+
+    struct JmdictScoring
+    {
+      uint32_t bestId = 0;
+      std::string bestPos;
+      int bestScore = std::numeric_limits<int>::min();
+      int bestPriority = std::numeric_limits<int>::min();
+      std::vector<std::string> bestKanjiForms;
+      std::vector<std::string> bestReadings;
+      uint32_t fallbackId = 0;
+      std::string fallbackPos;
+      std::vector<std::string> fallbackKanjiForms;
+      std::vector<std::string> fallbackReadings;
+    };
+
+    void updateJmdictScoring(const Candidate &candidate, uint32_t id, JmdictScoring &scoring) const;
+    ValidationResult resolveJmdictEntry(const Candidate &candidate, const JmdictScoring &scoring) const;
+
+    // Extracted helper for generateConjugationTable() — reduce cognitive complexity
+    static std::string relabelFormForDisplay(const std::string &label, bool isAdjective);
+
+    Search::DictSearch::Ptr dictSearch_ = std::make_shared<Search::DictSearch>();
   };
 
   WordAnalyzer::Impl::Impl()
-      : dictSearch_(std::make_shared<Search::DictSearch>())
   {
     LOG_INFO("WordAnalyzer::Impl initialized");
     const auto dbPath = Settings::getMainDatabasePath();
@@ -229,40 +258,11 @@ namespace Grammar
 
         if (isNonConjugatingPos(result.pos))
         {
-          result.conjugation.reset();
-          result.conjugation_table.clear();
-          const auto extraNote = noteForNonConjugatingPos(result.pos);
-          if (!extraNote.empty())
-          {
-            if (!result.note.empty())
-            {
-              result.note += "; ";
-            }
-            result.note += extraNote;
-          }
+          applyNonConjugatingResult(result);
         }
         else
         {
-          if (auto conjugationInfo = detectConjugation(word, result.dictionary_form, result.pos))
-          {
-            result.conjugation = *conjugationInfo;
-          }
-          else
-          {
-            result.conjugation.reset();
-            if (!word.empty() && word != result.dictionary_form)
-            {
-              Log::get().log(TraceSeverity::warning, "WordAnalyzer::analyze - unrecognized conjugation for '{}' (base '{}')", word, result.dictionary_form);
-              if (!result.note.empty())
-              {
-                result.note += "; ";
-              }
-              result.note += "This conjugation form could not be identified";
-            }
-          }
-
-          // Generate conjugation table for verbs and adjectives
-          result.conjugation_table = generateConjugationTable(result.dictionary_form, result.pos);
+          applyConjugationDetection(word, result);
         }
       }
       else
@@ -690,224 +690,24 @@ namespace Grammar
 
   WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateCandidate(const Candidate &candidate) const
   {
-    ValidationResult result;
-
     if (candidate.form.empty() || !dictSearch_)
     {
-      return result;
+      return ValidationResult{};
     }
 
-    if (dictSearch_->jmdict)
+    auto jmdictResult = validateViaJmdict(candidate);
+    if (jmdictResult.found)
     {
-      try
-      {
-        std::vector<uint32_t> ids;
-        ids.reserve(16);
-        std::unordered_set<uint32_t> seen;
-
-        const auto pushUnique = [&ids, &seen](const std::vector<uint32_t> &source)
-        {
-          for (auto id : source)
-          {
-            if (seen.insert(id).second)
-            {
-              ids.push_back(id);
-            }
-          }
-        };
-
-        pushUnique(dictSearch_->jmdict->id_by_kanji(candidate.form));
-        pushUnique(dictSearch_->jmdict->id_by_reading(candidate.form));
-
-        if (!ids.empty())
-        {
-          auto dictionaryFormForId = [&](uint32_t id) -> std::string
-          {
-            const auto kanjiForms = dictSearch_->jmdict->kanji_by_id(id);
-            for (const auto &entry : kanjiForms)
-            {
-              if (!entry.empty())
-              {
-                return entry;
-              }
-            }
-
-            const auto readings = dictSearch_->jmdict->reading_by_id(id);
-            for (const auto &entry : readings)
-            {
-              if (!entry.empty())
-              {
-                return entry;
-              }
-            }
-
-            return std::string();
-          };
-
-          uint32_t bestId = 0;
-          std::string bestPos;
-          int bestScore = std::numeric_limits<int>::min();
-          int bestPriority = std::numeric_limits<int>::min();
-          std::vector<std::string> bestKanjiForms;
-          std::vector<std::string> bestReadings;
-
-          uint32_t fallbackId = 0;
-          std::string fallbackPos;
-          std::vector<std::string> fallbackKanjiForms;
-          std::vector<std::string> fallbackReadings;
-
-          for (auto id : ids)
-          {
-            const auto posList = dictSearch_->jmdict->pos_by_id(id);
-            if (posList.empty())
-            {
-              continue;
-            }
-
-            if (fallbackId == 0)
-            {
-              fallbackId = id;
-              fallbackPos = normalizePosFromJmdict(posList.front());
-              fallbackKanjiForms = dictSearch_->jmdict->kanji_by_id(id);
-              fallbackReadings = dictSearch_->jmdict->reading_by_id(id);
-            }
-
-            const auto kanjiForms = dictSearch_->jmdict->kanji_by_id(id);
-            const auto readings = dictSearch_->jmdict->reading_by_id(id);
-            const bool kanjiMatches = std::find(kanjiForms.begin(), kanjiForms.end(), candidate.form) != kanjiForms.end();
-            const bool readingMatches = std::find(readings.begin(), readings.end(), candidate.form) != readings.end();
-            const bool surfaceMatches = kanjiMatches || readingMatches;
-
-            for (const auto &rawPos : posList)
-            {
-              const auto normalizedPos = normalizePosFromJmdict(rawPos);
-              int posScore = scoreJmdictPos(candidate, normalizedPos);
-              if (surfaceMatches)
-              {
-                posScore += 90;
-              }
-              if (readingMatches && candidate.form.size() <= 6)
-              {
-                posScore += 50;
-              }
-              const int priority = jmdictPosPriority(normalizedPos);
-
-              if (posScore > bestScore || (posScore == bestScore && priority > bestPriority))
-              {
-                bestScore = posScore;
-                bestPriority = priority;
-                bestPos = normalizedPos;
-                bestId = id;
-                bestKanjiForms = kanjiForms;
-                bestReadings = readings;
-              }
-            }
-          }
-
-          const uint32_t chosenId = bestId != 0 ? bestId : fallbackId;
-          if (chosenId != 0)
-          {
-            const auto chosenPos = !bestPos.empty() ? bestPos : fallbackPos;
-            std::vector<std::string> chosenKanjiForms;
-            std::vector<std::string> chosenReadings;
-            if (chosenId == bestId && bestId != 0)
-            {
-              chosenKanjiForms = bestKanjiForms;
-              chosenReadings = bestReadings;
-            }
-            else
-            {
-              chosenKanjiForms = fallbackKanjiForms;
-              chosenReadings = fallbackReadings;
-            }
-
-            auto dictionaryForm = dictionaryFormForId(chosenId);
-            if (dictionaryForm.empty())
-            {
-              for (const auto &entry : chosenKanjiForms)
-              {
-                if (!entry.empty())
-                {
-                  dictionaryForm = entry;
-                  break;
-                }
-              }
-            }
-            if (dictionaryForm.empty())
-            {
-              for (const auto &entry : chosenReadings)
-              {
-                if (!entry.empty())
-                {
-                  dictionaryForm = entry;
-                  break;
-                }
-              }
-            }
-            if (dictionaryForm.empty())
-            {
-              dictionaryForm = candidate.form;
-            }
-
-            const auto candidateMatchesKanji = std::find(chosenKanjiForms.begin(), chosenKanjiForms.end(), candidate.form) != chosenKanjiForms.end();
-            const auto candidateMatchesReading = std::find(chosenReadings.begin(), chosenReadings.end(), candidate.form) != chosenReadings.end();
-            if (candidateMatchesKanji || candidateMatchesReading)
-            {
-              dictionaryForm = candidate.form;
-            }
-
-            result.found = true;
-            result.dictionary_form = dictionaryForm;
-            result.pos = chosenPos.empty() ? "Unknown" : chosenPos;
-            result.score = bestScore > 0 ? bestScore : 0;
-            result.source = "JMdict";
-            result.surface = candidate.form;
-            result.lemma.clear();
-            return result;
-          }
-        }
-      }
-      catch (const std::exception &ex)
-      {
-        LOG_EXCEPTION("WordAnalyzer::validateCandidate(JMdict)", ex);
-      }
+      return jmdictResult;
     }
 
-    if (dictSearch_->unidict)
+    auto unidicResult = validateViaUniDic(candidate);
+    if (unidicResult.found)
     {
-      try
-      {
-        auto entry = dictSearch_->unidict->lookup_first(candidate.form);
-
-        if (!entry.found && !candidate.form.empty())
-        {
-          auto ids = dictSearch_->unidict->lookup(candidate.form);
-          if (!ids.empty())
-          {
-            entry = dictSearch_->unidict->get_entry(ids.front());
-          }
-        }
-
-        if (entry.found)
-        {
-          result.found = true;
-          const auto sanitizedLemma = sanitizeUniDicLemma(candidate, entry);
-          result.dictionary_form = sanitizedLemma.empty() ? candidate.form : sanitizedLemma;
-          result.pos = normalizePosFromUniDic(entry);
-          result.source = "UniDic";
-          result.surface = entry.surface;
-          result.lemma = entry.lemma;
-          result.score = scoreUniDicEntry(candidate, entry);
-          return result;
-        }
-      }
-      catch (const std::exception &ex)
-      {
-        LOG_EXCEPTION("WordAnalyzer::validateCandidate(UniDic)", ex);
-      }
+      return unidicResult;
     }
 
-    return result;
+    return ValidationResult{};
   }
 
   bool WordAnalyzer::Impl::isPosCompatible(CandidateType type, const std::string &pos) const
@@ -1153,21 +953,22 @@ namespace Grammar
     const auto loweredPos = toLowerAscii(pos);
     auto inflector = createInflectorForPos(pos, dictionaryForm);
 
-    if (!inflector)
+    if (!inflector && loweredPos.find("i-adjective") != std::string::npos)
     {
-      if (loweredPos.find("i-adjective") != std::string::npos)
+      LOG_DEBUG("WordAnalyzer::detectConjugation - no inflector, using i-adjective fallback for '{}'", dictionaryForm);
+      const auto fallbackForms = buildIAdjectiveFallback(dictionaryForm);
+      for (const auto &entry : fallbackForms)
       {
-        LOG_DEBUG("WordAnalyzer::detectConjugation - no inflector, using i-adjective fallback for '{}'", dictionaryForm);
-        const auto fallbackForms = buildIAdjectiveFallback(dictionaryForm);
-        for (const auto &entry : fallbackForms)
+        if (!entry.value.empty() && entry.value == input)
         {
-          if (!entry.value.empty() && entry.value == input)
-          {
-            LOG_INFO("WordAnalyzer::detectConjugation - matched i-adjective fallback form '{}'", entry.label);
-            return ConjugationInfo{entry.tense, entry.polarity, entry.formality, entry.label};
-          }
+          LOG_INFO("WordAnalyzer::detectConjugation - matched i-adjective fallback form '{}'", entry.label);
+          return ConjugationInfo{entry.tense, entry.polarity, entry.formality, entry.label};
         }
       }
+    }
+
+    if (!inflector)
+    {
       Log::get().log(TraceSeverity::warning, "WordAnalyzer::detectConjugation - no inflector available for '{}' ({})", dictionaryForm, pos);
       return std::nullopt;
     }
@@ -1454,32 +1255,7 @@ namespace Grammar
       table.reserve(candidates.size());
       for (const auto &candidate : candidates)
       {
-        std::string label = candidate.label;
-
-        // Shorten "plain past negative" for display
-        if (label == "plain past negative")
-        {
-          label = "past negative";
-        }
-
-        // Map verb-centric labels to adjective-centric labels
-        if (isAdjective)
-        {
-          if (label == "dictionary form")
-          {
-            label = "present";
-          }
-          else if (label == "plain past")
-          {
-            label = "past";
-          }
-          else if (label == "plain negative")
-          {
-            label = "negative";
-          }
-        }
-
-        table.emplace_back(label, candidate.value);
+        table.emplace_back(relabelFormForDisplay(candidate.label, isAdjective), candidate.value);
       }
 
       LOG_DEBUG("WordAnalyzer::generateConjugationTable - generated {} forms for '{}'", table.size(), dictionaryForm);
@@ -1492,11 +1268,304 @@ namespace Grammar
     return table;
   }
 
+  // ── Extracted helpers: analyze() ──────────────────────────────────────────────
+
+  void WordAnalyzer::Impl::appendNote(WordAnalysisResult &result, const std::string &text) const
+  {
+    if (text.empty())
+    {
+      return;
+    }
+    if (!result.note.empty())
+    {
+      result.note += "; ";
+    }
+    result.note += text;
+  }
+
+  void WordAnalyzer::Impl::applyNonConjugatingResult(WordAnalysisResult &result) const
+  {
+    result.conjugation.reset();
+    result.conjugation_table.clear();
+    appendNote(result, noteForNonConjugatingPos(result.pos));
+  }
+
+  void WordAnalyzer::Impl::applyConjugationDetection(const std::string &word, WordAnalysisResult &result) const
+  {
+    if (auto conjugationInfo = detectConjugation(word, result.dictionary_form, result.pos))
+    {
+      result.conjugation = *conjugationInfo;
+    }
+    else
+    {
+      result.conjugation.reset();
+      if (!word.empty() && word != result.dictionary_form)
+      {
+        Log::get().log(TraceSeverity::warning, "WordAnalyzer::analyze - unrecognized conjugation for '{}' (base '{}')", word, result.dictionary_form);
+        appendNote(result, "This conjugation form could not be identified");
+      }
+    }
+
+    // Generate conjugation table for verbs and adjectives
+    result.conjugation_table = generateConjugationTable(result.dictionary_form, result.pos);
+  }
+
+  // ── Extracted helpers: validateCandidate() ──────────────────────────────────
+
+  std::string WordAnalyzer::Impl::resolveJmdictDictionaryForm(uint32_t id) const
+  {
+    const auto kanjiForms = dictSearch_->jmdict->kanji_by_id(id);
+    for (const auto &entry : kanjiForms)
+    {
+      if (!entry.empty())
+      {
+        return entry;
+      }
+    }
+
+    const auto readings = dictSearch_->jmdict->reading_by_id(id);
+    for (const auto &entry : readings)
+    {
+      if (!entry.empty())
+      {
+        return entry;
+      }
+    }
+
+    return std::string();
+  }
+
+  void WordAnalyzer::Impl::updateJmdictScoring(const Candidate &candidate, uint32_t id, JmdictScoring &scoring) const
+  {
+    const auto posList = dictSearch_->jmdict->pos_by_id(id);
+    if (posList.empty())
+    {
+      return;
+    }
+
+    if (scoring.fallbackId == 0)
+    {
+      scoring.fallbackId = id;
+      scoring.fallbackPos = normalizePosFromJmdict(posList.front());
+      scoring.fallbackKanjiForms = dictSearch_->jmdict->kanji_by_id(id);
+      scoring.fallbackReadings = dictSearch_->jmdict->reading_by_id(id);
+    }
+
+    const auto kanjiForms = dictSearch_->jmdict->kanji_by_id(id);
+    const auto readings = dictSearch_->jmdict->reading_by_id(id);
+    const bool kanjiMatches = std::find(kanjiForms.begin(), kanjiForms.end(), candidate.form) != kanjiForms.end();
+    const bool readingMatches = std::find(readings.begin(), readings.end(), candidate.form) != readings.end();
+    const bool surfaceMatches = kanjiMatches || readingMatches;
+
+    for (const auto &rawPos : posList)
+    {
+      const auto normalizedPos = normalizePosFromJmdict(rawPos);
+      int posScore = scoreJmdictPos(candidate, normalizedPos);
+      if (surfaceMatches)
+      {
+        posScore += 90;
+      }
+      if (readingMatches && candidate.form.size() <= 6)
+      {
+        posScore += 50;
+      }
+      const int priority = jmdictPosPriority(normalizedPos);
+
+      if (posScore > scoring.bestScore || (posScore == scoring.bestScore && priority > scoring.bestPriority))
+      {
+        scoring.bestScore = posScore;
+        scoring.bestPriority = priority;
+        scoring.bestPos = normalizedPos;
+        scoring.bestId = id;
+        scoring.bestKanjiForms = kanjiForms;
+        scoring.bestReadings = readings;
+      }
+    }
+  }
+
+  WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::resolveJmdictEntry(const Candidate &candidate, const JmdictScoring &scoring) const
+  {
+    ValidationResult result;
+
+    const uint32_t chosenId = scoring.bestId != 0 ? scoring.bestId : scoring.fallbackId;
+    if (chosenId == 0)
+    {
+      return result;
+    }
+
+    const auto &chosenPos = !scoring.bestPos.empty() ? scoring.bestPos : scoring.fallbackPos;
+    const auto &chosenKanjiForms = (chosenId == scoring.bestId && scoring.bestId != 0) ? scoring.bestKanjiForms : scoring.fallbackKanjiForms;
+    const auto &chosenReadings = (chosenId == scoring.bestId && scoring.bestId != 0) ? scoring.bestReadings : scoring.fallbackReadings;
+
+    auto dictionaryForm = resolveJmdictDictionaryForm(chosenId);
+    if (dictionaryForm.empty())
+    {
+      for (const auto &entry : chosenKanjiForms)
+      {
+        if (!entry.empty())
+        {
+          dictionaryForm = entry;
+          break;
+        }
+      }
+    }
+    if (dictionaryForm.empty())
+    {
+      for (const auto &entry : chosenReadings)
+      {
+        if (!entry.empty())
+        {
+          dictionaryForm = entry;
+          break;
+        }
+      }
+    }
+    if (dictionaryForm.empty())
+    {
+      dictionaryForm = candidate.form;
+    }
+
+    const auto candidateMatchesKanji = std::find(chosenKanjiForms.begin(), chosenKanjiForms.end(), candidate.form) != chosenKanjiForms.end();
+    const auto candidateMatchesReading = std::find(chosenReadings.begin(), chosenReadings.end(), candidate.form) != chosenReadings.end();
+    if (candidateMatchesKanji || candidateMatchesReading)
+    {
+      dictionaryForm = candidate.form;
+    }
+
+    result.found = true;
+    result.dictionary_form = dictionaryForm;
+    result.pos = chosenPos.empty() ? "Unknown" : chosenPos;
+    result.score = scoring.bestScore > 0 ? scoring.bestScore : 0;
+    result.source = "JMdict";
+    result.surface = candidate.form;
+    result.lemma.clear();
+    return result;
+  }
+
+  WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateViaJmdict(const Candidate &candidate) const
+  {
+    ValidationResult result;
+
+    if (!dictSearch_->jmdict)
+    {
+      return result;
+    }
+
+    try
+    {
+      std::vector<uint32_t> ids;
+      ids.reserve(16);
+      std::unordered_set<uint32_t> seen;
+
+      const auto pushUnique = [&ids, &seen](const std::vector<uint32_t> &source)
+      {
+        for (auto id : source)
+        {
+          if (seen.insert(id).second)
+          {
+            ids.push_back(id);
+          }
+        }
+      };
+
+      pushUnique(dictSearch_->jmdict->id_by_kanji(candidate.form));
+      pushUnique(dictSearch_->jmdict->id_by_reading(candidate.form));
+
+      if (ids.empty())
+      {
+        return result;
+      }
+
+      JmdictScoring scoring;
+      for (auto id : ids)
+      {
+        updateJmdictScoring(candidate, id, scoring);
+      }
+
+      return resolveJmdictEntry(candidate, scoring);
+    }
+    catch (const std::exception &ex)
+    {
+      LOG_EXCEPTION("WordAnalyzer::validateCandidate(JMdict)", ex);
+    }
+
+    return result;
+  }
+
+  WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateViaUniDic(const Candidate &candidate) const
+  {
+    ValidationResult result;
+
+    if (!dictSearch_->unidict)
+    {
+      return result;
+    }
+
+    try
+    {
+      auto entry = dictSearch_->unidict->lookup_first(candidate.form);
+
+      if (!entry.found && !candidate.form.empty())
+      {
+        auto ids = dictSearch_->unidict->lookup(candidate.form);
+        if (!ids.empty())
+        {
+          entry = dictSearch_->unidict->get_entry(ids.front());
+        }
+      }
+
+      if (entry.found)
+      {
+        result.found = true;
+        const auto sanitizedLemma = sanitizeUniDicLemma(candidate, entry);
+        result.dictionary_form = sanitizedLemma.empty() ? candidate.form : sanitizedLemma;
+        result.pos = normalizePosFromUniDic(entry);
+        result.source = "UniDic";
+        result.surface = entry.surface;
+        result.lemma = entry.lemma;
+        result.score = scoreUniDicEntry(candidate, entry);
+      }
+    }
+    catch (const std::exception &ex)
+    {
+      LOG_EXCEPTION("WordAnalyzer::validateCandidate(UniDic)", ex);
+    }
+
+    return result;
+  }
+
+  // ── Extracted helper: generateConjugationTable() ────────────────────────────
+
+  std::string WordAnalyzer::Impl::relabelFormForDisplay(const std::string &label, bool isAdjective)
+  {
+    if (label == "plain past negative")
+    {
+      return "past negative";
+    }
+    if (!isAdjective)
+    {
+      return label;
+    }
+    if (label == "dictionary form")
+    {
+      return "present";
+    }
+    if (label == "plain past")
+    {
+      return "past";
+    }
+    if (label == "plain negative")
+    {
+      return "negative";
+    }
+    return label;
+  }
+
   // WordAnalyzer public interface implementation
 
   WordAnalyzer::WordAnalyzer()
-      : pImpl(std::make_unique<Impl>())
   {
+    pImpl = std::make_unique<Impl>();
     LOG_DEBUG("WordAnalyzer constructed");
   }
 

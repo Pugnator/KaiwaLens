@@ -14,13 +14,13 @@ void sleepMs(int milliseconds)
   std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
 }
 
-size_t BaseDictCompiler::downloadCallback(void const *ptr, size_t size, size_t nmemb, void const *stream)
+size_t BaseDictCompiler::downloadCallback(void const *ptr, size_t size, size_t nmemb, void *stream)
 {
   if (!stream)
   {
     return size * nmemb;
   }
-  size_t written = fwrite(ptr, size, nmemb, (FILE *)stream);
+  size_t written = fwrite(ptr, size, nmemb, static_cast<FILE *>(stream));
   return written;
 }
 

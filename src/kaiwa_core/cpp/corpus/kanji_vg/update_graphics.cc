@@ -32,7 +32,7 @@ std::string KanjiVgDictCompilerDom::file2base64(std::string &filename) const
   return data64;
 }
 
-void KanjiVgDictCompilerDom::updateGraphics(std::string &kanjiId)
+void KanjiVgDictCompilerDom::updateGraphics(const std::string &kanjiId)
 {
   RECORD_CALL();
   std::string vgID = kanjiId.substr(kanjiId.find("_") + 1);

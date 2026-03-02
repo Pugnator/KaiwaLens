@@ -16,6 +16,7 @@ namespace LuaScripting
       if (!ud || !*ud)
       {
         luaL_error(L, "Invalid Grammar inflector userdata");
+        return nullptr; // unreachable: luaL_error does longjmp
       }
       return *ud;
     }

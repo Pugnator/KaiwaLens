@@ -31,7 +31,8 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
 
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
   uint32_t tatoebaID;
-  std::string langTag, JPtext;
+  std::string langTag;
+  std::string JPtext;
   size_t rows = doc.GetRowCount();
   size_t cols = doc.GetColumnCount();
   uint32_t totalNodes = rows;

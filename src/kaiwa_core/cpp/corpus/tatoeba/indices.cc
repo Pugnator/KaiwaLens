@@ -66,7 +66,8 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
 
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
-  int32_t sentenceID, meaningID;
+  int32_t sentenceID;
+  int32_t meaningID;
   std::string indicesTXT;
 
   size_t rows = doc.GetRowCount();

@@ -18,11 +18,11 @@ public:
 
   static std::unique_ptr<TatoebaDictCompiler> TatoebaCompilerPtr(const std::string &filename = std::string());
 
-  const std::string getSelfName() const;
+  std::string getSelfName() const override;
 
 private:
   [[nodiscard]] bool createTables() final;
-  [[nodiscard]] bool parseDictionary(const std::string &filename) { return true; };
+  [[nodiscard]] bool parseDictionary(const std::string &filename) override { return true; };
   [[nodiscard]] bool parseSentences(const std::string &filename, TableName tableName) const;
   [[nodiscard]] bool parseJPNRUSLinks(const std::string &filename) const;
   [[nodiscard]] bool parseJPNENGLinks(const std::string &filename) const;

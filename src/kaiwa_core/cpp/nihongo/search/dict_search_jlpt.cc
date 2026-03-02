@@ -32,25 +32,25 @@ namespace Search
     RECORD_CALL();
   }
 
-  std::vector<uint32_t> DictSearch::JLPT::get_words(uint32_t level)
+  std::vector<uint32_t> DictSearch::JLPT::get_words(uint32_t level) const
   {
     RECORD_CALL();
     return jlptdict_->get_words(level);
   }
 
-  std::vector<uint32_t> DictSearch::JLPT::get_voiced_words(uint32_t level)
+  std::vector<uint32_t> DictSearch::JLPT::get_voiced_words(uint32_t level) const
   {
     RECORD_CALL();
     return jlptdict_->get_voiced_words(level);
   }
 
-  std::string DictSearch::JLPT::get_word_by_id(uint32_t id)
+  std::string DictSearch::JLPT::get_word_by_id(uint32_t id) const
   {
     RECORD_CALL();
     return jlptdict_->get_word_by_id(id);
   }
 
-  uint32_t DictSearch::JLPT::get_id_by_word(std::string word)
+  uint32_t DictSearch::JLPT::get_id_by_word(const std::string &word) const
   {
     RECORD_CALL();
     return jlptdict_->get_id_by_word(word);

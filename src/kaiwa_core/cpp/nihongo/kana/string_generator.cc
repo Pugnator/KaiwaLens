@@ -80,7 +80,7 @@ namespace KanaProc
       U"ン",
   };
 
-  std::vector<std::u32string> hiraganaList = {
+  static const std::vector<std::u32string> hiraganaList = {
       U"や",
       U"ゆ",
       U"よ",

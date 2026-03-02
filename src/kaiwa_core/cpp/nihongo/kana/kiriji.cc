@@ -81,6 +81,27 @@ namespace
       ch = toLowerLatinCyrillic(ch);
     }
   }
+
+  void processUvularNKiriji(std::u32string &result, size_t &pos)
+  {
+    result.replace(pos, 1, U"\u043D");
+
+    if (pos + 1 >= result.size())
+      return;
+
+    const char32_t nextChar = result[pos + 1];
+    const std::u32string nextRomaji = KanaProc::toRomaji(std::u32string(1, nextChar));
+
+    if (!startsWithVowelSound(nextRomaji))
+      return;
+
+    const std::u32string replacement = nasalizedVowelReplacement(nextRomaji);
+    if (replacement.empty())
+      return;
+
+    result.replace(pos + 1, 1, replacement);
+    pos++;
+  }
 } // namespace
 
 namespace KanaProc

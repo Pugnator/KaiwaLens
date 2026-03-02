@@ -32,19 +32,19 @@ namespace Search
     RECORD_CALL();
   }
 
-  std::string DictSearch::KANJI_SVG::vector_graphics_for_code_point(uint32_t id)
+  std::string DictSearch::KANJI_SVG::vector_graphics_for_code_point(uint32_t id) const
   {
     RECORD_CALL();
     return graphics_->svg_by_cp(id);
   }
 
-  std::vector<std::string> DictSearch::KANJI_SVG::radical_list_by_code_point(uint32_t cp)
+  std::vector<std::string> DictSearch::KANJI_SVG::radical_list_by_code_point(uint32_t cp) const
   {
     RECORD_CALL();
     return graphics_->radicals_by_cp(cp);
   }
 
-  std::vector<uint32_t> DictSearch::KANJI_SVG::search(SearchRequest::Ptr request)
+  std::vector<uint32_t> DictSearch::KANJI_SVG::search(SearchRequest::Ptr request) const
   {
     RECORD_CALL();
     return graphics_->search(std::move(request));

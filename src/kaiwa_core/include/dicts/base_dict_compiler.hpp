@@ -318,7 +318,7 @@ class corpus_file_open_error : public std::exception
 public:
   explicit corpus_file_open_error(const std::string &what_arg);
   explicit corpus_file_open_error(const char *what_arg);
-  virtual const char *what() const noexcept override
+  const char *what() const noexcept override
   {
     return what_.c_str();
   }
@@ -335,7 +335,7 @@ public:
   virtual UpdateResult compile(bool force = false) = 0;
   virtual bool drop() = 0;
   const std::string &getSelfFileNameRef() const { return selfFileName_; };
-  virtual const std::string getSelfName() const = 0;
+  virtual std::string getSelfName() const = 0;
 
 protected:
   virtual bool createTables() = 0;
@@ -345,7 +345,7 @@ protected:
   std::string quoteEscape(std::string const &line) const;
   std::string readFile(std::string const &filename) const;
   virtual bool parseDictionary(const std::string &filename) = 0;
-  static size_t downloadCallback(void const *ptr, size_t size, size_t nmemb, void const *stream);
+  static size_t downloadCallback(void const *ptr, size_t size, size_t nmemb, void *stream);
   void setSelfFileName(const std::string &filename) { selfFileName_ = filename; };
 
 private:
@@ -376,7 +376,7 @@ public:
         query += ", ";
       }
       isFirstColumn = false;
-      bool isPrimaryKey = std::visit([](auto &&id) -> bool
+      bool isPrimaryKey = std::visit([](auto &&id)
                                      {
         using T = std::decay_t<decltype(id)>;
         if constexpr (std::is_enum_v<T>)

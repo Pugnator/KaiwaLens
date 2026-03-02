@@ -29,7 +29,14 @@ namespace Anki
     {
         AcNoteFields note;
         // Store owned strings
-        std::string deck, model, surface, reading, meaning, exJa, exEn, tags;
+        std::string deck;
+        std::string model;
+        std::string surface;
+        std::string reading;
+        std::string meaning;
+        std::string exJa;
+        std::string exEn;
+        std::string tags;
         AddNoteCommand() { type = CommandType::AddNote; }
     };
 
@@ -37,7 +44,14 @@ namespace Anki
     {
         std::vector<AcNoteFields> notes;
         // Store owned strings
-        std::vector<std::string> decks, models, surfaces, readings, meanings, exJas, exEns, tags;
+        std::vector<std::string> decks;
+        std::vector<std::string> models;
+        std::vector<std::string> surfaces;
+        std::vector<std::string> readings;
+        std::vector<std::string> meanings;
+        std::vector<std::string> exJas;
+        std::vector<std::string> exEns;
+        std::vector<std::string> tags;
         AddBatchCommand() { type = CommandType::AddBatch; }
     };
 
@@ -48,7 +62,7 @@ namespace Anki
         store_ = std::make_unique<AcStore>(dbPath);
         worker_ = std::make_unique<AcWorker>();
         worker_->setCommandHandler(
-            [this](AcCommand &cmd, std::atomic<bool> &cancel) -> AcResult
+            [this](AcCommand &cmd, std::atomic<bool> &cancel)
             {
                 return handleCommand(cmd, cancel);
             });
@@ -173,7 +187,7 @@ namespace Anki
         return stringVecToCharArray(vec, names);
     }
 
-    bool AcContext::createDeck(const std::string &deckName)
+    bool AcContext::createDeck(const std::string &deckName) const
     {
         std::string req = buildCreateDeckRequest(deckName);
         auto res = httpPostJson(url(), req, timeoutMs_);
@@ -203,7 +217,7 @@ namespace Anki
         return stringVecToCharArray(vec, fields);
     }
 
-    int AcContext::stringVecToCharArray(const std::vector<std::string> &vec, char ***out)
+    int AcContext::stringVecToCharArray(const std::vector<std::string> &vec, char ***out) const
     {
         if (vec.empty())
         {
@@ -406,13 +420,13 @@ namespace Anki
         {
         case CommandType::ImportDue:
         {
-            auto &importCmd = static_cast<ImportDueCommand &>(cmd);
+            const auto &importCmd = static_cast<const ImportDueCommand &>(cmd);
             AcImporter importer(*this);
             return importer.importDue(importCmd.query, importCmd.limit, cancelFlag);
         }
         case CommandType::AddNote:
         {
-            auto &addCmd = static_cast<AddNoteCommand &>(cmd);
+            const auto &addCmd = static_cast<const AddNoteCommand &>(cmd);
             AcExporter exporter(*this);
             return exporter.addNote(addCmd.note, cancelFlag);
         }

@@ -17,7 +17,7 @@ namespace
   static const std::string DICT_NAME = "WORDNET_SYN";
 }
 
-const std::string WordNetSynonymsCompiler::getSelfName() const
+std::string WordNetSynonymsCompiler::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;

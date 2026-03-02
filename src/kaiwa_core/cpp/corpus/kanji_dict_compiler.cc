@@ -61,9 +61,138 @@ namespace
     }
     return parsed;
   }
+
+  std::string kanjiQuoteEscape(const std::string &line)
+  {
+    std::string escaped;
+    escaped.reserve(line.size() * 2);
+    for (const char &c : line)
+    {
+      if ('\'' == c)
+        escaped += '\'';
+      else if ('\\' == c)
+        escaped += '\\';
+      escaped += c;
+    }
+    return escaped;
+  }
+
+  bool insertReadingRecord(SQLite::Database &db, TableName table,
+                           const std::string &reading, uint32_t kanjiID)
+  {
+    try
+    {
+      SQLite::Statement stmt(db,
+        std::format("INSERT INTO {}(read, kanjiID) VALUES (?, ?)",
+                    SQLBuilder::TableNameToString(table)));
+      stmt.bind(1, reading);
+      stmt.bind(2, kanjiID);
+      stmt.exec();
+      return true;
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      return false;
+    }
+  }
+
+  bool insertMeaningRecord(SQLite::Database &db,
+                           const std::string &translation,
+                           const std::string &lang,
+                           uint32_t kanjiID)
+  {
+    try
+    {
+      SQLite::Statement stmt(db,
+        std::format("INSERT INTO {}(translation, m_lang, kanjiID) VALUES (?, ?, ?)",
+                    SQLBuilder::TableNameToString(TableName::KanjiDictMeaning)));
+      stmt.bind(1, translation);
+      stmt.bind(2, lang);
+      stmt.bind(3, kanjiID);
+      stmt.exec();
+      return true;
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      return false;
+    }
+  }
+
+  bool processReadingNode(xmlNode *rm, SQLite::Database &db, uint32_t kanjiID)
+  {
+    xmlContent r_type = xmlGetProp(rm, reinterpret_cast<const xmlChar *>("r_type"));
+    std::string content = xmlContent(xmlNodeGetContent(rm)).str();
+
+    if (!strcmp(r_type.c_str(), "ja_kun"))
+      return insertReadingRecord(db, TableName::KanjiDictKun, content, kanjiID);
+
+    if (!strcmp(r_type.c_str(), "ja_on"))
+      return insertReadingRecord(db, TableName::KanjiDictOn, content, kanjiID);
+
+    return true;
+  }
+
+  bool processMeaningNode(xmlNode *rm, SQLite::Database &db, uint32_t kanjiID)
+  {
+    xmlContent m_lang = xmlGetProp(rm, reinterpret_cast<const xmlChar *>("m_lang"));
+    std::string lang = m_lang ? m_lang.str() : "eng";
+    return insertMeaningRecord(db, xmlContent(xmlNodeGetContent(rm)).str(), lang, kanjiID);
+  }
+
+  bool processRmGroup(xmlNode *rmgroup, SQLite::Database &db, uint32_t kanjiID)
+  {
+    for (xmlNode *rm = rmgroup->children; rm; rm = rm->next)
+    {
+      if (!strcmp(_s(rm->name), "reading"))
+      {
+        if (!processReadingNode(rm, db, kanjiID))
+          return false;
+        continue;
+      }
+      if (!strcmp(_s(rm->name), "meaning"))
+      {
+        if (!processMeaningNode(rm, db, kanjiID))
+          return false;
+      }
+    }
+    return true;
+  }
+
+  std::string buildKanjiInsertQuery(const KanjiMap &kmap)
+  {
+    if (kmap.empty())
+      return {};
+
+    std::string columns;
+    std::string values;
+    for (auto const &m : kmap)
+    {
+      columns += (m.first + ',');
+      if (isNumericKanjiField(m.first))
+      {
+        auto numericValue = parseNumericField(m.second.str());
+        values += numericValue.has_value()
+          ? std::to_string(numericValue.value()) + ','
+          : "NULL,";
+        continue;
+      }
+
+      std::string s = m.second;
+      values += ('\'' + kanjiQuoteEscape(s) + "',");
+    }
+
+    columns.pop_back();
+    values.pop_back();
+
+    return std::format("INSERT OR IGNORE INTO {0}({1}) VALUES ({2})",
+                       SQLBuilder::TableNameToString(TableName::KanjiDict),
+                       columns, values);
+  }
 }
 
-const std::string KanjiDictCompiler::getSelfName() const
+std::string KanjiDictCompiler::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -253,83 +382,23 @@ void KanjiDictCompiler::radical(xmlNode *entry, KanjiMap &kmap) const
 void KanjiDictCompiler::reading_meaning(xmlNode *entry) const
 {
   RECORD_CALL();
+  auto &db = *base_->getDatabase();
   for (xmlNode *cur_node = entry->children; cur_node; cur_node = cur_node->next)
   {
     if (cur_node->type != XML_ELEMENT_NODE)
-    {
       continue;
-    }
 
     if (!strcmp(NODENAME, "nanori"))
     {
-      try
-      {
-        SQLite::Statement stmt(*base_->getDatabase(), std::format("INSERT INTO {}(read, kanjiID) VALUES (?, ?)", SQLBuilder::TableNameToString(TableName::KanjiDictNanori)));
-        stmt.bind(1, xmlContent(xmlNodeGetContent(cur_node)).str());
-        stmt.bind(2, kanjiID);
-        stmt.exec();
-      }
-      catch (const SQLite::Exception &e)
-      {
-        LOG_EXCEPTION("Exception", e);
-      }
+      insertReadingRecord(db, TableName::KanjiDictNanori,
+                          xmlContent(xmlNodeGetContent(cur_node)).str(), kanjiID);
+      continue;
     }
+
     if (!strcmp(NODENAME, "rmgroup"))
     {
-      for (xmlNode *rm = cur_node->children; rm; rm = rm->next)
-      {
-        if (!strcmp(_s(rm->name), "reading"))
-        {
-          xmlContent r_type = xmlGetProp(rm, reinterpret_cast<const xmlChar *>("r_type"));
-          if (!strcmp(r_type.c_str(), "ja_kun"))
-          {
-            try
-            {
-              SQLite::Statement stmt(*base_->getDatabase(), std::format("INSERT INTO {}(read, kanjiID) VALUES (?, ?)", SQLBuilder::TableNameToString(TableName::KanjiDictKun)));
-              stmt.bind(1, xmlContent(xmlNodeGetContent(rm)).str());
-              stmt.bind(2, kanjiID);
-              stmt.exec();
-            }
-            catch (const SQLite::Exception &e)
-            {
-              LOG_EXCEPTION("Exception", e);
-              return;
-            }
-          }
-          if (!strcmp(r_type.c_str(), "ja_on"))
-          {
-            try
-            {
-              SQLite::Statement stmt(*base_->getDatabase(), std::format("INSERT INTO {}(read, kanjiID) VALUES (?, ?)", SQLBuilder::TableNameToString(TableName::KanjiDictOn)));
-              stmt.bind(1, xmlContent(xmlNodeGetContent(rm)).str());
-              stmt.bind(2, kanjiID);
-              stmt.exec();
-            }
-            catch (const SQLite::Exception &e)
-            {
-              LOG_EXCEPTION("Exception", e);
-              return;
-            }
-          }
-        }
-        if (!strcmp(_s(rm->name), "meaning"))
-        {
-          xmlContent m_lang = xmlGetProp(rm, reinterpret_cast<const xmlChar *>("m_lang"));
-          try
-          {
-            SQLite::Statement stmt(*base_->getDatabase(), std::format("INSERT INTO {}(translation, m_lang, kanjiID) VALUES (?, ?, ?)", SQLBuilder::TableNameToString(TableName::KanjiDictMeaning)));
-            stmt.bind(1, xmlContent(xmlNodeGetContent(rm)).str());
-            stmt.bind(2, m_lang ? m_lang.str() : "eng");
-            stmt.bind(3, kanjiID);
-            stmt.exec();
-          }
-          catch (const SQLite::Exception &e)
-          {
-            LOG_EXCEPTION("Exception", e);
-            return;
-          }
-        }
-      }
+      if (!processRmGroup(cur_node, db, kanjiID))
+        return;
     }
   }
 }
@@ -379,35 +448,10 @@ void KanjiDictCompiler::iterateXmlDoc(xmlDocPtr doc)
     {
       KanjiMap kmap;
       character(cur_node, kmap);
-      std::string columns, values;
-      for (auto const &m : kmap)
-      {
-        columns += (m.first + ',');
-        if (isNumericKanjiField(m.first))
-        {
-          auto numericValue = parseNumericField(m.second.str());
-          if (numericValue.has_value())
-          {
-            values += std::to_string(numericValue.value()) + ',';
-          }
-          else
-          {
-            values += "NULL,";
-          }
-          continue;
-        }
-
-        std::string s = m.second;
-        values += ('\'' + _q(s) + "',");
-      }
-      if (kmap.empty())
-      {
+      std::string sqlQuery = buildKanjiInsertQuery(kmap);
+      if (sqlQuery.empty())
         continue;
-      }
-      // Remove trailing column
-      columns.pop_back();
-      values.pop_back();
-      std::string sqlQuery = std::format("INSERT OR IGNORE INTO {0}({1}) VALUES ({2})", SQLBuilder::TableNameToString(TableName::KanjiDict), columns, values);
+
       try
       {
         SQLite::Statement stmt(*base_->getDatabase(), sqlQuery);
@@ -494,7 +538,7 @@ std::unique_ptr<KanjiDictCompiler> KanjiDictCompiler::KanjiDictCompilerPtr(const
   return std::unique_ptr<KanjiDictCompiler>(new KanjiDictCompiler(temp));
 }
 
-KanjiDictCompiler::KanjiDictCompiler(const std::string &filename) : BaseDictCompiler(filename), kanjiID(0)
+KanjiDictCompiler::KanjiDictCompiler(const std::string &filename) : BaseDictCompiler(filename)
 {
   RECORD_CALL();
 }

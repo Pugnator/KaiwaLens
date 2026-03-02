@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <random>
 #include <chrono>
 #include <unordered_set>
@@ -134,11 +135,13 @@ namespace Kotoba
 
         // Check adjacency: the cell before the start and after the end shouldn't
         // already have content (to avoid words running together)
-        int prevR = row - dr, prevC = col - dc;
+        int prevR = row - dr;
+        int prevC = col - dc;
         if (prevR >= 0 && prevC >= 0 && prevR < height && prevC < width && !grid[prevR][prevC].empty())
             return false;
 
-        int nextR = row + dr * len, nextC = col + dc * len;
+        int nextR = row + dr * len;
+        int nextC = col + dc * len;
         if (nextR >= 0 && nextC >= 0 && nextR < height && nextC < width && !grid[nextR][nextC].empty())
             return false;
 
@@ -150,6 +153,20 @@ namespace Kotoba
             grid[r][c] = kana[k];
         }
         return true;
+    }
+
+    /** Check whether placement p occupies the cell at (r, c). */
+    static bool isCellOccupiedBy(const Placement &p, int r, int c)
+    {
+        auto kana = splitKana(p.word.reading);
+        int dr = (p.dir == Direction::Vertical) ? 1 : 0;
+        int dc = (p.dir == Direction::Horizontal) ? 1 : 0;
+        for (int j = 0; j < static_cast<int>(kana.size()); ++j)
+        {
+            if (p.row + dr * j == r && p.col + dc * j == c)
+                return true;
+        }
+        return false;
     }
 
     /** Remove a previously placed word from the grid (only clears cells that
@@ -167,29 +184,165 @@ namespace Kotoba
             int r = p.row + dr * k;
             int c = p.col + dc * k;
 
-            // Check if any other placement uses this cell
-            bool shared = false;
-            for (const auto &o : others)
-            {
-                if (&o == &p)
-                    continue;
-                auto okana = splitKana(o.word.reading);
-                int odr = (o.dir == Direction::Vertical) ? 1 : 0;
-                int odc = (o.dir == Direction::Horizontal) ? 1 : 0;
-                for (int j = 0; j < static_cast<int>(okana.size()); ++j)
-                {
-                    if (o.row + odr * j == r && o.col + odc * j == c)
-                    {
-                        shared = true;
-                        break;
-                    }
-                }
-                if (shared)
-                    break;
-            }
+            bool shared = std::any_of(others.begin(), others.end(),
+                [&](const Placement &o) {
+                    return &o != &p && isCellOccupiedBy(o, r, c);
+                });
             if (!shared)
                 grid[r][c].clear();
         }
+    }
+
+    /* ════════════════════════ Generator Helpers ═══════════════════════════ */
+
+    /** Build a filtered, shuffled, length-sorted candidate word list. */
+    static std::vector<const GameWord *> buildCandidateList(
+        const std::vector<GameWord> &words,
+        int gridWidth, int gridHeight,
+        std::mt19937 &rng)
+    {
+        std::vector<const GameWord *> sorted;
+        std::unordered_set<std::string> seenReading;
+        int maxLen = (std::max)(gridWidth, gridHeight);
+
+        for (const auto &w : words)
+        {
+            if (w.charCount < 2 || w.charCount > maxLen)
+                continue;
+            if (w.meaning.empty())
+                continue;
+            if (isAllKatakana(w.reading))
+                continue;
+            if (!seenReading.insert(w.reading).second)
+                continue;
+            sorted.push_back(&w);
+        }
+
+        std::shuffle(sorted.begin(), sorted.end(), rng);
+        std::stable_sort(sorted.begin(), sorted.end(),
+                         [](const GameWord *a, const GameWord *b)
+                         { return a->charCount > b->charCount; });
+        return sorted;
+    }
+
+    /** Check if a candidate duplicates an already-placed reading, surface, or meaning. */
+    static bool isDuplicateCandidate(
+        const GameWord &candidate,
+        const std::string &normMeaning,
+        const std::unordered_set<std::string> &placedReadings,
+        const std::unordered_set<std::string> &placedSurfaces,
+        const std::unordered_set<std::string> &placedMeanings)
+    {
+        if (placedReadings.contains(candidate.reading))
+            return true;
+        if (placedSurfaces.contains(candidate.surface))
+            return true;
+        if (!normMeaning.empty() && placedMeanings.contains(normMeaning))
+            return true;
+        return false;
+    }
+
+    /** Build a randomised placement-index order favouring the underrepresented
+     *  direction, and compute direction-balance metadata. */
+    struct DirectionInfo
+    {
+        Direction preferred;
+        bool imbalanced;
+        std::vector<size_t> order;
+    };
+
+    static DirectionInfo buildDirectionInfo(
+        const std::vector<Placement> &placements,
+        int skippedForDirection, int sortedSize,
+        std::mt19937 &rng)
+    {
+        int hCount = 0, vCount = 0;
+        for (const auto &pl : placements)
+        {
+            if (pl.dir == Direction::Horizontal) ++hCount;
+            else ++vCount;
+        }
+
+        DirectionInfo di;
+        di.preferred = (hCount <= vCount) ? Direction::Horizontal
+                                          : Direction::Vertical;
+        di.imbalanced = (placements.size() >= 2) &&
+                        (std::abs(hCount - vCount) >= 1) &&
+                        (skippedForDirection < sortedSize);
+
+        di.order.resize(placements.size());
+        for (size_t i = 0; i < di.order.size(); ++i)
+            di.order[i] = i;
+        std::shuffle(di.order.begin(), di.order.end(), rng);
+        std::stable_sort(di.order.begin(), di.order.end(),
+                         [&](size_t a, size_t b) {
+                             bool aGood = (placements[a].dir != di.preferred);
+                             bool bGood = (placements[b].dir != di.preferred);
+                             return aGood && !bGood;
+                         });
+        return di;
+    }
+
+    /** Try to place a candidate word by intersecting with already-placed words.
+     *  Returns the new Placement on success, or std::nullopt on failure. */
+    static std::optional<Placement> tryIntersectCandidate(
+        std::vector<std::vector<std::string>> &cells,
+        const std::vector<Placement> &placements,
+        const GameWord &candidate,
+        const std::vector<std::string> &candKana,
+        const DirectionInfo &dirInfo,
+        int gridWidth, int gridHeight)
+    {
+        for (size_t pi : dirInfo.order)
+        {
+            const auto &existing = placements[pi];
+            auto existKana = splitKana(existing.word.reading);
+
+            Direction newDir = (existing.dir == Direction::Horizontal)
+                                   ? Direction::Vertical
+                                   : Direction::Horizontal;
+
+            if (dirInfo.imbalanced && newDir != dirInfo.preferred)
+                continue;
+
+            for (int ci = 0; ci < static_cast<int>(candKana.size()); ++ci)
+            {
+                for (int ei = 0; ei < static_cast<int>(existKana.size()); ++ei)
+                {
+                    if (candKana[ci] != existKana[ei])
+                        continue;
+
+                    int intersectRow = existing.row +
+                        ((existing.dir == Direction::Vertical) ? ei : 0);
+                    int intersectCol = existing.col +
+                        ((existing.dir == Direction::Horizontal) ? ei : 0);
+
+                    int startRow = (newDir == Direction::Vertical)
+                                       ? intersectRow - ci
+                                       : intersectRow;
+                    int startCol = (newDir == Direction::Vertical)
+                                       ? intersectCol
+                                       : intersectCol - ci;
+
+                    auto gridBackup = cells;
+                    if (!tryPlace(cells, candKana, startRow, startCol,
+                                  newDir, gridWidth, gridHeight))
+                    {
+                        cells = gridBackup;
+                        continue;
+                    }
+
+                    Placement p;
+                    p.word = candidate;
+                    p.row = startRow;
+                    p.col = startCol;
+                    p.dir = newDir;
+                    p.clue = candidate.meaning;
+                    return p;
+                }
+            }
+        }
+        return std::nullopt;
     }
 
     /* ═══════════════════════════ Generator ══════════════════════════════════ */
@@ -212,38 +365,10 @@ namespace Kotoba
             return result;
         }
 
-        // RNG for randomising word order and placement tie-breaking
         std::mt19937 rng(static_cast<unsigned>(
             std::chrono::steady_clock::now().time_since_epoch().count()));
 
-        // Sort words by reading length (descending) — place longer words first.
-        // Shuffle before stable-sorting so that words of the same length appear
-        // in random order, producing a different grid layout each round.
-        std::vector<const GameWord *> sorted;
-        {
-            std::unordered_set<std::string> seenReading;
-            for (const auto &w : words)
-            {
-                // Only consider words that fit in the grid
-                if (w.charCount >= 2 && w.charCount <= (std::max)(gridWidth, gridHeight))
-                {
-                    // Skip words with empty meanings — they can't serve as clues
-                    if (w.meaning.empty())
-                        continue;
-                    // Skip words written entirely in katakana (loan words etc.)
-                    if (isAllKatakana(w.reading))
-                        continue;
-                    // Pre-deduplicate by reading so no duplicate can reach placement
-                    if (!seenReading.insert(w.reading).second)
-                        continue;
-                    sorted.push_back(&w);
-                }
-            }
-        }
-        std::shuffle(sorted.begin(), sorted.end(), rng);
-        std::stable_sort(sorted.begin(), sorted.end(),
-                         [](const GameWord *a, const GameWord *b)
-                         { return a->charCount > b->charCount; });
+        auto sorted = buildCandidateList(words, gridWidth, gridHeight, rng);
 
         if (sorted.size() < 4)
         {
@@ -276,15 +401,13 @@ namespace Kotoba
             result.placements.push_back(std::move(p));
         }
 
-        // Step 2: For each subsequent word, try to intersect with placed words
+        // Step 2: Try to intersect each subsequent word with placed words
         int iterations = 0;
         size_t wordIdx = 1;
 
-        // Track placed readings to avoid duplicates
         std::unordered_set<std::string> placedReadings;
         placedReadings.insert(sorted[0]->reading);
 
-        // Track placed meanings to avoid clue repetitions (normalized for robust matching)
         std::unordered_set<std::string> placedMeanings;
         {
             auto m = normalizeMeaning(sorted[0]->meaning);
@@ -292,11 +415,9 @@ namespace Kotoba
                 placedMeanings.insert(m);
         }
 
-        // Track placed surfaces (kanji) to avoid synonyms with same kanji
         std::unordered_set<std::string> placedSurfaces;
         placedSurfaces.insert(sorted[0]->surface);
 
-        // Helper: advance wordIdx and wrap around if needed
         auto advanceWordIdx = [&]() {
             wordIdx++;
             if (wordIdx >= sorted.size() &&
@@ -308,150 +429,45 @@ namespace Kotoba
             }
         };
 
-        // Direction enforcement: when one direction is overrepresented,
-        // skip candidates that would add to the imbalance.  Only relax
-        // after cycling through all candidates without a valid preferred-
-        // direction placement.
         int skippedForDirection = 0;
 
-        while (static_cast<int>(result.placements.size()) < targetWords && wordIdx < sorted.size() && iterations < maxIterations)
+        while (static_cast<int>(result.placements.size()) < targetWords &&
+               wordIdx < sorted.size() && iterations < maxIterations)
         {
             iterations++;
             const GameWord *candidate = sorted[wordIdx];
 
-            // Skip duplicate words (same reading already placed)
-            if (placedReadings.count(candidate->reading))
-            {
-                advanceWordIdx();
-                continue;
-            }
-
-            // Skip words with same surface (kanji form)
-            if (placedSurfaces.count(candidate->surface))
-            {
-                advanceWordIdx();
-                continue;
-            }
-
-            // Skip words with a meaning already used (avoids clue repetitions)
             auto normMeaning = normalizeMeaning(candidate->meaning);
-            if (!normMeaning.empty() && placedMeanings.count(normMeaning))
+            if (isDuplicateCandidate(*candidate, normMeaning,
+                                     placedReadings, placedSurfaces,
+                                     placedMeanings))
             {
                 advanceWordIdx();
                 continue;
             }
 
             auto candKana = splitKana(candidate->reading);
-            bool placed = false;
 
-            // Count current direction balance to prefer the underrepresented one
-            int hCount = 0, vCount = 0;
-            for (const auto &pl : result.placements)
+            auto dirInfo = buildDirectionInfo(
+                result.placements, skippedForDirection,
+                static_cast<int>(sorted.size()), rng);
+
+            auto placement = tryIntersectCandidate(
+                result.cells, result.placements, *candidate, candKana,
+                dirInfo, gridWidth, gridHeight);
+
+            if (placement)
             {
-                if (pl.dir == Direction::Horizontal) ++hCount;
-                else ++vCount;
-            }
-            Direction preferredDir = (hCount <= vCount)
-                                        ? Direction::Horizontal
-                                        : Direction::Vertical;
-
-            // Enforce preferred direction when imbalanced AND we haven't
-            // exhausted all candidates without success.  This prevents
-            // the algorithm from piling words in the same direction by
-            // falling through to easy same-direction intersections.
-            bool dirImbalanced = (result.placements.size() >= 2) &&
-                                 (std::abs(hCount - vCount) >= 1) &&
-                                 (skippedForDirection < static_cast<int>(sorted.size()));
-
-            // Build placement order, prioritising intersections that
-            // produce the underrepresented direction (i.e. prefer crossing
-            // a word whose direction is opposite to what we need)
-            std::vector<size_t> placedOrder(result.placements.size());
-            for (size_t i = 0; i < placedOrder.size(); ++i)
-                placedOrder[i] = i;
-            std::shuffle(placedOrder.begin(), placedOrder.end(), rng);
-            // Stable-sort so preferred-direction slots come first
-            std::stable_sort(placedOrder.begin(), placedOrder.end(),
-                             [&](size_t a, size_t b) {
-                                 bool aGood = (result.placements[a].dir != preferredDir);
-                                 bool bGood = (result.placements[b].dir != preferredDir);
-                                 return aGood > bGood;
-                             });
-
-            for (size_t pi : placedOrder)
-            {
-                if (placed)
-                    break;
-                const auto &existing = result.placements[pi];
-                auto existKana = splitKana(existing.word.reading);
-
-                // New word direction is opposite to existing word's direction
-                Direction newDir = (existing.dir == Direction::Horizontal)
-                                       ? Direction::Vertical
-                                       : Direction::Horizontal;
-
-                // When direction is imbalanced, only allow placements in
-                // the preferred direction — skip wrong-direction crossings
-                if (dirImbalanced && newDir != preferredDir)
-                    continue;
-
-                // Find shared characters between candidate and existing
-                for (int ci = 0; ci < static_cast<int>(candKana.size()); ++ci)
-                {
-                    if (placed)
-                        break;
-                    for (int ei = 0; ei < static_cast<int>(existKana.size()); ++ei)
-                    {
-                        if (candKana[ci] != existKana[ei])
-                            continue;
-
-                        // Compute placement position so the intersection aligns
-                        int intersectRow = existing.row + ((existing.dir == Direction::Vertical) ? ei : 0);
-                        int intersectCol = existing.col + ((existing.dir == Direction::Horizontal) ? ei : 0);
-
-                        int startRow, startCol;
-                        if (newDir == Direction::Vertical)
-                        {
-                            startRow = intersectRow - ci;
-                            startCol = intersectCol;
-                        }
-                        else
-                        {
-                            startRow = intersectRow;
-                            startCol = intersectCol - ci;
-                        }
-
-                        // Save grid state, attempt placement
-                        auto gridBackup = result.cells;
-                        if (tryPlace(result.cells, candKana, startRow, startCol,
-                                     newDir, gridWidth, gridHeight))
-                        {
-                            Placement p;
-                            p.word = *candidate;
-                            p.row = startRow;
-                            p.col = startCol;
-                            p.dir = newDir;
-                            p.clue = candidate->meaning;
-                            result.placements.push_back(std::move(p));
-                            placedReadings.insert(candidate->reading);
-                            placedSurfaces.insert(candidate->surface);
-                            if (!normMeaning.empty())
-                                placedMeanings.insert(normMeaning);
-                            placed = true;
-                        }
-                        else
-                        {
-                            result.cells = gridBackup; // Restore
-                        }
-                    }
-                }
-            }
-
-            // Track direction-forcing misses for relaxation
-            if (!placed && dirImbalanced) {
-                skippedForDirection++;
-            } else if (placed) {
+                result.placements.push_back(std::move(*placement));
+                placedReadings.insert(candidate->reading);
+                placedSurfaces.insert(candidate->surface);
+                if (!normMeaning.empty())
+                    placedMeanings.insert(normMeaning);
                 skippedForDirection = 0;
+            }
+            else if (dirInfo.imbalanced)
+            {
+                skippedForDirection++;
             }
 
             advanceWordIdx();
@@ -460,7 +476,6 @@ namespace Kotoba
         LOG_INFO("generateGrid: placed {}/{} words in {}x{} ({} iterations)\n",
                  result.placements.size(), targetWords, gridWidth, gridHeight, iterations);
 
-        // If we placed fewer than 4 words, consider it a failure
         if (result.placements.size() < 4)
         {
             result.placements.clear();

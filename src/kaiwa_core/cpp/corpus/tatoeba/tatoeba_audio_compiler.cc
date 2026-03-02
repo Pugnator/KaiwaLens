@@ -21,7 +21,7 @@ namespace
   static const std::string DICT_NAME = "TATOEBA_AUDIO";
 }
 
-const std::string TatoebaAudioCompiler::getSelfName() const
+std::string TatoebaAudioCompiler::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -127,8 +127,11 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
   // Fields and structure
   // Sentence id [tab] Audio id [tab] Username [tab] License [tab] Attribution URL
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
-  uint32_t tatoebaID, audIDX;
-  std::string author, license, authorLink;
+  uint32_t tatoebaID;
+  uint32_t audIDX;
+  std::string author;
+  std::string license;
+  std::string authorLink;
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
   uint32_t totalNodes = doc.GetRowCount();
   uint32_t processedNodes = 0;

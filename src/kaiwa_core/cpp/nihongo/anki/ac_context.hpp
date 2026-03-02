@@ -58,7 +58,7 @@ namespace Anki
         int getVersion() const { return version_.load(); }
 
         int getDeckNames(char ***names);
-        bool createDeck(const std::string &deckName);
+        bool createDeck(const std::string &deckName) const;
         int getModelNames(char ***names);
         int getModelFields(const std::string &model, char ***fields);
 
@@ -100,7 +100,7 @@ namespace Anki
         AcResult handleCommand(AcCommand &cmd, std::atomic<bool> &cancelFlag);
 
         // Helper: convert string array result to char** for C API
-        int stringVecToCharArray(const std::vector<std::string> &vec, char ***out);
+        int stringVecToCharArray(const std::vector<std::string> &vec, char ***out) const;
 
         std::unique_ptr<AcStore> store_;
         std::unique_ptr<AcWorker> worker_;

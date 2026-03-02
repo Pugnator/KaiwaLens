@@ -16,7 +16,7 @@ xmlContent::xmlContent(const char *value)
 {
 }
 
-xmlContent::xmlContent(xmlNode *node, const std::string &compare)
+xmlContent::xmlContent(const xmlNode *node, const std::string &compare)
 {
   RECORD_CALL();
   if (node != nullptr && !strcmp(reinterpret_cast<const char *>(node->name), compare.c_str()))

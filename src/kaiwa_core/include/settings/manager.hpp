@@ -80,7 +80,7 @@ namespace Settings
 
     DictionaryEntry getDictionarySettings(const std::string &dictionaryName) const;
     bool save();
-    bool setDictionarySettings(const std::string &dictionaryName, DictionaryEntry &entry);
+    bool setDictionarySettings(const std::string &dictionaryName, const DictionaryEntry &entry);
     std::vector<DictionaryEntry> getDictionaries() const;
     RomanizationEntry getRomanizationSettings() const;
     int getLoggingLevelSettings() const;
@@ -130,6 +130,6 @@ namespace Settings
     YAML::Node config_;
     std::string configPath_;
     mutable std::shared_mutex configMutex;
-    bool wasChanged;
+    bool wasChanged = false;
   };
 }

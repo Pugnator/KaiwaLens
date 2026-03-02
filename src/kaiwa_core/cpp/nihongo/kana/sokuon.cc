@@ -130,35 +130,22 @@ namespace KanaProc
     std::u32string result;
     for (auto it = input.begin(); it != input.end(); ++it)
     {
-      if (*it == U'っ' || *it == U'ッ')
-      {
-        if (std::next(it) != input.end())
-        {
-          auto nextIt = std::next(it);
-          auto romaji = toRomaji(std::u32string(1, *nextIt));
-          if (!romaji.empty() && !isJPunctuation(romaji.at(0)) && !isLatinPunctuation(romaji.at(0)))
-          {
-            /*
-              けっちゃく => ketchaku
-              [t̚] before [t͡ɕ]
-            */
-            if ('c' == romaji[0])
-            {
-              result += U't';
-            }
-            else
-              result += romaji[0];
-          }
-        }
-        else
-        {
-          // FIXME: what to do here?
-        }
-      }
-      else
+      if (*it != U'っ' && *it != U'ッ')
       {
         result += *it;
+        continue;
       }
+
+      // FIXME: what to do for trailing sokuon?
+      if (std::next(it) == input.end())
+        continue;
+
+      auto romaji = toRomaji(std::u32string(1, *std::next(it)));
+      if (romaji.empty() || isJPunctuation(romaji.at(0)) || isLatinPunctuation(romaji.at(0)))
+        continue;
+
+      // けっちゃく => ketchaku: [t̚] before [t͡ɕ]
+      result += (romaji[0] == U'c') ? U't' : romaji[0];
     }
     return result;
   }

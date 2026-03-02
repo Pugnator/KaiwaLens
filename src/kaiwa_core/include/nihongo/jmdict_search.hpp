@@ -16,24 +16,24 @@ namespace Search
     std::vector<uint32_t> search(SearchRequest::Ptr request);
     std::vector<std::string> gloss_by_id(uint32_t id);
     std::vector<std::string> read_by_id(uint32_t id);
-    std::vector<std::string> misc_by_id(uint32_t id);
-    std::vector<std::string> sense_info_by_id(uint32_t id);
+    std::vector<std::string> misc_by_id(uint32_t id) const;
+    std::vector<std::string> sense_info_by_id(uint32_t id) const;
     std::vector<std::string> kanji_by_id(uint32_t id);
 
-    std::vector<uint32_t> cross_refs_by_id(uint32_t origId);
-    std::vector<std::string> misc_list();
-    std::vector<std::string> dialect_list();
-    std::vector<std::string> fields_list();
-    std::vector<std::string> pos_list();
+    std::vector<uint32_t> cross_refs_by_id(uint32_t origId) const;
+    std::vector<std::string> misc_list() const;
+    std::vector<std::string> dialect_list() const;
+    std::vector<std::string> fields_list() const;
+    std::vector<std::string> pos_list() const;
     std::vector<std::string> pos_by_id(uint32_t id);
 
     std::vector<uint32_t> id_by_kanji(const std::string &word);
     std::vector<uint32_t> id_by_reading(const std::string &word);
     std::vector<uint32_t> id_by_glossary(const std::string &word);
-    std::vector<uint32_t> id_by_field(const std::string &field);
-    std::vector<uint32_t> id_by_pos(const std::string &pos);
-    std::vector<uint32_t> id_by_misc(const std::string &misc);
-    std::vector<uint32_t> id_by_dialect(const std::string &dialect);
+    std::vector<uint32_t> id_by_field(const std::string &field) const;
+    std::vector<uint32_t> id_by_pos(const std::string &pos) const;
+    std::vector<uint32_t> id_by_misc(const std::string &misc) const;
+    std::vector<uint32_t> id_by_dialect(const std::string &dialect) const;
 
   private:
     Nihongo::CorpusBase *base_;

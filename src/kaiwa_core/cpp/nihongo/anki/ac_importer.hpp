@@ -42,7 +42,7 @@ namespace Anki
          * @return        Result with count of imported items.
          */
         AcResult importDue(const std::string &query, int limit,
-                           std::atomic<bool> &cancel);
+                           const std::atomic<bool> &cancel);
 
     private:
         /**

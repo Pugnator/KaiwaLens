@@ -197,7 +197,8 @@ namespace Kotoba
             int index;
             std::string direction; // "Across" or "Down"
             std::string clue;
-            int row, col;
+            int row;
+            int col;
             int length; // Number of kana characters
         };
         std::vector<CrosswordClue> getCrosswordClues() const;

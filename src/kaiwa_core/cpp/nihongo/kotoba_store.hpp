@@ -64,33 +64,33 @@ namespace Kotoba
 
         /* ── Player Profile ── */
 
-        PlayerProfile loadProfile();
-        bool saveProfile(const PlayerProfile &profile);
+        PlayerProfile loadProfile() const;
+        bool saveProfile(const PlayerProfile &profile) const;
 
         /* ── Game Rounds ── */
 
-        bool insertRound(const GameRound &round);
-        bool checkDailyCompleted(const std::string &date);
+        bool insertRound(const GameRound &round) const;
+        bool checkDailyCompleted(const std::string &date) const;
 
         /** T039: Return the points earned for today's daily challenge, or -1 if not played. */
-        int getDailyResult(const std::string &date);
+        int getDailyResult(const std::string &date) const;
 
         /** Return all dates (YYYY-MM-DD) where the user completed a daily challenge. */
-        std::vector<std::string> getDailyCompletedDates();
+        std::vector<std::string> getDailyCompletedDates() const;
 
         /* ── Word Performance ── */
 
         bool upsertWordPerformance(const std::string &reading,
                                    const std::string &surface,
                                    int correct, int failed,
-                                   float attempts, float weightBoost);
-        std::vector<WordPerformance> getWeightedWords(int limit);
-        WordPerformance getWordPerformance(const std::string &reading);
+                                   float attempts, float weightBoost) const;
+        std::vector<WordPerformance> getWeightedWords(int limit) const;
+        WordPerformance getWordPerformance(const std::string &reading) const;
 
         /* ── Badges ── */
 
-        std::vector<Badge> loadBadges();
-        bool unlockBadge(const std::string &id);
+        std::vector<Badge> loadBadges() const;
+        bool unlockBadge(const std::string &id) const;
 
     private:
         std::unique_ptr<SQLite::Database> db_;

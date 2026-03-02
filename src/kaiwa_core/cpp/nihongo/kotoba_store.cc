@@ -59,6 +59,7 @@ namespace Kotoba
         }
         catch (...)
         {
+          // sync_meta table may not exist yet; treat as schema version 0
         }
         return 0;
     }
@@ -188,7 +189,7 @@ namespace Kotoba
 
     /* ═══════════════════════ Player Profile (T011) ═════════════════════════ */
 
-    PlayerProfile KotobaStore::loadProfile()
+    PlayerProfile KotobaStore::loadProfile() const
     {
         PlayerProfile p;
         if (!db_)
@@ -225,7 +226,7 @@ namespace Kotoba
         return p;
     }
 
-    bool KotobaStore::saveProfile(const PlayerProfile &profile)
+    bool KotobaStore::saveProfile(const PlayerProfile &profile) const
     {
         if (!db_)
             return false;
@@ -270,7 +271,7 @@ namespace Kotoba
 
     /* ═══════════════════════ Game Rounds (T012) ═════════════════════════════ */
 
-    bool KotobaStore::insertRound(const GameRound &r)
+    bool KotobaStore::insertRound(const GameRound &r) const
     {
         if (!db_)
             return false;
@@ -312,7 +313,7 @@ namespace Kotoba
         }
     }
 
-    bool KotobaStore::checkDailyCompleted(const std::string &date)
+    bool KotobaStore::checkDailyCompleted(const std::string &date) const
     {
         if (!db_)
             return false;
@@ -334,7 +335,7 @@ namespace Kotoba
         return false;
     }
     /* T039: Return previous daily challenge points, or -1 if not played today. */
-    int KotobaStore::getDailyResult(const std::string &date)
+    int KotobaStore::getDailyResult(const std::string &date) const
     {
         if (!db_)
             return -1;
@@ -357,7 +358,7 @@ namespace Kotoba
         }
         return -1;
     }
-    std::vector<std::string> KotobaStore::getDailyCompletedDates()
+    std::vector<std::string> KotobaStore::getDailyCompletedDates() const
     {
         std::vector<std::string> dates;
         if (!db_)
@@ -384,7 +385,7 @@ namespace Kotoba
     bool KotobaStore::upsertWordPerformance(const std::string &reading,
                                             const std::string &surface,
                                             int correct, int failed,
-                                            float attempts, float weightBoost)
+                                            float attempts, float weightBoost) const
     {
         if (!db_)
             return false;
@@ -423,7 +424,7 @@ namespace Kotoba
         }
     }
 
-    std::vector<WordPerformance> KotobaStore::getWeightedWords(int limit)
+    std::vector<WordPerformance> KotobaStore::getWeightedWords(int limit) const
     {
         std::vector<WordPerformance> result;
         if (!db_)
@@ -461,7 +462,7 @@ namespace Kotoba
         return result;
     }
 
-    WordPerformance KotobaStore::getWordPerformance(const std::string &reading)
+    WordPerformance KotobaStore::getWordPerformance(const std::string &reading) const
     {
         WordPerformance wp{};
         if (!db_)
@@ -499,7 +500,7 @@ namespace Kotoba
 
     /* ══════════════════════════ Badges (T014) ═══════════════════════════════ */
 
-    std::vector<Badge> KotobaStore::loadBadges()
+    std::vector<Badge> KotobaStore::loadBadges() const
     {
         std::vector<Badge> result;
         if (!db_)
@@ -530,7 +531,7 @@ namespace Kotoba
         return result;
     }
 
-    bool KotobaStore::unlockBadge(const std::string &id)
+    bool KotobaStore::unlockBadge(const std::string &id) const
     {
         if (!db_)
             return false;

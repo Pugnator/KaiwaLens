@@ -126,7 +126,7 @@ namespace Anki
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     )");
 
-        stmt.bind(1, static_cast<int64_t>(item.ankiNoteId));
+        stmt.bind(1, item.ankiNoteId);
         stmt.bind(2, item.modelName);
         stmt.bind(3, item.deckName);
         stmt.bind(4, item.surface);
@@ -138,7 +138,7 @@ namespace Anki
         stmt.bind(10, item.tags);
         stmt.bind(11, item.jlptLevel);
         stmt.bind(12, item.ankiCardIds);
-        stmt.bind(13, static_cast<int64_t>(item.ankiMod));
+        stmt.bind(13, item.ankiMod);
 
         stmt.exec();
     }
@@ -177,9 +177,15 @@ namespace Anki
         SQLite::Statement stmt(*db_, sql);
         int bindIdx = 1;
         if (!deckFilter.empty())
-            stmt.bind(bindIdx++, deckFilter);
+        {
+            stmt.bind(bindIdx, deckFilter);
+            ++bindIdx;
+        }
         if (!tagFilter.empty())
-            stmt.bind(bindIdx++, tagFilter);
+        {
+            stmt.bind(bindIdx, tagFilter);
+            ++bindIdx;
+        }
 
         std::vector<StudyItemData> results;
         while (stmt.executeStep())
@@ -245,7 +251,7 @@ namespace Anki
                                "SELECT id, anki_note_id, model_name, deck_name, surface, "
                                "reading, meaning, example_ja, example_en, parts_of_speech, "
                                "tags, jlpt_level, anki_card_ids, anki_mod FROM study_items WHERE id = ?");
-        stmt.bind(1, static_cast<int64_t>(localId));
+        stmt.bind(1, localId);
 
         if (stmt.executeStep())
         {
@@ -304,9 +310,9 @@ namespace Anki
             SQLite::Statement stmt(*db_,
                                    "UPDATE exported_notes SET status = ?, anki_note_id = ?, error_message = ? WHERE id = ?");
             stmt.bind(1, status);
-            stmt.bind(2, static_cast<int64_t>(ankiNoteId));
+            stmt.bind(2, ankiNoteId);
             stmt.bind(3, errorMessage);
-            stmt.bind(4, static_cast<int64_t>(rowId));
+            stmt.bind(4, rowId);
             stmt.exec();
         }
         else
@@ -315,7 +321,7 @@ namespace Anki
                                    "UPDATE exported_notes SET status = ?, error_message = ? WHERE id = ?");
             stmt.bind(1, status);
             stmt.bind(2, errorMessage);
-            stmt.bind(3, static_cast<int64_t>(rowId));
+            stmt.bind(3, rowId);
             stmt.exec();
         }
     }

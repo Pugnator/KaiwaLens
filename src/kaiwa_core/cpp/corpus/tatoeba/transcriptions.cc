@@ -31,7 +31,10 @@ bool TatoebaDictCompiler::parseTranscriptions(const std::string &filename) const
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
   uint32_t tatoebaID;
-  std::string langTag, scriptName, username, transcription;
+  std::string langTag;
+  std::string scriptName;
+  std::string username;
+  std::string transcription;
 
   uint32_t totalNodes = doc.GetRowCount();
 

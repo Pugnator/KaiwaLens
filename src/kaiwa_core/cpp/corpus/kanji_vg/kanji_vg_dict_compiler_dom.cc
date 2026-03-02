@@ -42,7 +42,7 @@ namespace
   const std::string DICT_NAME = "KANJI_VG";
 }
 
-const std::string KanjiVgDictCompilerDom::getSelfName() const
+std::string KanjiVgDictCompilerDom::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -224,7 +224,7 @@ uint32_t getStrokeID(std::string &attrib)
   return result;
 }
 
-void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry)
+void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry) const
 {
   RECORD_CALL();
   xmlContent groupID = xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id"));
@@ -290,7 +290,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
       continue;
     }
 
-    xmlContent idAttr = xmlGetProp(cur_node, BAD_CAST "id");
+    xmlContent idAttr = xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("id"));
     if (idAttr.str().empty())
     {
       LOG_DEBUG("Failed to get the group ID\n");
@@ -351,7 +351,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
 void KanjiVgDictCompilerDom::handleKanjiEntry(xmlNode *entry, const std::string &namespaceURI)
 {
   RECORD_CALL();
-  xmlContent id = xmlGetProp(entry, BAD_CAST "id");
+  xmlContent id = xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id"));
   std::string kanjiID = id.str();
   // Update kanji SVG
   updateGraphics(kanjiID);
@@ -385,7 +385,7 @@ void KanjiVgDictCompilerDom::handleKanjiEntry(xmlNode *entry, const std::string 
  * @note The function logs debug messages for various stages, including when the document
  *       is empty, when no "kanji" nodes are found, and the progress percentage during processing.
  */
-void KanjiVgDictCompilerDom::iterateDoc(xmlDocPtr doc, const std::string &namespaceURI)
+void KanjiVgDictCompilerDom::iterateDoc(const xmlDoc *doc, const std::string &namespaceURI)
 {
   RECORD_CALL();
   if (doc == nullptr)
@@ -473,14 +473,14 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
     }
     LOG_DEBUG("Iterating the dict\n");
 
-    xmlNodePtr root = xmlDocGetRootElement(doc);
+    const xmlNode *root = xmlDocGetRootElement(doc);
     xmlNsPtr *namespaces = xmlGetNsList(doc, root);
 
     if (namespaces)
     {
       for (xmlNsPtr *ns = namespaces; *ns; ns++)
       {
-        if ((*ns)->prefix && !xmlStrcmp((*ns)->prefix, BAD_CAST "kvg"))
+        if ((*ns)->prefix && !xmlStrcmp((*ns)->prefix, reinterpret_cast<const xmlChar *>("kvg")))
         {
           const char *namespaceURI = reinterpret_cast<const char *>((*ns)->href);
           LOG_DEBUG("Found namespace: {}\n", namespaceURI);
@@ -531,7 +531,6 @@ std::unique_ptr<KanjiVgDictCompilerDom> KanjiVgDictCompilerDom::KanjiVgDictCompi
 KanjiVgDictCompilerDom::KanjiVgDictCompilerDom(const std::string &filename) : BaseDictCompiler(filename)
 {
   RECORD_CALL();
-  currentID = std::string();
 }
 
 KanjiVgDictCompilerDom::~KanjiVgDictCompilerDom()

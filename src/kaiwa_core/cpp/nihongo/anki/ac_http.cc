@@ -16,7 +16,7 @@ namespace Anki
     namespace
     {
 
-        size_t writeCallback(char *data, size_t size, size_t nmemb, void *userp)
+        size_t writeCallback(const char *data, size_t size, size_t nmemb, void *userp)
         {
             auto *buf = static_cast<std::string *>(userp);
             size_t totalSize = size * nmemb;

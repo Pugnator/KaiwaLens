@@ -387,6 +387,7 @@ namespace Nihongo
       }
       catch (const SQLite::Exception &)
       {
+        // ANALYZE is best-effort; failure does not affect query correctness
       }
 
       LOG_DEBUG("ensureIndexes: done, all DDL processed\n");

@@ -23,7 +23,7 @@ namespace Settings
 {
   SettingsManager &SettingsManager::get()
   {
-    static SettingsManager instance;
+    static SettingsManager instance; // NOSONAR(S6018) Meyer's singleton required for DLL-exported class lazy init
     return instance;
   }
 
@@ -41,7 +41,6 @@ namespace Settings
     const std::string procDir(getRunningProcessDirectory());
     const std::string initialPath = procDir.empty() ? defaultSettingsFileName : procDir + "/" + defaultSettingsFileName;
 
-    wasChanged = false;
     if (!loadConfigFromPath(initialPath, true))
     {
       LOG_DEBUG("Failed to initialize settings from {}\n", initialPath);
@@ -96,7 +95,7 @@ namespace Settings
     return entry;
   }
 
-  bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, DictionaryEntry &entry)
+  bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, const DictionaryEntry &entry)
   {
     std::unique_lock<std::shared_mutex> lock(configMutex);
     if (config_["dictionaries"][dictionaryName])
@@ -338,7 +337,7 @@ namespace Settings
     std::string defaultDictFileName(MAIN_DATABASE_FILENAME);
     LOG_DEBUG("Dict file: {}\n", dictFileName);
 
-    auto resolveBasePath = [&]() -> std::filesystem::path
+    auto resolveBasePath = [&]()
     {
       std::filesystem::path basePath;
 
@@ -492,6 +491,16 @@ namespace Settings
 
 } // namespace Settings
 
+namespace
+{
+  template <typename T>
+  void readYamlField(const YAML::Node &node, const char *key, T &out)
+  {
+    if (const auto &field = node[key])
+      out = field.as<T>();
+  }
+} // anonymous namespace
+
 namespace Settings
 {
   // ──────── Anki Settings ────────
@@ -504,53 +513,32 @@ namespace Settings
     if (!anki)
       return s;
 
-    if (anki["enabled"])
-      s.enabled = anki["enabled"].as<bool>();
-    if (anki["consent_shown"])
-      s.consentShown = anki["consent_shown"].as<bool>();
-    if (anki["host"])
-      s.host = anki["host"].as<std::string>();
-    if (anki["port"])
-      s.port = anki["port"].as<int>();
-    if (anki["timeout_ms"])
-      s.timeoutMs = anki["timeout_ms"].as<int>();
-    if (anki["deck"])
-      s.deck = anki["deck"].as<std::string>();
-    if (anki["model"])
-      s.model = anki["model"].as<std::string>();
-    if (anki["tag_prefix"])
-      s.tagPrefix = anki["tag_prefix"].as<std::string>();
-    if (anki["auto_tag_jlpt"])
-      s.autoTagJlpt = anki["auto_tag_jlpt"].as<bool>();
-    if (anki["auto_tag_pos"])
-      s.autoTagPos = anki["auto_tag_pos"].as<bool>();
+    readYamlField(anki, "enabled", s.enabled);
+    readYamlField(anki, "consent_shown", s.consentShown);
+    readYamlField(anki, "host", s.host);
+    readYamlField(anki, "port", s.port);
+    readYamlField(anki, "timeout_ms", s.timeoutMs);
+    readYamlField(anki, "deck", s.deck);
+    readYamlField(anki, "model", s.model);
+    readYamlField(anki, "tag_prefix", s.tagPrefix);
+    readYamlField(anki, "auto_tag_jlpt", s.autoTagJlpt);
+    readYamlField(anki, "auto_tag_pos", s.autoTagPos);
 
-    const auto &fm = anki["field_mapping"];
-    if (fm)
+    if (const auto &fm = anki["field_mapping"])
     {
-      if (fm["surface"])
-        s.fieldMapping.surface = fm["surface"].as<std::string>();
-      if (fm["reading"])
-        s.fieldMapping.reading = fm["reading"].as<std::string>();
-      if (fm["meaning"])
-        s.fieldMapping.meaning = fm["meaning"].as<std::string>();
-      if (fm["example_ja"])
-        s.fieldMapping.exampleJa = fm["example_ja"].as<std::string>();
-      if (fm["example_en"])
-        s.fieldMapping.exampleEn = fm["example_en"].as<std::string>();
+      readYamlField(fm, "surface", s.fieldMapping.surface);
+      readYamlField(fm, "reading", s.fieldMapping.reading);
+      readYamlField(fm, "meaning", s.fieldMapping.meaning);
+      readYamlField(fm, "example_ja", s.fieldMapping.exampleJa);
+      readYamlField(fm, "example_en", s.fieldMapping.exampleEn);
     }
 
-    const auto &game = anki["game"];
-    if (game)
+    if (const auto &game = anki["game"])
     {
-      if (game["source_deck"])
-        s.game.sourceDeck = game["source_deck"].as<std::string>();
-      if (game["source_tag"])
-        s.game.sourceTag = game["source_tag"].as<std::string>();
-      if (game["session_limit"])
-        s.game.sessionLimit = game["session_limit"].as<int>();
-      if (game["include_new"])
-        s.game.includeNew = game["include_new"].as<bool>();
+      readYamlField(game, "source_deck", s.game.sourceDeck);
+      readYamlField(game, "source_tag", s.game.sourceTag);
+      readYamlField(game, "session_limit", s.game.sessionLimit);
+      readYamlField(game, "include_new", s.game.includeNew);
     }
 
     return s;
@@ -645,6 +633,7 @@ namespace Settings
     }
     catch (const YAML::Exception &)
     {
+      // Malformed or missing YAML node; return default KotobaBattleSettings
     }
     return s;
   }
@@ -749,7 +738,7 @@ namespace Settings
     }
 
     /// Navigate a mutable YAML::Node tree, creating intermediate maps as needed.
-    YAML::Node resolveOrCreateKey(YAML::Node root, const std::string &key)
+    YAML::Node resolveOrCreateKey(const YAML::Node &root, const std::string &key)
     {
       YAML::Node node = root;
       std::istringstream stream(key);
@@ -775,6 +764,7 @@ namespace Settings
     }
     catch (const YAML::Exception &)
     {
+      // Key absent or not convertible to string; fall through to defaultValue
     }
     return defaultValue;
   }
@@ -790,6 +780,7 @@ namespace Settings
     }
     catch (const YAML::Exception &)
     {
+      // Key absent or not convertible to int; fall through to defaultValue
     }
     return defaultValue;
   }
@@ -805,6 +796,7 @@ namespace Settings
     }
     catch (const YAML::Exception &)
     {
+      // Key absent or not convertible to bool; fall through to defaultValue
     }
     return defaultValue;
   }
@@ -820,6 +812,7 @@ namespace Settings
     }
     catch (const YAML::Exception &)
     {
+      // Key absent or not convertible to float; fall through to defaultValue
     }
     return defaultValue;
   }
@@ -833,7 +826,10 @@ namespace Settings
       node = static_cast<double>(value);
       wasChanged = true;
     }
-    catch (const YAML::Exception &) {}
+    catch (const YAML::Exception &)
+    {
+      // Invalid key path; silently ignore to keep caller simple
+    }
   }
 
   void SettingsManager::setInt(const std::string &key, int value)
@@ -845,7 +841,10 @@ namespace Settings
       node = value;
       wasChanged = true;
     }
-    catch (const YAML::Exception &) {}
+    catch (const YAML::Exception &)
+    {
+      // Invalid key path; silently ignore to keep caller simple
+    }
   }
 
 }

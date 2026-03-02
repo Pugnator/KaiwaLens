@@ -40,6 +40,33 @@ namespace
       ch = toLowerRomajiChar(ch);
     }
   }
+
+  std::u32string disambiguateNVowel(char32_t nextChar)
+  {
+    switch (nextChar)
+    {
+    case U'\u3042': case U'\u30A2': return U"'a";
+    case U'\u3044': case U'\u30A4': return U"'i";
+    case U'\u3046': case U'\u30A6': return U"'u";
+    case U'\u3048': case U'\u30A8': return U"'e";
+    case U'\u304A': case U'\u30AA': return U"'o";
+    default: return std::u32string();
+    }
+  }
+
+  void processUvularNRomaji(std::u32string &result, size_t &pos)
+  {
+    result.replace(pos, 1, 1, U'n');
+
+    if (pos + 1 >= result.size())
+      return;
+
+    const std::u32string replacement = disambiguateNVowel(result[pos + 1]);
+    if (!replacement.empty())
+      result.replace(pos + 1, 1, replacement);
+
+    pos++;
+  }
 } // namespace
 
 namespace KanaProc
@@ -131,40 +158,12 @@ namespace KanaProc
       // check for uvular n
       if (result[pos] == U'ん')
       {
-        result.replace(pos, 1, 1, U'n');
-
-        if (pos + 1 < result.size())
-        {
-          char32_t nextChar = result[pos + 1];
-
-          if (U'あ' == nextChar || U'ア' == nextChar)
-          {
-            result.replace(pos + 1, 1, U"'a");
-          }
-          else if (U'い' == nextChar || U'イ' == nextChar)
-          {
-            result.replace(pos + 1, 1, U"'i");
-          }
-          else if (U'う' == nextChar || U'ウ' == nextChar)
-          {
-            result.replace(pos + 1, 1, U"'u");
-          }
-          else if (U'え' == nextChar || U'エ' == nextChar)
-          {
-            result.replace(pos + 1, 1, U"'e");
-          }
-          else if (U'お' == nextChar || U'オ' == nextChar)
-          {
-            result.replace(pos + 1, 1, U"'o");
-          }
-          pos++;
-        }
+        processUvularNRomaji(result, pos);
+        continue;
       }
 
       if (isJPunctuation(result[pos]) || isLatinPunctuation(result[pos]))
-      {
         continue;
-      }
 
       std::u32string match = result.substr(pos, 1);
       auto consonantPhonemesReplacement = consonantPhonemesSubstitution.find(match);
@@ -172,20 +171,16 @@ namespace KanaProc
       {
         result.replace(pos, 1, consonantPhonemesReplacement->second);
         ++pos; // Skip the next character
+        continue;
       }
-      else
-      {
-        auto vowelsReplacement = vowelsSubstitution.find(match);
-        if (vowelsReplacement != vowelsSubstitution.end())
-        {
-          result.replace(pos, 1, vowelsReplacement->second);
-        }
-        auto komojiReplacement = komojiSubstitution.find(match);
-        if (komojiReplacement != komojiSubstitution.end())
-        {
-          result.replace(pos, 1, komojiReplacement->second);
-        }
-      }
+
+      auto vowelsReplacement = vowelsSubstitution.find(match);
+      if (vowelsReplacement != vowelsSubstitution.end())
+        result.replace(pos, 1, vowelsReplacement->second);
+
+      auto komojiReplacement = komojiSubstitution.find(match);
+      if (komojiReplacement != komojiSubstitution.end())
+        result.replace(pos, 1, komojiReplacement->second);
     }
 
     return addChouonHepburn(addSokuonToRomajiKiriji(result));

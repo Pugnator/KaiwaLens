@@ -98,7 +98,7 @@ namespace Search
     }
   }
 
-  uint32_t JlptSearch::get_id_by_word(std::string word) const
+  uint32_t JlptSearch::get_id_by_word(const std::string &word) const
   {
     RECORD_CALL();
     try

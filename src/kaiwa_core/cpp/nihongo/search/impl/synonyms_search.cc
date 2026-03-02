@@ -6,7 +6,7 @@
 
 namespace Search
 {
-  std::vector<std::string> SynonymsSearch::synonyms_by_word(const std::string &word)
+  std::vector<std::string> SynonymsSearch::synonyms_by_word(const std::string &word) const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -26,7 +26,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> SynonymsSearch::all_words()
+  std::vector<std::string> SynonymsSearch::all_words() const
   {
     RECORD_CALL();
     std::vector<std::string> result;

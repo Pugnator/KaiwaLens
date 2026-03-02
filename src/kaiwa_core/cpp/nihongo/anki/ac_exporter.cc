@@ -13,6 +13,49 @@
 namespace Anki
 {
 
+    namespace
+    {
+        // Pre-fetch existing expressions from a deck for batch dedup optimization.
+        std::set<std::string> prefetchExistingExpressions(
+            AcContext &ctx, const std::string &deck, std::atomic<bool> &cancel)
+        {
+            std::set<std::string> existing;
+
+            std::string prefetchReq = buildFindNotesRequest("deck:" + deck);
+            auto prefetchRes = httpPostJson(ctx.url(), prefetchReq, ctx.timeoutMs());
+            if (!prefetchRes.ok())
+                return existing;
+
+            auto prefetchIds = parseFindNotesResponse(prefetchRes.body);
+            if (prefetchIds.empty())
+                return existing;
+
+            constexpr size_t CHUNK = 100;
+            for (size_t i = 0; i < prefetchIds.size(); i += CHUNK)
+            {
+                if (cancel.load())
+                    break;
+                size_t end = (std::min)(i + CHUNK, prefetchIds.size());
+                std::vector<int64_t> chunk(prefetchIds.begin() + static_cast<ptrdiff_t>(i),
+                                           prefetchIds.begin() + static_cast<ptrdiff_t>(end));
+                auto infoReq = buildNotesInfoRequest(chunk);
+                auto infoRes = httpPostJson(ctx.url(), infoReq, ctx.timeoutMs());
+                if (!infoRes.ok())
+                    continue;
+
+                auto infos = parseNotesInfoResponse(infoRes.body);
+                for (const auto &info : infos)
+                {
+                    auto it = info.fields.find(ctx.fieldMapping().surface);
+                    if (it != info.fields.end() && !it->second.empty())
+                        existing.insert(it->second);
+                }
+            }
+
+            return existing;
+        }
+    } // anonymous namespace
+
     std::string AcExporter::resolveField(const AcNoteFields &note, const char *val,
                                          const std::string &def) const
     {
@@ -52,22 +95,21 @@ namespace Anki
             std::string tag;
             while (iss >> tag)
             {
-                // Add JLPT tag with prefix
-                if (tag.size() >= 2 && (tag[0] == 'N' || tag[0] == 'n') &&
-                    tag[1] >= '1' && tag[1] <= '5' && tag.size() <= 3)
-                {
-                    std::string lower = tag;
-                    std::transform(lower.begin(), lower.end(), lower.begin(),
-                                   [](unsigned char c)
-                                   { return static_cast<char>(std::tolower(c)); });
-                    if (!prefix.empty())
-                    {
-                        tags.push_back(prefix + "::jlpt-" + lower);
-                    }
-                }
-                else
+                bool isJlptTag = tag.size() >= 2 && tag.size() <= 3 &&
+                                 (tag[0] == 'N' || tag[0] == 'n') &&
+                                 tag[1] >= '1' && tag[1] <= '5';
+                if (!isJlptTag)
                 {
                     tags.push_back(tag);
+                    continue;
+                }
+                std::string lower = tag;
+                std::transform(lower.begin(), lower.end(), lower.begin(),
+                               [](unsigned char c)
+                               { return static_cast<char>(std::tolower(c)); });
+                if (!prefix.empty())
+                {
+                    tags.push_back(prefix + "::jlpt-" + lower);
                 }
             }
         }
@@ -75,7 +117,7 @@ namespace Anki
         return tags;
     }
 
-    AcResult AcExporter::addNote(const AcNoteFields &note, std::atomic<bool> &cancel)
+    AcResult AcExporter::addNote(const AcNoteFields &note, const std::atomic<bool> &cancel)
     {
         AcResult result{};
         result.error_code = AC_OK;
@@ -96,15 +138,8 @@ namespace Anki
         std::string surface = note.surface;
 
         // Check for whitespace-only
-        bool allWhitespace = true;
-        for (char c : surface)
-        {
-            if (!std::isspace(static_cast<unsigned char>(c)))
-            {
-                allWhitespace = false;
-                break;
-            }
-        }
+        bool allWhitespace = std::all_of(surface.begin(), surface.end(),
+                                         [](unsigned char c) { return std::isspace(c) != 0; });
         if (allWhitespace)
         {
             result.error_code = AC_ERR_INVALID_ARG;
@@ -136,9 +171,9 @@ namespace Anki
         std::string findReq = buildFindNotesRequest(findQuery);
         auto findRes = httpPostJson(ctx_.url(), findReq, ctx_.timeoutMs());
 
-        if (findRes.ok())
         {
-            auto ids = parseFindNotesResponse(findRes.body);
+            auto ids = findRes.ok() ? parseFindNotesResponse(findRes.body)
+                                     : std::vector<int64_t>{};
             if (!ids.empty())
             {
                 worker.log(AC_LOG_INFO, "Duplicate (remote): " + surface);
@@ -252,44 +287,8 @@ namespace Anki
         worker.log(AC_LOG_INFO, "Starting batch add: " + std::to_string(count) + " items");
 
         // Pre-fetch optimization: get existing expressions in default deck
-        std::set<std::string> existingExpressions;
         std::string defaultDeck = ctx_.defaultDeck();
-
-        std::string prefetchQuery = "deck:" + defaultDeck;
-        std::string prefetchReq = buildFindNotesRequest(prefetchQuery);
-        auto prefetchRes = httpPostJson(ctx_.url(), prefetchReq, ctx_.timeoutMs());
-
-        if (prefetchRes.ok())
-        {
-            auto prefetchIds = parseFindNotesResponse(prefetchRes.body);
-            if (!prefetchIds.empty())
-            {
-                // Batch notesInfo to get expressions
-                constexpr size_t CHUNK = 100;
-                for (size_t i = 0; i < prefetchIds.size(); i += CHUNK)
-                {
-                    if (cancel.load())
-                        break;
-                    size_t end = (std::min)(i + CHUNK, prefetchIds.size());
-                    std::vector<int64_t> chunk(prefetchIds.begin() + static_cast<ptrdiff_t>(i),
-                                               prefetchIds.begin() + static_cast<ptrdiff_t>(end));
-                    auto infoReq = buildNotesInfoRequest(chunk);
-                    auto infoRes = httpPostJson(ctx_.url(), infoReq, ctx_.timeoutMs());
-                    if (infoRes.ok())
-                    {
-                        auto infos = parseNotesInfoResponse(infoRes.body);
-                        for (const auto &info : infos)
-                        {
-                            auto it = info.fields.find(ctx_.fieldMapping().surface);
-                            if (it != info.fields.end() && !it->second.empty())
-                            {
-                                existingExpressions.insert(it->second);
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        auto existingExpressions = prefetchExistingExpressions(ctx_, defaultDeck, cancel);
 
         worker.log(AC_LOG_INFO, "Pre-fetch found " + std::to_string(existingExpressions.size()) + " existing expressions");
 
@@ -321,7 +320,7 @@ namespace Anki
             std::string surface = note.surface;
 
             // Check pre-fetched expressions
-            if (existingExpressions.count(surface) > 0)
+            if (existingExpressions.contains(surface))
             {
                 ++skipped;
                 worker.log(AC_LOG_DEBUG, "Skipped (pre-fetch): " + surface);

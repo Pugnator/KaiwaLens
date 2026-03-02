@@ -70,7 +70,7 @@ constexpr uint32_t calculate_crc32(std::string_view data)
   return crc ^ 0xFFFFFFFF; // Finalize the CRC value
 }
 
-uint32_t calcCRC(std::string &filename)
+uint32_t calcCRC(const std::string &filename)
 {
   std::ifstream ifs(filename, std::ios::binary);
   if (!ifs)

@@ -16,7 +16,7 @@ public:
 
   static std::unique_ptr<JlptDictCompiler> JlptCompilerPtr(const std::string &filename = std::string());
 
-  const std::string getSelfName() const { return "JLPT"; };
+  std::string getSelfName() const override { return "JLPT"; };
 
 private:
   [[nodiscard]] bool createTables() final;

@@ -55,68 +55,424 @@ namespace
     target.append("\n");
     target.append(value);
   }
-}
 
-struct JmdictCompilerV2::EntryData
-{
-  struct KanjiRow
+  // ── EntryData ──────────────────────────────────────────────────────
+
+  struct EntryData
   {
-    std::string keb;
-    std::string ke_inf;
-    std::string ke_pri;
+    struct KanjiRow
+    {
+      std::string keb;
+      std::string ke_inf;
+      std::string ke_pri;
+    };
+
+    struct ReadRow
+    {
+      std::string reb;
+      std::string re_nokanji;
+      std::string re_restr;
+      std::string re_inf;
+      std::string re_pri;
+    };
+
+    struct SenseRow
+    {
+      std::string stagk;
+      std::string stagr;
+      std::string xref;
+      std::string ant;
+      std::string field;
+      std::string s_inf;
+      std::string lsource;
+      std::string ls_lang;
+      std::string ls_wasei;
+      std::string ls_type;
+      std::string dial;
+    };
+
+    struct GlossRow
+    {
+      std::string text;
+      std::string lang;
+      std::string gender;
+      std::string type;
+    };
+
+    void reset()
+    {
+      entryId = 0;
+      kanjiRows.clear();
+      readRows.clear();
+      senseRows.clear();
+      glossRows.clear();
+      posEntries.clear();
+      miscEntries.clear();
+    }
+
+    uint32_t entryId{0};
+    std::vector<KanjiRow> kanjiRows;
+    std::vector<ReadRow> readRows;
+    std::vector<SenseRow> senseRows;
+    std::vector<GlossRow> glossRows;
+    std::vector<std::string> posEntries;
+    std::vector<std::string> miscEntries;
   };
 
-  struct ReadRow
+  // ── Statement bundle passed to free-function flush ─────────────────
+
+  struct InsertStatements
   {
-    std::string reb;
-    std::string re_nokanji;
-    std::string re_restr;
-    std::string re_inf;
-    std::string re_pri;
+    SQLite::Statement &kanji;
+    SQLite::Statement &read;
+    SQLite::Statement &sense;
+    SQLite::Statement &gloss;
+    SQLite::Statement &pos;
+    SQLite::Statement &misc;
   };
 
-  struct SenseRow
+  // ── Mutable parser context threaded through helpers ────────────────
+
+  struct ParserState
   {
-    std::string stagk;
-    std::string stagr;
-    std::string xref;
-    std::string ant;
-    std::string field;
-    std::string s_inf;
-    std::string lsource;
-    std::string ls_lang;
-    std::string ls_wasei;
-    std::string ls_type;
-    std::string dial;
+    EntryData entry;
+    EntryData::KanjiRow currentKanji;
+    EntryData::ReadRow currentRead;
+    EntryData::SenseRow currentSense;
+    EntryData::GlossRow currentGloss;
+
+    bool inEntry = false;
+    bool inKanji = false;
+    bool inReading = false;
+    bool inSense = false;
+    bool inGloss = false;
+
+    std::vector<std::string> elementStack;
+    uint32_t processedEntries = 0;
   };
 
-  struct GlossRow
-  {
-    std::string text;
-    std::string lang;
-    std::string gender;
-    std::string type;
-  };
+  // ── SQL flush (was JmdictCompilerV2::flushEntry) ───────────────────
 
-  void reset()
+  void flushEntryData(const EntryData &entry, InsertStatements &stmts)
   {
-    entryId = 0;
-    kanjiRows.clear();
-    readRows.clear();
-    senseRows.clear();
-    glossRows.clear();
-    posEntries.clear();
-    miscEntries.clear();
+    if (entry.entryId == 0)
+    {
+      return;
+    }
+
+    try
+    {
+      for (const auto &row : entry.kanjiRows)
+      {
+        stmts.kanji.clearBindings();
+        stmts.kanji.bind(1, entry.entryId);
+        bindOptional(stmts.kanji, 2, row.keb);
+        bindOptional(stmts.kanji, 3, row.ke_inf);
+        bindOptional(stmts.kanji, 4, row.ke_pri);
+        stmts.kanji.exec();
+        stmts.kanji.reset();
+      }
+
+      for (const auto &row : entry.readRows)
+      {
+        stmts.read.clearBindings();
+        stmts.read.bind(1, entry.entryId);
+        bindOptional(stmts.read, 2, row.reb);
+        bindOptional(stmts.read, 3, row.re_nokanji);
+        bindOptional(stmts.read, 4, row.re_restr);
+        bindOptional(stmts.read, 5, row.re_inf);
+        bindOptional(stmts.read, 6, row.re_pri);
+        stmts.read.exec();
+        stmts.read.reset();
+      }
+
+      for (const auto &row : entry.senseRows)
+      {
+        stmts.sense.clearBindings();
+        stmts.sense.bind(1, entry.entryId);
+        bindOptional(stmts.sense, 2, row.stagk);
+        bindOptional(stmts.sense, 3, row.stagr);
+        bindOptional(stmts.sense, 4, row.xref);
+        bindOptional(stmts.sense, 5, row.ant);
+        bindOptional(stmts.sense, 6, row.field);
+        bindOptional(stmts.sense, 7, row.s_inf);
+        bindOptional(stmts.sense, 8, row.lsource);
+        bindOptional(stmts.sense, 9, row.ls_lang);
+        bindOptional(stmts.sense, 10, row.ls_wasei);
+        bindOptional(stmts.sense, 11, row.ls_type);
+        bindOptional(stmts.sense, 12, row.dial);
+        stmts.sense.exec();
+        stmts.sense.reset();
+      }
+
+      for (const auto &row : entry.glossRows)
+      {
+        stmts.gloss.clearBindings();
+        stmts.gloss.bind(1, entry.entryId);
+        bindOptional(stmts.gloss, 2, row.text);
+        const std::string lang = row.lang.empty() ? "eng" : row.lang;
+        stmts.gloss.bind(3, lang);
+        bindOptional(stmts.gloss, 4, row.gender);
+        bindOptional(stmts.gloss, 5, row.type);
+        stmts.gloss.exec();
+        stmts.gloss.reset();
+      }
+
+      for (const auto &pos : entry.posEntries)
+      {
+        stmts.pos.clearBindings();
+        bindOptional(stmts.pos, 1, pos);
+        stmts.pos.bind(2, entry.entryId);
+        stmts.pos.exec();
+        stmts.pos.reset();
+      }
+
+      for (const auto &misc : entry.miscEntries)
+      {
+        stmts.misc.clearBindings();
+        bindOptional(stmts.misc, 1, misc);
+        stmts.misc.bind(2, entry.entryId);
+        stmts.misc.exec();
+        stmts.misc.reset();
+      }
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      throw;
+    }
   }
 
-  uint32_t entryId{0};
-  std::vector<KanjiRow> kanjiRows;
-  std::vector<ReadRow> readRows;
-  std::vector<SenseRow> senseRows;
-  std::vector<GlossRow> glossRows;
-  std::vector<std::string> posEntries;
-  std::vector<std::string> miscEntries;
-};
+  // ── Text-node dispatch helpers ─────────────────────────────────────
+
+  void dispatchSenseText(EntryData::SenseRow &sense, EntryData &entry,
+                         const std::string &element, const std::string &value)
+  {
+    if (element == "stagk")
+    {
+      appendOrAssign(sense.stagk, value);
+    }
+    else if (element == "stagr")
+    {
+      appendOrAssign(sense.stagr, value);
+    }
+    else if (element == "xref")
+    {
+      appendOrAssign(sense.xref, value);
+    }
+    else if (element == "ant")
+    {
+      appendOrAssign(sense.ant, value);
+    }
+    else if (element == "field")
+    {
+      appendOrAssign(sense.field, value);
+    }
+    else if (element == "s_inf")
+    {
+      appendOrAssign(sense.s_inf, value);
+    }
+    else if (element == "dial")
+    {
+      appendOrAssign(sense.dial, value);
+    }
+    else if (element == "lsource")
+    {
+      appendOrAssign(sense.lsource, value);
+    }
+    else if (element == "pos")
+    {
+      entry.posEntries.push_back(value);
+    }
+    else if (element == "misc")
+    {
+      entry.miscEntries.push_back(value);
+    }
+  }
+
+  void dispatchKanjiText(EntryData::KanjiRow &kanji,
+                         const std::string &element, const std::string &value)
+  {
+    if (element == "keb")
+    {
+      appendOrAssign(kanji.keb, value);
+    }
+    else if (element == "ke_inf")
+    {
+      appendOrAssign(kanji.ke_inf, value);
+    }
+    else if (element == "ke_pri")
+    {
+      appendOrAssign(kanji.ke_pri, value);
+    }
+  }
+
+  void dispatchReadingText(EntryData::ReadRow &read,
+                           const std::string &element, const std::string &value)
+  {
+    if (element == "reb")
+    {
+      appendOrAssign(read.reb, value);
+    }
+    else if (element == "re_nokanji")
+    {
+      appendOrAssign(read.re_nokanji, value);
+    }
+    else if (element == "re_restr")
+    {
+      appendOrAssign(read.re_restr, value);
+    }
+    else if (element == "re_inf")
+    {
+      appendOrAssign(read.re_inf, value);
+    }
+    else if (element == "re_pri")
+    {
+      appendOrAssign(read.re_pri, value);
+    }
+  }
+
+  // ── XML node handlers ──────────────────────────────────────────────
+
+  bool processEndElement(ParserState &state, const std::string &name);
+
+  bool processStartElement(ParserState &state, xmlTextReaderPtr reader)
+  {
+    std::string name(Jmdict::getLocalName(reader));
+    state.elementStack.emplace_back(name);
+
+    if (name == "entry")
+    {
+      state.inEntry = true;
+      state.entry.reset();
+    }
+    else if (name == "k_ele")
+    {
+      state.inKanji = true;
+      state.currentKanji = {};
+    }
+    else if (name == "r_ele")
+    {
+      state.inReading = true;
+      state.currentRead = {};
+    }
+    else if (name == "sense")
+    {
+      state.inSense = true;
+      state.currentSense = {};
+    }
+    else if (name == "gloss")
+    {
+      state.inGloss = true;
+      state.currentGloss = {};
+      state.currentGloss.lang = Jmdict::getAttribute(reader, "xml:lang");
+      state.currentGloss.gender = Jmdict::getAttribute(reader, "g_gend");
+      state.currentGloss.type = Jmdict::getAttribute(reader, "g_type");
+      if (state.currentGloss.lang.empty())
+      {
+        state.currentGloss.lang = "eng";
+      }
+    }
+
+    if (state.inSense && name == "lsource")
+    {
+      state.currentSense.ls_lang = Jmdict::getAttribute(reader, "xml:lang");
+      if (state.currentSense.ls_lang.empty())
+      {
+        state.currentSense.ls_lang = "eng";
+      }
+      state.currentSense.ls_type = Jmdict::getAttribute(reader, "ls_type");
+      state.currentSense.ls_wasei = Jmdict::getAttribute(reader, "ls_wasei");
+    }
+
+    if (xmlTextReaderIsEmptyElement(reader))
+    {
+      return processEndElement(state, name);
+    }
+
+    return false;
+  }
+
+  bool processEndElement(ParserState &state, const std::string &name)
+  {
+    bool needsFlush = false;
+
+    if (name == "gloss" && state.inGloss)
+    {
+      state.entry.glossRows.push_back(state.currentGloss);
+      state.inGloss = false;
+    }
+    else if (name == "sense" && state.inSense)
+    {
+      state.entry.senseRows.push_back(state.currentSense);
+      state.inSense = false;
+    }
+    else if (name == "k_ele" && state.inKanji)
+    {
+      state.entry.kanjiRows.push_back(state.currentKanji);
+      state.inKanji = false;
+    }
+    else if (name == "r_ele" && state.inReading)
+    {
+      state.entry.readRows.push_back(state.currentRead);
+      state.inReading = false;
+    }
+    else if (name == "entry" && state.inEntry)
+    {
+      needsFlush = true;
+    }
+
+    if (!state.elementStack.empty())
+    {
+      state.elementStack.pop_back();
+    }
+
+    return needsFlush;
+  }
+
+  void processTextNode(ParserState &state, xmlTextReaderPtr reader)
+  {
+    if (state.elementStack.empty())
+    {
+      return;
+    }
+
+    const std::string &currentElement = state.elementStack.back();
+    std::string value = Jmdict::getNodeValue(reader);
+    if (value.empty())
+    {
+      return;
+    }
+
+    if (state.inGloss && currentElement == "gloss")
+    {
+      state.currentGloss.text = value;
+    }
+    else if (state.inSense)
+    {
+      dispatchSenseText(state.currentSense, state.entry, currentElement, value);
+    }
+    else if (state.inKanji)
+    {
+      dispatchKanjiText(state.currentKanji, currentElement, value);
+    }
+    else if (state.inReading)
+    {
+      dispatchReadingText(state.currentRead, currentElement, value);
+    }
+    else if (state.inEntry && currentElement == "ent_seq")
+    {
+      state.entry.entryId = static_cast<uint32_t>(std::strtoul(value.c_str(), nullptr, 10));
+    }
+  }
+
+  bool isTextNodeType(int nodeType)
+  {
+    return nodeType == XML_READER_TYPE_TEXT ||
+           nodeType == XML_READER_TYPE_SIGNIFICANT_WHITESPACE ||
+           nodeType == XML_READER_TYPE_ENTITY_REFERENCE;
+  }
+} // end anonymous namespace
 
 std::unique_ptr<JmdictCompilerV2> JmdictCompilerV2::Create(const std::string &filename)
 {
@@ -140,7 +496,7 @@ JmdictCompilerV2::~JmdictCompilerV2()
   std::remove(getSelfFileNameRef().c_str());
 }
 
-const std::string JmdictCompilerV2::getSelfName() const
+std::string JmdictCompilerV2::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -220,96 +576,7 @@ void JmdictCompilerV2::clearStatements()
   insertMiscStmt_.reset();
 }
 
-void JmdictCompilerV2::flushEntry(const EntryData &entry)
-{
-  RECORD_CALL();
-  if (entry.entryId == 0)
-  {
-    return;
-  }
 
-  try
-  {
-    for (const auto &row : entry.kanjiRows)
-    {
-      insertKanjiStmt_->clearBindings();
-      insertKanjiStmt_->bind(1, entry.entryId);
-      bindOptional(*insertKanjiStmt_, 2, row.keb);
-      bindOptional(*insertKanjiStmt_, 3, row.ke_inf);
-      bindOptional(*insertKanjiStmt_, 4, row.ke_pri);
-      insertKanjiStmt_->exec();
-      insertKanjiStmt_->reset();
-    }
-
-    for (const auto &row : entry.readRows)
-    {
-      insertReadStmt_->clearBindings();
-      insertReadStmt_->bind(1, entry.entryId);
-      bindOptional(*insertReadStmt_, 2, row.reb);
-      bindOptional(*insertReadStmt_, 3, row.re_nokanji);
-      bindOptional(*insertReadStmt_, 4, row.re_restr);
-      bindOptional(*insertReadStmt_, 5, row.re_inf);
-      bindOptional(*insertReadStmt_, 6, row.re_pri);
-      insertReadStmt_->exec();
-      insertReadStmt_->reset();
-    }
-
-    for (const auto &row : entry.senseRows)
-    {
-      insertSenseStmt_->clearBindings();
-      insertSenseStmt_->bind(1, entry.entryId);
-      bindOptional(*insertSenseStmt_, 2, row.stagk);
-      bindOptional(*insertSenseStmt_, 3, row.stagr);
-      bindOptional(*insertSenseStmt_, 4, row.xref);
-      bindOptional(*insertSenseStmt_, 5, row.ant);
-      bindOptional(*insertSenseStmt_, 6, row.field);
-      bindOptional(*insertSenseStmt_, 7, row.s_inf);
-      bindOptional(*insertSenseStmt_, 8, row.lsource);
-      bindOptional(*insertSenseStmt_, 9, row.ls_lang);
-      bindOptional(*insertSenseStmt_, 10, row.ls_wasei);
-      bindOptional(*insertSenseStmt_, 11, row.ls_type);
-      bindOptional(*insertSenseStmt_, 12, row.dial);
-      insertSenseStmt_->exec();
-      insertSenseStmt_->reset();
-    }
-
-    for (const auto &row : entry.glossRows)
-    {
-      insertGlossStmt_->clearBindings();
-      insertGlossStmt_->bind(1, entry.entryId);
-      bindOptional(*insertGlossStmt_, 2, row.text);
-      const std::string lang = row.lang.empty() ? "eng" : row.lang;
-      insertGlossStmt_->bind(3, lang);
-      bindOptional(*insertGlossStmt_, 4, row.gender);
-      bindOptional(*insertGlossStmt_, 5, row.type);
-      insertGlossStmt_->exec();
-      insertGlossStmt_->reset();
-    }
-
-    for (const auto &pos : entry.posEntries)
-    {
-      insertPosStmt_->clearBindings();
-      bindOptional(*insertPosStmt_, 1, pos);
-      insertPosStmt_->bind(2, entry.entryId);
-      insertPosStmt_->exec();
-      insertPosStmt_->reset();
-    }
-
-    for (const auto &misc : entry.miscEntries)
-    {
-      insertMiscStmt_->clearBindings();
-      bindOptional(*insertMiscStmt_, 1, misc);
-      insertMiscStmt_->bind(2, entry.entryId);
-      insertMiscStmt_->exec();
-      insertMiscStmt_->reset();
-    }
-  }
-  catch (const SQLite::Exception &e)
-  {
-    LOG_EXCEPTION("Exception", e);
-    throw;
-  }
-}
 
 namespace
 {
@@ -334,7 +601,7 @@ bool JmdictCompilerV2::validatePopulatedTables() const
 
   try
   {
-    auto &database = *base_->getDatabase();
+    const auto &database = *base_->getDatabase();
     for (const auto &rule : kValidationRules)
     {
       std::string query = "SELECT COUNT(*) FROM ";
@@ -449,229 +716,39 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
       throw XMLerror("Failed to create XML reader");
     }
 
-    EntryData entry;
-    EntryData::KanjiRow currentKanji;
-    EntryData::ReadRow currentRead;
-    EntryData::SenseRow currentSense;
-    EntryData::GlossRow currentGloss;
+    ParserState state;
+    state.elementStack.reserve(16);
 
-    bool inEntry = false;
-    bool inKanji = false;
-    bool inReading = false;
-    bool inSense = false;
-    bool inGloss = false;
-
-    std::vector<std::string> elementStack;
-    elementStack.reserve(16);
-
-    uint32_t processedEntries = 0;
-
-    auto handleEndElement = [&](const std::string &name)
-    {
-      if (name == "gloss" && inGloss)
-      {
-        entry.glossRows.push_back(currentGloss);
-        inGloss = false;
-      }
-      else if (name == "sense" && inSense)
-      {
-        entry.senseRows.push_back(currentSense);
-        inSense = false;
-      }
-      else if (name == "k_ele" && inKanji)
-      {
-        entry.kanjiRows.push_back(currentKanji);
-        inKanji = false;
-      }
-      else if (name == "r_ele" && inReading)
-      {
-        entry.readRows.push_back(currentRead);
-        inReading = false;
-      }
-      else if (name == "entry" && inEntry)
-      {
-        flushEntry(entry);
-        ++processedEntries;
-        logProgress(processedEntries, totalEstimate);
-        inEntry = false;
-        entry.reset();
-      }
-
-      if (!elementStack.empty())
-      {
-        elementStack.pop_back();
-      }
-    };
+    InsertStatements stmts{*insertKanjiStmt_, *insertReadStmt_, *insertSenseStmt_,
+                           *insertGlossStmt_, *insertPosStmt_, *insertMiscStmt_};
 
     int ret = xmlTextReaderRead(reader);
     while (ret == 1)
     {
       const int nodeType = xmlTextReaderNodeType(reader);
+      bool needsFlush = false;
 
       if (nodeType == XML_READER_TYPE_ELEMENT)
       {
-        std::string name(Jmdict::getLocalName(reader));
-        elementStack.emplace_back(name);
-
-        if (name == "entry")
-        {
-          inEntry = true;
-          entry.reset();
-        }
-        else if (name == "k_ele")
-        {
-          inKanji = true;
-          currentKanji = {};
-        }
-        else if (name == "r_ele")
-        {
-          inReading = true;
-          currentRead = {};
-        }
-        else if (name == "sense")
-        {
-          inSense = true;
-          currentSense = {};
-        }
-        else if (name == "gloss")
-        {
-          inGloss = true;
-          currentGloss = {};
-          currentGloss.lang = Jmdict::getAttribute(reader, "xml:lang");
-          currentGloss.gender = Jmdict::getAttribute(reader, "g_gend");
-          currentGloss.type = Jmdict::getAttribute(reader, "g_type");
-          if (currentGloss.lang.empty())
-          {
-            currentGloss.lang = "eng";
-          }
-        }
-
-        if (inSense && name == "lsource")
-        {
-          currentSense.ls_lang = Jmdict::getAttribute(reader, "xml:lang");
-          if (currentSense.ls_lang.empty())
-          {
-            currentSense.ls_lang = "eng";
-          }
-          currentSense.ls_type = Jmdict::getAttribute(reader, "ls_type");
-          currentSense.ls_wasei = Jmdict::getAttribute(reader, "ls_wasei");
-        }
-
-        if (xmlTextReaderIsEmptyElement(reader))
-        {
-          handleEndElement(name);
-        }
+        needsFlush = processStartElement(state, reader);
       }
       else if (nodeType == XML_READER_TYPE_END_ELEMENT)
       {
         std::string name(Jmdict::getLocalName(reader));
-        handleEndElement(name);
+        needsFlush = processEndElement(state, name);
       }
-      else if (nodeType == XML_READER_TYPE_TEXT || nodeType == XML_READER_TYPE_SIGNIFICANT_WHITESPACE || nodeType == XML_READER_TYPE_ENTITY_REFERENCE)
+      else if (isTextNodeType(nodeType))
       {
-        if (elementStack.empty())
-        {
-          ret = xmlTextReaderRead(reader);
-          continue;
-        }
+        processTextNode(state, reader);
+      }
 
-        const std::string &currentElement = elementStack.back();
-        std::string value = Jmdict::getNodeValue(reader);
-        if (value.empty())
-        {
-          ret = xmlTextReaderRead(reader);
-          continue;
-        }
-
-        if (inGloss && currentElement == "gloss")
-        {
-          currentGloss.text = value;
-        }
-        else if (inSense)
-        {
-          if (currentElement == "stagk")
-          {
-            appendOrAssign(currentSense.stagk, value);
-          }
-          else if (currentElement == "stagr")
-          {
-            appendOrAssign(currentSense.stagr, value);
-          }
-          else if (currentElement == "xref")
-          {
-            appendOrAssign(currentSense.xref, value);
-          }
-          else if (currentElement == "ant")
-          {
-            appendOrAssign(currentSense.ant, value);
-          }
-          else if (currentElement == "field")
-          {
-            appendOrAssign(currentSense.field, value);
-          }
-          else if (currentElement == "s_inf")
-          {
-            appendOrAssign(currentSense.s_inf, value);
-          }
-          else if (currentElement == "dial")
-          {
-            appendOrAssign(currentSense.dial, value);
-          }
-          else if (currentElement == "lsource")
-          {
-            appendOrAssign(currentSense.lsource, value);
-          }
-          else if (currentElement == "pos")
-          {
-            entry.posEntries.push_back(value);
-          }
-          else if (currentElement == "misc")
-          {
-            entry.miscEntries.push_back(value);
-          }
-        }
-        else if (inKanji)
-        {
-          if (currentElement == "keb")
-          {
-            appendOrAssign(currentKanji.keb, value);
-          }
-          else if (currentElement == "ke_inf")
-          {
-            appendOrAssign(currentKanji.ke_inf, value);
-          }
-          else if (currentElement == "ke_pri")
-          {
-            appendOrAssign(currentKanji.ke_pri, value);
-          }
-        }
-        else if (inReading)
-        {
-          if (currentElement == "reb")
-          {
-            appendOrAssign(currentRead.reb, value);
-          }
-          else if (currentElement == "re_nokanji")
-          {
-            appendOrAssign(currentRead.re_nokanji, value);
-          }
-          else if (currentElement == "re_restr")
-          {
-            appendOrAssign(currentRead.re_restr, value);
-          }
-          else if (currentElement == "re_inf")
-          {
-            appendOrAssign(currentRead.re_inf, value);
-          }
-          else if (currentElement == "re_pri")
-          {
-            appendOrAssign(currentRead.re_pri, value);
-          }
-        }
-        else if (inEntry && currentElement == "ent_seq")
-        {
-          entry.entryId = static_cast<uint32_t>(std::strtoul(value.c_str(), nullptr, 10));
-        }
+      if (needsFlush)
+      {
+        flushEntryData(state.entry, stmts);
+        ++state.processedEntries;
+        logProgress(state.processedEntries, totalEstimate);
+        state.inEntry = false;
+        state.entry.reset();
       }
 
       ret = xmlTextReaderRead(reader);

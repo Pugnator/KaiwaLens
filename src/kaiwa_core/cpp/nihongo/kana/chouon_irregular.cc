@@ -9,7 +9,7 @@
 
 namespace
 {
-  std::list<std::u32string> chouonOOOUexceptions =
+  const std::list<std::u32string> chouonOOOUexceptions =
       {
           U"しおおせる",
           U"いちばんおおい",
@@ -869,7 +869,7 @@ namespace
           U"おおつまじょしだいがくたんきだいがくぶ",
           U"おおさかとういん"};
 
-  std::list<std::u32string> chouonEEEIexceptions = {
+  const std::list<std::u32string> chouonEEEIexceptions = {
       U"ええ",
       U"ええと",
       U"ええっと",
@@ -993,7 +993,7 @@ namespace
       U"どんべえ",
   };
 
-  void find_and_replace(std::u32string &str, const std::u32string oldSub, const std::u32string newSub)
+  void find_and_replace(std::u32string &str, const std::u32string &oldSub, const std::u32string &newSub)
   {
     std::size_t pos = 0;
     while ((pos = str.find(oldSub, pos)) != std::u32string::npos)
@@ -1033,7 +1033,7 @@ namespace KanaProc
       lastChar = c;
     }
 
-    for (auto &e : chouonEEEIexceptions)
+    for (const auto &e : chouonEEEIexceptions)
     {
       if (temp == e)
         return e;
@@ -1056,7 +1056,7 @@ namespace KanaProc
       lastChar = c;
     }
 
-    for (auto &e : chouonOOOUexceptions)
+    for (const auto &e : chouonOOOUexceptions)
     {
       if (temp == e)
         return e;

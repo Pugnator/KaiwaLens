@@ -32,13 +32,13 @@ namespace Search
     RECORD_CALL();
   }
 
-  std::vector<std::string> DictSearch::SYNONYMS::synonyms_by_word(const std::string &word)
+  std::vector<std::string> DictSearch::SYNONYMS::synonyms_by_word(const std::string &word) const
   {
     RECORD_CALL();
     return synonyms_->synonyms_by_word(word);
   }
 
-  std::vector<std::string> DictSearch::SYNONYMS::all_words()
+  std::vector<std::string> DictSearch::SYNONYMS::all_words() const
   {
     RECORD_CALL();
     return synonyms_->all_words();

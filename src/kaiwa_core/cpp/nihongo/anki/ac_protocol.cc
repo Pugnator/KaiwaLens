@@ -284,6 +284,58 @@ namespace Anki
         return result;
     }
 
+    namespace
+    {
+
+        void parseNoteTags(const JsonValue &note, AnkiNoteInfo &info)
+        {
+            if (!note.has("tags") || !note["tags"].isArray())
+                return;
+            const auto &tags = note["tags"];
+            for (size_t t = 0; t < tags.size(); ++t)
+            {
+                if (tags[t].isString())
+                    info.tags.push_back(tags[t].asString());
+            }
+        }
+
+        void parseNoteFields(const JsonValue &note, AnkiNoteInfo &info)
+        {
+            if (!note.has("fields") || !note["fields"].isObject())
+                return;
+
+            std::vector<std::pair<int, std::string>> ordered;
+            for (const auto &[fieldName, fieldObj] : note["fields"].objectItems())
+            {
+                if (!fieldObj.isObject() || !fieldObj.has("value"))
+                    continue;
+                info.fields[fieldName] = fieldObj["value"].asString();
+                int ord = fieldObj.has("order")
+                              ? static_cast<int>(fieldObj["order"].asInt())
+                              : static_cast<int>(ordered.size());
+                ordered.emplace_back(ord, fieldName);
+            }
+
+            std::sort(ordered.begin(), ordered.end());
+            info.fieldOrder.reserve(ordered.size());
+            for (auto &[o, name] : ordered)
+                info.fieldOrder.push_back(std::move(name));
+        }
+
+        void parseNoteCardIds(const JsonValue &note, AnkiNoteInfo &info)
+        {
+            if (!note.has("cards") || !note["cards"].isArray())
+                return;
+            const auto &cards = note["cards"];
+            for (size_t c = 0; c < cards.size(); ++c)
+            {
+                if (cards[c].isNumber())
+                    info.cardIds.push_back(cards[c].asInt());
+            }
+        }
+
+    } // anonymous namespace
+
     std::vector<AnkiNoteInfo> parseNotesInfoResponse(const std::string &json)
     {
         std::vector<AnkiNoteInfo> result;
@@ -302,50 +354,9 @@ namespace Anki
             info.modelName = note["modelName"].asString();
             info.mod = note["mod"].asInt();
 
-            // Tags
-            if (note.has("tags") && note["tags"].isArray())
-            {
-                for (size_t t = 0; t < note["tags"].size(); ++t)
-                {
-                    if (note["tags"][t].isString())
-                    {
-                        info.tags.push_back(note["tags"][t].asString());
-                    }
-                }
-            }
-
-            // Fields: { "FieldName": { "value": "...", "order": 0 }, ... }
-            if (note.has("fields") && note["fields"].isObject())
-            {
-                // Collect fields with their order index
-                std::vector<std::pair<int, std::string>> ordered;
-                for (const auto &[fieldName, fieldObj] : note["fields"].objectItems())
-                {
-                    if (fieldObj.isObject() && fieldObj.has("value"))
-                    {
-                        info.fields[fieldName] = fieldObj["value"].asString();
-                        int ord = fieldObj.has("order") ? static_cast<int>(fieldObj["order"].asInt()) : static_cast<int>(ordered.size());
-                        ordered.emplace_back(ord, fieldName);
-                    }
-                }
-                // Sort by Anki order so fieldOrder[0] = front field
-                std::sort(ordered.begin(), ordered.end());
-                info.fieldOrder.reserve(ordered.size());
-                for (auto &[o, name] : ordered)
-                    info.fieldOrder.push_back(std::move(name));
-            }
-
-            // Cards
-            if (note.has("cards") && note["cards"].isArray())
-            {
-                for (size_t c = 0; c < note["cards"].size(); ++c)
-                {
-                    if (note["cards"][c].isNumber())
-                    {
-                        info.cardIds.push_back(note["cards"][c].asInt());
-                    }
-                }
-            }
+            parseNoteTags(note, info);
+            parseNoteFields(note, info);
+            parseNoteCardIds(note, info);
 
             result.push_back(std::move(info));
         }
