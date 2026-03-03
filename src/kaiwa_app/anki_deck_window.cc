@@ -17,6 +17,10 @@
 #include <settings/manager.hpp>
 #include <filesystem>
 
+using enum AcErrorCode;
+using enum AcStatus;
+using enum AcLogLevel;
+
 namespace
 {
   // ─── Persistent state across frames ───
@@ -94,7 +98,7 @@ namespace
   {
     if (!message)
       return;
-    switch (level)
+    switch (static_cast<AcLogLevel>(level))
     {
     case AC_LOG_ERROR:
       LOG_DEBUG("[AnkiLib:ERR] {}\n", message);

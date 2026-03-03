@@ -7,6 +7,7 @@
 
 namespace Anki
 {
+    using enum AcErrorCode;
 
     AcWorker::AcWorker()
     {
@@ -92,7 +93,7 @@ namespace Anki
         {
             std::unique_ptr<AcCommand> cmd;
             {
-                std::unique_lock<std::mutex> lock(queueMutex_);
+                std::unique_lock lock(queueMutex_);
                 queueCv_.wait(lock, [this]
                               { return stop_.load() || pendingCmd_ != nullptr; });
 

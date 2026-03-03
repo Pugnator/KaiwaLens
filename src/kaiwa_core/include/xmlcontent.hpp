@@ -12,8 +12,8 @@ class xmlContent
 {
 public:
   xmlContent() = default;
-  xmlContent(const char *value);
-  xmlContent(xmlChar *value);
+  explicit xmlContent(const char *value);
+  explicit xmlContent(xmlChar *value);
   xmlContent(const xmlNode *node, const std::string &compare);
   ~xmlContent() = default;
 
@@ -34,7 +34,7 @@ public:
     return content;
   }
 
-  operator std::string() const
+  explicit operator std::string() const
   {
     return content;
   }

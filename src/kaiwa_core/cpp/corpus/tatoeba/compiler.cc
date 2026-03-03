@@ -15,7 +15,7 @@
 
 namespace
 {
-  static const std::string DICT_NAME = "TATOEBA";
+  const std::string DICT_NAME = "TATOEBA";
 }
 
 std::string TatoebaDictCompiler::getSelfName() const

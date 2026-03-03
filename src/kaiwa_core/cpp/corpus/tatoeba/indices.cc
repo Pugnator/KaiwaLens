@@ -37,7 +37,17 @@ namespace
     {
       wi.headword = match[1];
       // Remove '#' if it exists in the reading.
-      wi.reading = match[3].matched ? match[3].str().erase(0, match[3].str().front() == '#' ? 1 : 0) : "";
+      if (match[3].matched)
+      {
+        std::string reading = match[3].str();
+        if (!reading.empty() && reading.front() == '#')
+          reading.erase(0, 1);
+        wi.reading = std::move(reading);
+      }
+      else
+      {
+        wi.reading = "";
+      }
       // Exclude the brackets from the sense number.
       wi.senseNumber = match[5].matched ? match[5].str() : "";
       wi.wordForm = match[7].matched ? match[7].str() : "";
@@ -64,7 +74,6 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
 
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
   int32_t sentenceID;
-  int32_t meaningID;
   std::string indicesTXT;
 
   size_t rows = doc.GetRowCount();
@@ -76,7 +85,6 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
   for (int i = 0; i < rows; i++)
   {
     sentenceID = doc.GetCell<int32_t>(0, i);
-    meaningID = doc.GetCell<int32_t>(1, i);
     indicesTXT = doc.GetCell<std::string>(2, i);
 
     try

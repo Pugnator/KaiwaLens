@@ -204,7 +204,6 @@ namespace Grammar
       bool hasCompatible = false;
       ValidationResult bestOverall;
       int bestOverallScore = std::numeric_limits<int>::min();
-      bool hasOverall = false;
 
       for (const auto &candidate : candidates)
       {
@@ -234,7 +233,6 @@ namespace Grammar
         {
           bestOverallScore = score;
           bestOverall = attempt;
-          hasOverall = true;
         }
 
         if (posCompatible && score >= bestCompatibleScore)
@@ -642,12 +640,10 @@ namespace Grammar
       return candidate.form;
     }
 
-    if (candidate.type == CandidateType::Irregular)
+    if (candidate.type == CandidateType::Irregular &&
+        (lemma == "スル" || lemma == "する" || lemma == "為る"))
     {
-      if (lemma == "スル" || lemma == "する" || lemma == "為る")
-      {
-        return "する";
-      }
+      return "する";
     }
 
     return lemma;
@@ -1144,14 +1140,9 @@ namespace Grammar
 
   bool WordAnalyzer::Impl::containsJapaneseScript(const std::u32string &text) const
   {
-    for (char32_t ch : text)
-    {
-      if (KanaProc::isJKanji(ch) || KanaProc::isJHiragana(ch) || KanaProc::isJKatakana(ch))
-      {
-        return true;
-      }
-    }
-    return false;
+    return std::ranges::any_of(text, [](char32_t ch) {
+      return KanaProc::isJKanji(ch) || KanaProc::isJHiragana(ch) || KanaProc::isJKatakana(ch);
+    });
   }
 
   bool WordAnalyzer::Impl::isNonConjugatingPos(const std::string &pos) const

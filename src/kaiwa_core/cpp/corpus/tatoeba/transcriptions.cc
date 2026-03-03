@@ -14,7 +14,6 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
-//     Sentence id [tab] Lang [tab] Script name [tab] Username [tab] Transcription
 bool TatoebaDictCompiler::parseTranscriptions(const std::string &filename) const
 {
   RECORD_CALL();

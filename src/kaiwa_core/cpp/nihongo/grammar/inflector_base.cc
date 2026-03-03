@@ -67,8 +67,9 @@ namespace Grammar
         return "AdverbInflector";
       case Copula:
         return "CopulaInflector";
+      default:
+        throw std::runtime_error("Invalid inflector type");
       }
-      throw std::runtime_error("Invalid inflector type");
     }
   };
 
@@ -243,7 +244,7 @@ namespace Grammar
       inflector->plainForm(plainForm_);
       return inflector;
     }
-    catch (const LuaScripting::LuaException &e)
+    catch (const LuaScripting::LuaException &)
     {
       LOG_DEBUG("Not an ichidan verb");
     }
@@ -254,7 +255,7 @@ namespace Grammar
       inflector->plainForm(plainForm_);
       return inflector;
     }
-    catch (const LuaScripting::LuaException &e)
+    catch (const LuaScripting::LuaException &)
     {
       LOG_DEBUG("Not a godan verb");
     }

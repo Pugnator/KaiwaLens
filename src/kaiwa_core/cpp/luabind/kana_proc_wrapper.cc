@@ -1,4 +1,5 @@
 #include <lua.hpp>
+#include <utility>
 #include "kana_proc.hpp"
 #include "logger/log.hpp"
 #include <luabind/lua_bind.hpp>
@@ -237,16 +238,16 @@ namespace LuaScripting
     lua_newtable(L);
 
     // Add enum values to the table
-    lua_pushinteger(L, static_cast<int>(Hepburn));
+    lua_pushinteger(L, std::to_underlying(Hepburn));
     lua_setfield(L, -2, "Hepburn");
 
-    lua_pushinteger(L, static_cast<int>(KunreiShiki));
+    lua_pushinteger(L, std::to_underlying(KunreiShiki));
     lua_setfield(L, -2, "Kunrei");
 
-    lua_pushinteger(L, static_cast<int>(NihonShiki));
+    lua_pushinteger(L, std::to_underlying(NihonShiki));
     lua_setfield(L, -2, "Nihon");
 
-    lua_pushinteger(L, static_cast<int>(Waapuro));
+    lua_pushinteger(L, std::to_underlying(Waapuro));
     lua_setfield(L, -2, "Waapuro");
 
     return 1; // Return the table

@@ -1,3 +1,4 @@
+#include <chrono>
 #include <filesystem>
 
 #include "xmlhelper.hpp"
@@ -99,22 +100,31 @@ namespace DictManagement
       return nullptr;
     }
 
-    std::atomic<bool> g_cancelRequested{false};
-    std::atomic<bool> g_cancelledLastRun{false};
+    static std::atomic<bool>& cancelRequested()
+    {
+      static std::atomic<bool> flag{false};
+      return flag;
+    }
+
+    static std::atomic<bool>& cancelledLastRun()
+    {
+      static std::atomic<bool> flag{false};
+      return flag;
+    }
 
     bool shouldCancel(const ProgressCallback &progressCallback, int progressValue = 100, const char *message = "Update cancelled.")
     {
-      if (!g_cancelRequested.load(std::memory_order_relaxed))
+      if (!cancelRequested().load(std::memory_order_relaxed))
       {
         return false;
       }
 
-      g_cancelledLastRun.store(true, std::memory_order_relaxed);
+      cancelledLastRun().store(true, std::memory_order_relaxed);
       if (progressCallback != nullptr)
       {
         progressCallback(progressValue, message);
       }
-      g_cancelRequested.store(false, std::memory_order_relaxed);
+      cancelRequested().store(false, std::memory_order_relaxed);
       return true;
     }
 
@@ -139,9 +149,10 @@ namespace DictManagement
       const char *failureMsg;
     };
 
+    template <typename CancelCheck>
     bool executeUpdateStep(const DictUpdateStep &step,
                            const ProgressCallback &progressCallback,
-                           const std::function<bool(int)> &checkCancel)
+                           const CancelCheck &checkCancel)
     {
       if (progressCallback != nullptr)
         progressCallback(step.progressValue, step.progressMessage);
@@ -284,7 +295,7 @@ namespace DictManagement
       {
         LOG_DEBUG("Dictionary {} updated successfully\n", compiler->getSelfName());
         auto dict = Settings::SettingsManager::get().getDictionarySettings(compiler->getSelfName());
-        dict.last_update = time(nullptr);
+        dict.last_update = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
         Settings::SettingsManager::get().setDictionarySettings(compiler->getSelfName(), dict);
       }
       return updateResult;
@@ -699,7 +710,7 @@ namespace DictManagement
   {
     RECORD_CALL();
     LOG_DEBUG("Starting dictionary update\n");
-    g_cancelledLastRun.store(false, std::memory_order_relaxed);
+    cancelledLastRun().store(false, std::memory_order_relaxed);
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
     // custom memory allocation functions. For better error handling.
     if (xmlMemSetup(&xmlFreeFuncEx, &xmlMallocFuncEx, &xmlReallocFuncEx, &xmlStrdupFuncEx))
@@ -708,7 +719,7 @@ namespace DictManagement
       return false;
     }
 
-    auto checkCancel = [&](int progressValue)
+    auto checkCancel = [&progressCallback](int progressValue)
     {
       return shouldCancel(progressCallback, progressValue, "Cancelling update...");
     };
@@ -776,11 +787,11 @@ namespace DictManagement
 
   void cancelUpdate()
   {
-    g_cancelRequested.store(true, std::memory_order_relaxed);
+    cancelRequested().store(true, std::memory_order_relaxed);
   }
 
   bool isUpdateCancelled()
   {
-    return g_cancelledLastRun.load(std::memory_order_relaxed);
+    return cancelledLastRun().load(std::memory_order_relaxed);
   }
 }

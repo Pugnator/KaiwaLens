@@ -10,6 +10,7 @@
 #include "kotoba_store.hpp"
 #include "logger/log.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace Kotoba
@@ -413,7 +414,7 @@ namespace Kotoba
             stmt.bind(4, failed);
             stmt.bind(5, static_cast<double>(attempts));
             // Clamp weight_boost to [0.1, 10.0] per data-model.md validation rules
-            float clampedWeight = weightBoost < 0.1f ? 0.1f : (weightBoost > 10.0f ? 10.0f : weightBoost);
+            float clampedWeight = std::clamp(weightBoost, 0.1f, 10.0f);
             stmt.bind(6, static_cast<double>(clampedWeight));
             stmt.exec();
             return true;

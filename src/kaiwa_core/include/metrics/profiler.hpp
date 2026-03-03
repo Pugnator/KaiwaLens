@@ -13,8 +13,6 @@
 #include <vector>
 #include <util/string_hash.hpp>
 
-// #define PROFILER_ENABLED
-
 class Timer;
 
 struct ProfileInfo
@@ -84,7 +82,7 @@ public:
   }
 
 private:
-  Profiler() {}
+  Profiler() = default;
   Profiler(Profiler const &) = delete;
   Profiler(Profiler &&) = delete;
   void operator=(Profiler const &) = delete;
@@ -104,7 +102,7 @@ class Timer
 {
 public:
   Timer(const std::string &functionName, const std::string &fileName, int lineNo, Profiler &profiler)
-      : funcName(functionName), fileName(fileName), lineNo(lineNo), refProfiler(profiler)
+      : lineNo(lineNo), funcName(functionName), fileName(fileName), refProfiler(profiler)
   {
   }
 
@@ -122,6 +120,11 @@ public:
       (void)e;
     }
   }
+
+  Timer(const Timer &) = delete;
+  Timer &operator=(const Timer &) = delete;
+  Timer(Timer &&) = delete;
+  Timer &operator=(Timer &&) = delete;
 
 private:
   size_t lineNo;

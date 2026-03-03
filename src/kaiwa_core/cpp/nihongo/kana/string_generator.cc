@@ -187,15 +187,14 @@ namespace KanaProc
     std::u32string lastChar;
 
     auto hiraganaCount = static_cast<unsigned>(len * hiraganaPercentage);
-    unsigned katakanaCount = len - hiraganaCount;
 
-    auto getRandomChar = [&](const std::vector<std::u32string> &chars, std::u32string_view lastChar)
+    auto getRandomChar = [&](const std::vector<std::u32string> &chars, std::u32string_view prevChar)
     {
       while (true)
       {
         std::uniform_int_distribution<> dis(0, chars.size() - 1);
         std::u32string newChar = chars[dis(gen)];
-        if (newChar != lastChar)
+        if (newChar != prevChar)
         {
           return newChar;
         }
@@ -220,7 +219,7 @@ namespace KanaProc
     return result;
   }
 
-  std::string generateKanaString(unsigned len, float hiraganaPercentage, float difficulty)
+  std::string generateKanaString(unsigned /*len*/, float /*hiraganaPercentage*/, float /*difficulty*/)
   {
     return std::string();
   }

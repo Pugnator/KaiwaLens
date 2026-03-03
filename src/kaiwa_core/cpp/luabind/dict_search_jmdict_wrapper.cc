@@ -6,21 +6,15 @@
 
 namespace LuaScripting
 {
-  static std::shared_ptr<Search::DictSearch> instance;
-
-  static void checkDictSearchInstance()
+  static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
   {
-    if (!instance)
-    {
-      instance = std::make_shared<Search::DictSearch>();
-    }
+    static auto inst = std::make_shared<Search::DictSearch>();
+    return inst;
   }
 
   static int DictSearch_JMDICT_search(lua_State *L)
   {
     RECORD_CALL();
-
-    checkDictSearchInstance();
 
     if (!lua_istable(L, -1))
     {
@@ -65,7 +59,7 @@ namespace LuaScripting
       LOG_INFO("[Lua Error]: 'searchInKana' field is not a boolean. {}::{}()\n", __FILE__, __FUNCTION__);
       return 0;
     }
-    bool searchInKana = lua_toboolean(L, -1);
+    lua_toboolean(L, -1);
     lua_pop(L, 1); // Pop the 'searchInKana' field value from the stack
 
     // Retrieve the 'searchInReading' field from the Lua table
@@ -108,7 +102,7 @@ namespace LuaScripting
     request->enableSearchInGlossary(searchInGlossary);
     request->enableSearchInExamples(searchInExamples);
 
-    auto result = instance->jmdict->search(std::move(request));
+    auto result = getDictSearchInstance()->jmdict->search(std::move(request));
 
     return luaPushVectorInt(L, result);
   }
@@ -116,129 +110,117 @@ namespace LuaScripting
   static int DictSearch_JMDICT_cross_refs_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t index = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Cross-reference by ID {}\n", index);
 
-    auto result = instance->jmdict->cross_refs_by_id(index);
+    auto result = getDictSearchInstance()->jmdict->cross_refs_by_id(index);
     return luaPushVectorInt(L, result);
   }
 
   static int DictSearch_JMDICT_gloss_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t index = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Gloss by ID {}\n", index);
 
-    auto result = instance->jmdict->gloss_by_id(index);
+    auto result = getDictSearchInstance()->jmdict->gloss_by_id(index);
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_reading_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t index = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Reading by ID {}\n", index);
 
-    std::vector<std::string> result = instance->jmdict->reading_by_id(index);
+    std::vector<std::string> result = getDictSearchInstance()->jmdict->reading_by_id(index);
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_misc_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t index = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Gloss by ID {}\n", index);
 
-    std::vector<std::string> result = instance->jmdict->relevantInfo_by_id(index);
+    std::vector<std::string> result = getDictSearchInstance()->jmdict->relevantInfo_by_id(index);
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_sense_info_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t index = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Sense by ID {}\n", index);
 
-    std::vector<std::string> result = instance->jmdict->sense_info_by_id(index);
+    std::vector<std::string> result = getDictSearchInstance()->jmdict->sense_info_by_id(index);
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_kanji_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t index = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Writing by ID {}\n", index);
 
-    std::vector<std::string> result = instance->jmdict->kanji_by_id(index);
+    std::vector<std::string> result = getDictSearchInstance()->jmdict->kanji_by_id(index);
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_pos_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t index = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] POS by ID {}\n", index);
 
-    std::vector<std::string> result = instance->jmdict->pos_by_id(index);
+    std::vector<std::string> result = getDictSearchInstance()->jmdict->pos_by_id(index);
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_all_possible_misc_values(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
-    std::vector<std::string> result = instance->jmdict->all_possible_relevantInfo_values();
+    std::vector<std::string> result = getDictSearchInstance()->jmdict->all_possible_relevantInfo_values();
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_all_possible_dialect_values(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
-    std::vector<std::string> result = instance->jmdict->all_possible_dialect_values();
+    std::vector<std::string> result = getDictSearchInstance()->jmdict->all_possible_dialect_values();
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_all_possible_field_values(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
-    std::vector<std::string> result = instance->jmdict->all_possible_fieldOfApplication_values();
+    std::vector<std::string> result = getDictSearchInstance()->jmdict->all_possible_fieldOfApplication_values();
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_all_possible_pos_values(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
-    auto result = instance->jmdict->all_possible_pos_values();
+    auto result = getDictSearchInstance()->jmdict->all_possible_pos_values();
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_JMDICT_id_by_kanji(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     const char *word = luaL_checkstring(L, -1);
     std::string searchForWord(word);
     LOG_DEBUG("[LUA] Possible IDs for the word {}\n", searchForWord);
 
-    auto result = instance->jmdict->id_by_kanji(searchForWord);
+    auto result = getDictSearchInstance()->jmdict->id_by_kanji(searchForWord);
     return luaPushVectorInt(L, result);
   }
 
@@ -246,11 +228,10 @@ namespace LuaScripting
   static int DictSearch_id_by_reading(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     const char *word = luaL_checkstring(L, -1);
     std::string searchForWord(word);
 
-    auto result = instance->jmdict->id_by_reading(searchForWord);
+    auto result = getDictSearchInstance()->jmdict->id_by_reading(searchForWord);
     return luaPushVectorInt(L, result);
   }
 
@@ -258,11 +239,10 @@ namespace LuaScripting
   static int DictSearch_id_by_gloss(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     const char *word = luaL_checkstring(L, -1);
     std::string searchForWord(word);
 
-    auto result = instance->jmdict->id_by_glossary(searchForWord);
+    auto result = getDictSearchInstance()->jmdict->id_by_glossary(searchForWord);
     return luaPushVectorInt(L, result);
   }
 
@@ -270,11 +250,10 @@ namespace LuaScripting
   static int DictSearch_id_by_field(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     const char *word = luaL_checkstring(L, -1);
     std::string searchForWord(word);
 
-    std::vector<uint32_t> result = instance->jmdict->id_by_fieldOfApplication(searchForWord);
+    std::vector<uint32_t> result = getDictSearchInstance()->jmdict->id_by_fieldOfApplication(searchForWord);
     return luaPushVectorInt(L, result);
   }
 
@@ -282,11 +261,10 @@ namespace LuaScripting
   static int DictSearch_id_by_pos(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     const char *word = luaL_checkstring(L, -1);
     std::string searchForWord(word);
 
-    std::vector<uint32_t> result = instance->jmdict->id_by_pos(searchForWord);
+    std::vector<uint32_t> result = getDictSearchInstance()->jmdict->id_by_pos(searchForWord);
     return luaPushVectorInt(L, result);
   }
 
@@ -294,11 +272,10 @@ namespace LuaScripting
   static int DictSearch_id_by_misc(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     const char *word = luaL_checkstring(L, -1);
     std::string searchForWord(word);
 
-    std::vector<uint32_t> result = instance->jmdict->id_by_relevantInfo(searchForWord);
+    std::vector<uint32_t> result = getDictSearchInstance()->jmdict->id_by_relevantInfo(searchForWord);
     return luaPushVectorInt(L, result);
   }
 
@@ -306,11 +283,10 @@ namespace LuaScripting
   static int DictSearch_id_by_dialect(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     const char *word = luaL_checkstring(L, -1);
     std::string searchForWord(word);
 
-    std::vector<uint32_t> result = instance->jmdict->id_by_dialect(searchForWord);
+    std::vector<uint32_t> result = getDictSearchInstance()->jmdict->id_by_dialect(searchForWord);
     return luaPushVectorInt(L, result);
   }
 

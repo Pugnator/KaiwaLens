@@ -47,7 +47,9 @@ std::string base64_encode(char const *bytes_to_encode, size_t in_len)
 
   while (in_len--)
   {
-    char_array_3[i++] = *(bytes_to_encode++);
+    char_array_3[i] = *bytes_to_encode;
+    ++i;
+    ++bytes_to_encode;
     if (i == 3)
     {
       char_array_4[0] = (char_array_3[0] & 0xfc) >> 2;
@@ -74,7 +76,7 @@ std::string base64_encode(char const *bytes_to_encode, size_t in_len)
     for (int j = 0; (j < i + 1); j++)
       ret += base64_chars[char_array_4[j]];
 
-    while ((i++ < 3))
+    while (i++ < 3)
       ret += '=';
   }
 
@@ -92,8 +94,9 @@ std::string base64_decode(std::string const &encoded_string)
 
   while (in_len-- && (encoded_string[in_] != '=') && is_base64(encoded_string[in_]))
   {
-    char_array_4[i++] = encoded_string[in_];
-    in_++;
+    char_array_4[i] = encoded_string[in_];
+    ++i;
+    ++in_;
     if (i == 4)
     {
       for (i = 0; i < 4; i++)

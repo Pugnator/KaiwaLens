@@ -17,6 +17,8 @@
 
 namespace Anki
 {
+    using enum AcErrorCode;
+    using enum AcStatus;
 
     // ──────── Command structs ────────
 
@@ -179,7 +181,7 @@ namespace Anki
         return AC_STATUS_CONNECTED;
     }
 
-    int AcContext::getDeckNames(char ***names)
+    int AcContext::getDeckNames(char ***names) const
     {
         std::string req = buildDeckNamesRequest();
         auto res = httpPostJson(url(), req, timeoutMs_);
@@ -199,7 +201,7 @@ namespace Anki
         return parsed.has_value() && !parsed->hasError();
     }
 
-    int AcContext::getModelNames(char ***names)
+    int AcContext::getModelNames(char ***names) const
     {
         std::string req = buildModelNamesRequest();
         auto res = httpPostJson(url(), req, timeoutMs_);
@@ -209,7 +211,7 @@ namespace Anki
         return stringVecToCharArray(vec, names);
     }
 
-    int AcContext::getModelFields(const std::string &model, char ***fields)
+    int AcContext::getModelFields(const std::string &model, char ***fields) const
     {
         std::string req = buildModelFieldNamesRequest(model);
         auto res = httpPostJson(url(), req, timeoutMs_);

@@ -58,6 +58,35 @@ namespace
     }
   }
 
+  /**
+   * @brief Handle uvular-N (ん) transliteration to Kiriji.
+   * @return true if the caller should skip to the next position (continue).
+   */
+  bool handleUvularNKiriji(std::u32string &result, size_t &pos)
+  {
+    if (result[pos] != U'ん')
+      return false;
+
+    result.replace(pos, 1, U"н");
+
+    if (pos + 1 >= result.size())
+      return false;
+
+    char32_t nextChar = result[pos + 1];
+    const std::u32string nextRomaji = KanaProc::toRomaji(std::u32string(1, nextChar));
+
+    if (!startsWithVowelSound(nextRomaji))
+      return true; // skip to next character
+
+    const std::u32string replacement = nasalizedVowelReplacement(nextRomaji);
+    if (!replacement.empty())
+    {
+      result.replace(pos + 1, 1, replacement);
+      ++pos;
+    }
+    return false; // fall through to rest of loop body
+  }
+
   constexpr char32_t toLowerLatinCyrillic(char32_t c) noexcept
   {
     if (c >= U'A' && c <= U'Z')
@@ -83,26 +112,6 @@ namespace
     }
   }
 
-  void processUvularNKiriji(std::u32string &result, size_t &pos)
-  {
-    result.replace(pos, 1, U"\u043D");
-
-    if (pos + 1 >= result.size())
-      return;
-
-    const char32_t nextChar = result[pos + 1];
-    const std::u32string nextRomaji = KanaProc::toRomaji(std::u32string(1, nextChar));
-
-    if (!startsWithVowelSound(nextRomaji))
-      return;
-
-    const std::u32string replacement = nasalizedVowelReplacement(nextRomaji);
-    if (replacement.empty())
-      return;
-
-    result.replace(pos + 1, 1, replacement);
-    pos++;
-  }
 } // namespace
 
 namespace KanaProc
@@ -122,34 +131,19 @@ namespace KanaProc
     auto consonantPhonemesSubstitution = mergeMaps(kirijiKatakanaConsonantPhonemes, kirijiHiraganaConsonantPhonemes);
     auto komojiSubstitution = mergeMaps(kirijiKatakanaKomoji, kirijiHiraganaKomoji);
 
-    for (size_t pos = 0; pos < result.size(); ++pos)
+    size_t pos = 0;
+    while (pos < result.size())
     {
       // check for uvular n
-      if (pos < result.size() && result[pos] == U'ん')
+      if (handleUvularNKiriji(result, pos))
       {
-        result.replace(pos, 1, U"н");
-
-        if (pos + 1 < result.size())
-        {
-          char32_t nextChar = result[pos + 1];
-          const std::u32string nextRomaji = KanaProc::toRomaji(std::u32string(1, nextChar));
-
-          if (!startsWithVowelSound(nextRomaji))
-          {
-            continue;
-          }
-
-          const std::u32string replacement = nasalizedVowelReplacement(nextRomaji);
-          if (!replacement.empty())
-          {
-            result.replace(pos + 1, 1, replacement);
-            pos++;
-          }
-        }
+        ++pos;
+        continue;
       }
 
       if (isJPunctuation(result[pos]) || isLatinPunctuation(result[pos]))
       {
+        ++pos;
         continue;
       }
 
@@ -158,7 +152,7 @@ namespace KanaProc
       if (consonantPhonemesReplacement != consonantPhonemesSubstitution.end())
       {
         result.replace(pos, 1, consonantPhonemesReplacement->second);
-        ++pos; // Skip the next character
+        pos += 2; // Skip current + next character
       }
       else
       {
@@ -172,6 +166,7 @@ namespace KanaProc
         {
           result.replace(pos, 1, komojiReplacement->second);
         }
+        ++pos;
       }
     }
 
@@ -200,44 +195,56 @@ namespace KanaProc
     std::u32string result = input;
     normalizeKirijiString(result);
 
-    for (size_t pos = 0; pos < result.size(); ++pos)
     {
-      for (const auto &[charPair, kana] : youonSubstitution)
+      size_t pos = 0;
+      while (pos < result.size())
       {
-        std::u32string match = result.substr(pos, kana.size());
-        if (kana == match)
+        for (const auto &[charPair, mappedKana] : youonSubstitution)
         {
-          result.replace(pos, match.size(), 1, charPair.first);
-          result.insert(pos + 1, 1, charPair.second);
-          break;
+          std::u32string match = result.substr(pos, mappedKana.size());
+          if (mappedKana == match)
+          {
+            result.replace(pos, match.size(), 1, charPair.first);
+            result.insert(pos + 1, 1, charPair.second);
+            break;
+          }
         }
+        ++pos;
       }
     }
 
-    for (size_t pos = 0; pos < result.size(); ++pos)
     {
-      // Double check if we check against the 2-character match
-      for (const auto &[replacement, kana] : consonantPhonemesSubstitution)
+      size_t pos = 0;
+      while (pos < result.size())
       {
-        std::u32string match = result.substr(pos, kana.size());
-        if (kana == match)
+        // Double check if we check against the 2-character match
+        for (const auto &[replacement, mappedKana] : consonantPhonemesSubstitution)
         {
-          result.replace(pos, match.size(), replacement);
-          break;
+          std::u32string match = result.substr(pos, mappedKana.size());
+          if (mappedKana == match)
+          {
+            result.replace(pos, match.size(), replacement);
+            break;
+          }
         }
+        ++pos;
       }
     }
 
-    for (size_t pos = 0; pos < result.size(); pos++)
     {
-      // Double check if we check against the 1-character match
-      for (const auto &[replacement, kana] : vowelsSubstitution)
+      size_t pos = 0;
+      while (pos < result.size())
       {
-        if (kana == result.substr(pos, 1))
+        // Double check if we check against the 1-character match
+        for (const auto &[replacement, mappedKana] : vowelsSubstitution)
         {
-          result.replace(pos, 1, replacement);
-          break;
+          if (mappedKana == result.substr(pos, 1))
+          {
+            result.replace(pos, 1, replacement);
+            break;
+          }
         }
+        ++pos;
       }
     }
 

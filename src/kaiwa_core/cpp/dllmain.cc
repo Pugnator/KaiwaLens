@@ -19,6 +19,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
     case 1:
       Log::get().configure(TraceType::file);
       break;
+    default:
+      break;
     }
     int log = Settings::SettingsManager::get().getLoggingLevelSettings();
     switch (log)
@@ -48,6 +50,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
     break;
   case DLL_THREAD_DETACH:
     // Thread-specific cleanup code
+    break;
+  default:
     break;
   }
   return TRUE;

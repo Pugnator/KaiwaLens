@@ -386,7 +386,7 @@ namespace Anki
 
             // Keep first card's deck per note (don't overwrite)
             if (noteId != 0 && !deckName.empty())
-                result.emplace(noteId, std::move(deckName));
+                result.try_emplace(noteId, std::move(deckName));
         }
         return result;
     }

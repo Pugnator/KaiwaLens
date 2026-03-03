@@ -5,11 +5,11 @@
 #include "base_dict_compiler.hpp"
 #include "corpus_base.hpp"
 
-typedef struct _xmlNode xmlNode;
-typedef xmlNode *xmlNodePtr;
+using xmlNode = struct _xmlNode;
+using xmlNodePtr = xmlNode *;
 
-typedef struct _xmlDoc xmlDoc;
-typedef xmlDoc *xmlDocPtr;
+using xmlDoc = struct _xmlDoc;
+using xmlDocPtr = xmlDoc *;
 
 namespace SQLite
 {
@@ -32,7 +32,7 @@ public:
 private:
   [[nodiscard]] bool createTables() final;
   [[nodiscard]] bool parseDictionary(const std::string &filename) final;
-  void iterate_elements(xmlNode *element) const {};
+  void iterate_elements(xmlNode * /*element*/) const { /* unused virtual override */ }
   void entryNode(xmlNode *entry);
   void senseNode(xmlNode *sense) const;
   void readNode(xmlNode *read) const;

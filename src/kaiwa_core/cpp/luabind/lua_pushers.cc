@@ -130,7 +130,7 @@ namespace LuaScripting
   int luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &strVector)
   {
     RECORD_CALL();
-    if (strVector.size() == 0)
+    if (strVector.empty())
     {
       lua_pushnil(L);
       return 1;
@@ -153,7 +153,7 @@ namespace LuaScripting
   int luaPushVectorString(lua_State *L, const std::vector<std::string> &strVector)
   {
     RECORD_CALL();
-    if (strVector.size() == 0)
+    if (strVector.empty())
     {
       lua_pushnil(L);
       return 1;

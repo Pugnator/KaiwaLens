@@ -20,6 +20,9 @@
 #include <nihongo/anki/ankiconnect_api.h>
 #include "logger/log.hpp"
 
+using enum AcErrorCode;
+using enum AcStatus;
+
 #include <atomic>
 #include <chrono>
 #include <cstring>

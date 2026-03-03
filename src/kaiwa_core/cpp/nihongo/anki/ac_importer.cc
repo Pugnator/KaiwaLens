@@ -14,6 +14,8 @@
 
 namespace Anki
 {
+    using enum AcErrorCode;
+    using enum AcLogLevel;
 
     namespace
     {
@@ -108,13 +110,13 @@ namespace Anki
             }
 
             auto deckMap = parseCardsInfoDeckMap(cardsRes.body);
-            ctx.worker().log(AC_LOG_INFO, std::format("cardsInfo returned {} note\xe2\x86\x92" "deck mappings", deckMap.size()));
+            ctx.worker().log(AC_LOG_INFO, std::format("cardsInfo returned {} note\u{2192}" "deck mappings", deckMap.size()));
             int logged = 0;
             for (const auto &[nid, dk] : deckMap)
             {
                 if (logged++ >= 3)
                     break;
-                ctx.worker().log(AC_LOG_INFO, std::format("  noteId={} \xe2\x86\x92 deck=\"{}\"", nid, dk));
+                ctx.worker().log(AC_LOG_INFO, std::format("  noteId={} \u{2192} deck=\"{}\"", nid, dk));
             }
             noteIdToDeck.insert(deckMap.begin(), deckMap.end());
         }
@@ -340,9 +342,9 @@ namespace Anki
                                                        "Expression", "Front", "Word", "Vocabulary",
                                                        "Vocab-Expression", "VocabExpression", "Japanese",
                                                        "Kanji", "Term", "Question", "Prompt",
-                                                       "\xe6\xbc\xa2\xe5\xad\x97", // 漢字
-                                                       "\xe5\x8d\x98\xe8\xaa\x9e", // 単語
-                                                       "\xe8\xa1\xa8\xe7\x8f\xbe"  // 表現
+                                                       "\u{6F22}\u{5B57}", // 漢字
+                                                       "\u{5358}\u{8A9E}", // 単語
+                                                       "\u{8868}\u{73FE}"  // 表現
                                                    });
 
         // Last resort: use the first field (order=0) from Anki — it's always the "front"
@@ -370,13 +372,13 @@ namespace Anki
         item.reading = findFieldValue(note.fields, fm.reading, {
                                                 "Reading", "Kana", "Pronunciation",
                                                 "Vocab-Kana", "VocabKana", "Hiragana", "Furigana",
-                                                "\xe3\x81\x8b\xe3\x81\xaa", // かな
-                                                "\xe8\xaa\xad\xe3\x81\xbf"  // 読み
+                                                "\u{304B}\u{306A}", // かな
+                                                "\u{8AAD}\u{307F}"  // 読み
                                             });
         item.meaning = findFieldValue(note.fields, fm.meaning, {
                                                 "Meaning", "Back", "English", "Definition", "Gloss",
                                                 "Vocab-Meaning", "VocabMeaning", "Translation", "Answer",
-                                                "\xe6\x84\x8f\xe5\x91\xb3" // 意味
+                                                "\u{610F}\u{5473}" // 意味
                                             });
         item.exampleJa = findFieldValue(note.fields, fm.exampleJa, {"SentenceJa", "Sentence", "Example", "Context",
                                                  "Vocab-Sentence-Ja", "VocabSentenceJa",

@@ -14,12 +14,9 @@ namespace Search
     for (const auto &d : delims)
     {
       auto pos = str.find(d);
-      if (pos != std::string::npos)
+      if (pos != std::string::npos && earlier_pos > pos)
       {
-        if (earlier_pos > pos)
-        {
-          earlier_pos = pos;
-        }
+        earlier_pos = pos;
       }
     }
     return earlier_pos == std::string::npos ? std::string::npos : earlier_pos;

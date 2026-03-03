@@ -15,7 +15,7 @@
 
 namespace
 {
-  static const std::string DICT_NAME = "UNIDIC";
+  const std::string DICT_NAME = "UNIDIC";
 }
 
 std::string UniDictCompiler::getSelfName() const
@@ -66,7 +66,7 @@ UpdateResult UniDictCompiler::compile(bool force)
   LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
   if (dictTime)
   {
-    time_t serverTime = urlGetDatetime(url);
+    serverTime = urlGetDatetime(url);
     LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
     if (!force && dictTime <= serverTime)
     {

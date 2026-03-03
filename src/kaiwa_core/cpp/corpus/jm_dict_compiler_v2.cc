@@ -850,12 +850,7 @@ UpdateResult JmdictCompilerV2::compile(bool force)
   try
   {
     SQLite::Transaction transaction(*base_->getDatabase());
-    if (!parseDictionary(dictFile))
-    {
-      transaction.rollback();
-      result = UpdateResult::ParseError;
-    }
-    else if (!validatePopulatedTables())
+    if (!parseDictionary(dictFile) || !validatePopulatedTables())
     {
       transaction.rollback();
       result = UpdateResult::ParseError;

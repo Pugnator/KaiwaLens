@@ -159,7 +159,6 @@ namespace KanaProc
   {
     std::u32string result;
     char32_t lastChar = 0;
-    uint32_t index = 0;
     for (auto const &c : input)
     {
       if (c == U'ā')

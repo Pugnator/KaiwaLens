@@ -190,7 +190,7 @@ uint32_t getGroupID(std::string &attrib)
   {
     result = std::stoi(id);
   }
-  catch (const SQLite::Exception &e)
+  catch (const SQLite::Exception &)
   {
     LOG_DEBUG("Failed to convert the number {} [{}]\n", attrib, id);
   }
@@ -220,7 +220,7 @@ uint32_t getStrokeID(std::string &attrib)
   {
     result = std::stoi(id);
   }
-  catch (const SQLite::Exception &e)
+  catch (const SQLite::Exception &)
   {
     LOG_DEBUG("Failed to convert the number {} [{}]\n", attrib, id);
   }
@@ -230,7 +230,7 @@ uint32_t getStrokeID(std::string &attrib)
 void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry) const
 {
   RECORD_CALL();
-  xmlContent groupID = xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id"));
+  xmlContent groupID(xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id")));
   std::string idstr = groupID.str();
   idstr.erase(0, 4);
   try
@@ -252,8 +252,7 @@ void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry) const
       // We have already filled it
       continue;
     }
-    xmlContent attrCtx = xmlGetProp(entry, attr->name);
-    // LOG_DEBUG("Attribute [{}]: {}\n", reinterpret_cast<const char *>(attr->name), attrCtx.str());
+    xmlContent attrCtx(xmlGetProp(entry, attr->name));
     try
     {
       SQLite::Statement stmt(*base_->getDatabase(), std::format("UPDATE KanjiVG_stroke SET {}=? WHERE strokeID=?;", reinterpret_cast<const char *>(attr->name)));
@@ -293,7 +292,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
       continue;
     }
 
-    xmlContent idAttr = xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("id"));
+    xmlContent idAttr(xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("id")));
     if (idAttr.str().empty())
     {
       LOG_DEBUG("Failed to get the group ID\n");
@@ -301,9 +300,9 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
     }
 
     std::string idStr = idAttr.str();
-    if (std::string prefix = "kvg:"; idStr.substr(0, prefix.size()) == prefix)
+    if (idStr.starts_with("kvg:"))
     {
-      idStr = idStr.substr(prefix.size());
+      idStr = idStr.substr(4);
     }
 
     uint32_t groupNumber = getGroupID(idStr);
@@ -329,8 +328,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
         // We have already filled it
         continue;
       }
-      xmlContent attrCtx = xmlGetProp(cur_node, attr->name);
-      // LOG_DEBUG("Attribute [{}]: {}\n", reinterpret_cast<const char*>(attr->name), attrCtx.str());
+      xmlContent attrCtx(xmlGetProp(cur_node, attr->name));
       try
       {
         SQLite::Statement stmt(*base_->getDatabase(), std::format("UPDATE KanjiVG_group SET {}=? WHERE groupID=? AND groupNUM=?;", reinterpret_cast<const char *>(attr->name)));
@@ -353,7 +351,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
 void KanjiVgDictCompilerDom::handleKanjiEntry(xmlNode *entry, const std::string &namespaceURI)
 {
   RECORD_CALL();
-  xmlContent id = xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id"));
+  xmlContent id(xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id")));
   std::string kanjiID = id.str();
   // Update kanji SVG
   updateGraphics(kanjiID);
@@ -481,7 +479,7 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
       {
         if ((*ns)->prefix && !xmlStrcmp((*ns)->prefix, reinterpret_cast<const xmlChar *>("kvg")))
         {
-          const char *namespaceURI = reinterpret_cast<const char *>((*ns)->href);
+          auto namespaceURI = reinterpret_cast<const char *>((*ns)->href);
           LOG_DEBUG("Found namespace: {}\n", namespaceURI);
           iterateDoc(doc, namespaceURI);
           break;

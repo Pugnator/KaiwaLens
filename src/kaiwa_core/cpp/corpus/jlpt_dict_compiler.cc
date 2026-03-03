@@ -79,7 +79,7 @@ UpdateResult JlptDictCompiler::compile(bool force)
 
   SQLite::Transaction tr(*base_->getDatabase());
 
-  if (!parseDictionary())
+  if (!parseDictionary(std::string{}))
     return ParseError;
 
   tr.commit();

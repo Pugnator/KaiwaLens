@@ -15,12 +15,14 @@
 
 namespace Anki
 {
+    using enum AcErrorCode;
+    using enum AcLogLevel;
 
     namespace
     {
         // Pre-fetch existing expressions from a deck for batch dedup optimization.
         std::set<std::string, std::less<>> prefetchExistingExpressions(
-            AcContext &ctx, const std::string &deck, std::atomic<bool> &cancel)
+            const AcContext &ctx, const std::string &deck, const std::atomic<bool> &cancel)
         {
             std::set<std::string, std::less<>> existing;
 
@@ -59,7 +61,7 @@ namespace Anki
         }
     } // anonymous namespace
 
-    std::string AcExporter::resolveField(const AcNoteFields &note, const char *val,
+    std::string AcExporter::resolveField(const AcNoteFields & /*note*/, const char *val,
                                          const std::string &def) const
     {
         if (val && val[0] != '\0')

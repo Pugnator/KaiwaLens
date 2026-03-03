@@ -8,6 +8,9 @@
 #include <fstream>
 #include <zlib.h>
 #include <cstdint>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 constexpr std::array<uint32_t, 256> crc32_table = {
     0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419, 0x706af48f,
@@ -98,7 +101,6 @@ std::string getTempFileName()
   return tempPath.string();
 }
 #else
-#include <windows.h>
 std::string getTempFileName()
 {
   std::array<char, MAX_PATH> tempPath{};

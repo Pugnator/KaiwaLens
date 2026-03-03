@@ -58,10 +58,10 @@ namespace Anki
         AcStatus checkConnection();
         int getVersion() const { return version_.load(); }
 
-        int getDeckNames(char ***names);
+        int getDeckNames(char ***names) const;
         bool createDeck(const std::string &deckName) const;
-        int getModelNames(char ***names);
-        int getModelFields(const std::string &model, char ***fields);
+        int getModelNames(char ***names) const;
+        int getModelFields(const std::string &model, char ***fields) const;
 
         // ──────── Import (Async) ────────
         AcErrorCode importDue(std::string_view query, int limit);
@@ -117,7 +117,7 @@ namespace Anki
         FieldMapping fieldMapping_;
 
         std::atomic<int> version_{0};
-        std::atomic<AcStatus> status_{AC_STATUS_UNKNOWN};
+        std::atomic<AcStatus> status_{AcStatus::AC_STATUS_UNKNOWN};
 
         // Health check thread
         std::jthread healthThread_;

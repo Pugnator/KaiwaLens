@@ -19,7 +19,7 @@
 
 namespace
 {
-  static const std::string DICT_NAME = "TATOEBA_AUDIO";
+  const std::string DICT_NAME = "TATOEBA_AUDIO";
 }
 
 std::string TatoebaAudioCompiler::getSelfName() const
@@ -70,7 +70,7 @@ UpdateResult TatoebaAudioCompiler::compile(bool force)
   LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
   if (dictTime)
   {
-    time_t serverTime = urlGetDatetime(url);
+    serverTime = urlGetDatetime(url);
     LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
     if (!force && dictTime <= serverTime)
     {

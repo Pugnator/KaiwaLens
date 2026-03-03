@@ -10,8 +10,8 @@
 #include <limits.h>
 #endif
 #ifdef _WIN32
-#include <Windows.h>
-#include <Shlobj.h>
+#include <windows.h>
+#include <shlobj.h>
 #endif
 
 #define INCBIN_PREFIX settings_
@@ -222,10 +222,10 @@ namespace Settings
     LOG_DEBUG("Looking for installation path in {}\n", subkey);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, subkey.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
     {
-      if (DWORD dataSize; RegQueryValueExA(hKey, "InstallLocation", 0, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
+      if (DWORD dataSize; RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
       {
         std::vector<char> data(dataSize);
-        if (RegQueryValueExA(hKey, "InstallLocation", 0, nullptr, reinterpret_cast<LPBYTE>(data.data()), &dataSize) == ERROR_SUCCESS)
+        if (RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, reinterpret_cast<LPBYTE>(data.data()), &dataSize) == ERROR_SUCCESS)
         {
           path = data.data();
         }

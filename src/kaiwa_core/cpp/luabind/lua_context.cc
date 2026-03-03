@@ -10,10 +10,10 @@
 #include <luabind/lua_context.hpp>
 #include "logger/log.hpp"
 
-namespace
-{
 #if defined(__GNUC__) && (__GNUC__ >= 4)
 #if not defined(_WIN32) and not defined(__MINGW32__) and not defined(__MINGW64__)
+namespace
+{
   std::string getKaiwaLibPath()
   {
     char exePath[PATH_MAX];
@@ -29,9 +29,9 @@ namespace
     snprintf(libPath, sizeof(libPath), "%s/kaiwa_core.so", exeDir);
     return libPath;
   }
-#endif
-#endif
 }
+#endif
+#endif
 
 namespace LuaScripting
 {

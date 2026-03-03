@@ -56,10 +56,15 @@ namespace LuaScripting
       {
         explicit StackRestore(lua_State *state) : L(state), top(lua_gettop(state)) {}
         ~StackRestore() { lua_settop(L, top); }
+        StackRestore(const StackRestore &) = delete;
+        StackRestore &operator=(const StackRestore &) = delete;
+        StackRestore(StackRestore &&) = delete;
+        StackRestore &operator=(StackRestore &&) = delete;
 
         lua_State *L;
         int top;
-      } restore(L_);
+      };
+      StackRestore restore(L_);
 
       lua_rawgeti(L_, LUA_REGISTRYINDEX, tableRef_);
       if (!lua_istable(L_, -1))
@@ -132,7 +137,7 @@ namespace LuaScripting
     }
 
     template <typename T>
-    void luaPushArgs(T &&value)
+    void luaPushArgs(const T &value)
     {
       using Arg = std::decay_t<T>;
 

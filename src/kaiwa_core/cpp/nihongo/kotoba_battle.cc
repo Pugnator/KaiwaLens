@@ -22,6 +22,8 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
+#include <memory>
 #include <format>
 #include <random>
 #include <chrono>
@@ -243,7 +245,7 @@ namespace Kotoba
                 if (kanjiSeen <= count)
                     result += surface.substr(start, i - start);
                 else
-                    result += "\xe2\x97\x8f"; // U+25CF BLACK CIRCLE
+                    result += "\u{25CF}"; // U+25CF BLACK CIRCLE
             }
             else
             {
@@ -265,10 +267,8 @@ namespace Kotoba
 #else
         localtime_r(&tt, &tm);
 #endif
-        std::array<char, 12> buf{};
-        std::snprintf(buf.data(), buf.size(), "%04d-%02d-%02d",
+        return std::format("{:04d}-{:02d}-{:02d}",
                       tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
-        return buf.data();
     }
 
     /** Check whether every codepoint in a UTF-8 string is katakana (or prolonged sound mark). */
@@ -312,8 +312,17 @@ namespace Kotoba
     static int parseDateToDays(const std::string &dateStr)
     {
         int y = 0, m = 0, d = 0;
-        if (std::sscanf(dateStr.c_str(), "%d-%d-%d", &y, &m, &d) != 3)
-            return 0;
+        char dash1 = 0;
+        char dash2 = 0;
+        auto sv = std::string_view(dateStr);
+        auto r1 = std::from_chars(sv.data(), sv.data() + sv.size(), y);
+        if (r1.ec != std::errc{} || r1.ptr >= sv.data() + sv.size()) return 0;
+        dash1 = *r1.ptr; r1.ptr++;
+        auto r2 = std::from_chars(r1.ptr, sv.data() + sv.size(), m);
+        if (r2.ec != std::errc{} || r2.ptr >= sv.data() + sv.size()) return 0;
+        dash2 = *r2.ptr; r2.ptr++;
+        auto r3 = std::from_chars(r2.ptr, sv.data() + sv.size(), d);
+        if (r3.ec != std::errc{} || dash1 != '-' || dash2 != '-') return 0;
         return y * 365 + m * 30 + d;
     }
 
@@ -328,10 +337,8 @@ namespace Kotoba
 #else
         localtime_r(&yt, &tm_y);
 #endif
-        std::array<char, 12> buf{};
-        std::snprintf(buf.data(), buf.size(), "%04d-%02d-%02d",
+        return std::format("{:04d}-{:02d}-{:02d}",
                       tm_y.tm_year + 1900, tm_y.tm_mon + 1, tm_y.tm_mday);
-        return buf.data();
     }
 
     /** Convert GameMode to its string name. */
@@ -416,8 +423,8 @@ namespace Kotoba
         CrosswordGrid crossword;            // T048: Active crossword grid
         inline static const std::string emptyCell{}; // Returned for out-of-bounds access
         std::unique_ptr<KotobaStore> store;
+        std::unique_ptr<Search::DictSearch> ownedDictSearch;
         Search::DictSearch *dictSearch = nullptr; // borrowed or owned
-        bool ownsDictSearch = false;
         std::mt19937 rng{static_cast<unsigned>(
             std::chrono::steady_clock::now()
                 .time_since_epoch()
@@ -444,9 +451,12 @@ namespace Kotoba
             json += ']';
             round.guessesJson = json;
 
-            round.outcome = (outcome == RoundOutcome::Win)    ? "win"
-                            : (outcome == RoundOutcome::Loss) ? "loss"
-                                                              : "abandoned";
+            if (outcome == RoundOutcome::Win)
+                round.outcome = "win";
+            else if (outcome == RoundOutcome::Loss)
+                round.outcome = "loss";
+            else
+                round.outcome = "abandoned";
             round.attemptsUsed = attempt;
             round.maxAttempts = maxAttempts;
             round.hintsUsed = revealCount;
@@ -613,7 +623,8 @@ namespace Kotoba
                          usedReadings.size());
             }
 
-            int gw = 5, gh = 5;
+            int gw = 5;
+            int gh = 5;
             if (freshPool.size() < 15)
             {
                 gw = 4;
@@ -797,7 +808,7 @@ namespace Kotoba
             std::string error;
         };
 
-        EffectiveTarget resolveEffectiveTarget(std::string_view normalized,
+        EffectiveTarget resolveEffectiveTarget(std::string_view /*normalized*/,
                                                int guessLen) const
         {
             std::string effectiveTarget = targetWord.reading;
@@ -931,7 +942,8 @@ namespace Kotoba
             if (entryIds.empty())
                 entryIds = dictSearch->jmdict->id_by_reading(surf);
 
-            std::string reb, glos;
+            std::string reb;
+            std::string glos;
             for (auto eid : entryIds)
             {
                 if (hasPosFilter && !posAllowedIds.contains(eid))
@@ -1087,7 +1099,8 @@ namespace Kotoba
         {
             usedReadings.clear();
 
-            bool hasAnki = false, hasDict = false;
+            bool hasAnki = false;
+            bool hasDict = false;
             for (const auto &w : wordPool)
             {
                 if (w.source == "anki")
@@ -1109,8 +1122,8 @@ namespace Kotoba
 
     /* ══════════════════════════ Lifecycle ═══════════════════════════════════ */
 
-    KotobaBattle::KotobaBattle() : pImpl(new Impl) {}
-    KotobaBattle::~KotobaBattle() { delete pImpl; }
+    KotobaBattle::KotobaBattle() : pImpl(std::make_unique<Impl>()) {}
+    KotobaBattle::~KotobaBattle() = default;
 
     KotobaBattle &KotobaBattle::get()
     {
@@ -1149,16 +1162,14 @@ namespace Kotoba
         if (sharedDict)
         {
             pImpl->dictSearch = sharedDict;
-            pImpl->ownsDictSearch = false;
             LOG_INFO("KotobaBattle: using shared DictSearch\n");
         }
         else
         {
             try
             {
-                auto owned = new Search::DictSearch();
-                pImpl->dictSearch = owned;
-                pImpl->ownsDictSearch = true;
+                pImpl->ownedDictSearch = std::make_unique<Search::DictSearch>();
+                pImpl->dictSearch = pImpl->ownedDictSearch.get();
             }
             catch (const std::exception &e)
             {
@@ -1180,10 +1191,8 @@ namespace Kotoba
 
         pImpl->wordPool.clear();
         pImpl->guessHistory.clear();
-        if (pImpl->ownsDictSearch)
-            delete pImpl->dictSearch;
+        pImpl->ownedDictSearch.reset();
         pImpl->dictSearch = nullptr;
-        pImpl->ownsDictSearch = false;
         pImpl->store.reset();
         pImpl->state = GameState::Menu;
     }
@@ -1542,13 +1551,10 @@ namespace Kotoba
                 return;
             for (auto &badge : b)
             {
-                if (badge.id == id && !badge.unlocked)
+                if (badge.id == id && !badge.unlocked && pImpl->store->unlockBadge(id))
                 {
-                    if (pImpl->store->unlockBadge(id))
-                    {
-                        badge.unlocked = true;
-                        LOG_INFO("KotobaBattle: badge unlocked — {}\n", badge.name);
-                    }
+                    badge.unlocked = true;
+                    LOG_INFO("KotobaBattle: badge unlocked — {}\n", badge.name);
                 }
             }
         };
@@ -1556,8 +1562,8 @@ namespace Kotoba
         tryUnlock("first_win", p.totalWins >= 1);
         tryUnlock("streak_5", p.currentStreak >= 5);
         tryUnlock("streak_10", p.currentStreak >= 10);
-        tryUnlock("pure_recall", pImpl->guessHistory.size() > 0 && pImpl->guessHistory.back().isCorrect && pImpl->revealCount == 0);
-        tryUnlock("boss_slayer", pImpl->bossRound && pImpl->guessHistory.size() > 0 && pImpl->guessHistory.back().isCorrect);
+        tryUnlock("pure_recall", !pImpl->guessHistory.empty() && pImpl->guessHistory.back().isCorrect && pImpl->revealCount == 0);
+        tryUnlock("boss_slayer", pImpl->bossRound && !pImpl->guessHistory.empty() && pImpl->guessHistory.back().isCorrect);
         tryUnlock("daily_7", p.dailyStreak >= 7);
 
         // speed_demon: won in under 30 seconds
@@ -1565,7 +1571,7 @@ namespace Kotoba
             auto elapsed = std::chrono::steady_clock::now() - pImpl->roundStartTime;
             auto ms = static_cast<int>(
                 std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
-            bool won = pImpl->guessHistory.size() > 0 && pImpl->guessHistory.back().isCorrect;
+            bool won = !pImpl->guessHistory.empty() && pImpl->guessHistory.back().isCorrect;
             tryUnlock("speed_demon", won && ms < 30000);
         }
 
@@ -1616,14 +1622,14 @@ namespace Kotoba
     {
         if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
             return pImpl->crossword.cells[row][col];
-        return pImpl->emptyCell;
+        return Impl::emptyCell;
     }
 
     const std::string &KotobaBattle::getCrosswordUserInput(int row, int col) const
     {
         if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
             return pImpl->crossword.userInput[row][col];
-        return pImpl->emptyCell;
+        return Impl::emptyCell;
     }
 
     void KotobaBattle::setCrosswordUserInput(int row, int col, std::string_view ch)

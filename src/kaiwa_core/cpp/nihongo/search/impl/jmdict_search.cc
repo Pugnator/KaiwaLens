@@ -250,8 +250,8 @@ namespace Search
       entryIDs.bind(1, id);
       while (entryIDs.executeStep())
       {
-        std::string id = entryIDs.getColumn("misc");
-        result.emplace_back(id);
+        std::string miscValue = entryIDs.getColumn("misc");
+        result.emplace_back(miscValue);
       }
     }
     catch (const SQLite::Exception &e)
@@ -298,8 +298,8 @@ namespace Search
       entryIDs.bind(1, id);
       while (entryIDs.executeStep())
       {
-        std::string id = entryIDs.getColumn("s_inf");
-        result.emplace_back(id);
+        std::string senseInfo = entryIDs.getColumn("s_inf");
+        result.emplace_back(senseInfo);
       }
     }
     catch (const SQLite::Exception &e)
@@ -404,7 +404,6 @@ namespace Search
     {
       SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM SenseElement WHERE field=?;");
 
-      // entryIDs.bind(1, field);
       entryIDs.bind(1, field);
 
       while (entryIDs.executeStep())

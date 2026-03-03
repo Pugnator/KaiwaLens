@@ -1,6 +1,7 @@
 #include "kaiwalens.hpp"
 #include "luabind/lua_bind.hpp"
 #include "logger/log.hpp"
+#include <utility>
 #include "metrics/profiler.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
 
@@ -12,11 +13,17 @@ namespace LuaScripting
 
     Grammar::BaseInflector *checkInflector(lua_State *L)
     {
-      auto **ud = static_cast<Grammar::BaseInflector **>(luaL_checkudata(L, 1, INFLECTOR_METATABLE));
-      if (!ud || !*ud)
+      auto *raw = luaL_checkudata(L, 1, INFLECTOR_METATABLE);
+      if (!raw)
       {
         luaL_error(L, "Invalid Grammar inflector userdata");
-        return nullptr; // unreachable: luaL_error does longjmp
+        return nullptr;
+      }
+      auto **ud = static_cast<Grammar::BaseInflector **>(raw);
+      if (!*ud)
+      {
+        luaL_error(L, "Invalid Grammar inflector userdata (null object)");
+        return nullptr;
       }
       return *ud;
     }
@@ -502,15 +509,15 @@ namespace LuaScripting
 
     lua_newtable(L);
     using enum Grammar::InflectorType;
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Ichidan)));
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Ichidan)));
     lua_setfield(L, -2, "Ichidan");
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Godan)));
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Godan)));
     lua_setfield(L, -2, "Godan");
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Copula)));
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Copula)));
     lua_setfield(L, -2, "Copula");
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Adjective)));
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Adjective)));
     lua_setfield(L, -2, "Adjective");
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Adverb)));
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Adverb)));
     lua_setfield(L, -2, "Adverb");
     lua_setfield(L, -2, "InflectorType");
 

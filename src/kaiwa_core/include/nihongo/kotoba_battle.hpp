@@ -12,6 +12,7 @@
 #include <nihongo/anki/ac_types.h>
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -233,7 +234,7 @@ namespace Kotoba
         KotobaBattle &operator=(const KotobaBattle &) = delete;
 
         struct Impl;
-        Impl *pImpl = nullptr;
+        std::unique_ptr<Impl> pImpl;
     };
 
 } // namespace Kotoba

@@ -7,7 +7,7 @@ namespace Training
   class JlptTraining::Impl
   {
   public:
-    Impl(unsigned level) : level_(level)
+    explicit Impl(unsigned level) : level_(level)
     {
     }
 

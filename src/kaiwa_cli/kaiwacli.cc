@@ -11,6 +11,10 @@
 #include <CLI/CLI.hpp>
 #include <nihongo/anki/ankiconnect_api.h>
 
+using enum AcErrorCode;
+using enum AcStatus;
+using enum AcLogLevel;
+
 #if _WIN32
 #define YAML_CPP_STATIC_DEFINE
 #endif
@@ -204,7 +208,7 @@ int main(int argc, char *argv[])
     ac_set_log_callback(anki, [](int level, const char *msg, void *)
                         {
       const char *tag = "???";
-      switch (level) {
+      switch (static_cast<AcLogLevel>(level)) {
         case AC_LOG_ERROR: tag = "ERR"; break;
         case AC_LOG_WARN:  tag = "WRN"; break;
         case AC_LOG_INFO:  tag = "INF"; break;
@@ -317,7 +321,7 @@ int main(int argc, char *argv[])
       }
       else if (err != AC_OK)
       {
-        std::cerr << "Error: Failed to start import (code " << err << ")." << std::endl;
+        std::cerr << "Error: Failed to start import (code " << static_cast<int>(err) << ")." << std::endl;
         exitCode = 1;
       }
       else
@@ -332,7 +336,7 @@ int main(int argc, char *argv[])
           std::cout << "Imported " << result.count << " items." << std::endl;
         else
         {
-          std::cerr << "Import failed (code " << result.error_code << "): "
+          std::cerr << "Import failed (code " << static_cast<int>(result.error_code) << "): "
                     << ac_get_last_error(anki) << std::endl;
           exitCode = 1;
         }
@@ -361,7 +365,7 @@ int main(int argc, char *argv[])
       }
       else if (err != AC_OK)
       {
-        std::cerr << "Error: Failed to enqueue add-note (code " << err << ")." << std::endl;
+        std::cerr << "Error: Failed to enqueue add-note (code " << static_cast<int>(err) << ")." << std::endl;
         exitCode = 1;
       }
       else
@@ -376,7 +380,7 @@ int main(int argc, char *argv[])
           std::cout << "Already in Anki (duplicate)." << std::endl;
         else
         {
-          std::cerr << "Add failed (code " << result.error_code << "): "
+          std::cerr << "Add failed (code " << static_cast<int>(result.error_code) << "): "
                     << ac_get_last_error(anki) << std::endl;
           exitCode = 1;
         }

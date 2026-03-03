@@ -218,7 +218,7 @@ namespace Search
       }
       return std::string();
     }
-    catch (const SQLite::Exception &e)
+    catch (const SQLite::Exception &)
     {
       return std::string();
     }

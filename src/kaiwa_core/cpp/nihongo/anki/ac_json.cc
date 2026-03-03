@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <cmath>
+#include <format>
 #include <sstream>
 #include <stdexcept>
 
@@ -19,7 +20,7 @@ namespace Anki
     static const JsonValue kNullValue;
     static const std::string kEmptyStr;
 
-    JsonValue::JsonValue() {}
+    JsonValue::JsonValue() = default;
     JsonValue::JsonValue(std::nullptr_t) {}
     JsonValue::JsonValue(bool v) : type_(JsonType::Bool), boolVal_(v) {}
     JsonValue::JsonValue(int64_t v) : type_(JsonType::Number), numVal_(static_cast<double>(v)) {}
@@ -131,9 +132,7 @@ namespace Anki
             default:
                 if (c < 0x20)
                 {
-                    std::array<char, 8> buf{};
-                    snprintf(buf.data(), buf.size(), "\\u%04x", c);
-                    out += buf.data();
+                    out += std::format("\\u{:04x}", c);
                 }
                 else
                 {
@@ -413,7 +412,7 @@ namespace Anki
 
                 if (cp >= 0xDC00 && cp <= 0xDFFF)
                 {
-                    result += "\xEF\xBF\xBD";
+                    result += "\u{FFFD}";
                     return true;
                 }
 
@@ -425,7 +424,7 @@ namespace Anki
             {
                 if (pos_ + 6 > data_.size() || data_[pos_] != '\\' || data_[pos_ + 1] != 'u')
                 {
-                    result += "\xEF\xBF\xBD";
+                    result += "\u{FFFD}";
                     return true;
                 }
 
@@ -436,7 +435,7 @@ namespace Anki
 
                 if (cp2 < 0xDC00 || cp2 > 0xDFFF)
                 {
-                    result += "\xEF\xBF\xBD";
+                    result += "\u{FFFD}";
                     return true;
                 }
 

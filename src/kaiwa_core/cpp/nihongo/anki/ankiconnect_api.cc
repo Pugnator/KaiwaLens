@@ -18,6 +18,9 @@ static inline AcHandle handle(Anki::AcContext *p)
     return reinterpret_cast<AcHandle>(p);
 }
 
+using enum AcErrorCode;
+using enum AcStatus;
+
 // ═══════════════════════════ Lifecycle ═══════════════════════════════════
 
 extern "C"

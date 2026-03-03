@@ -377,7 +377,7 @@ public:
         query += ", ";
       }
       isFirstColumn = false;
-      if (bool isPrimaryKey = std::visit([](auto &&id)
+      if (bool isPrimaryKey = std::visit([](const auto &id)
                                      {
         using T = std::decay_t<decltype(id)>;
         if constexpr (std::is_enum_v<T>)
@@ -421,7 +421,7 @@ public:
 
   static std::string ColumnAffinity([[maybe_unused]] TableName table, const ColumnKey &column)
   {
-    return std::visit([](auto &&col) -> std::string
+    return std::visit([](const auto &col) -> std::string
                       {
       using ColumnEnum = std::decay_t<decltype(col)>;
       if constexpr (std::is_same_v<ColumnEnum, KanjiDictColumn>)

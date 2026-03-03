@@ -68,13 +68,13 @@ namespace Search
     return jmdict_->read_by_id(id);
   }
 
-  std::vector<std::string> DictSearch::JMDICT::relevantInfo_by_id(uint32_t id)
+  std::vector<std::string> DictSearch::JMDICT::relevantInfo_by_id(uint32_t id) const
   {
     RECORD_CALL();
     return jmdict_->misc_by_id(id);
   }
 
-  std::vector<std::string> DictSearch::JMDICT::sense_info_by_id(uint32_t id)
+  std::vector<std::string> DictSearch::JMDICT::sense_info_by_id(uint32_t id) const
   {
     RECORD_CALL();
     return jmdict_->sense_info_by_id(id);
@@ -86,31 +86,31 @@ namespace Search
     return jmdict_->kanji_by_id(id);
   }
 
-  std::vector<uint32_t> DictSearch::JMDICT::cross_refs_by_id(uint32_t id)
+  std::vector<uint32_t> DictSearch::JMDICT::cross_refs_by_id(uint32_t id) const
   {
     RECORD_CALL();
     return jmdict_->cross_refs_by_id(id);
   }
 
-  std::vector<std::string> DictSearch::JMDICT::all_possible_relevantInfo_values()
+  std::vector<std::string> DictSearch::JMDICT::all_possible_relevantInfo_values() const
   {
     RECORD_CALL();
     return jmdict_->misc_list();
   }
 
-  std::vector<std::string> DictSearch::JMDICT::all_possible_dialect_values()
+  std::vector<std::string> DictSearch::JMDICT::all_possible_dialect_values() const
   {
     RECORD_CALL();
     return jmdict_->dialect_list();
   }
 
-  std::vector<std::string> DictSearch::JMDICT::all_possible_fieldOfApplication_values()
+  std::vector<std::string> DictSearch::JMDICT::all_possible_fieldOfApplication_values() const
   {
     RECORD_CALL();
     return jmdict_->fields_list();
   }
 
-  std::vector<std::string> DictSearch::JMDICT::all_possible_pos_values()
+  std::vector<std::string> DictSearch::JMDICT::all_possible_pos_values() const
   {
     RECORD_CALL();
     return jmdict_->pos_list();
@@ -122,25 +122,25 @@ namespace Search
     return jmdict_->pos_by_id(id);
   }
 
-  std::vector<uint32_t> DictSearch::JMDICT::id_by_fieldOfApplication(const std::string &field)
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_fieldOfApplication(const std::string &field) const
   {
     RECORD_CALL();
     return jmdict_->id_by_field(field);
   }
 
-  std::vector<uint32_t> DictSearch::JMDICT::id_by_pos(const std::string &pos)
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_pos(const std::string &pos) const
   {
     RECORD_CALL();
     return jmdict_->id_by_pos(pos);
   }
 
-  std::vector<uint32_t> DictSearch::JMDICT::id_by_relevantInfo(const std::string &misc)
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_relevantInfo(const std::string &misc) const
   {
     RECORD_CALL();
     return jmdict_->id_by_misc(misc);
   }
 
-  std::vector<uint32_t> DictSearch::JMDICT::id_by_dialect(const std::string &dialect)
+  std::vector<uint32_t> DictSearch::JMDICT::id_by_dialect(const std::string &dialect) const
   {
     RECORD_CALL();
     return jmdict_->id_by_dialect(dialect);

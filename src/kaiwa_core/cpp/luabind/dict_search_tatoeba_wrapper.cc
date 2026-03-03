@@ -6,94 +6,81 @@
 
 namespace LuaScripting
 {
-  static std::shared_ptr<Search::DictSearch> instance;
-
-  static void checkDictSearchInstance()
+  static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
   {
-    if (!instance)
-    {
-      instance = std::make_shared<Search::DictSearch>();
-    }
+    static auto inst = std::make_shared<Search::DictSearch>();
+    return inst;
   }
 
   static int DictSearch_by_inflected_form(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     auto text = luaL_checkstring(L, -1);
-    std::vector<uint32_t> result = instance->example->examples_for_inflected_form(text);
+    std::vector<uint32_t> result = getDictSearchInstance()->example->examples_for_inflected_form(text);
     return luaPushVectorInt(L, result);
   }
 
   static int DictSearch_by_inflected_form_with_audio(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     auto text = luaL_checkstring(L, -1);
-    std::vector<uint32_t> result = instance->example->voiced_examples_for_inflected_form(text);
+    std::vector<uint32_t> result = getDictSearchInstance()->example->voiced_examples_for_inflected_form(text);
     return luaPushVectorInt(L, result);
   }
 
   static int DictSearch_by_plain_form(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     auto text = luaL_checkstring(L, -1);
-    std::vector<uint32_t> result = instance->example->examples_for_plain_form(text);
+    std::vector<uint32_t> result = getDictSearchInstance()->example->examples_for_plain_form(text);
     return luaPushVectorInt(L, result);
   }
 
   static int DictSearch_by_reading(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     auto text = luaL_checkstring(L, -1);
-    std::vector<uint32_t> result = instance->example->examples_for_reading(text);
+    std::vector<uint32_t> result = getDictSearchInstance()->example->examples_for_reading(text);
     return luaPushVectorInt(L, result);
   }
 
   static int DictSearch_by_tatoeba_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     uint32_t id = luaL_checkinteger(L, -1);
-    auto result = instance->example->tatoeba_example(id);
+    auto result = getDictSearchInstance()->example->tatoeba_example(id);
     return luaPushString(L, result);
   }
 
   static int DictSearch_eng_translation_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     uint32_t id = luaL_checkinteger(L, -1);
-    auto result = instance->example->tatoeba_translation_eng(id);
+    auto result = getDictSearchInstance()->example->tatoeba_translation_eng(id);
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_rus_translation_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     uint32_t id = luaL_checkinteger(L, -1);
-    auto result = instance->example->tatoeba_translation_rus(id);
+    auto result = getDictSearchInstance()->example->tatoeba_translation_rus(id);
     return luaPushVectorString(L, result);
   }
 
   static int DictSearch_by_plain_form_with_audio(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     auto text = luaL_checkstring(L, -1);
-    std::vector<uint32_t> result = instance->example->voiced_examples_for_plain_form(text);
+    std::vector<uint32_t> result = getDictSearchInstance()->example->voiced_examples_for_plain_form(text);
     return luaPushVectorInt(L, result);
   }
 
   static int DictSearch_audio_by_tatoeba_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     uint32_t id = luaL_checkinteger(L, -1);
-    uint32_t result = instance->example->audio_for_example(id);
+    uint32_t result = getDictSearchInstance()->example->audio_for_example(id);
     lua_pushinteger(L, result);
     return 1;
   }
@@ -101,16 +88,14 @@ namespace LuaScripting
   static int DictSearch_audio_link_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     uint32_t id = luaL_checkinteger(L, -1);
-    auto result = instance->example->url_for_audio_example(id);
+    auto result = getDictSearchInstance()->example->url_for_audio_example(id);
     return luaPushString(L, result);
   }
 
   static int DictSearch_by_english_text(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     // Get English text parameter (required)
     auto english_text = luaL_checkstring(L, 1);
@@ -122,7 +107,7 @@ namespace LuaScripting
       limit = static_cast<size_t>(luaL_checkinteger(L, 2));
     }
 
-    std::vector<uint32_t> result = instance->example->examples_by_english_text(english_text, limit);
+    std::vector<uint32_t> result = getDictSearchInstance()->example->examples_by_english_text(english_text, limit);
     return luaPushVectorInt(L, result);
   }
 

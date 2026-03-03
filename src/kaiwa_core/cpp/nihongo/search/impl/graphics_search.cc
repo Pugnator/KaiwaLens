@@ -75,7 +75,6 @@ namespace Search
       SQLite::Statement query(*base_->getDatabase(), std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
       while (query.executeStep())
       {
-        // return query.getColumn(0).getString();
       }
       return std::vector<std::string>();
     }

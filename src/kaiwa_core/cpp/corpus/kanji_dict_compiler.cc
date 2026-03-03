@@ -18,7 +18,7 @@
 
 namespace
 {
-  static const std::string DICT_NAME = "KANJIDICT";
+  const std::string DICT_NAME = "KANJIDICT";
 
   bool isNumericKanjiField(std::string_view field)
   {
@@ -122,9 +122,9 @@ namespace
     }
   }
 
-  bool processReadingNode(xmlNode *rm, SQLite::Database &db, uint32_t kanjiID)
+  bool processReadingNode(const xmlNode *rm, SQLite::Database &db, uint32_t kanjiID)
   {
-    xmlContent r_type = xmlGetProp(rm, reinterpret_cast<const xmlChar *>("r_type"));
+    xmlContent r_type(xmlGetProp(rm, reinterpret_cast<const xmlChar *>("r_type")));
     std::string content = xmlContent(xmlNodeGetContent(rm)).str();
 
     if (!strcmp(r_type.c_str(), "ja_kun"))
@@ -136,9 +136,9 @@ namespace
     return true;
   }
 
-  bool processMeaningNode(xmlNode *rm, SQLite::Database &db, uint32_t kanjiID)
+  bool processMeaningNode(const xmlNode *rm, SQLite::Database &db, uint32_t kanjiID)
   {
-    xmlContent m_lang = xmlGetProp(rm, reinterpret_cast<const xmlChar *>("m_lang"));
+    xmlContent m_lang(xmlGetProp(rm, reinterpret_cast<const xmlChar *>("m_lang")));
     std::string lang = m_lang ? m_lang.str() : "eng";
     return insertMeaningRecord(db, xmlContent(xmlNodeGetContent(rm)).str(), lang, kanjiID);
   }
@@ -153,11 +153,8 @@ namespace
           return false;
         continue;
       }
-      if (!strcmp(_s(rm->name), "meaning"))
-      {
-        if (!processMeaningNode(rm, db, kanjiID))
-          return false;
-      }
+      if (!strcmp(_s(rm->name), "meaning") && !processMeaningNode(rm, db, kanjiID))
+        return false;
     }
     return true;
   }
@@ -181,14 +178,14 @@ namespace
         continue;
       }
 
-      std::string s = content;
+      std::string s = content.str();
       values += ('\'' + kanjiQuoteEscape(s) + "',");
     }
 
     columns.pop_back();
     values.pop_back();
 
-    return std::format("INSERT OR IGNORE INTO {0}({1}) VALUES ({2})",
+    return std::format("INSERT OR IGNORE INTO {}({}) VALUES ({})",
                        SQLBuilder::TableNameToString(TableName::KanjiDict),
                        columns, values);
   }
@@ -357,7 +354,7 @@ void KanjiDictCompiler::codepoint(xmlNode *entry, KanjiMap &kmap) const
     {
       continue;
     }
-    xmlContent cp_value = xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("cp_type"));
+    xmlContent cp_value(xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("cp_type")));
     if (!strcmp(cp_value.c_str(), "ucs"))
     {
       kmap[NODENAME] = xmlContent(xmlNodeGetContent(cur_node));
@@ -375,7 +372,7 @@ void KanjiDictCompiler::radical(xmlNode *entry, KanjiMap &kmap) const
       continue;
     }
 
-    xmlContent rad_value = xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("rad_type"));
+    xmlContent rad_value(xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("rad_type")));
     if (!strcmp(rad_value.c_str(), "classical"))
     {
       kmap[NODENAME] = xmlContent(xmlNodeGetContent(cur_node));
@@ -399,11 +396,8 @@ void KanjiDictCompiler::reading_meaning(xmlNode *entry) const
       continue;
     }
 
-    if (!strcmp(NODENAME, "rmgroup"))
-    {
-      if (!processRmGroup(cur_node, db, kanjiID))
-        return;
-    }
+    if (!strcmp(NODENAME, "rmgroup") && !processRmGroup(cur_node, db, kanjiID))
+      return;
   }
 }
 

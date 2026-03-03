@@ -6,14 +6,10 @@
 
 namespace LuaScripting
 {
-  static std::shared_ptr<Search::DictSearch> instance;
-
-  static void checkDictSearchInstance()
+  static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
   {
-    if (!instance)
-    {
-      instance = std::make_shared<Search::DictSearch>();
-    }
+    static auto inst = std::make_shared<Search::DictSearch>();
+    return inst;
   }
 
   // ========================================================================
@@ -31,7 +27,6 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_lookup(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     if (!lua_isstring(L, -1))
     {
@@ -42,7 +37,7 @@ namespace LuaScripting
     const char *word = lua_tostring(L, -1);
     LOG_DEBUG("[LUA] Unidict lookup for '{}'\n", word);
 
-    auto result = instance->unidict->lookup(word);
+    auto result = getDictSearchInstance()->unidict->lookup(word);
     return luaPushVectorInt(L, result);
   }
 
@@ -57,12 +52,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_id_by_surface(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     const char *word = luaL_checkstring(L, -1);
     LOG_DEBUG("[LUA] Unidict id_by_surface for '{}'\n", word);
 
-    auto result = instance->unidict->id_by_surface(word);
+    auto result = getDictSearchInstance()->unidict->id_by_surface(word);
     return luaPushVectorInt(L, result);
   }
 
@@ -77,12 +71,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_id_by_lemma(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     const char *word = luaL_checkstring(L, -1);
     LOG_DEBUG("[LUA] Unidict id_by_lemma for '{}'\n", word);
 
-    auto result = instance->unidict->id_by_lemma(word);
+    auto result = getDictSearchInstance()->unidict->id_by_lemma(word);
     return luaPushVectorInt(L, result);
   }
 
@@ -101,12 +94,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_surface_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t id = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Unidict surface_by_id for ID {}\n", id);
 
-    std::string result = instance->unidict->surface_by_id(id);
+    std::string result = getDictSearchInstance()->unidict->surface_by_id(id);
     lua_pushstring(L, result.c_str());
     return 1;
   }
@@ -122,12 +114,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_lemma_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t id = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Unidict lemma_by_id for ID {}\n", id);
 
-    std::string result = instance->unidict->lemma_by_id(id);
+    std::string result = getDictSearchInstance()->unidict->lemma_by_id(id);
     lua_pushstring(L, result.c_str());
     return 1;
   }
@@ -143,12 +134,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_lemma_reading_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t id = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Unidict lemma_reading_by_id for ID {}\n", id);
 
-    std::string result = instance->unidict->lemma_reading_by_id(id);
+    std::string result = getDictSearchInstance()->unidict->lemma_reading_by_id(id);
     lua_pushstring(L, result.c_str());
     return 1;
   }
@@ -164,12 +154,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_pos1_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t id = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Unidict pos1_by_id for ID {}\n", id);
 
-    std::string result = instance->unidict->pos1_by_id(id);
+    std::string result = getDictSearchInstance()->unidict->pos1_by_id(id);
     lua_pushstring(L, result.c_str());
     return 1;
   }
@@ -185,12 +174,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_pos2_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t id = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Unidict pos2_by_id for ID {}\n", id);
 
-    std::string result = instance->unidict->pos2_by_id(id);
+    std::string result = getDictSearchInstance()->unidict->pos2_by_id(id);
     lua_pushstring(L, result.c_str());
     return 1;
   }
@@ -206,12 +194,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_conjugation_type_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t id = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Unidict conjugation_type_by_id for ID {}\n", id);
 
-    std::string result = instance->unidict->conjugation_type_by_id(id);
+    std::string result = getDictSearchInstance()->unidict->conjugation_type_by_id(id);
     lua_pushstring(L, result.c_str());
     return 1;
   }
@@ -227,12 +214,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_conjugation_form_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t id = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Unidict conjugation_form_by_id for ID {}\n", id);
 
-    std::string result = instance->unidict->conjugation_form_by_id(id);
+    std::string result = getDictSearchInstance()->unidict->conjugation_form_by_id(id);
     lua_pushstring(L, result.c_str());
     return 1;
   }
@@ -259,12 +245,11 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_get_entry(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t id = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Unidict get_entry for ID {}\n", id);
 
-    auto entry = instance->unidict->get_entry(id);
+    auto entry = getDictSearchInstance()->unidict->get_entry(id);
 
     // Create Lua table
     lua_newtable(L);
@@ -340,7 +325,6 @@ namespace LuaScripting
   static int DictSearch_UNIDICT_lookup_first(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     if (!lua_isstring(L, -1))
     {
@@ -356,7 +340,7 @@ namespace LuaScripting
     const char *word = lua_tostring(L, -1);
     LOG_DEBUG("[LUA] Unidict lookup_first for '{}'\n", word);
 
-    auto entry = instance->unidict->lookup_first(word);
+    auto entry = getDictSearchInstance()->unidict->lookup_first(word);
 
     // Create Lua table (same structure as get_entry)
     lua_newtable(L);

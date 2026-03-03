@@ -54,7 +54,7 @@ namespace Anki
         AcResult addBatch(const AcNoteFields *notes, int count, std::atomic<bool> &cancel);
 
     private:
-        std::string resolveField(const AcNoteFields &note, const char *val,
+        std::string resolveField(const AcNoteFields & /*note*/, const char *val,
                                  const std::string &def) const;
         std::map<std::string, std::string, std::less<>> buildFieldMap(const AcNoteFields &note) const;
         std::vector<std::string> buildTags(const AcNoteFields &note) const;

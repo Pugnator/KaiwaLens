@@ -4,6 +4,7 @@
 #include "dicts/query_cache.hpp"
 #include "search_request.hpp"
 #include "nihongo.hpp"
+#include <iterator>
 
 namespace Search
 {
@@ -55,7 +56,7 @@ namespace JMdictSearchStrategies
   class ReadingStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Reading"; }
@@ -64,7 +65,7 @@ namespace JMdictSearchStrategies
   class KanjiStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Kanji"; }
@@ -73,7 +74,7 @@ namespace JMdictSearchStrategies
   class GlossaryStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit GlossaryStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Glossary"; }
@@ -87,7 +88,7 @@ namespace JMdictSearchStrategies
     explicit CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
         : strategies(strategiesList) {}
 
-    template <typename Iterator>
+    template <std::input_iterator Iterator>
     CompositeStrategy(Iterator begin, Iterator end)
         : strategies(begin, end) {}
 

@@ -6,23 +6,18 @@
 
 namespace LuaScripting
 {
-  static std::shared_ptr<Search::DictSearch> instance;
-
-  static void checkDictSearchInstance()
+  static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
   {
-    if (!instance)
-    {
-      instance = std::make_shared<Search::DictSearch>();
-    }
+    static auto inst = std::make_shared<Search::DictSearch>();
+    return inst;
   }
 
   static int DictSearch_jlpt_get_words(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t level = luaL_checkinteger(L, -1);
-    std::vector<uint32_t> result = instance->jlpt->get_words(level);
+    std::vector<uint32_t> result = getDictSearchInstance()->jlpt->get_words(level);
     LOG_DEBUG("Found {} words for JLPT level {}\n", result.size(), level);
     return luaPushVectorInt(L, result);
   }
@@ -30,10 +25,9 @@ namespace LuaScripting
   static int DictSearch_jlpt_get_voiced_words(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t level = luaL_checkinteger(L, -1);
-    std::vector<uint32_t> result = instance->jlpt->get_voiced_words(level);
+    std::vector<uint32_t> result = getDictSearchInstance()->jlpt->get_voiced_words(level);
     LOG_DEBUG("Found {} words for JLPT level {}\n", result.size(), level);
     return luaPushVectorInt(L, result);
   }
@@ -41,10 +35,9 @@ namespace LuaScripting
   static int DictSearch_get_word_by_id(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     uint32_t id = luaL_checkinteger(L, -1);
-    std::string result = instance->jlpt->get_word_by_id(id);
+    std::string result = getDictSearchInstance()->jlpt->get_word_by_id(id);
     LOG_DEBUG("Found word for JLPT id {}\n", id);
     return luaPushString(L, result);
   }
@@ -52,10 +45,9 @@ namespace LuaScripting
   static int DictSearch_get_id_by_word(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
 
     std::string word = luaL_checkstring(L, -1);
-    uint32_t id = instance->jlpt->get_id_by_word(word);
+    uint32_t id = getDictSearchInstance()->jlpt->get_id_by_word(word);
     LOG_DEBUG("Found word for JLPT id {}\n", id);
     lua_pushinteger(L, id);
     return 1;

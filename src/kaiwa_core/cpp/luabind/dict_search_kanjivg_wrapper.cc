@@ -6,31 +6,25 @@
 
 namespace LuaScripting
 {
-  static std::shared_ptr<Search::DictSearch> instance;
-
-  static void checkDictSearchInstance()
+  static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
   {
-    if (!instance)
-    {
-      instance = std::make_shared<Search::DictSearch>();
-    }
+    static auto inst = std::make_shared<Search::DictSearch>();
+    return inst;
   }
 
   static int DictSearch_vector_graphics_for_code_point(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     uint32_t id = luaL_checkinteger(L, -1);
-    auto result = instance->graph->vector_graphics_for_code_point(id);
+    auto result = getDictSearchInstance()->graph->vector_graphics_for_code_point(id);
     return luaPushString(L, result);
   }
 
   static int DictSearch_radical_list_for_code_point(lua_State *L)
   {
     RECORD_CALL();
-    checkDictSearchInstance();
     uint32_t cp = luaL_checkinteger(L, -1);
-    auto result = instance->graph->radical_list_by_code_point(cp);
+    auto result = getDictSearchInstance()->graph->radical_list_by_code_point(cp);
     return luaPushVectorString(L, result);
   }
 

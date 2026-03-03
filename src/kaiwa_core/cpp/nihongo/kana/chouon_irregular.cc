@@ -994,16 +994,6 @@ namespace
       U"どんべえ",
   };
 
-  void find_and_replace(std::u32string &str, std::u32string_view oldSub, std::u32string_view newSub)
-  {
-    std::size_t pos = 0;
-    while ((pos = str.find(oldSub, pos)) != std::u32string::npos)
-    {
-      str.replace(pos, oldSub.length(), newSub);
-      pos += newSub.length();
-    }
-  }
-
 }
 
 namespace KanaProc

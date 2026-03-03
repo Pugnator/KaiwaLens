@@ -27,7 +27,7 @@ extern "C"
     /**
      * @brief Error codes returned by AnkiConnect API functions.
      */
-    typedef enum
+    enum class AcErrorCode
     {
         AC_OK = 0,              /**< Success */
         AC_ERR_CONNECTION = 1,  /**< Cannot reach AnkiConnect */
@@ -41,33 +41,33 @@ extern "C"
         AC_ERR_ANKI = 9,        /**< AnkiConnect returned an error string */
         AC_ERR_VERSION = 10,    /**< AnkiConnect version too old */
         AC_ERR_UNKNOWN = 99     /**< Unknown error */
-    } AcErrorCode;
+    };
 
     /* ──────────────────────────── Connection Status ──────────────────────── */
 
     /**
      * @brief Connection status indicators.
      */
-    typedef enum
+    enum class AcStatus
     {
         AC_STATUS_UNKNOWN = 0,         /**< Not yet checked */
         AC_STATUS_CONNECTED = 1,       /**< AnkiConnect reachable and version OK */
         AC_STATUS_DISCONNECTED = 2,    /**< Cannot reach AnkiConnect */
         AC_STATUS_VERSION_MISMATCH = 3 /**< AnkiConnect version too old */
-    } AcStatus;
+    };
 
     /* ──────────────────────────── Log Levels ──────────────────────────────── */
 
     /**
      * @brief Log severity levels for the log callback.
      */
-    typedef enum
+    enum class AcLogLevel
     {
         AC_LOG_ERROR = 0, /**< Errors only */
         AC_LOG_WARN = 1,  /**< + warnings */
         AC_LOG_INFO = 2,  /**< + operational info */
         AC_LOG_DEBUG = 3  /**< + HTTP bodies, SQL statements */
-    } AcLogLevel;
+    };
 
     /* ──────────────────────────── Structs ─────────────────────────────────── */
 

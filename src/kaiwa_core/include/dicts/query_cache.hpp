@@ -19,14 +19,7 @@
 namespace Nihongo
 {
   // ─── Prepared-Statement cache ───────────────────────────────────────
-  //
-  //  Usage:
-  //    static const char SQL[] = "SELECT … WHERE id=?";
-  //    auto& stmt = cache.get(db, SQL);
-  //    stmt.bind(1, id);
-  //    while (stmt.executeStep()) { … }
-  //    stmt.reset();            // MUST reset before reuse
-  //
+  // Caches compiled SQLite::Statement objects; callers must reset() before reuse.
   class PreparedStatementCache
   {
   public:

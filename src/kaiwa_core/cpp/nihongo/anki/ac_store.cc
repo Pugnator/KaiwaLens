@@ -109,9 +109,6 @@ namespace Anki
             db_->exec("INSERT OR REPLACE INTO sync_meta(key, value) VALUES('schema_version', '2')");
             tx.commit();
         }
-
-        // Future migrations:
-        // if (version < 3) { migrate_v2_to_v3(); }
     }
 
     // ──────── Study Items ────────

@@ -11,11 +11,17 @@ namespace LuaScripting
 
 		Training::JlptTraining *checkTraining(lua_State *L)
 		{
-			auto **ud = static_cast<Training::JlptTraining **>(luaL_checkudata(L, 1, JLPT_TRAINING_METATABLE));
-			if (!ud || !*ud)
+			auto *raw = luaL_checkudata(L, 1, JLPT_TRAINING_METATABLE);
+			if (!raw)
 			{
 				luaL_error(L, "Invalid JlptTraining userdata");
-				return nullptr; // unreachable: luaL_error does longjmp
+				return nullptr;
+			}
+			auto **ud = static_cast<Training::JlptTraining **>(raw);
+			if (!*ud)
+			{
+				luaL_error(L, "Invalid JlptTraining userdata (null object)");
+				return nullptr;
 			}
 			return *ud;
 		}

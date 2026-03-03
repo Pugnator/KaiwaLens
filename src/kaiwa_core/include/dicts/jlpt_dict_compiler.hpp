@@ -19,7 +19,7 @@ public:
 
 private:
   [[nodiscard]] bool createTables() final;
-  [[nodiscard]] bool parseDictionary(const std::string &filename = std::string()) final;
+  [[nodiscard]] bool parseDictionary(const std::string &filename) final;
   void processJLPTlevel(uint32_t level) const;
   std::shared_ptr<Nihongo::CorpusBase> base_;
 };

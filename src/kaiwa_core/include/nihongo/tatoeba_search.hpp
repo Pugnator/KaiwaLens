@@ -4,6 +4,7 @@
 #include "dicts/query_cache.hpp"
 #include "search_request.hpp"
 #include <cstddef>
+#include <iterator>
 
 namespace Search
 {
@@ -42,7 +43,7 @@ namespace TatoebaSearchStrategies
   class ReadingStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Reading"; }
@@ -51,7 +52,7 @@ namespace TatoebaSearchStrategies
   class KanjiStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Kanji"; }
@@ -60,7 +61,7 @@ namespace TatoebaSearchStrategies
   class TranslationStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit TranslationStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Translation"; }
@@ -69,7 +70,7 @@ namespace TatoebaSearchStrategies
   class InflectionStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit InflectionStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Inflected form"; }
@@ -83,7 +84,7 @@ namespace TatoebaSearchStrategies
     explicit CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
         : strategies(strategiesList) {}
 
-    template <typename Iterator>
+    template <std::input_iterator Iterator>
     CompositeStrategy(Iterator begin, Iterator end)
         : strategies(begin, end) {}
 

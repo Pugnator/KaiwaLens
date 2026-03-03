@@ -129,13 +129,15 @@ namespace Anki
     {
         HttpResult result = httpPostJson(url, jsonBody, timeoutMs);
 
-        for (int attempt = 0; attempt < maxRetries && !result.ok() && isTransientError(result); ++attempt)
+        int attempt = 0;
+        while (attempt < maxRetries && !result.ok() && isTransientError(result))
         {
             if (backoffMs && backoffMs[attempt] > 0)
             {
                 std::this_thread::sleep_for(std::chrono::milliseconds(backoffMs[attempt]));
             }
             result = httpPostJson(url, jsonBody, timeoutMs);
+            ++attempt;
         }
 
         return result;

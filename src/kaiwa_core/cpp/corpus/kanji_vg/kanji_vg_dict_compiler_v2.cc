@@ -51,7 +51,7 @@ namespace
         const xmlChar *value = xmlTextReaderConstValue(reader);
         if (name != nullptr && value != nullptr)
         {
-          attributes.emplace(reinterpret_cast<const char *>(name), reinterpret_cast<const char *>(value));
+          attributes.try_emplace(reinterpret_cast<const char *>(name), reinterpret_cast<const char *>(value));
         }
       } while (xmlTextReaderMoveToNextAttribute(reader));
       xmlTextReaderMoveToElement(reader);
@@ -145,6 +145,7 @@ namespace
   struct ScopedFileRemover
   {
     std::string path;
+    explicit ScopedFileRemover(std::string p) : path(std::move(p)) {}
     ~ScopedFileRemover()
     {
       if (!path.empty())
@@ -152,6 +153,10 @@ namespace
         std::remove(path.c_str());
       }
     }
+    ScopedFileRemover(const ScopedFileRemover &) = delete;
+    ScopedFileRemover &operator=(const ScopedFileRemover &) = delete;
+    ScopedFileRemover(ScopedFileRemover &&) = delete;
+    ScopedFileRemover &operator=(ScopedFileRemover &&) = delete;
   };
 
   struct XmlReaderGuard
@@ -177,7 +182,7 @@ namespace
     auto it = cache.find(columnName);
     if (it == cache.end())
     {
-      it = cache.emplace(columnName,
+      it = cache.try_emplace(columnName,
           std::make_unique<SQLite::Statement>(db,
               std::format("UPDATE KanjiVG_group SET {}=? WHERE groupID=? AND groupNUM=?;", columnName))).first;
     }

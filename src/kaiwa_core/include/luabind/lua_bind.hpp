@@ -21,12 +21,12 @@
   lua_pushcfunction(ctx, cFunc);                    \
   lua_setfield(ctx, -2, methodName);
 
-typedef struct
+using luaBindFunc = struct
 {
   const char *lua_func_name;
   int (*lua_c_api)(lua_State *);
   std::array<int (*)(lua_State *, int), 16> args;
-} luaBindFunc;
+};
 
 namespace LuaScripting
 {

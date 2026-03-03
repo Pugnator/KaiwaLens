@@ -156,44 +156,6 @@ namespace Kotoba
         return true;
     }
 
-    /** Check whether placement p occupies the cell at (r, c). */
-    static bool isCellOccupiedBy(const Placement &p, int r, int c)
-    {
-        auto kana = splitKana(p.word.reading);
-        int dr = (p.dir == Direction::Vertical) ? 1 : 0;
-        int dc = (p.dir == Direction::Horizontal) ? 1 : 0;
-        for (int j = 0; j < static_cast<int>(kana.size()); ++j)
-        {
-            if (p.row + dr * j == r && p.col + dc * j == c)
-                return true;
-        }
-        return false;
-    }
-
-    /** Remove a previously placed word from the grid (only clears cells that
-     *  aren't shared with another placement). */
-    static void removePlacement(std::vector<std::vector<std::string>> &grid,
-                                const Placement &p,
-                                const std::vector<Placement> &others)
-    {
-        auto kana = splitKana(p.word.reading);
-        int dr = (p.dir == Direction::Vertical) ? 1 : 0;
-        int dc = (p.dir == Direction::Horizontal) ? 1 : 0;
-
-        for (int k = 0; k < static_cast<int>(kana.size()); ++k)
-        {
-            int r = p.row + dr * k;
-            int c = p.col + dc * k;
-
-            bool shared = std::any_of(others.begin(), others.end(),
-                [&](const Placement &o) {
-                    return &o != &p && isCellOccupiedBy(o, r, c);
-                });
-            if (!shared)
-                grid[r][c].clear();
-        }
-    }
-
     /* ════════════════════════ Generator Helpers ═══════════════════════════ */
 
     /** Build a filtered, shuffled, length-sorted candidate word list. */
@@ -257,7 +219,8 @@ namespace Kotoba
         int skippedForDirection, int sortedSize,
         std::mt19937 &rng)
     {
-        int hCount = 0, vCount = 0;
+        int hCount = 0;
+        int vCount = 0;
         for (const auto &pl : placements)
         {
             if (pl.dir == Direction::Horizontal) ++hCount;
@@ -282,6 +245,50 @@ namespace Kotoba
                              return aGood && !bGood;
                          });
         return di;
+    }
+
+    /** Try to place a candidate at a single intersection point.
+     *  Returns a Placement on success, or std::nullopt on failure. */
+    static std::optional<Placement> tryPlaceAtIntersection(
+        std::vector<std::vector<std::string>> &cells,
+        const Placement &existing,
+        const GameWord &candidate,
+        const std::vector<std::string> &candKana,
+        const std::vector<std::string> &existKana,
+        Direction newDir,
+        int ci, int ei,
+        int gridWidth, int gridHeight)
+    {
+        if (candKana[ci] != existKana[ei])
+            return std::nullopt;
+
+        int intersectRow = existing.row +
+            ((existing.dir == Direction::Vertical) ? ei : 0);
+        int intersectCol = existing.col +
+            ((existing.dir == Direction::Horizontal) ? ei : 0);
+
+        int startRow = (newDir == Direction::Vertical)
+                           ? intersectRow - ci
+                           : intersectRow;
+        int startCol = (newDir == Direction::Vertical)
+                           ? intersectCol
+                           : intersectCol - ci;
+
+        auto gridBackup = cells;
+        if (!tryPlace(cells, candKana, startRow, startCol,
+                      newDir, gridWidth, gridHeight))
+        {
+            cells = gridBackup;
+            return std::nullopt;
+        }
+
+        Placement p;
+        p.word = candidate;
+        p.row = startRow;
+        p.col = startCol;
+        p.dir = newDir;
+        p.clue = candidate.meaning;
+        return p;
     }
 
     /** Try to place a candidate word by intersecting with already-placed words.
@@ -310,36 +317,11 @@ namespace Kotoba
             {
                 for (int ei = 0; ei < static_cast<int>(existKana.size()); ++ei)
                 {
-                    if (candKana[ci] != existKana[ei])
-                        continue;
-
-                    int intersectRow = existing.row +
-                        ((existing.dir == Direction::Vertical) ? ei : 0);
-                    int intersectCol = existing.col +
-                        ((existing.dir == Direction::Horizontal) ? ei : 0);
-
-                    int startRow = (newDir == Direction::Vertical)
-                                       ? intersectRow - ci
-                                       : intersectRow;
-                    int startCol = (newDir == Direction::Vertical)
-                                       ? intersectCol
-                                       : intersectCol - ci;
-
-                    auto gridBackup = cells;
-                    if (!tryPlace(cells, candKana, startRow, startCol,
-                                  newDir, gridWidth, gridHeight))
-                    {
-                        cells = gridBackup;
-                        continue;
-                    }
-
-                    Placement p;
-                    p.word = candidate;
-                    p.row = startRow;
-                    p.col = startCol;
-                    p.dir = newDir;
-                    p.clue = candidate.meaning;
-                    return p;
+                    auto result = tryPlaceAtIntersection(
+                        cells, existing, candidate, candKana, existKana,
+                        newDir, ci, ei, gridWidth, gridHeight);
+                    if (result)
+                        return result;
                 }
             }
         }
