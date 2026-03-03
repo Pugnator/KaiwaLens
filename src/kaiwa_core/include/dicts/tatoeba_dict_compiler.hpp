@@ -8,10 +8,9 @@
 
 class TatoebaDictCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit TatoebaDictCompiler(const std::string &filename = std::string());
 
-public:
   ~TatoebaDictCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;

@@ -20,10 +20,9 @@ using xmlDocPtr = xmlDoc *;
 
 class KanjiDictCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit KanjiDictCompiler(const std::string &filename = std::string());
 
-public:
   ~KanjiDictCompiler();
 
   [[nodiscard]] UpdateResult compile(bool force) final;

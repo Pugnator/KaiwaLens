@@ -83,7 +83,7 @@ TEST_F(AcAddNoteContractTest, ErrorFixtureProducesErrorResult)
 
 TEST_F(AcAddNoteContractTest, RequestBuilderMatchesExpectedShape)
 {
-    std::map<std::string, std::string> fields = {
+    std::map<std::string, std::string, std::less<>> fields = {
         {"Expression", "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b"},
         {"Reading", "\xe3\x81\x9f\xe3\x81\xb9\xe3\x82\x8b"},
         {"Meaning", "to eat"},

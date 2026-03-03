@@ -1,3 +1,4 @@
+#include <array>
 #include <random>
 #include <chrono>
 #include <thread>
@@ -276,7 +277,7 @@ namespace Nihongo
     // NOTE: columns store Japanese text in default BINARY collation so
     // indexes must NOT specify COLLATE NOCASE or the query planner will
     // refuse to use them for equality lookups (collation mismatch).
-    static constexpr const char *const kIndexDDL[] = {
+    static constexpr std::array<const char*, 38> kIndexDDL = {
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
         "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);",
@@ -327,7 +328,7 @@ namespace Nihongo
     // correct (BINARY) collation.  Gated on user_version so the heavy
     // re-index only happens once per database.
     static constexpr int kSchemaVersion = 1;
-    static constexpr const char *const kMigrationDrops[] = {
+    static constexpr std::array<const char*, 16> kMigrationDrops = {
         "DROP INDEX IF EXISTS idx_gloss_lang_gloss;",
         "DROP INDEX IF EXISTS idx_readelement_reb;",
         "DROP INDEX IF EXISTS idx_kanjielement_keb;",
@@ -348,8 +349,7 @@ namespace Nihongo
 
     try
     {
-      int ver = db->execAndGet("PRAGMA user_version;").getInt();
-      if (ver < kSchemaVersion)
+      if (int ver = db->execAndGet("PRAGMA user_version;").getInt(); ver < kSchemaVersion)
       {
         LOG_DEBUG("ensureIndexes: migrating schema v{} → v{}\n", ver, kSchemaVersion);
         for (const auto &drop : kMigrationDrops)
@@ -358,11 +358,12 @@ namespace Nihongo
           {
             db->exec(drop);
           }
-          catch (const SQLite::Exception &)
+          catch (const SQLite::Exception &e)
           { /* table may not exist */
+            (void)e;
           }
         }
-        db->exec("PRAGMA user_version = " + std::to_string(kSchemaVersion) + ";");
+        db->exec(std::format("PRAGMA user_version = {};", kSchemaVersion));
       }
 
       for (const auto &ddl : kIndexDDL)
@@ -385,9 +386,10 @@ namespace Nihongo
       {
         db->exec("ANALYZE;");
       }
-      catch (const SQLite::Exception &)
+      catch (const SQLite::Exception &e)
       {
         // ANALYZE is best-effort; failure does not affect query correctness
+        (void)e;
       }
 
       LOG_DEBUG("ensureIndexes: done, all DDL processed\n");

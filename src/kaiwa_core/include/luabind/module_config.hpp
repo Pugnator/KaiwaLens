@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 #include <map>
@@ -10,4 +11,4 @@ struct Resource
 };
 
 extern const std::vector<std::string> modulesToPreload;
-extern const std::map<std::string, Resource> resourceMap;
+extern const std::map<std::string, Resource, std::less<>> resourceMap;

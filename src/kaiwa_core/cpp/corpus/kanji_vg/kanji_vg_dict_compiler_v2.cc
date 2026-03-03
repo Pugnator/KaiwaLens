@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <ctime>
 #include <format>
 #include <fstream>
@@ -11,6 +12,8 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include <string_view>
+#include <util/string_hash.hpp>
 
 #include <SQLiteCpp/SQLiteCpp.h>
 #include <libxml/xmlreader.h>
@@ -28,8 +31,8 @@
 namespace
 {
   const std::string DICT_NAME = "KANJI_VG";
-  const std::unordered_set<std::string> GROUP_ATTRIBUTE_COLUMNS = {"bottom", "element", "jis", "kamae", "left", "nelson", "number", "nyo", "nyoc", "original", "part", "partial", "phon", "position", "radical", "radicalForm", "right", "tare", "tarec", "top", "tradForm", "tradit", "variant"};
-  const std::unordered_set<std::string> STROKE_ATTRIBUTE_COLUMNS = {"type", "d"};
+  const std::unordered_set<std::string, StringHash, std::equal_to<>> GROUP_ATTRIBUTE_COLUMNS = {"bottom", "element", "jis", "kamae", "left", "nelson", "number", "nyo", "nyoc", "original", "part", "partial", "phon", "position", "radical", "radicalForm", "right", "tare", "tarec", "top", "tradForm", "tradit", "variant"};
+  const std::unordered_set<std::string, StringHash, std::equal_to<>> STROKE_ATTRIBUTE_COLUMNS = {"type", "d"};
 
   std::string getLocalName(xmlTextReaderPtr reader)
   {
@@ -37,9 +40,9 @@ namespace
     return localName ? reinterpret_cast<const char *>(localName) : std::string();
   }
 
-  std::unordered_map<std::string, std::string> readAttributes(xmlTextReaderPtr reader)
+  std::unordered_map<std::string, std::string, StringHash, std::equal_to<>> readAttributes(xmlTextReaderPtr reader)
   {
-    std::unordered_map<std::string, std::string> attributes;
+    std::unordered_map<std::string, std::string, StringHash, std::equal_to<>> attributes;
     if (xmlTextReaderMoveToFirstAttribute(reader))
     {
       do
@@ -56,14 +59,14 @@ namespace
     return attributes;
   }
 
-  uint32_t extractGroupNumber(const std::string &id)
+  uint32_t extractGroupNumber(std::string_view id)
   {
     auto npos = id.find("-g");
-    if (npos == std::string::npos)
+    if (npos == std::string_view::npos)
     {
       return 0;
     }
-    std::string group = id.substr(npos + 1);
+    std::string group(id.substr(npos + 1));
     if (group.empty())
     {
       return 0;
@@ -92,13 +95,13 @@ namespace
     return rawId;
   }
 
-  std::string normalizeStrokeId(const std::string &rawId)
+  std::string normalizeStrokeId(std::string_view rawId)
   {
     if (rawId.size() <= 4)
     {
       return std::string();
     }
-    return rawId.substr(4);
+    return std::string(rawId.substr(4));
   }
 
   void bindOptional(SQLite::Statement &stmt, int index, const std::string &value)
@@ -167,7 +170,7 @@ namespace
   };
 
   SQLite::Statement &getOrPrepareGroupUpdateStmt(
-      std::unordered_map<std::string, std::unique_ptr<SQLite::Statement>> &cache,
+      std::unordered_map<std::string, std::unique_ptr<SQLite::Statement>, StringHash, std::equal_to<>> &cache,
       SQLite::Database &db,
       const std::string &columnName)
   {
@@ -182,9 +185,9 @@ namespace
   }
 
   void processGroupElement(
-      const std::unordered_map<std::string, std::string> &attributes,
+      const std::unordered_map<std::string, std::string, StringHash, std::equal_to<>> &attributes,
       SQLite::Statement &insertGroupStmt,
-      std::unordered_map<std::string, std::unique_ptr<SQLite::Statement>> &groupUpdateStmts,
+      std::unordered_map<std::string, std::unique_ptr<SQLite::Statement>, StringHash, std::equal_to<>> &groupUpdateStmts,
       SQLite::Database &db)
   {
     auto idIt = attributes.find("id");
@@ -229,7 +232,7 @@ namespace
   }
 
   void processPathElement(
-      const std::unordered_map<std::string, std::string> &attributes,
+      const std::unordered_map<std::string, std::string, StringHash, std::equal_to<>> &attributes,
       SQLite::Statement &insertStrokeStmt)
   {
     auto idIt = attributes.find("id");
@@ -263,9 +266,9 @@ std::unique_ptr<KanjiVgDictCompilerV2> KanjiVgDictCompilerV2::Create(const std::
   RECORD_CALL();
   if (filename.empty())
   {
-    return std::unique_ptr<KanjiVgDictCompilerV2>(new KanjiVgDictCompilerV2(getTempFileName()));
+    return std::make_unique<KanjiVgDictCompilerV2>(getTempFileName());
   }
-  return std::unique_ptr<KanjiVgDictCompilerV2>(new KanjiVgDictCompilerV2(filename));
+  return std::make_unique<KanjiVgDictCompilerV2>(filename);
 }
 
 KanjiVgDictCompilerV2::KanjiVgDictCompilerV2(const std::string &filename) : BaseDictCompiler(filename)
@@ -289,15 +292,17 @@ std::string KanjiVgDictCompilerV2::getSelfName() const
 bool KanjiVgDictCompilerV2::drop()
 {
   RECORD_CALL();
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG_group).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG_stroke).c_str());
+  using enum TableName;
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG_group).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG_stroke).c_str());
   return true;
 }
 
 bool KanjiVgDictCompilerV2::createTables()
 {
   RECORD_CALL();
+  using enum TableName;
   if (!drop())
   {
     return false;
@@ -306,7 +311,7 @@ bool KanjiVgDictCompilerV2::createTables()
   try
   {
     std::string create;
-    for (const TableName &table : {TableName::KanjiVG, TableName::KanjiVG_group, TableName::KanjiVG_stroke})
+    for (const TableName &table : {KanjiVG, KanjiVG_group, KanjiVG_stroke})
     {
       create += SQLBuilder::CreateTableQuery(table) + '\n';
     }
@@ -358,8 +363,7 @@ std::string KanjiVgDictCompilerV2::file2base64(const std::string &filename) cons
 {
   RECORD_CALL();
   std::string unpackedFilename = filenameVG_ + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filenameVG_);
-  if (!extractor->extract(filename, unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filenameVG_); !extractor->extract(filename, unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -409,7 +413,7 @@ void KanjiVgDictCompilerV2::logProgress(uint32_t processed, uint32_t totalEstima
     return;
   }
 
-  uint32_t progress = static_cast<uint32_t>((processed * 100ULL) / totalEstimate);
+  auto progress = static_cast<uint32_t>((processed * 100ULL) / totalEstimate);
   if (progress != lastProgress_)
   {
     lastProgress_ = progress;
@@ -428,8 +432,7 @@ bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename)
 
   try
   {
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename);
-    if (!extractor->extract(unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename); !extractor->extract(unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       return false;
@@ -451,7 +454,7 @@ bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename)
     std::vector<std::string> elementStack;
     elementStack.reserve(16);
 
-    auto handleEnd = [&](const std::string &name)
+    auto handleEnd = [&](std::string_view name)
     {
       if (name == "kanji" && inKanji)
       {

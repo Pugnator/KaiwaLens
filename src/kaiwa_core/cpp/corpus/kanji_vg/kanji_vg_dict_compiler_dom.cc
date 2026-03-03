@@ -21,6 +21,8 @@
  * @note This class is designed to work with the KanjiVG dictionary format and assumes
  * specific XML structure and database schema.
  */
+#include <memory>
+
 #include "base64.hpp"
 #include "error.hpp"
 #include "dict_mgmt.hpp"
@@ -76,9 +78,10 @@ bool KanjiVgDictCompilerDom::createTables()
 bool KanjiVgDictCompilerDom::drop()
 {
   RECORD_CALL();
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG_group).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG_stroke).c_str());
+  using enum TableName;
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG_group).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG_stroke).c_str());
   return true;
 }
 
@@ -298,8 +301,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
     }
 
     std::string idStr = idAttr.str();
-    std::string prefix = "kvg:";
-    if (idStr.substr(0, prefix.size()) == prefix)
+    if (std::string prefix = "kvg:"; idStr.substr(0, prefix.size()) == prefix)
     {
       idStr = idStr.substr(prefix.size());
     }
@@ -457,8 +459,7 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
   std::string unpackedFilename = filename + ".unpacked";
   try
   {
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename);
-    if (!extractor->extract(unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename); !extractor->extract(unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       return false;
@@ -474,9 +475,7 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
     LOG_DEBUG("Iterating the dict\n");
 
     const xmlNode *root = xmlDocGetRootElement(doc);
-    xmlNsPtr *namespaces = xmlGetNsList(doc, root);
-
-    if (namespaces)
+    if (xmlNsPtr *namespaces = xmlGetNsList(doc, root); namespaces)
     {
       for (xmlNsPtr *ns = namespaces; *ns; ns++)
       {
@@ -493,7 +492,7 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
 
     xmlFreeDoc(doc);
     std::remove(unpackedFilename.c_str());
-    std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
+    auto end = std::chrono::steady_clock::now();
     LOG_DEBUG("Operation took {0}s\n", std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
   }
   catch (const std::runtime_error &e)
@@ -521,11 +520,11 @@ std::unique_ptr<KanjiVgDictCompilerDom> KanjiVgDictCompilerDom::KanjiVgDictCompi
 {
   RECORD_CALL();
   if (!filename.empty())
-    return std::unique_ptr<KanjiVgDictCompilerDom>(new KanjiVgDictCompilerDom(filename));
+    return std::make_unique<KanjiVgDictCompilerDom>(filename);
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<KanjiVgDictCompilerDom>(new KanjiVgDictCompilerDom(temp));
+  return std::make_unique<KanjiVgDictCompilerDom>(temp);
 }
 
 KanjiVgDictCompilerDom::KanjiVgDictCompilerDom(const std::string &filename) : BaseDictCompiler(filename)

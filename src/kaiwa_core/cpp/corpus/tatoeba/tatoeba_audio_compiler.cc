@@ -2,6 +2,7 @@
 #include <regex>
 #include <format>
 #include <iostream>
+#include <memory>
 #include <fstream>
 #include <vector>
 
@@ -117,8 +118,7 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
   RECORD_CALL();
   LOG_DEBUG("Opening {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename);
-  if (!extractor->extract(unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename); !extractor->extract(unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -192,12 +192,12 @@ std::unique_ptr<TatoebaAudioCompiler> TatoebaAudioCompiler::TatoebaAudioCompiler
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<TatoebaAudioCompiler>(new TatoebaAudioCompiler(filename));
+    return std::make_unique<TatoebaAudioCompiler>(filename);
   }
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<TatoebaAudioCompiler>(new TatoebaAudioCompiler(temp));
+  return std::make_unique<TatoebaAudioCompiler>(temp);
 }
 
 TatoebaAudioCompiler::~TatoebaAudioCompiler()

@@ -164,15 +164,15 @@ namespace Grammar
 
       if (!ichidan_.empty())
       {
-        possiblePos_.push_back("Ichidan");
+        possiblePos_.emplace_back("Ichidan");
       }
       if (!godan_.empty())
       {
-        possiblePos_.push_back("Godan");
+        possiblePos_.emplace_back("Godan");
       }
       if (!irregular_.empty())
       {
-        possiblePos_.push_back("Irregular");
+        possiblePos_.emplace_back("Irregular");
       }
 
       if (bareStem_.empty())
@@ -330,8 +330,8 @@ namespace Grammar
     {
       return pimpl_->bestPlainForm();
     }
-    const auto &stemList = pimpl_->all();
-    if (!stemList.empty())
+    if (const auto &stemList = pimpl_->all();
+        !stemList.empty())
     {
       return stemList.front();
     }

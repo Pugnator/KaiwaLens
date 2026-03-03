@@ -1,3 +1,4 @@
+#include <array>
 #include <string>
 #include <filesystem>
 #include <chrono>
@@ -8,7 +9,7 @@
 #include <zlib.h>
 #include <cstdint>
 
-constexpr uint32_t crc32_table[256] = {
+constexpr std::array<uint32_t, 256> crc32_table = {
     0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419, 0x706af48f,
     0xe963a535, 0x9e6495a3, 0x0edb8832, 0x79dcb8a4, 0xe0d5e91e, 0x97d2d988,
     0x09b64c2b, 0x7eb17cbd, 0xe7b82d07, 0x90bf1d91, 0x1db71064, 0x6ab020f2,
@@ -78,7 +79,7 @@ uint32_t calcCRC(const std::string &filename)
     return 0;
   }
 
-  std::string fileContent = std::string(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>());
+  auto fileContent = std::string(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>());
   return calculate_crc32(fileContent);
 }
 
@@ -100,15 +101,14 @@ std::string getTempFileName()
 #include <windows.h>
 std::string getTempFileName()
 {
-  char tempPath[MAX_PATH];
-  GetTempPath(MAX_PATH, tempPath);
+  std::array<char, MAX_PATH> tempPath{};
+  GetTempPath(MAX_PATH, tempPath.data());
 
-  char tempFileName[MAX_PATH];
-  UINT uniqueNum = GetTempFileNameA(tempPath, "kaiwalens", 0, tempFileName);
-  if (uniqueNum == 0)
+  std::array<char, MAX_PATH> tempFileName{};
+  if (UINT uniqueNum = GetTempFileNameA(tempPath.data(), "kaiwalens", 0, tempFileName.data()); uniqueNum == 0)
   {
     return std::string();
   }
-  return std::string(tempFileName);
+  return std::string(tempFileName.data());
 }
 #endif

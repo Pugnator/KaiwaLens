@@ -13,10 +13,9 @@ using xmlDocPtr = xmlDoc *;
 
 class KanjiVgDictCompilerDom : public BaseDictCompiler
 {
-private:
+public:
   explicit KanjiVgDictCompilerDom(const std::string &filename = std::string());
 
-public:
   ~KanjiVgDictCompilerDom();
   static std::unique_ptr<KanjiVgDictCompilerDom> KanjiVgDictCompilerPtr(const std::string &filename = std::string());
 
@@ -33,7 +32,7 @@ private:
   void handleKanjiEntry(xmlNode *entry, const std::string &namespaceURI);
   void handleKanjiGroup(xmlNode *entry, const std::string &namespaceURI);
   void handleStrokeGroup(xmlNode *entry) const;
-  void updateGraphics(const std::string &kanjiId);
+  void updateGraphics(std::string_view kanjiId);
   std::string file2base64(std::string &filename) const;
   std::shared_ptr<Nihongo::CorpusBase> base_;
   std::string currentID{};

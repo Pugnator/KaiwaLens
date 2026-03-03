@@ -90,7 +90,7 @@ namespace Anki
     private:
         void run();
 
-        std::thread thread_;
+        std::jthread thread_;
         std::atomic<bool> stop_{false};
         std::atomic<bool> busy_{false};
         std::atomic<bool> cancelRequested_{false};

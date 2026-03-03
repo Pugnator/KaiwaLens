@@ -5,10 +5,11 @@
 #include <algorithm>
 #include <cctype>
 #include <string>
+#include <string_view>
 
 namespace
 {
-  bool startsWithVowelSound(const std::u32string &romaji)
+  bool startsWithVowelSound(std::u32string_view romaji)
   {
     if (romaji.empty())
     {
@@ -31,7 +32,7 @@ namespace
     }
   }
 
-  std::u32string nasalizedVowelReplacement(const std::u32string &romaji)
+  std::u32string nasalizedVowelReplacement(std::u32string_view romaji)
   {
     if (romaji.empty())
     {
@@ -161,8 +162,8 @@ namespace KanaProc
       }
       else
       {
-        auto vowelsReplacement = vowelsSubstitution.find(match);
-        if (vowelsReplacement != vowelsSubstitution.end())
+        if (auto vowelsReplacement = vowelsSubstitution.find(match);
+            vowelsReplacement != vowelsSubstitution.end())
         {
           result.replace(pos, 1, vowelsReplacement->second);
         }
@@ -201,13 +202,13 @@ namespace KanaProc
 
     for (size_t pos = 0; pos < result.size(); ++pos)
     {
-      for (const auto &pair : youonSubstitution)
+      for (const auto &[charPair, kana] : youonSubstitution)
       {
-        std::u32string match = result.substr(pos, pair.second.size());
-        if (pair.second == match)
+        std::u32string match = result.substr(pos, kana.size());
+        if (kana == match)
         {
-          result.replace(pos, match.size(), 1, pair.first.first);
-          result.insert(pos + 1, 1, pair.first.second);
+          result.replace(pos, match.size(), 1, charPair.first);
+          result.insert(pos + 1, 1, charPair.second);
           break;
         }
       }
@@ -216,12 +217,12 @@ namespace KanaProc
     for (size_t pos = 0; pos < result.size(); ++pos)
     {
       // Double check if we check against the 2-character match
-      for (const auto &pair : consonantPhonemesSubstitution)
+      for (const auto &[replacement, kana] : consonantPhonemesSubstitution)
       {
-        std::u32string match = result.substr(pos, pair.second.size());
-        if (pair.second == match)
+        std::u32string match = result.substr(pos, kana.size());
+        if (kana == match)
         {
-          result.replace(pos, match.size(), pair.first);
+          result.replace(pos, match.size(), replacement);
           break;
         }
       }
@@ -230,11 +231,11 @@ namespace KanaProc
     for (size_t pos = 0; pos < result.size(); pos++)
     {
       // Double check if we check against the 1-character match
-      for (const auto &pair : vowelsSubstitution)
+      for (const auto &[replacement, kana] : vowelsSubstitution)
       {
-        if (pair.second == result.substr(pos, 1))
+        if (kana == result.substr(pos, 1))
         {
-          result.replace(pos, 1, pair.first);
+          result.replace(pos, 1, replacement);
           break;
         }
       }

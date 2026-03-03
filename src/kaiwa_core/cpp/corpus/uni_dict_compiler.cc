@@ -1,4 +1,5 @@
 #include <chrono>
+#include <memory>
 #include <regex>
 #include <format>
 #include "rapidcsv.h"
@@ -116,8 +117,7 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
   try
   {
 
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filename);
-    if (!extractor->extract("unidic-cwj-3.1.0/lex_3_1.csv", unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filename); !extractor->extract("unidic-cwj-3.1.0/lex_3_1.csv", unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       std::remove(unpackedFilename.c_str());
@@ -151,8 +151,7 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
     uint32_t lastLoggedProgress = 0;
     for (size_t i = 0; i < rows; i++)
     {
-      uint32_t progress = (i * 100) / rows;
-      if (progress - lastLoggedProgress >= 1)
+      if (uint32_t progress = (i * 100) / rows; progress - lastLoggedProgress >= 1)
       {
         LOG_DEBUG("Progress: {}%\n", progress);
         lastLoggedProgress = progress;
@@ -266,12 +265,12 @@ std::unique_ptr<UniDictCompiler> UniDictCompiler::UniDictCompilerPtr(const std::
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<UniDictCompiler>(new UniDictCompiler(filename));
+    return std::make_unique<UniDictCompiler>(filename);
   }
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<UniDictCompiler>(new UniDictCompiler(temp));
+  return std::make_unique<UniDictCompiler>(temp);
 }
 
 UniDictCompiler::~UniDictCompiler()

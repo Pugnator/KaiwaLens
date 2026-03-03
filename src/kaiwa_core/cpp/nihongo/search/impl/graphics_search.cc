@@ -52,8 +52,8 @@ namespace Search
     LOG_DEBUG("Searchig for SVG image for codepoint {:05x}\n", cp);
     try
     {
-      SQLite::Statement query(*base_->getDatabase(), std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
-      if (query.executeStep())
+      if (SQLite::Statement query(*base_->getDatabase(), std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
+          query.executeStep())
       {
         return query.getColumn("SVG").getString();
       }

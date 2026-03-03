@@ -1,8 +1,10 @@
 #include <format>
 #include <chrono>
 #include <cctype>
+#include <memory>
 #include <cstdlib>
 #include <optional>
+#include <string_view>
 
 #include "kanji_dict_compiler.hpp"
 #include "utils.hpp"
@@ -18,12 +20,12 @@ namespace
 {
   static const std::string DICT_NAME = "KANJIDICT";
 
-  bool isNumericKanjiField(const std::string &field)
+  bool isNumericKanjiField(std::string_view field)
   {
     return field == "grade" || field == "stroke_count" || field == "freq" || field == "jlpt";
   }
 
-  std::string trimWhitespace(const std::string &value)
+  std::string trimWhitespace(std::string_view value)
   {
     auto begin = value.begin();
     while (begin != value.end() && std::isspace(static_cast<unsigned char>(*begin)))
@@ -167,19 +169,19 @@ namespace
 
     std::string columns;
     std::string values;
-    for (auto const &m : kmap)
+    for (const auto &[column, content] : kmap)
     {
-      columns += (m.first + ',');
-      if (isNumericKanjiField(m.first))
+      columns += (column + ',');
+      if (isNumericKanjiField(column))
       {
-        auto numericValue = parseNumericField(m.second.str());
+        auto numericValue = parseNumericField(content.str());
         values += numericValue.has_value()
-          ? std::to_string(numericValue.value()) + ','
+          ? std::format("{},", numericValue.value())
           : "NULL,";
         continue;
       }
 
-      std::string s = m.second;
+      std::string s = content;
       values += ('\'' + kanjiQuoteEscape(s) + "',");
     }
 
@@ -201,10 +203,11 @@ std::string KanjiDictCompiler::getSelfName() const
 bool KanjiDictCompiler::createTables()
 {
   RECORD_CALL();
+  using enum TableName;
   if (!drop())
     return false;
   std::string createTablesQ;
-  for (const TableName &table : {TableName::KanjiDict, TableName::KanjiDictMeaning, TableName::KanjiDictNanori, TableName::KanjiDictOn, TableName::KanjiDictKun})
+  for (const TableName &table : {KanjiDict, KanjiDictMeaning, KanjiDictNanori, KanjiDictOn, KanjiDictKun})
   {
     std::string query = SQLBuilder::CreateTableQuery(table);
     createTablesQ += query + "\n";
@@ -225,11 +228,12 @@ bool KanjiDictCompiler::createTables()
 bool KanjiDictCompiler::drop()
 {
   RECORD_CALL();
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiDict).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiDictMeaning).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiDictNanori).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiDictOn).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiDictKun).c_str());
+  using enum TableName;
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiDict).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiDictMeaning).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiDictNanori).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiDictOn).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiDictKun).c_str());
   return true;
 }
 
@@ -484,8 +488,7 @@ bool KanjiDictCompiler::parseDictionary(const std::string &filename)
   std::string unpackedFilename = filename + ".unpacked";
   try
   {
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename);
-    if (!extractor->extract(unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename); !extractor->extract(unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       return false;
@@ -531,11 +534,11 @@ std::unique_ptr<KanjiDictCompiler> KanjiDictCompiler::KanjiDictCompilerPtr(const
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<KanjiDictCompiler>(new KanjiDictCompiler(filename));
+    return std::make_unique<KanjiDictCompiler>(filename);
   }
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<KanjiDictCompiler>(new KanjiDictCompiler(temp));
+  return std::make_unique<KanjiDictCompiler>(temp);
 }
 
 KanjiDictCompiler::KanjiDictCompiler(const std::string &filename) : BaseDictCompiler(filename)

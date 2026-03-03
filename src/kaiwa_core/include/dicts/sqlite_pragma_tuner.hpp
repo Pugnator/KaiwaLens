@@ -2,51 +2,54 @@
 
 #include <SQLiteCpp/SQLiteCpp.h>
 
+#include <array>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <utility>
 
 #include "logger/log.hpp"
+#include <util/string_hash.hpp>
 
 class SqlitePragmaTuner
 {
 public:
   explicit SqlitePragmaTuner(SQLite::Database &db) : db_(db)
   {
-    for (const auto &entry : targetPragmas_)
+    for (const auto &[pragma, _] : targetPragmas_)
     {
-      originalValues_[entry.first] = fetch(entry.first);
+      originalValues_[pragma] = fetch(pragma);
     }
 
-    for (const auto &entry : targetPragmas_)
+    for (const auto &[pragma, value] : targetPragmas_)
     {
       try
       {
-        set(entry.first, entry.second);
+        set(pragma, value);
       }
       catch (const SQLite::Exception &e)
       {
-        LOG_DEBUG("Failed to set PRAGMA {}: {}\n", entry.first, e.what());
+        LOG_DEBUG("Failed to set PRAGMA {}: {}\n", pragma, e.what());
       }
     }
   }
 
   ~SqlitePragmaTuner()
   {
-    for (const auto &entry : originalValues_)
+    for (const auto &[pragma, value] : originalValues_)
     {
-      if (entry.second.empty())
+      if (value.empty())
       {
         continue;
       }
 
       try
       {
-        set(entry.first, entry.second);
+        set(pragma, value);
       }
       catch (const SQLite::Exception &e)
       {
-        LOG_DEBUG("Failed to restore PRAGMA {}: {}\n", entry.first, e.what());
+        LOG_DEBUG("Failed to restore PRAGMA {}: {}\n", pragma, e.what());
       }
     }
   }
@@ -58,7 +61,7 @@ public:
 
 private:
   SQLite::Database &db_;
-  std::unordered_map<std::string, std::string> originalValues_;
+  std::unordered_map<std::string, std::string, StringHash, std::equal_to<>> originalValues_;
 
   static std::string fetch(SQLite::Database &db, const std::string &name)
   {
@@ -93,11 +96,11 @@ private:
     db_.exec("PRAGMA " + name + "=" + value);
   }
 
-  inline static constexpr std::pair<const char *, const char *> targetPragmas_[] = {
+  inline static constexpr std::array<std::pair<const char *, const char *>, 6> targetPragmas_ = {{
       {"journal_mode", "MEMORY"},
       {"synchronous", "OFF"},
       {"temp_store", "MEMORY"},
       {"locking_mode", "EXCLUSIVE"},
       {"cache_size", "-32768"},
-      {"wal_autocheckpoint", "0"}};
+      {"wal_autocheckpoint", "0"}}};
 };

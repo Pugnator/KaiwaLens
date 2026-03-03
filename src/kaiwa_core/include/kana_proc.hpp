@@ -2,7 +2,9 @@
 #include <vector>
 #include <unordered_map>
 #include <string>
+#include <string_view>
 #include "kaiwa_api.hpp"
+#include <util/string_hash.hpp>
 
 namespace KanaProc
 {
@@ -31,7 +33,7 @@ namespace KanaProc
     }
   };
 
-  using substitution_map = std::unordered_map<std::u32string, std::u32string>;
+  using substitution_map = std::unordered_map<std::u32string, std::u32string, U32StringHash, std::equal_to<>>;
   using pair_substitution_map = std::unordered_map<std::pair<char32_t, char32_t>, std::u32string, PairHash>;
 
   /*Literals helper methods*/
@@ -71,7 +73,7 @@ namespace KanaProc
 
   KAIWA_API std::u32string addSokuonToHiragana(const std::u32string &input);
   KAIWA_API std::u32string addSokuonToKatakana(const std::u32string &input);
-  KAIWA_API std::u32string addSokuonToRomajiKiriji(const std::u32string &input);
+  KAIWA_API std::u32string addSokuonToRomajiKiriji(std::u32string_view input);
   KAIWA_API std::u32string addChouonHepburn(const std::u32string &input);
   KAIWA_API std::u32string addChouonPolivanov(const std::u32string &input);
 

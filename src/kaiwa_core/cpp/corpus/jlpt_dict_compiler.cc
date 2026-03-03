@@ -1,6 +1,7 @@
 #include "jlpt_dict_compiler.hpp"
 #include "dict_mgmt.hpp"
 #include <format>
+#include <memory>
 #include <chrono>
 #include <utils.hpp>
 #include <SQLiteCpp/SQLiteCpp.h>
@@ -72,16 +73,17 @@ bool JlptDictCompiler::drop()
 UpdateResult JlptDictCompiler::compile(bool force)
 {
   RECORD_CALL();
+  using enum UpdateResult;
   if (!createTables())
-    return UpdateResult::Error;
+    return Error;
 
   SQLite::Transaction tr(*base_->getDatabase());
 
   if (!parseDictionary())
-    return UpdateResult::ParseError;
+    return ParseError;
 
   tr.commit();
-  return UpdateResult::Success;
+  return Success;
 }
 
 void JlptDictCompiler::processJLPTlevel(uint32_t level) const
@@ -159,11 +161,11 @@ std::unique_ptr<JlptDictCompiler> JlptDictCompiler::JlptCompilerPtr(const std::s
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<JlptDictCompiler>(new JlptDictCompiler(filename));
+    return std::make_unique<JlptDictCompiler>(filename);
   }
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<JlptDictCompiler>(new JlptDictCompiler(temp));
+  return std::make_unique<JlptDictCompiler>(temp);
 }
 
 JlptDictCompiler::JlptDictCompiler(const std::string &filename) : BaseDictCompiler(filename)

@@ -1,6 +1,7 @@
 #include "kana_proc.hpp"
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <cstdint>
 #include <list>
 #include <logger/log.hpp>
@@ -993,7 +994,7 @@ namespace
       U"どんべえ",
   };
 
-  void find_and_replace(std::u32string &str, const std::u32string &oldSub, const std::u32string &newSub)
+  void find_and_replace(std::u32string &str, std::u32string_view oldSub, std::u32string_view newSub)
   {
     std::size_t pos = 0;
     while ((pos = str.find(oldSub, pos)) != std::u32string::npos)

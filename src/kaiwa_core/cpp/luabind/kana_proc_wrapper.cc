@@ -10,7 +10,7 @@ namespace LuaScripting
   static int l_isJCommonKanji(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJCommonKanji(character);
     lua_pushboolean(L, result);
     return 1;
@@ -19,7 +19,7 @@ namespace LuaScripting
   static int l_isJRareKanji(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJRareKanji(character);
     lua_pushboolean(L, result);
     return 1;
@@ -28,7 +28,7 @@ namespace LuaScripting
   static int l_isJKanji(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJKanji(character);
     lua_pushboolean(L, result);
     return 1;
@@ -37,7 +37,7 @@ namespace LuaScripting
   static int l_isJKatakana(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJKatakana(character);
     lua_pushboolean(L, result);
     return 1;
@@ -46,7 +46,7 @@ namespace LuaScripting
   static int l_isJHiragana(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJHiragana(character);
     lua_pushboolean(L, result);
     return 1;
@@ -55,7 +55,7 @@ namespace LuaScripting
   static int l_isJPunctuation(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJPunctuation(character);
     lua_pushboolean(L, result);
     return 1;
@@ -64,7 +64,7 @@ namespace LuaScripting
   static int l_isLPunctuation(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isLatinPunctuation(character);
     lua_pushboolean(L, result);
     return 1;
@@ -73,7 +73,7 @@ namespace LuaScripting
   static int l_isCyrillic(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isCyrillic(character);
     lua_pushboolean(L, result);
     return 1;
@@ -82,7 +82,7 @@ namespace LuaScripting
   static int l_isLatin(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isLatin(character);
     lua_pushboolean(L, result);
     return 1;
@@ -91,7 +91,7 @@ namespace LuaScripting
   static int l_isEndsWithA(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithA(character);
     lua_pushboolean(L, result);
     return 1;
@@ -100,7 +100,7 @@ namespace LuaScripting
   static int l_isEndsWithI(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithI(character);
     lua_pushboolean(L, result);
     return 1;
@@ -109,7 +109,7 @@ namespace LuaScripting
   static int l_isEndsWithU(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithU(character);
     lua_pushboolean(L, result);
     return 1;
@@ -118,7 +118,7 @@ namespace LuaScripting
   static int l_isEndsWithE(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithE(character);
     lua_pushboolean(L, result);
     return 1;
@@ -127,7 +127,7 @@ namespace LuaScripting
   static int l_isEndsWithO(lua_State *L)
   {
     RECORD_CALL();
-    char32_t character = static_cast<char32_t>(luaL_checkinteger(L, 1));
+    auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithO(character);
     lua_pushboolean(L, result);
     return 1;
@@ -233,19 +233,20 @@ namespace LuaScripting
   static int exposeRomanizationTypes(lua_State *L)
   {
     RECORD_CALL();
+    using enum KanaProc::RomanizationType;
     lua_newtable(L);
 
     // Add enum values to the table
-    lua_pushinteger(L, static_cast<int>(KanaProc::RomanizationType::Hepburn));
+    lua_pushinteger(L, static_cast<int>(Hepburn));
     lua_setfield(L, -2, "Hepburn");
 
-    lua_pushinteger(L, static_cast<int>(KanaProc::RomanizationType::KunreiShiki));
+    lua_pushinteger(L, static_cast<int>(KunreiShiki));
     lua_setfield(L, -2, "Kunrei");
 
-    lua_pushinteger(L, static_cast<int>(KanaProc::RomanizationType::NihonShiki));
+    lua_pushinteger(L, static_cast<int>(NihonShiki));
     lua_setfield(L, -2, "Nihon");
 
-    lua_pushinteger(L, static_cast<int>(KanaProc::RomanizationType::Waapuro));
+    lua_pushinteger(L, static_cast<int>(Waapuro));
     lua_setfield(L, -2, "Waapuro");
 
     return 1; // Return the table

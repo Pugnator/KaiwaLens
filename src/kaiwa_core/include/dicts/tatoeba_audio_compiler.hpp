@@ -8,10 +8,9 @@
 
 class TatoebaAudioCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit TatoebaAudioCompiler(const std::string &filename = std::string());
 
-public:
   ~TatoebaAudioCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;

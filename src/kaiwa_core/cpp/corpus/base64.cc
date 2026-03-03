@@ -1,3 +1,4 @@
+#include <array>
 #include <string>
 
 /*
@@ -41,8 +42,8 @@ std::string base64_encode(char const *bytes_to_encode, size_t in_len)
 {
   std::string ret;
   int i = 0;
-  unsigned char char_array_3[3];
-  unsigned char char_array_4[4];
+  std::array<unsigned char, 3> char_array_3{};
+  std::array<unsigned char, 4> char_array_4{};
 
   while (in_len--)
   {
@@ -85,8 +86,8 @@ std::string base64_decode(std::string const &encoded_string)
   int in_len = encoded_string.size();
   int i = 0;
   int in_ = 0;
-  unsigned char char_array_4[4];
-  unsigned char char_array_3[3];
+  std::array<unsigned char, 4> char_array_4{};
+  std::array<unsigned char, 3> char_array_3{};
   std::string ret;
 
   while (in_len-- && (encoded_string[in_] != '=') && is_base64(encoded_string[in_]))

@@ -4,6 +4,7 @@
  */
 
 #include "ac_store.hpp"
+#include <format>
 #include <stdexcept>
 
 namespace Anki
@@ -99,9 +100,10 @@ namespace Anki
             {
                 db_->exec("ALTER TABLE study_items ADD COLUMN last_synced TEXT DEFAULT ''");
             }
-            catch (const SQLite::Exception &)
+            catch (const SQLite::Exception &e)
             {
                 // Column may already exist if migration was partially applied
+                (void)e;
             }
             // Write directly to avoid mutex re-entry
             db_->exec("INSERT OR REPLACE INTO sync_meta(key, value) VALUES('schema_version', '2')");
@@ -116,7 +118,7 @@ namespace Anki
 
     void AcStore::insertOrReplaceStudyItem(const StudyItemData &item)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
 
         SQLite::Statement stmt(*db_, R"(
         INSERT OR REPLACE INTO study_items
@@ -147,7 +149,7 @@ namespace Anki
                                                         const std::string &tagFilter,
                                                         int limit)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
 
         std::string sql = "SELECT id, anki_note_id, model_name, deck_name, surface, "
                           "reading, meaning, example_ja, example_en, parts_of_speech, "
@@ -155,9 +157,9 @@ namespace Anki
 
         std::vector<std::string> conditions;
         if (!deckFilter.empty())
-            conditions.push_back("deck_name = ?");
+            conditions.emplace_back("deck_name = ?");
         if (!tagFilter.empty())
-            conditions.push_back("tags LIKE '%' || ? || '%'");
+            conditions.emplace_back("tags LIKE '%' || ? || '%'");
 
         if (!conditions.empty())
         {
@@ -172,7 +174,7 @@ namespace Anki
 
         sql += " ORDER BY anki_note_id ASC";
         if (limit > 0)
-            sql += " LIMIT " + std::to_string(limit);
+            sql += std::format(" LIMIT {}", limit);
 
         SQLite::Statement stmt(*db_, sql);
         int bindIdx = 1;
@@ -213,7 +215,7 @@ namespace Anki
 
     int AcStore::getStudyItemCount(const std::string &deckFilter)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
 
         std::string sql = "SELECT COUNT(*) FROM study_items";
         if (!deckFilter.empty())
@@ -232,7 +234,7 @@ namespace Anki
 
     std::vector<std::string> AcStore::getDistinctDeckNames()
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
         std::vector<std::string> names;
         SQLite::Statement stmt(*db_,
                                "SELECT DISTINCT deck_name FROM study_items ORDER BY deck_name");
@@ -245,7 +247,7 @@ namespace Anki
 
     std::optional<StudyItemData> AcStore::getStudyItemById(int64_t localId)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
 
         SQLite::Statement stmt(*db_,
                                "SELECT id, anki_note_id, model_name, deck_name, surface, "
@@ -279,7 +281,7 @@ namespace Anki
 
     int64_t AcStore::insertExportedNote(const ExportedNoteData &note)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
 
         SQLite::Statement stmt(*db_, R"(
         INSERT INTO exported_notes
@@ -303,7 +305,7 @@ namespace Anki
                                            int64_t ankiNoteId,
                                            const std::string &errorMessage)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
 
         if (ankiNoteId > 0)
         {
@@ -328,7 +330,7 @@ namespace Anki
 
     bool AcStore::findExportedNote(const std::string &surface, const std::string &deckName)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
 
         SQLite::Statement stmt(*db_,
                                "SELECT id FROM exported_notes WHERE surface = ? AND deck_name = ? "
@@ -343,7 +345,7 @@ namespace Anki
 
     std::string AcStore::readSyncMeta(const std::string &key)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
 
         SQLite::Statement stmt(*db_, "SELECT value FROM sync_meta WHERE key = ?");
         stmt.bind(1, key);
@@ -357,7 +359,7 @@ namespace Anki
 
     void AcStore::writeSyncMeta(const std::string &key, const std::string &value)
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock lock(mutex_);
 
         SQLite::Statement stmt(*db_,
                                "INSERT OR REPLACE INTO sync_meta(key, value) VALUES(?, ?)");
@@ -375,7 +377,7 @@ namespace Anki
         {
             return std::stoi(ver);
         }
-        catch (...)
+        catch (const std::exception &)
         {
             return 0;
         }

@@ -11,8 +11,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
   case DLL_PROCESS_ATTACH:
   {
     // Initialization code for when the DLL is loaded
-    int traceType = Settings::SettingsManager::get().getLoggingTypeSettings();
-    switch (traceType)
+    switch (int traceType = Settings::SettingsManager::get().getLoggingTypeSettings(); traceType)
     {
     case 0:
       Log::get().configure(TraceType::console);
@@ -24,17 +23,18 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
     int log = Settings::SettingsManager::get().getLoggingLevelSettings();
     switch (log)
     {
+    using enum TraceSeverity;
     case 0:
-      Log::get().set_level(TraceSeverity::info);
+      Log::get().set_level(info);
       break;
     case 1:
-      Log::get().set_level(TraceSeverity::warning);
+      Log::get().set_level(warning);
       break;
     case 2:
-      Log::get().set_level(TraceSeverity::debug);
+      Log::get().set_level(debug);
       break;
     default:
-      Log::get().set_level(TraceSeverity::info);
+      Log::get().set_level(info);
       break;
     }
   }

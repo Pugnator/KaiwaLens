@@ -4,6 +4,7 @@
  */
 
 #include "ac_json.hpp"
+#include <array>
 #include <cctype>
 #include <cstdlib>
 #include <cmath>
@@ -130,9 +131,9 @@ namespace Anki
             default:
                 if (c < 0x20)
                 {
-                    char buf[8];
-                    snprintf(buf, sizeof(buf), "\\u%04x", c);
-                    out += buf;
+                    std::array<char, 8> buf{};
+                    snprintf(buf.data(), buf.size(), "\\u%04x", c);
+                    out += buf.data();
                 }
                 else
                 {
@@ -544,7 +545,7 @@ namespace Anki
                         int64_t val = std::stoll(numStr);
                         return JsonValue(val);
                     }
-                    catch (...)
+                    catch (const std::exception &)
                     {
                         return JsonValue(std::stod(numStr));
                     }

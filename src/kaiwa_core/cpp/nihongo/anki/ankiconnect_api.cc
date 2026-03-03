@@ -33,7 +33,7 @@ extern "C"
             ctx->applySettingsFromManager();
             return handle(ctx);
         }
-        catch (...)
+        catch (const std::exception &)
         {
             return nullptr;
         }
@@ -137,9 +137,9 @@ extern "C"
             return;
         for (int i = 0; i < count; ++i)
         {
-            std::free(names[i]);
+            delete[] names[i];
         }
-        std::free(names);
+        delete[] names;
     }
 
     // ═══════════════════════════ Import (Async) ══════════════════════════════
@@ -236,35 +236,35 @@ extern "C"
             return;
         for (int i = 0; i < count; ++i)
         {
-            std::free(items[i].surface);
-            std::free(items[i].reading);
-            std::free(items[i].meaning);
-            std::free(items[i].example_ja);
-            std::free(items[i].example_en);
-            std::free(items[i].parts_of_speech);
-            std::free(items[i].tags);
-            std::free(items[i].jlpt_level);
-            std::free(items[i].deck);
-            std::free(items[i].model);
+            delete[] items[i].surface;
+            delete[] items[i].reading;
+            delete[] items[i].meaning;
+            delete[] items[i].example_ja;
+            delete[] items[i].example_en;
+            delete[] items[i].parts_of_speech;
+            delete[] items[i].tags;
+            delete[] items[i].jlpt_level;
+            delete[] items[i].deck;
+            delete[] items[i].model;
         }
-        std::free(items);
+        delete[] items;
     }
 
     void ac_free_item(AcStudyItem *item)
     {
         if (!item)
             return;
-        std::free(item->surface);
-        std::free(item->reading);
-        std::free(item->meaning);
-        std::free(item->example_ja);
-        std::free(item->example_en);
-        std::free(item->parts_of_speech);
-        std::free(item->tags);
-        std::free(item->jlpt_level);
-        std::free(item->deck);
-        std::free(item->model);
-        std::free(item);
+        delete[] item->surface;
+        delete[] item->reading;
+        delete[] item->meaning;
+        delete[] item->example_ja;
+        delete[] item->example_en;
+        delete[] item->parts_of_speech;
+        delete[] item->tags;
+        delete[] item->jlpt_level;
+        delete[] item->deck;
+        delete[] item->model;
+        delete item;
     }
 
 } // extern "C"

@@ -3,6 +3,8 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
+#include <string_view>
+
 namespace KanaProc
 {
 
@@ -184,10 +186,10 @@ namespace KanaProc
 
     std::u32string lastChar;
 
-    unsigned hiraganaCount = static_cast<unsigned>(len * hiraganaPercentage);
+    auto hiraganaCount = static_cast<unsigned>(len * hiraganaPercentage);
     unsigned katakanaCount = len - hiraganaCount;
 
-    auto getRandomChar = [&](const std::vector<std::u32string> &chars, const std::u32string &lastChar)
+    auto getRandomChar = [&](const std::vector<std::u32string> &chars, std::u32string_view lastChar)
     {
       while (true)
       {

@@ -48,7 +48,7 @@ namespace
       return false;
     }
 
-    unsigned char lead = static_cast<unsigned char>(*it);
+    auto lead = static_cast<unsigned char>(*it);
     std::size_t length = 0;
     char32_t codepoint = 0;
 
@@ -86,7 +86,7 @@ namespace
 
     for (std::size_t offset = 1; offset < length; ++offset)
     {
-      unsigned char trail = static_cast<unsigned char>(*(it + offset));
+      auto trail = static_cast<unsigned char>(*(it + offset));
       if ((trail >> 6) != 0x2)
       {
         it += offset;
@@ -239,7 +239,7 @@ namespace UnicodeConvert
       return result;
     }
 
-    KAIWA_API std::u32string utf8ToUtf32(const std::string &source, bool *ok)
+    KAIWA_API std::u32string utf8ToUtf32(std::string_view source, bool *ok)
     {
       if (ok)
       {
@@ -294,7 +294,7 @@ namespace UnicodeConvert
       return result;
     }
 
-    KAIWA_API std::u32string utf16ToUtf32(const std::u16string &source, bool *ok)
+    KAIWA_API std::u32string utf16ToUtf32(std::u16string_view source, bool *ok)
     {
       if (ok)
       {

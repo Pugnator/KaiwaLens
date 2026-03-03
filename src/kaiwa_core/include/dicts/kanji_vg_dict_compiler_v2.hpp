@@ -7,6 +7,7 @@
 
 #include "base_dict_compiler.hpp"
 #include "corpus_base.hpp"
+#include <util/string_hash.hpp>
 
 namespace SQLite
 {
@@ -23,8 +24,9 @@ public:
   [[nodiscard]] bool drop() override;
   [[nodiscard]] std::string getSelfName() const override;
 
-private:
   explicit KanjiVgDictCompilerV2(const std::string &filename);
+
+private:
 
   [[nodiscard]] bool createTables() override;
   [[nodiscard]] bool parseDictionary(const std::string &filename) override;
@@ -44,7 +46,7 @@ private:
   std::unique_ptr<SQLite::Statement> insertKanjiStmt_;
   std::unique_ptr<SQLite::Statement> insertGroupStmt_;
   std::unique_ptr<SQLite::Statement> insertStrokeStmt_;
-  std::unordered_map<std::string, std::unique_ptr<SQLite::Statement>> groupUpdateStatements_;
+  std::unordered_map<std::string, std::unique_ptr<SQLite::Statement>, StringHash, std::equal_to<>> groupUpdateStatements_;
 
   mutable uint32_t lastProgress_ = 0;
 

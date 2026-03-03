@@ -8,10 +8,9 @@
 
 class UniDictCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit UniDictCompiler(const std::string &filename = std::string());
 
-public:
   ~UniDictCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;

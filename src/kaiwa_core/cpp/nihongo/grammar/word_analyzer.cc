@@ -74,15 +74,15 @@ namespace Grammar
     };
 
     std::vector<Candidate> collectCandidates(const Grammar::Stemmer &stemmer, const std::string &word) const;
-    std::vector<std::string> generateIAdjectiveFallbacks(const std::string &word) const;
-    std::vector<std::string> generateNaAdjectiveFallbacks(const std::string &word) const;
+    std::vector<std::string> generateIAdjectiveFallbacks(std::string_view word) const;
+    std::vector<std::string> generateNaAdjectiveFallbacks(std::string_view word) const;
     ValidationResult validateCandidate(const Candidate &candidate) const;
     int scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const;
     int scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     std::string sanitizeUniDicLemma(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     bool isLikelySuruConjugation(const std::string &word) const;
     void normalizeIrregularResults(const std::string &word, WordAnalysisResult &result) const;
-    int jmdictPosPriority(const std::string &normalizedPos) const;
+    int jmdictPosPriority(std::string_view normalizedPos) const;
     bool isPosCompatible(CandidateType type, const std::string &pos) const;
     std::string normalizePosFromJmdict(const std::string &raw) const;
     std::string normalizePosFromUniDic(const Search::UniDicEntry &entry) const;
@@ -110,7 +110,7 @@ namespace Grammar
     std::vector<ConjugationForm> generateConjugationTable(const std::string &dictionaryForm, const std::string &pos) const;
 
     // Extracted helpers for analyze() — reduce cognitive complexity
-    void appendNote(WordAnalysisResult &result, const std::string &text) const;
+    void appendNote(WordAnalysisResult &result, std::string_view text) const;
     void applyNonConjugatingResult(WordAnalysisResult &result) const;
     void applyConjugationDetection(const std::string &word, WordAnalysisResult &result) const;
 
@@ -280,13 +280,6 @@ namespace Grammar
       result.pos = "Unknown";
       result.note = "Analysis failed due to internal error";
     }
-    catch (...)
-    {
-      Log::get().log(TraceSeverity::error, "WordAnalyzer::analyze - unexpected exception");
-      result.dictionary_form = word;
-      result.pos = "Unknown";
-      result.note = "Analysis failed due to unexpected error";
-    }
 
     LOG_INFO("WordAnalyzer::analyze - result for '{}': pos='{}' dict='{}' conjugation={} table_forms={}",
              word, result.pos, result.dictionary_form,
@@ -304,7 +297,7 @@ namespace Grammar
   {
     std::vector<Candidate> ordered;
     ordered.reserve(24);
-    std::unordered_set<std::string> seen;
+    std::unordered_set<std::string, StringHash, std::equal_to<>> seen;
 
     auto pushCandidate = [&ordered, &seen](const std::string &form, CandidateType type)
     {
@@ -312,7 +305,7 @@ namespace Grammar
       {
         return;
       }
-      ordered.push_back(Candidate{form, type});
+      ordered.emplace_back(form, type);
     };
 
     if (!word.empty())
@@ -364,7 +357,7 @@ namespace Grammar
     return ordered;
   }
 
-  std::vector<std::string> WordAnalyzer::Impl::generateIAdjectiveFallbacks(const std::string &word) const
+  std::vector<std::string> WordAnalyzer::Impl::generateIAdjectiveFallbacks(std::string_view word) const
   {
     static const std::array<std::pair<std::string_view, std::string_view>, 8> patterns = {
         std::pair<std::string_view, std::string_view>{"くなかった", "い"},
@@ -379,9 +372,8 @@ namespace Grammar
     std::vector<std::string> results;
     results.reserve(patterns.size());
 
-    for (const auto &pattern : patterns)
+    for (const auto &[suffix, replacement] : patterns)
     {
-      const auto suffix = pattern.first;
       if (suffix.size() >= word.size())
       {
         continue;
@@ -389,8 +381,8 @@ namespace Grammar
 
       if (word.size() >= suffix.size() && std::equal(suffix.rbegin(), suffix.rend(), word.rbegin()))
       {
-        std::string candidate = word.substr(0, word.size() - suffix.size());
-        candidate.append(pattern.second);
+        std::string candidate(word.substr(0, word.size() - suffix.size()));
+        candidate.append(replacement);
         if (!candidate.empty())
         {
           results.push_back(std::move(candidate));
@@ -401,7 +393,7 @@ namespace Grammar
     return results;
   }
 
-  std::vector<std::string> WordAnalyzer::Impl::generateNaAdjectiveFallbacks(const std::string &word) const
+  std::vector<std::string> WordAnalyzer::Impl::generateNaAdjectiveFallbacks(std::string_view word) const
   {
     static const std::array<std::string_view, 8> suffixes = {
         "ではなかった",
@@ -425,7 +417,7 @@ namespace Grammar
 
       if (word.size() >= suffix.size() && std::equal(suffix.rbegin(), suffix.rend(), word.rbegin()))
       {
-        std::string candidate = word.substr(0, word.size() - suffix.size());
+        std::string candidate(word.substr(0, word.size() - suffix.size()));
         if (!candidate.empty())
         {
           results.push_back(std::move(candidate));
@@ -476,43 +468,43 @@ namespace Grammar
     const auto lowered = toLowerAscii(normalizedPos);
     int score = 0;
 
-    if (lowered.find("particle") != std::string::npos)
+    if (lowered.contains("particle"))
     {
       score += 180;
     }
-    else if (lowered.find("adverb") != std::string::npos)
+    else if (lowered.contains("adverb"))
     {
       score += 160;
     }
-    else if (lowered.find("verb") != std::string::npos)
+    else if (lowered.contains("verb"))
     {
       score += 140;
     }
-    else if (lowered.find("noun") != std::string::npos)
+    else if (lowered.contains("noun"))
     {
       score += 120;
     }
-    else if (lowered.find("adj") != std::string::npos)
+    else if (lowered.contains("adj"))
     {
       score += 150;
     }
 
-    if (candidate.type == CandidateType::Irregular && lowered.find("irregular") != std::string::npos)
+    if (candidate.type == CandidateType::Irregular && lowered.contains("irregular"))
     {
       score += 200;
     }
 
-    if (candidate.type == CandidateType::Ichidan && lowered.find("ichidan") != std::string::npos)
+    if (candidate.type == CandidateType::Ichidan && lowered.contains("ichidan"))
     {
       score += 120;
     }
 
-    if (candidate.type == CandidateType::Godan && lowered.find("godan") != std::string::npos)
+    if (candidate.type == CandidateType::Godan && lowered.contains("godan"))
     {
       score += 120;
     }
 
-    if (candidate.type == CandidateType::Original && (lowered.find("particle") != std::string::npos || lowered.find("adverb") != std::string::npos))
+    if (candidate.type == CandidateType::Original && (lowered.contains("particle") || lowered.contains("adverb")))
     {
       score += 60;
     }
@@ -520,7 +512,7 @@ namespace Grammar
     return score;
   }
 
-  int WordAnalyzer::Impl::jmdictPosPriority(const std::string &normalizedPos) const
+  int WordAnalyzer::Impl::jmdictPosPriority(std::string_view normalizedPos) const
   {
     if (normalizedPos == "Irregular verb")
     {
@@ -569,7 +561,7 @@ namespace Grammar
     const auto &pos1 = entry.pos1;
     auto containsPos = [&pos1](const char *needle)
     {
-      return needle && pos1.find(needle) != std::string::npos;
+      return needle && pos1.contains(needle);
     };
 
     if (containsPos("助詞"))
@@ -596,7 +588,7 @@ namespace Grammar
     if (candidate.type == CandidateType::Irregular && containsPos("動詞"))
     {
       const auto &conj = entry.conjugation_type;
-      if (conj.find("サ変") != std::string::npos || conj.find("カ変") != std::string::npos)
+      if (conj.contains("サ変") || conj.contains("カ変"))
       {
         score += 220;
       }
@@ -612,12 +604,12 @@ namespace Grammar
       score += 100;
     }
 
-    if (!entry.lemma.empty() && !candidate.form.empty() && entry.lemma.find(candidate.form) != std::string::npos)
+    if (!entry.lemma.empty() && !candidate.form.empty() && entry.lemma.contains(candidate.form))
     {
       score += 40;
     }
 
-    if (!entry.surface.empty() && !candidate.form.empty() && entry.surface.find(candidate.form) != std::string::npos)
+    if (!entry.surface.empty() && !candidate.form.empty() && entry.surface.contains(candidate.form))
     {
       score += 30;
     }
@@ -634,15 +626,15 @@ namespace Grammar
       return candidate.form;
     }
 
-    const auto dashPos = lemma.find('-');
-    if (dashPos != std::string::npos && dashPos > 0)
+    if (const auto dashPos = lemma.find('-');
+        dashPos != std::string::npos && dashPos > 0)
     {
       lemma = lemma.substr(0, dashPos);
     }
 
     auto containsPos = [&entry](const char *needle)
     {
-      return needle && entry.pos1.find(needle) != std::string::npos;
+      return needle && entry.pos1.contains(needle);
     };
 
     if (containsPos("助詞") || containsPos("副詞") || containsPos("感動詞"))
@@ -664,11 +656,10 @@ namespace Grammar
   void WordAnalyzer::Impl::normalizeIrregularResults(const std::string &word, WordAnalysisResult &result) const
   {
     const auto lowerPos = toLowerAscii(result.pos);
-    const bool looksIrregular = lowerPos.find("irregular") != std::string::npos;
+    const bool looksIrregular = lowerPos.contains("irregular");
     const bool looksSuruInput = isLikelySuruConjugation(word);
-    const bool looksSuruDictionary = result.dictionary_form == "スル" || result.dictionary_form == "為る" || result.dictionary_form == "する";
-
-    if (looksSuruInput || looksSuruDictionary)
+    if (const bool looksSuruDictionary = result.dictionary_form == "スル" || result.dictionary_form == "為る" || result.dictionary_form == "する";
+        looksSuruInput || looksSuruDictionary)
     {
       LOG_DEBUG("WordAnalyzer::normalizeIrregularResults - normalizing suru irregular for '{}' (dict='{}' pos='{}')", word, result.dictionary_form, result.pos);
       result.pos = "Irregular verb";
@@ -695,14 +686,14 @@ namespace Grammar
       return ValidationResult{};
     }
 
-    auto jmdictResult = validateViaJmdict(candidate);
-    if (jmdictResult.found)
+    if (auto jmdictResult = validateViaJmdict(candidate);
+        jmdictResult.found)
     {
       return jmdictResult;
     }
 
-    auto unidicResult = validateViaUniDic(candidate);
-    if (unidicResult.found)
+    if (auto unidicResult = validateViaUniDic(candidate);
+        unidicResult.found)
     {
       return unidicResult;
     }
@@ -721,14 +712,15 @@ namespace Grammar
 
     switch (type)
     {
-    case CandidateType::Ichidan:
-      return lowered.find("ichidan") != std::string::npos;
-    case CandidateType::Godan:
-      return lowered.find("godan") != std::string::npos;
-    case CandidateType::Irregular:
-      return lowered.find("irregular") != std::string::npos || lowered.find("suru") != std::string::npos || lowered.find("kuru") != std::string::npos;
-    case CandidateType::Generic:
-    case CandidateType::Original:
+    using enum CandidateType;
+    case Ichidan:
+      return lowered.contains("ichidan");
+    case Godan:
+      return lowered.contains("godan");
+    case Irregular:
+      return lowered.contains("irregular") || lowered.contains("suru") || lowered.contains("kuru");
+    case Generic:
+    case Original:
     default:
       return true;
     }
@@ -743,35 +735,35 @@ namespace Grammar
 
     const auto lower = toLowerAscii(raw);
 
-    if (lower.find("ichidan") != std::string::npos)
+    if (lower.contains("ichidan"))
     {
       return "Ichidan verb";
     }
-    if (lower.find("godan") != std::string::npos)
+    if (lower.contains("godan"))
     {
       return "Godan verb";
     }
-    if (lower.find("irregular nu verb") != std::string::npos)
+    if (lower.contains("irregular nu verb"))
     {
       return "Godan verb";
     }
-    if (lower.find("irregular") != std::string::npos || lower.find("suru verb") != std::string::npos || lower.find("kuru verb") != std::string::npos)
+    if (lower.contains("irregular") || lower.contains("suru verb") || lower.contains("kuru verb"))
     {
       return "Irregular verb";
     }
-    if (lower.find("vs-") != std::string::npos || lower == "vs" || lower == "vs-i" || lower == "vs-s" || lower == "vs-c")
+    if (lower.contains("vs-") || lower == "vs" || lower == "vs-i" || lower == "vs-s" || lower == "vs-c")
     {
       return "Irregular verb";
     }
-    if (lower.find("keiyodoshi") != std::string::npos || lower.find("na-adjective") != std::string::npos || lower.find("adjectival nouns") != std::string::npos || lower.find("quasi-adjective") != std::string::npos || lower.find("adj-na") != std::string::npos)
+    if (lower.contains("keiyodoshi") || lower.contains("na-adjective") || lower.contains("adjectival nouns") || lower.contains("quasi-adjective") || lower.contains("adj-na"))
     {
       return "Na-adjective";
     }
-    if (lower.find("keiyoushi") != std::string::npos || lower.find("i-adjective") != std::string::npos || lower.find("adj-i") != std::string::npos)
+    if (lower.contains("keiyoushi") || lower.contains("i-adjective") || lower.contains("adj-i"))
     {
       return "I-adjective";
     }
-    if (lower.find("adverb") != std::string::npos)
+    if (lower.contains("adverb"))
     {
       return "Adverb";
     }
@@ -779,7 +771,7 @@ namespace Grammar
     {
       return "Adverb";
     }
-    if (lower.find("particle") != std::string::npos)
+    if (lower.contains("particle"))
     {
       return "Particle";
     }
@@ -787,7 +779,7 @@ namespace Grammar
     {
       return "Particle";
     }
-    if (lower.find("noun") != std::string::npos || lower.find("counter") != std::string::npos)
+    if (lower.contains("noun") || lower.contains("counter"))
     {
       return "Noun";
     }
@@ -804,9 +796,9 @@ namespace Grammar
     const auto &pos1 = entry.pos1;
     const auto &conjugationType = entry.conjugation_type;
 
-    auto contains = [](const std::string &value, const char *needle)
+    auto contains = [](std::string_view value, const char *needle)
     {
-      return needle && value.find(needle) != std::string::npos;
+      return needle && value.contains(needle);
     };
 
     if (contains(pos1, "動詞"))
@@ -866,7 +858,7 @@ namespace Grammar
 
     if (contains(pos1, "助動詞"))
     {
-      if (!entry.lemma.empty() && entry.lemma.find("する") != std::string::npos)
+      if (!entry.lemma.empty() && entry.lemma.contains("する"))
       {
         return "Irregular verb";
       }
@@ -891,15 +883,16 @@ namespace Grammar
   {
     switch (type)
     {
-    case CandidateType::Irregular:
+    using enum CandidateType;
+    case Irregular:
       return 500;
-    case CandidateType::Ichidan:
+    case Ichidan:
       return 400;
-    case CandidateType::Godan:
+    case Godan:
       return 400;
-    case CandidateType::Generic:
+    case Generic:
       return 250;
-    case CandidateType::Original:
+    case Original:
     default:
       return 150;
     }
@@ -936,8 +929,8 @@ namespace Grammar
       }
     }
 
-    const int lengthDiff = static_cast<int>(validation.dictionary_form.size()) - static_cast<int>(candidate.form.size());
-    if (std::abs(lengthDiff) >= 2)
+    if (const int lengthDiff = static_cast<int>(validation.dictionary_form.size()) - static_cast<int>(candidate.form.size());
+        std::abs(lengthDiff) >= 2)
     {
       score -= 60;
     }
@@ -953,7 +946,7 @@ namespace Grammar
     const auto loweredPos = toLowerAscii(pos);
     auto inflector = createInflectorForPos(pos, dictionaryForm);
 
-    if (!inflector && loweredPos.find("i-adjective") != std::string::npos)
+    if (!inflector && loweredPos.contains("i-adjective"))
     {
       LOG_DEBUG("WordAnalyzer::detectConjugation - no inflector, using i-adjective fallback for '{}'", dictionaryForm);
       const auto fallbackForms = buildIAdjectiveFallback(dictionaryForm);
@@ -977,12 +970,12 @@ namespace Grammar
 
     try
     {
-      if (loweredPos.find("verb") != std::string::npos)
+      if (loweredPos.contains("verb"))
       {
         LOG_DEBUG("WordAnalyzer::detectConjugation - building verb conjugations for '{}'", dictionaryForm);
         candidates = buildVerbConjugations(*inflector, dictionaryForm);
       }
-      else if (loweredPos.find("adjective") != std::string::npos)
+      else if (loweredPos.contains("adjective"))
       {
         LOG_DEBUG("WordAnalyzer::detectConjugation - building adjective conjugations for '{}'", dictionaryForm);
         candidates = buildAdjectiveConjugations(*inflector, dictionaryForm);
@@ -1025,7 +1018,7 @@ namespace Grammar
 
     try
     {
-      if (lowered.find("verb") != std::string::npos)
+      if (lowered.contains("verb"))
       {
         Grammar::AnyInflector generator(dictionaryForm);
         auto inflector = generator.createInflector();
@@ -1041,7 +1034,7 @@ namespace Grammar
         return inflector;
       }
 
-      if (lowered.find("adjective") != std::string::npos)
+      if (lowered.contains("adjective"))
       {
         auto inflector = std::make_unique<Grammar::AdjectiveInflector>();
         inflector->plainForm(dictionaryForm);
@@ -1067,7 +1060,7 @@ namespace Grammar
     {
       if (!value.empty())
       {
-        forms.push_back(FormCandidate{label, value, tense, polarity, formality});
+        forms.emplace_back(label, value, tense, polarity, formality);
       }
     };
 
@@ -1091,7 +1084,7 @@ namespace Grammar
     {
       if (!value.empty())
       {
-        forms.push_back(FormCandidate{label, value, tense, polarity, formality});
+        forms.emplace_back(label, value, tense, polarity, formality);
       }
     };
 
@@ -1135,7 +1128,7 @@ namespace Grammar
     {
       if (!value.empty())
       {
-        forms.push_back(FormCandidate{label, value, tense, polarity, formality});
+        forms.emplace_back(label, value, tense, polarity, formality);
       }
     };
 
@@ -1164,23 +1157,23 @@ namespace Grammar
   bool WordAnalyzer::Impl::isNonConjugatingPos(const std::string &pos) const
   {
     const auto lowered = toLowerAscii(pos);
-    return lowered.find("noun") != std::string::npos ||
-           lowered.find("particle") != std::string::npos ||
-           lowered.find("adverb") != std::string::npos;
+    return lowered.contains("noun") ||
+           lowered.contains("particle") ||
+           lowered.contains("adverb");
   }
 
   std::string WordAnalyzer::Impl::noteForNonConjugatingPos(const std::string &pos) const
   {
     const auto lowered = toLowerAscii(pos);
-    if (lowered.find("noun") != std::string::npos)
+    if (lowered.contains("noun"))
     {
       return "Nouns do not conjugate";
     }
-    if (lowered.find("particle") != std::string::npos)
+    if (lowered.contains("particle"))
     {
       return "Particles do not conjugate";
     }
-    if (lowered.find("adverb") != std::string::npos)
+    if (lowered.contains("adverb"))
     {
       return "Adverbs do not conjugate";
     }
@@ -1204,7 +1197,7 @@ namespace Grammar
       // Try to create an inflector (may fail for some adjectives)
       auto inflector = createInflectorForPos(pos, dictionaryForm);
 
-      if (loweredPos.find("verb") != std::string::npos)
+      if (loweredPos.contains("verb"))
       {
         if (!inflector)
         {
@@ -1220,7 +1213,7 @@ namespace Grammar
         {
           if (!value.empty())
           {
-            candidates.push_back(FormCandidate{label, value, "", "", ""});
+            candidates.emplace_back(label, value, "", "", "");
           }
         };
 
@@ -1228,11 +1221,11 @@ namespace Grammar
         append("passive", inflector->restart().passive().String());
         append("causative", inflector->restart().causative().String());
       }
-      else if (loweredPos.find("adjective") != std::string::npos || loweredPos.find("i-adjective") != std::string::npos)
+      else if (loweredPos.contains("adjective") || loweredPos.contains("i-adjective"))
       {
         // Generate adjective conjugation table
         // Always use fallback for i-adjectives as it's more reliable
-        if (loweredPos.find("i-adjective") != std::string::npos)
+        if (loweredPos.contains("i-adjective"))
         {
           candidates = buildIAdjectiveFallback(dictionaryForm);
         }
@@ -1244,13 +1237,13 @@ namespace Grammar
           auto adverbial = inflector->restart().conjunctive().String();
           if (!adverbial.empty())
           {
-            candidates.push_back(FormCandidate{"adverbial", adverbial, "", "", ""});
+            candidates.emplace_back("adverbial", adverbial, "", "", "");
           }
         }
       }
 
       // Convert FormCandidate to ConjugationForm
-      const bool isAdjective = loweredPos.find("adjective") != std::string::npos;
+      const bool isAdjective = loweredPos.contains("adjective");
 
       table.reserve(candidates.size());
       for (const auto &candidate : candidates)
@@ -1270,7 +1263,7 @@ namespace Grammar
 
   // ── Extracted helpers: analyze() ──────────────────────────────────────────────
 
-  void WordAnalyzer::Impl::appendNote(WordAnalysisResult &result, const std::string &text) const
+  void WordAnalyzer::Impl::appendNote(WordAnalysisResult &result, std::string_view text) const
   {
     if (text.empty())
     {
@@ -1426,8 +1419,8 @@ namespace Grammar
     }
 
     const auto candidateMatchesKanji = std::find(chosenKanjiForms.begin(), chosenKanjiForms.end(), candidate.form) != chosenKanjiForms.end();
-    const auto candidateMatchesReading = std::find(chosenReadings.begin(), chosenReadings.end(), candidate.form) != chosenReadings.end();
-    if (candidateMatchesKanji || candidateMatchesReading)
+    if (const auto candidateMatchesReading = std::find(chosenReadings.begin(), chosenReadings.end(), candidate.form) != chosenReadings.end();
+        candidateMatchesKanji || candidateMatchesReading)
     {
       dictionaryForm = candidate.form;
     }

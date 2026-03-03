@@ -7,11 +7,13 @@
 #include "update/update_checker.hpp"
 #include "logger/log.hpp"
 #include <curl/curl.h>
+#include <format>
 #include <sstream>
 #include <vector>
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <string_view>
 
 namespace Update
 {
@@ -126,7 +128,7 @@ namespace Update
         }
 
         std::string getField(const std::vector<std::pair<std::string, std::string>> &fields,
-                             const std::string &key)
+                             std::string_view key)
         {
             for (const auto &[k, v] : fields)
                 if (k == key)
@@ -147,7 +149,7 @@ namespace Update
                 {
                     parts.push_back(std::stoi(token));
                 }
-                catch (...)
+                catch (const std::exception &)
                 {
                     parts.push_back(0);
                 }
@@ -204,11 +206,12 @@ namespace Update
         curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 8000L);
         curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 5000L);
         curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+        curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
         curl_easy_setopt(curl, CURLOPT_USERAGENT, "KaiwaLens-Updater/1.0");
 
-        CURLcode res = curl_easy_perform(curl);
-
-        if (res != CURLE_OK)
+        if (CURLcode res = curl_easy_perform(curl);
+            res != CURLE_OK)
         {
             if (res == CURLE_OPERATION_TIMEDOUT)
                 info.error = "Update check timed out";
@@ -228,7 +231,7 @@ namespace Update
 
         if (httpCode != 200)
         {
-            info.error = "Update server returned HTTP " + std::to_string(httpCode);
+            info.error = std::format("Update server returned HTTP {}", httpCode);
             LOG_DEBUG("Update check failed: {}\n", info.error);
             return info;
         }

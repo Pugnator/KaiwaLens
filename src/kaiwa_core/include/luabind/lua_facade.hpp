@@ -1,4 +1,5 @@
 #pragma once
+#include <format>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -80,12 +81,11 @@ namespace LuaScripting
       (luaPushArgs(std::forward<Args>(args)), ...);
 
       const int argCount = static_cast<int>(sizeof...(Args)) + (mode == CallMode::Method ? 1 : 0);
-      const int results = std::is_void_v<Ret> ? 0 : 1;
-      if (lua_pcall(L_, argCount, results, 0) != LUA_OK)
+      if (const int results = std::is_void_v<Ret> ? 0 : 1;
+          lua_pcall(L_, argCount, results, 0) != LUA_OK)
       {
         std::string message;
-        const int errorType = lua_type(L_, -1);
-        switch (errorType)
+        switch (const int errorType = lua_type(L_, -1); errorType)
         {
         case LUA_TSTRING:
           message = lua_tostring(L_, -1);
@@ -103,7 +103,7 @@ namespace LuaScripting
           }
           break;
         case LUA_TNUMBER:
-          message = "error number returned from Lua: " + std::to_string(lua_tonumber(L_, -1));
+          message = std::format("error number returned from Lua: {}", lua_tonumber(L_, -1));
           break;
         case LUA_TBOOLEAN:
           message = std::string("error boolean returned from Lua: ") + (lua_toboolean(L_, -1) ? "true" : "false");

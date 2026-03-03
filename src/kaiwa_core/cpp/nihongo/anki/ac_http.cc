@@ -61,6 +61,9 @@ namespace Anki
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &result.body);
         curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
 
         if (timeoutMs > 0)
         {
@@ -69,9 +72,8 @@ namespace Anki
                              static_cast<long>((std::min)(timeoutMs, 3000)));
         }
 
-        CURLcode res = curl_easy_perform(curl);
-
-        if (res == CURLE_OK)
+        if (CURLcode res = curl_easy_perform(curl);
+            res == CURLE_OK)
         {
             long httpCode = 0;
             curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpCode);
@@ -104,11 +106,11 @@ namespace Anki
             // Transient: timeout, connection refused, DNS error
             if (!res.error.empty())
             {
-                if (res.error.find("timed out") != std::string::npos)
+                if (res.error.contains("timed out"))
                     return true;
-                if (res.error.find("Could not connect") != std::string::npos)
+                if (res.error.contains("Could not connect"))
                     return true;
-                if (res.error.find("HTTP error") != std::string::npos)
+                if (res.error.contains("HTTP error"))
                     return true;
             }
             // Server errors (500+) are potentially transient

@@ -78,7 +78,7 @@ namespace Settings
   DictionaryEntry SettingsManager::getDictionarySettings(const std::string &dictionaryName) const
   {
     DictionaryEntry entry;
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     if (!config_["dictionaries"][dictionaryName])
     {
       return entry;
@@ -97,7 +97,7 @@ namespace Settings
 
   bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, const DictionaryEntry &entry)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     if (config_["dictionaries"][dictionaryName])
     {
       config_["dictionaries"][dictionaryName]["enabled"] = entry.enabled;
@@ -112,7 +112,7 @@ namespace Settings
   RomanizationEntry SettingsManager::getRomanizationSettings() const
   {
     RomanizationEntry entry;
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     if (!config_["romanization"])
     {
       return entry;
@@ -124,7 +124,7 @@ namespace Settings
   std::vector<DictionaryEntry> SettingsManager::getDictionaries() const
   {
     std::vector<DictionaryEntry> dictionaries;
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     const YAML::Node &node = config_["dictionaries"];
     for (const auto &dictIt : node)
     {
@@ -136,7 +136,7 @@ namespace Settings
 
   int SettingsManager::getLoggingLevelSettings() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     const auto &level = config_["log_level"].as<std::string>();
     if (level == "debug")
       return 2;
@@ -152,7 +152,7 @@ namespace Settings
 
   int SettingsManager::getLoggingTypeSettings() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     const auto &type = config_["log_type"].as<std::string>();
     if (type == "file")
       return 1;
@@ -166,13 +166,13 @@ namespace Settings
 
   int SettingsManager::getConfigVersion() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return config_["version"].as<int>();
   }
 
   std::string SettingsManager::getAppKey() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return config_["app_key"].as<std::string>();
   }
 
@@ -192,13 +192,13 @@ namespace Settings
 
   std::string SettingsManager::getDictDir() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return config_["dict_dir"].as<std::string>();
   }
 
   std::string SettingsManager::getDictFile() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return config_["dict_file"].as<std::string>();
   }
 
@@ -209,7 +209,7 @@ namespace Settings
 
   std::string SettingsManager::getConfigPath() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return configPath_;
   }
 
@@ -222,8 +222,7 @@ namespace Settings
     LOG_DEBUG("Looking for installation path in {}\n", subkey);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, subkey.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
     {
-      DWORD dataSize;
-      if (RegQueryValueExA(hKey, "InstallLocation", 0, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
+      if (DWORD dataSize; RegQueryValueExA(hKey, "InstallLocation", 0, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
       {
         std::vector<char> data(dataSize);
         if (RegQueryValueExA(hKey, "InstallLocation", 0, nullptr, reinterpret_cast<LPBYTE>(data.data()), &dataSize) == ERROR_SUCCESS)
@@ -241,18 +240,14 @@ namespace Settings
   {
 #ifdef _WIN32
     std::vector<char> buffer(MAX_PATH);
-    DWORD length = GetModuleFileNameA(nullptr, &buffer[0], buffer.size());
-
-    if (length == 0 || length == buffer.size())
+    if (DWORD length = GetModuleFileNameA(nullptr, &buffer[0], buffer.size()); length == 0 || length == buffer.size())
     {
       // Handle error
       return std::string();
     }
 
     std::string fullPath(&buffer[0]);
-    size_t lastIndex = fullPath.find_last_of("\\");
-
-    if (lastIndex != std::string::npos)
+    if (size_t lastIndex = fullPath.find_last_of("\\"); lastIndex != std::string::npos)
     {
       return fullPath.substr(0, lastIndex);
     }
@@ -411,8 +406,7 @@ namespace Settings
       return MAIN_DATABASE_FILENAME;
     }
 
-    auto parentPath = resultPath.parent_path();
-    if (!parentPath.empty())
+    if (auto parentPath = resultPath.parent_path(); !parentPath.empty())
     {
       std::error_code parentEc;
       std::filesystem::create_directories(parentPath, parentEc);
@@ -475,8 +469,7 @@ namespace Settings
       resultPath = USER_DATABASE_FILENAME;
     }
 
-    auto parentPath = resultPath.parent_path();
-    if (!parentPath.empty())
+    if (auto parentPath = resultPath.parent_path(); !parentPath.empty())
     {
       std::error_code parentEc;
       std::filesystem::create_directories(parentPath, parentEc);
@@ -508,7 +501,7 @@ namespace Settings
   AnkiSettings SettingsManager::getAnkiSettings() const
   {
     AnkiSettings s;
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     const auto &anki = config_["anki"];
     if (!anki)
       return s;
@@ -546,7 +539,7 @@ namespace Settings
 
   bool SettingsManager::setAnkiSettings(const AnkiSettings &settings)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     config_["anki"]["enabled"] = settings.enabled;
     config_["anki"]["consent_shown"] = settings.consentShown;
     config_["anki"]["host"] = settings.host;
@@ -575,7 +568,7 @@ namespace Settings
 
   bool SettingsManager::isAnkiEnabled() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     const auto &anki = config_["anki"];
     if (!anki || !anki["enabled"])
       return false;
@@ -584,14 +577,14 @@ namespace Settings
 
   void SettingsManager::setAnkiEnabled(bool enabled)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     config_["anki"]["enabled"] = enabled;
     wasChanged = true;
   }
 
   bool SettingsManager::isAnkiConsentShown() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     const auto &anki = config_["anki"];
     if (!anki || !anki["consent_shown"])
       return false;
@@ -600,14 +593,14 @@ namespace Settings
 
   void SettingsManager::setAnkiConsentShown(bool shown)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     config_["anki"]["consent_shown"] = shown;
     wasChanged = true;
   }
 
   KotobaBattleSettings SettingsManager::getKotobaBattleSettings() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     KotobaBattleSettings s;
     const auto &kb = config_["kotoba_battle"];
     if (!kb)
@@ -631,16 +624,17 @@ namespace Settings
       if (kb["min_review_count"])
         s.minReviewCount = kb["min_review_count"].as<int>();
     }
-    catch (const YAML::Exception &)
+    catch (const YAML::Exception &e)
     {
       // Malformed or missing YAML node; return default KotobaBattleSettings
+      (void)e;
     }
     return s;
   }
 
   bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings &s)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     config_["kotoba_battle"]["word_source"] = s.wordSource;
     config_["kotoba_battle"]["jlpt_filter"] = s.jlptFilter;
     config_["kotoba_battle"]["deck_filter"] = s.deckFilter;
@@ -706,7 +700,7 @@ namespace Settings
     }
 
     {
-      std::unique_lock<std::shared_mutex> lock(configMutex);
+      std::unique_lock lock(configMutex);
       config_ = loadedConfig;
       configPath_ = path;
       wasChanged = false;
@@ -755,95 +749,101 @@ namespace Settings
 
   std::string SettingsManager::getString(const std::string &key, const std::string &defaultValue) const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     try
     {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<std::string>();
     }
-    catch (const YAML::Exception &)
+    catch (const YAML::Exception &e)
     {
       // Key absent or not convertible to string; fall through to defaultValue
+      (void)e;
     }
     return defaultValue;
   }
 
   int SettingsManager::getInt(const std::string &key, int defaultValue) const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     try
     {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<int>();
     }
-    catch (const YAML::Exception &)
+    catch (const YAML::Exception &e)
     {
       // Key absent or not convertible to int; fall through to defaultValue
+      (void)e;
     }
     return defaultValue;
   }
 
   bool SettingsManager::getBool(const std::string &key, bool defaultValue) const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     try
     {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<bool>();
     }
-    catch (const YAML::Exception &)
+    catch (const YAML::Exception &e)
     {
       // Key absent or not convertible to bool; fall through to defaultValue
+      (void)e;
     }
     return defaultValue;
   }
 
   float SettingsManager::getFloat(const std::string &key, float defaultValue) const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     try
     {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<float>();
     }
-    catch (const YAML::Exception &)
+    catch (const YAML::Exception &e)
     {
       // Key absent or not convertible to float; fall through to defaultValue
+      (void)e;
     }
     return defaultValue;
   }
 
   void SettingsManager::setFloat(const std::string &key, float value)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     try
     {
       auto node = resolveOrCreateKey(config_, key);
       node = static_cast<double>(value);
       wasChanged = true;
     }
-    catch (const YAML::Exception &)
+    catch (const YAML::Exception &e)
     {
       // Invalid key path; silently ignore to keep caller simple
+      (void)e;
     }
   }
 
   void SettingsManager::setInt(const std::string &key, int value)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     try
     {
       auto node = resolveOrCreateKey(config_, key);
       node = value;
       wasChanged = true;
     }
-    catch (const YAML::Exception &)
+    catch (const YAML::Exception &e)
     {
       // Invalid key path; silently ignore to keep caller simple
+      (void)e;
     }
   }
 

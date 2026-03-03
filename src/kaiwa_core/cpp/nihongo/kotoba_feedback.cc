@@ -31,8 +31,8 @@ namespace Kotoba
         while (i < s.size())
         {
             uint32_t cp = 0;
-            unsigned char c = static_cast<unsigned char>(s[i]);
-            if (c < 0x80)
+            if (auto c = static_cast<unsigned char>(s[i]);
+                c < 0x80)
             {
                 cp = c;
                 i += 1;

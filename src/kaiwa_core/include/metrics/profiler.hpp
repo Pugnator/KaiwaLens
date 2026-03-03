@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <vector>
+#include <util/string_hash.hpp>
 
 // #define PROFILER_ENABLED
 
@@ -36,7 +37,7 @@ public:
 
   void recordTimeAndCalls(const std::string &functionName, const std::string &fileName, int lineNo, long long duration)
   {
-    std::lock_guard<std::mutex> lock(mtx);
+    std::scoped_lock lock(mtx);
     std::stringstream ss;
     ss << fileName << ":" << lineNo << ":" << functionName;
     std::string funcIdentifier = ss.str();
@@ -49,7 +50,7 @@ public:
   {
     std::vector<std::pair<std::string, ProfileInfo>> entries;
     {
-      std::lock_guard<std::mutex> lock(mtx);
+      std::scoped_lock lock(mtx);
       if (profileData.empty())
       {
         return;
@@ -73,10 +74,10 @@ public:
 
     // Write out the sorted data
     outFile << "===== Profiling Report =====\n";
-    for (const auto &entry : entries)
+    for (const auto &[name, info] : entries)
     {
-      outFile << entry.first << ": " << entry.second.duration << " us, "
-              << entry.second.count << " calls\n";
+      outFile << name << ": " << info.duration << " us, "
+              << info.count << " calls\n";
     }
 
     outFile.close();
@@ -91,7 +92,7 @@ private:
 
   static Profiler instance_;
   mutable std::mutex mtx;
-  std::unordered_map<std::string, ProfileInfo> profileData;
+  std::unordered_map<std::string, ProfileInfo, StringHash, std::equal_to<>> profileData;
 };
 
 // Out-of-class definition required because Profiler is incomplete inside its own body
@@ -115,9 +116,10 @@ public:
       auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
       refProfiler.recordTimeAndCalls(funcName, fileName, lineNo, duration);
     }
-    catch (...)
+    catch (const std::exception &e)
     {
       // Destructor must not propagate exceptions
+      (void)e;
     }
   }
 

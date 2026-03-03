@@ -549,7 +549,7 @@ namespace Search
 
       if (limit > 0)
       {
-        query += " LIMIT " + std::to_string(limit);
+        query += std::format(" LIMIT {}", limit);
       }
 
       SQLite::Statement entryIDs(*base_->getDatabase(), query);

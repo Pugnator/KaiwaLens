@@ -17,7 +17,7 @@ namespace LuaScripting
     lua_pushnil(L); // Push the first key to start traversal
     while (lua_next(L, argPosition))
     {
-      char32_t character = static_cast<char32_t>(lua_tointeger(L, -1));
+      auto character = static_cast<char32_t>(lua_tointeger(L, -1));
       charArray.push_back(character);
       lua_pop(L, 1); // Pop the value, keep the key for the next iteration
     }
@@ -39,7 +39,7 @@ namespace LuaScripting
     {
       lua_pushinteger(L, i);
       lua_gettable(L, argPosition);
-      char32_t character = static_cast<char32_t>(luaL_checkinteger(L, -1));
+      auto character = static_cast<char32_t>(luaL_checkinteger(L, -1));
       input.push_back(character);
       lua_pop(L, 1);
     }
@@ -106,7 +106,7 @@ namespace LuaScripting
     return 1;
   }
 
-  int luaPushMapStringInt(lua_State *L, const std::map<std::string, int> &map)
+  int luaPushMapStringInt(lua_State *L, const std::map<std::string, int, std::less<>> &map)
   {
     RECORD_CALL();
     if (map.empty())
@@ -117,11 +117,11 @@ namespace LuaScripting
 
     lua_createtable(L, 0, map.size());
 
-    for (const auto &pair : map)
+    for (const auto &[key, value] : map)
     {
-      lua_pushstring(L, pair.first.c_str()); // Push the key
-      lua_pushinteger(L, pair.second);       // Push the value
-      lua_settable(L, -3);                   // Set the key-value pair in the table
+      lua_pushstring(L, key.c_str()); // Push the key
+      lua_pushinteger(L, value);      // Push the value
+      lua_settable(L, -3);            // Set the key-value pair in the table
     }
 
     return 1; // The table is on top of the stack

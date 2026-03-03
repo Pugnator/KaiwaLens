@@ -17,9 +17,7 @@ std::string KanjiVgDictCompilerDom::file2base64(std::string &filename) const
 {
   RECORD_CALL();
   std::string unpackedFilename = filenameVG_ + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filenameVG_);
-
-  if (!extractor->extract(filename, unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filenameVG_); !extractor->extract(filename, unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -32,10 +30,10 @@ std::string KanjiVgDictCompilerDom::file2base64(std::string &filename) const
   return data64;
 }
 
-void KanjiVgDictCompilerDom::updateGraphics(const std::string &kanjiId)
+void KanjiVgDictCompilerDom::updateGraphics(std::string_view kanjiId)
 {
   RECORD_CALL();
-  std::string vgID = kanjiId.substr(kanjiId.find("_") + 1);
+  std::string vgID(kanjiId.substr(kanjiId.find("_") + 1));
   currentID = vgID;
   std::string svgpath = std::format("kanji/{}.svg", vgID);
   std::string encodedSVG = file2base64(svgpath);

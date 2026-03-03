@@ -72,7 +72,7 @@ namespace Anki
 
     std::string buildAddNoteRequest(const std::string &deckName,
                                     const std::string &modelName,
-                                    const std::map<std::string, std::string> &fields,
+                                    const std::map<std::string, std::string, std::less<>> &fields,
                                     const std::vector<std::string> &tags,
                                     bool allowDuplicate,
                                     const std::string &duplicateScope)
@@ -249,7 +249,7 @@ namespace Anki
         {
             outError = resp->error;
             // Check if it's a duplicate error
-            if (outError.find("duplicate") != std::string::npos)
+            if (outError.contains("duplicate"))
                 return 0;
             return -1;
         }

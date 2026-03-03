@@ -32,8 +32,8 @@ namespace Nihongo
   public:
     SQLite::Statement &get(SQLite::Database &db, const char *sql)
     {
-      auto it = stmts_.find(sql);
-      if (it != stmts_.end())
+      if (auto it = stmts_.find(sql);
+          it != stmts_.end())
       {
         it->second->reset();
         it->second->clearBindings();
@@ -70,8 +70,8 @@ namespace Nihongo
 
     void put(const Key &key, Value value)
     {
-      auto it = map_.find(key);
-      if (it != map_.end())
+      if (auto it = map_.find(key);
+          it != map_.end())
       {
         it->second->second = std::move(value);
         order_.splice(order_.begin(), order_, it->second);

@@ -18,10 +18,9 @@ namespace SQLite
 
 class JmdictCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit JmdictCompiler(const std::string &filename = std::string());
 
-public:
   ~JmdictCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;

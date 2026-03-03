@@ -30,10 +30,10 @@ namespace LuaScripting
       {
         *ud = new Inflector();
       }
-      catch (...)
+      catch (const std::exception &e)
       {
         *ud = nullptr;
-        return luaL_error(L, "Failed to create Grammar inflector");
+        return luaL_error(L, "Failed to create Grammar inflector: %s", e.what());
       }
 
       luaL_getmetatable(L, INFLECTOR_METATABLE);
@@ -94,8 +94,8 @@ namespace LuaScripting
   static int Grammar_inflector_gc(lua_State *L)
   {
     RECORD_CALL();
-    auto **ud = static_cast<Grammar::BaseInflector **>(luaL_checkudata(L, 1, INFLECTOR_METATABLE));
-    if (ud && *ud)
+    if (auto **ud = static_cast<Grammar::BaseInflector **>(luaL_checkudata(L, 1, INFLECTOR_METATABLE));
+        ud && *ud)
     {
       delete *ud;
       *ud = nullptr;
@@ -449,10 +449,6 @@ namespace LuaScripting
     {
       return luaL_error(L, "Failed to analyze word: %s", e.what());
     }
-    catch (...)
-    {
-      return luaL_error(L, "Failed to analyze word: unknown error");
-    }
   }
 
   static const luaL_Reg Grammar_inflectorMethods[] = {
@@ -505,15 +501,16 @@ namespace LuaScripting
     luaL_newlib(L, Grammar_functions);
 
     lua_newtable(L);
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Ichidan)));
+    using enum Grammar::InflectorType;
+    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Ichidan)));
     lua_setfield(L, -2, "Ichidan");
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Godan)));
+    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Godan)));
     lua_setfield(L, -2, "Godan");
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Copula)));
+    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Copula)));
     lua_setfield(L, -2, "Copula");
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Adjective)));
+    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Adjective)));
     lua_setfield(L, -2, "Adjective");
-    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Adverb)));
+    lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Adverb)));
     lua_setfield(L, -2, "Adverb");
     lua_setfield(L, -2, "InflectorType");
 

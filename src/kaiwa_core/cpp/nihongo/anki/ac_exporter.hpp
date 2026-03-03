@@ -11,6 +11,7 @@
 #include "ac_store.hpp"
 #include "ac_worker.hpp"
 #include <atomic>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -55,7 +56,7 @@ namespace Anki
     private:
         std::string resolveField(const AcNoteFields &note, const char *val,
                                  const std::string &def) const;
-        std::map<std::string, std::string> buildFieldMap(const AcNoteFields &note) const;
+        std::map<std::string, std::string, std::less<>> buildFieldMap(const AcNoteFields &note) const;
         std::vector<std::string> buildTags(const AcNoteFields &note) const;
 
         AcContext &ctx_;

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <list>
 
 #include "kana_proc.hpp"
@@ -124,7 +125,7 @@ namespace KanaProc
     return result;
   }
 
-  std::u32string addSokuonToRomajiKiriji(const std::u32string &input)
+  std::u32string addSokuonToRomajiKiriji(std::u32string_view input)
   {
     RECORD_CALL();
     std::u32string result;

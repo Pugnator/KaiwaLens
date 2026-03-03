@@ -33,9 +33,7 @@ namespace
   {
     WordIndex wi;
     std::regex indexRegex(R"(([^ ()\[\]{}~]+)(\(([^)#]*|#[0-9]+)\))?(\[([0-9]{2})\])?(\{([^}]*)\})?(~)?)");
-    std::smatch match;
-
-    if (std::regex_search(index, match, indexRegex))
+    if (std::smatch match; std::regex_search(index, match, indexRegex))
     {
       wi.headword = match[1];
       // Remove '#' if it exists in the reading.
@@ -56,8 +54,7 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
   RECORD_CALL();
   LOG_DEBUG("Opening Indices file {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::TarBz2, filename);
-  if (!extractor->extract("jpn_indices.csv", unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::TarBz2, filename); !extractor->extract("jpn_indices.csv", unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());

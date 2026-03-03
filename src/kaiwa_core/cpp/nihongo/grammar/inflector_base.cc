@@ -56,15 +56,16 @@ namespace Grammar
     {
       switch (type)
       {
-      case InflectorType::Ichidan:
+      using enum InflectorType;
+      case Ichidan:
         return "IchidanInflector";
-      case InflectorType::Godan:
+      case Godan:
         return "GodanInflector";
-      case InflectorType::Adjective:
+      case Adjective:
         return "AdjectiveInflector";
-      case InflectorType::Adverb:
+      case Adverb:
         return "AdverbInflector";
-      case InflectorType::Copula:
+      case Copula:
         return "CopulaInflector";
       }
       throw std::runtime_error("Invalid inflector type");

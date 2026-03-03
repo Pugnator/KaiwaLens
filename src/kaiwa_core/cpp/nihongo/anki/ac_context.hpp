@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 
 namespace Anki
@@ -38,9 +39,9 @@ namespace Anki
 
         // ──────── Configuration ────────
         void configure(const std::string &host, int port, int timeoutMs);
-        void setDefaults(const std::string &deck, const std::string &model,
-                         const std::string &tagPrefix);
-        void setFieldMapping(const std::string &field, const std::string &ankiFieldName);
+        void setDefaults(std::string_view deck, std::string_view model,
+                         std::string_view tagPrefix);
+        void setFieldMapping(std::string_view field, std::string_view ankiFieldName);
         void setProgressCallback(AcProgressCallback cb, void *userData);
         void setLogCallback(AcLogCallback cb, void *userData);
 
@@ -63,7 +64,7 @@ namespace Anki
         int getModelFields(const std::string &model, char ***fields);
 
         // ──────── Import (Async) ────────
-        AcErrorCode importDue(const std::string &query, int limit);
+        AcErrorCode importDue(std::string_view query, int limit);
 
         // ──────── Add Note (Async) ────────
         AcErrorCode addNote(const AcNoteFields &note);
@@ -119,7 +120,7 @@ namespace Anki
         std::atomic<AcStatus> status_{AC_STATUS_UNKNOWN};
 
         // Health check thread
-        std::thread healthThread_;
+        std::jthread healthThread_;
         std::atomic<bool> healthStop_{false};
         int healthIntervalMs_ = 30000;
 

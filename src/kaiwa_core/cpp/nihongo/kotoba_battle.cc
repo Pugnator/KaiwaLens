@@ -21,12 +21,16 @@
 #include <filesystem>
 
 #include <algorithm>
+#include <array>
+#include <format>
 #include <random>
 #include <chrono>
 #include <ctime>
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
+#include <string_view>
+#include <util/string_hash.hpp>
 
 namespace Kotoba
 {
@@ -67,8 +71,8 @@ namespace Kotoba
         int count = 0;
         for (size_t i = 0; i < s.size();)
         {
-            auto c = static_cast<unsigned char>(s[i]);
-            if (c < 0x80)
+            if (auto c = static_cast<unsigned char>(s[i]);
+                c < 0x80)
                 i += 1;
             else if (c < 0xE0)
                 i += 2;
@@ -261,10 +265,10 @@ namespace Kotoba
 #else
         localtime_r(&tt, &tm);
 #endif
-        char buf[12];
-        std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d",
+        std::array<char, 12> buf{};
+        std::snprintf(buf.data(), buf.size(), "%04d-%02d-%02d",
                       tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
-        return buf;
+        return buf.data();
     }
 
     /** Check whether every codepoint in a UTF-8 string is katakana (or prolonged sound mark). */
@@ -282,22 +286,23 @@ namespace Kotoba
     }
 
     /** Check if a JMDict POS tag matches the desired PartOfSpeech filter. */
-    static bool posMatches(const std::string &posTag, PartOfSpeech filter)
+    static bool posMatches(std::string_view posTag, PartOfSpeech filter)
     {
-        if (filter == PartOfSpeech::All)
+        using enum PartOfSpeech;
+        if (filter == All)
             return true;
         // JMDict POS tags are English short forms like "noun (common) (futsuumeishi)",
         // "verb", "adjective-i", "adverb" etc. We do prefix/substring matching.
         switch (filter)
         {
-        case PartOfSpeech::Nouns:
-            return posTag.find("noun") != std::string::npos;
-        case PartOfSpeech::Verbs:
-            return posTag.find("verb") != std::string::npos || posTag.find("Ichidan") != std::string::npos || posTag.find("Godan") != std::string::npos;
-        case PartOfSpeech::Adjectives:
-            return posTag.find("adjective") != std::string::npos;
-        case PartOfSpeech::Adverbs:
-            return posTag.find("adverb") != std::string::npos;
+        case Nouns:
+            return posTag.contains("noun");
+        case Verbs:
+            return posTag.contains("verb") || posTag.contains("Ichidan") || posTag.contains("Godan");
+        case Adjectives:
+            return posTag.contains("adjective");
+        case Adverbs:
+            return posTag.contains("adverb");
         default:
             return true;
         }
@@ -323,10 +328,10 @@ namespace Kotoba
 #else
         localtime_r(&yt, &tm_y);
 #endif
-        char buf[12];
-        std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d",
+        std::array<char, 12> buf{};
+        std::snprintf(buf.data(), buf.size(), "%04d-%02d-%02d",
                       tm_y.tm_year + 1900, tm_y.tm_mon + 1, tm_y.tm_mday);
-        return buf;
+        return buf.data();
     }
 
     /** Convert GameMode to its string name. */
@@ -334,13 +339,14 @@ namespace Kotoba
     {
         switch (m)
         {
-        case GameMode::Classic:
+        using enum GameMode;
+        case Classic:
             return "Classic";
-        case GameMode::MeaningClue:
+        case MeaningClue:
             return "MeaningClue";
-        case GameMode::KanjiReveal:
+        case KanjiReveal:
             return "KanjiReveal";
-        case GameMode::Crossword:
+        case Crossword:
             return "Crossword";
         }
         return "Unknown";
@@ -405,7 +411,7 @@ namespace Kotoba
         std::atomic<bool> poolDirty{false};   // filters changed, reload on next startRound
         std::atomic<bool> poolLoading{false}; // background pool reload in progress
         std::string wordPoolSource;                   // F2: "anki", "jlpt", or "mixed"
-        std::unordered_set<std::string> usedReadings; // avoid repeating same word
+        std::unordered_set<std::string, StringHash, std::equal_to<>> usedReadings; // avoid repeating same word
         std::chrono::steady_clock::time_point roundStartTime;
         CrosswordGrid crossword;            // T048: Active crossword grid
         inline static const std::string emptyCell{}; // Returned for out-of-bounds access
@@ -707,11 +713,11 @@ namespace Kotoba
         /** Compute adaptive weight for a single candidate word. */
         double computeCandidateWeight(
             const GameWord &word,
-            const std::unordered_map<std::string, WordPerformance> &perfMap) const
+            const std::unordered_map<std::string, WordPerformance, StringHash, std::equal_to<>> &perfMap) const
         {
             double w = 1.0;
-            auto it = perfMap.find(word.reading);
-            if (it != perfMap.end())
+            if (auto it = perfMap.find(word.reading);
+                it != perfMap.end())
             {
                 const auto &wp = it->second;
                 if (wp.timesFailed >= 3)
@@ -732,11 +738,11 @@ namespace Kotoba
             }
 
             // T043: Difficulty scaling for high-performing players
-            float winRate = (profile.totalGames > 0)
-                                ? static_cast<float>(profile.totalWins) /
-                                      static_cast<float>(profile.totalGames)
-                                : 0.0f;
-            if (profile.currentStreak >= 10 || winRate > 0.8f)
+            if (float winRate = (profile.totalGames > 0)
+                                    ? static_cast<float>(profile.totalWins) /
+                                          static_cast<float>(profile.totalGames)
+                                    : 0.0f;
+                profile.currentStreak >= 10 || winRate > 0.8f)
             {
                 if (word.charCount >= 4)
                     w *= 1.5;
@@ -761,7 +767,7 @@ namespace Kotoba
                 return;
             }
 
-            std::unordered_map<std::string, WordPerformance> perfMap;
+            std::unordered_map<std::string, WordPerformance, StringHash, std::equal_to<>> perfMap;
             if (store)
             {
                 auto perfs = store->getWeightedWords(0);
@@ -791,7 +797,7 @@ namespace Kotoba
             std::string error;
         };
 
-        EffectiveTarget resolveEffectiveTarget(const std::string &normalized,
+        EffectiveTarget resolveEffectiveTarget(std::string_view normalized,
                                                int guessLen) const
         {
             std::string effectiveTarget = targetWord.reading;
@@ -800,7 +806,7 @@ namespace Kotoba
             if (mode != GameMode::MeaningClue)
             {
                 if (guessLen != effectiveLen)
-                    return {{}, 0, "Guess must be " + std::to_string(effectiveLen) + " characters."};
+                    return {{}, 0, std::format("Guess must be {} characters.", effectiveLen)};
                 return {effectiveTarget, effectiveLen, {}};
             }
 
@@ -812,10 +818,9 @@ namespace Kotoba
             if (guessLen == effectiveLen)
                 return {effectiveTarget, effectiveLen, {}};
 
-            std::string err = "Guess must be " + std::to_string(effectiveLen);
-            if (stem != targetWord.reading)
-                err += " or " + std::to_string(stemLen);
-            err += " characters.";
+            std::string err = stem != targetWord.reading
+                ? std::format("Guess must be {} or {} characters.", effectiveLen, stemLen)
+                : std::format("Guess must be {} characters.", effectiveLen);
             return {{}, 0, err};
         }
 
@@ -861,8 +866,8 @@ namespace Kotoba
                      totalAll, totalDeck);
 
             int count = 0;
-            AcStudyItem *items = ac_get_session_items(ankiCtx, &cfg, &count);
-            if (items && count > 0)
+            if (AcStudyItem *items = ac_get_session_items(ankiCtx, &cfg, &count);
+                items && count > 0)
             {
                 for (int i = 0; i < count; ++i)
                 {
@@ -948,7 +953,7 @@ namespace Kotoba
             gw.surface = surf;
             gw.source = "jlpt";
             gw.sourceId = static_cast<int64_t>(wid);
-            gw.jlptLevel = "N" + std::to_string(lvl);
+            gw.jlptLevel = std::format("N{}", lvl);
             gw.reading = reb.empty() ? KanaProc::katakanaToHiragana(surf)
                                      : KanaProc::katakanaToHiragana(reb);
             gw.meaning = glos;
@@ -1043,7 +1048,7 @@ namespace Kotoba
                 wordPool.end());
 
             {
-                std::unordered_set<std::string> seen;
+                std::unordered_set<std::string, StringHash, std::equal_to<>> seen;
                 wordPool.erase(
                     std::remove_if(wordPool.begin(), wordPool.end(),
                                    [&seen](const GameWord &w)
@@ -1072,7 +1077,7 @@ namespace Kotoba
             {
                 if (!hist.empty())
                     hist += ", ";
-                hist += std::to_string(cc) + "ch=" + std::to_string(n);
+                hist += std::format("{}ch={}", cc, n);
             }
             LOG_INFO("KotobaBattle: pool breakdown: {}\n", hist);
         }
@@ -1411,7 +1416,7 @@ namespace Kotoba
 #else
         localtime_r(&tt, &tm);
 #endif
-        unsigned dateSeed = static_cast<unsigned>(
+        auto dateSeed = static_cast<unsigned>(
             (tm.tm_year + 1900) * 10000 + (tm.tm_mon + 1) * 100 + tm.tm_mday);
         std::mt19937 dailyRng(dateSeed);
         std::uniform_int_distribution<size_t> dist(0, pImpl->wordPool.size() - 1);
@@ -1558,7 +1563,7 @@ namespace Kotoba
         // speed_demon: won in under 30 seconds
         {
             auto elapsed = std::chrono::steady_clock::now() - pImpl->roundStartTime;
-            int ms = static_cast<int>(
+            auto ms = static_cast<int>(
                 std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
             bool won = pImpl->guessHistory.size() > 0 && pImpl->guessHistory.back().isCorrect;
             tryUnlock("speed_demon", won && ms < 30000);
@@ -1621,7 +1626,7 @@ namespace Kotoba
         return pImpl->emptyCell;
     }
 
-    void KotobaBattle::setCrosswordUserInput(int row, int col, const std::string &ch)
+    void KotobaBattle::setCrosswordUserInput(int row, int col, std::string_view ch)
     {
         if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
             pImpl->crossword.userInput[row][col] = ch;
@@ -1675,13 +1680,13 @@ namespace Kotoba
         pImpl->poolDirty.store(true, std::memory_order_relaxed);
     }
 
-    void KotobaBattle::setDeckFilter(const std::string &deck)
+    void KotobaBattle::setDeckFilter(std::string_view deck)
     {
         pImpl->deckFilter = deck;
         pImpl->poolDirty.store(true, std::memory_order_relaxed);
     }
 
-    void KotobaBattle::setJlptFilter(const std::string &level)
+    void KotobaBattle::setJlptFilter(std::string_view level)
     {
         pImpl->jlptFilter = level;
         pImpl->poolDirty.store(true, std::memory_order_relaxed);

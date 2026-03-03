@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include <string>
+#include <string_view>
 #include <optional>
 #include <algorithm>
 
@@ -93,7 +94,7 @@ namespace Search
       return *this;
     }
 
-    SearchRequest &setLanguage(const std::string &lang)
+    SearchRequest &setLanguage(std::string_view lang)
     {
       language = lang;
       return *this;

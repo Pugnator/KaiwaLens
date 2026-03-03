@@ -6,10 +6,9 @@
 
 class JlptDictCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit JlptDictCompiler(const std::string &filename = std::string());
 
-public:
   ~JlptDictCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;

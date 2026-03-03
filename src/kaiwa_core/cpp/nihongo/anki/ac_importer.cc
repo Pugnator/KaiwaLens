@@ -8,6 +8,8 @@
 #include "ac_http.hpp"
 #include "settings/manager.hpp"
 #include <algorithm>
+#include <array>
+#include <format>
 #include <sstream>
 
 namespace Anki
@@ -26,8 +28,8 @@ namespace Anki
             if (nameStart < query.size() && query[nameStart] == '"')
             {
                 ++nameStart;
-                auto nameEnd = query.find('"', nameStart);
-                if (nameEnd != std::string::npos)
+                if (auto nameEnd = query.find('"', nameStart);
+                    nameEnd != std::string::npos)
                     return query.substr(nameStart, nameEnd - nameStart);
                 return "";
             }
@@ -59,8 +61,8 @@ namespace Anki
             if (dqPos == std::string::npos)
                 return {};
 
-            size_t valStart = dqPos + 5;
-            if (valStart < wildcardQuery.size() && wildcardQuery[valStart] == '"')
+            if (size_t valStart = dqPos + 5;
+                valStart < wildcardQuery.size() && wildcardQuery[valStart] == '"')
             {
                 auto closing = wildcardQuery.find('"', valStart + 1);
                 if (closing != std::string::npos)
@@ -76,7 +78,7 @@ namespace Anki
 
             ctx.worker().log(AC_LOG_DEBUG, "findNotes retry response body: " + httpRes.body);
             auto noteIds = parseFindNotesResponse(httpRes.body);
-            ctx.worker().log(AC_LOG_INFO, "Wildcard retry found " + std::to_string(noteIds.size()) + " note IDs");
+            ctx.worker().log(AC_LOG_INFO, std::format("Wildcard retry found {} note IDs", noteIds.size()));
             return noteIds;
         }
 
@@ -90,9 +92,8 @@ namespace Anki
                 for (auto cid : note.cardIds)
                     allCardIds.push_back(cid);
 
-            ctx.worker().log(AC_LOG_INFO, "Chunk " + std::to_string(chunkIndex) + ": " +
-                                              std::to_string(notes.size()) + " notes, " +
-                                              std::to_string(allCardIds.size()) + " card IDs for cardsInfo");
+            ctx.worker().log(AC_LOG_INFO, std::format("Chunk {}: {} notes, {} card IDs for cardsInfo",
+                                                      chunkIndex, notes.size(), allCardIds.size()));
 
             if (allCardIds.empty())
                 return;
@@ -101,25 +102,25 @@ namespace Anki
             auto cardsRes = httpPostJsonWithRetry(ctx.url(), cardsReq, ctx.timeoutMs(), retries, backoff);
             if (!cardsRes.ok())
             {
-                ctx.worker().log(AC_LOG_WARN, "cardsInfo HTTP failed for chunk " +
-                                                  std::to_string(chunkIndex) + ": " + cardsRes.error);
+                ctx.worker().log(AC_LOG_WARN, std::format("cardsInfo HTTP failed for chunk {}: {}",
+                                                          chunkIndex, cardsRes.error));
                 return;
             }
 
             auto deckMap = parseCardsInfoDeckMap(cardsRes.body);
-            ctx.worker().log(AC_LOG_INFO, "cardsInfo returned " + std::to_string(deckMap.size()) + " note\xe2\x86\x92" "deck mappings");
+            ctx.worker().log(AC_LOG_INFO, std::format("cardsInfo returned {} note\xe2\x86\x92" "deck mappings", deckMap.size()));
             int logged = 0;
             for (const auto &[nid, dk] : deckMap)
             {
                 if (logged++ >= 3)
                     break;
-                ctx.worker().log(AC_LOG_INFO, "  noteId=" + std::to_string(nid) + " \xe2\x86\x92 deck=\"" + dk + "\"");
+                ctx.worker().log(AC_LOG_INFO, std::format("  noteId={} \xe2\x86\x92 deck=\"{}\"", nid, dk));
             }
             noteIdToDeck.insert(deckMap.begin(), deckMap.end());
         }
 
         // Find a field value by primary name with case-insensitive fallbacks.
-        std::string findFieldValue(const std::map<std::string, std::string> &fields,
+        std::string findFieldValue(const std::map<std::string, std::string, std::less<>> &fields,
                                    const std::string &primaryField,
                                    const std::vector<std::string> &fallbacks)
         {
@@ -161,8 +162,8 @@ namespace Anki
                                { return static_cast<char>(std::tolower(c)); });
                 for (int n = 1; n <= 5; ++n)
                 {
-                    if (tagLower.find("n" + std::to_string(n)) != std::string::npos)
-                        return "N" + std::to_string(n);
+                    if (tagLower.contains(std::format("n{}", n)))
+                        return std::format("N{}", n);
                 }
             }
             return "";
@@ -188,9 +189,8 @@ namespace Anki
                 }
             }
             worker.log(AC_LOG_WARN,
-                        "Skipping note " + std::to_string(note.noteId) +
-                            ": empty surface. Model=\"" + note.modelName +
-                            "\", fields=[" + fieldNames + "]");
+                        std::format("Skipping note {}: empty surface. Model=\"{}\", fields=[{}]",
+                                    note.noteId, note.modelName, fieldNames));
         }
 
     } // anonymous namespace
@@ -216,19 +216,19 @@ namespace Anki
         if (query.empty())
             baseQuery = augmentQueryFromSettings(baseQuery);
 
-        worker.log(AC_LOG_INFO, "Starting import: query=\"" + baseQuery + "\" limit=" + std::to_string(limit));
+        worker.log(AC_LOG_INFO, std::format("Starting import: query=\"{}\" limit={}", baseQuery, limit));
 
         // Step 1: findNotes
         worker.reportProgress(5, "fetch", "Finding notes...");
         std::string findReq = buildFindNotesRequest(baseQuery);
         worker.log(AC_LOG_DEBUG, "findNotes request body: " + findReq);
-        static constexpr int backoff[] = {1000, 3000};
-        auto httpRes = httpPostJsonWithRetry(ctx_.url(), findReq, ctx_.timeoutMs(), 2, backoff);
+        static constexpr std::array<int, 2> backoff = {1000, 3000};
+        auto httpRes = httpPostJsonWithRetry(ctx_.url(), findReq, ctx_.timeoutMs(), 2, backoff.data());
 
         if (!httpRes.ok())
         {
             worker.log(AC_LOG_ERROR, "findNotes HTTP failed: " + httpRes.error);
-            result.error_code = httpRes.error.find("timed out") != std::string::npos
+            result.error_code = httpRes.error.contains("timed out")
                                     ? AC_ERR_TIMEOUT
                                     : AC_ERR_CONNECTION;
             return result;
@@ -237,14 +237,14 @@ namespace Anki
         worker.log(AC_LOG_DEBUG, "findNotes response body: " + httpRes.body);
 
         auto noteIds = parseFindNotesResponse(httpRes.body);
-        worker.log(AC_LOG_INFO, "Found " + std::to_string(noteIds.size()) + " note IDs" +
-                                    (noteIds.empty() ? " (query returned nothing)" : ""));
+        worker.log(AC_LOG_INFO, std::format("Found {} note IDs{}",
+                                            noteIds.size(), noteIds.empty() ? " (query returned nothing)" : ""));
 
         // Fallback: if deck query returned 0 notes, try with wildcard for sub-decks
-        if (noteIds.empty() && baseQuery.find("deck:") != std::string::npos)
-            noteIds = retryFindNotesWithWildcard(ctx_, baseQuery, backoff, 2);
+        if (noteIds.empty() && baseQuery.contains("deck:"))
+            noteIds = retryFindNotesWithWildcard(ctx_, baseQuery, backoff.data(), 2);
 
-        worker.reportProgress(10, "fetch", "Found " + std::to_string(noteIds.size()) + " note IDs");
+        worker.reportProgress(10, "fetch", std::format("Found {} note IDs", noteIds.size()));
 
         if (noteIds.empty())
         {
@@ -286,21 +286,21 @@ namespace Anki
 
             int progress = 10 + static_cast<int>(80.0 * (chunk + 1) / totalChunks);
             worker.reportProgress(progress, "fetch",
-                                  "Fetching details chunk " + std::to_string(chunk + 1) + "/" + std::to_string(totalChunks));
+                                  std::format("Fetching details chunk {}/{}", chunk + 1, totalChunks));
 
             std::string infoReq = buildNotesInfoRequest(chunkIds);
-            auto infoRes = httpPostJsonWithRetry(ctx_.url(), infoReq, ctx_.timeoutMs(), 2, backoff);
+            auto infoRes = httpPostJsonWithRetry(ctx_.url(), infoReq, ctx_.timeoutMs(), 2, backoff.data());
 
             if (!infoRes.ok())
             {
-                worker.log(AC_LOG_WARN, "Failed to fetch chunk " + std::to_string(chunk + 1));
+                worker.log(AC_LOG_WARN, std::format("Failed to fetch chunk {}", chunk + 1));
                 continue;
             }
 
             auto notes = parseNotesInfoResponse(infoRes.body);
 
             // Step 3b: Fetch real deck names via cardsInfo for this chunk
-            fetchDeckMappings(ctx_, notes, chunk + 1, backoff, 2, noteIdToDeck_);
+            fetchDeckMappings(ctx_, notes, chunk + 1, backoff.data(), 2, noteIdToDeck_);
 
             // Step 4: Normalize and upsert
             for (const auto &note : notes)
@@ -316,7 +316,7 @@ namespace Anki
         }
 
         // Step 5: Update sync_meta
-        worker.reportProgress(95, "store", "Stored " + std::to_string(importedCount) + " items");
+        worker.reportProgress(95, "store", std::format("Stored {} items", importedCount));
 
         auto now = std::to_string(std::chrono::duration_cast<std::chrono::seconds>(
                                       std::chrono::system_clock::now().time_since_epoch())
@@ -327,7 +327,7 @@ namespace Anki
 
         result.error_code = AC_OK;
         result.count = importedCount;
-        worker.log(AC_LOG_INFO, "Import complete: " + std::to_string(importedCount) + " items");
+        worker.log(AC_LOG_INFO, std::format("Import complete: {} items", importedCount));
 
         return result;
     }
@@ -411,8 +411,8 @@ namespace Anki
         item.ankiCardIds = cardIds;
 
         // Deck name: prefer cardsInfo lookup, then query-extracted name, then default
-        auto deckIt = noteIdToDeck_.find(note.noteId);
-        if (deckIt != noteIdToDeck_.end())
+        if (auto deckIt = noteIdToDeck_.find(note.noteId);
+            deckIt != noteIdToDeck_.end())
             item.deckName = deckIt->second;
         else if (!importedDeckName_.empty())
             item.deckName = importedDeckName_;

@@ -16,7 +16,7 @@ namespace Search
       query.bind(1, word);
       while (query.executeStep())
       {
-        result.push_back(query.getColumn(0).getText());
+        result.emplace_back(query.getColumn(0).getText());
       }
     }
     catch (const SQLite::Exception &e)
@@ -35,7 +35,7 @@ namespace Search
       SQLite::Statement query(*base_->getDatabase(), "SELECT DISTINCT wordLemma FROM WordNetSynonyms");
       while (query.executeStep())
       {
-        result.push_back(query.getColumn(0).getText());
+        result.emplace_back(query.getColumn(0).getText());
       }
     }
     catch (const SQLite::Exception &e)

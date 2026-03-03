@@ -7,7 +7,7 @@ namespace Search
 {
   static const std::vector<char32_t> delims = {U'{', U'(', U'|', U'['};
 
-  size_t JlptSearch::stringDelimeter(const std::u32string &str) const
+  size_t JlptSearch::stringDelimeter(std::u32string_view str) const
   {
     RECORD_CALL();
     size_t earlier_pos = std::string::npos;
@@ -94,7 +94,7 @@ namespace Search
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-      return 0;
+      return std::string();
     }
   }
 

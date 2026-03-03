@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Search
@@ -189,7 +190,7 @@ namespace Kotoba
         int getCrosswordHeight() const;
         const std::string &getCrosswordCell(int row, int col) const;
         const std::string &getCrosswordUserInput(int row, int col) const;
-        void setCrosswordUserInput(int row, int col, const std::string &ch);
+        void setCrosswordUserInput(int row, int col, std::string_view ch);
         bool checkCrosswordComplete();
         int getCrosswordPlacementCount() const;
         struct CrosswordClue
@@ -205,8 +206,8 @@ namespace Kotoba
 
         /* ── Configuration ── */
         void setWordSource(WordSource src);
-        void setDeckFilter(const std::string &deck);
-        void setJlptFilter(const std::string &level);
+        void setDeckFilter(std::string_view deck);
+        void setJlptFilter(std::string_view level);
         void setMinReviewCount(int count);
         void setPosFilter(PartOfSpeech pos);
         void setExcludeLoanWords(bool exclude);

@@ -7,6 +7,9 @@
 #include "ac_context.hpp"
 #include "ac_http.hpp"
 #include <algorithm>
+#include <array>
+#include <format>
+#include <functional>
 #include <set>
 #include <sstream>
 
@@ -16,10 +19,10 @@ namespace Anki
     namespace
     {
         // Pre-fetch existing expressions from a deck for batch dedup optimization.
-        std::set<std::string> prefetchExistingExpressions(
+        std::set<std::string, std::less<>> prefetchExistingExpressions(
             AcContext &ctx, const std::string &deck, std::atomic<bool> &cancel)
         {
-            std::set<std::string> existing;
+            std::set<std::string, std::less<>> existing;
 
             std::string prefetchReq = buildFindNotesRequest("deck:" + deck);
             auto prefetchRes = httpPostJson(ctx.url(), prefetchReq, ctx.timeoutMs());
@@ -64,10 +67,10 @@ namespace Anki
         return def;
     }
 
-    std::map<std::string, std::string> AcExporter::buildFieldMap(const AcNoteFields &note) const
+    std::map<std::string, std::string, std::less<>> AcExporter::buildFieldMap(const AcNoteFields &note) const
     {
         const auto &fm = ctx_.fieldMapping();
-        std::map<std::string, std::string> fields;
+        std::map<std::string, std::string, std::less<>> fields;
 
         fields[fm.surface] = note.surface ? note.surface : "";
         fields[fm.reading] = note.reading ? note.reading : "";
@@ -95,10 +98,10 @@ namespace Anki
             std::string tag;
             while (iss >> tag)
             {
-                bool isJlptTag = tag.size() >= 2 && tag.size() <= 3 &&
-                                 (tag[0] == 'N' || tag[0] == 'n') &&
-                                 tag[1] >= '1' && tag[1] <= '5';
-                if (!isJlptTag)
+                if (bool isJlptTag = tag.size() >= 2 && tag.size() <= 3 &&
+                                     (tag[0] == 'N' || tag[0] == 'n') &&
+                                     tag[1] >= '1' && tag[1] <= '5';
+                    !isJlptTag)
                 {
                     tags.push_back(tag);
                     continue;
@@ -138,9 +141,9 @@ namespace Anki
         std::string surface = note.surface;
 
         // Check for whitespace-only
-        bool allWhitespace = std::all_of(surface.begin(), surface.end(),
-                                         [](unsigned char c) { return std::isspace(c) != 0; });
-        if (allWhitespace)
+        if (bool allWhitespace = std::all_of(surface.begin(), surface.end(),
+                                             [](unsigned char c) { return std::isspace(c) != 0; });
+            allWhitespace)
         {
             result.error_code = AC_ERR_INVALID_ARG;
             return result;
@@ -225,29 +228,28 @@ namespace Anki
         std::string addReq = buildAddNoteRequest(deck, model, fieldMap, tagVec, false, "deck");
         worker.log(AC_LOG_DEBUG, "addNote request: " + addReq);
 
-        static constexpr int backoff[] = {1000, 3000};
-        auto addRes = httpPostJsonWithRetry(ctx_.url(), addReq, ctx_.timeoutMs(), 2, backoff);
+        static constexpr std::array<int, 2> backoff = {1000, 3000};
+        auto addRes = httpPostJsonWithRetry(ctx_.url(), addReq, ctx_.timeoutMs(), 2, backoff.data());
 
         if (!addRes.ok())
         {
             ctx_.store().updateExportedNoteStatus(rowId, "failed", 0, addRes.error);
-            result.error_code = addRes.error.find("timed out") != std::string::npos
+            result.error_code = addRes.error.contains("timed out")
                                     ? AC_ERR_TIMEOUT
                                     : AC_ERR_CONNECTION;
             return result;
         }
 
         std::string parseError;
-        int64_t noteId = parseAddNoteResponse(addRes.body, parseError);
-
-        if (noteId > 0)
+        if (int64_t noteId = parseAddNoteResponse(addRes.body, parseError);
+            noteId > 0)
         {
             // Success
             ctx_.store().updateExportedNoteStatus(rowId, "confirmed", noteId);
             result.error_code = AC_OK;
             result.note_id = noteId;
             result.count = 1;
-            worker.log(AC_LOG_INFO, "Added note ID: " + std::to_string(noteId));
+            worker.log(AC_LOG_INFO, std::format("Added note ID: {}", noteId));
         }
         else if (noteId == 0)
         {
@@ -284,13 +286,13 @@ namespace Anki
             return result;
         }
 
-        worker.log(AC_LOG_INFO, "Starting batch add: " + std::to_string(count) + " items");
+        worker.log(AC_LOG_INFO, std::format("Starting batch add: {} items", count));
 
         // Pre-fetch optimization: get existing expressions in default deck
         std::string defaultDeck = ctx_.defaultDeck();
         auto existingExpressions = prefetchExistingExpressions(ctx_, defaultDeck, cancel);
 
-        worker.log(AC_LOG_INFO, "Pre-fetch found " + std::to_string(existingExpressions.size()) + " existing expressions");
+        worker.log(AC_LOG_INFO, std::format("Pre-fetch found {} existing expressions", existingExpressions.size()));
 
         int added = 0;
         int skipped = 0;
@@ -302,13 +304,13 @@ namespace Anki
             {
                 result.error_code = AC_ERR_CANCELLED;
                 result.count = added;
-                worker.log(AC_LOG_INFO, "Batch cancelled at " + std::to_string(i) + "/" + std::to_string(count));
+                worker.log(AC_LOG_INFO, std::format("Batch cancelled at {}/{}", i, count));
                 return result;
             }
 
-            int percent = static_cast<int>(100.0 * (i + 1) / count);
+            auto percent = static_cast<int>(100.0 * (i + 1) / count);
             worker.reportProgress(percent, "add",
-                                  "Adding " + std::to_string(i + 1) + "/" + std::to_string(count));
+                                  std::format("Adding {}/{}", i + 1, count));
 
             const auto &note = notes[i];
             if (!note.surface || note.surface[0] == '\0')
@@ -328,8 +330,8 @@ namespace Anki
             }
 
             // Check local DB
-            std::string deck = note.deck && note.deck[0] != '\0' ? note.deck : defaultDeck;
-            if (ctx_.store().findExportedNote(surface, deck))
+            if (std::string deck = note.deck && note.deck[0] != '\0' ? note.deck : defaultDeck;
+                ctx_.store().findExportedNote(surface, deck))
             {
                 ++skipped;
                 worker.log(AC_LOG_DEBUG, "Skipped (local DB): " + surface);
@@ -364,8 +366,8 @@ namespace Anki
 
         result.error_code = failed > 0 && added == 0 ? AC_ERR_ANKI : AC_OK;
         result.count = added;
-        worker.log(AC_LOG_INFO, "Batch complete: " + std::to_string(added) + " added, " +
-                                    std::to_string(skipped) + " skipped, " + std::to_string(failed) + " failed");
+        worker.log(AC_LOG_INFO, std::format("Batch complete: {} added, {} skipped, {} failed",
+                                            added, skipped, failed));
 
         return result;
     }

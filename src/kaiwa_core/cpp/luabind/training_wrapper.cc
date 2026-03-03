@@ -45,10 +45,10 @@ namespace LuaScripting
 		{
 			*ud = new Training::JlptTraining(level);
 		}
-		catch (...)
+		catch (const std::exception &e)
 		{
 			*ud = nullptr;
-			return luaL_error(L, "Failed to create JlptTraining instance");
+			return luaL_error(L, "Failed to create JlptTraining instance: %s", e.what());
 		}
 
 		luaL_getmetatable(L, JLPT_TRAINING_METATABLE);
@@ -59,8 +59,8 @@ namespace LuaScripting
 	static int JlptTraining_gc(lua_State *L)
 	{
 		RECORD_CALL();
-		auto **ud = static_cast<Training::JlptTraining **>(luaL_checkudata(L, 1, JLPT_TRAINING_METATABLE));
-		if (ud && *ud)
+		if (auto **ud = static_cast<Training::JlptTraining **>(luaL_checkudata(L, 1, JLPT_TRAINING_METATABLE));
+		    ud && *ud)
 		{
 			delete *ud;
 			*ud = nullptr;
@@ -80,7 +80,7 @@ namespace LuaScripting
 	{
 		RECORD_CALL();
 		const auto *self = checkTraining(L);
-		uint32_t len = static_cast<uint32_t>(luaL_checkinteger(L, 2));
+		auto len = static_cast<uint32_t>(luaL_checkinteger(L, 2));
 		float ratio = 0.5f;
 		if (lua_gettop(L) >= 3 && lua_isnumber(L, 3))
 		{
@@ -94,7 +94,7 @@ namespace LuaScripting
 	{
 		RECORD_CALL();
 		const auto *self = checkTraining(L);
-		uint32_t len = static_cast<uint32_t>(luaL_checkinteger(L, 2));
+		auto len = static_cast<uint32_t>(luaL_checkinteger(L, 2));
 		pushString(L, self->getRandomRomajiWord(len));
 		return 1;
 	}
@@ -103,7 +103,7 @@ namespace LuaScripting
 	{
 		RECORD_CALL();
 		const auto *self = checkTraining(L);
-		uint32_t len = static_cast<uint32_t>(luaL_checkinteger(L, 2));
+		auto len = static_cast<uint32_t>(luaL_checkinteger(L, 2));
 		pushString(L, self->getRandomKirijiWord(len));
 		return 1;
 	}
@@ -145,7 +145,7 @@ namespace LuaScripting
 	{
 		RECORD_CALL();
 		const auto *self = checkTraining(L);
-		uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 2));
+		auto id = static_cast<uint32_t>(luaL_checkinteger(L, 2));
 		auto result = self->getCounterDescription(id);
 		return luaPushVectorString(L, result);
 	}
@@ -162,7 +162,7 @@ namespace LuaScripting
 	{
 		RECORD_CALL();
 		const auto *self = checkTraining(L);
-		uint64_t number = static_cast<uint64_t>(luaL_checkinteger(L, 2));
+		auto number = static_cast<uint64_t>(luaL_checkinteger(L, 2));
 		pushString(L, self->getNumberString(number));
 		return 1;
 	}

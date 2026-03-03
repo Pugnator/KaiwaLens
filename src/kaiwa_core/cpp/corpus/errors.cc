@@ -1,6 +1,6 @@
 #include <base_dict_compiler.hpp>
 
-corpus_file_open_error::corpus_file_open_error(const std::string &what_arg)
+corpus_file_open_error::corpus_file_open_error(std::string_view what_arg)
 {
     if (what_arg.empty())
     {

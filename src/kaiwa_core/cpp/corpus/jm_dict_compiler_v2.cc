@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <memory>
 #include <cstdlib>
 #include <ctime>
 #include <stdexcept>
@@ -18,6 +19,8 @@
 #include "error.hpp"
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
+
+#include <string_view>
 #include "settings/manager.hpp"
 #include "dicts/unpacker.hpp"
 #include "utils.hpp"
@@ -39,7 +42,7 @@ namespace
     }
   }
 
-  void appendOrAssign(std::string &target, const std::string &value)
+  void appendOrAssign(std::string &target, std::string_view value)
   {
     if (target.empty())
     {
@@ -246,7 +249,7 @@ namespace
   // ── Text-node dispatch helpers ─────────────────────────────────────
 
   void dispatchSenseText(EntryData::SenseRow &sense, EntryData &entry,
-                         const std::string &element, const std::string &value)
+                         std::string_view element, std::string_view value)
   {
     if (element == "stagk")
     {
@@ -282,16 +285,16 @@ namespace
     }
     else if (element == "pos")
     {
-      entry.posEntries.push_back(value);
+      entry.posEntries.push_back(std::string(value));
     }
     else if (element == "misc")
     {
-      entry.miscEntries.push_back(value);
+      entry.miscEntries.push_back(std::string(value));
     }
   }
 
   void dispatchKanjiText(EntryData::KanjiRow &kanji,
-                         const std::string &element, const std::string &value)
+                         std::string_view element, std::string_view value)
   {
     if (element == "keb")
     {
@@ -308,7 +311,7 @@ namespace
   }
 
   void dispatchReadingText(EntryData::ReadRow &read,
-                           const std::string &element, const std::string &value)
+                           std::string_view element, std::string_view value)
   {
     if (element == "reb")
     {
@@ -334,7 +337,7 @@ namespace
 
   // ── XML node handlers ──────────────────────────────────────────────
 
-  bool processEndElement(ParserState &state, const std::string &name);
+  bool processEndElement(ParserState &state, std::string_view name);
 
   bool processStartElement(ParserState &state, xmlTextReaderPtr reader)
   {
@@ -393,7 +396,7 @@ namespace
     return false;
   }
 
-  bool processEndElement(ParserState &state, const std::string &name)
+  bool processEndElement(ParserState &state, std::string_view name)
   {
     bool needsFlush = false;
 
@@ -479,10 +482,10 @@ std::unique_ptr<JmdictCompilerV2> JmdictCompilerV2::Create(const std::string &fi
   RECORD_CALL();
   if (filename.empty())
   {
-    return std::unique_ptr<JmdictCompilerV2>(new JmdictCompilerV2(getTempFileName()));
+    return std::make_unique<JmdictCompilerV2>(getTempFileName());
   }
 
-  return std::unique_ptr<JmdictCompilerV2>(new JmdictCompilerV2(filename));
+  return std::make_unique<JmdictCompilerV2>(filename);
 }
 
 JmdictCompilerV2::JmdictCompilerV2(const std::string &filename) : BaseDictCompiler(filename)
@@ -505,19 +508,21 @@ std::string JmdictCompilerV2::getSelfName() const
 bool JmdictCompilerV2::drop()
 {
   RECORD_CALL();
+  using enum TableName;
   LOG_DEBUG("Removing {}\n", DICT_NAME);
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiElement).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::ReadElement).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::SenseElement).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::POS).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::GLOSS).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::MISC).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiElement).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(ReadElement).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(SenseElement).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(POS).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(GLOSS).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(MISC).c_str());
   return true;
 }
 
 bool JmdictCompilerV2::createTables()
 {
   RECORD_CALL();
+  using enum TableName;
   if (!drop())
   {
     return false;
@@ -526,7 +531,7 @@ bool JmdictCompilerV2::createTables()
   try
   {
     std::string createTablesQ;
-    for (const TableName &table : {TableName::KanjiElement, TableName::ReadElement, TableName::SenseElement, TableName::POS, TableName::GLOSS, TableName::MISC})
+    for (const TableName &table : {KanjiElement, ReadElement, SenseElement, POS, GLOSS, MISC})
     {
       createTablesQ += SQLBuilder::CreateTableQuery(table) + '\n';
     }
@@ -655,7 +660,7 @@ void JmdictCompilerV2::logProgress(uint32_t entriesProcessed, uint32_t totalEsti
     return;
   }
 
-  const uint32_t progress = static_cast<uint32_t>((entriesProcessed * 100ULL) / totalEstimate);
+  const auto progress = static_cast<uint32_t>((entriesProcessed * 100ULL) / totalEstimate);
   static uint32_t lastLogged = 0;
   if (progress != lastLogged)
   {
@@ -700,8 +705,7 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
   try
   {
     LOG_DEBUG("Loading the archive\n");
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename);
-    if (!extractor->extract(unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename); !extractor->extract(unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       return false;

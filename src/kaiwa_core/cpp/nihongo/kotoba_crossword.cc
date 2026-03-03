@@ -16,6 +16,7 @@
 #include <random>
 #include <chrono>
 #include <unordered_set>
+#include <util/string_hash.hpp>
 
 namespace Kotoba
 {
@@ -59,8 +60,8 @@ namespace Kotoba
         while (i < s.size())
         {
             size_t len = 1;
-            unsigned char c = static_cast<unsigned char>(s[i]);
-            if (c >= 0xF0)
+            if (auto c = static_cast<unsigned char>(s[i]);
+                c >= 0xF0)
                 len = 4;
             else if (c >= 0xE0)
                 len = 3;
@@ -76,7 +77,7 @@ namespace Kotoba
     /** Decode a single UTF-8 codepoint starting at position i, advancing i. */
     static char32_t decodeUtf8Cp(const std::string &s, size_t &i)
     {
-        unsigned char c = static_cast<unsigned char>(s[i]);
+        auto c = static_cast<unsigned char>(s[i]);
         char32_t cp = 0;
         size_t len = 1;
         if (c < 0x80)      { cp = c; }
@@ -115,12 +116,12 @@ namespace Kotoba
     {
         int dr = (dir == Direction::Vertical) ? 1 : 0;
         int dc = (dir == Direction::Horizontal) ? 1 : 0;
-        int len = static_cast<int>(kana.size());
+        auto len = static_cast<int>(kana.size());
 
         // Check bounds
         int endRow = row + dr * (len - 1);
-        int endCol = col + dc * (len - 1);
-        if (endRow >= height || endCol >= width || row < 0 || col < 0)
+        if (int endCol = col + dc * (len - 1);
+            endRow >= height || endCol >= width || row < 0 || col < 0)
             return false;
 
         // Check each cell: must be empty OR match the character we want to place
@@ -136,13 +137,13 @@ namespace Kotoba
         // Check adjacency: the cell before the start and after the end shouldn't
         // already have content (to avoid words running together)
         int prevR = row - dr;
-        int prevC = col - dc;
-        if (prevR >= 0 && prevC >= 0 && prevR < height && prevC < width && !grid[prevR][prevC].empty())
+        if (int prevC = col - dc;
+            prevR >= 0 && prevC >= 0 && prevR < height && prevC < width && !grid[prevR][prevC].empty())
             return false;
 
         int nextR = row + dr * len;
-        int nextC = col + dc * len;
-        if (nextR >= 0 && nextC >= 0 && nextR < height && nextC < width && !grid[nextR][nextC].empty())
+        if (int nextC = col + dc * len;
+            nextR >= 0 && nextC >= 0 && nextR < height && nextC < width && !grid[nextR][nextC].empty())
             return false;
 
         // Place the word
@@ -202,7 +203,7 @@ namespace Kotoba
         std::mt19937 &rng)
     {
         std::vector<const GameWord *> sorted;
-        std::unordered_set<std::string> seenReading;
+        std::unordered_set<std::string, StringHash, std::equal_to<>> seenReading;
         int maxLen = (std::max)(gridWidth, gridHeight);
 
         for (const auto &w : words)
@@ -229,9 +230,9 @@ namespace Kotoba
     static bool isDuplicateCandidate(
         const GameWord &candidate,
         const std::string &normMeaning,
-        const std::unordered_set<std::string> &placedReadings,
-        const std::unordered_set<std::string> &placedSurfaces,
-        const std::unordered_set<std::string> &placedMeanings)
+        const std::unordered_set<std::string, StringHash, std::equal_to<>> &placedReadings,
+        const std::unordered_set<std::string, StringHash, std::equal_to<>> &placedSurfaces,
+        const std::unordered_set<std::string, StringHash, std::equal_to<>> &placedMeanings)
     {
         if (placedReadings.contains(candidate.reading))
             return true;
@@ -405,17 +406,17 @@ namespace Kotoba
         int iterations = 0;
         size_t wordIdx = 1;
 
-        std::unordered_set<std::string> placedReadings;
+        std::unordered_set<std::string, StringHash, std::equal_to<>> placedReadings;
         placedReadings.insert(sorted[0]->reading);
 
-        std::unordered_set<std::string> placedMeanings;
+        std::unordered_set<std::string, StringHash, std::equal_to<>> placedMeanings;
         {
             auto m = normalizeMeaning(sorted[0]->meaning);
             if (!m.empty())
                 placedMeanings.insert(m);
         }
 
-        std::unordered_set<std::string> placedSurfaces;
+        std::unordered_set<std::string, StringHash, std::equal_to<>> placedSurfaces;
         placedSurfaces.insert(sorted[0]->surface);
 
         auto advanceWordIdx = [&]() {
@@ -452,11 +453,10 @@ namespace Kotoba
                 result.placements, skippedForDirection,
                 static_cast<int>(sorted.size()), rng);
 
-            auto placement = tryIntersectCandidate(
-                result.cells, result.placements, *candidate, candKana,
-                dirInfo, gridWidth, gridHeight);
-
-            if (placement)
+            if (auto placement = tryIntersectCandidate(
+                    result.cells, result.placements, *candidate, candKana,
+                    dirInfo, gridWidth, gridHeight);
+                placement)
             {
                 result.placements.push_back(std::move(*placement));
                 placedReadings.insert(candidate->reading);

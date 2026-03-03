@@ -21,6 +21,7 @@
 #include "libxml/xmlmemory.h"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "utils.hpp"
+#include <array>
 #include <atomic>
 #include <vector>
 #include <functional>
@@ -166,8 +167,7 @@ namespace DictManagement
     if (entry == nullptr)
     {
       LOG_DEBUG("Unknown dictionary name: {}\n", dictName);
-      auto available = getAvailableDictionaryNames();
-      if (!available.empty())
+      if (auto available = getAvailableDictionaryNames(); !available.empty())
         LOG_DEBUG("Available dictionaries: {}\n", formatDictionaryList(available));
       return false;
     }
@@ -560,37 +560,38 @@ namespace DictManagement
         std::vector<std::string> indexQueries;
         switch (SQLBuilder::StringToTableName(tableName))
         {
-        case TableName::GLOSS:
+        using enum TableName;
+        case GLOSS:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
               "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);"};
           break;
-        case TableName::ReadElement:
+        case ReadElement:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_readelement_entryid ON ReadElement(entry_id);",
               "CREATE INDEX IF NOT EXISTS idx_readelement_reb ON ReadElement(reb);"};
           break;
-        case TableName::KanjiElement:
+        case KanjiElement:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjielement_entryid ON KanjiElement(entry_id);",
               "CREATE INDEX IF NOT EXISTS idx_kanjielement_keb ON KanjiElement(keb);"};
           break;
-        case TableName::SenseElement:
+        case SenseElement:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_sense_entry ON SenseElement(entry_id);",
               "CREATE INDEX IF NOT EXISTS idx_sense_field ON SenseElement(field);",
               "CREATE INDEX IF NOT EXISTS idx_sense_dial ON SenseElement(dial);"};
           break;
-        case TableName::POS:
+        case POS:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_pos_entry ON POS(entry_id);",
               "CREATE INDEX IF NOT EXISTS idx_pos_pos ON POS(pos);"};
           break;
-        case TableName::MISC:
+        case MISC:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_misc_entry ON MISC(entry_id);"};
           break;
-        case TableName::KanjiDict:
+        case KanjiDict:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_literal ON KanjiDict(literal);",
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_cp_value ON KanjiDict(cp_value);",
@@ -599,35 +600,35 @@ namespace DictManagement
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_grade ON KanjiDict(grade);",
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_freq ON KanjiDict(freq);"};
           break;
-        case TableName::KanjiDictMeaning:
+        case KanjiDictMeaning:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjidictmeaning_kanjiId ON KanjiDictMeaning(kanjiID);"};
           break;
-        case TableName::KanjiDictNanori:
+        case KanjiDictNanori:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjidictnanori_kanjiId ON KanjiDictNanori(kanjiID);"};
           break;
-        case TableName::KanjiDictOn:
+        case KanjiDictOn:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjidicton_kanjiId ON KanjiDictOn(kanjiID);"};
           break;
-        case TableName::KanjiDictKun:
+        case KanjiDictKun:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjidictkun_kanjiId ON KanjiDictKun(kanjiID);"};
           break;
-        case TableName::KanjiVG:
+        case KanjiVG:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjivg_id ON KanjiVG(ID);"};
           break;
-        case TableName::KanjiVG_group:
+        case KanjiVG_group:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjivg_group_groupId ON KanjiVG_group(groupID);"};
           break;
-        case TableName::KanjiVG_stroke:
+        case KanjiVG_stroke:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjivg_stroke_strokeId ON KanjiVG_stroke(strokeID);"};
           break;
-        case TableName::TatoebaIndices:
+        case TatoebaIndices:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form);",
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading);",
@@ -635,37 +636,37 @@ namespace DictManagement
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense);",
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_good_example ON TatoebaIndices(good_example);"};
           break;
-        case TableName::TatoebaJPNENGLinks:
+        case TatoebaJPNENGLinks:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_engid ON TatoebaJPNENGLinks(ENGID);"};
           break;
-        case TableName::TatoebaJPNRUSLinks:
+        case TatoebaJPNRUSLinks:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_jpnid ON TatoebaJPNRUSLinks(JPNID);",
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_rusid ON TatoebaJPNRUSLinks(RUSID);"};
           break;
-        case TableName::TatoebaTranscriptions:
+        case TatoebaTranscriptions:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_transcriptions_id ON TatoebaTranscriptions(TatoebaID);"};
           break;
-        case TableName::TatoebaAudio:
+        case TatoebaAudio:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_audio_audioid ON TatoebaAudio(AudioID);"};
           break;
-        case TableName::JLPT:
+        case JLPT:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_jlpt_level ON JLPT(level);",
               "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word);"};
           break;
-        case TableName::WordNetSynonyms:
+        case WordNetSynonyms:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_wordnet_wordlemma ON WordNetSynonyms(wordLemma);",
               "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymlemma ON WordNetSynonyms(synonymLemma);",
               "CREATE INDEX IF NOT EXISTS idx_wordnet_wordid ON WordNetSynonyms(wordID);",
               "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymid ON WordNetSynonyms(synonymID);"};
           break;
-        case TableName::UniDic:
+        case UniDic:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface);",
               "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
@@ -712,7 +713,7 @@ namespace DictManagement
       return shouldCancel(progressCallback, progressValue, "Cancelling update...");
     };
 
-    const DictUpdateStep steps[] = {
+    const std::array<DictUpdateStep, 9> steps = {{
         {10, "Updating the JLPT dictionary",
          []() { return updateJLPTdict(); },
          "JLPT dictionary updated successfully",
@@ -749,7 +750,7 @@ namespace DictManagement
          []() { return reindexDatabases(); },
          "Databases reindexed successfully",
          "Failed to reindex databases"},
-    };
+    }};
 
     for (const auto &step : steps)
     {

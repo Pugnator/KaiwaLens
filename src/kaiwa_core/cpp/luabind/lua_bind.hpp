@@ -4,6 +4,7 @@
 #include <vector>
 #include <string>
 #include <cstdint>
+#include <functional>
 #include <map>
 
 #define LSTRING (&lua_isstring)
@@ -40,7 +41,7 @@ namespace LuaScripting
   int luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec);
   int luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &vec);
   int luaPushVectorString(lua_State *L, const std::vector<std::string> &vec);
-  int luaPushMapStringInt(lua_State *L, const std::map<std::string, int> &map);
+  int luaPushMapStringInt(lua_State *L, const std::map<std::string, int, std::less<>> &map);
 
   void registerDictManagement(lua_State *ctx);
   void registerKanaProcessor(lua_State *ctx);

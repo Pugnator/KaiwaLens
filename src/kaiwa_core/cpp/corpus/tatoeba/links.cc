@@ -18,8 +18,7 @@ bool TatoebaDictCompiler::parseJPNRUSLinks(const std::string &filename) const
   RECORD_CALL();
   LOG_DEBUG("Opening Links file {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename);
-  if (!extractor->extract(unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename); !extractor->extract(unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -75,8 +74,7 @@ bool TatoebaDictCompiler::parseJPNENGLinks(const std::string &filename) const
   RECORD_CALL();
   LOG_DEBUG("Opening Links file {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename);
-  if (!extractor->extract(unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename); !extractor->extract(unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());

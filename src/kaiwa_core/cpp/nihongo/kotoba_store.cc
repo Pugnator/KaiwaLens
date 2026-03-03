@@ -57,9 +57,10 @@ namespace Kotoba
             if (q.executeStep())
                 return std::stoi(q.getColumn(0).getString());
         }
-        catch (...)
+        catch (const std::exception &e)
         {
           // sync_meta table may not exist yet; treat as schema version 0
+          (void)e;
         }
         return 0;
     }

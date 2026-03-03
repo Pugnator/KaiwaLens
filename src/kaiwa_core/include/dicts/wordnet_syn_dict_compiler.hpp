@@ -8,10 +8,9 @@
 
 class WordNetSynonymsCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit WordNetSynonymsCompiler(const std::string &filename = std::string());
 
-public:
   ~WordNetSynonymsCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;

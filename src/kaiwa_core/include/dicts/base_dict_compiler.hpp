@@ -3,6 +3,7 @@
 #include <vector>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <map>
 #include <variant>
 #include <type_traits>
@@ -316,7 +317,7 @@ using ColumnKey = std::variant<UniDicColumn, KanjiElementColumn, KanjiDictColumn
 class corpus_file_open_error : public std::exception
 {
 public:
-  explicit corpus_file_open_error(const std::string &what_arg);
+  explicit corpus_file_open_error(std::string_view what_arg);
   explicit corpus_file_open_error(const char *what_arg);
   const char *what() const noexcept override
   {
@@ -346,7 +347,7 @@ protected:
   std::string readFile(std::string const &filename) const;
   virtual bool parseDictionary(const std::string &filename) = 0;
   static size_t downloadCallback(void const *ptr, size_t size, size_t nmemb, void *stream);
-  void setSelfFileName(const std::string &filename) { selfFileName_ = filename; };
+  void setSelfFileName(std::string_view filename) { selfFileName_ = filename; };
 
 private:
   BaseDictCompiler(const BaseDictCompiler &) = delete;
@@ -376,7 +377,7 @@ public:
         query += ", ";
       }
       isFirstColumn = false;
-      bool isPrimaryKey = std::visit([](auto &&id)
+      if (bool isPrimaryKey = std::visit([](auto &&id)
                                      {
         using T = std::decay_t<decltype(id)>;
         if constexpr (std::is_enum_v<T>)
@@ -384,8 +385,7 @@ public:
             return static_cast<int>(id) == 0;
         }
         return false; }, columnID);
-
-      if (isPrimaryKey)
+          isPrimaryKey)
       {
         query += columnNameStr + " INTEGER PRIMARY KEY AUTOINCREMENT";
         continue;
@@ -404,11 +404,11 @@ public:
 
   static TableName StringToTableName(const std::string_view &tableName)
   {
-    for (const auto &entry : tableNames)
+    for (const auto &[table, name] : tableNames)
     {
-      if (entry.second == tableName)
+      if (name == tableName)
       {
-        return entry.first;
+        return table;
       }
     }
     return TableName::NotFound;
@@ -428,10 +428,11 @@ public:
       {
         switch (col)
         {
-        case KanjiDictColumn::jlpt:
-        case KanjiDictColumn::freq:
-        case KanjiDictColumn::stroke_count:
-        case KanjiDictColumn::grade:
+        using enum KanjiDictColumn;
+        case jlpt:
+        case freq:
+        case stroke_count:
+        case grade:
           return "INTEGER";
         default:
           break;

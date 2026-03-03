@@ -11,6 +11,8 @@
 #include "settings/manager.hpp"
 #include <chrono>
 #include <cstring>
+#include <format>
+#include <new>
 #include <sstream>
 
 namespace Anki
@@ -83,8 +85,8 @@ namespace Anki
         timeoutMs_ = timeoutMs > 0 ? timeoutMs : 5000;
     }
 
-    void AcContext::setDefaults(const std::string &deck, const std::string &model,
-                                const std::string &tagPrefix)
+    void AcContext::setDefaults(std::string_view deck, std::string_view model,
+                                std::string_view tagPrefix)
     {
         if (!deck.empty())
             defaultDeck_ = deck;
@@ -94,7 +96,7 @@ namespace Anki
             tagPrefix_ = tagPrefix;
     }
 
-    void AcContext::setFieldMapping(const std::string &field, const std::string &ankiFieldName)
+    void AcContext::setFieldMapping(std::string_view field, std::string_view ankiFieldName)
     {
         if (field == "surface")
             fieldMapping_.surface = ankiFieldName;
@@ -135,7 +137,7 @@ namespace Anki
 
     std::string AcContext::url() const
     {
-        return "http://" + host_ + ":" + std::to_string(port_);
+        return std::format("http://{}:{}", host_, port_);
     }
 
     // ──────── Connection ────────
@@ -225,13 +227,13 @@ namespace Anki
             return 0;
         }
 
-        *out = static_cast<char **>(std::malloc(vec.size() * sizeof(char *)));
+        *out = new (std::nothrow) char *[vec.size()];
         if (!*out)
             return -1;
 
         for (size_t i = 0; i < vec.size(); ++i)
         {
-            (*out)[i] = static_cast<char *>(std::malloc(vec[i].size() + 1));
+            (*out)[i] = new (std::nothrow) char[vec[i].size() + 1];
             if ((*out)[i])
             {
                 std::memcpy((*out)[i], vec[i].c_str(), vec[i].size() + 1);
@@ -243,7 +245,7 @@ namespace Anki
 
     // ──────── Import (Async) ────────
 
-    AcErrorCode AcContext::importDue(const std::string &query, int limit)
+    AcErrorCode AcContext::importDue(std::string_view query, int limit)
     {
         auto cmd = std::make_unique<ImportDueCommand>();
         cmd->query = query;
@@ -354,7 +356,7 @@ namespace Anki
         if (!item)
             return nullptr;
 
-        auto *result = static_cast<AcStudyItem *>(std::calloc(1, sizeof(AcStudyItem)));
+        auto *result = new (std::nothrow) AcStudyItem{};
         if (!result)
             return nullptr;
 
@@ -362,7 +364,7 @@ namespace Anki
         {
             if (s.empty())
                 return nullptr;
-            char *p = static_cast<char *>(std::malloc(s.size() + 1));
+            auto *p = new (std::nothrow) char[s.size() + 1];
             if (p)
                 std::memcpy(p, s.c_str(), s.size() + 1);
             return p;
@@ -392,8 +394,8 @@ namespace Anki
         healthIntervalMs_ = intervalMs > 0 ? intervalMs : 30000;
         healthStop_.store(false);
 
-        healthThread_ = std::thread([this]
-                                    {
+        healthThread_ = std::jthread([this]
+                                     {
         while (!healthStop_.load()) {
             checkConnection();
             // Sleep in small increments so we can stop quickly

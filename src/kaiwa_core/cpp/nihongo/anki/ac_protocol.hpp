@@ -11,6 +11,7 @@
 
 #include "ac_json.hpp"
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 #include <map>
@@ -28,7 +29,7 @@ namespace Anki
         int64_t noteId = 0;
         std::string modelName;
         std::vector<std::string> tags;
-        std::map<std::string, std::string> fields; ///< fieldName → value
+        std::map<std::string, std::string, std::less<>> fields; ///< fieldName → value
         std::vector<std::string> fieldOrder;       ///< field names sorted by Anki order (index 0 = front)
         std::vector<int64_t> cardIds;
         int64_t mod = 0;
@@ -66,7 +67,7 @@ namespace Anki
     /** Build an "addNote" request. */
     std::string buildAddNoteRequest(const std::string &deckName,
                                     const std::string &modelName,
-                                    const std::map<std::string, std::string> &fields,
+                                    const std::map<std::string, std::string, std::less<>> &fields,
                                     const std::vector<std::string> &tags,
                                     bool allowDuplicate = false,
                                     const std::string &duplicateScope = "deck");

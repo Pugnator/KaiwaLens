@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <new>
 #include <random>
 #include <vector>
 
@@ -20,7 +21,7 @@ namespace Anki
         {
             if (s.empty())
                 return nullptr;
-            char *p = static_cast<char *>(std::malloc(s.size() + 1));
+            auto *p = new (std::nothrow) char[s.size() + 1];
             if (p)
                 std::memcpy(p, s.c_str(), s.size() + 1);
             return p;
@@ -62,14 +63,13 @@ namespace Anki
         std::mt19937 rng(seed);
         for (int i = static_cast<int>(items.size()) - 1; i > 0; --i)
         {
-            std::uniform_int_distribution<int> dist(0, i);
+            std::uniform_int_distribution dist(0, i);
             int j = dist(rng);
             std::swap(items[static_cast<size_t>(i)], items[static_cast<size_t>(j)]);
         }
 
         // Allocate heap array
-        auto *result = static_cast<AcStudyItem *>(
-            std::calloc(items.size(), sizeof(AcStudyItem)));
+        auto *result = new (std::nothrow) AcStudyItem[items.size()]{};
         if (!result)
             return nullptr;
 

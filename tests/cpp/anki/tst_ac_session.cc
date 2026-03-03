@@ -64,18 +64,18 @@ protected:
             return;
         for (int i = 0; i < count; ++i)
         {
-            std::free(const_cast<char *>(items[i].surface));
-            std::free(const_cast<char *>(items[i].reading));
-            std::free(const_cast<char *>(items[i].meaning));
-            std::free(const_cast<char *>(items[i].example_ja));
-            std::free(const_cast<char *>(items[i].example_en));
-            std::free(const_cast<char *>(items[i].parts_of_speech));
-            std::free(const_cast<char *>(items[i].tags));
-            std::free(const_cast<char *>(items[i].jlpt_level));
-            std::free(const_cast<char *>(items[i].deck));
-            std::free(const_cast<char *>(items[i].model));
+            delete[] const_cast<char *>(items[i].surface);
+            delete[] const_cast<char *>(items[i].reading);
+            delete[] const_cast<char *>(items[i].meaning);
+            delete[] const_cast<char *>(items[i].example_ja);
+            delete[] const_cast<char *>(items[i].example_en);
+            delete[] const_cast<char *>(items[i].parts_of_speech);
+            delete[] const_cast<char *>(items[i].tags);
+            delete[] const_cast<char *>(items[i].jlpt_level);
+            delete[] const_cast<char *>(items[i].deck);
+            delete[] const_cast<char *>(items[i].model);
         }
-        std::free(items);
+        delete[] items;
     }
 
     std::vector<std::string> getSurfaces(AcStudyItem *items, int count)

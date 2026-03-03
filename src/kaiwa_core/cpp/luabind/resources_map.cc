@@ -60,7 +60,7 @@ const std::vector<std::string> modulesToPreload =
         "LexiconNumerals",
 };
 
-const std::map<std::string, Resource> resourceMap =
+const std::map<std::string, Resource, std::less<>> resourceMap =
     {
         {"LuaUnit", {reinterpret_cast<const char *>(lua_LuaUnitData), lua_LuaUnitSize}},
         {"UtfChars", {reinterpret_cast<const char *>(lua_UtfCharsData), lua_UtfCharsSize}},

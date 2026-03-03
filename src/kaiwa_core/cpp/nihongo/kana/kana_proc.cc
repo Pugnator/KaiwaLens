@@ -62,8 +62,8 @@ namespace KanaProc
     RECORD_CALL();
     auto komoji = mergeMaps(romajiKatakanaKomoji, romajiHiraganaKomoji);
     std::u32string characterString(1, character);
-    auto result = komoji.find(characterString);
-    if (result != komoji.end())
+    if (auto result = komoji.find(characterString);
+        result != komoji.end())
       return true;
 
     return false;

@@ -23,8 +23,9 @@ public:
   [[nodiscard]] bool drop() override;
   [[nodiscard]] std::string getSelfName() const override;
 
-private:
   explicit JmdictCompilerV2(const std::string &filename);
+
+private:
 
   [[nodiscard]] bool createTables() override;
   [[nodiscard]] bool parseDictionary(const std::string &filename) override;

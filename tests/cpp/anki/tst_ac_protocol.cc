@@ -102,7 +102,7 @@ TEST_F(AcProtocolRequestTest, NotesInfoRequest)
 
 TEST_F(AcProtocolRequestTest, AddNoteRequest)
 {
-    std::map<std::string, std::string> fields = {
+    std::map<std::string, std::string, std::less<>> fields = {
         {"Expression", "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b"},
         {"Reading", "\xe3\x81\x9f\xe3\x81\xb9\xe3\x82\x8b"},
         {"Meaning", "to eat"}};
@@ -125,7 +125,7 @@ TEST_F(AcProtocolRequestTest, AddNoteRequest)
 
 TEST_F(AcProtocolRequestTest, AddNoteRequestDuplicateScope)
 {
-    std::map<std::string, std::string> fields = {{"Expression", "test"}};
+    std::map<std::string, std::string, std::less<>> fields = {{"Expression", "test"}};
     std::vector<std::string> tags;
 
     auto json = buildAddNoteRequest("Default", "Basic", fields, tags,

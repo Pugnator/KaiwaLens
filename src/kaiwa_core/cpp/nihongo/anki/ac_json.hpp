@@ -11,6 +11,7 @@
 #define AC_JSON_HPP
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 #include <map>
@@ -73,7 +74,7 @@ namespace Anki
         void set(const std::string &key, JsonValue v);
 
         const std::vector<JsonValue> &arrayItems() const { return arr_; }
-        const std::map<std::string, JsonValue> &objectItems() const { return obj_; }
+        const std::map<std::string, JsonValue, std::less<>> &objectItems() const { return obj_; }
 
     private:
         JsonType type_ = JsonType::Null;
@@ -81,7 +82,7 @@ namespace Anki
         double numVal_ = 0.0;
         std::string strVal_;
         std::vector<JsonValue> arr_;
-        std::map<std::string, JsonValue> obj_;
+        std::map<std::string, JsonValue, std::less<>> obj_;
     };
 
     // ═══════════════════════════ JSON Builder ════════════════════════════════
