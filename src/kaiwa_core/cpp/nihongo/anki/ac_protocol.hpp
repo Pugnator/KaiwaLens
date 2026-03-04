@@ -26,6 +26,10 @@ namespace Anki
      */
     struct AnkiNoteInfo
     {
+        AnkiNoteInfo() = default;
+        AnkiNoteInfo(AnkiNoteInfo&&) noexcept = default;
+        AnkiNoteInfo& operator=(AnkiNoteInfo&&) noexcept = default;
+
         int64_t noteId = 0;
         std::string modelName;
         std::vector<std::string> tags;
@@ -89,6 +93,10 @@ namespace Anki
      */
     struct AcResponse
     {
+        AcResponse() = default;
+        AcResponse(AcResponse&&) noexcept = default;
+        AcResponse& operator=(AcResponse&&) noexcept = default;
+
         JsonValue result;
         std::string error;
         bool hasError() const { return !error.empty(); }

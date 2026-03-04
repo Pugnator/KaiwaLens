@@ -377,9 +377,8 @@ public:
         query += ", ";
       }
       isFirstColumn = false;
-      if (bool isPrimaryKey = std::visit([](const auto &id)
+      if (bool isPrimaryKey = std::visit([]<typename T>(const T &id)
                                      {
-        using T = std::decay_t<decltype(id)>;
         if constexpr (std::is_enum_v<T>)
         {
             return static_cast<int>(id) == 0;

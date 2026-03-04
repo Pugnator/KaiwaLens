@@ -8,7 +8,7 @@ namespace LuaScripting
 {
   static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
   {
-    static auto inst = std::make_shared<Search::DictSearch>();
+    static auto inst = std::make_shared<Search::DictSearch>(); // NOSONAR — lazy init requires function-local static
     return inst;
   }
 

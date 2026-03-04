@@ -544,7 +544,7 @@ namespace Anki
                         int64_t val = std::stoll(numStr);
                         return JsonValue(val);
                     }
-                    catch (const std::exception &)
+                    catch (const std::out_of_range &)
                     {
                         return JsonValue(std::stod(numStr));
                     }

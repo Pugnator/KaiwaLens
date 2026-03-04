@@ -285,11 +285,11 @@ namespace
     }
     else if (element == "pos")
     {
-      entry.posEntries.push_back(std::string(value));
+      entry.posEntries.emplace_back(value);
     }
     else if (element == "misc")
     {
-      entry.miscEntries.push_back(std::string(value));
+      entry.miscEntries.emplace_back(value);
     }
   }
 

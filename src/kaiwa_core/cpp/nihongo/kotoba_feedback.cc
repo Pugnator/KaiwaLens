@@ -19,6 +19,12 @@
 namespace Kotoba
 {
 
+    /** Extract byte value as unsigned integer for UTF-8 arithmetic. */
+    static constexpr uint32_t ubyte(char c) noexcept
+    {
+        return static_cast<unsigned char>(c); // NOSONAR — UTF-8 decoding needs integer arithmetic, not std::byte
+    }
+
     /* ── UTF-8 → codepoint splitting ──
      * Each kana character is 3 bytes in UTF-8 (U+3040–U+30FF range).
      * We split into a vector of uint32_t codepoints for positional comparison.
@@ -31,7 +37,7 @@ namespace Kotoba
         while (i < s.size())
         {
             uint32_t cp = 0;
-            if (auto c = static_cast<unsigned char>(s[i]);
+            if (auto c = ubyte(s[i]);
                 c < 0x80)
             {
                 cp = c;
@@ -41,27 +47,27 @@ namespace Kotoba
             {
                 cp = (c & 0x1F) << 6;
                 if (i + 1 < s.size())
-                    cp |= (static_cast<unsigned char>(s[i + 1]) & 0x3F);
+                    cp |= (ubyte(s[i + 1]) & 0x3F);
                 i += 2;
             }
             else if ((c & 0xF0) == 0xE0)
             {
                 cp = (c & 0x0F) << 12;
                 if (i + 1 < s.size())
-                    cp |= (static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6;
+                    cp |= (ubyte(s[i + 1]) & 0x3F) << 6;
                 if (i + 2 < s.size())
-                    cp |= (static_cast<unsigned char>(s[i + 2]) & 0x3F);
+                    cp |= (ubyte(s[i + 2]) & 0x3F);
                 i += 3;
             }
             else if ((c & 0xF8) == 0xF0)
             {
                 cp = (c & 0x07) << 18;
                 if (i + 1 < s.size())
-                    cp |= (static_cast<unsigned char>(s[i + 1]) & 0x3F) << 12;
+                    cp |= (ubyte(s[i + 1]) & 0x3F) << 12;
                 if (i + 2 < s.size())
-                    cp |= (static_cast<unsigned char>(s[i + 2]) & 0x3F) << 6;
+                    cp |= (ubyte(s[i + 2]) & 0x3F) << 6;
                 if (i + 3 < s.size())
-                    cp |= (static_cast<unsigned char>(s[i + 3]) & 0x3F);
+                    cp |= (ubyte(s[i + 3]) & 0x3F);
                 i += 4;
             }
             else

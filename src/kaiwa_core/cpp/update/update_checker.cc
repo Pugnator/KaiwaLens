@@ -9,6 +9,7 @@
 #include <curl/curl.h>
 #include <format>
 #include <sstream>
+#include <stdexcept>
 #include <vector>
 #include <algorithm>
 #include <cctype>
@@ -92,7 +93,7 @@ namespace Update
             {
                 pos = skipWs(json, pos);
                 if (pos >= json.size() || json[pos] == '}')
-                    break;
+                    return fields;
                 if (json[pos] == ',')
                 {
                     ++pos;
@@ -102,12 +103,12 @@ namespace Update
                 // key
                 std::string key = extractString(json, pos);
                 if (key.empty())
-                    break;
+                    return fields;
 
                 // colon
                 pos = skipWs(json, pos);
                 if (pos >= json.size() || json[pos] != ':')
-                    break;
+                    return fields;
                 ++pos;
                 pos = skipWs(json, pos);
 
@@ -149,7 +150,7 @@ namespace Update
                 {
                     parts.push_back(std::stoi(token));
                 }
-                catch (const std::exception &)
+                catch (const std::invalid_argument &)
                 {
                     parts.push_back(0);
                 }

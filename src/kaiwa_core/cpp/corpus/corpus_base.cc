@@ -267,6 +267,24 @@ namespace Nihongo
     return isDBempty_;
   }
 
+  /** Execute SQL, silently ignoring SQLite exceptions.
+   *  When logCtx is non-null, logs the skipped statement. */
+  static bool trySqlExec(SQLite::Database &db, const char *sql,
+                          const char *logCtx = nullptr)
+  {
+    try
+    {
+      db.exec(sql);
+      return true;
+    }
+    catch (const SQLite::Exception &e)
+    {
+      if (logCtx)
+        LOG_DEBUG("{}: skipped ({}): {}\n", logCtx, e.what(), sql);
+      return false;
+    }
+  }
+
   void CorpusAccessPoint::ensureIndexes()
   {
     if (!db)
@@ -353,44 +371,17 @@ namespace Nihongo
       {
         LOG_DEBUG("ensureIndexes: migrating schema v{} → v{}\n", ver, kSchemaVersion);
         for (const auto &drop : kMigrationDrops)
-        {
-          try
-          {
-            db->exec(drop);
-          }
-          catch (const SQLite::Exception &e)
-          { /* table may not exist */
-            (void)e;
-          }
-        }
+          trySqlExec(*db, drop);
         db->exec(std::format("PRAGMA user_version = {};", kSchemaVersion));
       }
 
       for (const auto &ddl : kIndexDDL)
-      {
-        try
-        {
-          db->exec(ddl);
-        }
-        catch (const SQLite::Exception &e)
-        {
-          // Table might not exist yet — log and skip
-          LOG_DEBUG("ensureIndexes: skipped DDL ({}): {}\n", e.what(), ddl);
-        }
-      }
+        trySqlExec(*db, ddl, "ensureIndexes");
 
-      // Refresh query-planner statistics so indexe selectivity is known.
+      // Refresh query-planner statistics so index selectivity is known.
       // Without this, the optimizer may pick low-selectivity indexes
       // (e.g. g_lang on GLOSS) instead of entry_id.
-      try
-      {
-        db->exec("ANALYZE;");
-      }
-      catch (const SQLite::Exception &e)
-      {
-        // ANALYZE is best-effort; failure does not affect query correctness
-        (void)e;
-      }
+      trySqlExec(*db, "ANALYZE;");
 
       LOG_DEBUG("ensureIndexes: done, all DDL processed\n");
     }

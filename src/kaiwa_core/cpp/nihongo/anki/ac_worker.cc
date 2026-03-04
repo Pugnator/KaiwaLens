@@ -121,7 +121,7 @@ namespace Anki
                     result = handler_(*cmd, cancelRequested_);
                 }
             }
-            catch (const std::exception &e)
+            catch (const std::exception &e) // NOSONAR — worker thread boundary
             {
                 std::scoped_lock lock(resultMutex_);
                 lastErrorStr_ = e.what();

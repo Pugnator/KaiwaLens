@@ -105,7 +105,7 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
         indiceStmt.reset();
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("SQL Exception", e);
       break;

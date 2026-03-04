@@ -37,7 +37,7 @@ namespace LuaScripting
       {
         *ud = new Inflector();
       }
-      catch (const std::exception &e)
+      catch (const std::exception &e) // NOSONAR — Lua VM boundary
       {
         *ud = nullptr;
         return luaL_error(L, "Failed to create Grammar inflector: %s", e.what());
@@ -452,7 +452,7 @@ namespace LuaScripting
 
       return 1; // Return result table
     }
-    catch (const std::exception &e)
+    catch (const std::exception &e) // NOSONAR — Lua VM boundary
     {
       return luaL_error(L, "Failed to analyze word: %s", e.what());
     }

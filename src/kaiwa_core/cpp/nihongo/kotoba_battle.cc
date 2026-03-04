@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstdint>
 #include <memory>
 #include <format>
 #include <random>
@@ -39,10 +40,16 @@ namespace Kotoba
 
     /* ═══════════════════════════ Helpers ════════════════════════════════════ */
 
+    /** Extract byte value as unsigned integer for UTF-8 arithmetic. */
+    static constexpr uint32_t ubyte(char c) noexcept
+    {
+        return static_cast<unsigned char>(c); // NOSONAR — UTF-8 decoding needs integer arithmetic, not std::byte
+    }
+
     /** Decode a single UTF-8 codepoint starting at position i; advances i. */
     static char32_t decodeUtf8Cp(const std::string &s, size_t &i)
     {
-        auto c = static_cast<unsigned char>(s[i]);
+        auto c = ubyte(s[i]);
         char32_t cp = 0;
         if (c < 0x80)
         {
@@ -51,17 +58,17 @@ namespace Kotoba
         }
         else if (c < 0xE0)
         {
-            cp = (c & 0x1F) << 6 | (static_cast<unsigned char>(s[i + 1]) & 0x3F);
+            cp = (c & 0x1F) << 6 | (ubyte(s[i + 1]) & 0x3F);
             i += 2;
         }
         else if (c < 0xF0)
         {
-            cp = (c & 0x0F) << 12 | (static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6 | (static_cast<unsigned char>(s[i + 2]) & 0x3F);
+            cp = (c & 0x0F) << 12 | (ubyte(s[i + 1]) & 0x3F) << 6 | (ubyte(s[i + 2]) & 0x3F);
             i += 3;
         }
         else
         {
-            cp = (c & 0x07) << 18 | (static_cast<unsigned char>(s[i + 1]) & 0x3F) << 12 | (static_cast<unsigned char>(s[i + 2]) & 0x3F) << 6 | (static_cast<unsigned char>(s[i + 3]) & 0x3F);
+            cp = (c & 0x07) << 18 | (ubyte(s[i + 1]) & 0x3F) << 12 | (ubyte(s[i + 2]) & 0x3F) << 6 | (ubyte(s[i + 3]) & 0x3F);
             i += 4;
         }
         return cp;
@@ -73,7 +80,7 @@ namespace Kotoba
         int count = 0;
         for (size_t i = 0; i < s.size();)
         {
-            if (auto c = static_cast<unsigned char>(s[i]);
+            if (auto c = ubyte(s[i]);
                 c < 0x80)
                 i += 1;
             else if (c < 0xE0)
@@ -192,7 +199,7 @@ namespace Kotoba
         size_t pos = 0;
         for (int k = 0; k < stemLen; ++k)
         {
-            auto c = static_cast<unsigned char>(reading[pos]);
+            auto c = ubyte(reading[pos]);
             int len = 1;
             if (c >= 0xF0)
                 len = 4;
@@ -311,7 +318,9 @@ namespace Kotoba
     /** Parse "YYYY-MM-DD" into approximate day count for simple date diffs. */
     static int parseDateToDays(const std::string &dateStr)
     {
-        int y = 0, m = 0, d = 0;
+        int y = 0;
+        int m = 0;
+        int d = 0;
         char dash1 = 0;
         char dash2 = 0;
         auto sv = std::string_view(dateStr);
@@ -321,8 +330,8 @@ namespace Kotoba
         auto r2 = std::from_chars(r1.ptr, sv.data() + sv.size(), m);
         if (r2.ec != std::errc{} || r2.ptr >= sv.data() + sv.size()) return 0;
         dash2 = *r2.ptr; r2.ptr++;
-        auto r3 = std::from_chars(r2.ptr, sv.data() + sv.size(), d);
-        if (r3.ec != std::errc{} || dash1 != '-' || dash2 != '-') return 0;
+        if (auto r3 = std::from_chars(r2.ptr, sv.data() + sv.size(), d);
+            r3.ec != std::errc{} || dash1 != '-' || dash2 != '-') return 0;
         return y * 365 + m * 30 + d;
     }
 
@@ -854,6 +863,29 @@ namespace Kotoba
 
         /* ── reloadWordPool helpers ── */
 
+        /** Convert an AcStudyItem into a GameWord. */
+        static GameWord convertAnkiItem(const AcStudyItem &item)
+        {
+            GameWord gw;
+            gw.surface = item.surface ? item.surface : "";
+            gw.reading = item.reading ? item.reading : "";
+            gw.meaning = item.meaning ? item.meaning : "";
+            gw.exampleJa = item.example_ja ? item.example_ja : "";
+            gw.exampleEn = item.example_en ? item.example_en : "";
+            gw.jlptLevel = item.jlpt_level ? item.jlpt_level : "";
+            gw.source = "anki";
+            gw.sourceId = item.anki_note_id;
+
+            if (!gw.reading.empty())
+            {
+                gw.reading = sanitizeReading(gw.reading);
+                gw.reading = KanaProc::katakanaToHiragana(gw.reading);
+            }
+
+            gw.charCount = countUtf8Codepoints(gw.reading);
+            return gw;
+        }
+
         /** Load words from AnkiConnect into wordPool. */
         void loadAnkiPool()
         {
@@ -881,26 +913,7 @@ namespace Kotoba
                 items && count > 0)
             {
                 for (int i = 0; i < count; ++i)
-                {
-                    GameWord gw;
-                    gw.surface = items[i].surface ? items[i].surface : "";
-                    gw.reading = items[i].reading ? items[i].reading : "";
-                    gw.meaning = items[i].meaning ? items[i].meaning : "";
-                    gw.exampleJa = items[i].example_ja ? items[i].example_ja : "";
-                    gw.exampleEn = items[i].example_en ? items[i].example_en : "";
-                    gw.jlptLevel = items[i].jlpt_level ? items[i].jlpt_level : "";
-                    gw.source = "anki";
-                    gw.sourceId = items[i].anki_note_id;
-
-                    if (!gw.reading.empty())
-                    {
-                        gw.reading = sanitizeReading(gw.reading);
-                        gw.reading = KanaProc::katakanaToHiragana(gw.reading);
-                    }
-
-                    gw.charCount = countUtf8Codepoints(gw.reading);
-                    wordPool.push_back(std::move(gw));
-                }
+                    wordPool.push_back(convertAnkiItem(items[i]));
                 ac_free_items(items, count);
             }
             LOG_INFO("KotobaBattle: {} words from AnkiConnect\n", wordPool.size());
@@ -1120,14 +1133,28 @@ namespace Kotoba
         }
     };
 
+    /** Format feedback array as comma-separated OK/WP/NO string for logging. */
+    static std::string formatFeedbackLog(const std::vector<CharFeedback> &feedback)
+    {
+        std::string fb;
+        for (auto f : feedback)
+        {
+            if (!fb.empty()) fb += ',';
+            fb += (f == CharFeedback::Correct ? "OK" :
+                   f == CharFeedback::WrongPosition ? "WP" :
+                   f == CharFeedback::NotInWord ? "NO" : "??");
+        }
+        return fb;
+    }
+
     /* ══════════════════════════ Lifecycle ═══════════════════════════════════ */
 
-    KotobaBattle::KotobaBattle() : pImpl(std::make_unique<Impl>()) {}
+    KotobaBattle::KotobaBattle() : pImpl(std::make_unique<Impl>()) {} // NOSONAR — Impl is incomplete in header; in-class init not possible
     KotobaBattle::~KotobaBattle() = default;
 
     KotobaBattle &KotobaBattle::get()
     {
-        static KotobaBattle instance;
+        static KotobaBattle instance; // NOSONAR — Meyer's singleton for thread-safe lazy init
         return instance;
     }
 
@@ -1153,7 +1180,7 @@ namespace Kotoba
             LOG_INFO("KotobaBattle: profile loaded — level {}, XP {}\n",
                      pImpl->profile.level, pImpl->profile.totalXp);
         }
-        catch (const std::exception &e)
+        catch (const std::exception &e) // NOSONAR — multiple exception types (SQLite, filesystem)
         {
             LOG_INFO("KotobaBattle: store init failed: {}\n", e.what());
         }
@@ -1171,7 +1198,7 @@ namespace Kotoba
                 pImpl->ownedDictSearch = std::make_unique<Search::DictSearch>();
                 pImpl->dictSearch = pImpl->ownedDictSearch.get();
             }
-            catch (const std::exception &e)
+            catch (const std::exception &e) // NOSONAR — multiple exception types possible
             {
                 LOG_INFO("KotobaBattle: DictSearch not available ({})\n", e.what());
             }
@@ -1331,16 +1358,7 @@ namespace Kotoba
 
         LOG_INFO("KotobaBattle: guess='{}' correct={} feedback=[{}]\n",
                  normalized, isCorrect ? "yes" : "no",
-                 [&]() {
-                     std::string fb;
-                     for (auto f : pImpl->guessHistory.back().feedback) {
-                         if (!fb.empty()) fb += ',';
-                         fb += (f == CharFeedback::Correct ? "OK" :
-                                f == CharFeedback::WrongPosition ? "WP" :
-                                f == CharFeedback::NotInWord ? "NO" : "??");
-                     }
-                     return fb;
-                 }());
+                 formatFeedbackLog(pImpl->guessHistory.back().feedback));
 
         if (isCorrect)
         {

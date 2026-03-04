@@ -51,7 +51,7 @@ namespace LuaScripting
 		{
 			*ud = new Training::JlptTraining(level);
 		}
-		catch (const std::exception &e)
+		catch (const std::exception &e) // NOSONAR — Lua VM boundary
 		{
 			*ud = nullptr;
 			return luaL_error(L, "Failed to create JlptTraining instance: %s", e.what());

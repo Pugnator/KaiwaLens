@@ -80,7 +80,7 @@ namespace
     {
       return static_cast<uint32_t>(std::stoi(group));
     }
-    catch (const std::exception &)
+    catch (const std::invalid_argument &)
     {
       return 0;
     }
@@ -528,7 +528,7 @@ bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename)
     LOG_EXCEPTION("Exception", e);
     return false;
   }
-  catch (const std::exception &e)
+  catch (const std::runtime_error &e)
   {
     LOG_DEBUG("Parse error: {}\n", e.what());
     return false;

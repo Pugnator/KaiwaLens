@@ -110,7 +110,7 @@ namespace Anki
             }
 
             auto deckMap = parseCardsInfoDeckMap(cardsRes.body);
-            ctx.worker().log(AC_LOG_INFO, std::format("cardsInfo returned {} note\u{2192}" "deck mappings", deckMap.size()));
+            ctx.worker().log(AC_LOG_INFO, std::format("cardsInfo returned {} note\u{2192}deck mappings", deckMap.size()));
             int logged = 0;
             for (const auto &[nid, dk] : deckMap)
             {

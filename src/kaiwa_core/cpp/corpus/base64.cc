@@ -33,17 +33,19 @@ static const std::string base64_chars =
     "abcdefghijklmnopqrstuvwxyz"
     "0123456789+/";
 
+// NOSONAR — base64 bit manipulation is clearer with unsigned char
 static inline bool is_base64(unsigned char c)
 {
   return (isalnum(c) || (c == '+') || (c == '/'));
 }
 
+// NOSONAR — base64 bit manipulation is clearer with unsigned char
 std::string base64_encode(char const *bytes_to_encode, size_t in_len)
 {
   std::string ret;
   int i = 0;
-  std::array<unsigned char, 3> char_array_3{};
-  std::array<unsigned char, 4> char_array_4{};
+  std::array<unsigned char, 3> char_array_3{}; // NOSONAR
+  std::array<unsigned char, 4> char_array_4{}; // NOSONAR
 
   while (in_len--)
   {
@@ -83,13 +85,14 @@ std::string base64_encode(char const *bytes_to_encode, size_t in_len)
   return ret;
 }
 
+// NOSONAR — base64 bit manipulation is clearer with unsigned char
 std::string base64_decode(std::string const &encoded_string)
 {
   int in_len = encoded_string.size();
   int i = 0;
   int in_ = 0;
-  std::array<unsigned char, 4> char_array_4{};
-  std::array<unsigned char, 3> char_array_3{};
+  std::array<unsigned char, 4> char_array_4{}; // NOSONAR
+  std::array<unsigned char, 3> char_array_3{}; // NOSONAR
   std::string ret;
 
   while (in_len-- && (encoded_string[in_] != '=') && is_base64(encoded_string[in_]))

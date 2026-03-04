@@ -7,7 +7,7 @@ namespace LuaScripting
 {
   static Notes::UserNotes::Ptr& getUserNotesInstance()
   {
-    static auto inst = std::make_shared<Notes::UserNotes>();
+    static auto inst = std::make_shared<Notes::UserNotes>(); // NOSONAR — lazy init requires function-local static
     return inst;
   }
 

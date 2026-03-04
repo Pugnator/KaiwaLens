@@ -5,6 +5,7 @@
 #include <array>
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
 #ifndef _WIN32
 #include <unistd.h>
 #include <limits.h>
@@ -67,7 +68,7 @@ namespace Settings
       fout << config_;
       return true;
     }
-    catch (const std::exception &e)
+    catch (const std::runtime_error &e)
     {
       LOG_DEBUG("An error occurred while saving settings: {}", e.what());
     }
@@ -322,6 +323,25 @@ namespace Settings
     return options.mode;
   }
 
+  /** Resolve the base directory path for dictionary files.
+   *  Combines appDir and dictDir according to absolute/relative rules. */
+  static std::filesystem::path resolveBasePath(
+      const std::string &appDir, const std::string &dictDir)
+  {
+    if (!dictDir.empty())
+    {
+      std::filesystem::path configuredDir(dictDir);
+      if (configuredDir.is_absolute())
+        return configuredDir;
+      if (!appDir.empty())
+        return std::filesystem::path(appDir) / configuredDir;
+      return configuredDir;
+    }
+    if (!appDir.empty())
+      return std::filesystem::path(appDir);
+    return {};
+  }
+
   KAIWA_API std::string getMainDatabasePath()
   {
     const std::string MAIN_DATABASE_FILENAME = "corpus.db3";
@@ -332,36 +352,7 @@ namespace Settings
     std::string defaultDictFileName(MAIN_DATABASE_FILENAME);
     LOG_DEBUG("Dict file: {}\n", dictFileName);
 
-    auto resolveBasePath = [&]()
-    {
-      std::filesystem::path basePath;
-
-      if (!dictDir.empty())
-      {
-        std::filesystem::path configuredDir(dictDir);
-
-        if (configuredDir.is_absolute())
-        {
-          basePath = configuredDir;
-        }
-        else if (!appDir.empty())
-        {
-          basePath = std::filesystem::path(appDir) / configuredDir;
-        }
-        else
-        {
-          basePath = configuredDir;
-        }
-      }
-      else if (!appDir.empty())
-      {
-        basePath = std::filesystem::path(appDir);
-      }
-
-      return basePath;
-    };
-
-    std::filesystem::path basePath = resolveBasePath();
+    std::filesystem::path basePath = resolveBasePath(appDir, dictDir);
 
     if (!basePath.empty())
     {
@@ -674,7 +665,7 @@ namespace Settings
         }
         fout << loadedConfig << std::flush;
       }
-      catch (const std::exception &writeError)
+      catch (const std::runtime_error &writeError)
       {
         LOG_DEBUG("An error occurred while saving settings: {}", writeError.what());
         return false;

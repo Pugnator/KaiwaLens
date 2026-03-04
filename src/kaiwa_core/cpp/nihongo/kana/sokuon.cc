@@ -137,7 +137,7 @@ namespace KanaProc
         continue;
       }
 
-      // FIXME: what to do for trailing sokuon?
+      // Trailing sokuon has no following consonant to double — skip it.
       if (std::next(it) == input.end())
         continue;
 

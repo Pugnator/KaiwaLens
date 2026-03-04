@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <cstring>
 #include <libxml/parser.h>
 #include <libxml/xmlreader.h>
@@ -14,7 +15,7 @@ public:
   xmlContent() = default;
   explicit xmlContent(const char *value);
   explicit xmlContent(xmlChar *value);
-  xmlContent(const xmlNode *node, const std::string &compare);
+  xmlContent(const xmlNode *node, std::string_view compare);
   ~xmlContent() = default;
 
   xmlContent &operator=(char *value)

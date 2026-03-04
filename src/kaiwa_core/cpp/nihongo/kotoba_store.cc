@@ -32,7 +32,7 @@ namespace Kotoba
             db_->exec("PRAGMA foreign_keys = ON");
             LOG_INFO("KotobaStore: opened database %s\n", dbPath.c_str());
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore: failed to open database: %s\n", e.what());
         }
@@ -58,7 +58,7 @@ namespace Kotoba
             if (q.executeStep())
                 return std::stoi(q.getColumn(0).getString());
         }
-        catch (const std::exception &e)
+        catch (const std::exception &e) // NOSONAR — mixed SQLite + stoi exceptions
         {
           // sync_meta table may not exist yet; treat as schema version 0
           (void)e;
@@ -182,7 +182,7 @@ namespace Kotoba
             LOG_INFO("KotobaStore::migrate(): success\n");
             return true;
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::migrate(): failed: %s\n", e.what());
             return false;
@@ -221,7 +221,7 @@ namespace Kotoba
                 p.lastDailyDate = q.getColumn(9).getString();
             }
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::loadProfile(): %s\n", e.what());
         }
@@ -264,7 +264,7 @@ namespace Kotoba
             stmt.exec();
             return true;
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::saveProfile(): %s\n", e.what());
             return false;
@@ -308,7 +308,7 @@ namespace Kotoba
             stmt.exec();
             return true;
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::insertRound(): %s\n", e.what());
             return false;
@@ -330,7 +330,7 @@ namespace Kotoba
             if (q.executeStep())
                 return q.getColumn(0).getInt() > 0;
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::checkDailyCompleted(): %s\n", e.what());
         }
@@ -354,7 +354,7 @@ namespace Kotoba
             if (q.executeStep())
                 return q.getColumn(0).getInt();
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::getDailyResult(): %s\n", e.what());
         }
@@ -375,7 +375,7 @@ namespace Kotoba
             while (q.executeStep())
                 dates.push_back(q.getColumn(0).getString());
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::getDailyCompletedDates(): %s\n", e.what());
         }
@@ -419,7 +419,7 @@ namespace Kotoba
             stmt.exec();
             return true;
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::upsertWordPerformance(): %s\n", e.what());
             return false;
@@ -457,7 +457,7 @@ namespace Kotoba
                 result.push_back(std::move(wp));
             }
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::getWeightedWords(): %s\n", e.what());
         }
@@ -493,7 +493,7 @@ namespace Kotoba
                 wp.weightBoost = static_cast<float>(q.getColumn(7).getDouble());
             }
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::getWordPerformance(): %s\n", e.what());
         }
@@ -526,7 +526,7 @@ namespace Kotoba
                 result.push_back(std::move(b));
             }
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::loadBadges(): %s\n", e.what());
         }
@@ -548,7 +548,7 @@ namespace Kotoba
             stmt.exec();
             return db_->getChanges() > 0;
         }
-        catch (const std::exception &e)
+        catch (const SQLite::Exception &e)
         {
             LOG_INFO("KotobaStore::unlockBadge(): %s\n", e.what());
             return false;

@@ -23,6 +23,7 @@
 #include <exception>
 #include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <unordered_set>
@@ -271,7 +272,7 @@ namespace Grammar
         result.note = "Unable to determine part of speech (not found in JMdict)";
       }
     }
-    catch (const std::exception &ex)
+    catch (const std::runtime_error &ex)
     {
       LOG_EXCEPTION("WordAnalyzer::analyze", ex);
       result.dictionary_form = word;
@@ -982,7 +983,7 @@ namespace Grammar
         return std::nullopt;
       }
     }
-    catch (const std::exception &ex)
+    catch (const std::runtime_error &ex)
     {
       Log::get().log(TraceSeverity::warning, "WordAnalyzer::detectConjugation - conjugation generation failed for '{}': {}", dictionaryForm, ex.what());
       return std::nullopt;
@@ -1038,7 +1039,7 @@ namespace Grammar
         return inflector;
       }
     }
-    catch (const std::exception &ex)
+    catch (const std::runtime_error &ex)
     {
       Log::get().log(TraceSeverity::warning, "WordAnalyzer::createInflectorForPos - failed for '{}' ({}): {}", dictionaryForm, pos, ex.what());
     }
@@ -1244,7 +1245,7 @@ namespace Grammar
 
       LOG_DEBUG("WordAnalyzer::generateConjugationTable - generated {} forms for '{}'", table.size(), dictionaryForm);
     }
-    catch (const std::exception &ex)
+    catch (const std::runtime_error &ex)
     {
       LOG_EXCEPTION("WordAnalyzer::generateConjugationTable", ex);
     }
@@ -1468,7 +1469,7 @@ namespace Grammar
 
       return resolveJmdictEntry(candidate, scoring);
     }
-    catch (const std::exception &ex)
+    catch (const std::runtime_error &ex)
     {
       LOG_EXCEPTION("WordAnalyzer::validateCandidate(JMdict)", ex);
     }
@@ -1510,7 +1511,7 @@ namespace Grammar
         result.score = scoreUniDicEntry(candidate, entry);
       }
     }
-    catch (const std::exception &ex)
+    catch (const std::runtime_error &ex)
     {
       LOG_EXCEPTION("WordAnalyzer::validateCandidate(UniDic)", ex);
     }

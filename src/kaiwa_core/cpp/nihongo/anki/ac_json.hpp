@@ -40,6 +40,10 @@ namespace Anki
     {
     public:
         JsonValue();
+        JsonValue(const JsonValue&) = default;
+        JsonValue& operator=(const JsonValue&) = default;
+        JsonValue(JsonValue&&) noexcept = default;
+        JsonValue& operator=(JsonValue&&) noexcept = default;
         explicit JsonValue(std::nullptr_t);
         explicit JsonValue(bool v);
         explicit JsonValue(int64_t v);

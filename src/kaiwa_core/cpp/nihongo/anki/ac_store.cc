@@ -374,7 +374,7 @@ namespace Anki
         {
             return std::stoi(ver);
         }
-        catch (const std::exception &)
+        catch (const std::invalid_argument &)
         {
             return 0;
         }

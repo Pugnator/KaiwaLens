@@ -100,31 +100,22 @@ namespace DictManagement
       return nullptr;
     }
 
-    static std::atomic<bool>& cancelRequested()
-    {
-      static std::atomic<bool> flag{false};
-      return flag;
-    }
-
-    static std::atomic<bool>& cancelledLastRun()
-    {
-      static std::atomic<bool> flag{false};
-      return flag;
-    }
+    std::atomic<bool> cancelRequested{false};   // NOSONAR — std::atomic requires mutability
+    std::atomic<bool> cancelledLastRun{false};    // NOSONAR — std::atomic requires mutability
 
     bool shouldCancel(const ProgressCallback &progressCallback, int progressValue = 100, const char *message = "Update cancelled.")
     {
-      if (!cancelRequested().load(std::memory_order_relaxed))
+      if (!cancelRequested.load(std::memory_order_relaxed))
       {
         return false;
       }
 
-      cancelledLastRun().store(true, std::memory_order_relaxed);
+      cancelledLastRun.store(true, std::memory_order_relaxed);
       if (progressCallback != nullptr)
       {
         progressCallback(progressValue, message);
       }
-      cancelRequested().store(false, std::memory_order_relaxed);
+      cancelRequested.store(false, std::memory_order_relaxed);
       return true;
     }
 
@@ -374,7 +365,7 @@ namespace DictManagement
       base->dropAll();
       base->vacuum();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to drop all tables with {0}\n", e.what());
       result = false;
@@ -710,7 +701,7 @@ namespace DictManagement
   {
     RECORD_CALL();
     LOG_DEBUG("Starting dictionary update\n");
-    cancelledLastRun().store(false, std::memory_order_relaxed);
+    cancelledLastRun.store(false, std::memory_order_relaxed);
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
     // custom memory allocation functions. For better error handling.
     if (xmlMemSetup(&xmlFreeFuncEx, &xmlMallocFuncEx, &xmlReallocFuncEx, &xmlStrdupFuncEx))
@@ -787,11 +778,11 @@ namespace DictManagement
 
   void cancelUpdate()
   {
-    cancelRequested().store(true, std::memory_order_relaxed);
+    cancelRequested.store(true, std::memory_order_relaxed);
   }
 
   bool isUpdateCancelled()
   {
-    return cancelledLastRun().load(std::memory_order_relaxed);
+    return cancelledLastRun.load(std::memory_order_relaxed);
   }
 }

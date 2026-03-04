@@ -78,8 +78,8 @@ namespace
     if (!startsWithVowelSound(nextRomaji))
       return true; // skip to next character
 
-    const std::u32string replacement = nasalizedVowelReplacement(nextRomaji);
-    if (!replacement.empty())
+    if (const std::u32string replacement = nasalizedVowelReplacement(nextRomaji);
+        !replacement.empty())
     {
       result.replace(pos + 1, 1, replacement);
       ++pos;
@@ -148,8 +148,8 @@ namespace KanaProc
       }
 
       std::u32string match = result.substr(pos, 1);
-      auto consonantPhonemesReplacement = consonantPhonemesSubstitution.find(match);
-      if (consonantPhonemesReplacement != consonantPhonemesSubstitution.end())
+      if (auto consonantPhonemesReplacement = consonantPhonemesSubstitution.find(match);
+          consonantPhonemesReplacement != consonantPhonemesSubstitution.end())
       {
         result.replace(pos, 1, consonantPhonemesReplacement->second);
         pos += 2; // Skip current + next character
@@ -161,8 +161,8 @@ namespace KanaProc
         {
           result.replace(pos, 1, vowelsReplacement->second);
         }
-        auto komojiReplacement = komojiSubstitution.find(match);
-        if (komojiReplacement != komojiSubstitution.end())
+        if (auto komojiReplacement = komojiSubstitution.find(match);
+            komojiReplacement != komojiSubstitution.end())
         {
           result.replace(pos, 1, komojiReplacement->second);
         }
