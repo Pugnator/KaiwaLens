@@ -426,7 +426,7 @@ void KanjiVgDictCompilerV2::logProgress(uint32_t processed, uint32_t totalEstima
   }
 }
 
-bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename)
+bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename) // NOSONAR — complexity justified by XML streaming parse logic
 {
   RECORD_CALL();
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
@@ -528,7 +528,7 @@ bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename)
     LOG_EXCEPTION("Exception", e);
     return false;
   }
-  catch (const std::runtime_error &e)
+  catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
   {
     LOG_DEBUG("Parse error: {}\n", e.what());
     return false;

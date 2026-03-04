@@ -9,7 +9,7 @@
 #include <zlib.h>
 #include <cstdint>
 #ifdef _WIN32
-#include <windows.h>
+#include <windows.h> // NOSONAR — MinGW SDK uses lowercase header names
 #endif
 
 constexpr std::array<uint32_t, 256> crc32_table = {

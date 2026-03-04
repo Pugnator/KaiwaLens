@@ -39,7 +39,7 @@ namespace UnicodeConvert
 #if defined(__cpp_char8_t)
     else if constexpr (std::is_same_v<T, char8_t>)
     {
-      const auto *data = reinterpret_cast<const char *>(source.data());
+      const auto *data = reinterpret_cast<const char *>(source.data()); // NOSONAR — char8_t to char
       return std::string(data, data + source.size());
     }
 #endif

@@ -48,29 +48,29 @@ namespace
       return false;
     }
 
-    auto lead = static_cast<unsigned char>(*it);
+    auto lead = static_cast<unsigned char>(*it); // NOSONAR — UTF-8 byte decoding
     std::size_t length = 0;
     char32_t codepoint = 0;
 
-    if (lead < 0x80)
+    if (lead < 0x80) // NOSONAR
     {
       length = 1;
-      codepoint = lead;
+      codepoint = lead; // NOSONAR
     }
-    else if ((lead >> 5) == 0x6)
+    else if ((lead >> 5) == 0x6) // NOSONAR
     {
       length = 2;
-      codepoint = lead & 0x1F;
+      codepoint = lead & 0x1F; // NOSONAR
     }
-    else if ((lead >> 4) == 0xE)
+    else if ((lead >> 4) == 0xE) // NOSONAR
     {
       length = 3;
-      codepoint = lead & 0x0F;
+      codepoint = lead & 0x0F; // NOSONAR
     }
-    else if ((lead >> 3) == 0x1E)
+    else if ((lead >> 3) == 0x1E) // NOSONAR
     {
       length = 4;
-      codepoint = lead & 0x07;
+      codepoint = lead & 0x07; // NOSONAR
     }
     else
     {
@@ -86,13 +86,13 @@ namespace
 
     for (std::size_t offset = 1; offset < length; ++offset)
     {
-      auto trail = static_cast<unsigned char>(*(it + offset));
-      if ((trail >> 6) != 0x2)
+      auto trail = static_cast<unsigned char>(*(it + offset)); // NOSONAR — UTF-8 continuation byte
+      if ((trail >> 6) != 0x2) // NOSONAR
       {
         it += offset;
         return false;
       }
-      codepoint = static_cast<char32_t>((codepoint << 6) | (trail & 0x3F));
+      codepoint = static_cast<char32_t>((codepoint << 6) | (trail & 0x3F)); // NOSONAR
     }
 
     if ((length == 2 && codepoint <= 0x7F) ||

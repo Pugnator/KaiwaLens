@@ -195,8 +195,8 @@ namespace KanaProc
           vowelsReplacement != vowelsSubstitution.end())
         result.replace(pos, 1, vowelsReplacement->second);
 
-      auto komojiReplacement = komojiSubstitution.find(match);
-      if (komojiReplacement != komojiSubstitution.end())
+      if (auto komojiReplacement = komojiSubstitution.find(match);
+          komojiReplacement != komojiSubstitution.end())
         result.replace(pos, 1, komojiReplacement->second);
 
       ++pos;

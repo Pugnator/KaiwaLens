@@ -11,8 +11,8 @@
 #include <limits.h>
 #endif
 #ifdef _WIN32
-#include <windows.h>
-#include <shlobj.h>
+#include <windows.h> // NOSONAR — MinGW SDK uses lowercase header names
+#include <shlobj.h> // NOSONAR — MinGW SDK uses lowercase header names
 #endif
 
 #define INCBIN_PREFIX settings_
@@ -68,7 +68,7 @@ namespace Settings
       fout << config_;
       return true;
     }
-    catch (const std::runtime_error &e)
+    catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
     {
       LOG_DEBUG("An error occurred while saving settings: {}", e.what());
     }
@@ -325,7 +325,7 @@ namespace Settings
 
   /** Resolve the base directory path for dictionary files.
    *  Combines appDir and dictDir according to absolute/relative rules. */
-  static std::filesystem::path resolveBasePath(
+  [[nodiscard]] static std::filesystem::path resolveBasePath(
       const std::string &appDir, const std::string &dictDir)
   {
     if (!dictDir.empty())
@@ -411,7 +411,7 @@ namespace Settings
     return resultPath.string();
   }
 
-  KAIWA_API std::string getUserDatabasePath()
+  [[nodiscard]] KAIWA_API std::string getUserDatabasePath()
   {
     const std::string USER_DATABASE_FILENAME = "userdict.db3";
 

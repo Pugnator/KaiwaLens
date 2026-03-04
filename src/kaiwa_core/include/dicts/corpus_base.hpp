@@ -38,7 +38,7 @@ namespace Nihongo
   public:
     virtual ~CorpusBase() = default;
 
-    virtual bool isEmpty() = 0;
+    virtual bool isEmpty() const = 0;
     virtual void dropAll() = 0;
     virtual void vacuum() = 0;
     virtual void dropTable(const char *name) = 0;
@@ -52,7 +52,7 @@ namespace Nihongo
     }
 
   protected:
-    bool isDBempty_ = true;
+    mutable bool isDBempty_ = true;
     std::shared_ptr<SQLite::Database> db;
   };
 
@@ -64,7 +64,7 @@ namespace Nihongo
   public:
     explicit CorpusAccessPoint(const std::string &dictFile = std::string());
 
-    bool isEmpty() override;
+    bool isEmpty() const override;
     void dropAll() override;
     void vacuum() override;
     void dropTable(const char *name) override;

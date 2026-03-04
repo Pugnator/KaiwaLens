@@ -19,8 +19,8 @@ namespace LuaScripting
         luaL_error(L, "Invalid Grammar inflector userdata");
         return nullptr;
       }
-      auto **ud = static_cast<Grammar::BaseInflector **>(raw);
-      if (!*ud)
+      auto **ud = static_cast<Grammar::BaseInflector **>(raw); // NOSONAR — raw proven non-null by guard above
+      if (!ud || !*ud)
       {
         luaL_error(L, "Invalid Grammar inflector userdata (null object)");
         return nullptr;

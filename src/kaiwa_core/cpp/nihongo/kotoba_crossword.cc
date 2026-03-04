@@ -197,7 +197,7 @@ namespace Kotoba
         continue;
       if (isAllKatakana(w.reading))
         continue;
-      if (!seenReading.insert(w.reading).second)
+      if (auto [_, inserted] = seenReading.insert(w.reading); !inserted)
         continue;
       sorted.push_back(&w);
     }

@@ -13,7 +13,7 @@
 namespace Settings
 {
   std::string KAIWA_API getMainDatabasePath();
-  std::string KAIWA_API getUserDatabasePath();
+  [[nodiscard]] std::string KAIWA_API getUserDatabasePath();
 
   struct DictionaryEntry
   {

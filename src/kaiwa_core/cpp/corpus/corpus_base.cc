@@ -237,7 +237,7 @@ namespace Nihongo
     }
   }
 
-  bool CorpusAccessPoint::isEmpty()
+  bool CorpusAccessPoint::isEmpty() const
   {
     RECORD_CALL();
     static bool isFirstRun = true;

@@ -493,7 +493,7 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
     auto end = std::chrono::steady_clock::now();
     LOG_DEBUG("Operation took {0}s\n", std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
   }
-  catch (const std::runtime_error &e)
+  catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
   {
     LOG_DEBUG("Decompression failed: {}\n", e.what());
     std::remove(unpackedFilename.c_str());

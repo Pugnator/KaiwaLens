@@ -36,7 +36,7 @@ extern "C"
             ctx->applySettingsFromManager();
             return handle(ctx);
         }
-        catch (const std::exception &)
+        catch (const std::exception &) // NOSONAR — extern "C" boundary, multiple exception types
         {
             return nullptr;
         }

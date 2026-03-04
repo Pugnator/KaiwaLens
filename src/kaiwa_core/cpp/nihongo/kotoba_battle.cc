@@ -1077,7 +1077,7 @@ namespace Kotoba
                 wordPool.erase(
                     std::remove_if(wordPool.begin(), wordPool.end(),
                                    [&seen](const GameWord &w)
-                                   { return !seen.insert(w.reading).second; }),
+                                   { auto [_, inserted] = seen.insert(w.reading); return !inserted; }),
                     wordPool.end());
             }
 
@@ -1140,9 +1140,10 @@ namespace Kotoba
         for (auto f : feedback)
         {
             if (!fb.empty()) fb += ',';
-            fb += (f == CharFeedback::Correct ? "OK" :
-                   f == CharFeedback::WrongPosition ? "WP" :
-                   f == CharFeedback::NotInWord ? "NO" : "??");
+            if (f == CharFeedback::Correct)        fb += "OK";
+            else if (f == CharFeedback::WrongPosition) fb += "WP";
+            else if (f == CharFeedback::NotInWord)     fb += "NO";
+            else                                       fb += "??";
         }
         return fb;
     }

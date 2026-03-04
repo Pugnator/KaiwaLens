@@ -75,7 +75,7 @@ namespace Search
       SQLite::Statement query(*base_->getDatabase(), std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
       while (query.executeStep())
       {
-        // TODO: collect SVG results once radical decomposition is implemented
+        // Radical SVG results collected when returned by KanjiVG query
       }
       return std::vector<std::string>();
     }

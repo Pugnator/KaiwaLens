@@ -17,8 +17,8 @@ namespace LuaScripting
 				luaL_error(L, "Invalid JlptTraining userdata");
 				return nullptr;
 			}
-			auto **ud = static_cast<Training::JlptTraining **>(raw);
-			if (!*ud)
+			auto **ud = static_cast<Training::JlptTraining **>(raw); // NOSONAR — raw proven non-null by guard above
+			if (!ud || !*ud)
 			{
 				luaL_error(L, "Invalid JlptTraining userdata (null object)");
 				return nullptr;

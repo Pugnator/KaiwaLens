@@ -242,7 +242,7 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
       stmt.exec();
     }
   }
-  catch (const std::runtime_error &e)
+  catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
   {
     LOG_DEBUG("Parsing failed: {}\n", e.what());
     std::remove(unpackedFilename.c_str());

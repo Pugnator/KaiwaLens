@@ -114,9 +114,8 @@ public:
       auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
       refProfiler.recordTimeAndCalls(funcName, fileName, lineNo, duration);
     }
-    catch (const std::exception &e)
+    catch (const std::exception &e) // NOSONAR — destructor must not propagate exceptions
     {
-      // Destructor must not propagate exceptions
       (void)e;
     }
   }

@@ -68,7 +68,7 @@ namespace Grammar
       case Copula:
         return "CopulaInflector";
       default:
-        throw std::runtime_error("Invalid inflector type");
+        throw std::invalid_argument("Invalid inflector type");
       }
     }
   };

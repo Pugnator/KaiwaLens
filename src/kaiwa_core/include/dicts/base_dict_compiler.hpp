@@ -418,43 +418,47 @@ public:
     return tableColumnNames.at(table).at(column);
   }
 
+  /** Determine the SQL affinity for a single column variant. */
+  template <typename ColT>
+  static std::string columnAffinityFor(const ColT &col)
+  {
+    if constexpr (std::is_same_v<ColT, KanjiDictColumn>)
+    {
+      switch (col)
+      {
+      using enum KanjiDictColumn;
+      case jlpt:
+      case freq:
+      case stroke_count:
+      case grade:
+        return "INTEGER";
+      default:
+        break;
+      }
+    }
+    else if constexpr (std::is_same_v<ColT, JLPTColumn>)
+    {
+      if (col == JLPTColumn::level)
+      {
+        return "INTEGER";
+      }
+    }
+    else if constexpr (std::is_same_v<ColT, TatoebaIndicesColumn>)
+    {
+      switch (col)
+      {
+      case TatoebaIndicesColumn::good_example:
+      case TatoebaIndicesColumn::TatoebaID:
+        return "INTEGER";
+      default:
+        break;
+      }
+    }
+    return "TEXT";
+  }
+
   static std::string ColumnAffinity([[maybe_unused]] TableName table, const ColumnKey &column)
   {
-    return std::visit([](const auto &col) -> std::string
-                      {
-      using ColumnEnum = std::decay_t<decltype(col)>;
-      if constexpr (std::is_same_v<ColumnEnum, KanjiDictColumn>)
-      {
-        switch (col)
-        {
-        using enum KanjiDictColumn;
-        case jlpt:
-        case freq:
-        case stroke_count:
-        case grade:
-          return "INTEGER";
-        default:
-          break;
-        }
-      }
-      else if constexpr (std::is_same_v<ColumnEnum, JLPTColumn>)
-      {
-        if (col == JLPTColumn::level)
-        {
-          return "INTEGER";
-        }
-      }
-      else if constexpr (std::is_same_v<ColumnEnum, TatoebaIndicesColumn>)
-      {
-        switch (col)
-        {
-        case TatoebaIndicesColumn::good_example:
-        case TatoebaIndicesColumn::TatoebaID:
-          return "INTEGER";
-        default:
-          break;
-        }
-      }
-      return "TEXT"; }, column);
+    return std::visit([](const auto &col) -> std::string { return columnAffinityFor(col); }, column);
   }
 };

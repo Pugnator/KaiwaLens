@@ -776,7 +776,7 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
     LOG_EXCEPTION("Exception", e);
     return false;
   }
-  catch (const std::runtime_error &e)
+  catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
   {
     LOG_DEBUG("Decompression failed: {}\n", e.what());
     std::remove(unpackedFilename.c_str());
