@@ -113,7 +113,8 @@ int main(int argc, char *argv[])
   {
     std::filesystem::create_directories(log_dir);
     std::string log_path = (std::filesystem::path(log_dir) / "miniapp_server.log").string();
-    logger.configure(TraceType::file, log_path);
+    constexpr RotationConfig logRotation{.max_file_size = 5 * 1024 * 1024, .max_backup_count = 5, .compress = true};
+    logger.configure(TraceType::file, log_path, logRotation);
     std::cout << "Logging to " << log_path << "\n";
   }
   else

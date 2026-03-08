@@ -23,6 +23,10 @@
 #include <thread>
 #include <chrono>
 
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3.h>
+#include <GLFW/glfw3native.h>
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -70,14 +74,23 @@ static void runUpdateCheck(bool manual)
 
     if (info.updateAvailable)
     {
+        LOG_DEBUG("Update available: {}\n", info.version);
         g_showUpdatePrompt.store(true);
     }
     else if (manual && info.error.empty())
     {
+        LOG_DEBUG("Manual update check: already up to date\n");
         // Manual check, up to date — show transient message
         g_showUpToDate.store(true);
         g_upToDateTime = std::chrono::steady_clock::now();
     }
+    else if (!info.error.empty())
+    {
+        LOG_DEBUG("Update check error: {}\n", info.error);
+    }
+
+    // Wake the GLFW render loop so the UI is refreshed immediately.
+    glfwPostEmptyEvent();
 }
 
 void startBackgroundUpdateCheck()
@@ -167,15 +180,45 @@ void launchUpdaterAndExit()
 // ImGui UI
 // ═══════════════════════════════════════════════════════════════════════════
 
+/// Bring the overlay window into view so the update UI is visible.
+static void ensureOverlayVisible()
+{
+    if (!overlayWindow)
+        return;
+
+    glfwSetWindowOpacity(overlayWindow, 1.0f);
+    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+    glfwRestoreWindow(overlayWindow);
+    glfwFocusWindow(overlayWindow);
+}
+
+/// Return the overlay to idle when the update UI is dismissed.
+static void returnOverlayToIdle()
+{
+    if (!overlayWindow)
+        return;
+
+    // Only go back to idle if no other mode claimed the window.
+    auto mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+    if (mode == KaiwaMode::Idle)
+    {
+        glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+        glfwSetWindowOpacity(overlayWindow, 0.0f);
+    }
+}
+
 void drawKaiwa_appUpdatePrompt()
 {
     // "Up to date" transient message (3s)
     if (g_showUpToDate.load())
     {
+        ensureOverlayVisible();
+
         auto elapsed = std::chrono::steady_clock::now() - g_upToDateTime;
         if (elapsed > std::chrono::seconds(3))
         {
             g_showUpToDate.store(false);
+            returnOverlayToIdle();
         }
         else
         {
@@ -199,6 +242,8 @@ void drawKaiwa_appUpdatePrompt()
     // Update prompt
     if (!g_showUpdatePrompt.load())
         return;
+
+    ensureOverlayVisible();
 
     Update::UpdateInfo info;
     {
@@ -259,10 +304,14 @@ void drawKaiwa_appUpdatePrompt()
         if (ImGui::Button("Later", ImVec2(buttonWidth, 30)))
         {
             g_showUpdatePrompt.store(false);
+            returnOverlayToIdle();
         }
     }
     ImGui::End();
 
     if (!open)
+    {
         g_showUpdatePrompt.store(false);
+        returnOverlayToIdle();
+    }
 }

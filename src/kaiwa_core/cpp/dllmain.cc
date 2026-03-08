@@ -11,13 +11,14 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
   case DLL_PROCESS_ATTACH:
   {
     // Initialization code for when the DLL is loaded
+    constexpr RotationConfig logRotation{.max_file_size = 5 * 1024 * 1024, .max_backup_count = 5, .compress = true};
     switch (int traceType = Settings::SettingsManager::get().getLoggingTypeSettings(); traceType)
     {
     case 0:
       Log::get().configure(TraceType::console);
       break;
     case 1:
-      Log::get().configure(TraceType::file);
+      Log::get().configure(TraceType::file, "log.txt", logRotation);
       break;
     default:
       break;

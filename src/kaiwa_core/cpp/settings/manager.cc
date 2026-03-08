@@ -187,7 +187,7 @@ namespace Settings
     }
     return getInstallationPathFromRegistry(key);
 #else
-    return std::string();
+    return getRunningProcessDirectory();
 #endif
   }
 
