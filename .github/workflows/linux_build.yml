@@ -19,8 +19,6 @@ on:
       - 'src/kaiwa_app/**.cc'
       - 'src/kaiwa_app/**.hpp'
       - 'src/kaiwa_core/lua/**.lua'
-  
-  workflow_dispatch:    
 
 jobs:
   Linux-build:
