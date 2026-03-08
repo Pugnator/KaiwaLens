@@ -644,67 +644,6 @@ bool JmdictCompilerV2::validatePopulatedTables() const
   return true;
 }
 
-namespace
-{
-  struct TableValidationRule
-  {
-    const char *tableName;
-    const char *columnName;
-    bool requireNonEmptyText;
-  };
-}
-
-bool JmdictCompilerV2::validatePopulatedTables() const
-{
-  RECORD_CALL();
-  static constexpr std::array<TableValidationRule, 6> kValidationRules = {
-      TableValidationRule{"KanjiElement", "keb", true},
-      TableValidationRule{"ReadElement", "reb", true},
-      TableValidationRule{"SenseElement", "entry_id", false},
-      TableValidationRule{"GLOSS", "gloss", true},
-      TableValidationRule{"POS", "pos", true},
-      TableValidationRule{"MISC", "misc", true}};
-
-  try
-  {
-    auto &database = *base_->getDatabase();
-    for (const auto &rule : kValidationRules)
-    {
-      std::string query = "SELECT COUNT(*) FROM ";
-      query.append(rule.tableName);
-      if (rule.requireNonEmptyText)
-      {
-        query.append(" WHERE ");
-        query.append(rule.columnName);
-        query.append(" IS NOT NULL AND LENGTH(TRIM(");
-        query.append(rule.columnName);
-        query.append(")) > 0");
-      }
-
-      SQLite::Statement statement(database, query);
-      if (!statement.executeStep())
-      {
-        Log::get().log(TraceSeverity::error, "JMdict validation query failed for table {}", rule.tableName);
-        return false;
-      }
-
-      const auto count = statement.getColumn(0).getInt64();
-      if (count == 0)
-      {
-        Log::get().log(TraceSeverity::error, "JMdict validation failed: column {} in table {} is empty", rule.columnName, rule.tableName);
-        return false;
-      }
-    }
-  }
-  catch (const SQLite::Exception &e)
-  {
-    LOG_EXCEPTION("Exception", e);
-    return false;
-  }
-
-  return true;
-}
-
 void JmdictCompilerV2::logProgress(uint32_t entriesProcessed, uint32_t totalEstimate) const
 {
   if (entriesProcessed == 0)
