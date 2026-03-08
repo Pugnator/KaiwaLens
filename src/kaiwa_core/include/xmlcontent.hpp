@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <cstring>
 #include <libxml/parser.h>
 #include <libxml/xmlreader.h>
@@ -12,9 +13,9 @@ class xmlContent
 {
 public:
   xmlContent() = default;
-  xmlContent(const char *value);
-  xmlContent(xmlChar *value);
-  xmlContent(xmlNode *node, const std::string &compare);
+  explicit xmlContent(const char *value);
+  explicit xmlContent(xmlChar *value);
+  xmlContent(const xmlNode *node, std::string_view compare);
   ~xmlContent() = default;
 
   xmlContent &operator=(char *value)
@@ -29,12 +30,12 @@ public:
     return content.c_str();
   }
 
-  const std::string str() const
+  std::string str() const
   {
     return content;
   }
 
-  operator std::string() const
+  explicit operator std::string() const
   {
     return content;
   }

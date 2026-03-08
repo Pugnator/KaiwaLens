@@ -26,8 +26,13 @@ class CommandError(RuntimeError):
         self.returncode = returncode
 
 
-def run_command(command: Sequence[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
-    print(f"→ {' '.join(command)}")
+def run_command(
+    command: Sequence[str],
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> None:
+    print(f"-> {' '.join(command)}")
     completed = subprocess.run(command, cwd=cwd, env=env)
     if completed.returncode != 0:
         raise CommandError(command, completed.returncode)
@@ -103,9 +108,9 @@ def configure_env(build_dir: Path) -> dict[str, str]:
     lua_init_snippet = (
         'package.preload["luaunit"]=function(...)\n'
         '  local mod = require("LuaUnit")\n'
-        '  _G.luaunit = mod\n'
-        '  return mod\n'
-        'end'
+        "  _G.luaunit = mod\n"
+        "  return mod\n"
+        "end"
     )
     existing_lua_init = env.get("LUA_INIT")
     if existing_lua_init:
@@ -128,7 +133,7 @@ def run_lua_suite(build_dir: Path, selected: Sequence[str] | None) -> None:
     try:
         for test in tests:
             print(f"Running Lua test {test.name}")
-            run_command([str(cli), f"--script={test.as_posix()}"] , env=env)
+            run_command([str(cli), f"--script={test.as_posix()}"], env=env)
     finally:
         run_command([str(cli), f"--script={CLEANUP_SCRIPT.as_posix()}"], env=env)
 

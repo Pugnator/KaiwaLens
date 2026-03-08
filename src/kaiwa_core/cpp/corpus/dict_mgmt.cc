@@ -1,3 +1,4 @@
+#include <chrono>
 #include <filesystem>
 
 #include "xmlhelper.hpp"
@@ -21,6 +22,7 @@
 #include "libxml/xmlmemory.h"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "utils.hpp"
+#include <array>
 #include <atomic>
 #include <vector>
 #include <functional>
@@ -54,19 +56,23 @@ namespace DictManagement
       return normalized;
     }
 
-    const std::vector<DictionaryFactoryEntry> &dictionaryRegistry()
-    {
-      static const std::vector<DictionaryFactoryEntry> registry = {
-          {"JMDICT", {}, []() { return JmdictCompilerV2::Create(); }},
-          {"KANJIDICT", {}, []() { return KanjiDictCompiler::KanjiDictCompilerPtr(); }},
-          {"KANJI_VG", {}, []() { return KanjiVgDictCompilerV2::Create(); }},
-          {"TATOEBA", {}, []() { return TatoebaDictCompiler::TatoebaCompilerPtr(); }},
-          {"TATOEBA_AUDIO", {}, []() { return TatoebaAudioCompiler::TatoebaAudioCompilerPtr(); }},
-          {"WORDNET_SYN", {"WORDNETSYNONYMS"}, []() { return WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(); }},
-          {"JLPT", {}, []() { return JlptDictCompiler::JlptCompilerPtr(); }},
-          {"UNIDIC", {}, []() { return UniDictCompiler::UniDictCompilerPtr(); }}};
-      return registry;
-    }
+    const std::vector<DictionaryFactoryEntry> dictionaryRegistry = {
+        {"JMDICT", {}, []()
+         { return JmdictCompilerV2::Create(); }},
+        {"KANJIDICT", {}, []()
+         { return KanjiDictCompiler::KanjiDictCompilerPtr(); }},
+        {"KANJI_VG", {}, []()
+         { return KanjiVgDictCompilerV2::Create(); }},
+        {"TATOEBA", {}, []()
+         { return TatoebaDictCompiler::TatoebaCompilerPtr(); }},
+        {"TATOEBA_AUDIO", {}, []()
+         { return TatoebaAudioCompiler::TatoebaAudioCompilerPtr(); }},
+        {"WORDNET_SYN", {"WORDNETSYNONYMS"}, []()
+         { return WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(); }},
+        {"JLPT", {}, []()
+         { return JlptDictCompiler::JlptCompilerPtr(); }},
+        {"UNIDIC", {}, []()
+         { return UniDictCompiler::UniDictCompilerPtr(); }}};
 
     const DictionaryFactoryEntry *resolveDictionaryEntry(const std::string &dictName)
     {
@@ -76,7 +82,7 @@ namespace DictManagement
         return nullptr;
       }
 
-      for (const auto &entry : dictionaryRegistry())
+      for (const auto &entry : dictionaryRegistry)
       {
         if (normalizeDictionaryName(entry.displayName) == normalizedInput)
         {
@@ -94,22 +100,64 @@ namespace DictManagement
       return nullptr;
     }
 
-    std::atomic<bool> g_cancelRequested{false};
-    std::atomic<bool> g_cancelledLastRun{false};
+    std::atomic<bool> cancelRequested{false};   // NOSONAR — std::atomic requires mutability
+    std::atomic<bool> cancelledLastRun{false};    // NOSONAR — std::atomic requires mutability
 
-    bool shouldCancel(ProgressCallback progressCallback, int progressValue = 100, const char *message = "Update cancelled.")
+    bool shouldCancel(const ProgressCallback &progressCallback, int progressValue = 100, const char *message = "Update cancelled.")
     {
-      if (!g_cancelRequested.load(std::memory_order_relaxed))
+      if (!cancelRequested.load(std::memory_order_relaxed))
       {
         return false;
       }
 
-      g_cancelledLastRun.store(true, std::memory_order_relaxed);
+      cancelledLastRun.store(true, std::memory_order_relaxed);
       if (progressCallback != nullptr)
       {
         progressCallback(progressValue, message);
       }
-      g_cancelRequested.store(false, std::memory_order_relaxed);
+      cancelRequested.store(false, std::memory_order_relaxed);
+      return true;
+    }
+
+    std::string formatDictionaryList(const std::vector<std::string> &names)
+    {
+      std::ostringstream oss;
+      for (size_t i = 0; i < names.size(); ++i)
+      {
+        if (i > 0)
+          oss << ", ";
+        oss << names[i];
+      }
+      return oss.str();
+    }
+
+    struct DictUpdateStep
+    {
+      int progressValue;
+      const char *progressMessage;
+      std::function<bool()> updateFunc;
+      const char *successMsg;
+      const char *failureMsg;
+    };
+
+    template <typename CancelCheck>
+    bool executeUpdateStep(const DictUpdateStep &step,
+                           const ProgressCallback &progressCallback,
+                           const CancelCheck &checkCancel)
+    {
+      if (progressCallback != nullptr)
+        progressCallback(step.progressValue, step.progressMessage);
+
+      if (checkCancel(step.progressValue))
+        return false;
+
+      if (!step.updateFunc())
+      {
+        LOG_DEBUG("{}\n", step.failureMsg);
+        return false;
+      }
+
+      LOG_DEBUG("{}\n", step.successMsg);
       return true;
     }
   }
@@ -121,20 +169,8 @@ namespace DictManagement
     if (entry == nullptr)
     {
       LOG_DEBUG("Unknown dictionary name: {}\n", dictName);
-      auto available = getAvailableDictionaryNames();
-      if (!available.empty())
-      {
-        std::ostringstream oss;
-        for (size_t i = 0; i < available.size(); ++i)
-        {
-          if (i > 0)
-          {
-            oss << ", ";
-          }
-          oss << available[i];
-        }
-        LOG_DEBUG("Available dictionaries: {}\n", oss.str());
-      }
+      if (auto available = getAvailableDictionaryNames(); !available.empty())
+        LOG_DEBUG("Available dictionaries: {}\n", formatDictionaryList(available));
       return false;
     }
 
@@ -152,7 +188,7 @@ namespace DictManagement
   std::vector<std::string> getAvailableDictionaryNames()
   {
     std::vector<std::string> names;
-    const auto &registry = dictionaryRegistry();
+    const auto &registry = dictionaryRegistry;
     names.reserve(registry.size());
     for (const auto &entry : registry)
     {
@@ -226,7 +262,7 @@ namespace DictManagement
   bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate)
   {
     RECORD_CALL();
-    
+
     auto result = compiler->compile(forceUpdate);
     if (result == UpdateResult::NoUpdateRequired)
     {
@@ -250,7 +286,7 @@ namespace DictManagement
       {
         LOG_DEBUG("Dictionary {} updated successfully\n", compiler->getSelfName());
         auto dict = Settings::SettingsManager::get().getDictionarySettings(compiler->getSelfName());
-        dict.last_update = time(nullptr);
+        dict.last_update = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
         Settings::SettingsManager::get().setDictionarySettings(compiler->getSelfName(), dict);
       }
       return updateResult;
@@ -270,7 +306,7 @@ namespace DictManagement
   bool updateKanjiVG(bool force)
   {
     RECORD_CALL();
-  auto compiler = KanjiVgDictCompilerV2::Create();
+    auto compiler = KanjiVgDictCompilerV2::Create();
     auto result = updateDictionary(compiler.get(), force);
     return result;
   }
@@ -278,7 +314,7 @@ namespace DictManagement
   bool updateJmDict(bool force)
   {
     RECORD_CALL();
-  auto compiler = JmdictCompilerV2::Create();
+    auto compiler = JmdictCompilerV2::Create();
     return updateDictionary(compiler.get(), force);
   }
 
@@ -329,7 +365,7 @@ namespace DictManagement
       base->dropAll();
       base->vacuum();
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to drop all tables with {0}\n", e.what());
       result = false;
@@ -526,116 +562,117 @@ namespace DictManagement
         std::vector<std::string> indexQueries;
         switch (SQLBuilder::StringToTableName(tableName))
         {
-        case TableName::GLOSS:
+        using enum TableName;
+        case GLOSS:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
               "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);"};
           break;
-        case TableName::ReadElement:
+        case ReadElement:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_readelement_entryid ON ReadElement(entry_id);",
-              "CREATE INDEX IF NOT EXISTS idx_readelement_reb ON ReadElement(reb COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_readelement_reb ON ReadElement(reb);"};
           break;
-        case TableName::KanjiElement:
+        case KanjiElement:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjielement_entryid ON KanjiElement(entry_id);",
-              "CREATE INDEX IF NOT EXISTS idx_kanjielement_keb ON KanjiElement(keb COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_kanjielement_keb ON KanjiElement(keb);"};
           break;
-        case TableName::SenseElement:
+        case SenseElement:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_sense_entry ON SenseElement(entry_id);",
-              "CREATE INDEX IF NOT EXISTS idx_sense_field ON SenseElement(field COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_sense_dial ON SenseElement(dial COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_sense_field ON SenseElement(field);",
+              "CREATE INDEX IF NOT EXISTS idx_sense_dial ON SenseElement(dial);"};
           break;
-        case TableName::POS:
+        case POS:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_pos_entry ON POS(entry_id);",
-              "CREATE INDEX IF NOT EXISTS idx_pos_pos ON POS(pos COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_pos_pos ON POS(pos);"};
           break;
-        case TableName::MISC:
+        case MISC:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_misc_entry ON MISC(entry_id);"};
           break;
-        case TableName::KanjiDict:
+        case KanjiDict:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_kanjidict_literal ON KanjiDict(literal COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_kanjidict_cp_value ON KanjiDict(cp_value COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_literal ON KanjiDict(literal);",
+              "CREATE INDEX IF NOT EXISTS idx_kanjidict_cp_value ON KanjiDict(cp_value);",
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_jlpt ON KanjiDict(jlpt);",
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_strokes ON KanjiDict(stroke_count);",
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_grade ON KanjiDict(grade);",
               "CREATE INDEX IF NOT EXISTS idx_kanjidict_freq ON KanjiDict(freq);"};
           break;
-        case TableName::KanjiDictMeaning:
+        case KanjiDictMeaning:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjidictmeaning_kanjiId ON KanjiDictMeaning(kanjiID);"};
           break;
-        case TableName::KanjiDictNanori:
+        case KanjiDictNanori:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjidictnanori_kanjiId ON KanjiDictNanori(kanjiID);"};
           break;
-        case TableName::KanjiDictOn:
+        case KanjiDictOn:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjidicton_kanjiId ON KanjiDictOn(kanjiID);"};
           break;
-        case TableName::KanjiDictKun:
+        case KanjiDictKun:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjidictkun_kanjiId ON KanjiDictKun(kanjiID);"};
           break;
-        case TableName::KanjiVG:
+        case KanjiVG:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjivg_id ON KanjiVG(ID);"};
           break;
-        case TableName::KanjiVG_group:
+        case KanjiVG_group:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjivg_group_groupId ON KanjiVG_group(groupID);"};
           break;
-        case TableName::KanjiVG_stroke:
+        case KanjiVG_stroke:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_kanjivg_stroke_strokeId ON KanjiVG_stroke(strokeID);"};
           break;
-        case TableName::TatoebaIndices:
+        case TatoebaIndices:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written);",
+              "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense);",
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_good_example ON TatoebaIndices(good_example);"};
           break;
-        case TableName::TatoebaJPNENGLinks:
+        case TatoebaJPNENGLinks:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_engid ON TatoebaJPNENGLinks(ENGID);"};
           break;
-        case TableName::TatoebaJPNRUSLinks:
+        case TatoebaJPNRUSLinks:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_jpnid ON TatoebaJPNRUSLinks(JPNID);",
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_rusid ON TatoebaJPNRUSLinks(RUSID);"};
           break;
-        case TableName::TatoebaTranscriptions:
+        case TatoebaTranscriptions:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_transcriptions_id ON TatoebaTranscriptions(TatoebaID);"};
           break;
-        case TableName::TatoebaAudio:
+        case TatoebaAudio:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_tatoeba_audio_audioid ON TatoebaAudio(AudioID);"};
           break;
-        case TableName::JLPT:
+        case JLPT:
           indexQueries = {
               "CREATE INDEX IF NOT EXISTS idx_jlpt_level ON JLPT(level);",
-              "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word);"};
           break;
-        case TableName::WordNetSynonyms:
+        case WordNetSynonyms:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_wordnet_wordlemma ON WordNetSynonyms(wordLemma COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymlemma ON WordNetSynonyms(synonymLemma COLLATE NOCASE);",
+              "CREATE INDEX IF NOT EXISTS idx_wordnet_wordlemma ON WordNetSynonyms(wordLemma);",
+              "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymlemma ON WordNetSynonyms(synonymLemma);",
               "CREATE INDEX IF NOT EXISTS idx_wordnet_wordid ON WordNetSynonyms(wordID);",
               "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymid ON WordNetSynonyms(synonymID);"};
           break;
-        case TableName::UniDic:
+        case UniDic:
           indexQueries = {
-              "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma COLLATE NOCASE);",
-              "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form COLLATE NOCASE);"};
+              "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface);",
+              "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
+              "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form);"};
           break;
         default:
           break;
@@ -660,11 +697,11 @@ namespace DictManagement
     return true;
   }
 
-  bool updateDatabases(ProgressCallback progressCallback)
+  bool updateDatabases(const ProgressCallback &progressCallback)
   {
     RECORD_CALL();
     LOG_DEBUG("Starting dictionary update\n");
-  g_cancelledLastRun.store(false, std::memory_order_relaxed);
+    cancelledLastRun.store(false, std::memory_order_relaxed);
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
     // custom memory allocation functions. For better error handling.
     if (xmlMemSetup(&xmlFreeFuncEx, &xmlMallocFuncEx, &xmlReallocFuncEx, &xmlStrdupFuncEx))
@@ -673,153 +710,54 @@ namespace DictManagement
       return false;
     }
 
-    auto checkCancel = [&](int progressValue) {
+    auto checkCancel = [&progressCallback](int progressValue)
+    {
       return shouldCancel(progressCallback, progressValue, "Cancelling update...");
     };
 
-    if (progressCallback != nullptr)
-      progressCallback(10, "Updating the JLPT dictionary");
+    const std::array<DictUpdateStep, 9> steps = {{
+        {10, "Updating the JLPT dictionary",
+         []() { return updateJLPTdict(); },
+         "JLPT dictionary updated successfully",
+         "Failed to update JLPT dictionary"},
+        {20, "Updating the JM dict",
+         []() { return updateJmDict(); },
+         "JM dictionary updated successfully",
+         "Failed to update JM dictionary"},
+        {30, "Updating the Tatoeba dict",
+         []() { return updateTatoebaDict(); },
+         "Tatoeba dictionary updated successfully",
+         "Failed to update Tatoeba dictionary"},
+        {40, "Updating the Tatoeba audio",
+         []() { return updateTatoebaAudio(); },
+         "Tatoeba audio updated successfully",
+         "Failed to update Tatoeba audio"},
+        {50, "Updating the Kanji dict",
+         []() { return updateKanji(); },
+         "Kanji dictionary updated successfully",
+         "Failed to update Kanji dictionary"},
+        {60, "Updating the KanjiVG dict",
+         []() { return updateKanjiVG(); },
+         "KanjiVG dictionary updated successfully",
+         "Failed to update KanjiVG dictionary"},
+        {70, "Updating the WordNet synonyms",
+         []() { return updateWordNetSynonyms(); },
+         "WordNet synonyms updated successfully",
+         "Failed to update WordNet synonyms"},
+        {80, "Updating the UniDic",
+         []() { return updateUniDic(); },
+         "UniDic updated successfully",
+         "Failed to update UniDic"},
+        {90, "Updating the settings",
+         []() { return reindexDatabases(); },
+         "Databases reindexed successfully",
+         "Failed to reindex databases"},
+    }};
 
-    if (checkCancel(10))
-      return false;
-
-    // Create a vector to store the results
-    if (updateJLPTdict())
+    for (const auto &step : steps)
     {
-      LOG_DEBUG("JLPT dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update JLPT dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(20, "Updating the JM dict");
-
-    if (checkCancel(20))
-      return false;
-
-    if (updateJmDict())
-    {
-      LOG_DEBUG("JM dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update JM dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(30, "Updating the Tatoeba dict");
-
-    if (checkCancel(30))
-      return false;
-
-    if (updateTatoebaDict())
-    {
-      LOG_DEBUG("Tatoeba dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update Tatoeba dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(40, "Updating the Tatoeba audio");
-
-    if (checkCancel(40))
-      return false;
-
-    if (updateTatoebaAudio())
-    {
-      LOG_DEBUG("Tatoeba audio updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update Tatoeba audio\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(50, "Updating the Kanji dict");
-
-    if (checkCancel(50))
-      return false;
-
-    if (updateKanji())
-    {
-      LOG_DEBUG("Kanji dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update Kanji dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(60, "Updating the KanjiVG dict");
-
-    if (checkCancel(60))
-      return false;
-
-    if (updateKanjiVG())
-    {
-      LOG_DEBUG("KanjiVG dictionary updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update KanjiVG dictionary\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(70, "Updating the WordNet synonyms");
-
-    if (checkCancel(70))
-      return false;
-
-    if (updateWordNetSynonyms())
-    {
-      LOG_DEBUG("WordNet synonyms updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update WordNet synonyms\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(80, "Updating the UniDic");
-
-    if (checkCancel(80))
-      return false;
-
-    if (updateUniDic())
-    {
-      LOG_DEBUG("UniDic updated successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to update UniDic\n");
-      return false;
-    }
-
-    if (progressCallback != nullptr)
-      progressCallback(90, "Updating the settings");
-
-    if (checkCancel(90))
-      return false;
-
-    if (reindexDatabases())
-    {
-      LOG_DEBUG("Databases reindexed successfully\n");
-    }
-    else
-    {
-      LOG_DEBUG("Failed to reindex databases\n");
-      return false;
+      if (!executeUpdateStep(step, progressCallback, checkCancel))
+        return false;
     }
 
     if (progressCallback != nullptr)
@@ -840,11 +778,11 @@ namespace DictManagement
 
   void cancelUpdate()
   {
-    g_cancelRequested.store(true, std::memory_order_relaxed);
+    cancelRequested.store(true, std::memory_order_relaxed);
   }
 
   bool isUpdateCancelled()
   {
-    return g_cancelledLastRun.load(std::memory_order_relaxed);
+    return cancelledLastRun.load(std::memory_order_relaxed);
   }
 }

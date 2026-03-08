@@ -1,3 +1,4 @@
+#include <array>
 #include <random>
 #include <chrono>
 #include <thread>
@@ -22,9 +23,9 @@ namespace Nihongo
     RECORD_CALL();
     try
     {
-      LOG_DEBUG("Creating the database '{}'\n", dictFile.empty()? Settings::getMainDatabasePath() : dictFile);
+      LOG_DEBUG("Creating the database '{}'\n", dictFile.empty() ? Settings::getMainDatabasePath() : dictFile);
       db = std::make_shared<SQLite::Database>(
-          dictFile.empty()? Settings::getMainDatabasePath() : dictFile,
+          dictFile.empty() ? Settings::getMainDatabasePath() : dictFile,
           SQLite::OPEN_READWRITE |
               SQLite::OPEN_CREATE |
               SQLite::OPEN_FULLMUTEX,
@@ -33,7 +34,6 @@ namespace Nihongo
 
       std::string query = SQLBuilder::CreateTableQuery(TableName::GlobalEvents);
       db->exec(query);
-      
     }
     catch (const SQLite::Exception &e)
     {
@@ -138,11 +138,11 @@ namespace Nihongo
     {
       db->exec(detachQuery);
     }
-    catch(const SQLite::Exception& e)
+    catch (const SQLite::Exception &e)
     {
       LOG_DEBUG("Failed to detach the database: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
-    }    
-    
+    }
+
     return result;
   }
 
@@ -237,7 +237,7 @@ namespace Nihongo
     }
   }
 
-  bool CorpusAccessPoint::isEmpty()
+  bool CorpusAccessPoint::isEmpty() const
   {
     RECORD_CALL();
     static bool isFirstRun = true;
@@ -265,5 +265,129 @@ namespace Nihongo
     }
     isFirstRun = false;
     return isDBempty_;
+  }
+
+  /** Execute SQL, silently ignoring SQLite exceptions.
+   *  When logCtx is non-null, logs the skipped statement. */
+  static bool trySqlExec(SQLite::Database &db, const char *sql,
+                          const char *logCtx = nullptr)
+  {
+    try
+    {
+      db.exec(sql);
+      return true;
+    }
+    catch (const SQLite::Exception &e)
+    {
+      if (logCtx)
+        LOG_DEBUG("{}: skipped ({}): {}\n", logCtx, e.what(), sql);
+      return false;
+    }
+  }
+
+  void CorpusAccessPoint::ensureIndexes()
+  {
+    if (!db)
+      return;
+
+    // Each SQL is idempotent thanks to IF NOT EXISTS.
+    // Index list mirrors DictManagement::reindexDatabases().
+    // NOTE: columns store Japanese text in default BINARY collation so
+    // indexes must NOT specify COLLATE NOCASE or the query planner will
+    // refuse to use them for equality lookups (collation mismatch).
+    static constexpr std::array<const char*, 38> kIndexDDL = {
+        // ── JMdict ──────────────────────────────────────────────────────
+        "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
+        "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);",
+        "CREATE INDEX IF NOT EXISTS idx_readelement_entryid ON ReadElement(entry_id);",
+        "CREATE INDEX IF NOT EXISTS idx_readelement_reb ON ReadElement(reb);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjielement_entryid ON KanjiElement(entry_id);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjielement_keb ON KanjiElement(keb);",
+        "CREATE INDEX IF NOT EXISTS idx_sense_entry ON SenseElement(entry_id);",
+        "CREATE INDEX IF NOT EXISTS idx_sense_field ON SenseElement(field);",
+        "CREATE INDEX IF NOT EXISTS idx_sense_dial ON SenseElement(dial);",
+        "CREATE INDEX IF NOT EXISTS idx_pos_entry ON POS(entry_id);",
+        "CREATE INDEX IF NOT EXISTS idx_pos_pos ON POS(pos);",
+        "CREATE INDEX IF NOT EXISTS idx_misc_entry ON MISC(entry_id);",
+        // ── KanjiDict ──────────────────────────────────────────────────
+        "CREATE INDEX IF NOT EXISTS idx_kanjidict_literal ON KanjiDict(literal);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjidict_cp_value ON KanjiDict(cp_value);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjidict_jlpt ON KanjiDict(jlpt);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjidict_strokes ON KanjiDict(stroke_count);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjidict_grade ON KanjiDict(grade);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjidict_freq ON KanjiDict(freq);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjidictmeaning_kanjiId ON KanjiDictMeaning(kanjiID);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjidictnanori_kanjiId ON KanjiDictNanori(kanjiID);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjidicton_kanjiId ON KanjiDictOn(kanjiID);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjidictkun_kanjiId ON KanjiDictKun(kanjiID);",
+        // ── Tatoeba ────────────────────────────────────────────────────
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_good_example ON TatoebaIndices(good_example);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_engid ON TatoebaJPNENGLinks(ENGID);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_jpnid ON TatoebaJPNRUSLinks(JPNID);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_rusid ON TatoebaJPNRUSLinks(RUSID);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_transcriptions_id ON TatoebaTranscriptions(TatoebaID);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_audio_audioid ON TatoebaAudio(AudioID);",
+        // ── UniDic ─────────────────────────────────────────────────────
+        "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface);",
+        "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
+        "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form);",
+        // ── JLPT ───────────────────────────────────────────────────────
+        "CREATE INDEX IF NOT EXISTS idx_jlpt_level ON JLPT(level);",
+        "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word);",
+    };
+
+    // One-time migration: drop indexes that were previously created with
+    // COLLATE NOCASE so the IF NOT EXISTS below recreates them with the
+    // correct (BINARY) collation.  Gated on user_version so the heavy
+    // re-index only happens once per database.
+    static constexpr int kSchemaVersion = 1;
+    static constexpr std::array<const char*, 16> kMigrationDrops = {
+        "DROP INDEX IF EXISTS idx_gloss_lang_gloss;",
+        "DROP INDEX IF EXISTS idx_readelement_reb;",
+        "DROP INDEX IF EXISTS idx_kanjielement_keb;",
+        "DROP INDEX IF EXISTS idx_sense_field;",
+        "DROP INDEX IF EXISTS idx_sense_dial;",
+        "DROP INDEX IF EXISTS idx_pos_pos;",
+        "DROP INDEX IF EXISTS idx_kanjidict_literal;",
+        "DROP INDEX IF EXISTS idx_kanjidict_cp_value;",
+        "DROP INDEX IF EXISTS idx_tatoeba_indices_plain;",
+        "DROP INDEX IF EXISTS idx_tatoeba_indices_reading;",
+        "DROP INDEX IF EXISTS idx_tatoeba_indices_as_written;",
+        "DROP INDEX IF EXISTS idx_tatoeba_indices_sense;",
+        "DROP INDEX IF EXISTS idx_unidic_surface;",
+        "DROP INDEX IF EXISTS idx_unidic_lemma;",
+        "DROP INDEX IF EXISTS idx_unidic_surface_form;",
+        "DROP INDEX IF EXISTS idx_jlpt_word;",
+    };
+
+    try
+    {
+      if (int ver = db->execAndGet("PRAGMA user_version;").getInt(); ver < kSchemaVersion)
+      {
+        LOG_DEBUG("ensureIndexes: migrating schema v{} → v{}\n", ver, kSchemaVersion);
+        for (const auto &drop : kMigrationDrops)
+          trySqlExec(*db, drop);
+        db->exec(std::format("PRAGMA user_version = {};", kSchemaVersion));
+      }
+
+      for (const auto &ddl : kIndexDDL)
+        trySqlExec(*db, ddl, "ensureIndexes");
+
+      // Refresh query-planner statistics so index selectivity is known.
+      // Without this, the optimizer may pick low-selectivity indexes
+      // (e.g. g_lang on GLOSS) instead of entry_id.
+      trySqlExec(*db, "ANALYZE;");
+
+      LOG_DEBUG("ensureIndexes: done, all DDL processed\n");
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_DEBUG("ensureIndexes failed: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
+    }
   }
 }

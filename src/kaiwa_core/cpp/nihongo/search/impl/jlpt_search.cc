@@ -7,19 +7,16 @@ namespace Search
 {
   static const std::vector<char32_t> delims = {U'{', U'(', U'|', U'['};
 
-  size_t JlptSearch::stringDelimeter(const std::u32string &str) const
+  size_t JlptSearch::stringDelimeter(std::u32string_view str) const
   {
     RECORD_CALL();
     size_t earlier_pos = std::string::npos;
     for (const auto &d : delims)
     {
       auto pos = str.find(d);
-      if (pos != std::string::npos)
+      if (pos != std::string::npos && earlier_pos > pos)
       {
-        if (earlier_pos > pos)
-        {
-          earlier_pos = pos;
-        }
+        earlier_pos = pos;
       }
     }
     return earlier_pos == std::string::npos ? std::string::npos : earlier_pos;
@@ -94,11 +91,11 @@ namespace Search
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-      return 0;
+      return std::string();
     }
   }
 
-  uint32_t JlptSearch::get_id_by_word(std::string word) const
+  uint32_t JlptSearch::get_id_by_word(const std::string &word) const
   {
     RECORD_CALL();
     try

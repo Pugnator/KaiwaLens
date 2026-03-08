@@ -1,4 +1,3 @@
-
 function updateDictionaries()
     print("Updating the dictionaries")
     result = updateDatabases()

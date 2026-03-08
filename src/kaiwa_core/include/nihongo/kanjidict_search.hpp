@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dicts/corpus_base.hpp"
+#include "dicts/query_cache.hpp"
 
 namespace Search
 {
@@ -8,7 +9,7 @@ namespace Search
   {
   public:
     using Ptr = std::unique_ptr<KanjiDictSearch>;
-    explicit KanjiDictSearch(Nihongo::CorpusBase *corpus) : base_(corpus){};
+    explicit KanjiDictSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
 
     uint32_t id_by_literal(const char32_t literal) const;
     uint32_t id_by_UCS(const uint32_t ucs) const;
@@ -34,5 +35,10 @@ namespace Search
 
   private:
     Nihongo::CorpusBase *base_;
+    mutable Nihongo::PreparedStatementCache stmtCache_;
+    mutable Nihongo::UintCache idByLiteralCache_{512};
+    mutable Nihongo::StringVecCache meaningCache_{512};
+    mutable Nihongo::StringVecCache kunCache_{512};
+    mutable Nihongo::StringVecCache onCache_{512};
   };
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include <format>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -25,13 +26,13 @@ namespace LuaScripting
     LuaTableFacade &operator=(const LuaTableFacade &) = delete;
 
     template <typename Ret, typename... Args>
-    Ret callMethod(const std::string &methodName, Args &&... args)
+    Ret callMethod(const std::string &methodName, Args &&...args)
     {
       return callInternal<Ret>(CallMode::Method, methodName, std::forward<Args>(args)...);
     }
 
     template <typename Ret, typename... Args>
-    Ret callFunction(const std::string &functionName, Args &&... args)
+    Ret callFunction(const std::string &functionName, Args &&...args)
     {
       return callInternal<Ret>(CallMode::Function, functionName, std::forward<Args>(args)...);
     }
@@ -49,16 +50,21 @@ namespace LuaScripting
     int tableRef_ = LUA_NOREF;
 
     template <typename Ret, typename... Args>
-    Ret callInternal(CallMode mode, const std::string &name, Args &&... args)
+    Ret callInternal(CallMode mode, const std::string &name, Args &&...args)
     {
       struct StackRestore
       {
         explicit StackRestore(lua_State *state) : L(state), top(lua_gettop(state)) {}
         ~StackRestore() { lua_settop(L, top); }
+        StackRestore(const StackRestore &) = delete;
+        StackRestore &operator=(const StackRestore &) = delete;
+        StackRestore(StackRestore &&) = delete;
+        StackRestore &operator=(StackRestore &&) = delete;
 
         lua_State *L;
         int top;
-      } restore(L_);
+      };
+      StackRestore restore(L_);
 
       lua_rawgeti(L_, LUA_REGISTRYINDEX, tableRef_);
       if (!lua_istable(L_, -1))
@@ -80,12 +86,11 @@ namespace LuaScripting
       (luaPushArgs(std::forward<Args>(args)), ...);
 
       const int argCount = static_cast<int>(sizeof...(Args)) + (mode == CallMode::Method ? 1 : 0);
-      const int results = std::is_void_v<Ret> ? 0 : 1;
-      if (lua_pcall(L_, argCount, results, 0) != LUA_OK)
+      if (const int results = std::is_void_v<Ret> ? 0 : 1;
+          lua_pcall(L_, argCount, results, 0) != LUA_OK)
       {
         std::string message;
-        const int errorType = lua_type(L_, -1);
-        switch (errorType)
+        switch (const int errorType = lua_type(L_, -1); errorType)
         {
         case LUA_TSTRING:
           message = lua_tostring(L_, -1);
@@ -103,7 +108,7 @@ namespace LuaScripting
           }
           break;
         case LUA_TNUMBER:
-          message = "error number returned from Lua: " + std::to_string(lua_tonumber(L_, -1));
+          message = std::format("error number returned from Lua: {}", lua_tonumber(L_, -1));
           break;
         case LUA_TBOOLEAN:
           message = std::string("error boolean returned from Lua: ") + (lua_toboolean(L_, -1) ? "true" : "false");
@@ -132,7 +137,7 @@ namespace LuaScripting
     }
 
     template <typename T>
-    void luaPushArgs(T &&value)
+    void luaPushArgs(const T &value)
     {
       using Arg = std::decay_t<T>;
 

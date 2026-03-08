@@ -18,14 +18,14 @@ function test_LookupVerbSurface()
     -- 行く (iku, "to go") - common godan verb
     local ids = UnidicSearch.IDbySurface("行く")
     lu.assertTrue(#ids > 0, "Should find entries for 行く (iku, 'to go')")
-    
+
     if #ids > 0 then
         local id = ids[1]
         -- Verify we can get data
         local surface = UnidicSearch.surfaceByID(id)
         local lemma = UnidicSearch.lemmaByID(id)
         local pos1 = UnidicSearch.pos1ByID(id)
-        
+
         lu.assertNotNil(surface, "Surface should not be nil")
         lu.assertNotNil(lemma, "Lemma should not be nil")
         lu.assertNotNil(pos1, "POS1 should not be nil")
@@ -38,12 +38,12 @@ function test_LookupVerbLemma()
     -- 食べる (taberu, "to eat") - ichidan verb
     local ids = UnidicSearch.IDbyLemma("食べる")
     lu.assertTrue(#ids > 0, "Should find entries for 食べる (taberu, 'to eat')")
-    
+
     if #ids > 0 then
         local id = ids[1]
         local lemma = UnidicSearch.lemmaByID(id)
         local pos1 = UnidicSearch.pos1ByID(id)
-        
+
         lu.assertEquals(lemma, "食べる", "Lemma should match query")
         lu.assertTrue(string.len(pos1) > 0, "POS1 should not be empty")
     end
@@ -54,7 +54,7 @@ function test_LookupCombined()
     -- する (suru, "to do") - irregular verb, very common
     local ids = UnidicSearch.lookup("する")
     lu.assertTrue(#ids > 0, "Should find entries for する (suru, 'to do')")
-    
+
     -- Combined lookup should return at least as many as surface-only
     local surface_ids = UnidicSearch.IDbySurface("する")
     lu.assertTrue(#ids >= #surface_ids, "Combined lookup should include surface matches")
@@ -65,7 +65,7 @@ function test_GetEntry()
     -- 猫 (neko, "cat") - common noun
     local ids = UnidicSearch.IDbySurface("猫")
     lu.assertTrue(#ids > 0, "Should find entries for 猫 (neko, 'cat')")
-    
+
     if #ids > 0 then
         local entry = UnidicSearch.getEntry(ids[1])
         lu.assertNotNil(entry, "Entry should not be nil")
@@ -93,7 +93,7 @@ function test_POSExtraction_Verb()
     -- 書く (kaku, "to write") - godan verb
     local entry = UnidicSearch.lookupFirst("書く")
     lu.assertNotNil(entry, "Should find 書く (kaku, 'to write')")
-    
+
     if entry.found then
         lu.assertNotNil(entry.pos1, "POS1 should exist")
         -- In UniDic, verbs are typically marked as 動詞 (doushi)
@@ -107,7 +107,7 @@ function test_POSExtraction_Noun()
     -- 水 (mizu, "water") - common noun
     local entry = UnidicSearch.lookupFirst("水")
     lu.assertNotNil(entry, "Should find 水 (mizu, 'water')")
-    
+
     if entry.found then
         lu.assertNotNil(entry.pos1, "POS1 should exist")
         lu.assertTrue(string.len(entry.pos1) > 0, "POS1 should not be empty")
@@ -119,7 +119,7 @@ function test_POSExtraction_Adjective()
     -- 大きい (ookii, "big") - i-adjective
     local entry = UnidicSearch.lookupFirst("大きい")
     lu.assertNotNil(entry, "Should find 大きい (ookii, 'big')")
-    
+
     if entry.found then
         lu.assertNotNil(entry.pos1, "POS1 should exist")
         lu.assertTrue(string.len(entry.pos1) > 0, "POS1 should not be empty")
@@ -131,12 +131,12 @@ function test_ConjugationInfo()
     -- 見る (miru, "to see") - ichidan verb
     local entry = UnidicSearch.lookupFirst("見る")
     lu.assertNotNil(entry, "Should find 見る (miru, 'to see')")
-    
+
     if entry.found then
         local id = entry.id
         local conj_type = UnidicSearch.conjugationTypeByID(id)
         local conj_form = UnidicSearch.conjugationFormByID(id)
-        
+
         -- Conjugation fields might be empty for base forms
         lu.assertNotNil(conj_type, "Conjugation type should not be nil")
         lu.assertNotNil(conj_form, "Conjugation form should not be nil")
@@ -148,7 +148,7 @@ function test_LemmaReading()
     -- 食べる (taberu, "to eat")
     local entry = UnidicSearch.lookupFirst("食べる")
     lu.assertNotNil(entry, "Should find 食べる")
-    
+
     if entry.found then
         local reading = UnidicSearch.lemmaReadingByID(entry.id)
         lu.assertNotNil(reading, "Lemma reading should not be nil")
@@ -162,7 +162,7 @@ function test_NonExistentWord()
     -- Made-up word that shouldn't exist
     local ids = UnidicSearch.IDbySurface("zzz不存在xyz")
     lu.assertEquals(#ids, 0, "Should not find entries for non-existent word")
-    
+
     local entry = UnidicSearch.lookupFirst("zzz不存在xyz")
     lu.assertNotNil(entry, "lookupFirst should return an entry structure")
     lu.assertFalse(entry.found, "Entry found flag should be false for non-existent word")
@@ -172,7 +172,7 @@ end
 function test_EmptyQuery()
     local ids = UnidicSearch.IDbySurface("")
     lu.assertEquals(#ids, 0, "Empty query should return no results")
-    
+
     local entry = UnidicSearch.lookupFirst("")
     lu.assertNotNil(entry, "lookupFirst should return structure even for empty query")
     lu.assertFalse(entry.found, "Entry should not be found for empty query")
@@ -183,7 +183,7 @@ function test_MultipleResults()
     -- の (no) - particle, should have multiple entries due to different usages
     local ids = UnidicSearch.lookup("の")
     lu.assertTrue(#ids > 0, "Should find entries for の")
-    
+
     -- Should be able to retrieve all entries
     local count = 0
     for _, id in ipairs(ids) do
@@ -198,9 +198,9 @@ end
 -- Test 14: POS2 extraction (subcategory)
 function test_POS2Extraction()
     -- Test that POS2 (subcategory) can be retrieved
-    local entry = UnidicSearch.lookupFirst("走る")  -- hashiru, "to run"
+    local entry = UnidicSearch.lookupFirst("走る") -- hashiru, "to run"
     lu.assertNotNil(entry, "Should find 走る")
-    
+
     if entry.found then
         local pos2 = UnidicSearch.pos2ByID(entry.id)
         lu.assertNotNil(pos2, "POS2 should not be nil")
@@ -213,17 +213,17 @@ function test_HiraganaVsKanji()
     -- Test both hiragana and kanji versions
     local kanji_ids = UnidicSearch.lookup("食べる")
     local hiragana_ids = UnidicSearch.lookup("たべる")
-    
+
     lu.assertTrue(#kanji_ids > 0, "Should find kanji version 食べる")
     lu.assertTrue(#hiragana_ids > 0, "Should find hiragana version たべる")
-    
+
     -- They might have different IDs but both should exist
 end
 
 -- Test 16: Common particles
 function test_CommonParticles()
     local particles = {"が", "を", "に", "は", "で", "と"}
-    
+
     for _, particle in ipairs(particles) do
         local entry = UnidicSearch.lookupFirst(particle)
         lu.assertNotNil(entry, "Should find particle: " .. particle)
@@ -236,7 +236,7 @@ function test_LemmaExtraction()
     -- Test that inflected forms can map to lemmas via dictionary
     -- 行った (itta, "went") should have lemma 行く
     local ids = UnidicSearch.IDbySurface("行った")
-    
+
     if #ids > 0 then
         local entry = UnidicSearch.getEntry(ids[1])
         lu.assertTrue(entry.found, "Should find entry for 行った")
@@ -250,9 +250,9 @@ function test_IDBasedAccessors()
     -- Get an entry, then test all ID-based accessors
     local entry = UnidicSearch.lookupFirst("見る")
     lu.assertTrue(entry.found, "Should find 見る")
-    
+
     local id = entry.id
-    
+
     -- Test all accessor methods
     local surface = UnidicSearch.surfaceByID(id)
     local lemma = UnidicSearch.lemmaByID(id)
@@ -261,7 +261,7 @@ function test_IDBasedAccessors()
     local pos2 = UnidicSearch.pos2ByID(id)
     local conj_type = UnidicSearch.conjugationTypeByID(id)
     local conj_form = UnidicSearch.conjugationFormByID(id)
-    
+
     lu.assertNotNil(surface, "surfaceByID should work")
     lu.assertNotNil(lemma, "lemmaByID should work")
     lu.assertNotNil(reading, "lemmaReadingByID should work")
@@ -269,7 +269,7 @@ function test_IDBasedAccessors()
     lu.assertNotNil(pos2, "pos2ByID should work")
     lu.assertNotNil(conj_type, "conjugationTypeByID should work")
     lu.assertNotNil(conj_form, "conjugationFormByID should work")
-    
+
     lu.assertEquals(surface, "見る", "Surface should match")
 end
 
@@ -277,7 +277,7 @@ end
 function test_KatakanaWord()
     -- コンピューター (konpyuutaa, "computer") - katakana loanword
     local entry = UnidicSearch.lookupFirst("コンピューター")
-    
+
     if entry.found then
         lu.assertEquals(entry.surface, "コンピューター", "Should preserve katakana")
         lu.assertTrue(string.len(entry.pos1) > 0, "Should have POS information")
@@ -290,7 +290,7 @@ end
 -- Test 20: Common adverbs
 function test_CommonAdverbs()
     local adverbs = {"もう", "まだ", "とても", "すぐ"}
-    
+
     for _, adverb in ipairs(adverbs) do
         local entry = UnidicSearch.lookupFirst(adverb)
         if entry.found then

@@ -8,17 +8,16 @@
 
 class WordNetSynonymsCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit WordNetSynonymsCompiler(const std::string &filename = std::string());
 
-public:
   ~WordNetSynonymsCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;
 
   static std::unique_ptr<WordNetSynonymsCompiler> WordNetSynonymsCompilerPtr(const std::string &filename = std::string());
 
-  const std::string getSelfName() const;
+  std::string getSelfName() const override;
 
 private:
   [[nodiscard]] bool createTables() final;

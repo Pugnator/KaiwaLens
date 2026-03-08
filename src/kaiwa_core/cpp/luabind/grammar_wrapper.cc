@@ -1,6 +1,7 @@
 #include "kaiwalens.hpp"
 #include "luabind/lua_bind.hpp"
 #include "logger/log.hpp"
+#include <utility>
 #include "metrics/profiler.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
 
@@ -12,10 +13,17 @@ namespace LuaScripting
 
     Grammar::BaseInflector *checkInflector(lua_State *L)
     {
-      auto **ud = static_cast<Grammar::BaseInflector **>(luaL_checkudata(L, 1, INFLECTOR_METATABLE));
-      if (!ud || !*ud)
+      auto *raw = luaL_checkudata(L, 1, INFLECTOR_METATABLE);
+      if (!raw)
       {
         luaL_error(L, "Invalid Grammar inflector userdata");
+        return nullptr;
+      }
+      auto **ud = static_cast<Grammar::BaseInflector **>(raw); // NOSONAR — raw proven non-null by guard above
+      if (!ud || !*ud)
+      {
+        luaL_error(L, "Invalid Grammar inflector userdata (null object)");
+        return nullptr;
       }
       return *ud;
     }
@@ -29,10 +37,10 @@ namespace LuaScripting
       {
         *ud = new Inflector();
       }
-      catch (...)
+      catch (const std::exception &e) // NOSONAR — Lua VM boundary
       {
         *ud = nullptr;
-        return luaL_error(L, "Failed to create Grammar inflector");
+        return luaL_error(L, "Failed to create Grammar inflector: %s", e.what());
       }
 
       luaL_getmetatable(L, INFLECTOR_METATABLE);
@@ -93,8 +101,8 @@ namespace LuaScripting
   static int Grammar_inflector_gc(lua_State *L)
   {
     RECORD_CALL();
-    auto **ud = static_cast<Grammar::BaseInflector **>(luaL_checkudata(L, 1, INFLECTOR_METATABLE));
-    if (ud && *ud)
+    if (auto **ud = static_cast<Grammar::BaseInflector **>(luaL_checkudata(L, 1, INFLECTOR_METATABLE));
+        ud && *ud)
     {
       delete *ud;
       *ud = nullptr;
@@ -107,216 +115,216 @@ namespace LuaScripting
     RECORD_CALL();
     auto *self = checkInflector(L);
     const char *plainForm = luaL_checkstring(L, 2);
-  self->plainForm(plainForm);
-  lua_pushvalue(L, 1);
-  return 1;
+    self->plainForm(plainForm);
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_presentNegative(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->presentNegative();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->presentNegative();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_presentPlain(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->presentPlain();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->presentPlain();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_pastPlain(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->pastPlain();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->pastPlain();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_pastNegative(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->pastNegative();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->pastNegative();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_presentNegativeContinuous(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->presentNegativeContinous();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->presentNegativeContinous();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_presumptiveVolitional(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->presumptiveVolitional();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->presumptiveVolitional();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_pastPresumptive(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->pastPresumptive();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->pastPresumptive();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_passive(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->passive();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->passive();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_potential(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->potential();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->potential();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_causative(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->causative();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->causative();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_causativePassive(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->causativePassive();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->causativePassive();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_politeForm(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->politeForm();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->politeForm();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_desire(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->desire();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->desire();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_easyToDo(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->easyToDo();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->easyToDo();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_difficultyToDo(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->difficultyToDo();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->difficultyToDo();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_excessiveness(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->excessiveness();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->excessiveness();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_simultaneous(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->simultaneous();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->simultaneous();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_politeImperative(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->politeImparative();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->politeImparative();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_negative(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->negative();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->negative();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_past(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->past();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->past();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_conjunctive(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->conjunctive();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->conjunctive();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_imperative(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->imperative();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->imperative();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_restart(lua_State *L)
   {
     RECORD_CALL();
     auto *self = checkInflector(L);
-  self->restart();
-  lua_pushvalue(L, 1);
-  return 1;
+    self->restart();
+    lua_pushvalue(L, 1);
+    return 1;
   }
 
   static int Grammar_inflector_toString(lua_State *L)
@@ -330,13 +338,13 @@ namespace LuaScripting
 
   /**
    * @brief Analyze a Japanese word and return comprehensive grammatical information
-   * 
+   *
    * Lua API: Grammar.analyzeWord(word) -> result_table
-   * 
+   *
    * @param L Lua state
    *   Stack[1]: Japanese word to analyze (string)
    * @return Number of return values (1: result table or nil on error)
-   * 
+   *
    * Result table structure:
    * {
    *   input = "食べた",
@@ -361,7 +369,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     const char *word = luaL_checkstring(L, 1);
-    
+
     try
     {
       // Create analyzer and perform analysis
@@ -387,20 +395,20 @@ namespace LuaScripting
       if (result.conjugation.has_value())
       {
         lua_newtable(L);
-        const auto& conj = result.conjugation.value();
-        
+        const auto &conj = result.conjugation.value();
+
         pushString(L, conj.tense);
         lua_setfield(L, -2, "tense");
-        
+
         pushString(L, conj.polarity);
         lua_setfield(L, -2, "polarity");
-        
+
         pushString(L, conj.formality);
         lua_setfield(L, -2, "formality");
-        
+
         pushString(L, conj.form_type);
         lua_setfield(L, -2, "form_type");
-        
+
         lua_setfield(L, -2, "conjugation");
       }
       else
@@ -414,14 +422,14 @@ namespace LuaScripting
       for (size_t i = 0; i < result.conjugation_table.size(); ++i)
       {
         lua_newtable(L);
-        const auto& form = result.conjugation_table[i];
-        
+        const auto &form = result.conjugation_table[i];
+
         pushString(L, form.form_label);
         lua_setfield(L, -2, "form");
-        
+
         pushString(L, form.conjugation);
         lua_setfield(L, -2, "conjugation");
-        
+
         lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1)); // Lua arrays are 1-indexed
       }
       lua_setfield(L, -2, "conjugation_table");
@@ -444,13 +452,9 @@ namespace LuaScripting
 
       return 1; // Return result table
     }
-    catch (const std::exception& e)
+    catch (const std::exception &e) // NOSONAR — Lua VM boundary
     {
       return luaL_error(L, "Failed to analyze word: %s", e.what());
-    }
-    catch (...)
-    {
-      return luaL_error(L, "Failed to analyze word: unknown error");
     }
   }
 
@@ -504,15 +508,16 @@ namespace LuaScripting
     luaL_newlib(L, Grammar_functions);
 
     lua_newtable(L);
-  lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Ichidan)));
+    using enum Grammar::InflectorType;
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Ichidan)));
     lua_setfield(L, -2, "Ichidan");
-  lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Godan)));
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Godan)));
     lua_setfield(L, -2, "Godan");
-  lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Copula)));
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Copula)));
     lua_setfield(L, -2, "Copula");
-  lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Adjective)));
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Adjective)));
     lua_setfield(L, -2, "Adjective");
-  lua_pushinteger(L, static_cast<lua_Integer>(static_cast<int>(Grammar::InflectorType::Adverb)));
+    lua_pushinteger(L, static_cast<lua_Integer>(std::to_underlying(Adverb)));
     lua_setfield(L, -2, "Adverb");
     lua_setfield(L, -2, "InflectorType");
 

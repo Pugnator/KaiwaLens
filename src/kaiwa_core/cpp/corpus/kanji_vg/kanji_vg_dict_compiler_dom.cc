@@ -21,6 +21,8 @@
  * @note This class is designed to work with the KanjiVG dictionary format and assumes
  * specific XML structure and database schema.
  */
+#include <memory>
+
 #include "base64.hpp"
 #include "error.hpp"
 #include "dict_mgmt.hpp"
@@ -42,7 +44,7 @@ namespace
   const std::string DICT_NAME = "KANJI_VG";
 }
 
-const std::string KanjiVgDictCompilerDom::getSelfName() const
+std::string KanjiVgDictCompilerDom::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -76,9 +78,10 @@ bool KanjiVgDictCompilerDom::createTables()
 bool KanjiVgDictCompilerDom::drop()
 {
   RECORD_CALL();
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG_group).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG_stroke).c_str());
+  using enum TableName;
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG_group).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG_stroke).c_str());
   return true;
 }
 
@@ -187,7 +190,7 @@ uint32_t getGroupID(std::string &attrib)
   {
     result = std::stoi(id);
   }
-  catch (const SQLite::Exception &e)
+  catch (const SQLite::Exception &)
   {
     LOG_DEBUG("Failed to convert the number {} [{}]\n", attrib, id);
   }
@@ -217,17 +220,17 @@ uint32_t getStrokeID(std::string &attrib)
   {
     result = std::stoi(id);
   }
-  catch (const SQLite::Exception &e)
+  catch (const SQLite::Exception &)
   {
     LOG_DEBUG("Failed to convert the number {} [{}]\n", attrib, id);
   }
   return result;
 }
 
-void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry)
+void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry) const
 {
   RECORD_CALL();
-  xmlContent groupID = xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id"));
+  xmlContent groupID(xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id")));
   std::string idstr = groupID.str();
   idstr.erase(0, 4);
   try
@@ -249,8 +252,7 @@ void KanjiVgDictCompilerDom::handleStrokeGroup(xmlNode *entry)
       // We have already filled it
       continue;
     }
-    xmlContent attrCtx = xmlGetProp(entry, attr->name);
-    // LOG_DEBUG("Attribute [{}]: {}\n", reinterpret_cast<const char *>(attr->name), attrCtx.str());
+    xmlContent attrCtx(xmlGetProp(entry, attr->name));
     try
     {
       SQLite::Statement stmt(*base_->getDatabase(), std::format("UPDATE KanjiVG_stroke SET {}=? WHERE strokeID=?;", reinterpret_cast<const char *>(attr->name)));
@@ -290,7 +292,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
       continue;
     }
 
-    xmlContent idAttr = xmlGetProp(cur_node, BAD_CAST "id");
+    xmlContent idAttr(xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("id")));
     if (idAttr.str().empty())
     {
       LOG_DEBUG("Failed to get the group ID\n");
@@ -298,10 +300,9 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
     }
 
     std::string idStr = idAttr.str();
-    std::string prefix = "kvg:";
-    if (idStr.substr(0, prefix.size()) == prefix)
+    if (idStr.starts_with("kvg:"))
     {
-      idStr = idStr.substr(prefix.size());
+      idStr = idStr.substr(4);
     }
 
     uint32_t groupNumber = getGroupID(idStr);
@@ -327,8 +328,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
         // We have already filled it
         continue;
       }
-      xmlContent attrCtx = xmlGetProp(cur_node, attr->name);
-      // LOG_DEBUG("Attribute [{}]: {}\n", reinterpret_cast<const char*>(attr->name), attrCtx.str());
+      xmlContent attrCtx(xmlGetProp(cur_node, attr->name));
       try
       {
         SQLite::Statement stmt(*base_->getDatabase(), std::format("UPDATE KanjiVG_group SET {}=? WHERE groupID=? AND groupNUM=?;", reinterpret_cast<const char *>(attr->name)));
@@ -351,7 +351,7 @@ void KanjiVgDictCompilerDom::handleKanjiGroup(xmlNode *entry, const std::string 
 void KanjiVgDictCompilerDom::handleKanjiEntry(xmlNode *entry, const std::string &namespaceURI)
 {
   RECORD_CALL();
-  xmlContent id = xmlGetProp(entry, BAD_CAST "id");
+  xmlContent id(xmlGetProp(entry, reinterpret_cast<const xmlChar *>("id")));
   std::string kanjiID = id.str();
   // Update kanji SVG
   updateGraphics(kanjiID);
@@ -385,7 +385,7 @@ void KanjiVgDictCompilerDom::handleKanjiEntry(xmlNode *entry, const std::string 
  * @note The function logs debug messages for various stages, including when the document
  *       is empty, when no "kanji" nodes are found, and the progress percentage during processing.
  */
-void KanjiVgDictCompilerDom::iterateDoc(xmlDocPtr doc, const std::string &namespaceURI)
+void KanjiVgDictCompilerDom::iterateDoc(const xmlDoc *doc, const std::string &namespaceURI)
 {
   RECORD_CALL();
   if (doc == nullptr)
@@ -457,8 +457,7 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
   std::string unpackedFilename = filename + ".unpacked";
   try
   {
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename);
-    if (!extractor->extract(unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename); !extractor->extract(unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       return false;
@@ -473,16 +472,14 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
     }
     LOG_DEBUG("Iterating the dict\n");
 
-    xmlNodePtr root = xmlDocGetRootElement(doc);
-    xmlNsPtr *namespaces = xmlGetNsList(doc, root);
-
-    if (namespaces)
+    const xmlNode *root = xmlDocGetRootElement(doc);
+    if (xmlNsPtr *namespaces = xmlGetNsList(doc, root); namespaces)
     {
       for (xmlNsPtr *ns = namespaces; *ns; ns++)
       {
-        if ((*ns)->prefix && !xmlStrcmp((*ns)->prefix, BAD_CAST "kvg"))
+        if ((*ns)->prefix && !xmlStrcmp((*ns)->prefix, reinterpret_cast<const xmlChar *>("kvg")))
         {
-          const char *namespaceURI = reinterpret_cast<const char *>((*ns)->href);
+          auto namespaceURI = reinterpret_cast<const char *>((*ns)->href);
           LOG_DEBUG("Found namespace: {}\n", namespaceURI);
           iterateDoc(doc, namespaceURI);
           break;
@@ -493,10 +490,10 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
 
     xmlFreeDoc(doc);
     std::remove(unpackedFilename.c_str());
-    std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
+    auto end = std::chrono::steady_clock::now();
     LOG_DEBUG("Operation took {0}s\n", std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
   }
-  catch (const std::runtime_error &e)
+  catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
   {
     LOG_DEBUG("Decompression failed: {}\n", e.what());
     std::remove(unpackedFilename.c_str());
@@ -521,17 +518,16 @@ std::unique_ptr<KanjiVgDictCompilerDom> KanjiVgDictCompilerDom::KanjiVgDictCompi
 {
   RECORD_CALL();
   if (!filename.empty())
-    return std::unique_ptr<KanjiVgDictCompilerDom>(new KanjiVgDictCompilerDom(filename));
+    return std::make_unique<KanjiVgDictCompilerDom>(filename);
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<KanjiVgDictCompilerDom>(new KanjiVgDictCompilerDom(temp));
+  return std::make_unique<KanjiVgDictCompilerDom>(temp);
 }
 
 KanjiVgDictCompilerDom::KanjiVgDictCompilerDom(const std::string &filename) : BaseDictCompiler(filename)
 {
   RECORD_CALL();
-  currentID = std::string();
 }
 
 KanjiVgDictCompilerDom::~KanjiVgDictCompilerDom()

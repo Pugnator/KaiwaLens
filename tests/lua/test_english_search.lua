@@ -5,7 +5,7 @@ function test_SearchCat()
     local cat_ids = TatoebaSearch.exampleByEnglishText("cat", 5)
     lu.assertTrue(#cat_ids > 0, "Should find examples containing 'cat'")
     lu.assertTrue(#cat_ids <= 5, "Should respect limit of 5")
-    
+
     -- Verify we can retrieve the examples
     if #cat_ids > 0 then
         local id = cat_ids[1]
@@ -40,7 +40,7 @@ end
 function test_CaseInsensitivity()
     local upper_ids = TatoebaSearch.exampleByEnglishText("CAT", 10)
     local lower_ids = TatoebaSearch.exampleByEnglishText("cat", 10)
-    
+
     lu.assertTrue(#upper_ids > 0, "Should find results for 'CAT'")
     lu.assertTrue(#lower_ids > 0, "Should find results for 'cat'")
     lu.assertEquals(#upper_ids, #lower_ids, "Case-insensitive search should return same count")
@@ -69,7 +69,7 @@ end
 function test_BackwardCompatibility()
     local jpn_ids = TatoebaSearch.exampleForWriting("猫")
     lu.assertTrue(#jpn_ids > 0, "Japanese search should still work (backward compatible)")
-    
+
     -- Verify we can retrieve the examples
     if #jpn_ids > 0 then
         local id = jpn_ids[1]
@@ -83,7 +83,7 @@ end
 function test_LimitParameter()
     local limit3 = TatoebaSearch.exampleByEnglishText("eat", 3)
     local limit10 = TatoebaSearch.exampleByEnglishText("eat", 10)
-    
+
     lu.assertTrue(#limit3 > 0, "Should find results with limit=3")
     lu.assertTrue(#limit10 > 0, "Should find results with limit=10")
     lu.assertTrue(#limit3 <= 3, "Should respect limit of 3")

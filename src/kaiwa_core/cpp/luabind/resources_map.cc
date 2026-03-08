@@ -60,7 +60,7 @@ const std::vector<std::string> modulesToPreload =
         "LexiconNumerals",
 };
 
-const std::map<std::string, Resource> resourceMap =
+const std::map<std::string, Resource, std::less<>> resourceMap =
     {
         {"LuaUnit", {reinterpret_cast<const char *>(lua_LuaUnitData), lua_LuaUnitSize}},
         {"UtfChars", {reinterpret_cast<const char *>(lua_UtfCharsData), lua_UtfCharsSize}},
@@ -70,7 +70,7 @@ const std::map<std::string, Resource> resourceMap =
         {"IchidanInflector", {reinterpret_cast<const char *>(lua_IchidanInflectorData), lua_IchidanInflectorSize}},
         {"GodanInflector", {reinterpret_cast<const char *>(lua_GodanInflectorData), lua_GodanInflectorSize}},
         {"IrregularInflector", {reinterpret_cast<const char *>(lua_IrregularInflectorData), lua_IrregularInflectorSize}},
-    {"Stemmer", {reinterpret_cast<const char *>(lua_StemmerData), lua_StemmerSize}},
+        {"Stemmer", {reinterpret_cast<const char *>(lua_StemmerData), lua_StemmerSize}},
         {"Deinflector", {reinterpret_cast<const char *>(lua_DeinflectorData), lua_DeinflectorSize}},
         {"MayBePosDeinflector", {reinterpret_cast<const char *>(lua_MayBePosDeinflectorData), lua_MayBePosDeinflectorSize}},
         {"IAdjectiveInflector", {reinterpret_cast<const char *>(lua_IAdjectiveInflectorData), lua_IAdjectiveInflectorSize}},

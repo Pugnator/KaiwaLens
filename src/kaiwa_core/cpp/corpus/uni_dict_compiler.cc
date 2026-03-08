@@ -1,4 +1,5 @@
 #include <chrono>
+#include <memory>
 #include <regex>
 #include <format>
 #include "rapidcsv.h"
@@ -14,10 +15,10 @@
 
 namespace
 {
-  static const std::string DICT_NAME = "UNIDIC";
+  const std::string DICT_NAME = "UNIDIC";
 }
 
-const std::string UniDictCompiler::getSelfName() const
+std::string UniDictCompiler::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -65,7 +66,7 @@ UpdateResult UniDictCompiler::compile(bool force)
   LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
   if (dictTime)
   {
-    time_t serverTime = urlGetDatetime(url);
+    serverTime = urlGetDatetime(url);
     LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
     if (!force && dictTime <= serverTime)
     {
@@ -116,43 +117,41 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
   try
   {
 
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filename);
-    if (!extractor->extract("unidic-cwj-3.1.0/lex_3_1.csv", unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filename); !extractor->extract("unidic-cwj-3.1.0/lex_3_1.csv", unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       std::remove(unpackedFilename.c_str());
       return false;
     }
 
-    rapidcsv::Document doc(unpackedFilename,rapidcsv::LabelParams(-1, -1));
+    rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1));
     size_t rows = doc.GetRowCount();
     size_t cols = doc.GetColumnCount();
     LOG_DEBUG("Rows: {0}, Cols: {1}\n", rows, cols);
 
-    std::string ID,
-        surface,
-        left_id,
-        right_id,
-        cost,
-        POS1,
-        POS2,
-        POS3,
-        POS4,
-        conjugation_type,
-        conjugation_form,
-        lemma_reading,
-        lemma,
-        surface_form,
-        pronunciation_form,
-        surface_base,
-        pronunciation_base,
-        language_type;
+    std::string ID;
+    std::string surface;
+    std::string left_id;
+    std::string right_id;
+    std::string cost;
+    std::string POS1;
+    std::string POS2;
+    std::string POS3;
+    std::string POS4;
+    std::string conjugation_type;
+    std::string conjugation_form;
+    std::string lemma_reading;
+    std::string lemma;
+    std::string surface_form;
+    std::string pronunciation_form;
+    std::string surface_base;
+    std::string pronunciation_base;
+    std::string language_type;
 
     uint32_t lastLoggedProgress = 0;
     for (size_t i = 0; i < rows; i++)
     {
-      uint32_t progress = (i * 100) / rows;
-      if (progress - lastLoggedProgress >= 1)
+      if (uint32_t progress = (i * 100) / rows; progress - lastLoggedProgress >= 1)
       {
         LOG_DEBUG("Progress: {}%\n", progress);
         lastLoggedProgress = progress;
@@ -243,7 +242,7 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
       stmt.exec();
     }
   }
-  catch (const std::runtime_error &e)
+  catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
   {
     LOG_DEBUG("Parsing failed: {}\n", e.what());
     std::remove(unpackedFilename.c_str());
@@ -266,12 +265,12 @@ std::unique_ptr<UniDictCompiler> UniDictCompiler::UniDictCompilerPtr(const std::
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<UniDictCompiler>(new UniDictCompiler(filename));
+    return std::make_unique<UniDictCompiler>(filename);
   }
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<UniDictCompiler>(new UniDictCompiler(temp));
+  return std::make_unique<UniDictCompiler>(temp);
 }
 
 UniDictCompiler::~UniDictCompiler()

@@ -51,8 +51,6 @@ else()
 endif()
 
 add_subdirectory(glfw)
-set(SPM_ENABLE_SHARED ON)
-add_subdirectory(sentencepiece)
 add_subdirectory(readerwriterqueue)
 include_directories(readerwriterqueue)
 
@@ -87,6 +85,8 @@ set(CPPSRC
   kanal.rc
   kaiwa_snippet.cc
   anki_deck_window.cc
+  kotoba_battle_window.cc
+  app_update_window.cc
 )
 
 add_executable(KAIWA_APP ${CPPSRC})
@@ -96,7 +96,22 @@ target_include_directories(KAIWA_APP PUBLIC imgui glfw/include ${OpenCV_INCLUDE_
 add_dependencies(KAIWA_APP Fonts)
 
 set_target_properties(KAIWA_APP PROPERTIES OUTPUT_NAME "kaiwa_app")
-target_link_libraries(KAIWA_APP PUBLIC glfw opengl32 libcurl Wtsapi32 gdiplus readerwriterqueue)
+target_link_libraries(KAIWA_APP PUBLIC glfw opengl32 libcurl Wtsapi32 gdiplus comctl32 readerwriterqueue sentencepiece-static)
+target_include_directories(KAIWA_APP PRIVATE ${CMAKE_SOURCE_DIR}/externals/sentencepiece/src)
+
+# PaddleOCR: link ONNX Runtime + OpenCV
+if(KAIWA_WITH_PADDLEOCR)
+  target_link_libraries(KAIWA_APP PUBLIC onnxruntime::onnxruntime ${OpenCV_LIBS})
+  target_compile_definitions(KAIWA_APP PRIVATE KAIWA_HAS_PADDLEOCR)
+  target_include_directories(KAIWA_APP PRIVATE ${OpenCV_INCLUDE_DIRS})
+  # Copy ONNX Runtime DLL to output directory
+  add_custom_command(TARGET KAIWA_APP POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${ONNXRUNTIME_DLL_PATH}"
+      "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/onnxruntime.dll"
+    COMMENT "Copying onnxruntime.dll to bin/")
+  add_dependencies(KAIWA_APP PaddleOCRModels)
+endif()
 
 # PaddleOCR: link ONNX Runtime + OpenCV
 if(KAIWA_WITH_PADDLEOCR)

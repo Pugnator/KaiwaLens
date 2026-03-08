@@ -16,6 +16,6 @@ namespace LuaScripting
 
   void registerScriptUtilities(lua_State *L)
   {
-    LUA_REGISTER_FUNCTION(L, "runScriptFromTextFile", Kaiwa_runScriptFromTextFile);
+    LUA_REGISTER_FUNCTION(L, "runScriptFromTextFile", Kaiwa_runScriptFromTextFile)
   }
 }

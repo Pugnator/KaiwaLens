@@ -13,36 +13,39 @@ using namespace KaiwaLens::MiniApp;
 // Sense Serialization Tests
 // ============================================================
 
-TEST(JsonHelpersTest, SerializeEmptySense) {
+TEST(JsonHelpersTest, SerializeEmptySense)
+{
     Sense sense;
-    
+
     auto j = toJson(sense);
-    
+
     EXPECT_EQ(j["gloss"].s(), "");
     EXPECT_EQ(j["pos"].s(), "");
     EXPECT_EQ(j["tags"].size(), 0);
 }
 
-TEST(JsonHelpersTest, SerializeSenseBasic) {
+TEST(JsonHelpersTest, SerializeSenseBasic)
+{
     Sense sense;
     sense.gloss = "to eat";
     sense.pos = "Ichidan verb";
-    
+
     auto j = toJson(sense);
-    
+
     EXPECT_EQ(j["gloss"].s(), "to eat");
     EXPECT_EQ(j["pos"].s(), "Ichidan verb");
 }
 
-TEST(JsonHelpersTest, SerializeSenseWithTags) {
+TEST(JsonHelpersTest, SerializeSenseWithTags)
+{
     Sense sense;
     sense.gloss = "to go";
     sense.pos = "verb";
     sense.tags.push_back("common");
     sense.tags.push_back("basic");
-    
+
     auto j = toJson(sense);
-    
+
     EXPECT_EQ(j["tags"].size(), 2);
     EXPECT_EQ(j["tags"][0].s(), "common");
     EXPECT_EQ(j["tags"][1].s(), "basic");
@@ -52,26 +55,28 @@ TEST(JsonHelpersTest, SerializeSenseWithTags) {
 // DictionaryEntryResponse Serialization Tests
 // ============================================================
 
-TEST(JsonHelpersTest, SerializeEmptyDictionaryEntry) {
+TEST(JsonHelpersTest, SerializeEmptyDictionaryEntry)
+{
     DictionaryEntryResponse entry;
-    
+
     auto j = toJson(entry);
-    
+
     EXPECT_EQ(j["headword"].s(), "");
     EXPECT_EQ(j["readings"].size(), 0);
     EXPECT_EQ(j["senses"].size(), 0);
     EXPECT_EQ(j["frequency"].i(), 0);
 }
 
-TEST(JsonHelpersTest, SerializeDictionaryEntryBasic) {
+TEST(JsonHelpersTest, SerializeDictionaryEntryBasic)
+{
     DictionaryEntryResponse entry;
     entry.headword = "猫";
     entry.readings.push_back("ねこ");
     entry.jlpt_level = "N5";
     entry.frequency = 1234;
-    
+
     auto j = toJson(entry);
-    
+
     EXPECT_EQ(j["headword"].s(), "猫");
     EXPECT_EQ(j["readings"].size(), 1);
     EXPECT_EQ(j["readings"][0].s(), "ねこ");
@@ -79,37 +84,39 @@ TEST(JsonHelpersTest, SerializeDictionaryEntryBasic) {
     EXPECT_EQ(j["frequency"].i(), 1234);
 }
 
-TEST(JsonHelpersTest, SerializeDictionaryEntryWithMultipleReadings) {
+TEST(JsonHelpersTest, SerializeDictionaryEntryWithMultipleReadings)
+{
     DictionaryEntryResponse entry;
     entry.headword = "日本";
     entry.readings.push_back("にほん");
     entry.readings.push_back("にっぽん");
-    
+
     auto j = toJson(entry);
-    
+
     EXPECT_EQ(j["readings"].size(), 2);
     EXPECT_EQ(j["readings"][0].s(), "にほん");
     EXPECT_EQ(j["readings"][1].s(), "にっぽん");
 }
 
-TEST(JsonHelpersTest, SerializeDictionaryEntryWithSenses) {
+TEST(JsonHelpersTest, SerializeDictionaryEntryWithSenses)
+{
     DictionaryEntryResponse entry;
     entry.headword = "食べる";
     entry.readings.push_back("たべる");
-    
+
     Sense sense1;
     sense1.pos = "Ichidan verb";
     sense1.gloss = "to eat";
-    
+
     Sense sense2;
     sense2.pos = "transitive verb";
     sense2.gloss = "to live off";
-    
+
     entry.senses.push_back(sense1);
     entry.senses.push_back(sense2);
-    
+
     auto j = toJson(entry);
-    
+
     EXPECT_EQ(j["senses"].size(), 2);
     EXPECT_EQ(j["senses"][0]["pos"].s(), "Ichidan verb");
     EXPECT_EQ(j["senses"][0]["gloss"].s(), "to eat");
@@ -117,18 +124,19 @@ TEST(JsonHelpersTest, SerializeDictionaryEntryWithSenses) {
     EXPECT_EQ(j["senses"][1]["gloss"].s(), "to live off");
 }
 
-TEST(JsonHelpersTest, SerializeDictionaryEntryUTF8) {
+TEST(JsonHelpersTest, SerializeDictionaryEntryUTF8)
+{
     DictionaryEntryResponse entry;
     entry.headword = "日本語";
     entry.readings.push_back("にほんご");
-    
+
     Sense sense;
     sense.gloss = "Japanese (language)";
     sense.pos = "noun";
     entry.senses.push_back(sense);
-    
+
     auto j = toJson(entry);
-    
+
     EXPECT_EQ(j["headword"].s(), "日本語");
     EXPECT_EQ(j["readings"][0].s(), "にほんご");
     EXPECT_EQ(j["senses"][0]["gloss"].s(), "Japanese (language)");
@@ -138,11 +146,12 @@ TEST(JsonHelpersTest, SerializeDictionaryEntryUTF8) {
 // ExampleSentence Serialization Tests
 // ============================================================
 
-TEST(JsonHelpersTest, SerializeEmptyExampleSentence) {
+TEST(JsonHelpersTest, SerializeEmptyExampleSentence)
+{
     ExampleSentence example;
-    
+
     auto j = toJson(example);
-    
+
     EXPECT_EQ(j["japanese"].s(), "");
     EXPECT_EQ(j["english"].s(), "");
     EXPECT_EQ(j["reading"].s(), "");
@@ -150,16 +159,17 @@ TEST(JsonHelpersTest, SerializeEmptyExampleSentence) {
     EXPECT_EQ(j["source"].s(), "");
 }
 
-TEST(JsonHelpersTest, SerializeExampleSentenceBasic) {
+TEST(JsonHelpersTest, SerializeExampleSentenceBasic)
+{
     ExampleSentence example;
     example.japanese = "猫が好きです。";
     example.english = "I like cats.";
     example.reading = "ねこがすきです。";
     example.matched_word = "猫";
     example.source = "Tatoeba";
-    
+
     auto j = toJson(example);
-    
+
     EXPECT_EQ(j["japanese"].s(), "猫が好きです。");
     EXPECT_EQ(j["english"].s(), "I like cats.");
     EXPECT_EQ(j["reading"].s(), "ねこがすきです。");
@@ -167,14 +177,15 @@ TEST(JsonHelpersTest, SerializeExampleSentenceBasic) {
     EXPECT_EQ(j["source"].s(), "Tatoeba");
 }
 
-TEST(JsonHelpersTest, SerializeExampleSentenceUTF8) {
+TEST(JsonHelpersTest, SerializeExampleSentenceUTF8)
+{
     ExampleSentence example;
     example.japanese = "私は毎日日本語を勉強します。";
     example.english = "I study Japanese every day.";
     example.source = "Tatoeba";
-    
+
     auto j = toJson(example);
-    
+
     EXPECT_EQ(j["japanese"].s(), "私は毎日日本語を勉強します。");
     EXPECT_EQ(j["english"].s(), "I study Japanese every day.");
 }
@@ -183,37 +194,40 @@ TEST(JsonHelpersTest, SerializeExampleSentenceUTF8) {
 // ErrorResponse Serialization Tests
 // ============================================================
 
-TEST(JsonHelpersTest, SerializeErrorResponse) {
+TEST(JsonHelpersTest, SerializeErrorResponse)
+{
     ErrorResponse error;
     error.error = "Test error message";
     error.details = "Additional details";
     error.code = "TEST_ERROR";
-    
+
     auto j = toJson(error);
-    
+
     EXPECT_EQ(j["error"].s(), "Test error message");
     EXPECT_EQ(j["details"].s(), "Additional details");
     EXPECT_EQ(j["code"].s(), "TEST_ERROR");
 }
 
-TEST(JsonHelpersTest, SerializeErrorResponseEmpty) {
+TEST(JsonHelpersTest, SerializeErrorResponseEmpty)
+{
     ErrorResponse error;
-    
+
     auto j = toJson(error);
-    
+
     EXPECT_EQ(j["error"].s(), "");
     EXPECT_EQ(j["details"].s(), "");
     EXPECT_EQ(j["code"].s(), "");
 }
 
-TEST(JsonHelpersTest, SerializeErrorResponseUTF8) {
+TEST(JsonHelpersTest, SerializeErrorResponseUTF8)
+{
     ErrorResponse error;
     error.error = "エラーが発生しました";
     error.details = "詳細情報";
     error.code = "UTF8_ERROR";
-    
+
     auto j = toJson(error);
-    
+
     EXPECT_EQ(j["error"].s(), "エラーが発生しました");
     EXPECT_EQ(j["details"].s(), "詳細情報");
 }
@@ -222,16 +236,17 @@ TEST(JsonHelpersTest, SerializeErrorResponseUTF8) {
 // ResponseMetadata Serialization Tests
 // ============================================================
 
-TEST(JsonHelpersTest, SerializeResponseMetadata) {
+TEST(JsonHelpersTest, SerializeResponseMetadata)
+{
     ResponseMetadata metadata;
     metadata.query = "猫";
     metadata.mode = "dict";
     metadata.result_count = 5;
     metadata.latency_ms = 42;
     metadata.from_cache = true;
-    
+
     auto j = toJson(metadata);
-    
+
     EXPECT_EQ(j["query"].s(), "猫");
     EXPECT_EQ(j["mode"].s(), "dict");
     EXPECT_EQ(j["result_count"].u(), 5);
@@ -239,16 +254,17 @@ TEST(JsonHelpersTest, SerializeResponseMetadata) {
     EXPECT_EQ(j["from_cache"].b(), true);
 }
 
-TEST(JsonHelpersTest, SerializeResponseMetadataFalseCache) {
+TEST(JsonHelpersTest, SerializeResponseMetadataFalseCache)
+{
     ResponseMetadata metadata;
     metadata.query = "test";
     metadata.mode = "example";
     metadata.result_count = 0;
     metadata.latency_ms = 100;
     metadata.from_cache = false;
-    
+
     auto j = toJson(metadata);
-    
+
     EXPECT_EQ(j["from_cache"].b(), false);
     EXPECT_EQ(j["result_count"].u(), 0);
 }
@@ -257,7 +273,8 @@ TEST(JsonHelpersTest, SerializeResponseMetadataFalseCache) {
 // Conversion Tests (DictionaryEntry to DictionaryEntryResponse)
 // ============================================================
 
-TEST(JsonHelpersTest, ConvertDictionaryEntryBasic) {
+TEST(JsonHelpersTest, ConvertDictionaryEntryBasic)
+{
     DictionaryEntry entry;
     entry.headword = "猫";
     entry.readings.push_back("ねこ");
@@ -265,9 +282,9 @@ TEST(JsonHelpersTest, ConvertDictionaryEntryBasic) {
     entry.pos_tags.push_back("noun");
     entry.frequency = 1000;
     entry.jlpt_level = "N5";
-    
+
     auto response = toDictionaryEntryResponse(entry);
-    
+
     EXPECT_EQ(response.headword, "猫");
     EXPECT_EQ(response.readings.size(), 1);
     EXPECT_EQ(response.readings[0], "ねこ");
@@ -278,32 +295,34 @@ TEST(JsonHelpersTest, ConvertDictionaryEntryBasic) {
     EXPECT_EQ(response.jlpt_level, "N5");
 }
 
-TEST(JsonHelpersTest, ConvertDictionaryEntryMultipleGlosses) {
+TEST(JsonHelpersTest, ConvertDictionaryEntryMultipleGlosses)
+{
     DictionaryEntry entry;
     entry.headword = "食べる";
     entry.glosses.push_back("to eat");
     entry.glosses.push_back("to live off");
     entry.pos_tags.push_back("verb");
     entry.pos_tags.push_back("verb");
-    
+
     auto response = toDictionaryEntryResponse(entry);
-    
+
     EXPECT_EQ(response.senses.size(), 2);
     EXPECT_EQ(response.senses[0].gloss, "to eat");
     EXPECT_EQ(response.senses[1].gloss, "to live off");
 }
 
-TEST(JsonHelpersTest, ConvertDictionaryEntryMissingPOS) {
+TEST(JsonHelpersTest, ConvertDictionaryEntryMissingPOS)
+{
     DictionaryEntry entry;
     entry.headword = "test";
     entry.glosses.push_back("meaning 1");
     entry.glosses.push_back("meaning 2");
     // Only one POS tag for two glosses
     entry.pos_tags.push_back("noun");
-    
+
     auto response = toDictionaryEntryResponse(entry);
-    
+
     EXPECT_EQ(response.senses.size(), 2);
     EXPECT_EQ(response.senses[0].pos, "noun");
-    EXPECT_EQ(response.senses[1].pos, "unknown");  // Missing POS defaults to "unknown"
+    EXPECT_EQ(response.senses[1].pos, "unknown"); // Missing POS defaults to "unknown"
 }

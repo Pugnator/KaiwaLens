@@ -2,6 +2,7 @@
 #include <regex>
 #include <format>
 #include <iostream>
+#include <memory>
 #include <fstream>
 #include <vector>
 
@@ -18,10 +19,10 @@
 
 namespace
 {
-  static const std::string DICT_NAME = "TATOEBA_AUDIO";
+  const std::string DICT_NAME = "TATOEBA_AUDIO";
 }
 
-const std::string TatoebaAudioCompiler::getSelfName() const
+std::string TatoebaAudioCompiler::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -69,7 +70,7 @@ UpdateResult TatoebaAudioCompiler::compile(bool force)
   LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
   if (dictTime)
   {
-    time_t serverTime = urlGetDatetime(url);
+    serverTime = urlGetDatetime(url);
     LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
     if (!force && dictTime <= serverTime)
     {
@@ -117,8 +118,7 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
   RECORD_CALL();
   LOG_DEBUG("Opening {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename);
-  if (!extractor->extract(unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename); !extractor->extract(unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -127,15 +127,18 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
   // Fields and structure
   // Sentence id [tab] Audio id [tab] Username [tab] License [tab] Attribution URL
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
-  uint32_t tatoebaID, audIDX;
-  std::string author, license, authorLink;
+  uint32_t tatoebaID;
+  uint32_t audIDX;
+  std::string author;
+  std::string license;
+  std::string authorLink;
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
   uint32_t totalNodes = doc.GetRowCount();
   uint32_t processedNodes = 0;
   uint32_t lastLoggedProgress = 0;
   std::vector<uint32_t> ids;
 
-  for(int i = 0; i < totalNodes; i++)
+  for (int i = 0; i < totalNodes; i++)
   {
     tatoebaID = doc.GetCell<uint32_t>(0, i);
     audIDX = doc.GetCell<uint32_t>(1, i);
@@ -189,12 +192,12 @@ std::unique_ptr<TatoebaAudioCompiler> TatoebaAudioCompiler::TatoebaAudioCompiler
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<TatoebaAudioCompiler>(new TatoebaAudioCompiler(filename));
+    return std::make_unique<TatoebaAudioCompiler>(filename);
   }
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<TatoebaAudioCompiler>(new TatoebaAudioCompiler(temp));
+  return std::make_unique<TatoebaAudioCompiler>(temp);
 }
 
 TatoebaAudioCompiler::~TatoebaAudioCompiler()

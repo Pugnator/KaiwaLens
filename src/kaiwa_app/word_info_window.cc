@@ -35,6 +35,13 @@ void drawKaiwa_wordInfoWindow()
     glfwFocusWindow(overlayWindow);
   }
 
+  // Ensure the word info overlay stays above OCR popup windows
+  {
+    HWND hwnd = glfwGetWin32Window(overlayWindow);
+    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  }
+
   if ((lastWindowX == 0 && lastWindowY == 0) || lastSnippet != snippet)
   {
     double x = 0, y = 0;
@@ -45,7 +52,17 @@ void drawKaiwa_wordInfoWindow()
   }
 
   glfwSetWindowSize(overlayWindow, 600, 399);
-  glfwSetWindowOpacity(overlayWindow, 0.8f);
+  glfwSetWindowOpacity(overlayWindow, 1.0f);
+
+  // Skip frame if framebuffer is in a transient invalid state
+  {
+    int fbW = 0, fbH = 0, wW = 0, wH = 0;
+    glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
+    glfwGetWindowSize(overlayWindow, &wW, &wH);
+    if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
+      return;
+  }
+
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();
   ImGui::NewFrame();
@@ -54,10 +71,10 @@ void drawKaiwa_wordInfoWindow()
   ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 
   const ImGuiWindowFlags kInnerFlags =
-    ImGuiWindowFlags_NoTitleBar |
-    ImGuiWindowFlags_NoMove |
-    ImGuiWindowFlags_NoResize |
-    ImGuiWindowFlags_NoCollapse;
+      ImGuiWindowFlags_NoTitleBar |
+      ImGuiWindowFlags_NoMove |
+      ImGuiWindowFlags_NoResize |
+      ImGuiWindowFlags_NoCollapse;
 
   ImGui::Begin("KaiwaLens", nullptr,
                kInnerFlags);
@@ -68,9 +85,9 @@ void drawKaiwa_wordInfoWindow()
   // 2. The snippet (the text that was selected)
   auto info = snippetProcessor.processInfo();
   const bool hasWordInfo = info.ok && !info.getWords().empty();
-  const char *snippetTabLabel = snippet.empty() ? "Word" : snippet.c_str();
 
-  auto computeSingleLineWidth = [] (const std::string &text) {
+  auto computeSingleLineWidth = [](const std::string &text)
+  {
     const ImGuiStyle &style = ImGui::GetStyle();
     ImVec2 textSize = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size());
     float width = textSize.x + style.FramePadding.x * 2.0f;
@@ -84,7 +101,8 @@ void drawKaiwa_wordInfoWindow()
     return width;
   };
 
-  auto computeMultilineSize = [] (const std::string &text) {
+  auto computeMultilineSize = [](const std::string &text)
+  {
     const ImGuiStyle &style = ImGui::GetStyle();
     ImVec2 textSize = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size(), false, -1.0f);
     float avail = ImGui::GetContentRegionAvail().x;
@@ -103,9 +121,9 @@ void drawKaiwa_wordInfoWindow()
 
   if (ImGui::BeginTabBar("MainTabs"))
   {
-    if (ImGui::BeginTabItem(snippetTabLabel))
+    if (ImGui::BeginTabItem("Reading"))
     {
-      ImGui::SetItemTooltip("Brief info about the word");
+      ImGui::SetItemTooltip("Reading of the word");
       if (isLoading)
       {
         ImGui::TextUnformatted("Loading word details...");
@@ -134,7 +152,7 @@ void drawKaiwa_wordInfoWindow()
       ImGui::EndTabItem();
     }
 
-    if (ImGui::BeginTabItem("意味"))
+    if (ImGui::BeginTabItem("Meaning"))
     {
       ImGui::SetItemTooltip("Meaning of the word");
       if (isLoading)
@@ -158,7 +176,7 @@ void drawKaiwa_wordInfoWindow()
             hasMeaning = true;
             ImVec2 size = computeMultilineSize(meaning);
             ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
-                                       ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+                                      ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
             ImGui::Spacing();
             ImGui::PopID();
           }
@@ -172,7 +190,7 @@ void drawKaiwa_wordInfoWindow()
 
       ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem("字"))
+    if (ImGui::BeginTabItem("Kanji"))
     {
       ImGui::SetItemTooltip("Kanji of the word");
       if (isLoading)
@@ -228,7 +246,7 @@ void drawKaiwa_wordInfoWindow()
       }
       ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem("例文"))
+    if (ImGui::BeginTabItem("Examples"))
     {
       ImGui::SetItemTooltip("Example sentences of the word");
       if (isLoading)
@@ -269,8 +287,8 @@ void drawKaiwa_wordInfoWindow()
             ImGui::PushID(static_cast<int>(exampleIndex++));
             ImVec2 size = computeMultilineSize(example);
             ImGui::InputTextMultiline("##Example", const_cast<char *>(example.c_str()), example.size() + 1,
-                                       ImVec2(size.x, ImGui::GetTextLineHeightWithSpacing() * 4.0f),
-                                       ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+                                      ImVec2(size.x, ImGui::GetTextLineHeightWithSpacing() * 4.0f),
+                                      ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
             ImGui::Spacing();
             ImGui::PopID();
           }

@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <ctime>
 #include <format>
 #include <fstream>
@@ -11,6 +12,8 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include <string_view>
+#include <util/string_hash.hpp>
 
 #include <SQLiteCpp/SQLiteCpp.h>
 #include <libxml/xmlreader.h>
@@ -28,8 +31,8 @@
 namespace
 {
   const std::string DICT_NAME = "KANJI_VG";
-  const std::unordered_set<std::string> GROUP_ATTRIBUTE_COLUMNS = {"bottom", "element", "jis", "kamae", "left", "nelson", "number", "nyo", "nyoc", "original", "part", "partial", "phon", "position", "radical", "radicalForm", "right", "tare", "tarec", "top", "tradForm", "tradit", "variant"};
-  const std::unordered_set<std::string> STROKE_ATTRIBUTE_COLUMNS = {"type", "d"};
+  const std::unordered_set<std::string, StringHash, std::equal_to<>> GROUP_ATTRIBUTE_COLUMNS = {"bottom", "element", "jis", "kamae", "left", "nelson", "number", "nyo", "nyoc", "original", "part", "partial", "phon", "position", "radical", "radicalForm", "right", "tare", "tarec", "top", "tradForm", "tradit", "variant"};
+  const std::unordered_set<std::string, StringHash, std::equal_to<>> STROKE_ATTRIBUTE_COLUMNS = {"type", "d"};
 
   std::string getLocalName(xmlTextReaderPtr reader)
   {
@@ -37,9 +40,9 @@ namespace
     return localName ? reinterpret_cast<const char *>(localName) : std::string();
   }
 
-  std::unordered_map<std::string, std::string> readAttributes(xmlTextReaderPtr reader)
+  std::unordered_map<std::string, std::string, StringHash, std::equal_to<>> readAttributes(xmlTextReaderPtr reader)
   {
-    std::unordered_map<std::string, std::string> attributes;
+    std::unordered_map<std::string, std::string, StringHash, std::equal_to<>> attributes;
     if (xmlTextReaderMoveToFirstAttribute(reader))
     {
       do
@@ -48,7 +51,7 @@ namespace
         const xmlChar *value = xmlTextReaderConstValue(reader);
         if (name != nullptr && value != nullptr)
         {
-          attributes.emplace(reinterpret_cast<const char *>(name), reinterpret_cast<const char *>(value));
+          attributes.try_emplace(reinterpret_cast<const char *>(name), reinterpret_cast<const char *>(value));
         }
       } while (xmlTextReaderMoveToNextAttribute(reader));
       xmlTextReaderMoveToElement(reader);
@@ -56,14 +59,14 @@ namespace
     return attributes;
   }
 
-  uint32_t extractGroupNumber(std::string id)
+  uint32_t extractGroupNumber(std::string_view id)
   {
     auto npos = id.find("-g");
-    if (npos == std::string::npos)
+    if (npos == std::string_view::npos)
     {
       return 0;
     }
-    std::string group = id.substr(npos + 1);
+    std::string group(id.substr(npos + 1));
     if (group.empty())
     {
       return 0;
@@ -77,7 +80,7 @@ namespace
     {
       return static_cast<uint32_t>(std::stoi(group));
     }
-    catch (const std::exception &)
+    catch (const std::invalid_argument &)
     {
       return 0;
     }
@@ -92,13 +95,13 @@ namespace
     return rawId;
   }
 
-  std::string normalizeStrokeId(const std::string &rawId)
+  std::string normalizeStrokeId(std::string_view rawId)
   {
     if (rawId.size() <= 4)
     {
       return std::string();
     }
-    return rawId.substr(4);
+    return std::string(rawId.substr(4));
   }
 
   void bindOptional(SQLite::Statement &stmt, int index, const std::string &value)
@@ -138,6 +141,129 @@ namespace
     xmlFreeTextReader(reader);
     return total;
   }
+
+  struct ScopedFileRemover
+  {
+    std::string path;
+    explicit ScopedFileRemover(std::string p) : path(std::move(p)) {}
+    ~ScopedFileRemover()
+    {
+      if (!path.empty())
+      {
+        std::remove(path.c_str());
+      }
+    }
+    ScopedFileRemover(const ScopedFileRemover &) = delete;
+    ScopedFileRemover &operator=(const ScopedFileRemover &) = delete;
+    ScopedFileRemover(ScopedFileRemover &&) = delete;
+    ScopedFileRemover &operator=(ScopedFileRemover &&) = delete;
+  };
+
+  struct XmlReaderGuard
+  {
+    xmlTextReaderPtr reader = nullptr;
+    explicit XmlReaderGuard(xmlTextReaderPtr r) : reader(r) {}
+    ~XmlReaderGuard()
+    {
+      if (reader)
+      {
+        xmlFreeTextReader(reader);
+      }
+    }
+    XmlReaderGuard(const XmlReaderGuard &) = delete;
+    XmlReaderGuard &operator=(const XmlReaderGuard &) = delete;
+  };
+
+  SQLite::Statement &getOrPrepareGroupUpdateStmt(
+      std::unordered_map<std::string, std::unique_ptr<SQLite::Statement>, StringHash, std::equal_to<>> &cache,
+      SQLite::Database &db,
+      const std::string &columnName)
+  {
+    auto it = cache.find(columnName);
+    if (it == cache.end())
+    {
+      it = cache.try_emplace(columnName,
+          std::make_unique<SQLite::Statement>(db,
+              std::format("UPDATE KanjiVG_group SET {}=? WHERE groupID=? AND groupNUM=?;", columnName))).first;
+    }
+    return *it->second;
+  }
+
+  void processGroupElement(
+      const std::unordered_map<std::string, std::string, StringHash, std::equal_to<>> &attributes,
+      SQLite::Statement &insertGroupStmt,
+      std::unordered_map<std::string, std::unique_ptr<SQLite::Statement>, StringHash, std::equal_to<>> &groupUpdateStmts,
+      SQLite::Database &db)
+  {
+    auto idIt = attributes.find("id");
+    if (idIt == attributes.end())
+    {
+      return;
+    }
+
+    std::string normalizedId = normalizeGroupId(idIt->second);
+    if (normalizedId.empty())
+    {
+      return;
+    }
+
+    uint32_t groupNumber = extractGroupNumber(normalizedId);
+    std::string groupId = normalizedId.substr(0, normalizedId.find('-'));
+    if (groupId.empty())
+    {
+      return;
+    }
+
+    insertGroupStmt.clearBindings();
+    bindOptional(insertGroupStmt, 1, groupId);
+    insertGroupStmt.bind(2, static_cast<int>(groupNumber));
+    insertGroupStmt.exec();
+    insertGroupStmt.reset();
+
+    for (const auto &[attrName, attrValue] : attributes)
+    {
+      if (attrName == "id" || !GROUP_ATTRIBUTE_COLUMNS.contains(attrName))
+      {
+        continue;
+      }
+      SQLite::Statement &stmt = getOrPrepareGroupUpdateStmt(groupUpdateStmts, db, attrName);
+      stmt.clearBindings();
+      bindOptional(stmt, 1, attrValue);
+      bindOptional(stmt, 2, groupId);
+      stmt.bind(3, static_cast<int>(groupNumber));
+      stmt.exec();
+      stmt.reset();
+    }
+  }
+
+  void processPathElement(
+      const std::unordered_map<std::string, std::string, StringHash, std::equal_to<>> &attributes,
+      SQLite::Statement &insertStrokeStmt)
+  {
+    auto idIt = attributes.find("id");
+    if (idIt == attributes.end())
+    {
+      return;
+    }
+
+    std::string strokeId = normalizeStrokeId(idIt->second);
+    if (strokeId.empty())
+    {
+      return;
+    }
+
+    auto typeIt = attributes.find("type");
+    std::string type = (typeIt != attributes.end()) ? typeIt->second : std::string();
+    auto dIt = attributes.find("d");
+    std::string d = (dIt != attributes.end()) ? dIt->second : std::string();
+
+    insertStrokeStmt.clearBindings();
+    bindOptional(insertStrokeStmt, 1, strokeId);
+    bindOptional(insertStrokeStmt, 2, type);
+    bindOptional(insertStrokeStmt, 3, d);
+    insertStrokeStmt.exec();
+    insertStrokeStmt.reset();
+  }
 }
 
 std::unique_ptr<KanjiVgDictCompilerV2> KanjiVgDictCompilerV2::Create(const std::string &filename)
@@ -145,9 +271,9 @@ std::unique_ptr<KanjiVgDictCompilerV2> KanjiVgDictCompilerV2::Create(const std::
   RECORD_CALL();
   if (filename.empty())
   {
-    return std::unique_ptr<KanjiVgDictCompilerV2>(new KanjiVgDictCompilerV2(getTempFileName()));
+    return std::make_unique<KanjiVgDictCompilerV2>(getTempFileName());
   }
-  return std::unique_ptr<KanjiVgDictCompilerV2>(new KanjiVgDictCompilerV2(filename));
+  return std::make_unique<KanjiVgDictCompilerV2>(filename);
 }
 
 KanjiVgDictCompilerV2::KanjiVgDictCompilerV2(const std::string &filename) : BaseDictCompiler(filename)
@@ -162,7 +288,7 @@ KanjiVgDictCompilerV2::~KanjiVgDictCompilerV2()
   std::remove(getSelfFileNameRef().c_str());
 }
 
-const std::string KanjiVgDictCompilerV2::getSelfName() const
+std::string KanjiVgDictCompilerV2::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -171,15 +297,17 @@ const std::string KanjiVgDictCompilerV2::getSelfName() const
 bool KanjiVgDictCompilerV2::drop()
 {
   RECORD_CALL();
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG_group).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiVG_stroke).c_str());
+  using enum TableName;
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG_group).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiVG_stroke).c_str());
   return true;
 }
 
 bool KanjiVgDictCompilerV2::createTables()
 {
   RECORD_CALL();
+  using enum TableName;
   if (!drop())
   {
     return false;
@@ -188,7 +316,7 @@ bool KanjiVgDictCompilerV2::createTables()
   try
   {
     std::string create;
-    for (const TableName &table : {TableName::KanjiVG, TableName::KanjiVG_group, TableName::KanjiVG_stroke})
+    for (const TableName &table : {KanjiVG, KanjiVG_group, KanjiVG_stroke})
     {
       create += SQLBuilder::CreateTableQuery(table) + '\n';
     }
@@ -233,21 +361,14 @@ void KanjiVgDictCompilerV2::clearStatements()
 
 SQLite::Statement &KanjiVgDictCompilerV2::prepareGroupUpdateStatement(const std::string &columnName)
 {
-  auto it = groupUpdateStatements_.find(columnName);
-  if (it == groupUpdateStatements_.end())
-  {
-    auto stmt = std::make_unique<SQLite::Statement>(*base_->getDatabase(), std::format("UPDATE KanjiVG_group SET {}=? WHERE groupID=? AND groupNUM=?;", columnName));
-    it = groupUpdateStatements_.emplace(columnName, std::move(stmt)).first;
-  }
-  return *it->second;
+  return getOrPrepareGroupUpdateStmt(groupUpdateStatements_, *base_->getDatabase(), columnName);
 }
 
 std::string KanjiVgDictCompilerV2::file2base64(const std::string &filename) const
 {
   RECORD_CALL();
   std::string unpackedFilename = filenameVG_ + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filenameVG_);
-  if (!extractor->extract(filename, unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filenameVG_); !extractor->extract(filename, unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -297,7 +418,7 @@ void KanjiVgDictCompilerV2::logProgress(uint32_t processed, uint32_t totalEstima
     return;
   }
 
-  uint32_t progress = static_cast<uint32_t>((processed * 100ULL) / totalEstimate);
+  auto progress = static_cast<uint32_t>((processed * 100ULL) / totalEstimate);
   if (progress != lastProgress_)
   {
     lastProgress_ = progress;
@@ -305,39 +426,40 @@ void KanjiVgDictCompilerV2::logProgress(uint32_t processed, uint32_t totalEstima
   }
 }
 
-bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename)
+bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename) // NOSONAR — complexity justified by XML streaming parse logic
 {
   RECORD_CALL();
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
 
   LOG_DEBUG("Loading the archive {}\n", filename);
   std::string unpackedFilename = filename + ".unpacked";
+  ScopedFileRemover fileGuard{unpackedFilename};
 
   try
   {
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename);
-    if (!extractor->extract(unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename); !extractor->extract(unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       return false;
     }
 
-  const uint32_t totalEstimate = countKanjiEntries(unpackedFilename);
-  lastProgress_ = 0;
+    const uint32_t totalEstimate = countKanjiEntries(unpackedFilename);
+    lastProgress_ = 0;
 
-    xmlTextReaderPtr reader = xmlReaderForFile(unpackedFilename.c_str(), "UTF-8", XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT);
-    if (!reader)
+    XmlReaderGuard readerGuard(xmlReaderForFile(unpackedFilename.c_str(), "UTF-8",
+        XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT));
+    if (!readerGuard.reader)
     {
-      std::remove(unpackedFilename.c_str());
       throw XMLerror("Failed to create XML reader");
     }
+    xmlTextReaderPtr reader = readerGuard.reader;
 
     bool inKanji = false;
     uint32_t processedEntries = 0;
     std::vector<std::string> elementStack;
     elementStack.reserve(16);
 
-    auto handleEnd = [&](const std::string &name)
+    auto handleEnd = [&](std::string_view name)
     {
       if (name == "kanji" && inKanji)
       {
@@ -351,112 +473,52 @@ bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename)
       }
     };
 
-    int ret = xmlTextReaderRead(reader);
-    while (ret == 1)
+    int ret = 0;
+    for (ret = xmlTextReaderRead(reader); ret == 1; ret = xmlTextReaderRead(reader))
     {
       const int nodeType = xmlTextReaderNodeType(reader);
-      if (nodeType == XML_READER_TYPE_ELEMENT)
+      if (nodeType == XML_READER_TYPE_END_ELEMENT)
       {
-        std::string name = getLocalName(reader);
-        elementStack.emplace_back(name);
-        auto attributes = readAttributes(reader);
+        handleEnd(getLocalName(reader));
+        continue;
+      }
+      if (nodeType != XML_READER_TYPE_ELEMENT)
+      {
+        continue;
+      }
 
-        if (name == "kanji")
+      std::string name = getLocalName(reader);
+      elementStack.emplace_back(name);
+      auto attributes = readAttributes(reader);
+
+      if (name == "kanji")
+      {
+        inKanji = true;
+        if (auto it = attributes.find("id"); it != attributes.end())
         {
-          inKanji = true;
-          auto it = attributes.find("id");
-          if (it != attributes.end())
-          {
-            updateGraphics(it->second);
-          }
-        }
-        else if (inKanji && name == "g")
-        {
-          auto idIt = attributes.find("id");
-          if (idIt != attributes.end())
-          {
-            std::string normalizedId = normalizeGroupId(idIt->second);
-            if (normalizedId.empty())
-            {
-              continue;
-            }
-            uint32_t groupNumber = extractGroupNumber(normalizedId);
-            std::string groupId = normalizedId.substr(0, normalizedId.find('-'));
-            if (groupId.empty())
-            {
-              continue;
-            }
-
-            insertGroupStmt_->clearBindings();
-            bindOptional(*insertGroupStmt_, 1, groupId);
-            insertGroupStmt_->bind(2, static_cast<int>(groupNumber));
-            insertGroupStmt_->exec();
-            insertGroupStmt_->reset();
-
-            for (const auto &[attrName, attrValue] : attributes)
-            {
-              if (attrName == "id" || !GROUP_ATTRIBUTE_COLUMNS.contains(attrName))
-              {
-                continue;
-              }
-              SQLite::Statement &stmt = prepareGroupUpdateStatement(attrName);
-              stmt.clearBindings();
-              bindOptional(stmt, 1, attrValue);
-              bindOptional(stmt, 2, groupId);
-              stmt.bind(3, static_cast<int>(groupNumber));
-              stmt.exec();
-              stmt.reset();
-            }
-          }
-        }
-        else if (inKanji && name == "path")
-        {
-          auto idIt = attributes.find("id");
-          if (idIt != attributes.end())
-          {
-            std::string strokeId = normalizeStrokeId(idIt->second);
-            if (strokeId.empty())
-            {
-              continue;
-            }
-
-            auto typeIt = attributes.find("type");
-            std::string type = (typeIt != attributes.end()) ? typeIt->second : std::string();
-            auto dIt = attributes.find("d");
-            std::string d = (dIt != attributes.end()) ? dIt->second : std::string();
-
-            insertStrokeStmt_->clearBindings();
-            bindOptional(*insertStrokeStmt_, 1, strokeId);
-            bindOptional(*insertStrokeStmt_, 2, type);
-            bindOptional(*insertStrokeStmt_, 3, d);
-            insertStrokeStmt_->exec();
-            insertStrokeStmt_->reset();
-          }
-        }
-
-        if (xmlTextReaderIsEmptyElement(reader))
-        {
-          handleEnd(name);
+          updateGraphics(it->second);
         }
       }
-      else if (nodeType == XML_READER_TYPE_END_ELEMENT)
+      else if (inKanji && name == "g")
       {
-        std::string name = getLocalName(reader);
+        processGroupElement(attributes, *insertGroupStmt_,
+            groupUpdateStatements_, *base_->getDatabase());
+      }
+      else if (inKanji && name == "path")
+      {
+        processPathElement(attributes, *insertStrokeStmt_);
+      }
+
+      if (xmlTextReaderIsEmptyElement(reader))
+      {
         handleEnd(name);
       }
-
-      ret = xmlTextReaderRead(reader);
     }
 
     if (ret < 0)
     {
-      xmlFreeTextReader(reader);
-      std::remove(unpackedFilename.c_str());
       throw XMLerror("Failed to parse XML stream");
     }
-
-    xmlFreeTextReader(reader);
-    std::remove(unpackedFilename.c_str());
 
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
     LOG_DEBUG("Operation took {}s\n", std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
@@ -464,31 +526,11 @@ bool KanjiVgDictCompilerV2::parseDictionary(const std::string &filename)
   catch (const SQLite::Exception &e)
   {
     LOG_EXCEPTION("Exception", e);
-    std::remove(unpackedFilename.c_str());
     return false;
   }
-  catch (const SQLerror &e)
+  catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
   {
-    LOG_DEBUG("SQL error: {}\n", e.what());
-    std::remove(unpackedFilename.c_str());
-    return false;
-  }
-  catch (const std::runtime_error &e)
-  {
-    LOG_DEBUG("Decompression failed: {}\n", e.what());
-    std::remove(unpackedFilename.c_str());
-    return false;
-  }
-  catch (std::bad_alloc &exception)
-  {
-    LOG_DEBUG("Allocation exception: {}\n", exception.what());
-    std::remove(unpackedFilename.c_str());
-    return false;
-  }
-  catch (const XMLerror &e)
-  {
-    LOG_DEBUG("XML error: {}\n", e.what());
-    std::remove(unpackedFilename.c_str());
+    LOG_DEBUG("Parse error: {}\n", e.what());
     return false;
   }
 

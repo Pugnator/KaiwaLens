@@ -1,5 +1,4 @@
 -- Minimal test to check Grammar.analyzeWord availability
-
 -- Ensure dictionaries are initialized
 print("Checking dictionaries...")
 if isJmDictEmpty() then
@@ -20,14 +19,14 @@ print("\nTesting Grammar module...")
 
 if Grammar then
     print("✓ Grammar module is available")
-    
+
     if Grammar.analyzeWord then
         print("✓ Grammar.analyzeWord function exists")
-        
+
         -- Try to call it
         print("\nCalling Grammar.analyzeWord('本')...")
         local result = Grammar.analyzeWord("本")
-        
+
         if result then
             print("✓ Grammar.analyzeWord returned a result")
             print("  input: " .. tostring(result.input))

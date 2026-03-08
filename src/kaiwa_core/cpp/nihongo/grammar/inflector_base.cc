@@ -56,18 +56,20 @@ namespace Grammar
     {
       switch (type)
       {
-      case InflectorType::Ichidan:
+      using enum InflectorType;
+      case Ichidan:
         return "IchidanInflector";
-      case InflectorType::Godan:
+      case Godan:
         return "GodanInflector";
-      case InflectorType::Adjective:
+      case Adjective:
         return "AdjectiveInflector";
-      case InflectorType::Adverb:
+      case Adverb:
         return "AdverbInflector";
-      case InflectorType::Copula:
+      case Copula:
         return "CopulaInflector";
+      default:
+        throw std::invalid_argument("Invalid inflector type");
       }
-      throw std::runtime_error("Invalid inflector type");
     }
   };
 
@@ -242,7 +244,7 @@ namespace Grammar
       inflector->plainForm(plainForm_);
       return inflector;
     }
-    catch (const LuaScripting::LuaException &e)
+    catch (const LuaScripting::LuaException &)
     {
       LOG_DEBUG("Not an ichidan verb");
     }
@@ -253,7 +255,7 @@ namespace Grammar
       inflector->plainForm(plainForm_);
       return inflector;
     }
-    catch (const LuaScripting::LuaException &e)
+    catch (const LuaScripting::LuaException &)
     {
       LOG_DEBUG("Not a godan verb");
     }

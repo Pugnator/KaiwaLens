@@ -31,6 +31,7 @@ namespace LuaScripting
 
   static int DictMgmt_cancelUpdate(lua_State *L)
   {
+    (void)L;
     RECORD_CALL();
     DictManagement::cancelUpdate();
     return 0;

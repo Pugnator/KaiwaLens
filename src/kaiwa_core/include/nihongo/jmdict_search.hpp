@@ -1,8 +1,10 @@
 #pragma once
 
 #include "dicts/corpus_base.hpp"
+#include "dicts/query_cache.hpp"
 #include "search_request.hpp"
 #include "nihongo.hpp"
+#include <iterator>
 
 namespace Search
 {
@@ -15,27 +17,37 @@ namespace Search
     std::vector<uint32_t> search(SearchRequest::Ptr request);
     std::vector<std::string> gloss_by_id(uint32_t id);
     std::vector<std::string> read_by_id(uint32_t id);
-    std::vector<std::string> misc_by_id(uint32_t id);
-    std::vector<std::string> sense_info_by_id(uint32_t id);
+    std::vector<std::string> misc_by_id(uint32_t id) const;
+    std::vector<std::string> sense_info_by_id(uint32_t id) const;
     std::vector<std::string> kanji_by_id(uint32_t id);
 
-    std::vector<uint32_t> cross_refs_by_id(uint32_t origId);
-    std::vector<std::string> misc_list();
-    std::vector<std::string> dialect_list();
-    std::vector<std::string> fields_list();
-    std::vector<std::string> pos_list();
+    std::vector<uint32_t> cross_refs_by_id(uint32_t origId) const;
+    std::vector<std::string> misc_list() const;
+    std::vector<std::string> dialect_list() const;
+    std::vector<std::string> fields_list() const;
+    std::vector<std::string> pos_list() const;
     std::vector<std::string> pos_by_id(uint32_t id);
 
     std::vector<uint32_t> id_by_kanji(const std::string &word);
     std::vector<uint32_t> id_by_reading(const std::string &word);
     std::vector<uint32_t> id_by_glossary(const std::string &word);
-    std::vector<uint32_t> id_by_field(const std::string &field);
-    std::vector<uint32_t> id_by_pos(const std::string &pos);
-    std::vector<uint32_t> id_by_misc(const std::string &misc);
-    std::vector<uint32_t> id_by_dialect(const std::string &dialect);
+    std::vector<uint32_t> id_by_field(const std::string &field) const;
+    std::vector<uint32_t> id_by_pos(const std::string &pos) const;
+    std::vector<uint32_t> id_by_misc(const std::string &misc) const;
+    std::vector<uint32_t> id_by_dialect(const std::string &dialect) const;
 
   private:
     Nihongo::CorpusBase *base_;
+
+    // ── Caches ──────────────────────────────────────────────────────
+    Nihongo::PreparedStatementCache stmtCache_;
+    Nihongo::StringVecCache glossCache_{2048};
+    Nihongo::StringVecCache readCache_{2048};
+    Nihongo::StringVecCache kanjiCache_{2048};
+    Nihongo::StringVecCache posCache_{2048};
+    Nihongo::IdVecCache idByKanjiCache_{2048};
+    Nihongo::IdVecCache idByReadingCache_{2048};
+    Nihongo::IdVecCache idByGlossaryCache_{2048};
   };
 }
 
@@ -44,7 +56,7 @@ namespace JMdictSearchStrategies
   class ReadingStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Reading"; }
@@ -53,7 +65,7 @@ namespace JMdictSearchStrategies
   class KanjiStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Kanji"; }
@@ -62,7 +74,7 @@ namespace JMdictSearchStrategies
   class GlossaryStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit GlossaryStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Glossary"; }
@@ -76,7 +88,7 @@ namespace JMdictSearchStrategies
     explicit CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
         : strategies(strategiesList) {}
 
-    template <typename Iterator>
+    template <std::input_iterator Iterator>
     CompositeStrategy(Iterator begin, Iterator end)
         : strategies(begin, end) {}
 

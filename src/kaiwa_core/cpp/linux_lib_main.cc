@@ -8,6 +8,7 @@
 __attribute__((constructor)) void init(void)
 {
   puts("kaiwa_core.so: Initializing the library.");
+  constexpr RotationConfig logRotation{.max_file_size = 5 * 1024 * 1024, .max_backup_count = 5, .compress = true};
   int traceType = Settings::SettingsManager::get().getLoggingTypeSettings();
   switch (traceType)
   {
@@ -15,7 +16,7 @@ __attribute__((constructor)) void init(void)
     Log::get().configure(TraceType::console);
     break;
   case 1:
-    Log::get().configure(TraceType::file);
+    Log::get().configure(TraceType::file, "log.txt", logRotation);
     break;
   }
   int log = Settings::SettingsManager::get().getLoggingLevelSettings();
@@ -32,7 +33,7 @@ __attribute__((constructor)) void init(void)
     break;
   default:
     Log::get().set_level(TraceSeverity::info);
-    break;      
+    break;
   }
 }
 

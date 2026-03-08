@@ -7,8 +7,7 @@ namespace Training
   class JlptTraining::Impl
   {
   public:
-    Impl(unsigned level) : level_(level),
-                           facade_(std::make_unique<LuaScripting::LuaTableFacade>("JlptTraining"))
+    explicit Impl(unsigned level) : level_(level)
     {
     }
 
@@ -238,7 +237,7 @@ namespace Training
     {
       try
       {
-        return facade_->callMethod<uint32_t>("getRandomCounterSuffix");        
+        return facade_->callMethod<uint32_t>("getRandomCounterSuffix");
       }
       catch (const LuaScripting::LuaException &e)
       {
@@ -251,7 +250,7 @@ namespace Training
     {
       try
       {
-        return facade_->callMethod<std::vector<std::string>>("getCounterDescription", id);        
+        return facade_->callMethod<std::vector<std::string>>("getCounterDescription", id);
       }
       catch (const LuaScripting::LuaException &e)
       {
@@ -261,7 +260,7 @@ namespace Training
     }
 
   private:
-    LuaScripting::LuaTableFacade::Ptr facade_;
+    LuaScripting::LuaTableFacade::Ptr facade_ = std::make_unique<LuaScripting::LuaTableFacade>("JlptTraining");
     unsigned level_;
   };
 

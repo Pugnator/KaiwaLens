@@ -20,7 +20,7 @@ namespace KanaProc
 
   char32_t getChouonHepburnReplacement(char32_t c, char32_t lastChar, const std::unordered_map<char32_t, char32_t> &characterMap)
   {
-    if (characterMap.find(c) != characterMap.end() && lastChar == c)
+    if (characterMap.contains(c) && lastChar == c)
     {
       return characterMap.at(c);
     }
@@ -159,7 +159,6 @@ namespace KanaProc
   {
     std::u32string result;
     char32_t lastChar = 0;
-    uint32_t index = 0;
     for (auto const &c : input)
     {
       if (c == U'ā')

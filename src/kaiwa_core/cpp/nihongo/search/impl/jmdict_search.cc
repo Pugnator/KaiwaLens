@@ -135,14 +135,14 @@ namespace Search
     return strategy->search(*request);
   }
 
-  std::vector<uint32_t> JmdictSearch::cross_refs_by_id(uint32_t origId)
+  std::vector<uint32_t> JmdictSearch::cross_refs_by_id(uint32_t origId) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
 
     try
     {
-      SQLite::Statement xrefList(*base_->getDatabase(), "SELECT xref FROM SenseElement WHERE entry_id=? COLLATE NOCASE;");
+      SQLite::Statement xrefList(*base_->getDatabase(), "SELECT xref FROM SenseElement WHERE entry_id=?;");
       xrefList.bind(1, origId);
 
       while (xrefList.executeStep())
@@ -163,73 +163,84 @@ namespace Search
   std::vector<std::string> JmdictSearch::gloss_by_id(uint32_t id)
   {
     RECORD_CALL();
+    if (auto hit = glossCache_.get(id))
+      return *hit;
     std::vector<std::string> result;
-    // TODO: add language support
     const std::string lang = "eng";
     try
     {
-      SQLite::Statement glossList(*base_->getDatabase(), "SELECT DISTINCT gloss FROM GLOSS WHERE entry_id=? AND g_lang=? ORDER BY gloss COLLATE NOCASE ASC;");
-      glossList.bind(1, id);
-      glossList.bind(2, lang);
-      while (glossList.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT DISTINCT gloss FROM GLOSS WHERE entry_id=? AND g_lang=? ORDER BY gloss ASC;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      stmt.bind(2, lang);
+      while (stmt.executeStep())
       {
-        std::string gloss = glossList.getColumn("gloss");
-        result.emplace_back(gloss);
+        result.emplace_back(stmt.getColumn("gloss").getString());
       }
     }
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-      return std::vector<std::string>();
+      return {};
     }
+    glossCache_.put(id, result);
     return result;
   }
 
   std::vector<std::string> JmdictSearch::kanji_by_id(uint32_t id)
   {
     RECORD_CALL();
+    if (auto hit = kanjiCache_.get(id))
+      return *hit;
     std::vector<std::string> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT keb FROM KanjiElement WHERE entry_id=? COLLATE NOCASE;");
-      entryIDs.bind(1, id);
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT keb FROM KanjiElement WHERE entry_id=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      while (stmt.executeStep())
       {
-        std::string id = entryIDs.getColumn("keb");
-        result.emplace_back(id);
+        result.emplace_back(stmt.getColumn("keb").getString());
       }
     }
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-      return std::vector<std::string>();
+      return {};
     }
+    kanjiCache_.put(id, result);
     return result;
   }
 
   std::vector<std::string> JmdictSearch::read_by_id(uint32_t id)
   {
     RECORD_CALL();
+    if (auto hit = readCache_.get(id))
+      return *hit;
     std::vector<std::string> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT reb FROM ReadElement WHERE entry_id=? COLLATE NOCASE;");
-      entryIDs.bind(1, id);
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT reb FROM ReadElement WHERE entry_id=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      while (stmt.executeStep())
       {
-        std::string id = entryIDs.getColumn("reb");
-        result.emplace_back(id);
+        result.emplace_back(stmt.getColumn("reb").getString());
       }
     }
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-      return std::vector<std::string>();
+      return {};
     }
+    readCache_.put(id, result);
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::misc_by_id(uint32_t id)
+  std::vector<std::string> JmdictSearch::misc_by_id(uint32_t id) const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -239,8 +250,8 @@ namespace Search
       entryIDs.bind(1, id);
       while (entryIDs.executeStep())
       {
-        std::string id = entryIDs.getColumn("misc");
-        result.emplace_back(id);
+        std::string miscValue = entryIDs.getColumn("misc");
+        result.emplace_back(miscValue);
       }
     }
     catch (const SQLite::Exception &e)
@@ -254,28 +265,30 @@ namespace Search
   std::vector<std::string> JmdictSearch::pos_by_id(uint32_t id)
   {
     RECORD_CALL();
+    if (auto hit = posCache_.get(id))
+      return *hit;
     std::vector<std::string> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT DISTINCT pos FROM POS WHERE entry_id=? ORDER BY pos ASC;");
-      entryIDs.bind(1, id);
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT DISTINCT pos FROM POS WHERE entry_id=? ORDER BY pos ASC;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      while (stmt.executeStep())
       {
-        std::string id = entryIDs.getColumn("pos");
-        result.emplace_back(id);
+        result.emplace_back(stmt.getColumn("pos").getString());
       }
     }
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-      return std::vector<std::string>();
+      return {};
     }
-    // std::sort(result.begin(), result.end());
-    // result.erase(std::unique(result.begin(), result.end()), result.end());
+    posCache_.put(id, result);
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::sense_info_by_id(uint32_t id)
+  std::vector<std::string> JmdictSearch::sense_info_by_id(uint32_t id) const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -285,8 +298,8 @@ namespace Search
       entryIDs.bind(1, id);
       while (entryIDs.executeStep())
       {
-        std::string id = entryIDs.getColumn("s_inf");
-        result.emplace_back(id);
+        std::string senseInfo = entryIDs.getColumn("s_inf");
+        result.emplace_back(senseInfo);
       }
     }
     catch (const SQLite::Exception &e)
@@ -297,7 +310,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::misc_list()
+  std::vector<std::string> JmdictSearch::misc_list() const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -318,7 +331,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::pos_list()
+  std::vector<std::string> JmdictSearch::pos_list() const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -339,7 +352,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::fields_list()
+  std::vector<std::string> JmdictSearch::fields_list() const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -361,7 +374,7 @@ namespace Search
     return result;
   }
 
-  std::vector<std::string> JmdictSearch::dialect_list()
+  std::vector<std::string> JmdictSearch::dialect_list() const
   {
     RECORD_CALL();
     std::vector<std::string> result;
@@ -383,15 +396,14 @@ namespace Search
     return result;
   }
 
-  std::vector<uint32_t> JmdictSearch::id_by_field(const std::string &field)
+  std::vector<uint32_t> JmdictSearch::id_by_field(const std::string &field) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM SenseElement WHERE field=? COLLATE NOCASE;");
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM SenseElement WHERE field=?;");
 
-      // entryIDs.bind(1, field);
       entryIDs.bind(1, field);
 
       while (entryIDs.executeStep())
@@ -408,13 +420,13 @@ namespace Search
     return result;
   }
 
-  std::vector<uint32_t> JmdictSearch::id_by_pos(const std::string &field)
+  std::vector<uint32_t> JmdictSearch::id_by_pos(const std::string &field) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM POS WHERE pos=? COLLATE NOCASE;");
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM POS WHERE pos=?;");
       entryIDs.bind(1, field);
 
       while (entryIDs.executeStep())
@@ -435,79 +447,89 @@ namespace Search
   {
     RECORD_CALL();
     LOG_DEBUG("Kanji search: {}\n", word);
+    if (auto hit = idByKanjiCache_.get(word))
+      return *hit;
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM KanjiElement WHERE keb=? COLLATE NOCASE;");
-      entryIDs.bind(1, word);            
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT entry_id FROM KanjiElement WHERE keb=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, word);
+      while (stmt.executeStep())
       {
-        uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
-        result.emplace_back(posid);
+        result.emplace_back(stmt.getColumn("entry_id").getInt());
       }
     }
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-      return std::vector<uint32_t>();
+      return {};
     }
+    idByKanjiCache_.put(word, result);
     return result;
   }
 
   std::vector<uint32_t> JmdictSearch::id_by_reading(const std::string &word)
   {
     RECORD_CALL();
+    if (auto hit = idByReadingCache_.get(word))
+      return *hit;
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM ReadElement WHERE reb=? COLLATE NOCASE;");
-      entryIDs.bind(1, word);      
-
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT entry_id FROM ReadElement WHERE reb=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, word);
+      while (stmt.executeStep())
       {
-        uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
-        result.emplace_back(posid);
+        result.emplace_back(stmt.getColumn("entry_id").getInt());
       }
     }
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-      return std::vector<uint32_t>();
+      return {};
     }
+    idByReadingCache_.put(word, result);
     return result;
   }
 
   std::vector<uint32_t> JmdictSearch::id_by_glossary(const std::string &word)
   {
     RECORD_CALL();
+    if (auto hit = idByGlossaryCache_.get(word))
+      return *hit;
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM GLOSS WHERE gloss=? AND g_lang=? COLLATE NOCASE;");
-      entryIDs.bind(1, word);
-      entryIDs.bind(2, "eng");      
-
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT entry_id FROM GLOSS WHERE gloss=? AND g_lang=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, word);
+      stmt.bind(2, "eng");
+      while (stmt.executeStep())
       {
-        uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
-        result.emplace_back(posid);
+        result.emplace_back(stmt.getColumn("entry_id").getInt());
       }
     }
     catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("Exception", e);
-      return std::vector<uint32_t>();
+      return {};
     }
+    idByGlossaryCache_.put(word, result);
     return result;
   }
 
-  std::vector<uint32_t> JmdictSearch::id_by_misc(const std::string &misc)
+  std::vector<uint32_t> JmdictSearch::id_by_misc(const std::string &misc) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM MISC WHERE misc=? COLLATE NOCASE;");
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM MISC WHERE misc=?;");
       entryIDs.bind(1, misc);
 
       while (entryIDs.executeStep())
@@ -524,13 +546,13 @@ namespace Search
     return result;
   }
 
-  std::vector<uint32_t> JmdictSearch::id_by_dialect(const std::string &dial)
+  std::vector<uint32_t> JmdictSearch::id_by_dialect(const std::string &dial) const
   {
     RECORD_CALL();
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM SenseElement WHERE dial=? COLLATE NOCASE;");
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT entry_id FROM SenseElement WHERE dial=?;");
       entryIDs.bind(1, dial);
 
       while (entryIDs.executeStep())

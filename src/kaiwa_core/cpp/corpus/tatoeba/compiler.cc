@@ -15,10 +15,10 @@
 
 namespace
 {
-  static const std::string DICT_NAME = "TATOEBA";
+  const std::string DICT_NAME = "TATOEBA";
 }
 
-const std::string TatoebaDictCompiler::getSelfName() const
+std::string TatoebaDictCompiler::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -153,6 +153,6 @@ UpdateResult TatoebaDictCompiler::compile(bool force)
   std::remove(engJapLinksFile.c_str());
   std::remove(transcriptionsFile.c_str());
   std::remove(indicesFile.c_str());
- 
+
   return UpdateResult::Success;
 }

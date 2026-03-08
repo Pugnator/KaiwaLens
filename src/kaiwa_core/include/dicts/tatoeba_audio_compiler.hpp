@@ -8,17 +8,16 @@
 
 class TatoebaAudioCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit TatoebaAudioCompiler(const std::string &filename = std::string());
 
-public:
   ~TatoebaAudioCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;
 
   static std::unique_ptr<TatoebaAudioCompiler> TatoebaAudioCompilerPtr(const std::string &filename = std::string());
 
-  const std::string getSelfName() const;
+  std::string getSelfName() const override;
 
 private:
   [[nodiscard]] bool createTables() final;

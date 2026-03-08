@@ -1,4 +1,6 @@
 #include <chrono>
+#include <functional>
+#include <memory>
 
 #include "jm_dict_compiler.hpp"
 #include "utils.hpp"
@@ -12,10 +14,10 @@
 
 namespace
 {
-  static const std::string DICT_NAME = "JMDICT";
+  const std::string DICT_NAME = "JMDICT";
 }
 
-const std::string JmdictCompiler::getSelfName() const
+std::string JmdictCompiler::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -24,11 +26,12 @@ const std::string JmdictCompiler::getSelfName() const
 bool JmdictCompiler::createTables()
 {
   RECORD_CALL();
+  using enum TableName;
   if (!drop())
     return false;
 
   std::string createTablesQ;
-  for (const TableName &table : {TableName::KanjiElement, TableName::ReadElement, TableName::SenseElement, TableName::POS, TableName::GLOSS, TableName::MISC})
+  for (const TableName &table : {KanjiElement, ReadElement, SenseElement, POS, GLOSS, MISC})
   {
     std::string query = SQLBuilder::CreateTableQuery(table);
     createTablesQ += query + "\n";
@@ -50,21 +53,144 @@ bool JmdictCompiler::createTables()
 bool JmdictCompiler::drop()
 {
   RECORD_CALL();
+  using enum TableName;
   LOG_DEBUG("Removing {}\n", DICT_NAME);
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::KanjiElement).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::ReadElement).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::SenseElement).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::POS).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::GLOSS).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::MISC).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(KanjiElement).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(ReadElement).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(SenseElement).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(POS).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(GLOSS).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(MISC).c_str());
   return true;
 }
+
+namespace
+{
+
+// Standalone quote-escape identical to BaseDictCompiler::quoteEscape,
+// needed so anonymous-namespace helpers can build SQL value literals.
+std::string escapeQuotes(std::string const &line)
+{
+  std::string escaped;
+  escaped.reserve(line.size() * 2);
+  for (const char &c : line)
+  {
+    if ('\'' == c)
+      escaped += '\'';
+    else if ('\\' == c)
+      escaped += '\\';
+    escaped += c;
+  }
+  return escaped;
+}
+
+// Build column/value INSERT from a map and execute it.
+// Returns true on success or if values is empty (no-op).
+bool insertMappedValues(SQLite::Database &db, const std::string &table,
+                        const std::map<std::string, xmlContent, std::less<>> &values, uint32_t entryID)
+{
+  if (values.empty())
+    return true;
+
+  std::string columns;
+  std::string vals;
+  for (const auto &[column, content] : values)
+  {
+    std::string s = content.str();
+    vals += ('\'' + escapeQuotes(s) + "\',");
+    columns += (column + ',');
+  }
+  columns.pop_back();
+  vals.pop_back();
+  try
+  {
+    SQLite::Statement stmt(db, "INSERT INTO " + table + "(" + columns + ",entry_id) VALUES (" + vals + ",?)");
+    stmt.bind(1, entryID);
+    stmt.exec();
+  }
+  catch (const SQLite::Exception &e)
+  {
+    LOG_EXCEPTION("Exception", e);
+    return false;
+  }
+  return true;
+}
+
+// Insert a single parameterised column (used for POS, MISC).
+bool insertSingleColumn(SQLite::Database &db, const std::string &table,
+                        const std::string &column, const xmlContent &content, uint32_t entryID)
+{
+  try
+  {
+    SQLite::Statement stmt(db, "INSERT INTO " + table + "(" + column + ", entry_id) VALUES (?,?)");
+    stmt.bind(1, content.str());
+    stmt.bind(2, entryID);
+    stmt.exec();
+  }
+  catch (const SQLite::Exception &e)
+  {
+    LOG_EXCEPTION("Exception", e);
+    return false;
+  }
+  return true;
+}
+
+// Collect known sense sub-element values from a single XML node.
+void collectSenseElements(const xmlNode *cur_node,
+                          const std::initializer_list<std::string> &names,
+                          std::map<std::string, xmlContent, std::less<>> &elementValues)
+{
+  for (auto const &name : names)
+  {
+    xmlContent tmp(cur_node, name);
+    if (tmp)
+    {
+      elementValues[name] = xmlContent(cur_node, name);
+    }
+  }
+}
+
+/*
+  Within each sense will be one or more "glosses", i.e.
+  target-language words or phrases which are equivalents to the
+  Japanese word. This element would normally be present, however it
+  may be omitted in entries which are purely for a cross-reference.
+*/
+bool processGlossNode(SQLite::Database &db, const xmlNode *cur_node, uint32_t entryID)
+{
+  std::map<std::string, xmlContent, std::less<>> glossValues;
+  xmlContent lang(xmlNodeGetLang(cur_node));
+  xmlContent content(xmlNodeGetContent(cur_node));
+  xmlContent g_gend(xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("g_gend")));
+  xmlContent g_type(xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("g_type")));
+  glossValues["g_lang"] = lang ? lang : xmlContent("eng");
+  glossValues["g_gend"] = g_gend ? g_gend : xmlContent("");
+  glossValues["g_type"] = g_type ? g_type : xmlContent("");
+  glossValues["gloss"] = content ? content : xmlContent("");
+  return insertMappedValues(db, "GLOSS", glossValues, entryID);
+}
+
+/*
+  This element records the information about the source
+  language(s) of a loan-word/gairaigo. If the source language is other
+  than English, the language is indicated by the xml:lang attribute.
+  The element value (if any) is the source word or phrase.
+*/
+void processLsourceNode(const xmlNode *cur_node, std::map<std::string, xmlContent, std::less<>> &elementValues)
+{
+  xmlContent lang(xmlNodeGetLang(cur_node));
+  xmlContent content(xmlNodeGetContent(cur_node));
+  elementValues["ls_lang"] = lang ? lang : xmlContent("eng");
+  elementValues["lsource"] = !content.str().empty() ? content : xmlContent("");
+}
+
+} // anonymous namespace
 
 void JmdictCompiler::senseNode(xmlNode *sense) const
 {
   RECORD_CALL();
-  std::initializer_list<std::string> senseElementsNames = {"stagk", "stagr", "xref", "field", "s_inf", "dial"};
-  std::map<std::string, xmlContent> elementValues;
+  static const std::initializer_list<std::string> senseElementsNames = {"stagk", "stagr", "xref", "field", "s_inf", "dial"};
+  std::map<std::string, xmlContent, std::less<>> elementValues;
 
   for (xmlNode *cur_node = sense; cur_node; cur_node = cur_node->next)
   {
@@ -72,137 +198,44 @@ void JmdictCompiler::senseNode(xmlNode *sense) const
     {
       continue;
     }
-    for (auto const &name : senseElementsNames)
+
+    collectSenseElements(cur_node, senseElementsNames, elementValues);
+
+    auto* nodeName = _s(cur_node->name);
+    if (!strcmp(nodeName, "gloss"))
     {
-      xmlContent tmp(cur_node, name);
-      if (tmp)
-      {
-        elementValues[name] = xmlContent(cur_node, name);
-      }
+      if (!processGlossNode(*base_->getDatabase(), cur_node, entryID))
+        return;
     }
-    /*
-      Within each sense will be one or more "glosses", i.e.
-      target-language words or phrases which are equivalents to the
-      Japanese word. This element would normally be present, however it
-      may be omitted in entries which are purely for a cross-reference.
-    */
-    if (!strcmp(_s(cur_node->name), "gloss"))
+    else if (!strcmp(nodeName, "lsource"))
     {
-      std::map<std::string, xmlContent> glossValues;
-      xmlContent lang(xmlNodeGetLang(cur_node));
+      processLsourceNode(cur_node, elementValues);
+    }
+    else if (!strcmp(nodeName, "pos"))
+    {
       xmlContent content(xmlNodeGetContent(cur_node));
-      xmlContent g_gend = xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("g_gend"));
-      xmlContent g_type = xmlGetProp(cur_node, reinterpret_cast<const xmlChar *>("g_type"));
-      glossValues["g_lang"] = lang ? lang : xmlContent("eng");
-      glossValues["g_gend"] = g_gend ? g_gend : xmlContent("");
-      glossValues["g_type"] = g_type ? g_type : xmlContent("");
-      glossValues["gloss"] = content ? content : xmlContent("");
-      std::string columns, values;
-      for (auto const &g : glossValues)
-      {
-        std::string s = g.second;
-        values += ('\'' + _q(s) + "\',");
-        columns += (g.first + ',');
-      }
-      // Remove trailing column
-      columns.pop_back();
-      values.pop_back();
-      try
-      {
-        SQLite::Statement glossStmt(*base_->getDatabase(), "INSERT INTO GLOSS(" + columns + ",entry_id) VALUES (" + values + ",?)");
-        glossStmt.bind(1, entryID);
-        glossStmt.exec();
-      }
-      catch (const SQLite::Exception &e)
-      {
-        LOG_EXCEPTION("Exception", e);
+      if (!insertSingleColumn(*base_->getDatabase(), "POS", "pos", content, entryID))
         return;
-      }
     }
-
-    /*
-    This element records the information about the source
-    language(s) of a loan-word/gairaigo. If the source language is other
-    than English, the language is indicated by the xml:lang attribute.
-    The element value (if any) is the source word or phrase.
-   */
-    else if (!strcmp(_s(cur_node->name), "lsource"))
+    else if (!strcmp(nodeName, "misc"))
     {
-      xmlContent lang = xmlNodeGetLang(cur_node);
-      xmlContent content = xmlNodeGetContent(cur_node);
-      elementValues["ls_lang"] = lang ? lang : xmlContent("eng");
-      elementValues["lsource"] = !content.str().empty() ? content : xmlContent("");
-    }
-    else if (!strcmp(_s(cur_node->name), "pos"))
-    {
-      xmlContent content = xmlNodeGetContent(cur_node);
-      try
-      {
-        SQLite::Statement posStmt(*base_->getDatabase(), "INSERT INTO POS(pos, entry_id) VALUES (?,?)");
-        posStmt.bind(1, content);
-        posStmt.bind(2, entryID);
-        posStmt.exec();
-      }
-      catch (const SQLite::Exception &e)
-      {
-        LOG_EXCEPTION("Exception", e);
+      xmlContent content(xmlNodeGetContent(cur_node));
+      if (!insertSingleColumn(*base_->getDatabase(), "MISC", "misc", content, entryID))
         return;
-      }
-    }
-    else if (!strcmp(_s(cur_node->name), "misc"))
-    {
-      xmlContent content = xmlNodeGetContent(cur_node);
-      try
-      {
-        SQLite::Statement miscStmt(*base_->getDatabase(), "INSERT INTO MISC(misc, entry_id) VALUES (?,?)");
-        miscStmt.bind(1, content);
-        miscStmt.bind(2, entryID);
-        miscStmt.exec();
-      }
-      catch (const SQLite::Exception &e)
-      {
-        LOG_EXCEPTION("Exception", e);
-        return;
-      }
     }
   }
 
-  if (elementValues.empty())
-  {
-    return;
-  }
-
-  std::string columns, values;
-  for (auto const &m : elementValues)
-  {
-    std::string s = m.second;
-    values += ('\'' + _q(s) + "\',");
-    columns += (m.first + ',');
-  }
-  // Remove trailing column
-  columns.pop_back();
-  values.pop_back();
-  try
-  {
-    SQLite::Statement stmt(*base_->getDatabase(), "INSERT INTO SenseElement(" + columns + ",entry_id) VALUES (" + values + ",?)");
-    stmt.bind(1, entryID);
-    stmt.exec();
-  }
-  catch (const SQLite::Exception &e)
-  {
-    LOG_EXCEPTION("Exception", e);
-    return;
-  }
+  insertMappedValues(*base_->getDatabase(), "SenseElement", elementValues, entryID);
 }
 
 void JmdictCompiler::readNode(xmlNode *read) const
 {
   RECORD_CALL();
-  xmlNode *cur_node = nullptr;
   std::initializer_list<std::string> readElementsNames = {"reb", "re_nokanji", "re_restr", "re_inf", "re_pri"};
-  std::string columns, values;
+  std::string columns;
+  std::string values;
   bool empty = true;
-  for (cur_node = read; cur_node; cur_node = cur_node->next)
+  for (xmlNode *cur_node = read; cur_node; cur_node = cur_node->next)
   {
     if (cur_node->type != XML_ELEMENT_NODE)
     {
@@ -214,7 +247,7 @@ void JmdictCompiler::readNode(xmlNode *read) const
       if (content)
       {
         empty = false;
-        values += ('\'' + _q(content) + "\',");
+        values += ('\'' + _q(content.str()) + "\',");
         columns += (name + ',');
       }
     }
@@ -244,7 +277,8 @@ void JmdictCompiler::kanjiNode(xmlNode *kanji) const
 {
   RECORD_CALL();
   std::initializer_list<std::string> kanjiElementsNames = {"keb", "ke_inf", "ke_pri"};
-  std::string columns, values;
+  std::string columns;
+  std::string values;
   bool empty = true;
   for (xmlNode *cur_node = kanji; cur_node; cur_node = cur_node->next)
   {
@@ -258,7 +292,7 @@ void JmdictCompiler::kanjiNode(xmlNode *kanji) const
       if (content)
       {
         empty = false;
-        values += ('\'' + _q(content) + "\',");
+        values += ('\'' + _q(content.str()) + "\',");
         columns += (name + ',');
       }
     }
@@ -383,8 +417,7 @@ bool JmdictCompiler::parseDictionary(const std::string &filename)
   std::string unpackedFilename = filename + ".unpacked";
   try
   {
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename);
-    if (!extractor->extract(unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::GZ, filename); !extractor->extract(unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       return false;
@@ -403,7 +436,7 @@ bool JmdictCompiler::parseDictionary(const std::string &filename)
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
     LOG_DEBUG("Operation took {0}s\n", std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
   }
-  catch (const std::runtime_error &e)
+  catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
   {
     LOG_DEBUG("Decompression failed: {}\n", e.what());
     std::remove(unpackedFilename.c_str());
@@ -479,15 +512,15 @@ std::unique_ptr<JmdictCompiler> JmdictCompiler::JmdictCompilerPtr(const std::str
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<JmdictCompiler>(new JmdictCompiler(filename));
+    return std::make_unique<JmdictCompiler>(filename);
   }
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<JmdictCompiler>(new JmdictCompiler(temp));
+  return std::make_unique<JmdictCompiler>(temp);
 }
 
-JmdictCompiler::JmdictCompiler(const std::string &filename) : BaseDictCompiler(filename), entryID(0)
+JmdictCompiler::JmdictCompiler(const std::string &filename) : BaseDictCompiler(filename)
 {
   RECORD_CALL();
 }

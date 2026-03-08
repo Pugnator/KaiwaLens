@@ -21,7 +21,7 @@ local verbForms = {
         causativePassiveForm = "見させられる",
         formalConjunctiveForm = "見",
         imperativeForm = "見ろ",
-        presentPoliteForm = "見ます", 
+        presentPoliteForm = "見ます",
         presentNegativePoliteForm = "見ません",
         pastPoliteForm = "見ました",
         pastNegativePoliteForm = "見ませんでした",
@@ -35,7 +35,7 @@ local verbForms = {
         completedAndRemainsForm = "見てある",
         attemptForm = "見てみる",
         emphatizedCompletedForm = "見てしまう",
-        accidentalForm = "見ちゃう",
+        accidentalForm = "見ちゃう"
     }
 }
 

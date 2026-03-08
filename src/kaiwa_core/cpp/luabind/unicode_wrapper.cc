@@ -15,7 +15,8 @@ namespace LuaScripting
       for (char32_t codepoint : value)
       {
         lua_pushinteger(L, static_cast<lua_Integer>(codepoint));
-        lua_seti(L, -2, index++);
+        lua_seti(L, -2, index);
+        ++index;
       }
     }
 

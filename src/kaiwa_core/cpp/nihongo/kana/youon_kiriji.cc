@@ -109,8 +109,8 @@ namespace KanaProc
 
     for (auto const &c : input)
     {
-      auto replacement = replacements.find({lastChar, c});
-      if (replacement != replacements.end())
+      if (auto replacement = replacements.find({lastChar, c});
+          replacement != replacements.end())
       {
         result.pop_back(); // Remove the previous character
         result += replacement->second;

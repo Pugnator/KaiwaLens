@@ -19,7 +19,8 @@ namespace Nihongo
       "PRAGMA main.synchronous=NORMAL;"
       "PRAGMA foreign_keys=OFF;"
       "PRAGMA main.journal_mode=WAL;"
-      "PRAGMA main.temp_store=FILE;";
+      "PRAGMA main.temp_store=MEMORY;"
+      "PRAGMA main.mmap_size=268435456;";
 
   inline constexpr const char *const SQL_DROP_ALL =
       "PRAGMA writable_schema = 1;"
@@ -37,20 +38,21 @@ namespace Nihongo
   public:
     virtual ~CorpusBase() = default;
 
-    virtual bool isEmpty() = 0;
+    virtual bool isEmpty() const = 0;
     virtual void dropAll() = 0;
     virtual void vacuum() = 0;
     virtual void dropTable(const char *name) = 0;
     virtual void dropIndex() = 0;
     virtual void preloadCache() = 0;
     virtual bool mergeDatabase(const std::string &dictFile) = 0;
+    virtual void ensureIndexes() = 0;
     std::shared_ptr<SQLite::Database> getDatabase() const
     {
       return db;
     }
 
   protected:
-    bool isDBempty_ = true;
+    mutable bool isDBempty_ = true;
     std::shared_ptr<SQLite::Database> db;
   };
 
@@ -62,13 +64,14 @@ namespace Nihongo
   public:
     explicit CorpusAccessPoint(const std::string &dictFile = std::string());
 
-    bool isEmpty() override;
+    bool isEmpty() const override;
     void dropAll() override;
     void vacuum() override;
     void dropTable(const char *name) override;
     void dropIndex() override;
     void preloadCache() override;
     bool mergeDatabase(const std::string &dictFile) override;
+    void ensureIndexes() override;
 
   private:
     CorpusAccessPoint(const CorpusAccessPoint &) = delete;

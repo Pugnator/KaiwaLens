@@ -18,8 +18,7 @@ bool TatoebaDictCompiler::parseJPNRUSLinks(const std::string &filename) const
   RECORD_CALL();
   LOG_DEBUG("Opening Links file {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename);
-  if (!extractor->extract(unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename); !extractor->extract(unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -27,14 +26,15 @@ bool TatoebaDictCompiler::parseJPNRUSLinks(const std::string &filename) const
   }
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
-  
-  uint32_t jpnID, rusID;
+
+  uint32_t jpnID;
+  uint32_t rusID;
   uint32_t totalNodes = doc.GetRowCount();
 
   uint32_t processedNodes = 0;
   uint32_t lastLoggedProgress = 0;
 
-  for(int i = 0; i < totalNodes; i++)
+  for (int i = 0; i < totalNodes; i++)
   {
     jpnID = doc.GetCell<uint32_t>(0, i);
     rusID = doc.GetCell<uint32_t>(1, i);
@@ -74,23 +74,23 @@ bool TatoebaDictCompiler::parseJPNENGLinks(const std::string &filename) const
   RECORD_CALL();
   LOG_DEBUG("Opening Links file {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename);
-  if (!extractor->extract(unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename); !extractor->extract(unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
     return false;
   }
-  std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();  
+  std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
-  uint32_t jpnID, engID;
+  uint32_t jpnID;
+  uint32_t engID;
 
   uint32_t totalNodes = doc.GetRowCount();
 
   uint32_t processedNodes = 0;
   uint32_t lastLoggedProgress = 0;
 
-  for(int i = 0; i < totalNodes; i++)
+  for (int i = 0; i < totalNodes; i++)
   {
     jpnID = doc.GetCell<uint32_t>(0, i);
     engID = doc.GetCell<uint32_t>(1, i);

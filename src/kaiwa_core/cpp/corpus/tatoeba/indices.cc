@@ -26,20 +26,28 @@ namespace
     // the word form, as the word appears in the example sentence, in kana or kanji.
     std::string wordForm;
     // whether the example is considered a good example of the usage of the word.
-  bool isGoodExample = false;
+    bool isGoodExample = false;
   };
 
   WordIndex parseSingleIndex(const std::string &index)
   {
     WordIndex wi;
     std::regex indexRegex(R"(([^ ()\[\]{}~]+)(\(([^)#]*|#[0-9]+)\))?(\[([0-9]{2})\])?(\{([^}]*)\})?(~)?)");
-    std::smatch match;
-
-    if (std::regex_search(index, match, indexRegex))
+    if (std::smatch match; std::regex_search(index, match, indexRegex))
     {
       wi.headword = match[1];
       // Remove '#' if it exists in the reading.
-      wi.reading = match[3].matched ? match[3].str().erase(0, match[3].str().front() == '#' ? 1 : 0) : "";
+      if (match[3].matched)
+      {
+        std::string reading = match[3].str();
+        if (!reading.empty() && reading.front() == '#')
+          reading.erase(0, 1);
+        wi.reading = std::move(reading);
+      }
+      else
+      {
+        wi.reading = "";
+      }
       // Exclude the brackets from the sense number.
       wi.senseNumber = match[5].matched ? match[5].str() : "";
       wi.wordForm = match[7].matched ? match[7].str() : "";
@@ -56,8 +64,7 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
   RECORD_CALL();
   LOG_DEBUG("Opening Indices file {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::TarBz2, filename);
-  if (!extractor->extract("jpn_indices.csv", unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::TarBz2, filename); !extractor->extract("jpn_indices.csv", unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -66,7 +73,7 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
 
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
-  int32_t sentenceID, meaningID;
+  int32_t sentenceID;
   std::string indicesTXT;
 
   size_t rows = doc.GetRowCount();
@@ -78,7 +85,6 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
   for (int i = 0; i < rows; i++)
   {
     sentenceID = doc.GetCell<int32_t>(0, i);
-    meaningID = doc.GetCell<int32_t>(1, i);
     indicesTXT = doc.GetCell<std::string>(2, i);
 
     try
@@ -99,7 +105,7 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
         indiceStmt.reset();
       }
     }
-    catch (const std::exception &e)
+    catch (const SQLite::Exception &e)
     {
       LOG_EXCEPTION("SQL Exception", e);
       break;

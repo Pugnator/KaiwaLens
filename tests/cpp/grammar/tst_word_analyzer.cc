@@ -1,7 +1,7 @@
 /**
  * @file tst_word_analyzer.cc
  * @brief Unit tests for WordAnalyzer class (User Story 1: Basic Word Analysis)
- * 
+ *
  * Tests POS detection and dictionary form extraction using TDD approach.
  * These tests are written FIRST and should FAIL until T015-T017 are implemented.
  */
@@ -24,12 +24,12 @@
 
 namespace
 {
-  using Grammar::WordAnalyzer;
   using Grammar::WordAnalysisResult;
+  using Grammar::WordAnalyzer;
 
   /**
    * @brief Test fixture for WordAnalyzer tests
-   * 
+   *
    * Provides a fresh WordAnalyzer instance for each test case.
    */
   class WordAnalyzerTest : public ::testing::Test
@@ -71,20 +71,19 @@ namespace
     value.erase(std::find_if(value.rbegin(), value.rend(), notSpace).base(), value.end());
   }
 
-
   // ============================================================================
   // User Story 1: Basic Word Analysis Tests (TDD - Write FIRST)
   // ============================================================================
 
   /**
    * @test T011: Identify Ichidan verb
-   * 
+   *
    * Input: 食べる (taberu, "to eat")
    * Expected:
    * - POS: "Ichidan verb"
    * - Dictionary form: "食べる"
    * - Input preserved: "食べる"
-   * 
+   *
    * This test should FAIL until T015 (POS detection) is implemented.
    */
   TEST_F(WordAnalyzerTest, IdentifyIchidanVerb)
@@ -110,12 +109,12 @@ namespace
 
   /**
    * @test T012: Identify Godan verb
-   * 
+   *
    * Input: 行く (iku, "to go")
    * Expected:
    * - POS: "Godan verb"
    * - Dictionary form: "行く"
-   * 
+   *
    * This test should FAIL until T015 (POS detection) is implemented.
    */
   TEST_F(WordAnalyzerTest, IdentifyGodanVerb)
@@ -141,14 +140,14 @@ namespace
 
   /**
    * @test T013: Identify noun
-   * 
+   *
    * Input: 本 (hon, "book")
    * Expected:
    * - POS: "Noun"
    * - Dictionary form: "本"
    * - Conjugation table: Empty (nouns don't conjugate)
    * - Note: Should mention nouns don't conjugate
-   * 
+   *
    * This test should FAIL until T015 (POS detection) is implemented.
    */
   TEST_F(WordAnalyzerTest, IdentifyNoun)
@@ -178,12 +177,12 @@ namespace
 
   /**
    * @test T014: Handle unknown word
-   * 
+   *
    * Input: "xyzabc" (nonsense word)
    * Expected:
    * - POS: "Unknown"
    * - Note: Should contain message about unable to determine POS
-   * 
+   *
    * This test should FAIL until T015 (POS detection) is implemented.
    */
   TEST_F(WordAnalyzerTest, HandleUnknownWord)
@@ -211,13 +210,13 @@ namespace
 
   /**
    * @test Additional test: Empty input validation
-   * 
+   *
    * Input: "" (empty string)
    * Expected:
    * - Should handle gracefully without crashing
    * - POS: "Unknown"
    * - Note: Should mention empty input
-   * 
+   *
    * This validates T017 (input validation).
    */
   TEST_F(WordAnalyzerTest, HandleEmptyInput)
@@ -243,12 +242,12 @@ namespace
 
   /**
    * @test Additional test: Conjugated ichidan verb
-   * 
+   *
    * Input: 食べた (tabeta, "ate" - past tense of 食べる)
    * Expected:
    * - POS: "Ichidan verb"
    * - Dictionary form: "食べる" (NOT "食べた")
-   * 
+   *
    * This validates T016 (handle conjugated verbs).
    */
   TEST_F(WordAnalyzerTest, HandleConjugatedIchidanVerb)
@@ -270,12 +269,12 @@ namespace
 
   /**
    * @test Additional test: Conjugated godan verb
-   * 
+   *
    * Input: 行った (itta, "went" - past tense of 行く)
    * Expected:
    * - POS: "Godan verb"
    * - Dictionary form: "行く" (NOT "行った")
-   * 
+   *
    * This validates T016 (handle conjugated verbs).
    */
   TEST_F(WordAnalyzerTest, HandleConjugatedGodanVerb)
@@ -377,8 +376,8 @@ namespace
     EXPECT_EQ(result.pos, "I-adjective")
         << "POS should remain I-adjective for 楽しかった";
 
-  EXPECT_EQ(result.dictionary_form, "楽しい")
-    << "Dictionary form should resolve to 楽しい";
+    EXPECT_EQ(result.dictionary_form, "楽しい")
+        << "Dictionary form should resolve to 楽しい";
 
     ASSERT_TRUE(result.conjugation.has_value())
         << "Conjugation info should be present for 楽しかった";
@@ -395,12 +394,12 @@ namespace
 
   /**
    * @test T031: Generate conjugation table for ichidan verb
-   * 
+   *
    * Input: 食べる (dictionary form ichidan verb)
    * Expected: Table with at least 8 conjugation forms
    * - dictionary form, polite present, plain past, te-form
    * - potential, passive, causative, plain negative
-   * 
+   *
    * This test should FAIL until conjugation table generation is implemented.
    */
   TEST_F(WordAnalyzerTest, ConjugationTableForIchidanVerb)
@@ -421,9 +420,9 @@ namespace
         << "Conjugation table should contain at least 8 forms";
 
     // Helper to find a form in the table
-    auto findForm = [&](const std::string& label) -> std::optional<std::string>
+    auto findForm = [&](const std::string &label) -> std::optional<std::string>
     {
-      for (const auto& form : result.conjugation_table)
+      for (const auto &form : result.conjugation_table)
       {
         if (form.form_label == label)
         {
@@ -469,11 +468,11 @@ namespace
 
   /**
    * @test T032: Generate conjugation table for godan verb
-   * 
+   *
    * Input: 行く (iku, to go - godan verb)
    * Expected: Table with at least 8 conjugation forms
    * - dictionary form, plain past, te-form, potential, etc.
-   * 
+   *
    * This test should FAIL until conjugation table generation is implemented.
    */
   TEST_F(WordAnalyzerTest, ConjugationTableForGodanVerb)
@@ -494,9 +493,9 @@ namespace
         << "Conjugation table should contain at least 8 forms";
 
     // Helper to find a form in the table
-    auto findForm = [&](const std::string& label) -> std::optional<std::string>
+    auto findForm = [&](const std::string &label) -> std::optional<std::string>
     {
-      for (const auto& form : result.conjugation_table)
+      for (const auto &form : result.conjugation_table)
       {
         if (form.form_label == label)
         {
@@ -542,11 +541,11 @@ namespace
 
   /**
    * @test T033: Generate conjugation table for i-adjective
-   * 
+   *
    * Input: 楽しい (tanoshii, fun - i-adjective)
    * Expected: Table with at least 5 conjugation forms
    * - present, past, negative, past negative, adverbial
-   * 
+   *
    * This test should FAIL until conjugation table generation is implemented.
    */
   TEST_F(WordAnalyzerTest, ConjugationTableForAdjective)
@@ -567,9 +566,9 @@ namespace
         << "Conjugation table should contain at least 5 forms";
 
     // Helper to find a form in the table
-    auto findForm = [&](const std::string& label) -> std::optional<std::string>
+    auto findForm = [&](const std::string &label) -> std::optional<std::string>
     {
-      for (const auto& form : result.conjugation_table)
+      for (const auto &form : result.conjugation_table)
       {
         if (form.form_label == label)
         {
@@ -603,10 +602,10 @@ namespace
 
   /**
    * @test T034: Verify nouns do not have conjugation tables
-   * 
+   *
    * Input: 本 (hon, book - noun)
    * Expected: Empty conjugation_table
-   * 
+   *
    * This test verifies that nouns are handled correctly and don't attempt
    * to generate conjugation forms.
    */
@@ -717,7 +716,8 @@ namespace
       {
         details << failure << "\n";
       }
-      ADD_FAILURE() << "POS accuracy " << posAccuracy << " below threshold. Failures:\n" << details.str();
+      ADD_FAILURE() << "POS accuracy " << posAccuracy << " below threshold. Failures:\n"
+                    << details.str();
     }
 
     if (dictAccuracy < 0.9)
@@ -727,7 +727,8 @@ namespace
       {
         details << failure << "\n";
       }
-      ADD_FAILURE() << "Dictionary accuracy " << dictAccuracy << " below threshold. Failures:\n" << details.str();
+      ADD_FAILURE() << "Dictionary accuracy " << dictAccuracy << " below threshold. Failures:\n"
+                    << details.str();
     }
 
     EXPECT_GE(posAccuracy, 0.9);
@@ -799,13 +800,13 @@ namespace
     // useful for catching regressions without false-failing in Debug.
 #ifdef NDEBUG
     constexpr double kPerWordCeilingMs = 500.0;
-    constexpr double kMeanTargetMs     = 200.0;
-    constexpr double kP95TargetMs      = 500.0;
+    constexpr double kMeanTargetMs = 200.0;
+    constexpr double kP95TargetMs = 500.0;
     const char *buildLabel = "Release";
 #else
     constexpr double kPerWordCeilingMs = 10000.0;
-    constexpr double kMeanTargetMs     = 5000.0;
-    constexpr double kP95TargetMs      = 8000.0;
+    constexpr double kMeanTargetMs = 5000.0;
+    constexpr double kP95TargetMs = 8000.0;
     const char *buildLabel = "Debug";
 #endif
 

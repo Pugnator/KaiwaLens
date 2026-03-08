@@ -44,7 +44,7 @@ namespace LuaScripting
     RECORD_CALL();
     const char *dictionaryName = luaL_checkstring(L, 1);
     time_t value = Settings::getDictionaryLastUpdate(dictionaryName);
-    lua_pushinteger(L, static_cast<lua_Integer>(value));
+    lua_pushinteger(L, value);
     return 1;
   }
 
@@ -52,7 +52,7 @@ namespace LuaScripting
   {
     RECORD_CALL();
     const char *dictionaryName = luaL_checkstring(L, 1);
-    time_t value = static_cast<time_t>(luaL_checkinteger(L, 2));
+    time_t value = luaL_checkinteger(L, 2);
     bool result = Settings::setDictionaryLastUpdate(dictionaryName, value);
     lua_pushboolean(L, result);
     return 1;

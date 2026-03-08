@@ -7,8 +7,7 @@
   - Nouns (本)
   
   Validates result structure and field values
-]]--
-
+]] --
 require('luaunit')
 
 TestWordInfo = {}
@@ -20,7 +19,7 @@ local unidicEmpty = isUniDicEmpty()
 
 if jmdictEmpty then
     print("JMdict is empty, updating...")
-    local success = updateJmDict(true)  -- Pass true to force update
+    local success = updateJmDict(true) -- Pass true to force update
     if not success then
         error("Failed to update JMdict - required for WordAnalyzer tests")
     end
@@ -31,7 +30,7 @@ end
 
 if unidicEmpty then
     print("UniDic is empty, updating...")
-    local success = updateUniDic(true)  -- Pass true to force update
+    local success = updateUniDic(true) -- Pass true to force update
     if not success then
         error("Failed to update UniDic - required for WordAnalyzer tests")
     end
@@ -57,32 +56,33 @@ end
 function TestWordInfo:testIchidanVerbPast()
     print("\n=== Testing Ichidan Verb: 食べた ===")
     local result = Grammar.analyzeWord("食べた")
-    
+
     luaunit.assertNotNil(result, "Result should not be nil")
-    
+
     -- Print full result for verification
     printTable(result)
-    
+
     -- Verify basic fields
     luaunit.assertEquals(result.input, "食べた", "Input should match")
     luaunit.assertEquals(result.dictionary_form, "食べる", "Dictionary form should be 食べる")
     luaunit.assertEquals(result.pos, "Ichidan verb", "POS should be Ichidan verb")
-    
+
     -- Verify conjugation info
     luaunit.assertNotNil(result.conjugation, "Conjugation should not be nil for verbs")
     luaunit.assertEquals(result.conjugation.tense, "past", "Tense should be past")
     luaunit.assertEquals(result.conjugation.polarity, "positive", "Polarity should be positive")
     luaunit.assertEquals(result.conjugation.formality, "plain", "Formality should be plain")
-    
+
     -- Verify conjugation table exists and has entries
     luaunit.assertNotNil(result.conjugation_table, "Conjugation table should not be nil")
-    luaunit.assertTrue(#result.conjugation_table >= 8, "Should have at least 8 conjugation forms, got " .. #result.conjugation_table)
-    
+    luaunit.assertTrue(#result.conjugation_table >= 8,
+        "Should have at least 8 conjugation forms, got " .. #result.conjugation_table)
+
     -- Verify conjugation table structure
     local firstForm = result.conjugation_table[1]
     luaunit.assertNotNil(firstForm.form, "Form label should exist")
     luaunit.assertNotNil(firstForm.conjugation, "Conjugation should exist")
-    
+
     print("✓ Ichidan verb test passed")
 end
 
@@ -90,21 +90,22 @@ end
 function TestWordInfo:testGodanVerbPast()
     print("\n=== Testing Godan Verb: 書いた ===")
     local result = Grammar.analyzeWord("書いた")
-    
+
     luaunit.assertNotNil(result, "Result should not be nil")
     printTable(result)
-    
+
     luaunit.assertEquals(result.input, "書いた", "Input should match")
     luaunit.assertEquals(result.dictionary_form, "書く", "Dictionary form should be 書く")
     luaunit.assertEquals(result.pos, "Godan verb", "POS should be Godan verb")
-    
+
     -- Verify conjugation info
     luaunit.assertNotNil(result.conjugation, "Conjugation should not be nil for verbs")
     luaunit.assertEquals(result.conjugation.tense, "past", "Tense should be past")
-    
+
     -- Verify conjugation table
-    luaunit.assertTrue(#result.conjugation_table >= 8, "Should have at least 8 conjugation forms, got " .. #result.conjugation_table)
-    
+    luaunit.assertTrue(#result.conjugation_table >= 8,
+        "Should have at least 8 conjugation forms, got " .. #result.conjugation_table)
+
     print("✓ Godan verb test passed")
 end
 
@@ -112,20 +113,21 @@ end
 function TestWordInfo:testIAdjective()
     print("\n=== Testing I-Adjective: 楽しい ===")
     local result = Grammar.analyzeWord("楽しい")
-    
+
     luaunit.assertNotNil(result, "Result should not be nil")
     printTable(result)
-    
+
     luaunit.assertEquals(result.input, "楽しい", "Input should match")
     luaunit.assertEquals(result.dictionary_form, "楽しい", "Dictionary form should be 楽しい")
     luaunit.assertEquals(result.pos, "I-adjective", "POS should be I-adjective")
-    
+
     -- Adjectives should have conjugation info
     luaunit.assertNotNil(result.conjugation, "Conjugation should not be nil for adjectives")
-    
+
     -- Verify conjugation table (adjectives have fewer forms than verbs)
-    luaunit.assertTrue(#result.conjugation_table >= 5, "Should have at least 5 conjugation forms for adjectives, got " .. #result.conjugation_table)
-    
+    luaunit.assertTrue(#result.conjugation_table >= 5,
+        "Should have at least 5 conjugation forms for adjectives, got " .. #result.conjugation_table)
+
     print("✓ I-adjective test passed")
 end
 
@@ -133,19 +135,20 @@ end
 function TestWordInfo:testNoun()
     print("\n=== Testing Noun: 本 ===")
     local result = Grammar.analyzeWord("本")
-    
+
     luaunit.assertNotNil(result, "Result should not be nil")
     printTable(result)
-    
+
     luaunit.assertEquals(result.input, "本", "Input should match")
     luaunit.assertEquals(result.pos, "Noun", "POS should be Noun")
-    
+
     -- Nouns should not have conjugation info
     luaunit.assertNil(result.conjugation, "Conjugation should be nil for nouns")
-    
+
     -- Nouns should have empty conjugation table
-    luaunit.assertEquals(#result.conjugation_table, 0, "Nouns should have empty conjugation table, got " .. #result.conjugation_table)
-    
+    luaunit.assertEquals(#result.conjugation_table, 0,
+        "Nouns should have empty conjugation table, got " .. #result.conjugation_table)
+
     print("✓ Noun test passed")
 end
 
@@ -153,16 +156,16 @@ end
 function TestWordInfo:testDictionaryForm()
     print("\n=== Testing Dictionary Form: 食べる ===")
     local result = Grammar.analyzeWord("食べる")
-    
+
     luaunit.assertNotNil(result, "Result should not be nil")
     printTable(result)
-    
+
     luaunit.assertEquals(result.input, "食べる", "Input should match")
     luaunit.assertEquals(result.dictionary_form, "食べる", "Dictionary form should be 食べる")
-    
+
     -- Should still have conjugation table
     luaunit.assertTrue(#result.conjugation_table >= 8, "Dictionary form should still have conjugation table")
-    
+
     print("✓ Dictionary form test passed")
 end
 
@@ -170,14 +173,14 @@ end
 function TestWordInfo:testUnknownWord()
     print("\n=== Testing Unknown Word: でんでんむし ===")
     local result = Grammar.analyzeWord("でんでんむし")
-    
+
     luaunit.assertNotNil(result, "Result should not be nil even for unknown words")
     printTable(result)
-    
+
     luaunit.assertEquals(result.input, "でんでんむし", "Input should match")
     -- Unknown words may have empty dictionary_form or same as input
     -- Just verify we get a result without crashing
-    
+
     print("✓ Unknown word test passed")
 end
 

@@ -11,247 +11,315 @@
 #include <opencv2/imgproc.hpp>
 #include "ocr/ocr_log.hpp"
 
-namespace Kaiwa::OCR {
+namespace Kaiwa::OCR
+{
 
-namespace fs = std::filesystem;
+    namespace fs = std::filesystem;
 
-PaddleOCREngine::PaddleOCREngine(const PaddleOCRConfig& config)
-    : config_(config) {}
+    PaddleOCREngine::PaddleOCREngine(const PaddleOCRConfig &config)
+        : config_(config) {}
 
-PaddleOCREngine::~PaddleOCREngine() = default;
+    PaddleOCREngine::~PaddleOCREngine() = default;
 
-bool PaddleOCREngine::init() {
-    return loadModels();
-}
-
-bool PaddleOCREngine::reinitialize(const PaddleOCRConfig& config) {
-    config_ = config;
-    ready_ = false;
-    init_attempted_ = false;
-    det_session_.reset();
-    rec_session_.reset();
-    dictionary_.clear();
-    return loadModels();
-}
-
-bool PaddleOCREngine::loadModels() {
-    if (init_attempted_) return ready_;
-    init_attempted_ = true;
-
-    auto t0 = std::chrono::high_resolution_clock::now();
-
-    // Validate paths
-    if (!fs::exists(config_.det_model_path)) {
-        LOG_ERROR("Detection model not found: {}", config_.det_model_path);
-        return false;
-    }
-    if (!fs::exists(config_.rec_model_path)) {
-        LOG_ERROR("Recognition model not found: {}", config_.rec_model_path);
-        return false;
-    }
-    if (!fs::exists(config_.dict_path)) {
-        LOG_ERROR("Character dictionary not found: {}", config_.dict_path);
-        return false;
+    bool PaddleOCREngine::init()
+    {
+        return loadModels();
     }
 
-    try {
-        // Session options
-        Ort::SessionOptions det_opts;
-        det_opts.SetIntraOpNumThreads(config_.cpu_threads);
-        det_opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
+    bool PaddleOCREngine::reinitialize(const PaddleOCRConfig &config)
+    {
+        config_ = config;
+        ready_ = false;
+        init_attempted_ = false;
+        det_session_.reset();
+        rec_session_.reset();
+        dictionary_.clear();
+        return loadModels();
+    }
 
-        Ort::SessionOptions rec_opts;
-        rec_opts.SetIntraOpNumThreads(config_.cpu_threads);
-        rec_opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
+    bool PaddleOCREngine::loadModels()
+    {
+        if (init_attempted_)
+            return ready_;
+        init_attempted_ = true;
 
-        // Convert paths to wide strings for Windows
-        std::wstring det_wpath(config_.det_model_path.begin(), config_.det_model_path.end());
-        std::wstring rec_wpath(config_.rec_model_path.begin(), config_.rec_model_path.end());
+        auto t0 = std::chrono::high_resolution_clock::now();
 
-        // Create sessions
-        det_session_ = std::make_unique<Ort::Session>(env_, det_wpath.c_str(), det_opts);
-        rec_session_ = std::make_unique<Ort::Session>(env_, rec_wpath.c_str(), rec_opts);
-
-        // Load dictionary
-        dictionary_ = loadDictionary(config_.dict_path);
-        if (dictionary_.empty()) {
-            LOG_ERROR("Failed to load character dictionary");
+        // Validate paths
+        if (!fs::exists(config_.det_model_path))
+        {
+            LOG_ERROR("Detection model not found: {}\n", config_.det_model_path);
+            return false;
+        }
+        if (!fs::exists(config_.rec_model_path))
+        {
+            LOG_ERROR("Recognition model not found: {}\n", config_.rec_model_path);
+            return false;
+        }
+        if (!fs::exists(config_.dict_path))
+        {
+            LOG_ERROR("Character dictionary not found: {}\n", config_.dict_path);
             return false;
         }
 
-        auto t1 = std::chrono::high_resolution_clock::now();
-        double load_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-        LOG_INFO("PaddleOCR models loaded in {:.0f}ms (det: {}, rec: {}, dict: {} chars)",
-                 load_ms, config_.det_model_path, config_.rec_model_path, dictionary_.size());
+        try
+        {
+            // Session options
+            Ort::SessionOptions det_opts;
+            det_opts.SetIntraOpNumThreads(config_.cpu_threads);
+            det_opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
 
-        ready_ = true;
+            Ort::SessionOptions rec_opts;
+            rec_opts.SetIntraOpNumThreads(config_.cpu_threads);
+            rec_opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
 
-    } catch (const Ort::Exception& e) {
-        LOG_ERROR("ONNX Runtime error loading models: {}", e.what());
-        ready_ = false;
-    } catch (const std::exception& e) {
-        LOG_ERROR("Error loading PaddleOCR models: {}", e.what());
-        ready_ = false;
+            // Convert paths to wide strings for Windows
+            std::wstring det_wpath(config_.det_model_path.begin(), config_.det_model_path.end());
+            std::wstring rec_wpath(config_.rec_model_path.begin(), config_.rec_model_path.end());
+
+            // Create sessions
+            det_session_ = std::make_unique<Ort::Session>(env_, det_wpath.c_str(), det_opts);
+            rec_session_ = std::make_unique<Ort::Session>(env_, rec_wpath.c_str(), rec_opts);
+
+            // Load dictionary
+            dictionary_ = loadDictionary(config_.dict_path);
+            if (dictionary_.empty())
+            {
+                LOG_ERROR("Failed to load character dictionary\n");
+                return false;
+            }
+
+            auto t1 = std::chrono::high_resolution_clock::now();
+            double load_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+            LOG_INFO("PaddleOCR models loaded in {:.0f}ms (det: {}, rec: {}, dict: {} chars)\n",
+                     load_ms, config_.det_model_path, config_.rec_model_path, dictionary_.size());
+
+            ready_ = true;
+        }
+        catch (const Ort::Exception &e)
+        {
+            LOG_ERROR("ONNX Runtime error loading models: {}\n", e.what());
+            ready_ = false;
+        }
+        catch (const std::exception &e)
+        {
+            LOG_ERROR("Error loading PaddleOCR models: {}\n", e.what());
+            ready_ = false;
+        }
+
+        return ready_;
     }
 
-    return ready_;
-}
+    OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
+    {
+        OCREngineResult result;
 
-OCREngineResult PaddleOCREngine::recognize(const cv::Mat& image) {
-    OCREngineResult result;
-
-    if (!ready_ && !loadModels()) {
-        LOG_ERROR("PaddleOCR engine not ready");
-        return result;
-    }
-
-    if (image.empty()) {
-        LOG_WARN("PaddleOCR: empty input image");
-        return result;
-    }
-
-    auto t_start = std::chrono::high_resolution_clock::now();
-
-    try {
-        // ----- DETECTION -----
-        auto t_det_start = std::chrono::high_resolution_clock::now();
-
-        auto det_pre = detPreprocess(image, config_.max_side);
-        if (det_pre.tensor.empty()) {
-            LOG_WARN("Detection preprocessing produced empty tensor");
+        if (!ready_ && !loadModels())
+        {
+            LOG_ERROR("PaddleOCR engine not ready\n");
             return result;
         }
 
-        // Create input tensor [1, 3, H, W]
-        std::array<int64_t, 4> det_shape = {1, 3, det_pre.height, det_pre.width};
-        Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-        Ort::Value det_input = Ort::Value::CreateTensor<float>(
-            mem_info, det_pre.tensor.data(), det_pre.tensor.size(),
-            det_shape.data(), det_shape.size());
+        if (image.empty())
+        {
+            LOG_WARN("PaddleOCR: empty input image\n");
+            return result;
+        }
 
-        // Get input/output names
-        Ort::AllocatorWithDefaultOptions allocator;
-        auto det_input_name  = det_session_->GetInputNameAllocated(0, allocator);
-        auto det_output_name = det_session_->GetOutputNameAllocated(0, allocator);
-        const char* det_in_names[]  = {det_input_name.get()};
-        const char* det_out_names[] = {det_output_name.get()};
+        auto t_start = std::chrono::high_resolution_clock::now();
 
-        // Run detection
-        auto det_outputs = det_session_->Run(
-            Ort::RunOptions{nullptr},
-            det_in_names, &det_input, 1,
-            det_out_names, 1);
+        try
+        {
+            // ----- DETECTION -----
+            auto t_det_start = std::chrono::high_resolution_clock::now();
 
-        // Parse detection output [1, 1, H, W]
-        const float* det_data = det_outputs[0].GetTensorData<float>();
-        auto det_info = det_outputs[0].GetTensorTypeAndShapeInfo();
-        auto det_dims = det_info.GetShape();
-        int out_h = static_cast<int>(det_dims.size() > 2 ? det_dims[2] : det_pre.height);
-        int out_w = static_cast<int>(det_dims.size() > 3 ? det_dims[3] : det_pre.width);
+            auto det_pre = detPreprocess(image, config_.max_side);
+            if (det_pre.tensor.empty())
+            {
+                LOG_WARN("Detection preprocessing produced empty tensor\n");
+                return result;
+            }
 
-        auto boxes = detPostprocess(det_data, out_h, out_w,
-                                    det_pre.ratio_h, det_pre.ratio_w,
-                                    config_.det_thresh);
+            // Create input tensor [1, 3, H, W]
+            std::array<int64_t, 4> det_shape = {1, 3, det_pre.height, det_pre.width};
+            Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+            Ort::Value det_input = Ort::Value::CreateTensor<float>(
+                mem_info, det_pre.tensor.data(), det_pre.tensor.size(),
+                det_shape.data(), det_shape.size());
 
-        auto t_det_end = std::chrono::high_resolution_clock::now();
-        double det_ms = std::chrono::duration<double, std::milli>(t_det_end - t_det_start).count();
-        LOG_DEBUG("PaddleOCR detection: {} boxes in {:.1f}ms", boxes.size(), det_ms);
+            // Get input/output names
+            Ort::AllocatorWithDefaultOptions allocator;
+            auto det_input_name = det_session_->GetInputNameAllocated(0, allocator);
+            auto det_output_name = det_session_->GetOutputNameAllocated(0, allocator);
+            const char *det_in_names[] = {det_input_name.get()};
+            const char *det_out_names[] = {det_output_name.get()};
 
-        if (boxes.empty()) {
+            // Run detection
+            auto det_outputs = det_session_->Run(
+                Ort::RunOptions{nullptr},
+                det_in_names, &det_input, 1,
+                det_out_names, 1);
+
+            // Parse detection output [1, 1, H, W]
+            const float *det_data = det_outputs[0].GetTensorData<float>();
+            auto det_info = det_outputs[0].GetTensorTypeAndShapeInfo();
+            auto det_dims = det_info.GetShape();
+            int out_h = static_cast<int>(det_dims.size() > 2 ? det_dims[2] : det_pre.height);
+            int out_w = static_cast<int>(det_dims.size() > 3 ? det_dims[3] : det_pre.width);
+
+            auto boxes = detPostprocess(det_data, out_h, out_w,
+                                        det_pre.ratio_h, det_pre.ratio_w,
+                                        config_.det_thresh);
+
+            auto t_det_end = std::chrono::high_resolution_clock::now();
+            double det_ms = std::chrono::duration<double, std::milli>(t_det_end - t_det_start).count();
+            LOG_DEBUG("PaddleOCR detection: {} boxes in {:.1f}ms\n", boxes.size(), det_ms);
+
+            if (boxes.empty())
+            {
+                auto t_end = std::chrono::high_resolution_clock::now();
+                result.elapsed_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
+                last_inference_ms_ = result.elapsed_ms;
+                LOG_DEBUG("PaddleOCR: no text detected ({:.0f}ms)\n", result.elapsed_ms);
+                return result;
+            }
+
+            // ----- RECOGNITION (per detected region) -----
+            auto t_rec_start = std::chrono::high_resolution_clock::now();
+
+            for (auto &box : boxes)
+            {
+                // Convert Point2f to cv::Point2f
+                std::vector<cv::Point2f> cv_polygon;
+                cv_polygon.reserve(box.polygon.size());
+                for (auto &p : box.polygon)
+                {
+                    cv_polygon.emplace_back(p.x, p.y);
+                }
+
+                // Crop text region
+                cv::Mat cropped = cropTextRegion(image, cv_polygon);
+                if (cropped.empty())
+                    continue;
+
+                // Vertical text: if the crop is taller than wide, tile the
+                // character cells horizontally so the CRNN sees upright glyphs
+                // in a left-to-right strip instead of rotated characters.
+                bool verticalRotated = false;
+                if (cropped.rows > cropped.cols * 1.5f)
+                {
+                    int charSize = cropped.cols; // Japanese chars ≈ square
+                    int numChars = (std::max)(1, static_cast<int>(
+                                                     std::round(static_cast<double>(cropped.rows) / charSize)));
+                    int sliceH = cropped.rows / numChars;
+
+                    cv::Mat horizontal(sliceH, charSize * numChars, cropped.type(),
+                                       cv::Scalar(0, 0, 0));
+                    for (int ci = 0; ci < numChars; ++ci)
+                    {
+                        int y = ci * sliceH;
+                        int h = (ci == numChars - 1) ? (cropped.rows - y) : sliceH;
+                        cv::Mat slice = cropped(cv::Rect(0, y, cropped.cols, h));
+                        cv::Mat dst_roi = horizontal(
+                            cv::Rect(ci * charSize, 0, charSize, sliceH));
+                        if (h <= sliceH)
+                        {
+                            cv::Mat padded(sliceH, charSize, cropped.type(),
+                                           cv::Scalar(0, 0, 0));
+                            slice.copyTo(padded(cv::Rect(0, 0, slice.cols,
+                                                         (std::min)(h, sliceH))));
+                            padded.copyTo(dst_roi);
+                        }
+                    }
+                    cropped = horizontal;
+                    verticalRotated = true;
+                }
+
+                // Preprocess for recognition
+                auto rec_pre = recPreprocess(cropped, config_.rec_height, config_.rec_width);
+                if (rec_pre.tensor.empty())
+                    continue;
+
+                // Create input tensor [1, 3, rec_height, padded_width]
+                std::array<int64_t, 4> rec_shape = {1, 3, rec_pre.height, rec_pre.padded_width};
+                Ort::Value rec_input = Ort::Value::CreateTensor<float>(
+                    mem_info, rec_pre.tensor.data(), rec_pre.tensor.size(),
+                    rec_shape.data(), rec_shape.size());
+
+                auto rec_input_name = rec_session_->GetInputNameAllocated(0, allocator);
+                auto rec_output_name = rec_session_->GetOutputNameAllocated(0, allocator);
+                const char *rec_in_names[] = {rec_input_name.get()};
+                const char *rec_out_names[] = {rec_output_name.get()};
+
+                // Run recognition
+                auto rec_outputs = rec_session_->Run(
+                    Ort::RunOptions{nullptr},
+                    rec_in_names, &rec_input, 1,
+                    rec_out_names, 1);
+
+                // Parse recognition output [1, seq_len, num_chars]
+                const float *rec_data = rec_outputs[0].GetTensorData<float>();
+                auto rec_info = rec_outputs[0].GetTensorTypeAndShapeInfo();
+                auto rec_dims = rec_info.GetShape();
+                int seq_len = static_cast<int>(rec_dims.size() > 1 ? rec_dims[1] : 1);
+                int num_chars = static_cast<int>(rec_dims.size() > 2 ? rec_dims[2] : 1);
+
+                auto rec_result = recPostprocess(rec_data, seq_len, num_chars, dictionary_);
+
+                LOG_DEBUG("PaddleOCR rec region: {}x{} (cropped) → text=\"{}\" conf={:.3f} thresh={:.3f}{}\n",
+                          cropped.cols, cropped.rows, rec_result.text, rec_result.confidence, config_.rec_thresh,
+                          verticalRotated ? " [vertical]" : "");
+
+                if (!rec_result.text.empty() && rec_result.confidence >= config_.rec_thresh)
+                {
+                    OCRTextResult item;
+                    item.text = std::move(rec_result.text);
+                    item.confidence = rec_result.confidence;
+                    item.polygon.reserve(box.polygon.size());
+                    for (auto &p : box.polygon)
+                    {
+                        item.polygon.push_back({p.x, p.y});
+                    }
+                    result.items.push_back(std::move(item));
+                }
+            }
+
+            auto t_rec_end = std::chrono::high_resolution_clock::now();
+            double rec_ms = std::chrono::duration<double, std::milli>(t_rec_end - t_rec_start).count();
+            LOG_DEBUG("PaddleOCR recognition: {} texts in {:.1f}ms ({} regions)\n",
+                      result.items.size(), rec_ms, boxes.size());
+
             auto t_end = std::chrono::high_resolution_clock::now();
             result.elapsed_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
             last_inference_ms_ = result.elapsed_ms;
-            LOG_DEBUG("PaddleOCR: no text detected ({:.0f}ms)", result.elapsed_ms);
-            return result;
-        }
 
-        // ----- RECOGNITION (per detected region) -----
-        auto t_rec_start = std::chrono::high_resolution_clock::now();
+            LOG_DEBUG("PaddleOCR: {} texts in {:.0f}ms\n", result.items.size(), result.elapsed_ms);
 
-        for (auto& box : boxes) {
-            // Convert Point2f to cv::Point2f
-            std::vector<cv::Point2f> cv_polygon;
-            cv_polygon.reserve(box.polygon.size());
-            for (auto& p : box.polygon) {
-                cv_polygon.emplace_back(p.x, p.y);
-            }
-
-            // Crop text region
-            cv::Mat cropped = cropTextRegion(image, cv_polygon);
-            if (cropped.empty()) continue;
-
-            // Preprocess for recognition
-            auto rec_pre = recPreprocess(cropped, config_.rec_height, config_.rec_width);
-            if (rec_pre.tensor.empty()) continue;
-
-            // Create input tensor [1, 3, rec_height, padded_width]
-            std::array<int64_t, 4> rec_shape = {1, 3, rec_pre.height, rec_pre.padded_width};
-            Ort::Value rec_input = Ort::Value::CreateTensor<float>(
-                mem_info, rec_pre.tensor.data(), rec_pre.tensor.size(),
-                rec_shape.data(), rec_shape.size());
-
-            auto rec_input_name  = rec_session_->GetInputNameAllocated(0, allocator);
-            auto rec_output_name = rec_session_->GetOutputNameAllocated(0, allocator);
-            const char* rec_in_names[]  = {rec_input_name.get()};
-            const char* rec_out_names[] = {rec_output_name.get()};
-
-            // Run recognition
-            auto rec_outputs = rec_session_->Run(
-                Ort::RunOptions{nullptr},
-                rec_in_names, &rec_input, 1,
-                rec_out_names, 1);
-
-            // Parse recognition output [1, seq_len, num_chars]
-            const float* rec_data = rec_outputs[0].GetTensorData<float>();
-            auto rec_info = rec_outputs[0].GetTensorTypeAndShapeInfo();
-            auto rec_dims = rec_info.GetShape();
-            int seq_len   = static_cast<int>(rec_dims.size() > 1 ? rec_dims[1] : 1);
-            int num_chars = static_cast<int>(rec_dims.size() > 2 ? rec_dims[2] : 1);
-
-            auto rec_result = recPostprocess(rec_data, seq_len, num_chars, dictionary_);
-
-            if (!rec_result.text.empty() && rec_result.confidence >= config_.rec_thresh) {
-                OCRTextResult item;
-                item.text = std::move(rec_result.text);
-                item.confidence = rec_result.confidence;
-                item.polygon.reserve(box.polygon.size());
-                for (auto& p : box.polygon) {
-                    item.polygon.push_back({p.x, p.y});
-                }
-                result.items.push_back(std::move(item));
+            if (result.elapsed_ms > 2000.0)
+            {
+                LOG_WARN("PaddleOCR inference took {:.0f}ms (>2s threshold)\n", result.elapsed_ms);
             }
         }
-
-        auto t_rec_end = std::chrono::high_resolution_clock::now();
-        double rec_ms = std::chrono::duration<double, std::milli>(t_rec_end - t_rec_start).count();
-        LOG_DEBUG("PaddleOCR recognition: {} texts in {:.1f}ms ({} regions)", 
-                  result.items.size(), rec_ms, boxes.size());
-
-        auto t_end = std::chrono::high_resolution_clock::now();
-        result.elapsed_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
-        last_inference_ms_ = result.elapsed_ms;
-
-        LOG_DEBUG("PaddleOCR: {} texts in {:.0f}ms", result.items.size(), result.elapsed_ms);
-
-        if (result.elapsed_ms > 2000.0) {
-            LOG_WARN("PaddleOCR inference took {:.0f}ms (>2s threshold)", result.elapsed_ms);
+        catch (const Ort::Exception &e)
+        {
+            LOG_ERROR("ONNX Runtime error during inference: {}\n", e.what());
+        }
+        catch (const std::exception &e)
+        {
+            LOG_ERROR("Error during PaddleOCR inference: {}\n", e.what());
         }
 
-    } catch (const Ort::Exception& e) {
-        LOG_ERROR("ONNX Runtime error during inference: {}", e.what());
-    } catch (const std::exception& e) {
-        LOG_ERROR("Error during PaddleOCR inference: {}", e.what());
+        return result;
     }
 
-    return result;
-}
-
-OCREngineResult PaddleOCREngine::recognizeRaw(
-    const uint8_t* bgrData, int width, int height, int stride) {
-    if (!bgrData || width <= 0 || height <= 0) return {};
-    cv::Mat img(height, width, CV_8UC3, const_cast<uint8_t*>(bgrData), stride);
-    return recognize(img);
-}
+    OCREngineResult PaddleOCREngine::recognizeRaw(
+        const uint8_t *bgrData, int width, int height, int stride)
+    {
+        if (!bgrData || width <= 0 || height <= 0)
+            return {};
+        cv::Mat img(height, width, CV_8UC3, const_cast<uint8_t *>(bgrData), stride);
+        return recognize(img);
+    }
 
 } // namespace Kaiwa::OCR
 

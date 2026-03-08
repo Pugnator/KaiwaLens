@@ -1,8 +1,10 @@
 #pragma once
 
 #include "dicts/corpus_base.hpp"
+#include "dicts/query_cache.hpp"
 #include "search_request.hpp"
 #include <cstddef>
+#include <iterator>
 
 namespace Search
 {
@@ -12,24 +14,27 @@ namespace Search
     using Ptr = std::unique_ptr<TatoebaSearch>;
     explicit TatoebaSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
 
-  std::vector<uint32_t> example_ids_by_reading(const std::string &reading, std::size_t limit = 0) const;
-  std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading, std::size_t limit = 0) const;
-  std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
-  std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
-  std::vector<uint32_t> example_ids_by_inflected_form(const std::string &actual_form) const;
-  std::vector<uint32_t> example_ids_by_inflected_form_with_audio(const std::string &inflected) const;
-  std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0) const;
-  std::string tatoeba_example(uint32_t id) const;
-  std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
-  std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
-  uint32_t audio_for_example(uint32_t id) const;
-  std::string url_for_audio_example(uint32_t id) const;
-  std::string author_for_audio_example(uint32_t id) const;
-  std::string license_for_audio_example(uint32_t id) const;
-  std::vector<uint32_t> search(const SearchRequest::Ptr request) const;
+    std::vector<uint32_t> example_ids_by_reading(const std::string &reading, std::size_t limit = 0) const;
+    std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading, std::size_t limit = 0) const;
+    std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
+    std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
+    std::vector<uint32_t> example_ids_by_inflected_form(const std::string &actual_form) const;
+    std::vector<uint32_t> example_ids_by_inflected_form_with_audio(const std::string &inflected) const;
+    std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0) const;
+    std::string tatoeba_example(uint32_t id) const;
+    std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
+    std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
+    uint32_t audio_for_example(uint32_t id) const;
+    std::string url_for_audio_example(uint32_t id) const;
+    std::string author_for_audio_example(uint32_t id) const;
+    std::string license_for_audio_example(uint32_t id) const;
+    std::vector<uint32_t> search(const SearchRequest::Ptr request) const;
 
   private:
     Nihongo::CorpusBase *base_;
+    mutable Nihongo::PreparedStatementCache stmtCache_;
+    mutable Nihongo::IdVecCache plainFormCache_{2048};
+    mutable Nihongo::LRUCache<uint32_t, std::string> exampleCache_{2048};
   };
 }
 
@@ -38,7 +43,7 @@ namespace TatoebaSearchStrategies
   class ReadingStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit ReadingStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Reading"; }
@@ -47,7 +52,7 @@ namespace TatoebaSearchStrategies
   class KanjiStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit KanjiStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Kanji"; }
@@ -56,7 +61,7 @@ namespace TatoebaSearchStrategies
   class TranslationStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit TranslationStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Translation"; }
@@ -65,7 +70,7 @@ namespace TatoebaSearchStrategies
   class InflectionStrategy : public Search::DatabaseSearchStrategy
   {
   public:
-    explicit InflectionStrategy(const Nihongo::CorpusBase *db) : Search::DatabaseSearchStrategy(db) {}
+    using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
     std::string name() const override { return "Inflected form"; }
@@ -79,7 +84,7 @@ namespace TatoebaSearchStrategies
     explicit CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
         : strategies(strategiesList) {}
 
-    template <typename Iterator>
+    template <std::input_iterator Iterator>
     CompositeStrategy(Iterator begin, Iterator end)
         : strategies(begin, end) {}
 

@@ -10,10 +10,10 @@
 #include <luabind/lua_context.hpp>
 #include "logger/log.hpp"
 
-namespace
-{
 #if defined(__GNUC__) && (__GNUC__ >= 4)
 #if not defined(_WIN32) and not defined(__MINGW32__) and not defined(__MINGW64__)
+namespace
+{
   std::string getKaiwaLibPath()
   {
     char exePath[PATH_MAX];
@@ -29,9 +29,9 @@ namespace
     snprintf(libPath, sizeof(libPath), "%s/kaiwa_core.so", exeDir);
     return libPath;
   }
-#endif
-#endif
 }
+#endif
+#endif
 
 namespace LuaScripting
 {
@@ -40,9 +40,9 @@ namespace LuaScripting
     return L_;
   }
 
-  LuaContextManager& LuaContextManager::getInstance()
+  LuaContextManager &LuaContextManager::getInstance()
   {
-    static LuaContextManager instance; 
+    static LuaContextManager instance;
     return instance;
   }
 
@@ -70,12 +70,13 @@ namespace LuaScripting
 
     // Verify require is available
     lua_getglobal(L_, "require");
-    if (!lua_isfunction(L_, -1)) {
+    if (!lua_isfunction(L_, -1))
+    {
       LOG_DEBUG("Error: 'require' function not available after luaL_openlibs\n");
       lua_pop(L_, 1);
       throw LuaException("Error: 'require' function not available");
     }
-    
+
     lua_pushstring(L_, "kaiwa_core");
     if (lua_pcall(L_, 1, 1, 0) != 0)
     {

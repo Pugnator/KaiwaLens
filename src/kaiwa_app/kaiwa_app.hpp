@@ -25,7 +25,8 @@ enum class KaiwaMode
   Dictionary,
   Settings,
   GrammarAnalysis,
-  AnkiDeckBrowser
+  AnkiDeckBrowser,
+  KotobaBattle
 };
 
 extern std::atomic<KaiwaMode> kaiwaCurrentMode;
@@ -45,6 +46,13 @@ extern GLFWwindow *overlayWindow;
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y);
 
+/// Return the GLFW monitor that currently contains the mouse cursor.
+/// Falls back to the primary monitor if detection fails.
+GLFWmonitor *getMonitorAtCursor();
+
+/// Centre a window of the given size on the monitor under the cursor.
+void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH);
+
 GLFWwindow *captureOverlayInit();
 HWND CreateHiddenWindow();
 
@@ -53,6 +61,11 @@ void drawKaiwa_dictionaryWindow();
 void drawKaiwa_settingsWindow();
 void drawKaiwa_grammarWindow();
 void drawKaiwa_ankiDeckWindow();
+void drawKaiwa_kotobaBattleWindow();
+void drawKaiwa_appUpdatePrompt();
+void startBackgroundUpdateCheck();
+void triggerManualUpdateCheck();
+void launchUpdaterAndExit();
 bool startDictionaryUpdate();
 void requestDictionaryUpdateCancel();
 bool isDictionaryUpdateRunning();
@@ -71,6 +84,8 @@ DictionaryUpdateView getDictionaryUpdateView();
 bool drawDictionaryUpdateContent(bool showCloseButton);
 void drawOCR_UI();
 void drawOCR_Results();
+void destroyOcrPopups();
+bool hasOcrPopups();
 void ocrWindowSector(double x, double y);
 void systemHotkeyListener();
 

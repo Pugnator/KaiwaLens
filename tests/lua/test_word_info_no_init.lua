@@ -1,8 +1,7 @@
 --[[
   Minimal integration test for Grammar.analyzeWord() Lua binding
   Assumes dictionaries are already initialized
-]]--
-
+]] --
 require('luaunit')
 
 TestWordInfo = {}
@@ -10,7 +9,7 @@ TestWordInfo = {}
 -- Test basic analysis of a simple noun
 function TestWordInfo:testSimpleNoun()
     local result = Grammar.analyzeWord("本")
-    
+
     luaunit.assertNotNil(result, "Result should not be nil")
     luaunit.assertEquals(result.input, "本", "Input should match")
     luaunit.assertEquals(result.pos, "Noun", "POS should be Noun")
@@ -21,7 +20,7 @@ end
 -- Test ichidan verb
 function TestWordInfo:testIchidanVerb()
     local result = Grammar.analyzeWord("食べた")
-    
+
     luaunit.assertNotNil(result, "Result should not be nil")
     luaunit.assertEquals(result.input, "食べた", "Input should match")
     luaunit.assertEquals(result.dictionary_form, "食べる", "Dictionary form should be 食べる")

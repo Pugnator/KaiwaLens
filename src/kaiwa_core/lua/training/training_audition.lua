@@ -1,1 +1,1 @@
-require ("TableHelpers")
+require("TableHelpers")

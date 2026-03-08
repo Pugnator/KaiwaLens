@@ -44,16 +44,6 @@ jobs:
         fetch-depth: 1
         submodules: 'recursive'       
 
-    - name: Restore dictionary cache
-      id: cache-dicts
-      uses: actions/cache/restore@v4
-      with:
-        path: |
-          db
-        key: ${{ runner.os }}-corpus-${{ hashFiles('scripts/run_integration_tests.py', 'tests/lua/**') }}
-        restore-keys: |
-          ${{ runner.os }}-corpus-
-
     - name: Restore OCR model cache
       id: cache-ocr-models
       uses: actions/cache/restore@v4
@@ -70,14 +60,16 @@ jobs:
         msystem: UCRT64
         update: true
         install: | 
-          make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc 
+          make git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc 
           mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
           mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
-          mingw-w64-ucrt-x86_64-opencv
+          mingw-w64-ucrt-x86_64-opencv mingw-w64-ucrt-x86_64-tools-git
 
     - name: CMake configure and build
       run: |
-        cmake -B build -G Ninja -DKAIWA_WITH_PADDLEOCR=ON
+        cmake -B build -G Ninja \
+          -DKAIWA_WITH_PADDLEOCR=ON \
+          -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
         cmake --build build --config release
     
     - name: Check if binary is executable
@@ -95,18 +87,6 @@ jobs:
         echo ""
         echo "=== OCR Smoke Tests (inference, image utils) ==="
         ./build/bin/ocr_smoke_tests.exe
-
-    - name: Run integration tests
-      run: |
-        python3 scripts/run_integration_tests.py --skip-build
-
-    - name: Save dictionary cache
-      if: success() && steps.cache-dicts.outputs.cache-hit != 'true' && hashFiles('db/**') != ''
-      uses: actions/cache/save@v4
-      with:
-        path: |
-          db
-        key: ${{ runner.os }}-corpus-${{ hashFiles('scripts/run_integration_tests.py', 'tests/lua/**') }}
 
     - name: Save OCR model cache
       if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'

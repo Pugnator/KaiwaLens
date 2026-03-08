@@ -49,7 +49,6 @@ class ExpectListener : public ::testing::EmptyTestEventListener
     start_time = std::chrono::high_resolution_clock::now();
   }
 
-
   virtual void OnTestProgramEnd(const ::testing::UnitTest &unit_test) override
   {
     auto end_time = std::chrono::high_resolution_clock::now();

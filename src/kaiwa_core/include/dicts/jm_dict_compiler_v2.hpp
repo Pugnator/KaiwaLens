@@ -21,10 +21,11 @@ public:
 
   [[nodiscard]] UpdateResult compile(bool force) override;
   [[nodiscard]] bool drop() override;
-  [[nodiscard]] const std::string getSelfName() const override;
+  [[nodiscard]] std::string getSelfName() const override;
+
+  explicit JmdictCompilerV2(const std::string &filename);
 
 private:
-  explicit JmdictCompilerV2(const std::string &filename);
 
   [[nodiscard]] bool createTables() override;
   [[nodiscard]] bool parseDictionary(const std::string &filename) override;
@@ -32,8 +33,6 @@ private:
   bool prepareStatements();
   void clearStatements();
 
-  struct EntryData;
-  void flushEntry(const EntryData &entry);
   [[nodiscard]] bool validatePopulatedTables() const;
 
   void logProgress(uint32_t entriesProcessed, uint32_t totalEstimate) const;

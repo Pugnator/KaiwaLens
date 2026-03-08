@@ -1,7 +1,6 @@
 --[[
   UTF8/32 helpers
   ]] --
-  
 local utf8 = require("utf8")
 local CharManipulator = {}
 

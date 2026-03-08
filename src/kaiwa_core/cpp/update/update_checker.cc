@@ -1,0 +1,269 @@
+/**
+ * @file update_checker.cc
+ * @brief Fetches latest.json via libcurl, parses with Anki::JsonValue,
+ *        and compares versions to determine if an update is available.
+ */
+
+#include "update/update_checker.hpp"
+#include "logger/log.hpp"
+#include <curl/curl.h>
+#include <format>
+#include <sstream>
+#include <stdexcept>
+#include <vector>
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <string_view>
+
+namespace Update
+{
+
+    namespace
+    {
+
+        // ─── curl write callback ───────────────────────────────────────────
+        size_t writeCallback(const char *data, size_t size, size_t nmemb, void *userp)
+        {
+            auto *buf = static_cast<std::string *>(userp);
+            size_t totalSize = size * nmemb;
+            buf->append(data, totalSize);
+            return totalSize;
+        }
+
+        // ─── minimal JSON field extractor ──────────────────────────────────
+        // We only need a handful of string fields from a flat JSON object.
+        // Instead of pulling in a full parser, do simple key:"value" extraction.
+
+        /// Skip whitespace, return position.
+        size_t skipWs(const std::string &s, size_t pos)
+        {
+            while (pos < s.size() && std::isspace(static_cast<unsigned char>(s[pos])))
+                ++pos;
+            return pos;
+        }
+
+        /// Extract a JSON string literal starting at pos (which must point to '"').
+        /// Advances pos past the closing quote. Returns the unescaped content.
+        std::string extractString(const std::string &s, size_t &pos)
+        {
+            if (pos >= s.size() || s[pos] != '"')
+                return {};
+            ++pos; // skip opening quote
+            std::string result;
+            while (pos < s.size() && s[pos] != '"')
+            {
+                if (s[pos] == '\\' && pos + 1 < s.size())
+                {
+                    ++pos;
+                    switch (s[pos])
+                    {
+                    case '"':  result += '"'; break;
+                    case '\\': result += '\\'; break;
+                    case '/':  result += '/'; break;
+                    case 'n':  result += '\n'; break;
+                    case 'r':  result += '\r'; break;
+                    case 't':  result += '\t'; break;
+                    default:   result += s[pos]; break;
+                    }
+                }
+                else
+                {
+                    result += s[pos];
+                }
+                ++pos;
+            }
+            if (pos < s.size())
+                ++pos; // skip closing quote
+            return result;
+        }
+
+        /// Parse a flat JSON object { "key": "value", ... } into a map.
+        /// Only string values are extracted; numeric/bool/nested are skipped.
+        std::vector<std::pair<std::string, std::string>>
+        parseFlatJson(const std::string &json)
+        {
+            std::vector<std::pair<std::string, std::string>> fields;
+            size_t pos = skipWs(json, 0);
+            if (pos >= json.size() || json[pos] != '{')
+                return fields;
+            ++pos; // skip '{'
+
+            while (pos < json.size())
+            {
+                pos = skipWs(json, pos);
+                if (pos >= json.size() || json[pos] == '}')
+                    return fields;
+                if (json[pos] == ',')
+                {
+                    ++pos;
+                    continue;
+                }
+
+                // key
+                std::string key = extractString(json, pos);
+                if (key.empty())
+                    return fields;
+
+                // colon
+                pos = skipWs(json, pos);
+                if (pos >= json.size() || json[pos] != ':')
+                    return fields;
+                ++pos;
+                pos = skipWs(json, pos);
+
+                // value — we only care about strings
+                if (pos < json.size() && json[pos] == '"')
+                {
+                    std::string val = extractString(json, pos);
+                    fields.emplace_back(std::move(key), std::move(val));
+                }
+                else
+                {
+                    // skip non-string value (number, bool, null, nested)
+                    while (pos < json.size() && json[pos] != ',' && json[pos] != '}')
+                        ++pos;
+                }
+            }
+            return fields;
+        }
+
+        std::string getField(const std::vector<std::pair<std::string, std::string>> &fields,
+                             std::string_view key)
+        {
+            for (const auto &[k, v] : fields)
+                if (k == key)
+                    return v;
+            return {};
+        }
+
+        // ─── version parsing ──────────────────────────────────────────────
+
+        std::vector<int> parseVersion(const std::string &ver)
+        {
+            std::vector<int> parts;
+            std::istringstream ss(ver);
+            std::string token;
+            while (std::getline(ss, token, '.'))
+            {
+                try
+                {
+                    parts.push_back(std::stoi(token));
+                }
+                catch (const std::invalid_argument &)
+                {
+                    parts.push_back(0);
+                }
+            }
+            return parts;
+        }
+
+    } // anonymous namespace
+
+    // ═══════════════════════════════════════════════════════════════════════
+
+    bool isNewerVersion(const std::string &localVersion,
+                        const std::string &remoteVersion)
+    {
+        auto local = parseVersion(localVersion);
+        auto remote = parseVersion(remoteVersion);
+
+        // Pad to same length
+        while (local.size() < remote.size())
+            local.push_back(0);
+        while (remote.size() < local.size())
+            remote.push_back(0);
+
+        for (size_t i = 0; i < local.size(); ++i)
+        {
+            if (remote[i] > local[i])
+                return true;
+            if (remote[i] < local[i])
+                return false;
+        }
+        return false;
+    }
+
+    UpdateInfo checkForUpdate(const std::string &currentVersion,
+                              const std::string &updateUrl)
+    {
+        UpdateInfo info;
+
+        CURL *curl = curl_easy_init();
+        if (!curl)
+        {
+            info.error = "Failed to initialize libcurl";
+            return info;
+        }
+
+        std::string responseBody;
+
+        curl_easy_setopt(curl, CURLOPT_URL, updateUrl.c_str());
+        curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L);
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &responseBody);
+        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 8000L);
+        curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 5000L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+        curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+        curl_easy_setopt(curl, CURLOPT_USERAGENT, "KaiwaLens-Updater/1.0");
+
+        if (CURLcode res = curl_easy_perform(curl);
+            res != CURLE_OK)
+        {
+            if (res == CURLE_OPERATION_TIMEDOUT)
+                info.error = "Update check timed out";
+            else if (res == CURLE_COULDNT_RESOLVE_HOST || res == CURLE_COULDNT_CONNECT)
+                info.error = "Could not reach update server";
+            else
+                info.error = std::string("HTTP error: ") + curl_easy_strerror(res);
+
+            curl_easy_cleanup(curl);
+            LOG_DEBUG("Update check failed: {}\n", info.error);
+            return info;
+        }
+
+        long httpCode = 0;
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpCode);
+        curl_easy_cleanup(curl);
+
+        if (httpCode != 200)
+        {
+            info.error = std::format("Update server returned HTTP {}", httpCode);
+            LOG_DEBUG("Update check failed: {}\n", info.error);
+            return info;
+        }
+
+        // Parse the JSON response
+        auto fields = parseFlatJson(responseBody);
+        if (fields.empty())
+        {
+            info.error = "Failed to parse update response";
+            LOG_DEBUG("Update check: {}\n", info.error);
+            return info;
+        }
+
+        info.version      = getField(fields, "version");
+        info.url           = getField(fields, "url");
+        info.sha256        = getField(fields, "sha256");
+        info.releaseNotes  = getField(fields, "release_notes");
+        info.minVersion    = getField(fields, "min_version");
+
+        if (info.version.empty())
+        {
+            info.error = "No version field in update response";
+            return info;
+        }
+
+        info.updateAvailable = isNewerVersion(currentVersion, info.version);
+
+        LOG_INFO("Update check: current={} latest={} available={}\n",
+                 currentVersion, info.version, info.updateAvailable ? "yes" : "no");
+
+        return info;
+    }
+
+} // namespace Update

@@ -90,14 +90,14 @@ namespace DictManagement
   {
     RECORD_CALL();
     LOG_DEBUG("Extracting BZ2 file: {}\n", archiveFilename_);
-    FILE *inputFile = fopen(archiveFilename_.c_str(), "rb");
+    FILE *inputFile = fopen(archiveFilename_.c_str(), "rb"); // NOSONAR — bzlib C API requires FILE*
     if (!inputFile)
     {
       LOG_DEBUG("Cannot open input file: {}\n", archiveFilename_);
       return false;
     }
 
-    FILE *outputFile = fopen(outFilename.c_str(), "wb");
+    FILE *outputFile = fopen(outFilename.c_str(), "wb"); // NOSONAR — bzlib C API requires FILE*
     if (!outputFile)
     {
       fclose(inputFile);
@@ -106,7 +106,7 @@ namespace DictManagement
     }
 
     int bzError;
-  BZFILE *bzipInput = BZ2_bzReadOpen(&bzError, inputFile, 0, 0, nullptr, 0);
+    BZFILE *bzipInput = BZ2_bzReadOpen(&bzError, inputFile, 0, 0, nullptr, 0);
     if (bzError != BZ_OK)
     {
       fclose(inputFile);
@@ -149,6 +149,30 @@ namespace DictManagement
     return true;
   }
 
+  /** Write the current archive entry to a file.
+   *  Returns true on success. */
+  static bool writeArchiveEntry(struct archive *a, const std::string &outFilename)
+  {
+    std::ofstream outputFile(outFilename, std::ios_base::binary);
+    if (!outputFile)
+    {
+      LOG_DEBUG("Could not open the destination file: {}\n", outFilename);
+      return false;
+    }
+
+    const void *buff;
+    size_t size;
+    la_int64_t offset;
+
+    while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK)
+    {
+      outputFile.write(static_cast<const char *>(buff), size);
+    }
+
+    outputFile.close();
+    return true;
+  }
+
   bool ArchiveExtractor::extractTarBz2(const std::string &fileToExtract, const std::string &outFilename)
   {
     RECORD_CALL();
@@ -167,7 +191,8 @@ namespace DictManagement
     }
 
     bool extracted = false;
-    while (archive_read_next_header(a, &entry) == ARCHIVE_OK)
+    bool found = false;
+    while (!found && archive_read_next_header(a, &entry) == ARCHIVE_OK)
     {
       std::string currentFile = archive_entry_pathname(entry);
       if (currentFile != fileToExtract)
@@ -175,26 +200,8 @@ namespace DictManagement
         archive_read_data_skip(a);
         continue;
       }
-      std::ofstream outputFile(outFilename, std::ios_base::binary);
-
-      if (!outputFile)
-      {
-        LOG_DEBUG("Could not open the destination file: {}\n", outFilename);
-        break;
-      }
-
-      const void *buff;
-      size_t size;
-      la_int64_t offset;
-
-      while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK)
-      {
-        outputFile.write(static_cast<const char *>(buff), size);
-      }
-
-      outputFile.close();
-      extracted = true;
-      break;
+      found = true;
+      extracted = writeArchiveEntry(a, outFilename);
     }
     archive_read_close(a);
     archive_read_free(a);

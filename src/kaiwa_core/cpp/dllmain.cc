@@ -11,31 +11,34 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
   case DLL_PROCESS_ATTACH:
   {
     // Initialization code for when the DLL is loaded
-    int traceType = Settings::SettingsManager::get().getLoggingTypeSettings();
-    switch (traceType)
+    constexpr RotationConfig logRotation{.max_file_size = 5 * 1024 * 1024, .max_backup_count = 5, .compress = true};
+    switch (int traceType = Settings::SettingsManager::get().getLoggingTypeSettings(); traceType)
     {
     case 0:
       Log::get().configure(TraceType::console);
       break;
     case 1:
-      Log::get().configure(TraceType::file);
+      Log::get().configure(TraceType::file, "log.txt", logRotation);
+      break;
+    default:
       break;
     }
     int log = Settings::SettingsManager::get().getLoggingLevelSettings();
     switch (log)
     {
+    using enum TraceSeverity;
     case 0:
-      Log::get().set_level(TraceSeverity::info);
+      Log::get().set_level(info);
       break;
     case 1:
-      Log::get().set_level(TraceSeverity::warning);
+      Log::get().set_level(warning);
       break;
     case 2:
-      Log::get().set_level(TraceSeverity::debug);
+      Log::get().set_level(debug);
       break;
     default:
-      Log::get().set_level(TraceSeverity::info);
-      break;      
+      Log::get().set_level(info);
+      break;
     }
   }
   break;
@@ -48,6 +51,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
     break;
   case DLL_THREAD_DETACH:
     // Thread-specific cleanup code
+    break;
+  default:
     break;
   }
   return TRUE;

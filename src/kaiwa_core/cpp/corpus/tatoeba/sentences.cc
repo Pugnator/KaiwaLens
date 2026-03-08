@@ -18,8 +18,7 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
   RECORD_CALL();
   LOG_DEBUG("Opening Sentence file {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename);
-  if (!extractor->extract(unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename); !extractor->extract(unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -31,7 +30,8 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
 
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
   uint32_t tatoebaID;
-  std::string langTag, JPtext;
+  std::string langTag;
+  std::string JPtext;
   size_t rows = doc.GetRowCount();
   size_t cols = doc.GetColumnCount();
   uint32_t totalNodes = rows;

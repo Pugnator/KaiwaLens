@@ -1,4 +1,5 @@
 #include <chrono>
+#include <memory>
 #include <regex>
 #include <format>
 
@@ -14,10 +15,10 @@
 
 namespace
 {
-  static const std::string DICT_NAME = "WORDNET_SYN";
+  const std::string DICT_NAME = "WORDNET_SYN";
 }
 
-const std::string WordNetSynonymsCompiler::getSelfName() const
+std::string WordNetSynonymsCompiler::getSelfName() const
 {
   RECORD_CALL();
   return DICT_NAME;
@@ -65,7 +66,7 @@ UpdateResult WordNetSynonymsCompiler::compile(bool force)
   LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
   if (dictTime)
   {
-    time_t serverTime = urlGetDatetime(url);
+    serverTime = urlGetDatetime(url);
     LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
     if (!force && dictTime <= serverTime)
     {
@@ -114,8 +115,7 @@ bool WordNetSynonymsCompiler::parseDictionary(const std::string &filename)
   std::string unpackedFilename = filename + ".unpacked";
   try
   {
-    auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filename);
-    if (!extractor->extract("wnjpn-syn-database.1.0/jwn_synonyms.ver.1.0", unpackedFilename))
+    if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::ZIP, filename); !extractor->extract("wnjpn-syn-database.1.0/jwn_synonyms.ver.1.0", unpackedFilename))
     {
       LOG_DEBUG("Could not extract file {}\n", filename);
       std::remove(unpackedFilename.c_str());
@@ -157,7 +157,7 @@ bool WordNetSynonymsCompiler::parseDictionary(const std::string &filename)
       }
     }
   }
-  catch (const std::runtime_error &e)
+  catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
   {
     LOG_DEBUG("Decompression failed: {}\n", e.what());
     std::remove(unpackedFilename.c_str());
@@ -180,12 +180,12 @@ std::unique_ptr<WordNetSynonymsCompiler> WordNetSynonymsCompiler::WordNetSynonym
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<WordNetSynonymsCompiler>(new WordNetSynonymsCompiler(filename));
+    return std::make_unique<WordNetSynonymsCompiler>(filename);
   }
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<WordNetSynonymsCompiler>(new WordNetSynonymsCompiler(temp));
+  return std::make_unique<WordNetSynonymsCompiler>(temp);
 }
 
 WordNetSynonymsCompiler::~WordNetSynonymsCompiler()

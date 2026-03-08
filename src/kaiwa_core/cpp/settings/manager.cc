@@ -5,13 +5,14 @@
 #include <array>
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
 #ifndef _WIN32
 #include <unistd.h>
 #include <limits.h>
 #endif
 #ifdef _WIN32
-#include <Windows.h>
-#include <Shlobj.h>
+#include <windows.h> // NOSONAR — MinGW SDK uses lowercase header names
+#include <shlobj.h> // NOSONAR — MinGW SDK uses lowercase header names
 #endif
 
 #define INCBIN_PREFIX settings_
@@ -21,9 +22,9 @@ INCTXT(BasicSettings, "basic_settings.yml");
 
 namespace Settings
 {
-  SettingsManager& SettingsManager::get()
+  SettingsManager &SettingsManager::get()
   {
-    static SettingsManager instance;
+    static SettingsManager instance; // NOSONAR(S6018) Meyer's singleton required for DLL-exported class lazy init
     return instance;
   }
 
@@ -41,7 +42,6 @@ namespace Settings
     const std::string procDir(getRunningProcessDirectory());
     const std::string initialPath = procDir.empty() ? defaultSettingsFileName : procDir + "/" + defaultSettingsFileName;
 
-    wasChanged = false;
     if (!loadConfigFromPath(initialPath, true))
     {
       LOG_DEBUG("Failed to initialize settings from {}\n", initialPath);
@@ -68,7 +68,7 @@ namespace Settings
       fout << config_;
       return true;
     }
-    catch (const std::exception &e)
+    catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
     {
       LOG_DEBUG("An error occurred while saving settings: {}", e.what());
     }
@@ -79,7 +79,7 @@ namespace Settings
   DictionaryEntry SettingsManager::getDictionarySettings(const std::string &dictionaryName) const
   {
     DictionaryEntry entry;
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     if (!config_["dictionaries"][dictionaryName])
     {
       return entry;
@@ -96,9 +96,9 @@ namespace Settings
     return entry;
   }
 
-  bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, DictionaryEntry &entry)
+  bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, const DictionaryEntry &entry)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     if (config_["dictionaries"][dictionaryName])
     {
       config_["dictionaries"][dictionaryName]["enabled"] = entry.enabled;
@@ -113,7 +113,7 @@ namespace Settings
   RomanizationEntry SettingsManager::getRomanizationSettings() const
   {
     RomanizationEntry entry;
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     if (!config_["romanization"])
     {
       return entry;
@@ -125,7 +125,7 @@ namespace Settings
   std::vector<DictionaryEntry> SettingsManager::getDictionaries() const
   {
     std::vector<DictionaryEntry> dictionaries;
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     const YAML::Node &node = config_["dictionaries"];
     for (const auto &dictIt : node)
     {
@@ -137,7 +137,7 @@ namespace Settings
 
   int SettingsManager::getLoggingLevelSettings() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     const auto &level = config_["log_level"].as<std::string>();
     if (level == "debug")
       return 2;
@@ -153,7 +153,7 @@ namespace Settings
 
   int SettingsManager::getLoggingTypeSettings() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     const auto &type = config_["log_type"].as<std::string>();
     if (type == "file")
       return 1;
@@ -167,13 +167,13 @@ namespace Settings
 
   int SettingsManager::getConfigVersion() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return config_["version"].as<int>();
   }
 
   std::string SettingsManager::getAppKey() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return config_["app_key"].as<std::string>();
   }
 
@@ -187,19 +187,19 @@ namespace Settings
     }
     return getInstallationPathFromRegistry(key);
 #else
-    return std::string();
+    return getRunningProcessDirectory();
 #endif
   }
 
   std::string SettingsManager::getDictDir() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return config_["dict_dir"].as<std::string>();
   }
 
   std::string SettingsManager::getDictFile() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return config_["dict_file"].as<std::string>();
   }
 
@@ -210,7 +210,7 @@ namespace Settings
 
   std::string SettingsManager::getConfigPath() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
+    std::shared_lock lock(configMutex);
     return configPath_;
   }
 
@@ -223,11 +223,10 @@ namespace Settings
     LOG_DEBUG("Looking for installation path in {}\n", subkey);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, subkey.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
     {
-      DWORD dataSize;
-      if (RegQueryValueExA(hKey, "InstallLocation", 0, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
+      if (DWORD dataSize; RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
       {
         std::vector<char> data(dataSize);
-        if (RegQueryValueExA(hKey, "InstallLocation", 0, nullptr, reinterpret_cast<LPBYTE>(data.data()), &dataSize) == ERROR_SUCCESS)
+        if (RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, reinterpret_cast<LPBYTE>(data.data()), &dataSize) == ERROR_SUCCESS)
         {
           path = data.data();
         }
@@ -242,18 +241,14 @@ namespace Settings
   {
 #ifdef _WIN32
     std::vector<char> buffer(MAX_PATH);
-    DWORD length = GetModuleFileNameA(nullptr, &buffer[0], buffer.size());
-
-    if (length == 0 || length == buffer.size())
+    if (DWORD length = GetModuleFileNameA(nullptr, &buffer[0], buffer.size()); length == 0 || length == buffer.size())
     {
       // Handle error
       return std::string();
     }
 
     std::string fullPath(&buffer[0]);
-    size_t lastIndex = fullPath.find_last_of("\\");
-
-    if (lastIndex != std::string::npos)
+    if (size_t lastIndex = fullPath.find_last_of("\\"); lastIndex != std::string::npos)
     {
       return fullPath.substr(0, lastIndex);
     }
@@ -314,7 +309,7 @@ namespace Settings
   }
 
   KAIWA_API bool setDictionaryLastUpdate(const std::string &dictionaryName,
-                                        time_t updateTime)
+                                         time_t updateTime)
   {
     auto dictOptions = Settings::SettingsManager::get().getDictionarySettings(dictionaryName);
     dictOptions.last_update = updateTime;
@@ -328,6 +323,25 @@ namespace Settings
     return options.mode;
   }
 
+  /** Resolve the base directory path for dictionary files.
+   *  Combines appDir and dictDir according to absolute/relative rules. */
+  [[nodiscard]] static std::filesystem::path resolveBasePath(
+      const std::string &appDir, const std::string &dictDir)
+  {
+    if (!dictDir.empty())
+    {
+      std::filesystem::path configuredDir(dictDir);
+      if (configuredDir.is_absolute())
+        return configuredDir;
+      if (!appDir.empty())
+        return std::filesystem::path(appDir) / configuredDir;
+      return configuredDir;
+    }
+    if (!appDir.empty())
+      return std::filesystem::path(appDir);
+    return {};
+  }
+
   KAIWA_API std::string getMainDatabasePath()
   {
     const std::string MAIN_DATABASE_FILENAME = "corpus.db3";
@@ -338,36 +352,7 @@ namespace Settings
     std::string defaultDictFileName(MAIN_DATABASE_FILENAME);
     LOG_DEBUG("Dict file: {}\n", dictFileName);
 
-    auto resolveBasePath = [&]() -> std::filesystem::path
-    {
-      std::filesystem::path basePath;
-
-      if (!dictDir.empty())
-      {
-        std::filesystem::path configuredDir(dictDir);
-
-        if (configuredDir.is_absolute())
-        {
-          basePath = configuredDir;
-        }
-        else if (!appDir.empty())
-        {
-          basePath = std::filesystem::path(appDir) / configuredDir;
-        }
-        else
-        {
-          basePath = configuredDir;
-        }
-      }
-      else if (!appDir.empty())
-      {
-        basePath = std::filesystem::path(appDir);
-      }
-
-      return basePath;
-    };
-
-    std::filesystem::path basePath = resolveBasePath();
+    std::filesystem::path basePath = resolveBasePath(appDir, dictDir);
 
     if (!basePath.empty())
     {
@@ -412,8 +397,7 @@ namespace Settings
       return MAIN_DATABASE_FILENAME;
     }
 
-    auto parentPath = resultPath.parent_path();
-    if (!parentPath.empty())
+    if (auto parentPath = resultPath.parent_path(); !parentPath.empty())
     {
       std::error_code parentEc;
       std::filesystem::create_directories(parentPath, parentEc);
@@ -427,7 +411,7 @@ namespace Settings
     return resultPath.string();
   }
 
-  KAIWA_API std::string getUserDatabasePath()
+  [[nodiscard]] KAIWA_API std::string getUserDatabasePath()
   {
     const std::string USER_DATABASE_FILENAME = "userdict.db3";
 
@@ -476,8 +460,7 @@ namespace Settings
       resultPath = USER_DATABASE_FILENAME;
     }
 
-    auto parentPath = resultPath.parent_path();
-    if (!parentPath.empty())
+    if (auto parentPath = resultPath.parent_path(); !parentPath.empty())
     {
       std::error_code parentEc;
       std::filesystem::create_directories(parentPath, parentEc);
@@ -492,6 +475,16 @@ namespace Settings
 
 } // namespace Settings
 
+namespace
+{
+  template <typename T>
+  void readYamlField(const YAML::Node &node, const char *key, T &out)
+  {
+    if (const auto &field = node[key])
+      out = field.as<T>();
+  }
+} // anonymous namespace
+
 namespace Settings
 {
   // ──────── Anki Settings ────────
@@ -499,67 +492,66 @@ namespace Settings
   AnkiSettings SettingsManager::getAnkiSettings() const
   {
     AnkiSettings s;
-    std::shared_lock<std::shared_mutex> lock(configMutex);
-    const auto& anki = config_["anki"];
-    if (!anki) return s;
+    std::shared_lock lock(configMutex);
+    const auto &anki = config_["anki"];
+    if (!anki)
+      return s;
 
-    if (anki["enabled"])        s.enabled       = anki["enabled"].as<bool>();
-    if (anki["consent_shown"])  s.consentShown  = anki["consent_shown"].as<bool>();
-    if (anki["host"])           s.host          = anki["host"].as<std::string>();
-    if (anki["port"])           s.port          = anki["port"].as<int>();
-    if (anki["timeout_ms"])     s.timeoutMs     = anki["timeout_ms"].as<int>();
-    if (anki["deck"])           s.deck          = anki["deck"].as<std::string>();
-    if (anki["model"])          s.model         = anki["model"].as<std::string>();
-    if (anki["tag_prefix"])     s.tagPrefix     = anki["tag_prefix"].as<std::string>();
-    if (anki["auto_tag_jlpt"])  s.autoTagJlpt   = anki["auto_tag_jlpt"].as<bool>();
-    if (anki["auto_tag_pos"])   s.autoTagPos    = anki["auto_tag_pos"].as<bool>();
+    readYamlField(anki, "enabled", s.enabled);
+    readYamlField(anki, "consent_shown", s.consentShown);
+    readYamlField(anki, "host", s.host);
+    readYamlField(anki, "port", s.port);
+    readYamlField(anki, "timeout_ms", s.timeoutMs);
+    readYamlField(anki, "deck", s.deck);
+    readYamlField(anki, "model", s.model);
+    readYamlField(anki, "tag_prefix", s.tagPrefix);
+    readYamlField(anki, "auto_tag_jlpt", s.autoTagJlpt);
+    readYamlField(anki, "auto_tag_pos", s.autoTagPos);
 
-    const auto& fm = anki["field_mapping"];
-    if (fm)
+    if (const auto &fm = anki["field_mapping"])
     {
-      if (fm["surface"])    s.fieldMapping.surface   = fm["surface"].as<std::string>();
-      if (fm["reading"])    s.fieldMapping.reading   = fm["reading"].as<std::string>();
-      if (fm["meaning"])    s.fieldMapping.meaning   = fm["meaning"].as<std::string>();
-      if (fm["example_ja"]) s.fieldMapping.exampleJa = fm["example_ja"].as<std::string>();
-      if (fm["example_en"]) s.fieldMapping.exampleEn = fm["example_en"].as<std::string>();
+      readYamlField(fm, "surface", s.fieldMapping.surface);
+      readYamlField(fm, "reading", s.fieldMapping.reading);
+      readYamlField(fm, "meaning", s.fieldMapping.meaning);
+      readYamlField(fm, "example_ja", s.fieldMapping.exampleJa);
+      readYamlField(fm, "example_en", s.fieldMapping.exampleEn);
     }
 
-    const auto& game = anki["game"];
-    if (game)
+    if (const auto &game = anki["game"])
     {
-      if (game["source_deck"])    s.game.sourceDeck   = game["source_deck"].as<std::string>();
-      if (game["source_tag"])     s.game.sourceTag    = game["source_tag"].as<std::string>();
-      if (game["session_limit"])  s.game.sessionLimit  = game["session_limit"].as<int>();
-      if (game["include_new"])    s.game.includeNew    = game["include_new"].as<bool>();
+      readYamlField(game, "source_deck", s.game.sourceDeck);
+      readYamlField(game, "source_tag", s.game.sourceTag);
+      readYamlField(game, "session_limit", s.game.sessionLimit);
+      readYamlField(game, "include_new", s.game.includeNew);
     }
 
     return s;
   }
 
-  bool SettingsManager::setAnkiSettings(const AnkiSettings& settings)
+  bool SettingsManager::setAnkiSettings(const AnkiSettings &settings)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
-    config_["anki"]["enabled"]        = settings.enabled;
-    config_["anki"]["consent_shown"]  = settings.consentShown;
-    config_["anki"]["host"]           = settings.host;
-    config_["anki"]["port"]           = settings.port;
-    config_["anki"]["timeout_ms"]     = settings.timeoutMs;
-    config_["anki"]["deck"]           = settings.deck;
-    config_["anki"]["model"]          = settings.model;
-    config_["anki"]["tag_prefix"]     = settings.tagPrefix;
-    config_["anki"]["auto_tag_jlpt"]  = settings.autoTagJlpt;
-    config_["anki"]["auto_tag_pos"]   = settings.autoTagPos;
+    std::unique_lock lock(configMutex);
+    config_["anki"]["enabled"] = settings.enabled;
+    config_["anki"]["consent_shown"] = settings.consentShown;
+    config_["anki"]["host"] = settings.host;
+    config_["anki"]["port"] = settings.port;
+    config_["anki"]["timeout_ms"] = settings.timeoutMs;
+    config_["anki"]["deck"] = settings.deck;
+    config_["anki"]["model"] = settings.model;
+    config_["anki"]["tag_prefix"] = settings.tagPrefix;
+    config_["anki"]["auto_tag_jlpt"] = settings.autoTagJlpt;
+    config_["anki"]["auto_tag_pos"] = settings.autoTagPos;
 
-    config_["anki"]["field_mapping"]["surface"]    = settings.fieldMapping.surface;
-    config_["anki"]["field_mapping"]["reading"]    = settings.fieldMapping.reading;
-    config_["anki"]["field_mapping"]["meaning"]    = settings.fieldMapping.meaning;
+    config_["anki"]["field_mapping"]["surface"] = settings.fieldMapping.surface;
+    config_["anki"]["field_mapping"]["reading"] = settings.fieldMapping.reading;
+    config_["anki"]["field_mapping"]["meaning"] = settings.fieldMapping.meaning;
     config_["anki"]["field_mapping"]["example_ja"] = settings.fieldMapping.exampleJa;
     config_["anki"]["field_mapping"]["example_en"] = settings.fieldMapping.exampleEn;
 
-    config_["anki"]["game"]["source_deck"]   = settings.game.sourceDeck;
-    config_["anki"]["game"]["source_tag"]    = settings.game.sourceTag;
+    config_["anki"]["game"]["source_deck"] = settings.game.sourceDeck;
+    config_["anki"]["game"]["source_tag"] = settings.game.sourceTag;
     config_["anki"]["game"]["session_limit"] = settings.game.sessionLimit;
-    config_["anki"]["game"]["include_new"]   = settings.game.includeNew;
+    config_["anki"]["game"]["include_new"] = settings.game.includeNew;
 
     wasChanged = true;
     return save();
@@ -567,32 +559,83 @@ namespace Settings
 
   bool SettingsManager::isAnkiEnabled() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
-    const auto& anki = config_["anki"];
-    if (!anki || !anki["enabled"]) return false;
+    std::shared_lock lock(configMutex);
+    const auto &anki = config_["anki"];
+    if (!anki || !anki["enabled"])
+      return false;
     return anki["enabled"].as<bool>();
   }
 
   void SettingsManager::setAnkiEnabled(bool enabled)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     config_["anki"]["enabled"] = enabled;
     wasChanged = true;
   }
 
   bool SettingsManager::isAnkiConsentShown() const
   {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
-    const auto& anki = config_["anki"];
-    if (!anki || !anki["consent_shown"]) return false;
+    std::shared_lock lock(configMutex);
+    const auto &anki = config_["anki"];
+    if (!anki || !anki["consent_shown"])
+      return false;
     return anki["consent_shown"].as<bool>();
   }
 
   void SettingsManager::setAnkiConsentShown(bool shown)
   {
-    std::unique_lock<std::shared_mutex> lock(configMutex);
+    std::unique_lock lock(configMutex);
     config_["anki"]["consent_shown"] = shown;
     wasChanged = true;
+  }
+
+  KotobaBattleSettings SettingsManager::getKotobaBattleSettings() const
+  {
+    std::shared_lock lock(configMutex);
+    KotobaBattleSettings s;
+    const auto &kb = config_["kotoba_battle"];
+    if (!kb)
+      return s;
+    try
+    {
+      if (kb["word_source"])
+        s.wordSource = kb["word_source"].as<std::string>();
+      if (kb["jlpt_filter"])
+        s.jlptFilter = kb["jlpt_filter"].as<std::string>();
+      if (kb["deck_filter"])
+        s.deckFilter = kb["deck_filter"].as<std::string>();
+      if (kb["pos_filter"])
+        s.posFilter = kb["pos_filter"].as<int>();
+      if (kb["exclude_loan_words"])
+        s.excludeLoanWords = kb["exclude_loan_words"].as<bool>();
+      if (kb["word_len_min"])
+        s.wordLenMin = kb["word_len_min"].as<int>();
+      if (kb["word_len_max"])
+        s.wordLenMax = kb["word_len_max"].as<int>();
+      if (kb["min_review_count"])
+        s.minReviewCount = kb["min_review_count"].as<int>();
+    }
+    catch (const YAML::Exception &e)
+    {
+      // Malformed or missing YAML node; return default KotobaBattleSettings
+      (void)e;
+    }
+    return s;
+  }
+
+  bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings &s)
+  {
+    std::unique_lock lock(configMutex);
+    config_["kotoba_battle"]["word_source"] = s.wordSource;
+    config_["kotoba_battle"]["jlpt_filter"] = s.jlptFilter;
+    config_["kotoba_battle"]["deck_filter"] = s.deckFilter;
+    config_["kotoba_battle"]["pos_filter"] = s.posFilter;
+    config_["kotoba_battle"]["exclude_loan_words"] = s.excludeLoanWords;
+    config_["kotoba_battle"]["word_len_min"] = s.wordLenMin;
+    config_["kotoba_battle"]["word_len_max"] = s.wordLenMax;
+    config_["kotoba_battle"]["min_review_count"] = s.minReviewCount;
+    wasChanged = true;
+    return save();
   }
 
   bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfMissing)
@@ -622,7 +665,7 @@ namespace Settings
         }
         fout << loadedConfig << std::flush;
       }
-      catch (const std::exception &writeError)
+      catch (const std::runtime_error &writeError)
       {
         LOG_DEBUG("An error occurred while saving settings: {}", writeError.what());
         return false;
@@ -648,7 +691,7 @@ namespace Settings
     }
 
     {
-      std::unique_lock<std::shared_mutex> lock(configMutex);
+      std::unique_lock lock(configMutex);
       config_ = loadedConfig;
       configPath_ = path;
       wasChanged = false;
@@ -661,60 +704,138 @@ namespace Settings
   // Generic value accessors (dot-notation key navigation)
   // -----------------------------------------------------------------------
 
-  namespace {
+  namespace
+  {
     /// Navigate a YAML::Node tree using dot-separated keys.
     /// E.g. "ocr.paddleocr.det_model" → config_["ocr"]["paddleocr"]["det_model"]
-    YAML::Node resolveKey(const YAML::Node& root, const std::string& key) {
+    YAML::Node resolveKey(const YAML::Node &root, const std::string &key)
+    {
       YAML::Node node = YAML::Clone(root);
       std::istringstream stream(key);
       std::string part;
-      while (std::getline(stream, part, '.')) {
+      while (std::getline(stream, part, '.'))
+      {
         if (!node.IsMap() || !node[part])
           return YAML::Node();
         node = node[part];
       }
       return node;
     }
+
+    /// Navigate a mutable YAML::Node tree, creating intermediate maps as needed.
+    YAML::Node resolveOrCreateKey(const YAML::Node &root, const std::string &key)
+    {
+      YAML::Node node = root;
+      std::istringstream stream(key);
+      std::string part;
+      while (std::getline(stream, part, '.'))
+      {
+        if (!node[part])
+          node[part] = YAML::Node(YAML::NodeType::Map);
+        node = node[part];
+      }
+      return node;
+    }
   }
 
-  std::string SettingsManager::getString(const std::string& key, const std::string& defaultValue) const {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
-    try {
+  std::string SettingsManager::getString(const std::string &key, const std::string &defaultValue) const
+  {
+    std::shared_lock lock(configMutex);
+    try
+    {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<std::string>();
-    } catch (const YAML::Exception&) {}
+    }
+    catch (const YAML::Exception &e)
+    {
+      // Key absent or not convertible to string; fall through to defaultValue
+      (void)e;
+    }
     return defaultValue;
   }
 
-  int SettingsManager::getInt(const std::string& key, int defaultValue) const {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
-    try {
+  int SettingsManager::getInt(const std::string &key, int defaultValue) const
+  {
+    std::shared_lock lock(configMutex);
+    try
+    {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<int>();
-    } catch (const YAML::Exception&) {}
+    }
+    catch (const YAML::Exception &e)
+    {
+      // Key absent or not convertible to int; fall through to defaultValue
+      (void)e;
+    }
     return defaultValue;
   }
 
-  bool SettingsManager::getBool(const std::string& key, bool defaultValue) const {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
-    try {
+  bool SettingsManager::getBool(const std::string &key, bool defaultValue) const
+  {
+    std::shared_lock lock(configMutex);
+    try
+    {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<bool>();
-    } catch (const YAML::Exception&) {}
+    }
+    catch (const YAML::Exception &e)
+    {
+      // Key absent or not convertible to bool; fall through to defaultValue
+      (void)e;
+    }
     return defaultValue;
   }
 
-  float SettingsManager::getFloat(const std::string& key, float defaultValue) const {
-    std::shared_lock<std::shared_mutex> lock(configMutex);
-    try {
+  float SettingsManager::getFloat(const std::string &key, float defaultValue) const
+  {
+    std::shared_lock lock(configMutex);
+    try
+    {
       auto node = resolveKey(config_, key);
       if (node.IsDefined() && !node.IsNull())
         return node.as<float>();
-    } catch (const YAML::Exception&) {}
+    }
+    catch (const YAML::Exception &e)
+    {
+      // Key absent or not convertible to float; fall through to defaultValue
+      (void)e;
+    }
     return defaultValue;
+  }
+
+  void SettingsManager::setFloat(const std::string &key, float value)
+  {
+    std::unique_lock lock(configMutex);
+    try
+    {
+      auto node = resolveOrCreateKey(config_, key);
+      node = static_cast<double>(value);
+      wasChanged = true;
+    }
+    catch (const YAML::Exception &e)
+    {
+      // Invalid key path; silently ignore to keep caller simple
+      (void)e;
+    }
+  }
+
+  void SettingsManager::setInt(const std::string &key, int value)
+  {
+    std::unique_lock lock(configMutex);
+    try
+    {
+      auto node = resolveOrCreateKey(config_, key);
+      node = value;
+      wasChanged = true;
+    }
+    catch (const YAML::Exception &e)
+    {
+      // Invalid key path; silently ignore to keep caller simple
+      (void)e;
+    }
   }
 
 }

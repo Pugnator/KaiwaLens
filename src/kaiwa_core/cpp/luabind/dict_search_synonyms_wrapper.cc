@@ -6,26 +6,22 @@
 
 namespace LuaScripting
 {
-  static std::shared_ptr<Search::DictSearch> instance;
-
-  static void checkDictSearchInstance()
+  static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
   {
-    if (!instance)
-    {
-      instance = std::make_shared<Search::DictSearch>();
-    }
+    static auto inst = std::make_shared<Search::DictSearch>(); // NOSONAR — lazy init requires function-local static
+    return inst;
   }
 
   static int DictSearch_synonyms_by_word(lua_State *L)
   {
     std::string word = luaL_checkstring(L, -1);
-    std::vector<std::string> synonyms = instance->synonyms->synonyms_by_word(word);
+    std::vector<std::string> synonyms = getDictSearchInstance()->synonyms->synonyms_by_word(word);
     return luaPushVectorString(L, synonyms);
   }
 
   static int DictSearch_synonyms_all_words(lua_State *L)
   {
-    std::vector<std::string> words = instance->synonyms->all_words();
+    std::vector<std::string> words = getDictSearchInstance()->synonyms->all_words();
     return luaPushVectorString(L, words);
   }
 

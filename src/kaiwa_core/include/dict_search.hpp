@@ -31,7 +31,6 @@ namespace Search
   public:
     using Ptr = std::shared_ptr<DictSearch>;
 
-  public:
     explicit DictSearch();
     void preload();
 
@@ -43,28 +42,32 @@ namespace Search
 
       explicit JMDICT(Nihongo::CorpusBase *base);
       ~JMDICT();
+      JMDICT(const JMDICT &) = delete;
+      JMDICT &operator=(const JMDICT &) = delete;
+      JMDICT(JMDICT &&) = delete;
+      JMDICT &operator=(JMDICT &&) = delete;
       // Complicated search methods
       std::vector<uint32_t> search(SearchRequest::Ptr request);
 
       // Simple search methods
       std::vector<std::string> gloss_by_id(uint32_t id);
       std::vector<std::string> reading_by_id(uint32_t id);
-      std::vector<std::string> relevantInfo_by_id(uint32_t id);
-      std::vector<std::string> sense_info_by_id(uint32_t id);
+      std::vector<std::string> relevantInfo_by_id(uint32_t id) const;
+      std::vector<std::string> sense_info_by_id(uint32_t id) const;
       std::vector<std::string> kanji_by_id(uint32_t id);
       std::vector<std::string> pos_by_id(uint32_t id);
-      std::vector<uint32_t> cross_refs_by_id(uint32_t origId);
-      std::vector<std::string> all_possible_relevantInfo_values();
-      std::vector<std::string> all_possible_dialect_values();
-      std::vector<std::string> all_possible_fieldOfApplication_values();
-      std::vector<std::string> all_possible_pos_values();
+      std::vector<uint32_t> cross_refs_by_id(uint32_t origId) const;
+      std::vector<std::string> all_possible_relevantInfo_values() const;
+      std::vector<std::string> all_possible_dialect_values() const;
+      std::vector<std::string> all_possible_fieldOfApplication_values() const;
+      std::vector<std::string> all_possible_pos_values() const;
       std::vector<uint32_t> id_by_kanji(const std::string &word);
       std::vector<uint32_t> id_by_reading(const std::string &reading);
       std::vector<uint32_t> id_by_glossary(const std::string &glossary);
-      std::vector<uint32_t> id_by_fieldOfApplication(const std::string &field);
-      std::vector<uint32_t> id_by_pos(const std::string &pos);
-      std::vector<uint32_t> id_by_relevantInfo(const std::string &field);
-      std::vector<uint32_t> id_by_dialect(const std::string &field);
+      std::vector<uint32_t> id_by_fieldOfApplication(const std::string &field) const;
+      std::vector<uint32_t> id_by_pos(const std::string &pos) const;
+      std::vector<uint32_t> id_by_relevantInfo(const std::string &field) const;
+      std::vector<uint32_t> id_by_dialect(const std::string &field) const;
 
     private:
       std::shared_ptr<JmdictSearch> jmdict_;
@@ -78,29 +81,33 @@ namespace Search
 
       explicit KANJIDICT(Nihongo::CorpusBase *base);
       ~KANJIDICT();
+      KANJIDICT(const KANJIDICT &) = delete;
+      KANJIDICT &operator=(const KANJIDICT &) = delete;
+      KANJIDICT(KANJIDICT &&) = delete;
+      KANJIDICT &operator=(KANJIDICT &&) = delete;
 
       // Complicated search methods
       std::vector<uint32_t> search(SearchRequest::Ptr request);
-      std::vector<uint32_t> all_ids();
-      std::vector<uint32_t> ids_by_grade(uint32_t grade);
-      std::vector<uint32_t> ids_by_freq(uint32_t freq, uint32_t range = 1);
-      std::vector<uint32_t> ids_in_string(const std::string &string);
-      std::vector<uint32_t> ids_by_jlpt(uint32_t jlpt);
-      std::vector<uint32_t> ids_by_stroke_number(uint32_t strokes);
+      std::vector<uint32_t> all_ids() const;
+      std::vector<uint32_t> ids_by_grade(uint32_t grade) const;
+      std::vector<uint32_t> ids_by_freq(uint32_t freq, uint32_t range = 1) const;
+      std::vector<uint32_t> ids_in_string(const std::string &string) const;
+      std::vector<uint32_t> ids_by_jlpt(uint32_t jlpt) const;
+      std::vector<uint32_t> ids_by_stroke_number(uint32_t strokes) const;
 
-      uint32_t id_by_literal(const char32_t literal);
-      uint32_t id_by_literal(const std::string &literal);
-      uint32_t id_by_code_point(const uint32_t ucs);
-      uint32_t code_point_by_id(const uint32_t id);
-      uint32_t stroke_number_by_id(uint32_t id);
-      uint32_t jlpt_by_id(uint32_t id);
-      uint32_t grade_by_id(uint32_t id);
-      uint32_t freq_by_id(uint32_t id);
-      std::string literal_by_id(uint32_t id);
-      std::vector<std::string> kun_by_id(uint32_t id);
-      std::vector<std::string> on_by_id(uint32_t id);
-      std::vector<std::string> meaning_by_id(uint32_t id);
-      std::vector<std::string> nanori_by_id(uint32_t id);
+      uint32_t id_by_literal(const char32_t literal) const;
+      uint32_t id_by_literal(const std::string &literal) const;
+      uint32_t id_by_code_point(const uint32_t ucs) const;
+      uint32_t code_point_by_id(const uint32_t id) const;
+      uint32_t stroke_number_by_id(uint32_t id) const;
+      uint32_t jlpt_by_id(uint32_t id) const;
+      uint32_t grade_by_id(uint32_t id) const;
+      uint32_t freq_by_id(uint32_t id) const;
+      std::string literal_by_id(uint32_t id) const;
+      std::vector<std::string> kun_by_id(uint32_t id) const;
+      std::vector<std::string> on_by_id(uint32_t id) const;
+      std::vector<std::string> meaning_by_id(uint32_t id) const;
+      std::vector<std::string> nanori_by_id(uint32_t id) const;
 
     private:
       std::shared_ptr<KanjiDictSearch> kanjidict_;
@@ -114,11 +121,15 @@ namespace Search
 
       explicit JLPT(Nihongo::CorpusBase *base);
       ~JLPT();
+      JLPT(const JLPT &) = delete;
+      JLPT &operator=(const JLPT &) = delete;
+      JLPT(JLPT &&) = delete;
+      JLPT &operator=(JLPT &&) = delete;
 
-      std::vector<uint32_t> get_words(uint32_t level);
-      std::vector<uint32_t> get_voiced_words(uint32_t level);
-      std::string get_word_by_id(uint32_t id);
-      uint32_t get_id_by_word(std::string word);
+      std::vector<uint32_t> get_words(uint32_t level) const;
+      std::vector<uint32_t> get_voiced_words(uint32_t level) const;
+      std::string get_word_by_id(uint32_t id) const;
+      uint32_t get_id_by_word(const std::string &word) const;
 
     private:
       std::shared_ptr<JlptSearch> jlptdict_;
@@ -132,10 +143,14 @@ namespace Search
 
       explicit KANJI_SVG(Nihongo::CorpusBase *base);
       ~KANJI_SVG();
+      KANJI_SVG(const KANJI_SVG &) = delete;
+      KANJI_SVG &operator=(const KANJI_SVG &) = delete;
+      KANJI_SVG(KANJI_SVG &&) = delete;
+      KANJI_SVG &operator=(KANJI_SVG &&) = delete;
 
-      std::string vector_graphics_for_code_point(uint32_t id);
-      std::vector<std::string> radical_list_by_code_point(uint32_t cp);
-      std::vector<uint32_t> search(SearchRequest::Ptr request);
+      std::string vector_graphics_for_code_point(uint32_t id) const;
+      std::vector<std::string> radical_list_by_code_point(uint32_t cp) const;
+      std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
     private:
       std::shared_ptr<GraphicsSearch> graphics_;
@@ -151,22 +166,22 @@ namespace Search
       ~TATOEBA();
 
       // Complicated search methods
-      std::vector<uint32_t> search(SearchRequest::Ptr request);
-      std::string tatoeba_example(uint32_t id);
-      std::vector<std::string> tatoeba_translation_eng(uint32_t id);
-      std::vector<std::string> tatoeba_translation_rus(uint32_t id);
-      uint32_t audio_for_example(uint32_t id);
-      std::string url_for_audio_example(uint32_t id);
-      std::string author_for_audio_example(uint32_t id);
-      std::string license_for_audio_example(uint32_t id);
+      std::vector<uint32_t> search(SearchRequest::Ptr request) const;
+      std::string tatoeba_example(uint32_t id) const;
+      std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
+      std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
+      uint32_t audio_for_example(uint32_t id) const;
+      std::string url_for_audio_example(uint32_t id) const;
+      std::string author_for_audio_example(uint32_t id) const;
+      std::string license_for_audio_example(uint32_t id) const;
 
-  std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0);
-  std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0);
-  std::vector<uint32_t> examples_for_reading(const std::string &reading, std::size_t limit = 0);
-  std::vector<uint32_t> voiced_examples_for_reading(const std::string &reading, std::size_t limit = 0);
-      std::vector<uint32_t> examples_for_inflected_form(const std::string &actual_form);
-      std::vector<uint32_t> voiced_examples_for_inflected_form(const std::string &actual_form);
-      std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0);
+      std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
+      std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
+      std::vector<uint32_t> examples_for_reading(const std::string &reading, std::size_t limit = 0) const;
+      std::vector<uint32_t> voiced_examples_for_reading(const std::string &reading, std::size_t limit = 0) const;
+      std::vector<uint32_t> examples_for_inflected_form(const std::string &actual_form) const;
+      std::vector<uint32_t> voiced_examples_for_inflected_form(const std::string &actual_form) const;
+      std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0) const;
 
     private:
       std::unique_ptr<TatoebaSearch> tatoeba_;
@@ -181,8 +196,8 @@ namespace Search
       explicit SYNONYMS(Nihongo::CorpusBase *base);
       ~SYNONYMS();
 
-      std::vector<std::string> synonyms_by_word(const std::string &word);
-      std::vector<std::string> all_words();
+      std::vector<std::string> synonyms_by_word(const std::string &word) const;
+      std::vector<std::string> all_words() const;
 
     private:
       std::unique_ptr<SynonymsSearch> synonyms_;
@@ -222,6 +237,10 @@ namespace Search
     TATOEBA::Ptr example;
     SYNONYMS::Ptr synonyms;
     UNIDICT::Ptr unidict;
+
+    /// Must destroy search sub-objects (and their PreparedStatementCache)
+    /// before the database connection is closed.
+    ~DictSearch();
 
   private:
     std::shared_ptr<Nihongo::CorpusBase> base_;

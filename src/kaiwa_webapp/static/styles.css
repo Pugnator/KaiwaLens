@@ -163,7 +163,9 @@ body {
 }
 
 @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 /* Error Message */
@@ -439,15 +441,15 @@ body {
     #app {
         padding: 12px;
     }
-    
+
     .header h1 {
         font-size: 24px;
     }
-    
+
     .headword {
         font-size: 24px;
     }
-    
+
     .readings {
         font-size: 16px;
     }

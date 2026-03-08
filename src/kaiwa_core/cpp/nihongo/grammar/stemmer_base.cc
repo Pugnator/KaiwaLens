@@ -38,51 +38,60 @@ namespace Grammar
       return result;
     }
 
-    void readMatchDetails(lua_State *L, int detailsIndex, const char *field, std::vector<StemMatch> &out)
+    StemMatch readSingleStemMatch(lua_State *L, int tableIndex)
     {
-      lua_getfield(L, detailsIndex, field);
+      StemMatch detail;
+
+      lua_getfield(L, tableIndex, "base");
+      if (lua_isstring(L, -1))
+      {
+        size_t len = 0;
+        const char *value = lua_tolstring(L, -1, &len);
+        detail.base.assign(value, len);
+      }
+      lua_pop(L, 1);
+
+      lua_getfield(L, tableIndex, "matches");
       if (lua_istable(L, -1))
       {
-        const int listIndex = lua_absindex(L, -1);
+        const int matchesIndex = lua_absindex(L, -1);
         lua_pushnil(L);
-        while (lua_next(L, listIndex) != 0)
+        while (lua_next(L, matchesIndex) != 0)
         {
-          if (lua_istable(L, -1))
+          if (lua_isstring(L, -1))
           {
-            StemMatch detail;
-
-            lua_getfield(L, -1, "base");
-            if (lua_isstring(L, -1))
-            {
-              size_t len = 0;
-              const char *value = lua_tolstring(L, -1, &len);
-              detail.base.assign(value, len);
-            }
-            lua_pop(L, 1);
-
-            lua_getfield(L, -1, "matches");
-            if (lua_istable(L, -1))
-            {
-              const int matchesIndex = lua_absindex(L, -1);
-              lua_pushnil(L);
-              while (lua_next(L, matchesIndex) != 0)
-              {
-                if (lua_isstring(L, -1))
-                {
-                  size_t len = 0;
-                  const char *matchValue = lua_tolstring(L, -1, &len);
-                  detail.matches.emplace_back(matchValue, len);
-                }
-                lua_pop(L, 1);
-              }
-            }
-            lua_pop(L, 1);
-
-            out.emplace_back(std::move(detail));
+            size_t len = 0;
+            const char *matchValue = lua_tolstring(L, -1, &len);
+            detail.matches.emplace_back(matchValue, len);
           }
           lua_pop(L, 1);
         }
       }
+      lua_pop(L, 1);
+
+      return detail;
+    }
+
+    void readMatchDetails(lua_State *L, int detailsIndex, const char *field, std::vector<StemMatch> &out)
+    {
+      lua_getfield(L, detailsIndex, field);
+      if (!lua_istable(L, -1))
+      {
+        lua_pop(L, 1);
+        return;
+      }
+
+      const int listIndex = lua_absindex(L, -1);
+      lua_pushnil(L);
+      while (lua_next(L, listIndex) != 0)
+      {
+        if (lua_istable(L, -1))
+        {
+          out.emplace_back(readSingleStemMatch(L, lua_absindex(L, -1)));
+        }
+        lua_pop(L, 1);
+      }
+
       lua_pop(L, 1);
     }
   }
@@ -91,7 +100,6 @@ namespace Grammar
   {
   public:
     explicit Impl(std::string word)
-        : facade_(std::make_unique<LuaScripting::LuaTableFacade>(kDefaultStemmerModule))
     {
       if (!word.empty())
       {
@@ -126,9 +134,9 @@ namespace Grammar
       auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
       try
       {
-  tableRef = facade_->callFunction<LuaScripting::TableReference>("getPlainForms", input_);
+        tableRef = facade_->callFunction<LuaScripting::TableReference>("getPlainForms", input_);
         parseResults(tableRef);
-  bestPlainForm_ = facade_->callFunction<std::string>("getBestPlainForm", input_);
+        bestPlainForm_ = facade_->callFunction<std::string>("getBestPlainForm", input_);
       }
       catch (const LuaScripting::LuaException &e)
       {
@@ -156,15 +164,15 @@ namespace Grammar
 
       if (!ichidan_.empty())
       {
-        possiblePos_.push_back("Ichidan");
+        possiblePos_.emplace_back("Ichidan");
       }
       if (!godan_.empty())
       {
-        possiblePos_.push_back("Godan");
+        possiblePos_.emplace_back("Godan");
       }
       if (!irregular_.empty())
       {
-        possiblePos_.push_back("Irregular");
+        possiblePos_.emplace_back("Irregular");
       }
 
       if (bareStem_.empty())
@@ -278,7 +286,7 @@ namespace Grammar
       lua_pop(L, 1);
     }
 
-    LuaScripting::LuaTableFacade::Ptr facade_;
+    LuaScripting::LuaTableFacade::Ptr facade_ = std::make_unique<LuaScripting::LuaTableFacade>(kDefaultStemmerModule);
     std::string input_;
     std::string bareStem_;
     std::string terminalForm_;
@@ -322,8 +330,8 @@ namespace Grammar
     {
       return pimpl_->bestPlainForm();
     }
-    const auto &stemList = pimpl_->all();
-    if (!stemList.empty())
+    if (const auto &stemList = pimpl_->all();
+        !stemList.empty())
     {
       return stemList.front();
     }

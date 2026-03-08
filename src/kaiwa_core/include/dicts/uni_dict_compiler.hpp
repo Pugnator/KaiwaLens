@@ -8,17 +8,16 @@
 
 class UniDictCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit UniDictCompiler(const std::string &filename = std::string());
 
-public:
   ~UniDictCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;
 
   static std::unique_ptr<UniDictCompiler> UniDictCompilerPtr(const std::string &filename = std::string());
 
-  const std::string getSelfName() const;
+  std::string getSelfName() const override;
 
 private:
   [[nodiscard]] bool createTables() final;

@@ -44,34 +44,40 @@ typedef std::vector<OCRItem> OCRResultList;
 // ── Conversion helpers: new types ↔ legacy types ─────────────────────
 
 /// Convert an OCR::OCRTextResult to a legacy OCRItem.
-inline OCRItem toOCRItem(const Kaiwa::OCR::OCRTextResult& src) {
+inline OCRItem toOCRItem(const Kaiwa::OCR::OCRTextResult &src)
+{
     OCRItem item;
-    item.text       = src.text;
+    item.text = src.text;
     item.confidence = static_cast<double>(src.confidence);
     item.box.reserve(src.polygon.size());
-    for (const auto& p : src.polygon) {
+    for (const auto &p : src.polygon)
+    {
         item.box.push_back({p.x, p.y});
     }
     return item;
 }
 
 /// Convert a legacy OCRItem to an OCR::OCRTextResult.
-inline Kaiwa::OCR::OCRTextResult fromOCRItem(const OCRItem& src) {
+inline Kaiwa::OCR::OCRTextResult fromOCRItem(const OCRItem &src)
+{
     Kaiwa::OCR::OCRTextResult r;
-    r.text       = src.text;
+    r.text = src.text;
     r.confidence = static_cast<float>(src.confidence);
     r.polygon.reserve(src.box.size());
-    for (const auto& p : src.box) {
+    for (const auto &p : src.box)
+    {
         r.polygon.push_back({p.x, p.y});
     }
     return r;
 }
 
 /// Convert an OCR::OCREngineResult to a legacy OCRResultList.
-inline OCRResultList toOCRResultList(const Kaiwa::OCR::OCREngineResult& src) {
+inline OCRResultList toOCRResultList(const Kaiwa::OCR::OCREngineResult &src)
+{
     OCRResultList list;
     list.reserve(src.items.size());
-    for (const auto& item : src.items) {
+    for (const auto &item : src.items)
+    {
         list.push_back(toOCRItem(item));
     }
     return list;

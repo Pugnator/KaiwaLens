@@ -58,7 +58,8 @@ void drawKaiwa_settingsWindow()
   static std::string statusMessage;
   static bool lastUpdateResultApplied = false;
 
-  auto refreshDictionaries = []() {
+  auto refreshDictionaries = []()
+  {
     std::vector<DictionaryDisplayEntry> refreshed;
     auto dictionaryNames = Settings::getDictionaryNames();
     refreshed.reserve(dictionaryNames.size());
@@ -101,13 +102,21 @@ void drawKaiwa_settingsWindow()
   if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
   {
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+    centerWindowOnCursorMonitor(overlayWindow, 660, 480);
     glfwRestoreWindow(overlayWindow);
     glfwFocusWindow(overlayWindow);
   }
-
-  glfwSetWindowPos(overlayWindow, 400, 220);
-  glfwSetWindowSize(overlayWindow, 660, 480);
   glfwSetWindowOpacity(overlayWindow, 0.9f);
+
+  // Skip frame if framebuffer is in a transient invalid state
+  {
+    int fbW = 0, fbH = 0, wW = 0, wH = 0;
+    glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
+    glfwGetWindowSize(overlayWindow, &wW, &wH);
+    if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
+      return;
+  }
+
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();
   ImGui::NewFrame();
@@ -132,6 +141,7 @@ void drawKaiwa_settingsWindow()
     ImGui::Text("Romanization mode: %s", Settings::getRomanizationMode().c_str());
 
     ImGui::Spacing();
+    ImGui::SetWindowFontScale(0.5f);
     if (ImGui::Button("Reload settings"))
     {
       refreshDictionaries();
@@ -151,6 +161,7 @@ void drawKaiwa_settingsWindow()
     }
     if (updateView.running)
       ImGui::EndDisabled();
+    ImGui::SetWindowFontScale(1.0f);
 
     ImGui::Spacing();
     if (updateView.running && !updateView.message.empty())
@@ -217,7 +228,7 @@ void drawKaiwa_settingsWindow()
 
 #ifdef KAIWA_HAS_PADDLEOCR
     {
-      auto& ocrMgr = Kaiwa::OCR::OCRManager::get();
+      auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
       std::string engineName = ocrMgr.engineName();
       bool ready = ocrMgr.isReady();
       std::string statusLabel = ready ? "Ready" : "Not Available";
@@ -225,12 +236,61 @@ void drawKaiwa_settingsWindow()
       ImGui::Text("Engine: %s", engineName.c_str());
       ImGui::Text("Status: %s", statusLabel.c_str());
 
-      // Confidence threshold slider
-      static float confThreshold = 0.5f;
-      ImGui::SliderFloat("Confidence threshold", &confThreshold, 0.0f, 1.0f, "%.2f");
+      auto &sm = Settings::SettingsManager::get();
+
+      // ── Tuneable OCR parameters ──────────────────────────────────
+      ImGui::Spacing();
+      ImGui::TextUnformatted("Detection & Recognition");
+
+      // Detection threshold  (default 0.3)
+      static float detThresh = ocrMgr.detThreshold();
+      if (ImGui::SliderFloat("Det threshold", &detThresh, 0.05f, 0.95f, "%.2f"))
+      {
+        ocrMgr.setDetThreshold(detThresh);
+        sm.setFloat("ocr.det_threshold", detThresh);
+      }
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Minimum confidence for text detection boxes.\n"
+                          "Lower = more detections (may include noise).\n"
+                          "Higher = fewer, more confident detections.");
+
+      // Recognition threshold (default 0.3)
+      static float recThresh = ocrMgr.recThreshold();
+      if (ImGui::SliderFloat("Rec threshold", &recThresh, 0.05f, 0.95f, "%.2f"))
+      {
+        ocrMgr.setRecThreshold(recThresh);
+        sm.setFloat("ocr.rec_threshold", recThresh);
+      }
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Minimum confidence for recognized text.\n"
+                          "Lower = accept more uncertain results.\n"
+                          "Higher = only high-confidence text.");
+
+      // Max detection side length (default 960)
+      static int maxSide = ocrMgr.maxSide();
+      if (ImGui::SliderInt("Max side (px)", &maxSide, 320, 1920))
+      {
+        ocrMgr.setMaxSide(maxSide);
+        sm.setInt("ocr.paddleocr.max_side", maxSide);
+      }
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Maximum resolution for detection input.\n"
+                          "Higher = better for small text but slower.\n"
+                          "Lower = faster but may miss tiny text.");
+
+      // Inference timeout
+      static int timeoutMs = ocrMgr.timeoutMs();
+      if (ImGui::SliderInt("Timeout (ms)", &timeoutMs, 1000, 15000))
+      {
+        ocrMgr.setTimeoutMs(timeoutMs);
+      }
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Maximum time to wait for a single OCR inference.\n"
+                          "Increase if OCR times out on large captures.");
 
       // Model paths (read-only)
-      auto& sm = Settings::SettingsManager::get();
+      ImGui::Spacing();
+      ImGui::TextUnformatted("Model paths");
       std::string detPath = sm.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
       std::string recPath = sm.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
       std::string dictPath = sm.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");
@@ -245,11 +305,13 @@ void drawKaiwa_settingsWindow()
 #endif
 
     ImGui::Spacing();
+    ImGui::SetWindowFontScale(0.5f);
     if (ImGui::Button("Close"))
     {
       kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
       glfwSetWindowOpacity(overlayWindow, 0.0f);
     }
+    ImGui::SetWindowFontScale(1.0f);
   }
   ImGui::EndChild();
 

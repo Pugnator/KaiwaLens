@@ -19,7 +19,8 @@ void handleSignal(int s)
 
 int main()
 {
-  Log::get().configure(TraceType::file).set_level(TraceSeverity::debug);
+  constexpr RotationConfig logRotation{.max_file_size = 5 * 1024 * 1024, .max_backup_count = 5, .compress = true};
+  Log::get().configure(TraceType::file, "log.txt", logRotation).set_level(TraceSeverity::debug);
   int n_predict = 32;
 
   // llm_smoke_test();

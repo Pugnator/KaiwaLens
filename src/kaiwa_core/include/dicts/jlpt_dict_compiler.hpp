@@ -6,22 +6,20 @@
 
 class JlptDictCompiler : public BaseDictCompiler
 {
-private:
+public:
   explicit JlptDictCompiler(const std::string &filename = std::string());
 
-public:
   ~JlptDictCompiler();
   [[nodiscard]] UpdateResult compile(bool force) final;
   [[nodiscard]] bool drop() final;
 
   static std::unique_ptr<JlptDictCompiler> JlptCompilerPtr(const std::string &filename = std::string());
 
-  const std::string getSelfName() const {return "JLPT";};
-
+  std::string getSelfName() const override { return "JLPT"; };
 
 private:
   [[nodiscard]] bool createTables() final;
-  [[nodiscard]] bool parseDictionary(const std::string &filename = std::string()) final;
+  [[nodiscard]] bool parseDictionary(const std::string &filename) final;
   void processJLPTlevel(uint32_t level) const;
   std::shared_ptr<Nihongo::CorpusBase> base_;
 };

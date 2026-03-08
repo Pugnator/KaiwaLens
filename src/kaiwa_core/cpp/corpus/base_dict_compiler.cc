@@ -14,13 +14,13 @@ void sleepMs(int milliseconds)
   std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
 }
 
-size_t BaseDictCompiler::downloadCallback(void const *ptr, size_t size, size_t nmemb, void const *stream)
+size_t BaseDictCompiler::downloadCallback(void const *ptr, size_t size, size_t nmemb, void *stream)
 {
   if (!stream)
   {
     return size * nmemb;
   }
-  size_t written = fwrite(ptr, size, nmemb, (FILE *)stream);
+  size_t written = fwrite(ptr, size, nmemb, static_cast<FILE *>(stream));
   return written;
 }
 
@@ -50,7 +50,9 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
   curl_easy_setopt(curl_handle, CURLOPT_NOBODY, 1L);
 
   curl_easy_setopt(curl_handle, CURLOPT_FILETIME, 1L);
-  curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);
+  curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 1L);
+  curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 2L);
+  curl_easy_setopt(curl_handle, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
   char errbuf[CURL_ERROR_SIZE] = {0};
   curl_easy_setopt(curl_handle, CURLOPT_ERRORBUFFER, errbuf);
   time_t filetime = 0;
@@ -96,11 +98,12 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
   CURL *curl_handle = curl_easy_init();
   curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl_handle, CURLOPT_VERBOSE, 0L);
-  curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 0L);
+  curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 1L);
   curl_easy_setopt(curl_handle, CURLOPT_FOLLOWLOCATION, 1L);
   curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, &downloadCallback);
-  curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);
-  curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 0L);
+  curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 1L);
+  curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 2L);
+  curl_easy_setopt(curl_handle, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
 
   curl_easy_setopt(curl_handle, CURLOPT_FAILONERROR, true);
   curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 30L);
@@ -114,9 +117,8 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
   errno = 0;
   FILE *targetFile;
 
-  #ifdef _WIN32
-  int fileErr = fopen_s(&targetFile, targetFilename.c_str(), "wb");
-  if (fileErr != 0)
+#ifdef _WIN32
+  if (int fileErr = fopen_s(&targetFile, targetFilename.c_str(), "wb"); fileErr != 0)
   {
     LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, strerror(errno));
     return std::string();
@@ -127,14 +129,14 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, strerror(errno));
     return std::string();
   }
-  #else
+#else
   targetFile = fopen(targetFilename.c_str(), "wb");
   if (targetFile == nullptr)
   {
     LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, errno);
     return std::string();
   }
-  #endif
+#endif
 
   curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, targetFile);
   const int max_attempts = 5;

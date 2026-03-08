@@ -13,7 +13,7 @@
 namespace Settings
 {
   std::string KAIWA_API getMainDatabasePath();
-  std::string KAIWA_API getUserDatabasePath();
+  [[nodiscard]] std::string KAIWA_API getUserDatabasePath();
 
   struct DictionaryEntry
   {
@@ -30,9 +30,9 @@ namespace Settings
 
   struct AnkiFieldMapping
   {
-    std::string surface   = "Expression";
-    std::string reading   = "Reading";
-    std::string meaning   = "Meaning";
+    std::string surface = "Expression";
+    std::string reading = "Reading";
+    std::string meaning = "Meaning";
     std::string exampleJa = "SentenceJa";
     std::string exampleEn = "SentenceEn";
   };
@@ -41,24 +41,36 @@ namespace Settings
   {
     std::string sourceDeck;
     std::string sourceTag;
-    int sessionLimit   = 30;
-    bool includeNew    = true;
+    int sessionLimit = 30;
+    bool includeNew = true;
   };
 
   struct AnkiSettings
   {
-    bool enabled        = false;
-    bool consentShown   = false;
-    std::string host    = "127.0.0.1";
-    int port            = 8765;
-    int timeoutMs       = 5000;
-    std::string deck    = "Japanese";
-    std::string model   = "KaiwaLens Vocab";
+    bool enabled = false;
+    bool consentShown = false;
+    std::string host = "127.0.0.1";
+    int port = 8765;
+    int timeoutMs = 5000;
+    std::string deck = "Japanese";
+    std::string model = "KaiwaLens Vocab";
     std::string tagPrefix = "kaiwalens";
-    bool autoTagJlpt    = true;
-    bool autoTagPos     = false;
+    bool autoTagJlpt = true;
+    bool autoTagPos = false;
     AnkiFieldMapping fieldMapping;
     AnkiGameSettings game;
+  };
+
+  struct KotobaBattleSettings
+  {
+    std::string wordSource = "dictionary"; // "anki" or "dictionary"
+    std::string jlptFilter;                // "" = any, "N5".."N1"
+    std::string deckFilter;                // "" = all decks
+    int posFilter = 0;                     // 0=All, 1=Nouns, 2=Verbs, 3=Adj, 4=Adv
+    bool excludeLoanWords = false;
+    int wordLenMin = 2;
+    int wordLenMax = 8;
+    int minReviewCount = 0;
   };
 
   class KAIWA_API SettingsManager
@@ -68,7 +80,7 @@ namespace Settings
 
     DictionaryEntry getDictionarySettings(const std::string &dictionaryName) const;
     bool save();
-    bool setDictionarySettings(const std::string &dictionaryName, DictionaryEntry &entry);
+    bool setDictionarySettings(const std::string &dictionaryName, const DictionaryEntry &entry);
     std::vector<DictionaryEntry> getDictionaries() const;
     RomanizationEntry getRomanizationSettings() const;
     int getLoggingLevelSettings() const;
@@ -86,13 +98,22 @@ namespace Settings
     int getInt(const std::string &key, int defaultValue = 0) const;
     bool getBool(const std::string &key, bool defaultValue = false) const;
     float getFloat(const std::string &key, float defaultValue = 0.f) const;
+
+    // Generic value setters (dot-notation keys, e.g. "ocr.det_threshold")
+    void setFloat(const std::string &key, float value);
+    void setInt(const std::string &key, int value);
+
     // Anki settings
     AnkiSettings getAnkiSettings() const;
-    bool setAnkiSettings(const AnkiSettings& settings);
+    bool setAnkiSettings(const AnkiSettings &settings);
     bool isAnkiEnabled() const;
     void setAnkiEnabled(bool enabled);
     bool isAnkiConsentShown() const;
     void setAnkiConsentShown(bool shown);
+
+    // KotobaBattle settings
+    KotobaBattleSettings getKotobaBattleSettings() const;
+    bool setKotobaBattleSettings(const KotobaBattleSettings &settings);
 
   private:
     SettingsManager();
@@ -102,13 +123,13 @@ namespace Settings
     SettingsManager(SettingsManager &&) = delete;
     SettingsManager &operator=(SettingsManager &&) = delete;
 
-  std::string getInstallationPathFromRegistry(const std::string &appKey) const;
-  std::string getRunningProcessDirectory() const;
-  bool loadConfigFromPath(const std::string &path, bool createIfMissing);
+    std::string getInstallationPathFromRegistry(const std::string &appKey) const;
+    std::string getRunningProcessDirectory() const;
+    bool loadConfigFromPath(const std::string &path, bool createIfMissing);
 
     YAML::Node config_;
     std::string configPath_;
     mutable std::shared_mutex configMutex;
-    bool wasChanged;
+    bool wasChanged = false;
   };
 }

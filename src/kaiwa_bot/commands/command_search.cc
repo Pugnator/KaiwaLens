@@ -11,7 +11,7 @@ namespace Bot
     const std::string searchActionStr = "typing";
     bot_.getApi().sendChatAction(userID, searchActionStr);
     std::string input = "";
-    if(!query->text.empty() && query->text[0] == '/')
+    if (!query->text.empty() && query->text[0] == '/')
       input = getStringToken(query->text, 2);
     else
       input = getStringToken(query->text, 1);
@@ -95,7 +95,7 @@ namespace Bot
     int64_t userID = query->chat->id;
     commandStack_[query->chat->id] = BotCommand::searchExample;
     std::string input = "";
-    if(!query->text.empty() && query->text[0] == '/')
+    if (!query->text.empty() && query->text[0] == '/')
       input = getStringToken(query->text, 2);
     else
       input = getStringToken(query->text, 1);
@@ -112,7 +112,7 @@ namespace Bot
       LOG_DEBUG("No input provided for search_example\n");
       return *this;
     }
-    
+
     uint32_t counter = 0;
     for (const auto &id : possibleIDs)
     {

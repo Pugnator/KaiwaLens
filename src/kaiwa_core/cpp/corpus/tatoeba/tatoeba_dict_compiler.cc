@@ -1,4 +1,5 @@
 #include <chrono>
+#include <memory>
 #include <regex>
 #include <format>
 
@@ -16,17 +17,18 @@
 bool TatoebaDictCompiler::createTables()
 {
   RECORD_CALL();
+  using enum TableName;
   if (!drop())
     return false;
 
   std::string createTablesQ;
-  std::vector<TableName> tables = {TableName::TatoebaJPNExamples,
-                                   TableName::TatoebaENGExamples,
-                                   TableName::TatoebaRUSExamples,
-                                   TableName::TatoebaJPNRUSLinks,
-                                   TableName::TatoebaJPNENGLinks,
-                                   TableName::TatoebaTranscriptions,
-                                   TableName::TatoebaIndices};
+  std::vector<TableName> tables = {TatoebaJPNExamples,
+                                   TatoebaENGExamples,
+                                   TatoebaRUSExamples,
+                                   TatoebaJPNRUSLinks,
+                                   TatoebaJPNENGLinks,
+                                   TatoebaTranscriptions,
+                                   TatoebaIndices};
 
   for (const TableName &table : tables)
   {
@@ -49,13 +51,14 @@ bool TatoebaDictCompiler::createTables()
 bool TatoebaDictCompiler::drop()
 {
   RECORD_CALL();
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::TatoebaJPNExamples).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::TatoebaRUSExamples).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::TatoebaENGExamples).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::TatoebaJPNRUSLinks).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::TatoebaJPNENGLinks).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::TatoebaTranscriptions).c_str());
-  base_->dropTable(SQLBuilder::TableNameToString(TableName::TatoebaIndices).c_str());
+  using enum TableName;
+  base_->dropTable(SQLBuilder::TableNameToString(TatoebaJPNExamples).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(TatoebaRUSExamples).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(TatoebaENGExamples).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(TatoebaJPNRUSLinks).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(TatoebaJPNENGLinks).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(TatoebaTranscriptions).c_str());
+  base_->dropTable(SQLBuilder::TableNameToString(TatoebaIndices).c_str());
   return true;
 }
 
@@ -69,12 +72,12 @@ std::unique_ptr<TatoebaDictCompiler> TatoebaDictCompiler::TatoebaCompilerPtr(con
   RECORD_CALL();
   if (!filename.empty())
   {
-    return std::unique_ptr<TatoebaDictCompiler>(new TatoebaDictCompiler(filename));
+    return std::make_unique<TatoebaDictCompiler>(filename);
   }
 
   LOG_DEBUG("Filename is empty, using temporary filename\n");
   auto temp = getTempFileName();
-  return std::unique_ptr<TatoebaDictCompiler>(new TatoebaDictCompiler(temp));
+  return std::make_unique<TatoebaDictCompiler>(temp);
 }
 
 TatoebaDictCompiler::~TatoebaDictCompiler()

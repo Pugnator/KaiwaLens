@@ -124,7 +124,7 @@ function JlptTraining:getRandomReadingLike(number)
     return readingsSummary
 end
 
-function JlptTraining:prepareQuizReadingsForWord(word, maxNumber)    
+function JlptTraining:prepareQuizReadingsForWord(word, maxNumber)
     local readings = {}
     local wordReadings = self:getWordReadings(word)
     if not wordReadings then

@@ -5,7 +5,7 @@ xmlContent::xmlContent(xmlChar *value)
 {
   RECORD_CALL();
   if (value != nullptr)
-  {    
+  {
     content = reinterpret_cast<const char *>(value);
     xmlFree(value);
   }
@@ -16,10 +16,10 @@ xmlContent::xmlContent(const char *value)
 {
 }
 
-xmlContent::xmlContent(xmlNode *node, const std::string &compare)
+xmlContent::xmlContent(const xmlNode *node, std::string_view compare)
 {
   RECORD_CALL();
-  if (node != nullptr && !strcmp(reinterpret_cast<const char *>(node->name), compare.c_str()))
+  if (node != nullptr && reinterpret_cast<const char *>(node->name) == compare)
   {
     xmlChar *tmp = xmlNodeGetContent(node);
     if (tmp != nullptr)

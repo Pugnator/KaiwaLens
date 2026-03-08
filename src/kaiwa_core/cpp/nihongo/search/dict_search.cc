@@ -26,6 +26,7 @@ namespace Search
   {
     RECORD_CALL();
     base_ = Nihongo::CorpusBaseFactory::create();
+    base_->ensureIndexes();
     jmdict = std::make_unique<JMDICT>(base_.get());
     kanjidict = std::make_unique<KANJIDICT>(base_.get());
     example = std::make_unique<TATOEBA>(base_.get());
@@ -33,6 +34,20 @@ namespace Search
     graph = std::make_unique<KANJI_SVG>(base_.get());
     synonyms = std::make_unique<SYNONYMS>(base_.get());
     unidict = std::make_unique<UNIDICT>(base_.get());
+  }
+
+  DictSearch::~DictSearch()
+  {
+    // Destroy search sub-objects (and their PreparedStatementCache /
+    // LRUCache members that hold live SQLite::Statement handles) before
+    // the database connection in base_ is closed.
+    jmdict.reset();
+    kanjidict.reset();
+    example.reset();
+    jlpt.reset();
+    graph.reset();
+    synonyms.reset();
+    unidict.reset();
   }
 
   void DictSearch::preload()

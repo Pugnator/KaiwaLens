@@ -23,31 +23,28 @@ endif()
 
 file(STRINGS "${KAIWA_VERSION_FILE}" KAIWA_VERSION_RAW LIMIT_COUNT 1)
 string(STRIP "${KAIWA_VERSION_RAW}" KAIWA_VERSION_RAW)
-set(KAIWA_VERSION "${KAIWA_VERSION_RAW}" CACHE STRING "KaiwaLens version" FORCE)
 
-string(REPLACE "." ";" _kaiwa_version_parts "${KAIWA_VERSION}")
+# VERSION.txt contains "major.minor" (e.g. "0.26").
+# CI passes -DKAIWA_BUILD_NUMBER=<run_number> to set the patch component.
+# Local builds default to 0.
+string(REPLACE "." ";" _kaiwa_version_parts "${KAIWA_VERSION_RAW}")
 list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
-while(_kaiwa_version_part_count LESS 4)
-  list(APPEND _kaiwa_version_parts 0)
-  list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
-endwhile()
 
-foreach(_kaiwa_index RANGE 0 3)
-  list(GET _kaiwa_version_parts ${_kaiwa_index} _kaiwa_part)
-  string(REGEX MATCH "^[0-9]+" _kaiwa_digits "${_kaiwa_part}")
-  if(_kaiwa_digits STREQUAL "")
-    set(_kaiwa_digits 0)
-  endif()
-  if(_kaiwa_index EQUAL 0)
-    set(KAIWA_VERSION_MAJOR ${_kaiwa_digits})
-  elseif(_kaiwa_index EQUAL 1)
-    set(KAIWA_VERSION_MINOR ${_kaiwa_digits})
-  elseif(_kaiwa_index EQUAL 2)
-    set(KAIWA_VERSION_PATCH ${_kaiwa_digits})
-  else()
-    set(KAIWA_VERSION_BUILD ${_kaiwa_digits})
-  endif()
-endforeach()
+list(GET _kaiwa_version_parts 0 KAIWA_VERSION_MAJOR)
+if(_kaiwa_version_part_count GREATER 1)
+  list(GET _kaiwa_version_parts 1 KAIWA_VERSION_MINOR)
+else()
+  set(KAIWA_VERSION_MINOR 0)
+endif()
+
+# Build number: prefer the CMake cache variable, then VERSION.txt third field, then 0.
+if(NOT DEFINED KAIWA_BUILD_NUMBER)
+  set(KAIWA_BUILD_NUMBER 0)
+endif()
+set(KAIWA_VERSION_PATCH ${KAIWA_BUILD_NUMBER})
+set(KAIWA_VERSION_BUILD 0)
+
+set(KAIWA_VERSION "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}" CACHE STRING "KaiwaLens version" FORCE)
 
 set(KAIWA_VERSION_MAJOR ${KAIWA_VERSION_MAJOR} CACHE INTERNAL "KaiwaLens version (major)")
 set(KAIWA_VERSION_MINOR ${KAIWA_VERSION_MINOR} CACHE INTERNAL "KaiwaLens version (minor)")
@@ -71,6 +68,8 @@ set(KAIWA_LENS_WITH_KAIWALIB ON CACHE BOOL "Build the project itself")
 set(KAIWA_LENS_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for kaiwa_core")
 set(KAIWA_LENS_WITH_BOT ON CACHE BOOL "Build the telegram bot for kaiwa_core")
 
+set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
+
 if(WIN32)
   set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
@@ -78,7 +77,6 @@ if(WIN32)
 endif()
 
 if(UNIX)
-  set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
   set(KAIWA_LENS_WITH_SERVER ON CACHE BOOL "Build the server for kaiwa_core")
 endif()
 
@@ -204,6 +202,13 @@ add_subdirectory(externals/curl)
 set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "Disable yaml-cpp helper executables" FORCE)
 set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "Disable yaml-cpp tests" FORCE)
 add_subdirectory(externals/yaml-cpp)
+
+# ── SentencePiece (tokeniser / text processing) ──────────────────────────────
+set(SPM_ENABLE_SHARED OFF CACHE BOOL "Build sentencepiece as static library" FORCE)
+set(SPM_BUILD_TEST OFF CACHE BOOL "Disable sentencepiece tests" FORCE)
+set(SPM_ENABLE_TCMALLOC OFF CACHE BOOL "Disable TCMalloc for sentencepiece" FORCE)
+set(SPM_ENABLE_NFKC_COMPILE OFF CACHE BOOL "Disable NFKC compile" FORCE)
+add_subdirectory(externals/sentencepiece)
 #add_subdirectory(kaiwa_core/lua)
 add_subdirectory(dicts)
 add_subdirectory(fonts)
@@ -213,6 +218,7 @@ add_subdirectory(externals/logger)
 # PaddleOCR native inference via ONNX Runtime
 if(KAIWA_WITH_PADDLEOCR AND WIN32)
   include(cmake/onnxruntime.cmake)
+  include(cmake/paddle2onnx.cmake)
   include(cmake/ppocr_models.cmake)
 endif()
 
@@ -232,13 +238,105 @@ if(KAIWA_LENS_WITH_TESTS)
     externals/logger)
 endif()
 
-if(KAIWA_LENS_WITH_INSTALLER)  
-  set(INNO_SETUP_SCRIPT_PATH "installer/kaiwa.iss")
+if(KAIWA_LENS_WITH_INSTALLER)
+  # Stamp the Inno Setup script with the current version
+  set(KAIWA_ISS_VERSION "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}")
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/installer/kaiwa.iss.in"
+    "${CMAKE_BINARY_DIR}/kaiwa.iss"
+    @ONLY
+  )
+  set(INNO_SETUP_SCRIPT_PATH "${CMAKE_BINARY_DIR}/kaiwa.iss")
   add_custom_target(BuildInstaller 
                     COMMAND ISCC.exe ${INNO_SETUP_SCRIPT_PATH}
                     COMMENT "Building the installer using Inno Setup..."
   )
   add_dependencies(BuildInstaller KAIWA_CORE)
+  if(KAIWA_LENS_WITH_CMDTOOL)
+    add_dependencies(BuildInstaller KAIWA_CLI)
+  endif()
+  if(KAIWA_LENS_WITH_APP)
+    add_dependencies(BuildInstaller KAIWA_APP)
+  endif()
+endif()
+
+# ─── Copy UCRT64 / MinGW runtime DLLs into the output directory ───────────────
+# The installer copies everything from build/bin, so these must be present there.
+if(WIN32 AND MINGW)
+  get_filename_component(MINGW_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+
+  # Core MinGW runtime
+  set(UCRT64_RUNTIME_DLLS
+    libgcc_s_seh-1.dll
+    libstdc++-6.dll
+    libwinpthread-1.dll
+  )
+
+  # OpenSSL
+  list(APPEND UCRT64_RUNTIME_DLLS
+    libssl-3-x64.dll
+    libcrypto-3-x64.dll
+  )
+
+  # Compression / archive libraries (used by kaiwa_core via libarchive)
+  list(APPEND UCRT64_RUNTIME_DLLS
+    libarchive-13.dll
+    libbz2-1.dll
+    liblzma-5.dll
+    libzstd.dll
+    liblz4.dll
+    libb2-1.dll
+    zlib1.dll
+    libexpat-1.dll
+    libiconv-2.dll
+  )
+
+  # OpenCV + image codec dependencies (used by PaddleOCR path)
+  if(KAIWA_WITH_PADDLEOCR)
+    list(APPEND UCRT64_RUNTIME_DLLS
+      libopencv_core-412.dll
+      libopencv_imgproc-412.dll
+      libopencv_imgcodecs-412.dll
+      libjpeg-8.dll
+      libpng16-16.dll
+      libtiff-6.dll
+      libwebp-7.dll
+      libwebpdemux-2.dll
+      libwebpmux-3.dll
+      libsharpyuv-0.dll
+      libopenjp2-7.dll
+      libdeflate.dll
+      libjbig-0.dll
+      libLerc.dll
+      libtbb12.dll
+      libOpenEXR-3_3.dll
+      libOpenEXRCore-3_3.dll
+      libImath-3_1.dll
+      libIex-3_3.dll
+      libIlmThread-3_3.dll
+    )
+  endif()
+
+  set(_copy_commands)
+  foreach(_dll ${UCRT64_RUNTIME_DLLS})
+    if(EXISTS "${MINGW_BIN_DIR}/${_dll}")
+      list(APPEND _copy_commands
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${MINGW_BIN_DIR}/${_dll}"
+          "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${_dll}")
+    else()
+      message(WARNING "UCRT64 runtime DLL not found: ${MINGW_BIN_DIR}/${_dll}")
+    endif()
+  endforeach()
+
+  add_custom_target(CopyRuntimeDeps ALL
+    ${_copy_commands}
+    COMMENT "Copying UCRT64 runtime DLLs to ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
+  )
+
+  if(TARGET BuildInstaller)
+    add_dependencies(BuildInstaller CopyRuntimeDeps)
+  endif()
 endif()
 
 add_custom_target(BasicSettings ALL DEPENDS ${BasicSettingsFile})
@@ -294,6 +392,134 @@ if (KAIWA_LENS_WITH_APP)
       externals/yaml-cpp/include)
     target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
     add_dependencies(KAIWA_APP KAIWA_CORE)
+
+    # Updater tool
+    add_subdirectory(src/kaiwa_updater)
+    target_include_directories(KAIWA_UPDATER PRIVATE
+        externals/picosha2)
+    add_dependencies(KAIWA_UPDATER libcurl)
+  endif()
+endif()
+
+# ─── PaddleOCR Smoke Tests (Win32 only, needs ONNX Runtime + OpenCV) ───
+if(KAIWA_WITH_PADDLEOCR AND WIN32)
+  # Find OpenCV in root scope for the test target
+  find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  if(NOT OpenCV_FOUND)
+    set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
+    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  endif()
+
+  if(OpenCV_FOUND)
+    set(GTEST_DIR ${CMAKE_SOURCE_DIR}/tests/googletest)
+    set(GTEST_SRC ${GTEST_DIR}/googletest)
+    set(GMOCK_SRC ${GTEST_DIR}/googlemock)
+
+    set(OCR_SRC_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_app)
+    set(OCR_SMOKE_SOURCES
+      tests/cpp/ocr/tst_ppocr_smoke.cc
+      tests/cpp/ocr/tst_ppocr_engine.cc
+      tests/cpp/ocr/tst_image_utils.cc
+      ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
+      ${OCR_SRC_DIR}/ocr/preprocess.cc
+      ${OCR_SRC_DIR}/ocr/postprocess.cc
+      ${OCR_SRC_DIR}/ocr/image_utils.cc
+      ${GTEST_SRC}/src/gtest-all.cc
+      ${GMOCK_SRC}/src/gmock-all.cc
+    )
+
+    add_executable(ocr_smoke_tests tests/main.cc ${OCR_SMOKE_SOURCES})
+
+    set_target_properties(ocr_smoke_tests PROPERTIES
+      CXX_STANDARD 20
+      CXX_STANDARD_REQUIRED ON
+      OUTPUT_NAME "ocr_smoke_tests"
+    )
+
+    target_include_directories(ocr_smoke_tests PRIVATE
+      ${GTEST_SRC} ${GTEST_SRC}/include
+      ${GMOCK_SRC} ${GMOCK_SRC}/include
+      ${OCR_SRC_DIR}
+      src/kaiwa_core/include
+      externals/logger
+      externals
+      ${OpenCV_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(ocr_smoke_tests PRIVATE
+      KAIWA_CORE tinyLog
+      onnxruntime::onnxruntime
+      ${OpenCV_LIBS}
+    )
+
+    target_compile_definitions(ocr_smoke_tests PRIVATE
+      KAIWA_HAS_PADDLEOCR
+      PPOCR_MODEL_DIR="${CMAKE_BINARY_DIR}/models/ppocr"
+      OCR_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data"
+    )
+
+    # Copy ONNX Runtime DLL next to test binary
+    add_custom_command(TARGET ocr_smoke_tests POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${ONNXRUNTIME_DLL_PATH}"
+        "$<TARGET_FILE_DIR:ocr_smoke_tests>/onnxruntime.dll"
+      COMMENT "Copying onnxruntime.dll for OCR smoke tests")
+
+    add_dependencies(ocr_smoke_tests PaddleOCRModels KAIWA_CORE)
+
+    # ─── OCR Factory & Type Unit Tests ───
+    set(OCR_UNIT_SOURCES
+      tests/cpp/ocr/tst_ocr_factory.cc
+      tests/cpp/ocr/tst_ocr_types.cc
+      ${OCR_SRC_DIR}/ocr/ocr_engine_factory.cc
+      ${OCR_SRC_DIR}/ocr/http_ocr_engine.cc
+      ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
+      ${OCR_SRC_DIR}/ocr/preprocess.cc
+      ${OCR_SRC_DIR}/ocr/postprocess.cc
+      ${GTEST_SRC}/src/gtest-all.cc
+      ${GMOCK_SRC}/src/gmock-all.cc
+    )
+
+    add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})
+
+    set_target_properties(ocr_unit_tests PROPERTIES
+      CXX_STANDARD 20
+      CXX_STANDARD_REQUIRED ON
+      OUTPUT_NAME "ocr_unit_tests"
+    )
+
+    target_include_directories(ocr_unit_tests PRIVATE
+      ${GTEST_SRC} ${GTEST_SRC}/include
+      ${GMOCK_SRC} ${GMOCK_SRC}/include
+      ${OCR_SRC_DIR}
+      src/kaiwa_core/include
+      externals/logger
+      externals
+      externals/curl/include
+      ${OpenCV_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(ocr_unit_tests PRIVATE
+      KAIWA_CORE tinyLog
+      onnxruntime::onnxruntime
+      ${OpenCV_LIBS}
+      libcurl
+    )
+
+    target_compile_definitions(ocr_unit_tests PRIVATE
+      KAIWA_HAS_PADDLEOCR
+    )
+
+    add_custom_command(TARGET ocr_unit_tests POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${ONNXRUNTIME_DLL_PATH}"
+        "$<TARGET_FILE_DIR:ocr_unit_tests>/onnxruntime.dll"
+      COMMENT "Copying onnxruntime.dll for OCR unit tests")
+
+    add_dependencies(ocr_unit_tests PaddleOCRModels KAIWA_CORE)
+
+  else()
+    message(STATUS "OpenCV not found — OCR smoke tests will not be built")
   endif()
 endif()
 

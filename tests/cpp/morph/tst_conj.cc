@@ -11,7 +11,7 @@ namespace
         EXPECT_EQ(inflector->String(), "食べる");
         EXPECT_EQ(inflector->negative().String(), "食べない");
         inflector->restart();
-    EXPECT_EQ(inflector->pastNegative().String(), "食べなかった");
+        EXPECT_EQ(inflector->pastNegative().String(), "食べなかった");
         inflector->restart();
         EXPECT_EQ(inflector->conjunctive().String(), "食べて");
         inflector->restart();

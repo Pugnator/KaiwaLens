@@ -14,14 +14,12 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
-//     Sentence id [tab] Lang [tab] Script name [tab] Username [tab] Transcription
 bool TatoebaDictCompiler::parseTranscriptions(const std::string &filename) const
 {
   RECORD_CALL();
   LOG_DEBUG("Opening Transcriptions file {0} for parsing\n", filename);
   const std::string unpackedFilename = filename + ".unpacked";
-  auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename);
-  if (!extractor->extract(unpackedFilename))
+  if (auto extractor = std::make_unique<DictManagement::ArchiveExtractor>(DictManagement::ArchiveFormat::Bz2, filename); !extractor->extract(unpackedFilename))
   {
     LOG_DEBUG("Could not extract file {}\n", filename);
     std::remove(unpackedFilename.c_str());
@@ -31,14 +29,17 @@ bool TatoebaDictCompiler::parseTranscriptions(const std::string &filename) const
   std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
   rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
   uint32_t tatoebaID;
-  std::string langTag, scriptName, username, transcription;
+  std::string langTag;
+  std::string scriptName;
+  std::string username;
+  std::string transcription;
 
   uint32_t totalNodes = doc.GetRowCount();
 
   uint32_t processedNodes = 0;
   uint32_t lastLoggedProgress = 0;
 
-  for(int i = 0; i < totalNodes; i++)
+  for (int i = 0; i < totalNodes; i++)
   {
     tatoebaID = doc.GetCell<uint32_t>(0, i);
     langTag = doc.GetCell<std::string>(1, i);

@@ -35,7 +35,7 @@ enum class Mode
 
 namespace DictManagement
 {
-  bool updateDatabases(ProgressCallback progressCallback = nullptr);
+  bool updateDatabases(const ProgressCallback &progressCallback = nullptr);
   void cancelUpdate();
   bool isUpdateCancelled();
   bool reindexDatabases();
@@ -114,7 +114,7 @@ namespace Training
   public:
     using Ptr = std::unique_ptr<JlptTraining>;
 
-    JlptTraining(uint32_t level = 0);
+    explicit JlptTraining(uint32_t level = 0);
     JlptTraining(const JlptTraining &) = delete;
     JlptTraining &operator=(const JlptTraining &) = delete;
 
@@ -153,7 +153,7 @@ namespace Grammar
   class BaseInflector
   {
   protected:
-    BaseInflector(InflectorType type);
+    explicit BaseInflector(InflectorType type);
 
   public:
     using Ptr = std::unique_ptr<BaseInflector>;
@@ -172,7 +172,7 @@ namespace Grammar
     BaseInflector &passive();
     BaseInflector &potential();
     BaseInflector &causative();
-    BaseInflector &causativePassive();    
+    BaseInflector &causativePassive();
     BaseInflector &politeForm();
     BaseInflector &desire();
     BaseInflector &easyToDo();
@@ -244,7 +244,7 @@ namespace Grammar
   class AnyInflector
   {
   public:
-    AnyInflector(const std::string &plainForm);
+    explicit AnyInflector(const std::string &plainForm);
     BaseInflector::Ptr createInflector();
 
   private:

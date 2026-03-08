@@ -47,7 +47,7 @@ namespace LuaScripting
   }
 
   void LuaTableFacade::newSelfInstance(int self)
-  {    
+  {
     if (!checkLuaTable(L_, self))
     {
       std::string err = "Failed to create new instance: not a table.";

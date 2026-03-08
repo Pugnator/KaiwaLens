@@ -11,8 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <vector>
-
-// #define PROFILER_ENABLED
+#include <util/string_hash.hpp>
 
 class Timer;
 
@@ -31,13 +30,12 @@ class Profiler
 public:
   static Profiler &getInstance()
   {
-    static Profiler instance;
-    return instance;
+    return instance_;
   }
 
   void recordTimeAndCalls(const std::string &functionName, const std::string &fileName, int lineNo, long long duration)
   {
-    std::lock_guard<std::mutex> lock(mtx);
+    std::scoped_lock lock(mtx);
     std::stringstream ss;
     ss << fileName << ":" << lineNo << ":" << functionName;
     std::string funcIdentifier = ss.str();
@@ -50,7 +48,7 @@ public:
   {
     std::vector<std::pair<std::string, ProfileInfo>> entries;
     {
-      std::lock_guard<std::mutex> lock(mtx);
+      std::scoped_lock lock(mtx);
       if (profileData.empty())
       {
         return;
@@ -74,25 +72,29 @@ public:
 
     // Write out the sorted data
     outFile << "===== Profiling Report =====\n";
-    for (const auto &entry : entries)
+    for (const auto &[name, info] : entries)
     {
-      outFile << entry.first << ": " << entry.second.duration << " us, "
-              << entry.second.count << " calls\n";
+      outFile << name << ": " << info.duration << " us, "
+              << info.count << " calls\n";
     }
 
     outFile.close();
   }
 
 private:
-  Profiler() {}
+  Profiler() = default;
   Profiler(Profiler const &) = delete;
   Profiler(Profiler &&) = delete;
   void operator=(Profiler const &) = delete;
   void operator=(Profiler &&) = delete;
 
+  static Profiler instance_;
   mutable std::mutex mtx;
-  std::unordered_map<std::string, ProfileInfo> profileData;
+  std::unordered_map<std::string, ProfileInfo, StringHash, std::equal_to<>> profileData;
 };
+
+// Out-of-class definition required because Profiler is incomplete inside its own body
+inline Profiler Profiler::instance_{};
 
 /// @brief A timer class that records the time spent in a function/method
 /// and reports it to the profiler
@@ -100,22 +102,28 @@ class Timer
 {
 public:
   Timer(const std::string &functionName, const std::string &fileName, int lineNo, Profiler &profiler)
-      : funcName(functionName), fileName(fileName), lineNo(lineNo), refProfiler(profiler), start(std::chrono::high_resolution_clock::now())
-  {}
-
-  ~Timer()
+      : lineNo(lineNo), funcName(functionName), fileName(fileName), refProfiler(profiler)
   {
-    auto end = std::chrono::high_resolution_clock::now();
-    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  }
+
+  ~Timer() noexcept
+  {
     try
     {
+      auto end = std::chrono::high_resolution_clock::now();
+      auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
       refProfiler.recordTimeAndCalls(funcName, fileName, lineNo, duration);
     }
-    catch (const std::exception &e)
+    catch (const std::exception &e) // NOSONAR — destructor must not propagate exceptions
     {
-      std::cerr << e.what() << '\n';
+      (void)e;
     }
   }
+
+  Timer(const Timer &) = delete;
+  Timer &operator=(const Timer &) = delete;
+  Timer(Timer &&) = delete;
+  Timer &operator=(Timer &&) = delete;
 
 private:
   size_t lineNo;
@@ -124,7 +132,7 @@ private:
   std::string fileName;
 
   Profiler &refProfiler;
-  std::chrono::time_point<std::chrono::high_resolution_clock> start;
+  std::chrono::time_point<std::chrono::high_resolution_clock> start = std::chrono::high_resolution_clock::now();
 };
 
 #if defined(PROFILER_ENABLED)

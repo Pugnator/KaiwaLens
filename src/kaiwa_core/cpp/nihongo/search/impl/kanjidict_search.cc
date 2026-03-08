@@ -7,7 +7,6 @@
 #include <SQLiteCpp/SQLiteCpp.h>
 
 #include <format>
-#include <regex>
 #include <iostream>
 
 namespace Search
@@ -43,12 +42,14 @@ namespace Search
     RECORD_CALL();
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT cp_value FROM KanjiDict WHERE ID=?;");
-      entryIDs.bind(1, id);
-      if (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT cp_value FROM KanjiDict WHERE ID=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      if (stmt.executeStep())
       {
         uint32_t cp_value = 0;
-        std::string cpString = entryIDs.getColumn("cp_value").getString();
+        std::string cpString = stmt.getColumn("cp_value").getString();
         std::from_chars(cpString.data(), cpString.data() + cpString.size(), cp_value, 16);
         return cp_value;
       }
@@ -74,11 +75,13 @@ namespace Search
     lit32.push_back(literal);
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE literal=?;");
-      entryIDs.bind(1, _U8(lit32));
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT ID FROM KanjiDict WHERE literal=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, _U8(lit32));
+      while (stmt.executeStep())
       {
-        id = std::stoi(entryIDs.getColumn("ID"));
+        id = stmt.getColumn("ID").getInt();
         idCount++;
       }
       if (idCount > 1)
@@ -184,7 +187,7 @@ namespace Search
     std::vector<std::uint32_t> result;
     try
     {
-  SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE freq>=? ORDER BY freq ASC LIMIT ?;");
+      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE freq>=? ORDER BY freq ASC LIMIT ?;");
       entryIDs.bind(1, freq);
       entryIDs.bind(2, range);
       while (entryIDs.executeStep())
@@ -205,15 +208,17 @@ namespace Search
     RECORD_CALL();
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT literal FROM KanjiDict WHERE ID=?;");
-      entryIDs.bind(1, id);
-      if (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT literal FROM KanjiDict WHERE ID=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      if (stmt.executeStep())
       {
-        return entryIDs.getColumn("literal").getString();
+        return stmt.getColumn("literal").getString();
       }
       return std::string();
     }
-    catch (const SQLite::Exception &e)
+    catch (const SQLite::Exception &)
     {
       return std::string();
     }
@@ -225,12 +230,14 @@ namespace Search
     uint32_t id = 0;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM KanjiDict WHERE literal=?;");
-      entryIDs.bind(1, literal);
-      if (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT ID FROM KanjiDict WHERE literal=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, literal);
+      if (stmt.executeStep())
       {
-        id = std::stoi(entryIDs.getColumn("ID"));
-      }      
+        id = stmt.getColumn("ID").getInt();
+      }
     }
     catch (const SQLite::Exception &e)
     {
@@ -243,15 +250,20 @@ namespace Search
   std::vector<std::string> KanjiDictSearch::kun(uint32_t id) const
   {
     RECORD_CALL();
+
+    if (auto hit = kunCache_.get(id))
+      return *hit;
+
     std::vector<std::string> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT read FROM KanjiDictKun WHERE KanjiId=?;");
-      entryIDs.bind(1, id);
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT read FROM KanjiDictKun WHERE KanjiId=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      while (stmt.executeStep())
       {
-        std::string new_id = entryIDs.getColumn("read");
-        result.emplace_back(new_id);
+        result.emplace_back(stmt.getColumn("read").getString());
       }
     }
     catch (const SQLite::Exception &e)
@@ -259,21 +271,27 @@ namespace Search
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
     }
+    kunCache_.put(id, result);
     return result;
   }
 
   std::vector<std::string> KanjiDictSearch::on(uint32_t id) const
   {
     RECORD_CALL();
+
+    if (auto hit = onCache_.get(id))
+      return *hit;
+
     std::vector<std::string> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT read FROM KanjiDictOn WHERE KanjiId=?;");
-      entryIDs.bind(1, id);
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT read FROM KanjiDictOn WHERE KanjiId=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      while (stmt.executeStep())
       {
-        std::string new_id = entryIDs.getColumn("read");
-        result.emplace_back(new_id);
+        result.emplace_back(stmt.getColumn("read").getString());
       }
     }
     catch (const SQLite::Exception &e)
@@ -281,6 +299,7 @@ namespace Search
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
     }
+    onCache_.put(id, result);
     return result;
   }
 
@@ -290,12 +309,13 @@ namespace Search
     std::vector<std::string> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT read FROM KanjiDictNanori WHERE KanjiId=?;");
-      entryIDs.bind(1, id);
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT read FROM KanjiDictNanori WHERE KanjiId=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      while (stmt.executeStep())
       {
-        std::string new_id = entryIDs.getColumn("read");
-        result.emplace_back(new_id);
+        result.emplace_back(stmt.getColumn("read").getString());
       }
     }
     catch (const SQLite::Exception &e)
@@ -309,15 +329,20 @@ namespace Search
   std::vector<std::string> KanjiDictSearch::meaning(uint32_t id) const
   {
     RECORD_CALL();
+
+    if (auto hit = meaningCache_.get(id))
+      return *hit;
+
     std::vector<std::string> result;
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT translation FROM KanjiDictMeaning WHERE KanjiId=?;");
-      entryIDs.bind(1, id);
-      while (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT translation FROM KanjiDictMeaning WHERE KanjiId=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      while (stmt.executeStep())
       {
-        std::string new_id = entryIDs.getColumn("translation");
-        result.emplace_back(new_id);
+        result.emplace_back(stmt.getColumn("translation").getString());
       }
     }
     catch (const SQLite::Exception &e)
@@ -325,6 +350,7 @@ namespace Search
       LOG_EXCEPTION("Exception", e);
       return std::vector<std::string>();
     }
+    meaningCache_.put(id, result);
     return result;
   }
 
@@ -333,11 +359,13 @@ namespace Search
     RECORD_CALL();
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT stroke_count FROM KanjiDict WHERE ID=?;");
-      entryIDs.bind(1, id);
-      if (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT stroke_count FROM KanjiDict WHERE ID=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      if (stmt.executeStep())
       {
-        return std::stoi(entryIDs.getColumn("stroke_count"));
+        return stmt.getColumn("stroke_count").getInt();
       }
       return 0;
     }
@@ -353,11 +381,13 @@ namespace Search
     RECORD_CALL();
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT jlpt FROM KanjiDict WHERE ID=?;");
-      entryIDs.bind(1, id);
-      if (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT jlpt FROM KanjiDict WHERE ID=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      if (stmt.executeStep())
       {
-        return std::stoi(entryIDs.getColumn("jlpt"));
+        return stmt.getColumn("jlpt").getInt();
       }
       return 0;
     }
@@ -373,11 +403,13 @@ namespace Search
     RECORD_CALL();
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT grade FROM KanjiDict WHERE ID=?;");
-      entryIDs.bind(1, id);
-      if (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT grade FROM KanjiDict WHERE ID=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      if (stmt.executeStep())
       {
-        return std::stoi(entryIDs.getColumn("grade"));
+        return stmt.getColumn("grade").getInt();
       }
       return 0;
     }
@@ -393,11 +425,13 @@ namespace Search
     RECORD_CALL();
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT freq FROM KanjiDict WHERE ID=?;");
-      entryIDs.bind(1, id);
-      if (entryIDs.executeStep())
+      static constexpr const char SQL[] =
+          "SELECT freq FROM KanjiDict WHERE ID=?;";
+      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+      stmt.bind(1, id);
+      if (stmt.executeStep())
       {
-        return std::stoi(entryIDs.getColumn("freq"));
+        return stmt.getColumn("freq").getInt();
       }
       return 0;
     }

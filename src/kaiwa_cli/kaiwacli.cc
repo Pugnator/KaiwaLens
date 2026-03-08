@@ -11,6 +11,10 @@
 #include <CLI/CLI.hpp>
 #include <nihongo/anki/ankiconnect_api.h>
 
+using enum AcErrorCode;
+using enum AcStatus;
+using enum AcLogLevel;
+
 #if _WIN32
 #define YAML_CPP_STATIC_DEFINE
 #endif
@@ -121,7 +125,10 @@ int main(int argc, char *argv[])
   auto *ankiCmd = app.add_subcommand("anki", "AnkiConnect integration commands");
   ankiCmd->require_subcommand(1);
 
-  std::string ankiDbPath = "./ankiconnect.db3";
+  std::string ankiDbPath = (std::filesystem::path(Settings::getMainDatabasePath())
+                                .parent_path() /
+                            "ankiconnect.db3")
+                               .string();
   ankiCmd->add_option("--db", ankiDbPath, "AnkiConnect database path");
 
   // anki check
@@ -172,7 +179,7 @@ int main(int argc, char *argv[])
 
   if (!configOverride.empty())
   {
-    std::filesystem::path overridePath = std::filesystem::u8path(configOverride);
+    std::filesystem::path overridePath(reinterpret_cast<const char8_t *>(configOverride.c_str()));
     if (!std::filesystem::exists(overridePath))
     {
       LOG_DEBUG("Configuration override '{}' not found.\n", overridePath.string());
@@ -198,16 +205,16 @@ int main(int argc, char *argv[])
     }
 
     // Wire a simple log callback so operations print diagnostics
-    ac_set_log_callback(anki, [](int level, const char *msg, void *) {
+    ac_set_log_callback(anki, [](int level, const char *msg, void *)
+                        {
       const char *tag = "???";
-      switch (level) {
+      switch (static_cast<AcLogLevel>(level)) {
         case AC_LOG_ERROR: tag = "ERR"; break;
         case AC_LOG_WARN:  tag = "WRN"; break;
         case AC_LOG_INFO:  tag = "INF"; break;
         case AC_LOG_DEBUG: tag = "DBG"; break;
       }
-      std::cerr << "[anki:" << tag << "] " << msg << std::endl;
-    }, nullptr);
+      std::cerr << "[anki:" << tag << "] " << msg << std::endl; }, nullptr);
 
     int exitCode = 0;
 
@@ -219,21 +226,21 @@ int main(int argc, char *argv[])
 
       switch (status)
       {
-        case AC_STATUS_CONNECTED:
-          std::cout << "Connected (AnkiConnect v" << ver << ")" << std::endl;
-          break;
-        case AC_STATUS_DISCONNECTED:
-          std::cout << "Disconnected — is Anki running with AnkiConnect installed?" << std::endl;
-          exitCode = 1;
-          break;
-        case AC_STATUS_VERSION_MISMATCH:
-          std::cout << "Version mismatch (v" << ver << "). Need AnkiConnect v6+." << std::endl;
-          exitCode = 1;
-          break;
-        default:
-          std::cout << "Unknown status." << std::endl;
-          exitCode = 1;
-          break;
+      case AC_STATUS_CONNECTED:
+        std::cout << "Connected (AnkiConnect v" << ver << ")" << std::endl;
+        break;
+      case AC_STATUS_DISCONNECTED:
+        std::cout << "Disconnected — is Anki running with AnkiConnect installed?" << std::endl;
+        exitCode = 1;
+        break;
+      case AC_STATUS_VERSION_MISMATCH:
+        std::cout << "Version mismatch (v" << ver << "). Need AnkiConnect v6+." << std::endl;
+        exitCode = 1;
+        break;
+      default:
+        std::cout << "Unknown status." << std::endl;
+        exitCode = 1;
+        break;
       }
     }
     else if (ankiDecks->parsed())
@@ -302,9 +309,8 @@ int main(int argc, char *argv[])
     else if (ankiImport->parsed())
     {
       // Wire progress callback for import
-      ac_set_progress_callback(anki, [](int pct, const char *stage, const char *msg, void *) {
-        std::cout << "\r[" << pct << "%] " << msg << std::flush;
-      }, nullptr);
+      ac_set_progress_callback(anki, [](int pct, const char *stage, const char *msg, void *)
+                               { std::cout << "\r[" << pct << "%] " << msg << std::flush; }, nullptr);
 
       const char *q = ankiImportQuery.empty() ? nullptr : ankiImportQuery.c_str();
       AcErrorCode err = ac_import_due(anki, q, ankiImportLimit);
@@ -315,7 +321,7 @@ int main(int argc, char *argv[])
       }
       else if (err != AC_OK)
       {
-        std::cerr << "Error: Failed to start import (code " << err << ")." << std::endl;
+        std::cerr << "Error: Failed to start import (code " << static_cast<int>(err) << ")." << std::endl;
         exitCode = 1;
       }
       else
@@ -330,7 +336,7 @@ int main(int argc, char *argv[])
           std::cout << "Imported " << result.count << " items." << std::endl;
         else
         {
-          std::cerr << "Import failed (code " << result.error_code << "): "
+          std::cerr << "Import failed (code " << static_cast<int>(result.error_code) << "): "
                     << ac_get_last_error(anki) << std::endl;
           exitCode = 1;
         }
@@ -338,9 +344,8 @@ int main(int argc, char *argv[])
     }
     else if (ankiAdd->parsed())
     {
-      ac_set_progress_callback(anki, [](int, const char *, const char *msg, void *) {
-        std::cout << msg << std::endl;
-      }, nullptr);
+      ac_set_progress_callback(anki, [](int, const char *, const char *msg, void *)
+                               { std::cout << msg << std::endl; }, nullptr);
 
       AcNoteFields note{};
       note.surface = ankiAddSurface.c_str();
@@ -360,7 +365,7 @@ int main(int argc, char *argv[])
       }
       else if (err != AC_OK)
       {
-        std::cerr << "Error: Failed to enqueue add-note (code " << err << ")." << std::endl;
+        std::cerr << "Error: Failed to enqueue add-note (code " << static_cast<int>(err) << ")." << std::endl;
         exitCode = 1;
       }
       else
@@ -375,7 +380,7 @@ int main(int argc, char *argv[])
           std::cout << "Already in Anki (duplicate)." << std::endl;
         else
         {
-          std::cerr << "Add failed (code " << result.error_code << "): "
+          std::cerr << "Add failed (code " << static_cast<int>(result.error_code) << "): "
                     << ac_get_last_error(anki) << std::endl;
           exitCode = 1;
         }

@@ -3,6 +3,8 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
+#include <string_view>
+
 namespace KanaProc
 {
 
@@ -80,7 +82,7 @@ namespace KanaProc
       U"ン",
   };
 
-  std::vector<std::u32string> hiraganaList = {
+  static const std::vector<std::u32string> hiraganaList = {
       U"や",
       U"ゆ",
       U"よ",
@@ -184,16 +186,15 @@ namespace KanaProc
 
     std::u32string lastChar;
 
-    unsigned hiraganaCount = static_cast<unsigned>(len * hiraganaPercentage);
-    unsigned katakanaCount = len - hiraganaCount;
+    auto hiraganaCount = static_cast<unsigned>(len * hiraganaPercentage);
 
-    auto getRandomChar = [&](const std::vector<std::u32string> &chars, const std::u32string &lastChar)
+    auto getRandomChar = [&](const std::vector<std::u32string> &chars, std::u32string_view prevChar)
     {
       while (true)
       {
         std::uniform_int_distribution<> dis(0, chars.size() - 1);
         std::u32string newChar = chars[dis(gen)];
-        if (newChar != lastChar)
+        if (newChar != prevChar)
         {
           return newChar;
         }
@@ -218,7 +219,7 @@ namespace KanaProc
     return result;
   }
 
-  std::string generateKanaString(unsigned len, float hiraganaPercentage, float difficulty)
+  std::string generateKanaString(unsigned /*len*/, float /*hiraganaPercentage*/, float /*difficulty*/)
   {
     return std::string();
   }

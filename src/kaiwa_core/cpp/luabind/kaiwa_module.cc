@@ -48,10 +48,10 @@ static void requireAllModules(lua_State *L)
 extern "C" KAIWA_API int luaopen_kaiwa_core(lua_State *L)
 {
   LOG_DEBUG("Loading Kaiwa module\n");
-  
+
   // Note: luaL_openlibs should already be called by the Lua state creator
   // Don't call it again here as it's wasteful and can cause issues
-  
+
   // Logging from Lua function
   lua_pushcfunction(L, lua_print);
   lua_setglobal(L, "print");

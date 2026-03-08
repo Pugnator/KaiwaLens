@@ -3,6 +3,7 @@
 #include <vector>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <map>
 #include <variant>
 #include <type_traits>
@@ -313,14 +314,12 @@ using ColumnKey = std::variant<UniDicColumn, KanjiElementColumn, KanjiDictColumn
                                TatoebaENGExamplesColumn, TatoebaTranscriptionsColumn, TatoebaJPNRUSLinksColumn, TatoebaJPNENGLinksColumn,
                                TatoebaIndicesColumn, JLPTColumn, WordNetSynonymsColumn, ReadElementColumn, POSColumn, GLOSSColumn, MISCColumn, TatoebaAudioColumn>;
 
-
-
 class corpus_file_open_error : public std::exception
 {
 public:
-  explicit corpus_file_open_error(const std::string &what_arg);
+  explicit corpus_file_open_error(std::string_view what_arg);
   explicit corpus_file_open_error(const char *what_arg);
-  virtual const char *what() const noexcept override
+  const char *what() const noexcept override
   {
     return what_.c_str();
   }
@@ -337,7 +336,7 @@ public:
   virtual UpdateResult compile(bool force = false) = 0;
   virtual bool drop() = 0;
   const std::string &getSelfFileNameRef() const { return selfFileName_; };
-  virtual const std::string getSelfName() const = 0;
+  virtual std::string getSelfName() const = 0;
 
 protected:
   virtual bool createTables() = 0;
@@ -347,8 +346,8 @@ protected:
   std::string quoteEscape(std::string const &line) const;
   std::string readFile(std::string const &filename) const;
   virtual bool parseDictionary(const std::string &filename) = 0;
-  static size_t downloadCallback(void const *ptr, size_t size, size_t nmemb, void const *stream);
-  void setSelfFileName(const std::string &filename) { selfFileName_ = filename; };
+  static size_t downloadCallback(void const *ptr, size_t size, size_t nmemb, void *stream);
+  void setSelfFileName(std::string_view filename) { selfFileName_ = filename; };
 
 private:
   BaseDictCompiler(const BaseDictCompiler &) = delete;
@@ -378,16 +377,14 @@ public:
         query += ", ";
       }
       isFirstColumn = false;
-      bool isPrimaryKey = std::visit([](auto &&id) -> bool
+      if (bool isPrimaryKey = std::visit([]<typename T>(const T &id)
                                      {
-        using T = std::decay_t<decltype(id)>;
         if constexpr (std::is_enum_v<T>)
         {
             return static_cast<int>(id) == 0;
         }
         return false; }, columnID);
-
-      if (isPrimaryKey)
+          isPrimaryKey)
       {
         query += columnNameStr + " INTEGER PRIMARY KEY AUTOINCREMENT";
         continue;
@@ -406,11 +403,11 @@ public:
 
   static TableName StringToTableName(const std::string_view &tableName)
   {
-    for (const auto &entry : tableNames)
+    for (const auto &[table, name] : tableNames)
     {
-      if (entry.second == tableName)
+      if (name == tableName)
       {
-        return entry.first;
+        return table;
       }
     }
     return TableName::NotFound;
@@ -421,42 +418,47 @@ public:
     return tableColumnNames.at(table).at(column);
   }
 
+  /** Determine the SQL affinity for a single column variant. */
+  template <typename ColT>
+  static std::string columnAffinityFor(const ColT &col)
+  {
+    if constexpr (std::is_same_v<ColT, KanjiDictColumn>)
+    {
+      switch (col)
+      {
+      using enum KanjiDictColumn;
+      case jlpt:
+      case freq:
+      case stroke_count:
+      case grade:
+        return "INTEGER";
+      default:
+        break;
+      }
+    }
+    else if constexpr (std::is_same_v<ColT, JLPTColumn>)
+    {
+      if (col == JLPTColumn::level)
+      {
+        return "INTEGER";
+      }
+    }
+    else if constexpr (std::is_same_v<ColT, TatoebaIndicesColumn>)
+    {
+      switch (col)
+      {
+      case TatoebaIndicesColumn::good_example:
+      case TatoebaIndicesColumn::TatoebaID:
+        return "INTEGER";
+      default:
+        break;
+      }
+    }
+    return "TEXT";
+  }
+
   static std::string ColumnAffinity([[maybe_unused]] TableName table, const ColumnKey &column)
   {
-    return std::visit([](auto &&col) -> std::string
-                      {
-      using ColumnEnum = std::decay_t<decltype(col)>;
-      if constexpr (std::is_same_v<ColumnEnum, KanjiDictColumn>)
-      {
-        switch (col)
-        {
-        case KanjiDictColumn::jlpt:
-        case KanjiDictColumn::freq:
-        case KanjiDictColumn::stroke_count:
-        case KanjiDictColumn::grade:
-          return "INTEGER";
-        default:
-          break;
-        }
-      }
-      else if constexpr (std::is_same_v<ColumnEnum, JLPTColumn>)
-      {
-        if (col == JLPTColumn::level)
-        {
-          return "INTEGER";
-        }
-      }
-      else if constexpr (std::is_same_v<ColumnEnum, TatoebaIndicesColumn>)
-      {
-        switch (col)
-        {
-        case TatoebaIndicesColumn::good_example:
-        case TatoebaIndicesColumn::TatoebaID:
-          return "INTEGER";
-        default:
-          break;
-        }
-      }
-      return "TEXT"; }, column);
+    return std::visit([](const auto &col) -> std::string { return columnAffinityFor(col); }, column);
   }
 };

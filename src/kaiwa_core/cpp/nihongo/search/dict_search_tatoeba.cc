@@ -33,91 +33,91 @@ namespace Search
     RECORD_CALL();
   }
 
-  std::string DictSearch::TATOEBA::tatoeba_example(uint32_t id)
+  std::string DictSearch::TATOEBA::tatoeba_example(uint32_t id) const
   {
     RECORD_CALL();
     return tatoeba_->tatoeba_example(id);
   }
 
-  std::vector<uint32_t> DictSearch::TATOEBA::examples_for_plain_form(const std::string &plain_form, std::size_t limit)
+  std::vector<uint32_t> DictSearch::TATOEBA::examples_for_plain_form(const std::string &plain_form, std::size_t limit) const
   {
     RECORD_CALL();
     return tatoeba_->examples_for_plain_form(plain_form, limit);
   }
 
-  std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit)
+  std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit) const
   {
     RECORD_CALL();
     return tatoeba_->voiced_examples_for_plain_form(plain_form, limit);
   }
 
-  std::vector<uint32_t> DictSearch::TATOEBA::examples_for_reading(const std::string &reading, std::size_t limit)
+  std::vector<uint32_t> DictSearch::TATOEBA::examples_for_reading(const std::string &reading, std::size_t limit) const
   {
     RECORD_CALL();
     return tatoeba_->example_ids_by_reading(reading, limit);
   }
 
-  std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_reading(const std::string &reading, std::size_t limit)
+  std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_reading(const std::string &reading, std::size_t limit) const
   {
     RECORD_CALL();
     return tatoeba_->example_ids_by_reading_with_audio(reading, limit);
   }
 
-  std::vector<uint32_t> DictSearch::TATOEBA::examples_for_inflected_form(const std::string &inflected)
+  std::vector<uint32_t> DictSearch::TATOEBA::examples_for_inflected_form(const std::string &inflected) const
   {
     RECORD_CALL();
     return tatoeba_->example_ids_by_inflected_form(inflected);
   }
 
-  std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_inflected_form(const std::string &inflected)
+  std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_inflected_form(const std::string &inflected) const
   {
     RECORD_CALL();
     return tatoeba_->example_ids_by_inflected_form_with_audio(inflected);
   }
 
-  std::vector<uint32_t> DictSearch::TATOEBA::examples_by_english_text(const std::string &english_text, std::size_t limit)
+  std::vector<uint32_t> DictSearch::TATOEBA::examples_by_english_text(const std::string &english_text, std::size_t limit) const
   {
     RECORD_CALL();
     return tatoeba_->examples_by_english_text(english_text, limit);
   }
 
-  std::vector<std::string> DictSearch::TATOEBA::tatoeba_translation_eng(uint32_t id)
+  std::vector<std::string> DictSearch::TATOEBA::tatoeba_translation_eng(uint32_t id) const
   {
     RECORD_CALL();
     return tatoeba_->tatoeba_translation_eng(id);
   }
 
-  std::vector<std::string> DictSearch::TATOEBA::tatoeba_translation_rus(uint32_t id)
+  std::vector<std::string> DictSearch::TATOEBA::tatoeba_translation_rus(uint32_t id) const
   {
     RECORD_CALL();
     return tatoeba_->tatoeba_translation_rus(id);
   }
 
-  uint32_t DictSearch::TATOEBA::audio_for_example(uint32_t id)
+  uint32_t DictSearch::TATOEBA::audio_for_example(uint32_t id) const
   {
     RECORD_CALL();
     return tatoeba_->audio_for_example(id);
   }
 
-  std::string DictSearch::TATOEBA::url_for_audio_example(uint32_t id)
+  std::string DictSearch::TATOEBA::url_for_audio_example(uint32_t id) const
   {
     RECORD_CALL();
     return tatoeba_->url_for_audio_example(id);
   }
 
-  std::string DictSearch::TATOEBA::author_for_audio_example(uint32_t id)
+  std::string DictSearch::TATOEBA::author_for_audio_example(uint32_t id) const
   {
     RECORD_CALL();
     return tatoeba_->author_for_audio_example(id);
   }
 
-  std::string DictSearch::TATOEBA::license_for_audio_example(uint32_t id)
+  std::string DictSearch::TATOEBA::license_for_audio_example(uint32_t id) const
   {
     RECORD_CALL();
     return tatoeba_->license_for_audio_example(id);
   }
 
-  std::vector<uint32_t> DictSearch::TATOEBA::search(SearchRequest::Ptr request)
+  std::vector<uint32_t> DictSearch::TATOEBA::search(SearchRequest::Ptr request) const
   {
     RECORD_CALL();
     return tatoeba_->search(std::move(request));

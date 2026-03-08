@@ -5,10 +5,12 @@
 
 #include "miniapp_handler.hpp"
 
-namespace KaiwaLens {
-namespace MiniApp {
+namespace KaiwaLens
+{
+    namespace MiniApp
+    {
 
-// Handler implementations will be added in Phase 3 (User Story 1)
+        // Handler implementations will be added in Phase 3 (User Story 1)
 
-} // namespace MiniApp
+    } // namespace MiniApp
 } // namespace KaiwaLens
