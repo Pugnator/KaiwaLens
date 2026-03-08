@@ -88,35 +88,74 @@ ExternalProject_Add(protobuf_ep
 # Git clone is required because submodules (onnx, optimizer) are needed.
 
 set(P2O_SRC "${P2O_PREFIX}/src/paddle2onnx_src")
+set(P2O_VERSION "v1.2.3")
+set(P2O_REPO "https://github.com/PaddlePaddle/Paddle2ONNX.git")
 
 if(NOT EXISTS "${P2O_SRC}/CMakeLists.txt")
-    message(STATUS "Cloning Paddle2ONNX v1.2.3 (with submodules)...")
+    message(STATUS "Cloning Paddle2ONNX ${P2O_VERSION} (with submodules)...")
     file(MAKE_DIRECTORY "${P2O_PREFIX}/src")
 
-    # Try clone with submodules first; fall back to separate init if it fails
-    # (some CI git versions have issues with --recurse + --shallow-submodules).
-    execute_process(
-        COMMAND git clone --depth 1 --branch v1.2.3
-                https://github.com/PaddlePaddle/Paddle2ONNX.git
-                "${P2O_SRC}"
-        RESULT_VARIABLE _clone_result
-        OUTPUT_VARIABLE _clone_out
-        ERROR_VARIABLE  _clone_err
-    )
-    if(NOT _clone_result EQUAL 0)
-        message(FATAL_ERROR "Failed to clone Paddle2ONNX: ${_clone_err}")
+    # Remove any leftover partial clone so git doesn't refuse to re-clone.
+    if(EXISTS "${P2O_SRC}")
+        file(REMOVE_RECURSE "${P2O_SRC}")
     endif()
 
-    # Initialize submodules separately for better CI compatibility
-    execute_process(
-        COMMAND git submodule update --init --recursive --depth 1
-        WORKING_DIRECTORY "${P2O_SRC}"
-        RESULT_VARIABLE _sub_result
-        OUTPUT_VARIABLE _sub_out
-        ERROR_VARIABLE  _sub_err
-    )
-    if(NOT _sub_result EQUAL 0)
-        message(WARNING "Paddle2ONNX submodule init returned ${_sub_result}: ${_sub_err}")
+    # Retry up to 3 times — CI runners occasionally hit transient network errors.
+    set(_p2o_clone_ok FALSE)
+    foreach(_attempt RANGE 1 3)
+        message(STATUS "  Clone attempt ${_attempt}/3 ...")
+        execute_process(
+            COMMAND git clone --depth 1 --branch ${P2O_VERSION}
+                    ${P2O_REPO}
+                    "${P2O_SRC}"
+            RESULT_VARIABLE _clone_result
+            OUTPUT_VARIABLE _clone_output
+            ERROR_VARIABLE  _clone_output   # merge stdout+stderr
+            TIMEOUT 120
+        )
+        if(_clone_result EQUAL 0)
+            set(_p2o_clone_ok TRUE)
+            break()
+        endif()
+        message(WARNING "  Clone attempt ${_attempt} failed (code ${_clone_result}): ${_clone_output}")
+        # Clean up the failed partial clone before retrying.
+        if(EXISTS "${P2O_SRC}")
+            file(REMOVE_RECURSE "${P2O_SRC}")
+        endif()
+        # Brief delay between retries
+        execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 5)
+    endforeach()
+
+    if(NOT _p2o_clone_ok)
+        message(FATAL_ERROR
+            "Failed to clone Paddle2ONNX after 3 attempts.\n"
+            "Last output: ${_clone_output}\n"
+            "Check network connectivity and that ${P2O_REPO} tag ${P2O_VERSION} exists.")
+    endif()
+
+    # Initialize submodules separately for better CI compatibility.
+    # Retry submodule init as well — it fetches from remote repos.
+    set(_p2o_sub_ok FALSE)
+    foreach(_attempt RANGE 1 3)
+        message(STATUS "  Submodule init attempt ${_attempt}/3 ...")
+        execute_process(
+            COMMAND git submodule update --init --recursive --depth 1
+            WORKING_DIRECTORY "${P2O_SRC}"
+            RESULT_VARIABLE _sub_result
+            OUTPUT_VARIABLE _sub_output
+            ERROR_VARIABLE  _sub_output
+            TIMEOUT 120
+        )
+        if(_sub_result EQUAL 0)
+            set(_p2o_sub_ok TRUE)
+            break()
+        endif()
+        message(WARNING "  Submodule attempt ${_attempt} failed (code ${_sub_result}): ${_sub_output}")
+        execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 5)
+    endforeach()
+
+    if(NOT _p2o_sub_ok)
+        message(WARNING "Paddle2ONNX submodule init failed after 3 attempts: ${_sub_output}")
     endif()
 
     message(STATUS "Paddle2ONNX source ready at ${P2O_SRC}")
