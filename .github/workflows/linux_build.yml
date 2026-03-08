@@ -52,7 +52,7 @@ jobs:
 
     - name: Cmake configure and build
       run: |
-        cmake -B build -G Ninja
+        cmake -B build -G Ninja -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
         cmake --build build --config release
     
     - name: Check if binary is executable

@@ -23,31 +23,28 @@ endif()
 
 file(STRINGS "${KAIWA_VERSION_FILE}" KAIWA_VERSION_RAW LIMIT_COUNT 1)
 string(STRIP "${KAIWA_VERSION_RAW}" KAIWA_VERSION_RAW)
-set(KAIWA_VERSION "${KAIWA_VERSION_RAW}" CACHE STRING "KaiwaLens version" FORCE)
 
-string(REPLACE "." ";" _kaiwa_version_parts "${KAIWA_VERSION}")
+# VERSION.txt contains "major.minor" (e.g. "0.26").
+# CI passes -DKAIWA_BUILD_NUMBER=<run_number> to set the patch component.
+# Local builds default to 0.
+string(REPLACE "." ";" _kaiwa_version_parts "${KAIWA_VERSION_RAW}")
 list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
-while(_kaiwa_version_part_count LESS 4)
-  list(APPEND _kaiwa_version_parts 0)
-  list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
-endwhile()
 
-foreach(_kaiwa_index RANGE 0 3)
-  list(GET _kaiwa_version_parts ${_kaiwa_index} _kaiwa_part)
-  string(REGEX MATCH "^[0-9]+" _kaiwa_digits "${_kaiwa_part}")
-  if(_kaiwa_digits STREQUAL "")
-    set(_kaiwa_digits 0)
-  endif()
-  if(_kaiwa_index EQUAL 0)
-    set(KAIWA_VERSION_MAJOR ${_kaiwa_digits})
-  elseif(_kaiwa_index EQUAL 1)
-    set(KAIWA_VERSION_MINOR ${_kaiwa_digits})
-  elseif(_kaiwa_index EQUAL 2)
-    set(KAIWA_VERSION_PATCH ${_kaiwa_digits})
-  else()
-    set(KAIWA_VERSION_BUILD ${_kaiwa_digits})
-  endif()
-endforeach()
+list(GET _kaiwa_version_parts 0 KAIWA_VERSION_MAJOR)
+if(_kaiwa_version_part_count GREATER 1)
+  list(GET _kaiwa_version_parts 1 KAIWA_VERSION_MINOR)
+else()
+  set(KAIWA_VERSION_MINOR 0)
+endif()
+
+# Build number: prefer the CMake cache variable, then VERSION.txt third field, then 0.
+if(NOT DEFINED KAIWA_BUILD_NUMBER)
+  set(KAIWA_BUILD_NUMBER 0)
+endif()
+set(KAIWA_VERSION_PATCH ${KAIWA_BUILD_NUMBER})
+set(KAIWA_VERSION_BUILD 0)
+
+set(KAIWA_VERSION "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}" CACHE STRING "KaiwaLens version" FORCE)
 
 set(KAIWA_VERSION_MAJOR ${KAIWA_VERSION_MAJOR} CACHE INTERNAL "KaiwaLens version (major)")
 set(KAIWA_VERSION_MINOR ${KAIWA_VERSION_MINOR} CACHE INTERNAL "KaiwaLens version (minor)")
@@ -241,8 +238,15 @@ if(KAIWA_LENS_WITH_TESTS)
     externals/logger)
 endif()
 
-if(KAIWA_LENS_WITH_INSTALLER)  
-  set(INNO_SETUP_SCRIPT_PATH "${CMAKE_SOURCE_DIR}/installer/kaiwa.iss")
+if(KAIWA_LENS_WITH_INSTALLER)
+  # Stamp the Inno Setup script with the current version
+  set(KAIWA_ISS_VERSION "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}")
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/installer/kaiwa.iss.in"
+    "${CMAKE_BINARY_DIR}/kaiwa.iss"
+    @ONLY
+  )
+  set(INNO_SETUP_SCRIPT_PATH "${CMAKE_BINARY_DIR}/kaiwa.iss")
   add_custom_target(BuildInstaller 
                     COMMAND ISCC.exe ${INNO_SETUP_SCRIPT_PATH}
                     COMMENT "Building the installer using Inno Setup..."
