@@ -21,6 +21,10 @@ Lua automation hooks, a desktop app, and optional OCR pipelines via PaddleOCR.
 - `src/kaiwa_core/` – core engine (dictionaries, morphology, Unicode helpers, Lua bindings).
 - `src/kaiwa_app/` – Windows GUI overlay, PaddleOCR integration, and auxiliary tools.
 - `src/kaiwa_cli/` – command line client built on [CLI11](https://github.com/CLIUtils/CLI11).
+- `src/kaiwa_bot/` – Telegram bot with LLM-powered explanations (Linux).
+- `src/kaiwa_webapp/` – Crow-based mini-app web server.
+- `src/kaiwa_ocr/` – OCR abstraction layer.
+- `src/kaiwa_updater/` – self-update helper (Windows).
 - `dicts/` – build recipes and documentation for dictionary sources.
 - `fonts/` – bundled UI fonts (Noto Sans JP).
 - `tests/` – GoogleTest C++ suites plus Lua regression harnesses.
@@ -50,10 +54,12 @@ Useful CMake options (all cache variables):
 | ------ | ------- | ----------- |
 | `KAIWA_LENS_WITH_APP` | `ON` (Windows) | Build the ImGui desktop app. |
 | `KAIWA_LENS_WITH_CMDTOOL` | `ON` | Build the CLI front-end. |
-| `KAIWA_LENS_WITH_TESTS` | `ON` (Linux) | Enable GoogleTest targets. |
-| `KAIWA_APP_ENABLE_PPOCR` | `OFF` | Download PaddleOCR inference assets into `build/paddleocr/`. |
+| `KAIWA_LENS_WITH_TESTS` | `ON` | Enable GoogleTest targets. |
+| `KAIWA_LENS_WITH_BOT` | `ON` | Build the Telegram bot (executable is Linux only). |
+| `KAIWA_LENS_WITH_SERVER` | `ON` (Linux) | Build the Crow-based mini-app web server. |
+| `KAIWA_WITH_PADDLEOCR` | `ON` (Windows) | Build with PaddleOCR native inference via ONNX Runtime. |
 
-When `KAIWA_APP_ENABLE_PPOCR=ON`, the build fetches the PP-OCRv3 detector and recognizer checkpoints, the mobile classifier, and the shared vocabulary file. Downloads occur once per build directory using `cmake -P` helper scripts. Disable the flag for offline environments and stage the assets manually instead.
+When `KAIWA_WITH_PADDLEOCR=ON`, the build downloads ONNX Runtime, Paddle2ONNX (+ protobuf), and PP-OCRv3 model checkpoints. Downloads occur once per build directory. Disable the flag for offline environments and stage the assets manually instead.
 
 ### Running tests
 
@@ -76,23 +82,53 @@ The first Lua run downloads JMdict and rebuilds the corpus, so budget a few extr
 
 KaiwaLens would not exist without the open-source ecosystem. The project bundles or links against the following notable components:
 
-- [Lua 5.4.8](https://www.lua.org/) – MIT License.
+### Core & Networking
+
+- [Lua 5.4.8](https://www.lua.org/) – MIT License (downloaded at build time).
 - [Asio (standalone)](https://think-async.com/Asio) – Boost Software License 1.0.
-- [libcurl](https://curl.se/libcurl/) – curl License, with [OpenSSL](https://www.openssl.org/) (Apache License 2.0/OpenSSL license).
-- [libxml2](http://xmlsoft.org/) – MIT-like license.
+- [libcurl](https://curl.se/libcurl/) – curl License (MIT-like).
+- [OpenSSL](https://www.openssl.org/) – Apache License 2.0 / OpenSSL License (system dependency).
+- [libxml2](http://xmlsoft.org/) – MIT License.
 - [SQLite3](https://www.sqlite.org/) (Public Domain) via [SQLiteCpp](https://github.com/SRombauts/SQLiteCpp) – MIT License.
 - [yaml-cpp](https://github.com/jbeder/yaml-cpp) – MIT License.
 - [rapidcsv](https://github.com/d99kris/rapidcsv) – BSD 3-Clause License.
-- [readerwriterqueue](https://github.com/cameron314/readerwriterqueue) – Simplified BSD License.
+- [SentencePiece](https://github.com/google/sentencepiece) – Apache License 2.0 (tokeniser).
+- [libarchive](https://www.libarchive.org/) – BSD 2-Clause License (system dependency).
+- [picosha2](https://github.com/okdshin/PicoSHA2) – MIT License (single-header SHA-256, used by updater).
+- [TinyLog](https://github.com/Pugnator/TinyLog) – MIT License (logging, same author).
+
+### GUI & Desktop
+
 - [Dear ImGui](https://github.com/ocornut/imgui) – MIT License.
 - [GLFW](https://www.glfw.org/) – zlib/libpng License.
-- [glad](https://github.com/Dav1dde/glad) – Public Domain/MIT.
+- [glad](https://github.com/Dav1dde/glad) – Public Domain / MIT (generated loader).
+- [readerwriterqueue](https://github.com/cameron314/readerwriterqueue) – Simplified BSD License.
+
+### OCR pipeline (optional, Windows)
+
+- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) – Apache License 2.0 (model weights).
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime) – MIT License (downloaded at build time).
+- [Paddle2ONNX](https://github.com/PaddlePaddle/Paddle2ONNX) – Apache License 2.0 (downloaded at build time).
+- [protobuf](https://github.com/protocolbuffers/protobuf) – BSD 3-Clause License (downloaded at build time, required by Paddle2ONNX).
+- [OpenCV](https://opencv.org/) – Apache License 2.0 (system dependency, image processing).
+
+### Bot & Server (Linux)
+
+- [Crow / CrowCpp](https://github.com/CrowCpp/Crow) – BSD 3-Clause License (mini-app web server).
+- [tgbot-cpp](https://github.com/reo7sp/tgbot-cpp) – MIT License (Telegram Bot API).
+- [llama.cpp](https://github.com/ggerganov/llama.cpp) – MIT License (LLM inference for bot).
+
+### CLI & Testing
+
 - [CLI11](https://github.com/CLIUtils/CLI11) – BSD 3-Clause License (CLI client).
 - [GoogleTest](https://github.com/google/googletest) – BSD 3-Clause License (test harnesses).
-- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) & Paddle Inference – Apache License 2.0 (optional OCR assets).
+- [LuaUnit](https://github.com/bluebird75/luaunit) – BSD 2-Clause License (Lua test framework).
+
+### Fonts
+
 - [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) – SIL Open Font License 1.1.
 
-Each library retains its own license; consult the `externals/` subdirectories for full texts. PaddleOCR model downloads are redistributed directly from the official CDN and remain under PaddlePaddle's licensing terms.
+Each library retains its own license; consult the `externals/` subdirectories and submodule roots for full texts. Build-time downloads (Lua, ONNX Runtime, Paddle2ONNX, protobuf) carry their own license terms—see the respective upstream repositories. PaddleOCR model downloads are redistributed directly from the official CDN and remain under PaddlePaddle's licensing terms.
 
 ## Data sources
 
@@ -107,7 +143,7 @@ Bug reports and pull requests are welcome. Please ensure new code keeps the form
 KaiwaLens is released under the MIT License. See [LICENSE](./LICENSE) for details.
 
 ```
-Copyright (c) 2023-2025 Lavrentii Ivanov
+Copyright (c) 2023-2026 Lavrentii Ivanov
 ```
 
 If you redistribute binaries, remember to include the appropriate third-party notices for the libraries and datasets listed above.

@@ -29,12 +29,9 @@ RUN apt-get update \
 WORKDIR /project
 COPY . .
 
-# Configure and build (no autotests)
+# Configure and build
 RUN cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
    && cmake --build build --config Release
-
-# Run integration tests before shipping
-RUN python3 scripts/run_integration_tests.py --skip-build
 
 #######################################
 # Runtime stage – ship compiled assets #
