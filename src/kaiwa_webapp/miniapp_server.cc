@@ -14,6 +14,9 @@
 #include <atomic>
 #include <thread>
 #include <chrono>
+#include <string>
+#include <cstring>
+#include <filesystem>
 
 using namespace KaiwaLens::MiniApp;
 
@@ -67,8 +70,9 @@ void printBanner()
 int main(int argc, char *argv[])
 {
   auto &logger = Log::get();
-  logger.configure(TraceType::console);
 
+  std::string log_dir;
+  std::string config_path;
   uint16_t port =
 #ifdef CROW_ENABLE_SSL
       8443;
@@ -77,18 +81,44 @@ int main(int argc, char *argv[])
       8080;
   const char *scheme = "http";
 #endif
-  if (argc > 1)
+
+  // Parse arguments: [--config <path>] [--log-dir <path>] [port]
+  for (int i = 1; i < argc; ++i)
   {
-    try
+    if ((std::strcmp(argv[i], "--config") == 0) && i + 1 < argc)
     {
-      port = static_cast<uint16_t>(std::stoi(argv[1]));
+      config_path = argv[++i];
     }
-    catch (const std::exception &e)
+    else if ((std::strcmp(argv[i], "--log-dir") == 0) && i + 1 < argc)
     {
-      std::cerr << "Invalid port number: " << argv[1] << "\n";
-      std::cerr << "Usage: " << argv[0] << " [port]\n";
-      return 1;
+      log_dir = argv[++i];
     }
+    else
+    {
+      try
+      {
+        port = static_cast<uint16_t>(std::stoi(argv[i]));
+      }
+      catch (const std::exception &e)
+      {
+        std::cerr << "Invalid argument: " << argv[i] << "\n";
+        std::cerr << "Usage: " << argv[0] << " [--config <path>] [--log-dir <dir>] [port]\n";
+        return 1;
+      }
+    }
+  }
+
+  // Configure logging: file if log_dir specified, otherwise console
+  if (!log_dir.empty())
+  {
+    std::filesystem::create_directories(log_dir);
+    std::string log_path = (std::filesystem::path(log_dir) / "miniapp_server.log").string();
+    logger.configure(TraceType::file, log_path);
+    std::cout << "Logging to " << log_path << "\n";
+  }
+  else
+  {
+    logger.configure(TraceType::console);
   }
 
   printBanner();

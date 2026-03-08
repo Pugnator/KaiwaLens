@@ -61,8 +61,12 @@ COPY --from=builder /project/build/bin ./bin
 COPY --from=builder /project/src/kaiwa_webapp/static ./bin/static
 COPY --from=builder /project/src/kaiwa_webapp/public ./bin/public
 
-# Copy production configuration
+# Copy production configuration as default (can be overridden by a volume mount)
 COPY config.production.yml ./bin/config.yml
+
+# Copy entrypoint
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 ENV PATH="/opt/kaiwa/bin:${PATH}"
 EXPOSE 8443
@@ -70,4 +74,5 @@ EXPOSE 8443
 WORKDIR /opt/kaiwa/bin/
 ENV LD_LIBRARY_PATH="/opt/kaiwa/bin"
 
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["miniapp_server"]
