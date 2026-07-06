@@ -3,18 +3,105 @@
 
 # KaiwaLens
 
-KaiwaLens is an experimental Japanese language companion that combines
-dictionary tooling, morphology helpers, and an overlay-friendly GUI. The
-project grew out of language-learning experiments and now bundles a C++20 core,
-Lua automation hooks, a desktop app, and optional OCR pipelines via PaddleOCR.
+**Read Japanese from anywhere on your screen — and actually understand it.**
+
+KaiwaLens is an offline Japanese reading companion. Point it at any region of
+your screen — a game, a manga page, a PDF, a video subtitle, a website that
+blocks text selection — and it OCRs the Japanese, splits it into real words,
+and shows readings, meanings, and example sentences on the spot. Under the hood
+sits a C++20 engine with a multi-dictionary corpus, a UniDic-powered
+morphological analyzer, Lua automation, and Anki integration.
+
+## Why KaiwaLens?
+
+- **Reads pixels, not just text.** Screen-capture OCR (PaddleOCR) means you can
+  look up words in anything on screen, including apps that don't expose
+  selectable text.
+- **Grammar-aware, not just dictionary matching.** A UniDic morphological
+  analyzer segments inflected verb chains correctly — `勉強しています` →
+  `勉強 / し / て / い / ます` — and recovers dictionary forms
+  (`食べました` → `食べる`) with part-of-speech and conjugation type. Naive
+  longest-match dictionary lookups can't do this.
+- **Hover to learn.** Recognised text is tokenized and color-coded; hold **Alt**
+  and hover any word to pop its dictionary card automatically.
+- **Fully offline after setup.** Local dictionaries, local OCR, and an optional
+  local LLM. No accounts, no telemetry.
+- **Open source, MIT-licensed.**
+
+## Applications
+
+KaiwaLens ships as several front-ends over one shared engine:
+
+| Front-end | Platform | What it does |
+| --------- | -------- | ------------ |
+| **Desktop overlay** (`kaiwa_app`) | Windows | Translucent always-on overlay: screen-capture OCR, hover-to-lookup, dictionary search, grammar analysis, Anki deck browser, a vocab mini-game, and settings. |
+| **Command-line tool** (`kaiwa_cli`) | Windows · Linux | Scriptable access to the whole engine: tokenize/lemmatize, kana↔romaji conversion, dictionary updates, Lua automation, and Anki push. |
+| **Telegram bot** (`kaiwa_bot`) | Linux | LLM-assisted grammar and vocabulary explanations via a local [llama.cpp](https://github.com/ggerganov/llama.cpp) model. |
+| **Web mini-app** (`kaiwa_webapp`) | Linux | A [Crow](https://github.com/CrowCpp/Crow)-based HTTP server exposing the engine for browser / Telegram mini-app front-ends. |
 
 ## Feature highlights
 
-- SQLite-backed corpus with compilers for JMdict, KANJIDIC, and JLPT frequency lists.
-- Morphology services (inflection, stemming, conjugation checks) exposed through Lua.
-- Dear ImGui + GLFW desktop application with clipboard capture, overlay widgets, and OCR preview.
-- CLI utilities for scripted dictionary updates and regression tests.
-- Optional PaddleOCR download step for local inference models.
+- **Screen OCR → instant lookup** (Windows) via PaddleOCR native inference (ONNX Runtime).
+- **Grammar-aware tokenization** — maximum-matching segmentation refined by a
+  UniDic minimum-cost lattice, so conjugated forms and verb chains split the way
+  a reader expects.
+- **Dictionary-form recovery (lemmatization)** — surface → citation form with POS
+  and conjugation type, straight from UniDic.
+- **Multi-corpus dictionaries** — JMdict, KANJIDIC, JLPT frequency lists,
+  UniDic (600k+ morphemes), Tatoeba example sentences, and WordNet synonyms,
+  all in a single SQLite corpus.
+- **Kana tools** — hiragana ↔ katakana ↔ romaji ↔ Cyrillic (kiriji) conversion.
+- **Anki integration** — add and sync cards through [AnkiConnect](https://foosoft.net/projects/anki-connect/).
+- **Lua scripting** — automate the engine and drive regression tests.
+- **Learning extras** — JLPT training helpers and a built-in *Kotoba Battle* vocab game.
+
+## Desktop hotkeys
+
+| Shortcut | Action |
+| -------- | ------ |
+| `Ctrl+Alt+X` | Screen-capture OCR |
+| `Shift+C` | Copy selection & look up |
+| `Ctrl+Alt+S` | Dictionary search |
+| `Ctrl+Alt+G` | Grammar analysis |
+
+## CLI quick tour
+
+```shell
+# Segment a sentence into words (grammar-aware)
+kaiwa_cli --tokenize="日本語を勉強しています"
+
+# Morphological analysis: surface → dictionary form + POS + conjugation
+kaiwa_cli --morph="食べました"
+kaiwa_cli --lemma="行った"
+
+# Kana / romaji conversion
+kaiwa_cli --string="こんにちは" --romaji
+
+# Build or refresh a dictionary
+kaiwa_cli --update --dict=JMDICT --force
+
+# Push a card to Anki (AnkiConnect must be running)
+kaiwa_cli anki add 勉強 --reading べんきょう --meaning "study"
+```
+
+> Morphological features (`--morph`, `--lemma`, and the tokenizer's grammar
+> refinement) require the UniDic dictionary:
+> `kaiwa_cli --update --dict=UNIDIC --force`.
+
+## Platform support
+
+| Capability | Windows | Linux |
+| ---------- | :-----: | :---: |
+| Core engine + dictionary corpus | ✅ | ✅ |
+| `kaiwa_cli` command-line tool | ✅ | ✅ |
+| Desktop overlay app (Dear ImGui) | ✅ | — |
+| Screen-capture OCR (PaddleOCR) | ✅ | — |
+| Installer + background auto-update | ✅ | — |
+| Telegram bot (llama.cpp) | — | ✅ |
+| Web mini-app server (Crow) | — | ✅ |
+
+Windows is the primary desktop target (built with MSYS2 UCRT64 / GCC). Linux is
+the target for the CLI, bot, and server. macOS is not currently targeted.
 
 ## Repository layout
 
@@ -92,7 +179,6 @@ KaiwaLens would not exist without the open-source ecosystem. The project bundles
 - [SQLite3](https://www.sqlite.org/) (Public Domain) via [SQLiteCpp](https://github.com/SRombauts/SQLiteCpp) – MIT License.
 - [yaml-cpp](https://github.com/jbeder/yaml-cpp) – MIT License.
 - [rapidcsv](https://github.com/d99kris/rapidcsv) – BSD 3-Clause License.
-- [SentencePiece](https://github.com/google/sentencepiece) – Apache License 2.0 (tokeniser).
 - [libarchive](https://www.libarchive.org/) – BSD 2-Clause License (system dependency).
 - [picosha2](https://github.com/okdshin/PicoSHA2) – MIT License (single-header SHA-256, used by updater).
 - [TinyLog](https://github.com/Pugnator/TinyLog) – MIT License (logging, same author).
