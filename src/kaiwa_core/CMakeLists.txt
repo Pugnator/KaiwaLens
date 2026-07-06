@@ -66,6 +66,8 @@ set(LUABIND_SRCS
   ${SRCDIR}/luabind/dict_search_tatoeba_wrapper.cc
   ${SRCDIR}/luabind/dict_search_kanjivg_wrapper.cc
   ${SRCDIR}/luabind/dict_search_unidict_wrapper.cc
+  ${SRCDIR}/luabind/tokenizer_wrapper.cc
+  ${SRCDIR}/luabind/morph_wrapper.cc
   ${SRCDIR}/luabind/resources_map.cc
   ${SRCDIR}/luabind/kana_proc_wrapper.cc
   ${SRCDIR}/luabind/user_notes_wrapper.cc
@@ -143,6 +145,7 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/grammar/inflector_base.cc
   ${SRCDIR}/nihongo/grammar/stemmer_base.cc
   ${SRCDIR}/nihongo/grammar/word_analyzer.cc
+  ${SRCDIR}/nihongo/grammar/lemmatizer.cc
 )
 
 set(TRAINING_SRCS
@@ -171,6 +174,12 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_crossword.cc
 )
 
+# Tokenizer Block
+set(TOKENIZER_SRCS
+  ${SRCDIR}/nihongo/tokenizer.cc
+  ${SRCDIR}/nihongo/tokenizer_dicts.cc
+)
+
 # Update Block
 set(UPDATE_SRCS
   ${SRCDIR}/update/update_checker.cc
@@ -195,6 +204,7 @@ set(CPPSRC
   ${TRAINING_SRCS}
   ${ANKI_SRCS}
   ${KOTOBA_SRCS}
+  ${TOKENIZER_SRCS}
   ${UPDATE_SRCS}
   ${SETTINGS_SRCS}
   ${MISC_SRCS}

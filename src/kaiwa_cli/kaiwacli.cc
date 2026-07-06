@@ -5,6 +5,11 @@
 #include <algorithm>
 #include <ranges>
 #include "dict_search.hpp"
+#include "nihongo/tokenizer.hpp"
+#include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/grammar/lemmatizer.hpp"
+#include "nihongo/grammar/unidic_lemmatizer_source.hpp"
+#include "nihongo/grammar/stemmer.hpp"
 #include <filesystem>
 #include <thread>
 #include <chrono>
@@ -104,8 +109,10 @@ int main(int argc, char *argv[])
   */
 
   CLI::App app{"Kaiwa_cli - Japanese language tool"};
-  std::string luaScript, dictName, userInput, configOverride;
+  std::string luaScript, dictName, userInput, configOverride, tokenizeInput;
+  std::string lemmaInput, morphInput;
   bool doUpdate = false, force = false;
+  bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
   bool listDictionaries = false;
   bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
 
@@ -120,6 +127,12 @@ int main(int argc, char *argv[])
   app.add_flag("-f,--force", force, "Force update");
   app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
   app.add_option("--config", configOverride, "Override configuration file path");
+  app.add_option("--tokenize", tokenizeInput, "Tokenize a Japanese string into dictionary words");
+  app.add_flag("--bidirectional", tokenizeBidirectional, "Tokenize: run forward+backward and keep the cleaner result");
+  app.add_flag("--frequency-weighted,--freq-weighted", tokenizeFreqWeighted, "Tokenize: prefer higher-frequency words on ties");
+  app.add_flag("--morph-recheck", tokenizeMorphRecheck, "Tokenize: re-segment all-hiragana tokens before verb auxiliaries using UniDic");
+  app.add_option("--lemma", lemmaInput, "Lemmatize a single Japanese word (UniDic surface → dictionary form)");
+  app.add_option("--morph", morphInput, "Morpheme-segment and lemmatize a Japanese phrase");
 
   // ──────── Anki subcommand ────────
   auto *ankiCmd = app.add_subcommand("anki", "AnkiConnect integration commands");
@@ -488,6 +501,109 @@ int main(int argc, char *argv[])
     }
 
     return 0;
+  }
+  else if (!tokenizeInput.empty())
+  {
+    try
+    {
+      auto search = std::make_shared<Search::DictSearch>();
+      Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
+      Tokenizer::Options opts;
+      opts.bidirectional = tokenizeBidirectional;
+      opts.frequency_weighted = tokenizeFreqWeighted;
+      // Enable UniDic verb-chain recheck automatically when UniDic is available,
+      // or when explicitly requested with --morph-recheck.
+      opts.morph_recheck = !DictManagement::isUniDicEmpty();
+
+      std::unique_ptr<Grammar::UniDicLemmatizerSource> morphSrc;
+      if (opts.morph_recheck)
+      {
+        morphSrc = std::make_unique<Grammar::UniDicLemmatizerSource>(search->unidict.get());
+      }
+
+      Tokenizer::MaxMatchTokenizer tk(dict, opts, morphSrc.get());
+      const auto tokens = tk.tokenize(tokenizeInput);
+      std::cout << tokens.size() << " token(s):" << std::endl;
+      for (const auto &t : tokens)
+      {
+        std::cout << "  [" << t.start << '-' << t.end << "] " << t.text
+                  << (t.known ? "  known" : "  unknown");
+        if (t.dict_id)
+        {
+          std::cout << " id=" << *t.dict_id
+                    << " freq=" << dict.frequency(UnicodeConvert::detail::utf8ToUtf32(t.text));
+        }
+        std::cout << std::endl;
+      }
+    }
+    catch (const std::exception &e)
+    {
+      std::cerr << "Tokenize failed: " << e.what()
+                << " (are the dictionaries built?)" << std::endl;
+      return 1;
+    }
+  }
+  else if (!lemmaInput.empty() || !morphInput.empty())
+  {
+    try
+    {
+      if (DictManagement::isUniDicEmpty())
+      {
+        std::cerr << "Error: UniDic dictionary is not populated.\n"
+                  << "  Run: kaiwa_cli --update --dict=UNIDIC" << std::endl;
+        return 1;
+      }
+      auto search = std::make_shared<Search::DictSearch>();
+      search->preload();
+      Grammar::UniDicLemmatizerSource src(search->unidict.get());
+      // Fallback: only apply the rule-based Stemmer when the input ends in
+      // hiragana — bare kanji / katakana are not conjugated forms.
+      Grammar::Lemmatizer::OovFallback fallback = [](std::string_view s) -> std::string
+      {
+        if (s.empty()) return {};
+        const auto cp32 = UnicodeConvert::detail::utf8ToUtf32(s);
+        if (cp32.empty()) return {};
+        const char32_t last = cp32.back();
+        // Hiragana: U+3040–U+309F
+        if (last < U'\u3040' || last > U'\u309f') return {};
+        Grammar::Stemmer st{std::string(s)};
+        return st.getStemmed();
+      };
+      Grammar::Lemmatizer lem(src, std::move(fallback));
+
+      auto printResult = [](const Grammar::LemmaResult &r)
+      {
+        std::cout << "  surface=" << r.surface
+                  << "  lemma=" << r.lemma
+                  << "  pos=" << r.pos
+                  << "  conj_type=" << r.conjugation_type
+                  << "  conj_form=" << r.conjugation_form
+                  << (r.found ? "  found" : "  not-found")
+                  << (r.via_fallback ? "  [fallback]" : "")
+                  << std::endl;
+      };
+
+      if (!lemmaInput.empty())
+      {
+        const auto r = lem.lemmatize(lemmaInput);
+        printResult(r);
+      }
+      else
+      {
+        const auto tokens = lem.analyze(morphInput);
+        std::cout << tokens.size() << " morpheme(s):" << std::endl;
+        for (const auto &r : tokens)
+        {
+          printResult(r);
+        }
+      }
+    }
+    catch (const std::exception &e)
+    {
+      std::cerr << "Lemmatize failed: " << e.what()
+                << " (are the dictionaries built?)" << std::endl;
+      return 1;
+    }
   }
   else if (!luaScript.empty())
   {

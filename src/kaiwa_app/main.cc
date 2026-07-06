@@ -138,7 +138,9 @@ int main()
   builder.BuildRanges(&ranges);
   std::vector<BYTE> fontData(font_FontNotoSansSize);
   std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
-  io.Fonts->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, nullptr, ranges.Data)->Scale = 2.0f;
+  ImFontConfig fontCfg;
+  fontCfg.FontDataOwnedByAtlas = false; // vector is the sole owner; ImGui must not free this pointer
+  io.Fonts->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg, ranges.Data)->Scale = 2.0f;
 
   // Text selection
 

@@ -1,7 +1,11 @@
 #include "nihongo/unidic_search.hpp"
+#include "nihongo/unicode_convert.hpp"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
+
+#include <string>
+#include <vector>
 
 namespace Search
 {
@@ -439,6 +443,74 @@ namespace Search
 
     lookupFirstCache_.put(word, entry);
     return entry;
+  }
+
+  std::vector<UniDicMorpheme> UniDicSearch::common_prefix_morphemes(const std::string &text)
+  {
+    RECORD_CALL();
+
+    std::vector<UniDicMorpheme> result;
+    if (text.empty())
+      return result;
+
+    // Build the set of codepoint prefixes (bounded — UniDic morphemes are short).
+    constexpr std::size_t kMaxMorphemeLen = 20;
+    const std::u32string cp32 = UnicodeConvert::detail::utf8ToUtf32(text);
+    const std::size_t limit = (cp32.size() < kMaxMorphemeLen) ? cp32.size() : kMaxMorphemeLen;
+    if (limit == 0)
+      return result;
+
+    std::vector<std::string> prefixes;
+    prefixes.reserve(limit);
+    for (std::size_t len = 1; len <= limit; ++len)
+    {
+      prefixes.push_back(UnicodeConvert::detail::utf32ToUtf8(cp32.substr(0, len)));
+    }
+
+    try
+    {
+      // Per surface, take the lowest-cost row. SQLite fills the bare columns from
+      // the row matching MIN() when an aggregate is present.
+      std::string sql =
+          "SELECT surface, lemma, lemma_reading, POS1, conjugation_type, conjugation_form, "
+          "MIN(CAST(cost AS INTEGER)) AS mcost FROM UniDic WHERE surface IN (";
+      for (std::size_t i = 0; i < prefixes.size(); ++i)
+      {
+        sql += (i == 0) ? "?" : ",?";
+      }
+      sql += ") GROUP BY surface;";
+
+      // NOTE: do NOT route this through stmtCache_. That cache is keyed by the
+      // SQL *pointer*, which only works for static string literals. Here the SQL
+      // is built in a local std::string whose buffer address is reused across
+      // calls, so a pointer key would alias different queries and return stale
+      // prepared statements (non-deterministic results). Prepare locally.
+      SQLite::Statement stmt(*base_->getDatabase(), sql);
+      for (std::size_t i = 0; i < prefixes.size(); ++i)
+      {
+        stmt.bind(static_cast<int>(i + 1), prefixes[i]);
+      }
+
+      while (stmt.executeStep())
+      {
+        UniDicMorpheme m;
+        m.surface = stmt.getColumn("surface").getString();
+        m.lemma = stmt.getColumn("lemma").getString();
+        m.lemma_reading = stmt.getColumn("lemma_reading").getString();
+        m.pos1 = stmt.getColumn("POS1").getString();
+        m.conjugation_type = stmt.getColumn("conjugation_type").getString();
+        m.conjugation_form = stmt.getColumn("conjugation_form").getString();
+        m.cost = stmt.getColumn("mcost").getInt();
+        result.push_back(std::move(m));
+      }
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_EXCEPTION("UniDicSearch::common_prefix_morphemes", e);
+      return {};
+    }
+
+    return result;
   }
 
 } // namespace Search

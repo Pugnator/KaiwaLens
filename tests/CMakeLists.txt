@@ -61,6 +61,7 @@ set(TESTCASE_SETTINGS
 )
 set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_analyzer.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lemmatizer.cc
 )
 
 set(TESTCASE_ANKICONNECT
@@ -77,6 +78,13 @@ set(TESTCASE_ANKICONNECT
 set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_feedback.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_battle.cc
+)
+
+set(TESTCASE_TOKENIZER
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_max_match.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_charclass.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_bidir.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_integration.cc
 )
 
 # AnkiConnect internal sources compiled directly into the test binary
@@ -115,6 +123,7 @@ set(ALL_TESTS
     ${TESTCASE_GRAMMAR}
     ${TESTCASE_ANKICONNECT}
     ${TESTCASE_KOTOBA}
+    ${TESTCASE_TOKENIZER}
     # ${TESTCASE_MINIAPP}  # Disabled on Linux
 )
 

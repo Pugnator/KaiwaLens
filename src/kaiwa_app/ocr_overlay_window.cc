@@ -8,11 +8,15 @@
 #include "kaiwa_app.hpp"
 #include "kaiwa_ocr.hpp"
 #include "kaiwa_snippet.hpp"
+#include "nihongo/tokenizer.hpp"
+#include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "logger/log.hpp"
 
 #include <algorithm>
 #include <thread>
 #include <commctrl.h>
+#include <richedit.h>
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
@@ -78,6 +82,93 @@ static float getSelectionOpacity()
 static float getResultOpacity()
 {
     return Settings::SettingsManager::get().getFloat("ocr.result_opacity", kDefaultResultOpacity);
+}
+
+// ── RichEdit DLL — loaded once at first use ─────────────────────────────────────
+// We want RICHEDIT50W (Msftedit). Fall back to RichEdit20W (Riched20) if absent.
+static const wchar_t *loadRichEditClass()
+{
+    if (LoadLibraryW(L"Msftedit.dll"))
+        return L"RichEdit50W";
+    if (LoadLibraryW(L"Riched20.dll"))
+        return L"RichEdit20W";
+    return L"EDIT"; // last resort — no colors
+}
+static const wchar_t *const kRichEditClass = loadRichEditClass();
+
+// Token color palette (dark-theme foreground colors, cycled by token index).
+static const COLORREF kTokenColors[] = {
+    RGB(135, 206, 250), // sky blue
+    RGB(144, 238, 144), // light green
+    RGB(255, 178,  80), // orange
+    RGB(238, 130, 238), // violet
+    RGB(255, 255, 100), // yellow
+};
+constexpr int kNumTokenColors = static_cast<int>(std::size(kTokenColors));
+
+/// Apply alternating foreground colors to each space-delimited token in @p wtext.
+static void applyTokenColors(HWND hRichEdit, const std::wstring &wtext)
+{
+    const int n = static_cast<int>(wtext.size());
+    int colorIdx = 0;
+    int pos = 0;
+    while (pos < n)
+    {
+        // Skip separators.
+        while (pos < n && (wtext[pos] == L' ' || wtext[pos] == L'\n'))
+            ++pos;
+        if (pos >= n)
+            break;
+        const int wordStart = pos;
+        // Advance to next separator.
+        while (pos < n && wtext[pos] != L' ' && wtext[pos] != L'\n')
+            ++pos;
+        const int wordEnd = pos;
+
+        SendMessageW(hRichEdit, EM_SETSEL, wordStart, wordEnd);
+
+        CHARFORMAT2W cf{};
+        cf.cbSize     = sizeof(CHARFORMAT2W);
+        cf.dwMask     = CFM_COLOR | CFM_EFFECTS;
+        cf.dwEffects  = 0; // clear CFE_AUTOCOLOR
+        cf.crTextColor = kTokenColors[colorIdx % kNumTokenColors];
+        SendMessageW(hRichEdit, EM_SETCHARFORMAT, SCF_SELECTION,
+                     reinterpret_cast<LPARAM>(&cf));
+        ++colorIdx;
+    }
+    // Deselect.
+    SendMessageW(hRichEdit, EM_SETSEL, -1, 0);
+}
+
+/**
+ * @brief Tokenize @p text and join tokens with spaces for display in OCR popups.
+ *
+ * Uses the SnippetProcessor's already-initialised DictSearch so we don't open
+ * an extra DB connection. Falls back to the raw text when the search is not
+ * yet ready.
+ */
+static std::string tokenizeForDisplay(const std::string &text)
+{
+    auto *search = SnippetProcessor::get().getSearch();
+    if (!search || !search->jmdict)
+        return text; // DictSearch not ready yet (before first snippet)
+
+    Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
+    Tokenizer::Options opts;
+    opts.morph_recheck = search->unidict && !DictManagement::isUniDicEmpty();
+    Grammar::UniDicLemmatizerSource morphSrc(search->unidict.get());
+    Tokenizer::MaxMatchTokenizer tk(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+
+    const auto tokens = tk.tokenize(text);
+    std::string out;
+    out.reserve(text.size() + tokens.size());
+    for (const auto &t : tokens)
+    {
+        if (!out.empty())
+            out += ' ';
+        out += t.text;
+    }
+    return out.empty() ? text : out;
 }
 
 void drawOCR_UI()
@@ -161,12 +252,13 @@ static bool hasCachedOcrResult = false;
 
 struct OcrPopupUserData
 {
-    std::string text;
-    std::wstring wtext;
+    std::string text;           // raw OCR text — used for snippet lookup
+    std::wstring wtext;         // display text (tokenized, spaces between words)
     bool vertical;
     HFONT hFont;
-    HWND hEdit;      // child EDIT control for selectable text
-    HBRUSH hBgBrush; // dark background brush
+    HWND hEdit;                 // child EDIT control for selectable text
+    HBRUSH hBgBrush;            // dark background brush
+    std::wstring lastHoveredWord; // debounce — only trigger when the word changes
 };
 
 static std::vector<HWND> g_ocrPopups;
@@ -258,6 +350,61 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
             return 0;
         }
     }
+
+    // Hover over a token with Alt held → show word info automatically.
+    if (msg == WM_MOUSEMOVE && data && (GetKeyState(VK_MENU) & 0x8000))
+    {
+        // Decode cursor position (signed to handle multi-monitor negatives).
+        const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
+        const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
+
+        // Map char index at cursor.
+        // RichEdit EM_CHARFROMPOS takes a POINTL* (not MAKELPARAM).
+        POINTL pl = { mx, my };
+        const int idx = static_cast<int>(
+            SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
+
+        // Read the EDIT text (the spaced display version).
+        const int textLen = GetWindowTextLengthW(hEdit);
+        if (textLen > 0 && idx >= 0 && idx <= textLen)
+        {
+            std::wstring wfull(textLen + 1, L'\0');
+            GetWindowTextW(hEdit, wfull.data(), textLen + 1);
+            wfull.resize(textLen);
+
+            // Expand to word boundaries (space-delimited tokens).
+            int left = idx;
+            while (left > 0 && wfull[left - 1] != L' ' && wfull[left - 1] != L'\n')
+                --left;
+            int right = idx;
+            while (right < textLen && wfull[right] != L' ' && wfull[right] != L'\n')
+                ++right;
+
+            if (left < right)
+            {
+                const std::wstring word = wfull.substr(left, right - left);
+                if (word != data->lastHoveredWord)
+                {
+                    data->lastHoveredWord = word;
+                    const std::string utf8Word = wideToUtf8(word);
+                    if (!utf8Word.empty())
+                    {
+                        LOG_DEBUG("Hover word: {}\n", utf8Word);
+                        std::thread([utf8Word]()
+                                    { SnippetProcessor::get().addSnippet(utf8Word); })
+                            .detach();
+                        kaiwaCurrentMode.store(KaiwaMode::Lookup,
+                                               std::memory_order_relaxed);
+                    }
+                }
+            }
+        }
+    }
+
+    // Reset debounce when Alt is released so next Alt+hover re-fires.
+    if (msg == WM_KEYUP && wParam == VK_MENU && data)
+        data->lastHoveredWord.clear();
+
     // Let the EDIT handle everything else (selection, Ctrl+C, etc.)
     return DefSubclassProc(hEdit, msg, wParam, lParam);
 }
@@ -380,16 +527,17 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     registerOcrPopupClass();
 
     auto *data = new OcrPopupUserData();
-    data->text = text;
+    data->text = text;   // raw text — used for snippet lookup
     data->vertical = vertical;
 
+    const std::string display = tokenizeForDisplay(text); // spaces between words
     if (vertical)
     {
-        data->wtext = utf8ToWide(verticalizeText(text));
+        data->wtext = utf8ToWide(verticalizeText(display));
     }
     else
     {
-        data->wtext = utf8ToWide(text);
+        data->wtext = utf8ToWide(display);
     }
 
     // Compute font height to fit the box
@@ -398,15 +546,15 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     if (vertical)
     {
         // Each char must fit in width, all chars stack in height
-        int byW = w * 85 / 100;
-        int byH = (nChars > 0) ? h * 85 / 100 / nChars : h;
+        int byW = w * 99 / 100;
+        int byH = (nChars > 0) ? h * 99 / 100 / nChars : h;
         fontH = (std::min)(byW, byH);
     }
     else
     {
         // CJK chars are roughly square, so width per char ≈ fontH
-        int byH = h * 80 / 100;
-        int byW = (nChars > 0) ? w * 95 / 100 / nChars : h;
+        int byH = h * 99 / 100;
+        int byW = (nChars > 0) ? w * 99 / 100 / nChars : h;
         fontH = (std::min)(byH, byW);
     }
     if (fontH < 8)
@@ -442,7 +590,7 @@ static HWND createOcrPopup(int x, int y, int w, int h,
             editStyle |= ES_MULTILINE;
         }
         HWND hEdit = CreateWindowExW(
-            0, L"EDIT", data->wtext.c_str(),
+            0, kRichEditClass, data->wtext.c_str(),
             editStyle,
             kBorder, kBorder, w - kBorder * 2, h - kBorder * 2,
             hw, nullptr, GetModuleHandleW(nullptr), nullptr);
@@ -450,7 +598,11 @@ static HWND createOcrPopup(int x, int y, int w, int h,
         {
             data->hEdit = hEdit;
             SendMessageW(hEdit, WM_SETFONT, reinterpret_cast<WPARAM>(data->hFont), TRUE);
-            // Subclass EDIT to handle ESC / Enter
+            // Dark background via RichEdit message (works even if kRichEditClass == L"EDIT").
+            SendMessageW(hEdit, EM_SETBKGNDCOLOR, 0, RGB(20, 20, 20));
+            // Per-token colors.
+            applyTokenColors(hEdit, data->wtext);
+            // Subclass EDIT/RichEdit to handle ESC / Enter / Alt+hover
             SetWindowSubclass(hEdit, EditSubclassProc, 1,
                               reinterpret_cast<DWORD_PTR>(data));
         }

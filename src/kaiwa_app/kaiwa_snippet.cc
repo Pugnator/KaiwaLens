@@ -1,10 +1,15 @@
 #include "kaiwa_snippet.hpp"
 #include "nihongo/unicode_convert.hpp"
+#include "nihongo/tokenizer.hpp"
+#include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "logger/log.hpp"
+#include <algorithm>
 #include <set>
 #include <cstddef>
 #include <mutex>
 #include <utility>
+#include <vector>
 
 SnippetProcessor::SnippetProcessor() : shouldStop_(false), isLoading_(false), fetchExamples_(true)
 {
@@ -140,39 +145,95 @@ SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText
     SnippetInfo newInfo;
     newInfo.clear();
 
-    if (!search_)
+    if (!search_ || !search_->jmdict)
     {
-        LOG_DEBUG("DictSearch not available when processing snippet '{}'\n", snippetText);
+        LOG_DEBUG("DictSearch/JMDICT not available for snippet '{}'\n", snippetText);
         return newInfo;
     }
 
-    if (!search_->jmdict)
+    // ── Step 1: tokenize the snippet so each word is looked up independently ──
+    Tokenizer::JMDictTokenizerDict tokDict(search_->jmdict.get());
+    Tokenizer::Options opts;
+    opts.morph_recheck = search_->unidict && !DictManagement::isUniDicEmpty();
+    Grammar::UniDicLemmatizerSource morphSrc(search_->unidict.get());
+    Tokenizer::MaxMatchTokenizer tk(tokDict, opts,
+                                    opts.morph_recheck ? &morphSrc : nullptr);
+
+    const std::vector<Tokenizer::Token> tokens = tk.tokenize(snippetText);
+    LOG_DEBUG("Snippet '{}' tokenised into {} token(s)\n",
+              snippetText, tokens.size());
+
+    std::set<uint32_t> unique_ids;
+    const bool includeExamples = fetchExamples_.load(std::memory_order_acquire);
+
+    for (const Tokenizer::Token &tok : tokens)
     {
-        LOG_DEBUG("JMDICT search not available when processing snippet '{}'\n", snippetText);
-        return newInfo;
+        // ── Direct JMDict hit (tokenizer already resolved the id) ──
+        if (tok.known && tok.dict_id.has_value())
+        {
+            LOG_DEBUG("  Token '{}' → JMDict id={}\n", tok.text, *tok.dict_id);
+            unique_ids.insert(*tok.dict_id);
+            continue;
+        }
+
+        // ── Token marked known by morph-recheck (no dict_id) or truly unknown ──
+        // Try JMDict lookup by surface; for inflected/unknown forms also try stems.
+        std::vector<std::string> candidates;
+        candidates.push_back(tok.text);
+
+        if (!tok.known || !tok.dict_id.has_value())
+        {
+            // Stemmer fallback for inflected/OOV tokens.
+            Grammar::Stemmer stemmer;
+            stemmer.setWord(tok.text);
+            const std::string stemmed = stemmer.getStemmed();
+            if (!stemmed.empty() && stemmed != tok.text)
+                candidates.push_back(stemmed);
+            for (const auto &alt : stemmer.allPlainForms())
+            {
+                if (!alt.empty() && alt != tok.text && alt != stemmed)
+                    candidates.push_back(alt);
+            }
+
+            // i-adjective suffix heuristic.
+            static const std::pair<const char *, const char *> kIAdjSuffixes[] = {
+                {"\xe3\x81\x8f\xe3\x81\xa6", "\xe3\x81\x84"},           // くて → い
+                {"\xe3\x81\x8b\xe3\x81\xa3\xe3\x81\x9f", "\xe3\x81\x84"}, // かった → い
+                {"\xe3\x81\x8f\xe3\x81\xaa\xe3\x81\x84", "\xe3\x81\x84"}, // くない → い
+                {"\xe3\x81\x8f", "\xe3\x81\x84"}};                        // く → い
+            for (const auto &[suf, repl] : kIAdjSuffixes)
+            {
+                std::string sufStr(suf);
+                if (tok.text.size() > sufStr.size() &&
+                    tok.text.compare(tok.text.size() - sufStr.size(),
+                                     sufStr.size(), sufStr) == 0)
+                {
+                    std::string cand = tok.text.substr(0, tok.text.size() - sufStr.size()) + repl;
+                    if (std::find(candidates.begin(), candidates.end(), cand) == candidates.end())
+                        candidates.push_back(std::move(cand));
+                    break;
+                }
+            }
+        }
+
+        for (const auto &term : candidates)
+        {
+            auto kanji_ids  = search_->jmdict->id_by_kanji(term);
+            auto reading_ids = search_->jmdict->id_by_reading(term);
+            if (!kanji_ids.empty() || !reading_ids.empty())
+                LOG_DEBUG("  Token '{}' candidate '{}' → {} kanji, {} reading matches\n",
+                          tok.text, term, kanji_ids.size(), reading_ids.size());
+            unique_ids.insert(kanji_ids.begin(), kanji_ids.end());
+            unique_ids.insert(reading_ids.begin(), reading_ids.end());
+        }
     }
 
-    // Search words by kanji writing AND kana reading as it could be writen in both ways
-    Grammar::Stemmer stemmer;
-    stemmer.setWord(snippetText);
-    std::string stemmed = stemmer.getStemmed();
-
-    LOG_DEBUG("Original snippet: '{}', stemmed to '{}'\n", snippetText, stemmed);
-
-    auto ids = search_->jmdict->id_by_kanji(snippetText);
-    auto read_ids = search_->jmdict->id_by_reading(snippetText);
-    ids.insert(ids.end(), read_ids.begin(), read_ids.end());
-
-    std::set<uint32_t> unique_ids(ids.begin(), ids.end());
-    for (const auto &id : unique_ids)
+    for (uint32_t id : unique_ids)
     {
-        LOG_DEBUG("Detected word ID: {}\n", id);
-        bool includeExamples = fetchExamples_.load(std::memory_order_acquire);
-        WordInfo wordInfo(id, includeExamples);
-        newInfo.addWordInfo(wordInfo);
+        LOG_DEBUG("  Adding WordInfo id={}\n", id);
+        newInfo.addWordInfo(WordInfo(id, includeExamples));
     }
     newInfo.ok = true;
-
     return newInfo;
 }
 

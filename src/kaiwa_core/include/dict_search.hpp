@@ -21,6 +21,7 @@ namespace Search
   class SynonymsSearch;
   class UniDicSearch;
   struct UniDicEntry;
+  struct UniDicMorpheme;
 }
 
 namespace Search
@@ -64,6 +65,7 @@ namespace Search
       std::vector<uint32_t> id_by_kanji(const std::string &word);
       std::vector<uint32_t> id_by_reading(const std::string &reading);
       std::vector<uint32_t> id_by_glossary(const std::string &glossary);
+      std::vector<std::string> priority_tags(const std::string &word) const;
       std::vector<uint32_t> id_by_fieldOfApplication(const std::string &field) const;
       std::vector<uint32_t> id_by_pos(const std::string &pos) const;
       std::vector<uint32_t> id_by_relevantInfo(const std::string &field) const;
@@ -225,6 +227,7 @@ namespace Search
 
       Search::UniDicEntry get_entry(uint32_t id);
       Search::UniDicEntry lookup_first(const std::string &word);
+      std::vector<Search::UniDicMorpheme> common_prefix_morphemes(const std::string &text);
 
     private:
       std::unique_ptr<Search::UniDicSearch> unidict_;

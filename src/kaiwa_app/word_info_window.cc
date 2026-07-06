@@ -5,6 +5,7 @@
 #include <GLFW/glfw3.h>
 #include <algorithm>
 #include <cfloat>
+#include <unordered_set>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <glfw/glfw3native.h>
 #include "kaiwa_app.hpp"
@@ -24,13 +25,20 @@ void drawKaiwa_wordInfoWindow()
   static double lastWindowX = 0;
   static double lastWindowY = 0;
 
-  if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
-    glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
-  glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_TRUE);
+  if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_TRUE)
+    glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
+  glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_FALSE);
+
+  // The word info window must always accept mouse input so users can
+  // interact with the dictionary search. Previous code only cleared the
+  // pass-through attribute when transitioning from a hidden state, which
+  // left the window click-through whenever it was already visible (e.g.,
+  // coming from the OCR overlay where pass-through is enabled).
+  if (glfwGetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH) == GLFW_TRUE)
+    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
 
   if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
   {
-    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
     glfwRestoreWindow(overlayWindow);
     glfwFocusWindow(overlayWindow);
   }
@@ -134,19 +142,20 @@ void drawKaiwa_wordInfoWindow()
       }
       else
       {
+        std::unordered_set<std::string> seenReadings;
+        size_t readingIndex = 0;
         for (const auto &wordInfo : info.getWords())
         {
-          ImGui::PushID(static_cast<int>(wordInfo.getId()));
-          size_t readingIndex = 0;
           for (const auto &reading : wordInfo.getReadings())
           {
+            if (!seenReadings.insert(reading).second)
+              continue;
             ImGui::PushID(static_cast<int>(readingIndex++));
             float inputWidth = computeSingleLineWidth(reading);
             ImGui::SetNextItemWidth(inputWidth);
             ImGui::InputText("##Reading", const_cast<char *>(reading.c_str()), reading.size() + 1, ImGuiInputTextFlags_ReadOnly);
             ImGui::PopID();
           }
-          ImGui::PopID();
         }
       }
       ImGui::EndTabItem();
@@ -166,21 +175,22 @@ void drawKaiwa_wordInfoWindow()
       else
       {
         bool hasMeaning = false;
+        std::unordered_set<std::string> seenMeanings;
+        size_t meaningIndex = 0;
         for (const auto &wordInfo : info.getWords())
         {
-          ImGui::PushID(static_cast<int>(wordInfo.getId()));
-          size_t meaningIndex = 0;
           for (const auto &meaning : wordInfo.getMeanings())
           {
-            ImGui::PushID(static_cast<int>(meaningIndex++));
+            if (!seenMeanings.insert(meaning).second)
+              continue;
             hasMeaning = true;
+            ImGui::PushID(static_cast<int>(meaningIndex++));
             ImVec2 size = computeMultilineSize(meaning);
             ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
                                       ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
             ImGui::Spacing();
             ImGui::PopID();
           }
-          ImGui::PopID();
         }
         if (!hasMeaning)
         {
@@ -204,39 +214,23 @@ void drawKaiwa_wordInfoWindow()
       else
       {
         bool hasKanji = false;
-        bool needsSeparator = false;
+        std::unordered_set<std::string> seenKanji;
+        size_t kanjiIndex = 0;
         for (const auto &wordInfo : info.getWords())
         {
-          const auto &kanjiList = wordInfo.getKanji();
-          if (kanjiList.empty())
+          for (const auto &kanji : wordInfo.getKanji())
           {
-            continue;
-          }
-
-          hasKanji = true;
-          if (info.getWords().size() > 1)
-          {
-            if (needsSeparator)
-            {
-              ImGui::Separator();
-            }
-            ImGui::Text("Entry %u", wordInfo.getId());
-            needsSeparator = true;
-          }
-
-          ImGui::PushID(static_cast<int>(wordInfo.getId()));
-          size_t kanjiIndex = 0;
-          for (const auto &kanji : kanjiList)
-          {
+            if (!seenKanji.insert(kanji).second)
+              continue;
+            hasKanji = true;
             ImGui::PushID(static_cast<int>(kanjiIndex++));
-            ImGui::Bullet();
-            ImGui::SameLine();
+            ImGui::SetWindowFontScale(2.0f);
             float inputWidth = computeSingleLineWidth(kanji);
             ImGui::SetNextItemWidth(inputWidth);
             ImGui::InputText("##Kanji", const_cast<char *>(kanji.c_str()), kanji.size() + 1, ImGuiInputTextFlags_ReadOnly);
+            ImGui::SetWindowFontScale(1.0f);
             ImGui::PopID();
           }
-          ImGui::PopID();
         }
 
         if (!hasKanji)

@@ -8,6 +8,50 @@
 #include <filesystem>
 #include <map>
 #include <sstream>
+#include <cstdlib>
+
+namespace
+{
+  /**
+   * @brief Set CURLOPT_CAINFO to the best available CA bundle path.
+   *
+   * Priority:
+   *   1. CURL_CA_BUNDLE environment variable (user-set override)
+   *   2. Well-known MSYS2/UCRT64 bundle (Windows OpenSSL builds)
+   *   3. Other common MSYS2 variants
+   * If none found, leaves curl to use its compiled-in default (may fail).
+   */
+  void applyCaBundle(CURL *handle)
+  {
+#ifdef _WIN32
+    static const char *const kCandidates[] = {
+        "C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt",
+        "C:/msys64/mingw64/etc/ssl/certs/ca-bundle.crt",
+        "C:/msys64/usr/ssl/certs/ca-bundle.crt",
+    };
+
+    // 1. Env override
+    if (const char *env = std::getenv("CURL_CA_BUNDLE"); env && env[0])
+    {
+      LOG_DEBUG("Using CA bundle from CURL_CA_BUNDLE env: {}\n", env);
+      curl_easy_setopt(handle, CURLOPT_CAINFO, env);
+      return;
+    }
+    // 2. Well-known paths
+    for (const char *path : kCandidates)
+    {
+      if (std::filesystem::exists(path))
+      {
+        LOG_DEBUG("Using CA bundle: {}\n", path);
+        curl_easy_setopt(handle, CURLOPT_CAINFO, path);
+        return;
+      }
+    }
+    LOG_DEBUG("No CA bundle found — SSL peer verification may fail on this system.\n");
+#endif
+    (void)handle;
+  }
+}
 
 void sleepMs(int milliseconds)
 {
@@ -53,6 +97,7 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
   curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 1L);
   curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 2L);
   curl_easy_setopt(curl_handle, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+  applyCaBundle(curl_handle);
   char errbuf[CURL_ERROR_SIZE] = {0};
   curl_easy_setopt(curl_handle, CURLOPT_ERRORBUFFER, errbuf);
   time_t filetime = 0;
@@ -104,6 +149,7 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
   curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 1L);
   curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 2L);
   curl_easy_setopt(curl_handle, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+  applyCaBundle(curl_handle);
 
   curl_easy_setopt(curl_handle, CURLOPT_FAILONERROR, true);
   curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 30L);

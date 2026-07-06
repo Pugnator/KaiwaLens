@@ -240,6 +240,38 @@ namespace Search
     return result;
   }
 
+  std::vector<std::string> JmdictSearch::priority_tags(const std::string &word) const
+  {
+    RECORD_CALL();
+    std::vector<std::string> tags;
+    try
+    {
+      SQLite::Statement stmt(*base_->getDatabase(),
+                             "SELECT ke_pri AS p FROM KanjiElement WHERE keb=? "
+                             "UNION ALL SELECT re_pri AS p FROM ReadElement WHERE reb=?;");
+      stmt.bind(1, word);
+      stmt.bind(2, word);
+      while (stmt.executeStep())
+      {
+        const auto col = stmt.getColumn(0);
+        if (!col.isNull())
+        {
+          std::string p = col.getString();
+          if (!p.empty())
+          {
+            tags.push_back(std::move(p));
+          }
+        }
+      }
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      return {};
+    }
+    return tags;
+  }
+
   std::vector<std::string> JmdictSearch::misc_by_id(uint32_t id) const
   {
     RECORD_CALL();

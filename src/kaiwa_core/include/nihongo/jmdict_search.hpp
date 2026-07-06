@@ -31,6 +31,7 @@ namespace Search
     std::vector<uint32_t> id_by_kanji(const std::string &word);
     std::vector<uint32_t> id_by_reading(const std::string &word);
     std::vector<uint32_t> id_by_glossary(const std::string &word);
+    std::vector<std::string> priority_tags(const std::string &word) const;
     std::vector<uint32_t> id_by_field(const std::string &field) const;
     std::vector<uint32_t> id_by_pos(const std::string &pos) const;
     std::vector<uint32_t> id_by_misc(const std::string &misc) const;

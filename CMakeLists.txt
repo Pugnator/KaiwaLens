@@ -203,12 +203,7 @@ set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "Disable yaml-cpp helper executables" FO
 set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "Disable yaml-cpp tests" FORCE)
 add_subdirectory(externals/yaml-cpp)
 
-# ── SentencePiece (tokeniser / text processing) ──────────────────────────────
-set(SPM_ENABLE_SHARED OFF CACHE BOOL "Build sentencepiece as static library" FORCE)
-set(SPM_BUILD_TEST OFF CACHE BOOL "Disable sentencepiece tests" FORCE)
-set(SPM_ENABLE_TCMALLOC OFF CACHE BOOL "Disable TCMalloc for sentencepiece" FORCE)
-set(SPM_ENABLE_NFKC_COMPILE OFF CACHE BOOL "Disable NFKC compile" FORCE)
-add_subdirectory(externals/sentencepiece)
+
 #add_subdirectory(kaiwa_core/lua)
 add_subdirectory(dicts)
 add_subdirectory(fonts)

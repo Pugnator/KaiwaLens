@@ -329,5 +329,9 @@ namespace LuaScripting
     registerSynonymsSearch(L);
     // Unidict
     registerUnidicSearch(L);
+    // Tokenizer
+    registerTokenizer(L);
+    // Morph lemmatizer
+    registerMorph(L);
     }
 }

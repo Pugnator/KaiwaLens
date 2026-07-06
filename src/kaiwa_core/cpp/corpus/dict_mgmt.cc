@@ -181,8 +181,22 @@ namespace DictManagement
       return false;
     }
 
-    updateDictionary(compiler.get(), force);
-    return true;
+    // Check if dictionary is disabled before handing off to updateDictionary,
+    // which silently skips disabled dicts (correct for bulk update, wrong for
+    // an explicit single-dict request from the user).
+    if (!force)
+    {
+      auto dictSettings = Settings::SettingsManager::get().getDictionarySettings(entry->displayName);
+      if (!dictSettings.enabled)
+      {
+        std::cerr << "Dictionary '" << entry->displayName
+                  << "' is disabled in settings.\n"
+                  << "  Re-run with --force to enable and download.\n";
+        return false;
+      }
+    }
+
+    return updateDictionary(compiler.get(), force);
   }
 
   std::vector<std::string> getAvailableDictionaryNames()

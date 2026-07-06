@@ -102,4 +102,10 @@ namespace Search
     RECORD_CALL();
     return unidict_->lookup_first(word);
   }
+
+  std::vector<UniDicMorpheme> DictSearch::UNIDICT::common_prefix_morphemes(const std::string &text)
+  {
+    RECORD_CALL();
+    return unidict_->common_prefix_morphemes(text);
+  }
 }

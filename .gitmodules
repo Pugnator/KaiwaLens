@@ -46,6 +46,3 @@
 [submodule "src/kaiwa_webapp/Crow"]
 	path = src/kaiwa_webapp/Crow
 	url = https://github.com/CrowCpp/Crow.git
-[submodule "externals/sentencepiece"]
-	path = externals/sentencepiece
-	url = https://github.com/google/sentencepiece.git

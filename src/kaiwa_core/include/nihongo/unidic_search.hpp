@@ -30,6 +30,24 @@ namespace Search
   };
 
   /**
+   * @brief Lightweight morpheme candidate for lattice segmentation.
+   *
+   * Carries the UniDic word emission @ref cost so callers can build a
+   * minimum-cost segmentation lattice. Returned by
+   * @ref UniDicSearch::common_prefix_morphemes.
+   */
+  struct UniDicMorpheme
+  {
+    std::string surface;          // 表層形
+    std::string lemma;            // 語彙素
+    std::string lemma_reading;    // 語彙素読み
+    std::string pos1;             // 品詞大分類
+    std::string conjugation_type; // 活用型
+    std::string conjugation_form; // 活用形
+    int32_t cost = 0;             // 単語生起コスト (lower = more likely)
+  };
+
+  /**
    * @brief Search interface for UniDic dictionary
    *
    * Provides lookup and data retrieval methods for the UniDic morphological
@@ -205,6 +223,17 @@ namespace Search
      * This is the recommended method for simple word lookups.
      */
     UniDicEntry lookup_first(const std::string &word);
+
+    /**
+     * @brief All morphemes whose surface is a codepoint-prefix of @p text.
+     *
+     * For each distinct prefix surface present in UniDic, returns the
+     * lowest-cost row (via MIN over the emission cost). Used to build a
+     * segmentation lattice. Prefix lengths are bounded to a sane maximum.
+     * @param text UTF-8 text; prefixes are taken by codepoint.
+     * @return Candidate morphemes (unordered), empty if none match.
+     */
+    std::vector<UniDicMorpheme> common_prefix_morphemes(const std::string &text);
 
   private:
     Nihongo::CorpusBase *base_; ///< Database connection
