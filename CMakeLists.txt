@@ -10,7 +10,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
 
-set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "" FORCE)
+set(CMAKE_BUILD_TYPE "Release" CACHE STRING "" FORCE)
 
 set(CMAKE_USE_RELATIVE_PATHS ON)
 
@@ -241,6 +241,13 @@ if(KAIWA_LENS_WITH_INSTALLER)
     "${CMAKE_BINARY_DIR}/kaiwa.iss"
     @ONLY
   )
+  # The generated script lives in the build dir and references kaiwa.ico with a
+  # relative path (SetupIconFile + [Files]). Copy the icon next to it.
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico"
+    "${CMAKE_BINARY_DIR}/kaiwa.ico"
+    COPYONLY
+  )
   set(INNO_SETUP_SCRIPT_PATH "${CMAKE_BINARY_DIR}/kaiwa.iss")
   add_custom_target(BuildInstaller 
                     COMMAND ISCC.exe ${INNO_SETUP_SCRIPT_PATH}
@@ -393,6 +400,10 @@ if (KAIWA_LENS_WITH_APP)
     target_include_directories(KAIWA_UPDATER PRIVATE
         externals/picosha2)
     add_dependencies(KAIWA_UPDATER libcurl)
+    # The installer ships kaiwa_updater.exe, so build it before packaging.
+    if(TARGET BuildInstaller)
+      add_dependencies(BuildInstaller KAIWA_UPDATER)
+    endif()
   endif()
 endif()
 
