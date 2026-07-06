@@ -60,7 +60,6 @@ KaiwaLens ships as several front-ends over one shared engine:
 | Shortcut | Action |
 | -------- | ------ |
 | `Ctrl+Alt+X` | Screen-capture OCR |
-| `Shift+C` | Copy selection & look up |
 | `Ctrl+Alt+S` | Dictionary search |
 | `Ctrl+Alt+G` | Grammar analysis |
 

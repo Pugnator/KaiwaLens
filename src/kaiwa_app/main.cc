@@ -94,7 +94,6 @@ int main()
 
   LOG_INFO("=== KaiwaLens Hotkeys ===\n");
   LOG_INFO("  Ctrl+Alt+X   Screen capture OCR\n");
-  LOG_INFO("  Shift+C      Copy selection & look up\n");
   LOG_INFO("  Ctrl+Alt+S   Dictionary search\n");
   LOG_INFO("  Ctrl+Alt+G   Grammar analysis\n");
   LOG_INFO("=========================\n");

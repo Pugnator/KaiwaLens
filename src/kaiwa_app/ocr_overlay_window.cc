@@ -288,25 +288,7 @@ static std::string wideToUtf8(const std::wstring &ws)
     return s;
 }
 
-// Get selected text from an EDIT control, or the full text if nothing is selected
-static std::string getEditSelectedText(HWND hEdit)
-{
-    DWORD selStart = 0, selEnd = 0;
-    SendMessageW(hEdit, EM_GETSEL, reinterpret_cast<WPARAM>(&selStart), reinterpret_cast<LPARAM>(&selEnd));
-    int textLen = GetWindowTextLengthW(hEdit);
-    if (textLen <= 0)
-        return {};
-    std::wstring buf(textLen + 1, 0);
-    GetWindowTextW(hEdit, buf.data(), textLen + 1);
-    buf.resize(textLen);
-    if (selStart != selEnd && selEnd <= static_cast<DWORD>(textLen))
-    {
-        return wideToUtf8(buf.substr(selStart, selEnd - selStart));
-    }
-    return wideToUtf8(buf);
-}
-
-// Subclass proc for the EDIT control to intercept Enter/Shift+C (send snippet) and Escape
+// Subclass proc for the EDIT control to intercept Enter (send snippet) and Escape
 static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LPARAM lParam,
                                          UINT_PTR /*uIdSubclass*/, DWORD_PTR dwRefData)
 {
@@ -333,20 +315,6 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
             std::thread([snippetCopy]()
                         { SnippetProcessor::get().addSnippet(snippetCopy); })
                 .detach();
-            return 0;
-        }
-        // Shift+C: look up selected text (or full text) in word info
-        if (wParam == 'C' && (GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_CONTROL) & 0x8000))
-        {
-            std::string selected = getEditSelectedText(hEdit);
-            if (!selected.empty())
-            {
-                LOG_DEBUG("Shift+C word info: {}\n", selected);
-                std::thread([selected]()
-                            { SnippetProcessor::get().addSnippet(selected); })
-                    .detach();
-                kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
-            }
             return 0;
         }
     }
