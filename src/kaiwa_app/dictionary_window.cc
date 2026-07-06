@@ -80,16 +80,25 @@ void drawKaiwa_dictionaryWindow()
     glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
   glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_TRUE);
 
+  // Always accept mouse input (OCR mode may have left pass-through enabled).
+  if (glfwGetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH) == GLFW_TRUE)
+    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+
   if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
   {
-    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
     glfwRestoreWindow(overlayWindow);
     glfwFocusWindow(overlayWindow);
   }
 
-  glfwSetWindowPos(overlayWindow, 600, 400);
-  glfwSetWindowSize(overlayWindow, 600, 400);
-  glfwSetWindowOpacity(overlayWindow, 0.8f);
+  // Position + size only when the window was just activated (coming from Idle,
+  // where opacity is 0). Afterwards leave the position alone so the window can
+  // be dragged freely by its title bar.
+  if (glfwGetWindowOpacity(overlayWindow) < 0.5f)
+  {
+    glfwSetWindowSize(overlayWindow, 600, 400);
+    centerWindowOnCursorMonitor(overlayWindow, 600, 400);
+  }
+  glfwSetWindowOpacity(overlayWindow, 1.0f);
 
   // Skip frame if framebuffer is in a transient invalid state
   {
