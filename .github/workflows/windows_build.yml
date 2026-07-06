@@ -64,13 +64,14 @@ jobs:
     - name: CMake configure and build
       run: |
         cmake -B build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
           -DKAIWA_WITH_PADDLEOCR=ON \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
-        cmake --build build --config release
+        cmake --build build
     
     - name: Check if binary is executable
       run: |
-        if [[ -x "./build/bin/kaiwa_app" ]]; then
+        if [[ -x "./build/bin/kaiwa_app.exe" ]]; then
           echo "Binary is executable"
         else
           echo "Binary is not executable" && exit 1

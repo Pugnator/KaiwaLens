@@ -26,7 +26,7 @@ jobs:
         apt install -y cmake libboost-system-dev ninja-build cppcheck
 
     - name: Configure CMake
-      run: cmake -B build
+      run: cmake -B build -G Ninja
 
     - name: Run Cppcheck
       run: cmake --build build --target cppcheck

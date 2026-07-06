@@ -8,6 +8,17 @@ concurrency:
 on:
   workflow_dispatch:
 
+  push:
+    branches:
+      - 'develop'
+      - 'master'
+    paths:
+      - 'src/kaiwa_core/**.cc'
+      - 'src/kaiwa_core/**.hpp'
+      - 'src/kaiwa_app/**.cc'
+      - 'src/kaiwa_app/**.hpp'
+      - 'src/kaiwa_core/lua/**.lua'
+
   pull_request:
     types: [opened, reopened, synchronize]
     branches:
@@ -45,8 +56,8 @@ jobs:
 
     - name: Cmake configure and build
       run: |
-        cmake -B build -G Ninja -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
-        cmake --build build --config release
+        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
+        cmake --build build
     
     - name: Check if binary is executable
       run: |
