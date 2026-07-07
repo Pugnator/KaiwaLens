@@ -30,10 +30,10 @@ jobs:
           msystem: UCRT64
           update: true
           install: |
-            make mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc
+            make git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
             mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
-            mingw-w64-ucrt-x86_64-opencv zip
+            mingw-w64-ucrt-x86_64-opencv mingw-w64-ucrt-x86_64-tools-git zip
 
       - name: Restore OCR model cache
         id: cache-ocr-models
@@ -49,7 +49,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DKAIWA_WITH_PADDLEOCR=ON \
             -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
-          cmake --build build --config Release
+          cmake --build build
 
       - name: Run integration tests
         run: |
@@ -74,11 +74,11 @@ jobs:
 
           mkdir -p "$STAGE"
 
-          # Binaries (exclude test executables and debug symbols)
+          # Binaries (exclude test executables, dev tools, and debug symbols)
           for f in build/bin/*.exe build/bin/*.dll; do
             base=$(basename "$f")
             case "$base" in
-              ocr_*|*_tests*|*.dbg) continue ;;
+              ocr_*|*_tests*|*.dbg|paddle2onnx_converter*|spm_*) continue ;;
             esac
             cp "$f" "$STAGE/"
           done
@@ -142,45 +142,6 @@ jobs:
           files: |
             ${{ steps.zip.outputs.zip_name }}
             ${{ steps.installer.outputs.installer_path }}
-
-      - name: Generate latest.json
-        shell: bash
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          ZIP="${{ steps.zip.outputs.zip_name }}"
-          SHA="${{ steps.zip.outputs.sha256 }}"
-          INSTALLER="${{ steps.installer.outputs.installer_name }}"
-          REPO="${{ github.repository }}"
-
-          DOWNLOAD_URL="https://github.com/${REPO}/releases/download/v${VERSION}/${ZIP}"
-          INSTALLER_URL="https://github.com/${REPO}/releases/download/v${VERSION}/${INSTALLER}"
-
-          cat > latest.json <<EOF
-          {
-            "version": "${VERSION}",
-            "url": "${DOWNLOAD_URL}",
-            "installer_url": "${INSTALLER_URL}",
-            "sha256": "${SHA}",
-            "release_notes": "See https://github.com/${REPO}/releases/tag/v${VERSION}",
-            "min_version": "0.25"
-          }
-          EOF
-
-          # Strip leading whitespace from heredoc indentation
-          sed -i 's/^[[:space:]]*//' latest.json
-
-          echo "=== latest.json ==="
-          cat latest.json
-
-      - name: Deploy latest.json to VPS
-        uses: appleboy/scp-action@v1.0.0
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_KEY }}
-          source: latest.json
-          target: /home/deploy-user/apps/kaiwalens/update
-          overwrite: true
 
       - name: Save OCR model cache
         if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'
