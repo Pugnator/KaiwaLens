@@ -63,9 +63,10 @@ namespace
 
     if (const std::u32string replacement = disambiguateNVowel(result[pos + 1]);
         !replacement.empty())
+    {
       result.replace(pos + 1, 1, replacement);
-
-    pos++;
+      pos++; // advance past 'n' so the caller's ++pos lands on the vowel, not the apostrophe
+    }
   }
 } // namespace
 
