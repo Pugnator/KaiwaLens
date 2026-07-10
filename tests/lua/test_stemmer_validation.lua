@@ -292,6 +292,40 @@ local function selectBestJMdictPOS(posTable)
 end
 
 -- ----------------------------------------------------------------------------
+-- ----------------------------------------------------------------------------
+-- findBestJMdictIDbyReading(candidate, kanaIds)
+--
+-- From a list of IDs returned by IDbyReading, return the first ID whose
+-- primary (kanji/kana) form IS the candidate, or whose entry has no kanji
+-- form at all (kana-only entries like particles).
+--
+-- This prevents false positives where IDbyReading("は") returns an ID for a
+-- kanji entry like 葉 (ha = leaf) whose reading happens to be "は", causing
+-- POS to be reported as "noun" instead of "particle".
+-- ----------------------------------------------------------------------------
+local function findBestJMdictIDbyReading(candidate, kanaIds)
+    for _, id in ipairs(kanaIds) do
+        local ok, kanjiList = pcall(function()
+            return JmdictSearch.kanjiByID(id)
+        end)
+        if ok then
+            if not kanjiList or #kanjiList == 0 then
+                -- Kana-only entry: the candidate is its primary form.
+                return id
+            end
+            for _, kanji in ipairs(kanjiList) do
+                if kanji == candidate then
+                    -- Candidate IS one of the primary kanji/kana forms.
+                    return id
+                end
+            end
+            -- kanjiList non-empty but candidate not in it → homophone, skip.
+        end
+    end
+    return nil
+end
+
+-- ----------------------------------------------------------------------------
 -- validateCandidateInDictionaries(candidate)
 --
 -- Validates a single candidate in JMdict first, then UniDic as fallback.
@@ -330,8 +364,11 @@ function validateCandidateInDictionaries(candidate)
             return JmdictSearch.IDbyReading(candidate)
         end)
         if kanaSuccess and kanaIds and #kanaIds > 0 then
-            success = true
-            jmdictIds = kanaIds
+            local bestId = findBestJMdictIDbyReading(candidate, kanaIds)
+            if bestId then
+                success = true
+                jmdictIds = {bestId}
+            end
         end
     end
 
