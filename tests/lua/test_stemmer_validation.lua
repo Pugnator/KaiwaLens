@@ -271,6 +271,7 @@ end
 -- which can put verb POS ("intransitive verb") before noun POS
 -- ("noun (common) (futsuumeishi)") for entries like お茶 that have both
 -- noun and する-verb senses.  Prefer the primary noun/adjective POS.
+-- が has both "conjunction" and "particle" senses; prefer particle.
 -- ----------------------------------------------------------------------------
 local function selectBestJMdictPOS(posTable)
     if #posTable == 1 then
@@ -285,6 +286,13 @@ local function selectBestJMdictPOS(posTable)
     -- Then adjective
     for _, p in ipairs(posTable) do
         if p:find("adjective") then
+            return p
+        end
+    end
+    -- Then particle (e.g. が has both "conjunction" and "particle" in JMdict;
+    -- ORDER BY pos ASC puts "conjunction" first, but particle is the primary use)
+    for _, p in ipairs(posTable) do
+        if p:find("particle") then
             return p
         end
     end

@@ -819,6 +819,11 @@ namespace
     std::vector<TimingEntry> timings;
     timings.reserve(words.size());
 
+    // Warm up: first analyze() call loads Lua modules and opens DB connections,
+    // which can take >500ms due to one-time initialization.  Run one untimed
+    // call so the measurements reflect steady-state throughput.
+    (void)analyzer->analyze(words.front());
+
     double totalMs = 0.0;
     double maxMs = 0.0;
     double minMs = std::numeric_limits<double>::max();
