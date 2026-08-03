@@ -10,6 +10,7 @@
 #include "kaiwa_snippet.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "logger/log.hpp"
 
@@ -106,6 +107,42 @@ static const COLORREF kTokenColors[] = {
     RGB(255, 255, 100), // yellow
 };
 constexpr int kNumTokenColors = static_cast<int>(std::size(kTokenColors));
+
+/// Locate @p surface (wide) inside display text @p wtext, tolerating the
+/// separators the display inserts (spaces between tokens, newlines in
+/// vertical popups). @return {begin, end} in wtext, or {-1, -1}.
+static std::pair<int, int> findSpanInDisplayText(const std::wstring &wtext,
+                                                 const std::wstring &surface)
+{
+    if (surface.empty())
+        return {-1, -1};
+    const int n = static_cast<int>(wtext.size());
+    const int m = static_cast<int>(surface.size());
+    for (int start = 0; start < n; ++start)
+    {
+        int i = start;
+        int k = 0;
+        while (i < n && k < m)
+        {
+            if (wtext[i] == surface[k])
+            {
+                ++i;
+                ++k;
+            }
+            else if (k > 0 && (wtext[i] == L' ' || wtext[i] == L'\n'))
+            {
+                ++i; // separator inserted by tokenization/verticalization
+            }
+            else
+            {
+                break;
+            }
+        }
+        if (k == m)
+            return {start, i};
+    }
+    return {-1, -1};
+}
 
 /// Apply alternating foreground colors to each space-delimited token in @p wtext.
 static void applyTokenColors(HWND hRichEdit, const std::wstring &wtext)
@@ -276,7 +313,35 @@ struct OcrPopupUserData
     HWND hEdit;                 // child EDIT control for selectable text
     HBRUSH hBgBrush;            // dark background brush
     std::string lastHoveredWord; // debounce — only trigger when the word changes
+
+    /// Grammar constructions found in the line (issue #271): character spans
+    /// in wtext (display coordinates) and the raw matched surface. Spans are
+    /// underlined; a click inside one looks up the whole pattern.
+    struct ConstructionSpan
+    {
+        int begin = 0;
+        int end = 0;
+        std::string surface;
+    };
+    std::vector<ConstructionSpan> constructions;
 };
+
+/// Underline the recognized grammar-construction spans (issue #271).
+static void applyConstructionUnderlines(HWND hRichEdit,
+                                        const std::vector<OcrPopupUserData::ConstructionSpan> &spans)
+{
+    for (const auto &span : spans)
+    {
+        SendMessageW(hRichEdit, EM_SETSEL, span.begin, span.end);
+        CHARFORMAT2W cf{};
+        cf.cbSize = sizeof(CHARFORMAT2W);
+        cf.dwMask = CFM_UNDERLINE;
+        cf.dwEffects = CFE_UNDERLINE;
+        SendMessageW(hRichEdit, EM_SETCHARFORMAT, SCF_SELECTION,
+                     reinterpret_cast<LPARAM>(&cf));
+    }
+    SendMessageW(hRichEdit, EM_SETSEL, -1, 0);
+}
 
 static std::vector<HWND> g_ocrPopups;
 static const wchar_t *OCR_POPUP_CLASSW = L"KaiwaOcrPopup";
@@ -388,17 +453,37 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
 
     // Click a token → show word info. This is the discoverable counterpart to
     // Alt+hover; clicks land on the edit control, not the popup frame, so the
-    // word has to be resolved here.
+    // word has to be resolved here. A click inside an underlined construction
+    // span looks up the whole pattern (issue #271) — the analyzer names it in
+    // the note — instead of one morpheme of it.
     if (msg == WM_LBUTTONDOWN && data)
     {
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
-        const std::string word = wordAtEditPosition(hEdit, mx, my);
-        if (!word.empty())
+
+        POINTL pl = {mx, my};
+        const int idx = static_cast<int>(
+            SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
+
+        const auto construction = std::find_if(
+            data->constructions.begin(), data->constructions.end(),
+            [idx](const OcrPopupUserData::ConstructionSpan &span)
+            { return idx >= span.begin && idx < span.end; });
+        if (construction != data->constructions.end())
         {
-            data->lastHoveredWord = word; // keep the Alt+hover debounce in sync
-            LOG_DEBUG("Clicked word: {}\n", word);
-            requestWordInfo(word);
+            data->lastHoveredWord = construction->surface;
+            LOG_DEBUG("Clicked construction: {}\n", construction->surface);
+            requestWordInfo(construction->surface);
+        }
+        else
+        {
+            const std::string word = wordAtEditPosition(hEdit, mx, my);
+            if (!word.empty())
+            {
+                data->lastHoveredWord = word; // keep the Alt+hover debounce in sync
+                LOG_DEBUG("Clicked word: {}\n", word);
+                requestWordInfo(word);
+            }
         }
         // Fall through so the control still handles caret/selection.
     }
@@ -626,6 +711,26 @@ static HWND createOcrPopup(int x, int y, int w, int h,
             SendMessageW(hEdit, EM_SETBKGNDCOLOR, 0, RGB(20, 20, 20));
             // Per-token colors.
             applyTokenColors(hEdit, data->wtext);
+
+            // Grammar constructions (issue #271): find patterns in the raw
+            // line, map their surfaces into the display text, underline them.
+            // Pure catalogue scan — no dictionary I/O; UI thread is where the
+            // Lua context already lives.
+            {
+                static Grammar::ConstructionFinder constructionFinder;
+                for (const auto &match : constructionFinder.find(text))
+                {
+                    const auto span = findSpanInDisplayText(data->wtext, utf8ToWide(match.surface));
+                    if (span.first >= 0)
+                    {
+                        data->constructions.push_back({span.first, span.second, match.surface});
+                        LOG_DEBUG("Construction '{}' [{}..{}) in popup\n",
+                                  match.name, span.first, span.second);
+                    }
+                }
+                applyConstructionUnderlines(hEdit, data->constructions);
+            }
+
             // Subclass EDIT/RichEdit to handle ESC / Enter / Alt+hover
             SetWindowSubclass(hEdit, EditSubclassProc, 1,
                               reinterpret_cast<DWORD_PTR>(data));
