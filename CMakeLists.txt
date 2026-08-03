@@ -428,6 +428,7 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
       tests/cpp/ocr/tst_ppocr_smoke.cc
       tests/cpp/ocr/tst_ppocr_engine.cc
       tests/cpp/ocr/tst_image_utils.cc
+      tests/cpp/ocr/tst_e2e_latency.cc
       ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
       ${OCR_SRC_DIR}/ocr/preprocess.cc
       ${OCR_SRC_DIR}/ocr/postprocess.cc
