@@ -44,6 +44,15 @@ void SnippetProcessor::workerThread()
     search_.reset(new Search::DictSearch());
     LOG_DEBUG("DictSearch initialised on worker thread\n");
 
+    // Pre-warm the tokenizer surface index (#268) so its one-time build
+    // (~0.5 s bulk load) happens here instead of on the first capture.
+    if (search_->jmdict)
+    {
+        std::lock_guard<std::mutex> lock(searchMutex_);
+        Tokenizer::JMDictTokenizerDict warmup(search_->jmdict.get());
+        warmup.contains(U"の");
+    }
+
     std::string snippetText;
     while (!shouldStop_)
     {
@@ -51,7 +60,13 @@ void SnippetProcessor::workerThread()
         {
             LOG_DEBUG("Processing user snippet '{}'\n", snippetText);
             //! TODO: Normalize the snippet here
-            SnippetInfo computedInfo = buildInfoForSnippet(snippetText);
+            SnippetInfo computedInfo;
+            {
+                // buildInfoForSnippet queries search_; the OCR worker shares
+                // the same instance via tokenizeForDisplay.
+                std::lock_guard<std::mutex> lock(searchMutex_);
+                computedInfo = buildInfoForSnippet(snippetText);
+            }
             bool enqueued = false;
             while (!shouldStop_ && !enqueued)
             {

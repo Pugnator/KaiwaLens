@@ -36,6 +36,22 @@ namespace Search
     explicit DictSearch();
     void preload();
 
+    /**
+     * @brief Process-wide shared instance (issue #269).
+     *
+     * One corpus connection instead of one per consumer (the Lua binding
+     * wrappers alone used to hold nine). Returned by reference so a consumer
+     * can swap in a fresh instance after a dictionary update and every other
+     * consumer picks it up.
+     *
+     * Threading: DictSearch is NOT internally synchronized (per-subsearch
+     * statement and LRU caches). Consumers of the shared instance must run on
+     * the same call chain — today that is the UI/grammar/Lua path. Workers
+     * that query from their own threads (SnippetProcessor) keep a private
+     * instance guarded by their own lock.
+     */
+    static Ptr &sharedInstance();
+
     /// @brief JMDIC search methods nested class
     class KAIWA_API JMDICT
     {

@@ -8,8 +8,8 @@ namespace LuaScripting
 {
   static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
   {
-    static auto inst = std::make_shared<Search::DictSearch>(); // NOSONAR — lazy init requires function-local static
-    return inst;
+    // Issue #269: one process-wide corpus connection for every binding.
+    return Search::DictSearch::sharedInstance();
   }
 
   static int DictSearch_by_inflected_form(lua_State *L)

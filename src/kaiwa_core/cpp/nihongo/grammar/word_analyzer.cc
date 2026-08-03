@@ -140,7 +140,9 @@ namespace Grammar
     // Extracted helper for generateConjugationTable() — reduce cognitive complexity
     static std::string relabelFormForDisplay(const std::string &label, bool isAdjective);
 
-    Search::DictSearch::Ptr dictSearch_ = std::make_shared<Search::DictSearch>();
+    // Issue #269: analyzer, stemmer Lua bindings, and the rest of the
+    // UI/grammar call chain share one corpus connection.
+    Search::DictSearch::Ptr dictSearch_ = Search::DictSearch::sharedInstance();
   };
 
   WordAnalyzer::Impl::Impl()

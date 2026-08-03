@@ -14,6 +14,7 @@
 #include "logger/log.hpp"
 
 #include <algorithm>
+#include <mutex>
 #include <thread>
 #include <commctrl.h>
 #include <richedit.h>
@@ -156,6 +157,10 @@ std::string tokenizeForDisplay(const std::string &text)
     auto *search = SnippetProcessor::get().getSearch();
     if (!search || !search->jmdict)
         return text; // DictSearch not ready yet (before first snippet)
+
+    // The snippet worker queries the same DictSearch; its statement caches are
+    // not thread-safe, so serialize (issue #269).
+    std::lock_guard<std::mutex> searchLock(SnippetProcessor::get().searchMutex());
 
     // Whether UniDic holds data cannot change while the app runs, and answering
     // it opens a connection and counts a whole table — resolve it once rather
