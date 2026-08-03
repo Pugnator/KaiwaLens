@@ -190,6 +190,14 @@ local function buildSuffixes(baseForm, rules)
         emphatizedCompletedForm = teSuffix .. "しまう",
         presentContinuousForm = teSuffix .. "いる",
         presentContinuousNegativeForm = teSuffix .. "いない",
+        presentContinuousPoliteForm = teSuffix .. "います",
+        presentContinuousNegativePoliteForm = teSuffix .. "いません",
+        pastContinuousForm = teSuffix .. "いた",
+        pastContinuousPoliteForm = teSuffix .. "いました",
+        -- Speech contractions: the い of ～ている is dropped (向いてる/向いてます).
+        presentContinuousCasualForm = teSuffix .. "る",
+        presentContinuousPoliteCasualForm = teSuffix .. "ます",
+        pastContinuousCasualForm = teSuffix .. "た",
         accidentalForm = buildAccidentalSuffix(teSuffix),
         pastPresumptiveForm = taSuffix .. "らしい"
     }
@@ -401,6 +409,34 @@ end
 
 function GodanInflector:presentContinuousNegativeForm()
     return self.current .. self.inflectionSuffixes.presentContinuousNegativeForm
+end
+
+function GodanInflector:presentContinuousPoliteForm()
+    return self.current .. self.inflectionSuffixes.presentContinuousPoliteForm
+end
+
+function GodanInflector:presentContinuousNegativePoliteForm()
+    return self.current .. self.inflectionSuffixes.presentContinuousNegativePoliteForm
+end
+
+function GodanInflector:pastContinuousForm()
+    return self.current .. self.inflectionSuffixes.pastContinuousForm
+end
+
+function GodanInflector:pastContinuousPoliteForm()
+    return self.current .. self.inflectionSuffixes.pastContinuousPoliteForm
+end
+
+function GodanInflector:presentContinuousCasualForm()
+    return self.current .. self.inflectionSuffixes.presentContinuousCasualForm
+end
+
+function GodanInflector:presentContinuousPoliteCasualForm()
+    return self.current .. self.inflectionSuffixes.presentContinuousPoliteCasualForm
+end
+
+function GodanInflector:pastContinuousCasualForm()
+    return self.current .. self.inflectionSuffixes.pastContinuousCasualForm
 end
 
 function GodanInflector:imperativeForm()

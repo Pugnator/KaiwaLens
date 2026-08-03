@@ -374,6 +374,8 @@ static std::string wideToUtf8(const std::wstring &ws)
     return s;
 }
 
+static std::string chainFromToken(const std::wstring &wfull, int left, int right);
+
 /// Return the space-delimited token under client position (@p mx, @p my) of an
 /// edit control, as UTF-8. Empty when the position is not on a token.
 static std::string wordAtEditPosition(HWND hEdit, int mx, int my)
@@ -402,7 +404,70 @@ static std::string wordAtEditPosition(HWND hEdit, int mx, int my)
 
     if (left >= right)
         return {};
-    return wideToUtf8(wfull.substr(left, right - left));
+    // Re-assemble the verb chain when auxiliaries follow (向い|て|い|ます →
+    // 向いています) so the stemmer sees the whole conjugation.
+    return chainFromToken(wfull, left, right);
+}
+
+/// Auxiliary tokens that continue a verb chain. The tokenizer's UniDic
+/// recheck deliberately splits chains into short-unit morphemes
+/// (向いています → 向い|て|い|ます); a lookup starting on the leading
+/// fragment must re-assemble the chain — Yomitan-style — or the stemmer
+/// only ever sees the fragment.
+static bool isChainAuxiliaryToken(const std::wstring &token)
+{
+    static const std::wstring kAux[] = {
+        L"て", L"で", L"い", L"いる", L"います", L"いた", L"いました", L"いません",
+        L"いない", L"た", L"だ", L"ます", L"ました", L"ません", L"ない", L"なかった",
+        L"てる", L"でる", L"てた", L"でた", L"てます", L"でます",
+        L"しまう", L"しまった", L"しまいました", L"ちゃう", L"ちゃった", L"じゃう", L"じゃった",
+        L"おく", L"おいた", L"おいて", L"みる", L"みた", L"みて",
+        L"ある", L"あります", L"ください", L"れる", L"られる", L"せる", L"させる"};
+    for (const auto &aux : kAux)
+    {
+        if (token == aux)
+            return true;
+    }
+    return false;
+}
+
+/// Expand the token at [left, right) in @p wfull through any following
+/// auxiliary tokens and return the concatenated chain (separators stripped),
+/// UTF-8. Returns just the token when nothing follows or the clicked token is
+/// itself an auxiliary (clicking て should look up て).
+static std::string chainFromToken(const std::wstring &wfull, int left, int right)
+{
+    const int n = static_cast<int>(wfull.size());
+    auto isSeparator = [](wchar_t c) { return c == L' ' || c == L'\n'; };
+
+    const std::wstring clicked = wfull.substr(left, right - left);
+    int chainEnd = right;
+    if (!isChainAuxiliaryToken(clicked))
+    {
+        int pos = right;
+        while (pos < n)
+        {
+            while (pos < n && isSeparator(wfull[pos]))
+                ++pos;
+            int tokenStart = pos;
+            while (pos < n && !isSeparator(wfull[pos]))
+                ++pos;
+            if (tokenStart >= pos)
+                break;
+            if (!isChainAuxiliaryToken(wfull.substr(tokenStart, pos - tokenStart)))
+                break;
+            chainEnd = pos;
+        }
+    }
+
+    std::wstring chain;
+    chain.reserve(static_cast<size_t>(chainEnd - left));
+    for (int i = left; i < chainEnd; ++i)
+    {
+        if (!isSeparator(wfull[i]))
+            chain += wfull[i];
+    }
+    return wideToUtf8(chain);
 }
 
 /// Queue @p word for analysis and switch the UI to the word-info view.
