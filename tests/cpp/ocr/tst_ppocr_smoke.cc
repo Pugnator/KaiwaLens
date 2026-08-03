@@ -223,62 +223,55 @@ TEST(PPOCRSmoke, RecogniseTestImage)
     EXPECT_LT(result.elapsed_ms, 5000.0)
         << "Inference should complete within 5 seconds";
 
-    // We expect exactly 4 text regions from this image
-    ASSERT_EQ(result.items.size(), 4u)
-        << "Expected exactly 4 text regions from the test image";
+    // Layout is generation-dependent: PP-OCRv3/v4 split this image into 4
+    // regions, PP-OCRv5 merges the main line into one. Assert content, not
+    // region count.
+    ASSERT_GE(result.items.size(), 2u)
+        << "Expected at least furigana + main text regions";
+    ASSERT_LE(result.items.size(), 6u)
+        << "Unexpectedly fragmented detection";
 
-    // --- Exact text match assertions ---
-    // Collect all recognised texts into a set for flexible ordering
-    std::map<std::string, float> texts;
+    std::string all;
+    float best_conf = 0.f;
     for (const auto &item : result.items)
     {
         EXPECT_EQ(item.polygon.size(), 4u);
         EXPECT_GE(item.confidence, 0.3f);
         EXPECT_LE(item.confidence, 1.f);
-        texts[item.text] = item.confidence;
+        all += item.text;
+        all += '\n';
+        best_conf = std::max(best_conf, item.confidence);
 
         std::cout << "[  INFO  ] \"" << item.text
                   << "\"  conf=" << item.confidence << "\n";
     }
 
-    // Assert each expected text is present with minimum confidence.
-    // Note: small OCR errors (ツ→ッ, う→ラ) are expected with PP-OCRv3 on this image.
-    // Plain string literals are fine — source file is UTF-8 and GCC treats them as such.
+    // Assert ground truth is present across the concatenated results.
+    // Expectations reflect PP-OCRv5 accuracy (v3 misread う→ラ and ツ→ッ;
+    // those pathologies must not come back). Plain string literals are fine —
+    // source file is UTF-8 and GCC treats them as such.
+    const auto contains = [&all](const char *needle)
+    { return all.find(needle) != std::string::npos; };
 
-    // Furigana "い" — exact, very high confidence
-    ASSERT_TRUE(texts.count("\xe3\x81\x84"))
-        << "Expected furigana 'い' in results";
-    EXPECT_GT(texts["\xe3\x81\x84"], 0.99f);
+    // Furigana とうきょう — read correctly (v3 gave とラきょう)
+    EXPECT_TRUE(contains("\xe3\x81\xa8\xe3\x81\x86\xe3\x81\x8d\xe3\x82\x87\xe3\x81\x86"))
+        << "Expected furigana 'とうきょう' in results:\n" << all;
 
-    // "行ったことがある？" — main text, high confidence
-    // The model may output fullwidth ？ (U+FF1F) or ASCII ? — check both
-    const std::string itta_fw =
-        "\xe8\xa1\x8c\xe3\x81\xa3\xe3\x81\x9f\xe3\x81\x93\xe3\x81\xa8"
-        "\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8b\xef\xbc\x9f"; // fullwidth ？
-    const std::string itta_ascii =
-        "\xe8\xa1\x8c\xe3\x81\xa3\xe3\x81\x9f\xe3\x81\x93\xe3\x81\xa8"
-        "\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8b\x3f"; // ASCII ?
-    bool found_itta = texts.count(itta_fw) || texts.count(itta_ascii);
-    ASSERT_TRUE(found_itta)
-        << "Expected '行ったことがある？' or '行ったことがある?' in results";
+    // Furigana い
+    EXPECT_TRUE(contains("\xe3\x81\x84"))
+        << "Expected furigana 'い' in results:\n" << all;
 
-    // "東京スカイッリー!" — main text (ツ→ッ substitution)
-    const std::string tokyo_ascii =
-        "\xe6\x9d\xb1\xe4\xba\xac\xe3\x82\xb9\xe3\x82\xab\xe3\x82\xa4"
-        "\xe3\x83\x83\xe3\x83\xaa\xe3\x83\xbc\x21"; // ASCII !
-    const std::string tokyo_fw =
-        "\xe6\x9d\xb1\xe4\xba\xac\xe3\x82\xb9\xe3\x82\xab\xe3\x82\xa4"
-        "\xe3\x83\x83\xe3\x83\xaa\xe3\x83\xbc\xef\xbc\x81"; // fullwidth ！
-    bool found_tokyo = texts.count(tokyo_ascii) || texts.count(tokyo_fw);
-    ASSERT_TRUE(found_tokyo)
-        << "Expected '東京スカイッリー!' in results";
+    // 東京スカイツリー — with the correct ツ (v3 gave ッ)
+    EXPECT_TRUE(contains("\xe6\x9d\xb1\xe4\xba\xac\xe3\x82\xb9\xe3\x82\xab\xe3\x82\xa4"
+                         "\xe3\x83\x84\xe3\x83\xaa\xe3\x83\xbc"))
+        << "Expected '東京スカイツリー' in results:\n" << all;
 
-    // "とラきょう" — furigana (minor error: う→ラ)
-    const std::string torakyou =
-        "\xe3\x81\xa8\xe3\x83\xa9\xe3\x81\x8d\xe3\x82\x87\xe3\x81\x86";
-    ASSERT_TRUE(texts.count(torakyou))
-        << "Expected furigana 'とラきょう' in results";
-    EXPECT_GT(texts[torakyou], 0.8f);
+    // ことがある — accept small っ or big つ before it (行った/行つた)
+    EXPECT_TRUE(contains("\xe3\x81\x93\xe3\x81\xa8\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8b"))
+        << "Expected 'ことがある' in results:\n" << all;
+
+    // The main line must be read with high confidence.
+    EXPECT_GT(best_conf, 0.95f);
 }
 
 // ──────────────────────────────────────────────────────────────────────

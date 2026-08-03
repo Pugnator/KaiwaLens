@@ -210,10 +210,12 @@ add_subdirectory(fonts)
 
 add_subdirectory(externals/logger)
 
-# PaddleOCR native inference via ONNX Runtime
+# PaddleOCR native inference via ONNX Runtime.
+# Models are pre-converted ONNX release assets (cmake/ppocr_models.cmake);
+# the build-time protobuf+paddle2onnx converter is gone — regeneration is
+# documented in tools/convert_ppocrv5_models.sh.
 if(KAIWA_WITH_PADDLEOCR AND WIN32)
   include(cmake/onnxruntime.cmake)
-  include(cmake/paddle2onnx.cmake)
   include(cmake/ppocr_models.cmake)
 endif()
 

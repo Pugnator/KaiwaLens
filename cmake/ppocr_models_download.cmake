@@ -1,152 +1,111 @@
 # cmake/ppocr_models_download.cmake
 # Script-mode cmake file called by the PaddleOCRModels target.
-# Downloads PP-OCR models and converts to ONNX using the C++ paddle2onnx converter.
+# Downloads pre-converted PP-OCR ONNX models with SHA256 verification.
 #
 # Required variables (passed via -D):
-#   PPOCR_MODELS_DIR        — output directory for models
-#   PPOCR_DET_URL           — detection model tar URL
-#   PPOCR_REC_URL           — recognition model tar URL
-#   PPOCR_KEYS_URL          — character dictionary URL
-#   PADDLE2ONNX_CONVERTER   — path to the C++ converter executable
+#   PPOCR_MODELS_DIR      — output directory for models
+#   PPOCR_MODELS_VERSION  — bundle version stamp (e.g. ppocrv5-mobile-r1)
+#   PPOCR_RELEASE_BASE    — base URL of the release assets
+#   PPOCR_DET_ASSET/SHA256, PPOCR_REC_ASSET/SHA256, PPOCR_KEYS_ASSET/SHA256
 
-set(_DET_ONNX "${PPOCR_MODELS_DIR}/det.onnx")
-set(_REC_ONNX "${PPOCR_MODELS_DIR}/rec.onnx")
+set(_DET_FILE  "${PPOCR_MODELS_DIR}/det.onnx")
+set(_REC_FILE  "${PPOCR_MODELS_DIR}/rec.onnx")
 set(_KEYS_FILE "${PPOCR_MODELS_DIR}/japan_dict.txt")
+set(_STAMP_FILE "${PPOCR_MODELS_DIR}/models_version.txt")
 
 # ---------------------------------------------------------------------------
-# Helper: download a Paddle model tar, extract, convert to ONNX with C++ tool
+# Version stamp: wipe stale artifacts when the pinned bundle changes.
 # ---------------------------------------------------------------------------
-macro(download_and_convert_model MODEL_URL MODEL_NAME ORIGINAL_DIR_PATTERN OUTPUT_ONNX)
-    set(_TAR_FILE "${PPOCR_MODELS_DIR}/${MODEL_NAME}.tar")
-    set(_MODEL_DIR "${PPOCR_MODELS_DIR}/${MODEL_NAME}")
+set(_current_stamp "")
+if(EXISTS "${_STAMP_FILE}")
+    file(READ "${_STAMP_FILE}" _current_stamp)
+    string(STRIP "${_current_stamp}" _current_stamp)
+endif()
 
-    # Download
-    if(NOT EXISTS "${_TAR_FILE}" AND NOT EXISTS "${_MODEL_DIR}")
-        message(STATUS "Downloading ${MODEL_NAME} ...")
-        file(DOWNLOAD "${MODEL_URL}" "${_TAR_FILE}"
-             SHOW_PROGRESS TIMEOUT 600
-             STATUS _dl_status)
+if(NOT _current_stamp STREQUAL "${PPOCR_MODELS_VERSION}")
+    if(_current_stamp)
+        message(STATUS "PP-OCR models: replacing '${_current_stamp}' with '${PPOCR_MODELS_VERSION}'")
+    endif()
+    file(REMOVE "${_DET_FILE}" "${_REC_FILE}" "${_KEYS_FILE}" "${_STAMP_FILE}")
+endif()
+
+# ---------------------------------------------------------------------------
+# Helper: download one asset with SHA256 verification.
+#
+# The model release lives in a private repository, so the primary route is
+# `gh release download` (authenticated via the developer's gh login or the
+# CI GITHUB_TOKEN). The anonymous URL is kept as a fallback for a public
+# repository. Either way the SHA256 pin is enforced afterwards.
+# ---------------------------------------------------------------------------
+find_program(_GH_CLI gh)
+
+function(fetch_model_asset ASSET_NAME SHA256 OUTPUT_FILE)
+    if(EXISTS "${OUTPUT_FILE}")
+        file(SHA256 "${OUTPUT_FILE}" _existing_hash)
+        if(_existing_hash STREQUAL "${SHA256}")
+            return()
+        endif()
+        message(STATUS "PP-OCR models: ${ASSET_NAME} hash mismatch — re-downloading")
+        file(REMOVE "${OUTPUT_FILE}")
+    endif()
+
+    message(STATUS "Downloading ${ASSET_NAME} ...")
+    if(_GH_CLI)
+        get_filename_component(_out_dir "${OUTPUT_FILE}" DIRECTORY)
+        execute_process(
+            COMMAND "${_GH_CLI}" release download "${PPOCR_RELEASE_TAG}"
+                --repo "${PPOCR_RELEASE_REPO}"
+                --pattern "${ASSET_NAME}"
+                --output "${OUTPUT_FILE}"
+                --clobber
+            RESULT_VARIABLE _gh_rc
+            ERROR_VARIABLE _gh_err
+            TIMEOUT 600)
+        if(NOT _gh_rc EQUAL 0)
+            message(STATUS "gh download failed (${_gh_err}); trying anonymous URL")
+        endif()
+    endif()
+
+    if(NOT EXISTS "${OUTPUT_FILE}")
+        file(DOWNLOAD
+            "${PPOCR_RELEASE_BASE}/${ASSET_NAME}"
+            "${OUTPUT_FILE}"
+            SHOW_PROGRESS
+            TIMEOUT 600
+            STATUS _dl_status)
         list(GET _dl_status 0 _dl_code)
         if(NOT _dl_code EQUAL 0)
-            message(WARNING "Failed to download ${MODEL_NAME}: ${_dl_status}")
+            file(REMOVE "${OUTPUT_FILE}")
+            message(WARNING "Failed to download ${ASSET_NAME}: ${_dl_status}\n"
+                            "OCR will be disabled at runtime.")
             return()
         endif()
     endif()
 
-    # Extract
-    if(EXISTS "${_TAR_FILE}" AND NOT EXISTS "${_MODEL_DIR}")
-        message(STATUS "Extracting ${MODEL_NAME} ...")
-        execute_process(
-            COMMAND ${CMAKE_COMMAND} -E tar xf "${_TAR_FILE}"
-            WORKING_DIRECTORY "${PPOCR_MODELS_DIR}"
-            RESULT_VARIABLE _tar_rc)
-        if(NOT _tar_rc EQUAL 0)
-            message(WARNING "Failed to extract ${_TAR_FILE}")
-            return()
-        endif()
+    # Enforce the pin regardless of transport.
+    file(SHA256 "${OUTPUT_FILE}" _got_hash)
+    if(NOT _got_hash STREQUAL "${SHA256}")
+        file(REMOVE "${OUTPUT_FILE}")
+        message(WARNING "SHA256 mismatch for ${ASSET_NAME} "
+                        "(got ${_got_hash}, expected ${SHA256}) — discarded.")
     endif()
+endfunction()
 
-    # The tar may extract to original dir name (e.g. ch_PP-OCRv4_det_infer)
-    # Rename to our canonical name if needed
-    if(NOT EXISTS "${_MODEL_DIR}")
-        file(GLOB _extracted_dirs "${PPOCR_MODELS_DIR}/${ORIGINAL_DIR_PATTERN}*")
-        list(LENGTH _extracted_dirs _num_dirs)
-        if(_num_dirs GREATER 0)
-            list(GET _extracted_dirs 0 _found_dir)
-            # Only rename if it's not already our target
-            if(NOT "${_found_dir}" STREQUAL "${_MODEL_DIR}")
-                file(RENAME "${_found_dir}" "${_MODEL_DIR}")
-            endif()
-        endif()
-    endif()
-
-    # Convert using C++ paddle2onnx converter
-    if(EXISTS "${_MODEL_DIR}/inference.pdmodel" AND NOT EXISTS "${OUTPUT_ONNX}")
-        if(NOT PADDLE2ONNX_CONVERTER OR NOT EXISTS "${PADDLE2ONNX_CONVERTER}")
-            message(WARNING
-                "paddle2onnx_converter not found at: ${PADDLE2ONNX_CONVERTER}\n"
-                "Build the paddle2onnx_converter target first.\n"
-                "Cannot convert ${MODEL_NAME} to ONNX.")
-            return()
-        endif()
-
-        message(STATUS "Converting ${MODEL_NAME} to ONNX (C++ converter) ...")
-        execute_process(
-            COMMAND "${PADDLE2ONNX_CONVERTER}"
-                "${_MODEL_DIR}/inference.pdmodel"
-                "${_MODEL_DIR}/inference.pdiparams"
-                "${OUTPUT_ONNX}"
-                "11"
-            RESULT_VARIABLE _conv_rc
-            OUTPUT_VARIABLE _conv_out
-            ERROR_VARIABLE _conv_err
-            TIMEOUT 300)
-
-        if(NOT _conv_rc EQUAL 0)
-            message(WARNING
-                "paddle2onnx conversion failed for ${MODEL_NAME} (exit code ${_conv_rc}).\n"
-                "stdout: ${_conv_out}\n"
-                "stderr: ${_conv_err}")
-        else()
-            message(STATUS "Created ${OUTPUT_ONNX}")
-            # Cleanup Paddle model dir and tar after successful conversion
-            if(EXISTS "${_TAR_FILE}")
-                file(REMOVE "${_TAR_FILE}")
-            endif()
-            if(EXISTS "${_MODEL_DIR}")
-                file(REMOVE_RECURSE "${_MODEL_DIR}")
-            endif()
-        endif()
-    endif()
-endmacro()
+fetch_model_asset("${PPOCR_DET_ASSET}"  "${PPOCR_DET_SHA256}"  "${_DET_FILE}")
+fetch_model_asset("${PPOCR_REC_ASSET}"  "${PPOCR_REC_SHA256}"  "${_REC_FILE}")
+fetch_model_asset("${PPOCR_KEYS_ASSET}" "${PPOCR_KEYS_SHA256}" "${_KEYS_FILE}")
 
 # ---------------------------------------------------------------------------
-# 1. Download character dictionary
+# Final status + stamp
 # ---------------------------------------------------------------------------
-if(NOT EXISTS "${_KEYS_FILE}")
-    message(STATUS "Downloading japan_dict.txt ...")
-    file(DOWNLOAD "${PPOCR_KEYS_URL}" "${_KEYS_FILE}"
-         TIMEOUT 60
-         STATUS _dl_status)
-    list(GET _dl_status 0 _dl_code)
-    if(NOT _dl_code EQUAL 0)
-        message(WARNING "Failed to download character dictionary: ${_dl_status}")
-    endif()
-endif()
-
-# ---------------------------------------------------------------------------
-# 2. Download and convert detection model
-# ---------------------------------------------------------------------------
-if(NOT EXISTS "${_DET_ONNX}")
-    download_and_convert_model(
-        "${PPOCR_DET_URL}"
-        "det_infer"
-        "ch_PP-OCR"
-        "${_DET_ONNX}")
-endif()
-
-# ---------------------------------------------------------------------------
-# 3. Download and convert recognition model
-# ---------------------------------------------------------------------------
-if(NOT EXISTS "${_REC_ONNX}")
-    download_and_convert_model(
-        "${PPOCR_REC_URL}"
-        "rec_infer"
-        "japan_PP-OCR"
-        "${_REC_ONNX}")
-endif()
-
-# ---------------------------------------------------------------------------
-# 4. Final status check
-# ---------------------------------------------------------------------------
-if(NOT EXISTS "${_DET_ONNX}" OR NOT EXISTS "${_REC_ONNX}")
-    message(WARNING
-        "PP-OCR ONNX models not found. OCR will be disabled at runtime.\n"
-        "Ensure paddle2onnx_converter is built and the PaddleOCRModels target succeeds.\n"
-        "Expected files:\n"
-        "  ${_DET_ONNX}\n"
-        "  ${_REC_ONNX}\n"
-        "  ${_KEYS_FILE}")
+if(EXISTS "${_DET_FILE}" AND EXISTS "${_REC_FILE}" AND EXISTS "${_KEYS_FILE}")
+    file(WRITE "${_STAMP_FILE}" "${PPOCR_MODELS_VERSION}\n")
+    message(STATUS "PP-OCR ONNX models verified: ${PPOCR_MODELS_VERSION}")
 else()
-    message(STATUS "PP-OCR ONNX models verified: det.onnx, rec.onnx, japan_dict.txt")
+    message(WARNING
+        "PP-OCR ONNX models incomplete. OCR will be disabled at runtime.\n"
+        "Expected files:\n"
+        "  ${_DET_FILE}\n"
+        "  ${_REC_FILE}\n"
+        "  ${_KEYS_FILE}")
 endif()
