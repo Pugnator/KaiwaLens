@@ -409,8 +409,107 @@ function Stemmer.getPlainForms(word)
     }
 end
 
+-- ── Dictionary-validated ranking (#260) ─────────────────────────────
+--
+-- The collectors deliberately over-generate: the ichidan inflector accepts any
+-- string ending in る, so 行った proposes the fabricated base 行っる alongside
+-- the real godan 行く. Picking ichidan[1] unconditionally therefore returned
+-- non-words for most godan/irregular conjugations. JMdict is the arbiter: a
+-- candidate that exists in the dictionary *as a verb of the class that
+-- proposed it* outranks every guess. When no dictionary is available (pure-Lua
+-- unit tests) every check fails and the legacy priority order still applies.
+
+local group_pos_matchers = {
+    ichidan = function(pos)
+        return pos:find("ichidan", 1, true) ~= nil
+    end,
+    godan = function(pos)
+        return pos:find("godan", 1, true) ~= nil
+    end,
+    irregular = function(pos)
+        return pos:find("suru verb", 1, true) ~= nil
+            or pos:find("kuru verb", 1, true) ~= nil
+            or pos:find("irregular", 1, true) ~= nil
+    end
+}
+
+local MAX_IDS_CHECKED = 8
+
+local function jmdict_ids_for(candidate)
+    local ok, ids = pcall(function()
+        return JmdictSearch.IDbyKanji(candidate)
+    end)
+    if ok and type(ids) == "table" and #ids > 0 then
+        return ids
+    end
+    -- Kana-spelled bases (する, くる, ...) are only findable by reading.
+    local okReading, kanaIds = pcall(function()
+        return JmdictSearch.IDbyReading(candidate)
+    end)
+    if okReading and type(kanaIds) == "table" and #kanaIds > 0 then
+        return kanaIds
+    end
+    return nil
+end
+
+local function validates_as(group, candidate)
+    local matcher = group_pos_matchers[group]
+    local ids = jmdict_ids_for(candidate)
+    if not matcher or not ids then
+        return false
+    end
+
+    for index, id in ipairs(ids) do
+        if index > MAX_IDS_CHECKED then
+            break
+        end
+        local ok, posList = pcall(function()
+            return JmdictSearch.posByID(id)
+        end)
+        if ok and type(posList) == "table" then
+            for _, pos in ipairs(posList) do
+                if type(pos) == "string" and matcher(pos:lower()) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function first_validated(group, list)
+    -- Collection order inherits pairs() hash order from the collectors; sort a
+    -- copy so the chosen lemma is deterministic across runs.
+    local sorted = {}
+    for _, candidate in ipairs(list) do
+        table.insert(sorted, candidate)
+    end
+    table.sort(sorted)
+
+    for _, candidate in ipairs(sorted) do
+        if validates_as(group, candidate) then
+            return candidate
+        end
+    end
+    return nil
+end
+
 function Stemmer.getBestPlainForm(word)
     local results = Stemmer.getPlainForms(word)
+
+    -- Dictionary-first: any validated candidate beats any guess. Irregulars
+    -- are consulted first — that collector matches exact surfaces from a
+    -- closed three-verb catalog (する/くる/ある), so its evidence outranks the
+    -- suffix-derived guesses (e.g. しない must resolve to する, not to the
+    -- rare-but-real godan 撓う whose conjunctive form is also しない).
+    for _, group in ipairs({"irregular", "ichidan", "godan"}) do
+        local validated = first_validated(group, results[group])
+        if validated then
+            return validated
+        end
+    end
+
+    -- Legacy fallback for unknown verbs and dictionary-less environments.
     if #results.ichidan > 0 then
         return results.ichidan[1]
     end
