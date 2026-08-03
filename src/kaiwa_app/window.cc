@@ -32,6 +32,7 @@ double current_y = 0;
 std::atomic<bool> isAppRunning(true);
 GLFWwindow *overlayWindow;
 std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
+std::atomic<KaiwaMode> kaiwaLookupReturnMode(KaiwaMode::OCR_result);
 #ifndef KAIWA_HAS_PADDLEOCR
 std::map<std::string, OCRRequest> ocrids;
 #endif
@@ -111,7 +112,8 @@ void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
 
 void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int mods)
 {
-  if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::OCR)
+  const KaiwaMode captureMode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+  if (captureMode != KaiwaMode::OCR && captureMode != KaiwaMode::WatchSelect)
   {
     return;
   }
@@ -156,6 +158,17 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
     double screenInitY = selTop + winPosY;
     double screenEndX  = selRight + winPosX;
     double screenEndY  = selBottom + winPosY;
+
+    // Watch mode: remember the region and start the capture loop instead of
+    // performing a one-shot capture.
+    if (captureMode == KaiwaMode::WatchSelect)
+    {
+      setWatchRegion(screenInitX, screenInitY,
+                     screenEndX - screenInitX, screenEndY - screenInitY);
+      kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+      MinimizeToTray(glfwGetWin32Window(window));
+      return;
+    }
 
 #ifdef KAIWA_HAS_PADDLEOCR
     // Capture screen region and submit to OCR engine
@@ -202,11 +215,13 @@ void captureOverlayKeystrokeCb(GLFWwindow *window, int key, int scancode, int ac
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
     {
       SnippetProcessor::get().clearSnippet();
-      // If OCR popups are still open, return to OCR_result instead of Idle
+      // If OCR popups are still open, return to where the lookup came from
+      // (OCR_result, or Watch so the capture loop resumes) instead of Idle,
       // so only the word info window closes on the first ESC press.
       if (hasOcrPopups())
       {
-        kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+        kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
+                               std::memory_order_relaxed);
         return;
       }
     }

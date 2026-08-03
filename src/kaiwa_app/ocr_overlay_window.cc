@@ -273,6 +273,10 @@ struct OcrPopupUserData
 static std::vector<HWND> g_ocrPopups;
 static const wchar_t *OCR_POPUP_CLASSW = L"KaiwaOcrPopup";
 static bool g_ocrPopupRegistered = false;
+// Watch mode: popups must not activate (no focus theft from the video), and
+// identical consecutive results must not rebuild the windows (no flicker).
+static bool g_popupsNoActivate = false;
+static std::string g_lastResultSignature;
 #ifndef KAIWA_HAS_PADDLEOCR
 static std::string g_lastLegacyResultId;
 #endif
@@ -336,6 +340,12 @@ static void requestWordInfo(const std::string &word)
     if (word.empty())
         return;
     SnippetProcessor::get().addSnippet(word);
+    // Remember where to return on ESC: back to watching when the lookup was
+    // opened from a watch-mode popup, otherwise to the static result view.
+    const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+    kaiwaLookupReturnMode.store(mode == KaiwaMode::Watch ? KaiwaMode::Watch
+                                                         : KaiwaMode::OCR_result,
+                                std::memory_order_relaxed);
     kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
 }
 
@@ -351,7 +361,8 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
             if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
             {
                 SnippetProcessor::get().clearSnippet();
-                kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+                kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
+                                       std::memory_order_relaxed);
             }
             else
             {
@@ -460,7 +471,8 @@ static LRESULT CALLBACK OcrPopupProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
             if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
             {
                 SnippetProcessor::get().clearSnippet();
-                kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+                kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
+                                       std::memory_order_relaxed);
             }
             else
             {
@@ -510,6 +522,7 @@ void destroyOcrPopups()
         DestroyWindow(hw);
     }
     g_ocrPopups.clear();
+    g_lastResultSignature.clear();
 #ifdef KAIWA_HAS_PADDLEOCR
     hasCachedOcrResult = false;
 #else
@@ -567,8 +580,13 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     data->hBgBrush = CreateSolidBrush(RGB(20, 20, 20));
     data->hEdit = nullptr;
 
+    DWORD exStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED;
+    if (g_popupsNoActivate)
+    {
+        exStyle |= WS_EX_NOACTIVATE; // watch mode: never steal focus
+    }
     HWND hw = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+        exStyle,
         OCR_POPUP_CLASSW, L"",
         WS_POPUP | WS_VISIBLE,
         x, y, w, h,
@@ -647,6 +665,77 @@ static void createPopupFromBox(float originX, float originY,
     createOcrPopup(static_cast<int>(left), static_cast<int>(top), w, h, text, displayText, isVertical);
 }
 
+void presentOcrResult(bool takeFocus)
+{
+#ifdef KAIWA_HAS_PADDLEOCR
+    auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+    if (!ocrMgr.hasResult())
+    {
+        return;
+    }
+
+    const auto region = ocrMgr.lastCaptureRegion();
+    auto result = ocrMgr.popResult();
+
+    // Watch mode re-OCRs the same frame content whenever pixel noise trips the
+    // change gate; identical text must not rebuild the windows (flicker).
+    std::string signature;
+    for (const auto &item : result.items)
+    {
+        signature += item.text;
+        signature += '\x1f';
+    }
+    if (!takeFocus && signature == g_lastResultSignature && !signature.empty())
+    {
+        return;
+    }
+
+    // Destroy old popups before showing new results
+    destroyOcrPopups();
+    g_lastResultSignature = signature;
+
+    cachedOcrRegion = region;
+    cachedOcrResult = std::move(result);
+    hasCachedOcrResult = true;
+
+    LOG_INFO("[OCR] Region origin: ({:.0f}, {:.0f})  size: {:.0f}x{:.0f}\n",
+             cachedOcrRegion.x, cachedOcrRegion.y,
+             cachedOcrRegion.w, cachedOcrRegion.h);
+
+    g_popupsNoActivate = !takeFocus;
+    for (size_t i = 0; i < cachedOcrResult.items.size(); ++i)
+    {
+        const auto &item = cachedOcrResult.items[i];
+        if (item.confidence < 0.3f)
+            continue;
+        if (item.polygon.size() < 4)
+            continue;
+
+        LOG_INFO("[OCR] Box[{}] text: {}\n", i, item.text);
+
+        createPopupFromBox(
+            static_cast<float>(cachedOcrRegion.x),
+            static_cast<float>(cachedOcrRegion.y),
+            item.polygon[0].x, item.polygon[0].y,
+            item.polygon[1].x, item.polygon[1].y,
+            item.polygon[2].x, item.polygon[2].y,
+            item.polygon[3].x, item.polygon[3].y,
+            item.text, item.display_text);
+    }
+    g_popupsNoActivate = false;
+
+    // Focus the first popup so it can receive ESC (never in watch mode —
+    // that would pull the video out of the foreground on every subtitle).
+    if (takeFocus && !g_ocrPopups.empty())
+    {
+        SetForegroundWindow(g_ocrPopups[0]);
+        SetFocus(g_ocrPopups[0]);
+    }
+#else
+    (void)takeFocus;
+#endif
+}
+
 void drawOCR_Results()
 {
     // Hide the overlay — native popup windows handle the display
@@ -657,47 +746,7 @@ void drawOCR_Results()
     }
 
 #ifdef KAIWA_HAS_PADDLEOCR
-    auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-    if (ocrMgr.hasResult())
-    {
-        // Destroy old popups before showing new results
-        destroyOcrPopups();
-
-        cachedOcrRegion = ocrMgr.lastCaptureRegion();
-        cachedOcrResult = ocrMgr.popResult();
-        hasCachedOcrResult = true;
-
-        LOG_INFO("[OCR] Region origin: ({:.0f}, {:.0f})  size: {:.0f}x{:.0f}\n",
-                 cachedOcrRegion.x, cachedOcrRegion.y,
-                 cachedOcrRegion.w, cachedOcrRegion.h);
-
-        for (size_t i = 0; i < cachedOcrResult.items.size(); ++i)
-        {
-            const auto &item = cachedOcrResult.items[i];
-            if (item.confidence < 0.3f)
-                continue;
-            if (item.polygon.size() < 4)
-                continue;
-
-            LOG_INFO("[OCR] Box[{}] text: {}\n", i, item.text);
-
-            createPopupFromBox(
-                static_cast<float>(cachedOcrRegion.x),
-                static_cast<float>(cachedOcrRegion.y),
-                item.polygon[0].x, item.polygon[0].y,
-                item.polygon[1].x, item.polygon[1].y,
-                item.polygon[2].x, item.polygon[2].y,
-                item.polygon[3].x, item.polygon[3].y,
-                item.text, item.display_text);
-        }
-
-        // Focus the first popup so it can receive ESC
-        if (!g_ocrPopups.empty())
-        {
-            SetForegroundWindow(g_ocrPopups[0]);
-            SetFocus(g_ocrPopups[0]);
-        }
-    }
+    presentOcrResult(/*takeFocus=*/true);
 #else
     OCRProcessor &ocrProcessor = OCRProcessor::get();
     OCRResult result = ocrProcessor.getResult();

@@ -188,7 +188,16 @@ int main()
     auto &sm = Settings::SettingsManager::get();
     auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
     ocrMgr.setCompletionCallback([]()
-                                 { kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed); });
+                                 {
+                                   // In watch mode the loop consumes results itself and
+                                   // must stay in Watch; flipping to OCR_result would
+                                   // stop the capture loop after the first subtitle.
+                                   KaiwaMode expected = kaiwaCurrentMode.load(std::memory_order_relaxed);
+                                   if (expected != KaiwaMode::Watch)
+                                   {
+                                     kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+                                   }
+                                 });
     // Tokenize on the worker thread so the render thread only has to create the
     // popup windows when the result lands.
     ocrMgr.setResultPostProcessor([](Kaiwa::OCR::OCREngineResult &result)
@@ -265,14 +274,22 @@ int main()
       kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
     }
 
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR)
     {
-      drawOCR_UI();
+      const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+      if (mode == KaiwaMode::OCR || mode == KaiwaMode::WatchSelect)
+      {
+        drawOCR_UI(); // same rubber-band selection for one-shot and watch
+      }
     }
 
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR_result)
     {
       drawOCR_Results();
+    }
+
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
+    {
+      drawKaiwa_watchWindow();
     }
 
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)

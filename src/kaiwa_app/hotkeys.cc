@@ -25,6 +25,7 @@ void systemHotkeyListener()
       {HOTKEY_CAPTURE_SCREEN, MOD_CONTROL | MOD_ALT, 'X', "Ctrl+Alt+X (screen capture OCR)"},
       {HOTKEY_DICTIONARY, MOD_CONTROL | MOD_ALT, 'S', "Ctrl+Alt+S (dictionary search)"},
       {HOTKEY_GRAMMAR, MOD_CONTROL | MOD_ALT, 'G', "Ctrl+Alt+G (grammar analysis)"},
+      {HOTKEY_WATCH, MOD_CONTROL | MOD_ALT, 'W', "Ctrl+Alt+W (watch zone toggle)"},
   };
 
   // Register each hotkey independently: when another application already owns
@@ -73,6 +74,23 @@ void systemHotkeyListener()
         {
           LOG_DEBUG("Grammar analysis requested\n");
           kaiwaCurrentMode.store(KaiwaMode::GrammarAnalysis, std::memory_order_relaxed);
+        }
+
+        if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_WATCH)
+        {
+          // Toggle: exit watch mode from anywhere in its flow (this is the only
+          // exit path that works without giving the popups keyboard focus).
+          const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+          if (mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect)
+          {
+            LOG_DEBUG("Watch mode stopped\n");
+            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+          }
+          else
+          {
+            LOG_DEBUG("Watch mode: select a region\n");
+            kaiwaCurrentMode.store(KaiwaMode::WatchSelect, std::memory_order_relaxed);
+          }
         }
 
         DispatchMessage(&msg);

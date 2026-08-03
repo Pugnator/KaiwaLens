@@ -69,6 +69,11 @@ ocr:
   overlay:
     opacity_selection: 0.3
     opacity_results: 0.7
+  watch:
+    # Watch zone (Ctrl+Alt+W): how often the region is re-captured, and the
+    # mean absolute pixel difference above which it is re-OCR'd.
+    interval_ms: 400
+    diff_threshold: 2.0
 
 anki:
   enabled: false
