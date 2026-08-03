@@ -59,4 +59,10 @@ namespace Search
     }
     base_->preloadCache();
   }
+
+  DictSearch::Ptr &DictSearch::sharedInstance()
+  {
+    static Ptr instance = std::make_shared<DictSearch>(); // NOSONAR — process-wide by design, see header
+    return instance;
+  }
 }

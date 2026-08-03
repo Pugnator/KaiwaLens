@@ -430,6 +430,7 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
       ${OCR_SRC_DIR}/ocr/preprocess.cc
       ${OCR_SRC_DIR}/ocr/postprocess.cc
       ${OCR_SRC_DIR}/ocr/image_utils.cc
+      ${OCR_SRC_DIR}/ocr/path_utils.cc
       ${GTEST_SRC}/src/gtest-all.cc
       ${GMOCK_SRC}/src/gmock-all.cc
     )
@@ -482,6 +483,7 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
       ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
       ${OCR_SRC_DIR}/ocr/preprocess.cc
       ${OCR_SRC_DIR}/ocr/postprocess.cc
+      ${OCR_SRC_DIR}/ocr/path_utils.cc
       ${GTEST_SRC}/src/gtest-all.cc
       ${GMOCK_SRC}/src/gmock-all.cc
     )

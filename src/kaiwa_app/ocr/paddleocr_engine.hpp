@@ -5,6 +5,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include "ocr_engine.hpp"
+#include <atomic>
 #include <memory>
 #include <string>
 #include <vector>
@@ -44,10 +45,10 @@ namespace Kaiwa::OCR
         OCREngineResult recognize(const cv::Mat &image) override;
         OCREngineResult recognizeRaw(const uint8_t *bgrData, int width, int height, int stride) override;
         std::string name() const override { return "PaddleOCR (ONNX Runtime)"; }
-        bool isReady() const override { return ready_; }
+        bool isReady() const override { return ready_.load(std::memory_order_acquire); }
 
-        /// Explicitly initialise models (otherwise lazy on first recognize()).
-        bool init();
+        /// Load the ONNX sessions and character dictionary.
+        bool init() override;
 
         /// Reinitialise with new config (e.g. after settings change).
         bool reinitialize(const PaddleOCRConfig &config);
@@ -67,7 +68,9 @@ namespace Kaiwa::OCR
         bool loadModels();
 
         PaddleOCRConfig config_;
-        bool ready_ = false;
+        /// Read from the UI thread (status indicator, tray tooltip) while the
+        /// OCR worker thread performs the load.
+        std::atomic<bool> ready_{false};
         bool init_attempted_ = false;
         double last_inference_ms_ = 0.0;
 

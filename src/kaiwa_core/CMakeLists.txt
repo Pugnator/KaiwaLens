@@ -146,6 +146,7 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/grammar/stemmer_base.cc
   ${SRCDIR}/nihongo/grammar/word_analyzer.cc
   ${SRCDIR}/nihongo/grammar/lemmatizer.cc
+  ${SRCDIR}/nihongo/grammar/constructions.cc
 )
 
 set(TRAINING_SRCS

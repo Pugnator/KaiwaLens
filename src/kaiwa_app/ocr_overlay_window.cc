@@ -14,6 +14,7 @@
 #include "logger/log.hpp"
 
 #include <algorithm>
+#include <mutex>
 #include <thread>
 #include <commctrl.h>
 #include <richedit.h>
@@ -143,19 +144,35 @@ static void applyTokenColors(HWND hRichEdit, const std::wstring &wtext)
 /**
  * @brief Tokenize @p text and join tokens with spaces for display in OCR popups.
  *
+ * Called from the OCR worker thread (see OCRManager::setResultPostProcessor):
+ * max-matching issues dictionary queries per candidate substring, which is far
+ * more work than can be done between two frames.
+ *
  * Uses the SnippetProcessor's already-initialised DictSearch so we don't open
  * an extra DB connection. Falls back to the raw text when the search is not
  * yet ready.
  */
-static std::string tokenizeForDisplay(const std::string &text)
+std::string tokenizeForDisplay(const std::string &text)
 {
     auto *search = SnippetProcessor::get().getSearch();
     if (!search || !search->jmdict)
         return text; // DictSearch not ready yet (before first snippet)
 
+    // The snippet worker queries the same DictSearch; its statement caches are
+    // not thread-safe, so serialize (issue #269).
+    std::lock_guard<std::mutex> searchLock(SnippetProcessor::get().searchMutex());
+
+    // Whether UniDic holds data cannot change while the app runs, and answering
+    // it opens a connection and counts a whole table — resolve it once rather
+    // than for every recognised line.
+    static const bool unidicPopulated = !DictManagement::isUniDicEmpty();
+
     Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
     Tokenizer::Options opts;
-    opts.morph_recheck = search->unidict && !DictManagement::isUniDicEmpty();
+    opts.morph_recheck = search->unidict && unidicPopulated;
+    // Corpus-verified (tst_tokenizer_corpus.cc): frequency weighting adds
+    // +1.5pt F1 on top of morph_recheck; bidirectional measurably hurts.
+    opts.frequency_weighted = true;
     Grammar::UniDicLemmatizerSource morphSrc(search->unidict.get());
     Tokenizer::MaxMatchTokenizer tk(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
 
@@ -258,12 +275,16 @@ struct OcrPopupUserData
     HFONT hFont;
     HWND hEdit;                 // child EDIT control for selectable text
     HBRUSH hBgBrush;            // dark background brush
-    std::wstring lastHoveredWord; // debounce — only trigger when the word changes
+    std::string lastHoveredWord; // debounce — only trigger when the word changes
 };
 
 static std::vector<HWND> g_ocrPopups;
 static const wchar_t *OCR_POPUP_CLASSW = L"KaiwaOcrPopup";
 static bool g_ocrPopupRegistered = false;
+// Watch mode: popups must not activate (no focus theft from the video), and
+// identical consecutive results must not rebuild the windows (no flicker).
+static bool g_popupsNoActivate = false;
+static std::string g_lastResultSignature;
 #ifndef KAIWA_HAS_PADDLEOCR
 static std::string g_lastLegacyResultId;
 #endif
@@ -288,6 +309,54 @@ static std::string wideToUtf8(const std::wstring &ws)
     return s;
 }
 
+/// Return the space-delimited token under client position (@p mx, @p my) of an
+/// edit control, as UTF-8. Empty when the position is not on a token.
+static std::string wordAtEditPosition(HWND hEdit, int mx, int my)
+{
+    // RichEdit EM_CHARFROMPOS takes a POINTL* (not MAKELPARAM).
+    POINTL pl = {mx, my};
+    const int idx = static_cast<int>(
+        SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
+
+    const int textLen = GetWindowTextLengthW(hEdit);
+    if (textLen <= 0 || idx < 0 || idx > textLen)
+        return {};
+
+    // Read the EDIT text (the spaced display version).
+    std::wstring wfull(textLen + 1, L'\0');
+    GetWindowTextW(hEdit, wfull.data(), textLen + 1);
+    wfull.resize(textLen);
+
+    // Expand to word boundaries (space-delimited tokens).
+    int left = idx;
+    while (left > 0 && wfull[left - 1] != L' ' && wfull[left - 1] != L'\n')
+        --left;
+    int right = idx;
+    while (right < textLen && wfull[right] != L' ' && wfull[right] != L'\n')
+        ++right;
+
+    if (left >= right)
+        return {};
+    return wideToUtf8(wfull.substr(left, right - left));
+}
+
+/// Queue @p word for analysis and switch the UI to the word-info view.
+/// addSnippet is a non-blocking enqueue, so this is safe to call from a window
+/// procedure — the snippet worker already owns the lookup.
+static void requestWordInfo(const std::string &word)
+{
+    if (word.empty())
+        return;
+    SnippetProcessor::get().addSnippet(word);
+    // Remember where to return on ESC: back to watching when the lookup was
+    // opened from a watch-mode popup, otherwise to the static result view.
+    const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+    kaiwaLookupReturnMode.store(mode == KaiwaMode::Watch ? KaiwaMode::Watch
+                                                         : KaiwaMode::OCR_result,
+                                std::memory_order_relaxed);
+    kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
+}
+
 // Subclass proc for the EDIT control to intercept Enter (send snippet) and Escape
 static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LPARAM lParam,
                                          UINT_PTR /*uIdSubclass*/, DWORD_PTR dwRefData)
@@ -300,7 +369,8 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
             if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
             {
                 SnippetProcessor::get().clearSnippet();
-                kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+                kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
+                                       std::memory_order_relaxed);
             }
             else
             {
@@ -311,12 +381,26 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
         if (wParam == VK_RETURN && data)
         {
             LOG_DEBUG("Enter on OCR popup: {}\n", data->text);
-            std::string snippetCopy = data->text;
-            std::thread([snippetCopy]()
-                        { SnippetProcessor::get().addSnippet(snippetCopy); })
-                .detach();
+            requestWordInfo(data->text);
             return 0;
         }
+    }
+
+    // Click a token → show word info. This is the discoverable counterpart to
+    // Alt+hover; clicks land on the edit control, not the popup frame, so the
+    // word has to be resolved here.
+    if (msg == WM_LBUTTONDOWN && data)
+    {
+        const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
+        const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
+        const std::string word = wordAtEditPosition(hEdit, mx, my);
+        if (!word.empty())
+        {
+            data->lastHoveredWord = word; // keep the Alt+hover debounce in sync
+            LOG_DEBUG("Clicked word: {}\n", word);
+            requestWordInfo(word);
+        }
+        // Fall through so the control still handles caret/selection.
     }
 
     // Hover over a token with Alt held → show word info automatically.
@@ -326,46 +410,12 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
 
-        // Map char index at cursor.
-        // RichEdit EM_CHARFROMPOS takes a POINTL* (not MAKELPARAM).
-        POINTL pl = { mx, my };
-        const int idx = static_cast<int>(
-            SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
-
-        // Read the EDIT text (the spaced display version).
-        const int textLen = GetWindowTextLengthW(hEdit);
-        if (textLen > 0 && idx >= 0 && idx <= textLen)
+        const std::string word = wordAtEditPosition(hEdit, mx, my);
+        if (!word.empty() && word != data->lastHoveredWord)
         {
-            std::wstring wfull(textLen + 1, L'\0');
-            GetWindowTextW(hEdit, wfull.data(), textLen + 1);
-            wfull.resize(textLen);
-
-            // Expand to word boundaries (space-delimited tokens).
-            int left = idx;
-            while (left > 0 && wfull[left - 1] != L' ' && wfull[left - 1] != L'\n')
-                --left;
-            int right = idx;
-            while (right < textLen && wfull[right] != L' ' && wfull[right] != L'\n')
-                ++right;
-
-            if (left < right)
-            {
-                const std::wstring word = wfull.substr(left, right - left);
-                if (word != data->lastHoveredWord)
-                {
-                    data->lastHoveredWord = word;
-                    const std::string utf8Word = wideToUtf8(word);
-                    if (!utf8Word.empty())
-                    {
-                        LOG_DEBUG("Hover word: {}\n", utf8Word);
-                        std::thread([utf8Word]()
-                                    { SnippetProcessor::get().addSnippet(utf8Word); })
-                            .detach();
-                        kaiwaCurrentMode.store(KaiwaMode::Lookup,
-                                               std::memory_order_relaxed);
-                    }
-                }
-            }
+            data->lastHoveredWord = word;
+            LOG_DEBUG("Hover word: {}\n", word);
+            requestWordInfo(word);
         }
     }
 
@@ -415,14 +465,11 @@ static LRESULT CALLBACK OcrPopupProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
     case WM_LBUTTONDBLCLK:
     case WM_LBUTTONDOWN:
     {
-        // Click on the border area (outside EDIT) → send snippet
+        // Click on the border area (outside EDIT) → look up the whole line
         if (data)
         {
             LOG_DEBUG("Clicked OCR popup: {}\n", data->text);
-            std::string snippetCopy = data->text;
-            std::thread([snippetCopy]()
-                        { SnippetProcessor::get().addSnippet(snippetCopy); })
-                .detach();
+            requestWordInfo(data->text);
         }
         return 0;
     }
@@ -432,7 +479,8 @@ static LRESULT CALLBACK OcrPopupProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
             if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
             {
                 SnippetProcessor::get().clearSnippet();
-                kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+                kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
+                                       std::memory_order_relaxed);
             }
             else
             {
@@ -482,6 +530,7 @@ void destroyOcrPopups()
         DestroyWindow(hw);
     }
     g_ocrPopups.clear();
+    g_lastResultSignature.clear();
 #ifdef KAIWA_HAS_PADDLEOCR
     hasCachedOcrResult = false;
 #else
@@ -490,7 +539,8 @@ void destroyOcrPopups()
 }
 
 static HWND createOcrPopup(int x, int y, int w, int h,
-                           const std::string &text, bool vertical)
+                           const std::string &text, const std::string &displayText,
+                           bool vertical)
 {
     registerOcrPopupClass();
 
@@ -498,7 +548,8 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     data->text = text;   // raw text — used for snippet lookup
     data->vertical = vertical;
 
-    const std::string display = tokenizeForDisplay(text); // spaces between words
+    // Tokenized form (spaces between words), prepared on the OCR worker thread.
+    const std::string &display = displayText.empty() ? text : displayText;
     if (vertical)
     {
         data->wtext = utf8ToWide(verticalizeText(display));
@@ -537,8 +588,13 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     data->hBgBrush = CreateSolidBrush(RGB(20, 20, 20));
     data->hEdit = nullptr;
 
+    DWORD exStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED;
+    if (g_popupsNoActivate)
+    {
+        exStyle |= WS_EX_NOACTIVATE; // watch mode: never steal focus
+    }
     HWND hw = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+        exStyle,
         OCR_POPUP_CLASSW, L"",
         WS_POPUP | WS_VISIBLE,
         x, y, w, h,
@@ -593,7 +649,7 @@ static HWND createOcrPopup(int x, int y, int w, int h,
 static void createPopupFromBox(float originX, float originY,
                                float p0x, float p0y, float p1x, float p1y,
                                float p2x, float p2y, float p3x, float p3y,
-                               const std::string &text)
+                               const std::string &text, const std::string &displayText)
 {
     float left = (std::min)({p0x, p1x, p2x, p3x}) + originX;
     float top = (std::min)({p0y, p1y, p2y, p3y}) + originY;
@@ -614,7 +670,78 @@ static void createPopupFromBox(float originX, float originY,
     int numChars = utf8CharCount(text.c_str());
     bool isVertical = (h > w * 1.5f) && (numChars >= 2);
 
-    createOcrPopup(static_cast<int>(left), static_cast<int>(top), w, h, text, isVertical);
+    createOcrPopup(static_cast<int>(left), static_cast<int>(top), w, h, text, displayText, isVertical);
+}
+
+void presentOcrResult(bool takeFocus)
+{
+#ifdef KAIWA_HAS_PADDLEOCR
+    auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+    if (!ocrMgr.hasResult())
+    {
+        return;
+    }
+
+    const auto region = ocrMgr.lastCaptureRegion();
+    auto result = ocrMgr.popResult();
+
+    // Watch mode re-OCRs the same frame content whenever pixel noise trips the
+    // change gate; identical text must not rebuild the windows (flicker).
+    std::string signature;
+    for (const auto &item : result.items)
+    {
+        signature += item.text;
+        signature += '\x1f';
+    }
+    if (!takeFocus && signature == g_lastResultSignature && !signature.empty())
+    {
+        return;
+    }
+
+    // Destroy old popups before showing new results
+    destroyOcrPopups();
+    g_lastResultSignature = signature;
+
+    cachedOcrRegion = region;
+    cachedOcrResult = std::move(result);
+    hasCachedOcrResult = true;
+
+    LOG_INFO("[OCR] Region origin: ({:.0f}, {:.0f})  size: {:.0f}x{:.0f}\n",
+             cachedOcrRegion.x, cachedOcrRegion.y,
+             cachedOcrRegion.w, cachedOcrRegion.h);
+
+    g_popupsNoActivate = !takeFocus;
+    for (size_t i = 0; i < cachedOcrResult.items.size(); ++i)
+    {
+        const auto &item = cachedOcrResult.items[i];
+        if (item.confidence < 0.3f)
+            continue;
+        if (item.polygon.size() < 4)
+            continue;
+
+        LOG_INFO("[OCR] Box[{}] text: {}\n", i, item.text);
+
+        createPopupFromBox(
+            static_cast<float>(cachedOcrRegion.x),
+            static_cast<float>(cachedOcrRegion.y),
+            item.polygon[0].x, item.polygon[0].y,
+            item.polygon[1].x, item.polygon[1].y,
+            item.polygon[2].x, item.polygon[2].y,
+            item.polygon[3].x, item.polygon[3].y,
+            item.text, item.display_text);
+    }
+    g_popupsNoActivate = false;
+
+    // Focus the first popup so it can receive ESC (never in watch mode —
+    // that would pull the video out of the foreground on every subtitle).
+    if (takeFocus && !g_ocrPopups.empty())
+    {
+        SetForegroundWindow(g_ocrPopups[0]);
+        SetFocus(g_ocrPopups[0]);
+    }
+#else
+    (void)takeFocus;
+#endif
 }
 
 void drawOCR_Results()
@@ -627,47 +754,7 @@ void drawOCR_Results()
     }
 
 #ifdef KAIWA_HAS_PADDLEOCR
-    auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-    if (ocrMgr.hasResult())
-    {
-        // Destroy old popups before showing new results
-        destroyOcrPopups();
-
-        cachedOcrRegion = ocrMgr.lastCaptureRegion();
-        cachedOcrResult = ocrMgr.popResult();
-        hasCachedOcrResult = true;
-
-        LOG_INFO("[OCR] Region origin: ({:.0f}, {:.0f})  size: {:.0f}x{:.0f}\n",
-                 cachedOcrRegion.x, cachedOcrRegion.y,
-                 cachedOcrRegion.w, cachedOcrRegion.h);
-
-        for (size_t i = 0; i < cachedOcrResult.items.size(); ++i)
-        {
-            const auto &item = cachedOcrResult.items[i];
-            if (item.confidence < 0.3f)
-                continue;
-            if (item.polygon.size() < 4)
-                continue;
-
-            LOG_INFO("[OCR] Box[{}] text: {}\n", i, item.text);
-
-            createPopupFromBox(
-                static_cast<float>(cachedOcrRegion.x),
-                static_cast<float>(cachedOcrRegion.y),
-                item.polygon[0].x, item.polygon[0].y,
-                item.polygon[1].x, item.polygon[1].y,
-                item.polygon[2].x, item.polygon[2].y,
-                item.polygon[3].x, item.polygon[3].y,
-                item.text);
-        }
-
-        // Focus the first popup so it can receive ESC
-        if (!g_ocrPopups.empty())
-        {
-            SetForegroundWindow(g_ocrPopups[0]);
-            SetFocus(g_ocrPopups[0]);
-        }
-    }
+    presentOcrResult(/*takeFocus=*/true);
 #else
     OCRProcessor &ocrProcessor = OCRProcessor::get();
     OCRResult result = ocrProcessor.getResult();
@@ -691,7 +778,7 @@ void drawOCR_Results()
                 item.box[1].x, item.box[1].y,
                 item.box[2].x, item.box[2].y,
                 item.box[3].x, item.box[3].y,
-                item.text);
+                item.text, tokenizeForDisplay(item.text));
         }
 
         if (!g_ocrPopups.empty())

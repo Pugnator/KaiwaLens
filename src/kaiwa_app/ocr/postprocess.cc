@@ -4,6 +4,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include "postprocess.hpp"
+#include "path_utils.hpp"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -219,6 +220,22 @@ namespace Kaiwa::OCR
         if (!output || seq_len <= 0 || num_chars <= 0)
             return res;
 
+        // Issue #282: some exports ship without the final softmax. Argmax is
+        // invariant under softmax, so only the confidence needs normalising —
+        // detect logits from the first time step's value range (probabilities
+        // live in [0,1]; logits have values above 1 and/or below 0).
+        bool logits = false;
+        {
+            float lo = output[0];
+            float hi = output[0];
+            for (int c = 1; c < num_chars; ++c)
+            {
+                lo = std::min(lo, output[c]);
+                hi = std::max(hi, output[c]);
+            }
+            logits = hi > 1.001f || lo < -0.001f;
+        }
+
         // Greedy decode: argmax at each time step
         std::vector<int> indices;
         std::vector<float> confidences;
@@ -240,13 +257,20 @@ namespace Kaiwa::OCR
                 }
             }
 
-            // PP-OCRv4 output is already softmax (probabilities in [0,1]),
-            // so use the probability directly as confidence — no second softmax.
-            float prob = best_val;
-
             // CTC: skip blank (0) and collapse repeats
             if (best_idx != 0 && best_idx != prev_idx)
             {
+                float prob = best_val; // softmaxed export: value is the probability
+                if (logits)
+                {
+                    // Softmax probability of the argmax over this row.
+                    float sumExp = 0.f;
+                    for (int c = 0; c < num_chars; ++c)
+                    {
+                        sumExp += std::exp(probs[c] - best_val);
+                    }
+                    prob = 1.f / sumExp;
+                }
                 indices.push_back(best_idx);
                 confidences.push_back(prob);
             }
@@ -282,7 +306,7 @@ namespace Kaiwa::OCR
     std::vector<std::string> loadDictionary(const std::string &path)
     {
         std::vector<std::string> dict;
-        std::ifstream ifs(path);
+        std::ifstream ifs(pathFromUtf8(path));
         if (!ifs.is_open())
         {
             LOG_ERROR("Failed to open character dictionary: {}", path);

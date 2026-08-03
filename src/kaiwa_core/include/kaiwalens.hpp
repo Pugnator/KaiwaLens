@@ -139,115 +139,14 @@ namespace Training
   };
 }
 
-namespace Grammar
-{
-  enum class InflectorType
-  {
-    Ichidan,
-    Godan,
-    Copula,
-    Adjective,
-    Adverb,
-  };
-
-  class BaseInflector
-  {
-  protected:
-    explicit BaseInflector(InflectorType type);
-
-  public:
-    using Ptr = std::unique_ptr<BaseInflector>;
-
-    BaseInflector(const BaseInflector &) = delete;
-    BaseInflector &operator=(const BaseInflector &) = delete;
-
-    BaseInflector &plainForm(const std::string &plainForm);
-    BaseInflector &presentNegative();
-    BaseInflector &presentPlain();
-    BaseInflector &pastPlain();
-    BaseInflector &pastNegative();
-    BaseInflector &presentNegativeContinous();
-    BaseInflector &presumptiveVolitional();
-    BaseInflector &pastPresumptive();
-    BaseInflector &passive();
-    BaseInflector &potential();
-    BaseInflector &causative();
-    BaseInflector &causativePassive();
-    BaseInflector &politeForm();
-    BaseInflector &desire();
-    BaseInflector &easyToDo();
-    BaseInflector &difficultyToDo();
-    BaseInflector &excessiveness();
-    BaseInflector &simultaneous();
-    BaseInflector &politeImparative();
-
-    BaseInflector &negative();
-    BaseInflector &past();
-    BaseInflector &conjunctive();
-    BaseInflector &imperative();
-
-    BaseInflector &restart();
-
-    std::string String();
-  };
-
-  class IchidanInflector : public BaseInflector
-  {
-  public:
-    using Ptr = std::unique_ptr<IchidanInflector>;
-
-    IchidanInflector() : BaseInflector(InflectorType::Ichidan) {}
-    IchidanInflector(const IchidanInflector &) = delete;
-    IchidanInflector &operator=(const IchidanInflector &) = delete;
-  };
-
-  class GodanInflector : public BaseInflector
-  {
-  public:
-    using Ptr = std::unique_ptr<GodanInflector>;
-
-    GodanInflector() : BaseInflector(InflectorType::Godan) {}
-    GodanInflector(const GodanInflector &) = delete;
-    GodanInflector &operator=(const GodanInflector &) = delete;
-  };
-
-  class CopulaInflector : public BaseInflector
-  {
-  public:
-    using Ptr = std::unique_ptr<CopulaInflector>;
-
-    CopulaInflector() : BaseInflector(InflectorType::Copula) {}
-    CopulaInflector(const CopulaInflector &) = delete;
-    CopulaInflector &operator=(const CopulaInflector &) = delete;
-  };
-
-  class AdjectiveInflector : public BaseInflector
-  {
-  public:
-    using Ptr = std::unique_ptr<AdjectiveInflector>;
-
-    AdjectiveInflector() : BaseInflector(InflectorType::Adjective) {}
-    AdjectiveInflector(const AdjectiveInflector &) = delete;
-    AdjectiveInflector &operator=(const AdjectiveInflector &) = delete;
-  };
-
-  class AdverbInflector : public BaseInflector
-  {
-  public:
-    using Ptr = std::unique_ptr<AdverbInflector>;
-
-    AdverbInflector() : BaseInflector(InflectorType::Adverb) {}
-    AdverbInflector(const AdverbInflector &) = delete;
-    AdverbInflector &operator=(const AdverbInflector &) = delete;
-  };
-
-  class AnyInflector
-  {
-  public:
-    explicit AnyInflector(const std::string &plainForm);
-    BaseInflector::Ptr createInflector();
-
-  private:
-    std::string plainForm_;
-  };
-}
+// Issue #261: these declarations were previously hand-copied here with
+// diverging enumerator values (Copula=2 vs the real 5) — an ODR violation
+// that made the Lua-facing Copula constructor dispatch as IrregVerb.
+// Include the real headers instead, exactly as this file already does for
+// the stemmer.
+#include "nihongo/grammar/inflector_base.hpp"
+#include "nihongo/grammar/ichidan.hpp"
+#include "nihongo/grammar/godan.hpp"
+#include "nihongo/grammar/adjective.hpp"
+#include "nihongo/grammar/adverb.hpp"
+#include "nihongo/grammar/copula.hpp"

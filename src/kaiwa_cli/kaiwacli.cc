@@ -506,7 +506,7 @@ int main(int argc, char *argv[])
   {
     try
     {
-      auto search = std::make_shared<Search::DictSearch>();
+      auto search = Search::DictSearch::sharedInstance();
       Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
       Tokenizer::Options opts;
       opts.bidirectional = tokenizeBidirectional;
@@ -553,7 +553,7 @@ int main(int argc, char *argv[])
                   << "  Run: kaiwa_cli --update --dict=UNIDIC" << std::endl;
         return 1;
       }
-      auto search = std::make_shared<Search::DictSearch>();
+      auto search = Search::DictSearch::sharedInstance();
       search->preload();
       Grammar::UniDicLemmatizerSource src(search->unidict.get());
       // Fallback: only apply the rule-based Stemmer when the input ends in

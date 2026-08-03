@@ -160,6 +160,10 @@ public:
   std::string getNextWordSnippet();
   SnippetInfo processInfo();
   Search::DictSearch *getSearch() { return search_.get(); }
+  /// Serializes access to getSearch(): the snippet worker and the OCR worker
+  /// (tokenizeForDisplay) both query it, and DictSearch's statement caches are
+  /// not thread-safe. Hold this while using the search object.
+  std::mutex &searchMutex() { return searchMutex_; }
   void clearSnippet();
   void stop() { shouldStop_ = true; }
   void setFetchExamples(bool enable) { fetchExamples_.store(enable, std::memory_order_release); }
@@ -183,6 +187,7 @@ private:
   std::thread workerThread_;
 
   std::unique_ptr<Search::DictSearch> search_;
+  std::mutex searchMutex_;
 
   std::string processedSnippet_;
   SnippetInfo info_;

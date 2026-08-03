@@ -29,20 +29,16 @@
 #include "kaiwa_app.hpp"
 #include <nihongo/kotoba_battle.hpp>
 
+#include "settings/manager.hpp"
+
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
-#include "settings/manager.hpp"
 #endif
 
 #define INCBIN_PREFIX font_
 #include "../kaiwa_core/cpp/incbin.h"
 
 INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
-
-HHOOK g_mouseHook = nullptr;
-LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam);
-
-// https://paddleocr.bj.bcebos.com/PP-OCRv3/multilingual/Multilingual_PP-OCRv3_det_infer.tar
 
 namespace
 {
@@ -53,8 +49,38 @@ namespace
     LOG_DEBUG("Signal received: {}\n", signum);
     isAppRunning = false;
     glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
-    UnhookWindowsHookEx(g_mouseHook);
     glfwPostEmptyEvent();
+  }
+
+  TraceType logTypeFromName(const std::string &name)
+  {
+    if (name == "console")
+      return TraceType::console;
+    if (name == "devnull" || name == "none")
+      return TraceType::devnull;
+    return TraceType::file;
+  }
+
+  TraceSeverity logSeverityFromName(const std::string &name)
+  {
+    if (name == "verbose")
+      return TraceSeverity::verbose;
+    if (name == "debug")
+      return TraceSeverity::debug;
+    if (name == "warning")
+      return TraceSeverity::warning;
+    if (name == "error")
+      return TraceSeverity::error;
+    if (name == "critical")
+      return TraceSeverity::critical;
+    return TraceSeverity::info;
+  }
+
+  void setTrayTooltip(const std::string &text)
+  {
+    strncpy(nid.szTip, text.c_str(), sizeof(nid.szTip) - 1);
+    nid.szTip[sizeof(nid.szTip) - 1] = '\0';
+    Shell_NotifyIcon(NIM_MODIFY, &nid);
   }
 
   static void glfw_error_callback(int error, const char *description)
@@ -66,8 +92,15 @@ namespace
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 int main()
 {
-  Log::get().configure(TraceType::console);
-  Log::get().set_level(TraceSeverity::debug);
+  // Honour the configured destination and verbosity. This is a windowed binary
+  // with no console attached, so console output would go nowhere: log to file
+  // unless the configuration explicitly asks otherwise.
+  {
+    const auto &settings = Settings::SettingsManager::get();
+    Log::get().configure(logTypeFromName(settings.getString("log_type", "file")));
+    Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
+  }
+
   HWND mainHhiddenWindow = CreateHiddenWindow();
   if (mainHhiddenWindow == nullptr)
   {
@@ -141,22 +174,13 @@ int main()
   fontCfg.FontDataOwnedByAtlas = false; // vector is the sole owner; ImGui must not free this pointer
   io.Fonts->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg, ranges.Data)->Scale = 2.0f;
 
-  // Text selection
-
-  g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouseProc, GetModuleHandleW(nullptr), 0);
-  if (g_mouseHook == nullptr)
-  {
-    LOG_DEBUG("Failed to set event hook\n");
-  }
-  else
-  {
-    LOG_DEBUG("Event hook set successfully\n");
-  }
-
   // OPENGLFW
 
   ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
   glfwMakeContextCurrent(overlayWindow);
+  // Pace the render loop to the display instead of spinning a core: this is a
+  // background tray utility that is invisible most of the time.
+  glfwSwapInterval(1);
 
   // THREADS — OCR engine
 #ifdef KAIWA_HAS_PADDLEOCR
@@ -164,29 +188,32 @@ int main()
     auto &sm = Settings::SettingsManager::get();
     auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
     ocrMgr.setCompletionCallback([]()
-                                 { kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed); });
+                                 {
+                                   // In watch mode the loop consumes results itself and
+                                   // must stay in Watch; flipping to OCR_result would
+                                   // stop the capture loop after the first subtitle.
+                                   KaiwaMode expected = kaiwaCurrentMode.load(std::memory_order_relaxed);
+                                   if (expected != KaiwaMode::Watch)
+                                   {
+                                     kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+                                   }
+                                 });
+    // Tokenize on the worker thread so the render thread only has to create the
+    // popup windows when the result lands.
+    ocrMgr.setResultPostProcessor([](Kaiwa::OCR::OCREngineResult &result)
+                                  {
+                                    for (auto &item : result.items)
+                                    {
+                                      item.display_text = tokenizeForDisplay(item.text);
+                                    }
+                                  });
     ocrMgr.start(sm);
     LOG_INFO("OCR engine: {} (loading in background)\n",
              ocrMgr.engineName());
 
-    // Update tray tooltip with OCR engine status
-    {
-      std::string tip = "KaiwaLens - OCR: ";
-      if (ocrMgr.isReady())
-      {
-        tip += ocrMgr.engineName() + " ready";
-      }
-      else
-      {
-        tip += "unavailable";
-      }
-      // Truncate to NOTIFYICONDATA szTip limit (128 chars)
-      if (tip.size() >= sizeof(nid.szTip))
-        tip.resize(sizeof(nid.szTip) - 1);
-      strncpy(nid.szTip, tip.c_str(), sizeof(nid.szTip) - 1);
-      nid.szTip[sizeof(nid.szTip) - 1] = '\0';
-      Shell_NotifyIcon(NIM_MODIFY, &nid);
-    }
+    // The worker thread loads the models; the main loop refreshes this tooltip
+    // once the engine reports ready.
+    setTrayTooltip("KaiwaLens - OCR: " + ocrMgr.engineName() + " loading...");
   }
 #else
   std::thread poller(ocrProcessorThread);
@@ -204,8 +231,23 @@ int main()
 
   // MAIN LOOP
   LOG_DEBUG("Entering main loop...\n");
+#ifdef KAIWA_HAS_PADDLEOCR
+  bool ocrStatusPublished = false;
+#endif
   while (isAppRunning)
   {
+#ifdef KAIWA_HAS_PADDLEOCR
+    if (!ocrStatusPublished)
+    {
+      auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+      if (ocrMgr.isReady())
+      {
+        setTrayTooltip("KaiwaLens - OCR: " + ocrMgr.engineName() + " ready");
+        ocrStatusPublished = true;
+      }
+    }
+#endif
+
     MSG msg;
     while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
     {
@@ -232,14 +274,22 @@ int main()
       kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
     }
 
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR)
     {
-      drawOCR_UI();
+      const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+      if (mode == KaiwaMode::OCR || mode == KaiwaMode::WatchSelect)
+      {
+        drawOCR_UI(); // same rubber-band selection for one-shot and watch
+      }
     }
 
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR_result)
     {
       drawOCR_Results();
+    }
+
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
+    {
+      drawKaiwa_watchWindow();
     }
 
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)

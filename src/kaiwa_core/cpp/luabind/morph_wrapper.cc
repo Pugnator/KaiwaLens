@@ -22,8 +22,8 @@ namespace LuaScripting
   {
     static std::shared_ptr<Search::DictSearch> &getMorphDictSearch()
     {
-      static auto inst = std::make_shared<Search::DictSearch>(); // NOSONAR — lazy singleton
-      return inst;
+      // Issue #269: one process-wide corpus connection for every binding.
+      return Search::DictSearch::sharedInstance();
     }
 
     static Grammar::UniDicLemmatizerSource &getUniDicSource()

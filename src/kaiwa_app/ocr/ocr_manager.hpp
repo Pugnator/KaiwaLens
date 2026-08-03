@@ -93,6 +93,13 @@ namespace Kaiwa::OCR
         using CompletionCallback = std::function<void()>;
         void setCompletionCallback(CompletionCallback cb) { on_complete_ = std::move(cb); }
 
+        /// Hook invoked on the worker thread with the fresh result, before it is
+        /// published to the UI. Use it for work that would otherwise have to run
+        /// on the render thread between frames (e.g. tokenizing the recognised
+        /// text for display).
+        using ResultPostProcessor = std::function<void(OCREngineResult &)>;
+        void setResultPostProcessor(ResultPostProcessor cb) { post_process_ = std::move(cb); }
+
     private:
         OCRManager() = default;
         ~OCRManager();
@@ -127,6 +134,7 @@ namespace Kaiwa::OCR
         std::atomic<bool> has_result_{false};
 
         CompletionCallback on_complete_;
+        ResultPostProcessor post_process_;
     };
 
 } // namespace Kaiwa::OCR

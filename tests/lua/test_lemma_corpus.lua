@@ -1,0 +1,129 @@
+-- ============================================================================
+-- test_lemma_corpus.lua — seed golden corpus for lemma (best plain form)
+--
+-- Regression net for issue #260: Stemmer.getBestPlainForm must return a real
+-- dictionary form, never a fabricated base such as 行っる or 読んだる.
+--
+-- Run from the repository root with the real corpus available:
+--   kaiwa_cli --script tests/lua/test_lemma_corpus.lua
+--
+-- Genuinely ambiguous surfaces (行った = 行く/行う) accept a set of lemmas;
+-- everything else pins one expected value. Grow this file with lines from
+-- real subtitles/news as they expose mistakes (issue #270).
+-- ============================================================================
+local lu = require('LuaUnit')
+
+package.preload["Stemmer"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/stemmer.lua")
+end
+
+package.preload["Inflector"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/main.lua")
+end
+
+package.preload["GodanInflector"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/godan.lua")
+end
+
+package.preload["IchidanInflector"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/ichidan.lua")
+end
+
+package.preload["IrregularInflector"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/irregular.lua")
+end
+
+package.preload["IAdjectiveInflector"] = function()
+    return {}
+end
+
+package.preload["NaAdjectiveInflector"] = function()
+    return {}
+end
+
+local stemmer = require("Stemmer")
+
+-- ----------------------------------------------------------------------------
+-- Pre-flight: this corpus is meaningful only against the real JMdict.
+-- ----------------------------------------------------------------------------
+local function jmdictAvailable()
+    local ok, ids = pcall(function()
+        return JmdictSearch.IDbyKanji("食べる")
+    end)
+    return ok and type(ids) == "table" and #ids > 0
+end
+
+if not jmdictAvailable() then
+    print("SKIP: JMdict not available — lemma corpus requires the real dictionary")
+    os.exit(0)
+end
+
+-- ----------------------------------------------------------------------------
+-- Assertion helpers
+-- ----------------------------------------------------------------------------
+local function expectLemma(word, accepted)
+    local best = stemmer.getBestPlainForm(word)
+    for _, lemma in ipairs(accepted) do
+        if best == lemma then
+            return
+        end
+    end
+    lu.fail(string.format("lemma of '%s': expected one of {%s}, got '%s'",
+        word, table.concat(accepted, ", "), tostring(best)))
+end
+
+local function expectNoVerbLemma(word)
+    local best = stemmer.getBestPlainForm(word)
+    lu.assertNil(best, string.format("'%s' is not a verb form but produced lemma '%s'",
+        word, tostring(best)))
+end
+
+-- ----------------------------------------------------------------------------
+-- Ichidan verbs
+-- ----------------------------------------------------------------------------
+function test_Ichidan_Tabeta()      expectLemma("食べた",     {"食べる"}) end
+function test_Ichidan_Tabenai()     expectLemma("食べない",   {"食べる"}) end
+function test_Ichidan_Tabemasu()    expectLemma("食べます",   {"食べる"}) end
+function test_Ichidan_Tabete()      expectLemma("食べて",     {"食べる"}) end
+function test_Ichidan_Taberareru()  expectLemma("食べられる", {"食べられる", "食べる"}) end
+function test_Ichidan_Mita()        expectLemma("見た",       {"見る"}) end
+function test_Ichidan_Mite()        expectLemma("見て",       {"見る"}) end
+function test_Ichidan_Okitai()      expectLemma("起きたい",   {"起きる"}) end
+
+-- ----------------------------------------------------------------------------
+-- Godan verbs across endings (the #260 fabrication cases live here)
+-- ----------------------------------------------------------------------------
+function test_Godan_Kaita()         expectLemma("書いた",     {"書く"}) end
+function test_Godan_Kaite()         expectLemma("書いて",     {"書く"}) end
+function test_Godan_Kakanai()       expectLemma("書かない",   {"書く"}) end
+function test_Godan_Kakimasu()      expectLemma("書きます",   {"書く"}) end
+function test_Godan_Yonda()         expectLemma("読んだ",     {"読む"}) end
+function test_Godan_Yonde()         expectLemma("読んで",     {"読む"}) end
+function test_Godan_Oyoida()        expectLemma("泳いだ",     {"泳ぐ"}) end
+function test_Godan_Hanashita()     expectLemma("話した",     {"話す"}) end
+function test_Godan_Matta()         expectLemma("待った",     {"待つ"}) end
+function test_Godan_Shinda()        expectLemma("死んだ",     {"死ぬ"}) end
+function test_Godan_Asonda()        expectLemma("遊んだ",     {"遊ぶ"}) end
+function test_Godan_Katta()         expectLemma("買った",     {"買う"}) end
+function test_Godan_Hashitta()      expectLemma("走った",     {"走る"}) end
+-- 行った is genuinely ambiguous: いった (行く) / おこなった (行う).
+function test_Godan_Itta()          expectLemma("行った",     {"行く", "行う"}) end
+
+-- ----------------------------------------------------------------------------
+-- Irregular verbs
+-- ----------------------------------------------------------------------------
+function test_Irregular_Shita()     expectLemma("した",       {"する"}) end
+function test_Irregular_Shinai()    expectLemma("しない",     {"する"}) end
+function test_Irregular_Shimasu()   expectLemma("します",     {"する"}) end
+function test_Irregular_Kita()      expectLemma("きた",       {"くる", "きる"}) end
+function test_Irregular_Konai()     expectLemma("こない",     {"くる"}) end
+function test_Irregular_Atta()      expectLemma("あった",     {"ある", "あう"}) end
+
+-- ----------------------------------------------------------------------------
+-- Non-verbs must not produce a verb lemma
+-- ----------------------------------------------------------------------------
+function test_Noun_Nihon()          expectNoVerbLemma("日本") end
+function test_Noun_Gakusei()        expectNoVerbLemma("学生") end
+function test_Noun_Ocha()           expectNoVerbLemma("お茶") end
+
+os.exit(lu.LuaUnit.run())

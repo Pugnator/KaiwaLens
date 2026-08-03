@@ -7,6 +7,7 @@
 #include "nihongo/grammar/stemmer.hpp"
 #include "nihongo/grammar/inflector_base.hpp"
 #include "nihongo/grammar/adjective.hpp"
+#include "nihongo/grammar/constructions.hpp"
 
 #include "dict_search.hpp"
 #include "kana_proc.hpp"
@@ -26,6 +27,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include <optional>
@@ -113,7 +115,19 @@ namespace Grammar
     // Extracted helpers for analyze() — reduce cognitive complexity
     void appendNote(WordAnalysisResult &result, std::string_view text) const;
     void applyNonConjugatingResult(WordAnalysisResult &result) const;
-    void applyConjugationDetection(const std::string &word, WordAnalysisResult &result) const;
+    /// Issue #271: name multi-morpheme grammar patterns present in the input
+    /// (行かなければならない → obligation) — information no single-token
+    /// analysis can produce.
+    void annotateConstructions(const std::string &word, WordAnalysisResult &result) const;
+    void applyConjugationDetection(const Grammar::Stemmer &stemmer, const std::string &word, WordAnalysisResult &result) const;
+
+    /// Issue #267: derive the conjugation label from the stemmer's own match
+    /// records instead of re-generating a handful of forms. The stemmer
+    /// already knows which inflector method produced the validated base
+    /// (StemMatch::matches), which covers the full ~30-form inventory.
+    std::optional<ConjugationInfo> conjugationFromStemmer(const Grammar::Stemmer &stemmer,
+                                                          const std::string &dictionaryForm,
+                                                          const std::string &pos) const;
 
     // Extracted helpers for validateCandidate() — reduce cognitive complexity
     ValidationResult validateViaJmdict(const Candidate &candidate) const;
@@ -140,7 +154,10 @@ namespace Grammar
     // Extracted helper for generateConjugationTable() — reduce cognitive complexity
     static std::string relabelFormForDisplay(const std::string &label, bool isAdjective);
 
-    Search::DictSearch::Ptr dictSearch_ = std::make_shared<Search::DictSearch>();
+    // Issue #269: analyzer, stemmer Lua bindings, and the rest of the
+    // UI/grammar call chain share one corpus connection.
+    Search::DictSearch::Ptr dictSearch_ = Search::DictSearch::sharedInstance();
+    ConstructionFinder constructionFinder_;
   };
 
   WordAnalyzer::Impl::Impl()
@@ -261,7 +278,7 @@ namespace Grammar
         }
         else
         {
-          applyConjugationDetection(word, result);
+          applyConjugationDetection(stemmer, word, result);
         }
       }
       else
@@ -271,6 +288,11 @@ namespace Grammar
         result.pos = "Unknown";
         result.note = "Unable to determine part of speech (not found in JMdict)";
       }
+
+      // Grammar patterns span morpheme boundaries and therefore apply
+      // regardless of whether the word itself validated (a whole chain like
+      // 行かなければならない usually does not).
+      annotateConstructions(word, result);
     }
     catch (const std::runtime_error &ex) // NOSONAR — most specific type for this context
     {
@@ -943,9 +965,11 @@ namespace Grammar
     const auto loweredPos = toLowerAscii(pos);
     auto inflector = createInflectorForPos(pos, dictionaryForm);
 
-    if (!inflector && loweredPos.contains("i-adjective"))
+    // i-adjectives: the fallback list is richer than the generated set
+    // (te-form, adverbial) — consult it first even when a backend exists
+    // (issue #262).
+    if (loweredPos.contains("i-adjective"))
     {
-      LOG_DEBUG("WordAnalyzer::detectConjugation - no inflector, using i-adjective fallback for '{}'", dictionaryForm);
       const auto fallbackForms = buildIAdjectiveFallback(dictionaryForm);
       for (const auto &entry : fallbackForms)
       {
@@ -1089,6 +1113,10 @@ namespace Grammar
     append("plain past", inflector.restart().pastPlain().String(), "past", "positive", "plain");
     append("plain negative", inflector.restart().presentNegative().String(), "present", "negative", "plain");
     append("plain past negative", inflector.restart().pastNegative().String(), "past", "negative", "plain");
+    // Issue #262: with the adjective backend registered, the polite and
+    // te-forms are generatable too (na-adjectives: です/でした/で).
+    append("polite present", inflector.restart().politeForm().String(), "present", "positive", "polite");
+    append("te-form", inflector.restart().conjunctive().String(), "present", "positive", "plain");
 
     return forms;
   }
@@ -1275,9 +1303,157 @@ namespace Grammar
     appendNote(result, noteForNonConjugatingPos(result.pos));
   }
 
-  void WordAnalyzer::Impl::applyConjugationDetection(const std::string &word, WordAnalysisResult &result) const
+  void WordAnalyzer::Impl::annotateConstructions(const std::string &word, WordAnalysisResult &result) const
   {
-    if (auto conjugationInfo = detectConjugation(word, result.dictionary_form, result.pos))
+    constexpr std::size_t kMaxAnnotations = 3;
+
+    const auto matches = constructionFinder_.find(word);
+    std::size_t added = 0;
+    for (const auto &match : matches)
+    {
+      if (added >= kMaxAnnotations)
+      {
+        break;
+      }
+      appendNote(result, "Grammar pattern " + match.name + " — " + match.meaning);
+      ++added;
+      LOG_DEBUG("WordAnalyzer::annotateConstructions - '{}' contains {} [{}..{})\n",
+                word, match.id, match.from, match.to);
+    }
+  }
+
+  std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromStemmer(const Grammar::Stemmer &stemmer,
+                                                                            const std::string &dictionaryForm,
+                                                                            const std::string &pos) const
+  {
+    // Inflector method name → conjugation description. Mirrors the method
+    // inventory of the Lua inflectors (src/kaiwa_core/lua/inflection/):
+    // ichidan/godan share names; the irregular table adds gerund*/imperative*.
+    struct FormDescription
+    {
+      const char *tense;
+      const char *polarity;
+      const char *formality;
+      const char *label;
+    };
+    // The eight tense-grid labels and "te-form" keep the exact legacy strings
+    // (spec 001 data-model; asserted by existing tests). Suffix hints appear
+    // only on forms that previously produced no label at all.
+    static const std::unordered_map<std::string_view, FormDescription> kForms = {
+        {"presentSimpleForm", {"present", "positive", "plain", "dictionary form"}},
+        {"presentPoliteForm", {"present", "positive", "polite", "polite present"}},
+        {"presentSimpleNegativeForm", {"present", "negative", "plain", "plain negative"}},
+        {"presentNegativePoliteForm", {"present", "negative", "polite", "polite negative"}},
+        {"pastSimpleForm", {"past", "positive", "plain", "plain past"}},
+        {"pastPoliteForm", {"past", "positive", "polite", "polite past"}},
+        {"pastSimpleNegativeForm", {"past", "negative", "plain", "plain past negative"}},
+        {"pastNegativePoliteForm", {"past", "negative", "polite", "polite past negative"}},
+        {"conjunctiveForm", {"present", "positive", "plain", "te-form"}},
+        {"gerundForm", {"present", "positive", "plain", "te-form"}},
+        {"gerundNegativeForm", {"present", "negative", "plain", "negative te-form (～なくて)"}},
+        {"formalConjunctiveForm", {"present", "positive", "plain", "conjunctive stem (連用形)"}},
+        {"conditionalForm", {"present", "positive", "plain", "conditional (～ば)"}},
+        {"imperativeForm", {"present", "positive", "plain", "imperative"}},
+        {"imperativeNegativeForm", {"present", "negative", "plain", "negative imperative (～な)"}},
+        {"politeImperativeForm", {"present", "positive", "polite", "polite imperative (～なさい)"}},
+        {"imperativePoliteForm", {"present", "positive", "polite", "polite imperative (～なさい)"}},
+        {"volitionalSuggestiveForm", {"present", "positive", "plain", "volitional (～よう)"}},
+        {"potentialForm", {"present", "positive", "plain", "potential (～られる/～える)"}},
+        {"passiveForm", {"present", "positive", "plain", "passive (～られる/～れる)"}},
+        {"causativeForm", {"present", "positive", "plain", "causative (～させる/～せる)"}},
+        {"causativePassiveForm", {"present", "positive", "plain", "causative-passive (～させられる)"}},
+        {"desireForm", {"present", "positive", "plain", "desiderative (～たい)"}},
+        {"easeOfActionForm", {"present", "positive", "plain", "ease of action (～易い)"}},
+        {"difficultyOfActionForm", {"present", "positive", "plain", "difficulty of action (～難い)"}},
+        {"excessiveActionForm", {"present", "positive", "plain", "excessive (～過ぎる)"}},
+        {"simultaneousActionForm", {"present", "positive", "plain", "simultaneous (～ながら)"}},
+        {"presentContinuousForm", {"present", "positive", "plain", "progressive (～ている)"}},
+        {"presentContinuousNegativeForm", {"present", "negative", "plain", "negative progressive (～ていない)"}},
+        {"preparednessForm", {"present", "positive", "plain", "preparatory (～ておく)"}},
+        {"completedAndRemainsForm", {"present", "positive", "plain", "resultative (～てある)"}},
+        {"attemptForm", {"present", "positive", "plain", "attempt (～てみる)"}},
+        {"emphatizedCompletedForm", {"present", "positive", "plain", "completive (～てしまう)"}},
+        {"accidentalForm", {"present", "positive", "plain", "completive casual (～ちゃう)"}},
+        {"pastPresumptiveForm", {"past", "positive", "plain", "presumptive (～たらしい)"}},
+    };
+
+    // Use the detail list of the verb class the dictionary validated —
+    // fabricated candidates from other classes must not contribute labels.
+    // A generic "Verb" POS (class unknown, e.g. UniDic compound entries)
+    // searches every list: the base still has to equal the *validated*
+    // dictionary form, which is what keeps fabrications out.
+    const auto lowered = toLowerAscii(pos);
+    std::vector<StemMatch> details;
+    if (lowered.contains("ichidan"))
+    {
+      details = stemmer.ichidanDetails();
+    }
+    else if (lowered.contains("godan"))
+    {
+      details = stemmer.godanDetails();
+    }
+    else if (lowered.contains("irregular"))
+    {
+      details = stemmer.irregularDetails();
+    }
+    else if (lowered.contains("verb"))
+    {
+      details = stemmer.ichidanDetails();
+      const auto godan = stemmer.godanDetails();
+      const auto irregular = stemmer.irregularDetails();
+      details.insert(details.end(), godan.begin(), godan.end());
+      details.insert(details.end(), irregular.begin(), irregular.end());
+    }
+    else
+    {
+      return std::nullopt; // adjectives etc. use the generation-based path
+    }
+
+    const auto entry = std::find_if(details.begin(), details.end(),
+                                    [&dictionaryForm](const StemMatch &match)
+                                    { return match.base == dictionaryForm; });
+    if (entry == details.end())
+    {
+      return std::nullopt;
+    }
+
+    // Map every matched method; ambiguous surfaces (られる = passive and
+    // potential) get a joined label rather than a silent coin flip.
+    std::optional<ConjugationInfo> info;
+    for (const std::string &method : entry->matches)
+    {
+      const auto it = kForms.find(method);
+      if (it == kForms.end())
+      {
+        continue;
+      }
+      const FormDescription &description = it->second;
+      if (!info)
+      {
+        info = ConjugationInfo{description.tense, description.polarity,
+                               description.formality, description.label};
+      }
+      else if (info->form_type.find(description.label) == std::string::npos)
+      {
+        info->form_type += " / ";
+        info->form_type += description.label;
+      }
+    }
+    return info;
+  }
+
+  void WordAnalyzer::Impl::applyConjugationDetection(const Grammar::Stemmer &stemmer, const std::string &word, WordAnalysisResult &result) const
+  {
+    // Issue #267: prefer the stemmer's match record — full form inventory —
+    // over re-generating a handful of forms and comparing.
+    std::optional<ConjugationInfo> conjugationInfo =
+        conjugationFromStemmer(stemmer, result.dictionary_form, result.pos);
+    if (!conjugationInfo)
+    {
+      conjugationInfo = detectConjugation(word, result.dictionary_form, result.pos);
+    }
+
+    if (conjugationInfo)
     {
       result.conjugation = *conjugationInfo;
     }

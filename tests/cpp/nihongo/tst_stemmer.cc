@@ -292,7 +292,8 @@ namespace
           {"します", {"presentPoliteForm"}},
           {"しません", {"presentNegativePoliteForm"}},
           {"した", {"pastSimpleForm"}},
-          {"しませんでした", {"pastSimpleNegativeForm", "pastNegativePoliteForm"}},
+          {"しなかった", {"pastSimpleNegativeForm"}},
+          {"しませんでした", {"pastNegativePoliteForm"}},
           {"しました", {"pastPoliteForm"}},
           {"して", {"gerundForm"}},
           {"しなくて", {"gerundNegativeForm"}},
@@ -308,16 +309,18 @@ namespace
     else if (base == "くる")
     {
       handleShared({
-          {"する", {"presentSimpleForm"}},
+          {"くる", {"presentSimpleForm"}},
           {"こない", {"presentSimpleNegativeForm"}},
           {"きます", {"presentPoliteForm"}},
           {"きません", {"presentNegativePoliteForm"}},
           {"きた", {"pastSimpleForm"}},
-          {"きませんでした", {"pastSimpleNegativeForm", "pastNegativePoliteForm"}},
+          {"こなかった", {"pastSimpleNegativeForm"}},
+          {"きませんでした", {"pastNegativePoliteForm"}},
           {"きました", {"pastPoliteForm"}},
           {"きて", {"gerundForm"}},
           {"こなくて", {"gerundNegativeForm"}},
-          {"こい", {"imperativeForm", "imperativePoliteForm"}},
+          {"こい", {"imperativeForm"}},
+          {"きなさい", {"imperativePoliteForm"}},
           {"くるな", {"imperativeNegativeForm"}},
           {"こよう", {"volitionalSuggestiveForm"}},
           {"こさせる", {"causativeForm"}},
@@ -328,12 +331,14 @@ namespace
     else if (base == "ある")
     {
       handleShared({
-          {"ある", {"presentSimpleForm", "formalConjunctiveForm"}},
+          {"ある", {"presentSimpleForm"}},
+          {"あり", {"formalConjunctiveForm"}},
           {"ない", {"presentSimpleNegativeForm"}},
           {"あります", {"presentPoliteForm"}},
           {"ありません", {"presentNegativePoliteForm"}},
           {"あった", {"pastSimpleForm"}},
-          {"ありませんでした", {"pastSimpleNegativeForm", "pastNegativePoliteForm"}},
+          {"なかった", {"pastSimpleNegativeForm"}},
+          {"ありませんでした", {"pastNegativePoliteForm"}},
           {"ありました", {"pastPoliteForm"}},
           {"あって", {"gerundForm"}},
           {"なくて", {"gerundNegativeForm"}},

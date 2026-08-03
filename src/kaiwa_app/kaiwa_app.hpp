@@ -26,10 +26,16 @@ enum class KaiwaMode
   Settings,
   GrammarAnalysis,
   AnkiDeckBrowser,
-  KotobaBattle
+  KotobaBattle,
+  WatchSelect, ///< Selecting the region for watch mode (rubber-band UI).
+  Watch        ///< Watch mode armed: region is re-captured and re-OCR'd on change.
 };
 
 extern std::atomic<KaiwaMode> kaiwaCurrentMode;
+
+/// Mode ESC returns to when leaving Lookup: OCR_result normally, Watch when the
+/// word info was opened from a watch-mode popup (so watching resumes).
+extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 
 extern NOTIFYICONDATA nid;
 
@@ -38,6 +44,7 @@ extern NOTIFYICONDATA nid;
 #define HOTKEY_CAPTURE_SCREEN 1
 #define HOTKEY_DICTIONARY 3
 #define HOTKEY_GRAMMAR 4
+#define HOTKEY_WATCH 5
 
 extern std::atomic<bool> isAppRunning;
 extern HWND mainHhiddenWindow;
@@ -85,6 +92,22 @@ void drawOCR_UI();
 void drawOCR_Results();
 void destroyOcrPopups();
 bool hasOcrPopups();
+
+/// Consume a pending OCR result and (re)build the popup windows for it.
+/// @param takeFocus foreground-activate the first popup so it receives ESC.
+///   Pass false in watch mode — results refresh continuously and must never
+///   pull focus away from the video being watched.
+void presentOcrResult(bool takeFocus);
+
+/// Watch mode (issue #273): remember the selected screen region and reset the
+/// change detector; the per-frame tick then re-captures it on an interval.
+void setWatchRegion(double x, double y, double w, double h);
+void drawKaiwa_watchWindow();
+
+/// Tokenize @p text and join the tokens with spaces for display in OCR popups.
+/// Dictionary-backed and therefore too slow for the render thread — call it
+/// from the OCR worker (see OCRManager::setResultPostProcessor).
+std::string tokenizeForDisplay(const std::string &text);
 void ocrWindowSector(double x, double y);
 void systemHotkeyListener();
 
