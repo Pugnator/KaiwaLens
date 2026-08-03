@@ -24,6 +24,7 @@ using enum AcLogLevel;
 #define YAML_CPP_STATIC_DEFINE
 #endif
 #include "settings/manager.hpp"
+#include "update/model_updater.hpp"
 
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
 BOOL ctrlCHandler(DWORD ctrlType)
@@ -112,6 +113,8 @@ int main(int argc, char *argv[])
   std::string luaScript, dictName, userInput, configOverride, tokenizeInput;
   std::string lemmaInput, morphInput;
   bool doUpdate = false, force = false;
+  bool doUpdateModels = false;
+  std::string modelsManifestUrl;
   bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
   bool listDictionaries = false;
   bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
@@ -123,6 +126,8 @@ int main(int argc, char *argv[])
   app.add_flag("--romaji", toRomaji, "Convert input to romaji");
   app.add_flag("--kiriji", toKiriji, "Convert input to kiriji");
   app.add_flag("-u,--update", doUpdate, "Update databases");
+  app.add_flag("--update-models", doUpdateModels, "Update OCR models from the bundle manifest");
+  app.add_option("--models-manifest", modelsManifestUrl, "Override the OCR models manifest URL");
   app.add_option("--dict", dictName, "Input dictionary name to update");
   app.add_flag("-f,--force", force, "Force update");
   app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
@@ -481,6 +486,28 @@ int main(int argc, char *argv[])
       }
     }
     return 0;
+  }
+
+  if (doUpdateModels)
+  {
+    // Runtime OCR model update (#281): manifest-driven download + verify +
+    // atomic swap into <exe dir>/models/ppocr.
+    const auto &settingsManager = Settings::SettingsManager::get();
+    const std::string manifestUrl =
+        !modelsManifestUrl.empty()
+            ? modelsManifestUrl
+            : settingsManager.getString("ocr.models.manifest_url",
+                                        "https://kaiwalens.org/update/models.json");
+    const std::string modelsDir =
+        settingsManager.getRunningProcessDirectory() + "/models/ppocr";
+
+    std::string message;
+    const auto status = Update::updateModels(manifestUrl, modelsDir, message);
+    std::cout << message << std::endl;
+    return (status == Update::ModelUpdateStatus::Updated ||
+            status == Update::ModelUpdateStatus::UpToDate)
+               ? 0
+               : 1;
   }
 
   if (doUpdate)

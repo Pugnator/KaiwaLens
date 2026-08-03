@@ -51,7 +51,6 @@ romanization:
   mode: hepburn
 log_level: "debug"
 log_type: "file"
-version: 1
 
 ocr:
   engine: "paddleocr"
@@ -74,6 +73,10 @@ ocr:
     # mean absolute pixel difference above which it is re-OCR'd.
     interval_ms: 400
     diff_threshold: 2.0
+  models:
+    # Runtime OCR model updates (issue #281): versioned bundle manifest.
+    # Format documented in include/update/model_updater.hpp.
+    manifest_url: "https://kaiwalens.org/update/models.json"
 
 anki:
   enabled: false

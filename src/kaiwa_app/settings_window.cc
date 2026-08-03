@@ -5,15 +5,19 @@
 #include <GLFW/glfw3.h>
 #include <glfw/glfw3native.h>
 #include <algorithm>
+#include <atomic>
 #include <ctime>
 #include <iomanip>
+#include <mutex>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "kaiwa_app.hpp"
 #include "kaiwalens.hpp"
 #include "settings/manager.hpp"
+#include "update/model_updater.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
@@ -298,6 +302,51 @@ void drawKaiwa_settingsWindow()
       ImGui::Text("Det model: %s", detPath.c_str());
       ImGui::Text("Rec model: %s", recPath.c_str());
       ImGui::Text("Dictionary: %s", dictPath.c_str());
+
+      // ── Runtime model updates (issue #281) ─────────────────────────
+      ImGui::Spacing();
+      const std::string modelsDir = sm.getRunningProcessDirectory() + "/models/ppocr";
+      const std::string installedVersion = Update::installedModelVersion(modelsDir);
+      ImGui::Text("Model bundle: %s",
+                  installedVersion.empty() ? "(unversioned)" : installedVersion.c_str());
+
+      static std::atomic<bool> modelUpdateRunning{false};
+      static std::mutex modelUpdateMutex;
+      static std::string modelUpdateStatus;
+
+      if (modelUpdateRunning.load(std::memory_order_acquire))
+      {
+        ImGui::TextUnformatted("Checking for model updates...");
+      }
+      else if (ImGui::Button("Check for model updates"))
+      {
+        modelUpdateRunning.store(true, std::memory_order_release);
+        const std::string manifestUrl =
+            sm.getString("ocr.models.manifest_url",
+                         "https://kaiwalens.org/update/models.json");
+        std::thread([manifestUrl, modelsDir]()
+                    {
+                      std::string message;
+                      const auto status = Update::updateModels(manifestUrl, modelsDir, message);
+                      {
+                        std::lock_guard<std::mutex> lock(modelUpdateMutex);
+                        modelUpdateStatus = message;
+                      }
+                      if (status == Update::ModelUpdateStatus::Updated)
+                      {
+                        Kaiwa::OCR::OCRManager::get().requestEngineReload();
+                      }
+                      modelUpdateRunning.store(false, std::memory_order_release);
+                    })
+            .detach();
+      }
+      {
+        std::lock_guard<std::mutex> lock(modelUpdateMutex);
+        if (!modelUpdateStatus.empty())
+        {
+          ImGui::TextWrapped("%s", modelUpdateStatus.c_str());
+        }
+      }
     }
 #else
     ImGui::TextUnformatted("Engine: HTTP OCR (legacy)");

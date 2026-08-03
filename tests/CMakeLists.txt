@@ -45,6 +45,7 @@ set(TESTCASE_DICT_SEARCH
 
 set(TESTCASE_DICT_UPDATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_model_updater.cc
 )
 
 set(TESTCASE_VERB_CONJ
@@ -139,6 +140,7 @@ target_include_directories(KaiwaCPP_tests PUBLIC
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include  # Public API headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include/nihongo/anki  # AnkiConnect public headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp  # Internal source headers (ac_store.hpp, etc.)
+    ${CMAKE_SOURCE_DIR}/externals/picosha2  # SHA256 for model updater tests
 )
 
 # Find threads for Crow
