@@ -502,6 +502,35 @@ namespace Search
     return result;
   }
 
+  std::vector<std::string> JmdictSearch::all_surface_forms()
+  {
+    RECORD_CALL();
+    std::vector<std::string> result;
+    try
+    {
+      static constexpr const char SQL[] =
+          "SELECT DISTINCT keb FROM KanjiElement "
+          "UNION "
+          "SELECT DISTINCT reb FROM ReadElement;";
+      // One-shot bulk query — a local statement, not the reusable cache.
+      SQLite::Statement stmt(*base_->getDatabase(), SQL);
+      while (stmt.executeStep())
+      {
+        std::string surface = stmt.getColumn(0).getString();
+        if (!surface.empty())
+        {
+          result.push_back(std::move(surface));
+        }
+      }
+    }
+    catch (const SQLite::Exception &e)
+    {
+      LOG_EXCEPTION("Exception", e);
+      return {};
+    }
+    return result;
+  }
+
   std::vector<uint32_t> JmdictSearch::id_by_reading(const std::string &word)
   {
     RECORD_CALL();

@@ -33,6 +33,9 @@ namespace LuaScripting
     Tokenizer::JMDictTokenizerDict dict(ds->jmdict.get());
     Tokenizer::Options opts;
     opts.morph_recheck = !DictManagement::isUniDicEmpty();
+    // Corpus-verified (tst_tokenizer_corpus.cc): frequency weighting improves
+    // segmentation on top of morph_recheck; bidirectional measurably hurts.
+    opts.frequency_weighted = true;
     Grammar::UniDicLemmatizerSource morphSrc(ds->unidict.get());
     Tokenizer::MaxMatchTokenizer tk(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
     const std::vector<Tokenizer::Token> tokens = tk.tokenize(input);

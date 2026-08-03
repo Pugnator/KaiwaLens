@@ -56,6 +56,12 @@ namespace Search
     return jmdict_->id_by_glossary(word);
   }
 
+  std::vector<std::string> DictSearch::JMDICT::all_surface_forms()
+  {
+    RECORD_CALL();
+    return jmdict_->all_surface_forms();
+  }
+
   std::vector<std::string> DictSearch::JMDICT::priority_tags(const std::string &word) const
   {
     RECORD_CALL();

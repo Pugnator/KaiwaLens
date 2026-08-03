@@ -85,6 +85,7 @@ set(TESTCASE_TOKENIZER
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_charclass.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_bidir.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_integration.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_corpus.cc
 )
 
 # AnkiConnect internal sources compiled directly into the test binary
@@ -142,7 +143,23 @@ target_include_directories(KaiwaCPP_tests PUBLIC
 # Find threads for Crow
 find_package(Threads REQUIRED)
 
-add_test(NAME KaiwaCPP_tests COMMAND Test)
+# ── CTest wiring (issue #263) ────────────────────────────────────────────────
+# The C++ suite runs from the runtime output dir (kaiwa_core.dll lives there);
+# DB-dependent fixtures skip themselves when the corpus is absent.
+add_test(NAME cpp_tests
+    COMMAND KaiwaCPP_tests
+    WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+
+# Lua suites run through the embedded runtime via kaiwa_cli. They dofile()
+# sources relative to the repository root, so that is the working directory.
+# test_stemmer.lua is dictionary-free; test_lemma_corpus.lua self-skips
+# (exit 0) when JMdict is not populated.
+add_test(NAME lua_stemmer
+    COMMAND KAIWA_CLI --script tests/lua/test_stemmer.lua
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME lua_lemma_corpus
+    COMMAND KAIWA_CLI --script tests/lua/test_lemma_corpus.lua
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 target_link_libraries(KaiwaCPP_tests PUBLIC 
     KAIWA_CORE 
     tinyLog

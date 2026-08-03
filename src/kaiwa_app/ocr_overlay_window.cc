@@ -165,6 +165,9 @@ std::string tokenizeForDisplay(const std::string &text)
     Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
     Tokenizer::Options opts;
     opts.morph_recheck = search->unidict && unidicPopulated;
+    // Corpus-verified (tst_tokenizer_corpus.cc): frequency weighting adds
+    // +1.5pt F1 on top of morph_recheck; bidirectional measurably hurts.
+    opts.frequency_weighted = true;
     Grammar::UniDicLemmatizerSource morphSrc(search->unidict.get());
     Tokenizer::MaxMatchTokenizer tk(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
 

@@ -66,6 +66,8 @@ namespace Search
       std::vector<uint32_t> id_by_kanji(const std::string &word);
       std::vector<uint32_t> id_by_reading(const std::string &reading);
       std::vector<uint32_t> id_by_glossary(const std::string &glossary);
+      /// Every distinct surface form (kanji spellings ∪ readings), UTF-8.
+      std::vector<std::string> all_surface_forms();
       std::vector<std::string> priority_tags(const std::string &word) const;
       std::vector<uint32_t> id_by_fieldOfApplication(const std::string &field) const;
       std::vector<uint32_t> id_by_pos(const std::string &pos) const;
