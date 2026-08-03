@@ -82,10 +82,48 @@ TEST(PPOCRSmoke, DictionaryLoads)
     SKIP_IF_NO_MODELS();
 
     auto dict = Kaiwa::OCR::loadDictionary(kDict);
-    // japan_dict.txt has ~4000+ characters (hiragana, katakana, kanji, symbols)
-    EXPECT_GT(dict.size(), 2000u) << "Dictionary should have >2000 entries";
-    EXPECT_LT(dict.size(), 10000u) << "Dictionary should have <10000 entries";
+    // japan_PP-OCRv3: ~4.4k characters. PP-OCRv5's multilingual dictionary is
+    // ~18k, so keep the ceiling generous — the engine now validates the exact
+    // dictionary/model-output contract at load time (issue #282).
+    EXPECT_GT(dict.size(), 1000u) << "Dictionary should have >1000 entries";
+    EXPECT_LT(dict.size(), 30000u) << "Dictionary should have <30000 entries";
     std::cout << "[  INFO  ] Dictionary loaded: " << dict.size() << " characters\n";
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// Test: CTC decode tolerates a recognition head exported WITHOUT the
+// final softmax (issue #282). Argmax is softmax-invariant; the decoder
+// must still produce valid text and a confidence in (0, 1].
+// Pure function — no models needed.
+// ──────────────────────────────────────────────────────────────────────
+TEST(PPOCRSmoke, RecPostprocessHandlesLogitsOutput)
+{
+    const std::vector<std::string> dict = {"あ", "い", "う"};
+    // 3 timesteps, 4 classes (blank + 3 chars), raw logits (values outside [0,1])
+    const float logits[] = {
+        -1.f, 5.f, 0.5f, -2.f, // argmax 1 → あ
+        -1.f, -3.f, 6.f, 0.f,  // argmax 2 → い
+        4.f, -1.f, 0.f, 1.f,   // argmax 0 → blank, dropped
+    };
+    const auto res = Kaiwa::OCR::recPostprocess(logits, 3, 4, dict);
+    EXPECT_EQ(res.text, "あい");
+    EXPECT_GT(res.confidence, 0.f);
+    EXPECT_LE(res.confidence, 1.f);
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// Test: softmaxed output (the shipping models) still decodes identically.
+// ──────────────────────────────────────────────────────────────────────
+TEST(PPOCRSmoke, RecPostprocessHandlesSoftmaxOutput)
+{
+    const std::vector<std::string> dict = {"あ", "い", "う"};
+    const float probs[] = {
+        0.05f, 0.85f, 0.05f, 0.05f, // argmax 1 → あ
+        0.10f, 0.10f, 0.70f, 0.10f, // argmax 2 → い
+    };
+    const auto res = Kaiwa::OCR::recPostprocess(probs, 2, 4, dict);
+    EXPECT_EQ(res.text, "あい");
+    EXPECT_NEAR(res.confidence, (0.85f + 0.70f) / 2.f, 1e-4f);
 }
 
 // ──────────────────────────────────────────────────────────────────────

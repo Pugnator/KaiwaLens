@@ -91,6 +91,54 @@ namespace Kaiwa::OCR
                 return false;
             }
 
+            // ── Model contract validation (issue #282) ─────────────────────
+            // A dictionary that doesn't line up with the recognition head
+            // mis-maps every character with no error; fail loudly instead of
+            // producing garbage.
+            if (det_session_->GetInputCount() != 1 || det_session_->GetOutputCount() != 1 ||
+                rec_session_->GetInputCount() != 1 || rec_session_->GetOutputCount() != 1)
+            {
+                LOG_ERROR("Unexpected model I/O layout (det {}in/{}out, rec {}in/{}out) — expected 1/1 each\n",
+                          det_session_->GetInputCount(), det_session_->GetOutputCount(),
+                          rec_session_->GetInputCount(), rec_session_->GetOutputCount());
+                return false;
+            }
+
+            // Trust the model over the config for the rec input height: v2-era
+            // models need 32, v3/v4 need 48, and the config has no key for it.
+            const auto recInputShape =
+                rec_session_->GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape(); // [N,C,H,W]
+            if (recInputShape.size() == 4 && recInputShape[2] > 0 &&
+                recInputShape[2] != config_.rec_height)
+            {
+                LOG_WARN("Recognition model expects input height {} (configured {}); using the model's value\n",
+                         recInputShape[2], config_.rec_height);
+                config_.rec_height = static_cast<int>(recInputShape[2]);
+            }
+
+            const auto recOutputShape =
+                rec_session_->GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape(); // [N,seq,classes]
+            if (!recOutputShape.empty() && recOutputShape.back() > 0)
+            {
+                const auto numClasses = static_cast<std::size_t>(recOutputShape.back());
+                if (numClasses == dictionary_.size() + 2)
+                {
+                    // use_space_char export: the final class is the space
+                    // character, which the plain dictionary file does not
+                    // contain. Append it so CTC decode can emit it instead of
+                    // silently dropping that class.
+                    dictionary_.push_back(" ");
+                }
+                else if (numClasses != dictionary_.size() + 1)
+                {
+                    LOG_ERROR("Recognition model outputs {} classes but the dictionary has {} entries "
+                              "(expected dict+1 or dict+2). Wrong dictionary for this model — refusing "
+                              "to run with mis-mapped characters\n",
+                              numClasses, dictionary_.size());
+                    return false;
+                }
+            }
+
             auto t1 = std::chrono::high_resolution_clock::now();
             double load_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
             LOG_INFO("PaddleOCR models loaded in {:.0f}ms (det: {}, rec: {}, dict: {} chars)\n",
