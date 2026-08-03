@@ -887,4 +887,72 @@ namespace
     EXPECT_LT(p95Ms, kP95TargetMs) << "P95 analysis time exceeds " << kP95TargetMs << "ms (" << buildLabel << ")";
   }
 
+  /**
+   * @test Issue #267: conjugation detection covers the full inflector form
+   * inventory via the stemmer's match records, not just the six re-generated
+   * forms. Before the fix, every one of these reported "This conjugation form
+   * could not be identified".
+   */
+  TEST_F(WordAnalyzerTest, DetectsExtendedConjugationForms)
+  {
+    struct Expectation
+    {
+      const char *dict;
+      const char *labelFragment;
+    };
+    struct Case
+    {
+      const char *word;
+      std::vector<Expectation> accepted; ///< analysis must match one of these
+    };
+
+    const std::vector<Case> cases = {
+        {"書いている", {{"書く", "progressive"}}},
+        {"食べたい", {{"食べる", "desiderative"}}},
+        {"行けば", {{"行く", "conditional"}}},
+        // Genuinely ambiguous: causative of 読む or potential of godan 読ます.
+        {"読ませる", {{"読む", "causative"}, {"読ます", "potential"}}},
+        {"書いてしまう", {{"書く", "completive"}}},
+        {"見ながら", {{"見る", "simultaneous"}}},
+        {"食べさせられる", {{"食べる", "causative-passive"}}},
+        {"書きなさい", {{"書く", "polite imperative"}}},
+        // すぎる compounds exist as dictionary entries in their own right.
+        {"泳ぎすぎる", {{"泳ぐ", "excessive"}, {"泳ぎすぎる", "dictionary form"}}},
+        {"待ってみる", {{"待つ", "attempt"}}},
+        {"読んでおく", {{"読む", "preparatory"}}},
+        {"食べよう", {{"食べる", "volitional"}}},
+    };
+
+    for (const auto &testCase : cases)
+    {
+      SCOPED_TRACE(testCase.word);
+      const auto result = analyzer->analyze(testCase.word);
+      ASSERT_TRUE(result.conjugation.has_value())
+          << "No conjugation detected for " << testCase.word
+          << " (dict='" << result.dictionary_form << "')";
+
+      const auto matches = [&](const Expectation &expectation)
+      {
+        return result.dictionary_form == expectation.dict &&
+               result.conjugation->form_type.find(expectation.labelFragment) != std::string::npos;
+      };
+      EXPECT_TRUE(std::any_of(testCase.accepted.begin(), testCase.accepted.end(), matches))
+          << "Got dict='" << result.dictionary_form << "' form_type='"
+          << result.conjugation->form_type << "'";
+    }
+  }
+
+  /**
+   * @test Ambiguous られる surfaces report both readings instead of silently
+   * picking one.
+   */
+  TEST_F(WordAnalyzerTest, AmbiguousRareruReportsBothReadings)
+  {
+    const auto result = analyzer->analyze("食べられる");
+    ASSERT_TRUE(result.conjugation.has_value());
+    const auto &label = result.conjugation->form_type;
+    EXPECT_NE(label.find("passive"), std::string::npos) << label;
+    EXPECT_NE(label.find("potential"), std::string::npos) << label;
+  }
+
 } // anonymous namespace

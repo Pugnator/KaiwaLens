@@ -176,9 +176,38 @@ local function build_godan_catalog()
     return catalog
 end
 
+-- Kana spelling variants: real-world text (subtitles especially) writes
+-- すぎる/やすい/にくい in kana while the inflector data uses 過ぎる/易い/難い.
+-- Register both spellings so either form is recognized. The catalog value is
+-- shared — the matched method (and therefore the label) is identical.
+local kana_suffix_variants = {
+    ["過ぎる"] = "すぎる",
+    ["易い"] = "やすい",
+    ["難い"] = "にくい"
+}
+
+local function expand_kana_variants(catalog)
+    local additions = {}
+    for suffix, entry in pairs(catalog) do
+        for kanji, kana in pairs(kana_suffix_variants) do
+            if suffix:find(kanji, 1, true) then
+                local variant = suffix:gsub(kanji, kana)
+                if variant ~= suffix and catalog[variant] == nil then
+                    additions[variant] = entry
+                end
+            end
+        end
+    end
+    for suffix, entry in pairs(additions) do
+        catalog[suffix] = entry
+    end
+end
+
 local irregular_catalog = load_irregular_catalog()
 local ichidan_suffix_catalog = build_ichidan_catalog()
 local godan_suffix_catalog = build_godan_catalog()
+expand_kana_variants(ichidan_suffix_catalog)
+expand_kana_variants(godan_suffix_catalog)
 
 local inflector_cache = {
     ichidan = {},
