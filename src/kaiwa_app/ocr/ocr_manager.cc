@@ -177,6 +177,21 @@ namespace Kaiwa::OCR
     {
         LOG_DEBUG("OCRManager worker thread started\n");
 
+        // Load models before serving requests: doing it lazily inside the first
+        // recognize() charges the load to that capture's inference timeout, so a
+        // cold first capture could time out and silently produce nothing.
+        if (engine_)
+        {
+            if (engine_->init())
+            {
+                LOG_INFO("OCRManager: engine ready ({})\n", engine_->name());
+            }
+            else
+            {
+                LOG_WARN("OCRManager: engine warm-up failed — OCR unavailable\n");
+            }
+        }
+
         while (running_.load())
         {
             // Wait for work
@@ -244,6 +259,13 @@ namespace Kaiwa::OCR
             for (const auto &item : ocr_result.items)
             {
                 LOG_INFO("[OCR] {}\n", item.text);
+            }
+
+            // Prepare the result for display here rather than on the render
+            // thread, which would stall the UI between frames.
+            if (post_process_)
+            {
+                post_process_(ocr_result);
             }
 
             // Store result

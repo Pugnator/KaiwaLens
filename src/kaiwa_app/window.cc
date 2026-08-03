@@ -1,5 +1,6 @@
 #include "kaiwa_app.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include "rc.hpp"
@@ -128,12 +129,20 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
     double x, y;
     glfwGetCursorPos(window, &x, &y);
 
+    // Normalize the rectangle: the rubber band is drawn for a drag in any
+    // direction, so a right-to-left or bottom-to-top drag has to capture the
+    // same region instead of silently doing nothing.
+    const double selLeft = (std::min)(initial_x, x);
+    const double selTop = (std::min)(initial_y, y);
+    const double selRight = (std::max)(initial_x, x);
+    const double selBottom = (std::max)(initial_y, y);
+
     // DPI-aware minimum selection threshold (10 logical px)
     float xscale = 1.0f, yscale = 1.0f;
     glfwGetWindowContentScale(window, &xscale, &yscale);
     const double minW = 10.0 * xscale;
     const double minH = 10.0 * yscale;
-    if (x - initial_x < minW || y - initial_y < minH)
+    if (selRight - selLeft < minW || selBottom - selTop < minH)
     {
       return;
     }
@@ -143,10 +152,10 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
     // work correctly on any monitor, not just the primary one.
     int winPosX = 0, winPosY = 0;
     glfwGetWindowPos(window, &winPosX, &winPosY);
-    double screenInitX = initial_x + winPosX;
-    double screenInitY = initial_y + winPosY;
-    double screenEndX  = x + winPosX;
-    double screenEndY  = y + winPosY;
+    double screenInitX = selLeft + winPosX;
+    double screenInitY = selTop + winPosY;
+    double screenEndX  = selRight + winPosX;
+    double screenEndY  = selBottom + winPosY;
 
 #ifdef KAIWA_HAS_PADDLEOCR
     // Capture screen region and submit to OCR engine

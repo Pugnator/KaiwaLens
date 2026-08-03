@@ -13,6 +13,9 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 #include <algorithm>
+#include <chrono>
+#include <future>
+#include <memory>
 #include <string>
 #include <optional>
 #define GLFW_EXPOSE_NATIVE_WIN32
@@ -29,10 +32,42 @@ namespace
     std::optional<Grammar::WordAnalysisResult> result;
     std::string statusMessage{"Enter a Japanese word to analyze."};
     bool analysisRequested = false;
+    std::string pendingWord; ///< Analysed as soon as the analyzer is available.
   };
 
   static GrammarAnalysisState s_state;
-  static Grammar::WordAnalyzer s_analyzer;
+
+  // Constructing a WordAnalyzer opens the corpus and preloads every table —
+  // seconds of I/O. Build it on a worker thread when the grammar window is
+  // first opened rather than during static initialisation, which charged that
+  // cost to every launch before main() had even started.
+  static std::unique_ptr<Grammar::WordAnalyzer> s_analyzer;
+  static std::future<std::unique_ptr<Grammar::WordAnalyzer>> s_analyzerLoad;
+
+  /// @return the analyzer, or nullptr while it is still being constructed.
+  /// Starts the background construction on the first call.
+  Grammar::WordAnalyzer *analyzerIfReady()
+  {
+    if (s_analyzer)
+    {
+      return s_analyzer.get();
+    }
+
+    if (!s_analyzerLoad.valid())
+    {
+      LOG_DEBUG("Grammar: loading word analyzer in the background\n");
+      s_analyzerLoad = std::async(std::launch::async,
+                                  [] { return std::make_unique<Grammar::WordAnalyzer>(); });
+    }
+
+    if (s_analyzerLoad.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+    {
+      s_analyzer = s_analyzerLoad.get();
+      return s_analyzer.get();
+    }
+
+    return nullptr;
+  }
 }
 
 void drawKaiwa_grammarWindow()
@@ -51,6 +86,9 @@ void drawKaiwa_grammarWindow()
     glfwFocusWindow(overlayWindow);
   }
 
+  // Begin constructing the analyzer as soon as the window is opened.
+  Grammar::WordAnalyzer *analyzer = analyzerIfReady();
+
   // If an external clipboard request wrote to inputBuf, trigger analysis
   if (s_state.analysisRequested)
   {
@@ -59,8 +97,22 @@ void drawKaiwa_grammarWindow()
     if (!word.empty())
     {
       LOG_DEBUG("Grammar analysis requested for: {}", word);
-      s_state.result = s_analyzer.analyze(word);
+      s_state.pendingWord = std::move(word);
+    }
+  }
+
+  // Run the queued analysis once the analyzer has finished loading.
+  if (!s_state.pendingWord.empty())
+  {
+    if (analyzer != nullptr)
+    {
+      s_state.result = analyzer->analyze(s_state.pendingWord);
+      s_state.pendingWord.clear();
       s_state.statusMessage.clear();
+    }
+    else
+    {
+      s_state.statusMessage = "Loading dictionary...";
     }
   }
 
@@ -140,8 +192,8 @@ void drawKaiwa_grammarWindow()
             auto trimEnd = word.find_last_not_of(" \t\n\r");
             word = word.substr(trimPos, trimEnd - trimPos + 1);
             LOG_DEBUG("Analyzing word: {}", word);
-            s_state.result = s_analyzer.analyze(word);
-            s_state.statusMessage.clear();
+            s_state.pendingWord = word;
+            s_state.statusMessage = "Analyzing...";
           }
         }
 

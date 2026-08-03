@@ -25,6 +25,9 @@ namespace Kaiwa::OCR
         std::string text;
         float confidence = 0.f;
         std::vector<Point2f> polygon; ///< 4-point bounding quad (clockwise from top-left)
+        /// Presentation form of @ref text, filled in by the result post-processor
+        /// (word-separated for display). Empty when no post-processor ran.
+        std::string display_text;
     };
 
     /// Aggregate result of a single OCR invocation.
@@ -54,6 +57,12 @@ namespace Kaiwa::OCR
 
         /// Whether the engine is ready (models loaded, etc.).
         virtual bool isReady() const = 0;
+
+        /// Eagerly acquire whatever the engine needs to serve a request.
+        /// Called once on the OCR worker thread during start-up so the cost is
+        /// not charged to the first capture (and its inference timeout).
+        /// Engines with nothing to preload keep the default.
+        virtual bool init() { return true; }
     };
 
 } // namespace Kaiwa::OCR

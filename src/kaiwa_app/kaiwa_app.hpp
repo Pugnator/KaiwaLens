@@ -85,6 +85,11 @@ void drawOCR_UI();
 void drawOCR_Results();
 void destroyOcrPopups();
 bool hasOcrPopups();
+
+/// Tokenize @p text and join the tokens with spaces for display in OCR popups.
+/// Dictionary-backed and therefore too slow for the render thread — call it
+/// from the OCR worker (see OCRManager::setResultPostProcessor).
+std::string tokenizeForDisplay(const std::string &text);
 void ocrWindowSector(double x, double y);
 void systemHotkeyListener();
 

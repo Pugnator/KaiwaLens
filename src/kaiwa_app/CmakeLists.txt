@@ -26,6 +26,7 @@ if(KAIWA_WITH_PADDLEOCR)
     ocr/preprocess.cc
     ocr/postprocess.cc
     ocr/image_utils.cc
+    ocr/path_utils.cc
     ocr/http_ocr_engine.cc
     ocr/ocr_engine_factory.cc
     ocr/ocr_manager.cc
@@ -96,6 +97,16 @@ target_include_directories(KAIWA_APP PUBLIC imgui glfw/include ${OpenCV_INCLUDE_
 add_dependencies(KAIWA_APP Fonts)
 
 set_target_properties(KAIWA_APP PROPERTIES OUTPUT_NAME "kaiwa_app")
+
+# Tray application: build for the windowed subsystem so launching it does not
+# open a console window behind the tray icon.
+if(MSVC)
+  # The WINDOWS subsystem expects WinMain; keep the CRT's console entry point
+  # so int main() still links.
+  target_link_options(KAIWA_APP PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+else()
+  set_target_properties(KAIWA_APP PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
 target_link_libraries(KAIWA_APP PUBLIC glfw opengl32 libcurl Wtsapi32 gdiplus comctl32 readerwriterqueue)
 
 # PaddleOCR: link ONNX Runtime + OpenCV

@@ -6,6 +6,7 @@
 #include "paddleocr_engine.hpp"
 #include "preprocess.hpp"
 #include "postprocess.hpp"
+#include "path_utils.hpp"
 #include <chrono>
 #include <filesystem>
 #include <opencv2/imgproc.hpp>
@@ -45,18 +46,23 @@ namespace Kaiwa::OCR
 
         auto t0 = std::chrono::high_resolution_clock::now();
 
-        // Validate paths
-        if (!fs::exists(config_.det_model_path))
+        // Validate paths (UTF-8 → wide: the configured paths may contain
+        // non-ASCII characters, e.g. under a user profile directory).
+        const fs::path detPath = pathFromUtf8(config_.det_model_path);
+        const fs::path recPath = pathFromUtf8(config_.rec_model_path);
+        const fs::path dictPath = pathFromUtf8(config_.dict_path);
+
+        if (!fs::exists(detPath))
         {
             LOG_ERROR("Detection model not found: {}\n", config_.det_model_path);
             return false;
         }
-        if (!fs::exists(config_.rec_model_path))
+        if (!fs::exists(recPath))
         {
             LOG_ERROR("Recognition model not found: {}\n", config_.rec_model_path);
             return false;
         }
-        if (!fs::exists(config_.dict_path))
+        if (!fs::exists(dictPath))
         {
             LOG_ERROR("Character dictionary not found: {}\n", config_.dict_path);
             return false;
@@ -73,13 +79,9 @@ namespace Kaiwa::OCR
             rec_opts.SetIntraOpNumThreads(config_.cpu_threads);
             rec_opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
 
-            // Convert paths to wide strings for Windows
-            std::wstring det_wpath(config_.det_model_path.begin(), config_.det_model_path.end());
-            std::wstring rec_wpath(config_.rec_model_path.begin(), config_.rec_model_path.end());
-
-            // Create sessions
-            det_session_ = std::make_unique<Ort::Session>(env_, det_wpath.c_str(), det_opts);
-            rec_session_ = std::make_unique<Ort::Session>(env_, rec_wpath.c_str(), rec_opts);
+            // Create sessions (ORT takes wchar_t paths on Windows)
+            det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
+            rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
 
             // Load dictionary
             dictionary_ = loadDictionary(config_.dict_path);

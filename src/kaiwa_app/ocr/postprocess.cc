@@ -4,6 +4,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include "postprocess.hpp"
+#include "path_utils.hpp"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -282,7 +283,7 @@ namespace Kaiwa::OCR
     std::vector<std::string> loadDictionary(const std::string &path)
     {
         std::vector<std::string> dict;
-        std::ifstream ifs(path);
+        std::ifstream ifs(pathFromUtf8(path));
         if (!ifs.is_open())
         {
             LOG_ERROR("Failed to open character dictionary: {}", path);
