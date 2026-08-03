@@ -943,6 +943,44 @@ namespace
   }
 
   /**
+   * @test Issue #262: adjective conjugation detection works now that the
+   * AdjectiveInflector Lua backend is registered. Na-adjectives previously
+   * had no working path at all (the dispatcher reaches the keiyodoshi
+   * module); i-adjective te-form comes from the fallback list, which is now
+   * consulted regardless of backend availability.
+   */
+  TEST_F(WordAnalyzerTest, DetectsAdjectiveConjugations)
+  {
+    struct Case
+    {
+      const char *word;
+      const char *expectedDict;
+      const char *labelFragment;
+    };
+
+    const std::vector<Case> cases = {
+        {"静かだった", "静か", "plain past"},
+        {"静かではない", "静か", "plain negative"},
+        {"便利です", "便利", "polite present"},
+        {"楽しくて", "楽しい", "te-form"},
+        {"高くなかった", "高い", "past negative"},
+    };
+
+    for (const auto &testCase : cases)
+    {
+      SCOPED_TRACE(testCase.word);
+      const auto result = analyzer->analyze(testCase.word);
+      EXPECT_EQ(result.dictionary_form, testCase.expectedDict);
+      ASSERT_TRUE(result.conjugation.has_value())
+          << "No conjugation detected for " << testCase.word
+          << " (dict='" << result.dictionary_form << "', pos='" << result.pos << "')";
+      EXPECT_NE(result.conjugation->form_type.find(testCase.labelFragment), std::string::npos)
+          << "form_type '" << result.conjugation->form_type << "' does not mention '"
+          << testCase.labelFragment << "'";
+    }
+  }
+
+  /**
    * @test Ambiguous られる surfaces report both readings instead of silently
    * picking one.
    */

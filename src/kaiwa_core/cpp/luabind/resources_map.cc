@@ -15,6 +15,9 @@ INCBIN(GodanInflector, "kaiwa_core/lua/inflection/godan.luac");
 INCBIN(IrregularInflector, "kaiwa_core/lua/inflection/irregular.luac");
 INCBIN(IAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_i.luac");
 INCBIN(NaAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_na.luac");
+INCBIN(AdjectiveInflector, "kaiwa_core/lua/inflection/adjective.luac");
+INCBIN(CopulaInflector, "kaiwa_core/lua/inflection/copula.luac");
+INCBIN(AdverbInflector, "kaiwa_core/lua/inflection/adverb.luac");
 INCBIN(Stemmer, "kaiwa_core/lua/inflection/stemmer.luac");
 INCBIN(Vowels, "kaiwa_core/lua/inflection/vowels.luac");
 
@@ -47,6 +50,9 @@ const std::vector<std::string> modulesToPreload =
         "Stemmer",
         "IAdjectiveInflector",
         "NaAdjectiveInflector",
+        "AdjectiveInflector",
+        "CopulaInflector",
+        "AdverbInflector",
         "Vowels",
         "JlptTraining",
         "TrainingExamples",
@@ -75,6 +81,9 @@ const std::map<std::string, Resource, std::less<>> resourceMap =
         {"MayBePosDeinflector", {reinterpret_cast<const char *>(lua_MayBePosDeinflectorData), lua_MayBePosDeinflectorSize}},
         {"IAdjectiveInflector", {reinterpret_cast<const char *>(lua_IAdjectiveInflectorData), lua_IAdjectiveInflectorSize}},
         {"NaAdjectiveInflector", {reinterpret_cast<const char *>(lua_NaAdjectiveInflectorData), lua_NaAdjectiveInflectorSize}},
+        {"AdjectiveInflector", {reinterpret_cast<const char *>(lua_AdjectiveInflectorData), lua_AdjectiveInflectorSize}},
+        {"CopulaInflector", {reinterpret_cast<const char *>(lua_CopulaInflectorData), lua_CopulaInflectorSize}},
+        {"AdverbInflector", {reinterpret_cast<const char *>(lua_AdverbInflectorData), lua_AdverbInflectorSize}},
         {"Vowels", {reinterpret_cast<const char *>(lua_VowelsData), lua_VowelsSize}},
         {"JlptTraining", {reinterpret_cast<const char *>(lua_JlptTrainingData), lua_JlptTrainingSize}},
         {"TableHelpers", {reinterpret_cast<const char *>(lua_TableHelpersData), lua_TableHelpersSize}},

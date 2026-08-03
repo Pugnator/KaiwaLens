@@ -954,9 +954,11 @@ namespace Grammar
     const auto loweredPos = toLowerAscii(pos);
     auto inflector = createInflectorForPos(pos, dictionaryForm);
 
-    if (!inflector && loweredPos.contains("i-adjective"))
+    // i-adjectives: the fallback list is richer than the generated set
+    // (te-form, adverbial) — consult it first even when a backend exists
+    // (issue #262).
+    if (loweredPos.contains("i-adjective"))
     {
-      LOG_DEBUG("WordAnalyzer::detectConjugation - no inflector, using i-adjective fallback for '{}'", dictionaryForm);
       const auto fallbackForms = buildIAdjectiveFallback(dictionaryForm);
       for (const auto &entry : fallbackForms)
       {
@@ -1100,6 +1102,10 @@ namespace Grammar
     append("plain past", inflector.restart().pastPlain().String(), "past", "positive", "plain");
     append("plain negative", inflector.restart().presentNegative().String(), "present", "negative", "plain");
     append("plain past negative", inflector.restart().pastNegative().String(), "past", "negative", "plain");
+    // Issue #262: with the adjective backend registered, the polite and
+    // te-forms are generatable too (na-adjectives: です/でした/で).
+    append("polite present", inflector.restart().politeForm().String(), "present", "positive", "polite");
+    append("te-form", inflector.restart().conjunctive().String(), "present", "positive", "plain");
 
     return forms;
   }

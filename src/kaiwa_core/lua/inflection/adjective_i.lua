@@ -109,4 +109,13 @@ function AdjectiveInflector:gerundForm()
     return self.bareStem .. "く" .. "て"
 end
 
+-- Alias: the C++ BaseInflector fluent API calls conjunctiveForm for te-forms.
+function AdjectiveInflector:conjunctiveForm()
+    return self:gerundForm()
+end
+
+function AdjectiveInflector:adverbialForm()
+    return self.bareStem .. "く"
+end
+
 return AdjectiveInflector
