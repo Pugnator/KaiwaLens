@@ -23,6 +23,7 @@ INCBIN(Vowels, "kaiwa_core/lua/inflection/vowels.luac");
 
 INCBIN(Deinflector, "kaiwa_core/lua/deinflection/main.luac");
 INCBIN(MayBePosDeinflector, "kaiwa_core/lua/deinflection/maybe_pos.luac");
+INCBIN(Constructions, "kaiwa_core/lua/grammar/constructions.luac");
 
 INCBIN(TrainingTranslation, "kaiwa_core/lua/training/training_translation.luac");
 INCBIN(TrainingReading, "kaiwa_core/lua/training/training_reading.luac");
@@ -53,6 +54,7 @@ const std::vector<std::string> modulesToPreload =
         "AdjectiveInflector",
         "CopulaInflector",
         "AdverbInflector",
+        "Constructions",
         "Vowels",
         "JlptTraining",
         "TrainingExamples",
@@ -84,6 +86,7 @@ const std::map<std::string, Resource, std::less<>> resourceMap =
         {"AdjectiveInflector", {reinterpret_cast<const char *>(lua_AdjectiveInflectorData), lua_AdjectiveInflectorSize}},
         {"CopulaInflector", {reinterpret_cast<const char *>(lua_CopulaInflectorData), lua_CopulaInflectorSize}},
         {"AdverbInflector", {reinterpret_cast<const char *>(lua_AdverbInflectorData), lua_AdverbInflectorSize}},
+        {"Constructions", {reinterpret_cast<const char *>(lua_ConstructionsData), lua_ConstructionsSize}},
         {"Vowels", {reinterpret_cast<const char *>(lua_VowelsData), lua_VowelsSize}},
         {"JlptTraining", {reinterpret_cast<const char *>(lua_JlptTrainingData), lua_JlptTrainingSize}},
         {"TableHelpers", {reinterpret_cast<const char *>(lua_TableHelpersData), lua_TableHelpersSize}},

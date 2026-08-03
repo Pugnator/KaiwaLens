@@ -62,6 +62,7 @@ set(TESTCASE_SETTINGS
 set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_analyzer.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lemmatizer.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_constructions.cc
 )
 
 set(TESTCASE_ANKICONNECT

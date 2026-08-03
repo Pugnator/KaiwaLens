@@ -981,6 +981,24 @@ namespace
   }
 
   /**
+   * @test Issue #271: whole-chain inputs get their grammar pattern named in
+   * the note, even though the chain itself validates in no dictionary.
+   */
+  TEST_F(WordAnalyzerTest, AnnotatesGrammarConstructions)
+  {
+    const auto result = analyzer->analyze("行かなければならない");
+    EXPECT_NE(result.note.find("なければならない"), std::string::npos)
+        << "note: " << result.note;
+    EXPECT_NE(result.note.find("must"), std::string::npos)
+        << "note: " << result.note;
+
+    // Plain single words must not accumulate pattern noise.
+    const auto plain = analyzer->analyze("食べる");
+    EXPECT_EQ(plain.note.find("Grammar pattern"), std::string::npos)
+        << "note: " << plain.note;
+  }
+
+  /**
    * @test Ambiguous られる surfaces report both readings instead of silently
    * picking one.
    */

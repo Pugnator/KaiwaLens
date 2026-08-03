@@ -7,6 +7,7 @@
 #include "nihongo/grammar/stemmer.hpp"
 #include "nihongo/grammar/inflector_base.hpp"
 #include "nihongo/grammar/adjective.hpp"
+#include "nihongo/grammar/constructions.hpp"
 
 #include "dict_search.hpp"
 #include "kana_proc.hpp"
@@ -114,6 +115,10 @@ namespace Grammar
     // Extracted helpers for analyze() — reduce cognitive complexity
     void appendNote(WordAnalysisResult &result, std::string_view text) const;
     void applyNonConjugatingResult(WordAnalysisResult &result) const;
+    /// Issue #271: name multi-morpheme grammar patterns present in the input
+    /// (行かなければならない → obligation) — information no single-token
+    /// analysis can produce.
+    void annotateConstructions(const std::string &word, WordAnalysisResult &result) const;
     void applyConjugationDetection(const Grammar::Stemmer &stemmer, const std::string &word, WordAnalysisResult &result) const;
 
     /// Issue #267: derive the conjugation label from the stemmer's own match
@@ -152,6 +157,7 @@ namespace Grammar
     // Issue #269: analyzer, stemmer Lua bindings, and the rest of the
     // UI/grammar call chain share one corpus connection.
     Search::DictSearch::Ptr dictSearch_ = Search::DictSearch::sharedInstance();
+    ConstructionFinder constructionFinder_;
   };
 
   WordAnalyzer::Impl::Impl()
@@ -282,6 +288,11 @@ namespace Grammar
         result.pos = "Unknown";
         result.note = "Unable to determine part of speech (not found in JMdict)";
       }
+
+      // Grammar patterns span morpheme boundaries and therefore apply
+      // regardless of whether the word itself validated (a whole chain like
+      // 行かなければならない usually does not).
+      annotateConstructions(word, result);
     }
     catch (const std::runtime_error &ex) // NOSONAR — most specific type for this context
     {
@@ -1290,6 +1301,25 @@ namespace Grammar
     result.conjugation.reset();
     result.conjugation_table.clear();
     appendNote(result, noteForNonConjugatingPos(result.pos));
+  }
+
+  void WordAnalyzer::Impl::annotateConstructions(const std::string &word, WordAnalysisResult &result) const
+  {
+    constexpr std::size_t kMaxAnnotations = 3;
+
+    const auto matches = constructionFinder_.find(word);
+    std::size_t added = 0;
+    for (const auto &match : matches)
+    {
+      if (added >= kMaxAnnotations)
+      {
+        break;
+      }
+      appendNote(result, "Grammar pattern " + match.name + " — " + match.meaning);
+      ++added;
+      LOG_DEBUG("WordAnalyzer::annotateConstructions - '{}' contains {} [{}..{})\n",
+                word, match.id, match.from, match.to);
+    }
   }
 
   std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromStemmer(const Grammar::Stemmer &stemmer,
