@@ -36,6 +36,13 @@ local inflectionSuffixes = {
     preparednessForm = "おく", -- Preparedness.
     presentContinuousForm = "いる", -- Present continuous.
     presentContinuousNegativeForm = "いない", -- Present continuous negative.
+    presentContinuousPoliteForm = "います", -- Polite present continuous (～ています).
+    presentContinuousNegativePoliteForm = "いません", -- Polite negative continuous.
+    pastContinuousForm = "いた", -- Past continuous (～ていた).
+    pastContinuousPoliteForm = "いました", -- Polite past continuous (～ていました).
+    presentContinuousCasualForm = "てる", -- Contracted continuous (い dropped).
+    presentContinuousPoliteCasualForm = "てます", -- Contracted polite continuous.
+    pastContinuousCasualForm = "てた", -- Contracted past continuous.
     presentNegativePoliteForm = "ません", -- Polite present negative.
     presentPoliteForm = "ます", -- Polite present.
     presentSimpleNegativeForm = "ない", -- Negative form.
@@ -193,6 +200,35 @@ end
 
 function IchidanInflector:presentContinuousNegativeForm() -- "I'm not eating eat."
     return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.presentContinuousNegativeForm
+end
+
+function IchidanInflector:presentContinuousPoliteForm() -- "I am eating." (polite)
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.presentContinuousPoliteForm
+end
+
+function IchidanInflector:presentContinuousNegativePoliteForm() -- "I am not eating." (polite)
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.presentContinuousNegativePoliteForm
+end
+
+function IchidanInflector:pastContinuousForm() -- "I was eating."
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.pastContinuousForm
+end
+
+function IchidanInflector:pastContinuousPoliteForm() -- "I was eating." (polite)
+    return self.current .. inflectionSuffixes.conjunctiveForm .. inflectionSuffixes.pastContinuousPoliteForm
+end
+
+-- Speech contractions: the い of ～ている is dropped (食べてる/食べてます/食べてた).
+function IchidanInflector:presentContinuousCasualForm()
+    return self.current .. inflectionSuffixes.presentContinuousCasualForm
+end
+
+function IchidanInflector:presentContinuousPoliteCasualForm()
+    return self.current .. inflectionSuffixes.presentContinuousPoliteCasualForm
+end
+
+function IchidanInflector:pastContinuousCasualForm()
+    return self.current .. inflectionSuffixes.pastContinuousCasualForm
 end
 
 function IchidanInflector:preparednessForm()

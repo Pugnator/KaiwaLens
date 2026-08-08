@@ -503,6 +503,46 @@ namespace
     }
   }
 
+  TEST(Stemmer, ContinuousFamilyForms)
+  {
+    // The ～ている family beyond plain form: polite, past, and the speech
+    // contractions that dominate subtitles (向いています was previously
+    // unresolvable — the inventory stopped at ている).
+    struct TestCase
+    {
+      std::string word;
+      std::string base;
+      std::string method;
+      bool godan;
+    };
+
+    const std::vector<TestCase> cases{
+        {"向いています", "向く", "presentContinuousPoliteForm", true},
+        {"向いてる", "向く", "presentContinuousCasualForm", true},
+        {"読んでいました", "読む", "pastContinuousPoliteForm", true},
+        {"書いていた", "書く", "pastContinuousForm", true},
+        {"待ってます", "待つ", "presentContinuousPoliteCasualForm", true},
+        {"食べています", "食べる", "presentContinuousPoliteForm", false},
+        {"見てた", "見る", "pastContinuousCasualForm", false},
+        {"起きていません", "起きる", "presentContinuousNegativePoliteForm", false},
+    };
+
+    StemmerUnderTest stemmer;
+    for (const auto &test : cases)
+    {
+      SCOPED_TRACE(test.word);
+      stemmer.word(test.word);
+      const auto forms = test.godan ? stemmer.godanPlainForms() : stemmer.ichidanPlainForms();
+      EXPECT_TRUE(contains(forms, test.base)) << "Base " << test.base << " not found";
+
+      const auto details = test.godan ? stemmer.godanDetails() : stemmer.ichidanDetails();
+      const auto *entry = findMatch(details, test.base);
+      ASSERT_NE(entry, nullptr);
+      EXPECT_TRUE(contains(entry->matches, test.method))
+          << "Method " << test.method << " not recorded";
+    }
+  }
+
   TEST(Stemmer, AllPlainFormsAreUnique)
   {
     StemmerUnderTest stemmer("書いている");

@@ -908,6 +908,9 @@ namespace
 
     const std::vector<Case> cases = {
         {"書いている", {{"書く", "progressive"}}},
+        {"向いています", {{"向く", "polite progressive"}}},
+        {"食べてる", {{"食べる", "contracted"}}},
+        {"読んでいました", {{"読む", "polite past progressive"}}},
         {"食べたい", {{"食べる", "desiderative"}}},
         {"行けば", {{"行く", "conditional"}}},
         // Genuinely ambiguous: causative of 読む or potential of godan 読ます.

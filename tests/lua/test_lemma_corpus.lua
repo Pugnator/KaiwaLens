@@ -106,6 +106,13 @@ function test_Godan_Shinda()        expectLemma("死んだ",     {"死ぬ"}) end
 function test_Godan_Asonda()        expectLemma("遊んだ",     {"遊ぶ"}) end
 function test_Godan_Katta()         expectLemma("買った",     {"買う"}) end
 function test_Godan_Hashitta()      expectLemma("走った",     {"走る"}) end
+-- Continuous family incl. polite and speech contractions (the 向いています case).
+-- 向いている is itself a lexicalized JMdict entry ("to be suited for"), so the
+-- polite form legitimately resolves to either lemma.
+function test_Godan_Muiteimasu()    expectLemma("向いています", {"向く", "向いている"}) end
+function test_Godan_Muiteru()       expectLemma("向いてる",   {"向く"}) end
+function test_Godan_Yondeimashita() expectLemma("読んでいました", {"読む"}) end
+function test_Ichidan_Tabeteimasu() expectLemma("食べています", {"食べる"}) end
 -- 行った is genuinely ambiguous: いった (行く) / おこなった (行う).
 function test_Godan_Itta()          expectLemma("行った",     {"行く", "行う"}) end
 

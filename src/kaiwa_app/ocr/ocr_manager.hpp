@@ -76,6 +76,11 @@ namespace Kaiwa::OCR
         /// Cancel the current OCR operation (if any). Safe to call from any thread.
         void cancel();
 
+        /// Recreate the engine from current settings on the worker thread —
+        /// used after a runtime model update (#281) so new models load without
+        /// an app restart. Safe to call from any thread.
+        void requestEngineReload();
+
         /// Maximum time to wait for a single OCR inference before giving up.
         void setTimeoutMs(int ms) { timeout_ms_.store(ms, std::memory_order_relaxed); }
         int timeoutMs() const { return timeout_ms_.load(std::memory_order_relaxed); }
@@ -119,6 +124,7 @@ namespace Kaiwa::OCR
         std::atomic<bool> running_{false};
         std::atomic<bool> processing_{false};
         std::atomic<bool> cancelled_{false};
+        std::atomic<bool> reload_requested_{false};
         std::atomic<int> timeout_ms_{5000}; // default 5 s
 
         // Pending capture (single-slot queue: latest capture wins)

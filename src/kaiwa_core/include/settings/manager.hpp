@@ -115,6 +115,12 @@ namespace Settings
     KotobaBattleSettings getKotobaBattleSettings() const;
     bool setKotobaBattleSettings(const KotobaBattleSettings &settings);
 
+    /// Directory containing the running executable — the base for
+    /// exe-relative resources (config file, models/). Public so consumers
+    /// resolve resource paths the same way the settings file itself is
+    /// resolved (issues #280/#281).
+    std::string getRunningProcessDirectory() const;
+
   private:
     SettingsManager();
 
@@ -124,7 +130,6 @@ namespace Settings
     SettingsManager &operator=(SettingsManager &&) = delete;
 
     std::string getInstallationPathFromRegistry(const std::string &appKey) const;
-    std::string getRunningProcessDirectory() const;
     bool loadConfigFromPath(const std::string &path, bool createIfMissing);
 
     YAML::Node config_;

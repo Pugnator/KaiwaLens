@@ -4,6 +4,7 @@
 #include "ocr_manager.hpp"
 #include "ocr_engine_factory.hpp"
 #include "ocr/ocr_log.hpp"
+#include "settings/manager.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "paddleocr_engine.hpp"
@@ -162,6 +163,12 @@ namespace Kaiwa::OCR
         return 960;
     }
 
+    void OCRManager::requestEngineReload()
+    {
+        reload_requested_.store(true, std::memory_order_release);
+        cv_.notify_all();
+    }
+
     void OCRManager::cancel()
     {
         cancelled_.store(true, std::memory_order_release);
@@ -203,10 +210,29 @@ namespace Kaiwa::OCR
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 cv_.wait(lock, [this]
-                         { return has_pending_ || !running_.load(); });
+                         { return has_pending_ || reload_requested_.load(std::memory_order_acquire) ||
+                                  !running_.load(); });
 
                 if (!running_.load())
                     break;
+
+                // Runtime model update (#281): rebuild the engine from current
+                // settings so the freshly swapped model files get loaded.
+                if (reload_requested_.exchange(false, std::memory_order_acq_rel))
+                {
+                    lock.unlock();
+                    LOG_INFO("OCRManager: reloading engine after model update\n");
+                    engine_ = createEngine(Settings::SettingsManager::get());
+                    if (engine_ && engine_->init())
+                    {
+                        LOG_INFO("OCRManager: engine ready ({})\n", engine_->name());
+                    }
+                    else
+                    {
+                        LOG_WARN("OCRManager: engine reload failed — OCR unavailable\n");
+                    }
+                    continue;
+                }
                 if (!has_pending_)
                     continue;
 
