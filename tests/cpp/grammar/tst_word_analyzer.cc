@@ -909,6 +909,10 @@ namespace
     const std::vector<Case> cases = {
         {"書いている", {{"書く", "progressive"}}},
         {"向いています", {{"向く", "polite progressive"}}},
+        // Rule-chain fallback (#286): forms outside the class catalogs get a
+        // Yomitan-style chain label rendered from the deinflection trace.
+        {"書かれた", {{"書く", "passive"}}},
+        {"食べさせられていました", {{"食べる", "causative"}}},
         {"食べてる", {{"食べる", "contracted"}}},
         {"読んでいました", {{"読む", "polite past progressive"}}},
         {"食べたい", {{"食べる", "desiderative"}}},

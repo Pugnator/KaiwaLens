@@ -11,6 +11,7 @@
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
 #include "nihongo/grammar/constructions.hpp"
+#include "nihongo/grammar/stemmer_base.hpp"
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "logger/log.hpp"
 
@@ -409,65 +410,37 @@ static std::string wordAtEditPosition(HWND hEdit, int mx, int my)
     return chainFromToken(wfull, left, right);
 }
 
-/// Auxiliary tokens that continue a verb chain. The tokenizer's UniDic
-/// recheck deliberately splits chains into short-unit morphemes
-/// (向いています → 向い|て|い|ます); a lookup starting on the leading
-/// fragment must re-assemble the chain — Yomitan-style — or the stemmer
-/// only ever sees the fragment.
-static bool isChainAuxiliaryToken(const std::wstring &token)
-{
-    static const std::wstring kAux[] = {
-        L"て", L"で", L"い", L"いる", L"います", L"いた", L"いました", L"いません",
-        L"いない", L"た", L"だ", L"ます", L"ました", L"ません", L"ない", L"なかった",
-        L"てる", L"でる", L"てた", L"でた", L"てます", L"でます",
-        L"しまう", L"しまった", L"しまいました", L"ちゃう", L"ちゃった", L"じゃう", L"じゃった",
-        L"おく", L"おいた", L"おいて", L"みる", L"みた", L"みて",
-        L"ある", L"あります", L"ください", L"れる", L"られる", L"せる", L"させる"};
-    for (const auto &aux : kAux)
-    {
-        if (token == aux)
-            return true;
-    }
-    return false;
-}
-
-/// Expand the token at [left, right) in @p wfull through any following
-/// auxiliary tokens and return the concatenated chain (separators stripped),
-/// UTF-8. Returns just the token when nothing follows or the clicked token is
-/// itself an auxiliary (clicking て should look up て).
+/// Yomitan-style scan lookup (#286): from the clicked token's start, take the
+/// raw text (display separators stripped) and let the deinflection engine find
+/// the longest prefix that is — or deinflects to — a dictionary word. This
+/// replaces heuristic chain reassembly: 向いています wins over 向い however
+/// the display tokenizer split the line, and compounds spanning token
+/// boundaries resolve whole.
 static std::string chainFromToken(const std::wstring &wfull, int left, int right)
 {
-    const int n = static_cast<int>(wfull.size());
     auto isSeparator = [](wchar_t c) { return c == L' ' || c == L'\n'; };
 
-    const std::wstring clicked = wfull.substr(left, right - left);
-    int chainEnd = right;
-    if (!isChainAuxiliaryToken(clicked))
-    {
-        int pos = right;
-        while (pos < n)
-        {
-            while (pos < n && isSeparator(wfull[pos]))
-                ++pos;
-            int tokenStart = pos;
-            while (pos < n && !isSeparator(wfull[pos]))
-                ++pos;
-            if (tokenStart >= pos)
-                break;
-            if (!isChainAuxiliaryToken(wfull.substr(tokenStart, pos - tokenStart)))
-                break;
-            chainEnd = pos;
-        }
-    }
-
-    std::wstring chain;
-    chain.reserve(static_cast<size_t>(chainEnd - left));
-    for (int i = left; i < chainEnd; ++i)
+    // Raw tail from the clicked position to end of line, separators stripped.
+    std::wstring tail;
+    tail.reserve(wfull.size() - static_cast<size_t>(left));
+    for (int i = left; i < static_cast<int>(wfull.size()); ++i)
     {
         if (!isSeparator(wfull[i]))
-            chain += wfull[i];
+            tail += wfull[i];
     }
-    return wideToUtf8(chain);
+
+    const std::string scanned = Grammar::scanLookupPrefix(wideToUtf8(tail));
+    if (!scanned.empty())
+        return scanned;
+
+    // Nothing validated (rare word, OCR noise): fall back to the clicked token.
+    std::wstring token;
+    for (int i = left; i < right; ++i)
+    {
+        if (!isSeparator(wfull[i]))
+            token += wfull[i];
+    }
+    return wideToUtf8(token);
 }
 
 /// Queue @p word for analysis and switch the UI to the word-info view.

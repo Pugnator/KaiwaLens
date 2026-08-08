@@ -129,6 +129,12 @@ namespace Grammar
                                                           const std::string &dictionaryForm,
                                                           const std::string &pos) const;
 
+    /// Issue #286: last-resort label from the rule-chain deinflection trace —
+    /// covers stacks neither the catalogs nor form generation enumerate,
+    /// rendered base-outward like a Yomitan card.
+    std::optional<ConjugationInfo> conjugationFromChains(const Grammar::Stemmer &stemmer,
+                                                         const std::string &dictionaryForm) const;
+
     // Extracted helpers for validateCandidate() — reduce cognitive complexity
     ValidationResult validateViaJmdict(const Candidate &candidate) const;
     ValidationResult validateViaUniDic(const Candidate &candidate) const;
@@ -1413,7 +1419,7 @@ namespace Grammar
     }
     else
     {
-      return std::nullopt; // adjectives etc. use the generation-based path
+      return std::nullopt; // adjectives etc.: generation path, then chains
     }
 
     const auto entry = std::find_if(details.begin(), details.end(),
@@ -1449,6 +1455,49 @@ namespace Grammar
     return info;
   }
 
+  std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromChains(const Grammar::Stemmer &stemmer,
+                                                                           const std::string &dictionaryForm) const
+  {
+    const auto chains = stemmer.chainDetails();
+    const auto chain = std::find_if(chains.begin(), chains.end(),
+                                    [&dictionaryForm](const StemMatch &match)
+                                    { return match.base == dictionaryForm; });
+    if (chain == chains.end() || chain->matches.empty())
+    {
+      return std::nullopt;
+    }
+
+    // Trace is in strip order; render base-outward (向く + ～て + ～ている + ～ます).
+    std::string label;
+    bool past = false;
+    bool negative = false;
+    bool polite = false;
+    for (auto it = chain->matches.rbegin(); it != chain->matches.rend(); ++it)
+    {
+      if (!label.empty())
+      {
+        label += " + ";
+      }
+      label += *it;
+      if (it->find("past") != std::string::npos)
+      {
+        past = true;
+      }
+      if (it->find("negative") != std::string::npos)
+      {
+        negative = true;
+      }
+      if (it->find("polite") != std::string::npos)
+      {
+        polite = true;
+      }
+    }
+    return ConjugationInfo{past ? "past" : "present",
+                           negative ? "negative" : "positive",
+                           polite ? "polite" : "plain",
+                           label};
+  }
+
   void WordAnalyzer::Impl::applyConjugationDetection(const Grammar::Stemmer &stemmer, const std::string &word, WordAnalysisResult &result) const
   {
     // Issue #267: prefer the stemmer's match record — full form inventory —
@@ -1458,6 +1507,11 @@ namespace Grammar
     if (!conjugationInfo)
     {
       conjugationInfo = detectConjugation(word, result.dictionary_form, result.pos);
+    }
+    if (!conjugationInfo)
+    {
+      // Issue #286: rule-chain trace as the last resort.
+      conjugationInfo = conjugationFromChains(stemmer, result.dictionary_form);
     }
 
     if (conjugationInfo)

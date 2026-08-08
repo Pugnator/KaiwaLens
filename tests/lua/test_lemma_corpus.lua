@@ -129,6 +129,20 @@ function test_Chain_PassivePast()      expectLemma("書かれた",     {"書く"
 function test_Chain_CompletiveCasual() expectLemma("読んじゃった", {"読む"}) end
 function test_Chain_NegativeCasual()   expectLemma("行かなきゃ",   {"行く"}) end
 function test_Chain_PoliteRequest()    expectLemma("待ってください", {"待つ"}) end
+
+-- ----------------------------------------------------------------------------
+-- Scan-based lookup (#286): longest validated prefix from a click position
+-- ----------------------------------------------------------------------------
+local function expectScan(text, expected)
+    lu.assertEquals(stemmer.scanPrefix(text), expected,
+        string.format("scanPrefix('%s')", text))
+end
+
+function test_Scan_ChainBeatsFragment()  expectScan("向いていますね", "向いています") end
+function test_Scan_StopsAtPunctuation()  expectScan("食べた。そして", "食べた") end
+function test_Scan_ExactCompound()       expectScan("日本語能力試験を受ける", "日本語能力試験") end
+function test_Scan_KatakanaWord()        expectScan("ダメだよ", "ダメ") end
+function test_Scan_NonJapaneseIsEmpty()  expectScan("hello world", "") end
 -- 行った is genuinely ambiguous: いった (行く) / おこなった (行う).
 function test_Godan_Itta()          expectLemma("行った",     {"行く", "行う"}) end
 

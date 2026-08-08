@@ -549,6 +549,25 @@ local chain_class_matchers = {
 
 local MAX_IDS_CHECKED = 8
 
+-- Katakana → hiragana (codepoint shift −0x60 over ァ..ヶ). JMdict readings are
+-- hiragana, so katakana-spelled text (stylized subtitles, OCR) needs the
+-- converted form for reading lookups.
+local function katakana_to_hiragana(text)
+    local out = {}
+    local changed = false
+    for _, cp in utf8.codes(text) do
+        if cp >= 0x30A1 and cp <= 0x30F6 then
+            cp = cp - 0x60
+            changed = true
+        end
+        table.insert(out, utf8.char(cp))
+    end
+    if not changed then
+        return nil
+    end
+    return table.concat(out)
+end
+
 local function jmdict_ids_for(candidate)
     local ok, ids = pcall(function()
         return JmdictSearch.IDbyKanji(candidate)
@@ -563,7 +582,22 @@ local function jmdict_ids_for(candidate)
     if okReading and type(kanaIds) == "table" and #kanaIds > 0 then
         return kanaIds
     end
+    -- Katakana spelling of a hiragana reading (ダメ, ネコ, ...).
+    local hiragana = katakana_to_hiragana(candidate)
+    if hiragana then
+        local okHira, hiraIds = pcall(function()
+            return JmdictSearch.IDbyReading(hiragana)
+        end)
+        if okHira and type(hiraIds) == "table" and #hiraIds > 0 then
+            return hiraIds
+        end
+    end
     return nil
+end
+
+--- True when @p candidate exists in JMdict at all (any POS).
+local function exists_in_jmdict(candidate)
+    return jmdict_ids_for(candidate) ~= nil
 end
 
 local function validates_with(matcher, candidate)
@@ -649,6 +683,73 @@ function Stemmer.getBestPlainForm(word)
         return results.irregular[1]
     end
     return nil
+end
+
+-- ── Scan-based lookup (#286) ────────────────────────────────────────────
+--
+-- Yomitan-style: given text starting at a click/cursor position, find the
+-- longest prefix that is either a dictionary word as-is or deinflects (via
+-- the rule-chain engine) to a validated dictionary word. Replaces heuristic
+-- token-chain reassembly: 向いています wins over 向い regardless of how the
+-- display tokenizer split the line.
+
+local SCAN_MAX_CODEPOINTS = 16
+
+local function is_japanese_cp(cp)
+    return (cp >= 0x3040 and cp <= 0x30FF) -- kana
+        or (cp >= 0x4E00 and cp <= 0x9FFF) -- kanji
+        or (cp >= 0x3400 and cp <= 0x4DBF) -- kanji ext A
+        or cp == 0x3005 -- 々
+end
+
+--- @param text UTF-8 text beginning at the scan position.
+--- @return the longest lookup-worthy prefix ("" when none validates).
+function Stemmer.scanPrefix(text)
+    if type(text) ~= "string" or text == "" then
+        return ""
+    end
+
+    -- Collect codepoint offsets of the scan window; stop at the first
+    -- non-Japanese character (punctuation, latin, digits end a scan).
+    local offsets = {}
+    for pos, cp in utf8.codes(text) do
+        if #offsets >= SCAN_MAX_CODEPOINTS or not is_japanese_cp(cp) then
+            break
+        end
+        table.insert(offsets, pos)
+    end
+    if #offsets == 0 then
+        return ""
+    end
+
+    for len = #offsets, 1, -1 do
+        local lastStart = offsets[len]
+        local nextPos = utf8.offset(text, 2, lastStart)
+        local prefix = text:sub(1, (nextPos or (#text + 1)) - 1)
+
+        -- Exact dictionary hit (covers nouns, compounds, expressions).
+        if exists_in_jmdict(prefix) then
+            return prefix
+        end
+
+        -- Deinflectable to a validated dictionary word.
+        if deinflector then
+            local ok, results = pcall(deinflector.deinflect, prefix)
+            if ok and type(results) == "table" then
+                for _, result in ipairs(results) do
+                    if result.text ~= prefix then
+                        for _, class in ipairs(deinflector.conditionNames(result.conditions)) do
+                            if validates_with(chain_class_matchers[class], result.text) then
+                                return prefix
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return ""
 end
 
 return Stemmer
