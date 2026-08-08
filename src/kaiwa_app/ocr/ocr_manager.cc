@@ -39,6 +39,8 @@ namespace Kaiwa::OCR
             return;
         }
 
+        timeout_ms_.store(settings.getInt("ocr.timeout_ms", 5000), std::memory_order_relaxed);
+
         running_.store(true);
         worker_ = std::thread(&OCRManager::workerLoop, this);
         LOG_INFO("OCRManager started with engine: {}\n", engine_->name());
@@ -251,10 +253,20 @@ namespace Kaiwa::OCR
             OCREngineResult ocr_result;
             if (engine_)
             {
-                // Launch inference asynchronously so we can enforce a timeout
-                auto future = std::async(std::launch::async,
-                                         [this, &image]()
-                                         { return engine_->recognize(image); });
+                // Run inference on a detached thread via packaged_task (not
+                // std::async, whose future blocks in its destructor) and own
+                // the image + engine inside the task. On timeout the worker
+                // abandons it and stays responsive for the next capture; the
+                // orphan finishes on its own and its result is discarded
+                // (#279).
+                auto engine = engine_;
+                auto task = std::make_shared<std::packaged_task<OCREngineResult()>>(
+                    [engine, img = std::move(image)]() mutable
+                    { return engine->recognize(img); });
+                auto future = task->get_future();
+                std::thread([task]
+                            { (*task)(); })
+                    .detach();
 
                 auto deadline = std::chrono::milliseconds(timeout_ms_.load());
                 if (future.wait_for(deadline) == std::future_status::ready)
@@ -270,10 +282,8 @@ namespace Kaiwa::OCR
                 }
                 else
                 {
-                    LOG_WARN("OCRManager: inference timed out after {} ms\n", timeout_ms_.load());
-                    // The async thread will eventually finish on its own;
-                    // we just discard its result.
-                    future.wait(); // must wait before image goes out of scope
+                    LOG_WARN("OCRManager: inference timed out after {} ms — abandoning it\n",
+                             timeout_ms_.load());
                 }
             }
 #else

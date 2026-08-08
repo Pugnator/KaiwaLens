@@ -91,7 +91,8 @@ void drawKaiwa_wordInfoWindow()
   // What to display:
   // 1. The word info (kanji, reading, meaning)
   // 2. The snippet (the text that was selected)
-  auto info = snippetProcessor.processInfo();
+  const auto infoPtr = snippetProcessor.snapshot(); // shared_ptr copy, no deep copy
+  const SnippetInfo &info = *infoPtr;
   const bool hasWordInfo = info.ok && !info.getWords().empty();
 
   auto computeSingleLineWidth = [](const std::string &text)

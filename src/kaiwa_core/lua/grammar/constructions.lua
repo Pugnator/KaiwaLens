@@ -175,6 +175,82 @@ local catalogue = {{
     name = "～ところだ (point of action)",
     meaning = "about to do / in the middle of / just did",
     variants = {"るところだ", "るところです", "ているところ", "たところだ", "たところです"}
+}, -- ── N3-N2 additions ─────────────────────────────────────────────────
+{
+    id = "hearsay",
+    name = "～そうだ (hearsay)",
+    meaning = "I hear that ...; reportedly",
+    variants = {"そうだ", "そうです"}
+}, {
+    id = "appearance",
+    name = "～そう (looks like)",
+    meaning = "looks like; appears about to",
+    variants = {"そうな", "そうに", "なさそう", "よさそう"}
+}, {
+    id = "evidential",
+    name = "～らしい (apparently)",
+    meaning = "apparently; seems (from indirect evidence)",
+    variants = {"らしいです", "らしくない"}
+}, {
+    id = "unavoidable",
+    name = "～ざるを得ない (unavoidable)",
+    meaning = "cannot help but do; have no choice but to",
+    variants = {"ざるを得ない", "ざるをえない"}
+}, {
+    id = "while-doing",
+    name = "～ながら (simultaneous)",
+    meaning = "while doing (two actions at once)",
+    variants = {"ながら"}
+}, {
+    id = "excess",
+    name = "～すぎる (excess)",
+    meaning = "too much; excessively",
+    variants = {"すぎる", "過ぎる", "すぎた", "すぎます"}
+}, {
+    id = "purpose",
+    name = "～ために (purpose/cause)",
+    meaning = "in order to; because of",
+    variants = {"ために", "ため"}
+}, {
+    id = "conditional-tara",
+    name = "～たら (conditional)",
+    meaning = "if/when ... then",
+    variants = {"たらどう", "たら良い", "たらいい"}
+}, {
+    id = "obligation-soft",
+    name = "～べき (should)",
+    meaning = "should; ought to",
+    variants = {"べきだ", "べきです", "べきではない", "べきじゃない"}
+}, {
+    id = "as-soon-as",
+    name = "～たとたん (as soon as)",
+    meaning = "the moment that; just as",
+    variants = {"たとたん", "た途端"}
+}, {
+    id = "during",
+    name = "～うちに (while)",
+    meaning = "while; before the situation changes",
+    variants = {"うちに"}
+}, {
+    id = "regardless",
+    name = "～のに (although)",
+    meaning = "although; despite",
+    variants = {"のに"}
+}, {
+    id = "only",
+    name = "～しかない (nothing but)",
+    meaning = "there is nothing but; have only to",
+    variants = {"しかない", "しかありません"}
+}, {
+    id = "tendency",
+    name = "～がち (tendency)",
+    meaning = "tends to; often does (usually undesirable)",
+    variants = {"がちだ", "がちです", "がちな"}
+}, {
+    id = "middle-of",
+    name = "～最中に (in the middle of)",
+    meaning = "right in the middle of doing",
+    variants = {"最中に", "さいちゅうに"}
 }}
 
 -- ── Matcher ─────────────────────────────────────────────────────────────

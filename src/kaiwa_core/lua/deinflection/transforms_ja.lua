@@ -367,6 +367,93 @@ M.transforms = {
             r("過ぎる", "", {}, {"masu"}),
             r("すぎ", "", {}, {"masu"})
         }
+    }, -- ── Evidentials / hearsay / appearance ─────────────────────────────
+    {
+        id = "souda_hearsay",
+        name = "～そうだ (hearsay)",
+        description = "I hear that ...; they say that ... Attaches to the plain form.",
+        -- What remains must itself be a dictionary form, so these rules emit
+        -- the dictionary-form classes rather than an intermediate state.
+        rules = {
+            r("そうだ", "", {}, {"v1", "v5", "vk", "vs", "adj-i"}),
+            r("そうです", "", {}, {"v1", "v5", "vk", "vs", "adj-i"})
+        }
+    }, {
+        id = "souda_appearance",
+        name = "～そう (looks like)",
+        description = "Looks/seems ... Attaches to the continuative stem, or to an adjective stem.",
+        rules = {
+            r("そう", "", {"masu"}, {"masu"}),
+            r("そうな", "", {"masu"}, {"masu"}),
+            r("そうに", "", {"masu"}, {"masu"}),
+            r("なさそう", "ない", {}, {"nai"}),
+            r("よさそう", "いい", {}, {"adj-i"})
+        }
+    }, {
+        id = "rashii",
+        name = "～らしい (seems)",
+        description = "Seems/apparently, based on indirect evidence.",
+        rules = {
+            r("らしい", "", {}, {"v1", "v5", "vk", "vs", "adj-i"}),
+            r("らしくない", "らしい", {}, {"adj-i"})
+        }
+    }, {
+        id = "you",
+        name = "～ようだ (appears)",
+        rules = {
+            r("ようだ", "", {}, {"v1", "v5", "vk", "vs", "adj-i"}),
+            r("ようです", "", {}, {"v1", "v5", "vk", "vs", "adj-i"}),
+            r("みたいだ", "", {}, {"v1", "v5", "vk", "vs", "adj-i"}),
+            r("みたいです", "", {}, {"v1", "v5", "vk", "vs", "adj-i"})
+        }
+    }, -- ── Honorific / humble ─────────────────────────────────────────────
+    {
+        id = "honorific",
+        name = "honorific (お～になる)",
+        rules = {
+            r("になる", "", {"masu"}, {"masu"}),
+            r("になります", "", {"masu"}, {"masu"}),
+            r("なさる", "", {"masu"}, {"masu"}),
+            r("なさいます", "", {"masu"}, {"masu"})
+        }
+    }, {
+        id = "humble",
+        name = "humble (お～する)",
+        rules = {
+            r("いたす", "", {"masu"}, {"masu"}),
+            r("いたします", "", {"masu"}, {"masu"})
+        }
+    }, -- ── Negative volitional / colloquial contractions ──────────────────
+    {
+        id = "mai",
+        name = "～まい (negative volitional)",
+        rules = {
+            r("まい", "る", {}, {"v1"}),
+            r("まい", "", {}, {"v5"})
+        }
+    }, {
+        id = "n_contraction",
+        name = "～ん (colloquial negative)",
+        description = "Casual/Kansai contraction of ～ない.",
+        rules = {
+            r("ん", "ない", {}, {"nai"}),
+            r("へん", "ない", {}, {"nai"})
+        }
+    }, {
+        id = "chau_teru_stems",
+        name = "colloquial stem contraction",
+        description = "Speech contractions that drop a mora (とく < ておく, どく < でおく).",
+        rules = {
+            r("てか", "て", {}, {"te"}),
+            r("でか", "で", {}, {"te"})
+        }
+    }, {
+        id = "zaru",
+        name = "～ざるを得ない (unavoidable)",
+        rules = {
+            r("ざるを得ない", "ない", {}, {"nai"}),
+            r("ざるをえない", "ない", {}, {"nai"})
+        }
     }
 }
 

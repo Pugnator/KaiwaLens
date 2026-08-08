@@ -17,7 +17,7 @@ SnippetProcessor::SnippetProcessor() : shouldStop_(false), isLoading_(false), fe
     snipQ_.reset(new BlockingReaderWriterQueue<std::string>(maxSnippets));
     resultsQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
     workerThread_ = std::thread(&SnippetProcessor::workerThread, this);
-    info_.clear();
+    // info_ is default-initialised to an empty shared SnippetInfo.
 }
 
 SnippetProcessor::~SnippetProcessor()
@@ -74,7 +74,7 @@ void SnippetProcessor::workerThread()
             resultsQ_->try_enqueue(snippetText);
             {
                 std::lock_guard<std::mutex> lock(infoMutex_);
-                info_ = std::move(computedInfo);
+                info_ = std::make_shared<const SnippetInfo>(std::move(computedInfo));
             }
             isLoading_.store(false, std::memory_order_release);
         };
@@ -101,7 +101,7 @@ void SnippetProcessor::workerThread()
     LOG_DEBUG("Snippet processor thread stopped\n");
 }
 
-SnippetInfo SnippetProcessor::processInfo()
+std::shared_ptr<const SnippetInfo> SnippetProcessor::snapshot() const
 {
     std::lock_guard<std::mutex> lock(infoMutex_);
     return info_;
@@ -121,7 +121,7 @@ bool SnippetProcessor::addSnippet(const std::string &text)
     processedSnippet_ = text;
     {
         std::lock_guard<std::mutex> lock(infoMutex_);
-        info_.clear();
+        info_ = std::make_shared<const SnippetInfo>();
     }
     isLoading_.store(true, std::memory_order_release);
     return true;
@@ -138,7 +138,7 @@ void SnippetProcessor::clearSnippet()
     processedSnippet_.clear();
     {
         std::lock_guard<std::mutex> lock(infoMutex_);
-        info_.clear();
+        info_ = std::make_shared<const SnippetInfo>();
     }
     isLoading_.store(false, std::memory_order_release);
 }

@@ -112,6 +112,8 @@ void drawKaiwa_watchWindow()
       if (!frame.empty() && frameChanged(frame))
       {
         g_watch.prevFrame = frame.clone();
+        // Watch mode refreshes continuously; a per-frame toast would be noise.
+        hideCaptureStatus();
         // Latest-wins single-slot queue: a burst of changes never backs up.
         ocrMgr.submitCapture(std::move(frame), g_watch.x, g_watch.y, g_watch.w, g_watch.h);
       }

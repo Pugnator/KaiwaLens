@@ -1,5 +1,6 @@
 #pragma once
 #include "windows.h"
+#include <utility>
 #include <vector>
 #include <string>
 #include <shared_mutex>
@@ -45,6 +46,8 @@ extern NOTIFYICONDATA nid;
 #define HOTKEY_DICTIONARY 3
 #define HOTKEY_GRAMMAR 4
 #define HOTKEY_WATCH 5
+#define HOTKEY_DISMISS 6
+#define WM_KAIWA_SYNC_DISMISS (WM_APP + 1)
 
 extern std::atomic<bool> isAppRunning;
 extern HWND mainHhiddenWindow;
@@ -110,6 +113,24 @@ void drawKaiwa_watchWindow();
 std::string tokenizeForDisplay(const std::string &text);
 void ocrWindowSector(double x, double y);
 void systemHotkeyListener();
+/// Ask the hotkey listener thread to exit (posts WM_QUIT to it).
+void stopHotkeyListener();
+/// Active combinations as {combo, description} for display in settings.
+std::vector<std::pair<std::string, std::string>> activeHotkeys();
+/// Move any pending registration failures into @p out. @return true when
+/// there were any — the main thread raises a tray balloon for them (#283).
+bool takeHotkeyFailures(std::string &out);
+/// Show a tray notification balloon.
+void showTrayBalloon(const std::string &title, const std::string &text);
+/// Enable/disable a global ESC hotkey. Lets result popups be dismissed
+/// without ever taking foreground focus from the video being read (#278).
+void requestDismissHotkey(bool enable);
+
+/// Capture status toast (#278): shown from submit until popups appear, and
+/// used to surface failures that would otherwise be silent.
+void noteCaptureSubmitted(double x, double y, bool engineReady);
+void updateCaptureStatus();
+void hideCaptureStatus();
 
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void MinimizeToTray(HWND hWnd);

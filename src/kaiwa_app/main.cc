@@ -82,6 +82,22 @@ namespace
     nid.szTip[sizeof(nid.szTip) - 1] = '\0';
     Shell_NotifyIcon(NIM_MODIFY, &nid);
   }
+}
+
+void showTrayBalloon(const std::string &title, const std::string &text)
+{
+  NOTIFYICONDATA balloon = nid;
+  balloon.uFlags = NIF_INFO;
+  balloon.dwInfoFlags = NIIF_WARNING;
+  strncpy(balloon.szInfoTitle, title.c_str(), sizeof(balloon.szInfoTitle) - 1);
+  balloon.szInfoTitle[sizeof(balloon.szInfoTitle) - 1] = '\0';
+  strncpy(balloon.szInfo, text.c_str(), sizeof(balloon.szInfo) - 1);
+  balloon.szInfo[sizeof(balloon.szInfo) - 1] = '\0';
+  Shell_NotifyIcon(NIM_MODIFY, &balloon);
+}
+
+namespace
+{
 
   static void glfw_error_callback(int error, const char *description)
   {
@@ -122,14 +138,9 @@ int main()
     LOG_DEBUG("Failed to add clipboard listener\n");
   }
 
-  std::thread hotkeyThread(systemHotkeyListener);
-  hotkeyThread.detach();
-
   LOG_INFO("=== KaiwaLens Hotkeys ===\n");
-  LOG_INFO("  Ctrl+Alt+X   Screen capture OCR\n");
-  LOG_INFO("  Ctrl+Alt+S   Dictionary search\n");
-  LOG_INFO("  Ctrl+Alt+G   Grammar analysis\n");
-  LOG_INFO("=========================\n");
+  std::thread hotkeyThread(systemHotkeyListener); // logs each registration
+  hotkeyThread.detach();
 
   ULONG_PTR gdiplusToken;
   Gdiplus::GdiplusStartupInput gdiplusStartupInput;
@@ -248,6 +259,14 @@ int main()
     }
 #endif
 
+    // Hotkey registration failures are raised here so the balloon comes from
+    // the thread that owns the tray icon (#283).
+    if (std::string hotkeyFailures; takeHotkeyFailures(hotkeyFailures))
+    {
+      showTrayBalloon("KaiwaLens: hotkey unavailable",
+                      "Already used by another application:\n" + hotkeyFailures);
+    }
+
     MSG msg;
     while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
     {
@@ -325,6 +344,9 @@ int main()
     // Always render update prompt overlay (mode-independent)
     drawKaiwa_appUpdatePrompt();
 
+    // Capture status toast lifetime (#278)
+    updateCaptureStatus();
+
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {
       destroyOcrPopups();
@@ -343,6 +365,7 @@ int main()
   destroyOcrPopups();
 
   // Stop background threads FIRST so they don't touch torn-down resources.
+  stopHotkeyListener();
   SnippetProcessor::get().stop();
   Kotoba::KotobaBattle::get().shutdown();
 #ifdef KAIWA_HAS_PADDLEOCR

@@ -134,6 +134,23 @@ function test_PastNegativeAdjective()
 end
 
 -- ----------------------------------------------------------------------------
+-- Extended families (evidentials, honorifics, colloquial contractions)
+-- ----------------------------------------------------------------------------
+function test_Evidentials()
+    assertResolves("行くらしい", "行く", "v5", 1)
+    assertResolves("降るそうだ", "降る", "v5", 1)
+end
+
+function test_ColloquialNegative()
+    -- ～ん / ～へん contractions of ～ない
+    assertResolves("分からん", "分かる", "v5", 2)
+end
+
+function test_Unavoidable()
+    assertResolves("行かざるを得ない", "行く", "v5", 2)
+end
+
+-- ----------------------------------------------------------------------------
 -- Engine invariants
 -- ----------------------------------------------------------------------------
 function test_RawTextIsFirstResult()

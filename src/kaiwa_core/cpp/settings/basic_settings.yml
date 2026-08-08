@@ -52,9 +52,18 @@ romanization:
 log_level: "debug"
 log_type: "file"
 
+hotkeys:
+  # Rebindable global shortcuts. Format: modifiers + key, e.g. "Ctrl+Alt+X",
+  # "Shift+F5". Modifiers: Ctrl, Alt, Shift, Win.
+  capture: "Ctrl+Alt+X"
+  dictionary: "Ctrl+Alt+S"
+  grammar: "Ctrl+Alt+G"
+  watch: "Ctrl+Alt+W"
+
 ocr:
   engine: "paddleocr"
   confidence_threshold: 0.5
+  timeout_ms: 5000
   paddleocr:
     det_model: "models/ppocr/det.onnx"
     rec_model: "models/ppocr/rec.onnx"

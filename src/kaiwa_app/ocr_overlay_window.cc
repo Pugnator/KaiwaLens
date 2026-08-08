@@ -80,11 +80,15 @@ static constexpr float kDefaultResultOpacity = 1.0f;
 
 static float getSelectionOpacity()
 {
-    return Settings::SettingsManager::get().getFloat("ocr.selection_opacity", kDefaultSelectionOpacity);
+    // Key must match basic_settings.yml (ocr.overlay.*) — the old flat keys
+    // never existed there, so the shipped values were dead (#284).
+    return Settings::SettingsManager::get().getFloat("ocr.overlay.opacity_selection",
+                                                     kDefaultSelectionOpacity);
 }
 static float getResultOpacity()
 {
-    return Settings::SettingsManager::get().getFloat("ocr.result_opacity", kDefaultResultOpacity);
+    return Settings::SettingsManager::get().getFloat("ocr.overlay.opacity_results",
+                                                     kDefaultResultOpacity);
 }
 
 // ── RichEdit DLL — loaded once at first use ─────────────────────────────────────
@@ -408,10 +412,138 @@ static void applyConstructionUnderlines(HWND hRichEdit,
 static std::vector<HWND> g_ocrPopups;
 static const wchar_t *OCR_POPUP_CLASSW = L"KaiwaOcrPopup";
 static bool g_ocrPopupRegistered = false;
-// Watch mode: popups must not activate (no focus theft from the video), and
-// identical consecutive results must not rebuild the windows (no flicker).
-static bool g_popupsNoActivate = false;
+// Identical consecutive results must not rebuild the windows (no flicker).
 static std::string g_lastResultSignature;
+
+// ── Capture status toast (#278) ─────────────────────────────────────────
+// A capture used to give no sign of life between mouse-up and popups, and
+// failures (timeout, no text, engine down) were silent. This small
+// non-activating window covers both.
+static HWND g_statusWindow = nullptr;
+static const wchar_t *STATUS_CLASSW = L"KaiwaCaptureStatus";
+static bool g_statusClassRegistered = false;
+static std::wstring g_statusText;
+static bool g_statusIsError = false;
+static double g_statusHideAt = 0.0;   // glfwGetTime deadline; 0 = sticky
+static double g_statusStartedAt = 0.0;
+static bool g_awaitingResult = false; // a capture is in flight
+static int g_statusX = 0;
+static int g_statusY = 0;
+
+static LRESULT CALLBACK StatusWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    if (msg == WM_PAINT)
+    {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(hWnd, &ps);
+        RECT rc;
+        GetClientRect(hWnd, &rc);
+        HBRUSH bg = CreateSolidBrush(g_statusIsError ? RGB(120, 30, 30) : RGB(25, 25, 25));
+        FillRect(hdc, &rc, bg);
+        DeleteObject(bg);
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, g_statusIsError ? RGB(255, 200, 200) : RGB(230, 230, 230));
+        DrawTextW(hdc, g_statusText.c_str(), -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        EndPaint(hWnd, &ps);
+        return 0;
+    }
+    return DefWindowProcW(hWnd, msg, wParam, lParam);
+}
+
+static void showStatus(const std::wstring &text, bool isError, double holdSeconds)
+{
+    g_statusText = text;
+    g_statusIsError = isError;
+    g_statusHideAt = holdSeconds > 0.0 ? glfwGetTime() + holdSeconds : 0.0;
+
+    if (!g_statusClassRegistered)
+    {
+        WNDCLASSEXW wc = {sizeof(WNDCLASSEXW)};
+        wc.lpfnWndProc = StatusWndProc;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+        wc.lpszClassName = STATUS_CLASSW;
+        RegisterClassExW(&wc);
+        g_statusClassRegistered = true;
+    }
+
+    constexpr int kW = 260;
+    constexpr int kH = 34;
+    if (!g_statusWindow)
+    {
+        g_statusWindow = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
+            STATUS_CLASSW, L"", WS_POPUP,
+            g_statusX, g_statusY, kW, kH,
+            nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (g_statusWindow)
+        {
+            SetLayeredWindowAttributes(g_statusWindow, 0, 225, LWA_ALPHA);
+        }
+    }
+    if (g_statusWindow)
+    {
+        SetWindowPos(g_statusWindow, HWND_TOPMOST, g_statusX, g_statusY, kW, kH,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        InvalidateRect(g_statusWindow, nullptr, TRUE);
+    }
+}
+
+void hideCaptureStatus()
+{
+    g_awaitingResult = false;
+    g_statusHideAt = 0.0;
+    if (g_statusWindow)
+    {
+        ShowWindow(g_statusWindow, SW_HIDE);
+    }
+}
+
+void noteCaptureSubmitted(double x, double y, bool engineReady)
+{
+    g_statusX = static_cast<int>(x);
+    g_statusY = static_cast<int>(y) - 40; // just above the captured region
+    if (g_statusY < 0)
+    {
+        g_statusY = static_cast<int>(y) + 8;
+    }
+
+    if (!engineReady)
+    {
+        g_awaitingResult = false;
+        showStatus(L"OCR unavailable — models failed to load", true, 4.0);
+        return;
+    }
+    g_awaitingResult = true;
+    g_statusStartedAt = glfwGetTime();
+    showStatus(L"Recognizing…", false, 0.0);
+}
+
+void updateCaptureStatus()
+{
+    const double now = glfwGetTime();
+
+    if (g_statusHideAt > 0.0 && now >= g_statusHideAt)
+    {
+        hideCaptureStatus();
+        return;
+    }
+
+#ifdef KAIWA_HAS_PADDLEOCR
+    // A capture that never produces popups (inference timeout / abandoned)
+    // must not leave "Recognizing…" up forever.
+    if (g_awaitingResult)
+    {
+        const double budget =
+            static_cast<double>(Kaiwa::OCR::OCRManager::get().timeoutMs()) / 1000.0 + 1.0;
+        if (now - g_statusStartedAt > budget)
+        {
+            g_awaitingResult = false;
+            showStatus(L"OCR timed out", true, 3.0);
+        }
+    }
+#endif
+}
 #ifndef KAIWA_HAS_PADDLEOCR
 static std::string g_lastLegacyResultId;
 #endif
@@ -708,12 +840,17 @@ bool hasOcrPopups()
 
 void destroyOcrPopups()
 {
+    const bool had = !g_ocrPopups.empty();
     for (HWND hw : g_ocrPopups)
     {
         DestroyWindow(hw);
     }
     g_ocrPopups.clear();
     g_lastResultSignature.clear();
+    if (had)
+    {
+        requestDismissHotkey(false); // release the global ESC grab (#278)
+    }
 #ifdef KAIWA_HAS_PADDLEOCR
     hasCachedOcrResult = false;
 #else
@@ -775,13 +912,10 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     data->hBgBrush = CreateSolidBrush(RGB(20, 20, 20));
     data->hEdit = nullptr;
 
-    DWORD exStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED;
-    if (g_popupsNoActivate)
-    {
-        exStyle |= WS_EX_NOACTIVATE; // watch mode: never steal focus
-    }
+    // Never activate: result popups must not pull the video out of the
+    // foreground. ESC is delivered by the global dismiss hotkey instead (#278).
     HWND hw = CreateWindowExW(
-        exStyle,
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
         OCR_POPUP_CLASSW, L"",
         WS_POPUP | WS_VISIBLE,
         x, y, w, h,
@@ -790,8 +924,10 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     if (hw)
     {
         SetWindowLongPtrW(hw, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(data));
-        // Semi-transparent popup (200/255 ≈ 78% opaque)
-        SetLayeredWindowAttributes(hw, 0, 200, LWA_ALPHA);
+        // Popup translucency from ocr.overlay.opacity_results (#284 — the
+        // setting used to be read under a key that never existed).
+        const float resultOpacity = std::clamp(getResultOpacity(), 0.2f, 1.0f);
+        SetLayeredWindowAttributes(hw, 0, static_cast<BYTE>(resultOpacity * 255.0f), LWA_ALPHA);
 
         // Create a child EDIT control filling the interior (with border padding)
         constexpr int kBorder = 3;
@@ -917,7 +1053,6 @@ void presentOcrResult(bool takeFocus)
              cachedOcrRegion.x, cachedOcrRegion.y,
              cachedOcrRegion.w, cachedOcrRegion.h);
 
-    g_popupsNoActivate = !takeFocus;
     for (size_t i = 0; i < cachedOcrResult.items.size(); ++i)
     {
         const auto &item = cachedOcrResult.items[i];
@@ -937,15 +1072,19 @@ void presentOcrResult(bool takeFocus)
             item.polygon[3].x, item.polygon[3].y,
             item.text, item.display_text);
     }
-    g_popupsNoActivate = false;
-
-    // Focus the first popup so it can receive ESC (never in watch mode —
-    // that would pull the video out of the foreground on every subtitle).
-    if (takeFocus && !g_ocrPopups.empty())
+    // Popups exist → arm the global ESC dismiss hotkey (no focus is ever
+    // taken); nothing recognized → say so instead of vanishing silently.
+    if (!g_ocrPopups.empty())
     {
-        SetForegroundWindow(g_ocrPopups[0]);
-        SetFocus(g_ocrPopups[0]);
+        hideCaptureStatus();
+        requestDismissHotkey(true);
     }
+    else
+    {
+        g_awaitingResult = false;
+        showStatus(L"No text recognized", true, 2.5);
+    }
+    (void)takeFocus;
 #else
     (void)takeFocus;
 #endif
@@ -990,8 +1129,7 @@ void drawOCR_Results()
 
         if (!g_ocrPopups.empty())
         {
-            SetForegroundWindow(g_ocrPopups[0]);
-            SetFocus(g_ocrPopups[0]);
+            requestDismissHotkey(true);
         }
     }
 #endif

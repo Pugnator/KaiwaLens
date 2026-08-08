@@ -552,6 +552,65 @@ local MAX_IDS_CHECKED = 8
 -- Katakana → hiragana (codepoint shift −0x60 over ァ..ヶ). JMdict readings are
 -- hiragana, so katakana-spelled text (stylized subtitles, OCR) needs the
 -- converted form for reading lookups.
+-- Half-width katakana (U+FF61..U+FF9F) → full-width. OCR of stylized or
+-- narrow subtitle fonts emits these; dictionary text is full-width (#286).
+local halfwidth_map = {
+    ["ｱ"] = "ア", ["ｲ"] = "イ", ["ｳ"] = "ウ", ["ｴ"] = "エ", ["ｵ"] = "オ",
+    ["ｶ"] = "カ", ["ｷ"] = "キ", ["ｸ"] = "ク", ["ｹ"] = "ケ", ["ｺ"] = "コ",
+    ["ｻ"] = "サ", ["ｼ"] = "シ", ["ｽ"] = "ス", ["ｾ"] = "セ", ["ｿ"] = "ソ",
+    ["ﾀ"] = "タ", ["ﾁ"] = "チ", ["ﾂ"] = "ツ", ["ﾃ"] = "テ", ["ﾄ"] = "ト",
+    ["ﾅ"] = "ナ", ["ﾆ"] = "ニ", ["ﾇ"] = "ヌ", ["ﾈ"] = "ネ", ["ﾉ"] = "ノ",
+    ["ﾊ"] = "ハ", ["ﾋ"] = "ヒ", ["ﾌ"] = "フ", ["ﾍ"] = "ヘ", ["ﾎ"] = "ホ",
+    ["ﾏ"] = "マ", ["ﾐ"] = "ミ", ["ﾑ"] = "ム", ["ﾒ"] = "メ", ["ﾓ"] = "モ",
+    ["ﾔ"] = "ヤ", ["ﾕ"] = "ユ", ["ﾖ"] = "ヨ",
+    ["ﾗ"] = "ラ", ["ﾘ"] = "リ", ["ﾙ"] = "ル", ["ﾚ"] = "レ", ["ﾛ"] = "ロ",
+    ["ﾜ"] = "ワ", ["ｦ"] = "ヲ", ["ﾝ"] = "ン",
+    ["ｧ"] = "ァ", ["ｨ"] = "ィ", ["ｩ"] = "ゥ", ["ｪ"] = "ェ", ["ｫ"] = "ォ",
+    ["ｬ"] = "ャ", ["ｭ"] = "ュ", ["ｮ"] = "ョ", ["ｯ"] = "ッ",
+    ["ｰ"] = "ー", ["｡"] = "。", ["｢"] = "「", ["｣"] = "」", ["､"] = "、", ["･"] = "・"
+}
+
+--- Convert half-width kana to full-width; returns nil when nothing changed.
+--- Combining voiced marks (ﾞ/ﾟ) merge into the preceding kana.
+local function halfwidth_to_fullwidth(text)
+    local voiced = {
+        ["カ"] = "ガ", ["キ"] = "ギ", ["ク"] = "グ", ["ケ"] = "ゲ", ["コ"] = "ゴ",
+        ["サ"] = "ザ", ["シ"] = "ジ", ["ス"] = "ズ", ["セ"] = "ゼ", ["ソ"] = "ゾ",
+        ["タ"] = "ダ", ["チ"] = "ヂ", ["ツ"] = "ヅ", ["テ"] = "デ", ["ト"] = "ド",
+        ["ハ"] = "バ", ["ヒ"] = "ビ", ["フ"] = "ブ", ["ヘ"] = "ベ", ["ホ"] = "ボ",
+        ["ウ"] = "ヴ"
+    }
+    local semivoiced = {
+        ["ハ"] = "パ", ["ヒ"] = "ピ", ["フ"] = "プ", ["ヘ"] = "ペ", ["ホ"] = "ポ"
+    }
+
+    local out = {}
+    local changed = false
+    for _, cp in utf8.codes(text) do
+        local ch = utf8.char(cp)
+        if ch == "ﾞ" and #out > 0 and voiced[out[#out]] then
+            out[#out] = voiced[out[#out]]
+            changed = true
+        elseif ch == "ﾟ" and #out > 0 and semivoiced[out[#out]] then
+            out[#out] = semivoiced[out[#out]]
+            changed = true
+        else
+            local mapped = halfwidth_map[ch]
+            if mapped then
+                changed = true
+                table.insert(out, mapped)
+            else
+                table.insert(out, ch)
+            end
+        end
+    end
+
+    if not changed then
+        return nil
+    end
+    return table.concat(out)
+end
+
 local function katakana_to_hiragana(text)
     local out = {}
     local changed = false
@@ -590,6 +649,24 @@ local function jmdict_ids_for(candidate)
         end)
         if okHira and type(hiraIds) == "table" and #hiraIds > 0 then
             return hiraIds
+        end
+    end
+
+    -- Half-width kana from OCR (ｱｲｳ, ﾀﾞ) — retry as full-width, then as its
+    -- hiragana reading.
+    local fullwidth = halfwidth_to_fullwidth(candidate)
+    if fullwidth then
+        for _, variant in ipairs({fullwidth, katakana_to_hiragana(fullwidth)}) do
+            if variant then
+                for _, lookup in ipairs({"IDbyKanji", "IDbyReading"}) do
+                    local okVar, varIds = pcall(function()
+                        return JmdictSearch[lookup](variant)
+                    end)
+                    if okVar and type(varIds) == "table" and #varIds > 0 then
+                        return varIds
+                    end
+                end
+            end
         end
     end
     return nil
