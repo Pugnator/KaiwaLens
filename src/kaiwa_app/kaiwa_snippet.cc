@@ -14,7 +14,7 @@
 SnippetProcessor::SnippetProcessor() : shouldStop_(false), isLoading_(false), fetchExamples_(true)
 {
     const int maxSnippets = 3;
-    snipQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
+    snipQ_.reset(new BlockingReaderWriterQueue<std::string>(maxSnippets));
     resultsQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
     workerThread_ = std::thread(&SnippetProcessor::workerThread, this);
     info_.clear();
@@ -56,45 +56,47 @@ void SnippetProcessor::workerThread()
     std::string snippetText;
     while (!shouldStop_)
     {
-        while (snipQ_->try_dequeue(snippetText))
+        // Blocking dequeue: wakes immediately on enqueue; the timeout only
+        // exists so shouldStop_ is observed promptly.
+        if (!snipQ_->wait_dequeue_timed(snippetText, std::chrono::milliseconds(200)))
         {
-            LOG_DEBUG("Processing user snippet '{}'\n", snippetText);
-            //! TODO: Normalize the snippet here
-            SnippetInfo computedInfo;
+            continue;
+        }
+
+        LOG_DEBUG("Processing user snippet '{}'\n", snippetText);
+
+        auto publish = [this, &snippetText](SnippetInfo &&computedInfo)
+        {
+            std::string dropped;
+            while (resultsQ_->try_dequeue(dropped))
             {
-                // buildInfoForSnippet queries search_; the OCR worker shares
-                // the same instance via tokenizeForDisplay.
-                std::lock_guard<std::mutex> lock(searchMutex_);
-                computedInfo = buildInfoForSnippet(snippetText);
             }
-            bool enqueued = false;
-            while (!shouldStop_ && !enqueued)
+            resultsQ_->try_enqueue(snippetText);
             {
-                std::string dropped;
-                while (resultsQ_->try_dequeue(dropped))
-                {
-                }
-                enqueued = resultsQ_->try_enqueue(snippetText);
-                if (!enqueued)
-                {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-                }
+                std::lock_guard<std::mutex> lock(infoMutex_);
+                info_ = std::move(computedInfo);
             }
-            if (enqueued)
+            isLoading_.store(false, std::memory_order_release);
+        };
+
+        // ── Fast pass: readings + meanings only. The card must open in
+        // milliseconds; example sentences are fetched afterwards. ──
+        {
+            std::lock_guard<std::mutex> lock(searchMutex_);
+            publish(buildInfoCore(snippetText, false));
+        }
+
+        // ── Slow pass: examples — skipped when a newer hover already queued
+        // another word (the user has moved on). ──
+        if (shouldFetchExamples() && !shouldStop_ && snipQ_->peek() == nullptr)
+        {
+            std::lock_guard<std::mutex> lock(searchMutex_);
+            SnippetInfo withExamples = buildInfoCore(snippetText, true);
+            if (snipQ_->peek() == nullptr)
             {
-                {
-                    std::lock_guard<std::mutex> lock(infoMutex_);
-                    info_ = std::move(computedInfo);
-                }
-                isLoading_.store(false, std::memory_order_release);
-            }
-            else
-            {
-                LOG_DEBUG("Snippet processing stopped before enqueueing result\n");
-                isLoading_.store(false, std::memory_order_release);
+                publish(std::move(withExamples));
             }
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     LOG_DEBUG("Snippet processor thread stopped\n");
 }
@@ -157,6 +159,11 @@ std::string SnippetProcessor::getNextWordSnippet()
 
 SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText)
 {
+    return buildInfoCore(snippetText, fetchExamples_.load(std::memory_order_acquire));
+}
+
+SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool includeExamples)
+{
     SnippetInfo newInfo;
     newInfo.clear();
 
@@ -179,7 +186,6 @@ SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText
               snippetText, tokens.size());
 
     std::set<uint32_t> unique_ids;
-    const bool includeExamples = fetchExamples_.load(std::memory_order_acquire);
 
     for (const Tokenizer::Token &tok : tokens)
     {

@@ -181,8 +181,12 @@ private:
   SnippetProcessor &operator=(SnippetProcessor &&) = delete;
   ~SnippetProcessor();
 
+  SnippetInfo buildInfoCore(const std::string &snippetText, bool includeExamples);
+
   std::atomic<bool> shouldStop_;
-  std::unique_ptr<ReaderWriterQueue<std::string>> snipQ_;
+  // Blocking queue: the worker wakes on enqueue instead of polling — the old
+  // 100 ms sleep added up to 100 ms to every hover lookup (#284).
+  std::unique_ptr<BlockingReaderWriterQueue<std::string>> snipQ_;
   std::unique_ptr<ReaderWriterQueue<std::string>> resultsQ_;
   std::thread workerThread_;
 

@@ -190,6 +190,67 @@ static void applyTokenColors(HWND hRichEdit, const std::wstring &wtext)
  * an extra DB connection. Falls back to the raw text when the search is not
  * yet ready.
  */
+/// Learner-facing display segmentation (#286 feedback): greedy scan over the
+/// raw line — at each position the longest span that is a dictionary word or
+/// deinflects to one becomes ONE display token. 認めました stays whole
+/// (Yomitan-style) instead of the morpheme split 認め|ま|し|た, and
+/// lexicalized expressions like ならない win over their decomposition.
+/// Falls back to empty (caller keeps the tokenizer output) when the
+/// dictionary is not ready. UI-thread only (Lua-backed).
+static std::string scanMergedDisplay(const std::string &raw)
+{
+    if (raw.empty())
+        return {};
+
+    auto cpLen = [](unsigned char lead) -> size_t
+    {
+        if (lead < 0x80) return 1;
+        if (lead < 0xE0) return 2;
+        if (lead < 0xF0) return 3;
+        return 4;
+    };
+
+    std::string out;
+    std::string pending; // run of non-scannable chars (latin, digits, punct)
+    bool sawJapanese = false;
+    size_t pos = 0;
+
+    auto flushPending = [&]()
+    {
+        if (pending.empty())
+            return;
+        if (!out.empty())
+            out += ' ';
+        out += pending;
+        pending.clear();
+    };
+
+    while (pos < raw.size())
+    {
+        const std::string scanned = Grammar::scanLookupPrefix(raw.substr(pos));
+        if (!scanned.empty())
+        {
+            sawJapanese = true;
+            flushPending();
+            if (!out.empty())
+                out += ' ';
+            out += scanned;
+            pos += scanned.size();
+        }
+        else
+        {
+            const size_t len = cpLen(static_cast<unsigned char>(raw[pos]));
+            pending += raw.substr(pos, len);
+            pos += len;
+        }
+    }
+    flushPending();
+
+    // Nothing resolved at all — dictionary probably unavailable; let the
+    // caller use the tokenizer output instead.
+    return sawJapanese ? out : std::string();
+}
+
 std::string tokenizeForDisplay(const std::string &text)
 {
     auto *search = SnippetProcessor::get().getSearch();
@@ -526,8 +587,10 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
         // Fall through so the control still handles caret/selection.
     }
 
-    // Hover over a token with Alt held → show word info automatically.
-    if (msg == WM_MOUSEMOVE && data && (GetKeyState(VK_MENU) & 0x8000))
+    // Hover over a token → show word info. Plain hover (no modifier): the
+    // card is the product; it opens in milliseconds since the fast-pass
+    // lookup, and the word-change debounce keeps sweeps cheap.
+    if (msg == WM_MOUSEMOVE && data)
     {
         // Decode cursor position (signed to handle multi-monitor negatives).
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
@@ -542,9 +605,6 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
         }
     }
 
-    // Reset debounce when Alt is released so next Alt+hover re-fires.
-    if (msg == WM_KEYUP && wParam == VK_MENU && data)
-        data->lastHoveredWord.clear();
 
     // Let the EDIT handle everything else (selection, Ctrl+C, etc.)
     return DefSubclassProc(hEdit, msg, wParam, lParam);
@@ -671,8 +731,12 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     data->text = text;   // raw text — used for snippet lookup
     data->vertical = vertical;
 
-    // Tokenized form (spaces between words), prepared on the OCR worker thread.
-    const std::string &display = displayText.empty() ? text : displayText;
+    // Display segmentation: scan-merged word-level chunks (認めました whole,
+    // ならない as the lexicalized expression); tokenizer output as fallback,
+    // raw text as last resort.
+    const std::string merged = scanMergedDisplay(text);
+    const std::string display =
+        !merged.empty() ? merged : (displayText.empty() ? text : displayText);
     if (vertical)
     {
         data->wtext = utf8ToWide(verticalizeText(display));

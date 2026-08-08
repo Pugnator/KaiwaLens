@@ -127,91 +127,76 @@ void drawKaiwa_wordInfoWindow()
     return ImVec2(width, height);
   };
 
-  if (ImGui::BeginTabBar("MainTabs"))
+  // ── Compact Yomitan-style card ─────────────────────────────────────────
+  // The payload (reading + meanings) shows immediately and without tab
+  // clicks; kanji breakdown and example sentences are collapsed sections
+  // (examples arrive in a background pass — see SnippetProcessor).
   {
-    if (ImGui::BeginTabItem("Reading"))
-    {
-      ImGui::SetItemTooltip("Reading of the word");
-      if (isLoading)
-      {
-        ImGui::TextUnformatted("Loading word details...");
-      }
-      else if (!hasWordInfo)
-      {
-        ImGui::TextUnformatted("No word info available.");
-      }
-      else
-      {
-        std::unordered_set<std::string> seenReadings;
-        size_t readingIndex = 0;
-        for (const auto &wordInfo : info.getWords())
-        {
-          for (const auto &reading : wordInfo.getReadings())
-          {
-            if (!seenReadings.insert(reading).second)
-              continue;
-            ImGui::PushID(static_cast<int>(readingIndex++));
-            float inputWidth = computeSingleLineWidth(reading);
-            ImGui::SetNextItemWidth(inputWidth);
-            ImGui::InputText("##Reading", const_cast<char *>(reading.c_str()), reading.size() + 1, ImGuiInputTextFlags_ReadOnly);
-            ImGui::PopID();
-          }
-        }
-      }
-      ImGui::EndTabItem();
-    }
+    // Header: the looked-up word, large, with its readings beside it.
+    ImGui::SetWindowFontScale(1.6f);
+    ImGui::TextUnformatted(snippet.c_str());
+    ImGui::SetWindowFontScale(1.0f);
 
-    if (ImGui::BeginTabItem("Meaning"))
+    if (isLoading)
     {
-      ImGui::SetItemTooltip("Meaning of the word");
-      if (isLoading)
-      {
-        ImGui::TextUnformatted("Loading meanings...");
-      }
-      else if (!hasWordInfo)
-      {
-        ImGui::TextUnformatted("No meaning entries available.");
-      }
-      else
-      {
-        bool hasMeaning = false;
-        std::unordered_set<std::string> seenMeanings;
-        size_t meaningIndex = 0;
-        for (const auto &wordInfo : info.getWords())
-        {
-          for (const auto &meaning : wordInfo.getMeanings())
-          {
-            if (!seenMeanings.insert(meaning).second)
-              continue;
-            hasMeaning = true;
-            ImGui::PushID(static_cast<int>(meaningIndex++));
-            ImVec2 size = computeMultilineSize(meaning);
-            ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
-                                      ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
-            ImGui::Spacing();
-            ImGui::PopID();
-          }
-        }
-        if (!hasMeaning)
-        {
-          ImGui::TextUnformatted("No meaning entries available.");
-        }
-      }
-
-      ImGui::EndTabItem();
+      ImGui::TextDisabled("Looking up...");
     }
-    if (ImGui::BeginTabItem("Kanji"))
+    else if (!hasWordInfo)
     {
-      ImGui::SetItemTooltip("Kanji of the word");
-      if (isLoading)
+      ImGui::TextDisabled("No dictionary entry found.");
+    }
+    else
+    {
+      // Readings, joined, dimmed — copyable via the meanings below.
+      std::string readingsLine;
+      std::unordered_set<std::string> seenReadings;
+      for (const auto &wordInfo : info.getWords())
       {
-        ImGui::TextUnformatted("Loading kanji information...");
+        for (const auto &reading : wordInfo.getReadings())
+        {
+          if (!seenReadings.insert(reading).second)
+            continue;
+          if (!readingsLine.empty())
+            readingsLine += "  ";
+          readingsLine += reading;
+        }
       }
-      else if (!hasWordInfo)
+      if (!readingsLine.empty())
       {
-        ImGui::TextUnformatted("No kanji entries available.");
+        ImGui::TextDisabled("%s", readingsLine.c_str());
       }
-      else
+      ImGui::Separator();
+
+      // Meanings — the reason the card exists; no tab in the way.
+      bool hasMeaning = false;
+      std::unordered_set<std::string> seenMeanings;
+      size_t meaningIndex = 0;
+      for (const auto &wordInfo : info.getWords())
+      {
+        for (const auto &meaning : wordInfo.getMeanings())
+        {
+          if (!seenMeanings.insert(meaning).second)
+            continue;
+          hasMeaning = true;
+          ImGui::PushID(static_cast<int>(meaningIndex++));
+          ImVec2 size = computeMultilineSize(meaning);
+          ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
+                                    ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+          ImGui::PopID();
+        }
+      }
+      if (!hasMeaning)
+      {
+        ImGui::TextDisabled("No meaning entries available.");
+      }
+    }
+  }
+
+  ImGui::Spacing();
+
+  if (hasWordInfo && ImGui::CollapsingHeader("Kanji"))
+  {
+    {
       {
         bool hasKanji = false;
         std::unordered_set<std::string> seenKanji;
@@ -238,20 +223,12 @@ void drawKaiwa_wordInfoWindow()
           ImGui::TextUnformatted("No kanji entries available.");
         }
       }
-      ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem("Examples"))
+  }
+
+  if (hasWordInfo && ImGui::CollapsingHeader("Examples"))
+  {
     {
-      ImGui::SetItemTooltip("Example sentences of the word");
-      if (isLoading)
-      {
-        ImGui::TextUnformatted("Loading example sentences...");
-      }
-      else if (!hasWordInfo)
-      {
-        ImGui::TextUnformatted("No example sentences available.");
-      }
-      else
       {
         bool hasExamples = false;
         bool needsSeparator = false;
@@ -291,13 +268,11 @@ void drawKaiwa_wordInfoWindow()
 
         if (!hasExamples)
         {
-          ImGui::TextUnformatted("No example sentences available.");
+          // The examples pass runs in the background after the fast card.
+          ImGui::TextDisabled("No examples yet — they load a moment after the card.");
         }
       }
-      ImGui::EndTabItem();
     }
-
-    ImGui::EndTabBar();
   }
 
   ImGui::End();
