@@ -78,6 +78,8 @@ set(CPPSRC
   tray.cc
   ocr_http.cc
   ocr_overlay_window.cc
+  popup_text.cc
+  popup_interaction.cc
   watch_window.cc
   word_info_window.cc
   dictionary_window.cc

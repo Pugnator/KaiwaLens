@@ -13,6 +13,8 @@
 #include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/stemmer_base.hpp"
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
+#include "popup_text.hpp"
+#include "popup_interaction.hpp"
 #include "logger/log.hpp"
 
 #include <algorithm>
@@ -28,50 +30,33 @@
 #include "settings/manager.hpp"
 
 // ── UTF-8 helpers for vertical text ─────────────────────────────────
-
-// Count UTF-8 codepoints in a null-terminated string
+// Pure text geometry lives in popup_text.{hpp,cc} so it can be unit-tested
+// without a window (tests/cpp/ui/tst_popup_text.cc); these thin aliases keep
+// the call sites below unchanged.
 static int utf8CharCount(const char *s)
 {
-    int count = 0;
-    while (*s)
-    {
-        unsigned char c = static_cast<unsigned char>(*s);
-        if (c < 0x80)
-            s += 1;
-        else if (c < 0xE0)
-            s += 2;
-        else if (c < 0xF0)
-            s += 3;
-        else
-            s += 4;
-        ++count;
-    }
-    return count;
+    return PopupText::utf8CharCount(s);
 }
 
-// Insert '\n' between each UTF-8 codepoint so ImGui renders one char per line
 static std::string verticalizeText(const std::string &text)
 {
-    std::string result;
-    result.reserve(text.size() * 2);
-    bool first = true;
-    const unsigned char *s = reinterpret_cast<const unsigned char *>(text.c_str());
-    while (*s)
-    {
-        if (!first)
-            result += '\n';
-        first = false;
-        int len = 1;
-        if (*s >= 0xF0)
-            len = 4;
-        else if (*s >= 0xE0)
-            len = 3;
-        else if (*s >= 0xC0)
-            len = 2;
-        result.append(reinterpret_cast<const char *>(s), len);
-        s += len;
-    }
-    return result;
+    return PopupText::verticalize(text);
+}
+
+static std::wstring utf8ToWide(const std::string &s)
+{
+    return PopupText::utf8ToWide(s);
+}
+
+static std::string wideToUtf8(const std::wstring &ws)
+{
+    return PopupText::wideToUtf8(ws);
+}
+
+static std::pair<int, int> findSpanInDisplayText(const std::wstring &wtext,
+                                                 const std::wstring &surface)
+{
+    return PopupText::findSpan(wtext, surface);
 }
 
 // Overlay opacity defaults – overridable via settings
@@ -116,39 +101,6 @@ constexpr int kNumTokenColors = static_cast<int>(std::size(kTokenColors));
 /// Locate @p surface (wide) inside display text @p wtext, tolerating the
 /// separators the display inserts (spaces between tokens, newlines in
 /// vertical popups). @return {begin, end} in wtext, or {-1, -1}.
-static std::pair<int, int> findSpanInDisplayText(const std::wstring &wtext,
-                                                 const std::wstring &surface)
-{
-    if (surface.empty())
-        return {-1, -1};
-    const int n = static_cast<int>(wtext.size());
-    const int m = static_cast<int>(surface.size());
-    for (int start = 0; start < n; ++start)
-    {
-        int i = start;
-        int k = 0;
-        while (i < n && k < m)
-        {
-            if (wtext[i] == surface[k])
-            {
-                ++i;
-                ++k;
-            }
-            else if (k > 0 && (wtext[i] == L' ' || wtext[i] == L'\n'))
-            {
-                ++i; // separator inserted by tokenization/verticalization
-            }
-            else
-            {
-                break;
-            }
-        }
-        if (k == m)
-            return {start, i};
-    }
-    return {-1, -1};
-}
-
 /// Apply alternating foreground colors to each space-delimited token in @p wtext.
 static void applyTokenColors(HWND hRichEdit, const std::wstring &wtext)
 {
@@ -548,26 +500,6 @@ void updateCaptureStatus()
 static std::string g_lastLegacyResultId;
 #endif
 
-static std::wstring utf8ToWide(const std::string &s)
-{
-    if (s.empty())
-        return {};
-    int len = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring ws(len, 0);
-    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), ws.data(), len);
-    return ws;
-}
-
-static std::string wideToUtf8(const std::wstring &ws)
-{
-    if (ws.empty())
-        return {};
-    int len = WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), static_cast<int>(ws.size()), nullptr, 0, nullptr, nullptr);
-    std::string s(len, 0);
-    WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), static_cast<int>(ws.size()), s.data(), len, nullptr, nullptr);
-    return s;
-}
-
 static std::string chainFromToken(const std::wstring &wfull, int left, int right);
 
 /// Return the space-delimited token under client position (@p mx, @p my) of an
@@ -636,6 +568,28 @@ static std::string chainFromToken(const std::wstring &wfull, int left, int right
     return wideToUtf8(token);
 }
 
+/// Character index under a client-area point, RichEdit convention.
+static int charIndexAtPoint(HWND hEdit, int mx, int my)
+{
+    POINTL pl = {mx, my};
+    return static_cast<int>(
+        SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
+}
+
+/// Current display text of an edit control.
+static std::wstring editText(HWND hEdit)
+{
+    const int length = GetWindowTextLengthW(hEdit);
+    if (length <= 0)
+    {
+        return {};
+    }
+    std::wstring text(static_cast<size_t>(length) + 1, L'\0');
+    GetWindowTextW(hEdit, text.data(), length + 1);
+    text.resize(static_cast<size_t>(length));
+    return text;
+}
+
 /// Queue @p word for analysis and switch the UI to the word-info view.
 /// addSnippet is a non-blocking enqueue, so this is safe to call from a window
 /// procedure — the snippet worker already owns the lookup.
@@ -658,85 +612,98 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
                                          UINT_PTR /*uIdSubclass*/, DWORD_PTR dwRefData)
 {
     auto *data = reinterpret_cast<OcrPopupUserData *>(dwRefData);
-    if (msg == WM_KEYDOWN)
+
+    // Spans in the form the policy layer expects.
+    auto policySpans = [data]()
     {
-        if (wParam == VK_ESCAPE)
+        std::vector<PopupInteraction::Span> spans;
+        if (data)
         {
-            if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+            spans.reserve(data->constructions.size());
+            for (const auto &span : data->constructions)
             {
-                SnippetProcessor::get().clearSnippet();
-                kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
-                                       std::memory_order_relaxed);
+                spans.push_back({span.begin, span.end, span.surface});
             }
-            else
-            {
-                kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-            }
-            return 0;
         }
-        if (wParam == VK_RETURN && data)
+        return spans;
+    };
+
+    // Carry out whatever the policy decided. ScanFrom runs the deinflection
+    // scan so verb chains resolve whole; everything else is looked up as-is.
+    auto execute = [data](const PopupInteraction::Decision &decision)
+    {
+        using PopupInteraction::Action;
+        switch (decision.action)
         {
-            LOG_DEBUG("Enter on OCR popup: {}\n", data->text);
-            requestWordInfo(data->text);
+        case Action::LookupExact:
+            data->lastHoveredWord = decision.payload;
+            LOG_DEBUG("Popup lookup: {}\n", decision.payload);
+            requestWordInfo(decision.payload);
+            return true;
+        case Action::ScanFrom:
+        {
+            std::string resolved = Grammar::scanLookupPrefix(decision.payload);
+            if (resolved.empty())
+            {
+                resolved = decision.fallback;
+            }
+            if (resolved.empty())
+            {
+                return false;
+            }
+            data->lastHoveredWord = decision.fallback; // debounce on the token
+            LOG_DEBUG("Popup scan lookup: {}\n", resolved);
+            requestWordInfo(resolved);
+            return true;
+        }
+        case Action::ReturnToResults:
+            SnippetProcessor::get().clearSnippet();
+            kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
+                                   std::memory_order_relaxed);
+            return true;
+        case Action::Dismiss:
+            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            return true;
+        case Action::None:
+        default:
+            return false;
+        }
+    };
+
+    if (msg == WM_KEYDOWN && data)
+    {
+        const bool inLookup =
+            kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup;
+        const auto decision = PopupInteraction::onKey(static_cast<unsigned>(wParam),
+                                                      inLookup, data->text);
+        if (decision.action != PopupInteraction::Action::None)
+        {
+            execute(decision);
             return 0;
         }
     }
 
-    // Click a token → show word info. This is the discoverable counterpart to
-    // Alt+hover; clicks land on the edit control, not the popup frame, so the
-    // word has to be resolved here. A click inside an underlined construction
-    // span looks up the whole pattern (issue #271) — the analyzer names it in
-    // the note — instead of one morpheme of it.
+    // Click a token → word info; a click inside an underlined construction
+    // looks up the whole pattern instead of one morpheme of it (#271, #277).
     if (msg == WM_LBUTTONDOWN && data)
     {
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
-
-        POINTL pl = {mx, my};
-        const int idx = static_cast<int>(
-            SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
-
-        const auto construction = std::find_if(
-            data->constructions.begin(), data->constructions.end(),
-            [idx](const OcrPopupUserData::ConstructionSpan &span)
-            { return idx >= span.begin && idx < span.end; });
-        if (construction != data->constructions.end())
-        {
-            data->lastHoveredWord = construction->surface;
-            LOG_DEBUG("Clicked construction: {}\n", construction->surface);
-            requestWordInfo(construction->surface);
-        }
-        else
-        {
-            const std::string word = wordAtEditPosition(hEdit, mx, my);
-            if (!word.empty())
-            {
-                data->lastHoveredWord = word; // keep the Alt+hover debounce in sync
-                LOG_DEBUG("Clicked word: {}\n", word);
-                requestWordInfo(word);
-            }
-        }
+        execute(PopupInteraction::onClick(editText(hEdit), charIndexAtPoint(hEdit, mx, my),
+                                          policySpans()));
         // Fall through so the control still handles caret/selection.
     }
 
-    // Hover over a token → show word info. Plain hover (no modifier): the
-    // card is the product; it opens in milliseconds since the fast-pass
-    // lookup, and the word-change debounce keeps sweeps cheap.
+    // Plain hover (no modifier) opens the card; the policy debounces so
+    // sweeping across one word does not re-issue lookups.
     if (msg == WM_MOUSEMOVE && data)
     {
         // Decode cursor position (signed to handle multi-monitor negatives).
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
-
-        const std::string word = wordAtEditPosition(hEdit, mx, my);
-        if (!word.empty() && word != data->lastHoveredWord)
-        {
-            data->lastHoveredWord = word;
-            LOG_DEBUG("Hover word: {}\n", word);
-            requestWordInfo(word);
-        }
+        execute(PopupInteraction::onHover(editText(hEdit), charIndexAtPoint(hEdit, mx, my),
+                                          policySpans(), data->lastHoveredWord));
     }
-
 
     // Let the EDIT handle everything else (selection, Ctrl+C, etc.)
     return DefSubclassProc(hEdit, msg, wParam, lParam);

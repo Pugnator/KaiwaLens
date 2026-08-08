@@ -82,6 +82,22 @@ set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_battle.cc
 )
 
+# UI logic without a UI: popup text geometry (click targets, highlight spans).
+# popup_text.cc has no GLFW/ImGui/Lua dependencies, so it compiles straight
+# into the test binary.
+set(TESTCASE_UI
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_popup_text.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_popup_interaction.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/popup_text.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/popup_interaction.cc
+)
+
+# Real-window Win32 tests: create an actual RichEdit and message it the way
+# the popups do. Skips itself without a desktop session / Msftedit.dll.
+if(WIN32)
+    list(APPEND TESTCASE_UI ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_richedit_hittest.cc)
+endif()
+
 set(TESTCASE_TOKENIZER
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_max_match.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_charclass.cc
@@ -127,6 +143,7 @@ set(ALL_TESTS
     ${TESTCASE_ANKICONNECT}
     ${TESTCASE_KOTOBA}
     ${TESTCASE_TOKENIZER}
+    ${TESTCASE_UI}
     # ${TESTCASE_MINIAPP}  # Disabled on Linux
 )
 
@@ -141,6 +158,7 @@ target_include_directories(KaiwaCPP_tests PUBLIC
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include/nihongo/anki  # AnkiConnect public headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp  # Internal source headers (ac_store.hpp, etc.)
     ${CMAKE_SOURCE_DIR}/externals/picosha2  # SHA256 for model updater tests
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app  # popup_text.hpp (UI logic tests)
 )
 
 # Find threads for Crow
