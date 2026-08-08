@@ -163,6 +163,9 @@ add_test(NAME lua_stemmer
 add_test(NAME lua_lemma_corpus
     COMMAND KAIWA_CLI --script tests/lua/test_lemma_corpus.lua
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME lua_deinflect
+    COMMAND KAIWA_CLI --script tests/lua/test_deinflect.lua
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 target_link_libraries(KaiwaCPP_tests PUBLIC 
     KAIWA_CORE 
     tinyLog

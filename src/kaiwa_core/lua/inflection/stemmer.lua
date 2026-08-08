@@ -2,6 +2,13 @@ local utf = require("UtfChars")
 local utf8 = require("utf8")
 local inflectors = require("Inflector")
 
+-- Rule-chain deinflector (#286). Optional: pure-Lua test environments that do
+-- not preload it degrade to catalog-only behaviour.
+local deinflectorOk, deinflector = pcall(require, "Deinflector")
+if not deinflectorOk then
+    deinflector = nil
+end
+
 local Stemmer = {}
 Stemmer.__index = Stemmer
 
@@ -364,6 +371,44 @@ local function collect_godan(word, collection)
     end
 end
 
+-- Rule-chain candidates (#286): arbitrarily deep auxiliary stacks resolved by
+-- the composable deinflection engine. Each entry: base text, the
+-- dictionary-form classes its chain ended in, and the applied-rule trace.
+local function collect_chains(word)
+    local candidates = {}
+    if not deinflector then
+        return candidates
+    end
+
+    local ok, results = pcall(deinflector.deinflect, word)
+    if not ok or type(results) ~= "table" then
+        return candidates
+    end
+
+    for _, result in ipairs(results) do
+        if result.text ~= word then
+            local classes = deinflector.conditionNames(result.conditions)
+            if #classes > 0 then
+                table.insert(candidates, {
+                    base = result.text,
+                    classes = classes,
+                    trace = result.trace
+                })
+            end
+        end
+    end
+
+    -- Deterministic order: fewest rule applications first (least-stripped
+    -- candidates are the most lexicalized), then by text.
+    table.sort(candidates, function(a, b)
+        if #a.trace ~= #b.trace then
+            return #a.trace < #b.trace
+        end
+        return a.base < b.base
+    end)
+    return candidates
+end
+
 local function collect_irregular(word, collection)
     for base, forms in pairs(irregular_catalog) do
         local entries = forms[word]
@@ -401,6 +446,7 @@ function Stemmer.getPlainForms(word)
     collect_ichidan(word, results.ichidan)
     collect_godan(word, results.godan)
     collect_irregular(word, results.irregular)
+    local chainCandidates = collect_chains(word)
 
     local ichidanList = to_plain_list(results.ichidan)
     local godanList = to_plain_list(results.godan)
@@ -420,20 +466,35 @@ function Stemmer.getPlainForms(word)
     append_all(ichidanList)
     append_all(godanList)
     append_all(irregularList)
+    -- Chain candidates are deliberately NOT merged into `all`: they include
+    -- legitimate-but-secondary readings (食べさせられる → 食べさす via the
+    -- short causative) that would compete with the primary analysis in
+    -- downstream candidate scoring. They surface through `chains` and through
+    -- getBestPlainForm's validated selection instead.
 
     if #all == 0 then
         table.insert(all, word)
+    end
+
+    local chainDetails = {}
+    for _, candidate in ipairs(chainCandidates) do
+        table.insert(chainDetails, {
+            base = candidate.base,
+            matches = candidate.trace
+        })
     end
 
     return {
         ichidan = ichidanList,
         godan = godanList,
         irregular = irregularList,
+        chains = chainCandidates,
         all = all,
         details = {
             ichidan = results.ichidan.list,
             godan = results.godan.list,
-            irregular = results.irregular.list
+            irregular = results.irregular.list,
+            chains = chainDetails
         }
     }
 end
@@ -448,18 +509,42 @@ end
 -- proposed it* outranks every guess. When no dictionary is available (pure-Lua
 -- unit tests) every check fails and the legacy priority order still applies.
 
+local function pos_matches_ichidan(pos)
+    return pos:find("ichidan", 1, true) ~= nil
+end
+
+local function pos_matches_godan(pos)
+    return pos:find("godan", 1, true) ~= nil
+end
+
+local function pos_matches_suru(pos)
+    return pos:find("suru verb", 1, true) ~= nil
+end
+
+local function pos_matches_kuru(pos)
+    return pos:find("kuru verb", 1, true) ~= nil
+end
+
+local function pos_matches_iadjective(pos)
+    return pos:find("keiyoushi", 1, true) ~= nil and pos:find("keiyodoshi", 1, true) == nil
+end
+
 local group_pos_matchers = {
-    ichidan = function(pos)
-        return pos:find("ichidan", 1, true) ~= nil
-    end,
-    godan = function(pos)
-        return pos:find("godan", 1, true) ~= nil
-    end,
+    ichidan = pos_matches_ichidan,
+    godan = pos_matches_godan,
     irregular = function(pos)
-        return pos:find("suru verb", 1, true) ~= nil
-            or pos:find("kuru verb", 1, true) ~= nil
+        return pos_matches_suru(pos) or pos_matches_kuru(pos)
             or pos:find("irregular", 1, true) ~= nil
     end
+}
+
+-- Deinflection-chain classes (#286) → dictionary POS matchers.
+local chain_class_matchers = {
+    ["v1"] = pos_matches_ichidan,
+    ["v5"] = pos_matches_godan,
+    ["vs"] = pos_matches_suru,
+    ["vk"] = pos_matches_kuru,
+    ["adj-i"] = pos_matches_iadjective
 }
 
 local MAX_IDS_CHECKED = 8
@@ -481,8 +566,7 @@ local function jmdict_ids_for(candidate)
     return nil
 end
 
-local function validates_as(group, candidate)
-    local matcher = group_pos_matchers[group]
+local function validates_with(matcher, candidate)
     local ids = jmdict_ids_for(candidate)
     if not matcher or not ids then
         return false
@@ -504,6 +588,10 @@ local function validates_as(group, candidate)
         end
     end
     return false
+end
+
+local function validates_as(group, candidate)
+    return validates_with(group_pos_matchers[group], candidate)
 end
 
 local function first_validated(group, list)
@@ -535,6 +623,18 @@ function Stemmer.getBestPlainForm(word)
         local validated = first_validated(group, results[group])
         if validated then
             return validated
+        end
+    end
+
+    -- Rule-chain candidates (#286): deep auxiliary stacks the catalogs cannot
+    -- enumerate. Each candidate is validated against the dictionary classes
+    -- its chain's final conditions permit (already sorted: least-stripped
+    -- first, so lexicalized forms like 向いている win over deeper bases).
+    for _, candidate in ipairs(results.chains or {}) do
+        for _, class in ipairs(candidate.classes) do
+            if validates_with(chain_class_matchers[class], candidate.base) then
+                return candidate.base
+            end
         end
     end
 
