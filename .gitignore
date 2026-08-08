@@ -169,3 +169,11 @@ models/ppocr/*.tar
 *.swp
 .DS_Store
 Thumbs.db
+
+# Runtime logs (CLI/app write next to CWD)
+log.txt
+log.*.txt
+log.*.zst
+
+# Reference sources, not part of the build
+externals/yomitan-master/
