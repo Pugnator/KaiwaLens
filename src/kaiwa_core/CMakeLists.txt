@@ -249,6 +249,20 @@ set_source_files_properties(
   OBJECT_DEPENDS LuaBytecode
 )
 
+# manager.cc embeds basic_settings.yml with INCTXT, so the compiled object
+# depends on the file's *contents* — but nothing told CMake that. Editing the
+# defaults therefore did not recompile it, and an incremental build kept
+# serving the old settings: a change to enable UniDic by default (#318) built
+# clean and had no effect at runtime, which is the worst kind of no-op.
+#
+# add_dependencies(KAIWA_CORE BasicSettings) below only orders the copy step;
+# it does not make the object stale. This does.
+set_source_files_properties(
+  "${SRCDIR}/settings/manager.cc"
+  PROPERTIES
+  OBJECT_DEPENDS "${BasicSettingsFile}"
+)
+
 add_dependencies(KAIWA_CORE LuaCompiler)
 add_dependencies(KAIWA_CORE liblua)
 add_dependencies(KAIWA_CORE BasicSettings)
