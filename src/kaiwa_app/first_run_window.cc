@@ -26,6 +26,7 @@
 #include <GLFW/glfw3.h>
 
 #include <string>
+#include <vector>
 
 #include "kaiwa_app.hpp"
 #include "kaiwalens.hpp"
@@ -64,6 +65,31 @@ std::string g_status;
 bool corpusIsEmpty()
 {
     return DictManagement::isJmDictEmpty();
+}
+
+/// Dictionaries the setup screen promises, and must therefore verify (#318).
+///
+/// Checking JMdict alone was not enough: a run that installed JMdict and
+/// skipped everything else reported "Dictionaries are ready". updateDatabases()
+/// also returns true when a dictionary is skipped, so the result flag cannot
+/// distinguish "installed everything" from "installed one thing" — the state
+/// has to be read back per dictionary.
+std::vector<std::string> missingDictionaries()
+{
+    std::vector<std::string> missing;
+    if (DictManagement::isJmDictEmpty())
+    {
+        missing.emplace_back("JMdict (words)");
+    }
+    if (DictManagement::isKanjiEmpty())
+    {
+        missing.emplace_back("KANJIDIC (kanji)");
+    }
+    if (DictManagement::isUniDicEmpty())
+    {
+        missing.emplace_back("UniDic (word segmentation)");
+    }
+    return missing;
 }
 } // namespace
 
@@ -233,7 +259,8 @@ void drawKaiwa_firstRunWindow()
             // Report what actually happened. A partially built corpus must not
             // present itself as ready, so success is judged by re-reading the
             // dictionary state rather than by trusting the result flag.
-            if (updateView.success && !corpusIsEmpty())
+            const auto missing = missingDictionaries();
+            if (updateView.success && missing.empty())
             {
                 ImGui::TextUnformatted("Dictionaries are ready.");
                 ImGui::Spacing();
@@ -247,6 +274,17 @@ void drawKaiwa_firstRunWindow()
             {
                 ImGui::TextWrapped("The dictionaries were not installed completely. %s",
                                    updateView.message.empty() ? "" : updateView.message.c_str());
+                if (!missing.empty())
+                {
+                    ImGui::Spacing();
+                    ImGui::TextUnformatted("Still missing:");
+                    for (const auto &name : missing)
+                    {
+                        ImGui::Bullet();
+                        ImGui::SameLine();
+                        ImGui::TextUnformatted(name.c_str());
+                    }
+                }
                 ImGui::Spacing();
                 ImGui::TextWrapped("Nothing was left half-applied that would look like success: lookups will "
                                    "keep reporting no results until this finishes. You can retry now, or later "
