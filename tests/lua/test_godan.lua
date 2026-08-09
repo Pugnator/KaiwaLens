@@ -55,37 +55,67 @@ local verbForms = {
         conditionalForm = "書けば",
         presentContinuousForm = "書いている",
         presentContinuousNegativeForm = "書いていない",
+        -- Continuous family (#267/#271). Every one of these is the te-form
+        -- plus a fixed tail, so they are derived from 書いて rather than
+        -- copied from the implementation's output.
+        presentContinuousPoliteForm = "書いています",
+        presentContinuousNegativePoliteForm = "書いていません",
+        pastContinuousForm = "書いていた",
+        pastContinuousPoliteForm = "書いていました",
+        presentContinuousCasualForm = "書いてる",
+        presentContinuousPoliteCasualForm = "書いてます",
+        pastContinuousCasualForm = "書いてた",
         pastPresumptiveForm = "書いたらしい"
     },
     ["泳ぐ"] = {
         presentSimpleForm = "泳ぐ",
         conjunctiveForm = "泳いで",
         pastSimpleForm = "泳いだ",
-        accidentalForm = "泳いじゃう"
+        accidentalForm = "泳いじゃう",
+        presentContinuousForm = "泳いでいる",
+        pastContinuousForm = "泳いでいた",
+        presentContinuousCasualForm = "泳いでる",
+        pastContinuousCasualForm = "泳いでた",
     },
     ["遊ぶ"] = {
         presentSimpleForm = "遊ぶ",
         conjunctiveForm = "遊んで",
         pastSimpleForm = "遊んだ",
-        accidentalForm = "遊んじゃう"
+        accidentalForm = "遊んじゃう",
+        presentContinuousForm = "遊んでいる",
+        pastContinuousForm = "遊んでいた",
+        presentContinuousCasualForm = "遊んでる",
+        pastContinuousCasualForm = "遊んでた",
     },
     ["読む"] = {
         presentSimpleForm = "読む",
         conjunctiveForm = "読んで",
         pastSimpleForm = "読んだ",
-        accidentalForm = "読んじゃう"
+        accidentalForm = "読んじゃう",
+        presentContinuousForm = "読んでいる",
+        pastContinuousForm = "読んでいた",
+        presentContinuousCasualForm = "読んでる",
+        pastContinuousCasualForm = "読んでた",
     },
     ["話す"] = {
         presentSimpleForm = "話す",
         conjunctiveForm = "話して",
         pastSimpleForm = "話した",
-        accidentalForm = "話しちゃう"
+        accidentalForm = "話しちゃう",
+        presentContinuousForm = "話している",
+        pastContinuousForm = "話していた",
+        presentContinuousCasualForm = "話してる",
+        pastContinuousCasualForm = "話してた",
     },
     ["行く"] = {
         presentSimpleForm = "行く",
         conjunctiveForm = "行って",
         pastSimpleForm = "行った",
-        accidentalForm = "行っちゃう"
+        accidentalForm = "行っちゃう",
+        presentContinuousForm = "行っている",
+        pastContinuousForm = "行っていた",
+        presentContinuousCasualForm = "行ってる",
+        pastContinuousCasualForm = "行ってた",
     }
 }
 

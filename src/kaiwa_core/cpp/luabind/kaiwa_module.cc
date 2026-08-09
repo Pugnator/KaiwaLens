@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <lua.hpp>
 #include <luabind/lua_bind.hpp>
 #include "logger/log.hpp"
@@ -6,6 +7,13 @@
 #include <luabind/module_config.hpp>
 #include <luabind/lua_context.hpp>
 
+/// Lua's `print`, routed to the logger *and* stdout (issue #303).
+///
+/// Logging alone was not enough: LuaUnit writes its progress dots through
+/// io.stdout but its failure report through print, so a failing Lua suite
+/// emitted dots and an exit code and nothing else. CI could say a Lua test
+/// broke but never which one, and the detail that would have named the
+/// culprit went to a log file nobody reads.
 static int lua_print(lua_State *L)
 {
   int nargs = lua_gettop(L);
@@ -17,15 +25,21 @@ static int lua_print(lua_State *L)
       if (str)
       {
         LOG_INFO("{}", str);
+        std::fputs(str, stdout);
       }
     }
 
     if (i < nargs)
     {
       LOG_INFO("\t");
+      std::fputc('\t', stdout);
     }
   }
   LOG_INFO("\n");
+  std::fputc('\n', stdout);
+  // Scripts commonly end via os.exit(), which does not drain stdio, so a
+  // buffered final report would be lost exactly when it matters most.
+  std::fflush(stdout);
   return 0;
 }
 

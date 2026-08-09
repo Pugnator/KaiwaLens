@@ -16,6 +16,10 @@
 #include "kaiwa_app.hpp"
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
+// LOG_WARN/LOG_ERROR are defined here, not by the project logger. This must be
+// unconditional: the no-PaddleOCR branch below logs a warning, and pulling the
+// macro in only under KAIWA_HAS_PADDLEOCR meant that branch never compiled.
+#include "ocr/ocr_log.hpp"
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
