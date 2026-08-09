@@ -11,7 +11,10 @@
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
 #include "nihongo/grammar/constructions.hpp"
+#include "nihongo/grammar/stemmer_base.hpp"
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
+#include "popup_text.hpp"
+#include "popup_interaction.hpp"
 #include "logger/log.hpp"
 
 #include <algorithm>
@@ -27,50 +30,33 @@
 #include "settings/manager.hpp"
 
 // ── UTF-8 helpers for vertical text ─────────────────────────────────
-
-// Count UTF-8 codepoints in a null-terminated string
+// Pure text geometry lives in popup_text.{hpp,cc} so it can be unit-tested
+// without a window (tests/cpp/ui/tst_popup_text.cc); these thin aliases keep
+// the call sites below unchanged.
 static int utf8CharCount(const char *s)
 {
-    int count = 0;
-    while (*s)
-    {
-        unsigned char c = static_cast<unsigned char>(*s);
-        if (c < 0x80)
-            s += 1;
-        else if (c < 0xE0)
-            s += 2;
-        else if (c < 0xF0)
-            s += 3;
-        else
-            s += 4;
-        ++count;
-    }
-    return count;
+    return PopupText::utf8CharCount(s);
 }
 
-// Insert '\n' between each UTF-8 codepoint so ImGui renders one char per line
 static std::string verticalizeText(const std::string &text)
 {
-    std::string result;
-    result.reserve(text.size() * 2);
-    bool first = true;
-    const unsigned char *s = reinterpret_cast<const unsigned char *>(text.c_str());
-    while (*s)
-    {
-        if (!first)
-            result += '\n';
-        first = false;
-        int len = 1;
-        if (*s >= 0xF0)
-            len = 4;
-        else if (*s >= 0xE0)
-            len = 3;
-        else if (*s >= 0xC0)
-            len = 2;
-        result.append(reinterpret_cast<const char *>(s), len);
-        s += len;
-    }
-    return result;
+    return PopupText::verticalize(text);
+}
+
+static std::wstring utf8ToWide(const std::string &s)
+{
+    return PopupText::utf8ToWide(s);
+}
+
+static std::string wideToUtf8(const std::wstring &ws)
+{
+    return PopupText::wideToUtf8(ws);
+}
+
+static std::pair<int, int> findSpanInDisplayText(const std::wstring &wtext,
+                                                 const std::wstring &surface)
+{
+    return PopupText::findSpan(wtext, surface);
 }
 
 // Overlay opacity defaults – overridable via settings
@@ -79,11 +65,15 @@ static constexpr float kDefaultResultOpacity = 1.0f;
 
 static float getSelectionOpacity()
 {
-    return Settings::SettingsManager::get().getFloat("ocr.selection_opacity", kDefaultSelectionOpacity);
+    // Key must match basic_settings.yml (ocr.overlay.*) — the old flat keys
+    // never existed there, so the shipped values were dead (#284).
+    return Settings::SettingsManager::get().getFloat("ocr.overlay.opacity_selection",
+                                                     kDefaultSelectionOpacity);
 }
 static float getResultOpacity()
 {
-    return Settings::SettingsManager::get().getFloat("ocr.result_opacity", kDefaultResultOpacity);
+    return Settings::SettingsManager::get().getFloat("ocr.overlay.opacity_results",
+                                                     kDefaultResultOpacity);
 }
 
 // ── RichEdit DLL — loaded once at first use ─────────────────────────────────────
@@ -111,39 +101,6 @@ constexpr int kNumTokenColors = static_cast<int>(std::size(kTokenColors));
 /// Locate @p surface (wide) inside display text @p wtext, tolerating the
 /// separators the display inserts (spaces between tokens, newlines in
 /// vertical popups). @return {begin, end} in wtext, or {-1, -1}.
-static std::pair<int, int> findSpanInDisplayText(const std::wstring &wtext,
-                                                 const std::wstring &surface)
-{
-    if (surface.empty())
-        return {-1, -1};
-    const int n = static_cast<int>(wtext.size());
-    const int m = static_cast<int>(surface.size());
-    for (int start = 0; start < n; ++start)
-    {
-        int i = start;
-        int k = 0;
-        while (i < n && k < m)
-        {
-            if (wtext[i] == surface[k])
-            {
-                ++i;
-                ++k;
-            }
-            else if (k > 0 && (wtext[i] == L' ' || wtext[i] == L'\n'))
-            {
-                ++i; // separator inserted by tokenization/verticalization
-            }
-            else
-            {
-                break;
-            }
-        }
-        if (k == m)
-            return {start, i};
-    }
-    return {-1, -1};
-}
-
 /// Apply alternating foreground colors to each space-delimited token in @p wtext.
 static void applyTokenColors(HWND hRichEdit, const std::wstring &wtext)
 {
@@ -189,6 +146,67 @@ static void applyTokenColors(HWND hRichEdit, const std::wstring &wtext)
  * an extra DB connection. Falls back to the raw text when the search is not
  * yet ready.
  */
+/// Learner-facing display segmentation (#286 feedback): greedy scan over the
+/// raw line — at each position the longest span that is a dictionary word or
+/// deinflects to one becomes ONE display token. 認めました stays whole
+/// (Yomitan-style) instead of the morpheme split 認め|ま|し|た, and
+/// lexicalized expressions like ならない win over their decomposition.
+/// Falls back to empty (caller keeps the tokenizer output) when the
+/// dictionary is not ready. UI-thread only (Lua-backed).
+static std::string scanMergedDisplay(const std::string &raw)
+{
+    if (raw.empty())
+        return {};
+
+    auto cpLen = [](unsigned char lead) -> size_t
+    {
+        if (lead < 0x80) return 1;
+        if (lead < 0xE0) return 2;
+        if (lead < 0xF0) return 3;
+        return 4;
+    };
+
+    std::string out;
+    std::string pending; // run of non-scannable chars (latin, digits, punct)
+    bool sawJapanese = false;
+    size_t pos = 0;
+
+    auto flushPending = [&]()
+    {
+        if (pending.empty())
+            return;
+        if (!out.empty())
+            out += ' ';
+        out += pending;
+        pending.clear();
+    };
+
+    while (pos < raw.size())
+    {
+        const std::string scanned = Grammar::scanLookupPrefix(raw.substr(pos));
+        if (!scanned.empty())
+        {
+            sawJapanese = true;
+            flushPending();
+            if (!out.empty())
+                out += ' ';
+            out += scanned;
+            pos += scanned.size();
+        }
+        else
+        {
+            const size_t len = cpLen(static_cast<unsigned char>(raw[pos]));
+            pending += raw.substr(pos, len);
+            pos += len;
+        }
+    }
+    flushPending();
+
+    // Nothing resolved at all — dictionary probably unavailable; let the
+    // caller use the tokenizer output instead.
+    return sawJapanese ? out : std::string();
+}
+
 std::string tokenizeForDisplay(const std::string &text)
 {
     auto *search = SnippetProcessor::get().getSearch();
@@ -346,33 +364,141 @@ static void applyConstructionUnderlines(HWND hRichEdit,
 static std::vector<HWND> g_ocrPopups;
 static const wchar_t *OCR_POPUP_CLASSW = L"KaiwaOcrPopup";
 static bool g_ocrPopupRegistered = false;
-// Watch mode: popups must not activate (no focus theft from the video), and
-// identical consecutive results must not rebuild the windows (no flicker).
-static bool g_popupsNoActivate = false;
+// Identical consecutive results must not rebuild the windows (no flicker).
 static std::string g_lastResultSignature;
+
+// ── Capture status toast (#278) ─────────────────────────────────────────
+// A capture used to give no sign of life between mouse-up and popups, and
+// failures (timeout, no text, engine down) were silent. This small
+// non-activating window covers both.
+static HWND g_statusWindow = nullptr;
+static const wchar_t *STATUS_CLASSW = L"KaiwaCaptureStatus";
+static bool g_statusClassRegistered = false;
+static std::wstring g_statusText;
+static bool g_statusIsError = false;
+static double g_statusHideAt = 0.0;   // glfwGetTime deadline; 0 = sticky
+static double g_statusStartedAt = 0.0;
+static bool g_awaitingResult = false; // a capture is in flight
+static int g_statusX = 0;
+static int g_statusY = 0;
+
+static LRESULT CALLBACK StatusWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    if (msg == WM_PAINT)
+    {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(hWnd, &ps);
+        RECT rc;
+        GetClientRect(hWnd, &rc);
+        HBRUSH bg = CreateSolidBrush(g_statusIsError ? RGB(120, 30, 30) : RGB(25, 25, 25));
+        FillRect(hdc, &rc, bg);
+        DeleteObject(bg);
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, g_statusIsError ? RGB(255, 200, 200) : RGB(230, 230, 230));
+        DrawTextW(hdc, g_statusText.c_str(), -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        EndPaint(hWnd, &ps);
+        return 0;
+    }
+    return DefWindowProcW(hWnd, msg, wParam, lParam);
+}
+
+static void showStatus(const std::wstring &text, bool isError, double holdSeconds)
+{
+    g_statusText = text;
+    g_statusIsError = isError;
+    g_statusHideAt = holdSeconds > 0.0 ? glfwGetTime() + holdSeconds : 0.0;
+
+    if (!g_statusClassRegistered)
+    {
+        WNDCLASSEXW wc = {sizeof(WNDCLASSEXW)};
+        wc.lpfnWndProc = StatusWndProc;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+        wc.lpszClassName = STATUS_CLASSW;
+        RegisterClassExW(&wc);
+        g_statusClassRegistered = true;
+    }
+
+    constexpr int kW = 260;
+    constexpr int kH = 34;
+    if (!g_statusWindow)
+    {
+        g_statusWindow = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
+            STATUS_CLASSW, L"", WS_POPUP,
+            g_statusX, g_statusY, kW, kH,
+            nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (g_statusWindow)
+        {
+            SetLayeredWindowAttributes(g_statusWindow, 0, 225, LWA_ALPHA);
+        }
+    }
+    if (g_statusWindow)
+    {
+        SetWindowPos(g_statusWindow, HWND_TOPMOST, g_statusX, g_statusY, kW, kH,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        InvalidateRect(g_statusWindow, nullptr, TRUE);
+    }
+}
+
+void hideCaptureStatus()
+{
+    g_awaitingResult = false;
+    g_statusHideAt = 0.0;
+    if (g_statusWindow)
+    {
+        ShowWindow(g_statusWindow, SW_HIDE);
+    }
+}
+
+void noteCaptureSubmitted(double x, double y, bool engineReady)
+{
+    g_statusX = static_cast<int>(x);
+    g_statusY = static_cast<int>(y) - 40; // just above the captured region
+    if (g_statusY < 0)
+    {
+        g_statusY = static_cast<int>(y) + 8;
+    }
+
+    if (!engineReady)
+    {
+        g_awaitingResult = false;
+        showStatus(L"OCR unavailable — models failed to load", true, 4.0);
+        return;
+    }
+    g_awaitingResult = true;
+    g_statusStartedAt = glfwGetTime();
+    showStatus(L"Recognizing…", false, 0.0);
+}
+
+void updateCaptureStatus()
+{
+    const double now = glfwGetTime();
+
+    if (g_statusHideAt > 0.0 && now >= g_statusHideAt)
+    {
+        hideCaptureStatus();
+        return;
+    }
+
+#ifdef KAIWA_HAS_PADDLEOCR
+    // A capture that never produces popups (inference timeout / abandoned)
+    // must not leave "Recognizing…" up forever.
+    if (g_awaitingResult)
+    {
+        const double budget =
+            static_cast<double>(Kaiwa::OCR::OCRManager::get().timeoutMs()) / 1000.0 + 1.0;
+        if (now - g_statusStartedAt > budget)
+        {
+            g_awaitingResult = false;
+            showStatus(L"OCR timed out", true, 3.0);
+        }
+    }
+#endif
+}
 #ifndef KAIWA_HAS_PADDLEOCR
 static std::string g_lastLegacyResultId;
 #endif
-
-static std::wstring utf8ToWide(const std::string &s)
-{
-    if (s.empty())
-        return {};
-    int len = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring ws(len, 0);
-    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), ws.data(), len);
-    return ws;
-}
-
-static std::string wideToUtf8(const std::wstring &ws)
-{
-    if (ws.empty())
-        return {};
-    int len = WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), static_cast<int>(ws.size()), nullptr, 0, nullptr, nullptr);
-    std::string s(len, 0);
-    WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), static_cast<int>(ws.size()), s.data(), len, nullptr, nullptr);
-    return s;
-}
 
 static std::string chainFromToken(const std::wstring &wfull, int left, int right);
 
@@ -409,65 +535,59 @@ static std::string wordAtEditPosition(HWND hEdit, int mx, int my)
     return chainFromToken(wfull, left, right);
 }
 
-/// Auxiliary tokens that continue a verb chain. The tokenizer's UniDic
-/// recheck deliberately splits chains into short-unit morphemes
-/// (向いています → 向い|て|い|ます); a lookup starting on the leading
-/// fragment must re-assemble the chain — Yomitan-style — or the stemmer
-/// only ever sees the fragment.
-static bool isChainAuxiliaryToken(const std::wstring &token)
-{
-    static const std::wstring kAux[] = {
-        L"て", L"で", L"い", L"いる", L"います", L"いた", L"いました", L"いません",
-        L"いない", L"た", L"だ", L"ます", L"ました", L"ません", L"ない", L"なかった",
-        L"てる", L"でる", L"てた", L"でた", L"てます", L"でます",
-        L"しまう", L"しまった", L"しまいました", L"ちゃう", L"ちゃった", L"じゃう", L"じゃった",
-        L"おく", L"おいた", L"おいて", L"みる", L"みた", L"みて",
-        L"ある", L"あります", L"ください", L"れる", L"られる", L"せる", L"させる"};
-    for (const auto &aux : kAux)
-    {
-        if (token == aux)
-            return true;
-    }
-    return false;
-}
-
-/// Expand the token at [left, right) in @p wfull through any following
-/// auxiliary tokens and return the concatenated chain (separators stripped),
-/// UTF-8. Returns just the token when nothing follows or the clicked token is
-/// itself an auxiliary (clicking て should look up て).
+/// Yomitan-style scan lookup (#286): from the clicked token's start, take the
+/// raw text (display separators stripped) and let the deinflection engine find
+/// the longest prefix that is — or deinflects to — a dictionary word. This
+/// replaces heuristic chain reassembly: 向いています wins over 向い however
+/// the display tokenizer split the line, and compounds spanning token
+/// boundaries resolve whole.
 static std::string chainFromToken(const std::wstring &wfull, int left, int right)
 {
-    const int n = static_cast<int>(wfull.size());
     auto isSeparator = [](wchar_t c) { return c == L' ' || c == L'\n'; };
 
-    const std::wstring clicked = wfull.substr(left, right - left);
-    int chainEnd = right;
-    if (!isChainAuxiliaryToken(clicked))
-    {
-        int pos = right;
-        while (pos < n)
-        {
-            while (pos < n && isSeparator(wfull[pos]))
-                ++pos;
-            int tokenStart = pos;
-            while (pos < n && !isSeparator(wfull[pos]))
-                ++pos;
-            if (tokenStart >= pos)
-                break;
-            if (!isChainAuxiliaryToken(wfull.substr(tokenStart, pos - tokenStart)))
-                break;
-            chainEnd = pos;
-        }
-    }
-
-    std::wstring chain;
-    chain.reserve(static_cast<size_t>(chainEnd - left));
-    for (int i = left; i < chainEnd; ++i)
+    // Raw tail from the clicked position to end of line, separators stripped.
+    std::wstring tail;
+    tail.reserve(wfull.size() - static_cast<size_t>(left));
+    for (int i = left; i < static_cast<int>(wfull.size()); ++i)
     {
         if (!isSeparator(wfull[i]))
-            chain += wfull[i];
+            tail += wfull[i];
     }
-    return wideToUtf8(chain);
+
+    const std::string scanned = Grammar::scanLookupPrefix(wideToUtf8(tail));
+    if (!scanned.empty())
+        return scanned;
+
+    // Nothing validated (rare word, OCR noise): fall back to the clicked token.
+    std::wstring token;
+    for (int i = left; i < right; ++i)
+    {
+        if (!isSeparator(wfull[i]))
+            token += wfull[i];
+    }
+    return wideToUtf8(token);
+}
+
+/// Character index under a client-area point, RichEdit convention.
+static int charIndexAtPoint(HWND hEdit, int mx, int my)
+{
+    POINTL pl = {mx, my};
+    return static_cast<int>(
+        SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
+}
+
+/// Current display text of an edit control.
+static std::wstring editText(HWND hEdit)
+{
+    const int length = GetWindowTextLengthW(hEdit);
+    if (length <= 0)
+    {
+        return {};
+    }
+    std::wstring text(static_cast<size_t>(length) + 1, L'\0');
+    GetWindowTextW(hEdit, text.data(), length + 1);
+    text.resize(static_cast<size_t>(length));
+    return text;
 }
 
 /// Queue @p word for analysis and switch the UI to the word-info view.
@@ -492,86 +612,98 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
                                          UINT_PTR /*uIdSubclass*/, DWORD_PTR dwRefData)
 {
     auto *data = reinterpret_cast<OcrPopupUserData *>(dwRefData);
-    if (msg == WM_KEYDOWN)
+
+    // Spans in the form the policy layer expects.
+    auto policySpans = [data]()
     {
-        if (wParam == VK_ESCAPE)
+        std::vector<PopupInteraction::Span> spans;
+        if (data)
         {
-            if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+            spans.reserve(data->constructions.size());
+            for (const auto &span : data->constructions)
             {
-                SnippetProcessor::get().clearSnippet();
-                kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
-                                       std::memory_order_relaxed);
+                spans.push_back({span.begin, span.end, span.surface});
             }
-            else
-            {
-                kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-            }
-            return 0;
         }
-        if (wParam == VK_RETURN && data)
+        return spans;
+    };
+
+    // Carry out whatever the policy decided. ScanFrom runs the deinflection
+    // scan so verb chains resolve whole; everything else is looked up as-is.
+    auto execute = [data](const PopupInteraction::Decision &decision)
+    {
+        using PopupInteraction::Action;
+        switch (decision.action)
         {
-            LOG_DEBUG("Enter on OCR popup: {}\n", data->text);
-            requestWordInfo(data->text);
+        case Action::LookupExact:
+            data->lastHoveredWord = decision.payload;
+            LOG_DEBUG("Popup lookup: {}\n", decision.payload);
+            requestWordInfo(decision.payload);
+            return true;
+        case Action::ScanFrom:
+        {
+            std::string resolved = Grammar::scanLookupPrefix(decision.payload);
+            if (resolved.empty())
+            {
+                resolved = decision.fallback;
+            }
+            if (resolved.empty())
+            {
+                return false;
+            }
+            data->lastHoveredWord = decision.fallback; // debounce on the token
+            LOG_DEBUG("Popup scan lookup: {}\n", resolved);
+            requestWordInfo(resolved);
+            return true;
+        }
+        case Action::ReturnToResults:
+            SnippetProcessor::get().clearSnippet();
+            kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
+                                   std::memory_order_relaxed);
+            return true;
+        case Action::Dismiss:
+            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            return true;
+        case Action::None:
+        default:
+            return false;
+        }
+    };
+
+    if (msg == WM_KEYDOWN && data)
+    {
+        const bool inLookup =
+            kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup;
+        const auto decision = PopupInteraction::onKey(static_cast<unsigned>(wParam),
+                                                      inLookup, data->text);
+        if (decision.action != PopupInteraction::Action::None)
+        {
+            execute(decision);
             return 0;
         }
     }
 
-    // Click a token → show word info. This is the discoverable counterpart to
-    // Alt+hover; clicks land on the edit control, not the popup frame, so the
-    // word has to be resolved here. A click inside an underlined construction
-    // span looks up the whole pattern (issue #271) — the analyzer names it in
-    // the note — instead of one morpheme of it.
+    // Click a token → word info; a click inside an underlined construction
+    // looks up the whole pattern instead of one morpheme of it (#271, #277).
     if (msg == WM_LBUTTONDOWN && data)
     {
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
-
-        POINTL pl = {mx, my};
-        const int idx = static_cast<int>(
-            SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
-
-        const auto construction = std::find_if(
-            data->constructions.begin(), data->constructions.end(),
-            [idx](const OcrPopupUserData::ConstructionSpan &span)
-            { return idx >= span.begin && idx < span.end; });
-        if (construction != data->constructions.end())
-        {
-            data->lastHoveredWord = construction->surface;
-            LOG_DEBUG("Clicked construction: {}\n", construction->surface);
-            requestWordInfo(construction->surface);
-        }
-        else
-        {
-            const std::string word = wordAtEditPosition(hEdit, mx, my);
-            if (!word.empty())
-            {
-                data->lastHoveredWord = word; // keep the Alt+hover debounce in sync
-                LOG_DEBUG("Clicked word: {}\n", word);
-                requestWordInfo(word);
-            }
-        }
+        execute(PopupInteraction::onClick(editText(hEdit), charIndexAtPoint(hEdit, mx, my),
+                                          policySpans()));
         // Fall through so the control still handles caret/selection.
     }
 
-    // Hover over a token with Alt held → show word info automatically.
-    if (msg == WM_MOUSEMOVE && data && (GetKeyState(VK_MENU) & 0x8000))
+    // Plain hover (no modifier) opens the card; the policy debounces so
+    // sweeping across one word does not re-issue lookups.
+    if (msg == WM_MOUSEMOVE && data)
     {
         // Decode cursor position (signed to handle multi-monitor negatives).
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
-
-        const std::string word = wordAtEditPosition(hEdit, mx, my);
-        if (!word.empty() && word != data->lastHoveredWord)
-        {
-            data->lastHoveredWord = word;
-            LOG_DEBUG("Hover word: {}\n", word);
-            requestWordInfo(word);
-        }
+        execute(PopupInteraction::onHover(editText(hEdit), charIndexAtPoint(hEdit, mx, my),
+                                          policySpans(), data->lastHoveredWord));
     }
-
-    // Reset debounce when Alt is released so next Alt+hover re-fires.
-    if (msg == WM_KEYUP && wParam == VK_MENU && data)
-        data->lastHoveredWord.clear();
 
     // Let the EDIT handle everything else (selection, Ctrl+C, etc.)
     return DefSubclassProc(hEdit, msg, wParam, lParam);
@@ -675,12 +807,17 @@ bool hasOcrPopups()
 
 void destroyOcrPopups()
 {
+    const bool had = !g_ocrPopups.empty();
     for (HWND hw : g_ocrPopups)
     {
         DestroyWindow(hw);
     }
     g_ocrPopups.clear();
     g_lastResultSignature.clear();
+    if (had)
+    {
+        requestDismissHotkey(false); // release the global ESC grab (#278)
+    }
 #ifdef KAIWA_HAS_PADDLEOCR
     hasCachedOcrResult = false;
 #else
@@ -698,8 +835,12 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     data->text = text;   // raw text — used for snippet lookup
     data->vertical = vertical;
 
-    // Tokenized form (spaces between words), prepared on the OCR worker thread.
-    const std::string &display = displayText.empty() ? text : displayText;
+    // Display segmentation: scan-merged word-level chunks (認めました whole,
+    // ならない as the lexicalized expression); tokenizer output as fallback,
+    // raw text as last resort.
+    const std::string merged = scanMergedDisplay(text);
+    const std::string display =
+        !merged.empty() ? merged : (displayText.empty() ? text : displayText);
     if (vertical)
     {
         data->wtext = utf8ToWide(verticalizeText(display));
@@ -738,13 +879,10 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     data->hBgBrush = CreateSolidBrush(RGB(20, 20, 20));
     data->hEdit = nullptr;
 
-    DWORD exStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED;
-    if (g_popupsNoActivate)
-    {
-        exStyle |= WS_EX_NOACTIVATE; // watch mode: never steal focus
-    }
+    // Never activate: result popups must not pull the video out of the
+    // foreground. ESC is delivered by the global dismiss hotkey instead (#278).
     HWND hw = CreateWindowExW(
-        exStyle,
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
         OCR_POPUP_CLASSW, L"",
         WS_POPUP | WS_VISIBLE,
         x, y, w, h,
@@ -753,8 +891,10 @@ static HWND createOcrPopup(int x, int y, int w, int h,
     if (hw)
     {
         SetWindowLongPtrW(hw, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(data));
-        // Semi-transparent popup (200/255 ≈ 78% opaque)
-        SetLayeredWindowAttributes(hw, 0, 200, LWA_ALPHA);
+        // Popup translucency from ocr.overlay.opacity_results (#284 — the
+        // setting used to be read under a key that never existed).
+        const float resultOpacity = std::clamp(getResultOpacity(), 0.2f, 1.0f);
+        SetLayeredWindowAttributes(hw, 0, static_cast<BYTE>(resultOpacity * 255.0f), LWA_ALPHA);
 
         // Create a child EDIT control filling the interior (with border padding)
         constexpr int kBorder = 3;
@@ -880,7 +1020,6 @@ void presentOcrResult(bool takeFocus)
              cachedOcrRegion.x, cachedOcrRegion.y,
              cachedOcrRegion.w, cachedOcrRegion.h);
 
-    g_popupsNoActivate = !takeFocus;
     for (size_t i = 0; i < cachedOcrResult.items.size(); ++i)
     {
         const auto &item = cachedOcrResult.items[i];
@@ -900,15 +1039,19 @@ void presentOcrResult(bool takeFocus)
             item.polygon[3].x, item.polygon[3].y,
             item.text, item.display_text);
     }
-    g_popupsNoActivate = false;
-
-    // Focus the first popup so it can receive ESC (never in watch mode —
-    // that would pull the video out of the foreground on every subtitle).
-    if (takeFocus && !g_ocrPopups.empty())
+    // Popups exist → arm the global ESC dismiss hotkey (no focus is ever
+    // taken); nothing recognized → say so instead of vanishing silently.
+    if (!g_ocrPopups.empty())
     {
-        SetForegroundWindow(g_ocrPopups[0]);
-        SetFocus(g_ocrPopups[0]);
+        hideCaptureStatus();
+        requestDismissHotkey(true);
     }
+    else
+    {
+        g_awaitingResult = false;
+        showStatus(L"No text recognized", true, 2.5);
+    }
+    (void)takeFocus;
 #else
     (void)takeFocus;
 #endif
@@ -953,8 +1096,7 @@ void drawOCR_Results()
 
         if (!g_ocrPopups.empty())
         {
-            SetForegroundWindow(g_ocrPopups[0]);
-            SetFocus(g_ocrPopups[0]);
+            requestDismissHotkey(true);
         }
     }
 #endif

@@ -59,6 +59,12 @@ namespace
         {"朝ご飯を食べずに出かけた", "without-doing", "ずに"},
         {"行くかどうか分からない", "whether", "かどうか"},
         {"買ったばかりだ", "just-did", "たばかり"},
+        // N3-N2 additions
+        {"行くべきだ", "obligation-soft", "べきだ"},
+        {"食べすぎる", "excess", "すぎる"},
+        {"忘れがちだ", "tendency", "がちだ"},
+        {"寝ているうちに", "during", "うちに"},
+        {"行かざるを得ない", "unavoidable", "ざるを得ない"},
     };
 
     for (const auto &testCase : cases)

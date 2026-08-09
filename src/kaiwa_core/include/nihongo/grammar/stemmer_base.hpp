@@ -79,6 +79,15 @@ namespace Grammar
 		KAIWA_API std::vector<StemMatch> godanDetails() const;
 		/** @brief Return irregular verb stem details with match info */
 		KAIWA_API std::vector<StemMatch> irregularDetails() const;
+		/**
+		 * @brief Rule-chain deinflection results (issue #286).
+		 *
+		 * Each entry pairs a candidate base with the applied transform names in
+		 * strip order (e.g. 向いています → base 向く, matches
+		 * {"～ます (polite)", "～ている (progressive)", "～て (te-form)"}).
+		 * Covers auxiliary stacks the per-class catalogs cannot enumerate.
+		 */
+		KAIWA_API std::vector<StemMatch> chainDetails() const;
 		/** @brief Return the single best candidate dictionary form */
 		KAIWA_API std::string bestPlainForm() const;
 
@@ -86,4 +95,12 @@ namespace Grammar
 		class Impl;
 		std::unique_ptr<Impl> pimpl_;
 	};
+
+	/**
+	 * @brief Yomitan-style scan lookup (issue #286): the longest prefix of
+	 * @p utf8 that is a dictionary word or deinflects to one via the rule
+	 * chains. Empty when nothing validates. Same threading contract as the
+	 * stemmer (UI/grammar/Lua call chain).
+	 */
+	KAIWA_API std::string scanLookupPrefix(const std::string &utf8);
 } // namespace Grammar

@@ -1,0 +1,203 @@
+/**
+ * @file popup_text.cc
+ * @brief Pure text geometry for the OCR result popups (see popup_text.hpp).
+ */
+
+#include "popup_text.hpp"
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+namespace PopupText
+{
+  int utf8CharCount(const char *text)
+  {
+    if (text == nullptr)
+    {
+      return 0;
+    }
+    int count = 0;
+    while (*text)
+    {
+      const unsigned char lead = static_cast<unsigned char>(*text);
+      if (lead < 0x80)
+      {
+        text += 1;
+      }
+      else if (lead < 0xE0)
+      {
+        text += 2;
+      }
+      else if (lead < 0xF0)
+      {
+        text += 3;
+      }
+      else
+      {
+        text += 4;
+      }
+      ++count;
+    }
+    return count;
+  }
+
+  std::string verticalize(const std::string &text)
+  {
+    std::string result;
+    result.reserve(text.size() * 2);
+    bool first = true;
+    const unsigned char *cursor = reinterpret_cast<const unsigned char *>(text.c_str());
+    while (*cursor)
+    {
+      if (!first)
+      {
+        result += '\n';
+      }
+      first = false;
+
+      int length = 1;
+      if (*cursor >= 0xF0)
+      {
+        length = 4;
+      }
+      else if (*cursor >= 0xE0)
+      {
+        length = 3;
+      }
+      else if (*cursor >= 0xC0)
+      {
+        length = 2;
+      }
+      result.append(reinterpret_cast<const char *>(cursor), length);
+      cursor += length;
+    }
+    return result;
+  }
+
+  std::wstring utf8ToWide(const std::string &text)
+  {
+    if (text.empty())
+    {
+      return {};
+    }
+    const int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(),
+                                           static_cast<int>(text.size()), nullptr, 0);
+    std::wstring wide(static_cast<size_t>(length), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()),
+                        wide.data(), length);
+    return wide;
+  }
+
+  std::string wideToUtf8(const std::wstring &text)
+  {
+    if (text.empty())
+    {
+      return {};
+    }
+    const int length = WideCharToMultiByte(CP_UTF8, 0, text.c_str(),
+                                           static_cast<int>(text.size()),
+                                           nullptr, 0, nullptr, nullptr);
+    std::string utf8(static_cast<size_t>(length), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()),
+                        utf8.data(), length, nullptr, nullptr);
+    return utf8;
+  }
+
+  bool isSeparator(wchar_t ch)
+  {
+    return ch == L' ' || ch == L'\n';
+  }
+
+  std::pair<int, int> tokenBoundsAt(const std::wstring &text, int index)
+  {
+    const int length = static_cast<int>(text.size());
+    if (length == 0 || index < 0 || index > length)
+    {
+      return {-1, -1};
+    }
+
+    int left = index;
+    while (left > 0 && !isSeparator(text[left - 1]))
+    {
+      --left;
+    }
+    int right = index;
+    while (right < length && !isSeparator(text[right]))
+    {
+      ++right;
+    }
+
+    if (left >= right)
+    {
+      return {-1, -1};
+    }
+    return {left, right};
+  }
+
+  std::pair<int, int> findSpan(const std::wstring &text, const std::wstring &surface)
+  {
+    if (surface.empty() || text.empty())
+    {
+      return {-1, -1};
+    }
+
+    const int textLength = static_cast<int>(text.size());
+    const int surfaceLength = static_cast<int>(surface.size());
+
+    for (int start = 0; start < textLength; ++start)
+    {
+      // A match may not begin on a separator — that would let a span start in
+      // the gap between tokens and report a misleading highlight range.
+      if (isSeparator(text[start]))
+      {
+        continue;
+      }
+
+      int cursor = start;
+      int matched = 0;
+      while (cursor < textLength && matched < surfaceLength)
+      {
+        if (text[cursor] == surface[matched])
+        {
+          ++cursor;
+          ++matched;
+        }
+        else if (matched > 0 && isSeparator(text[cursor]))
+        {
+          ++cursor; // separator inserted by tokenization/verticalization
+        }
+        else
+        {
+          break;
+        }
+      }
+
+      if (matched == surfaceLength)
+      {
+        return {start, cursor};
+      }
+    }
+
+    return {-1, -1};
+  }
+
+  std::wstring stripSeparators(const std::wstring &text, int from, int to)
+  {
+    const int length = static_cast<int>(text.size());
+    from = from < 0 ? 0 : from;
+    to = to > length ? length : to;
+
+    std::wstring result;
+    result.reserve(static_cast<size_t>(to > from ? to - from : 0));
+    for (int i = from; i < to; ++i)
+    {
+      if (!isSeparator(text[i]))
+      {
+        result += text[i];
+      }
+    }
+    return result;
+  }
+} // namespace PopupText

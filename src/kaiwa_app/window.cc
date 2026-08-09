@@ -181,7 +181,11 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
       ::DeleteObject(bitmap);
       if (!mat.empty())
       {
-        Kaiwa::OCR::OCRManager::get().submitCapture(mat, screenInitX, screenInitY, w, h);
+        auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+        // Give the capture a visible sign of life (#278) — the overlay is
+        // minimized immediately below, so its own indicator is never seen.
+        noteCaptureSubmitted(screenInitX, screenInitY, ocrMgr.isReady());
+        ocrMgr.submitCapture(mat, screenInitX, screenInitY, w, h);
       }
     }
 #else

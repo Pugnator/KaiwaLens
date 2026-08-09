@@ -2,6 +2,13 @@ local utf = require("UtfChars")
 local utf8 = require("utf8")
 local inflectors = require("Inflector")
 
+-- Rule-chain deinflector (#286). Optional: pure-Lua test environments that do
+-- not preload it degrade to catalog-only behaviour.
+local deinflectorOk, deinflector = pcall(require, "Deinflector")
+if not deinflectorOk then
+    deinflector = nil
+end
+
 local Stemmer = {}
 Stemmer.__index = Stemmer
 
@@ -364,6 +371,44 @@ local function collect_godan(word, collection)
     end
 end
 
+-- Rule-chain candidates (#286): arbitrarily deep auxiliary stacks resolved by
+-- the composable deinflection engine. Each entry: base text, the
+-- dictionary-form classes its chain ended in, and the applied-rule trace.
+local function collect_chains(word)
+    local candidates = {}
+    if not deinflector then
+        return candidates
+    end
+
+    local ok, results = pcall(deinflector.deinflect, word)
+    if not ok or type(results) ~= "table" then
+        return candidates
+    end
+
+    for _, result in ipairs(results) do
+        if result.text ~= word then
+            local classes = deinflector.conditionNames(result.conditions)
+            if #classes > 0 then
+                table.insert(candidates, {
+                    base = result.text,
+                    classes = classes,
+                    trace = result.trace
+                })
+            end
+        end
+    end
+
+    -- Deterministic order: fewest rule applications first (least-stripped
+    -- candidates are the most lexicalized), then by text.
+    table.sort(candidates, function(a, b)
+        if #a.trace ~= #b.trace then
+            return #a.trace < #b.trace
+        end
+        return a.base < b.base
+    end)
+    return candidates
+end
+
 local function collect_irregular(word, collection)
     for base, forms in pairs(irregular_catalog) do
         local entries = forms[word]
@@ -401,6 +446,7 @@ function Stemmer.getPlainForms(word)
     collect_ichidan(word, results.ichidan)
     collect_godan(word, results.godan)
     collect_irregular(word, results.irregular)
+    local chainCandidates = collect_chains(word)
 
     local ichidanList = to_plain_list(results.ichidan)
     local godanList = to_plain_list(results.godan)
@@ -420,20 +466,35 @@ function Stemmer.getPlainForms(word)
     append_all(ichidanList)
     append_all(godanList)
     append_all(irregularList)
+    -- Chain candidates are deliberately NOT merged into `all`: they include
+    -- legitimate-but-secondary readings (食べさせられる → 食べさす via the
+    -- short causative) that would compete with the primary analysis in
+    -- downstream candidate scoring. They surface through `chains` and through
+    -- getBestPlainForm's validated selection instead.
 
     if #all == 0 then
         table.insert(all, word)
+    end
+
+    local chainDetails = {}
+    for _, candidate in ipairs(chainCandidates) do
+        table.insert(chainDetails, {
+            base = candidate.base,
+            matches = candidate.trace
+        })
     end
 
     return {
         ichidan = ichidanList,
         godan = godanList,
         irregular = irregularList,
+        chains = chainCandidates,
         all = all,
         details = {
             ichidan = results.ichidan.list,
             godan = results.godan.list,
-            irregular = results.irregular.list
+            irregular = results.irregular.list,
+            chains = chainDetails
         }
     }
 end
@@ -448,21 +509,123 @@ end
 -- proposed it* outranks every guess. When no dictionary is available (pure-Lua
 -- unit tests) every check fails and the legacy priority order still applies.
 
+local function pos_matches_ichidan(pos)
+    return pos:find("ichidan", 1, true) ~= nil
+end
+
+local function pos_matches_godan(pos)
+    return pos:find("godan", 1, true) ~= nil
+end
+
+local function pos_matches_suru(pos)
+    return pos:find("suru verb", 1, true) ~= nil
+end
+
+local function pos_matches_kuru(pos)
+    return pos:find("kuru verb", 1, true) ~= nil
+end
+
+local function pos_matches_iadjective(pos)
+    return pos:find("keiyoushi", 1, true) ~= nil and pos:find("keiyodoshi", 1, true) == nil
+end
+
 local group_pos_matchers = {
-    ichidan = function(pos)
-        return pos:find("ichidan", 1, true) ~= nil
-    end,
-    godan = function(pos)
-        return pos:find("godan", 1, true) ~= nil
-    end,
+    ichidan = pos_matches_ichidan,
+    godan = pos_matches_godan,
     irregular = function(pos)
-        return pos:find("suru verb", 1, true) ~= nil
-            or pos:find("kuru verb", 1, true) ~= nil
+        return pos_matches_suru(pos) or pos_matches_kuru(pos)
             or pos:find("irregular", 1, true) ~= nil
     end
 }
 
+-- Deinflection-chain classes (#286) → dictionary POS matchers.
+local chain_class_matchers = {
+    ["v1"] = pos_matches_ichidan,
+    ["v5"] = pos_matches_godan,
+    ["vs"] = pos_matches_suru,
+    ["vk"] = pos_matches_kuru,
+    ["adj-i"] = pos_matches_iadjective
+}
+
 local MAX_IDS_CHECKED = 8
+
+-- Katakana → hiragana (codepoint shift −0x60 over ァ..ヶ). JMdict readings are
+-- hiragana, so katakana-spelled text (stylized subtitles, OCR) needs the
+-- converted form for reading lookups.
+-- Half-width katakana (U+FF61..U+FF9F) → full-width. OCR of stylized or
+-- narrow subtitle fonts emits these; dictionary text is full-width (#286).
+local halfwidth_map = {
+    ["ｱ"] = "ア", ["ｲ"] = "イ", ["ｳ"] = "ウ", ["ｴ"] = "エ", ["ｵ"] = "オ",
+    ["ｶ"] = "カ", ["ｷ"] = "キ", ["ｸ"] = "ク", ["ｹ"] = "ケ", ["ｺ"] = "コ",
+    ["ｻ"] = "サ", ["ｼ"] = "シ", ["ｽ"] = "ス", ["ｾ"] = "セ", ["ｿ"] = "ソ",
+    ["ﾀ"] = "タ", ["ﾁ"] = "チ", ["ﾂ"] = "ツ", ["ﾃ"] = "テ", ["ﾄ"] = "ト",
+    ["ﾅ"] = "ナ", ["ﾆ"] = "ニ", ["ﾇ"] = "ヌ", ["ﾈ"] = "ネ", ["ﾉ"] = "ノ",
+    ["ﾊ"] = "ハ", ["ﾋ"] = "ヒ", ["ﾌ"] = "フ", ["ﾍ"] = "ヘ", ["ﾎ"] = "ホ",
+    ["ﾏ"] = "マ", ["ﾐ"] = "ミ", ["ﾑ"] = "ム", ["ﾒ"] = "メ", ["ﾓ"] = "モ",
+    ["ﾔ"] = "ヤ", ["ﾕ"] = "ユ", ["ﾖ"] = "ヨ",
+    ["ﾗ"] = "ラ", ["ﾘ"] = "リ", ["ﾙ"] = "ル", ["ﾚ"] = "レ", ["ﾛ"] = "ロ",
+    ["ﾜ"] = "ワ", ["ｦ"] = "ヲ", ["ﾝ"] = "ン",
+    ["ｧ"] = "ァ", ["ｨ"] = "ィ", ["ｩ"] = "ゥ", ["ｪ"] = "ェ", ["ｫ"] = "ォ",
+    ["ｬ"] = "ャ", ["ｭ"] = "ュ", ["ｮ"] = "ョ", ["ｯ"] = "ッ",
+    ["ｰ"] = "ー", ["｡"] = "。", ["｢"] = "「", ["｣"] = "」", ["､"] = "、", ["･"] = "・"
+}
+
+--- Convert half-width kana to full-width; returns nil when nothing changed.
+--- Combining voiced marks (ﾞ/ﾟ) merge into the preceding kana.
+local function halfwidth_to_fullwidth(text)
+    local voiced = {
+        ["カ"] = "ガ", ["キ"] = "ギ", ["ク"] = "グ", ["ケ"] = "ゲ", ["コ"] = "ゴ",
+        ["サ"] = "ザ", ["シ"] = "ジ", ["ス"] = "ズ", ["セ"] = "ゼ", ["ソ"] = "ゾ",
+        ["タ"] = "ダ", ["チ"] = "ヂ", ["ツ"] = "ヅ", ["テ"] = "デ", ["ト"] = "ド",
+        ["ハ"] = "バ", ["ヒ"] = "ビ", ["フ"] = "ブ", ["ヘ"] = "ベ", ["ホ"] = "ボ",
+        ["ウ"] = "ヴ"
+    }
+    local semivoiced = {
+        ["ハ"] = "パ", ["ヒ"] = "ピ", ["フ"] = "プ", ["ヘ"] = "ペ", ["ホ"] = "ポ"
+    }
+
+    local out = {}
+    local changed = false
+    for _, cp in utf8.codes(text) do
+        local ch = utf8.char(cp)
+        if ch == "ﾞ" and #out > 0 and voiced[out[#out]] then
+            out[#out] = voiced[out[#out]]
+            changed = true
+        elseif ch == "ﾟ" and #out > 0 and semivoiced[out[#out]] then
+            out[#out] = semivoiced[out[#out]]
+            changed = true
+        else
+            local mapped = halfwidth_map[ch]
+            if mapped then
+                changed = true
+                table.insert(out, mapped)
+            else
+                table.insert(out, ch)
+            end
+        end
+    end
+
+    if not changed then
+        return nil
+    end
+    return table.concat(out)
+end
+
+local function katakana_to_hiragana(text)
+    local out = {}
+    local changed = false
+    for _, cp in utf8.codes(text) do
+        if cp >= 0x30A1 and cp <= 0x30F6 then
+            cp = cp - 0x60
+            changed = true
+        end
+        table.insert(out, utf8.char(cp))
+    end
+    if not changed then
+        return nil
+    end
+    return table.concat(out)
+end
 
 local function jmdict_ids_for(candidate)
     local ok, ids = pcall(function()
@@ -478,11 +641,43 @@ local function jmdict_ids_for(candidate)
     if okReading and type(kanaIds) == "table" and #kanaIds > 0 then
         return kanaIds
     end
+    -- Katakana spelling of a hiragana reading (ダメ, ネコ, ...).
+    local hiragana = katakana_to_hiragana(candidate)
+    if hiragana then
+        local okHira, hiraIds = pcall(function()
+            return JmdictSearch.IDbyReading(hiragana)
+        end)
+        if okHira and type(hiraIds) == "table" and #hiraIds > 0 then
+            return hiraIds
+        end
+    end
+
+    -- Half-width kana from OCR (ｱｲｳ, ﾀﾞ) — retry as full-width, then as its
+    -- hiragana reading.
+    local fullwidth = halfwidth_to_fullwidth(candidate)
+    if fullwidth then
+        for _, variant in ipairs({fullwidth, katakana_to_hiragana(fullwidth)}) do
+            if variant then
+                for _, lookup in ipairs({"IDbyKanji", "IDbyReading"}) do
+                    local okVar, varIds = pcall(function()
+                        return JmdictSearch[lookup](variant)
+                    end)
+                    if okVar and type(varIds) == "table" and #varIds > 0 then
+                        return varIds
+                    end
+                end
+            end
+        end
+    end
     return nil
 end
 
-local function validates_as(group, candidate)
-    local matcher = group_pos_matchers[group]
+--- True when @p candidate exists in JMdict at all (any POS).
+local function exists_in_jmdict(candidate)
+    return jmdict_ids_for(candidate) ~= nil
+end
+
+local function validates_with(matcher, candidate)
     local ids = jmdict_ids_for(candidate)
     if not matcher or not ids then
         return false
@@ -504,6 +699,10 @@ local function validates_as(group, candidate)
         end
     end
     return false
+end
+
+local function validates_as(group, candidate)
+    return validates_with(group_pos_matchers[group], candidate)
 end
 
 local function first_validated(group, list)
@@ -538,6 +737,18 @@ function Stemmer.getBestPlainForm(word)
         end
     end
 
+    -- Rule-chain candidates (#286): deep auxiliary stacks the catalogs cannot
+    -- enumerate. Each candidate is validated against the dictionary classes
+    -- its chain's final conditions permit (already sorted: least-stripped
+    -- first, so lexicalized forms like 向いている win over deeper bases).
+    for _, candidate in ipairs(results.chains or {}) do
+        for _, class in ipairs(candidate.classes) do
+            if validates_with(chain_class_matchers[class], candidate.base) then
+                return candidate.base
+            end
+        end
+    end
+
     -- Legacy fallback for unknown verbs and dictionary-less environments.
     if #results.ichidan > 0 then
         return results.ichidan[1]
@@ -549,6 +760,73 @@ function Stemmer.getBestPlainForm(word)
         return results.irregular[1]
     end
     return nil
+end
+
+-- ── Scan-based lookup (#286) ────────────────────────────────────────────
+--
+-- Yomitan-style: given text starting at a click/cursor position, find the
+-- longest prefix that is either a dictionary word as-is or deinflects (via
+-- the rule-chain engine) to a validated dictionary word. Replaces heuristic
+-- token-chain reassembly: 向いています wins over 向い regardless of how the
+-- display tokenizer split the line.
+
+local SCAN_MAX_CODEPOINTS = 16
+
+local function is_japanese_cp(cp)
+    return (cp >= 0x3040 and cp <= 0x30FF) -- kana
+        or (cp >= 0x4E00 and cp <= 0x9FFF) -- kanji
+        or (cp >= 0x3400 and cp <= 0x4DBF) -- kanji ext A
+        or cp == 0x3005 -- 々
+end
+
+--- @param text UTF-8 text beginning at the scan position.
+--- @return the longest lookup-worthy prefix ("" when none validates).
+function Stemmer.scanPrefix(text)
+    if type(text) ~= "string" or text == "" then
+        return ""
+    end
+
+    -- Collect codepoint offsets of the scan window; stop at the first
+    -- non-Japanese character (punctuation, latin, digits end a scan).
+    local offsets = {}
+    for pos, cp in utf8.codes(text) do
+        if #offsets >= SCAN_MAX_CODEPOINTS or not is_japanese_cp(cp) then
+            break
+        end
+        table.insert(offsets, pos)
+    end
+    if #offsets == 0 then
+        return ""
+    end
+
+    for len = #offsets, 1, -1 do
+        local lastStart = offsets[len]
+        local nextPos = utf8.offset(text, 2, lastStart)
+        local prefix = text:sub(1, (nextPos or (#text + 1)) - 1)
+
+        -- Exact dictionary hit (covers nouns, compounds, expressions).
+        if exists_in_jmdict(prefix) then
+            return prefix
+        end
+
+        -- Deinflectable to a validated dictionary word.
+        if deinflector then
+            local ok, results = pcall(deinflector.deinflect, prefix)
+            if ok and type(results) == "table" then
+                for _, result in ipairs(results) do
+                    if result.text ~= prefix then
+                        for _, class in ipairs(deinflector.conditionNames(result.conditions)) do
+                            if validates_with(chain_class_matchers[class], result.text) then
+                                return prefix
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return ""
 end
 
 return Stemmer

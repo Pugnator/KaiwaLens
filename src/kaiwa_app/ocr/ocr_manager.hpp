@@ -114,8 +114,10 @@ namespace Kaiwa::OCR
 
         void workerLoop();
 
-        // Engine
-        std::unique_ptr<IOCREngine> engine_;
+        // Engine. shared_ptr so an abandoned (timed-out) inference thread keeps
+        // the engine alive until it finishes — stop()/reload must not free it
+        // out from under that thread (#279).
+        std::shared_ptr<IOCREngine> engine_;
 
         // Worker thread
         std::thread worker_;

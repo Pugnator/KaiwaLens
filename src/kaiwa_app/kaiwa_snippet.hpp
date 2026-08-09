@@ -126,7 +126,7 @@ private:
 class SnippetInfo
 {
 public:
-  bool ok;
+  bool ok = false;
   void clear()
   {
     ok = false;
@@ -158,7 +158,10 @@ public:
   bool addSnippet(const std::string &snippetText);
   bool addSnippet(const std::wstring &snippetText);
   std::string getNextWordSnippet();
-  SnippetInfo processInfo();
+  /// Cheap snapshot of the current result — a shared_ptr copy, never null.
+  /// The word-info window renders every frame; returning SnippetInfo by value
+  /// deep-copied every word/reading/meaning/example per frame (#284).
+  std::shared_ptr<const SnippetInfo> snapshot() const;
   Search::DictSearch *getSearch() { return search_.get(); }
   /// Serializes access to getSearch(): the snippet worker and the OCR worker
   /// (tokenizeForDisplay) both query it, and DictSearch's statement caches are
@@ -181,8 +184,12 @@ private:
   SnippetProcessor &operator=(SnippetProcessor &&) = delete;
   ~SnippetProcessor();
 
+  SnippetInfo buildInfoCore(const std::string &snippetText, bool includeExamples);
+
   std::atomic<bool> shouldStop_;
-  std::unique_ptr<ReaderWriterQueue<std::string>> snipQ_;
+  // Blocking queue: the worker wakes on enqueue instead of polling — the old
+  // 100 ms sleep added up to 100 ms to every hover lookup (#284).
+  std::unique_ptr<BlockingReaderWriterQueue<std::string>> snipQ_;
   std::unique_ptr<ReaderWriterQueue<std::string>> resultsQ_;
   std::thread workerThread_;
 
@@ -190,7 +197,7 @@ private:
   std::mutex searchMutex_;
 
   std::string processedSnippet_;
-  SnippetInfo info_;
+  std::shared_ptr<const SnippetInfo> info_ = std::make_shared<const SnippetInfo>();
   mutable std::mutex infoMutex_;
   std::atomic<bool> isLoading_;
   std::atomic<bool> fetchExamples_;

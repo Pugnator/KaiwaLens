@@ -1,0 +1,61 @@
+/**
+ * @file popup_text.hpp
+ * @brief Pure text geometry for the OCR result popups.
+ *
+ * These helpers decide *what the user is pointing at* and *where a highlight
+ * goes* — the logic behind clicking a word, expanding a verb chain, and
+ * underlining a grammar construction. They used to live as file-static
+ * functions inside ocr_overlay_window.cc alongside GLFW/ImGui/Win32 globals,
+ * which made the behaviour that carried real bugs (span mapping across
+ * inserted separators, vertical layout, token boundaries) impossible to test.
+ *
+ * Nothing here touches a window, a device context, or global state, so it is
+ * unit-testable directly (tests/cpp/ui/tst_popup_text.cc).
+ */
+
+#pragma once
+
+#include <string>
+#include <utility>
+
+namespace PopupText
+{
+  /// Number of UTF-8 codepoints in a null-terminated string.
+  int utf8CharCount(const char *text);
+
+  /// Insert '\n' between each codepoint so a popup renders one glyph per line
+  /// (vertical Japanese text).
+  std::string verticalize(const std::string &text);
+
+  /// UTF-8 → UTF-16 and back (Win32 code pages, not byte-wise widening).
+  std::wstring utf8ToWide(const std::string &text);
+  std::string wideToUtf8(const std::wstring &text);
+
+  /// True for the separators the display inserts between tokens: the spaces
+  /// from tokenization and the newlines from verticalization.
+  bool isSeparator(wchar_t ch);
+
+  /**
+   * @brief Bounds of the space/newline-delimited token containing @p index.
+   * @return [begin, end) or {-1, -1} when @p index is out of range or lands
+   *         on a separator run with no token.
+   */
+  std::pair<int, int> tokenBoundsAt(const std::wstring &text, int index);
+
+  /**
+   * @brief Locate @p surface inside display text, tolerating inserted
+   *        separators.
+   *
+   * The display is tokenized ("向い て い ます") and may be verticalized
+   * (one codepoint per line), while a construction's surface is contiguous
+   * ("ています"). Matching therefore skips separators *inside* a candidate
+   * match but never starts on one.
+   *
+   * @return [begin, end) in @p text, or {-1, -1} when not found.
+   */
+  std::pair<int, int> findSpan(const std::wstring &text, const std::wstring &surface);
+
+  /// Copy [from, to) of @p text with separators removed — turns a display
+  /// span back into the raw surface for dictionary lookup.
+  std::wstring stripSeparators(const std::wstring &text, int from, int to);
+} // namespace PopupText

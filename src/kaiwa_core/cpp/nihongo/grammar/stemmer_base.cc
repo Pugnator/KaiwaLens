@@ -249,6 +249,11 @@ namespace Grammar
       return irregularDetails_;
     }
 
+    const std::vector<StemMatch> &chainDetails() const
+    {
+      return chainDetails_;
+    }
+
     const std::string &bestPlainForm() const
     {
       return bestPlainForm_;
@@ -273,6 +278,7 @@ namespace Grammar
         readMatchDetails(L, detailsIndex, "ichidan", ichidanDetails_);
         readMatchDetails(L, detailsIndex, "godan", godanDetails_);
         readMatchDetails(L, detailsIndex, "irregular", irregularDetails_);
+        readMatchDetails(L, detailsIndex, "chains", chainDetails_);
       }
       lua_pop(L, 1);
 
@@ -299,6 +305,7 @@ namespace Grammar
     std::vector<StemMatch> ichidanDetails_;
     std::vector<StemMatch> godanDetails_;
     std::vector<StemMatch> irregularDetails_;
+    std::vector<StemMatch> chainDetails_;
     std::string bestPlainForm_;
   };
 
@@ -391,6 +398,31 @@ namespace Grammar
   std::vector<StemMatch> BaseStemmer::irregularDetails() const
   {
     return pimpl_->irregularDetails();
+  }
+
+  std::vector<StemMatch> BaseStemmer::chainDetails() const
+  {
+    return pimpl_->chainDetails();
+  }
+
+  std::string scanLookupPrefix(const std::string &utf8)
+  {
+    if (utf8.empty())
+    {
+      return {};
+    }
+    // Function-local facade: this runs on the UI/grammar call chain like the
+    // stemmer itself (see the shared-DictSearch threading contract).
+    static LuaScripting::LuaTableFacade facade("Stemmer"); // NOSONAR — lazy init by design
+    try
+    {
+      return facade.callFunction<std::string>("scanPrefix", utf8);
+    }
+    catch (const LuaScripting::LuaException &e)
+    {
+      LOG_DEBUG("scanLookupPrefix Lua exception: {}\n", e.what());
+      return {};
+    }
   }
 
   std::string BaseStemmer::bestPlainForm() const

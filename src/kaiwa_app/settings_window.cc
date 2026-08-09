@@ -287,6 +287,7 @@ void drawKaiwa_settingsWindow()
       if (ImGui::SliderInt("Timeout (ms)", &timeoutMs, 1000, 15000))
       {
         ocrMgr.setTimeoutMs(timeoutMs);
+        sm.setInt("ocr.timeout_ms", timeoutMs); // persist like the neighbours (#284)
       }
       if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Maximum time to wait for a single OCR inference.\n"
@@ -352,6 +353,17 @@ void drawKaiwa_settingsWindow()
     ImGui::TextUnformatted("Engine: HTTP OCR (legacy)");
     ImGui::TextUnformatted("Status: Active (server required)");
 #endif
+
+    // ── Hotkeys (#283) ───────────────────────────────────────────────
+    ImGui::Spacing();
+    if (ImGui::CollapsingHeader("Hotkeys"))
+    {
+      for (const auto &[combo, description] : activeHotkeys())
+      {
+        ImGui::Text("%-14s %s", combo.c_str(), description.c_str());
+      }
+      ImGui::TextDisabled("Rebind under `hotkeys:` in config.yml (restart to apply).");
+    }
 
     ImGui::Spacing();
     ImGui::SetWindowFontScale(0.5f);
