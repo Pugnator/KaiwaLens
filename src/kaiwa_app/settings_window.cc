@@ -365,6 +365,52 @@ void drawKaiwa_settingsWindow()
       ImGui::TextDisabled("Rebind under `hotkeys:` in config.yml (restart to apply).");
     }
 
+    // ── Licences & acknowledgements (#292) ───────────────────────────
+    // The dictionary data is CC BY-SA / CC BY; EDRDG asks that applications
+    // using JMdict and KANJIDIC acknowledge them visibly. This section is
+    // that acknowledgement — it is not optional decoration.
+    ImGui::Spacing();
+    if (ImGui::CollapsingHeader("Licences & acknowledgements"))
+    {
+      ImGui::TextWrapped("KaiwaLens is MIT-licensed. Its dictionary data is contributed by "
+                         "volunteers and carries its own terms:");
+      ImGui::Spacing();
+
+      struct DataSource
+      {
+        const char *name;
+        const char *licence;
+        const char *url;
+      };
+      static const DataSource kSources[] = {
+          {"JMdict / JMnedict", "CC BY-SA 4.0 — Electronic Dictionary Research and Development Group",
+           "https://www.edrdg.org/"},
+          {"KANJIDIC2", "CC BY-SA 4.0 — EDRDG", "https://www.edrdg.org/"},
+          {"UniDic", "GPL-2.0 / LGPL-2.1 / BSD — NINJAL", "https://clrd.ninjal.ac.jp/unidic/"},
+          {"Tatoeba", "CC BY 2.0 FR — Tatoeba contributors", "https://tatoeba.org/"},
+          {"KanjiVG", "CC BY-SA 3.0 — Ulrich Apel", "https://kanjivg.tagaini.net/"},
+          {"Japanese WordNet", "see upstream licence", "https://bond-lab.github.io/wnja/"},
+          {"PP-OCRv5 models", "Apache-2.0 — PaddlePaddle", "https://github.com/PaddlePaddle/PaddleOCR"},
+          {"Noto Sans JP", "SIL Open Font License 1.1 — Google", "https://fonts.google.com/noto"},
+      };
+
+      for (const auto &source : kSources)
+      {
+        ImGui::Bullet();
+        ImGui::SameLine();
+        ImGui::TextUnformatted(source.name);
+        ImGui::Indent();
+        ImGui::TextDisabled("%s", source.licence);
+        ImGui::TextDisabled("%s", source.url);
+        ImGui::Unindent();
+      }
+
+      ImGui::Spacing();
+      ImGui::TextWrapped("Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, "
+                         "ONNX Runtime, OpenCV, Lua and others) are listed with their licences "
+                         "in THIRD-PARTY-NOTICES.md, shipped alongside the application.");
+    }
+
     ImGui::Spacing();
     ImGui::SetWindowFontScale(0.5f);
     if (ImGui::Button("Close"))

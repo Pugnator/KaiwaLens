@@ -233,6 +233,9 @@ if(KAIWA_LENS_WITH_TESTS)
     externals
     ${LUA_INCLUDE_DIR}
     externals/logger)
+
+  # Coverage reporting for the instrumented Debug build (issue #297).
+  include(cmake/coverage.cmake)
 endif()
 
 if(KAIWA_LENS_WITH_INSTALLER)

@@ -100,11 +100,26 @@ jobs:
           cp -r build/dicts/jlpt     "$STAGE/dicts/"
           cp -r build/fonts           "$STAGE/fonts/"
 
-          # OCR models (if present)
-          if [ -d build/models/ppocr ]; then
-            mkdir -p "$STAGE/models"
-            cp -r build/models/ppocr "$STAGE/models/"
+          # Licences (#292). The dictionary data is CC BY-SA / CC BY and the
+          # bundled libraries have their own terms; both must ship.
+          cp LICENSE                  "$STAGE/"
+          cp THIRD-PARTY-NOTICES.md   "$STAGE/"
+
+          # OCR models — a release without them produces an app that silently
+          # cannot OCR, so fail here rather than shipping it (#294).
+          if [ ! -d build/models/ppocr ]; then
+            echo "::error::build/models/ppocr is missing — refusing to package a release without OCR models"
+            exit 1
           fi
+          for required in det.onnx rec.onnx japan_dict.txt models_version.txt; do
+            if [ ! -f "build/models/ppocr/$required" ]; then
+              echo "::error::build/models/ppocr/$required is missing — refusing to package an incomplete model bundle"
+              exit 1
+            fi
+          done
+          mkdir -p "$STAGE/models"
+          cp -r build/models/ppocr "$STAGE/models/"
+          echo "Model bundle: $(cat build/models/ppocr/models_version.txt)"
 
           # Create ZIP
           (cd "$STAGE" && zip -r "../${ZIP_NAME}" .)

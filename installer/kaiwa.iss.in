@@ -41,13 +41,19 @@ Source: "..\build\bin\kaiwa_cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\bin\kaiwa_updater.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; Runtime DLLs
 Source: "..\build\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion
-; OCR / ML models
-Source: "..\build\bin\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+; OCR / ML models.
+; NOTE: no skipifsourcedoesntexist — an installer built without models yields
+; an app that silently cannot OCR. Missing models must fail the build (#294).
+Source: "..\build\bin\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Config & data
 Source: "..\build\basic_settings.yml"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion
+; Licences — the dictionary data is CC BY-SA / CC BY and requires
+; attribution; bundled libraries carry their own terms (#292).
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
 Name: "{app}\db"; Flags: uninsneveruninstall
