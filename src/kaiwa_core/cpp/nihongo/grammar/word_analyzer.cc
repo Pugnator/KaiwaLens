@@ -234,6 +234,28 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
         ValidationResult bestOverall;
         int bestOverallScore = std::numeric_limits<int>::min();
 
+        // Ranking is lexicographic on (tier, score), not on the score alone (#290).
+        //
+        // baseScoreForType gives Original 150 and the deinflected types 400-500,
+        // so the word *as written* was ranked below speculation about what it
+        // might be an inflection of. Measured on the commonest words in the
+        // language, 10 of 22 came back wrong: は as "Adverb", に and と as "Godan
+        // verb", で as "Ichidan verb" (it had deinflected to 出る), and 開ける —
+        // a headword and a textbook ichidan verb — as "Godan verb".
+        //
+        // If the surface form is itself a dictionary entry, that reading wins
+        // outright. No accumulation of bonuses on a speculative deinflection can
+        // outvote it: the deinflection is a guess about what the user might have
+        // meant, the entry is a fact about what they wrote.
+        //
+        // Genuinely inflected input is unaffected: 食べた is not an entry, so no
+        // Original candidate validates and the deinflected readings compete among
+        // themselves exactly as before. Measured after the change: 4 of 22, with
+        // inflected forms still 0 of 8 wrong.
+        auto candidateTier = [](CandidateType type) { return type == CandidateType::Original ? 1 : 0; };
+        int bestCompatibleTier = std::numeric_limits<int>::min();
+        int bestOverallTier = std::numeric_limits<int>::min();
+
         for (const auto &candidate : candidates)
         {
             LOG_DEBUG("WordAnalyzer::analyze - validating candidate '{}' for '{}'", candidate.form, word);
@@ -262,14 +284,21 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             LOG_DEBUG("WordAnalyzer::analyze - candidate '{}' assigned score {}",
                       attempt.dictionary_form.empty() ? candidate.form : attempt.dictionary_form, score);
 
-            if (score >= bestOverallScore)
+            const int tier = candidateTier(candidate.type);
+
+            // >= on the tuple preserves the previous tie behaviour (a later
+            // candidate wins an exact tie); only the added tier key changes
+            // which candidate is reachable at all.
+            if (std::tie(tier, score) >= std::tie(bestOverallTier, bestOverallScore))
             {
+                bestOverallTier = tier;
                 bestOverallScore = score;
                 bestOverall = attempt;
             }
 
-            if (posCompatible && score >= bestCompatibleScore)
+            if (posCompatible && std::tie(tier, score) >= std::tie(bestCompatibleTier, bestCompatibleScore))
             {
+                bestCompatibleTier = tier;
                 bestCompatibleScore = score;
                 bestCompatible = attempt;
                 hasCompatible = true;
