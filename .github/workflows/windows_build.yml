@@ -60,8 +60,14 @@ jobs:
           mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
           mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
           mingw-w64-ucrt-x86_64-opencv mingw-w64-ucrt-x86_64-tools-git
+          mingw-w64-ucrt-x86_64-github-cli
 
     - name: CMake configure and build
+      # GH_TOKEN lets `gh release download` fetch the PP-OCR model assets.
+      # They live in a release of this same private repo, so the anonymous
+      # URL 404s and the models were silently never downloaded in CI.
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         cmake -B build -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \

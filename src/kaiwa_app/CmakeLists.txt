@@ -31,17 +31,24 @@ if(KAIWA_WITH_PADDLEOCR)
     ocr/ocr_engine_factory.cc
     ocr/ocr_manager.cc
   )
-  # Find OpenCV (prefer MSYS2 ucrt64 install)
-  find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  # Find OpenCV (prefer MSYS2 ucrt64 install).
+  #
+  # Major version 4 is required, not merely preferred: OpenCV 5 moved the
+  # contour/geometry functions this code calls, so an unpinned toolchain that
+  # upgrades itself produces a wall of template errors rather than a clear
+  # "wrong version" message. Ask for the version we ship against.
+  find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
   if(NOT OpenCV_FOUND)
     # Fallback: try MSYS2 ucrt64 path explicitly
     set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
-    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+    find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
   endif()
   if(NOT OpenCV_FOUND)
     message(WARNING
-      "OpenCV not found. Install via: pacman -S mingw-w64-ucrt-x86_64-opencv\n"
-      "Or set OpenCV_DIR to your OpenCV CMake config directory.")
+      "OpenCV 4 not found (found version: '${OpenCV_VERSION}').\n"
+      "Install via: pacman -S mingw-w64-ucrt-x86_64-opencv\n"
+      "Or set OpenCV_DIR to your OpenCV 4 CMake config directory.\n"
+      "OCR will be built out; OpenCV 5 is not yet supported.")
     set(OCR_NATIVE_SOURCES "")
     set(KAIWA_WITH_PADDLEOCR OFF)
   else()

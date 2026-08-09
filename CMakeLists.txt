@@ -411,11 +411,25 @@ endif()
 
 # ─── PaddleOCR Smoke Tests (Win32 only, needs ONNX Runtime + OpenCV) ───
 if(KAIWA_WITH_PADDLEOCR AND WIN32)
-  # Find OpenCV in root scope for the test target
-  find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  # Find OpenCV in root scope for the test target.
+  #
+  # The major version is pinned deliberately. OpenCV 5 relocated the contour
+  # and geometry entry points this code uses (contourArea, boundingRect,
+  # minAreaRect, getPerspectiveTransform), so building against it fails deep
+  # inside template instantiation with errors that read like our bug. Without
+  # a version constraint an unpinned CI toolchain silently upgraded itself to
+  # 5.x and broke every pull request at once. Ask for what we ship against.
+  find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
   if(NOT OpenCV_FOUND)
     set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
-    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+    find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
+  endif()
+
+  if(NOT OpenCV_FOUND)
+    message(WARNING
+      "OpenCV 4 not found (found version: '${OpenCV_VERSION}'). "
+      "The OCR smoke tests will be skipped. Porting to OpenCV 5 is tracked "
+      "separately — do not silently build OCR against it.")
   endif()
 
   if(OpenCV_FOUND)

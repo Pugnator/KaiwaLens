@@ -117,8 +117,13 @@ jobs:
           mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
           mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
           mingw-w64-ucrt-x86_64-opencv mingw-w64-ucrt-x86_64-tools-git
+          mingw-w64-ucrt-x86_64-github-cli
 
     - name: CMake configure and build
+      # See windows_build.yml: the PP-OCR models live in a release of this
+      # private repo, so `gh` needs a token to fetch them.
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
         cmake --build build
