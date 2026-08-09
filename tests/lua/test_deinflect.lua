@@ -186,4 +186,232 @@ function test_TraceNamesAreDescriptive()
     lu.assertTrue(sawTe, "trace should name the te-form step")
 end
 
+-- ============================================================================
+-- Rule families added for issue #289.
+--
+-- These are the forms a learner meets in subtitles and novels but that the
+-- first rule pass did not cover: commands, literary negation, adjective
+-- derivations, stem compounds, and the contractions of actual speech.
+-- ============================================================================
+
+function TestImperative()
+    assertResolves("書け", "書く", "v5")
+    assertResolves("待て", "待つ", "v5")
+    assertResolves("食べろ", "食べる", "v1")
+    assertResolves("食べよ", "食べる", "v1")
+    assertResolves("しろ", "する", "vs")
+    assertResolves("せよ", "する", "vs")
+    assertResolves("来い", "来る", "vk")
+    assertResolves("こい", "くる", "vk")
+end
+
+function TestSoftCommand()
+    assertResolves("見せなさい", "見せる", "v1")
+    assertResolves("読みなさい", "読む", "v5")
+end
+
+function TestClassicalNegative()
+    assertResolves("行かず", "行く", "v5")
+    assertResolves("知らぬ", "知る", "v5")
+    assertResolves("見ず", "見る", "v1")
+    assertResolves("せず", "する", "vs")
+    -- ～ずに and ～ねば route through ない, so the negative chain applies.
+    assertResolves("行かずに", "行く", "v5")
+    assertResolves("読まねば", "読む", "v5")
+end
+
+function TestShortCausative()
+    -- 行かす is the contracted 行かせる; it conjugates as godan in its own
+    -- right, so 行かせた and 行かした both have to land on 行く.
+    assertResolves("行かす", "行く", "v5")
+    assertResolves("飲ます", "飲む", "v5")
+    assertResolves("食べさす", "食べる", "v1")
+end
+
+function TestAdjectiveDerivations()
+    assertResolves("高く", "高い", "adj-i")
+    assertResolves("高さ", "高い", "adj-i")
+    assertResolves("嬉しげ", "嬉しい", "adj-i")
+    assertResolves("嬉しがる", "嬉しい", "adj-i")
+    assertResolves("高くなる", "高い", "adj-i")
+    -- ～たがる chains through ～たい: 食べたがる -> 食べたい -> 食べる.
+    assertResolves("食べたがる", "食べる", "v1", 2)
+end
+
+function TestStemCompounds()
+    assertResolves("読みやすい", "読む", "v5")
+    assertResolves("食べにくい", "食べる", "v1")
+    assertResolves("食べ始める", "食べる", "v1")
+    assertResolves("降り出す", "降りる", "v1")
+    assertResolves("食べ方", "食べる", "v1")
+    assertResolves("出しっぱなし", "出す", "v5")
+end
+
+function TestSpeechContractions()
+    assertResolves("食べちゃだめ", "食べる", "v1")
+    assertResolves("言いやがる", "言う", "v5")
+    -- ～たって is concessive ～ても, not the past tense.
+    assertResolves("行ったって", "行く", "v5")
+end
+
+function TestKansaiForms()
+    assertResolves("見とる", "見る", "v1")
+    assertResolves("行きまへん", "行く", "v5")
+    assertResolves("行かへん", "行く", "v5")
+end
+
+-- ============================================================================
+-- Rule-table integrity (issue #290).
+--
+-- The engine is a worklist BFS bounded by MAX_TRACE_DEPTH/MAX_RESULTS, so a
+-- cyclic rule table does not hang — it silently burns the budget and starves
+-- the *correct* long derivations that need that depth. 食べさせられていません
+-- でした takes six chained rules; a cycle eating four of them makes it fail
+-- with no error anywhere. These tests find such rules statically, which is the
+-- only way to catch them before they cost a user a lookup.
+-- ============================================================================
+local transforms = require("JapaneseTransforms")
+
+-- Expand a condition name to the set of leaf names it can stand for, so
+-- "v1" and "v1d" are recognised as capable of meeting.
+local function expandCondition(name, into)
+    into = into or {}
+    if into[name] then
+        return into
+    end
+    into[name] = true
+    local spec = transforms.conditions[name]
+    if spec and spec.subConditions then
+        for _, sub in ipairs(spec.subConditions) do
+            expandCondition(sub, into)
+        end
+    end
+    return into
+end
+
+local function expandConditionList(names)
+    local set = {}
+    for _, name in ipairs(names or {}) do
+        expandCondition(name, set)
+    end
+    return set
+end
+
+-- Can a state carrying `out` conditions satisfy a rule requiring `into`?
+-- An empty conditions_in matches anything (the engine's own convention).
+local function canFeed(outNames, inNames)
+    if not inNames or #inNames == 0 then
+        return true
+    end
+    local outSet = expandConditionList(outNames)
+    if next(outSet) == nil then
+        return false
+    end
+    for _, name in ipairs(inNames) do
+        -- Meet in either direction: a "v1" state satisfies a "v1d" rule and
+        -- vice versa, since one is a generalisation of the other.
+        if outSet[name] then
+            return true
+        end
+        for candidate in pairs(expandCondition(name)) do
+            if outSet[candidate] then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function eachRule(visit)
+    for _, family in ipairs(transforms.transforms) do
+        for index, rule in ipairs(family.rules) do
+            visit(family, rule, index)
+        end
+    end
+end
+
+function TestNoIdentityRules()
+    -- A rule whose output text equals its input text re-enqueues the same
+    -- state forever, capped only by the result budget.
+    eachRule(function(family, rule, index)
+        lu.assertNotEquals(rule[1], rule[2],
+            string.format("%s rule #%d is an identity transform (%q -> %q)",
+                family.id, index, rule[1], rule[2]))
+    end)
+end
+
+function TestNoInverseRulePairs()
+    -- Rule A: a1 -> a2. Rule B: b1 -> b2. If a2 == b1 and b2 == a1, applying
+    -- A then B restores the original text. When the conditions also line up
+    -- in both directions, that is a genuine two-step cycle.
+    local rules = {}
+    eachRule(function(family, rule, index)
+        rules[#rules + 1] = {
+            family = family.id,
+            index = index,
+            suffixIn = rule[1],
+            suffixOut = rule[2],
+            condIn = rule[3],
+            condOut = rule[4]
+        }
+    end)
+
+    local cycles = {}
+    for i = 1, #rules do
+        for j = 1, #rules do
+            local a, b = rules[i], rules[j]
+            if a.suffixOut == b.suffixIn and b.suffixOut == a.suffixIn then
+                if canFeed(a.condOut, b.condIn) and canFeed(b.condOut, a.condIn) then
+                    cycles[#cycles + 1] = string.format(
+                        "%s#%d (%q->%q) <-> %s#%d (%q->%q)",
+                        a.family, a.index, a.suffixIn, a.suffixOut,
+                        b.family, b.index, b.suffixIn, b.suffixOut)
+                end
+            end
+        end
+    end
+
+    lu.assertEquals(#cycles, 0,
+        "rule table contains reversible pairs: " .. table.concat(cycles, "; "))
+end
+
+function TestAllRuleConditionsAreDeclared()
+    -- A typo in a condition name silently produces a rule that can never
+    -- fire (conditions_in) or a state nothing can consume (conditions_out).
+    -- Both fail open: the word just does not deinflect.
+    eachRule(function(family, rule, index)
+        for _, slot in ipairs({3, 4}) do
+            for _, name in ipairs(rule[slot] or {}) do
+                lu.assertNotNil(transforms.conditions[name],
+                    string.format("%s rule #%d references undeclared condition %q",
+                        family.id, index, name))
+            end
+        end
+    end)
+end
+
+function TestTransformIdsAreUnique()
+    local seen = {}
+    for _, family in ipairs(transforms.transforms) do
+        lu.assertNil(seen[family.id], "duplicate transform id: " .. tostring(family.id))
+        seen[family.id] = true
+    end
+end
+
+function TestDeinflectionStaysWithinBudget()
+    -- If a probe saturates MAX_RESULTS the engine stopped early, which means
+    -- some longer derivation was dropped. Deeply-stacked real forms are the
+    -- ones most at risk, so probe with those.
+    local probes = {
+        "食べさせられていませんでした", "書かせられなかったら", "読まなければならない",
+        "行かなくてもよかったでしょう", "見せてくださいませんか", "考えさせられちゃった"
+    }
+    for _, probe in ipairs(probes) do
+        local results = deinflector.deinflect(probe)
+        lu.assertTrue(#results < 192,
+            string.format("%q saturated the result budget (%d) — a cycle is likely",
+                probe, #results))
+    end
+end
+
 os.exit(lu.LuaUnit.run())
