@@ -127,7 +127,11 @@ M.transforms = {
             r("んじゃう", "ぬ", {"v5"}, {"v5"}),
             r("んじゃう", "ぶ", {"v5"}, {"v5"}),
             r("んじゃう", "む", {"v5"}, {"v5"}),
-            r("しちゃう", "する", {"v5"}, {"vs"})
+            r("しちゃう", "する", {"v5"}, {"vs"}),
+            -- 行く takes 行って, not *行いて, so its contraction needs naming
+            -- outright — the っ-rules above all reconstruct う/つ/る.
+            r("行っちゃう", "行く", {"v5"}, {"v5"}),
+            r("いっちゃう", "いく", {"v5"}, {"v5"})
         }
     }, {
         id = "teoku",
@@ -613,7 +617,125 @@ M.transforms = {
             r("とる", "て", {"v5"}, {"te"}), -- 見とる < 見ておる
             r("どる", "で", {"v5"}, {"te"}),
             r("はる", "", {"v5"}, {"masu"}), -- 行かはる (honorific)
-            r("へんかった", "へん", {}, {"nai"})
+            r("へんかった", "へん", {}, {"nai"}),
+            -- U-onbin: where Tokyo geminates, the west lengthens. 買うて and
+            -- 買うた for 買って / 買った; the same stem then takes たら and たり.
+            r("うて", "う", {}, {"v5"}), -- 思うて, 言うて
+            r("うた", "う", {}, {"v5"}),
+            r("うたら", "う", {}, {"v5"}),
+            r("うたり", "う", {}, {"v5"})
+        }
+    }, -- ── Second pass on issue #289 ──────────────────────────────────────
+    {
+        id = "zaru_bare",
+        name = "～ざる (classical negative, attributive)",
+        description = "Literary negation modifying a noun: 行かざる客, 己を知らざる者.",
+        rules = {
+            r("ざる", "る", {}, {"v1"}),
+            r("かざる", "く", {}, {"v5"}),
+            r("がざる", "ぐ", {}, {"v5"}),
+            r("さざる", "す", {}, {"v5"}),
+            r("たざる", "つ", {}, {"v5"}),
+            r("ばざる", "ぶ", {}, {"v5"}),
+            r("まざる", "む", {}, {"v5"}),
+            r("らざる", "る", {}, {"v5"}),
+            r("わざる", "う", {}, {"v5"}),
+            r("せざる", "する", {}, {"vs"}),
+            r("こざる", "くる", {}, {"vk"})
+        }
+    }, {
+        id = "chimau",
+        name = "～ちまう (completion/regret, regional)",
+        description = "Eastern counterpart of ～ちゃう: 行っちまう for 行ってしまう.",
+        rules = {
+            r("ちまう", "る", {"v5"}, {"v1"}),
+            r("いちまう", "く", {"v5"}, {"v5"}),
+            r("しちまう", "す", {"v5"}, {"v5"}),
+            r("っちまう", "う", {"v5"}, {"v5"}),
+            r("っちまう", "つ", {"v5"}, {"v5"}),
+            r("っちまう", "る", {"v5"}, {"v5"}),
+            r("んじまう", "ぬ", {"v5"}, {"v5"}),
+            r("んじまう", "ぶ", {"v5"}, {"v5"}),
+            r("んじまう", "む", {"v5"}, {"v5"}),
+            r("しちまう", "する", {"v5"}, {"vs"}),
+            r("行っちまう", "行く", {"v5"}, {"v5"}),
+            r("いっちまう", "いく", {"v5"}, {"v5"})
+        }
+    }, {
+        id = "rya",
+        name = "～りゃ・～きゃ (contracted ～ば)",
+        description = "Speech contraction of the conditional: 行きゃ, 食べりゃ, 高けりゃ.",
+        rules = {
+            r("りゃ", "る", {}, {"v1"}), -- 食べりゃ < 食べれば
+            r("きゃ", "く", {}, {"v5"}), -- 行きゃ < 行けば
+            r("ぎゃ", "ぐ", {}, {"v5"}),
+            r("しゃ", "す", {}, {"v5"}),
+            r("ちゃ", "つ", {}, {"v5"}),
+            r("にゃ", "ぬ", {}, {"v5"}),
+            r("びゃ", "ぶ", {}, {"v5"}),
+            r("みゃ", "む", {}, {"v5"}),
+            r("りゃ", "る", {}, {"v5"}),
+            r("すりゃ", "する", {}, {"vs"}),
+            r("くりゃ", "くる", {}, {"vk"}),
+            r("けりゃ", "い", {}, {"adj-i"}), -- 高けりゃ < 高ければ
+            r("なけりゃ", "ない", {}, {"nai"})
+        }
+    }, {
+        id = "volitional_slang",
+        name = "volitional (～っ, casual)",
+        description = "The volitional with its final vowel clipped: 行こっ, 食べよっ.",
+        rules = {
+            r("おっ", "う", {}, {"v5"}),
+            r("こっ", "く", {}, {"v5"}),
+            r("ごっ", "ぐ", {}, {"v5"}),
+            r("そっ", "す", {}, {"v5"}),
+            r("とっ", "つ", {}, {"v5"}),
+            r("のっ", "ぬ", {}, {"v5"}),
+            r("ぼっ", "ぶ", {}, {"v5"}),
+            r("もっ", "む", {}, {"v5"}),
+            r("ろっ", "る", {}, {"v5"}),
+            r("よっ", "る", {}, {"v1"}),
+            r("しよっ", "する", {}, {"vs"}),
+            r("こよっ", "くる", {}, {"vk"})
+        }
+    }, {
+        id = "imperative_negative",
+        name = "禁止 (～な, prohibitive)",
+        description = "Blunt prohibition attached to the dictionary form: 行くな, 見るな.",
+        -- What remains has to be a dictionary form in its own right, so the
+        -- rule emits the dictionary classes rather than an intermediate state.
+        rules = {
+            r("な", "", {}, {"v1", "v5", "vk", "vs"}),
+            r("なよ", "", {}, {"v1", "v5", "vk", "vs"})
+        }
+    }, {
+        id = "ee_dialect",
+        name = "～えぇ (rough speech)",
+        description = "Rough/eastern speech flattens a two-mora ending to ee: すげえ, やべえ, 知らねえ.",
+        rules = { -- ～ねえ for ～ない is the one that matters most: it carries the
+        -- entire plain negative into subtitle register (知らねえ, 分かんねえ).
+        r("ねえ", "ない", {}, {"nai"}), r("ねぇ", "ない", {}, {"nai"}), r("けえ", "かい", {}, {"adj-i"}), -- でけえ
+        r("げえ", "がい", {}, {"adj-i"}), r("げえ", "ごい", {}, {"adj-i"}), -- すげえ
+        r("げぇ", "ごい", {}, {"adj-i"}), r("せえ", "さい", {}, {"adj-i"}), -- ちいせえ
+        r("てえ", "たい", {}, {"adj-i"}), -- 食いてえ
+        r("てぇ", "たい", {}, {"adj-i"}), r("べえ", "ばい", {}, {"adj-i"}), -- やべえ
+        r("べぇ", "ばい", {}, {"adj-i"}), r("めえ", "まい", {}, {"adj-i"}), -- うめえ
+        r("めぇ", "まい", {}, {"adj-i"}), r("れえ", "らい", {}, {"adj-i"}), -- つれえ
+        -- はやい -> はええ drops the y outright, so the ending maps back to
+        -- both あい and やい.
+        r("ええ", "あい", {}, {"adj-i"}), r("ええ", "やい", {}, {"adj-i"})}
+    }, {
+        id = "literary",
+        name = "文語 (literary forms)",
+        description = "Written and set-phrase forms: 高き理想, 言わんばかり, 言わんとする.",
+        rules = {
+            r("き", "い", {}, {"adj-i"}), -- 高き, 良き
+            r("しき", "しい", {}, {"adj-i"}), -- 美しき
+            -- ～ん here is the classical negative, so both route through ない
+            -- and pick up the rest of the negative chain.
+            r("んばかり", "ない", {}, {"nai"}), -- 言わんばかり
+            r("んとする", "ない", {}, {"nai"}), -- 言わんとする
+            r("んとして", "ない", {}, {"nai"})
         }
     }
 }

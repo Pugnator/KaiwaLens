@@ -258,6 +258,73 @@ function TestKansaiForms()
     assertResolves("見とる", "見る", "v1")
     assertResolves("行きまへん", "行く", "v5")
     assertResolves("行かへん", "行く", "v5")
+    -- U-onbin: 買うた/買うて where Tokyo says 買った/買って.
+    assertResolves("買うた", "買う", "v5")
+    assertResolves("思うて", "思う", "v5")
+end
+
+-- ============================================================================
+-- Second pass on issue #289: the families the first pass left out.
+--
+-- Weighted towards what actually appears in subtitles — rough speech and
+-- contracted conditionals — rather than towards completing a grammar table.
+-- ============================================================================
+
+function TestBareZaru()
+    assertResolves("行かざる", "行く", "v5")
+    assertResolves("知らざる", "知る", "v5")
+    assertResolves("見ざる", "見る", "v1")
+    assertResolves("せざる", "する", "vs")
+end
+
+function TestChimau()
+    assertResolves("読んじまう", "読む", "v5")
+    assertResolves("食べちまう", "食べる", "v1")
+    -- 行く takes 行って rather than *行いて, so its contraction is named
+    -- outright in both the ちゃう and ちまう families.
+    assertResolves("行っちまう", "行く", "v5")
+    assertResolves("行っちゃう", "行く", "v5")
+end
+
+function TestContractedConditional()
+    assertResolves("行きゃ", "行く", "v5")
+    assertResolves("食べりゃ", "食べる", "v1")
+    assertResolves("高けりゃ", "高い", "adj-i")
+    assertResolves("行かなけりゃ", "行く", "v5", 2)
+end
+
+function TestVolitionalSlang()
+    assertResolves("行こっ", "行く", "v5")
+    assertResolves("食べよっ", "食べる", "v1")
+    assertResolves("しよっ", "する", "vs")
+end
+
+function TestProhibitive()
+    assertResolves("行くな", "行く", "v5")
+    assertResolves("見るな", "見る", "v1")
+    assertResolves("するな", "する", "vs")
+end
+
+function TestRoughSpeechEndings()
+    -- ～ねえ is the plain negative in subtitle register, and it has to keep
+    -- chaining: 知らねえ -> 知らない -> 知る.
+    assertResolves("知らねえ", "知る", "v5", 2)
+    assertResolves("分からねえ", "分かる", "v5", 2)
+    assertResolves("すげえ", "すごい", "adj-i")
+    assertResolves("やべえ", "やばい", "adj-i")
+    assertResolves("うめえ", "うまい", "adj-i")
+    assertResolves("でけえ", "でかい", "adj-i")
+    assertResolves("はええ", "はやい", "adj-i")
+    assertResolves("食いてえ", "食いたい", "adj-i")
+end
+
+function TestLiteraryForms()
+    assertResolves("高き", "高い", "adj-i")
+    assertResolves("美しき", "美しい", "adj-i")
+    -- ～ん is the classical negative, so these route through ない and the
+    -- rest of the negative chain still applies.
+    assertResolves("言わんばかり", "言う", "v5", 2)
+    assertResolves("言わんとする", "言う", "v5", 2)
 end
 
 -- ============================================================================
