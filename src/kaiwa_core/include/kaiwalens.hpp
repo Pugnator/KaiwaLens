@@ -33,32 +33,12 @@ enum class Mode
   Any
 };
 
-namespace DictManagement
-{
-  bool updateDatabases(const ProgressCallback &progressCallback = nullptr);
-  void cancelUpdate();
-  bool isUpdateCancelled();
-  bool reindexDatabases();
-  bool removeDictionaries();
-  bool updateKanji(bool force = false);
-  bool updateKanjiVG(bool force = false);
-  bool updateJmDict(bool force = false);
-  bool updateTatoebaDict(bool force = false);
-  bool updateTatoebaAudio(bool force = false);
-  bool updateJLPTdict();
-  bool updateUniDic(bool force = false);
-  bool updateWordNetSynonyms(bool force = false);
-  bool updateOneDictionary(const std::string &dictName, bool force = false);
-  std::vector<std::string> getAvailableDictionaryNames();
-  bool isKanjiVGEmpty();
-  bool isKanjiEmpty();
-  bool isJmDictEmpty();
-  bool isTatoebaDictEmpty();
-  bool isTatoebaAudioEmpty();
-  bool isJLPTdictEmpty();
-  bool isUniDicEmpty();
-  bool isWordNetSynonymsEmpty();
-}
+// DictManagement lives in dicts/dict_mgmt.hpp. It used to be re-declared here
+// by hand, without the KAIWA_API export markers and with duplicated default
+// arguments — so including both headers in the same TU was a hard error, and
+// whichever declaration won depended on include order (same defect class as
+// #261). Include the real header instead.
+#include "dicts/dict_mgmt.hpp"
 
 namespace Notes
 {

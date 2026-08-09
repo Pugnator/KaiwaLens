@@ -6,8 +6,6 @@ training/training_translation.lua
 training/training_reading.lua
 training/training_kana.lua
 training/training_examples.lua
-training/training_audition.lua
-training/training_inflection.lua
 training/training_numeral.lua
 training/helpers.lua
 training/main_logic.lua

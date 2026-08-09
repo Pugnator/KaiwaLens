@@ -1,6 +1,7 @@
 #include "gtest/gtest.h"
 #include "kaiwalens.hpp"
 #include "nihongo/unidic_search.hpp"
+#include "../dict_requirements.hpp"
 
 namespace
 {
@@ -9,30 +10,10 @@ namespace
   protected:
     void SetUp() override
     {
-      if (DictManagement::isKanjiEmpty())
-      {
-        DictManagement::updateKanji(true);
-      }
-      if (DictManagement::isJmDictEmpty())
-      {
-        DictManagement::updateJmDict(true);
-      }
-      if (DictManagement::isJLPTdictEmpty())
-      {
-        DictManagement::updateJLPTdict();
-      }
-      if (DictManagement::isTatoebaDictEmpty())
-      {
-        DictManagement::updateTatoebaDict(true);
-      }
-      if (DictManagement::isTatoebaAudioEmpty())
-      {
-        DictManagement::updateTatoebaAudio(true);
-      }
-      if (DictManagement::isUniDicEmpty())
-      {
-        DictManagement::updateUniDic(true);
-      }
+      // Declare the data we need; never rebuild the user's corpus (#288).
+      KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::Kanji, KaiwaTest::Dict::JmDict,
+                               KaiwaTest::Dict::Jlpt, KaiwaTest::Dict::Tatoeba,
+                               KaiwaTest::Dict::UniDic);
       search = std::make_unique<Search::DictSearch>();
     }
 

@@ -21,6 +21,7 @@
 #include <iostream>
 #include <limits>
 #include <numeric>
+#include "../dict_requirements.hpp"
 
 namespace
 {
@@ -35,21 +36,12 @@ namespace
   class WordAnalyzerTest : public ::testing::Test
   {
   protected:
-    static void SetUpTestSuite()
-    {
-      using namespace DictManagement;
-      if (isJmDictEmpty())
-      {
-        ASSERT_TRUE(updateJmDict(true)) << "WordAnalyzer tests require JMdict";
-      }
-      if (isUniDicEmpty())
-      {
-        ASSERT_TRUE(updateUniDic(true)) << "WordAnalyzer tests require UniDic";
-      }
-    }
-
     void SetUp() override
     {
+      // Declare the data we need; never rebuild the user's corpus (#288).
+      // This suite used to force-update on a false-empty reading, which is how
+      // a killed test process turned into a full dictionary re-download.
+      KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict, KaiwaTest::Dict::UniDic);
       // Fresh analyzer for each test
       analyzer = std::make_unique<WordAnalyzer>();
     }

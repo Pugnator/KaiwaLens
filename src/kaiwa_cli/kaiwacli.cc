@@ -537,10 +537,20 @@ int main(int argc, char *argv[])
       Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
       Tokenizer::Options opts;
       opts.bidirectional = tokenizeBidirectional;
-      opts.frequency_weighted = tokenizeFreqWeighted;
-      // Enable UniDic verb-chain recheck automatically when UniDic is available,
-      // or when explicitly requested with --morph-recheck.
-      opts.morph_recheck = !DictManagement::isUniDicEmpty();
+      // Default to the shipping profile (corpus-verified, see
+      // tst_tokenizer_corpus.cc); --frequency-weighted stays available to
+      // force it on when comparing profiles.
+      opts.frequency_weighted = tokenizeFreqWeighted || !tokenizeBidirectional;
+      // UniDic verb-chain recheck: on automatically when UniDic is populated.
+      // --morph-recheck forces it on and reports when it cannot be honoured,
+      // instead of being silently ignored (#264).
+      const bool unidicAvailable = !DictManagement::isUniDicEmpty();
+      if (tokenizeMorphRecheck && !unidicAvailable)
+      {
+        std::cerr << "Warning: --morph-recheck requested but UniDic is not populated.\n"
+                  << "  Run: kaiwa_cli --update --dict=UNIDIC" << std::endl;
+      }
+      opts.morph_recheck = unidicAvailable;
 
       std::unique_ptr<Grammar::UniDicLemmatizerSource> morphSrc;
       if (opts.morph_recheck)

@@ -1,6 +1,21 @@
+/**
+ * @file tst_update.cc
+ * @brief Dictionary updater tests.
+ *
+ * ⚠ These are DESTRUCTIVE: each one calls removeDictionaries(), wiping the
+ * real corpus at %APPDATA%/KaiwaLens/db/corpus.db3, then re-downloads
+ * hundreds of megabytes. Running the full suite therefore used to destroy a
+ * developer's dictionaries as a side effect (issue #288).
+ *
+ * They now require an explicit opt-in:
+ *   KAIWA_TEST_ALLOW_DICT_UPDATE=1 ./cpp_tests --gtest_filter=Update.*
+ * and should be run against a throwaway corpus, not a working one.
+ */
+
 #include "gtest/gtest.h"
 #include <string>
 #include "kaiwalens.hpp"
+#include "../dict_requirements.hpp"
 
 namespace
 {
@@ -8,6 +23,7 @@ namespace
 
   TEST(Update, updateKanji)
   {
+    KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isKanjiEmpty());
     EXPECT_TRUE(updateKanji(true));
@@ -18,6 +34,7 @@ namespace
 
   TEST(Update, updateKanjiVG)
   {
+    KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isKanjiVGEmpty());
     EXPECT_TRUE(updateKanjiVG(true));
@@ -28,6 +45,7 @@ namespace
 
   TEST(Update, updateJmDict)
   {
+    KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isJmDictEmpty());
     EXPECT_TRUE(updateJmDict(true));
@@ -38,6 +56,7 @@ namespace
 
   TEST(Update, updateTatoebaDict)
   {
+    KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isTatoebaDictEmpty());
     EXPECT_TRUE(updateTatoebaDict(true));
@@ -48,6 +67,7 @@ namespace
 
   TEST(Update, updateTatoebaAudio)
   {
+    KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(updateTatoebaAudio(true));
     EXPECT_FALSE(isTatoebaAudioEmpty());
@@ -57,6 +77,7 @@ namespace
 
   TEST(Update, updateJLPTdict)
   {
+    KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isJLPTdictEmpty());
     EXPECT_TRUE(updateJLPTdict());
@@ -67,6 +88,7 @@ namespace
 
   TEST(Update, updateUniDic)
   {
+    KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isUniDicEmpty());
     EXPECT_TRUE(updateUniDic(true));
@@ -77,6 +99,7 @@ namespace
 
   TEST(Update, updateWordNetSynonyms)
   {
+    KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(updateWordNetSynonyms(true));
     EXPECT_FALSE(isWordNetSynonymsEmpty());
