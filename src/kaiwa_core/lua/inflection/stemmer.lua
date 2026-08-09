@@ -9,6 +9,17 @@ if not deinflectorOk then
     deinflector = nil
 end
 
+-- Screen-text spelling variants (#289). Also optional, for the same reason;
+-- without it lookups simply lose the extra spellings.
+local normalizeOk, TextNormalize = pcall(require, "TextNormalize")
+if not normalizeOk then
+    TextNormalize = {
+        variants = function()
+            return {}
+        end
+    }
+end
+
 local Stemmer = {}
 Stemmer.__index = Stemmer
 
@@ -627,46 +638,59 @@ local function katakana_to_hiragana(text)
     return table.concat(out)
 end
 
-local function jmdict_ids_for(candidate)
-    local ok, ids = pcall(function()
-        return JmdictSearch.IDbyKanji(candidate)
-    end)
-    if ok and type(ids) == "table" and #ids > 0 then
-        return ids
+--- JMdict ids for one exact spelling, by headword then by reading.
+local function ids_by_spelling(text)
+    if not text or text == "" then
+        return nil
     end
-    -- Kana-spelled bases (する, くる, ...) are only findable by reading.
-    local okReading, kanaIds = pcall(function()
-        return JmdictSearch.IDbyReading(candidate)
-    end)
-    if okReading and type(kanaIds) == "table" and #kanaIds > 0 then
-        return kanaIds
-    end
-    -- Katakana spelling of a hiragana reading (ダメ, ネコ, ...).
-    local hiragana = katakana_to_hiragana(candidate)
-    if hiragana then
-        local okHira, hiraIds = pcall(function()
-            return JmdictSearch.IDbyReading(hiragana)
+    for _, lookup in ipairs({"IDbyKanji", "IDbyReading"}) do
+        local ok, ids = pcall(function()
+            return JmdictSearch[lookup](text)
         end)
-        if okHira and type(hiraIds) == "table" and #hiraIds > 0 then
-            return hiraIds
+        if ok and type(ids) == "table" and #ids > 0 then
+            return ids
         end
     end
+    return nil
+end
 
-    -- Half-width kana from OCR (ｱｲｳ, ﾀﾞ) — retry as full-width, then as its
-    -- hiragana reading.
-    local fullwidth = halfwidth_to_fullwidth(candidate)
-    if fullwidth then
-        for _, variant in ipairs({fullwidth, katakana_to_hiragana(fullwidth)}) do
-            if variant then
-                for _, lookup in ipairs({"IDbyKanji", "IDbyReading"}) do
-                    local okVar, varIds = pcall(function()
-                        return JmdictSearch[lookup](variant)
-                    end)
-                    if okVar and type(varIds) == "table" and #varIds > 0 then
-                        return varIds
-                    end
-                end
-            end
+--- As above, and again as hiragana when the spelling is katakana (ダメ, ネコ):
+--- kana-spelled bases are only findable by reading.
+---
+--- Accepts nil so callers can pass a rewrite straight through: every rewriter
+--- here reports "nothing changed" as nil, and making each call site test for
+--- that first is how the nil reached utf8.codes.
+local function ids_by_spelling_or_reading(text)
+    if not text or text == "" then
+        return nil
+    end
+    local ids = ids_by_spelling(text)
+    if ids then
+        return ids
+    end
+    return ids_by_spelling(katakana_to_hiragana(text))
+end
+
+local function jmdict_ids_for(candidate)
+    local ids = ids_by_spelling_or_reading(candidate)
+    if ids then
+        return ids
+    end
+
+    -- Half-width kana from OCR (ｱｲｳ, ﾀﾞ) — retry as full-width.
+    ids = ids_by_spelling_or_reading(halfwidth_to_fullwidth(candidate))
+    if ids then
+        return ids
+    end
+
+    -- Screen-text spellings (#289): a decomposed voiced mark, full-width
+    -- digits, or emphasis stretched across the word (すっごーい, ながーい).
+    -- Deliberately last: the candidate as written always wins, so a word that
+    -- genuinely contains っ or a doubled vowel is never reinterpreted.
+    for _, variant in ipairs(TextNormalize.variants(candidate)) do
+        ids = ids_by_spelling_or_reading(variant)
+        if ids then
+            return ids
         end
     end
     return nil

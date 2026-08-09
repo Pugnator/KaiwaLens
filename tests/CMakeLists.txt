@@ -184,6 +184,9 @@ add_test(NAME lua_lemma_corpus
 add_test(NAME lua_deinflect
     COMMAND KAIWA_CLI --script tests/lua/test_deinflect.lua
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME lua_text_normalize
+    COMMAND KAIWA_CLI --script tests/lua/test_text_normalize.lua
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 # Registry consistency against the real embedded bytecode (issue #295).
 add_test(NAME lua_modules
     COMMAND KAIWA_CLI --script tests/lua/test_modules.lua

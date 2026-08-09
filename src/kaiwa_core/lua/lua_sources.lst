@@ -2,6 +2,7 @@ luaunit/luaunit.lua
 dictionary/manager.lua
 dictionary/requests.lua
 morphology/utf_chars.lua
+morphology/text_normalize.lua
 training/training_translation.lua
 training/training_reading.lua
 training/training_kana.lua

@@ -22,7 +22,8 @@ local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "
                          "AdjectiveInflector", "CopulaInflector", "AdverbInflector", "Stemmer", "Deinflector",
                          "MayBePosDeinflector", "JapaneseTransforms", "Constructions", "JlptTraining",
                          "TrainingTranslation", "TrainingReading", "TrainingKana", "TrainingExamples",
-                         "TrainingNumeral", "TableHelpers", "Lexicon", "LexiconPOS", "LexiconNumerals"}
+                         "TrainingNumeral", "TableHelpers", "Lexicon", "LexiconPOS", "LexiconNumerals",
+                         "TextNormalize"}
 
 -- Entry points reached from C++ via LuaTableFacade. A rename on the Lua side
 -- otherwise only surfaces as a LuaException when a user triggers the feature.
@@ -30,7 +31,8 @@ local entryPoints = {
     Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix"},
     Deinflector = {"deinflect", "conditionNames", "describe"},
     Constructions = {"find"},
-    Inflector = {"getInflectionDescription"}
+    Inflector = {"getInflectionDescription"},
+    TextNormalize = {"variants", "collapseEmphatic", "composeVoicedMarks", "narrowAlphanumerics"}
 }
 
 function test_EveryRegisteredModuleLoads()

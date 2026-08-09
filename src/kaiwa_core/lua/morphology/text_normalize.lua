@@ -1,0 +1,249 @@
+--[[
+    TextNormalize — orthographic variants for dictionary lookup (issue #289).
+
+    Screen text is not dictionary text. What the OCR hands us has been through a
+    subtitle renderer, a manga letterer or a game's font, and carries spelling
+    that no lexicographer ever wrote down: すっごーい for すごい, ながーい for
+    ながい, ９時 for 9時, decomposed か+゛ for が.
+
+    Every function here produces an *alternative* spelling. None of them is
+    applied to the text the user sees, and none replaces the original in a
+    lookup: the caller tries the text as written first and only then walks the
+    variants. That ordering matters, because the aggressive collapse below is
+    wrong for words that legitimately contain っ or a doubled vowel — がっこう
+    would become がこう. Those words are found as written, so the wrong variant
+    is never reached; it only fires on text that failed outright, where a
+    plausible answer beats none.
+
+    Yomitan runs the equivalent set as input preprocessors. We generate variants
+    instead of rewriting the query, so a match can always be traced back to the
+    spelling that produced it.
+]] local utf8 = require("utf8")
+
+local M = {}
+
+-- ── Character classes ───────────────────────────────────────────────────
+
+-- Characters used purely to stretch a sound. Both the sokuon (which doubles
+-- the following consonant) and the chouonpu (which lengthens a vowel) get
+-- repeated for emphasis in speech bubbles; the wave dashes do the same job in
+-- subtitles (そうね～).
+local EMPHATIC = {
+    ["っ"] = true,
+    ["ッ"] = true,
+    ["ー"] = true,
+    ["〜"] = true, -- U+301C wave dash
+    ["～"] = true -- U+FF5E fullwidth tilde
+}
+
+-- Small hiragana vowels. In hiragana these are emphatic lengthening (すごぉい);
+-- the katakana ones are deliberately absent because there they form real
+-- loanword clusters — フェ, ティ, ウォ are spellings, not emphasis.
+local SMALL_VOWEL = {
+    ["ぁ"] = true,
+    ["ぃ"] = true,
+    ["ぅ"] = true,
+    ["ぇ"] = true,
+    ["ぉ"] = true
+}
+
+--- Kana that accept a voiced mark, mapped to their voiced form (+1 codepoint
+--- for every one of them, in both syllabaries). う/ウ is the exception and is
+--- listed explicitly.
+local VOICEABLE = {}
+local SEMI_VOICEABLE = {}
+
+do
+    local voiceable = {"か", "き", "く", "け", "こ", "さ", "し", "す", "せ", "そ", "た", "ち", "つ", "て", "と", "は",
+                       "ひ", "ふ", "へ", "ほ", "カ", "キ", "ク", "ケ", "コ", "サ", "シ", "ス", "セ", "ソ", "タ", "チ",
+                       "ツ", "テ", "ト", "ハ", "ヒ", "フ", "ヘ", "ホ"}
+    for _, ch in ipairs(voiceable) do
+        VOICEABLE[ch] = utf8.char(utf8.codepoint(ch) + 1)
+    end
+    VOICEABLE["う"] = "ゔ"
+    VOICEABLE["ウ"] = "ヴ"
+
+    for _, ch in ipairs({"は", "ひ", "ふ", "へ", "ほ", "ハ", "ヒ", "フ", "ヘ", "ホ"}) do
+        SEMI_VOICEABLE[ch] = utf8.char(utf8.codepoint(ch) + 2)
+    end
+end
+
+-- Voiced/semi-voiced marks that can follow a kana. U+3099/U+309A are the
+-- combining forms produced by decomposed (NFD) text; U+309B/U+309C are the
+-- spacing forms, which OCR emits when it reads the mark as its own glyph.
+local VOICED_MARK = {
+    [0x3099] = true,
+    [0x309B] = true
+}
+local SEMI_VOICED_MARK = {
+    [0x309A] = true,
+    [0x309C] = true
+}
+
+-- ── Helpers ─────────────────────────────────────────────────────────────
+
+local function toChars(text)
+    local out = {}
+    for _, cp in utf8.codes(text) do
+        out[#out + 1] = utf8.char(cp)
+    end
+    return out
+end
+
+-- ── Normalisers ─────────────────────────────────────────────────────────
+
+--- Merge a trailing voiced/semi-voiced mark into the kana before it.
+--- か + ゛ -> が. Returns nil when nothing changed.
+function M.composeVoicedMarks(text)
+    if type(text) ~= "string" or text == "" then
+        return nil
+    end
+
+    local out = {}
+    local changed = false
+    for _, cp in utf8.codes(text) do
+        local previous = out[#out]
+        if VOICED_MARK[cp] and previous and VOICEABLE[previous] then
+            out[#out] = VOICEABLE[previous]
+            changed = true
+        elseif SEMI_VOICED_MARK[cp] and previous and SEMI_VOICEABLE[previous] then
+            out[#out] = SEMI_VOICEABLE[previous]
+            changed = true
+        else
+            out[#out + 1] = utf8.char(cp)
+        end
+    end
+
+    if not changed then
+        return nil
+    end
+    return table.concat(out)
+end
+
+--- Fold full-width ASCII and the ideographic space onto their ASCII forms:
+--- Ａ -> A, ９ -> 9, ！ -> !. Returns nil when nothing changed.
+function M.narrowAlphanumerics(text)
+    if type(text) ~= "string" or text == "" then
+        return nil
+    end
+
+    local out = {}
+    local changed = false
+    for _, cp in utf8.codes(text) do
+        if cp >= 0xFF01 and cp <= 0xFF5E then
+            cp = cp - 0xFEE0
+            changed = true
+        elseif cp == 0x3000 then
+            cp = 0x20
+            changed = true
+        end
+        out[#out + 1] = utf8.char(cp)
+    end
+
+    if not changed then
+        return nil
+    end
+    return table.concat(out)
+end
+
+--- Shorten runs of repeated characters used for emphasis.
+---
+--- @param full when false, only over-long runs are trimmed: a run of an
+---        emphatic character collapses to one (すっっごーーい -> すっごーい)
+---        and a run of three or more identical kana collapses to two
+---        (おおおきい -> おおきい, which is the real spelling). Nothing that
+---        can occur in ordinary orthography is touched, so this variant is
+---        safe to try early.
+--- @param full when true, emphasis is removed outright: every emphatic
+---        character and small hiragana vowel is dropped (すっごーい -> すごい,
+---        ながーい -> ながい, おおきーい -> おおきい). Doubled kana are still
+---        left alone, because a doubled vowel is ordinary spelling — collapsing
+---        those as well turned おおきーい into おきい and lost the word this
+---        level exists to recover. Removing the sokuon is lossy on its own
+---        (がっこう would become がこう), so this level still belongs last.
+--- @return the collapsed text, or nil when nothing changed.
+function M.collapseEmphatic(text, full)
+    if type(text) ~= "string" or text == "" then
+        return nil
+    end
+
+    local chars = toChars(text)
+    local out = {}
+    local changed = false
+    local index = 1
+
+    while index <= #chars do
+        local ch = chars[index]
+        local runEnd = index
+        while runEnd < #chars and chars[runEnd + 1] == ch do
+            runEnd = runEnd + 1
+        end
+        local run = runEnd - index + 1
+
+        local keep
+        if EMPHATIC[ch] or (full and SMALL_VOWEL[ch]) then
+            keep = full and 0 or 1
+        else
+            keep = math.min(run, 2)
+        end
+
+        if keep ~= run then
+            changed = true
+        end
+        for _ = 1, keep do
+            out[#out + 1] = ch
+        end
+        index = runEnd + 1
+    end
+
+    if not changed then
+        return nil
+    end
+    return table.concat(out)
+end
+
+-- ── Cascade ─────────────────────────────────────────────────────────────
+
+--- Alternative spellings to try when @p text itself is not in the dictionary,
+--- ordered least destructive first.
+---
+--- The list never contains @p text and never contains duplicates or empty
+--- strings, so a caller can walk it without extra checks. It is bounded at
+--- three entries: lookups are the expensive part, and every variant beyond a
+--- faithful reinterpretation of the same characters is a guess.
+function M.variants(text)
+    if type(text) ~= "string" or text == "" then
+        return {}
+    end
+
+    -- Lossless first: composing marks and narrowing width recover characters
+    -- that were only ever split or widened by the rendering, so this is the
+    -- same word, spelled the way the dictionary spells it.
+    local canonical = M.composeVoicedMarks(text) or text
+    canonical = M.narrowAlphanumerics(canonical) or canonical
+
+    local out = {}
+    local seen = {
+        [text] = true
+    }
+
+    -- Appended one at a time rather than collected into a table constructor:
+    -- a normaliser returns nil when it changed nothing, and {a, nil, c} leaves
+    -- a hole that ipairs stops at — which silently dropped the full collapse
+    -- whenever the conservative one had nothing to do. That is every ordinary
+    -- case: すっごーい has no doubled run, so its only useful variant was the
+    -- one being skipped.
+    local function offer(variant)
+        if variant and variant ~= "" and not seen[variant] then
+            seen[variant] = true
+            out[#out + 1] = variant
+        end
+    end
+
+    offer(canonical)
+    offer(M.collapseEmphatic(canonical, false))
+    offer(M.collapseEmphatic(canonical, true))
+    return out
+end
+
+return M

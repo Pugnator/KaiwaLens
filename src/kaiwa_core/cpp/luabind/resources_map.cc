@@ -8,6 +8,7 @@ INCBIN(TableHelpers, "kaiwa_core/lua/training/helpers.luac");
 INCBIN(DictManager, "kaiwa_core/lua/dictionary/manager.luac");
 INCBIN(SearchRequest, "kaiwa_core/lua/dictionary/requests.luac");
 INCBIN(UtfChars, "kaiwa_core/lua/morphology/utf_chars.luac");
+INCBIN(TextNormalize, "kaiwa_core/lua/morphology/text_normalize.luac");
 
 INCBIN(Inflector, "kaiwa_core/lua/inflection/main.luac");
 INCBIN(IchidanInflector, "kaiwa_core/lua/inflection/ichidan.luac");
@@ -41,6 +42,7 @@ const std::vector<std::string> modulesToPreload = {
     "LuaUnit",
     "DictManager",
     "UtfChars",
+    "TextNormalize",
     "SearchRequest",
     "Inflector",
     "IchidanInflector",
@@ -72,6 +74,7 @@ const std::vector<std::string> modulesToPreload = {
 const std::map<std::string, Resource, std::less<>> resourceMap = {
     {"LuaUnit", {reinterpret_cast<const char *>(lua_LuaUnitData), lua_LuaUnitSize}},
     {"UtfChars", {reinterpret_cast<const char *>(lua_UtfCharsData), lua_UtfCharsSize}},
+    {"TextNormalize", {reinterpret_cast<const char *>(lua_TextNormalizeData), lua_TextNormalizeSize}},
     {"DictManager", {reinterpret_cast<const char *>(lua_DictManagerData), lua_DictManagerSize}},
     {"SearchRequest", {reinterpret_cast<const char *>(lua_SearchRequestData), lua_SearchRequestSize}},
     {"Inflector", {reinterpret_cast<const char *>(lua_InflectorData), lua_InflectorSize}},
