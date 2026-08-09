@@ -175,8 +175,15 @@ namespace LuaScripting
 
       if constexpr (std::is_same_v<T, std::string>)
       {
-        size_t len;
+        // lua_tolstring returns nullptr for values that are neither string nor
+        // number — constructing std::string from it is UB (#266).
+        size_t len = 0;
         const char *cstr = lua_tolstring(L_, index, &len);
+        if (cstr == nullptr)
+        {
+          throw LuaException(std::string("Expected a string return value, got ") +
+                             luaL_typename(L_, index));
+        }
         return std::string(cstr, len);
       }
       else if constexpr (std::is_same_v<T, std::vector<std::string>>)
@@ -231,8 +238,20 @@ namespace LuaScripting
       {
         return static_cast<T>(lua_toboolean(L_, index));
       }
-
-      throw LuaException("Unsupported return type");
+      else
+      {
+        // Reject at compile time rather than falling off the end of a
+        // value-returning function at run time, which is UB (#266). The old
+        // code placed a throw after the if-constexpr chain, but for any type
+        // that matched a branch the throw was unreachable, and for types that
+        // matched none the compiler still had to instantiate a path with no
+        // return.
+        static_assert(sizeof(T) == 0,
+                      "LuaTableFacade::getReturnValue: unsupported return type. "
+                      "Supported: std::string, std::vector<std::string>, "
+                      "std::vector<unsigned>, TableReference, integral, "
+                      "floating point, bool, void.");
+      }
     }
 
     bool checkLuaTable(lua_State *L, int tableRef);

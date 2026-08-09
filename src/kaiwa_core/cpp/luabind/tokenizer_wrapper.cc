@@ -24,6 +24,18 @@ namespace LuaScripting
     return Search::DictSearch::sharedInstance();
   }
 
+  /// Single source of truth for the Lua tokenizer's options, so tokenize()
+  /// and words() cannot disagree about segmentation (#265).
+  /// Corpus-verified (tst_tokenizer_corpus.cc): frequency weighting improves
+  /// segmentation on top of morph_recheck; bidirectional measurably hurts.
+  static Tokenizer::Options defaultTokenizerOptions()
+  {
+    Tokenizer::Options opts;
+    opts.morph_recheck = !DictManagement::isUniDicEmpty();
+    opts.frequency_weighted = true;
+    return opts;
+  }
+
   static int Tokenizer_tokenize(lua_State *L)
   {
     RECORD_CALL();
@@ -31,11 +43,7 @@ namespace LuaScripting
     const char *input = luaL_checkstring(L, 1);
     auto &ds = getDictSearchInstance();
     Tokenizer::JMDictTokenizerDict dict(ds->jmdict.get());
-    Tokenizer::Options opts;
-    opts.morph_recheck = !DictManagement::isUniDicEmpty();
-    // Corpus-verified (tst_tokenizer_corpus.cc): frequency weighting improves
-    // segmentation on top of morph_recheck; bidirectional measurably hurts.
-    opts.frequency_weighted = true;
+    Tokenizer::Options opts = defaultTokenizerOptions();
     Grammar::UniDicLemmatizerSource morphSrc(ds->unidict.get());
     Tokenizer::MaxMatchTokenizer tk(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
     const std::vector<Tokenizer::Token> tokens = tk.tokenize(input);
@@ -76,7 +84,14 @@ namespace LuaScripting
     const char *input = luaL_checkstring(L, 1);
     auto &ds = getDictSearchInstance();
     Tokenizer::JMDictTokenizerDict dict(ds->jmdict.get());
-    Tokenizer::MaxMatchTokenizer tk(dict);
+
+    // Must use the same options as Tokenizer.tokenize, or words() and
+    // tokenize() disagree about where the boundaries are for the same input
+    // (#265). Options are constructed identically here and there.
+    Tokenizer::Options opts = defaultTokenizerOptions();
+    Grammar::UniDicLemmatizerSource morphSrc(ds->unidict.get());
+    Tokenizer::MaxMatchTokenizer tk(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+
     return luaPushVectorString(L, tk.words(input));
   }
 

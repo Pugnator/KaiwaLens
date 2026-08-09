@@ -1,0 +1,90 @@
+-- ============================================================================
+-- test_modules.lua — embedded Lua module registry consistency (issue #295).
+--
+-- Three lists must agree: lua/lua_sources.lst (compiled to bytecode), the
+-- INCBIN entries in luabind/resources_map.cc (embedded in the DLL), and
+-- modulesToPreload/resourceMap (requireable at runtime). They had drifted —
+-- two modules were compiled but never embedded, one file was never compiled.
+--
+-- Drift is otherwise invisible until the affected feature runs, and then it
+-- surfaces as a confusing "module not found" deep inside a lookup. This test
+-- requires every module the app relies on and checks the entry points C++
+-- calls through LuaTableFacade, so a broken registration fails here instead.
+--
+-- Runs against the REAL embedded bytecode via kaiwa_cli (no dofile/preload
+-- stubbing), which is the whole point.
+-- ============================================================================
+local lu = require('LuaUnit')
+
+-- Every module that must be requireable at runtime.
+local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "Inflector", "IchidanInflector",
+                         "GodanInflector", "IrregularInflector", "IAdjectiveInflector", "NaAdjectiveInflector",
+                         "AdjectiveInflector", "CopulaInflector", "AdverbInflector", "Stemmer", "Deinflector",
+                         "MayBePosDeinflector", "JapaneseTransforms", "Constructions", "JlptTraining",
+                         "TrainingTranslation", "TrainingReading", "TrainingKana", "TrainingExamples",
+                         "TrainingNumeral", "TableHelpers", "Lexicon", "LexiconPOS", "LexiconNumerals"}
+
+-- Entry points reached from C++ via LuaTableFacade. A rename on the Lua side
+-- otherwise only surfaces as a LuaException when a user triggers the feature.
+local entryPoints = {
+    Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix"},
+    Deinflector = {"deinflect", "conditionNames", "describe"},
+    Constructions = {"find"},
+    Inflector = {"getInflectionDescription"}
+}
+
+function test_EveryRegisteredModuleLoads()
+    for _, name in ipairs(requiredModules) do
+        local ok, module = pcall(require, name)
+        lu.assertTrue(ok, string.format("require('%s') failed: %s", name, tostring(module)))
+        lu.assertNotIsNil(module, string.format("module '%s' loaded as nil", name))
+    end
+end
+
+function test_DocumentedEntryPointsExist()
+    for moduleName, functions in pairs(entryPoints) do
+        local ok, module = pcall(require, moduleName)
+        lu.assertTrue(ok, string.format("require('%s') failed", moduleName))
+        lu.assertEquals(type(module), "table", moduleName .. " did not return a table")
+
+        for _, functionName in ipairs(functions) do
+            lu.assertEquals(type(module[functionName]), "function",
+                string.format("%s.%s is missing or not callable", moduleName, functionName))
+        end
+    end
+end
+
+function test_TransformTableIsWellFormed()
+    -- The deinflection rule data drives the whole engine; a malformed entry
+    -- would otherwise only explode when a specific surface hits that rule.
+    local transforms = require("JapaneseTransforms")
+    lu.assertEquals(type(transforms.conditions), "table", "conditions table missing")
+    lu.assertEquals(type(transforms.transforms), "table", "transforms table missing")
+    lu.assertTrue(#transforms.transforms > 0, "no transforms defined")
+
+    for _, transform in ipairs(transforms.transforms) do
+        lu.assertEquals(type(transform.id), "string", "transform without an id")
+        lu.assertEquals(type(transform.name), "string",
+            string.format("transform '%s' has no display name", tostring(transform.id)))
+        lu.assertEquals(type(transform.rules), "table",
+            string.format("transform '%s' has no rules", transform.id))
+        lu.assertTrue(#transform.rules > 0, string.format("transform '%s' has an empty rule list", transform.id))
+
+        for index, rule in ipairs(transform.rules) do
+            local where = string.format("%s.rules[%d]", transform.id, index)
+            lu.assertEquals(type(rule[1]), "string", where .. ": suffix_in must be a string")
+            lu.assertEquals(type(rule[2]), "string", where .. ": suffix_out must be a string")
+            lu.assertEquals(type(rule[3]), "table", where .. ": conditions_in must be a table")
+            lu.assertEquals(type(rule[4]), "table", where .. ": conditions_out must be a table")
+            -- Every named condition must exist, or the engine errors at load.
+            for _, group in ipairs({rule[3], rule[4]}) do
+                for _, conditionName in ipairs(group) do
+                    lu.assertNotIsNil(transforms.conditions[conditionName],
+                        string.format("%s references unknown condition '%s'", where, conditionName))
+                end
+            end
+        end
+    end
+end
+
+os.exit(lu.LuaUnit.run())
