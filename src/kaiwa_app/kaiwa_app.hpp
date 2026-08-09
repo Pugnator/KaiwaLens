@@ -29,7 +29,8 @@ enum class KaiwaMode
     AnkiDeckBrowser,
     KotobaBattle,
     WatchSelect, ///< Selecting the region for watch mode (rubber-band UI).
-    Watch        ///< Watch mode armed: region is re-captured and re-OCR'd on change.
+    Watch,       ///< Watch mode armed: region is re-captured and re-OCR'd on change.
+    FirstRun     ///< No corpus yet: licence acceptance + dictionary download (#311).
 };
 
 extern std::atomic<KaiwaMode> kaiwaCurrentMode;
@@ -91,6 +92,10 @@ struct DictionaryUpdateView
 
 DictionaryUpdateView getDictionaryUpdateView();
 bool drawDictionaryUpdateContent(bool showCloseButton);
+
+/// True when the corpus holds no usable data and setup should be shown (#311).
+bool firstRunSetupNeeded();
+void drawKaiwa_firstRunWindow();
 void drawOCR_UI();
 void drawOCR_Results();
 void destroyOcrPopups();
