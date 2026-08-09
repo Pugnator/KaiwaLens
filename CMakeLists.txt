@@ -66,7 +66,6 @@ endif()
 
 set(KAIWA_LENS_WITH_KAIWALIB ON CACHE BOOL "Build the project itself")
 set(KAIWA_LENS_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for kaiwa_core")
-set(KAIWA_LENS_WITH_BOT ON CACHE BOOL "Build the telegram bot for kaiwa_core")
 
 set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
 
@@ -217,6 +216,11 @@ add_subdirectory(externals/logger)
 if(KAIWA_WITH_PADDLEOCR AND WIN32)
   include(cmake/onnxruntime.cmake)
   include(cmake/ppocr_models.cmake)
+  # onnxruntime.dll is MSVC-built and pulls in the MSVC runtime, which a clean
+  # Windows machine does not have. Bundle it or the installed app will not
+  # start anywhere but a developer box (#311).
+  include(cmake/vcruntime.cmake)
+  kaiwa_bundle_vcruntime()
 endif()
 
 
@@ -548,23 +552,6 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
 
   else()
     message(STATUS "OpenCV not found — OCR smoke tests will not be built")
-  endif()
-endif()
-
-if (KAIWA_LENS_WITH_BOT)
-  add_subdirectory(src/kaiwa_bot)
-  if(UNIX)
-    # Only configure KAIWA_BOT executable on Linux (miniapp library is cross-platform)
-    target_include_directories(KAIWA_BOT PUBLIC
-      src/kaiwa_core/include
-      src/kaiwa_core/include/dicts
-      src/kaiwa_core/cpp
-      src/kaiwa_core/src
-      ${LUA_INCLUDE_DIR}
-      externals/logger
-      externals/yaml-cpp/include)
-    target_link_libraries(KAIWA_BOT PUBLIC KAIWA_CORE tinyLog)
-    add_dependencies(KAIWA_BOT KAIWA_CORE)
   endif()
 endif()
 

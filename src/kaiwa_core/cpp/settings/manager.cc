@@ -190,12 +190,41 @@ std::string SettingsManager::getAppKey() const
 std::string SettingsManager::getAppDir() const
 {
 #ifdef _WIN32
-    auto key = getAppKey();
-    if (key.empty())
+    // The directory holding the running executable is authoritative: an
+    // instance uses the data that sits beside it. Correct for the per-user
+    // {userappdata} install, for a portable copy, and in the build tree.
+    //
+    // Deliberately *not* the installer's registry entry first (issue #312).
+    // That entry is keyed on the AppId, which is fixed for the product, so a
+    // second install — a test build, another version, a portable copy —
+    // rewrites InstallLocation for every other copy on the machine. The other
+    // copies then resolve their data directory to somewhere they never chose,
+    // and because getMainDatabasePath() calls SHCreateDirectoryEx on the
+    // result, they create an empty database there and report no dictionaries
+    // rather than reporting an error. Uninstalling one copy removes the shared
+    // key and breaks the rest the same way.
+    if (std::string procDir = getRunningProcessDirectory(); !procDir.empty())
     {
-        return getRunningProcessDirectory();
+        return procDir;
     }
-    return getInstallationPathFromRegistry(key);
+
+    // Only when the executable path is unavailable, fall back to the recorded
+    // install location — and only if it still exists, so a stale entry left by
+    // a removed install cannot silently redirect us into nothing.
+    if (const std::string key = getAppKey(); !key.empty())
+    {
+        const std::string registered = getInstallationPathFromRegistry(key);
+        std::error_code existsEc;
+        if (!registered.empty() && std::filesystem::exists(registered, existsEc))
+        {
+            return registered;
+        }
+        if (!registered.empty())
+        {
+            LOG_DEBUG("Ignoring recorded install location '{}': it no longer exists\n", registered);
+        }
+    }
+    return {};
 #else
     return getRunningProcessDirectory();
 #endif

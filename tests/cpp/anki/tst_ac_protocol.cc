@@ -254,15 +254,21 @@ TEST_F(AcProtocolResponseTest, ParseAddNoteError)
 
 TEST_F(AcProtocolResponseTest, ParseFindNotesDue20)
 {
+    // The fallback substitutes different data than the fixture, so the
+    // expected first id has to follow which one was actually used. Asserting
+    // the fixture's id unconditionally made this test fail in any build tree
+    // where the fixture is not reachable — a failure about test plumbing that
+    // reads like a parser bug.
     std::string json = loadFixture("findNotes_due_20.json");
-    if (json.empty())
+    const bool fromFixture = !json.empty();
+    if (!fromFixture)
     {
         json = R"({"result": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20], "error": null})";
     }
 
     auto ids = parseFindNotesResponse(json);
     EXPECT_EQ(ids.size(), 20u);
-    EXPECT_EQ(ids[0], 1496198395707LL); // from fixture
+    EXPECT_EQ(ids[0], fromFixture ? 1496198395707LL : 1LL);
 }
 
 TEST_F(AcProtocolResponseTest, ParseFindNotesEmpty)
