@@ -88,6 +88,7 @@ set(CPPSRC
   popup_text.cc
   popup_interaction.cc
   watch_window.cc
+  first_run_window.cc
   word_info_window.cc
   dictionary_window.cc
   settings_window.cc

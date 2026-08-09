@@ -304,6 +304,14 @@ int main()
 
         glfwPollEvents();
 
+        // First run: no usable corpus yet. Raise setup from Idle rather than
+        // letting the user meet an overlay that silently finds nothing (#311).
+        // Only from Idle, so it never steals a capture or a lookup in progress.
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle && firstRunSetupNeeded())
+        {
+            kaiwaCurrentMode.store(KaiwaMode::FirstRun, std::memory_order_relaxed);
+        }
+
         // Handle OS close request (X button on decorated window, Alt+F4, etc.)
         // Clear the flag and return to Idle rather than exiting the app.
         if (glfwWindowShouldClose(overlayWindow))
@@ -345,6 +353,11 @@ int main()
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Settings)
         {
             drawKaiwa_settingsWindow();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::FirstRun)
+        {
+            drawKaiwa_firstRunWindow();
         }
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::GrammarAnalysis)

@@ -642,6 +642,24 @@ void SettingsManager::setAnkiConsentShown(bool shown)
     wasChanged = true;
 }
 
+bool SettingsManager::isDictionaryLicenceAccepted() const
+{
+    std::shared_lock lock(configMutex);
+    const auto &dictionaries = config_["dictionaries_consent"];
+    if (!dictionaries || !dictionaries["licence_accepted"])
+    {
+        return false;
+    }
+    return dictionaries["licence_accepted"].as<bool>();
+}
+
+void SettingsManager::setDictionaryLicenceAccepted(bool accepted)
+{
+    std::unique_lock lock(configMutex);
+    config_["dictionaries_consent"]["licence_accepted"] = accepted;
+    wasChanged = true;
+}
+
 KotobaBattleSettings SettingsManager::getKotobaBattleSettings() const
 {
     std::shared_lock lock(configMutex);

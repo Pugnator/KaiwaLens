@@ -111,6 +111,13 @@ class KAIWA_API SettingsManager
     bool isAnkiConsentShown() const;
     void setAnkiConsentShown(bool shown);
 
+    /// Whether the user has accepted the dictionary data licences (#311).
+    /// The corpus is downloaded, not bundled, and carries CC BY-SA / CC BY
+    /// terms that the application's own MIT licence does not cover, so the
+    /// terms are shown before anything is fetched.
+    bool isDictionaryLicenceAccepted() const;
+    void setDictionaryLicenceAccepted(bool accepted);
+
     // KotobaBattle settings
     KotobaBattleSettings getKotobaBattleSettings() const;
     bool setKotobaBattleSettings(const KotobaBattleSettings &settings);
