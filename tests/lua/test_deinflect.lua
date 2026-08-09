@@ -8,18 +8,6 @@
 --
 -- Run from the repository root: kaiwa_cli --script tests/lua/test_deinflect.lua
 -- ============================================================================
--- The embedded runtime's `print` is routed to the logger and never reaches
--- the console, so LuaUnit's failure detail vanished and only the progress
--- dots survived — a failing Lua test reported nothing you could act on.
--- Write straight to stdout instead.
-print = function(...)
-    local parts = {}
-    for index = 1, select('#', ...) do
-        parts[#parts + 1] = tostring((select(index, ...)))
-    end
-    io.stdout:write(table.concat(parts, "\t"), "\n")
-end
-
 local lu = require('LuaUnit')
 
 package.preload["JapaneseTransforms"] = function()
@@ -426,10 +414,4 @@ function TestDeinflectionStaysWithinBudget()
     end
 end
 
--- Flush before exiting: the embedded runtime's os.exit() does not drain
--- stdout, which otherwise swallows LuaUnit's failure detail and leaves only
--- the progress dots.
-local status = lu.LuaUnit.run()
-io.stdout:flush()
-io.stderr:flush()
-os.exit(status)
+os.exit(lu.LuaUnit.run())
