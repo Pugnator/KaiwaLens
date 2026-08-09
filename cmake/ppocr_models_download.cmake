@@ -12,6 +12,7 @@ set(_DET_FILE  "${PPOCR_MODELS_DIR}/det.onnx")
 set(_REC_FILE  "${PPOCR_MODELS_DIR}/rec.onnx")
 set(_KEYS_FILE "${PPOCR_MODELS_DIR}/japan_dict.txt")
 set(_STAMP_FILE "${PPOCR_MODELS_DIR}/models_version.txt")
+set(_CHECKSUM_FILE "${PPOCR_MODELS_DIR}/models.sha256")
 
 # ---------------------------------------------------------------------------
 # Version stamp: wipe stale artifacts when the pinned bundle changes.
@@ -100,6 +101,23 @@ fetch_model_asset("${PPOCR_KEYS_ASSET}" "${PPOCR_KEYS_SHA256}" "${_KEYS_FILE}")
 # ---------------------------------------------------------------------------
 if(EXISTS "${_DET_FILE}" AND EXISTS "${_REC_FILE}" AND EXISTS "${_KEYS_FILE}")
     file(WRITE "${_STAMP_FILE}" "${PPOCR_MODELS_VERSION}\n")
+
+    # Weld the bundle's checksums next to the models (issue #281).
+    #
+    # The model set is fixed at build time: pinned here by SHA256, verified on
+    # download, shipped by the installer, and changed only by installing a newer
+    # build. There is no post-install refresh and no hosted manifest to fetch.
+    #
+    # Recording the hashes makes that decision useful rather than merely implicit:
+    # the installed bundle becomes self-describing, so a corrupted or hand-swapped
+    # model can be identified offline instead of surfacing later as unexplained
+    # OCR failures. Standard sha256sum -c format, so ordinary tools can check it.
+    # configure_file, not file(WRITE): in script mode on Windows CMake
+    # writes CRLF, and a checksums file with CR at the end of each name
+    # breaks the very `sha256sum -c` invocation this file documents.
+    # NEWLINE_STYLE UNIX makes it verifiable with ordinary tools.
+    configure_file("${CMAKE_CURRENT_LIST_DIR}/models.sha256.in"
+                   "${_CHECKSUM_FILE}" @ONLY NEWLINE_STYLE UNIX)
     message(STATUS "PP-OCR ONNX models verified: ${PPOCR_MODELS_VERSION}")
 else()
     message(WARNING

@@ -232,6 +232,17 @@ bool verifyFileSha256(const std::string &path, const std::string &expectedHex)
 
 ModelUpdateStatus updateModels(const std::string &manifestUrl, const std::string &modelsDir, std::string &statusMessage)
 {
+    // No manifest configured means the models are welded to the build (#281):
+    // pinned by SHA256 at configure time, verified on download, shipped by the
+    // installer, and replaced only by installing a newer build. Say that,
+    // rather than attempting a fetch against an empty URL and reporting the
+    // resulting failure as though something were wrong.
+    if (manifestUrl.empty())
+    {
+        statusMessage = "Models are fixed at build time; install a newer build to change them.";
+        return ModelUpdateStatus::UpToDate;
+    }
+
     // ── 1. Manifest ────────────────────────────────────────────────────────
     std::string manifestJson;
     if (!fetchToString(manifestUrl, manifestJson))
