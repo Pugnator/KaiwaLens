@@ -1,0 +1,5 @@
+# PP-OCR model bundle @PPOCR_MODELS_VERSION@
+# Fixed at build time; verify with: sha256sum -c models.sha256
+@PPOCR_DET_SHA256@  det.onnx
+@PPOCR_REC_SHA256@  rec.onnx
+@PPOCR_KEYS_SHA256@  japan_dict.txt

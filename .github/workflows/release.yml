@@ -111,7 +111,7 @@ jobs:
             echo "::error::build/models/ppocr is missing — refusing to package a release without OCR models"
             exit 1
           fi
-          for required in det.onnx rec.onnx japan_dict.txt models_version.txt; do
+          for required in det.onnx rec.onnx japan_dict.txt models_version.txt models.sha256; do
             if [ ! -f "build/models/ppocr/$required" ]; then
               echo "::error::build/models/ppocr/$required is missing — refusing to package an incomplete model bundle"
               exit 1

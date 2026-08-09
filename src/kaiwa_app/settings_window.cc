@@ -332,15 +332,22 @@ void drawKaiwa_settingsWindow()
             static std::mutex modelUpdateMutex;
             static std::string modelUpdateStatus;
 
-            if (modelUpdateRunning.load(std::memory_order_acquire))
+            // Models are welded to the build (#281). Offering a remote check when
+            // no manifest is published would invite the user to wait on a request
+            // that cannot succeed, so the button appears only if a URL is set.
+            const std::string manifestUrl = sm.getString("ocr.models.manifest_url", "");
+
+            if (manifestUrl.empty())
+            {
+                ImGui::TextDisabled("Fixed at build time. Install a newer build to change models.");
+            }
+            else if (modelUpdateRunning.load(std::memory_order_acquire))
             {
                 ImGui::TextUnformatted("Checking for model updates...");
             }
             else if (ImGui::Button("Check for model updates"))
             {
                 modelUpdateRunning.store(true, std::memory_order_release);
-                const std::string manifestUrl =
-                    sm.getString("ocr.models.manifest_url", "https://kaiwalens.org/update/models.json");
                 std::thread(
                     [manifestUrl, modelsDir]()
                     {

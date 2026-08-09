@@ -85,7 +85,12 @@ ocr:
   models:
     # Runtime OCR model updates (issue #281): versioned bundle manifest.
     # Format documented in include/update/model_updater.hpp.
-    manifest_url: "https://kaiwalens.org/update/models.json"
+    # Models are welded at build time (#281): pinned by SHA256, verified on
+    # download, shipped by the installer, replaced only by installing a newer
+    # build. Empty means "no remote manifest" and the check is skipped rather
+    # than attempted against a host that does not exist. Set a URL here only
+    # if a manifest is actually published.
+    manifest_url: ""
 
 anki:
   enabled: false
