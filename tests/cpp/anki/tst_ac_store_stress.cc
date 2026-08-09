@@ -17,15 +17,15 @@ using namespace Anki;
 
 class AcStoreStress : public ::testing::Test
 {
-protected:
+  protected:
     std::string dbPath_;
 
     void SetUp() override
     {
-        dbPath_ = (std::filesystem::temp_directory_path() /
-                   ("ac_stress_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
-                    ".db3"))
-                      .string();
+        dbPath_ =
+            (std::filesystem::temp_directory_path() /
+             ("ac_stress_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".db3"))
+                .string();
         store_ = std::make_unique<AcStore>(dbPath_);
     }
 
@@ -60,8 +60,7 @@ TEST_F(AcStoreStress, Insert10000Items)
 
     for (int i = 0; i < 10000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(1000000 + i),
-                             "word_" + std::to_string(i));
+        auto item = makeItem(static_cast<int64_t>(1000000 + i), "word_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
     }
 
@@ -89,8 +88,7 @@ TEST_F(AcStoreStress, Upsert10000SameIds)
     // Insert 10K items
     for (int i = 0; i < 10000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(2000000 + i),
-                             "upsert_" + std::to_string(i));
+        auto item = makeItem(static_cast<int64_t>(2000000 + i), "upsert_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
     }
 
@@ -99,8 +97,7 @@ TEST_F(AcStoreStress, Upsert10000SameIds)
     // Upsert same IDs with updated meanings
     for (int i = 0; i < 10000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(2000000 + i),
-                             "upsert_" + std::to_string(i));
+        auto item = makeItem(static_cast<int64_t>(2000000 + i), "upsert_" + std::to_string(i));
         item.meaning = "updated_meaning_" + std::to_string(i);
         store_->insertOrReplaceStudyItem(item);
     }
@@ -120,8 +117,7 @@ TEST_F(AcStoreStress, SessionDeterminismWith10000Items)
 {
     for (int i = 0; i < 10000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(3000000 + i),
-                             "session_" + std::to_string(i));
+        auto item = makeItem(static_cast<int64_t>(3000000 + i), "session_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
     }
 
@@ -143,8 +139,7 @@ TEST_F(AcStoreStress, SessionDeterminismWith10000Items)
 
     for (int i = 0; i < 100; ++i)
     {
-        ASSERT_STREQ(items1[i].surface, items2[i].surface)
-            << "Mismatch at index " << i;
+        ASSERT_STREQ(items1[i].surface, items2[i].surface) << "Mismatch at index " << i;
     }
 
     // Free items
@@ -186,13 +181,11 @@ TEST_F(AcStoreStress, DeckFilterWith5000PerDeck)
     // Insert 5K items in "Japanese" and 5K in "Mining"
     for (int i = 0; i < 5000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(4000000 + i),
-                             "jp_" + std::to_string(i));
+        auto item = makeItem(static_cast<int64_t>(4000000 + i), "jp_" + std::to_string(i));
         item.deckName = "Japanese";
         store_->insertOrReplaceStudyItem(item);
 
-        auto item2 = makeItem(static_cast<int64_t>(5000000 + i),
-                              "mining_" + std::to_string(i));
+        auto item2 = makeItem(static_cast<int64_t>(5000000 + i), "mining_" + std::to_string(i));
         item2.deckName = "Mining";
         store_->insertOrReplaceStudyItem(item2);
     }

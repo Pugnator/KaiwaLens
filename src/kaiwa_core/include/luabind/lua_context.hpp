@@ -7,15 +7,16 @@
 
 namespace LuaScripting
 {
-  class LuaException : public std::runtime_error
-  {
+class LuaException : public std::runtime_error
+{
   public:
-    explicit LuaException(const std::string &message)
-        : std::runtime_error("LuaException: " + message) {}
-  };
+    explicit LuaException(const std::string &message) : std::runtime_error("LuaException: " + message)
+    {
+    }
+};
 
-  class LuaContextManager
-  {
+class LuaContextManager
+{
   public:
     static LuaContextManager &getInstance();
 
@@ -28,5 +29,5 @@ namespace LuaScripting
     lua_State *L_ = nullptr;
     LuaContextManager(const LuaContextManager &) = delete;
     LuaContextManager &operator=(const LuaContextManager &) = delete;
-  };
-}
+};
+} // namespace LuaScripting

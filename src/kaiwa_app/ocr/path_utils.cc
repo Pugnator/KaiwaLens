@@ -16,30 +16,28 @@
 namespace Kaiwa::OCR
 {
 
-    std::filesystem::path pathFromUtf8(const std::string &utf8)
-    {
+std::filesystem::path pathFromUtf8(const std::string &utf8)
+{
 #ifdef _WIN32
-        if (utf8.empty())
-        {
-            return {};
-        }
-
-        const int wideLength = MultiByteToWideChar(
-            CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), nullptr, 0);
-        if (wideLength <= 0)
-        {
-            // Not valid UTF-8 — fall back to the caller's bytes rather than
-            // silently producing an empty path.
-            return std::filesystem::path(utf8);
-        }
-
-        std::wstring wide(static_cast<std::size_t>(wideLength), L'\0');
-        MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()),
-                            wide.data(), wideLength);
-        return std::filesystem::path(wide);
-#else
-        return std::filesystem::path(utf8);
-#endif
+    if (utf8.empty())
+    {
+        return {};
     }
+
+    const int wideLength = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), nullptr, 0);
+    if (wideLength <= 0)
+    {
+        // Not valid UTF-8 — fall back to the caller's bytes rather than
+        // silently producing an empty path.
+        return std::filesystem::path(utf8);
+    }
+
+    std::wstring wide(static_cast<std::size_t>(wideLength), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), wide.data(), wideLength);
+    return std::filesystem::path(wide);
+#else
+    return std::filesystem::path(utf8);
+#endif
+}
 
 } // namespace Kaiwa::OCR

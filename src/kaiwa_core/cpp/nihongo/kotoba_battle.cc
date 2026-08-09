@@ -38,1776 +38,1961 @@
 namespace Kotoba
 {
 
-    /* ═══════════════════════════ Helpers ════════════════════════════════════ */
+/* ═══════════════════════════ Helpers ════════════════════════════════════ */
 
-    /** Extract byte value as unsigned integer for UTF-8 arithmetic. */
-    static constexpr uint32_t ubyte(char c) noexcept
+/** Extract byte value as unsigned integer for UTF-8 arithmetic. */
+static constexpr uint32_t ubyte(char c) noexcept
+{
+    return static_cast<unsigned char>(c); // NOSONAR — UTF-8 decoding needs integer arithmetic, not std::byte
+}
+
+/** Decode a single UTF-8 codepoint starting at position i; advances i. */
+static char32_t decodeUtf8Cp(const std::string &s, size_t &i)
+{
+    auto c = ubyte(s[i]);
+    char32_t cp = 0;
+    if (c < 0x80)
     {
-        return static_cast<unsigned char>(c); // NOSONAR — UTF-8 decoding needs integer arithmetic, not std::byte
+        cp = c;
+        i += 1;
     }
-
-    /** Decode a single UTF-8 codepoint starting at position i; advances i. */
-    static char32_t decodeUtf8Cp(const std::string &s, size_t &i)
+    else if (c < 0xE0)
     {
-        auto c = ubyte(s[i]);
-        char32_t cp = 0;
-        if (c < 0x80)
+        cp = (c & 0x1F) << 6 | (ubyte(s[i + 1]) & 0x3F);
+        i += 2;
+    }
+    else if (c < 0xF0)
+    {
+        cp = (c & 0x0F) << 12 | (ubyte(s[i + 1]) & 0x3F) << 6 | (ubyte(s[i + 2]) & 0x3F);
+        i += 3;
+    }
+    else
+    {
+        cp = (c & 0x07) << 18 | (ubyte(s[i + 1]) & 0x3F) << 12 | (ubyte(s[i + 2]) & 0x3F) << 6 |
+             (ubyte(s[i + 3]) & 0x3F);
+        i += 4;
+    }
+    return cp;
+}
+
+/** Count Unicode codepoints in a UTF-8 string. */
+static int countUtf8Codepoints(const std::string &s)
+{
+    int count = 0;
+    for (size_t i = 0; i < s.size();)
+    {
+        if (auto c = ubyte(s[i]); c < 0x80)
         {
-            cp = c;
             i += 1;
         }
         else if (c < 0xE0)
         {
-            cp = (c & 0x1F) << 6 | (ubyte(s[i + 1]) & 0x3F);
             i += 2;
         }
         else if (c < 0xF0)
         {
-            cp = (c & 0x0F) << 12 | (ubyte(s[i + 1]) & 0x3F) << 6 | (ubyte(s[i + 2]) & 0x3F);
             i += 3;
         }
         else
         {
-            cp = (c & 0x07) << 18 | (ubyte(s[i + 1]) & 0x3F) << 12 | (ubyte(s[i + 2]) & 0x3F) << 6 | (ubyte(s[i + 3]) & 0x3F);
             i += 4;
         }
-        return cp;
+        ++count;
     }
+    return count;
+}
 
-    /** Count Unicode codepoints in a UTF-8 string. */
-    static int countUtf8Codepoints(const std::string &s)
+/**
+ * Strip common annotation chars from Anki-imported readings.
+ * Characters like ～ (wave dash), 〜, ・ (middle dot), spaces, and
+ * parenthesised content are notation—not actual kana—and would cause
+ * isAllKana() to reject otherwise valid words.
+ */
+static std::string sanitizeReading(const std::string &s)
+{
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size();)
     {
-        int count = 0;
-        for (size_t i = 0; i < s.size();)
+        char32_t cp = decodeUtf8Cp(s, i);
+        // Skip fullwidth tilde (U+FF5E), wave dash (U+301C),
+        // katakana middle dot (U+30FB), ASCII tilde, ASCII space,
+        // and fullwidth space (U+3000)
+        if (cp == 0xFF5E || cp == 0x301C || cp == 0x30FB || cp == '~' || cp == ' ' || cp == 0x3000)
         {
-            if (auto c = ubyte(s[i]);
-                c < 0x80)
-                i += 1;
-            else if (c < 0xE0)
-                i += 2;
-            else if (c < 0xF0)
-                i += 3;
-            else
-                i += 4;
-            ++count;
+            continue;
         }
-        return count;
-    }
-
-    /**
-     * Strip common annotation chars from Anki-imported readings.
-     * Characters like ～ (wave dash), 〜, ・ (middle dot), spaces, and
-     * parenthesised content are notation—not actual kana—and would cause
-     * isAllKana() to reject otherwise valid words.
-     */
-    static std::string sanitizeReading(const std::string &s)
-    {
-        std::string out;
-        out.reserve(s.size());
-        for (size_t i = 0; i < s.size();)
+        // Encode back to UTF-8
+        if (cp < 0x80)
         {
-            char32_t cp = decodeUtf8Cp(s, i);
-            // Skip fullwidth tilde (U+FF5E), wave dash (U+301C),
-            // katakana middle dot (U+30FB), ASCII tilde, ASCII space,
-            // and fullwidth space (U+3000)
-            if (cp == 0xFF5E || cp == 0x301C || cp == 0x30FB || cp == '~' || cp == ' ' || cp == 0x3000)
-                continue;
-            // Encode back to UTF-8
-            if (cp < 0x80)
-            {
-                out += static_cast<char>(cp);
-            }
-            else if (cp < 0x800)
-            {
-                out += static_cast<char>(0xC0 | (cp >> 6));
-                out += static_cast<char>(0x80 | (cp & 0x3F));
-            }
-            else if (cp < 0x10000)
-            {
-                out += static_cast<char>(0xE0 | (cp >> 12));
-                out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                out += static_cast<char>(0x80 | (cp & 0x3F));
-            }
-            else
-            {
-                out += static_cast<char>(0xF0 | (cp >> 18));
-                out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
-                out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                out += static_cast<char>(0x80 | (cp & 0x3F));
-            }
+            out += static_cast<char>(cp);
         }
-        return out;
+        else if (cp < 0x800)
+        {
+            out += static_cast<char>(0xC0 | (cp >> 6));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        }
+        else if (cp < 0x10000)
+        {
+            out += static_cast<char>(0xE0 | (cp >> 12));
+            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        }
+        else
+        {
+            out += static_cast<char>(0xF0 | (cp >> 18));
+            out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        }
     }
+    return out;
+}
 
-    /** Check whether every codepoint in a UTF-8 string is hiragana or katakana. */
-    static bool isAllKana(const std::string &s)
+/** Check whether every codepoint in a UTF-8 string is hiragana or katakana. */
+static bool isAllKana(const std::string &s)
+{
+    if (s.empty())
     {
-        if (s.empty())
+        return false;
+    }
+    for (size_t i = 0; i < s.size();)
+    {
+        char32_t cp = decodeUtf8Cp(s, i);
+        // Accept hiragana, katakana, and prolonged sound mark (ー U+30FC)
+        if (!KanaProc::isJHiragana(cp) && !KanaProc::isJKatakana(cp) && cp != 0x30FC)
+        {
             return false;
-        for (size_t i = 0; i < s.size();)
+        }
+    }
+    return true;
+}
+
+/**
+ * T028: Strip trailing okurigana from a reading to get the stem.
+ * Okurigana are the trailing hiragana that accompany a kanji-based word
+ * (e.g., たべる → たべ). We detect the boundary by checking if the surface
+ * form's last character(s) are kana (i.e., okurigana). The number of kana
+ * chars at the end of the surface tells us how many trailing reading chars
+ * to strip. Returns the original reading if surface has no trailing kana.
+ */
+static std::string stripOkurigana(const std::string &reading, const std::string &surface)
+{
+    if (surface.empty() || reading.empty())
+    {
+        return reading;
+    }
+
+    // Count trailing kana codepoints in the surface
+    std::vector<char32_t> surfCps;
+    for (size_t i = 0; i < surface.size();)
+    {
+        surfCps.push_back(decodeUtf8Cp(surface, i));
+    }
+
+    int trailingKana = 0;
+    for (auto it = surfCps.rbegin(); it != surfCps.rend(); ++it)
+    {
+        if (KanaProc::isJHiragana(*it) || KanaProc::isJKatakana(*it))
         {
-            char32_t cp = decodeUtf8Cp(s, i);
-            // Accept hiragana, katakana, and prolonged sound mark (ー U+30FC)
-            if (!KanaProc::isJHiragana(cp) && !KanaProc::isJKatakana(cp) && cp != 0x30FC)
-                return false;
+            ++trailingKana;
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    if (trailingKana == 0)
+    {
+        return reading;
+    }
+
+    // Strip that many codepoints from the end of the reading
+    std::vector<char32_t> readCps;
+    for (size_t i = 0; i < reading.size();)
+    {
+        readCps.push_back(decodeUtf8Cp(reading, i));
+    }
+
+    int stemLen = static_cast<int>(readCps.size()) - trailingKana;
+    if (stemLen < 2)
+    {
+        return reading; // stem too short, keep original
+    }
+
+    // Re-encode the first stemLen codepoints to UTF-8
+    std::string stem;
+    size_t pos = 0;
+    for (int k = 0; k < stemLen; ++k)
+    {
+        auto c = ubyte(reading[pos]);
+        int len = 1;
+        if (c >= 0xF0)
+        {
+            len = 4;
+        }
+        else if (c >= 0xE0)
+        {
+            len = 3;
+        }
+        else if (c >= 0xC0)
+        {
+            len = 2;
+        }
+        stem += reading.substr(pos, len);
+        pos += len;
+    }
+    return stem;
+}
+
+/** T035: Check if a codepoint is a CJK Unified Ideograph (kanji). */
+static bool isKanji(char32_t cp)
+{
+    return (cp >= 0x4E00 && cp <= 0x9FFF)     // CJK Unified Ideographs
+           || (cp >= 0x3400 && cp <= 0x4DBF)  // CJK Extension A
+           || (cp >= 0xF900 && cp <= 0xFAFF); // CJK Compatibility Ideographs
+}
+
+/** T035: Check if a UTF-8 string contains at least one kanji character. */
+static bool hasKanji(const std::string &s)
+{
+    for (size_t i = 0; i < s.size();)
+    {
+        char32_t cp = decodeUtf8Cp(s, i);
+        if (isKanji(cp))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * T035: Build a string showing the first `count` kanji characters from surface,
+ * with unrevealed characters replaced by ● (black circle). Kana in the surface
+ * are always shown (they are not "hidden" since the user already knows the reading).
+ */
+static std::string buildRevealedKanji(const std::string &surface, int count)
+{
+    std::string result;
+    int kanjiSeen = 0;
+    for (size_t i = 0; i < surface.size();)
+    {
+        size_t start = i;
+        char32_t cp = decodeUtf8Cp(surface, i);
+        if (isKanji(cp))
+        {
+            ++kanjiSeen;
+            if (kanjiSeen <= count)
+            {
+                result += surface.substr(start, i - start);
+            }
+            else
+            {
+                result += "\u{25CF}"; // U+25CF BLACK CIRCLE
+            }
+        }
+        else
+        {
+            // Always show kana / punctuation
+            result += surface.substr(start, i - start);
+        }
+    }
+    return result;
+}
+
+/** Return today's date as "YYYY-MM-DD". */
+static std::string todayString()
+{
+    auto now = std::chrono::system_clock::now();
+    auto tt = std::chrono::system_clock::to_time_t(now);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &tt);
+#else
+    localtime_r(&tt, &tm);
+#endif
+    return std::format("{:04d}-{:02d}-{:02d}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+}
+
+/** Check whether every codepoint in a UTF-8 string is katakana (or prolonged sound mark). */
+static bool isAllKatakana(const std::string &s)
+{
+    if (s.empty())
+    {
+        return false;
+    }
+    for (size_t i = 0; i < s.size();)
+    {
+        char32_t cp = decodeUtf8Cp(s, i);
+        if (!KanaProc::isJKatakana(cp) && cp != 0x30FC)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** Check if a JMDict POS tag matches the desired PartOfSpeech filter. */
+static bool posMatches(std::string_view posTag, PartOfSpeech filter)
+{
+    using enum PartOfSpeech;
+    if (filter == All)
+    {
+        return true;
+    }
+    // JMDict POS tags are English short forms like "noun (common) (futsuumeishi)",
+    // "verb", "adjective-i", "adverb" etc. We do prefix/substring matching.
+    switch (filter)
+    {
+    case Nouns:
+        return posTag.contains("noun");
+    case Verbs:
+        return posTag.contains("verb") || posTag.contains("Ichidan") || posTag.contains("Godan");
+    case Adjectives:
+        return posTag.contains("adjective");
+    case Adverbs:
+        return posTag.contains("adverb");
+    default:
+        return true;
+    }
+}
+
+/** Parse "YYYY-MM-DD" into approximate day count for simple date diffs. */
+static int parseDateToDays(const std::string &dateStr)
+{
+    int y = 0;
+    int m = 0;
+    int d = 0;
+    char dash1 = 0;
+    char dash2 = 0;
+    auto sv = std::string_view(dateStr);
+    auto r1 = std::from_chars(sv.data(), sv.data() + sv.size(), y);
+    if (r1.ec != std::errc{} || r1.ptr >= sv.data() + sv.size())
+    {
+        return 0;
+    }
+    dash1 = *r1.ptr;
+    r1.ptr++;
+    auto r2 = std::from_chars(r1.ptr, sv.data() + sv.size(), m);
+    if (r2.ec != std::errc{} || r2.ptr >= sv.data() + sv.size())
+    {
+        return 0;
+    }
+    dash2 = *r2.ptr;
+    r2.ptr++;
+    if (auto r3 = std::from_chars(r2.ptr, sv.data() + sv.size(), d);
+        r3.ec != std::errc{} || dash1 != '-' || dash2 != '-')
+    {
+        return 0;
+    }
+    return y * 365 + m * 30 + d;
+}
+
+/** Return yesterday's date string "YYYY-MM-DD". */
+static std::string yesterdayString()
+{
+    auto yesterday_t = std::chrono::system_clock::now() - std::chrono::hours(24);
+    auto yt = std::chrono::system_clock::to_time_t(yesterday_t);
+    std::tm tm_y{};
+#ifdef _WIN32
+    localtime_s(&tm_y, &yt);
+#else
+    localtime_r(&yt, &tm_y);
+#endif
+    return std::format("{:04d}-{:02d}-{:02d}", tm_y.tm_year + 1900, tm_y.tm_mon + 1, tm_y.tm_mday);
+}
+
+/** Convert GameMode to its string name. */
+static const char *gameModeName(GameMode m)
+{
+    switch (m)
+    {
+        using enum GameMode;
+    case Classic:
+        return "Classic";
+    case MeaningClue:
+        return "MeaningClue";
+    case KanjiReveal:
+        return "KanjiReveal";
+    case Crossword:
+        return "Crossword";
+    }
+    return "Unknown";
+}
+
+/* ═════════════════════════════ pImpl ════════════════════════════════════ */
+static int levelThreshold(int level)
+{
+    // L1=0, L2=500, L3=1500, L4=3500, L5=7000, LN=7000+3500*(N-5)
+    switch (level)
+    {
+    case 1:
+        return 0;
+    case 2:
+        return 500;
+    case 3:
+        return 1500;
+    case 4:
+        return 3500;
+    case 5:
+        return 7000;
+    default:
+        return (level > 5) ? 7000 + 3500 * (level - 5) : 0;
+    }
+}
+
+static int computeLevel(int totalXp)
+{
+    int lv = 1;
+    while (totalXp >= levelThreshold(lv + 1))
+    {
+        ++lv;
+    }
+    return lv;
+}
+
+struct KotobaBattle::Impl
+{
+    AcHandle ankiCtx = nullptr;
+    GameState state = GameState::Menu;
+    GameMode mode = GameMode::Classic;
+    std::vector<GameWord> wordPool;
+    GameWord targetWord;
+    std::vector<GuessResult> guessHistory;
+    int attempt = 0;
+    int maxAttempts = 6;
+    bool bossRound = false;
+    bool dailyRound = false;
+    PlayerProfile profile;
+    std::vector<Badge> badges;
+    std::string lastError;
+    std::string meaningClue;
+    std::string revealedKanji;
+    int revealCount = 0;
+    std::string deckFilter;
+    std::string jlptFilter;
+    int minReviewCount = 0;
+    WordSource wordSource = WordSource::Dictionary;
+    PartOfSpeech posFilter = PartOfSpeech::All;
+    bool excludeLoanWords = false;
+    int wordLenMin = 2;
+    int wordLenMax = 8;
+    int lastRoundPoints = 0;
+    std::atomic<bool> poolDirty{false};   // filters changed, reload on next startRound
+    std::atomic<bool> poolLoading{false}; // background pool reload in progress
+    std::string wordPoolSource;           // F2: "anki", "jlpt", or "mixed"
+    std::unordered_set<std::string, StringHash, std::equal_to<>> usedReadings; // avoid repeating same word
+    std::chrono::steady_clock::time_point roundStartTime;
+    CrosswordGrid crossword;                     // T048: Active crossword grid
+    inline static const std::string emptyCell{}; // Returned for out-of-bounds access
+    std::unique_ptr<KotobaStore> store;
+    std::unique_ptr<Search::DictSearch> ownedDictSearch;
+    Search::DictSearch *dictSearch = nullptr; // borrowed or owned
+    std::mt19937 rng{static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count())};
+
+    /* ── Internal helpers ── */
+
+    /** Build a GameRound record from current state. */
+    GameRound buildRoundRecord(RoundOutcome outcome) const
+    {
+        GameRound round{};
+        round.mode = gameModeName(mode);
+        round.targetReading = targetWord.reading;
+        round.targetSurface = targetWord.surface;
+        round.targetMeaning = targetWord.meaning;
+
+        std::string json = "[";
+        for (size_t i = 0; i < guessHistory.size(); ++i)
+        {
+            if (i > 0)
+            {
+                json += ',';
+            }
+            json += '"' + guessHistory[i].guess + '"';
+        }
+        json += ']';
+        round.guessesJson = json;
+
+        if (outcome == RoundOutcome::Win)
+        {
+            round.outcome = "win";
+        }
+        else if (outcome == RoundOutcome::Loss)
+        {
+            round.outcome = "loss";
+        }
+        else
+        {
+            round.outcome = "abandoned";
+        }
+        round.attemptsUsed = attempt;
+        round.maxAttempts = maxAttempts;
+        round.hintsUsed = revealCount;
+        round.isBoss = bossRound;
+        round.isDaily = dailyRound;
+        if (dailyRound)
+        {
+            round.dailyDate = todayString();
+        }
+
+        auto elapsed = std::chrono::steady_clock::now() - roundStartTime;
+        round.timeElapsedMs = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
+        return round;
+    }
+
+    /** T030: Full scoring formula. */
+    int computeRoundScore(const GameRound &round) const
+    {
+        int base_points = bossRound ? 200 : 100;
+        int attempt_bonus = maxAttempts + 1 - attempt;
+        double hint_mult = (round.hintsUsed == 0) ? 1.5 : 1.0;
+        double streak_mult = (std::min)(1.0 + profile.currentStreak * 0.1, 3.0);
+        int speed_bonus = (round.timeElapsedMs < 30000) ? 50 : 0;
+
+        int score = static_cast<int>(base_points * attempt_bonus * hint_mult * streak_mult) + speed_bonus;
+
+        if (dailyRound)
+        {
+            score = static_cast<int>(score * 1.5);
+        }
+
+        LOG_INFO("KotobaBattle: score = {} (base={}, att_bonus={}, "
+                 "hint={:.1f}, streak={:.1f}, speed={}{})\n",
+                 score, base_points, attempt_bonus, hint_mult, streak_mult, speed_bonus,
+                 dailyRound ? ", daily 1.5x" : "");
+        return score;
+    }
+
+    /** T031: Update profile stats after round. */
+    void updateProfileAfterRound(RoundOutcome outcome, int points)
+    {
+        profile.totalGames++;
+        if (outcome == RoundOutcome::Win)
+        {
+            profile.totalWins++;
+            profile.currentStreak++;
+            if (profile.currentStreak > profile.bestStreak)
+            {
+                profile.bestStreak = profile.currentStreak;
+            }
+            profile.totalXp += points;
+            profile.level = computeLevel(profile.totalXp);
+        }
+        else
+        {
+            profile.totalLosses++;
+            profile.currentStreak = 0;
+        }
+    }
+
+    /** T040: Update daily streak on daily round completion. */
+    void updateDailyStreak()
+    {
+        std::string today = todayString();
+        bool consecutive = (!profile.lastDailyDate.empty() && profile.lastDailyDate == yesterdayString());
+
+        profile.dailyStreak = consecutive ? profile.dailyStreak + 1 : 1;
+        if (profile.dailyStreak > profile.bestDailyStreak)
+        {
+            profile.bestDailyStreak = profile.dailyStreak;
+        }
+        profile.lastDailyDate = today;
+        LOG_INFO("KotobaBattle: daily streak = {} (best = {})\n", profile.dailyStreak, profile.bestDailyStreak);
+    }
+
+    /** T044: Compute new word weight_boost based on performance. */
+    float computeNewWordWeight(int correct, int failed) const
+    {
+        float newWeight = 1.0f;
+        if (store)
+        {
+            auto perfs = store->getWeightedWords(0);
+            for (const auto &wp : perfs)
+            {
+                if (wp.reading != targetWord.reading)
+                {
+                    continue;
+                }
+                int newFailed = wp.timesFailed + failed;
+                int newCorrect = wp.timesCorrect + correct;
+                if (newFailed >= 3)
+                {
+                    newWeight *= 2.0f;
+                }
+                if (newCorrect >= 3 && newFailed > 0 && newCorrect >= 3 * newFailed)
+                {
+                    newWeight *= 0.5f;
+                }
+                break;
+            }
+        }
+        if (failed > 0 && newWeight < 1.5f)
+        {
+            newWeight = 1.5f;
+        }
+        return std::clamp(newWeight, 0.1f, 10.0f);
+    }
+
+    /** T022+T030+T031+T032+T033: Persist round, update profile and word performance. */
+    void completeRound(RoundOutcome outcome)
+    {
+        state = GameState::RoundResult;
+        lastRoundPoints = 0;
+
+        if (!store)
+        {
+            return;
+        }
+
+        auto round = buildRoundRecord(outcome);
+        if (outcome == RoundOutcome::Win)
+        {
+            round.pointsEarned = computeRoundScore(round);
+            lastRoundPoints = round.pointsEarned;
+        }
+        store->insertRound(round);
+
+        updateProfileAfterRound(outcome, round.pointsEarned);
+        if (dailyRound)
+        {
+            updateDailyStreak();
+        }
+        store->saveProfile(profile);
+
+        int correct = (outcome == RoundOutcome::Win) ? 1 : 0;
+        int failed = (outcome == RoundOutcome::Loss) ? 1 : 0;
+        float newWeight = computeNewWordWeight(correct, failed);
+        store->upsertWordPerformance(targetWord.reading, targetWord.surface, correct, failed,
+                                     static_cast<float>(attempt), newWeight);
+    }
+
+    /* ── startRound helpers ── */
+
+    /** Initialize crossword round. Returns false on failure. */
+    bool startCrosswordRound()
+    {
+        if (wordPool.size() < 8)
+        {
+            lastError = "Need at least 8 words for crossword. "
+                        "Add more vocabulary or lower filters.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        std::vector<GameWord> freshPool;
+        freshPool.reserve(wordPool.size());
+        for (const auto &w : wordPool)
+        {
+            if (!usedReadings.contains(w.reading))
+            {
+                freshPool.push_back(w);
+            }
+        }
+
+        if (freshPool.size() < 8)
+        {
+            LOG_INFO("KotobaBattle: crossword used-words reset "
+                     "({} fresh < 8, pool={})\n",
+                     freshPool.size(), wordPool.size());
+            usedReadings.clear();
+            freshPool = wordPool;
+        }
+        else
+        {
+            LOG_INFO("KotobaBattle: crossword fresh pool {}/{} "
+                     "({} already used)\n",
+                     freshPool.size(), wordPool.size(), usedReadings.size());
+        }
+
+        int gw = 5;
+        int gh = 5;
+        if (freshPool.size() < 15)
+        {
+            gw = 4;
+            gh = 4;
+        }
+        else if (freshPool.size() > 30)
+        {
+            gw = 6;
+            gh = 6;
+        }
+        int target = (std::min)(8, static_cast<int>(freshPool.size()) / 2);
+        if (target < 4)
+        {
+            target = 4;
+        }
+
+        crossword = generateGrid(freshPool, gw, gh, target, 1000);
+        if (crossword.placements.empty())
+        {
+            lastError = "Could not generate crossword from current pool. "
+                        "Try adding more words.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        for (const auto &pl : crossword.placements)
+        {
+            usedReadings.insert(pl.word.reading);
+        }
+
+        targetWord = crossword.placements[0].word;
+        meaningClue = targetWord.meaning;
+        maxAttempts = 99;
+        state = GameState::Playing;
+
+        LOG_INFO("KotobaBattle: crossword started -- {}x{}, {} words "
+                 "[{}/{} used]\n",
+                 gw, gh, crossword.placements.size(), usedReadings.size(), wordPool.size());
+        for (size_t pi = 0; pi < crossword.placements.size(); ++pi)
+        {
+            const auto &pl = crossword.placements[pi];
+            LOG_INFO("KotobaBattle: crossword[{}] reading='{}' surface='{}' "
+                     "meaning='{}' jlpt={} row={} col={} dir={}\n",
+                     pi, pl.word.reading, pl.word.surface, pl.word.meaning, pl.word.jlptLevel, pl.row, pl.col,
+                     pl.dir == Direction::Horizontal ? "H" : "V");
         }
         return true;
     }
 
-    /**
-     * T028: Strip trailing okurigana from a reading to get the stem.
-     * Okurigana are the trailing hiragana that accompany a kanji-based word
-     * (e.g., たべる → たべ). We detect the boundary by checking if the surface
-     * form's last character(s) are kana (i.e., okurigana). The number of kana
-     * chars at the end of the surface tells us how many trailing reading chars
-     * to strip. Returns the original reading if surface has no trailing kana.
-     */
-    static std::string stripOkurigana(const std::string &reading,
-                                      const std::string &surface)
+    /** Build filtered candidate word list for startRound. */
+    std::vector<GameWord *> buildCandidates(GameMode m)
     {
-        if (surface.empty() || reading.empty())
-            return reading;
-
-        // Count trailing kana codepoints in the surface
-        std::vector<char32_t> surfCps;
-        for (size_t i = 0; i < surface.size();)
-            surfCps.push_back(decodeUtf8Cp(surface, i));
-
-        int trailingKana = 0;
-        for (auto it = surfCps.rbegin(); it != surfCps.rend(); ++it)
+        std::vector<GameWord *> candidates;
+        for (auto &w : wordPool)
         {
-            if (KanaProc::isJHiragana(*it) || KanaProc::isJKatakana(*it))
-                ++trailingKana;
+            if (m == GameMode::MeaningClue && w.meaning.empty())
+            {
+                continue;
+            }
+            candidates.push_back(&w);
+        }
+
+        if (!usedReadings.empty())
+        {
+            std::vector<GameWord *> fresh;
+            for (auto *w : candidates)
+            {
+                if (!usedReadings.contains(w->reading))
+                {
+                    fresh.push_back(w);
+                }
+            }
+            if (fresh.empty())
+            {
+                usedReadings.clear();
+                LOG_INFO("KotobaBattle: used-words set cleared (pool exhausted)\n");
+            }
             else
-                break;
+            {
+                LOG_INFO("KotobaBattle: fresh pool {}/{} ({} already used)\n", fresh.size(), candidates.size(),
+                         usedReadings.size());
+                candidates = std::move(fresh);
+            }
         }
 
-        if (trailingKana == 0)
-            return reading;
-
-        // Strip that many codepoints from the end of the reading
-        std::vector<char32_t> readCps;
-        for (size_t i = 0; i < reading.size();)
-            readCps.push_back(decodeUtf8Cp(reading, i));
-
-        int stemLen = static_cast<int>(readCps.size()) - trailingKana;
-        if (stemLen < 2)
-            return reading; // stem too short, keep original
-
-        // Re-encode the first stemLen codepoints to UTF-8
-        std::string stem;
-        size_t pos = 0;
-        for (int k = 0; k < stemLen; ++k)
+        if (m == GameMode::KanjiReveal)
         {
-            auto c = ubyte(reading[pos]);
-            int len = 1;
-            if (c >= 0xF0)
-                len = 4;
-            else if (c >= 0xE0)
-                len = 3;
-            else if (c >= 0xC0)
-                len = 2;
-            stem += reading.substr(pos, len);
-            pos += len;
+            std::vector<GameWord *> kanjiCands;
+            for (auto *w : candidates)
+            {
+                if (hasKanji(w->surface))
+                {
+                    kanjiCands.push_back(w);
+                }
+            }
+            if (!kanjiCands.empty())
+            {
+                candidates = std::move(kanjiCands);
+            }
         }
-        return stem;
+
+        return candidates;
     }
 
-    /** T035: Check if a codepoint is a CJK Unified Ideograph (kanji). */
-    static bool isKanji(char32_t cp)
+    /** Compute adaptive weight for a single candidate word. */
+    double computeCandidateWeight(
+        const GameWord &word,
+        const std::unordered_map<std::string, WordPerformance, StringHash, std::equal_to<>> &perfMap) const
     {
-        return (cp >= 0x4E00 && cp <= 0x9FFF)     // CJK Unified Ideographs
-               || (cp >= 0x3400 && cp <= 0x4DBF)  // CJK Extension A
-               || (cp >= 0xF900 && cp <= 0xFAFF); // CJK Compatibility Ideographs
-    }
-
-    /** T035: Check if a UTF-8 string contains at least one kanji character. */
-    static bool hasKanji(const std::string &s)
-    {
-        for (size_t i = 0; i < s.size();)
+        double w = 1.0;
+        if (auto it = perfMap.find(word.reading); it != perfMap.end())
         {
-            char32_t cp = decodeUtf8Cp(s, i);
-            if (isKanji(cp))
+            const auto &wp = it->second;
+            if (wp.timesFailed >= 3)
+            {
+                w *= 2.0;
+            }
+            if (!wp.lastShown.empty())
+            {
+                int diff = parseDateToDays(todayString()) - parseDateToDays(wp.lastShown);
+                if (diff > 14)
+                {
+                    w *= 1.5;
+                }
+            }
+            if (wp.timesCorrect >= 3 && wp.timesFailed > 0 && wp.timesCorrect >= 3 * wp.timesFailed)
+            {
+                w *= 0.5;
+            }
+        }
+        else
+        {
+            w *= 1.2; // never-seen word boost
+        }
+
+        // T043: Difficulty scaling for high-performing players
+        if (float winRate = (profile.totalGames > 0)
+                                ? static_cast<float>(profile.totalWins) / static_cast<float>(profile.totalGames)
+                                : 0.0f;
+            profile.currentStreak >= 10 || winRate > 0.8f)
+        {
+            if (word.charCount >= 4)
+            {
+                w *= 1.5;
+            }
+            if (word.jlptLevel == "N1" || word.jlptLevel == "N2")
+            {
+                w *= 1.3;
+            }
+        }
+
+        return (std::max)(w, 0.1);
+    }
+
+    /** Select target word using boss selection or adaptive weighting. */
+    void selectTargetWord(std::vector<GameWord *> &candidates)
+    {
+        if (bossRound && candidates.size() > 1)
+        {
+            std::sort(candidates.begin(), candidates.end(),
+                      [](const GameWord *a, const GameWord *b) { return a->charCount > b->charCount; });
+            size_t topN = (std::max)(size_t{1}, candidates.size() / 4);
+            std::uniform_int_distribution<size_t> bossDist(0, topN - 1);
+            targetWord = *candidates[bossDist(rng)];
+            return;
+        }
+
+        std::unordered_map<std::string, WordPerformance, StringHash, std::equal_to<>> perfMap;
+        if (store)
+        {
+            auto perfs = store->getWeightedWords(0);
+            for (auto &wp : perfs)
+            {
+                perfMap[wp.reading] = std::move(wp);
+            }
+        }
+
+        std::vector<double> weights(candidates.size());
+        for (size_t i = 0; i < candidates.size(); ++i)
+        {
+            weights[i] = computeCandidateWeight(*candidates[i], perfMap);
+        }
+
+        std::discrete_distribution<size_t> dist(weights.begin(), weights.end());
+        size_t chosenIdx = dist(rng);
+        targetWord = *candidates[chosenIdx];
+        LOG_INFO("KotobaBattle: weighted selection -- chose index {} (weight={:.2f}) "
+                 "from {} candidates\n",
+                 chosenIdx, weights[chosenIdx], candidates.size());
+    }
+
+    /* ── submitGuess helpers ── */
+
+    /** Resolve effective target and length for the current mode. */
+    struct EffectiveTarget
+    {
+        std::string target;
+        int length = 0;
+        std::string error;
+    };
+
+    EffectiveTarget resolveEffectiveTarget(std::string_view /*normalized*/, int guessLen) const
+    {
+        std::string effectiveTarget = targetWord.reading;
+        int effectiveLen = targetWord.charCount;
+
+        if (mode != GameMode::MeaningClue)
+        {
+            if (guessLen != effectiveLen)
+            {
+                return {{}, 0, std::format("Guess must be {} characters.", effectiveLen)};
+            }
+            return {effectiveTarget, effectiveLen, {}};
+        }
+
+        std::string stem = stripOkurigana(targetWord.reading, targetWord.surface);
+        int stemLen = countUtf8Codepoints(stem);
+
+        if (guessLen == stemLen && stem != targetWord.reading)
+        {
+            return {stem, stemLen, {}};
+        }
+        if (guessLen == effectiveLen)
+        {
+            return {effectiveTarget, effectiveLen, {}};
+        }
+
+        std::string err = stem != targetWord.reading
+                              ? std::format("Guess must be {} or {} characters.", effectiveLen, stemLen)
+                              : std::format("Guess must be {} characters.", effectiveLen);
+        return {{}, 0, err};
+    }
+
+    /** Check if a normalized reading exists in the word pool or dictionary. */
+    bool isWordInPool(const std::string &normalized) const
+    {
+        for (const auto &w : wordPool)
+        {
+            if (w.reading == normalized)
+            {
                 return true;
+            }
+        }
+        if (dictSearch && dictSearch->jmdict)
+        {
+            auto ids = dictSearch->jmdict->id_by_reading(normalized);
+            if (!ids.empty())
+            {
+                return true;
+            }
         }
         return false;
     }
 
-    /**
-     * T035: Build a string showing the first `count` kanji characters from surface,
-     * with unrevealed characters replaced by ● (black circle). Kana in the surface
-     * are always shown (they are not "hidden" since the user already knows the reading).
-     */
-    static std::string buildRevealedKanji(const std::string &surface, int count)
+    /* ── reloadWordPool helpers ── */
+
+    /** Convert an AcStudyItem into a GameWord. */
+    static GameWord convertAnkiItem(const AcStudyItem &item)
     {
-        std::string result;
-        int kanjiSeen = 0;
-        for (size_t i = 0; i < surface.size();)
+        GameWord gw;
+        gw.surface = item.surface ? item.surface : "";
+        gw.reading = item.reading ? item.reading : "";
+        gw.meaning = item.meaning ? item.meaning : "";
+        gw.exampleJa = item.example_ja ? item.example_ja : "";
+        gw.exampleEn = item.example_en ? item.example_en : "";
+        gw.jlptLevel = item.jlpt_level ? item.jlpt_level : "";
+        gw.source = "anki";
+        gw.sourceId = item.anki_note_id;
+
+        if (!gw.reading.empty())
         {
-            size_t start = i;
-            char32_t cp = decodeUtf8Cp(surface, i);
-            if (isKanji(cp))
-            {
-                ++kanjiSeen;
-                if (kanjiSeen <= count)
-                    result += surface.substr(start, i - start);
-                else
-                    result += "\u{25CF}"; // U+25CF BLACK CIRCLE
-            }
-            else
-            {
-                // Always show kana / punctuation
-                result += surface.substr(start, i - start);
-            }
+            gw.reading = sanitizeReading(gw.reading);
+            gw.reading = KanaProc::katakanaToHiragana(gw.reading);
         }
-        return result;
+
+        gw.charCount = countUtf8Codepoints(gw.reading);
+        return gw;
     }
 
-    /** Return today's date as "YYYY-MM-DD". */
-    static std::string todayString()
+    /** Load words from AnkiConnect into wordPool. */
+    void loadAnkiPool()
     {
-        auto now = std::chrono::system_clock::now();
-        auto tt = std::chrono::system_clock::to_time_t(now);
-        std::tm tm{};
-#ifdef _WIN32
-        localtime_s(&tm, &tt);
-#else
-        localtime_r(&tt, &tm);
-#endif
-        return std::format("{:04d}-{:02d}-{:02d}",
-                      tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
-    }
-
-    /** Check whether every codepoint in a UTF-8 string is katakana (or prolonged sound mark). */
-    static bool isAllKatakana(const std::string &s)
-    {
-        if (s.empty())
-            return false;
-        for (size_t i = 0; i < s.size();)
+        if (!ankiCtx)
         {
-            char32_t cp = decodeUtf8Cp(s, i);
-            if (!KanaProc::isJKatakana(cp) && cp != 0x30FC)
-                return false;
+            return;
         }
-        return true;
-    }
 
-    /** Check if a JMDict POS tag matches the desired PartOfSpeech filter. */
-    static bool posMatches(std::string_view posTag, PartOfSpeech filter)
-    {
-        using enum PartOfSpeech;
-        if (filter == All)
-            return true;
-        // JMDict POS tags are English short forms like "noun (common) (futsuumeishi)",
-        // "verb", "adjective-i", "adverb" etc. We do prefix/substring matching.
-        switch (filter)
+        AcSessionConfig cfg{};
+        cfg.seed = 0;
+        cfg.limit = 0;
+        cfg.deck_filter = deckFilter.empty() ? nullptr : deckFilter.c_str();
+        cfg.tag_filter = nullptr;
+
+        LOG_INFO("KotobaBattle: querying Anki items \u2014 deck_filter={}\n",
+                 cfg.deck_filter ? cfg.deck_filter : "(all)");
+
+        int totalAll = ac_get_item_count(ankiCtx, nullptr);
+        int totalDeck = cfg.deck_filter ? ac_get_item_count(ankiCtx, cfg.deck_filter) : totalAll;
+        LOG_INFO("KotobaBattle: DB has {} total items, {} matching deck filter\n", totalAll, totalDeck);
+
+        int count = 0;
+        if (AcStudyItem *items = ac_get_session_items(ankiCtx, &cfg, &count); items && count > 0)
         {
-        case Nouns:
-            return posTag.contains("noun");
-        case Verbs:
-            return posTag.contains("verb") || posTag.contains("Ichidan") || posTag.contains("Godan");
-        case Adjectives:
-            return posTag.contains("adjective");
-        case Adverbs:
-            return posTag.contains("adverb");
-        default:
-            return true;
+            for (int i = 0; i < count; ++i)
+            {
+                wordPool.push_back(convertAnkiItem(items[i]));
+            }
+            ac_free_items(items, count);
+        }
+        LOG_INFO("KotobaBattle: {} words from AnkiConnect\n", wordPool.size());
+
+        if (wordPool.empty() && totalAll > 0 && cfg.deck_filter)
+        {
+            logAnkiDiagnostic();
         }
     }
 
-    /** Parse "YYYY-MM-DD" into approximate day count for simple date diffs. */
-    static int parseDateToDays(const std::string &dateStr)
+    /** Diagnostic: log sample deck names when pool is unexpectedly empty. */
+    void logAnkiDiagnostic()
     {
-        int y = 0;
-        int m = 0;
-        int d = 0;
-        char dash1 = 0;
-        char dash2 = 0;
-        auto sv = std::string_view(dateStr);
-        auto r1 = std::from_chars(sv.data(), sv.data() + sv.size(), y);
-        if (r1.ec != std::errc{} || r1.ptr >= sv.data() + sv.size()) return 0;
-        dash1 = *r1.ptr; r1.ptr++;
-        auto r2 = std::from_chars(r1.ptr, sv.data() + sv.size(), m);
-        if (r2.ec != std::errc{} || r2.ptr >= sv.data() + sv.size()) return 0;
-        dash2 = *r2.ptr; r2.ptr++;
-        if (auto r3 = std::from_chars(r2.ptr, sv.data() + sv.size(), d);
-            r3.ec != std::errc{} || dash1 != '-' || dash2 != '-') return 0;
-        return y * 365 + m * 30 + d;
-    }
-
-    /** Return yesterday's date string "YYYY-MM-DD". */
-    static std::string yesterdayString()
-    {
-        auto yesterday_t = std::chrono::system_clock::now() - std::chrono::hours(24);
-        auto yt = std::chrono::system_clock::to_time_t(yesterday_t);
-        std::tm tm_y{};
-#ifdef _WIN32
-        localtime_s(&tm_y, &yt);
-#else
-        localtime_r(&yt, &tm_y);
-#endif
-        return std::format("{:04d}-{:02d}-{:02d}",
-                      tm_y.tm_year + 1900, tm_y.tm_mon + 1, tm_y.tm_mday);
-    }
-
-    /** Convert GameMode to its string name. */
-    static const char *gameModeName(GameMode m)
-    {
-        switch (m)
+        AcSessionConfig cfgAll{};
+        cfgAll.seed = 1;
+        cfgAll.limit = 5;
+        cfgAll.deck_filter = nullptr;
+        cfgAll.tag_filter = nullptr;
+        int sampleCount = 0;
+        AcStudyItem *sample = ac_get_session_items(ankiCtx, &cfgAll, &sampleCount);
+        if (sample && sampleCount > 0)
         {
-        using enum GameMode;
-        case Classic:
-            return "Classic";
-        case MeaningClue:
-            return "MeaningClue";
-        case KanjiReveal:
-            return "KanjiReveal";
-        case Crossword:
-            return "Crossword";
-        }
-        return "Unknown";
-    }
-
-    /* ═════════════════════════════ pImpl ════════════════════════════════════ */
-    static int levelThreshold(int level)
-    {
-        // L1=0, L2=500, L3=1500, L4=3500, L5=7000, LN=7000+3500*(N-5)
-        switch (level)
-        {
-        case 1:
-            return 0;
-        case 2:
-            return 500;
-        case 3:
-            return 1500;
-        case 4:
-            return 3500;
-        case 5:
-            return 7000;
-        default:
-            return (level > 5) ? 7000 + 3500 * (level - 5) : 0;
+            for (int i = 0; i < sampleCount; ++i)
+            {
+                LOG_INFO("KotobaBattle: DB sample[{}] deck=\"{}\" surface=\"{}\"\n", i,
+                         sample[i].deck ? sample[i].deck : "<null>", sample[i].surface ? sample[i].surface : "<null>");
+            }
+            ac_free_items(sample, sampleCount);
         }
     }
 
-    static int computeLevel(int totalXp)
+    /** Load a single JLPT word with JMDict details into wordPool. */
+    void loadJlptWord(uint32_t wid, uint32_t lvl, bool hasPosFilter, const std::unordered_set<uint32_t> &posAllowedIds)
     {
-        int lv = 1;
-        while (totalXp >= levelThreshold(lv + 1))
-            ++lv;
-        return lv;
+        std::string surf = dictSearch->jlpt->get_word_by_id(wid);
+        if (surf.empty())
+        {
+            return;
+        }
+
+        auto entryIds = dictSearch->jmdict->id_by_kanji(surf);
+        if (entryIds.empty())
+        {
+            entryIds = dictSearch->jmdict->id_by_reading(surf);
+        }
+
+        std::string reb;
+        std::string glos;
+        for (auto eid : entryIds)
+        {
+            if (hasPosFilter && !posAllowedIds.contains(eid))
+            {
+                continue;
+            }
+            auto readings = dictSearch->jmdict->reading_by_id(eid);
+            auto glosses = dictSearch->jmdict->gloss_by_id(eid);
+            if (!readings.empty())
+            {
+                reb = readings.front();
+            }
+            if (!glosses.empty())
+            {
+                glos = glosses.front();
+            }
+            break;
+        }
+
+        if (excludeLoanWords && ((!reb.empty() && isAllKatakana(reb)) || isAllKatakana(surf)))
+        {
+            return;
+        }
+
+        GameWord gw;
+        gw.surface = surf;
+        gw.source = "jlpt";
+        gw.sourceId = static_cast<int64_t>(wid);
+        gw.jlptLevel = std::format("N{}", lvl);
+        gw.reading = reb.empty() ? KanaProc::katakanaToHiragana(surf) : KanaProc::katakanaToHiragana(reb);
+        gw.meaning = glos;
+        gw.charCount = countUtf8Codepoints(gw.reading);
+        wordPool.push_back(std::move(gw));
     }
 
-    struct KotobaBattle::Impl
+    /** Build POS whitelist from JMDict. */
+    std::unordered_set<uint32_t> buildPosWhitelist() const
     {
-        AcHandle ankiCtx = nullptr;
-        GameState state = GameState::Menu;
-        GameMode mode = GameMode::Classic;
-        std::vector<GameWord> wordPool;
-        GameWord targetWord;
-        std::vector<GuessResult> guessHistory;
-        int attempt = 0;
-        int maxAttempts = 6;
-        bool bossRound = false;
-        bool dailyRound = false;
-        PlayerProfile profile;
-        std::vector<Badge> badges;
-        std::string lastError;
-        std::string meaningClue;
-        std::string revealedKanji;
-        int revealCount = 0;
-        std::string deckFilter;
-        std::string jlptFilter;
-        int minReviewCount = 0;
-        WordSource wordSource = WordSource::Dictionary;
-        PartOfSpeech posFilter = PartOfSpeech::All;
-        bool excludeLoanWords = false;
-        int wordLenMin = 2;
-        int wordLenMax = 8;
-        int lastRoundPoints = 0;
-        std::atomic<bool> poolDirty{false};   // filters changed, reload on next startRound
-        std::atomic<bool> poolLoading{false}; // background pool reload in progress
-        std::string wordPoolSource;                   // F2: "anki", "jlpt", or "mixed"
-        std::unordered_set<std::string, StringHash, std::equal_to<>> usedReadings; // avoid repeating same word
-        std::chrono::steady_clock::time_point roundStartTime;
-        CrosswordGrid crossword;            // T048: Active crossword grid
-        inline static const std::string emptyCell{}; // Returned for out-of-bounds access
-        std::unique_ptr<KotobaStore> store;
-        std::unique_ptr<Search::DictSearch> ownedDictSearch;
-        Search::DictSearch *dictSearch = nullptr; // borrowed or owned
-        std::mt19937 rng{static_cast<unsigned>(
-            std::chrono::steady_clock::now()
-                .time_since_epoch()
-                .count())};
-
-        /* ── Internal helpers ── */
-
-        /** Build a GameRound record from current state. */
-        GameRound buildRoundRecord(RoundOutcome outcome) const
+        std::unordered_set<uint32_t> posAllowedIds;
+        auto allPosValues = dictSearch->jmdict->all_possible_pos_values();
+        for (const auto &tag : allPosValues)
         {
-            GameRound round{};
-            round.mode = gameModeName(mode);
-            round.targetReading = targetWord.reading;
-            round.targetSurface = targetWord.surface;
-            round.targetMeaning = targetWord.meaning;
-
-            std::string json = "[";
-            for (size_t i = 0; i < guessHistory.size(); ++i)
+            if (!posMatches(tag, posFilter))
             {
-                if (i > 0)
-                    json += ',';
-                json += '"' + guessHistory[i].guess + '"';
+                continue;
             }
-            json += ']';
-            round.guessesJson = json;
+            auto ids = dictSearch->jmdict->id_by_pos(tag);
+            for (auto id : ids)
+            {
+                posAllowedIds.insert(id);
+            }
+        }
+        LOG_INFO("KotobaBattle: POS filter matched {} entry IDs\n", posAllowedIds.size());
+        return posAllowedIds;
+    }
 
-            if (outcome == RoundOutcome::Win)
-                round.outcome = "win";
-            else if (outcome == RoundOutcome::Loss)
-                round.outcome = "loss";
-            else
-                round.outcome = "abandoned";
-            round.attemptsUsed = attempt;
-            round.maxAttempts = maxAttempts;
-            round.hintsUsed = revealCount;
-            round.isBoss = bossRound;
-            round.isDaily = dailyRound;
-            if (dailyRound)
-                round.dailyDate = todayString();
-
-            auto elapsed = std::chrono::steady_clock::now() - roundStartTime;
-            round.timeElapsedMs = static_cast<int>(
-                std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
-            return round;
+    /** Load words from Dictionary (JLPT+JMDict) into wordPool. */
+    void loadDictionaryPool()
+    {
+        if (!dictSearch || !dictSearch->jlpt || !dictSearch->jmdict)
+        {
+            return;
         }
 
-        /** T030: Full scoring formula. */
-        int computeRoundScore(const GameRound &round) const
+        uint32_t level = 0;
+        if (jlptFilter.size() >= 2 && jlptFilter[0] == 'N')
         {
-            int base_points = bossRound ? 200 : 100;
-            int attempt_bonus = maxAttempts + 1 - attempt;
-            double hint_mult = (round.hintsUsed == 0) ? 1.5 : 1.0;
-            double streak_mult = (std::min)(1.0 + profile.currentStreak * 0.1, 3.0);
-            int speed_bonus = (round.timeElapsedMs < 30000) ? 50 : 0;
-
-            int score = static_cast<int>(
-                            base_points * attempt_bonus * hint_mult * streak_mult) +
-                        speed_bonus;
-
-            if (dailyRound)
-                score = static_cast<int>(score * 1.5);
-
-            LOG_INFO("KotobaBattle: score = {} (base={}, att_bonus={}, "
-                     "hint={:.1f}, streak={:.1f}, speed={}{})\n",
-                     score, base_points, attempt_bonus,
-                     hint_mult, streak_mult, speed_bonus,
-                     dailyRound ? ", daily 1.5x" : "");
-            return score;
-        }
-
-        /** T031: Update profile stats after round. */
-        void updateProfileAfterRound(RoundOutcome outcome, int points)
-        {
-            profile.totalGames++;
-            if (outcome == RoundOutcome::Win)
+            int parsed = jlptFilter[1] - '0';
+            if (parsed >= 1 && parsed <= 5)
             {
-                profile.totalWins++;
-                profile.currentStreak++;
-                if (profile.currentStreak > profile.bestStreak)
-                    profile.bestStreak = profile.currentStreak;
-                profile.totalXp += points;
-                profile.level = computeLevel(profile.totalXp);
-            }
-            else
-            {
-                profile.totalLosses++;
-                profile.currentStreak = 0;
+                level = static_cast<uint32_t>(parsed);
             }
         }
 
-        /** T040: Update daily streak on daily round completion. */
-        void updateDailyStreak()
+        bool hasPosFilter = (posFilter != PartOfSpeech::All);
+        std::unordered_set<uint32_t> posAllowedIds;
+        if (hasPosFilter)
         {
-            std::string today = todayString();
-            bool consecutive = (!profile.lastDailyDate.empty() &&
-                                profile.lastDailyDate == yesterdayString());
-
-            profile.dailyStreak = consecutive ? profile.dailyStreak + 1 : 1;
-            if (profile.dailyStreak > profile.bestDailyStreak)
-                profile.bestDailyStreak = profile.dailyStreak;
-            profile.lastDailyDate = today;
-            LOG_INFO("KotobaBattle: daily streak = {} (best = {})\n",
-                     profile.dailyStreak, profile.bestDailyStreak);
+            posAllowedIds = buildPosWhitelist();
         }
 
-        /** T044: Compute new word weight_boost based on performance. */
-        float computeNewWordWeight(int correct, int failed) const
+        struct JlptEntry
         {
-            float newWeight = 1.0f;
-            if (store)
-            {
-                auto perfs = store->getWeightedWords(0);
-                for (const auto &wp : perfs)
-                {
-                    if (wp.reading != targetWord.reading)
-                        continue;
-                    int newFailed = wp.timesFailed + failed;
-                    int newCorrect = wp.timesCorrect + correct;
-                    if (newFailed >= 3)
-                        newWeight *= 2.0f;
-                    if (newCorrect >= 3 && newFailed > 0 && newCorrect >= 3 * newFailed)
-                        newWeight *= 0.5f;
-                    break;
-                }
-            }
-            if (failed > 0 && newWeight < 1.5f)
-                newWeight = 1.5f;
-            return std::clamp(newWeight, 0.1f, 10.0f);
-        }
-
-        /** T022+T030+T031+T032+T033: Persist round, update profile and word performance. */
-        void completeRound(RoundOutcome outcome)
-        {
-            state = GameState::RoundResult;
-            lastRoundPoints = 0;
-
-            if (!store)
-                return;
-
-            auto round = buildRoundRecord(outcome);
-            if (outcome == RoundOutcome::Win)
-            {
-                round.pointsEarned = computeRoundScore(round);
-                lastRoundPoints = round.pointsEarned;
-            }
-            store->insertRound(round);
-
-            updateProfileAfterRound(outcome, round.pointsEarned);
-            if (dailyRound)
-                updateDailyStreak();
-            store->saveProfile(profile);
-
-            int correct = (outcome == RoundOutcome::Win) ? 1 : 0;
-            int failed = (outcome == RoundOutcome::Loss) ? 1 : 0;
-            float newWeight = computeNewWordWeight(correct, failed);
-            store->upsertWordPerformance(
-                targetWord.reading, targetWord.surface,
-                correct, failed,
-                static_cast<float>(attempt), newWeight);
-        }
-
-        /* ── startRound helpers ── */
-
-        /** Initialize crossword round. Returns false on failure. */
-        bool startCrosswordRound()
-        {
-            if (wordPool.size() < 8)
-            {
-                lastError = "Need at least 8 words for crossword. "
-                            "Add more vocabulary or lower filters.";
-                state = GameState::Menu;
-                return false;
-            }
-
-            std::vector<GameWord> freshPool;
-            freshPool.reserve(wordPool.size());
-            for (const auto &w : wordPool)
-            {
-                if (!usedReadings.contains(w.reading))
-                    freshPool.push_back(w);
-            }
-
-            if (freshPool.size() < 8)
-            {
-                LOG_INFO("KotobaBattle: crossword used-words reset "
-                         "({} fresh < 8, pool={})\n",
-                         freshPool.size(), wordPool.size());
-                usedReadings.clear();
-                freshPool = wordPool;
-            }
-            else
-            {
-                LOG_INFO("KotobaBattle: crossword fresh pool {}/{} "
-                         "({} already used)\n",
-                         freshPool.size(), wordPool.size(),
-                         usedReadings.size());
-            }
-
-            int gw = 5;
-            int gh = 5;
-            if (freshPool.size() < 15)
-            {
-                gw = 4;
-                gh = 4;
-            }
-            else if (freshPool.size() > 30)
-            {
-                gw = 6;
-                gh = 6;
-            }
-            int target = (std::min)(8, static_cast<int>(freshPool.size()) / 2);
-            if (target < 4)
-                target = 4;
-
-            crossword = generateGrid(freshPool, gw, gh, target, 1000);
-            if (crossword.placements.empty())
-            {
-                lastError = "Could not generate crossword from current pool. "
-                            "Try adding more words.";
-                state = GameState::Menu;
-                return false;
-            }
-
-            for (const auto &pl : crossword.placements)
-                usedReadings.insert(pl.word.reading);
-
-            targetWord = crossword.placements[0].word;
-            meaningClue = targetWord.meaning;
-            maxAttempts = 99;
-            state = GameState::Playing;
-
-            LOG_INFO("KotobaBattle: crossword started -- {}x{}, {} words "
-                     "[{}/{} used]\n",
-                     gw, gh, crossword.placements.size(),
-                     usedReadings.size(), wordPool.size());
-            for (size_t pi = 0; pi < crossword.placements.size(); ++pi)
-            {
-                const auto &pl = crossword.placements[pi];
-                LOG_INFO("KotobaBattle: crossword[{}] reading='{}' surface='{}' "
-                         "meaning='{}' jlpt={} row={} col={} dir={}\n",
-                         pi, pl.word.reading, pl.word.surface,
-                         pl.word.meaning, pl.word.jlptLevel,
-                         pl.row, pl.col,
-                         pl.dir == Direction::Horizontal ? "H" : "V");
-            }
-            return true;
-        }
-
-        /** Build filtered candidate word list for startRound. */
-        std::vector<GameWord *> buildCandidates(GameMode m)
-        {
-            std::vector<GameWord *> candidates;
-            for (auto &w : wordPool)
-            {
-                if (m == GameMode::MeaningClue && w.meaning.empty())
-                    continue;
-                candidates.push_back(&w);
-            }
-
-            if (!usedReadings.empty())
-            {
-                std::vector<GameWord *> fresh;
-                for (auto *w : candidates)
-                {
-                    if (!usedReadings.contains(w->reading))
-                        fresh.push_back(w);
-                }
-                if (fresh.empty())
-                {
-                    usedReadings.clear();
-                    LOG_INFO("KotobaBattle: used-words set cleared (pool exhausted)\n");
-                }
-                else
-                {
-                    LOG_INFO("KotobaBattle: fresh pool {}/{} ({} already used)\n",
-                             fresh.size(), candidates.size(),
-                             usedReadings.size());
-                    candidates = std::move(fresh);
-                }
-            }
-
-            if (m == GameMode::KanjiReveal)
-            {
-                std::vector<GameWord *> kanjiCands;
-                for (auto *w : candidates)
-                {
-                    if (hasKanji(w->surface))
-                        kanjiCands.push_back(w);
-                }
-                if (!kanjiCands.empty())
-                    candidates = std::move(kanjiCands);
-            }
-
-            return candidates;
-        }
-
-        /** Compute adaptive weight for a single candidate word. */
-        double computeCandidateWeight(
-            const GameWord &word,
-            const std::unordered_map<std::string, WordPerformance, StringHash, std::equal_to<>> &perfMap) const
-        {
-            double w = 1.0;
-            if (auto it = perfMap.find(word.reading);
-                it != perfMap.end())
-            {
-                const auto &wp = it->second;
-                if (wp.timesFailed >= 3)
-                    w *= 2.0;
-                if (!wp.lastShown.empty())
-                {
-                    int diff = parseDateToDays(todayString()) - parseDateToDays(wp.lastShown);
-                    if (diff > 14)
-                        w *= 1.5;
-                }
-                if (wp.timesCorrect >= 3 && wp.timesFailed > 0 &&
-                    wp.timesCorrect >= 3 * wp.timesFailed)
-                    w *= 0.5;
-            }
-            else
-            {
-                w *= 1.2; // never-seen word boost
-            }
-
-            // T043: Difficulty scaling for high-performing players
-            if (float winRate = (profile.totalGames > 0)
-                                    ? static_cast<float>(profile.totalWins) /
-                                          static_cast<float>(profile.totalGames)
-                                    : 0.0f;
-                profile.currentStreak >= 10 || winRate > 0.8f)
-            {
-                if (word.charCount >= 4)
-                    w *= 1.5;
-                if (word.jlptLevel == "N1" || word.jlptLevel == "N2")
-                    w *= 1.3;
-            }
-
-            return (std::max)(w, 0.1);
-        }
-
-        /** Select target word using boss selection or adaptive weighting. */
-        void selectTargetWord(std::vector<GameWord *> &candidates)
-        {
-            if (bossRound && candidates.size() > 1)
-            {
-                std::sort(candidates.begin(), candidates.end(),
-                          [](const GameWord *a, const GameWord *b)
-                          { return a->charCount > b->charCount; });
-                size_t topN = (std::max)(size_t{1}, candidates.size() / 4);
-                std::uniform_int_distribution<size_t> bossDist(0, topN - 1);
-                targetWord = *candidates[bossDist(rng)];
-                return;
-            }
-
-            std::unordered_map<std::string, WordPerformance, StringHash, std::equal_to<>> perfMap;
-            if (store)
-            {
-                auto perfs = store->getWeightedWords(0);
-                for (auto &wp : perfs)
-                    perfMap[wp.reading] = std::move(wp);
-            }
-
-            std::vector<double> weights(candidates.size());
-            for (size_t i = 0; i < candidates.size(); ++i)
-                weights[i] = computeCandidateWeight(*candidates[i], perfMap);
-
-            std::discrete_distribution<size_t> dist(weights.begin(), weights.end());
-            size_t chosenIdx = dist(rng);
-            targetWord = *candidates[chosenIdx];
-            LOG_INFO("KotobaBattle: weighted selection -- chose index {} (weight={:.2f}) "
-                     "from {} candidates\n",
-                     chosenIdx, weights[chosenIdx], candidates.size());
-        }
-
-        /* ── submitGuess helpers ── */
-
-        /** Resolve effective target and length for the current mode. */
-        struct EffectiveTarget
-        {
-            std::string target;
-            int length = 0;
-            std::string error;
+            uint32_t wid;
+            uint32_t level;
         };
+        std::vector<JlptEntry> allIds;
 
-        EffectiveTarget resolveEffectiveTarget(std::string_view /*normalized*/,
-                                               int guessLen) const
+        std::vector<uint32_t> levels;
+        if (level > 0)
         {
-            std::string effectiveTarget = targetWord.reading;
-            int effectiveLen = targetWord.charCount;
-
-            if (mode != GameMode::MeaningClue)
-            {
-                if (guessLen != effectiveLen)
-                    return {{}, 0, std::format("Guess must be {} characters.", effectiveLen)};
-                return {effectiveTarget, effectiveLen, {}};
-            }
-
-            std::string stem = stripOkurigana(targetWord.reading, targetWord.surface);
-            int stemLen = countUtf8Codepoints(stem);
-
-            if (guessLen == stemLen && stem != targetWord.reading)
-                return {stem, stemLen, {}};
-            if (guessLen == effectiveLen)
-                return {effectiveTarget, effectiveLen, {}};
-
-            std::string err = stem != targetWord.reading
-                ? std::format("Guess must be {} or {} characters.", effectiveLen, stemLen)
-                : std::format("Guess must be {} characters.", effectiveLen);
-            return {{}, 0, err};
-        }
-
-        /** Check if a normalized reading exists in the word pool or dictionary. */
-        bool isWordInPool(const std::string &normalized) const
-        {
-            for (const auto &w : wordPool)
-            {
-                if (w.reading == normalized)
-                    return true;
-            }
-            if (dictSearch && dictSearch->jmdict)
-            {
-                auto ids = dictSearch->jmdict->id_by_reading(normalized);
-                if (!ids.empty())
-                    return true;
-            }
-            return false;
-        }
-
-        /* ── reloadWordPool helpers ── */
-
-        /** Convert an AcStudyItem into a GameWord. */
-        static GameWord convertAnkiItem(const AcStudyItem &item)
-        {
-            GameWord gw;
-            gw.surface = item.surface ? item.surface : "";
-            gw.reading = item.reading ? item.reading : "";
-            gw.meaning = item.meaning ? item.meaning : "";
-            gw.exampleJa = item.example_ja ? item.example_ja : "";
-            gw.exampleEn = item.example_en ? item.example_en : "";
-            gw.jlptLevel = item.jlpt_level ? item.jlpt_level : "";
-            gw.source = "anki";
-            gw.sourceId = item.anki_note_id;
-
-            if (!gw.reading.empty())
-            {
-                gw.reading = sanitizeReading(gw.reading);
-                gw.reading = KanaProc::katakanaToHiragana(gw.reading);
-            }
-
-            gw.charCount = countUtf8Codepoints(gw.reading);
-            return gw;
-        }
-
-        /** Load words from AnkiConnect into wordPool. */
-        void loadAnkiPool()
-        {
-            if (!ankiCtx)
-                return;
-
-            AcSessionConfig cfg{};
-            cfg.seed = 0;
-            cfg.limit = 0;
-            cfg.deck_filter = deckFilter.empty() ? nullptr : deckFilter.c_str();
-            cfg.tag_filter = nullptr;
-
-            LOG_INFO("KotobaBattle: querying Anki items \u2014 deck_filter={}\n",
-                     cfg.deck_filter ? cfg.deck_filter : "(all)");
-
-            int totalAll = ac_get_item_count(ankiCtx, nullptr);
-            int totalDeck = cfg.deck_filter
-                                ? ac_get_item_count(ankiCtx, cfg.deck_filter)
-                                : totalAll;
-            LOG_INFO("KotobaBattle: DB has {} total items, {} matching deck filter\n",
-                     totalAll, totalDeck);
-
-            int count = 0;
-            if (AcStudyItem *items = ac_get_session_items(ankiCtx, &cfg, &count);
-                items && count > 0)
-            {
-                for (int i = 0; i < count; ++i)
-                    wordPool.push_back(convertAnkiItem(items[i]));
-                ac_free_items(items, count);
-            }
-            LOG_INFO("KotobaBattle: {} words from AnkiConnect\n", wordPool.size());
-
-            if (wordPool.empty() && totalAll > 0 && cfg.deck_filter)
-                logAnkiDiagnostic();
-        }
-
-        /** Diagnostic: log sample deck names when pool is unexpectedly empty. */
-        void logAnkiDiagnostic()
-        {
-            AcSessionConfig cfgAll{};
-            cfgAll.seed = 1;
-            cfgAll.limit = 5;
-            cfgAll.deck_filter = nullptr;
-            cfgAll.tag_filter = nullptr;
-            int sampleCount = 0;
-            AcStudyItem *sample = ac_get_session_items(ankiCtx, &cfgAll, &sampleCount);
-            if (sample && sampleCount > 0)
-            {
-                for (int i = 0; i < sampleCount; ++i)
-                    LOG_INFO("KotobaBattle: DB sample[{}] deck=\"{}\" surface=\"{}\"\n",
-                             i, sample[i].deck ? sample[i].deck : "<null>",
-                             sample[i].surface ? sample[i].surface : "<null>");
-                ac_free_items(sample, sampleCount);
-            }
-        }
-
-        /** Load a single JLPT word with JMDict details into wordPool. */
-        void loadJlptWord(uint32_t wid, uint32_t lvl,
-                          bool hasPosFilter,
-                          const std::unordered_set<uint32_t> &posAllowedIds)
-        {
-            std::string surf = dictSearch->jlpt->get_word_by_id(wid);
-            if (surf.empty())
-                return;
-
-            auto entryIds = dictSearch->jmdict->id_by_kanji(surf);
-            if (entryIds.empty())
-                entryIds = dictSearch->jmdict->id_by_reading(surf);
-
-            std::string reb;
-            std::string glos;
-            for (auto eid : entryIds)
-            {
-                if (hasPosFilter && !posAllowedIds.contains(eid))
-                    continue;
-                auto readings = dictSearch->jmdict->reading_by_id(eid);
-                auto glosses = dictSearch->jmdict->gloss_by_id(eid);
-                if (!readings.empty())
-                    reb = readings.front();
-                if (!glosses.empty())
-                    glos = glosses.front();
-                break;
-            }
-
-            if (excludeLoanWords &&
-                ((!reb.empty() && isAllKatakana(reb)) || isAllKatakana(surf)))
-                return;
-
-            GameWord gw;
-            gw.surface = surf;
-            gw.source = "jlpt";
-            gw.sourceId = static_cast<int64_t>(wid);
-            gw.jlptLevel = std::format("N{}", lvl);
-            gw.reading = reb.empty() ? KanaProc::katakanaToHiragana(surf)
-                                     : KanaProc::katakanaToHiragana(reb);
-            gw.meaning = glos;
-            gw.charCount = countUtf8Codepoints(gw.reading);
-            wordPool.push_back(std::move(gw));
-        }
-
-        /** Build POS whitelist from JMDict. */
-        std::unordered_set<uint32_t> buildPosWhitelist() const
-        {
-            std::unordered_set<uint32_t> posAllowedIds;
-            auto allPosValues = dictSearch->jmdict->all_possible_pos_values();
-            for (const auto &tag : allPosValues)
-            {
-                if (!posMatches(tag, posFilter))
-                    continue;
-                auto ids = dictSearch->jmdict->id_by_pos(tag);
-                for (auto id : ids)
-                    posAllowedIds.insert(id);
-            }
-            LOG_INFO("KotobaBattle: POS filter matched {} entry IDs\n",
-                     posAllowedIds.size());
-            return posAllowedIds;
-        }
-
-        /** Load words from Dictionary (JLPT+JMDict) into wordPool. */
-        void loadDictionaryPool()
-        {
-            if (!dictSearch || !dictSearch->jlpt || !dictSearch->jmdict)
-                return;
-
-            uint32_t level = 0;
-            if (jlptFilter.size() >= 2 && jlptFilter[0] == 'N')
-            {
-                int parsed = jlptFilter[1] - '0';
-                if (parsed >= 1 && parsed <= 5)
-                    level = static_cast<uint32_t>(parsed);
-            }
-
-            bool hasPosFilter = (posFilter != PartOfSpeech::All);
-            std::unordered_set<uint32_t> posAllowedIds;
-            if (hasPosFilter)
-                posAllowedIds = buildPosWhitelist();
-
-            struct JlptEntry
-            {
-                uint32_t wid;
-                uint32_t level;
-            };
-            std::vector<JlptEntry> allIds;
-
-            std::vector<uint32_t> levels;
-            if (level > 0)
-                levels.push_back(level);
-            else
-                for (uint32_t lv = 1; lv <= 5; ++lv)
-                    levels.push_back(lv);
-
-            for (uint32_t lv : levels)
-            {
-                auto wordIds = dictSearch->jlpt->get_words(lv);
-                for (uint32_t wid : wordIds)
-                    allIds.push_back({wid, lv});
-            }
-
-            std::shuffle(allIds.begin(), allIds.end(), rng);
-            LOG_INFO("KotobaBattle: {} JLPT IDs collected, loading all\n",
-                     allIds.size());
-
-            for (const auto &entry : allIds)
-                loadJlptWord(entry.wid, entry.level, hasPosFilter, posAllowedIds);
-
-            LOG_INFO("KotobaBattle: {} words from Dictionary (JLPT+JMDict)\n",
-                     wordPool.size());
-        }
-
-        /** Apply length, kana, dedup, and JLPT filters to wordPool. */
-        void filterPool()
-        {
-            size_t preFilterCount = wordPool.size();
-
-            wordPool.erase(
-                std::remove_if(wordPool.begin(), wordPool.end(),
-                               [this](const GameWord &w)
-                               { return w.charCount < wordLenMin || w.charCount > wordLenMax; }),
-                wordPool.end());
-
-            wordPool.erase(
-                std::remove_if(wordPool.begin(), wordPool.end(),
-                               [](const GameWord &w)
-                               { return !isAllKana(w.reading); }),
-                wordPool.end());
-
-            {
-                std::unordered_set<std::string, StringHash, std::equal_to<>> seen;
-                wordPool.erase(
-                    std::remove_if(wordPool.begin(), wordPool.end(),
-                                   [&seen](const GameWord &w)
-                                   { auto [_, inserted] = seen.insert(w.reading); return !inserted; }),
-                    wordPool.end());
-            }
-
-            if (!jlptFilter.empty() && wordSource == WordSource::Anki)
-            {
-                wordPool.erase(
-                    std::remove_if(wordPool.begin(), wordPool.end(),
-                                   [this](const GameWord &w)
-                                   { return !w.jlptLevel.empty() && w.jlptLevel != jlptFilter; }),
-                    wordPool.end());
-            }
-
-            LOG_INFO("KotobaBattle: filter \u2014 {} \u2192 {} words\n",
-                     preFilterCount, wordPool.size());
-
-            // Log pool composition by character count
-            std::unordered_map<int, int> ccHist;
-            for (const auto &w : wordPool)
-                ccHist[w.charCount]++;
-            std::string hist;
-            for (const auto &[cc, n] : ccHist)
-            {
-                if (!hist.empty())
-                    hist += ", ";
-                hist += std::format("{}ch={}", cc, n);
-            }
-            LOG_INFO("KotobaBattle: pool breakdown: {}\n", hist);
-        }
-
-        /** Determine word pool source string and reset used-words tracker. */
-        void updatePoolMetadata()
-        {
-            usedReadings.clear();
-
-            bool hasAnki = false;
-            bool hasDict = false;
-            for (const auto &w : wordPool)
-            {
-                if (w.source == "anki")
-                    hasAnki = true;
-                if (w.source == "jlpt")
-                    hasDict = true;
-            }
-
-            if (hasAnki && hasDict)
-                wordPoolSource = "mixed";
-            else if (hasAnki)
-                wordPoolSource = "anki";
-            else if (hasDict)
-                wordPoolSource = "dictionary";
-            else
-                wordPoolSource = "empty";
-        }
-    };
-
-    /** Format feedback array as comma-separated OK/WP/NO string for logging. */
-    static std::string formatFeedbackLog(const std::vector<CharFeedback> &feedback)
-    {
-        std::string fb;
-        for (auto f : feedback)
-        {
-            if (!fb.empty()) fb += ',';
-            if (f == CharFeedback::Correct)        fb += "OK";
-            else if (f == CharFeedback::WrongPosition) fb += "WP";
-            else if (f == CharFeedback::NotInWord)     fb += "NO";
-            else                                       fb += "??";
-        }
-        return fb;
-    }
-
-    /* ══════════════════════════ Lifecycle ═══════════════════════════════════ */
-
-    KotobaBattle::KotobaBattle() : pImpl(std::make_unique<Impl>()) {} // NOSONAR — Impl is incomplete in header; in-class init not possible
-    KotobaBattle::~KotobaBattle() = default;
-
-    KotobaBattle &KotobaBattle::get()
-    {
-        static KotobaBattle instance; // NOSONAR — Meyer's singleton for thread-safe lazy init
-        return instance;
-    }
-
-    /* T018 */
-    bool KotobaBattle::init(AcHandle ankiCtx, Search::DictSearch *sharedDict)
-    {
-        LOG_INFO("KotobaBattle::init()\n");
-        pImpl->ankiCtx = ankiCtx;
-        pImpl->state = GameState::Menu;
-
-        // Persistence layer
-        try
-        {
-            auto ankiDbPath = (std::filesystem::path(Settings::getMainDatabasePath())
-                                   .parent_path() /
-                               "ankiconnect.db3")
-                                  .string();
-            LOG_INFO("KotobaBattle: using DB path: {}\n", ankiDbPath);
-            pImpl->store = std::make_unique<KotobaStore>(ankiDbPath);
-            pImpl->store->migrate();
-            pImpl->profile = pImpl->store->loadProfile();
-            pImpl->badges = pImpl->store->loadBadges();
-            LOG_INFO("KotobaBattle: profile loaded — level {}, XP {}\n",
-                     pImpl->profile.level, pImpl->profile.totalXp);
-        }
-        catch (const std::exception &e) // NOSONAR — multiple exception types (SQLite, filesystem)
-        {
-            LOG_INFO("KotobaBattle: store init failed: {}\n", e.what());
-        }
-
-        // DictSearch: reuse shared instance if provided, else create own
-        if (sharedDict)
-        {
-            pImpl->dictSearch = sharedDict;
-            LOG_INFO("KotobaBattle: using shared DictSearch\n");
+            levels.push_back(level);
         }
         else
         {
-            try
+            for (uint32_t lv = 1; lv <= 5; ++lv)
             {
-                pImpl->ownedDictSearch = std::make_unique<Search::DictSearch>();
-                pImpl->dictSearch = pImpl->ownedDictSearch.get();
-            }
-            catch (const std::exception &e) // NOSONAR — multiple exception types possible
-            {
-                LOG_INFO("KotobaBattle: DictSearch not available ({})\n", e.what());
+                levels.push_back(lv);
             }
         }
 
-        // Build initial word pool
+        for (uint32_t lv : levels)
+        {
+            auto wordIds = dictSearch->jlpt->get_words(lv);
+            for (uint32_t wid : wordIds)
+            {
+                allIds.push_back({wid, lv});
+            }
+        }
+
+        std::shuffle(allIds.begin(), allIds.end(), rng);
+        LOG_INFO("KotobaBattle: {} JLPT IDs collected, loading all\n", allIds.size());
+
+        for (const auto &entry : allIds)
+        {
+            loadJlptWord(entry.wid, entry.level, hasPosFilter, posAllowedIds);
+        }
+
+        LOG_INFO("KotobaBattle: {} words from Dictionary (JLPT+JMDict)\n", wordPool.size());
+    }
+
+    /** Apply length, kana, dedup, and JLPT filters to wordPool. */
+    void filterPool()
+    {
+        size_t preFilterCount = wordPool.size();
+
+        wordPool.erase(std::remove_if(wordPool.begin(), wordPool.end(), [this](const GameWord &w)
+                                      { return w.charCount < wordLenMin || w.charCount > wordLenMax; }),
+                       wordPool.end());
+
+        wordPool.erase(
+            std::remove_if(wordPool.begin(), wordPool.end(), [](const GameWord &w) { return !isAllKana(w.reading); }),
+            wordPool.end());
+
+        {
+            std::unordered_set<std::string, StringHash, std::equal_to<>> seen;
+            wordPool.erase(std::remove_if(wordPool.begin(), wordPool.end(),
+                                          [&seen](const GameWord &w)
+                                          {
+                                              auto [_, inserted] = seen.insert(w.reading);
+                                              return !inserted;
+                                          }),
+                           wordPool.end());
+        }
+
+        if (!jlptFilter.empty() && wordSource == WordSource::Anki)
+        {
+            wordPool.erase(std::remove_if(wordPool.begin(), wordPool.end(), [this](const GameWord &w)
+                                          { return !w.jlptLevel.empty() && w.jlptLevel != jlptFilter; }),
+                           wordPool.end());
+        }
+
+        LOG_INFO("KotobaBattle: filter \u2014 {} \u2192 {} words\n", preFilterCount, wordPool.size());
+
+        // Log pool composition by character count
+        std::unordered_map<int, int> ccHist;
+        for (const auto &w : wordPool)
+        {
+            ccHist[w.charCount]++;
+        }
+        std::string hist;
+        for (const auto &[cc, n] : ccHist)
+        {
+            if (!hist.empty())
+            {
+                hist += ", ";
+            }
+            hist += std::format("{}ch={}", cc, n);
+        }
+        LOG_INFO("KotobaBattle: pool breakdown: {}\n", hist);
+    }
+
+    /** Determine word pool source string and reset used-words tracker. */
+    void updatePoolMetadata()
+    {
+        usedReadings.clear();
+
+        bool hasAnki = false;
+        bool hasDict = false;
+        for (const auto &w : wordPool)
+        {
+            if (w.source == "anki")
+            {
+                hasAnki = true;
+            }
+            if (w.source == "jlpt")
+            {
+                hasDict = true;
+            }
+        }
+
+        if (hasAnki && hasDict)
+        {
+            wordPoolSource = "mixed";
+        }
+        else if (hasAnki)
+        {
+            wordPoolSource = "anki";
+        }
+        else if (hasDict)
+        {
+            wordPoolSource = "dictionary";
+        }
+        else
+        {
+            wordPoolSource = "empty";
+        }
+    }
+};
+
+/** Format feedback array as comma-separated OK/WP/NO string for logging. */
+static std::string formatFeedbackLog(const std::vector<CharFeedback> &feedback)
+{
+    std::string fb;
+    for (auto f : feedback)
+    {
+        if (!fb.empty())
+        {
+            fb += ',';
+        }
+        if (f == CharFeedback::Correct)
+        {
+            fb += "OK";
+        }
+        else if (f == CharFeedback::WrongPosition)
+        {
+            fb += "WP";
+        }
+        else if (f == CharFeedback::NotInWord)
+        {
+            fb += "NO";
+        }
+        else
+        {
+            fb += "??";
+        }
+    }
+    return fb;
+}
+
+/* ══════════════════════════ Lifecycle ═══════════════════════════════════ */
+
+KotobaBattle::KotobaBattle() : pImpl(std::make_unique<Impl>())
+{
+} // NOSONAR — Impl is incomplete in header; in-class init not possible
+KotobaBattle::~KotobaBattle() = default;
+
+KotobaBattle &KotobaBattle::get()
+{
+    static KotobaBattle instance; // NOSONAR — Meyer's singleton for thread-safe lazy init
+    return instance;
+}
+
+/* T018 */
+bool KotobaBattle::init(AcHandle ankiCtx, Search::DictSearch *sharedDict)
+{
+    LOG_INFO("KotobaBattle::init()\n");
+    pImpl->ankiCtx = ankiCtx;
+    pImpl->state = GameState::Menu;
+
+    // Persistence layer
+    try
+    {
+        auto ankiDbPath =
+            (std::filesystem::path(Settings::getMainDatabasePath()).parent_path() / "ankiconnect.db3").string();
+        LOG_INFO("KotobaBattle: using DB path: {}\n", ankiDbPath);
+        pImpl->store = std::make_unique<KotobaStore>(ankiDbPath);
+        pImpl->store->migrate();
+        pImpl->profile = pImpl->store->loadProfile();
+        pImpl->badges = pImpl->store->loadBadges();
+        LOG_INFO("KotobaBattle: profile loaded — level {}, XP {}\n", pImpl->profile.level, pImpl->profile.totalXp);
+    }
+    catch (const std::exception &e) // NOSONAR — multiple exception types (SQLite, filesystem)
+    {
+        LOG_INFO("KotobaBattle: store init failed: {}\n", e.what());
+    }
+
+    // DictSearch: reuse shared instance if provided, else create own
+    if (sharedDict)
+    {
+        pImpl->dictSearch = sharedDict;
+        LOG_INFO("KotobaBattle: using shared DictSearch\n");
+    }
+    else
+    {
+        try
+        {
+            pImpl->ownedDictSearch = std::make_unique<Search::DictSearch>();
+            pImpl->dictSearch = pImpl->ownedDictSearch.get();
+        }
+        catch (const std::exception &e) // NOSONAR — multiple exception types possible
+        {
+            LOG_INFO("KotobaBattle: DictSearch not available ({})\n", e.what());
+        }
+    }
+
+    // Build initial word pool
+    reloadWordPool();
+    return true;
+}
+
+/* T018 */
+void KotobaBattle::shutdown()
+{
+    LOG_INFO("KotobaBattle::shutdown()\n");
+    if (pImpl->store)
+    {
+        pImpl->store->saveProfile(pImpl->profile);
+    }
+
+    pImpl->wordPool.clear();
+    pImpl->guessHistory.clear();
+    pImpl->ownedDictSearch.reset();
+    pImpl->dictSearch = nullptr;
+    pImpl->store.reset();
+    pImpl->state = GameState::Menu;
+}
+
+/* ══════════════════════════ Game Flow ═══════════════════════════════════ */
+
+/* T019 + T020 */
+bool KotobaBattle::startRound(GameMode mode)
+{
+    LOG_INFO("KotobaBattle::startRound()\n");
+    pImpl->mode = mode;
+    pImpl->guessHistory.clear();
+    pImpl->attempt = 0;
+    pImpl->maxAttempts = 6;
+    pImpl->bossRound = false;
+    pImpl->dailyRound = false;
+    pImpl->lastError.clear();
+    pImpl->lastRoundPoints = 0;
+    pImpl->revealCount = 0;
+    pImpl->revealedKanji.clear();
+    pImpl->roundStartTime = std::chrono::steady_clock::now();
+
+    // T032: Boss word every 5 consecutive wins
+    if (pImpl->profile.currentStreak > 0 && pImpl->profile.currentStreak % 5 == 0)
+    {
+        pImpl->bossRound = true;
+        LOG_INFO("KotobaBattle: BOSS ROUND! (streak = {})\n", pImpl->profile.currentStreak);
+    }
+
+    // Reload word pool if filters changed since last load
+    if (pImpl->poolDirty.load(std::memory_order_relaxed))
+    {
         reloadWordPool();
-        return true;
     }
 
-    /* T018 */
-    void KotobaBattle::shutdown()
+    if (pImpl->wordPool.empty())
     {
-        LOG_INFO("KotobaBattle::shutdown()\n");
-        if (pImpl->store)
-            pImpl->store->saveProfile(pImpl->profile);
-
-        pImpl->wordPool.clear();
-        pImpl->guessHistory.clear();
-        pImpl->ownedDictSearch.reset();
-        pImpl->dictSearch = nullptr;
-        pImpl->store.reset();
+        pImpl->lastError = "Word pool is empty. To get started:\n"
+                           "  1) Launch AnkiConnect and sync a deck, or\n"
+                           "  2) Set a JLPT level (N5-N1) in Word Pool Filters below.";
         pImpl->state = GameState::Menu;
+        return false;
     }
 
-    /* ══════════════════════════ Game Flow ═══════════════════════════════════ */
-
-    /* T019 + T020 */
-    bool KotobaBattle::startRound(GameMode mode)
+    // T048: Crossword mode — delegate to helper
+    if (mode == GameMode::Crossword)
     {
-        LOG_INFO("KotobaBattle::startRound()\n");
-        pImpl->mode = mode;
-        pImpl->guessHistory.clear();
-        pImpl->attempt = 0;
-        pImpl->maxAttempts = 6;
-        pImpl->bossRound = false;
-        pImpl->dailyRound = false;
-        pImpl->lastError.clear();
-        pImpl->lastRoundPoints = 0;
-        pImpl->revealCount = 0;
-        pImpl->revealedKanji.clear();
-        pImpl->roundStartTime = std::chrono::steady_clock::now();
-
-        // T032: Boss word every 5 consecutive wins
-        if (pImpl->profile.currentStreak > 0 && pImpl->profile.currentStreak % 5 == 0)
-        {
-            pImpl->bossRound = true;
-            LOG_INFO("KotobaBattle: BOSS ROUND! (streak = {})\n",
-                     pImpl->profile.currentStreak);
-        }
-
-        // Reload word pool if filters changed since last load
-        if (pImpl->poolDirty.load(std::memory_order_relaxed))
-            reloadWordPool();
-
-        if (pImpl->wordPool.empty())
-        {
-            pImpl->lastError =
-                "Word pool is empty. To get started:\n"
-                "  1) Launch AnkiConnect and sync a deck, or\n"
-                "  2) Set a JLPT level (N5-N1) in Word Pool Filters below.";
-            pImpl->state = GameState::Menu;
-            return false;
-        }
-
-        // T048: Crossword mode — delegate to helper
-        if (mode == GameMode::Crossword)
-            return pImpl->startCrosswordRound();
-
-        auto candidates = pImpl->buildCandidates(mode);
-
-        if (candidates.empty())
-        {
-            pImpl->lastError = "No words with meanings available for this mode.";
-            pImpl->state = GameState::Menu;
-            return false;
-        }
-
-        LOG_INFO("KotobaBattle: {} candidates after filtering (mode={}, pool={})\n",
-                 candidates.size(), gameModeName(mode),
-                 pImpl->wordPool.size());
-
-        pImpl->selectTargetWord(candidates);
-        pImpl->meaningClue = pImpl->targetWord.meaning;
-
-        // T035: Initialize kanji reveal state — show all kanji masked at start
-        if (mode == GameMode::KanjiReveal && hasKanji(pImpl->targetWord.surface))
-        {
-            pImpl->revealedKanji = buildRevealedKanji(
-                pImpl->targetWord.surface, 0);
-        }
-
-        pImpl->state = GameState::Playing;
-        pImpl->usedReadings.insert(pImpl->targetWord.reading);
-        LOG_INFO("KotobaBattle: round started -- target='{}' surface='{}' "
-                 "meaning='{}' jlpt={} source={} chars={}{}{} [{}/{}]\n",
-                 pImpl->targetWord.reading, pImpl->targetWord.surface,
-                 pImpl->targetWord.meaning, pImpl->targetWord.jlptLevel,
-                 pImpl->targetWord.source, pImpl->targetWord.charCount,
-                 pImpl->bossRound ? " [BOSS]" : "",
-                 mode == GameMode::KanjiReveal ? " [KANJI_REVEAL]" : "",
-                 pImpl->usedReadings.size(), pImpl->wordPool.size());
-        return true;
+        return pImpl->startCrosswordRound();
     }
 
-    /* T021 + T028 */
-    RoundOutcome KotobaBattle::submitGuess(const std::string &kanaGuess)
+    auto candidates = pImpl->buildCandidates(mode);
+
+    if (candidates.empty())
     {
-        LOG_INFO("KotobaBattle::submitGuess: input='{}' target='{}' attempt={}/{}\n",
-                kanaGuess, pImpl->targetWord.reading,
-                pImpl->attempt + 1, pImpl->maxAttempts);
+        pImpl->lastError = "No words with meanings available for this mode.";
+        pImpl->state = GameState::Menu;
+        return false;
+    }
 
-        // Normalize katakana -> hiragana
-        std::string normalized = KanaProc::katakanaToHiragana(kanaGuess);
+    LOG_INFO("KotobaBattle: {} candidates after filtering (mode={}, pool={})\n", candidates.size(), gameModeName(mode),
+             pImpl->wordPool.size());
 
-        // Validate: must be entirely kana
-        if (!isAllKana(normalized))
-        {
-            pImpl->lastError = "Input must be kana only.";
-            return RoundOutcome::InProgress;
-        }
+    pImpl->selectTargetWord(candidates);
+    pImpl->meaningClue = pImpl->targetWord.meaning;
 
-        int guessLen = countUtf8Codepoints(normalized);
+    // T035: Initialize kanji reveal state — show all kanji masked at start
+    if (mode == GameMode::KanjiReveal && hasKanji(pImpl->targetWord.surface))
+    {
+        pImpl->revealedKanji = buildRevealedKanji(pImpl->targetWord.surface, 0);
+    }
 
-        // Resolve effective target (handles MeaningClue stem + length validation)
-        auto eff = pImpl->resolveEffectiveTarget(normalized, guessLen);
-        if (!eff.error.empty())
-        {
-            pImpl->lastError = eff.error;
-            return RoundOutcome::InProgress;
-        }
+    pImpl->state = GameState::Playing;
+    pImpl->usedReadings.insert(pImpl->targetWord.reading);
+    LOG_INFO("KotobaBattle: round started -- target='{}' surface='{}' "
+             "meaning='{}' jlpt={} source={} chars={}{}{} [{}/{}]\n",
+             pImpl->targetWord.reading, pImpl->targetWord.surface, pImpl->targetWord.meaning,
+             pImpl->targetWord.jlptLevel, pImpl->targetWord.source, pImpl->targetWord.charCount,
+             pImpl->bossRound ? " [BOSS]" : "", mode == GameMode::KanjiReveal ? " [KANJI_REVEAL]" : "",
+             pImpl->usedReadings.size(), pImpl->wordPool.size());
+    return true;
+}
 
-        // Validate that the guessed word is a real Japanese word.
-        // Skip validation in Crossword mode (handled separately).
-        if (pImpl->mode != GameMode::Crossword && !pImpl->isWordInPool(normalized))
-        {
-            pImpl->lastError = "Word not found in dictionary.";
-            return RoundOutcome::InProgress;
-        }
+/* T021 + T028 */
+RoundOutcome KotobaBattle::submitGuess(const std::string &kanaGuess)
+{
+    LOG_INFO("KotobaBattle::submitGuess: input='{}' target='{}' attempt={}/{}\n", kanaGuess, pImpl->targetWord.reading,
+             pImpl->attempt + 1, pImpl->maxAttempts);
 
-        pImpl->lastError.clear();
+    // Normalize katakana -> hiragana
+    std::string normalized = KanaProc::katakanaToHiragana(kanaGuess);
 
-        // Compute per-character feedback against the effective target
-        auto feedback = computeFeedback(normalized, eff.target);
-
-        bool isCorrect = std::all_of(feedback.begin(), feedback.end(),
-                                     [](CharFeedback f)
-                                     { return f == CharFeedback::Correct; });
-
-        GuessResult result;
-        result.guess = normalized;
-        result.feedback = std::move(feedback);
-        result.isCorrect = isCorrect;
-
-        pImpl->guessHistory.push_back(std::move(result));
-        pImpl->attempt++;
-
-        LOG_INFO("KotobaBattle: guess='{}' correct={} feedback=[{}]\n",
-                 normalized, isCorrect ? "yes" : "no",
-                 formatFeedbackLog(pImpl->guessHistory.back().feedback));
-
-        if (isCorrect)
-        {
-            pImpl->completeRound(RoundOutcome::Win);
-            evaluateBadges(); // T053
-            return RoundOutcome::Win;
-        }
-
-        if (pImpl->attempt >= pImpl->maxAttempts)
-        {
-            pImpl->completeRound(RoundOutcome::Loss);
-            evaluateBadges(); // T053
-            return RoundOutcome::Loss;
-        }
-
-        // T035: In Kanji Reveal mode, reveal one more kanji after each wrong guess
-        // T036: Only if the surface actually contains kanji characters
-        if (pImpl->mode == GameMode::KanjiReveal && hasKanji(pImpl->targetWord.surface))
-        {
-            pImpl->revealCount++;
-            pImpl->revealedKanji = buildRevealedKanji(
-                pImpl->targetWord.surface, pImpl->revealCount);
-            LOG_INFO("KotobaBattle: kanji reveal #{} => {}\n",
-                     pImpl->revealCount, pImpl->revealedKanji);
-        }
-
+    // Validate: must be entirely kana
+    if (!isAllKana(normalized))
+    {
+        pImpl->lastError = "Input must be kana only.";
         return RoundOutcome::InProgress;
     }
 
-    void KotobaBattle::skipRound()
+    int guessLen = countUtf8Codepoints(normalized);
+
+    // Resolve effective target (handles MeaningClue stem + length validation)
+    auto eff = pImpl->resolveEffectiveTarget(normalized, guessLen);
+    if (!eff.error.empty())
     {
-        LOG_DEBUG("KotobaBattle::skipRound()\n");
-        pImpl->completeRound(RoundOutcome::Abandoned);
+        pImpl->lastError = eff.error;
+        return RoundOutcome::InProgress;
     }
 
-    void KotobaBattle::returnToMenu()
+    // Validate that the guessed word is a real Japanese word.
+    // Skip validation in Crossword mode (handled separately).
+    if (pImpl->mode != GameMode::Crossword && !pImpl->isWordInPool(normalized))
     {
-        LOG_DEBUG("KotobaBattle::returnToMenu()\n");
-        pImpl->state = GameState::Menu;
+        pImpl->lastError = "Word not found in dictionary.";
+        return RoundOutcome::InProgress;
     }
 
-    bool KotobaBattle::nextRound()
+    pImpl->lastError.clear();
+
+    // Compute per-character feedback against the effective target
+    auto feedback = computeFeedback(normalized, eff.target);
+
+    bool isCorrect =
+        std::all_of(feedback.begin(), feedback.end(), [](CharFeedback f) { return f == CharFeedback::Correct; });
+
+    GuessResult result;
+    result.guess = normalized;
+    result.feedback = std::move(feedback);
+    result.isCorrect = isCorrect;
+
+    pImpl->guessHistory.push_back(std::move(result));
+    pImpl->attempt++;
+
+    LOG_INFO("KotobaBattle: guess='{}' correct={} feedback=[{}]\n", normalized, isCorrect ? "yes" : "no",
+             formatFeedbackLog(pImpl->guessHistory.back().feedback));
+
+    if (isCorrect)
     {
-        return startRound(pImpl->mode);
+        pImpl->completeRound(RoundOutcome::Win);
+        evaluateBadges(); // T053
+        return RoundOutcome::Win;
     }
 
-    bool KotobaBattle::startDailyChallenge()
+    if (pImpl->attempt >= pImpl->maxAttempts)
     {
-        LOG_INFO("KotobaBattle::startDailyChallenge()\n");
+        pImpl->completeRound(RoundOutcome::Loss);
+        evaluateBadges(); // T053
+        return RoundOutcome::Loss;
+    }
 
-        std::string today = todayString();
+    // T035: In Kanji Reveal mode, reveal one more kanji after each wrong guess
+    // T036: Only if the surface actually contains kanji characters
+    if (pImpl->mode == GameMode::KanjiReveal && hasKanji(pImpl->targetWord.surface))
+    {
+        pImpl->revealCount++;
+        pImpl->revealedKanji = buildRevealedKanji(pImpl->targetWord.surface, pImpl->revealCount);
+        LOG_INFO("KotobaBattle: kanji reveal #{} => {}\n", pImpl->revealCount, pImpl->revealedKanji);
+    }
 
-        // T038: One-per-day gate
-        if (pImpl->store && pImpl->store->checkDailyCompleted(today))
+    return RoundOutcome::InProgress;
+}
+
+void KotobaBattle::skipRound()
+{
+    LOG_DEBUG("KotobaBattle::skipRound()\n");
+    pImpl->completeRound(RoundOutcome::Abandoned);
+}
+
+void KotobaBattle::returnToMenu()
+{
+    LOG_DEBUG("KotobaBattle::returnToMenu()\n");
+    pImpl->state = GameState::Menu;
+}
+
+bool KotobaBattle::nextRound()
+{
+    return startRound(pImpl->mode);
+}
+
+bool KotobaBattle::startDailyChallenge()
+{
+    LOG_INFO("KotobaBattle::startDailyChallenge()\n");
+
+    std::string today = todayString();
+
+    // T038: One-per-day gate
+    if (pImpl->store && pImpl->store->checkDailyCompleted(today))
+    {
+        pImpl->lastError = "Daily Challenge already completed today.";
+        return false;
+    }
+
+    // Reload word pool if filters changed since last load
+    if (pImpl->poolDirty.load(std::memory_order_relaxed))
+    {
+        reloadWordPool();
+    }
+
+    if (pImpl->wordPool.empty())
+    {
+        pImpl->lastError = "Word pool is empty. To get started:\n"
+                           "  1) Launch AnkiConnect and sync a deck, or\n"
+                           "  2) Set a JLPT level (N5-N1) in Word Pool Filters below.";
+        return false;
+    }
+
+    // T038: Date-deterministic word selection
+    //       seed = year * 10000 + month * 100 + day
+    auto now = std::chrono::system_clock::now();
+    auto tt = std::chrono::system_clock::to_time_t(now);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &tt);
+#else
+    localtime_r(&tt, &tm);
+#endif
+    auto dateSeed = static_cast<unsigned>((tm.tm_year + 1900) * 10000 + (tm.tm_mon + 1) * 100 + tm.tm_mday);
+    std::mt19937 dailyRng(dateSeed);
+    std::uniform_int_distribution<size_t> dist(0, pImpl->wordPool.size() - 1);
+    size_t idx = dist(dailyRng);
+
+    // Set up round state (Classic mode for daily)
+    pImpl->mode = GameMode::Classic;
+    pImpl->guessHistory.clear();
+    pImpl->attempt = 0;
+    pImpl->maxAttempts = 6;
+    pImpl->bossRound = false;
+    pImpl->dailyRound = true;
+    pImpl->lastError.clear();
+    pImpl->lastRoundPoints = 0;
+    pImpl->revealCount = 0;
+    pImpl->revealedKanji.clear();
+    pImpl->roundStartTime = std::chrono::steady_clock::now();
+    pImpl->targetWord = pImpl->wordPool[idx];
+    pImpl->meaningClue = pImpl->targetWord.meaning;
+
+    pImpl->state = GameState::Playing;
+    LOG_INFO("KotobaBattle: daily challenge started -- target='{}' surface='{}' "
+             "meaning='{}' jlpt={} source={} chars={} date={} pool_idx={}\n",
+             pImpl->targetWord.reading, pImpl->targetWord.surface, pImpl->targetWord.meaning,
+             pImpl->targetWord.jlptLevel, pImpl->targetWord.source, pImpl->targetWord.charCount, today, idx);
+    return true;
+}
+
+/* ══════════════════════════ State Queries ═══════════════════════════════ */
+
+GameState KotobaBattle::getState() const
+{
+    return pImpl->state;
+}
+GameMode KotobaBattle::getMode() const
+{
+    return pImpl->mode;
+}
+int KotobaBattle::getTargetLength() const
+{
+    return pImpl->targetWord.charCount;
+}
+int KotobaBattle::getAttempt() const
+{
+    return pImpl->attempt;
+}
+int KotobaBattle::getMaxAttempts() const
+{
+    return pImpl->maxAttempts;
+}
+
+const std::vector<GuessResult> &KotobaBattle::getGuessHistory() const
+{
+    return pImpl->guessHistory;
+}
+
+const GameWord &KotobaBattle::getTargetWord() const
+{
+    return pImpl->targetWord;
+}
+
+bool KotobaBattle::isBossRound() const
+{
+    return pImpl->bossRound;
+}
+bool KotobaBattle::isDailyAvailable() const
+{
+    if (!pImpl->store)
+    {
+        return false;
+    }
+    return !pImpl->store->checkDailyCompleted(todayString());
+}
+
+/* ══════════════════════ Scoring & Profile ═══════════════════════════════ */
+
+const PlayerProfile &KotobaBattle::getProfile() const
+{
+    return pImpl->profile;
+}
+
+const std::vector<Badge> &KotobaBattle::getBadges() const
+{
+    return pImpl->badges;
+}
+
+WordPerformance KotobaBattle::getWordStats(const std::string &reading) const
+{
+    if (!pImpl->store)
+    {
+        return {};
+    }
+    return pImpl->store->getWordPerformance(reading);
+}
+
+const std::string &KotobaBattle::getLastError() const
+{
+    return pImpl->lastError;
+}
+
+int KotobaBattle::getLastRoundPoints() const
+{
+    return pImpl->lastRoundPoints;
+}
+
+const std::string &KotobaBattle::getWordPoolSource() const
+{
+    return pImpl->wordPoolSource;
+}
+
+float KotobaBattle::getVocabCoverage() const
+{
+    if (pImpl->wordPool.empty() || !pImpl->store)
+    {
+        return 0.0f;
+    }
+    auto perfs = pImpl->store->getWeightedWords(0); // 0 = no limit
+    return static_cast<float>(perfs.size()) / static_cast<float>(pImpl->wordPool.size()) * 100.0f;
+}
+
+int KotobaBattle::getWordPoolSize() const
+{
+    return static_cast<int>(pImpl->wordPool.size());
+}
+
+std::vector<std::string> KotobaBattle::getDailyCompletedDates() const
+{
+    if (!pImpl->store)
+    {
+        return {};
+    }
+    return pImpl->store->getDailyCompletedDates();
+}
+
+/* T053: Evaluate badge conditions after a round */
+void KotobaBattle::evaluateBadges()
+{
+    if (!pImpl->store)
+    {
+        return;
+    }
+
+    const auto &p = pImpl->profile;
+    auto &b = pImpl->badges;
+
+    auto tryUnlock = [&](const std::string &id, bool condition)
+    {
+        if (!condition)
         {
-            pImpl->lastError = "Daily Challenge already completed today.";
-            return false;
+            return;
         }
-
-        // Reload word pool if filters changed since last load
-        if (pImpl->poolDirty.load(std::memory_order_relaxed))
+        for (auto &badge : b)
         {
-            reloadWordPool();
+            if (badge.id == id && !badge.unlocked && pImpl->store->unlockBadge(id))
+            {
+                badge.unlocked = true;
+                LOG_INFO("KotobaBattle: badge unlocked — {}\n", badge.name);
+            }
         }
+    };
 
+    tryUnlock("first_win", p.totalWins >= 1);
+    tryUnlock("streak_5", p.currentStreak >= 5);
+    tryUnlock("streak_10", p.currentStreak >= 10);
+    tryUnlock("pure_recall",
+              !pImpl->guessHistory.empty() && pImpl->guessHistory.back().isCorrect && pImpl->revealCount == 0);
+    tryUnlock("boss_slayer", pImpl->bossRound && !pImpl->guessHistory.empty() && pImpl->guessHistory.back().isCorrect);
+    tryUnlock("daily_7", p.dailyStreak >= 7);
+
+    // speed_demon: won in under 30 seconds
+    {
+        auto elapsed = std::chrono::steady_clock::now() - pImpl->roundStartTime;
+        auto ms = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
+        bool won = !pImpl->guessHistory.empty() && pImpl->guessHistory.back().isCorrect;
+        tryUnlock("speed_demon", won && ms < 30000);
+    }
+
+    // vocab_100: 100+ unique words encountered
+    {
+        auto perfs = pImpl->store->getWeightedWords(0);
+        tryUnlock("vocab_100", static_cast<int>(perfs.size()) >= 100);
+    }
+}
+
+/* ══════════════════════ Meaning Clue Mode ═══════════════════════════════ */
+
+const std::string &KotobaBattle::getMeaningClue() const
+{
+    return pImpl->meaningClue;
+}
+
+/* ══════════════════════ Kanji Reveal Mode ═══════════════════════════════ */
+
+std::string KotobaBattle::getRevealedKanji() const
+{
+    return pImpl->revealedKanji;
+}
+
+int KotobaBattle::getRevealCount() const
+{
+    return pImpl->revealCount;
+}
+
+/* ══════════════════════ Crossword Mode (T048) ══════════════════════════ */
+
+bool KotobaBattle::isCrosswordMode() const
+{
+    return pImpl->mode == GameMode::Crossword;
+}
+
+int KotobaBattle::getCrosswordWidth() const
+{
+    return pImpl->crossword.width;
+}
+
+int KotobaBattle::getCrosswordHeight() const
+{
+    return pImpl->crossword.height;
+}
+
+const std::string &KotobaBattle::getCrosswordCell(int row, int col) const
+{
+    if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
+    {
+        return pImpl->crossword.cells[row][col];
+    }
+    return Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getCrosswordUserInput(int row, int col) const
+{
+    if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
+    {
+        return pImpl->crossword.userInput[row][col];
+    }
+    return Impl::emptyCell;
+}
+
+void KotobaBattle::setCrosswordUserInput(int row, int col, std::string_view ch)
+{
+    if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
+    {
+        pImpl->crossword.userInput[row][col] = ch;
+    }
+}
+
+bool KotobaBattle::checkCrosswordComplete()
+{
+    auto &cw = pImpl->crossword;
+    for (int r = 0; r < cw.height; ++r)
+    {
+        for (int c = 0; c < cw.width; ++c)
+        {
+            if (!cw.cells[r][c].empty() && cw.userInput[r][c] != cw.cells[r][c])
+            {
+                return false;
+            }
+        }
+    }
+    cw.completed = true;
+    pImpl->completeRound(RoundOutcome::Win);
+    evaluateBadges();
+    return true;
+}
+
+int KotobaBattle::getCrosswordPlacementCount() const
+{
+    return static_cast<int>(pImpl->crossword.placements.size());
+}
+
+std::vector<KotobaBattle::CrosswordClue> KotobaBattle::getCrosswordClues() const
+{
+    std::vector<CrosswordClue> clues;
+    int idx = 1;
+    for (const auto &p : pImpl->crossword.placements)
+    {
+        CrosswordClue cc;
+        cc.index = idx++;
+        cc.direction = (p.dir == Direction::Horizontal) ? "Across" : "Down";
+        cc.clue = p.clue;
+        cc.row = p.row;
+        cc.col = p.col;
+        cc.length = p.word.charCount;
+        clues.push_back(std::move(cc));
+    }
+    return clues;
+}
+
+/* ══════════════════════ Configuration ═══════════════════════════════════ */
+
+void KotobaBattle::setWordSource(WordSource src)
+{
+    pImpl->wordSource = src;
+    pImpl->poolDirty.store(true, std::memory_order_relaxed);
+}
+
+void KotobaBattle::setDeckFilter(std::string_view deck)
+{
+    pImpl->deckFilter = deck;
+    pImpl->poolDirty.store(true, std::memory_order_relaxed);
+}
+
+void KotobaBattle::setJlptFilter(std::string_view level)
+{
+    pImpl->jlptFilter = level;
+    pImpl->poolDirty.store(true, std::memory_order_relaxed);
+}
+
+void KotobaBattle::setMinReviewCount(int count)
+{
+    pImpl->minReviewCount = count;
+    pImpl->poolDirty.store(true, std::memory_order_relaxed);
+}
+
+void KotobaBattle::setPosFilter(PartOfSpeech pos)
+{
+    pImpl->posFilter = pos;
+    pImpl->poolDirty.store(true, std::memory_order_relaxed);
+}
+
+void KotobaBattle::setExcludeLoanWords(bool exclude)
+{
+    pImpl->excludeLoanWords = exclude;
+    pImpl->poolDirty.store(true, std::memory_order_relaxed);
+}
+
+void KotobaBattle::setWordLengthRange(int minLen, int maxLen)
+{
+    pImpl->wordLenMin = (std::max)(minLen, 2);
+    pImpl->wordLenMax = (std::max)(maxLen, pImpl->wordLenMin);
+    pImpl->poolDirty.store(true, std::memory_order_relaxed);
+}
+
+WordSource KotobaBattle::getWordSource() const
+{
+    return pImpl->wordSource;
+}
+
+PartOfSpeech KotobaBattle::getPosFilter() const
+{
+    return pImpl->posFilter;
+}
+
+bool KotobaBattle::getExcludeLoanWords() const
+{
+    return pImpl->excludeLoanWords;
+}
+
+int KotobaBattle::getWordLengthMin() const
+{
+    return pImpl->wordLenMin;
+}
+
+int KotobaBattle::getWordLengthMax() const
+{
+    return pImpl->wordLenMax;
+}
+
+bool KotobaBattle::isPoolDirty() const
+{
+    return pImpl->poolDirty.load(std::memory_order_relaxed);
+}
+
+bool KotobaBattle::isPoolLoading() const
+{
+    return pImpl->poolLoading.load(std::memory_order_relaxed);
+}
+
+/* T015 + T016 + T017 + US2 Dictionary Source */
+bool KotobaBattle::reloadWordPool()
+{
+    pImpl->poolLoading.store(true, std::memory_order_relaxed);
+    LOG_INFO("KotobaBattle::reloadWordPool() source={}\n",
+             pImpl->wordSource == WordSource::Anki ? "Anki" : "Dictionary");
+    auto poolStart = std::chrono::steady_clock::now();
+    pImpl->wordPool.clear();
+
+    if (pImpl->wordSource == WordSource::Anki)
+    {
+        pImpl->loadAnkiPool();
         if (pImpl->wordPool.empty())
         {
-            pImpl->lastError =
-                "Word pool is empty. To get started:\n"
-                "  1) Launch AnkiConnect and sync a deck, or\n"
-                "  2) Set a JLPT level (N5-N1) in Word Pool Filters below.";
-            return false;
-        }
-
-        // T038: Date-deterministic word selection
-        //       seed = year * 10000 + month * 100 + day
-        auto now = std::chrono::system_clock::now();
-        auto tt = std::chrono::system_clock::to_time_t(now);
-        std::tm tm{};
-#ifdef _WIN32
-        localtime_s(&tm, &tt);
-#else
-        localtime_r(&tt, &tm);
-#endif
-        auto dateSeed = static_cast<unsigned>(
-            (tm.tm_year + 1900) * 10000 + (tm.tm_mon + 1) * 100 + tm.tm_mday);
-        std::mt19937 dailyRng(dateSeed);
-        std::uniform_int_distribution<size_t> dist(0, pImpl->wordPool.size() - 1);
-        size_t idx = dist(dailyRng);
-
-        // Set up round state (Classic mode for daily)
-        pImpl->mode = GameMode::Classic;
-        pImpl->guessHistory.clear();
-        pImpl->attempt = 0;
-        pImpl->maxAttempts = 6;
-        pImpl->bossRound = false;
-        pImpl->dailyRound = true;
-        pImpl->lastError.clear();
-        pImpl->lastRoundPoints = 0;
-        pImpl->revealCount = 0;
-        pImpl->revealedKanji.clear();
-        pImpl->roundStartTime = std::chrono::steady_clock::now();
-        pImpl->targetWord = pImpl->wordPool[idx];
-        pImpl->meaningClue = pImpl->targetWord.meaning;
-
-        pImpl->state = GameState::Playing;
-        LOG_INFO("KotobaBattle: daily challenge started -- target='{}' surface='{}' "
-                 "meaning='{}' jlpt={} source={} chars={} date={} pool_idx={}\n",
-                 pImpl->targetWord.reading, pImpl->targetWord.surface,
-                 pImpl->targetWord.meaning, pImpl->targetWord.jlptLevel,
-                 pImpl->targetWord.source, pImpl->targetWord.charCount,
-                 today, idx);
-        return true;
-    }
-
-    /* ══════════════════════════ State Queries ═══════════════════════════════ */
-
-    GameState KotobaBattle::getState() const { return pImpl->state; }
-    GameMode KotobaBattle::getMode() const { return pImpl->mode; }
-    int KotobaBattle::getTargetLength() const { return pImpl->targetWord.charCount; }
-    int KotobaBattle::getAttempt() const { return pImpl->attempt; }
-    int KotobaBattle::getMaxAttempts() const { return pImpl->maxAttempts; }
-
-    const std::vector<GuessResult> &KotobaBattle::getGuessHistory() const
-    {
-        return pImpl->guessHistory;
-    }
-
-    const GameWord &KotobaBattle::getTargetWord() const
-    {
-        return pImpl->targetWord;
-    }
-
-    bool KotobaBattle::isBossRound() const { return pImpl->bossRound; }
-    bool KotobaBattle::isDailyAvailable() const
-    {
-        if (!pImpl->store)
-            return false;
-        return !pImpl->store->checkDailyCompleted(todayString());
-    }
-
-    /* ══════════════════════ Scoring & Profile ═══════════════════════════════ */
-
-    const PlayerProfile &KotobaBattle::getProfile() const
-    {
-        return pImpl->profile;
-    }
-
-    const std::vector<Badge> &KotobaBattle::getBadges() const
-    {
-        return pImpl->badges;
-    }
-
-    WordPerformance KotobaBattle::getWordStats(const std::string &reading) const
-    {
-        if (!pImpl->store)
-            return {};
-        return pImpl->store->getWordPerformance(reading);
-    }
-
-    const std::string &KotobaBattle::getLastError() const
-    {
-        return pImpl->lastError;
-    }
-
-    int KotobaBattle::getLastRoundPoints() const
-    {
-        return pImpl->lastRoundPoints;
-    }
-
-    const std::string &KotobaBattle::getWordPoolSource() const
-    {
-        return pImpl->wordPoolSource;
-    }
-
-    float KotobaBattle::getVocabCoverage() const
-    {
-        if (pImpl->wordPool.empty() || !pImpl->store)
-            return 0.0f;
-        auto perfs = pImpl->store->getWeightedWords(0); // 0 = no limit
-        return static_cast<float>(perfs.size()) / static_cast<float>(pImpl->wordPool.size()) * 100.0f;
-    }
-
-    int KotobaBattle::getWordPoolSize() const
-    {
-        return static_cast<int>(pImpl->wordPool.size());
-    }
-
-    std::vector<std::string> KotobaBattle::getDailyCompletedDates() const
-    {
-        if (!pImpl->store)
-            return {};
-        return pImpl->store->getDailyCompletedDates();
-    }
-
-    /* T053: Evaluate badge conditions after a round */
-    void KotobaBattle::evaluateBadges()
-    {
-        if (!pImpl->store)
-            return;
-
-        const auto &p = pImpl->profile;
-        auto &b = pImpl->badges;
-
-        auto tryUnlock = [&](const std::string &id, bool condition)
-        {
-            if (!condition)
-                return;
-            for (auto &badge : b)
-            {
-                if (badge.id == id && !badge.unlocked && pImpl->store->unlockBadge(id))
-                {
-                    badge.unlocked = true;
-                    LOG_INFO("KotobaBattle: badge unlocked — {}\n", badge.name);
-                }
-            }
-        };
-
-        tryUnlock("first_win", p.totalWins >= 1);
-        tryUnlock("streak_5", p.currentStreak >= 5);
-        tryUnlock("streak_10", p.currentStreak >= 10);
-        tryUnlock("pure_recall", !pImpl->guessHistory.empty() && pImpl->guessHistory.back().isCorrect && pImpl->revealCount == 0);
-        tryUnlock("boss_slayer", pImpl->bossRound && !pImpl->guessHistory.empty() && pImpl->guessHistory.back().isCorrect);
-        tryUnlock("daily_7", p.dailyStreak >= 7);
-
-        // speed_demon: won in under 30 seconds
-        {
-            auto elapsed = std::chrono::steady_clock::now() - pImpl->roundStartTime;
-            auto ms = static_cast<int>(
-                std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
-            bool won = !pImpl->guessHistory.empty() && pImpl->guessHistory.back().isCorrect;
-            tryUnlock("speed_demon", won && ms < 30000);
-        }
-
-        // vocab_100: 100+ unique words encountered
-        {
-            auto perfs = pImpl->store->getWeightedWords(0);
-            tryUnlock("vocab_100", static_cast<int>(perfs.size()) >= 100);
+            LOG_INFO("KotobaBattle: Anki pool empty — user should sync or switch source\n");
         }
     }
 
-    /* ══════════════════════ Meaning Clue Mode ═══════════════════════════════ */
-
-    const std::string &KotobaBattle::getMeaningClue() const
+    if (pImpl->wordSource == WordSource::Dictionary)
     {
-        return pImpl->meaningClue;
+        pImpl->loadDictionaryPool();
     }
 
-    /* ══════════════════════ Kanji Reveal Mode ═══════════════════════════════ */
+    pImpl->filterPool();
+    pImpl->updatePoolMetadata();
 
-    std::string KotobaBattle::getRevealedKanji() const
-    {
-        return pImpl->revealedKanji;
-    }
-
-    int KotobaBattle::getRevealCount() const
-    {
-        return pImpl->revealCount;
-    }
-
-    /* ══════════════════════ Crossword Mode (T048) ══════════════════════════ */
-
-    bool KotobaBattle::isCrosswordMode() const
-    {
-        return pImpl->mode == GameMode::Crossword;
-    }
-
-    int KotobaBattle::getCrosswordWidth() const
-    {
-        return pImpl->crossword.width;
-    }
-
-    int KotobaBattle::getCrosswordHeight() const
-    {
-        return pImpl->crossword.height;
-    }
-
-    const std::string &KotobaBattle::getCrosswordCell(int row, int col) const
-    {
-        if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
-            return pImpl->crossword.cells[row][col];
-        return Impl::emptyCell;
-    }
-
-    const std::string &KotobaBattle::getCrosswordUserInput(int row, int col) const
-    {
-        if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
-            return pImpl->crossword.userInput[row][col];
-        return Impl::emptyCell;
-    }
-
-    void KotobaBattle::setCrosswordUserInput(int row, int col, std::string_view ch)
-    {
-        if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
-            pImpl->crossword.userInput[row][col] = ch;
-    }
-
-    bool KotobaBattle::checkCrosswordComplete()
-    {
-        auto &cw = pImpl->crossword;
-        for (int r = 0; r < cw.height; ++r)
-        {
-            for (int c = 0; c < cw.width; ++c)
-            {
-                if (!cw.cells[r][c].empty() && cw.userInput[r][c] != cw.cells[r][c])
-                    return false;
-            }
-        }
-        cw.completed = true;
-        pImpl->completeRound(RoundOutcome::Win);
-        evaluateBadges();
-        return true;
-    }
-
-    int KotobaBattle::getCrosswordPlacementCount() const
-    {
-        return static_cast<int>(pImpl->crossword.placements.size());
-    }
-
-    std::vector<KotobaBattle::CrosswordClue> KotobaBattle::getCrosswordClues() const
-    {
-        std::vector<CrosswordClue> clues;
-        int idx = 1;
-        for (const auto &p : pImpl->crossword.placements)
-        {
-            CrosswordClue cc;
-            cc.index = idx++;
-            cc.direction = (p.dir == Direction::Horizontal) ? "Across" : "Down";
-            cc.clue = p.clue;
-            cc.row = p.row;
-            cc.col = p.col;
-            cc.length = p.word.charCount;
-            clues.push_back(std::move(cc));
-        }
-        return clues;
-    }
-
-    /* ══════════════════════ Configuration ═══════════════════════════════════ */
-
-    void KotobaBattle::setWordSource(WordSource src)
-    {
-        pImpl->wordSource = src;
-        pImpl->poolDirty.store(true, std::memory_order_relaxed);
-    }
-
-    void KotobaBattle::setDeckFilter(std::string_view deck)
-    {
-        pImpl->deckFilter = deck;
-        pImpl->poolDirty.store(true, std::memory_order_relaxed);
-    }
-
-    void KotobaBattle::setJlptFilter(std::string_view level)
-    {
-        pImpl->jlptFilter = level;
-        pImpl->poolDirty.store(true, std::memory_order_relaxed);
-    }
-
-    void KotobaBattle::setMinReviewCount(int count)
-    {
-        pImpl->minReviewCount = count;
-        pImpl->poolDirty.store(true, std::memory_order_relaxed);
-    }
-
-    void KotobaBattle::setPosFilter(PartOfSpeech pos)
-    {
-        pImpl->posFilter = pos;
-        pImpl->poolDirty.store(true, std::memory_order_relaxed);
-    }
-
-    void KotobaBattle::setExcludeLoanWords(bool exclude)
-    {
-        pImpl->excludeLoanWords = exclude;
-        pImpl->poolDirty.store(true, std::memory_order_relaxed);
-    }
-
-    void KotobaBattle::setWordLengthRange(int minLen, int maxLen)
-    {
-        pImpl->wordLenMin = (std::max)(minLen, 2);
-        pImpl->wordLenMax = (std::max)(maxLen, pImpl->wordLenMin);
-        pImpl->poolDirty.store(true, std::memory_order_relaxed);
-    }
-
-    WordSource KotobaBattle::getWordSource() const
-    {
-        return pImpl->wordSource;
-    }
-
-    PartOfSpeech KotobaBattle::getPosFilter() const
-    {
-        return pImpl->posFilter;
-    }
-
-    bool KotobaBattle::getExcludeLoanWords() const
-    {
-        return pImpl->excludeLoanWords;
-    }
-
-    int KotobaBattle::getWordLengthMin() const
-    {
-        return pImpl->wordLenMin;
-    }
-
-    int KotobaBattle::getWordLengthMax() const
-    {
-        return pImpl->wordLenMax;
-    }
-
-    bool KotobaBattle::isPoolDirty() const
-    {
-        return pImpl->poolDirty.load(std::memory_order_relaxed);
-    }
-
-    bool KotobaBattle::isPoolLoading() const
-    {
-        return pImpl->poolLoading.load(std::memory_order_relaxed);
-    }
-
-    /* T015 + T016 + T017 + US2 Dictionary Source */
-    bool KotobaBattle::reloadWordPool()
-    {
-        pImpl->poolLoading.store(true, std::memory_order_relaxed);
-        LOG_INFO("KotobaBattle::reloadWordPool() source={}\n",
-                 pImpl->wordSource == WordSource::Anki ? "Anki" : "Dictionary");
-        auto poolStart = std::chrono::steady_clock::now();
-        pImpl->wordPool.clear();
-
-        if (pImpl->wordSource == WordSource::Anki)
-        {
-            pImpl->loadAnkiPool();
-            if (pImpl->wordPool.empty())
-                LOG_INFO("KotobaBattle: Anki pool empty — user should sync or switch source\n");
-        }
-
-        if (pImpl->wordSource == WordSource::Dictionary)
-            pImpl->loadDictionaryPool();
-
-        pImpl->filterPool();
-        pImpl->updatePoolMetadata();
-
-        auto poolEnd = std::chrono::steady_clock::now();
-        auto poolMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                          poolEnd - poolStart)
-                          .count();
-        LOG_INFO("KotobaBattle: word pool ready — {} words (source: {}, {}ms)\n",
-                 pImpl->wordPool.size(), pImpl->wordPoolSource, poolMs);
-        pImpl->poolDirty.store(false, std::memory_order_relaxed);
-        pImpl->poolLoading.store(false, std::memory_order_relaxed);
-        return !pImpl->wordPool.empty();
-    }
+    auto poolEnd = std::chrono::steady_clock::now();
+    auto poolMs = std::chrono::duration_cast<std::chrono::milliseconds>(poolEnd - poolStart).count();
+    LOG_INFO("KotobaBattle: word pool ready — {} words (source: {}, {}ms)\n", pImpl->wordPool.size(),
+             pImpl->wordPoolSource, poolMs);
+    pImpl->poolDirty.store(false, std::memory_order_relaxed);
+    pImpl->poolLoading.store(false, std::memory_order_relaxed);
+    return !pImpl->wordPool.empty();
+}
 
 } // namespace Kotoba

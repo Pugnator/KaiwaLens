@@ -8,14 +8,14 @@
 
 namespace Search
 {
-  /**
-   * @brief Lightweight result structure for UniDic lookups
-   *
-   * Represents a single entry from the UniDic dictionary with all relevant
-   * morphological and lexical information.
-   */
-  struct UniDicEntry
-  {
+/**
+ * @brief Lightweight result structure for UniDic lookups
+ *
+ * Represents a single entry from the UniDic dictionary with all relevant
+ * morphological and lexical information.
+ */
+struct UniDicEntry
+{
     uint32_t id;                  // Database ID
     std::string surface;          // 表層形 (Surface form - word as written)
     std::string lemma;            // 語彙素 (Lexeme - dictionary form)
@@ -27,17 +27,17 @@ namespace Search
     std::string conjugation_type; // 活用型 (Conjugation type: 五段-カ行, etc.)
     std::string conjugation_form; // 活用形 (Conjugation form: 終止形, etc.)
     bool found;                   // Indicates if entry exists
-  };
+};
 
-  /**
-   * @brief Lightweight morpheme candidate for lattice segmentation.
-   *
-   * Carries the UniDic word emission @ref cost so callers can build a
-   * minimum-cost segmentation lattice. Returned by
-   * @ref UniDicSearch::common_prefix_morphemes.
-   */
-  struct UniDicMorpheme
-  {
+/**
+ * @brief Lightweight morpheme candidate for lattice segmentation.
+ *
+ * Carries the UniDic word emission @ref cost so callers can build a
+ * minimum-cost segmentation lattice. Returned by
+ * @ref UniDicSearch::common_prefix_morphemes.
+ */
+struct UniDicMorpheme
+{
     std::string surface;          // 表層形
     std::string lemma;            // 語彙素
     std::string lemma_reading;    // 語彙素読み
@@ -45,34 +45,34 @@ namespace Search
     std::string conjugation_type; // 活用型
     std::string conjugation_form; // 活用形
     int32_t cost = 0;             // 単語生起コスト (lower = more likely)
-  };
+};
 
-  /**
-   * @brief Search interface for UniDic dictionary
-   *
-   * Provides lookup and data retrieval methods for the UniDic morphological
-   * dictionary. UniDic contains both dictionary forms and conjugated forms
-   * as separate entries, making it ideal for word analysis and validation.
-   *
-   * Design follows JmdictSearch pattern:
-   * - Constructor takes CorpusBase pointer
-   * - Lookup methods return vector<uint32_t> (entry IDs)
-   * - Accessor methods retrieve data by ID
-   * - UniDicEntry struct provides convenient full-entry access
-   *
-   * Usage example:
-   * @code
-   *   UniDicSearch search(corpus);
-   *   auto entry = search.lookup_first("行く");
-   *   if (entry.found) {
-   *     std::cout << "POS: " << entry.pos1 << std::endl;        // "動詞"
-   *     std::cout << "Lemma: " << entry.lemma << std::endl;     // "行く"
-   *     std::cout << "Reading: " << entry.lemma_reading << std::endl; // "イク"
-   *   }
-   * @endcode
-   */
-  class UniDicSearch
-  {
+/**
+ * @brief Search interface for UniDic dictionary
+ *
+ * Provides lookup and data retrieval methods for the UniDic morphological
+ * dictionary. UniDic contains both dictionary forms and conjugated forms
+ * as separate entries, making it ideal for word analysis and validation.
+ *
+ * Design follows JmdictSearch pattern:
+ * - Constructor takes CorpusBase pointer
+ * - Lookup methods return vector<uint32_t> (entry IDs)
+ * - Accessor methods retrieve data by ID
+ * - UniDicEntry struct provides convenient full-entry access
+ *
+ * Usage example:
+ * @code
+ *   UniDicSearch search(corpus);
+ *   auto entry = search.lookup_first("行く");
+ *   if (entry.found) {
+ *     std::cout << "POS: " << entry.pos1 << std::endl;        // "動詞"
+ *     std::cout << "Lemma: " << entry.lemma << std::endl;     // "行く"
+ *     std::cout << "Reading: " << entry.lemma_reading << std::endl; // "イク"
+ *   }
+ * @endcode
+ */
+class UniDicSearch
+{
   public:
     using Ptr = std::unique_ptr<UniDicSearch>;
 
@@ -239,5 +239,5 @@ namespace Search
     Nihongo::CorpusBase *base_; ///< Database connection
     Nihongo::PreparedStatementCache stmtCache_;
     Nihongo::LRUCache<std::string, UniDicEntry> lookupFirstCache_{2048};
-  };
-}
+};
+} // namespace Search

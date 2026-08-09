@@ -19,9 +19,9 @@
 
 namespace Tokenizer
 {
-  /// Membership + id via JMdict kanji/reading columns.
-  class KAIWA_API JMDictTokenizerDict : public ITokenizerDict
-  {
+/// Membership + id via JMdict kanji/reading columns.
+class KAIWA_API JMDictTokenizerDict : public ITokenizerDict
+{
   public:
     explicit JMDictTokenizerDict(Search::DictSearch::JMDICT *jmdict);
 
@@ -31,5 +31,5 @@ namespace Tokenizer
 
   private:
     Search::DictSearch::JMDICT *jm_;
-  };
-}
+};
+} // namespace Tokenizer

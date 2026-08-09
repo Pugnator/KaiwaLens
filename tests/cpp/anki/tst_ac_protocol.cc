@@ -102,14 +102,12 @@ TEST_F(AcProtocolRequestTest, NotesInfoRequest)
 
 TEST_F(AcProtocolRequestTest, AddNoteRequest)
 {
-    std::map<std::string, std::string, std::less<>> fields = {
-        {"Expression", "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b"},
-        {"Reading", "\xe3\x81\x9f\xe3\x81\xb9\xe3\x82\x8b"},
-        {"Meaning", "to eat"}};
+    std::map<std::string, std::string, std::less<>> fields = {{"Expression", "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b"},
+                                                              {"Reading", "\xe3\x81\x9f\xe3\x81\xb9\xe3\x82\x8b"},
+                                                              {"Meaning", "to eat"}};
     std::vector<std::string> tags = {"kaiwalens", "kaiwalens::jlpt-n5"};
 
-    auto json = buildAddNoteRequest("Japanese", "KaiwaLens Vocab", fields, tags,
-                                    false, "deck");
+    auto json = buildAddNoteRequest("Japanese", "KaiwaLens Vocab", fields, tags, false, "deck");
     auto parsed = parseJson(json);
     ASSERT_TRUE(parsed.has_value());
     EXPECT_EQ((*parsed)["action"].asString(), "addNote");
@@ -119,8 +117,7 @@ TEST_F(AcProtocolRequestTest, AddNoteRequest)
     EXPECT_EQ(note["deckName"].asString(), "Japanese");
     EXPECT_EQ(note["modelName"].asString(), "KaiwaLens Vocab");
     EXPECT_TRUE(note["fields"].isObject());
-    EXPECT_EQ(note["fields"]["Expression"].asString(),
-              "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
+    EXPECT_EQ(note["fields"]["Expression"].asString(), "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
 }
 
 TEST_F(AcProtocolRequestTest, AddNoteRequestDuplicateScope)
@@ -128,8 +125,7 @@ TEST_F(AcProtocolRequestTest, AddNoteRequestDuplicateScope)
     std::map<std::string, std::string, std::less<>> fields = {{"Expression", "test"}};
     std::vector<std::string> tags;
 
-    auto json = buildAddNoteRequest("Default", "Basic", fields, tags,
-                                    false, "deck");
+    auto json = buildAddNoteRequest("Default", "Basic", fields, tags, false, "deck");
     auto parsed = parseJson(json);
     ASSERT_TRUE(parsed.has_value());
     auto &note = (*parsed)["params"]["note"];
@@ -149,7 +145,9 @@ TEST_F(AcProtocolResponseTest, ParseVersionOk)
 {
     std::string json = loadFixture("version_ok.json");
     if (json.empty())
+    {
         json = R"({"result": 6, "error": null})";
+    }
 
     int ver = parseVersionResponse(json);
     EXPECT_EQ(ver, 6);
@@ -159,7 +157,9 @@ TEST_F(AcProtocolResponseTest, ParseVersionOld)
 {
     std::string json = loadFixture("version_old.json");
     if (json.empty())
+    {
         json = R"({"result": 4, "error": null})";
+    }
 
     int ver = parseVersionResponse(json);
     EXPECT_EQ(ver, 4);
@@ -169,7 +169,9 @@ TEST_F(AcProtocolResponseTest, ParseDeckNames)
 {
     std::string json = loadFixture("deckNames.json");
     if (json.empty())
+    {
         json = R"({"result": ["Default", "Japanese", "Japanese::JLPT N3", "Mining"], "error": null})";
+    }
 
     auto names = parseStringArrayResponse(json);
     ASSERT_EQ(names.size(), 4u);
@@ -183,7 +185,10 @@ TEST_F(AcProtocolResponseTest, ParseModelNames)
 {
     std::string json = loadFixture("modelNames.json");
     if (json.empty())
-        json = R"json({"result": ["Basic", "KaiwaLens Vocab", "Cloze", "Basic (and reversed card)"], "error": null})json";
+    {
+        json =
+            R"json({"result": ["Basic", "KaiwaLens Vocab", "Cloze", "Basic (and reversed card)"], "error": null})json";
+    }
 
     auto names = parseStringArrayResponse(json);
     ASSERT_EQ(names.size(), 4u);
@@ -194,7 +199,9 @@ TEST_F(AcProtocolResponseTest, ParseModelFieldNames)
 {
     std::string json = loadFixture("modelFieldNames.json");
     if (json.empty())
+    {
         json = R"({"result": ["Expression", "Reading", "Meaning", "SentenceJa", "SentenceEn"], "error": null})";
+    }
 
     auto fields = parseStringArrayResponse(json);
     ASSERT_EQ(fields.size(), 5u);
@@ -206,7 +213,9 @@ TEST_F(AcProtocolResponseTest, ParseAddNoteSuccess)
 {
     std::string json = loadFixture("addNote_success.json");
     if (json.empty())
+    {
         json = R"({"result": 1496198395707, "error": null})";
+    }
 
     std::string error;
     int64_t noteId = parseAddNoteResponse(json, error);
@@ -218,7 +227,9 @@ TEST_F(AcProtocolResponseTest, ParseAddNoteDuplicate)
 {
     std::string json = loadFixture("addNote_duplicate.json");
     if (json.empty())
+    {
         json = R"({"result": null, "error": "cannot create note because it is a duplicate"})";
+    }
 
     std::string error;
     int64_t noteId = parseAddNoteResponse(json, error);
@@ -231,7 +242,9 @@ TEST_F(AcProtocolResponseTest, ParseAddNoteError)
 {
     std::string json = loadFixture("addNote_error.json");
     if (json.empty())
+    {
         json = R"({"result": null, "error": "model was not found: NonExistentModel"})";
+    }
 
     std::string error;
     int64_t noteId = parseAddNoteResponse(json, error);
@@ -243,7 +256,9 @@ TEST_F(AcProtocolResponseTest, ParseFindNotesDue20)
 {
     std::string json = loadFixture("findNotes_due_20.json");
     if (json.empty())
+    {
         json = R"({"result": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20], "error": null})";
+    }
 
     auto ids = parseFindNotesResponse(json);
     EXPECT_EQ(ids.size(), 20u);
@@ -254,7 +269,9 @@ TEST_F(AcProtocolResponseTest, ParseFindNotesEmpty)
 {
     std::string json = loadFixture("findNotes_empty.json");
     if (json.empty())
+    {
         json = R"({"result": [], "error": null})";
+    }
 
     auto ids = parseFindNotesResponse(json);
     EXPECT_TRUE(ids.empty());
@@ -352,8 +369,7 @@ class AcAutoMapTest : public ::testing::Test
 
 TEST_F(AcAutoMapTest, DefaultKaiwaLensVocab)
 {
-    std::vector<std::string> fields = {
-        "Expression", "Reading", "Meaning", "SentenceJa", "SentenceEn"};
+    std::vector<std::string> fields = {"Expression", "Reading", "Meaning", "SentenceJa", "SentenceEn"};
     auto mapping = autoMapFields(fields);
     EXPECT_EQ(mapping.surface, "Expression");
     EXPECT_EQ(mapping.reading, "Reading");
@@ -372,8 +388,7 @@ TEST_F(AcAutoMapTest, FallbackFront)
 
 TEST_F(AcAutoMapTest, FallbackWord)
 {
-    std::vector<std::string> fields = {
-        "Word", "Kana", "English", "Sentence", "SentenceTranslation"};
+    std::vector<std::string> fields = {"Word", "Kana", "English", "Sentence", "SentenceTranslation"};
     auto mapping = autoMapFields(fields);
     EXPECT_EQ(mapping.surface, "Word");
     EXPECT_EQ(mapping.reading, "Kana");

@@ -15,7 +15,7 @@ using namespace KaiwaLens::MiniApp;
 
 class CoreWrapperTest : public ::testing::Test
 {
-protected:
+  protected:
     CoreWrapper *wrapper;
 
     void SetUp() override
@@ -115,7 +115,9 @@ TEST_F(CoreWrapperTest, SearchDictionaryWithEnglish)
                 }
             }
             if (found)
+            {
                 break;
+            }
         }
         EXPECT_TRUE(found) << "Expected 'cat' in at least one gloss";
     }
@@ -185,8 +187,7 @@ TEST_F(CoreWrapperTest, SearchExamplesWithKanji)
         bool found = false;
         for (const auto &ex : examples)
         {
-            if (ex.japanese.find("猫") != std::string::npos ||
-                ex.japanese.find("ネコ") != std::string::npos ||
+            if (ex.japanese.find("猫") != std::string::npos || ex.japanese.find("ネコ") != std::string::npos ||
                 ex.japanese.find("ねこ") != std::string::npos)
             {
                 found = true;
@@ -239,8 +240,7 @@ TEST_F(CoreWrapperTest, SearchExamplesByEnglishText)
         for (const auto &ex : examples)
         {
             std::string lower_english = ex.english;
-            std::transform(lower_english.begin(), lower_english.end(),
-                           lower_english.begin(), ::tolower);
+            std::transform(lower_english.begin(), lower_english.end(), lower_english.begin(), ::tolower);
             if (lower_english.find("cat") != std::string::npos)
             {
                 found = true;
@@ -265,8 +265,7 @@ TEST_F(CoreWrapperTest, SearchExamplesByEnglishPhrase)
         for (const auto &ex : examples)
         {
             std::string lower_english = ex.english;
-            std::transform(lower_english.begin(), lower_english.end(),
-                           lower_english.begin(), ::tolower);
+            std::transform(lower_english.begin(), lower_english.end(), lower_english.begin(), ::tolower);
             if (lower_english.find("thank") != std::string::npos)
             {
                 found = true;
@@ -283,8 +282,7 @@ TEST_F(CoreWrapperTest, SearchExamplesCaseInsensitive)
     auto upper_examples = wrapper->searchExamples("BEAUTIFUL", 5);
 
     // Case-insensitive search should return same number of results
-    EXPECT_EQ(lower_examples.size(), upper_examples.size())
-        << "Case-insensitive search should return same results";
+    EXPECT_EQ(lower_examples.size(), upper_examples.size()) << "Case-insensitive search should return same results";
 }
 
 TEST_F(CoreWrapperTest, SearchExamplesEnglishAndJapanese)
@@ -315,8 +313,7 @@ TEST_F(CoreWrapperTest, SearchExamplesJapaneseStillWorks)
         bool found_japanese = false;
         for (const auto &ex : examples)
         {
-            if (ex.japanese.find("食べ") != std::string::npos ||
-                ex.japanese.find("たべ") != std::string::npos)
+            if (ex.japanese.find("食べ") != std::string::npos || ex.japanese.find("たべ") != std::string::npos)
             {
                 found_japanese = true;
                 break;
@@ -336,8 +333,7 @@ TEST_F(CoreWrapperTest, SearchExamplesCommonEnglishWord)
     if (examples.size() >= 2)
     {
         // Different examples should exist
-        EXPECT_NE(examples[0].japanese, examples[1].japanese)
-            << "Should return different examples";
+        EXPECT_NE(examples[0].japanese, examples[1].japanese) << "Should return different examples";
     }
 }
 
@@ -348,8 +344,7 @@ TEST_F(CoreWrapperTest, SearchExamplesEnglishWithLimit)
 
     EXPECT_LE(small_set.size(), 3);
     EXPECT_LE(large_set.size(), 10);
-    EXPECT_GE(large_set.size(), small_set.size())
-        << "Larger limit should return >= results";
+    EXPECT_GE(large_set.size(), small_set.size()) << "Larger limit should return >= results";
 }
 
 TEST_F(CoreWrapperTest, SearchExamplesBilingual)
@@ -371,8 +366,7 @@ TEST_F(CoreWrapperTest, SearchExamplesBilingual)
         for (const auto &ex : examples)
         {
             std::string lower_english = ex.english;
-            std::transform(lower_english.begin(), lower_english.end(),
-                           lower_english.begin(), ::tolower);
+            std::transform(lower_english.begin(), lower_english.end(), lower_english.begin(), ::tolower);
             if (lower_english.find("breakfast") != std::string::npos)
             {
                 found = true;
@@ -396,12 +390,15 @@ TEST_F(CoreWrapperTest, ConcurrentDictionarySearches)
 
     for (int i = 0; i < num_threads; ++i)
     {
-        threads.emplace_back([&, i]()
-                             {
-            for (int j = 0; j < searches_per_thread; ++j) {
-                auto results = wrapper->searchDictionary("猫");
-                total_results += static_cast<int>(results.size());
-            } });
+        threads.emplace_back(
+            [&, i]()
+            {
+                for (int j = 0; j < searches_per_thread; ++j)
+                {
+                    auto results = wrapper->searchDictionary("猫");
+                    total_results += static_cast<int>(results.size());
+                }
+            });
     }
 
     for (auto &t : threads)
@@ -422,12 +419,15 @@ TEST_F(CoreWrapperTest, ConcurrentExampleSearches)
 
     for (int i = 0; i < num_threads; ++i)
     {
-        threads.emplace_back([&, i]()
-                             {
-            for (int j = 0; j < searches_per_thread; ++j) {
-                auto examples = wrapper->searchExamples("食べる", 3);
-                total_examples += static_cast<int>(examples.size());
-            } });
+        threads.emplace_back(
+            [&, i]()
+            {
+                for (int j = 0; j < searches_per_thread; ++j)
+                {
+                    auto examples = wrapper->searchExamples("食べる", 3);
+                    total_examples += static_cast<int>(examples.size());
+                }
+            });
     }
 
     for (auto &t : threads)
@@ -444,26 +444,35 @@ TEST_F(CoreWrapperTest, MixedConcurrentOperations)
     std::atomic<bool> completed{false};
 
     // Thread 1: Dictionary searches
-    threads.emplace_back([&]()
-                         {
-        for (int i = 0; i < 20; ++i) {
-            wrapper->searchDictionary("猫");
-        } });
+    threads.emplace_back(
+        [&]()
+        {
+            for (int i = 0; i < 20; ++i)
+            {
+                wrapper->searchDictionary("猫");
+            }
+        });
 
     // Thread 2: Example searches
-    threads.emplace_back([&]()
-                         {
-        for (int i = 0; i < 20; ++i) {
-            wrapper->searchExamples("食べる", 3);
-        } });
+    threads.emplace_back(
+        [&]()
+        {
+            for (int i = 0; i < 20; ++i)
+            {
+                wrapper->searchExamples("食べる", 3);
+            }
+        });
 
     // Thread 3: Mixed
-    threads.emplace_back([&]()
-                         {
-        for (int i = 0; i < 10; ++i) {
-            wrapper->searchDictionary("行く");
-            wrapper->searchExamples("行く", 2);
-        } });
+    threads.emplace_back(
+        [&]()
+        {
+            for (int i = 0; i < 10; ++i)
+            {
+                wrapper->searchDictionary("行く");
+                wrapper->searchExamples("行く", 2);
+            }
+        });
 
     for (auto &t : threads)
     {
@@ -489,8 +498,7 @@ TEST_F(CoreWrapperTest, SearchPerformanceReasonable)
 
     // After preload, searches should complete in reasonable time
     // Allow up to 5 seconds for first search (DB might not be cached)
-    EXPECT_LT(duration.count(), 5000)
-        << "Dictionary search took " << duration.count() << "ms (expected < 5000ms)";
+    EXPECT_LT(duration.count(), 5000) << "Dictionary search took " << duration.count() << "ms (expected < 5000ms)";
 }
 
 TEST_F(CoreWrapperTest, ExampleSearchPerformanceReasonable)
@@ -502,8 +510,7 @@ TEST_F(CoreWrapperTest, ExampleSearchPerformanceReasonable)
     auto end = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
 
-    EXPECT_LT(duration.count(), 5000)
-        << "Example search took " << duration.count() << "ms (expected < 5000ms)";
+    EXPECT_LT(duration.count(), 5000) << "Example search took " << duration.count() << "ms (expected < 5000ms)";
 }
 
 // ============================================================
@@ -554,9 +561,7 @@ TEST_F(CoreWrapperTest, SearchWithSpecialCharacters)
     auto results3 = wrapper->searchDictionary("々");
 
     // Should not crash (results may or may not be empty)
-    EXPECT_NO_THROW({
-        wrapper->searchDictionary("@#$%");
-    });
+    EXPECT_NO_THROW({ wrapper->searchDictionary("@#$%"); });
 }
 
 TEST_F(CoreWrapperTest, SearchWithVeryLargeLimit)

@@ -19,16 +19,16 @@ using namespace Anki;
 
 class AcDedupTest : public ::testing::Test
 {
-protected:
+  protected:
     std::string dbPath_;
 
     void SetUp() override
     {
         // Use a unique temp file per test
-        dbPath_ = (std::filesystem::temp_directory_path() /
-                   ("ac_dedup_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
-                    ".db3"))
-                      .string();
+        dbPath_ =
+            (std::filesystem::temp_directory_path() /
+             ("ac_dedup_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".db3"))
+                .string();
         store_ = std::make_unique<AcStore>(dbPath_);
     }
 
@@ -45,8 +45,7 @@ protected:
 
 TEST_F(AcDedupTest, NoDuplicateWhenEmpty)
 {
-    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b",
-                                          "Japanese");
+    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b", "Japanese");
     EXPECT_FALSE(found);
 }
 
@@ -61,8 +60,7 @@ TEST_F(AcDedupTest, DetectsDuplicateAfterConfirmed)
     int64_t rowId = store_->insertExportedNote(note);
     store_->updateExportedNoteStatus(rowId, "confirmed", 123456);
 
-    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b",
-                                          "Japanese");
+    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b", "Japanese");
     EXPECT_TRUE(found);
 }
 
@@ -76,8 +74,7 @@ TEST_F(AcDedupTest, DetectsDuplicateWhenPending)
 
     store_->insertExportedNote(note);
 
-    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b",
-                                          "Japanese");
+    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b", "Japanese");
     EXPECT_TRUE(found);
 }
 
@@ -92,8 +89,7 @@ TEST_F(AcDedupTest, FailedNoteNotDuplicate)
     int64_t rowId = store_->insertExportedNote(note);
     store_->updateExportedNoteStatus(rowId, "failed", 0, "connection error");
 
-    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b",
-                                          "Japanese");
+    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b", "Japanese");
     EXPECT_FALSE(found);
 }
 
@@ -109,8 +105,7 @@ TEST_F(AcDedupTest, DifferentDeckNotDuplicate)
     store_->updateExportedNoteStatus(rowId, "confirmed", 123456);
 
     // Different deck should not be a duplicate
-    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b",
-                                          "Mining");
+    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b", "Mining");
     EXPECT_FALSE(found);
 }
 
@@ -126,8 +121,7 @@ TEST_F(AcDedupTest, DuplicateStatusDetected)
     store_->updateExportedNoteStatus(rowId, "duplicate");
 
     // 'duplicate' status should still count as existing (dedup marker)
-    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b",
-                                          "Japanese");
+    bool found = store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b", "Japanese");
     EXPECT_TRUE(found);
 }
 
@@ -294,18 +288,16 @@ TEST_F(AcDedupTest, BatchCancellationPartialResult)
     // Simulate cancellation mid-batch using atomic flag
     std::atomic<bool> cancel{false};
 
-    const char *items[] = {
-        "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b",
-        "\xe9\xa3\xb2\xe3\x82\x80",
-        "\xe8\xa6\x8b\xe3\x82\x8b",
-        "\xe8\x81\x9e\xe3\x81\x8f",
-        "\xe8\xa9\xb1\xe3\x81\x99"};
+    const char *items[] = {"\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b", "\xe9\xa3\xb2\xe3\x82\x80",
+                           "\xe8\xa6\x8b\xe3\x82\x8b", "\xe8\x81\x9e\xe3\x81\x8f", "\xe8\xa9\xb1\xe3\x81\x99"};
 
     int processed = 0;
     for (int i = 0; i < 5; ++i)
     {
         if (cancel.load())
+        {
             break;
+        }
 
         // Simulate work: after processing 2 items, cancel
         ++processed;
@@ -332,6 +324,5 @@ TEST_F(AcDedupTest, BatchFailedItemsNotCountedAsDuplicates)
     store_->updateExportedNoteStatus(r, "failed", 0, "connection error");
 
     // Should NOT be found as duplicate (failed status)
-    EXPECT_FALSE(store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b",
-                                          "Japanese"));
+    EXPECT_FALSE(store_->findExportedNote("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b", "Japanese"));
 }

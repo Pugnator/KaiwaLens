@@ -2,8 +2,7 @@
 
 namespace Bot
 {
-  EventsManager::EventsManager(TgBot::Bot &bot)
-      : bot_(bot)
-  {
-  }
+EventsManager::EventsManager(TgBot::Bot &bot) : bot_(bot)
+{
 }
+} // namespace Bot

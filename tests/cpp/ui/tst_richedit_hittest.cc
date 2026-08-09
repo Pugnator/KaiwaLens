@@ -28,91 +28,86 @@
 
 namespace
 {
-  /// Owns a hidden RichEdit control for the duration of a test.
-  class RichEditFixture : public ::testing::Test
-  {
+/// Owns a hidden RichEdit control for the duration of a test.
+class RichEditFixture : public ::testing::Test
+{
   protected:
     void SetUp() override
     {
-      module_ = LoadLibraryW(L"Msftedit.dll");
-      if (module_ == nullptr)
-      {
-        GTEST_SKIP() << "Msftedit.dll unavailable";
-      }
+        module_ = LoadLibraryW(L"Msftedit.dll");
+        if (module_ == nullptr)
+        {
+            GTEST_SKIP() << "Msftedit.dll unavailable";
+        }
 
-      // Off-screen, never activated — same flags family as the real popups.
-      host_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"",
-                              WS_POPUP, -4000, -4000, 400, 120,
-                              nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-      if (host_ == nullptr)
-      {
-        GTEST_SKIP() << "No desktop session — cannot create windows";
-      }
+        // Off-screen, never activated — same flags family as the real popups.
+        host_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"", WS_POPUP, -4000, -4000, 400, 120,
+                                nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (host_ == nullptr)
+        {
+            GTEST_SKIP() << "No desktop session — cannot create windows";
+        }
 
-      edit_ = CreateWindowExW(0, L"RichEdit50W", L"",
-                              WS_CHILD | ES_READONLY | ES_MULTILINE,
-                              0, 0, 400, 120,
-                              host_, nullptr, GetModuleHandleW(nullptr), nullptr);
-      if (edit_ == nullptr)
-      {
-        GTEST_SKIP() << "RichEdit control could not be created";
-      }
+        edit_ = CreateWindowExW(0, L"RichEdit50W", L"", WS_CHILD | ES_READONLY | ES_MULTILINE, 0, 0, 400, 120, host_,
+                                nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (edit_ == nullptr)
+        {
+            GTEST_SKIP() << "RichEdit control could not be created";
+        }
 
-      // A predictable monospaced-ish font keeps coordinate math stable.
-      font_ = CreateFontW(20, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                          DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                          CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"MS Gothic");
-      SendMessageW(edit_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
+        // A predictable monospaced-ish font keeps coordinate math stable.
+        font_ = CreateFontW(20, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"MS Gothic");
+        SendMessageW(edit_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
     }
 
     void TearDown() override
     {
-      if (font_ != nullptr)
-      {
-        DeleteObject(font_);
-      }
-      if (host_ != nullptr)
-      {
-        DestroyWindow(host_); // destroys the child too
-      }
-      if (module_ != nullptr)
-      {
-        FreeLibrary(module_);
-      }
+        if (font_ != nullptr)
+        {
+            DeleteObject(font_);
+        }
+        if (host_ != nullptr)
+        {
+            DestroyWindow(host_); // destroys the child too
+        }
+        if (module_ != nullptr)
+        {
+            FreeLibrary(module_);
+        }
     }
 
     void setText(const std::wstring &text)
     {
-      SetWindowTextW(edit_, text.c_str());
+        SetWindowTextW(edit_, text.c_str());
     }
 
     /// Exactly what the popup's window procedure does: POINTL*, not MAKELPARAM.
     int charIndexAt(int x, int y) const
     {
-      POINTL point = {x, y};
-      return static_cast<int>(
-          SendMessageW(edit_, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&point)));
+        POINTL point = {x, y};
+        return static_cast<int>(SendMessageW(edit_, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&point)));
     }
 
     /// Client-area point at the horizontal centre of character @p index.
     POINT pointForChar(int index) const
     {
-      const LRESULT packed = SendMessageW(edit_, EM_POSFROMCHAR, static_cast<WPARAM>(index), 0);
-      POINT point{static_cast<LONG>(static_cast<short>(LOWORD(packed))),
-                  static_cast<LONG>(static_cast<short>(HIWORD(packed)))};
-      point.x += 4; // nudge inside the glyph box
-      point.y += 4;
-      return point;
+        const LRESULT packed = SendMessageW(edit_, EM_POSFROMCHAR, static_cast<WPARAM>(index), 0);
+        POINT point{static_cast<LONG>(static_cast<short>(LOWORD(packed))),
+                    static_cast<LONG>(static_cast<short>(HIWORD(packed)))};
+        point.x += 4; // nudge inside the glyph box
+        point.y += 4;
+        return point;
     }
 
     HMODULE module_ = nullptr;
     HWND host_ = nullptr;
     HWND edit_ = nullptr;
     HFONT font_ = nullptr;
-  };
+};
 
-  TEST_F(RichEditFixture, CharFromPosRoundTripsThroughPosFromChar)
-  {
+TEST_F(RichEditFixture, CharFromPosRoundTripsThroughPosFromChar)
+{
     const std::wstring display = L"向い て い ます";
     setText(display);
 
@@ -120,14 +115,14 @@ namespace
     // position — this is the contract the popup relies on.
     for (int index = 0; index < static_cast<int>(display.size()); ++index)
     {
-      const POINT point = pointForChar(index);
-      const int resolved = charIndexAt(point.x, point.y);
-      EXPECT_EQ(resolved, index) << "char " << index << " did not round-trip";
+        const POINT point = pointForChar(index);
+        const int resolved = charIndexAt(point.x, point.y);
+        EXPECT_EQ(resolved, index) << "char " << index << " did not round-trip";
     }
-  }
+}
 
-  TEST_F(RichEditFixture, ClickOnFirstTokenResolvesTheChain)
-  {
+TEST_F(RichEditFixture, ClickOnFirstTokenResolvesTheChain)
+{
     // End-to-end for the real defect: a pixel inside 向い must produce a
     // decision that scans 向いています.
     const std::wstring display = L"向い て い ます";
@@ -141,10 +136,10 @@ namespace
     EXPECT_EQ(decision.action, PopupInteraction::Action::ScanFrom);
     EXPECT_EQ(decision.payload, "向いています");
     EXPECT_EQ(decision.fallback, "向い");
-  }
+}
 
-  TEST_F(RichEditFixture, ClickInsideUnderlinedConstructionResolvesThePattern)
-  {
+TEST_F(RichEditFixture, ClickInsideUnderlinedConstructionResolvesThePattern)
+{
     const std::wstring display = L"向い て い ます";
     setText(display);
 
@@ -153,8 +148,7 @@ namespace
     const auto span = PopupText::findSpan(display, L"ています");
     ASSERT_GE(span.first, 0);
 
-    const std::vector<PopupInteraction::Span> spans{
-        {span.first, span.second, "ています"}};
+    const std::vector<PopupInteraction::Span> spans{{span.first, span.second, "ています"}};
 
     const POINT point = pointForChar(span.first);
     const int index = charIndexAt(point.x, point.y);
@@ -163,10 +157,10 @@ namespace
     const auto decision = PopupInteraction::onClick(display, index, spans);
     EXPECT_EQ(decision.action, PopupInteraction::Action::LookupExact);
     EXPECT_EQ(decision.payload, "ています");
-  }
+}
 
-  TEST_F(RichEditFixture, VerticalLayoutKeepsPerCharacterTokens)
-  {
+TEST_F(RichEditFixture, VerticalLayoutKeepsPerCharacterTokens)
+{
     // Vertical popups put one codepoint per line; each is then its own token.
     const std::string vertical = PopupText::verticalize("東京都");
     const std::wstring display = PopupText::utf8ToWide(vertical);
@@ -179,10 +173,10 @@ namespace
     const auto bounds = PopupText::tokenBoundsAt(display, index);
     ASSERT_GE(bounds.first, 0);
     EXPECT_EQ(bounds.second - bounds.first, 1) << "vertical line should be one token";
-  }
+}
 
-  TEST_F(RichEditFixture, TextRoundTripsThroughTheControl)
-  {
+TEST_F(RichEditFixture, TextRoundTripsThroughTheControl)
+{
     // GetWindowText is how the popup reads back what it displayed; UTF-16
     // content must survive unchanged.
     const std::wstring display = PopupText::utf8ToWide("猫は「外来種」にならない");
@@ -195,5 +189,5 @@ namespace
     GetWindowTextW(edit_, readBack.data(), length + 1);
     readBack.resize(static_cast<size_t>(length));
     EXPECT_EQ(readBack, display);
-  }
+}
 } // anonymous namespace

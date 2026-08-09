@@ -21,55 +21,58 @@
 
 namespace PopupInteraction
 {
-  /// A recognized grammar construction, in display-text coordinates.
-  struct Span
-  {
+/// A recognized grammar construction, in display-text coordinates.
+struct Span
+{
     int begin = 0;
     int end = 0;
     std::string surface; ///< raw (separator-free) matched text
-  };
+};
 
-  enum class Action
-  {
-    None,             ///< nothing to do (separator, out of range, debounced)
-    LookupExact,      ///< look up `payload` verbatim (construction, whole line)
-    ScanFrom,         ///< scan `payload` for the longest match; `fallback` if none
-    Dismiss,          ///< close everything, back to Idle
-    ReturnToResults   ///< close only the word card, keep the popups
-  };
+enum class Action
+{
+    None,           ///< nothing to do (separator, out of range, debounced)
+    LookupExact,    ///< look up `payload` verbatim (construction, whole line)
+    ScanFrom,       ///< scan `payload` for the longest match; `fallback` if none
+    Dismiss,        ///< close everything, back to Idle
+    ReturnToResults ///< close only the word card, keep the popups
+};
 
-  struct Decision
-  {
+struct Decision
+{
     Action action = Action::None;
     std::string payload;
     std::string fallback; ///< used when a ScanFrom finds nothing
 
     /// The text this decision would ultimately request, ignoring scanning.
     /// Handy for debounce bookkeeping and assertions.
-    const std::string &requested() const { return payload; }
-  };
+    const std::string &requested() const
+    {
+        return payload;
+    }
+};
 
-  /**
-   * @brief Decide what a click at @p charIndex in @p display means.
-   *
-   * A click inside a construction span looks the whole pattern up; otherwise
-   * the token under the cursor becomes the start of a scan so verb chains
-   * resolve whole (向い → 向いています).
-   */
-  Decision onClick(const std::wstring &display, int charIndex, const std::vector<Span> &spans);
+/**
+ * @brief Decide what a click at @p charIndex in @p display means.
+ *
+ * A click inside a construction span looks the whole pattern up; otherwise
+ * the token under the cursor becomes the start of a scan so verb chains
+ * resolve whole (向い → 向いています).
+ */
+Decision onClick(const std::wstring &display, int charIndex, const std::vector<Span> &spans);
 
-  /**
-   * @brief Same as onClick, with debouncing: returns Action::None when the
-   * resolved text equals @p lastRequested, so sweeping the mouse across one
-   * word does not re-issue lookups.
-   */
-  Decision onHover(const std::wstring &display, int charIndex,
-                   const std::vector<Span> &spans, const std::string &lastRequested);
+/**
+ * @brief Same as onClick, with debouncing: returns Action::None when the
+ * resolved text equals @p lastRequested, so sweeping the mouse across one
+ * word does not re-issue lookups.
+ */
+Decision onHover(const std::wstring &display, int charIndex, const std::vector<Span> &spans,
+                 const std::string &lastRequested);
 
-  /**
-   * @brief Keyboard policy. ESC dismisses in two stages (card first, then
-   * popups); Enter looks up the whole recognized line.
-   * @param inLookupMode true when the word card is currently open.
-   */
-  Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeLine);
+/**
+ * @brief Keyboard policy. ESC dismisses in two stages (card first, then
+ * popups); Enter looks up the whole recognized line.
+ * @param inLookupMode true when the word card is currently open.
+ */
+Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeLine);
 } // namespace PopupInteraction

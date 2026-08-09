@@ -20,112 +20,147 @@
 namespace Anki
 {
 
-    // Forward declarations for command structs
-    struct ImportDueCommand;
-    struct AddNoteCommand;
-    struct AddBatchCommand;
+// Forward declarations for command structs
+struct ImportDueCommand;
+struct AddNoteCommand;
+struct AddBatchCommand;
 
-    /**
-     * Internal context class implementing the AcHandle.
-     *
-     * Owns the worker thread, store, and configuration. All extern "C"
-     * functions cast AcHandle to AcContext* and forward to methods here.
-     */
-    class AcContext
+/**
+ * Internal context class implementing the AcHandle.
+ *
+ * Owns the worker thread, store, and configuration. All extern "C"
+ * functions cast AcHandle to AcContext* and forward to methods here.
+ */
+class AcContext
+{
+  public:
+    explicit AcContext(const std::string &dbPath);
+    ~AcContext();
+
+    // ──────── Configuration ────────
+    void configure(const std::string &host, int port, int timeoutMs);
+    void setDefaults(std::string_view deck, std::string_view model, std::string_view tagPrefix);
+    void setFieldMapping(std::string_view field, std::string_view ankiFieldName);
+    void setProgressCallback(AcProgressCallback cb, void *userData);
+    void setLogCallback(AcLogCallback cb, void *userData);
+
+    /** Apply settings from SettingsManager (if available). */
+    void applySettingsFromManager();
+
+    /** Check if Anki integration has consent (consent_shown flag in settings). */
+    bool hasConsent() const
     {
-    public:
-        explicit AcContext(const std::string &dbPath);
-        ~AcContext();
+        return consentGranted_;
+    }
 
-        // ──────── Configuration ────────
-        void configure(const std::string &host, int port, int timeoutMs);
-        void setDefaults(std::string_view deck, std::string_view model,
-                         std::string_view tagPrefix);
-        void setFieldMapping(std::string_view field, std::string_view ankiFieldName);
-        void setProgressCallback(AcProgressCallback cb, void *userData);
-        void setLogCallback(AcLogCallback cb, void *userData);
+    /** Set consent flag (called after user acknowledges consent dialog). */
+    void setConsent(bool granted)
+    {
+        consentGranted_ = granted;
+    }
 
-        /** Apply settings from SettingsManager (if available). */
-        void applySettingsFromManager();
+    // ──────── Connection ────────
+    AcStatus checkConnection();
+    int getVersion() const
+    {
+        return version_.load();
+    }
 
-        /** Check if Anki integration has consent (consent_shown flag in settings). */
-        bool hasConsent() const { return consentGranted_; }
+    int getDeckNames(char ***names) const;
+    bool createDeck(const std::string &deckName) const;
+    int getModelNames(char ***names) const;
+    int getModelFields(const std::string &model, char ***fields) const;
 
-        /** Set consent flag (called after user acknowledges consent dialog). */
-        void setConsent(bool granted) { consentGranted_ = granted; }
+    // ──────── Import (Async) ────────
+    AcErrorCode importDue(std::string_view query, int limit);
 
-        // ──────── Connection ────────
-        AcStatus checkConnection();
-        int getVersion() const { return version_.load(); }
+    // ──────── Add Note (Async) ────────
+    AcErrorCode addNote(const AcNoteFields &note);
+    AcErrorCode addNotesBatch(const AcNoteFields *notes, int count);
 
-        int getDeckNames(char ***names) const;
-        bool createDeck(const std::string &deckName) const;
-        int getModelNames(char ***names) const;
-        int getModelFields(const std::string &model, char ***fields) const;
+    // ──────── Control ────────
+    bool isBusy() const;
+    void cancel();
+    AcResult getLastResult() const;
+    std::string getLastError() const;
 
-        // ──────── Import (Async) ────────
-        AcErrorCode importDue(std::string_view query, int limit);
+    // ──────── Query ────────
+    AcStudyItem *getSessionItems(const AcSessionConfig &config, int *outCount);
+    int getItemCount(const std::string &deckFilter);
+    AcStudyItem *getItem(int64_t localId);
 
-        // ──────── Add Note (Async) ────────
-        AcErrorCode addNote(const AcNoteFields &note);
-        AcErrorCode addNotesBatch(const AcNoteFields *notes, int count);
+    // ──────── Accessors for internal use ────────
+    AcStore &store()
+    {
+        return *store_;
+    }
+    AcWorker &worker()
+    {
+        return *worker_;
+    }
+    const FieldMapping &fieldMapping() const
+    {
+        return fieldMapping_;
+    }
+    const std::string &host() const
+    {
+        return host_;
+    }
+    int port() const
+    {
+        return port_;
+    }
+    int timeoutMs() const
+    {
+        return timeoutMs_;
+    }
+    std::string url() const;
+    const std::string &defaultDeck() const
+    {
+        return defaultDeck_;
+    }
+    const std::string &defaultModel() const
+    {
+        return defaultModel_;
+    }
+    const std::string &tagPrefix() const
+    {
+        return tagPrefix_;
+    }
 
-        // ──────── Control ────────
-        bool isBusy() const;
-        void cancel();
-        AcResult getLastResult() const;
-        std::string getLastError() const;
+    // ──────── Health Check ────────
+    void startHealthCheck(int intervalMs = 30000);
+    void stopHealthCheck();
 
-        // ──────── Query ────────
-        AcStudyItem *getSessionItems(const AcSessionConfig &config, int *outCount);
-        int getItemCount(const std::string &deckFilter);
-        AcStudyItem *getItem(int64_t localId);
+  private:
+    AcResult handleCommand(AcCommand &cmd, std::atomic<bool> &cancelFlag);
 
-        // ──────── Accessors for internal use ────────
-        AcStore &store() { return *store_; }
-        AcWorker &worker() { return *worker_; }
-        const FieldMapping &fieldMapping() const { return fieldMapping_; }
-        const std::string &host() const { return host_; }
-        int port() const { return port_; }
-        int timeoutMs() const { return timeoutMs_; }
-        std::string url() const;
-        const std::string &defaultDeck() const { return defaultDeck_; }
-        const std::string &defaultModel() const { return defaultModel_; }
-        const std::string &tagPrefix() const { return tagPrefix_; }
+    // Helper: convert string array result to char** for C API
+    int stringVecToCharArray(const std::vector<std::string> &vec, char ***out) const;
 
-        // ──────── Health Check ────────
-        void startHealthCheck(int intervalMs = 30000);
-        void stopHealthCheck();
+    std::unique_ptr<AcStore> store_;
+    std::unique_ptr<AcWorker> worker_;
 
-    private:
-        AcResult handleCommand(AcCommand &cmd, std::atomic<bool> &cancelFlag);
+    std::string host_ = "127.0.0.1";
+    int port_ = 8765;
+    int timeoutMs_ = 5000;
 
-        // Helper: convert string array result to char** for C API
-        int stringVecToCharArray(const std::vector<std::string> &vec, char ***out) const;
+    std::string defaultDeck_ = "Default";
+    std::string defaultModel_ = "Basic";
+    std::string tagPrefix_ = "kaiwalens";
 
-        std::unique_ptr<AcStore> store_;
-        std::unique_ptr<AcWorker> worker_;
+    FieldMapping fieldMapping_;
 
-        std::string host_ = "127.0.0.1";
-        int port_ = 8765;
-        int timeoutMs_ = 5000;
+    std::atomic<int> version_{0};
+    std::atomic<AcStatus> status_{AcStatus::AC_STATUS_UNKNOWN};
 
-        std::string defaultDeck_ = "Default";
-        std::string defaultModel_ = "Basic";
-        std::string tagPrefix_ = "kaiwalens";
+    // Health check thread
+    std::jthread healthThread_;
+    std::atomic<bool> healthStop_{false};
+    int healthIntervalMs_ = 30000;
 
-        FieldMapping fieldMapping_;
-
-        std::atomic<int> version_{0};
-        std::atomic<AcStatus> status_{AcStatus::AC_STATUS_UNKNOWN};
-
-        // Health check thread
-        std::jthread healthThread_;
-        std::atomic<bool> healthStop_{false};
-        int healthIntervalMs_ = 30000;
-
-        bool consentGranted_ = false;
-    };
+    bool consentGranted_ = false;
+};
 
 } // namespace Anki
 

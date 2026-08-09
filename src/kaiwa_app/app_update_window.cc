@@ -52,14 +52,15 @@ static std::chrono::steady_clock::time_point g_upToDateTime;
 static void runUpdateCheck(bool manual)
 {
     if (g_updateCheckInProgress.load())
+    {
         return;
+    }
 
     g_updateCheckInProgress.store(true);
     g_updateCheckDone.store(false);
 
     auto &sm = Settings::SettingsManager::get();
-    std::string updateUrl = sm.getString("update.url",
-                                          "https://kaiwalens.org/update/latest.json");
+    std::string updateUrl = sm.getString("update.url", "https://kaiwalens.org/update/latest.json");
     std::string currentVersion = KAIWA_VERSION;
 
     auto info = Update::checkForUpdate(currentVersion, updateUrl);
@@ -149,11 +150,11 @@ void launchUpdaterAndExit()
     DWORD pid = GetCurrentProcessId();
     std::string updaterPath = appDir + "\\kaiwa_updater.exe";
 
-    std::string cmdLine = "\"" + updaterPath + "\""
-                          " --pid=" + std::to_string(pid) +
-                          " --url=" + info.url +
-                          " --sha256=" + info.sha256 +
-                          " --app-dir=\"" + appDir + "\"";
+    std::string cmdLine = "\"" + updaterPath +
+                          "\""
+                          " --pid=" +
+                          std::to_string(pid) + " --url=" + info.url + " --sha256=" + info.sha256 + " --app-dir=\"" +
+                          appDir + "\"";
 
     LOG_INFO("Launching updater: {}\n", cmdLine);
 
@@ -161,9 +162,8 @@ void launchUpdaterAndExit()
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
 
-    if (!CreateProcessA(nullptr, const_cast<char *>(cmdLine.c_str()),
-                        nullptr, nullptr, FALSE,
-                        CREATE_NEW_CONSOLE, nullptr, appDir.c_str(), &si, &pi))
+    if (!CreateProcessA(nullptr, const_cast<char *>(cmdLine.c_str()), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE,
+                        nullptr, appDir.c_str(), &si, &pi))
     {
         LOG_INFO("Failed to launch updater (error {})\n", GetLastError());
         return;
@@ -184,7 +184,9 @@ void launchUpdaterAndExit()
 static void ensureOverlayVisible()
 {
     if (!overlayWindow)
+    {
         return;
+    }
 
     glfwSetWindowOpacity(overlayWindow, 1.0f);
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
@@ -196,7 +198,9 @@ static void ensureOverlayVisible()
 static void returnOverlayToIdle()
 {
     if (!overlayWindow)
+    {
         return;
+    }
 
     // Only go back to idle if no other mode claimed the window.
     auto mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
@@ -222,18 +226,14 @@ void drawKaiwa_appUpdatePrompt()
         }
         else
         {
-            ImGui::SetNextWindowPos(
-                ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f,
-                       ImGui::GetIO().DisplaySize.y * 0.5f),
-                ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+            ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
+                                    ImGuiCond_Always, ImVec2(0.5f, 0.5f));
             ImGui::SetNextWindowSize(ImVec2(350, 0));
             if (ImGui::Begin("##UpToDate", nullptr,
-                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                             ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize |
-                             ImGuiWindowFlags_NoSavedSettings))
+                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                 ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
             {
-                ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f),
-                                   "KaiwaLens is up to date (v%s)", KAIWA_VERSION);
+                ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "KaiwaLens is up to date (v%s)", KAIWA_VERSION);
             }
             ImGui::End();
         }
@@ -241,7 +241,9 @@ void drawKaiwa_appUpdatePrompt()
 
     // Update prompt
     if (!g_showUpdatePrompt.load())
+    {
         return;
+    }
 
     ensureOverlayVisible();
 
@@ -251,19 +253,16 @@ void drawKaiwa_appUpdatePrompt()
         info = g_updateInfo;
     }
 
-    ImGui::SetNextWindowPos(
-        ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f,
-               ImGui::GetIO().DisplaySize.y * 0.5f),
-        ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
+                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(450, 0));
 
     bool open = true;
     if (ImGui::Begin("Update Available##AppUpdate", &open,
-                     ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                     ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+                     ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoSavedSettings))
     {
-        ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f),
-                           "A new version of KaiwaLens is available!");
+        ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "A new version of KaiwaLens is available!");
         ImGui::Spacing();
 
         ImGui::Text("Current version: %s", KAIWA_VERSION);

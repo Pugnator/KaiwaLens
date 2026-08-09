@@ -21,32 +21,32 @@
 
 namespace Search
 {
-  DictSearch::KANJI_SVG::KANJI_SVG(Nihongo::CorpusBase *base)
-  {
+DictSearch::KANJI_SVG::KANJI_SVG(Nihongo::CorpusBase *base)
+{
     RECORD_CALL();
     graphics_ = std::make_unique<GraphicsSearch>(base);
-  }
+}
 
-  DictSearch::KANJI_SVG::~KANJI_SVG()
-  {
+DictSearch::KANJI_SVG::~KANJI_SVG()
+{
     RECORD_CALL();
-  }
+}
 
-  std::string DictSearch::KANJI_SVG::vector_graphics_for_code_point(uint32_t id) const
-  {
+std::string DictSearch::KANJI_SVG::vector_graphics_for_code_point(uint32_t id) const
+{
     RECORD_CALL();
     return graphics_->svg_by_cp(id);
-  }
+}
 
-  std::vector<std::string> DictSearch::KANJI_SVG::radical_list_by_code_point(uint32_t cp) const
-  {
+std::vector<std::string> DictSearch::KANJI_SVG::radical_list_by_code_point(uint32_t cp) const
+{
     RECORD_CALL();
     return graphics_->radicals_by_cp(cp);
-  }
+}
 
-  std::vector<uint32_t> DictSearch::KANJI_SVG::search(SearchRequest::Ptr request) const
-  {
+std::vector<uint32_t> DictSearch::KANJI_SVG::search(SearchRequest::Ptr request) const
+{
     RECORD_CALL();
     return graphics_->search(std::move(request));
-  }
 }
+} // namespace Search

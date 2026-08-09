@@ -8,19 +8,19 @@
 
 class TatoebaAudioCompiler : public BaseDictCompiler
 {
-public:
-  explicit TatoebaAudioCompiler(const std::string &filename = std::string());
+  public:
+    explicit TatoebaAudioCompiler(const std::string &filename = std::string());
 
-  ~TatoebaAudioCompiler();
-  [[nodiscard]] UpdateResult compile(bool force) final;
-  [[nodiscard]] bool drop() final;
+    ~TatoebaAudioCompiler();
+    [[nodiscard]] UpdateResult compile(bool force) final;
+    [[nodiscard]] bool drop() final;
 
-  static std::unique_ptr<TatoebaAudioCompiler> TatoebaAudioCompilerPtr(const std::string &filename = std::string());
+    static std::unique_ptr<TatoebaAudioCompiler> TatoebaAudioCompilerPtr(const std::string &filename = std::string());
 
-  std::string getSelfName() const override;
+    std::string getSelfName() const override;
 
-private:
-  [[nodiscard]] bool createTables() final;
-  [[nodiscard]] bool parseDictionary(const std::string &filename) final;
-  std::shared_ptr<Nihongo::CorpusBase> base_;
+  private:
+    [[nodiscard]] bool createTables() final;
+    [[nodiscard]] bool parseDictionary(const std::string &filename) final;
+    std::shared_ptr<Nihongo::CorpusBase> base_;
 };

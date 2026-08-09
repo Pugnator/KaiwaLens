@@ -49,7 +49,9 @@ TEST_F(AcAddNoteContractTest, SuccessFixtureProducesCorrectResult)
 {
     std::string json = loadFixture("addNote_success.json");
     if (json.empty())
+    {
         json = R"({"result": 1496198395707, "error": null})";
+    }
 
     std::string error;
     int64_t noteId = parseAddNoteResponse(json, error);
@@ -61,7 +63,9 @@ TEST_F(AcAddNoteContractTest, DuplicateFixtureProducesDuplicateResult)
 {
     std::string json = loadFixture("addNote_duplicate.json");
     if (json.empty())
+    {
         json = R"({"result": null, "error": "cannot create note because it is a duplicate"})";
+    }
 
     std::string error;
     int64_t noteId = parseAddNoteResponse(json, error);
@@ -73,7 +77,9 @@ TEST_F(AcAddNoteContractTest, ErrorFixtureProducesErrorResult)
 {
     std::string json = loadFixture("addNote_error.json");
     if (json.empty())
+    {
         json = R"({"result": null, "error": "model was not found: NonExistentModel"})";
+    }
 
     std::string error;
     int64_t noteId = parseAddNoteResponse(json, error);
@@ -87,12 +93,12 @@ TEST_F(AcAddNoteContractTest, RequestBuilderMatchesExpectedShape)
         {"Expression", "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b"},
         {"Reading", "\xe3\x81\x9f\xe3\x81\xb9\xe3\x82\x8b"},
         {"Meaning", "to eat"},
-        {"SentenceJa", "\xe6\xaf\x8e\xe6\x97\xa5\xe6\x9c\x9d\xe3\x81\x94\xe3\x81\xaf\xe3\x82\x93\xe3\x82\x92\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b\xe3\x80\x82"},
+        {"SentenceJa", "\xe6\xaf\x8e\xe6\x97\xa5\xe6\x9c\x9d\xe3\x81\x94\xe3\x81\xaf\xe3\x82\x93\xe3\x82\x92\xe9\xa3"
+                       "\x9f\xe3\x81\xb9\xe3\x82\x8b\xe3\x80\x82"},
         {"SentenceEn", "I eat breakfast every day."}};
     std::vector<std::string> tags = {"kaiwalens", "kaiwalens::jlpt-n5"};
 
-    auto json = buildAddNoteRequest("Japanese", "KaiwaLens Vocab", fields, tags,
-                                    false, "deck");
+    auto json = buildAddNoteRequest("Japanese", "KaiwaLens Vocab", fields, tags, false, "deck");
     auto parsed = parseJson(json);
     ASSERT_TRUE(parsed.has_value());
     EXPECT_EQ((*parsed)["action"].asString(), "addNote");
@@ -103,10 +109,8 @@ TEST_F(AcAddNoteContractTest, RequestBuilderMatchesExpectedShape)
     EXPECT_EQ(note["modelName"].asString(), "KaiwaLens Vocab");
 
     auto &f = note["fields"];
-    EXPECT_EQ(f["Expression"].asString(),
-              "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
-    EXPECT_EQ(f["Reading"].asString(),
-              "\xe3\x81\x9f\xe3\x81\xb9\xe3\x82\x8b");
+    EXPECT_EQ(f["Expression"].asString(), "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
+    EXPECT_EQ(f["Reading"].asString(), "\xe3\x81\x9f\xe3\x81\xb9\xe3\x82\x8b");
     EXPECT_EQ(f["Meaning"].asString(), "to eat");
 
     auto &t = note["tags"];
@@ -141,7 +145,9 @@ TEST_F(AcImportContractTest, FindNotesEmptyReturnsEmptyArray)
 {
     std::string json = loadFixture("findNotes_empty.json");
     if (json.empty())
+    {
         json = R"({"result": [], "error": null})";
+    }
 
     auto ids = parseFindNotesResponse(json);
     EXPECT_TRUE(ids.empty());
@@ -161,17 +167,13 @@ TEST_F(AcImportContractTest, NotesInfoBatchProducesCorrectStructs)
     // Note 0: 食べる
     EXPECT_EQ(notes[0].noteId, 1496198395707LL);
     EXPECT_EQ(notes[0].modelName, "KaiwaLens Vocab");
-    EXPECT_EQ(notes[0].fields.at("Expression"),
-              "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
-    EXPECT_EQ(notes[0].fields.at("Reading"),
-              "\xe3\x81\x9f\xe3\x81\xb9\xe3\x82\x8b");
+    EXPECT_EQ(notes[0].fields.at("Expression"), "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
+    EXPECT_EQ(notes[0].fields.at("Reading"), "\xe3\x81\x9f\xe3\x81\xb9\xe3\x82\x8b");
     EXPECT_EQ(notes[0].fields.at("Meaning"), "to eat");
-    EXPECT_EQ(notes[0].fields.at("SentenceJa"),
-              "\xe6\xaf\x8e\xe6\x97\xa5\xe6\x9c\x9d\xe3\x81\x94\xe3\x81\xaf"
-              "\xe3\x82\x93\xe3\x82\x92\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b"
-              "\xe3\x80\x82");
-    EXPECT_EQ(notes[0].fields.at("SentenceEn"),
-              "I eat breakfast every day.");
+    EXPECT_EQ(notes[0].fields.at("SentenceJa"), "\xe6\xaf\x8e\xe6\x97\xa5\xe6\x9c\x9d\xe3\x81\x94\xe3\x81\xaf"
+                                                "\xe3\x82\x93\xe3\x82\x92\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b"
+                                                "\xe3\x80\x82");
+    EXPECT_EQ(notes[0].fields.at("SentenceEn"), "I eat breakfast every day.");
     EXPECT_EQ(notes[0].mod, 1700000000);
     ASSERT_EQ(notes[0].cardIds.size(), 1u);
     EXPECT_GE(notes[0].tags.size(), 2u);
@@ -179,8 +181,7 @@ TEST_F(AcImportContractTest, NotesInfoBatchProducesCorrectStructs)
 
     // Note 1: 飲む
     EXPECT_EQ(notes[1].noteId, 1496198395708LL);
-    EXPECT_EQ(notes[1].fields.at("Expression"),
-              "\xe9\xa3\xb2\xe3\x82\x80");
+    EXPECT_EQ(notes[1].fields.at("Expression"), "\xe9\xa3\xb2\xe3\x82\x80");
     EXPECT_EQ(notes[1].fields.at("Meaning"), "to drink");
 
     // Note 2: 見る (has 2 cards)

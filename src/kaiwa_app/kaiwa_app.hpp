@@ -19,17 +19,17 @@ extern double current_y;
 
 enum class KaiwaMode
 {
-  Idle,
-  OCR,
-  OCR_result,
-  Lookup,
-  Dictionary,
-  Settings,
-  GrammarAnalysis,
-  AnkiDeckBrowser,
-  KotobaBattle,
-  WatchSelect, ///< Selecting the region for watch mode (rubber-band UI).
-  Watch        ///< Watch mode armed: region is re-captured and re-OCR'd on change.
+    Idle,
+    OCR,
+    OCR_result,
+    Lookup,
+    Dictionary,
+    Settings,
+    GrammarAnalysis,
+    AnkiDeckBrowser,
+    KotobaBattle,
+    WatchSelect, ///< Selecting the region for watch mode (rubber-band UI).
+    Watch        ///< Watch mode armed: region is re-captured and re-OCR'd on change.
 };
 
 extern std::atomic<KaiwaMode> kaiwaCurrentMode;
@@ -81,12 +81,12 @@ bool isDictionaryUpdateRunning();
 
 struct DictionaryUpdateView
 {
-  bool running;
-  bool cancelRequested;
-  bool hasResult;
-  bool success;
-  int progress;
-  std::string message;
+    bool running;
+    bool cancelRequested;
+    bool hasResult;
+    bool success;
+    int progress;
+    std::string message;
 };
 
 DictionaryUpdateView getDictionaryUpdateView();

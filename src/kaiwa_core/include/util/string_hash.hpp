@@ -15,11 +15,11 @@
  */
 struct StringHash
 {
-  using is_transparent = void;
-  std::size_t operator()(std::string_view sv) const noexcept
-  {
-    return std::hash<std::string_view>{}(sv);
-  }
+    using is_transparent = void;
+    std::size_t operator()(std::string_view sv) const noexcept
+    {
+        return std::hash<std::string_view>{}(sv);
+    }
 };
 
 /**
@@ -27,9 +27,9 @@ struct StringHash
  */
 struct U32StringHash
 {
-  using is_transparent = void;
-  std::size_t operator()(std::u32string_view sv) const noexcept
-  {
-    return std::hash<std::u32string_view>{}(sv);
-  }
+    using is_transparent = void;
+    std::size_t operator()(std::u32string_view sv) const noexcept
+    {
+        return std::hash<std::u32string_view>{}(sv);
+    }
 };

@@ -5,20 +5,20 @@
 
 enum class SearchErrorCode
 {
-  KanjiNotFound = 99000
+    KanjiNotFound = 99000
 };
 
 enum class WordOrder
 {
-  Tategaki,
-  Yokogaki
+    Tategaki,
+    Yokogaki
 };
 
 enum class Mode
 {
-  ReadingOnly,
-  JapaneseOnly,
-  CyrOnly,
-  LatOnly,
-  Any
+    ReadingOnly,
+    JapaneseOnly,
+    CyrOnly,
+    LatOnly,
+    Any
 };

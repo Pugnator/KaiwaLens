@@ -8,231 +8,233 @@
 
 namespace LuaScripting
 {
-  static int l_isJCommonKanji(lua_State *L)
-  {
+static int l_isJCommonKanji(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJCommonKanji(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isJRareKanji(lua_State *L)
-  {
+static int l_isJRareKanji(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJRareKanji(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isJKanji(lua_State *L)
-  {
+static int l_isJKanji(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJKanji(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isJKatakana(lua_State *L)
-  {
+static int l_isJKatakana(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJKatakana(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isJHiragana(lua_State *L)
-  {
+static int l_isJHiragana(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJHiragana(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isJPunctuation(lua_State *L)
-  {
+static int l_isJPunctuation(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isJPunctuation(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isLPunctuation(lua_State *L)
-  {
+static int l_isLPunctuation(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isLatinPunctuation(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isCyrillic(lua_State *L)
-  {
+static int l_isCyrillic(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isCyrillic(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isLatin(lua_State *L)
-  {
+static int l_isLatin(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isLatin(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isEndsWithA(lua_State *L)
-  {
+static int l_isEndsWithA(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithA(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isEndsWithI(lua_State *L)
-  {
+static int l_isEndsWithI(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithI(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isEndsWithU(lua_State *L)
-  {
+static int l_isEndsWithU(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithU(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isEndsWithE(lua_State *L)
-  {
+static int l_isEndsWithE(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithE(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_isEndsWithO(lua_State *L)
-  {
+static int l_isEndsWithO(lua_State *L)
+{
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
     bool result = KanaProc::isEndsWithO(character);
     lua_pushboolean(L, result);
     return 1;
-  }
+}
 
-  static int l_toRomaji_string(lua_State *L)
-  {
+static int l_toRomaji_string(lua_State *L)
+{
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
     int mode = luaL_checkinteger(L, 2);
     std::string result = KanaProc::toRomaji(input, static_cast<KanaProc::RomanizationType>(mode));
     luaPushString(L, result);
     return 1;
-  }
+}
 
-  static int l_toKiriji_string(lua_State *L)
-  {
+static int l_toKiriji_string(lua_State *L)
+{
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
     std::string result = KanaProc::toKiriji(input);
     luaPushString(L, result);
     return 1;
-  }
+}
 
-  static int l_fromRomaji_string(lua_State *L)
-  {
+static int l_fromRomaji_string(lua_State *L)
+{
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
     bool toKatakana = false;
     if (lua_gettop(L) >= 2 && lua_isboolean(L, 2))
     {
-      toKatakana = static_cast<bool>(lua_toboolean(L, 2));
+        toKatakana = static_cast<bool>(lua_toboolean(L, 2));
     }
-    std::string result = KanaProc::fromRomaji(input, toKatakana ? KanaProc::KanaType::Katakana : KanaProc::KanaType::Hiragana);
+    std::string result =
+        KanaProc::fromRomaji(input, toKatakana ? KanaProc::KanaType::Katakana : KanaProc::KanaType::Hiragana);
     luaPushString(L, result);
     return 1;
-  }
+}
 
-  static int l_fromKiriji_string(lua_State *L)
-  {
+static int l_fromKiriji_string(lua_State *L)
+{
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
     bool toKatakana = false;
     if (lua_gettop(L) >= 2 && lua_isboolean(L, 2))
     {
-      toKatakana = static_cast<bool>(lua_toboolean(L, 2));
+        toKatakana = static_cast<bool>(lua_toboolean(L, 2));
     }
-    std::string result = KanaProc::fromKiriji(input, toKatakana ? KanaProc::KanaType::Katakana : KanaProc::KanaType::Hiragana);
+    std::string result =
+        KanaProc::fromKiriji(input, toKatakana ? KanaProc::KanaType::Katakana : KanaProc::KanaType::Hiragana);
     luaPushString(L, result);
     return 1;
-  }
+}
 
-  static int l_katakanaToHiragana_string(lua_State *L)
-  {
+static int l_katakanaToHiragana_string(lua_State *L)
+{
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
     std::string result = KanaProc::katakanaToHiragana(input);
     luaPushString(L, result);
     return 1;
-  }
+}
 
-  static int l_hiraganaToKatakana_string(lua_State *L)
-  {
+static int l_hiraganaToKatakana_string(lua_State *L)
+{
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
     std::string result = KanaProc::hiraganaToKatakana(input);
     luaPushString(L, result);
     return 1;
-  }
+}
 
-  static int l_generateKanaString_string(lua_State *L)
-  {
+static int l_generateKanaString_string(lua_State *L)
+{
     RECORD_CALL();
     unsigned len = luaL_checkinteger(L, 1);
     float hiraganaPercentage = 0.5f;
     if (lua_gettop(L) >= 2 && lua_isnumber(L, 2))
     {
-      hiraganaPercentage = static_cast<float>(lua_tonumber(L, 2));
+        hiraganaPercentage = static_cast<float>(lua_tonumber(L, 2));
     }
     std::string result = KanaProc::generateKanaString(len, hiraganaPercentage);
     luaPushString(L, result);
     return 1;
-  }
+}
 
-  static int l_generateRomajiString_string(lua_State *L)
-  {
+static int l_generateRomajiString_string(lua_State *L)
+{
     RECORD_CALL();
     unsigned len = luaL_checkinteger(L, 1);
     std::string result = KanaProc::generateRomajiString(len);
     luaPushString(L, result);
     return 1;
-  }
+}
 
-  static int l_generateKirijiString_string(lua_State *L)
-  {
+static int l_generateKirijiString_string(lua_State *L)
+{
     RECORD_CALL();
     unsigned len = luaL_checkinteger(L, 1);
     std::string result = KanaProc::generateKirijiString(len);
     luaPushString(L, result);
     return 1;
-  }
+}
 
-  static int exposeRomanizationTypes(lua_State *L)
-  {
+static int exposeRomanizationTypes(lua_State *L)
+{
     RECORD_CALL();
     using enum KanaProc::RomanizationType;
     lua_newtable(L);
@@ -251,10 +253,10 @@ namespace LuaScripting
     lua_setfield(L, -2, "Waapuro");
 
     return 1; // Return the table
-  }
+}
 
-  void registerKanaProcessor(lua_State *ctx)
-  {
+void registerKanaProcessor(lua_State *ctx)
+{
     LUA_REGISTER_FUNCTION(ctx, "isJCommonKanji", l_isJCommonKanji)
     LUA_REGISTER_FUNCTION(ctx, "isJRareKanji", l_isJRareKanji)
     LUA_REGISTER_FUNCTION(ctx, "isJKanji", l_isJKanji)
@@ -282,5 +284,5 @@ namespace LuaScripting
     LUA_REGISTER_FUNCTION(ctx, "generateKirijiString", l_generateKirijiString_string)
 
     LUA_REGISTER_FUNCTION(ctx, "RomanizationTypes", exposeRomanizationTypes)
-  }
 }
+} // namespace LuaScripting

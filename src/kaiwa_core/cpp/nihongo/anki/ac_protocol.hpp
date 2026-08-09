@@ -21,125 +21,126 @@
 namespace Anki
 {
 
-    /**
-     * Parsed note info from a notesInfo response.
-     */
-    struct AnkiNoteInfo
+/**
+ * Parsed note info from a notesInfo response.
+ */
+struct AnkiNoteInfo
+{
+    AnkiNoteInfo() = default;
+    AnkiNoteInfo(AnkiNoteInfo &&) noexcept = default;
+    AnkiNoteInfo &operator=(AnkiNoteInfo &&) noexcept = default;
+
+    int64_t noteId = 0;
+    std::string modelName;
+    std::vector<std::string> tags;
+    std::map<std::string, std::string, std::less<>> fields; ///< fieldName → value
+    std::vector<std::string> fieldOrder;                    ///< field names sorted by Anki order (index 0 = front)
+    std::vector<int64_t> cardIds;
+    int64_t mod = 0;
+};
+
+/**
+ * Field mapping from StudyItem field names to Anki field names.
+ */
+struct FieldMapping
+{
+    std::string surface = "Expression";
+    std::string reading = "Reading";
+    std::string meaning = "Meaning";
+    std::string exampleJa = "SentenceJa";
+    std::string exampleEn = "SentenceEn";
+};
+
+// ═══════════════════════════ Request Builders ════════════════════════════
+
+/** Build a "version" request. */
+std::string buildVersionRequest();
+
+/** Build a "deckNames" request. */
+std::string buildDeckNamesRequest();
+
+/** Build a "createDeck" request. */
+std::string buildCreateDeckRequest(const std::string &deckName);
+
+/** Build a "modelNames" request. */
+std::string buildModelNamesRequest();
+
+/** Build a "modelFieldNames" request. */
+std::string buildModelFieldNamesRequest(const std::string &modelName);
+
+/** Build an "addNote" request. */
+std::string buildAddNoteRequest(const std::string &deckName, const std::string &modelName,
+                                const std::map<std::string, std::string, std::less<>> &fields,
+                                const std::vector<std::string> &tags, bool allowDuplicate = false,
+                                const std::string &duplicateScope = "deck");
+
+/** Build a "findNotes" request. */
+std::string buildFindNotesRequest(const std::string &query);
+
+/** Build a "notesInfo" request. */
+std::string buildNotesInfoRequest(const std::vector<int64_t> &noteIds);
+
+/** Build a "cardsInfo" request. */
+std::string buildCardsInfoRequest(const std::vector<int64_t> &cardIds);
+
+// ═══════════════════════════ Response Parsers ════════════════════════════
+
+/**
+ * Parse AnkiConnect response envelope. Extracts result and error.
+ * Returns nullopt if the JSON is malformed.
+ */
+struct AcResponse
+{
+    AcResponse() = default;
+    AcResponse(AcResponse &&) noexcept = default;
+    AcResponse &operator=(AcResponse &&) noexcept = default;
+
+    JsonValue result;
+    std::string error;
+    bool hasError() const
     {
-        AnkiNoteInfo() = default;
-        AnkiNoteInfo(AnkiNoteInfo&&) noexcept = default;
-        AnkiNoteInfo& operator=(AnkiNoteInfo&&) noexcept = default;
+        return !error.empty();
+    }
+};
 
-        int64_t noteId = 0;
-        std::string modelName;
-        std::vector<std::string> tags;
-        std::map<std::string, std::string, std::less<>> fields; ///< fieldName → value
-        std::vector<std::string> fieldOrder;       ///< field names sorted by Anki order (index 0 = front)
-        std::vector<int64_t> cardIds;
-        int64_t mod = 0;
-    };
+std::optional<AcResponse> parseResponse(const std::string &json);
 
-    /**
-     * Field mapping from StudyItem field names to Anki field names.
-     */
-    struct FieldMapping
-    {
-        std::string surface = "Expression";
-        std::string reading = "Reading";
-        std::string meaning = "Meaning";
-        std::string exampleJa = "SentenceJa";
-        std::string exampleEn = "SentenceEn";
-    };
+/** Parse version response → int. Returns -1 on error. */
+int parseVersionResponse(const std::string &json);
 
-    // ═══════════════════════════ Request Builders ════════════════════════════
+/** Parse deckNames/modelNames response → vector of strings. */
+std::vector<std::string> parseStringArrayResponse(const std::string &json);
 
-    /** Build a "version" request. */
-    std::string buildVersionRequest();
+/** Parse modelFieldNames response → vector of strings. */
+std::vector<std::string> parseFieldNamesResponse(const std::string &json);
 
-    /** Build a "deckNames" request. */
-    std::string buildDeckNamesRequest();
+/** Parse addNote response → note ID. Returns 0 on duplicate, -1 on error. */
+int64_t parseAddNoteResponse(const std::string &json, std::string &outError);
 
-    /** Build a "createDeck" request. */
-    std::string buildCreateDeckRequest(const std::string &deckName);
+/** Parse findNotes response → vector of note IDs. */
+std::vector<int64_t> parseFindNotesResponse(const std::string &json);
 
-    /** Build a "modelNames" request. */
-    std::string buildModelNamesRequest();
+/** Parse notesInfo response → vector of AnkiNoteInfo. */
+std::vector<AnkiNoteInfo> parseNotesInfoResponse(const std::string &json);
 
-    /** Build a "modelFieldNames" request. */
-    std::string buildModelFieldNamesRequest(const std::string &modelName);
+/**
+ * Parse cardsInfo response → map of noteId → deckName.
+ * Each card carries its deck; we take the first card's deck per note.
+ */
+std::unordered_map<int64_t, std::string> parseCardsInfoDeckMap(const std::string &json);
 
-    /** Build an "addNote" request. */
-    std::string buildAddNoteRequest(const std::string &deckName,
-                                    const std::string &modelName,
-                                    const std::map<std::string, std::string, std::less<>> &fields,
-                                    const std::vector<std::string> &tags,
-                                    bool allowDuplicate = false,
-                                    const std::string &duplicateScope = "deck");
+// ═══════════════════════════ Auto-Mapping ════════════════════════════════
 
-    /** Build a "findNotes" request. */
-    std::string buildFindNotesRequest(const std::string &query);
-
-    /** Build a "notesInfo" request. */
-    std::string buildNotesInfoRequest(const std::vector<int64_t> &noteIds);
-
-    /** Build a "cardsInfo" request. */
-    std::string buildCardsInfoRequest(const std::vector<int64_t> &cardIds);
-
-    // ═══════════════════════════ Response Parsers ════════════════════════════
-
-    /**
-     * Parse AnkiConnect response envelope. Extracts result and error.
-     * Returns nullopt if the JSON is malformed.
-     */
-    struct AcResponse
-    {
-        AcResponse() = default;
-        AcResponse(AcResponse&&) noexcept = default;
-        AcResponse& operator=(AcResponse&&) noexcept = default;
-
-        JsonValue result;
-        std::string error;
-        bool hasError() const { return !error.empty(); }
-    };
-
-    std::optional<AcResponse> parseResponse(const std::string &json);
-
-    /** Parse version response → int. Returns -1 on error. */
-    int parseVersionResponse(const std::string &json);
-
-    /** Parse deckNames/modelNames response → vector of strings. */
-    std::vector<std::string> parseStringArrayResponse(const std::string &json);
-
-    /** Parse modelFieldNames response → vector of strings. */
-    std::vector<std::string> parseFieldNamesResponse(const std::string &json);
-
-    /** Parse addNote response → note ID. Returns 0 on duplicate, -1 on error. */
-    int64_t parseAddNoteResponse(const std::string &json, std::string &outError);
-
-    /** Parse findNotes response → vector of note IDs. */
-    std::vector<int64_t> parseFindNotesResponse(const std::string &json);
-
-    /** Parse notesInfo response → vector of AnkiNoteInfo. */
-    std::vector<AnkiNoteInfo> parseNotesInfoResponse(const std::string &json);
-
-    /**
-     * Parse cardsInfo response → map of noteId → deckName.
-     * Each card carries its deck; we take the first card's deck per note.
-     */
-    std::unordered_map<int64_t, std::string> parseCardsInfoDeckMap(const std::string &json);
-
-    // ═══════════════════════════ Auto-Mapping ════════════════════════════════
-
-    /**
-     * Attempt to auto-map Anki field names to StudyItem fields.
-     *
-     * Given a list of Anki model field names, tries default names first,
-     * then fallback names per spec §4.2.
-     *
-     * @param ankiFields  List of field names from the Anki model.
-     * @return            Best-effort FieldMapping.
-     */
-    FieldMapping autoMapFields(const std::vector<std::string> &ankiFields);
+/**
+ * Attempt to auto-map Anki field names to StudyItem fields.
+ *
+ * Given a list of Anki model field names, tries default names first,
+ * then fallback names per spec §4.2.
+ *
+ * @param ankiFields  List of field names from the Anki model.
+ * @return            Best-effort FieldMapping.
+ */
+FieldMapping autoMapFields(const std::vector<std::string> &ankiFields);
 
 } // namespace Anki
 

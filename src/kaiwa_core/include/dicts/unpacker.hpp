@@ -10,16 +10,16 @@
 
 namespace DictManagement
 {
-  enum class ArchiveFormat
-  {
+enum class ArchiveFormat
+{
     GZ,
     ZIP,
     Bz2,
     TarBz2,
-  };
+};
 
-  class ArchiveExtractor
-  {
+class ArchiveExtractor
+{
   public:
     using Ptr = std::unique_ptr<ArchiveExtractor>;
     ArchiveExtractor(ArchiveFormat format, const std::string &archiveFilename)
@@ -42,5 +42,5 @@ namespace DictManagement
     std::vector<std::string> listFilesTarBz2();
     std::string archiveFilename_;
     ArchiveFormat format_;
-  };
-}
+};
+} // namespace DictManagement

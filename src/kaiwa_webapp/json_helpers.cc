@@ -7,111 +7,111 @@
 
 namespace KaiwaLens
 {
-    namespace MiniApp
+namespace MiniApp
+{
+
+crow::json::wvalue toJson(const Sense &sense)
+{
+    crow::json::wvalue json;
+
+    json["gloss"] = sense.gloss;
+    json["pos"] = sense.pos;
+
+    // Tags array
+    json["tags"] = crow::json::wvalue::list();
+    for (size_t i = 0; i < sense.tags.size(); ++i)
     {
+        json["tags"][i] = sense.tags[i];
+    }
 
-        crow::json::wvalue toJson(const Sense &sense)
-        {
-            crow::json::wvalue json;
+    return json;
+}
 
-            json["gloss"] = sense.gloss;
-            json["pos"] = sense.pos;
+crow::json::wvalue toJson(const DictionaryEntryResponse &entry)
+{
+    crow::json::wvalue json;
 
-            // Tags array
-            json["tags"] = crow::json::wvalue::list();
-            for (size_t i = 0; i < sense.tags.size(); ++i)
-            {
-                json["tags"][i] = sense.tags[i];
-            }
+    json["headword"] = entry.headword;
 
-            return json;
-        }
+    // Readings array
+    json["readings"] = crow::json::wvalue::list();
+    for (size_t i = 0; i < entry.readings.size(); ++i)
+    {
+        json["readings"][i] = entry.readings[i];
+    }
 
-        crow::json::wvalue toJson(const DictionaryEntryResponse &entry)
-        {
-            crow::json::wvalue json;
+    // Senses array (with nested structure)
+    json["senses"] = crow::json::wvalue::list();
+    for (size_t i = 0; i < entry.senses.size(); ++i)
+    {
+        json["senses"][i] = toJson(entry.senses[i]);
+    }
 
-            json["headword"] = entry.headword;
+    json["frequency"] = entry.frequency;
+    json["jlpt_level"] = entry.jlpt_level;
 
-            // Readings array
-            json["readings"] = crow::json::wvalue::list();
-            for (size_t i = 0; i < entry.readings.size(); ++i)
-            {
-                json["readings"][i] = entry.readings[i];
-            }
+    return json;
+}
 
-            // Senses array (with nested structure)
-            json["senses"] = crow::json::wvalue::list();
-            for (size_t i = 0; i < entry.senses.size(); ++i)
-            {
-                json["senses"][i] = toJson(entry.senses[i]);
-            }
+DictionaryEntryResponse toDictionaryEntryResponse(const DictionaryEntry &entry)
+{
+    DictionaryEntryResponse response;
 
-            json["frequency"] = entry.frequency;
-            json["jlpt_level"] = entry.jlpt_level;
+    response.headword = entry.headword;
+    response.readings = entry.readings;
+    response.frequency = entry.frequency;
+    response.jlpt_level = entry.jlpt_level;
 
-            return json;
-        }
+    // Convert flat glosses and pos_tags to structured Senses
+    // Simple conversion: create one sense per gloss
+    for (size_t i = 0; i < entry.glosses.size(); ++i)
+    {
+        Sense sense;
+        sense.gloss = entry.glosses[i];
+        sense.pos = i < entry.pos_tags.size() ? entry.pos_tags[i] : "unknown";
+        // Tags are empty in this simple conversion
+        response.senses.push_back(sense);
+    }
 
-        DictionaryEntryResponse toDictionaryEntryResponse(const DictionaryEntry &entry)
-        {
-            DictionaryEntryResponse response;
+    return response;
+}
 
-            response.headword = entry.headword;
-            response.readings = entry.readings;
-            response.frequency = entry.frequency;
-            response.jlpt_level = entry.jlpt_level;
+crow::json::wvalue toJson(const ExampleSentence &example)
+{
+    crow::json::wvalue json;
 
-            // Convert flat glosses and pos_tags to structured Senses
-            // Simple conversion: create one sense per gloss
-            for (size_t i = 0; i < entry.glosses.size(); ++i)
-            {
-                Sense sense;
-                sense.gloss = entry.glosses[i];
-                sense.pos = i < entry.pos_tags.size() ? entry.pos_tags[i] : "unknown";
-                // Tags are empty in this simple conversion
-                response.senses.push_back(sense);
-            }
+    json["japanese"] = example.japanese;
+    json["english"] = example.english;
+    json["reading"] = example.reading;
+    json["source"] = example.source;
+    json["matched_word"] = example.matched_word;
 
-            return response;
-        }
+    return json;
+}
 
-        crow::json::wvalue toJson(const ExampleSentence &example)
-        {
-            crow::json::wvalue json;
+crow::json::wvalue toJson(const ErrorResponse &error)
+{
+    crow::json::wvalue json;
 
-            json["japanese"] = example.japanese;
-            json["english"] = example.english;
-            json["reading"] = example.reading;
-            json["source"] = example.source;
-            json["matched_word"] = example.matched_word;
+    json["error"] = error.error;
+    json["details"] = error.details;
+    json["code"] = error.code;
 
-            return json;
-        }
+    return json;
+}
 
-        crow::json::wvalue toJson(const ErrorResponse &error)
-        {
-            crow::json::wvalue json;
+crow::json::wvalue toJson(const ResponseMetadata &metadata)
+{
+    crow::json::wvalue json;
 
-            json["error"] = error.error;
-            json["details"] = error.details;
-            json["code"] = error.code;
+    json["query"] = metadata.query;
+    json["mode"] = metadata.mode;
+    json["result_count"] = metadata.result_count;
+    json["latency_ms"] = metadata.latency_ms;
+    json["from_cache"] = metadata.from_cache;
 
-            return json;
-        }
+    return json;
+}
 
-        crow::json::wvalue toJson(const ResponseMetadata &metadata)
-        {
-            crow::json::wvalue json;
-
-            json["query"] = metadata.query;
-            json["mode"] = metadata.mode;
-            json["result_count"] = metadata.result_count;
-            json["latency_ms"] = metadata.latency_ms;
-            json["from_cache"] = metadata.from_cache;
-
-            return json;
-        }
-
-    } // namespace MiniApp
+} // namespace MiniApp
 } // namespace KaiwaLens

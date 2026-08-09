@@ -18,16 +18,16 @@ using namespace Anki;
 
 class AcStoreTest : public ::testing::Test
 {
-protected:
+  protected:
     std::string dbPath_;
     std::unique_ptr<AcStore> store_;
 
     void SetUp() override
     {
-        dbPath_ = (std::filesystem::temp_directory_path() /
-                   ("ac_store_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
-                    ".db3"))
-                      .string();
+        dbPath_ =
+            (std::filesystem::temp_directory_path() /
+             ("ac_store_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".db3"))
+                .string();
         store_ = std::make_unique<AcStore>(dbPath_);
     }
 
@@ -37,9 +37,7 @@ protected:
         std::filesystem::remove(dbPath_);
     }
 
-    StudyItemData makeStudyItem(int64_t ankiNoteId,
-                                const std::string &surface,
-                                const std::string &deck = "Japanese")
+    StudyItemData makeStudyItem(int64_t ankiNoteId, const std::string &surface, const std::string &deck = "Japanese")
     {
         StudyItemData item;
         item.ankiNoteId = ankiNoteId;
@@ -79,8 +77,7 @@ TEST_F(AcStoreTest, InsertAndQueryStudyItem)
     ASSERT_EQ(results.size(), 1u);
     EXPECT_EQ(results[0].ankiNoteId, 100);
     EXPECT_EQ(results[0].surface, "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
-    EXPECT_EQ(results[0].reading,
-              "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b_reading");
+    EXPECT_EQ(results[0].reading, "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b_reading");
 }
 
 TEST_F(AcStoreTest, UpsertSameNoteId)
@@ -114,8 +111,7 @@ TEST_F(AcStoreTest, QueryWithLimit)
 {
     for (int i = 0; i < 10; ++i)
     {
-        store_->insertOrReplaceStudyItem(
-            makeStudyItem(100 + i, "item_" + std::to_string(i)));
+        store_->insertOrReplaceStudyItem(makeStudyItem(100 + i, "item_" + std::to_string(i)));
     }
 
     auto results = store_->queryStudyItems("", "", 5);
@@ -153,8 +149,7 @@ TEST_F(AcStoreTest, GetStudyItemCount)
 {
     for (int i = 0; i < 5; ++i)
     {
-        store_->insertOrReplaceStudyItem(
-            makeStudyItem(100 + i, "item_" + std::to_string(i)));
+        store_->insertOrReplaceStudyItem(makeStudyItem(100 + i, "item_" + std::to_string(i)));
     }
     EXPECT_EQ(store_->getStudyItemCount(), 5);
 }
@@ -194,8 +189,7 @@ TEST_F(AcStoreTest, InsertManyStudyItems)
 {
     for (int i = 0; i < 100; ++i)
     {
-        store_->insertOrReplaceStudyItem(
-            makeStudyItem(1000 + i, "item_" + std::to_string(i)));
+        store_->insertOrReplaceStudyItem(makeStudyItem(1000 + i, "item_" + std::to_string(i)));
     }
     EXPECT_EQ(store_->getStudyItemCount(), 100);
 

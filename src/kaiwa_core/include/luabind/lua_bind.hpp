@@ -13,53 +13,53 @@
 #define LTABLE (&lua_istable)
 #define LNONE (nullptr)
 
-#define LUA_REGISTER_FUNCTION(ctx, funcName, cFunc) \
-  lua_pushcfunction(ctx, cFunc);                    \
-  lua_setglobal(ctx, funcName);
+#define LUA_REGISTER_FUNCTION(ctx, funcName, cFunc)                                                                    \
+    lua_pushcfunction(ctx, cFunc);                                                                                     \
+    lua_setglobal(ctx, funcName);
 
-#define LUA_REGISTER_METHOD(ctx, methodName, cFunc) \
-  lua_pushcfunction(ctx, cFunc);                    \
-  lua_setfield(ctx, -2, methodName);
+#define LUA_REGISTER_METHOD(ctx, methodName, cFunc)                                                                    \
+    lua_pushcfunction(ctx, cFunc);                                                                                     \
+    lua_setfield(ctx, -2, methodName);
 
 using luaBindFunc = struct
 {
-  const char *lua_func_name;
-  int (*lua_c_api)(lua_State *);
-  std::array<int (*)(lua_State *, int), 16> args;
+    const char *lua_func_name;
+    int (*lua_c_api)(lua_State *);
+    std::array<int (*)(lua_State *, int), 16> args;
 };
 
 namespace LuaScripting
 {
-  bool preloadModule(lua_State *L, const std::string &moduleName);
-  std::string loadBytecodeFromResource(const std::string &resourceName);
+bool preloadModule(lua_State *L, const std::string &moduleName);
+std::string loadBytecodeFromResource(const std::string &resourceName);
 
-  std::vector<char32_t> luaPopChar32Array(lua_State *L, int argPosition = 1);
-  std::u32string luaPopU32String(lua_State *L, int argPosition = 1);
-  std::string luaPopString(lua_State *L, int argPosition = 1);
-  int luaPushU32String(lua_State *L, const std::u32string &str);
-  int luaPushString(lua_State *L, const std::string &str);
-  int luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec);
-  int luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &vec);
-  int luaPushVectorString(lua_State *L, const std::vector<std::string> &vec);
-  int luaPushMapStringInt(lua_State *L, const std::map<std::string, int, std::less<>> &map);
+std::vector<char32_t> luaPopChar32Array(lua_State *L, int argPosition = 1);
+std::u32string luaPopU32String(lua_State *L, int argPosition = 1);
+std::string luaPopString(lua_State *L, int argPosition = 1);
+int luaPushU32String(lua_State *L, const std::u32string &str);
+int luaPushString(lua_State *L, const std::string &str);
+int luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec);
+int luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &vec);
+int luaPushVectorString(lua_State *L, const std::vector<std::string> &vec);
+int luaPushMapStringInt(lua_State *L, const std::map<std::string, int, std::less<>> &map);
 
-  void registerDictManagement(lua_State *ctx);
-  void registerKanaProcessor(lua_State *ctx);
-  void registerDictSearch(lua_State *ctx);
-  void registerKanjiSearch(lua_State *L);
-  void registerJlptSearch(lua_State *L);
-  void registerExamplesSearch(lua_State *L);
-  void registerKanjiVgSearch(lua_State *L);
-  void registerSynonymsSearch(lua_State *L);
-  void registerUnidicSearch(lua_State *L);
-  void registerTokenizer(lua_State *L);
-  void registerMorph(lua_State *L);
+void registerDictManagement(lua_State *ctx);
+void registerKanaProcessor(lua_State *ctx);
+void registerDictSearch(lua_State *ctx);
+void registerKanjiSearch(lua_State *L);
+void registerJlptSearch(lua_State *L);
+void registerExamplesSearch(lua_State *L);
+void registerKanjiVgSearch(lua_State *L);
+void registerSynonymsSearch(lua_State *L);
+void registerUnidicSearch(lua_State *L);
+void registerTokenizer(lua_State *L);
+void registerMorph(lua_State *L);
 
-  void registerUserNotes(lua_State *L);
-  void registerNotes(lua_State *L);
-  void registerSettings(lua_State *L);
-  void registerUnicode(lua_State *L);
-  void registerJlptTraining(lua_State *L);
-  void registerGrammar(lua_State *L);
-  void registerScriptUtilities(lua_State *L);
-}
+void registerUserNotes(lua_State *L);
+void registerNotes(lua_State *L);
+void registerSettings(lua_State *L);
+void registerUnicode(lua_State *L);
+void registerJlptTraining(lua_State *L);
+void registerGrammar(lua_State *L);
+void registerScriptUtilities(lua_State *L);
+} // namespace LuaScripting

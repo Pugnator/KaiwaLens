@@ -12,40 +12,40 @@
 
 namespace KaiwaLens
 {
-    namespace MiniApp
-    {
+namespace MiniApp
+{
 
-        /**
-         * @brief Convert Sense to Crow JSON object
-         */
-        crow::json::wvalue toJson(const Sense &sense);
+/**
+ * @brief Convert Sense to Crow JSON object
+ */
+crow::json::wvalue toJson(const Sense &sense);
 
-        /**
-         * @brief Convert DictionaryEntryResponse to Crow JSON object
-         */
-        crow::json::wvalue toJson(const DictionaryEntryResponse &entry);
+/**
+ * @brief Convert DictionaryEntryResponse to Crow JSON object
+ */
+crow::json::wvalue toJson(const DictionaryEntryResponse &entry);
 
-        /**
-         * @brief Convert DictionaryEntry (from core_wrapper) to DictionaryEntryResponse
-         */
-        DictionaryEntryResponse toDictionaryEntryResponse(const DictionaryEntry &entry);
+/**
+ * @brief Convert DictionaryEntry (from core_wrapper) to DictionaryEntryResponse
+ */
+DictionaryEntryResponse toDictionaryEntryResponse(const DictionaryEntry &entry);
 
-        /**
-         * @brief Convert ExampleSentence to Crow JSON object
-         */
-        crow::json::wvalue toJson(const ExampleSentence &example);
+/**
+ * @brief Convert ExampleSentence to Crow JSON object
+ */
+crow::json::wvalue toJson(const ExampleSentence &example);
 
-        /**
-         * @brief Convert ErrorResponse to Crow JSON object
-         */
-        crow::json::wvalue toJson(const ErrorResponse &error);
+/**
+ * @brief Convert ErrorResponse to Crow JSON object
+ */
+crow::json::wvalue toJson(const ErrorResponse &error);
 
-        /**
-         * @brief Convert ResponseMetadata to Crow JSON object
-         */
-        crow::json::wvalue toJson(const ResponseMetadata &metadata);
+/**
+ * @brief Convert ResponseMetadata to Crow JSON object
+ */
+crow::json::wvalue toJson(const ResponseMetadata &metadata);
 
-    } // namespace MiniApp
+} // namespace MiniApp
 } // namespace KaiwaLens
 
 #endif // KAIWA_BOT_MINIAPP_JSON_HELPERS_HPP

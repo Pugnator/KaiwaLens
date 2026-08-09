@@ -18,31 +18,31 @@
 
 #include <algorithm>
 
-using Grammar::Lemmatizer;
 using Grammar::LemmaResult;
+using Grammar::Lemmatizer;
 
 // ════════════════════════════════════════════════════════════
 // Mock dictionary used across most tests
 // ════════════════════════════════════════════════════════════
 static MockUniDic makeDict()
 {
-  return MockUniDic{
-      {"食べ", {"食べる", "タベル", "動詞", "一段", "連用形"}},
-      {"食べる", {"食べる", "タベル", "動詞", "一段", "終止形"}},
-      {"行っ", {"行く", "イク", "動詞", "五段-カ行", "連用形"}},
-      {"行く", {"行く", "イク", "動詞", "五段-カ行", "終止形"}},
-      {"し", {"する", "スル", "動詞", "サ変", "連用形"}},
-      {"する", {"する", "スル", "動詞", "サ変", "終止形"}},
-      {"高く", {"高い", "タカイ", "形容詞", "形容詞", "連用形"}},
-      {"高い", {"高い", "タカイ", "形容詞", "形容詞", "終止形"}},
-      {"猫", {"猫", "ネコ", "名詞", "", ""}},
-      {"勉強", {"勉強", "ベンキョウ", "名詞", "", ""}},
-      {"まし", {"ます", "マス", "助動詞", "助動詞-マス", "連用形"}},
-      {"ます", {"ます", "マス", "助動詞", "助動詞-マス", "終止形"}},
-      {"た", {"た", "タ", "助動詞", "助動詞-タ", "終止形"}},
-      {"て", {"て", "テ", "助詞", "", ""}},
-      {"い", {"いる", "イル", "動詞", "一段", "連用形"}},
-  };
+    return MockUniDic{
+        {"食べ", {"食べる", "タベル", "動詞", "一段", "連用形"}},
+        {"食べる", {"食べる", "タベル", "動詞", "一段", "終止形"}},
+        {"行っ", {"行く", "イク", "動詞", "五段-カ行", "連用形"}},
+        {"行く", {"行く", "イク", "動詞", "五段-カ行", "終止形"}},
+        {"し", {"する", "スル", "動詞", "サ変", "連用形"}},
+        {"する", {"する", "スル", "動詞", "サ変", "終止形"}},
+        {"高く", {"高い", "タカイ", "形容詞", "形容詞", "連用形"}},
+        {"高い", {"高い", "タカイ", "形容詞", "形容詞", "終止形"}},
+        {"猫", {"猫", "ネコ", "名詞", "", ""}},
+        {"勉強", {"勉強", "ベンキョウ", "名詞", "", ""}},
+        {"まし", {"ます", "マス", "助動詞", "助動詞-マス", "連用形"}},
+        {"ます", {"ます", "マス", "助動詞", "助動詞-マス", "終止形"}},
+        {"た", {"た", "タ", "助動詞", "助動詞-タ", "終止形"}},
+        {"て", {"て", "テ", "助詞", "", ""}},
+        {"い", {"いる", "イル", "動詞", "一段", "連用形"}},
+    };
 }
 
 // ════════════════════════════════════════════════════════════
@@ -52,98 +52,98 @@ static MockUniDic makeDict()
 // L1 — ichidan verb conjugated form → lemma (終止形)
 TEST(Lemmatizer, IchidanConjugatedToLemma)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto r = lem.lemmatize("食べ");
-  EXPECT_TRUE(r.found);
-  EXPECT_EQ(r.lemma, "食べる");
-  EXPECT_EQ(r.pos, "動詞");
-  EXPECT_EQ(r.conjugation_form, "連用形");
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto r = lem.lemmatize("食べ");
+    EXPECT_TRUE(r.found);
+    EXPECT_EQ(r.lemma, "食べる");
+    EXPECT_EQ(r.pos, "動詞");
+    EXPECT_EQ(r.conjugation_form, "連用形");
 }
 
 // L2 — godan verb conjugated form → lemma
 TEST(Lemmatizer, GodanConjugatedToLemma)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto r = lem.lemmatize("行っ");
-  EXPECT_TRUE(r.found);
-  EXPECT_EQ(r.lemma, "行く");
-  EXPECT_EQ(r.conjugation_type, "五段-カ行");
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto r = lem.lemmatize("行っ");
+    EXPECT_TRUE(r.found);
+    EXPECT_EQ(r.lemma, "行く");
+    EXPECT_EQ(r.conjugation_type, "五段-カ行");
 }
 
 // L3 — suru conjugated form → lemma
 TEST(Lemmatizer, SuruConjugatedToLemma)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto r = lem.lemmatize("し");
-  EXPECT_TRUE(r.found);
-  EXPECT_EQ(r.lemma, "する");
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto r = lem.lemmatize("し");
+    EXPECT_TRUE(r.found);
+    EXPECT_EQ(r.lemma, "する");
 }
 
 // L4 — i-adjective conjugated form → lemma
 TEST(Lemmatizer, IAdjConjugatedToLemma)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto r = lem.lemmatize("高く");
-  EXPECT_TRUE(r.found);
-  EXPECT_EQ(r.lemma, "高い");
-  EXPECT_EQ(r.pos, "形容詞");
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto r = lem.lemmatize("高く");
+    EXPECT_TRUE(r.found);
+    EXPECT_EQ(r.lemma, "高い");
+    EXPECT_EQ(r.pos, "形容詞");
 }
 
 // L5 — noun: lemma equals surface
 TEST(Lemmatizer, NounLemmaEqualsSurface)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto r = lem.lemmatize("猫");
-  EXPECT_TRUE(r.found);
-  EXPECT_EQ(r.lemma, "猫");
-  EXPECT_EQ(r.pos, "名詞");
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto r = lem.lemmatize("猫");
+    EXPECT_TRUE(r.found);
+    EXPECT_EQ(r.lemma, "猫");
+    EXPECT_EQ(r.pos, "名詞");
 }
 
 // L6 — citation form (終止形 already the lemma) passes through cleanly
 TEST(Lemmatizer, CitationFormPassThrough)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto r = lem.lemmatize("食べる");
-  EXPECT_TRUE(r.found);
-  EXPECT_EQ(r.lemma, "食べる");
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto r = lem.lemmatize("食べる");
+    EXPECT_TRUE(r.found);
+    EXPECT_EQ(r.lemma, "食べる");
 }
 
 // L7 — OOV: found=false, lemma == surface (caller's OOV fallback handles it)
 TEST(Lemmatizer, OovReturnsFalse)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto r = lem.lemmatize("踊っ");
-  EXPECT_FALSE(r.found);
-  EXPECT_EQ(r.lemma, "踊っ"); // pass-through
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto r = lem.lemmatize("踊っ");
+    EXPECT_FALSE(r.found);
+    EXPECT_EQ(r.lemma, "踊っ"); // pass-through
 }
 
 // F1 — OOV with fallback: found=true, via_fallback=true, lemma from fallback
 TEST(Lemmatizer, OovWithFallbackSetsViaFallback)
 {
-  auto d = makeDict(); // "踊っ" not in dict
-  Lemmatizer lem(d, [](std::string_view) -> std::string { return "踊る"; });
-  auto r = lem.lemmatize("踊っ");
-  EXPECT_TRUE(r.found);
-  EXPECT_EQ(r.lemma, "踊る");
-  EXPECT_TRUE(r.via_fallback);
-  EXPECT_EQ(r.surface, "踊っ");
+    auto d = makeDict(); // "踊っ" not in dict
+    Lemmatizer lem(d, [](std::string_view) -> std::string { return "踊る"; });
+    auto r = lem.lemmatize("踊っ");
+    EXPECT_TRUE(r.found);
+    EXPECT_EQ(r.lemma, "踊る");
+    EXPECT_TRUE(r.via_fallback);
+    EXPECT_EQ(r.surface, "踊っ");
 }
 
 // L8 — empty input
 TEST(Lemmatizer, EmptyInput)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto r = lem.lemmatize("");
-  EXPECT_FALSE(r.found);
-  EXPECT_TRUE(r.lemma.empty());
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto r = lem.lemmatize("");
+    EXPECT_FALSE(r.found);
+    EXPECT_TRUE(r.lemma.empty());
 }
 
 // ════════════════════════════════════════════════════════════
@@ -153,51 +153,50 @@ TEST(Lemmatizer, EmptyInput)
 // S1 — single known morpheme
 TEST(Lemmatizer, AnalyzeSingleMorpheme)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto t = lem.analyze("猫");
-  ASSERT_EQ(t.size(), 1u);
-  EXPECT_EQ(t[0].lemma, "猫");
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto t = lem.analyze("猫");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].lemma, "猫");
 }
 
 // S2 — 勉強しています decomposes correctly (the case that beat max-matching)
 TEST(Lemmatizer, AnalyzeVerbChain)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto t = lem.analyze("勉強しています");
-  // 勉強 / し / て / い / ます
-  ASSERT_GE(t.size(), 3u);
-  // Leading noun
-  EXPECT_EQ(t[0].lemma, "勉強");
-  // The する morpheme ("し") → lemma する
-  auto it = std::find_if(t.begin(), t.end(),
-                         [](const LemmaResult &r) { return r.lemma == "する"; });
-  EXPECT_NE(it, t.end()) << "Expected lemma 'する' in analysis of 勉強しています";
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto t = lem.analyze("勉強しています");
+    // 勉強 / し / て / い / ます
+    ASSERT_GE(t.size(), 3u);
+    // Leading noun
+    EXPECT_EQ(t[0].lemma, "勉強");
+    // The する morpheme ("し") → lemma する
+    auto it = std::find_if(t.begin(), t.end(), [](const LemmaResult &r) { return r.lemma == "する"; });
+    EXPECT_NE(it, t.end()) << "Expected lemma 'する' in analysis of 勉強しています";
 }
 
 // S3 — longest-match greedily takes the longest known prefix first
 TEST(Lemmatizer, AnalyzeLongestMatchFirst)
 {
-  // "食べる" is 3 chars; "食べ" is 2 chars. greedy should take "食べる".
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  auto t = lem.analyze("食べる");
-  ASSERT_EQ(t.size(), 1u);
-  EXPECT_EQ(t[0].lemma, "食べる");
+    // "食べる" is 3 chars; "食べ" is 2 chars. greedy should take "食べる".
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    auto t = lem.analyze("食べる");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].lemma, "食べる");
 }
 
 // S4 — OOV character emitted as single unknown morpheme, rest continues
 TEST(Lemmatizer, AnalyzeOovFallsBackToSingleCodepoint)
 {
-  auto d = makeDict();
-  Lemmatizer lem(d);
-  // "猫X猫": 猫 is known, X is OOV, 猫 is known
-  auto t = lem.analyze("猫X猫");
-  ASSERT_EQ(t.size(), 3u);
-  EXPECT_EQ(t[0].lemma, "猫");
-  EXPECT_FALSE(t[1].found);
-  EXPECT_EQ(t[2].lemma, "猫");
+    auto d = makeDict();
+    Lemmatizer lem(d);
+    // "猫X猫": 猫 is known, X is OOV, 猫 is known
+    auto t = lem.analyze("猫X猫");
+    ASSERT_EQ(t.size(), 3u);
+    EXPECT_EQ(t[0].lemma, "猫");
+    EXPECT_FALSE(t[1].found);
+    EXPECT_EQ(t[2].lemma, "猫");
 }
 
 // ════════════════════════════════════════════════════════════
@@ -209,84 +208,83 @@ TEST(Lemmatizer, AnalyzeOovFallsBackToSingleCodepoint)
 // ════════════════════════════════════════════════════════════
 static MockUniDic makeLatticeDict()
 {
-  return MockUniDic{
-      // surface, {lemma, reading, pos1, conj_type, conj_form, cost}
-      {"勉強", {"勉強", "ベンキョウ", "名詞", "", "", 5000}},
-      {"し", {"する", "スル", "動詞", "サ変", "連用形", 4000}},
-      {"して", {"そして", "ソシテ", "接続詞", "", "", 10000}}, // trap (longer, costlier)
-      {"て", {"て", "テ", "助詞", "", "", 3000}},
-      {"い", {"いる", "イル", "動詞", "一段", "連用形", 5000}},
-      {"います", {"坐す", "イマス", "動詞", "五段-サ行", "終止形", 12000}}, // trap
-      {"ます", {"ます", "マス", "助動詞", "助動詞-マス", "終止形", 3000}},
-  };
+    return MockUniDic{
+        // surface, {lemma, reading, pos1, conj_type, conj_form, cost}
+        {"勉強", {"勉強", "ベンキョウ", "名詞", "", "", 5000}},
+        {"し", {"する", "スル", "動詞", "サ変", "連用形", 4000}},
+        {"して", {"そして", "ソシテ", "接続詞", "", "", 10000}}, // trap (longer, costlier)
+        {"て", {"て", "テ", "助詞", "", "", 3000}},
+        {"い", {"いる", "イル", "動詞", "一段", "連用形", 5000}},
+        {"います", {"坐す", "イマス", "動詞", "五段-サ行", "終止形", 12000}}, // trap
+        {"ます", {"ます", "マス", "助動詞", "助動詞-マス", "終止形", 3000}},
+    };
 }
 
 // LATT1 — the 勉強しています case: min-cost path avoids そして / 坐す
 TEST(Lemmatizer, LatticePrefersMinCostOverLongest)
 {
-  auto d = makeLatticeDict();
-  Lemmatizer lem(d);
-  auto t = lem.analyze("勉強しています");
+    auto d = makeLatticeDict();
+    Lemmatizer lem(d);
+    auto t = lem.analyze("勉強しています");
 
-  // Expected: 勉強 / し / て / い / ます  (5 morphemes)
-  ASSERT_EQ(t.size(), 5u);
-  EXPECT_EQ(t[0].lemma, "勉強");
-  EXPECT_EQ(t[1].lemma, "する");
-  EXPECT_EQ(t[2].surface, "て");
-  EXPECT_EQ(t[3].lemma, "いる");
-  EXPECT_EQ(t[4].lemma, "ます");
+    // Expected: 勉強 / し / て / い / ます  (5 morphemes)
+    ASSERT_EQ(t.size(), 5u);
+    EXPECT_EQ(t[0].lemma, "勉強");
+    EXPECT_EQ(t[1].lemma, "する");
+    EXPECT_EQ(t[2].surface, "て");
+    EXPECT_EQ(t[3].lemma, "いる");
+    EXPECT_EQ(t[4].lemma, "ます");
 
-  // The traps must NOT appear.
-  for (const auto &r : t)
-  {
-    EXPECT_NE(r.lemma, "そして");
-    EXPECT_NE(r.lemma, "坐す");
-  }
+    // The traps must NOT appear.
+    for (const auto &r : t)
+    {
+        EXPECT_NE(r.lemma, "そして");
+        EXPECT_NE(r.lemma, "坐す");
+    }
 }
 
 // LATT2 — many cheap morphemes beat one expensive long morpheme
 TEST(Lemmatizer, LatticeSplitsWhenPartsAreCheaper)
 {
-  MockUniDic d{
-      {"山田", {"山田", "ヤマダ", "名詞", "", "", 9000}},
-      {"山", {"山", "ヤマ", "名詞", "", "", 2000}},
-      {"田", {"田", "タ", "名詞", "", "", 2000}},
-  };
-  Lemmatizer lem(d);
-  auto t = lem.analyze("山田");
-  // 山(2000)+田(2000)=4000 < 山田(9000)
-  ASSERT_EQ(t.size(), 2u);
-  EXPECT_EQ(t[0].lemma, "山");
-  EXPECT_EQ(t[1].lemma, "田");
+    MockUniDic d{
+        {"山田", {"山田", "ヤマダ", "名詞", "", "", 9000}},
+        {"山", {"山", "ヤマ", "名詞", "", "", 2000}},
+        {"田", {"田", "タ", "名詞", "", "", 2000}},
+    };
+    Lemmatizer lem(d);
+    auto t = lem.analyze("山田");
+    // 山(2000)+田(2000)=4000 < 山田(9000)
+    ASSERT_EQ(t.size(), 2u);
+    EXPECT_EQ(t[0].lemma, "山");
+    EXPECT_EQ(t[1].lemma, "田");
 }
 
 // LATT3 — one cheap long morpheme beats splitting into pricey parts
 TEST(Lemmatizer, LatticeKeepsWholeWhenCheaper)
 {
-  MockUniDic d{
-      {"東京", {"東京", "トウキョウ", "名詞", "", "", 3000}},
-      {"東", {"東", "ヒガシ", "名詞", "", "", 4000}},
-      {"京", {"京", "キョウ", "名詞", "", "", 4000}},
-  };
-  Lemmatizer lem(d);
-  auto t = lem.analyze("東京");
-  // 東京(3000) < 東(4000)+京(4000)=8000
-  ASSERT_EQ(t.size(), 1u);
-  EXPECT_EQ(t[0].lemma, "東京");
+    MockUniDic d{
+        {"東京", {"東京", "トウキョウ", "名詞", "", "", 3000}},
+        {"東", {"東", "ヒガシ", "名詞", "", "", 4000}},
+        {"京", {"京", "キョウ", "名詞", "", "", 4000}},
+    };
+    Lemmatizer lem(d);
+    auto t = lem.analyze("東京");
+    // 東京(3000) < 東(4000)+京(4000)=8000
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].lemma, "東京");
 }
 
 // LATT4 — on a cost tie, prefer fewer morphemes (longer match)
 TEST(Lemmatizer, LatticeTieBreaksToFewerMorphemes)
 {
-  MockUniDic d{
-      {"AB", {"AB", "", "名詞", "", "", 4000}},
-      {"A", {"A", "", "名詞", "", "", 2000}},
-      {"B", {"B", "", "名詞", "", "", 2000}},
-  };
-  Lemmatizer lem(d);
-  auto t = lem.analyze("AB");
-  // 4000 == 2000+2000 → tie → prefer the single AB node
-  ASSERT_EQ(t.size(), 1u);
-  EXPECT_EQ(t[0].lemma, "AB");
+    MockUniDic d{
+        {"AB", {"AB", "", "名詞", "", "", 4000}},
+        {"A", {"A", "", "名詞", "", "", 2000}},
+        {"B", {"B", "", "名詞", "", "", 2000}},
+    };
+    Lemmatizer lem(d);
+    auto t = lem.analyze("AB");
+    // 4000 == 2000+2000 → tie → prefer the single AB node
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].lemma, "AB");
 }
-

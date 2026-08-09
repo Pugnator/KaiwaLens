@@ -9,8 +9,8 @@
 
 namespace Training
 {
-  class JlptTraining
-  {
+class JlptTraining
+{
   public:
     KAIWA_API explicit JlptTraining(uint32_t level = 0);
     KAIWA_API JlptTraining(const JlptTraining &) = delete;
@@ -34,11 +34,13 @@ namespace Training
     KAIWA_API std::vector<std::string> getExamplesForWord(const std::string &word) const;
     KAIWA_API std::vector<std::string> getWordTranslations(const std::string &word) const;
     KAIWA_API std::vector<std::string> getWordReadings(const std::string &word) const;
-    KAIWA_API std::vector<std::string> prepareQuizTranslationsForWord(const std::string &word, uint32_t numTranslations = 4) const;
-    KAIWA_API std::vector<std::string> prepareQuizReadingsForWord(const std::string &word, uint32_t numTranslations = 4) const;
+    KAIWA_API std::vector<std::string> prepareQuizTranslationsForWord(const std::string &word,
+                                                                      uint32_t numTranslations = 4) const;
+    KAIWA_API std::vector<std::string> prepareQuizReadingsForWord(const std::string &word,
+                                                                  uint32_t numTranslations = 4) const;
 
   private:
     class Impl;
     std::unique_ptr<Impl> pimpl_;
-  };
-}
+};
+} // namespace Training

@@ -93,12 +93,12 @@ extern std::shared_mutex ocrids_mutex;
 #ifndef KAIWA_HAS_PADDLEOCR
 class OCRProcessor
 {
-public:
+  public:
     static OCRProcessor &get();
     void addResult(const std::string &id, const OCRRequest &request, std::vector<OCRItem> &results);
     OCRResult getResult();
 
-private:
+  private:
     std::map<std::string, OCRResult> ocrResults_;
     std::shared_mutex ocr_mutex_;
     OCRProcessor() = default;

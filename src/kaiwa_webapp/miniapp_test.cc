@@ -18,8 +18,7 @@ using namespace KaiwaLens::MiniApp;
 
 void printSeparator(const std::string &title)
 {
-    std::cout << "\n"
-              << std::string(60, '=') << "\n";
+    std::cout << "\n" << std::string(60, '=') << "\n";
     std::cout << "  " << title << "\n";
     std::cout << std::string(60, '=') << "\n";
 }
@@ -55,7 +54,9 @@ void testDictionarySearch(const std::string &query)
                 for (size_t j = 0; j < entry.readings.size(); ++j)
                 {
                     if (j > 0)
+                    {
                         std::cout << ", ";
+                    }
                     std::cout << entry.readings[j];
                 }
                 std::cout << "\n";
@@ -170,13 +171,14 @@ void testUtf8Validation()
         bool result = CoreWrapper::isValidUtf8(test.input);
         bool success = (result == test.expected);
 
-        std::cout << (success ? "✅" : "❌") << " "
-                  << std::left << std::setw(40) << test.description
+        std::cout << (success ? "✅" : "❌") << " " << std::left << std::setw(40) << test.description
                   << " (expected: " << (test.expected ? "valid" : "invalid")
                   << ", got: " << (result ? "valid" : "invalid") << ")\n";
 
         if (success)
+        {
             passed++;
+        }
     }
 
     std::cout << "\nPassed: " << passed << "/" << tests.size() << "\n";

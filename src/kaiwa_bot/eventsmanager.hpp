@@ -3,8 +3,8 @@
 
 namespace Bot
 {
-  class EventsManager
-  {
+class EventsManager
+{
   public:
     using Ptr = std::unique_ptr<EventsManager>;
     EventsManager(TgBot::Bot &bot);
@@ -14,5 +14,5 @@ namespace Bot
 
   private:
     TgBot::Bot &bot_;
-  };
-}
+};
+} // namespace Bot

@@ -86,8 +86,7 @@ TEST(OCRTypes, ConfidenceBelowThreshold)
     OCRTextResult r;
     r.confidence = 0.49f;
     float threshold = 0.5f;
-    EXPECT_LT(r.confidence, threshold)
-        << "0.49 should be below 0.5 threshold";
+    EXPECT_LT(r.confidence, threshold) << "0.49 should be below 0.5 threshold";
 }
 
 // ──────────────────────────────────────────────────────────────────────

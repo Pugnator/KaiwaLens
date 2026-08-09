@@ -89,8 +89,8 @@ extern "C"
         char *jlpt_level;      /**< "N1"–"N5" or NULL */
         char *deck;            /**< Deck name (may be NULL) */
         char *model;           /**< Model name (may be NULL) */
-        int64_t anki_note_id;        /**< Anki note ID (0 if not from Anki) */
-        int64_t local_id;            /**< Local DB row ID (0 if not persisted) */
+        int64_t anki_note_id;  /**< Anki note ID (0 if not from Anki) */
+        int64_t local_id;      /**< Local DB row ID (0 if not persisted) */
     } AcStudyItem;
 
     /**
@@ -148,8 +148,7 @@ extern "C"
      *
      * @note Called on the worker thread. The host must handle thread safety.
      */
-    typedef void (*AcProgressCallback)(int percent, const char *stage,
-                                       const char *message, void *user_data);
+    typedef void (*AcProgressCallback)(int percent, const char *stage, const char *message, void *user_data);
 
     /**
      * @brief Log callback invoked on the worker thread.

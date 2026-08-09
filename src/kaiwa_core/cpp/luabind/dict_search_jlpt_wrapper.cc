@@ -6,44 +6,44 @@
 
 namespace LuaScripting
 {
-  static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
-  {
+static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
+{
     // Issue #269: one process-wide corpus connection for every binding.
     return Search::DictSearch::sharedInstance();
-  }
+}
 
-  static int DictSearch_jlpt_get_words(lua_State *L)
-  {
+static int DictSearch_jlpt_get_words(lua_State *L)
+{
     RECORD_CALL();
 
     uint32_t level = luaL_checkinteger(L, -1);
     std::vector<uint32_t> result = getDictSearchInstance()->jlpt->get_words(level);
     LOG_DEBUG("Found {} words for JLPT level {}\n", result.size(), level);
     return luaPushVectorInt(L, result);
-  }
+}
 
-  static int DictSearch_jlpt_get_voiced_words(lua_State *L)
-  {
+static int DictSearch_jlpt_get_voiced_words(lua_State *L)
+{
     RECORD_CALL();
 
     uint32_t level = luaL_checkinteger(L, -1);
     std::vector<uint32_t> result = getDictSearchInstance()->jlpt->get_voiced_words(level);
     LOG_DEBUG("Found {} words for JLPT level {}\n", result.size(), level);
     return luaPushVectorInt(L, result);
-  }
+}
 
-  static int DictSearch_get_word_by_id(lua_State *L)
-  {
+static int DictSearch_get_word_by_id(lua_State *L)
+{
     RECORD_CALL();
 
     uint32_t id = luaL_checkinteger(L, -1);
     std::string result = getDictSearchInstance()->jlpt->get_word_by_id(id);
     LOG_DEBUG("Found word for JLPT id {}\n", id);
     return luaPushString(L, result);
-  }
+}
 
-  static int DictSearch_get_id_by_word(lua_State *L)
-  {
+static int DictSearch_get_id_by_word(lua_State *L)
+{
     RECORD_CALL();
 
     std::string word = luaL_checkstring(L, -1);
@@ -51,19 +51,18 @@ namespace LuaScripting
     LOG_DEBUG("Found word for JLPT id {}\n", id);
     lua_pushinteger(L, id);
     return 1;
-  }
+}
 
-  static const luaL_Reg DictSearchMethodsLib[] = {
-      {"jlptWordList", DictSearch_jlpt_get_words},
-      {"jlptVoicedWordList", DictSearch_jlpt_get_voiced_words},
-      {"jlptWordById", DictSearch_get_word_by_id},
-      {"jlptIdByWord", DictSearch_get_id_by_word},
-      {nullptr, nullptr}};
+static const luaL_Reg DictSearchMethodsLib[] = {{"jlptWordList", DictSearch_jlpt_get_words},
+                                                {"jlptVoicedWordList", DictSearch_jlpt_get_voiced_words},
+                                                {"jlptWordById", DictSearch_get_word_by_id},
+                                                {"jlptIdByWord", DictSearch_get_id_by_word},
+                                                {nullptr, nullptr}};
 
-  void registerJlptSearch(lua_State *L)
-  {
+void registerJlptSearch(lua_State *L)
+{
     luaL_newlib(L, DictSearchMethodsLib);
     lua_setglobal(L, "JlptSearch");
     // Note: lua_setglobal already pops the table
-  }
 }
+} // namespace LuaScripting

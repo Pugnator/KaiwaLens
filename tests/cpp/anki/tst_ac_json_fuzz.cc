@@ -117,10 +117,14 @@ TEST(AcJsonFuzz, DeeplyNestedArray50)
     // 50 levels of nested arrays
     std::string json;
     for (int i = 0; i < 50; ++i)
+    {
         json += "[";
+    }
     json += "1";
     for (int i = 0; i < 50; ++i)
+    {
         json += "]";
+    }
 
     auto val = parseJson(json);
     // Should parse without crashing (stack depth depends on implementation)
@@ -141,7 +145,9 @@ TEST(AcJsonFuzz, DeeplyNestedObject20)
     }
     json += "42";
     for (int i = 0; i < 20; ++i)
+    {
         json += "}";
+    }
 
     auto val = parseJson(json);
     if (val.has_value())
@@ -167,7 +173,9 @@ TEST(AcJsonFuzz, LargeArray1000Elements)
     for (int i = 0; i < 1000; ++i)
     {
         if (i > 0)
+        {
             json += ",";
+        }
         json += std::to_string(i);
     }
     json += "]";

@@ -8,8 +8,8 @@
 
 namespace Search
 {
-  class TatoebaSearch
-  {
+class TatoebaSearch
+{
   public:
     using Ptr = std::unique_ptr<TatoebaSearch>;
     explicit TatoebaSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
@@ -35,66 +35,83 @@ namespace Search
     mutable Nihongo::PreparedStatementCache stmtCache_;
     mutable Nihongo::IdVecCache plainFormCache_{2048};
     mutable Nihongo::LRUCache<uint32_t, std::string> exampleCache_{2048};
-  };
-}
+};
+} // namespace Search
 
 namespace TatoebaSearchStrategies
 {
-  class ReadingStrategy : public Search::DatabaseSearchStrategy
-  {
+class ReadingStrategy : public Search::DatabaseSearchStrategy
+{
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
-    std::string name() const override { return "Reading"; }
-  };
+    std::string name() const override
+    {
+        return "Reading";
+    }
+};
 
-  class KanjiStrategy : public Search::DatabaseSearchStrategy
-  {
+class KanjiStrategy : public Search::DatabaseSearchStrategy
+{
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
-    std::string name() const override { return "Kanji"; }
-  };
+    std::string name() const override
+    {
+        return "Kanji";
+    }
+};
 
-  class TranslationStrategy : public Search::DatabaseSearchStrategy
-  {
+class TranslationStrategy : public Search::DatabaseSearchStrategy
+{
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
-    std::string name() const override { return "Translation"; }
-  };
+    std::string name() const override
+    {
+        return "Translation";
+    }
+};
 
-  class InflectionStrategy : public Search::DatabaseSearchStrategy
-  {
+class InflectionStrategy : public Search::DatabaseSearchStrategy
+{
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
-    std::string name() const override { return "Inflected form"; }
-  };
+    std::string name() const override
+    {
+        return "Inflected form";
+    }
+};
 
-  class CompositeStrategy : public Search::SearchStrategy
-  {
+class CompositeStrategy : public Search::SearchStrategy
+{
     std::vector<std::shared_ptr<Search::SearchStrategy>> strategies;
 
   public:
     explicit CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
-        : strategies(strategiesList) {}
+        : strategies(strategiesList)
+    {
+    }
 
-    template <std::input_iterator Iterator>
-    CompositeStrategy(Iterator begin, Iterator end)
-        : strategies(begin, end) {}
+    template <std::input_iterator Iterator> CompositeStrategy(Iterator begin, Iterator end) : strategies(begin, end)
+    {
+    }
 
     void addStrategy(const std::shared_ptr<Search::SearchStrategy> &strategy)
     {
-      strategies.push_back(strategy);
+        strategies.push_back(strategy);
     }
 
-    std::string name() const override { return "Composite"; }
+    std::string name() const override
+    {
+        return "Composite";
+    }
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
-  };
-}
+};
+} // namespace TatoebaSearchStrategies

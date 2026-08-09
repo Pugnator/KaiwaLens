@@ -8,19 +8,20 @@
 
 class WordNetSynonymsCompiler : public BaseDictCompiler
 {
-public:
-  explicit WordNetSynonymsCompiler(const std::string &filename = std::string());
+  public:
+    explicit WordNetSynonymsCompiler(const std::string &filename = std::string());
 
-  ~WordNetSynonymsCompiler();
-  [[nodiscard]] UpdateResult compile(bool force) final;
-  [[nodiscard]] bool drop() final;
+    ~WordNetSynonymsCompiler();
+    [[nodiscard]] UpdateResult compile(bool force) final;
+    [[nodiscard]] bool drop() final;
 
-  static std::unique_ptr<WordNetSynonymsCompiler> WordNetSynonymsCompilerPtr(const std::string &filename = std::string());
+    static std::unique_ptr<WordNetSynonymsCompiler>
+    WordNetSynonymsCompilerPtr(const std::string &filename = std::string());
 
-  std::string getSelfName() const override;
+    std::string getSelfName() const override;
 
-private:
-  [[nodiscard]] bool createTables() final;
-  [[nodiscard]] bool parseDictionary(const std::string &filename) final;
-  std::shared_ptr<Nihongo::CorpusBase> base_;
+  private:
+    [[nodiscard]] bool createTables() final;
+    [[nodiscard]] bool parseDictionary(const std::string &filename) final;
+    std::shared_ptr<Nihongo::CorpusBase> base_;
 };

@@ -29,7 +29,9 @@ extern "C"
     AcHandle ac_create(const char *db_path)
     {
         if (!db_path)
+        {
             return nullptr;
+        }
         try
         {
             auto *ctx = new Anki::AcContext(db_path);
@@ -55,38 +57,45 @@ extern "C"
     void ac_configure(AcHandle ctx, const char *host, int port, int timeout_ms)
     {
         if (!ctx)
+        {
             return;
+        }
         impl(ctx)->configure(host ? host : "127.0.0.1", port, timeout_ms);
     }
 
-    void ac_set_defaults(AcHandle ctx, const char *deck, const char *model,
-                         const char *tag_prefix)
+    void ac_set_defaults(AcHandle ctx, const char *deck, const char *model, const char *tag_prefix)
     {
         if (!ctx)
+        {
             return;
+        }
         impl(ctx)->setDefaults(deck ? deck : "", model ? model : "", tag_prefix ? tag_prefix : "");
     }
 
-    void ac_set_field_mapping(AcHandle ctx, const char *field,
-                              const char *anki_field_name)
+    void ac_set_field_mapping(AcHandle ctx, const char *field, const char *anki_field_name)
     {
         if (!ctx || !field || !anki_field_name)
+        {
             return;
+        }
         impl(ctx)->setFieldMapping(field, anki_field_name);
     }
 
-    void ac_set_progress_callback(AcHandle ctx, AcProgressCallback cb,
-                                  void *user_data)
+    void ac_set_progress_callback(AcHandle ctx, AcProgressCallback cb, void *user_data)
     {
         if (!ctx)
+        {
             return;
+        }
         impl(ctx)->setProgressCallback(cb, user_data);
     }
 
     void ac_set_log_callback(AcHandle ctx, AcLogCallback cb, void *user_data)
     {
         if (!ctx)
+        {
             return;
+        }
         impl(ctx)->setLogCallback(cb, user_data);
     }
 
@@ -95,49 +104,63 @@ extern "C"
     AcStatus ac_check_connection(AcHandle ctx)
     {
         if (!ctx)
+        {
             return AC_STATUS_DISCONNECTED;
+        }
         return impl(ctx)->checkConnection();
     }
 
     int ac_get_version(AcHandle ctx)
     {
         if (!ctx)
+        {
             return 0;
+        }
         return impl(ctx)->getVersion();
     }
 
     int ac_get_deck_names(AcHandle ctx, char ***names)
     {
         if (!ctx || !names)
+        {
             return -1;
+        }
         return impl(ctx)->getDeckNames(names);
     }
 
     int ac_get_model_names(AcHandle ctx, char ***names)
     {
         if (!ctx || !names)
+        {
             return -1;
+        }
         return impl(ctx)->getModelNames(names);
     }
 
     int ac_create_deck(AcHandle ctx, const char *deck_name)
     {
         if (!ctx || !deck_name)
+        {
             return 0;
+        }
         return impl(ctx)->createDeck(deck_name) ? 1 : 0;
     }
 
     int ac_get_model_fields(AcHandle ctx, const char *model, char ***fields)
     {
         if (!ctx || !model || !fields)
+        {
             return -1;
+        }
         return impl(ctx)->getModelFields(model, fields);
     }
 
     void ac_free_strings(char **names, int count)
     {
         if (!names)
+        {
             return;
+        }
         for (int i = 0; i < count; ++i)
         {
             delete[] names[i];
@@ -150,7 +173,9 @@ extern "C"
     AcErrorCode ac_import_due(AcHandle ctx, const char *query, int limit)
     {
         if (!ctx)
+        {
             return AC_ERR_INVALID_ARG;
+        }
         return impl(ctx)->importDue(query ? query : "", limit);
     }
 
@@ -159,15 +184,18 @@ extern "C"
     AcErrorCode ac_add_note(AcHandle ctx, const AcNoteFields *note)
     {
         if (!ctx || !note)
+        {
             return AC_ERR_INVALID_ARG;
+        }
         return impl(ctx)->addNote(*note);
     }
 
-    AcErrorCode ac_add_notes_batch(AcHandle ctx, const AcNoteFields *notes,
-                                   int count)
+    AcErrorCode ac_add_notes_batch(AcHandle ctx, const AcNoteFields *notes, int count)
     {
         if (!ctx || !notes)
+        {
             return AC_ERR_INVALID_ARG;
+        }
         return impl(ctx)->addNotesBatch(notes, count);
     }
 
@@ -176,14 +204,18 @@ extern "C"
     void ac_cancel(AcHandle ctx)
     {
         if (!ctx)
+        {
             return;
+        }
         impl(ctx)->cancel();
     }
 
     int ac_is_busy(AcHandle ctx)
     {
         if (!ctx)
+        {
             return 0;
+        }
         return impl(ctx)->isBusy() ? 1 : 0;
     }
 
@@ -201,7 +233,9 @@ extern "C"
     const char *ac_get_last_error(AcHandle ctx)
     {
         if (!ctx)
+        {
             return "";
+        }
         static thread_local std::string errorBuf;
         errorBuf = impl(ctx)->getLastError();
         return errorBuf.c_str();
@@ -209,25 +243,30 @@ extern "C"
 
     // ═══════════════════════════ Local DB Queries ════════════════════════════
 
-    AcStudyItem *ac_get_session_items(AcHandle ctx, const AcSessionConfig *config,
-                                      int *out_count)
+    AcStudyItem *ac_get_session_items(AcHandle ctx, const AcSessionConfig *config, int *out_count)
     {
         if (!ctx || !config || !out_count)
+        {
             return nullptr;
+        }
         return impl(ctx)->getSessionItems(*config, out_count);
     }
 
     int ac_get_item_count(AcHandle ctx, const char *deck_filter)
     {
         if (!ctx)
+        {
             return 0;
+        }
         return impl(ctx)->getItemCount(deck_filter ? deck_filter : "");
     }
 
     AcStudyItem *ac_get_item(AcHandle ctx, int64_t local_id)
     {
         if (!ctx)
+        {
             return nullptr;
+        }
         return impl(ctx)->getItem(local_id);
     }
 
@@ -236,7 +275,9 @@ extern "C"
     void ac_free_items(AcStudyItem *items, int count)
     {
         if (!items)
+        {
             return;
+        }
         for (int i = 0; i < count; ++i)
         {
             delete[] items[i].surface;
@@ -256,7 +297,9 @@ extern "C"
     void ac_free_item(AcStudyItem *item)
     {
         if (!item)
+        {
             return;
+        }
         delete[] item->surface;
         delete[] item->reading;
         delete[] item->meaning;

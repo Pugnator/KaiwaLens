@@ -15,190 +15,223 @@ using namespace moodycamel;
 
 inline std::string trimTrailingWhitespaceCopy(const std::string &value)
 {
-  std::string result = value;
-  while (!result.empty())
-  {
-    unsigned char ch = static_cast<unsigned char>(result.back());
-    if (!std::isspace(ch))
+    std::string result = value;
+    while (!result.empty())
     {
-      break;
+        unsigned char ch = static_cast<unsigned char>(result.back());
+        if (!std::isspace(ch))
+        {
+            break;
+        }
+        result.pop_back();
     }
-    result.pop_back();
-  }
-  return result;
+    return result;
 }
 
 class WordInfo
 {
-public:
-  explicit WordInfo(uint32_t id, bool includeExamples = true);
-  void addReading(const std::string &reading)
-  {
-    auto cleaned = trimTrailingWhitespaceCopy(reading);
-    if (!cleaned.empty())
+  public:
+    explicit WordInfo(uint32_t id, bool includeExamples = true);
+    void addReading(const std::string &reading)
     {
-      readings_.push_back(std::move(cleaned));
+        auto cleaned = trimTrailingWhitespaceCopy(reading);
+        if (!cleaned.empty())
+        {
+            readings_.push_back(std::move(cleaned));
+        }
     }
-  }
-  void addReading(const std::vector<std::string> &readings)
-  {
-    readings_.reserve(readings_.size() + readings.size());
-    for (const auto &value : readings)
+    void addReading(const std::vector<std::string> &readings)
     {
-      addReading(value);
+        readings_.reserve(readings_.size() + readings.size());
+        for (const auto &value : readings)
+        {
+            addReading(value);
+        }
     }
-  }
-  void addMeaning(const std::string &meaning)
-  {
-    auto cleaned = trimTrailingWhitespaceCopy(meaning);
-    if (!cleaned.empty())
+    void addMeaning(const std::string &meaning)
     {
-      meanings_.push_back(std::move(cleaned));
+        auto cleaned = trimTrailingWhitespaceCopy(meaning);
+        if (!cleaned.empty())
+        {
+            meanings_.push_back(std::move(cleaned));
+        }
     }
-  }
-  void addMeaning(const std::vector<std::string> &meanings)
-  {
-    meanings_.reserve(meanings_.size() + meanings.size());
-    for (const auto &value : meanings)
+    void addMeaning(const std::vector<std::string> &meanings)
     {
-      addMeaning(value);
+        meanings_.reserve(meanings_.size() + meanings.size());
+        for (const auto &value : meanings)
+        {
+            addMeaning(value);
+        }
     }
-  }
-  void addExample(const std::string &example)
-  {
-    auto cleaned = trimTrailingWhitespaceCopy(example);
-    if (!cleaned.empty())
+    void addExample(const std::string &example)
     {
-      examples_.push_back(std::move(cleaned));
+        auto cleaned = trimTrailingWhitespaceCopy(example);
+        if (!cleaned.empty())
+        {
+            examples_.push_back(std::move(cleaned));
+        }
     }
-  }
-  void addExample(const std::vector<std::string> &examples)
-  {
-    examples_.reserve(examples_.size() + examples.size());
-    for (const auto &value : examples)
+    void addExample(const std::vector<std::string> &examples)
     {
-      addExample(value);
+        examples_.reserve(examples_.size() + examples.size());
+        for (const auto &value : examples)
+        {
+            addExample(value);
+        }
     }
-  }
-  void addKanji(const std::string &kanji)
-  {
-    auto cleaned = trimTrailingWhitespaceCopy(kanji);
-    if (cleaned.empty())
+    void addKanji(const std::string &kanji)
     {
-      return;
+        auto cleaned = trimTrailingWhitespaceCopy(kanji);
+        if (cleaned.empty())
+        {
+            return;
+        }
+
+        if (std::find(kanji_.begin(), kanji_.end(), cleaned) == kanji_.end())
+        {
+            kanji_.push_back(std::move(cleaned));
+        }
+    }
+    void addKanji(const std::vector<std::string> &kanji)
+    {
+        for (const auto &literal : kanji)
+        {
+            addKanji(literal);
+        }
+    }
+    void clear()
+    {
+        id_ = 0;
+        readings_.clear();
+        meanings_.clear();
+        examples_.clear();
+        kanji_.clear();
     }
 
-    if (std::find(kanji_.begin(), kanji_.end(), cleaned) == kanji_.end())
+    uint32_t getId() const
     {
-      kanji_.push_back(std::move(cleaned));
+        return id_;
     }
-  }
-  void addKanji(const std::vector<std::string> &kanji)
-  {
-    for (const auto &literal : kanji)
+    const std::vector<std::string> &getReadings() const
     {
-      addKanji(literal);
+        return readings_;
     }
-  }
-  void clear()
-  {
-    id_ = 0;
-    readings_.clear();
-    meanings_.clear();
-    examples_.clear();
-    kanji_.clear();
-  }
+    const std::vector<std::string> &getMeanings() const
+    {
+        return meanings_;
+    }
+    const std::vector<std::string> &getExamples() const
+    {
+        return examples_;
+    }
+    const std::vector<std::string> &getKanji() const
+    {
+        return kanji_;
+    }
 
-  uint32_t getId() const { return id_; }
-  const std::vector<std::string> &getReadings() const { return readings_; }
-  const std::vector<std::string> &getMeanings() const { return meanings_; }
-  const std::vector<std::string> &getExamples() const { return examples_; }
-  const std::vector<std::string> &getKanji() const { return kanji_; }
-
-private:
-  uint32_t id_;
-  std::vector<std::string> readings_;
-  std::vector<std::string> meanings_;
-  std::vector<std::string> examples_;
-  std::vector<std::string> kanji_;
+  private:
+    uint32_t id_;
+    std::vector<std::string> readings_;
+    std::vector<std::string> meanings_;
+    std::vector<std::string> examples_;
+    std::vector<std::string> kanji_;
 };
 
 class SnippetInfo
 {
-public:
-  bool ok = false;
-  void clear()
-  {
-    ok = false;
-    words_.clear();
-  }
+  public:
+    bool ok = false;
+    void clear()
+    {
+        ok = false;
+        words_.clear();
+    }
 
-  void addWordInfo(const WordInfo &wordInfo)
-  {
-    words_.push_back(wordInfo);
-  }
-  void clearWordInfo()
-  {
-    words_.clear();
-  }
-  const std::vector<WordInfo> &getWords() const
-  {
-    return words_;
-  }
+    void addWordInfo(const WordInfo &wordInfo)
+    {
+        words_.push_back(wordInfo);
+    }
+    void clearWordInfo()
+    {
+        words_.clear();
+    }
+    const std::vector<WordInfo> &getWords() const
+    {
+        return words_;
+    }
 
-private:
-  std::vector<WordInfo> words_;
+  private:
+    std::vector<WordInfo> words_;
 };
 
 class SnippetProcessor
 {
-public:
-  static SnippetProcessor &get();
+  public:
+    static SnippetProcessor &get();
 
-  bool addSnippet(const std::string &snippetText);
-  bool addSnippet(const std::wstring &snippetText);
-  std::string getNextWordSnippet();
-  /// Cheap snapshot of the current result — a shared_ptr copy, never null.
-  /// The word-info window renders every frame; returning SnippetInfo by value
-  /// deep-copied every word/reading/meaning/example per frame (#284).
-  std::shared_ptr<const SnippetInfo> snapshot() const;
-  Search::DictSearch *getSearch() { return search_.get(); }
-  /// Serializes access to getSearch(): the snippet worker and the OCR worker
-  /// (tokenizeForDisplay) both query it, and DictSearch's statement caches are
-  /// not thread-safe. Hold this while using the search object.
-  std::mutex &searchMutex() { return searchMutex_; }
-  void clearSnippet();
-  void stop() { shouldStop_ = true; }
-  void setFetchExamples(bool enable) { fetchExamples_.store(enable, std::memory_order_release); }
-  bool shouldFetchExamples() const { return fetchExamples_.load(std::memory_order_acquire); }
-  bool isLoading() const { return isLoading_.load(std::memory_order_acquire); }
+    bool addSnippet(const std::string &snippetText);
+    bool addSnippet(const std::wstring &snippetText);
+    std::string getNextWordSnippet();
+    /// Cheap snapshot of the current result — a shared_ptr copy, never null.
+    /// The word-info window renders every frame; returning SnippetInfo by value
+    /// deep-copied every word/reading/meaning/example per frame (#284).
+    std::shared_ptr<const SnippetInfo> snapshot() const;
+    Search::DictSearch *getSearch()
+    {
+        return search_.get();
+    }
+    /// Serializes access to getSearch(): the snippet worker and the OCR worker
+    /// (tokenizeForDisplay) both query it, and DictSearch's statement caches are
+    /// not thread-safe. Hold this while using the search object.
+    std::mutex &searchMutex()
+    {
+        return searchMutex_;
+    }
+    void clearSnippet();
+    void stop()
+    {
+        shouldStop_ = true;
+    }
+    void setFetchExamples(bool enable)
+    {
+        fetchExamples_.store(enable, std::memory_order_release);
+    }
+    bool shouldFetchExamples() const
+    {
+        return fetchExamples_.load(std::memory_order_acquire);
+    }
+    bool isLoading() const
+    {
+        return isLoading_.load(std::memory_order_acquire);
+    }
 
-private:
-  SnippetInfo buildInfoForSnippet(const std::string &snippetText);
-  std::string wstring_to_utf8(const std::wstring &str);
-  void workerThread();
-  SnippetProcessor();
-  SnippetProcessor(const SnippetProcessor &) = delete;
-  SnippetProcessor(SnippetProcessor &&) = delete;
-  SnippetProcessor &operator=(const SnippetProcessor &) = delete;
-  SnippetProcessor &operator=(SnippetProcessor &&) = delete;
-  ~SnippetProcessor();
+  private:
+    SnippetInfo buildInfoForSnippet(const std::string &snippetText);
+    std::string wstring_to_utf8(const std::wstring &str);
+    void workerThread();
+    SnippetProcessor();
+    SnippetProcessor(const SnippetProcessor &) = delete;
+    SnippetProcessor(SnippetProcessor &&) = delete;
+    SnippetProcessor &operator=(const SnippetProcessor &) = delete;
+    SnippetProcessor &operator=(SnippetProcessor &&) = delete;
+    ~SnippetProcessor();
 
-  SnippetInfo buildInfoCore(const std::string &snippetText, bool includeExamples);
+    SnippetInfo buildInfoCore(const std::string &snippetText, bool includeExamples);
 
-  std::atomic<bool> shouldStop_;
-  // Blocking queue: the worker wakes on enqueue instead of polling — the old
-  // 100 ms sleep added up to 100 ms to every hover lookup (#284).
-  std::unique_ptr<BlockingReaderWriterQueue<std::string>> snipQ_;
-  std::unique_ptr<ReaderWriterQueue<std::string>> resultsQ_;
-  std::thread workerThread_;
+    std::atomic<bool> shouldStop_;
+    // Blocking queue: the worker wakes on enqueue instead of polling — the old
+    // 100 ms sleep added up to 100 ms to every hover lookup (#284).
+    std::unique_ptr<BlockingReaderWriterQueue<std::string>> snipQ_;
+    std::unique_ptr<ReaderWriterQueue<std::string>> resultsQ_;
+    std::thread workerThread_;
 
-  std::unique_ptr<Search::DictSearch> search_;
-  std::mutex searchMutex_;
+    std::unique_ptr<Search::DictSearch> search_;
+    std::mutex searchMutex_;
 
-  std::string processedSnippet_;
-  std::shared_ptr<const SnippetInfo> info_ = std::make_shared<const SnippetInfo>();
-  mutable std::mutex infoMutex_;
-  std::atomic<bool> isLoading_;
-  std::atomic<bool> fetchExamples_;
+    std::string processedSnippet_;
+    std::shared_ptr<const SnippetInfo> info_ = std::make_shared<const SnippetInfo>();
+    mutable std::mutex infoMutex_;
+    std::atomic<bool> isLoading_;
+    std::atomic<bool> fetchExamples_;
 };

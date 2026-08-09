@@ -5,23 +5,22 @@
 
 namespace
 {
-  class DictSearchTest : public ::testing::Test
-  {
+class DictSearchTest : public ::testing::Test
+{
   protected:
     void SetUp() override
     {
-      // Declare the data we need; never rebuild the user's corpus (#288).
-      KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::Kanji, KaiwaTest::Dict::JmDict,
-                               KaiwaTest::Dict::Jlpt, KaiwaTest::Dict::Tatoeba,
-                               KaiwaTest::Dict::UniDic);
-      search = std::make_unique<Search::DictSearch>();
+        // Declare the data we need; never rebuild the user's corpus (#288).
+        KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::Kanji, KaiwaTest::Dict::JmDict, KaiwaTest::Dict::Jlpt,
+                                 KaiwaTest::Dict::Tatoeba, KaiwaTest::Dict::UniDic);
+        search = std::make_unique<Search::DictSearch>();
     }
 
     Search::DictSearch::Ptr search;
-  };
+};
 
-  TEST_F(DictSearchTest, SearchKanji)
-  {
+TEST_F(DictSearchTest, SearchKanji)
+{
     ASSERT_NE(search, nullptr);
     EXPECT_FALSE(search->kanjidict->all_ids().empty());
     EXPECT_FALSE(search->kanjidict->ids_by_grade(1).empty());
@@ -48,10 +47,10 @@ namespace
     EXPECT_FALSE(search->kanjidict->on_by_id(id).empty());
     EXPECT_FALSE(search->kanjidict->meaning_by_id(id).empty());
     EXPECT_FALSE(search->kanjidict->nanori_by_id(id).empty());
-  }
+}
 
-  TEST_F(DictSearchTest, SearchJmDict)
-  {
+TEST_F(DictSearchTest, SearchJmDict)
+{
     ASSERT_NE(search, nullptr);
     EXPECT_FALSE(search->jmdict->id_by_kanji("食べる").empty());
     EXPECT_TRUE(search->jmdict->id_by_kanji("絶対存在しない").empty());
@@ -62,10 +61,10 @@ namespace
     EXPECT_FALSE(search->jmdict->id_by_pos("unclassified").empty());
     EXPECT_FALSE(search->jmdict->id_by_relevantInfo("obsolete term").empty());
     EXPECT_FALSE(search->jmdict->id_by_dialect("Kansai-ben").empty());
-  }
+}
 
-  TEST_F(DictSearchTest, SearchJLPT)
-  {
+TEST_F(DictSearchTest, SearchJLPT)
+{
     EXPECT_FALSE(search->jlpt->get_words(1).empty());
     EXPECT_FALSE(search->jlpt->get_voiced_words(1).empty());
     EXPECT_TRUE(search->jlpt->get_words(99999).empty());
@@ -83,17 +82,17 @@ namespace
 
     if (id != 0)
     {
-      EXPECT_EQ(search->jlpt->get_word_by_id(id), test_word);
+        EXPECT_EQ(search->jlpt->get_word_by_id(id), test_word);
     }
-  }
+}
 
-  TEST_F(DictSearchTest, SearchVG)
-  {
+TEST_F(DictSearchTest, SearchVG)
+{
     ASSERT_NE(search, nullptr);
-  }
+}
 
-  TEST_F(DictSearchTest, SearchTatoeba)
-  {
+TEST_F(DictSearchTest, SearchTatoeba)
+{
     ASSERT_NE(search, nullptr);
     EXPECT_FALSE(search->example->examples_for_plain_form("為る").empty());
     EXPECT_FALSE(search->example->voiced_examples_for_plain_form("為る").empty());
@@ -114,10 +113,10 @@ namespace
     EXPECT_TRUE(search->example->tatoeba_translation_eng(999999).empty());
     EXPECT_FALSE(search->example->tatoeba_translation_rus(kSampleTatoebaIdWithAudio).empty());
     EXPECT_TRUE(search->example->tatoeba_translation_rus(999999).empty());
-  }
+}
 
-  TEST_F(DictSearchTest, SearchUniDicBySurface)
-  {
+TEST_F(DictSearchTest, SearchUniDicBySurface)
+{
     ASSERT_NE(search, nullptr);
     ASSERT_NE(search->unidict, nullptr);
 
@@ -139,10 +138,10 @@ namespace
     EXPECT_FALSE(entry.conjugation_type.empty());
     EXPECT_FALSE(entry.pos1.empty());
     EXPECT_FALSE(entry.conjugation_form.empty());
-  }
+}
 
-  TEST_F(DictSearchTest, SearchUniDicByLemma)
-  {
+TEST_F(DictSearchTest, SearchUniDicByLemma)
+{
     ASSERT_NE(search, nullptr);
     ASSERT_NE(search->unidict, nullptr);
 
@@ -155,13 +154,13 @@ namespace
 
     for (auto candidateId : ids)
     {
-      auto lemma = search->unidict->lemma_by_id(candidateId);
-      if (lemma == lemma_word)
-      {
-        entry = search->unidict->get_entry(candidateId);
-        foundMatchingLemma = entry.found;
-        break;
-      }
+        auto lemma = search->unidict->lemma_by_id(candidateId);
+        if (lemma == lemma_word)
+        {
+            entry = search->unidict->get_entry(candidateId);
+            foundMatchingLemma = entry.found;
+            break;
+        }
     }
 
     EXPECT_TRUE(foundMatchingLemma);
@@ -170,10 +169,10 @@ namespace
     EXPECT_FALSE(entry.pos1.empty());
     EXPECT_FALSE(entry.conjugation_type.empty());
     EXPECT_FALSE(entry.conjugation_form.empty());
-  }
+}
 
-  TEST_F(DictSearchTest, SearchUniDicLookupFirst)
-  {
+TEST_F(DictSearchTest, SearchUniDicLookupFirst)
+{
     ASSERT_NE(search, nullptr);
     ASSERT_NE(search->unidict, nullptr);
 
@@ -191,12 +190,12 @@ namespace
     bool hasLemma = false;
     for (auto candidateId : ids)
     {
-      if (!search->unidict->lemma_by_id(candidateId).empty())
-      {
-        hasLemma = true;
-        break;
-      }
+        if (!search->unidict->lemma_by_id(candidateId).empty())
+        {
+            hasLemma = true;
+            break;
+        }
     }
     EXPECT_TRUE(hasLemma);
-  }
 }
+} // namespace
