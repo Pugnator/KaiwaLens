@@ -34,6 +34,7 @@ jobs:
             mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
             mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
             mingw-w64-ucrt-x86_64-opencv mingw-w64-ucrt-x86_64-tools-git zip
+            mingw-w64-ucrt-x86_64-github-cli
 
       - name: Restore OCR model cache
         id: cache-ocr-models
@@ -44,6 +45,12 @@ jobs:
           restore-keys: ${{ runner.os }}-ppocr-models-
 
       - name: CMake configure & build (Release)
+        # Without a token `gh release download` cannot reach the PP-OCR model
+        # assets (private repo), the anonymous URL 404s, and the build used to
+        # continue with no models at all — which is exactly the silent
+        # model-less release the packaging step now refuses to produce.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
