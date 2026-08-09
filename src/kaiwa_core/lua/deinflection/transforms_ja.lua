@@ -454,6 +454,167 @@ M.transforms = {
             r("ざるを得ない", "ない", {}, {"nai"}),
             r("ざるをえない", "ない", {}, {"nai"})
         }
+    }, -- ── Imperative & classical negation (issue #289) ───────────────────
+    {
+        id = "imperative",
+        name = "命令形 (imperative)",
+        description = "Plain command. Godan shifts the final mora to the え row.",
+        rules = {
+            r("え", "う", {}, {"v5"}),
+            r("け", "く", {}, {"v5"}),
+            r("げ", "ぐ", {}, {"v5"}),
+            r("せ", "す", {}, {"v5"}),
+            r("て", "つ", {}, {"v5"}),
+            r("ね", "ぬ", {}, {"v5"}),
+            r("べ", "ぶ", {}, {"v5"}),
+            r("め", "む", {}, {"v5"}),
+            r("れ", "る", {}, {"v5"}),
+            r("ろ", "る", {}, {"v1"}),
+            r("よ", "る", {}, {"v1"}),
+            r("しろ", "する", {}, {"vs"}),
+            r("せよ", "する", {}, {"vs"}),
+            r("こい", "くる", {}, {"vk"}),
+            r("来い", "来る", {}, {"vk"})
+        }
+    }, {
+        id = "nasai",
+        name = "～なさい (soft command)",
+        rules = {
+            r("なさい", "", {}, {"masu"}),
+            r("為さい", "", {}, {"masu"})
+        }
+    }, {
+        id = "zu",
+        name = "～ず (classical negative)",
+        description = "Literary/adverbial negation. Common in writing and set phrases.",
+        rules = {
+            r("ず", "る", {}, {"v1"}),
+            r("かず", "く", {}, {"v5"}),
+            r("がず", "ぐ", {}, {"v5"}),
+            r("さず", "す", {}, {"v5"}),
+            r("たず", "つ", {}, {"v5"}),
+            r("なず", "ぬ", {}, {"v5"}),
+            r("ばず", "ぶ", {}, {"v5"}),
+            r("まず", "む", {}, {"v5"}),
+            r("らず", "る", {}, {"v5"}),
+            r("わず", "う", {}, {"v5"}),
+            r("せず", "する", {}, {"vs"}),
+            r("こず", "くる", {}, {"vk"}),
+            -- ～ずに / ～ねば route through ない so the negative chain applies.
+            r("ずに", "ない", {}, {"nai"}),
+            r("ねば", "ない", {}, {"nai"}),
+            r("ねばならない", "ない", {}, {"nai"})
+        }
+    }, {
+        id = "nu",
+        name = "～ぬ (classical negative, attributive)",
+        rules = {
+            r("ぬ", "る", {}, {"v1"}),
+            r("かぬ", "く", {}, {"v5"}),
+            r("がぬ", "ぐ", {}, {"v5"}),
+            r("さぬ", "す", {}, {"v5"}),
+            r("たぬ", "つ", {}, {"v5"}),
+            r("ばぬ", "ぶ", {}, {"v5"}),
+            r("まぬ", "む", {}, {"v5"}),
+            r("らぬ", "る", {}, {"v5"}),
+            r("わぬ", "う", {}, {"v5"}),
+            r("せぬ", "する", {}, {"vs"}),
+            r("こぬ", "くる", {}, {"vk"})
+        }
+    }, {
+        id = "short_causative",
+        name = "～す (short causative)",
+        description = "Contracted causative: 行かす for 行かせる. Conjugates as godan.",
+        rules = {
+            r("かす", "く", {}, {"v5"}),
+            r("がす", "ぐ", {}, {"v5"}),
+            r("たす", "つ", {}, {"v5"}),
+            r("なす", "ぬ", {}, {"v5"}),
+            r("ばす", "ぶ", {}, {"v5"}),
+            r("ます", "む", {}, {"v5"}),
+            r("らす", "る", {}, {"v5"}),
+            r("わす", "う", {}, {"v5"}),
+            r("さす", "る", {}, {"v1"}),
+            r("さす", "する", {}, {"vs"})
+        }
+    }, -- ── Adjective derivations (issue #289) ─────────────────────────────
+    {
+        id = "adj_derivation",
+        name = "adjective stems (～く・～さ・～げ・～がる)",
+        description = "Adverbial, nominalised and emotive forms built on the い-stem.",
+        rules = {
+            r("く", "い", {}, {"adj-i"}), -- 高く
+            r("さ", "い", {}, {"adj-i"}), -- 高さ
+            r("げ", "い", {}, {"adj-i"}), -- 嬉しげ
+            r("がる", "い", {}, {"adj-i"}), -- 嬉しがる、～たがる
+            r("がり", "い", {}, {"adj-i"}),
+            r("くする", "い", {}, {"adj-i"}), -- 高くする
+            r("くなる", "い", {}, {"adj-i"}) -- 高くなる
+        }
+    }, -- ── Compound verbs on the continuative stem (issue #289) ───────────
+    {
+        id = "aux_compound",
+        name = "auxiliary compounds (～やすい・～始める・～すぎ…)",
+        description = "Verbs and adjectives that attach to the 連用形 and carry their own conjugation.",
+        rules = {
+            r("やすい", "", {"adj-i"}, {"masu"}),
+            r("易い", "", {"adj-i"}, {"masu"}),
+            r("にくい", "", {"adj-i"}, {"masu"}),
+            r("難い", "", {"adj-i"}, {"masu"}),
+            r("づらい", "", {"adj-i"}, {"masu"}),
+            r("始める", "", {"v1"}, {"masu"}),
+            r("はじめる", "", {"v1"}, {"masu"}),
+            r("終わる", "", {"v5"}, {"masu"}),
+            r("おわる", "", {"v5"}, {"masu"}),
+            r("続ける", "", {"v1"}, {"masu"}),
+            r("つづける", "", {"v1"}, {"masu"}),
+            r("出す", "", {"v5"}, {"masu"}),
+            r("だす", "", {"v5"}, {"masu"}),
+            r("合う", "", {"v5"}, {"masu"}),
+            r("直す", "", {"v5"}, {"masu"}),
+            r("なおす", "", {"v5"}, {"masu"}),
+            r("かた", "", {}, {"masu"}), -- 食べ方
+            r("方", "", {}, {"masu"}),
+            r("っぱなし", "", {}, {"masu"})
+        }
+    }, -- ── Colloquial & dialectal (issue #289) ────────────────────────────
+    {
+        id = "cha_ja",
+        name = "～ちゃ・～じゃ (contracted ては/では)",
+        rules = {
+            r("ちゃ", "て", {}, {"te"}),
+            r("じゃ", "で", {}, {"te"}),
+            r("ちゃいけない", "て", {}, {"te"}),
+            r("じゃいけない", "で", {}, {"te"}),
+            r("ちゃだめ", "て", {}, {"te"}),
+            r("じゃだめ", "で", {}, {"te"})
+        }
+    }, {
+        id = "tatte",
+        name = "～たって (concessive, = ～ても)",
+        rules = {
+            r("たって", "た", {}, {"ta"}),
+            r("だって", "だ", {}, {"ta"})
+        }
+    }, {
+        id = "yagaru",
+        name = "～やがる (contemptuous)",
+        rules = {
+            r("やがる", "", {"v5"}, {"masu"}),
+            r("やがった", "", {"v5"}, {"masu"})
+        }
+    }, {
+        id = "kansai",
+        name = "関西弁 (Kansai forms)",
+        description = "Regional forms common in speech and subtitles.",
+        rules = {
+            r("まへん", "ます", {}, {"masu"}), -- 行きまへん
+            r("まひょ", "ます", {}, {"masu"}),
+            r("とる", "て", {"v5"}, {"te"}), -- 見とる < 見ておる
+            r("どる", "で", {"v5"}, {"te"}),
+            r("はる", "", {"v5"}, {"masu"}), -- 行かはる (honorific)
+            r("へんかった", "へん", {}, {"nai"})
+        }
     }
 }
 

@@ -125,6 +125,16 @@ compileTransforms(transformsModule.transforms)
 -- ── Engine ──────────────────────────────────────────────────────────────
 
 local function endsWith(text, suffix)
+    -- Every string ends with the empty suffix. This case must be handled
+    -- explicitly: text:sub(-0) is text:sub(0), which Lua evaluates to the
+    -- whole string, so the generic path would compare "見せ" == "" and say
+    -- no. That silently disabled every zero-suffix rule — notably the bare
+    -- continuative-stem rule r("", "る", {masu}, {v1}), which meant a stem
+    -- reached by stripping an auxiliary (見せなさい -> 見せ, 食べにくい ->
+    -- 食べ) could never be closed back to its dictionary form.
+    if suffix == "" then
+        return true
+    end
     if #suffix > #text then
         return false
     end
