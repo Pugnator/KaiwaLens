@@ -36,7 +36,6 @@ KaiwaLens ships as several front-ends over one shared engine:
 | --------- | -------- | ------------ |
 | **Desktop overlay** (`kaiwa_app`) | Windows | Translucent always-on overlay: screen-capture OCR, hover-to-lookup, dictionary search, grammar analysis, Anki deck browser, a vocab mini-game, and settings. |
 | **Command-line tool** (`kaiwa_cli`) | Windows · Linux | Scriptable access to the whole engine: tokenize/lemmatize, kana↔romaji conversion, dictionary updates, Lua automation, and Anki push. |
-| **Telegram bot** (`kaiwa_bot`) | Linux | LLM-assisted grammar and vocabulary explanations via a local [llama.cpp](https://github.com/ggerganov/llama.cpp) model. |
 | **Web mini-app** (`kaiwa_webapp`) | Linux | A [Crow](https://github.com/CrowCpp/Crow)-based HTTP server exposing the engine for browser / Telegram mini-app front-ends. |
 
 ## Feature highlights
@@ -96,19 +95,18 @@ kaiwa_cli anki add 勉強 --reading べんきょう --meaning "study"
 | Desktop overlay app (Dear ImGui) | ✅ | — |
 | Screen-capture OCR (PaddleOCR) | ✅ | — |
 | Installer + background auto-update | ✅ | — |
-| Telegram bot (llama.cpp) | — | ✅ |
 | Web mini-app server (Crow) | — | ✅ |
 
 Windows is the primary desktop target (built with MSYS2 UCRT64 / GCC). Linux is
-the target for the CLI, bot, and server. macOS is not currently targeted.
+the target for the CLI and server. macOS is not currently targeted.
 
 ## Repository layout
 
 - `src/kaiwa_core/` – core engine (dictionaries, morphology, Unicode helpers, Lua bindings).
 - `src/kaiwa_app/` – Windows GUI overlay, PaddleOCR integration, and auxiliary tools.
 - `src/kaiwa_cli/` – command line client built on [CLI11](https://github.com/CLIUtils/CLI11).
-- `src/kaiwa_bot/` – Telegram bot with LLM-powered explanations (Linux).
 - `src/kaiwa_webapp/` – Crow-based mini-app web server.
+- `src/llm/` – llama.cpp wrapper, parked and not built; see `src/llm/README.md`.
 - `src/kaiwa_ocr/` – OCR abstraction layer.
 - `src/kaiwa_updater/` – self-update helper (Windows).
 - `dicts/` – build recipes and documentation for dictionary sources.
@@ -141,7 +139,6 @@ Useful CMake options (all cache variables):
 | `KAIWA_LENS_WITH_APP` | `ON` (Windows) | Build the ImGui desktop app. |
 | `KAIWA_LENS_WITH_CMDTOOL` | `ON` | Build the CLI front-end. |
 | `KAIWA_LENS_WITH_TESTS` | `ON` | Enable GoogleTest targets. |
-| `KAIWA_LENS_WITH_BOT` | `ON` | Build the Telegram bot (executable is Linux only). |
 | `KAIWA_LENS_WITH_SERVER` | `ON` (Linux) | Build the Crow-based mini-app web server. |
 | `KAIWA_WITH_PADDLEOCR` | `ON` (Windows) | Build with PaddleOCR native inference via ONNX Runtime. |
 

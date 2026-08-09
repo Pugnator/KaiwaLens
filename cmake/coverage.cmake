@@ -31,8 +31,7 @@ set(COVERAGE_EXCLUDES
     "src/kaiwa_app/glad/.*"
     "src/kaiwa_app/readerwriterqueue/.*"
     "src/kaiwa_cli/CLI11/.*"
-    "src/kaiwa_bot/llama.cpp/.*"
-    "src/kaiwa_bot/tgbot-cpp/.*"
+    "externals/llama.cpp/.*"
     "src/kaiwa_core/lua/luaunit/.*"
     ".*/build/.*"
 )
@@ -69,7 +68,7 @@ elseif(LCOV_EXECUTABLE AND GENHTML_EXECUTABLE)
         COMMAND ${LCOV_EXECUTABLE}
             --remove "${COVERAGE_OUTPUT_DIR}/coverage.info"
             "*/externals/*" "*/googletest/*" "*/imgui/*" "*/glfw/*" "*/CLI11/*"
-            "*/llama.cpp/*" "*/tgbot-cpp/*" "*/luaunit/*" "/usr/*"
+            "*/llama.cpp/*" "*/luaunit/*" "/usr/*"
             --output-file "${COVERAGE_OUTPUT_DIR}/coverage.filtered.info" --quiet
         COMMAND ${GENHTML_EXECUTABLE} "${COVERAGE_OUTPUT_DIR}/coverage.filtered.info"
             --output-directory "${COVERAGE_OUTPUT_DIR}" --quiet
