@@ -177,3 +177,7 @@ log.*.zst
 
 # Reference sources, not part of the build
 externals/yomitan-master/
+# Reference checkout, not a dependency: 277 MB, and mecab-jumandic alone
+# carries an 86 MB CSV. Vendoring the engine (28 .cpp, BSD) is tracked in
+# #317 and would bring in only mecab/src, never the dictionary sources.
+externals/mecab-master/
