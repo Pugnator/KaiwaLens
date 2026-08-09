@@ -216,6 +216,11 @@ add_subdirectory(externals/logger)
 if(KAIWA_WITH_PADDLEOCR AND WIN32)
   include(cmake/onnxruntime.cmake)
   include(cmake/ppocr_models.cmake)
+  # onnxruntime.dll is MSVC-built and pulls in the MSVC runtime, which a clean
+  # Windows machine does not have. Bundle it or the installed app will not
+  # start anywhere but a developer box (#311).
+  include(cmake/vcruntime.cmake)
+  kaiwa_bundle_vcruntime()
 endif()
 
 

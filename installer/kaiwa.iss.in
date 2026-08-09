@@ -20,6 +20,16 @@ AppUpdatesURL={#MyAppURL}
 DefaultDirName={userappdata}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
+
+; Per-user install into {userappdata}, so no elevation is needed. Inno's
+; default is PrivilegesRequired=admin, which put a UAC prompt in front of an
+; install that never writes outside the user's own profile — and blocked
+; anyone without local admin from installing at all.
+PrivilegesRequired=lowest
+
+; 64-bit only. Without this the installer runs happily on 32-bit Windows and
+; produces an install that cannot start.
+ArchitecturesAllowed=x64
 LicenseFile="..\LICENSE"
 OutputDir="..\build\bin"
 OutputBaseFilename="KaiwaLensInstaller-{#MyAppVersion}"
@@ -68,7 +78,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
-Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
+; {autodesktop}, not {commondesktop}: the all-users desktop needs admin, which
+; a per-user install does not have. And the desktop icon must honour the task
+; checkbox — it was created unconditionally, ignoring the user's choice.
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"; Tasks: desktopicon
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kaiwa.ico"
 
 
