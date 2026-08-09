@@ -1,0 +1,67 @@
+name: Format Check
+
+# The repo-wide reformat (#296) only holds if new code is checked. Without
+# this the tree drifts back, which is exactly what happened before: the style
+# was written down in .clang-format, nothing verified it, and the newest code
+# had settled on a different indent than the config specified.
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master, main]
+
+jobs:
+  clang-format:
+    name: clang-format
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          # Vendored trees are excluded from the check anyway; skip the
+          # submodule fetch entirely so this job stays fast.
+          submodules: false
+
+      - name: Install clang-format
+        # Pinned deliberately. clang-format's output differs between major
+        # versions, so an unpinned runner would reject correctly-formatted
+        # code the moment its default version moved — the same silent
+        # toolchain drift that broke the OpenCV build (#307).
+        #
+        # This must match the version developers run locally; the PyPI
+        # package ships the real LLVM binary at an exact version.
+        # Bump here and in docs/CODE-STYLE.md together, never separately.
+        run: |
+          pip install "clang-format==21.1.0"
+          clang-format --version
+
+      - name: Check formatting
+        run: |
+          set -euo pipefail
+
+          # Keep this exclusion list in step with the one used for the #296
+          # sweep: externals, submodules and vendored copies are formatted by
+          # their upstreams, not by us.
+          mapfile -t files < <(git ls-files '*.cc' '*.cpp' '*.hpp' '*.h' \
+            | grep -vE '^externals/|^tests/googletest/|/imgui/|/glfw/|/glad/|CLI11|llama\.cpp|tgbot-cpp|readerwriterqueue|picosha2')
+
+          echo "Checking ${#files[@]} files"
+
+          failed=0
+          for f in "${files[@]}"; do
+            if ! diff -q <(clang-format --style=file "$f") "$f" >/dev/null 2>&1; then
+              echo "::error file=$f::not formatted — run: clang-format -i $f"
+              failed=1
+            fi
+          done
+
+          if [ "$failed" -ne 0 ]; then
+            echo ""
+            echo "Formatting differences found. Fix them with:"
+            echo "  clang-format -i <file>"
+            echo "See docs/CODE-STYLE.md for the rules (4-space Allman, braces mandatory)."
+            exit 1
+          fi
+
+          echo "All checked files are correctly formatted."
