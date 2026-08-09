@@ -256,6 +256,18 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
         int bestCompatibleTier = std::numeric_limits<int>::min();
         int bestOverallTier = std::numeric_limits<int>::min();
 
+        // Some surfaces are both a listed entry and an inflection of another
+        // word: 食べられる and 見られる are in the dictionary *and* are the
+        // passive/potential of 食べる and 見る. Preferring the entry (above) is
+        // right for the headword, but on its own it would throw away the
+        // inflection — which for a learner is the more useful half.
+        //
+        // So the best derived reading is kept alongside the winner, and used to
+        // recover the conjugation when the entry alone yields nothing beyond
+        // "this is a dictionary form".
+        ValidationResult bestDerived;
+        int bestDerivedScore = std::numeric_limits<int>::min();
+
         for (const auto &candidate : candidates)
         {
             LOG_DEBUG("WordAnalyzer::analyze - validating candidate '{}' for '{}'", candidate.form, word);
@@ -285,6 +297,12 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
                       attempt.dictionary_form.empty() ? candidate.form : attempt.dictionary_form, score);
 
             const int tier = candidateTier(candidate.type);
+
+            if (tier == 0 && score > bestDerivedScore)
+            {
+                bestDerivedScore = score;
+                bestDerived = attempt;
+            }
 
             // >= on the tuple preserves the previous tie behaviour (a later
             // candidate wins an exact tie); only the added tier key changes
@@ -323,6 +341,49 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             else
             {
                 applyConjugationDetection(stemmer, word, result);
+
+                // The winner was the surface form's own entry, and that told us
+                // nothing but "it is a dictionary form". If the same surface is
+                // also a valid inflection of something else, say so — 食べられる
+                // is a listed entry, but a learner meeting it needs 食べる plus
+                // "passive/potential", not a note that it is its own headword.
+                const bool conjugationUninformative =
+                    !result.conjugation.has_value() || result.conjugation->form_type == "dictionary form";
+
+                // Restricted to the auxiliary voice endings on purpose. Those
+                // are the surfaces JMdict lists *because* they are formed from
+                // another verb (食べられる, 見られる), so the inflection is the
+                // real answer. Without the restriction the rule also fires on
+                // 開ける, which merely happens to look like the potential of
+                // 開く while being a common transitive verb in its own right —
+                // reporting it as "potential of 開く" is worse than saying
+                // nothing.
+                static constexpr std::array kVoiceEndings{"られる", "れる", "させる", "せる"};
+                const bool looksLikeVoiceForm =
+                    std::any_of(kVoiceEndings.begin(), kVoiceEndings.end(),
+                                [&word](const char *ending)
+                                {
+                                    const std::string suffix(ending);
+                                    return word.size() > suffix.size() &&
+                                           word.compare(word.size() - suffix.size(), suffix.size(), suffix) == 0;
+                                });
+
+                if (conjugationUninformative && looksLikeVoiceForm && bestDerived.found &&
+                    !bestDerived.dictionary_form.empty() && bestDerived.dictionary_form != result.dictionary_form)
+                {
+                    WordAnalysisResult derivedView = result;
+                    derivedView.dictionary_form = bestDerived.dictionary_form;
+                    derivedView.pos = bestDerived.pos.empty() ? result.pos : bestDerived.pos;
+                    applyConjugationDetection(stemmer, word, derivedView);
+
+                    if (derivedView.conjugation.has_value() && derivedView.conjugation->form_type != "dictionary form")
+                    {
+                        result.conjugation = derivedView.conjugation;
+                        result.dictionary_form = derivedView.dictionary_form;
+                        result.pos = derivedView.pos;
+                        result.conjugation_table = derivedView.conjugation_table;
+                    }
+                }
             }
         }
         else
