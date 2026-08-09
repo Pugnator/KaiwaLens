@@ -16,31 +16,29 @@
 
 namespace
 {
-  using Grammar::ConstructionFinder;
-  using Grammar::ConstructionMatch;
+using Grammar::ConstructionFinder;
+using Grammar::ConstructionMatch;
 
-  class ConstructionsTest : public ::testing::Test
-  {
+class ConstructionsTest : public ::testing::Test
+{
   protected:
     ConstructionFinder finder;
 
-    const ConstructionMatch *findId(const std::vector<ConstructionMatch> &matches,
-                                    const std::string &id) const
+    const ConstructionMatch *findId(const std::vector<ConstructionMatch> &matches, const std::string &id) const
     {
-      const auto it = std::find_if(matches.begin(), matches.end(),
-                                   [&id](const ConstructionMatch &m)
-                                   { return m.id == id; });
-      return it == matches.end() ? nullptr : &(*it);
+        const auto it =
+            std::find_if(matches.begin(), matches.end(), [&id](const ConstructionMatch &m) { return m.id == id; });
+        return it == matches.end() ? nullptr : &(*it);
     }
-  };
+};
 
-  TEST_F(ConstructionsTest, RecognizesCoreConstructions)
-  {
+TEST_F(ConstructionsTest, RecognizesCoreConstructions)
+{
     struct Case
     {
-      const char *text;
-      const char *expectedId;
-      const char *expectedSurface;
+        const char *text;
+        const char *expectedId;
+        const char *expectedSurface;
     };
 
     const std::vector<Case> cases = {
@@ -69,57 +67,57 @@ namespace
 
     for (const auto &testCase : cases)
     {
-      SCOPED_TRACE(testCase.text);
-      const auto matches = finder.find(testCase.text);
-      const auto *match = findId(matches, testCase.expectedId);
-      ASSERT_NE(match, nullptr) << "construction not found";
-      EXPECT_EQ(match->surface, testCase.expectedSurface);
-      EXPECT_FALSE(match->name.empty());
-      EXPECT_FALSE(match->meaning.empty());
-      EXPECT_LT(match->from, match->to);
+        SCOPED_TRACE(testCase.text);
+        const auto matches = finder.find(testCase.text);
+        const auto *match = findId(matches, testCase.expectedId);
+        ASSERT_NE(match, nullptr) << "construction not found";
+        EXPECT_EQ(match->surface, testCase.expectedSurface);
+        EXPECT_FALSE(match->name.empty());
+        EXPECT_FALSE(match->meaning.empty());
+        EXPECT_LT(match->from, match->to);
     }
-  }
+}
 
-  TEST_F(ConstructionsTest, LongestVariantWins)
-  {
+TEST_F(ConstructionsTest, LongestVariantWins)
+{
     // なくてもいい contains てもいい; the longer (no-obligation) pattern must
     // win and the shorter (permission) must not also fire on the same span.
     const auto matches = finder.find("行かなくてもいい");
     ASSERT_NE(findId(matches, "no-obligation"), nullptr);
     EXPECT_EQ(findId(matches, "permission"), nullptr);
-  }
+}
 
-  TEST_F(ConstructionsTest, ExperienceBeatsHabitual)
-  {
+TEST_F(ConstructionsTest, ExperienceBeatsHabitual)
+{
     // たことがある (experience) embeds ことがある (habitual); the longer
     // match must win.
     const auto matches = finder.find("見たことがある");
     ASSERT_NE(findId(matches, "experience"), nullptr);
     EXPECT_EQ(findId(matches, "habitual"), nullptr);
-  }
+}
 
-  TEST_F(ConstructionsTest, ReportsCodepointOffsets)
-  {
+TEST_F(ConstructionsTest, ReportsCodepointOffsets)
+{
     // 行かなければならない: なければならない starts after 行か (2 codepoints).
     const auto matches = finder.find("行かなければならない");
     const auto *match = findId(matches, "obligation");
     ASSERT_NE(match, nullptr);
     EXPECT_EQ(match->from, 2u);
     EXPECT_EQ(match->to, 10u);
-  }
+}
 
-  TEST_F(ConstructionsTest, MultipleConstructionsInOneSentence)
-  {
+TEST_F(ConstructionsTest, MultipleConstructionsInOneSentence)
+{
     const auto matches = finder.find("食べてみたが、買ってしまったかもしれない");
     EXPECT_NE(findId(matches, "completive"), nullptr);
     EXPECT_NE(findId(matches, "conjecture"), nullptr);
-  }
+}
 
-  TEST_F(ConstructionsTest, NoFalsePositivesOnPlainText)
-  {
+TEST_F(ConstructionsTest, NoFalsePositivesOnPlainText)
+{
     EXPECT_TRUE(finder.find("私は学生です").empty());
     EXPECT_TRUE(finder.find("東京都に住んでいます").empty());
     EXPECT_TRUE(finder.find("").empty());
     EXPECT_TRUE(finder.find("hello world").empty());
-  }
+}
 } // anonymous namespace

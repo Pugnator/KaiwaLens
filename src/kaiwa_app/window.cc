@@ -40,337 +40,339 @@ std::map<std::string, OCRRequest> ocrids;
 void overlayWindowFocusCb(GLFWwindow *window, int focused)
 {
 
-  // else keep focus on the overlay window
-  if (!focused)
-  {
-    /// LOG_DEBUG("Overlay window lost focus\n");
-  }
-  else
-  {
-    // LOG_DEBUG("Overlay window gained focus\n");
-  }
+    // else keep focus on the overlay window
+    if (!focused)
+    {
+        /// LOG_DEBUG("Overlay window lost focus\n");
+    }
+    else
+    {
+        // LOG_DEBUG("Overlay window gained focus\n");
+    }
 }
 
 void captureOverlayCursorPositionCb(GLFWwindow *window, double x, double y)
 {
-  if (selection_started)
-  {
-    current_x = x;
-    current_y = y;
-  }
+    if (selection_started)
+    {
+        current_x = x;
+        current_y = y;
+    }
 }
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 {
-  double relativeCursorX = 0.0;
-  double relativeCursorY = 0.0;
-  glfwGetCursorPos(window, &relativeCursorX, &relativeCursorY);
-  int windowTopLeftX = 0;
-  int windowTopLeftY = 0;
-  glfwGetWindowPos(window, &windowTopLeftX, &windowTopLeftY);
-  *x = windowTopLeftX + static_cast<int>(std::floor(relativeCursorX));
-  *y = windowTopLeftY + static_cast<int>(std::floor(relativeCursorY));
+    double relativeCursorX = 0.0;
+    double relativeCursorY = 0.0;
+    glfwGetCursorPos(window, &relativeCursorX, &relativeCursorY);
+    int windowTopLeftX = 0;
+    int windowTopLeftY = 0;
+    glfwGetWindowPos(window, &windowTopLeftX, &windowTopLeftY);
+    *x = windowTopLeftX + static_cast<int>(std::floor(relativeCursorX));
+    *y = windowTopLeftY + static_cast<int>(std::floor(relativeCursorY));
 }
 
 GLFWmonitor *getMonitorAtCursor()
 {
-  // Use Win32 to find which monitor contains the cursor
-  POINT pt;
-  GetCursorPos(&pt);
-  HMONITOR hMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    // Use Win32 to find which monitor contains the cursor
+    POINT pt;
+    GetCursorPos(&pt);
+    HMONITOR hMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
 
-  MONITORINFO mi{};
-  mi.cbSize = sizeof(mi);
-  GetMonitorInfo(hMon, &mi);
-  int monX = mi.rcMonitor.left;
-  int monY = mi.rcMonitor.top;
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfo(hMon, &mi);
+    int monX = mi.rcMonitor.left;
+    int monY = mi.rcMonitor.top;
 
-  // Match against GLFW monitors by position
-  int count = 0;
-  GLFWmonitor **monitors = glfwGetMonitors(&count);
-  for (int i = 0; i < count; ++i)
-  {
-    int mx = 0, my = 0;
-    glfwGetMonitorPos(monitors[i], &mx, &my);
-    if (mx == monX && my == monY)
-      return monitors[i];
-  }
-  return glfwGetPrimaryMonitor();
+    // Match against GLFW monitors by position
+    int count = 0;
+    GLFWmonitor **monitors = glfwGetMonitors(&count);
+    for (int i = 0; i < count; ++i)
+    {
+        int mx = 0, my = 0;
+        glfwGetMonitorPos(monitors[i], &mx, &my);
+        if (mx == monX && my == monY)
+        {
+            return monitors[i];
+        }
+    }
+    return glfwGetPrimaryMonitor();
 }
 
 void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
 {
-  GLFWmonitor *monitor = getMonitorAtCursor();
-  int mx = 0, my = 0;
-  glfwGetMonitorPos(monitor, &mx, &my);
-  const GLFWvidmode *mode = glfwGetVideoMode(monitor);
-  int posX = mx + (mode->width - winW) / 2;
-  int posY = my + (mode->height - winH) / 2;
-  glfwSetWindowPos(window, posX, posY);
-  glfwSetWindowSize(window, winW, winH);
+    GLFWmonitor *monitor = getMonitorAtCursor();
+    int mx = 0, my = 0;
+    glfwGetMonitorPos(monitor, &mx, &my);
+    const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+    int posX = mx + (mode->width - winW) / 2;
+    int posY = my + (mode->height - winH) / 2;
+    glfwSetWindowPos(window, posX, posY);
+    glfwSetWindowSize(window, winW, winH);
 }
 
 void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int mods)
 {
-  const KaiwaMode captureMode = kaiwaCurrentMode.load(std::memory_order_relaxed);
-  if (captureMode != KaiwaMode::OCR && captureMode != KaiwaMode::WatchSelect)
-  {
-    return;
-  }
-
-  if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
-  {
-    glfwGetCursorPos(window, &initial_x, &initial_y);
-    current_x = initial_x;
-    current_y = initial_y;
-    selection_started = true;
-  }
-  if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
-  {
-    selection_started = false;
-    double x, y;
-    glfwGetCursorPos(window, &x, &y);
-
-    // Normalize the rectangle: the rubber band is drawn for a drag in any
-    // direction, so a right-to-left or bottom-to-top drag has to capture the
-    // same region instead of silently doing nothing.
-    const double selLeft = (std::min)(initial_x, x);
-    const double selTop = (std::min)(initial_y, y);
-    const double selRight = (std::max)(initial_x, x);
-    const double selBottom = (std::max)(initial_y, y);
-
-    // DPI-aware minimum selection threshold (10 logical px)
-    float xscale = 1.0f, yscale = 1.0f;
-    glfwGetWindowContentScale(window, &xscale, &yscale);
-    const double minW = 10.0 * xscale;
-    const double minH = 10.0 * yscale;
-    if (selRight - selLeft < minW || selBottom - selTop < minH)
+    const KaiwaMode captureMode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+    if (captureMode != KaiwaMode::OCR && captureMode != KaiwaMode::WatchSelect)
     {
-      return;
+        return;
     }
 
-    // Convert window-local coordinates to screen coordinates so that
-    // takeScreenshot (BitBlt on the desktop DC) and popup placement
-    // work correctly on any monitor, not just the primary one.
-    int winPosX = 0, winPosY = 0;
-    glfwGetWindowPos(window, &winPosX, &winPosY);
-    double screenInitX = selLeft + winPosX;
-    double screenInitY = selTop + winPosY;
-    double screenEndX  = selRight + winPosX;
-    double screenEndY  = selBottom + winPosY;
-
-    // Watch mode: remember the region and start the capture loop instead of
-    // performing a one-shot capture.
-    if (captureMode == KaiwaMode::WatchSelect)
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
     {
-      setWatchRegion(screenInitX, screenInitY,
-                     screenEndX - screenInitX, screenEndY - screenInitY);
-      kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
-      MinimizeToTray(glfwGetWin32Window(window));
-      return;
+        glfwGetCursorPos(window, &initial_x, &initial_y);
+        current_x = initial_x;
+        current_y = initial_y;
+        selection_started = true;
     }
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+    {
+        selection_started = false;
+        double x, y;
+        glfwGetCursorPos(window, &x, &y);
+
+        // Normalize the rectangle: the rubber band is drawn for a drag in any
+        // direction, so a right-to-left or bottom-to-top drag has to capture the
+        // same region instead of silently doing nothing.
+        const double selLeft = (std::min)(initial_x, x);
+        const double selTop = (std::min)(initial_y, y);
+        const double selRight = (std::max)(initial_x, x);
+        const double selBottom = (std::max)(initial_y, y);
+
+        // DPI-aware minimum selection threshold (10 logical px)
+        float xscale = 1.0f, yscale = 1.0f;
+        glfwGetWindowContentScale(window, &xscale, &yscale);
+        const double minW = 10.0 * xscale;
+        const double minH = 10.0 * yscale;
+        if (selRight - selLeft < minW || selBottom - selTop < minH)
+        {
+            return;
+        }
+
+        // Convert window-local coordinates to screen coordinates so that
+        // takeScreenshot (BitBlt on the desktop DC) and popup placement
+        // work correctly on any monitor, not just the primary one.
+        int winPosX = 0, winPosY = 0;
+        glfwGetWindowPos(window, &winPosX, &winPosY);
+        double screenInitX = selLeft + winPosX;
+        double screenInitY = selTop + winPosY;
+        double screenEndX = selRight + winPosX;
+        double screenEndY = selBottom + winPosY;
+
+        // Watch mode: remember the region and start the capture loop instead of
+        // performing a one-shot capture.
+        if (captureMode == KaiwaMode::WatchSelect)
+        {
+            setWatchRegion(screenInitX, screenInitY, screenEndX - screenInitX, screenEndY - screenInitY);
+            kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+            MinimizeToTray(glfwGetWin32Window(window));
+            return;
+        }
 
 #ifdef KAIWA_HAS_PADDLEOCR
-    // Capture screen region and submit to OCR engine
-    double w = screenEndX - screenInitX;
-    double h = screenEndY - screenInitY;
-    HBITMAP bitmap = takeScreenshot(screenInitX, screenInitY, w, h);
-    if (bitmap)
-    {
-      cv::Mat mat = Kaiwa::OCR::hbitmapToMat(bitmap);
-      ::DeleteObject(bitmap);
-      if (!mat.empty())
-      {
-        auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-        // Give the capture a visible sign of life (#278) — the overlay is
-        // minimized immediately below, so its own indicator is never seen.
-        noteCaptureSubmitted(screenInitX, screenInitY, ocrMgr.isReady());
-        ocrMgr.submitCapture(mat, screenInitX, screenInitY, w, h);
-      }
-    }
+        // Capture screen region and submit to OCR engine
+        double w = screenEndX - screenInitX;
+        double h = screenEndY - screenInitY;
+        HBITMAP bitmap = takeScreenshot(screenInitX, screenInitY, w, h);
+        if (bitmap)
+        {
+            cv::Mat mat = Kaiwa::OCR::hbitmapToMat(bitmap);
+            ::DeleteObject(bitmap);
+            if (!mat.empty())
+            {
+                auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+                // Give the capture a visible sign of life (#278) — the overlay is
+                // minimized immediately below, so its own indicator is never seen.
+                noteCaptureSubmitted(screenInitX, screenInitY, ocrMgr.isReady());
+                ocrMgr.submitCapture(mat, screenInitX, screenInitY, w, h);
+            }
+        }
 #else
-    // Update globals to screen coordinates for ocrWindowSector
-    initial_x = screenInitX;
-    initial_y = screenInitY;
-    std::thread ocrThread(ocrWindowSector, screenEndX, screenEndY);
-    ocrThread.detach();
+        // Update globals to screen coordinates for ocrWindowSector
+        initial_x = screenInitX;
+        initial_y = screenInitY;
+        std::thread ocrThread(ocrWindowSector, screenEndX, screenEndY);
+        ocrThread.detach();
 #endif
-    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-    MinimizeToTray(glfwGetWin32Window(window));
-  }
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        MinimizeToTray(glfwGetWin32Window(window));
+    }
 }
 
 void captureOverlayKeystrokeCb(GLFWwindow *window, int key, int scancode, int action, int mods)
 {
-  if (key == GLFW_KEY_LEFT_SHIFT && action == GLFW_PRESS)
-  {
-    LOG_DEBUG("Shift pressed\n");
-  }
-
-  if (key == GLFW_KEY_F10 && action == GLFW_PRESS)
-  {
-    LOG_DEBUG("Exiting application\n");
-    isAppRunning = false;
-    glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
-  }
-
-  if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
-  {
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+    if (key == GLFW_KEY_LEFT_SHIFT && action == GLFW_PRESS)
     {
-      SnippetProcessor::get().clearSnippet();
-      // If OCR popups are still open, return to where the lookup came from
-      // (OCR_result, or Watch so the capture loop resumes) instead of Idle,
-      // so only the word info window closes on the first ESC press.
-      if (hasOcrPopups())
-      {
-        kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
-                               std::memory_order_relaxed);
-        return;
-      }
+        LOG_DEBUG("Shift pressed\n");
     }
 
-    // Reset decorated-window attributes when leaving KotobaBattle so the
-    // overlay doesn't remain in a non-transparent, non-passthrough state.
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::KotobaBattle)
+    if (key == GLFW_KEY_F10 && action == GLFW_PRESS)
     {
-      glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
-      glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
+        LOG_DEBUG("Exiting application\n");
+        isAppRunning = false;
+        glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
     }
 
-    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-  }
+    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
+    {
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+        {
+            SnippetProcessor::get().clearSnippet();
+            // If OCR popups are still open, return to where the lookup came from
+            // (OCR_result, or Watch so the capture loop resumes) instead of Idle,
+            // so only the word info window closes on the first ESC press.
+            if (hasOcrPopups())
+            {
+                kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
+                                       std::memory_order_relaxed);
+                return;
+            }
+        }
+
+        // Reset decorated-window attributes when leaving KotobaBattle so the
+        // overlay doesn't remain in a non-transparent, non-passthrough state.
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::KotobaBattle)
+        {
+            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+            glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
+        }
+
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+    }
 }
 
 std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format)
 {
-  std::vector<BYTE> buffer;
-  Gdiplus::GdiplusStartupInput gdiplusStartupInput;
-  ULONG_PTR gdiplusToken;
-  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
+    std::vector<BYTE> buffer;
+    Gdiplus::GdiplusStartupInput gdiplusStartupInput;
+    ULONG_PTR gdiplusToken;
+    Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
 
-  Gdiplus::Bitmap bitmap(hBitmap, nullptr);
-  IStream *stream = nullptr;
-  CreateStreamOnHGlobal(nullptr, TRUE, &stream);
+    Gdiplus::Bitmap bitmap(hBitmap, nullptr);
+    IStream *stream = nullptr;
+    CreateStreamOnHGlobal(nullptr, TRUE, &stream);
 
-  bitmap.Save(stream, format, nullptr);
+    bitmap.Save(stream, format, nullptr);
 
-  // Copy stream content to byte array
-  STATSTG statstg;
-  stream->Stat(&statstg, STATFLAG_NONAME);
-  ULONG size = statstg.cbSize.LowPart;
-  buffer.resize(size);
+    // Copy stream content to byte array
+    STATSTG statstg;
+    stream->Stat(&statstg, STATFLAG_NONAME);
+    ULONG size = statstg.cbSize.LowPart;
+    buffer.resize(size);
 
-  LARGE_INTEGER liZero = {};
-  stream->Seek(liZero, STREAM_SEEK_SET, nullptr);
-  stream->Read(buffer.data(), size, nullptr);
+    LARGE_INTEGER liZero = {};
+    stream->Seek(liZero, STREAM_SEEK_SET, nullptr);
+    stream->Read(buffer.data(), size, nullptr);
 
-  stream->Release();
-  Gdiplus::GdiplusShutdown(gdiplusToken);
-  return buffer;
+    stream->Release();
+    Gdiplus::GdiplusShutdown(gdiplusToken);
+    return buffer;
 }
 
 CLSID GetEncoderClsid(const wchar_t *format)
 {
-  UINT num = 0, size = 0;
-  Gdiplus::GetImageEncodersSize(&num, &size);
-  if (size == 0)
-    return CLSID();
-
-  std::vector<BYTE> buffer(size);
-  Gdiplus::ImageCodecInfo *pEncoders = reinterpret_cast<Gdiplus::ImageCodecInfo *>(buffer.data());
-  Gdiplus::GetImageEncoders(num, size, pEncoders);
-
-  for (UINT i = 0; i < num; i++)
-  {
-    if (wcscmp(pEncoders[i].MimeType, format) == 0)
+    UINT num = 0, size = 0;
+    Gdiplus::GetImageEncodersSize(&num, &size);
+    if (size == 0)
     {
-      return pEncoders[i].Clsid;
+        return CLSID();
     }
-  }
-  return CLSID();
+
+    std::vector<BYTE> buffer(size);
+    Gdiplus::ImageCodecInfo *pEncoders = reinterpret_cast<Gdiplus::ImageCodecInfo *>(buffer.data());
+    Gdiplus::GetImageEncoders(num, size, pEncoders);
+
+    for (UINT i = 0; i < num; i++)
+    {
+        if (wcscmp(pEncoders[i].MimeType, format) == 0)
+        {
+            return pEncoders[i].Clsid;
+        }
+    }
+    return CLSID();
 }
 
 HBITMAP takeScreenshot(double x, double y, double width, double height)
 {
-  HDC hScreenDC = GetDC(nullptr);
-  HDC hMemoryDC = CreateCompatibleDC(hScreenDC);
-  HBITMAP hBitmap = CreateCompatibleBitmap(hScreenDC, width, height);
-  HBITMAP hOldBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hBitmap));
-  BitBlt(hMemoryDC, 0, 0, width, height, hScreenDC, x, y, SRCCOPY);
-  hBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hOldBitmap));
-  SelectObject(hMemoryDC, hBitmap);
-  DeleteDC(hMemoryDC);
-  ReleaseDC(nullptr, hScreenDC);
-  return hBitmap;
+    HDC hScreenDC = GetDC(nullptr);
+    HDC hMemoryDC = CreateCompatibleDC(hScreenDC);
+    HBITMAP hBitmap = CreateCompatibleBitmap(hScreenDC, width, height);
+    HBITMAP hOldBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hBitmap));
+    BitBlt(hMemoryDC, 0, 0, width, height, hScreenDC, x, y, SRCCOPY);
+    hBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hOldBitmap));
+    SelectObject(hMemoryDC, hBitmap);
+    DeleteDC(hMemoryDC);
+    ReleaseDC(nullptr, hScreenDC);
+    return hBitmap;
 }
 
 void saveImage2File(const std::vector<BYTE> &imageData, const std::string &filename)
 {
-  std::ofstream file(filename, std::ios::binary);
-  if (file)
-  {
-    file.write(reinterpret_cast<const char *>(imageData.data()), imageData.size());
-    file.close();
-    LOG_DEBUG("Image saved to {}\n", filename.c_str());
-  }
-  else
-  {
-    LOG_DEBUG("Failed to save image to {}\n", filename.c_str());
-  }
+    std::ofstream file(filename, std::ios::binary);
+    if (file)
+    {
+        file.write(reinterpret_cast<const char *>(imageData.data()), imageData.size());
+        file.close();
+        LOG_DEBUG("Image saved to {}\n", filename.c_str());
+    }
+    else
+    {
+        LOG_DEBUG("Failed to save image to {}\n", filename.c_str());
+    }
 }
 
 GLFWwindow *captureOverlayInit()
 {
-  GLFWmonitor *display = getMonitorAtCursor();
-  const GLFWvidmode *mode = glfwGetVideoMode(display);
+    GLFWmonitor *display = getMonitorAtCursor();
+    const GLFWvidmode *mode = glfwGetVideoMode(display);
 
-  GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptr, nullptr);
-  if (!win)
-  {
-    glfwTerminate();
-    return nullptr;
-  }
+    GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptr, nullptr);
+    if (!win)
+    {
+        glfwTerminate();
+        return nullptr;
+    }
 
-  glfwMakeContextCurrent(win);
-  glfwSetWindowOpacity(win, 0.3f);
+    glfwMakeContextCurrent(win);
+    glfwSetWindowOpacity(win, 0.3f);
 
-  glfwSetWindowAttrib(win, GLFW_FLOATING, GLFW_TRUE);
-  glfwSetWindowAttrib(win, GLFW_RESIZABLE, GLFW_TRUE);
-  glfwSetWindowAttrib(win, GLFW_DECORATED, GLFW_FALSE);
-  glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
-  // glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
-  glfwSetCursorPosCallback(win, captureOverlayCursorPositionCb);
-  glfwSetMouseButtonCallback(win, captureOverlayMouseButtonCb);
-  glfwSetWindowFocusCallback(win, overlayWindowFocusCb);
-  glfwSetCursorEnterCallback(win, overlayWindowFocusCb);
-  glfwSetKeyCallback(win, captureOverlayKeystrokeCb);
-  int monX = 0, monY = 0;
-  glfwGetMonitorPos(display, &monX, &monY);
-  glfwSetWindowPos(win, monX, monY);
-  glfwFocusWindow(win);
-  return win;
+    glfwSetWindowAttrib(win, GLFW_FLOATING, GLFW_TRUE);
+    glfwSetWindowAttrib(win, GLFW_RESIZABLE, GLFW_TRUE);
+    glfwSetWindowAttrib(win, GLFW_DECORATED, GLFW_FALSE);
+    glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
+    // glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+    glfwSetCursorPosCallback(win, captureOverlayCursorPositionCb);
+    glfwSetMouseButtonCallback(win, captureOverlayMouseButtonCb);
+    glfwSetWindowFocusCallback(win, overlayWindowFocusCb);
+    glfwSetCursorEnterCallback(win, overlayWindowFocusCb);
+    glfwSetKeyCallback(win, captureOverlayKeystrokeCb);
+    int monX = 0, monY = 0;
+    glfwGetMonitorPos(display, &monX, &monY);
+    glfwSetWindowPos(win, monX, monY);
+    glfwFocusWindow(win);
+    return win;
 }
 
 HWND CreateHiddenWindow()
 {
-  const char *className = "HiddenTrayWindowClass";
-  WNDCLASSEX wcex = {sizeof(WNDCLASSEX)};
-  wcex.style = CS_HREDRAW | CS_VREDRAW;
-  wcex.lpfnWndProc = WindowProc;
-  wcex.hInstance = GetModuleHandle(nullptr);
-  wcex.hCursor = LoadCursor(nullptr, IDC_ARROW);
-  wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-  wcex.lpszClassName = className;
+    const char *className = "HiddenTrayWindowClass";
+    WNDCLASSEX wcex = {sizeof(WNDCLASSEX)};
+    wcex.style = CS_HREDRAW | CS_VREDRAW;
+    wcex.lpfnWndProc = WindowProc;
+    wcex.hInstance = GetModuleHandle(nullptr);
+    wcex.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wcex.lpszClassName = className;
 
-  if (!RegisterClassEx(&wcex))
-  {
-    MessageBox(nullptr, "Window registration failed.", "Error", MB_OK | MB_ICONERROR);
-    return nullptr;
-  }
+    if (!RegisterClassEx(&wcex))
+    {
+        MessageBox(nullptr, "Window registration failed.", "Error", MB_OK | MB_ICONERROR);
+        return nullptr;
+    }
 
-  HWND hWnd = CreateWindowEx(0, className, "Hidden Window", WS_OVERLAPPEDWINDOW,
-                             CW_USEDEFAULT, CW_USEDEFAULT, 300, 200, nullptr, nullptr,
-                             GetModuleHandle(nullptr), nullptr);
-  return hWnd;
+    HWND hWnd = CreateWindowEx(0, className, "Hidden Window", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 300,
+                               200, nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
+    return hWnd;
 }

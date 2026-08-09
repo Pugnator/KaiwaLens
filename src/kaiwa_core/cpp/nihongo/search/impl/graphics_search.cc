@@ -7,104 +7,105 @@
 
 namespace GraphicsSearchStrategies
 {
-  std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest &request)
-  {
+std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest &request)
+{
     RECORD_CALL();
     std::vector<uint32_t> result;
     return result;
-  }
+}
 
-  std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest &request)
-  {
+std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest &request)
+{
     RECORD_CALL();
     std::vector<uint32_t> result;
     return result;
-  }
+}
 
-  std::vector<uint32_t> GlossaryStrategy::search(const Search::SearchRequest &request)
-  {
+std::vector<uint32_t> GlossaryStrategy::search(const Search::SearchRequest &request)
+{
     RECORD_CALL();
     std::vector<uint32_t> result;
     return result;
-  }
+}
 
-  std::vector<uint32_t> CompositeStrategy::search(const Search::SearchRequest &request)
-  {
+std::vector<uint32_t> CompositeStrategy::search(const Search::SearchRequest &request)
+{
     RECORD_CALL();
     LOG_DEBUG("KanjiVG SearchRequest: {}\n", request.getStringToSearch());
     std::set<uint32_t> uniqueResults;
     for (const auto &strategy : strategies)
     {
-      LOG_DEBUG("Strategy: {}\n", strategy->name());
-      auto ids = strategy->search(request);
-      uniqueResults.insert(ids.begin(), ids.end());
+        LOG_DEBUG("Strategy: {}\n", strategy->name());
+        auto ids = strategy->search(request);
+        uniqueResults.insert(ids.begin(), ids.end());
     }
     LOG_DEBUG("Unique results: {}\n", uniqueResults.size());
     return std::vector<uint32_t>(uniqueResults.begin(), uniqueResults.end());
-  }
 }
+} // namespace GraphicsSearchStrategies
 
 namespace Search
 {
-  std::string GraphicsSearch::svg_by_cp(uint32_t cp) const
-  {
+std::string GraphicsSearch::svg_by_cp(uint32_t cp) const
+{
     RECORD_CALL();
     LOG_DEBUG("Searchig for SVG image for codepoint {:05x}\n", cp);
     try
     {
-      if (SQLite::Statement query(*base_->getDatabase(), std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
-          query.executeStep())
-      {
-        return query.getColumn("SVG").getString();
-      }
-      return std::string();
+        if (SQLite::Statement query(*base_->getDatabase(),
+                                    std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
+            query.executeStep())
+        {
+            return query.getColumn("SVG").getString();
+        }
+        return std::string();
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
-      return std::string();
+        LOG_EXCEPTION("Exception", e);
+        return std::string();
     }
-  }
+}
 
-  std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const
-  {
+std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const
+{
     RECORD_CALL();
     LOG_DEBUG("Searchig for radicals for codepoint {:x}", cp);
     try
     {
-      SQLite::Statement query(*base_->getDatabase(), std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
-      while (query.executeStep())
-      {
-        // Radical SVG results collected when returned by KanjiVG query
-      }
-      return std::vector<std::string>();
+        SQLite::Statement query(*base_->getDatabase(), std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
+        while (query.executeStep())
+        {
+            // Radical SVG results collected when returned by KanjiVG query
+        }
+        return std::vector<std::string>();
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
-      return std::vector<std::string>();
+        LOG_EXCEPTION("Exception", e);
+        return std::vector<std::string>();
     }
-  }
+}
 
-  std::vector<uint32_t> GraphicsSearch::search(SearchRequest::Ptr request) const
-  {
+std::vector<uint32_t> GraphicsSearch::search(SearchRequest::Ptr request) const
+{
     RECORD_CALL();
     std::vector<std::shared_ptr<SearchStrategy>> strategies;
 
     if (request->shouldSearchInReading())
     {
-      strategies.push_back(std::make_shared<GraphicsSearchStrategies::ReadingStrategy>(base_));
+        strategies.push_back(std::make_shared<GraphicsSearchStrategies::ReadingStrategy>(base_));
     }
     if (request->shouldSearchInKanji())
     {
-      strategies.push_back(std::make_shared<GraphicsSearchStrategies::KanjiStrategy>(base_));
+        strategies.push_back(std::make_shared<GraphicsSearchStrategies::KanjiStrategy>(base_));
     }
     if (request->shouldSearchInGlossary())
     {
-      strategies.push_back(std::make_shared<GraphicsSearchStrategies::GlossaryStrategy>(base_));
+        strategies.push_back(std::make_shared<GraphicsSearchStrategies::GlossaryStrategy>(base_));
     }
 
     auto strategy = std::make_shared<GraphicsSearchStrategies::CompositeStrategy>(strategies.begin(), strategies.end());
     return strategy->search(*request);
-  }
 }
+} // namespace Search

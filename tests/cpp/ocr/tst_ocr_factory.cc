@@ -14,7 +14,10 @@ using namespace Kaiwa::OCR;
 
 /// Helper: we use the two-arg overload `createEngine(name, settings)` so we
 /// can test each branch without having to modify the singleton config.
-static auto &sm() { return Settings::SettingsManager::get(); }
+static auto &sm()
+{
+    return Settings::SettingsManager::get();
+}
 
 // ──────────────────────────────────────────────────────────────────────
 // engine="paddleocr" with KAIWA_HAS_PADDLEOCR defined → PaddleOCREngine
@@ -26,8 +29,7 @@ TEST(OCRFactory, PaddleOCRWhenAvailable)
     ASSERT_NE(engine, nullptr) << "paddleocr should return a valid engine";
     EXPECT_EQ(engine->name(), "PaddleOCR (ONNX Runtime)");
     // Engine may not be ready (models might not exist), but it was created.
-    EXPECT_FALSE(engine->isReady())
-        << "Engine created but not yet initialised should not be ready";
+    EXPECT_FALSE(engine->isReady()) << "Engine created but not yet initialised should not be ready";
 }
 #endif
 
@@ -39,8 +41,7 @@ TEST(OCRFactory, HttpEngineSelected)
     auto engine = createEngine("http", sm());
     ASSERT_NE(engine, nullptr) << "http should return a valid engine";
     EXPECT_EQ(engine->name(), "HTTP OCR (legacy)");
-    EXPECT_TRUE(engine->isReady())
-        << "HTTP engine is always ready (server availability is runtime)";
+    EXPECT_TRUE(engine->isReady()) << "HTTP engine is always ready (server availability is runtime)";
 }
 
 // ──────────────────────────────────────────────────────────────────────

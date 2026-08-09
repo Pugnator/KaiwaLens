@@ -19,10 +19,10 @@
 
 namespace
 {
-  using namespace DictManagement;
+using namespace DictManagement;
 
-  TEST(Update, updateKanji)
-  {
+TEST(Update, updateKanji)
+{
     KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isKanjiEmpty());
@@ -30,10 +30,10 @@ namespace
     EXPECT_FALSE(isKanjiEmpty());
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isKanjiEmpty());
-  }
+}
 
-  TEST(Update, updateKanjiVG)
-  {
+TEST(Update, updateKanjiVG)
+{
     KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isKanjiVGEmpty());
@@ -41,10 +41,10 @@ namespace
     EXPECT_FALSE(isKanjiVGEmpty());
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isKanjiVGEmpty());
-  }
+}
 
-  TEST(Update, updateJmDict)
-  {
+TEST(Update, updateJmDict)
+{
     KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isJmDictEmpty());
@@ -52,10 +52,10 @@ namespace
     EXPECT_FALSE(isJmDictEmpty());
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isJmDictEmpty());
-  }
+}
 
-  TEST(Update, updateTatoebaDict)
-  {
+TEST(Update, updateTatoebaDict)
+{
     KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isTatoebaDictEmpty());
@@ -63,20 +63,20 @@ namespace
     EXPECT_FALSE(isTatoebaDictEmpty());
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isTatoebaDictEmpty());
-  }
+}
 
-  TEST(Update, updateTatoebaAudio)
-  {
+TEST(Update, updateTatoebaAudio)
+{
     KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(updateTatoebaAudio(true));
     EXPECT_FALSE(isTatoebaAudioEmpty());
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isTatoebaAudioEmpty());
-  }
+}
 
-  TEST(Update, updateJLPTdict)
-  {
+TEST(Update, updateJLPTdict)
+{
     KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isJLPTdictEmpty());
@@ -84,10 +84,10 @@ namespace
     EXPECT_FALSE(isJLPTdictEmpty());
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isJLPTdictEmpty());
-  }
+}
 
-  TEST(Update, updateUniDic)
-  {
+TEST(Update, updateUniDic)
+{
     KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isUniDicEmpty());
@@ -95,16 +95,16 @@ namespace
     EXPECT_FALSE(isUniDicEmpty());
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isUniDicEmpty());
-  }
+}
 
-  TEST(Update, updateWordNetSynonyms)
-  {
+TEST(Update, updateWordNetSynonyms)
+{
     KAIWA_SKIP_WITHOUT_MUTATION_OPT_IN();
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(updateWordNetSynonyms(true));
     EXPECT_FALSE(isWordNetSynonymsEmpty());
     EXPECT_TRUE(removeDictionaries());
     EXPECT_TRUE(isWordNetSynonymsEmpty());
-  }
+}
 
 } // namespace

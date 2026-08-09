@@ -21,26 +21,26 @@
 
 namespace Search
 {
-  DictSearch::SYNONYMS::SYNONYMS(Nihongo::CorpusBase *base)
-  {
+DictSearch::SYNONYMS::SYNONYMS(Nihongo::CorpusBase *base)
+{
     RECORD_CALL();
     synonyms_ = std::make_unique<SynonymsSearch>(base);
-  }
+}
 
-  DictSearch::SYNONYMS::~SYNONYMS()
-  {
+DictSearch::SYNONYMS::~SYNONYMS()
+{
     RECORD_CALL();
-  }
+}
 
-  std::vector<std::string> DictSearch::SYNONYMS::synonyms_by_word(const std::string &word) const
-  {
+std::vector<std::string> DictSearch::SYNONYMS::synonyms_by_word(const std::string &word) const
+{
     RECORD_CALL();
     return synonyms_->synonyms_by_word(word);
-  }
+}
 
-  std::vector<std::string> DictSearch::SYNONYMS::all_words() const
-  {
+std::vector<std::string> DictSearch::SYNONYMS::all_words() const
+{
     RECORD_CALL();
     return synonyms_->all_words();
-  }
 }
+} // namespace Search

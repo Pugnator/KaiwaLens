@@ -70,19 +70,29 @@ static bool parseArgs(int argc, char *argv[], UpdateArgs &args)
         std::string arg = argv[i];
         auto eqPos = arg.find('=');
         if (eqPos == std::string::npos)
+        {
             continue;
+        }
 
         std::string key = arg.substr(0, eqPos);
         std::string val = arg.substr(eqPos + 1);
 
         if (key == "--pid")
+        {
             args.pid = std::strtoul(val.c_str(), nullptr, 10);
+        }
         else if (key == "--url")
+        {
             args.url = val;
+        }
         else if (key == "--sha256")
+        {
             args.sha256 = val;
+        }
         else if (key == "--app-dir")
+        {
             args.appDir = val;
+        }
     }
 
     if (args.url.empty() || args.sha256.empty() || args.appDir.empty())
@@ -100,7 +110,9 @@ static bool parseArgs(int argc, char *argv[], UpdateArgs &args)
 static bool waitForProcessExit(unsigned long pid, int timeoutSeconds)
 {
     if (pid == 0)
+    {
         return true; // No process to wait for
+    }
 
     std::cout << "[Updater] Waiting for KaiwaLens (PID " << pid << ") to exit...\n";
 
@@ -128,8 +140,7 @@ static bool waitForProcessExit(unsigned long pid, int timeoutSeconds)
     }
 #else
     // On Linux, poll /proc/<pid> existence
-    auto deadline = std::chrono::steady_clock::now() +
-                    std::chrono::seconds(timeoutSeconds);
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeoutSeconds);
     while (std::chrono::steady_clock::now() < deadline)
     {
         if (kill(static_cast<pid_t>(pid), 0) != 0)
@@ -163,15 +174,15 @@ static size_t downloadWriteCb(char *data, size_t size, size_t nmemb, void *userp
     return written;
 }
 
-static int downloadProgressCb(void *clientp, curl_off_t dltotal, curl_off_t dlnow,
-                               curl_off_t /*ultotal*/, curl_off_t /*ulnow*/)
+static int downloadProgressCb(void *clientp, curl_off_t dltotal, curl_off_t dlnow, curl_off_t /*ultotal*/,
+                              curl_off_t /*ulnow*/)
 {
     (void)clientp;
     if (dltotal > 0)
     {
         int pct = static_cast<int>(dlnow * 100 / dltotal);
-        std::cout << "\r[Updater] Downloading... " << pct << "% ("
-                  << (dlnow / 1024) << " / " << (dltotal / 1024) << " KB)" << std::flush;
+        std::cout << "\r[Updater] Downloading... " << pct << "% (" << (dlnow / 1024) << " / " << (dltotal / 1024)
+                  << " KB)" << std::flush;
     }
     return 0; // 0 = continue
 }
@@ -244,12 +255,12 @@ static std::string computeSha256(const std::string &filePath)
 {
     std::ifstream ifs(filePath, std::ios::binary);
     if (!ifs)
+    {
         return {};
+    }
 
     std::vector<unsigned char> hash(picosha2::k_digest_size);
-    picosha2::hash256(std::istreambuf_iterator<char>(ifs),
-                      std::istreambuf_iterator<char>(),
-                      hash.begin(), hash.end());
+    picosha2::hash256(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>(), hash.begin(), hash.end());
     return picosha2::bytes_to_hex_string(hash.begin(), hash.end());
 }
 
@@ -298,9 +309,8 @@ static bool extractZipToDir(const std::string &zipPath, const std::string &destD
     }
 
     struct archive *ext = archive_write_disk_new();
-    archive_write_disk_set_options(ext,
-        ARCHIVE_EXTRACT_TIME | ARCHIVE_EXTRACT_PERM | ARCHIVE_EXTRACT_ACL |
-        ARCHIVE_EXTRACT_FFLAGS);
+    archive_write_disk_set_options(ext, ARCHIVE_EXTRACT_TIME | ARCHIVE_EXTRACT_PERM | ARCHIVE_EXTRACT_ACL |
+                                            ARCHIVE_EXTRACT_FFLAGS);
     archive_write_disk_set_standard_lookup(ext);
 
     int fileCount = 0;
@@ -359,8 +369,7 @@ static bool launchApp(const std::string &appDir)
     PROCESS_INFORMATION pi = {};
 
     // Start from the app directory
-    if (!CreateProcessA(exeStr.c_str(), nullptr, nullptr, nullptr, FALSE,
-                        0, nullptr, appDir.c_str(), &si, &pi))
+    if (!CreateProcessA(exeStr.c_str(), nullptr, nullptr, nullptr, FALSE, 0, nullptr, appDir.c_str(), &si, &pi))
     {
         std::cerr << "[Updater] Failed to launch app (error " << GetLastError() << ")\n";
         return false;
@@ -397,7 +406,9 @@ int main(int argc, char *argv[])
 
     UpdateArgs args;
     if (!parseArgs(argc, argv, args))
+    {
         return 1;
+    }
 
     // Step 1: Wait for main app to exit
     if (!waitForProcessExit(args.pid, 30))

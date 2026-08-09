@@ -13,7 +13,7 @@ using namespace KaiwaLens::MiniApp;
 
 class LookupHandlerTest : public ::testing::Test
 {
-protected:
+  protected:
     std::unique_ptr<LookupHandler> handler;
 
     void SetUp() override
@@ -35,7 +35,9 @@ protected:
         for (const auto &[key, value] : params)
         {
             if (!first)
+            {
                 query_str += "&";
+            }
             query_str += key + "=" + value;
             first = false;
         }
@@ -50,9 +52,7 @@ protected:
 
 TEST_F(LookupHandlerTest, ConstructorSucceeds)
 {
-    EXPECT_NO_THROW({
-        auto h = std::make_unique<LookupHandler>();
-    });
+    EXPECT_NO_THROW({ auto h = std::make_unique<LookupHandler>(); });
 }
 
 // ============================================================
@@ -321,9 +321,13 @@ TEST_F(LookupHandlerTest, ResponseIsValidJSON)
     for (char c : response.body)
     {
         if (c == '{')
+        {
             brace_count++;
+        }
         if (c == '}')
+        {
             brace_count--;
+        }
     }
     EXPECT_EQ(brace_count, 0);
 }
@@ -463,9 +467,7 @@ TEST_F(LookupHandlerTest, VeryLongQuery)
     auto qs = makeQuery({{"q", long_query}});
 
     // Should handle long queries without crashing
-    EXPECT_NO_THROW({
-        handler->handleLookup(qs);
-    });
+    EXPECT_NO_THROW({ handler->handleLookup(qs); });
 }
 
 TEST_F(LookupHandlerTest, SpecialCharactersInQuery)

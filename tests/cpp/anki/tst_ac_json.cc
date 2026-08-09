@@ -78,11 +78,7 @@ TEST_F(AcJsonBuilderTest, ArrayOfIntegers)
 TEST_F(AcJsonBuilderTest, BoolAndNull)
 {
     JsonBuilder b;
-    b.beginObject()
-        .kv("flag", true)
-        .kv("disabled", false)
-        .kvNull("nothing")
-        .endObject();
+    b.beginObject().kv("flag", true).kv("disabled", false).kvNull("nothing").endObject();
 
     auto parsed = parseJson(b.str());
     ASSERT_TRUE(parsed.has_value());
@@ -115,8 +111,7 @@ TEST_F(AcJsonBuilderTest, FieldsMap)
     ASSERT_TRUE(parsed.has_value());
     auto &fields = parsed->operator[]("fields");
     EXPECT_TRUE(fields.isObject());
-    EXPECT_EQ(fields["Expression"]["value"].asString(),
-              "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
+    EXPECT_EQ(fields["Expression"]["value"].asString(), "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
 }
 
 TEST_F(AcJsonBuilderTest, Clear)

@@ -22,14 +22,14 @@
 
 namespace Grammar
 {
-  /**
-   * @brief Represents a single conjugation form in a reference table
-   *
-   * Used to display possible conjugations of a word for educational purposes.
-   * For example: "te-form" → "食べて"
-   */
-  struct ConjugationForm
-  {
+/**
+ * @brief Represents a single conjugation form in a reference table
+ *
+ * Used to display possible conjugations of a word for educational purposes.
+ * For example: "te-form" → "食べて"
+ */
+struct ConjugationForm
+{
     std::string form_label;  ///< Human-readable form name (e.g., "te-form", "polite past")
     std::string conjugation; ///< The conjugated Japanese word (e.g., "食べて")
 
@@ -38,24 +38,25 @@ namespace Grammar
      * @param label Form name for display
      * @param conj The conjugated word
      */
-    ConjugationForm(const std::string &label, const std::string &conj)
-        : form_label(label), conjugation(conj) {}
+    ConjugationForm(const std::string &label, const std::string &conj) : form_label(label), conjugation(conj)
+    {
+    }
 
     ConjugationForm() = default;
-  };
+};
 
-  /**
-   * @brief Encapsulates detected conjugation details for verbs and adjectives
-   *
-   * Describes the specific conjugation/tense of an input word.
-   * For example, "食べた" would have:
-   * - tense: "past"
-   * - polarity: "positive"
-   * - formality: "plain"
-   * - form_type: "plain past"
-   */
-  struct ConjugationInfo
-  {
+/**
+ * @brief Encapsulates detected conjugation details for verbs and adjectives
+ *
+ * Describes the specific conjugation/tense of an input word.
+ * For example, "食べた" would have:
+ * - tense: "past"
+ * - polarity: "positive"
+ * - formality: "plain"
+ * - form_type: "plain past"
+ */
+struct ConjugationInfo
+{
     std::string tense;     ///< Temporal aspect: "present" or "past"
     std::string polarity;  ///< Affirmation: "positive" or "negative"
     std::string formality; ///< Politeness: "plain" or "polite"
@@ -68,29 +69,30 @@ namespace Grammar
      * @param form Formality level ("plain" or "polite")
      * @param ftype Form type description
      */
-    ConjugationInfo(const std::string &t, const std::string &pol,
-                    const std::string &form, const std::string &ftype)
-        : tense(t), polarity(pol), formality(form), form_type(ftype) {}
+    ConjugationInfo(const std::string &t, const std::string &pol, const std::string &form, const std::string &ftype)
+        : tense(t), polarity(pol), formality(form), form_type(ftype)
+    {
+    }
 
     ConjugationInfo() = default;
-  };
+};
 
-  /**
-   * @brief Complete grammatical analysis result for a Japanese word
-   *
-   * Immutable value object returned by WordAnalyzer::analyze().
-   * Contains all analysis results including POS, dictionary form,
-   * conjugation detection, and reference tables.
-   *
-   * Example for "食べた":
-   * - input: "食べた"
-   * - dictionary_form: "食べる"
-   * - pos: "Ichidan verb"
-   * - conjugation: {tense:"past", polarity:"positive", formality:"plain", form_type:"plain past"}
-   * - conjugation_table: [{form_label:"dictionary form", conjugation:"食べる"}, ...]
-   */
-  struct WordAnalysisResult
-  {
+/**
+ * @brief Complete grammatical analysis result for a Japanese word
+ *
+ * Immutable value object returned by WordAnalyzer::analyze().
+ * Contains all analysis results including POS, dictionary form,
+ * conjugation detection, and reference tables.
+ *
+ * Example for "食べた":
+ * - input: "食べた"
+ * - dictionary_form: "食べる"
+ * - pos: "Ichidan verb"
+ * - conjugation: {tense:"past", polarity:"positive", formality:"plain", form_type:"plain past"}
+ * - conjugation_table: [{form_label:"dictionary form", conjugation:"食べる"}, ...]
+ */
+struct WordAnalysisResult
+{
     std::string input;                              ///< Original input word from user
     std::string dictionary_form;                    ///< Base/plain form (may be empty if unknown)
     std::string pos;                                ///< Part of speech classification
@@ -106,39 +108,41 @@ namespace Grammar
      * @param p Part of speech
      */
     WordAnalysisResult(const std::string &in, const std::string &dict, const std::string &p)
-        : input(in), dictionary_form(dict), pos(p) {}
+        : input(in), dictionary_form(dict), pos(p)
+    {
+    }
 
     WordAnalysisResult() = default;
-  };
+};
 
-  /**
-   * @brief Analyzes Japanese words for grammatical information
-   *
-   * Uses PIMPL idiom to hide implementation details and dependencies
-   * on Stemmer and AnyInflector components.
-   *
-   * Thread-safe for multiple instances, but individual instances
-   * should not be shared across threads.
-   *
-   * Example usage:
-   * @code
-   * Grammar::WordAnalyzer analyzer;
-   * auto result = analyzer.analyze("食べた");
-   *
-   * std::cout << "POS: " << result.pos << std::endl;
-   * std::cout << "Dictionary form: " << result.dictionary_form << std::endl;
-   *
-   * if (result.conjugation) {
-   *   std::cout << "Tense: " << result.conjugation->tense << std::endl;
-   * }
-   *
-   * for (const auto& form : result.conjugation_table) {
-   *   std::cout << form.form_label << ": " << form.conjugation << std::endl;
-   * }
-   * @endcode
-   */
-  class KAIWA_API WordAnalyzer
-  {
+/**
+ * @brief Analyzes Japanese words for grammatical information
+ *
+ * Uses PIMPL idiom to hide implementation details and dependencies
+ * on Stemmer and AnyInflector components.
+ *
+ * Thread-safe for multiple instances, but individual instances
+ * should not be shared across threads.
+ *
+ * Example usage:
+ * @code
+ * Grammar::WordAnalyzer analyzer;
+ * auto result = analyzer.analyze("食べた");
+ *
+ * std::cout << "POS: " << result.pos << std::endl;
+ * std::cout << "Dictionary form: " << result.dictionary_form << std::endl;
+ *
+ * if (result.conjugation) {
+ *   std::cout << "Tense: " << result.conjugation->tense << std::endl;
+ * }
+ *
+ * for (const auto& form : result.conjugation_table) {
+ *   std::cout << form.form_label << ": " << form.conjugation << std::endl;
+ * }
+ * @endcode
+ */
+class KAIWA_API WordAnalyzer
+{
   public:
     /**
      * @brief Construct a new Word Analyzer
@@ -189,6 +193,6 @@ namespace Grammar
   private:
     class Impl;                  ///< Forward declaration for PIMPL
     std::unique_ptr<Impl> pImpl; ///< Pointer to implementation
-  };
+};
 
 } // namespace Grammar

@@ -6,37 +6,36 @@
 
 namespace LuaScripting
 {
-  static std::shared_ptr<Search::DictSearch>& getDictSearchInstance()
-  {
+static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
+{
     // Issue #269: one process-wide corpus connection for every binding.
     return Search::DictSearch::sharedInstance();
-  }
+}
 
-  static int DictSearch_vector_graphics_for_code_point(lua_State *L)
-  {
+static int DictSearch_vector_graphics_for_code_point(lua_State *L)
+{
     RECORD_CALL();
     uint32_t id = luaL_checkinteger(L, -1);
     auto result = getDictSearchInstance()->graph->vector_graphics_for_code_point(id);
     return luaPushString(L, result);
-  }
+}
 
-  static int DictSearch_radical_list_for_code_point(lua_State *L)
-  {
+static int DictSearch_radical_list_for_code_point(lua_State *L)
+{
     RECORD_CALL();
     uint32_t cp = luaL_checkinteger(L, -1);
     auto result = getDictSearchInstance()->graph->radical_list_by_code_point(cp);
     return luaPushVectorString(L, result);
-  }
+}
 
-  static const luaL_Reg DictSearchMethodsLib[] = {
-      {"KanjiVectorImageByCP", DictSearch_vector_graphics_for_code_point},
-      {"KanjiRadicalListByCP", DictSearch_radical_list_for_code_point},
-      {nullptr, nullptr}};
+static const luaL_Reg DictSearchMethodsLib[] = {{"KanjiVectorImageByCP", DictSearch_vector_graphics_for_code_point},
+                                                {"KanjiRadicalListByCP", DictSearch_radical_list_for_code_point},
+                                                {nullptr, nullptr}};
 
-  void registerKanjiVgSearch(lua_State *L)
-  {
+void registerKanjiVgSearch(lua_State *L)
+{
     luaL_newlib(L, DictSearchMethodsLib);
     lua_setglobal(L, "GraphicsSearch");
     // Note: lua_setglobal already pops the table
-  }
 }
+} // namespace LuaScripting

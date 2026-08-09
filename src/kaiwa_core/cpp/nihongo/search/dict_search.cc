@@ -22,8 +22,8 @@
 
 namespace Search
 {
-  DictSearch::DictSearch()
-  {
+DictSearch::DictSearch()
+{
     RECORD_CALL();
     base_ = Nihongo::CorpusBaseFactory::create();
     base_->ensureIndexes();
@@ -34,10 +34,10 @@ namespace Search
     graph = std::make_unique<KANJI_SVG>(base_.get());
     synonyms = std::make_unique<SYNONYMS>(base_.get());
     unidict = std::make_unique<UNIDICT>(base_.get());
-  }
+}
 
-  DictSearch::~DictSearch()
-  {
+DictSearch::~DictSearch()
+{
     // Destroy search sub-objects (and their PreparedStatementCache /
     // LRUCache members that hold live SQLite::Statement handles) before
     // the database connection in base_ is closed.
@@ -48,21 +48,21 @@ namespace Search
     graph.reset();
     synonyms.reset();
     unidict.reset();
-  }
+}
 
-  void DictSearch::preload()
-  {
+void DictSearch::preload()
+{
     RECORD_CALL();
     if (!base_)
     {
-      base_ = Nihongo::CorpusBaseFactory::create();
+        base_ = Nihongo::CorpusBaseFactory::create();
     }
     base_->preloadCache();
-  }
+}
 
-  DictSearch::Ptr &DictSearch::sharedInstance()
-  {
+DictSearch::Ptr &DictSearch::sharedInstance()
+{
     static Ptr instance = std::make_shared<DictSearch>(); // NOSONAR — process-wide by design, see header
     return instance;
-  }
 }
+} // namespace Search

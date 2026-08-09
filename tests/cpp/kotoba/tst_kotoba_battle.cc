@@ -27,20 +27,23 @@ using namespace Kotoba;
 //   total          = int(base * attempt_bonus * hint_mult * streak_mult) + speed_bonus
 //   if daily:        total = int(total * 1.5)
 
-static int calcScore(int base, int maxAttempts, int attemptsUsed,
-                     int hintsUsed, int currentStreak, int timeMs,
+static int calcScore(int base, int maxAttempts, int attemptsUsed, int hintsUsed, int currentStreak, int timeMs,
                      bool isDaily)
 {
     int attempt_bonus = maxAttempts + 1 - attemptsUsed;
     double hint_mult = (hintsUsed == 0) ? 1.5 : 1.0;
     double streak_mult = 1.0 + currentStreak * 0.1;
     if (streak_mult > 3.0)
+    {
         streak_mult = 3.0;
+    }
     int speed_bonus = (timeMs < 30000) ? 50 : 0;
 
     int total = static_cast<int>(base * attempt_bonus * hint_mult * streak_mult) + speed_bonus;
     if (isDaily)
+    {
         total = static_cast<int>(total * 1.5);
+    }
     return total;
 }
 
@@ -87,8 +90,7 @@ TEST_F(KotobaScoringTest, StreakCap_At30)
 TEST_F(KotobaScoringTest, StreakCap_At20)
 {
     // streak=20 → mult = 1.0 + 20*0.1 = 3.0, exactly at cap
-    EXPECT_EQ(calcScore(100, 6, 1, 0, 20, 10000, false),
-              calcScore(100, 6, 1, 0, 30, 10000, false));
+    EXPECT_EQ(calcScore(100, 6, 1, 0, 20, 10000, false), calcScore(100, 6, 1, 0, 30, 10000, false));
 }
 
 TEST_F(KotobaScoringTest, BossWord_DoubleBase)
@@ -148,7 +150,9 @@ static int computeLevel(int totalXp)
 {
     int lv = 1;
     while (totalXp >= levelThreshold(lv + 1))
+    {
         ++lv;
+    }
     return lv;
 }
 
@@ -226,7 +230,9 @@ TEST_F(KotobaStreakTest, WinIncrementsStreak)
     // Simulate win
     p.currentStreak++;
     if (p.currentStreak > p.bestStreak)
+    {
         p.bestStreak = p.currentStreak;
+    }
 
     EXPECT_EQ(p.currentStreak, 4);
     EXPECT_EQ(p.bestStreak, 5); // bestStreak unchanged (4 < 5)
@@ -240,7 +246,9 @@ TEST_F(KotobaStreakTest, WinUpdatesBestStreak)
 
     p.currentStreak++;
     if (p.currentStreak > p.bestStreak)
+    {
         p.bestStreak = p.currentStreak;
+    }
 
     EXPECT_EQ(p.currentStreak, 6);
     EXPECT_EQ(p.bestStreak, 6); // bestStreak updated
@@ -268,7 +276,9 @@ TEST_F(KotobaStreakTest, LossAfterNewBest_PreservesBest)
     // Win → update best
     p.currentStreak++;
     if (p.currentStreak > p.bestStreak)
+    {
         p.bestStreak = p.currentStreak;
+    }
     EXPECT_EQ(p.bestStreak, 13);
 
     // Loss → reset current, best preserved
@@ -300,7 +310,9 @@ TEST_F(KotobaDeduplicationTest, UniqueReadings)
     for (auto &w : {w1, w2, w3})
     {
         if (seen.insert(w.reading).second)
+        {
             deduped.push_back(w);
+        }
     }
 
     EXPECT_EQ(deduped.size(), 2u);
@@ -316,7 +328,9 @@ TEST_F(KotobaDeduplicationTest, AllDuplicates)
     for (auto &r : readings)
     {
         if (seen.insert(r).second)
+        {
             count++;
+        }
     }
     EXPECT_EQ(count, 1);
 }
@@ -336,9 +350,13 @@ TEST_F(KotobaBossTest, BossTrigger_Every5Wins)
     {
         bool isBoss = (streak > 0 && streak % 5 == 0);
         if (streak == 5 || streak == 10 || streak == 15 || streak == 20 || streak == 25)
+        {
             EXPECT_TRUE(isBoss) << "streak=" << streak;
+        }
         else
+        {
             EXPECT_FALSE(isBoss) << "streak=" << streak;
+        }
     }
 }
 

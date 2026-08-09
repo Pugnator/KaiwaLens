@@ -12,41 +12,41 @@
 
 namespace Settings
 {
-  std::string KAIWA_API getMainDatabasePath();
-  [[nodiscard]] std::string KAIWA_API getUserDatabasePath();
+std::string KAIWA_API getMainDatabasePath();
+[[nodiscard]] std::string KAIWA_API getUserDatabasePath();
 
-  struct DictionaryEntry
-  {
+struct DictionaryEntry
+{
     std::string name;
     std::vector<std::string> urls;
     bool enabled;
     time_t last_update;
-  };
+};
 
-  struct RomanizationEntry
-  {
+struct RomanizationEntry
+{
     std::string mode;
-  };
+};
 
-  struct AnkiFieldMapping
-  {
+struct AnkiFieldMapping
+{
     std::string surface = "Expression";
     std::string reading = "Reading";
     std::string meaning = "Meaning";
     std::string exampleJa = "SentenceJa";
     std::string exampleEn = "SentenceEn";
-  };
+};
 
-  struct AnkiGameSettings
-  {
+struct AnkiGameSettings
+{
     std::string sourceDeck;
     std::string sourceTag;
     int sessionLimit = 30;
     bool includeNew = true;
-  };
+};
 
-  struct AnkiSettings
-  {
+struct AnkiSettings
+{
     bool enabled = false;
     bool consentShown = false;
     std::string host = "127.0.0.1";
@@ -59,10 +59,10 @@ namespace Settings
     bool autoTagPos = false;
     AnkiFieldMapping fieldMapping;
     AnkiGameSettings game;
-  };
+};
 
-  struct KotobaBattleSettings
-  {
+struct KotobaBattleSettings
+{
     std::string wordSource = "dictionary"; // "anki" or "dictionary"
     std::string jlptFilter;                // "" = any, "N5".."N1"
     std::string deckFilter;                // "" = all decks
@@ -71,10 +71,10 @@ namespace Settings
     int wordLenMin = 2;
     int wordLenMax = 8;
     int minReviewCount = 0;
-  };
+};
 
-  class KAIWA_API SettingsManager
-  {
+class KAIWA_API SettingsManager
+{
   public:
     static SettingsManager &get();
 
@@ -136,5 +136,5 @@ namespace Settings
     std::string configPath_;
     mutable std::shared_mutex configMutex;
     bool wasChanged = false;
-  };
-}
+};
+} // namespace Settings

@@ -30,23 +30,22 @@ static const std::string kRecModel = kModelDir + "/rec.onnx";
 static const std::string kDict = kModelDir + "/japan_dict.txt";
 static const std::string kTestImage = kTestData + "/ocr_test.png";
 
-#define SKIP_IF_NO_MODELS()                                           \
-    do                                                                \
-    {                                                                 \
-        if (!fs::exists(kDetModel) || !fs::exists(kRecModel) ||       \
-            !fs::exists(kDict))                                       \
-        {                                                             \
-            GTEST_SKIP() << "ONNX models not found at " << kModelDir; \
-        }                                                             \
+#define SKIP_IF_NO_MODELS()                                                                                            \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!fs::exists(kDetModel) || !fs::exists(kRecModel) || !fs::exists(kDict))                                    \
+        {                                                                                                              \
+            GTEST_SKIP() << "ONNX models not found at " << kModelDir;                                                  \
+        }                                                                                                              \
     } while (0)
 
-#define SKIP_IF_NO_IMAGE()                                          \
-    do                                                              \
-    {                                                               \
-        if (!fs::exists(kTestImage))                                \
-        {                                                           \
-            GTEST_SKIP() << "Test image not found: " << kTestImage; \
-        }                                                           \
+#define SKIP_IF_NO_IMAGE()                                                                                             \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!fs::exists(kTestImage))                                                                                   \
+        {                                                                                                              \
+            GTEST_SKIP() << "Test image not found: " << kTestImage;                                                    \
+        }                                                                                                              \
     } while (0)
 
 // ──────────────────────────────────────────────────────────────────────
@@ -73,12 +72,10 @@ TEST(PPOCREngine, RecognizeReturnsResults)
 
     auto result = engine.recognize(img);
 
-    ASSERT_GE(result.items.size(), 1u)
-        << "Should detect at least 1 text region";
+    ASSERT_GE(result.items.size(), 1u) << "Should detect at least 1 text region";
 
-    std::cout << "[  INFO  ] recognize() returned "
-              << result.items.size() << " items in "
-              << result.elapsed_ms << " ms\n";
+    std::cout << "[  INFO  ] recognize() returned " << result.items.size() << " items in " << result.elapsed_ms
+              << " ms\n";
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -143,8 +140,7 @@ TEST(PPOCREngine, PolygonFourPoints)
 
     for (size_t i = 0; i < result.items.size(); ++i)
     {
-        EXPECT_EQ(result.items[i].polygon.size(), 4u)
-            << "Item " << i << " should have 4 polygon points";
+        EXPECT_EQ(result.items[i].polygon.size(), 4u) << "Item " << i << " should have 4 polygon points";
     }
 }
 
@@ -181,10 +177,14 @@ TEST(PPOCREngine, RecognizedTextFuzzyMatch)
     {
         // 東京 in UTF-8
         if (item.text.find("\xe6\x9d\xb1\xe4\xba\xac") != std::string::npos)
+        {
             found_tokyo = true;
+        }
         // 行 in UTF-8
         if (item.text.find("\xe8\xa1\x8c") != std::string::npos)
+        {
             found_iku = true;
+        }
     }
     EXPECT_TRUE(found_tokyo) << "Expected to find '東京' in at least one result";
     EXPECT_TRUE(found_iku) << "Expected to find '行' in at least one result";
@@ -228,8 +228,7 @@ TEST(PPOCREngine, RecognizeRawWorks)
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
 
-    auto result = engine.recognizeRaw(
-        img.data, img.cols, img.rows, static_cast<int>(img.step));
+    auto result = engine.recognizeRaw(img.data, img.cols, img.rows, static_cast<int>(img.step));
     EXPECT_GE(result.items.size(), 1u);
 }
 
@@ -255,8 +254,7 @@ TEST(PPOCREngine, LastInferenceMsTracked)
     EXPECT_DOUBLE_EQ(engine.lastInferenceMs(), 0.0);
 
     engine.recognize(img);
-    EXPECT_GT(engine.lastInferenceMs(), 0.0)
-        << "lastInferenceMs should be updated after recognize()";
+    EXPECT_GT(engine.lastInferenceMs(), 0.0) << "lastInferenceMs should be updated after recognize()";
     std::cout << "[  INFO  ] Last inference: " << engine.lastInferenceMs() << " ms\n";
 }
 
@@ -270,14 +268,13 @@ TEST(PPOCREngine, LastInferenceMsTracked)
 // ──────────────────────────────────────────────────────────────────────
 static const std::string kVerticalImage = kTestData + "/ocr_test_vertical.png";
 
-#define SKIP_IF_NO_VERTICAL_IMAGE()                           \
-    do                                                        \
-    {                                                         \
-        if (!fs::exists(kVerticalImage))                      \
-        {                                                     \
-            GTEST_SKIP() << "Vertical test image not found: " \
-                         << kVerticalImage;                   \
-        }                                                     \
+#define SKIP_IF_NO_VERTICAL_IMAGE()                                                                                    \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!fs::exists(kVerticalImage))                                                                               \
+        {                                                                                                              \
+            GTEST_SKIP() << "Vertical test image not found: " << kVerticalImage;                                       \
+        }                                                                                                              \
     } while (0)
 
 TEST(PPOCREngine, VerticalTextDetected)
@@ -301,13 +298,11 @@ TEST(PPOCREngine, VerticalTextDetected)
 
     auto result = engine.recognize(img);
 
-    std::cout << "[  INFO  ] Vertical image: " << result.items.size()
-              << " items in " << result.elapsed_ms << " ms\n";
+    std::cout << "[  INFO  ] Vertical image: " << result.items.size() << " items in " << result.elapsed_ms << " ms\n";
     for (size_t i = 0; i < result.items.size(); ++i)
     {
         const auto &it = result.items[i];
-        std::cout << "[  INFO  ]   [" << i << "] \"" << it.text
-                  << "\"  conf=" << it.confidence;
+        std::cout << "[  INFO  ]   [" << i << "] \"" << it.text << "\"  conf=" << it.confidence;
         if (it.polygon.size() >= 4)
         {
             float w = std::abs(it.polygon[1].x - it.polygon[0].x);
@@ -317,8 +312,7 @@ TEST(PPOCREngine, VerticalTextDetected)
         std::cout << "\n";
     }
 
-    ASSERT_GE(result.items.size(), 1u)
-        << "Should detect at least 1 text region in the vertical image";
+    ASSERT_GE(result.items.size(), 1u) << "Should detect at least 1 text region in the vertical image";
 
     // Verify the detected region is vertically oriented (H > W)
     bool has_vertical_box = false;
@@ -335,8 +329,7 @@ TEST(PPOCREngine, VerticalTextDetected)
             }
         }
     }
-    EXPECT_TRUE(has_vertical_box)
-        << "At least one detected region should be vertically oriented";
+    EXPECT_TRUE(has_vertical_box) << "At least one detected region should be vertically oriented";
 }
 
 TEST(PPOCREngine, VerticalTextRecognised)
@@ -381,9 +374,8 @@ TEST(PPOCREngine, VerticalTextRecognised)
                     break;
                 }
             }
-            EXPECT_TRUE(has_japanese)
-                << "Recognised text should contain Japanese characters, got: \""
-                << item.text << "\"";
+            EXPECT_TRUE(has_japanese) << "Recognised text should contain Japanese characters, got: \"" << item.text
+                                      << "\"";
         }
     }
     EXPECT_TRUE(has_text) << "At least one result should have non-empty text";

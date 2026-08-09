@@ -19,7 +19,7 @@
 
 namespace Search
 {
-    class DictSearch;
+class DictSearch;
 }
 
 #ifdef _WIN32
@@ -35,206 +35,206 @@ namespace Search
 namespace Kotoba
 {
 
-    /* ══════════════════════════════ Enums ═══════════════════════════════════ */
+/* ══════════════════════════════ Enums ═══════════════════════════════════ */
 
-    enum class GameMode
+enum class GameMode
+{
+    Classic,
+    MeaningClue,
+    KanjiReveal,
+    Crossword
+};
+enum class GameState
+{
+    Menu,
+    Loading,
+    Playing,
+    RoundResult,
+    Dashboard
+};
+enum class CharFeedback
+{
+    Correct,
+    WrongPosition,
+    NotInWord,
+    Empty
+};
+enum class RoundOutcome
+{
+    InProgress,
+    Win,
+    Loss,
+    Abandoned
+};
+enum class WordSource
+{
+    Anki,
+    Dictionary
+};
+enum class PartOfSpeech
+{
+    All,
+    Nouns,
+    Verbs,
+    Adjectives,
+    Adverbs
+};
+
+/* ═══════════════════════════ Data Structs ═══════════════════════════════ */
+
+struct GuessResult
+{
+    std::string guess;
+    std::vector<CharFeedback> feedback;
+    bool isCorrect = false;
+};
+
+struct GameWord
+{
+    std::string surface;   // Kanji form
+    std::string reading;   // Kana reading (canonical answer)
+    std::string meaning;   // English definition
+    std::string exampleJa; // Example sentence (JP)
+    std::string exampleEn; // Example sentence (EN)
+    std::string jlptLevel; // "N1"–"N5" or empty
+    std::string source;    // "anki" or "jlpt"
+    int64_t sourceId = 0;  // Anki note ID or JLPT word ID
+    int charCount = 0;     // Number of kana characters
+};
+
+struct PlayerProfile
+{
+    int totalGames = 0;
+    int totalWins = 0;
+    int totalLosses = 0;
+    int currentStreak = 0;
+    int bestStreak = 0;
+    int totalXp = 0;
+    int level = 1;
+    int dailyStreak = 0;
+    int bestDailyStreak = 0;
+    std::string lastDailyDate;
+};
+
+struct Badge
+{
+    std::string id;
+    std::string name;
+    std::string description;
+    bool unlocked = false;
+    std::string unlockedAt;
+};
+
+struct WordPerformance
+{
+    std::string reading;
+    std::string surface;
+    int timesShown = 0;
+    int timesCorrect = 0;
+    int timesFailed = 0;
+    float avgAttempts = 0.0f;
+    std::string lastShown;
+    float weightBoost = 1.0f;
+};
+
+/* ════════════════════════ KotobaBattle Engine ═══════════════════════════ */
+
+class KB_API KotobaBattle
+{
+  public:
+    /* ── Lifecycle ── */
+    static KotobaBattle &get();
+    bool init(AcHandle ankiCtx, Search::DictSearch *sharedDict = nullptr);
+    void shutdown();
+
+    /* ── Game Flow ── */
+    bool startRound(GameMode mode);
+    RoundOutcome submitGuess(const std::string &kanaGuess);
+    void skipRound();
+    void returnToMenu();
+    bool nextRound();
+    bool startDailyChallenge();
+
+    /* ── State Queries ── */
+    GameState getState() const;
+    GameMode getMode() const;
+    int getTargetLength() const;
+    int getAttempt() const;
+    int getMaxAttempts() const;
+    const std::vector<GuessResult> &getGuessHistory() const;
+    const GameWord &getTargetWord() const;
+    bool isBossRound() const;
+    bool isDailyAvailable() const;
+
+    /* ── Scoring & Profile ── */
+    const PlayerProfile &getProfile() const;
+    const std::vector<Badge> &getBadges() const;
+    WordPerformance getWordStats(const std::string &reading) const;
+    const std::string &getLastError() const;
+    int getLastRoundPoints() const;
+    const std::string &getWordPoolSource() const;
+    float getVocabCoverage() const;
+    int getWordPoolSize() const;
+    void evaluateBadges();
+    std::vector<std::string> getDailyCompletedDates() const;
+
+    /* ── Meaning Clue Mode ── */
+    const std::string &getMeaningClue() const;
+
+    /* ── Kanji Reveal Mode ── */
+    std::string getRevealedKanji() const;
+    int getRevealCount() const;
+
+    /* ── Crossword Mode ── */
+    bool isCrosswordMode() const;
+    int getCrosswordWidth() const;
+    int getCrosswordHeight() const;
+    const std::string &getCrosswordCell(int row, int col) const;
+    const std::string &getCrosswordUserInput(int row, int col) const;
+    void setCrosswordUserInput(int row, int col, std::string_view ch);
+    bool checkCrosswordComplete();
+    int getCrosswordPlacementCount() const;
+    struct CrosswordClue
     {
-        Classic,
-        MeaningClue,
-        KanjiReveal,
-        Crossword
+        int index;
+        std::string direction; // "Across" or "Down"
+        std::string clue;
+        int row;
+        int col;
+        int length; // Number of kana characters
     };
-    enum class GameState
-    {
-        Menu,
-        Loading,
-        Playing,
-        RoundResult,
-        Dashboard
-    };
-    enum class CharFeedback
-    {
-        Correct,
-        WrongPosition,
-        NotInWord,
-        Empty
-    };
-    enum class RoundOutcome
-    {
-        InProgress,
-        Win,
-        Loss,
-        Abandoned
-    };
-    enum class WordSource
-    {
-        Anki,
-        Dictionary
-    };
-    enum class PartOfSpeech
-    {
-        All,
-        Nouns,
-        Verbs,
-        Adjectives,
-        Adverbs
-    };
+    std::vector<CrosswordClue> getCrosswordClues() const;
 
-    /* ═══════════════════════════ Data Structs ═══════════════════════════════ */
+    /* ── Configuration ── */
+    void setWordSource(WordSource src);
+    void setDeckFilter(std::string_view deck);
+    void setJlptFilter(std::string_view level);
+    void setMinReviewCount(int count);
+    void setPosFilter(PartOfSpeech pos);
+    void setExcludeLoanWords(bool exclude);
+    void setWordLengthRange(int minLen, int maxLen);
+    WordSource getWordSource() const;
+    PartOfSpeech getPosFilter() const;
+    bool getExcludeLoanWords() const;
+    int getWordLengthMin() const;
+    int getWordLengthMax() const;
+    bool reloadWordPool();
 
-    struct GuessResult
-    {
-        std::string guess;
-        std::vector<CharFeedback> feedback;
-        bool isCorrect = false;
-    };
+    /** True when filters changed but pool hasn't been reloaded yet.
+     *  The pool is automatically reloaded on @c startRound(). */
+    bool isPoolDirty() const;
 
-    struct GameWord
-    {
-        std::string surface;   // Kanji form
-        std::string reading;   // Kana reading (canonical answer)
-        std::string meaning;   // English definition
-        std::string exampleJa; // Example sentence (JP)
-        std::string exampleEn; // Example sentence (EN)
-        std::string jlptLevel; // "N1"–"N5" or empty
-        std::string source;    // "anki" or "jlpt"
-        int64_t sourceId = 0;  // Anki note ID or JLPT word ID
-        int charCount = 0;     // Number of kana characters
-    };
+    /** True while a background pool reload is in progress. */
+    bool isPoolLoading() const;
 
-    struct PlayerProfile
-    {
-        int totalGames = 0;
-        int totalWins = 0;
-        int totalLosses = 0;
-        int currentStreak = 0;
-        int bestStreak = 0;
-        int totalXp = 0;
-        int level = 1;
-        int dailyStreak = 0;
-        int bestDailyStreak = 0;
-        std::string lastDailyDate;
-    };
+  private:
+    KotobaBattle();
+    ~KotobaBattle();
+    KotobaBattle(const KotobaBattle &) = delete;
+    KotobaBattle &operator=(const KotobaBattle &) = delete;
 
-    struct Badge
-    {
-        std::string id;
-        std::string name;
-        std::string description;
-        bool unlocked = false;
-        std::string unlockedAt;
-    };
-
-    struct WordPerformance
-    {
-        std::string reading;
-        std::string surface;
-        int timesShown = 0;
-        int timesCorrect = 0;
-        int timesFailed = 0;
-        float avgAttempts = 0.0f;
-        std::string lastShown;
-        float weightBoost = 1.0f;
-    };
-
-    /* ════════════════════════ KotobaBattle Engine ═══════════════════════════ */
-
-    class KB_API KotobaBattle
-    {
-    public:
-        /* ── Lifecycle ── */
-        static KotobaBattle &get();
-        bool init(AcHandle ankiCtx, Search::DictSearch *sharedDict = nullptr);
-        void shutdown();
-
-        /* ── Game Flow ── */
-        bool startRound(GameMode mode);
-        RoundOutcome submitGuess(const std::string &kanaGuess);
-        void skipRound();
-        void returnToMenu();
-        bool nextRound();
-        bool startDailyChallenge();
-
-        /* ── State Queries ── */
-        GameState getState() const;
-        GameMode getMode() const;
-        int getTargetLength() const;
-        int getAttempt() const;
-        int getMaxAttempts() const;
-        const std::vector<GuessResult> &getGuessHistory() const;
-        const GameWord &getTargetWord() const;
-        bool isBossRound() const;
-        bool isDailyAvailable() const;
-
-        /* ── Scoring & Profile ── */
-        const PlayerProfile &getProfile() const;
-        const std::vector<Badge> &getBadges() const;
-        WordPerformance getWordStats(const std::string &reading) const;
-        const std::string &getLastError() const;
-        int getLastRoundPoints() const;
-        const std::string &getWordPoolSource() const;
-        float getVocabCoverage() const;
-        int getWordPoolSize() const;
-        void evaluateBadges();
-        std::vector<std::string> getDailyCompletedDates() const;
-
-        /* ── Meaning Clue Mode ── */
-        const std::string &getMeaningClue() const;
-
-        /* ── Kanji Reveal Mode ── */
-        std::string getRevealedKanji() const;
-        int getRevealCount() const;
-
-        /* ── Crossword Mode ── */
-        bool isCrosswordMode() const;
-        int getCrosswordWidth() const;
-        int getCrosswordHeight() const;
-        const std::string &getCrosswordCell(int row, int col) const;
-        const std::string &getCrosswordUserInput(int row, int col) const;
-        void setCrosswordUserInput(int row, int col, std::string_view ch);
-        bool checkCrosswordComplete();
-        int getCrosswordPlacementCount() const;
-        struct CrosswordClue
-        {
-            int index;
-            std::string direction; // "Across" or "Down"
-            std::string clue;
-            int row;
-            int col;
-            int length; // Number of kana characters
-        };
-        std::vector<CrosswordClue> getCrosswordClues() const;
-
-        /* ── Configuration ── */
-        void setWordSource(WordSource src);
-        void setDeckFilter(std::string_view deck);
-        void setJlptFilter(std::string_view level);
-        void setMinReviewCount(int count);
-        void setPosFilter(PartOfSpeech pos);
-        void setExcludeLoanWords(bool exclude);
-        void setWordLengthRange(int minLen, int maxLen);
-        WordSource getWordSource() const;
-        PartOfSpeech getPosFilter() const;
-        bool getExcludeLoanWords() const;
-        int getWordLengthMin() const;
-        int getWordLengthMax() const;
-        bool reloadWordPool();
-
-        /** True when filters changed but pool hasn't been reloaded yet.
-         *  The pool is automatically reloaded on @c startRound(). */
-        bool isPoolDirty() const;
-
-        /** True while a background pool reload is in progress. */
-        bool isPoolLoading() const;
-
-    private:
-        KotobaBattle();
-        ~KotobaBattle();
-        KotobaBattle(const KotobaBattle &) = delete;
-        KotobaBattle &operator=(const KotobaBattle &) = delete;
-
-        struct Impl;
-        std::unique_ptr<Impl> pImpl;
-    };
+    struct Impl;
+    std::unique_ptr<Impl> pImpl;
+};
 
 } // namespace Kotoba

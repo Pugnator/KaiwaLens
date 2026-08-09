@@ -34,25 +34,24 @@ static const std::string kDict = kModelDir + "/japan_dict.txt";
 static const std::string kTestImage = kTestData + "/ocr_test.png";
 
 // Helper: skip test if models are not available.
-#define SKIP_IF_NO_MODELS()                                          \
-    do                                                               \
-    {                                                                \
-        if (!fs::exists(kDetModel) || !fs::exists(kRecModel) ||      \
-            !fs::exists(kDict))                                      \
-        {                                                            \
-            GTEST_SKIP() << "ONNX models not found at " << kModelDir \
-                         << " — run cmake --build build --target "   \
-                            "PaddleOCRModels first.";                \
-        }                                                            \
+#define SKIP_IF_NO_MODELS()                                                                                            \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!fs::exists(kDetModel) || !fs::exists(kRecModel) || !fs::exists(kDict))                                    \
+        {                                                                                                              \
+            GTEST_SKIP() << "ONNX models not found at " << kModelDir                                                   \
+                         << " — run cmake --build build --target "                                                     \
+                            "PaddleOCRModels first.";                                                                  \
+        }                                                                                                              \
     } while (0)
 
-#define SKIP_IF_NO_IMAGE()                                          \
-    do                                                              \
-    {                                                               \
-        if (!fs::exists(kTestImage))                                \
-        {                                                           \
-            GTEST_SKIP() << "Test image not found: " << kTestImage; \
-        }                                                           \
+#define SKIP_IF_NO_IMAGE()                                                                                             \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!fs::exists(kTestImage))                                                                                   \
+        {                                                                                                              \
+            GTEST_SKIP() << "Test image not found: " << kTestImage;                                                    \
+        }                                                                                                              \
     } while (0)
 
 // ──────────────────────────────────────────────────────────────────────
@@ -101,9 +100,9 @@ TEST(PPOCRSmoke, RecPostprocessHandlesLogitsOutput)
     const std::vector<std::string> dict = {"あ", "い", "う"};
     // 3 timesteps, 4 classes (blank + 3 chars), raw logits (values outside [0,1])
     const float logits[] = {
-        -1.f, 5.f, 0.5f, -2.f, // argmax 1 → あ
-        -1.f, -3.f, 6.f, 0.f,  // argmax 2 → い
-        4.f, -1.f, 0.f, 1.f,   // argmax 0 → blank, dropped
+        -1.f, 5.f,  0.5f, -2.f, // argmax 1 → あ
+        -1.f, -3.f, 6.f,  0.f,  // argmax 2 → い
+        4.f,  -1.f, 0.f,  1.f,  // argmax 0 → blank, dropped
     };
     const auto res = Kaiwa::OCR::recPostprocess(logits, 3, 4, dict);
     EXPECT_EQ(res.text, "あい");
@@ -143,10 +142,9 @@ TEST(PPOCRSmoke, DetPreprocessValidTensor)
     EXPECT_EQ(pre.height % 32, 0) << "Height must be multiple of 32";
     EXPECT_EQ(pre.width % 32, 0) << "Width must be multiple of 32";
     // CHW: 3 * H * W
-    EXPECT_EQ(pre.tensor.size(),
-              static_cast<size_t>(3 * pre.height * pre.width));
-    std::cout << "[  INFO  ] Det pre-processed: " << pre.width << "x"
-              << pre.height << " (tensor size: " << pre.tensor.size() << ")\n";
+    EXPECT_EQ(pre.tensor.size(), static_cast<size_t>(3 * pre.height * pre.width));
+    std::cout << "[  INFO  ] Det pre-processed: " << pre.width << "x" << pre.height
+              << " (tensor size: " << pre.tensor.size() << ")\n";
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -174,10 +172,9 @@ TEST(PPOCRSmoke, DetectionFindsBoxes)
     auto result = engine.recognize(img);
 
     // The test image contains Japanese text — detection should find regions
-    std::cout << "[  INFO  ] Detection returned " << result.items.size()
-              << " items in " << result.elapsed_ms << " ms\n";
-    EXPECT_GE(result.items.size(), 1u)
-        << "Detection should find at least 1 text region";
+    std::cout << "[  INFO  ] Detection returned " << result.items.size() << " items in " << result.elapsed_ms
+              << " ms\n";
+    EXPECT_GE(result.items.size(), 1u) << "Detection should find at least 1 text region";
     for (size_t i = 0; i < result.items.size(); ++i)
     {
         std::cout << "[  INFO  ]   [" << i << "] \"" << result.items[i].text
@@ -220,16 +217,13 @@ TEST(PPOCRSmoke, RecogniseTestImage)
     auto result = engine.recognize(img);
 
     // --- Basic pipeline assertions ---
-    EXPECT_LT(result.elapsed_ms, 5000.0)
-        << "Inference should complete within 5 seconds";
+    EXPECT_LT(result.elapsed_ms, 5000.0) << "Inference should complete within 5 seconds";
 
     // Layout is generation-dependent: PP-OCRv3/v4 split this image into 4
     // regions, PP-OCRv5 merges the main line into one. Assert content, not
     // region count.
-    ASSERT_GE(result.items.size(), 2u)
-        << "Expected at least furigana + main text regions";
-    ASSERT_LE(result.items.size(), 6u)
-        << "Unexpectedly fragmented detection";
+    ASSERT_GE(result.items.size(), 2u) << "Expected at least furigana + main text regions";
+    ASSERT_LE(result.items.size(), 6u) << "Unexpectedly fragmented detection";
 
     std::string all;
     float best_conf = 0.f;
@@ -242,33 +236,33 @@ TEST(PPOCRSmoke, RecogniseTestImage)
         all += '\n';
         best_conf = std::max(best_conf, item.confidence);
 
-        std::cout << "[  INFO  ] \"" << item.text
-                  << "\"  conf=" << item.confidence << "\n";
+        std::cout << "[  INFO  ] \"" << item.text << "\"  conf=" << item.confidence << "\n";
     }
 
     // Assert ground truth is present across the concatenated results.
     // Expectations reflect PP-OCRv5 accuracy (v3 misread う→ラ and ツ→ッ;
     // those pathologies must not come back). Plain string literals are fine —
     // source file is UTF-8 and GCC treats them as such.
-    const auto contains = [&all](const char *needle)
-    { return all.find(needle) != std::string::npos; };
+    const auto contains = [&all](const char *needle) { return all.find(needle) != std::string::npos; };
 
     // Furigana とうきょう — read correctly (v3 gave とラきょう)
     EXPECT_TRUE(contains("\xe3\x81\xa8\xe3\x81\x86\xe3\x81\x8d\xe3\x82\x87\xe3\x81\x86"))
-        << "Expected furigana 'とうきょう' in results:\n" << all;
+        << "Expected furigana 'とうきょう' in results:\n"
+        << all;
 
     // Furigana い
-    EXPECT_TRUE(contains("\xe3\x81\x84"))
-        << "Expected furigana 'い' in results:\n" << all;
+    EXPECT_TRUE(contains("\xe3\x81\x84")) << "Expected furigana 'い' in results:\n" << all;
 
     // 東京スカイツリー — with the correct ツ (v3 gave ッ)
     EXPECT_TRUE(contains("\xe6\x9d\xb1\xe4\xba\xac\xe3\x82\xb9\xe3\x82\xab\xe3\x82\xa4"
                          "\xe3\x83\x84\xe3\x83\xaa\xe3\x83\xbc"))
-        << "Expected '東京スカイツリー' in results:\n" << all;
+        << "Expected '東京スカイツリー' in results:\n"
+        << all;
 
     // ことがある — accept small っ or big つ before it (行った/行つた)
     EXPECT_TRUE(contains("\xe3\x81\x93\xe3\x81\xa8\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8b"))
-        << "Expected 'ことがある' in results:\n" << all;
+        << "Expected 'ことがある' in results:\n"
+        << all;
 
     // The main line must be read with high confidence.
     EXPECT_GT(best_conf, 0.95f);
@@ -312,8 +306,7 @@ TEST(PPOCRSmoke, EmptyImageReturnsEmpty)
 
     cv::Mat empty_img;
     auto result = engine.recognize(empty_img);
-    EXPECT_TRUE(result.items.empty())
-        << "Empty image should produce no results";
+    EXPECT_TRUE(result.items.empty()) << "Empty image should produce no results";
 }
 
 #else // !KAIWA_HAS_PADDLEOCR

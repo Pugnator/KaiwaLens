@@ -8,33 +8,32 @@
 #include "kaiwa_api.hpp"
 namespace SQLite
 {
-  class Database;
+class Database;
 }
 
 namespace Nihongo
 {
-  inline constexpr const char *const SQL_OPTIONS =
-      "PRAGMA main.page_size=8192;"
-      "PRAGMA main.cache_size=-307200;"
-      "PRAGMA main.synchronous=NORMAL;"
-      "PRAGMA foreign_keys=OFF;"
-      "PRAGMA main.journal_mode=WAL;"
-      "PRAGMA main.temp_store=MEMORY;"
-      "PRAGMA main.mmap_size=268435456;";
+inline constexpr const char *const SQL_OPTIONS = "PRAGMA main.page_size=8192;"
+                                                 "PRAGMA main.cache_size=-307200;"
+                                                 "PRAGMA main.synchronous=NORMAL;"
+                                                 "PRAGMA foreign_keys=OFF;"
+                                                 "PRAGMA main.journal_mode=WAL;"
+                                                 "PRAGMA main.temp_store=MEMORY;"
+                                                 "PRAGMA main.mmap_size=268435456;";
 
-  inline constexpr const char *const SQL_DROP_ALL =
-      "PRAGMA writable_schema = 1;"
-      "DELETE FROM sqlite_master WHERE TYPE IN ('table', 'index', 'trigger') AND name NOT IN ('UserDict');"
-      "DELETE FROM sqlite_sequence WHERE name NOT IN ('UserDict');"
-      "PRAGMA writable_schema = 0;"
-      "VACUUM;"
-      "PRAGMA INTEGRITY_CHECK;";
+inline constexpr const char *const SQL_DROP_ALL =
+    "PRAGMA writable_schema = 1;"
+    "DELETE FROM sqlite_master WHERE TYPE IN ('table', 'index', 'trigger') AND name NOT IN ('UserDict');"
+    "DELETE FROM sqlite_sequence WHERE name NOT IN ('UserDict');"
+    "PRAGMA writable_schema = 0;"
+    "VACUUM;"
+    "PRAGMA INTEGRITY_CHECK;";
 
-  inline constexpr const char *const SQL_VACUUM = "VACUUM;";
-  inline constexpr const char *const SQL_CHECKPOINT = "PRAGMA wal_checkpoint;";
+inline constexpr const char *const SQL_VACUUM = "VACUUM;";
+inline constexpr const char *const SQL_CHECKPOINT = "PRAGMA wal_checkpoint;";
 
-  class CorpusBase
-  {
+class CorpusBase
+{
   public:
     virtual ~CorpusBase() = default;
 
@@ -48,16 +47,16 @@ namespace Nihongo
     virtual void ensureIndexes() = 0;
     std::shared_ptr<SQLite::Database> getDatabase() const
     {
-      return db;
+        return db;
     }
 
   protected:
     mutable bool isDBempty_ = true;
     std::shared_ptr<SQLite::Database> db;
-  };
+};
 
-  class KAIWA_API CorpusAccessPoint : public CorpusBase
-  {
+class KAIWA_API CorpusAccessPoint : public CorpusBase
+{
   public:
     using Ptr = std::shared_ptr<CorpusAccessPoint>;
 
@@ -78,14 +77,14 @@ namespace Nihongo
     CorpusAccessPoint &operator=(const CorpusAccessPoint &) = delete;
     CorpusAccessPoint(CorpusAccessPoint &&) = delete;
     CorpusAccessPoint &operator=(CorpusAccessPoint &&) = delete;
-  };
+};
 
-  class CorpusBaseFactory
-  {
+class CorpusBaseFactory
+{
   public:
     static std::shared_ptr<CorpusBase> create(const std::string &dictFile = std::string())
     {
-      return std::make_shared<CorpusAccessPoint>(dictFile);
+        return std::make_shared<CorpusAccessPoint>(dictFile);
     }
-  };
-}
+};
+} // namespace Nihongo

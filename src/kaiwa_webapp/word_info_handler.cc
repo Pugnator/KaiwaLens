@@ -10,162 +10,161 @@
 
 namespace KaiwaLens
 {
-    namespace MiniApp
+namespace MiniApp
+{
+
+/**
+ * @brief Convert WordAnalysisResult to Crow JSON
+ *
+ * Serializes complete analysis including nested conjugation info
+ * and conjugation table array.
+ */
+static crow::json::wvalue serializeWordAnalysis(const Grammar::WordAnalysisResult &result)
+{
+    crow::json::wvalue json;
+
+    // Basic fields
+    json["input"] = result.input;
+    json["dictionary_form"] = result.dictionary_form;
+    json["pos"] = result.pos;
+    json["note"] = result.note;
+
+    // Optional confidence field
+    if (result.confidence.has_value())
     {
+        json["confidence"] = result.confidence.value();
+    }
 
-        /**
-         * @brief Convert WordAnalysisResult to Crow JSON
-         *
-         * Serializes complete analysis including nested conjugation info
-         * and conjugation table array.
-         */
-        static crow::json::wvalue serializeWordAnalysis(const Grammar::WordAnalysisResult &result)
-        {
-            crow::json::wvalue json;
+    // Optional conjugation info (nested object)
+    if (result.conjugation.has_value())
+    {
+        const auto &conj = result.conjugation.value();
+        crow::json::wvalue conj_json;
+        conj_json["tense"] = conj.tense;
+        conj_json["polarity"] = conj.polarity;
+        conj_json["formality"] = conj.formality;
+        conj_json["form_type"] = conj.form_type;
+        json["conjugation"] = std::move(conj_json);
+    }
 
-            // Basic fields
-            json["input"] = result.input;
-            json["dictionary_form"] = result.dictionary_form;
-            json["pos"] = result.pos;
-            json["note"] = result.note;
+    // Conjugation table (array of objects)
+    json["conjugation_table"] = crow::json::wvalue::list();
+    for (size_t i = 0; i < result.conjugation_table.size(); ++i)
+    {
+        const auto &form = result.conjugation_table[i];
+        crow::json::wvalue form_json;
+        form_json["form"] = form.form_label;
+        form_json["conjugation"] = form.conjugation;
+        json["conjugation_table"][i] = std::move(form_json);
+    }
 
-            // Optional confidence field
-            if (result.confidence.has_value())
-            {
-                json["confidence"] = result.confidence.value();
-            }
+    return json;
+}
 
-            // Optional conjugation info (nested object)
-            if (result.conjugation.has_value())
-            {
-                const auto &conj = result.conjugation.value();
-                crow::json::wvalue conj_json;
-                conj_json["tense"] = conj.tense;
-                conj_json["polarity"] = conj.polarity;
-                conj_json["formality"] = conj.formality;
-                conj_json["form_type"] = conj.form_type;
-                json["conjugation"] = std::move(conj_json);
-            }
+crow::response handleWordInfo(const crow::request &req)
+{
+    auto start_time = std::chrono::steady_clock::now();
 
-            // Conjugation table (array of objects)
-            json["conjugation_table"] = crow::json::wvalue::list();
-            for (size_t i = 0; i < result.conjugation_table.size(); ++i)
-            {
-                const auto &form = result.conjugation_table[i];
-                crow::json::wvalue form_json;
-                form_json["form"] = form.form_label;
-                form_json["conjugation"] = form.conjugation;
-                json["conjugation_table"][i] = std::move(form_json);
-            }
+    // Extract query parameter
+    char *query_param = req.url_params.get("q");
 
-            return json;
-        }
+    if (!query_param || !*query_param)
+    {
+        // Missing or empty query parameter - return 400 error
+        crow::json::wvalue error;
+        error["error"] = "Missing required parameter";
+        error["details"] = "Query parameter 'q' is required and must not be empty";
+        error["code"] = "MISSING_QUERY";
 
-        crow::response handleWordInfo(const crow::request &req)
-        {
-            auto start_time = std::chrono::steady_clock::now();
+        crow::response res(400, error);
+        res.add_header("Access-Control-Allow-Origin", "*");
+        res.add_header("Content-Type", "application/json");
+        return res;
+    }
 
-            // Extract query parameter
-            char *query_param = req.url_params.get("q");
+    std::string word(query_param);
 
-            if (!query_param || !*query_param)
-            {
-                // Missing or empty query parameter - return 400 error
-                crow::json::wvalue error;
-                error["error"] = "Missing required parameter";
-                error["details"] = "Query parameter 'q' is required and must not be empty";
-                error["code"] = "MISSING_QUERY";
+    // Security: Limit input length to prevent DoS
+    const size_t MAX_WORD_LENGTH = 256;
+    if (word.length() > MAX_WORD_LENGTH)
+    {
+        crow::json::wvalue error;
+        error["error"] = "Input too long";
+        error["details"] = "Query parameter 'q' must not exceed 256 characters";
+        error["code"] = "INPUT_TOO_LONG";
 
-                crow::response res(400, error);
-                res.add_header("Access-Control-Allow-Origin", "*");
-                res.add_header("Content-Type", "application/json");
-                return res;
-            }
+        crow::response res(400, error);
+        res.add_header("Access-Control-Allow-Origin", "*");
+        res.add_header("Content-Type", "application/json");
+        return res;
+    }
 
-            std::string word(query_param);
+    MINIAPP_LOG_Info("Word info request: query='" + word + "'");
 
-            // Security: Limit input length to prevent DoS
-            const size_t MAX_WORD_LENGTH = 256;
-            if (word.length() > MAX_WORD_LENGTH)
-            {
-                crow::json::wvalue error;
-                error["error"] = "Input too long";
-                error["details"] = "Query parameter 'q' must not exceed 256 characters";
-                error["code"] = "INPUT_TOO_LONG";
+    try
+    {
+        // Perform analysis using WordAnalyzer
+        Grammar::WordAnalyzer analyzer;
+        auto result = analyzer.analyze(word);
 
-                crow::response res(400, error);
-                res.add_header("Access-Control-Allow-Origin", "*");
-                res.add_header("Content-Type", "application/json");
-                return res;
-            }
+        // Build response JSON
+        crow::json::wvalue response;
 
-            MINIAPP_LOG_Info("Word info request: query='" + word + "'");
+        // Results array (single element for word analysis)
+        response["results"] = crow::json::wvalue::list();
+        response["results"][0] = serializeWordAnalysis(result);
 
-            try
-            {
-                // Perform analysis using WordAnalyzer
-                Grammar::WordAnalyzer analyzer;
-                auto result = analyzer.analyze(word);
+        // Metadata
+        auto end_time = std::chrono::steady_clock::now();
+        auto latency_ms = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
 
-                // Build response JSON
-                crow::json::wvalue response;
+        crow::json::wvalue metadata;
+        metadata["query"] = word;
+        metadata["result_count"] = 1;
+        metadata["latency_ms"] = static_cast<uint64_t>(latency_ms);
+        response["metadata"] = std::move(metadata);
 
-                // Results array (single element for word analysis)
-                response["results"] = crow::json::wvalue::list();
-                response["results"][0] = serializeWordAnalysis(result);
+        MINIAPP_LOG_Info("Word analysis completed for '" + word + "' in " + std::to_string(latency_ms) +
+                         "ms (pos=" + result.pos + ")");
 
-                // Metadata
-                auto end_time = std::chrono::steady_clock::now();
-                auto latency_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                      end_time - start_time)
-                                      .count();
+        crow::response res(200, response);
+        res.add_header("Access-Control-Allow-Origin", "*");
+        res.add_header("Content-Type", "application/json");
+        return res;
+    }
+    catch (const std::exception &e)
+    {
+        // Analysis failed - return 500 error
+        // Security: Log detailed error but don't expose internal details to client
+        MINIAPP_LOG_ERROR("Word analysis failed for '" + word + "': " + std::string(e.what()));
 
-                crow::json::wvalue metadata;
-                metadata["query"] = word;
-                metadata["result_count"] = 1;
-                metadata["latency_ms"] = static_cast<uint64_t>(latency_ms);
-                response["metadata"] = std::move(metadata);
+        crow::json::wvalue error;
+        error["error"] = "Analysis failed";
+        error["details"] =
+            "Unable to analyze the provided word. Please try a different word or check the input format.";
+        error["code"] = "ANALYSIS_ERROR";
 
-                MINIAPP_LOG_Info("Word analysis completed for '" + word + "' in " +
-                                 std::to_string(latency_ms) + "ms (pos=" + result.pos + ")");
+        crow::response res(500, error);
+        res.add_header("Access-Control-Allow-Origin", "*");
+        res.add_header("Content-Type", "application/json");
+        return res;
+    }
+    catch (...)
+    {
+        // Unknown error
+        MINIAPP_LOG_ERROR("Word analysis failed for '" + word + "': unknown error");
 
-                crow::response res(200, response);
-                res.add_header("Access-Control-Allow-Origin", "*");
-                res.add_header("Content-Type", "application/json");
-                return res;
-            }
-            catch (const std::exception &e)
-            {
-                // Analysis failed - return 500 error
-                // Security: Log detailed error but don't expose internal details to client
-                MINIAPP_LOG_ERROR("Word analysis failed for '" + word + "': " + std::string(e.what()));
+        crow::json::wvalue error;
+        error["error"] = "Analysis failed";
+        error["details"] = "An unknown error occurred during analysis";
+        error["code"] = "UNKNOWN_ERROR";
 
-                crow::json::wvalue error;
-                error["error"] = "Analysis failed";
-                error["details"] = "Unable to analyze the provided word. Please try a different word or check the input format.";
-                error["code"] = "ANALYSIS_ERROR";
+        crow::response res(500, error);
+        res.add_header("Access-Control-Allow-Origin", "*");
+        res.add_header("Content-Type", "application/json");
+        return res;
+    }
+}
 
-                crow::response res(500, error);
-                res.add_header("Access-Control-Allow-Origin", "*");
-                res.add_header("Content-Type", "application/json");
-                return res;
-            }
-            catch (...)
-            {
-                // Unknown error
-                MINIAPP_LOG_ERROR("Word analysis failed for '" + word + "': unknown error");
-
-                crow::json::wvalue error;
-                error["error"] = "Analysis failed";
-                error["details"] = "An unknown error occurred during analysis";
-                error["code"] = "UNKNOWN_ERROR";
-
-                crow::response res(500, error);
-                res.add_header("Access-Control-Allow-Origin", "*");
-                res.add_header("Content-Type", "application/json");
-                return res;
-            }
-        }
-
-    } // namespace MiniApp
+} // namespace MiniApp
 } // namespace KaiwaLens

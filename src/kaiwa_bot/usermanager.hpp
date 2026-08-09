@@ -4,8 +4,8 @@
 
 namespace Bot
 {
-  class UserManager
-  {
+class UserManager
+{
   public:
     using Ptr = std::unique_ptr<UserManager>;
 
@@ -20,5 +20,5 @@ namespace Bot
   private:
     std::unique_ptr<SQLite::Database> db;
     TgBot::Bot &bot_;
-  };
-}
+};
+} // namespace Bot

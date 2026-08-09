@@ -13,9 +13,9 @@
 
 namespace LuaScripting
 {
-  using TableReference = int;
-  class LuaTableFacade
-  {
+using TableReference = int;
+class LuaTableFacade
+{
   public:
     using Ptr = std::unique_ptr<LuaTableFacade>;
 
@@ -25,16 +25,14 @@ namespace LuaScripting
     LuaTableFacade(const LuaTableFacade &) = delete;
     LuaTableFacade &operator=(const LuaTableFacade &) = delete;
 
-    template <typename Ret, typename... Args>
-    Ret callMethod(const std::string &methodName, Args &&...args)
+    template <typename Ret, typename... Args> Ret callMethod(const std::string &methodName, Args &&...args)
     {
-      return callInternal<Ret>(CallMode::Method, methodName, std::forward<Args>(args)...);
+        return callInternal<Ret>(CallMode::Method, methodName, std::forward<Args>(args)...);
     }
 
-    template <typename Ret, typename... Args>
-    Ret callFunction(const std::string &functionName, Args &&...args)
+    template <typename Ret, typename... Args> Ret callFunction(const std::string &functionName, Args &&...args)
     {
-      return callInternal<Ret>(CallMode::Function, functionName, std::forward<Args>(args)...);
+        return callInternal<Ret>(CallMode::Function, functionName, std::forward<Args>(args)...);
     }
 
     void newSelfInstance(int newReference);
@@ -42,218 +40,217 @@ namespace LuaScripting
   private:
     enum class CallMode
     {
-      Method,
-      Function
+        Method,
+        Function
     };
 
     lua_State *L_ = nullptr;
     int tableRef_ = LUA_NOREF;
 
-    template <typename Ret, typename... Args>
-    Ret callInternal(CallMode mode, const std::string &name, Args &&...args)
+    template <typename Ret, typename... Args> Ret callInternal(CallMode mode, const std::string &name, Args &&...args)
     {
-      struct StackRestore
-      {
-        explicit StackRestore(lua_State *state) : L(state), top(lua_gettop(state)) {}
-        ~StackRestore() { lua_settop(L, top); }
-        StackRestore(const StackRestore &) = delete;
-        StackRestore &operator=(const StackRestore &) = delete;
-        StackRestore(StackRestore &&) = delete;
-        StackRestore &operator=(StackRestore &&) = delete;
-
-        lua_State *L;
-        int top;
-      };
-      StackRestore restore(L_);
-
-      lua_rawgeti(L_, LUA_REGISTRYINDEX, tableRef_);
-      if (!lua_istable(L_, -1))
-      {
-        throw LuaException("Lua facade target is not a table");
-      }
-
-      lua_getfield(L_, -1, name.c_str());
-      if (!lua_isfunction(L_, -1))
-      {
-        throw LuaException("Member '" + name + "' is not callable");
-      }
-
-      if (mode == CallMode::Method)
-      {
-        lua_pushvalue(L_, -2);
-      }
-
-      (luaPushArgs(std::forward<Args>(args)), ...);
-
-      const int argCount = static_cast<int>(sizeof...(Args)) + (mode == CallMode::Method ? 1 : 0);
-      if (const int results = std::is_void_v<Ret> ? 0 : 1;
-          lua_pcall(L_, argCount, results, 0) != LUA_OK)
-      {
-        std::string message;
-        switch (const int errorType = lua_type(L_, -1); errorType)
+        struct StackRestore
         {
-        case LUA_TSTRING:
-          message = lua_tostring(L_, -1);
-          break;
-        case LUA_TTABLE:
-          lua_getfield(L_, -1, "message");
-          if (lua_isstring(L_, -1))
-          {
-            message = lua_tostring(L_, -1);
-          }
-          lua_pop(L_, 1);
-          if (message.empty())
-          {
-            message = "error table returned from Lua";
-          }
-          break;
-        case LUA_TNUMBER:
-          message = std::format("error number returned from Lua: {}", lua_tonumber(L_, -1));
-          break;
-        case LUA_TBOOLEAN:
-          message = std::string("error boolean returned from Lua: ") + (lua_toboolean(L_, -1) ? "true" : "false");
-          break;
-        default:
-          message = std::string("error value of type ") + lua_typename(L_, errorType);
-          break;
+            explicit StackRestore(lua_State *state) : L(state), top(lua_gettop(state))
+            {
+            }
+            ~StackRestore()
+            {
+                lua_settop(L, top);
+            }
+            StackRestore(const StackRestore &) = delete;
+            StackRestore &operator=(const StackRestore &) = delete;
+            StackRestore(StackRestore &&) = delete;
+            StackRestore &operator=(StackRestore &&) = delete;
+
+            lua_State *L;
+            int top;
+        };
+        StackRestore restore(L_);
+
+        lua_rawgeti(L_, LUA_REGISTRYINDEX, tableRef_);
+        if (!lua_istable(L_, -1))
+        {
+            throw LuaException("Lua facade target is not a table");
         }
 
-        luaL_traceback(L_, L_, message.c_str(), 1);
-        const char *traceback = lua_tostring(L_, -1);
-        std::string error = std::string("Error calling '") + name + "': " + (traceback ? traceback : message);
-        lua_pop(L_, 1);
-        lua_pop(L_, 1);
-        throw LuaException(error);
-      }
+        lua_getfield(L_, -1, name.c_str());
+        if (!lua_isfunction(L_, -1))
+        {
+            throw LuaException("Member '" + name + "' is not callable");
+        }
 
-      if constexpr (std::is_void_v<Ret>)
-      {
-        return;
-      }
-      else
-      {
-        return getReturnValue<Ret>(-1);
-      }
+        if (mode == CallMode::Method)
+        {
+            lua_pushvalue(L_, -2);
+        }
+
+        (luaPushArgs(std::forward<Args>(args)), ...);
+
+        const int argCount = static_cast<int>(sizeof...(Args)) + (mode == CallMode::Method ? 1 : 0);
+        if (const int results = std::is_void_v<Ret> ? 0 : 1; lua_pcall(L_, argCount, results, 0) != LUA_OK)
+        {
+            std::string message;
+            switch (const int errorType = lua_type(L_, -1); errorType)
+            {
+            case LUA_TSTRING:
+                message = lua_tostring(L_, -1);
+                break;
+            case LUA_TTABLE:
+                lua_getfield(L_, -1, "message");
+                if (lua_isstring(L_, -1))
+                {
+                    message = lua_tostring(L_, -1);
+                }
+                lua_pop(L_, 1);
+                if (message.empty())
+                {
+                    message = "error table returned from Lua";
+                }
+                break;
+            case LUA_TNUMBER:
+                message = std::format("error number returned from Lua: {}", lua_tonumber(L_, -1));
+                break;
+            case LUA_TBOOLEAN:
+                message = std::string("error boolean returned from Lua: ") + (lua_toboolean(L_, -1) ? "true" : "false");
+                break;
+            default:
+                message = std::string("error value of type ") + lua_typename(L_, errorType);
+                break;
+            }
+
+            luaL_traceback(L_, L_, message.c_str(), 1);
+            const char *traceback = lua_tostring(L_, -1);
+            std::string error = std::string("Error calling '") + name + "': " + (traceback ? traceback : message);
+            lua_pop(L_, 1);
+            lua_pop(L_, 1);
+            throw LuaException(error);
+        }
+
+        if constexpr (std::is_void_v<Ret>)
+        {
+            return;
+        }
+        else
+        {
+            return getReturnValue<Ret>(-1);
+        }
     }
 
-    template <typename T>
-    void luaPushArgs(const T &value)
+    template <typename T> void luaPushArgs(const T &value)
     {
-      using Arg = std::decay_t<T>;
+        using Arg = std::decay_t<T>;
 
-      if constexpr (std::is_integral_v<Arg>)
-      {
-        lua_pushinteger(L_, static_cast<lua_Integer>(value));
-      }
-      else if constexpr (std::is_floating_point_v<Arg>)
-      {
-        lua_pushnumber(L_, static_cast<lua_Number>(value));
-      }
-      else if constexpr (std::is_same_v<Arg, const char *>)
-      {
-        lua_pushstring(L_, value);
-      }
-      else if constexpr (std::is_same_v<Arg, std::string>)
-      {
-        lua_pushstring(L_, value.c_str());
-      }
-      else
-      {
-        static_assert(std::is_integral_v<Arg> || std::is_floating_point_v<Arg> ||
-                          std::is_same_v<Arg, const char *> || std::is_same_v<Arg, std::string>,
-                      "Unsupported argument type for luaPushArgs");
-      }
+        if constexpr (std::is_integral_v<Arg>)
+        {
+            lua_pushinteger(L_, static_cast<lua_Integer>(value));
+        }
+        else if constexpr (std::is_floating_point_v<Arg>)
+        {
+            lua_pushnumber(L_, static_cast<lua_Number>(value));
+        }
+        else if constexpr (std::is_same_v<Arg, const char *>)
+        {
+            lua_pushstring(L_, value);
+        }
+        else if constexpr (std::is_same_v<Arg, std::string>)
+        {
+            lua_pushstring(L_, value.c_str());
+        }
+        else
+        {
+            static_assert(std::is_integral_v<Arg> || std::is_floating_point_v<Arg> ||
+                              std::is_same_v<Arg, const char *> || std::is_same_v<Arg, std::string>,
+                          "Unsupported argument type for luaPushArgs");
+        }
     }
 
-    template <typename T>
-    T getReturnValue(int index)
+    template <typename T> T getReturnValue(int index)
     {
-      if (lua_isnil(L_, index))
-      {
-        return T();
-      }
-
-      if constexpr (std::is_same_v<T, std::string>)
-      {
-        // lua_tolstring returns nullptr for values that are neither string nor
-        // number — constructing std::string from it is UB (#266).
-        size_t len = 0;
-        const char *cstr = lua_tolstring(L_, index, &len);
-        if (cstr == nullptr)
+        if (lua_isnil(L_, index))
         {
-          throw LuaException(std::string("Expected a string return value, got ") +
-                             luaL_typename(L_, index));
-        }
-        return std::string(cstr, len);
-      }
-      else if constexpr (std::is_same_v<T, std::vector<std::string>>)
-      {
-        std::vector<std::string> result;
-
-        luaL_checktype(L_, index, LUA_TTABLE);
-        lua_pushnil(L_);
-        while (lua_next(L_, index - 1) != 0)
-        {
-          if (lua_isstring(L_, -1))
-          {
-            result.emplace_back(lua_tostring(L_, -1));
-          }
-          lua_pop(L_, 1);
+            return T();
         }
 
-        return result;
-      }
-      else if constexpr (std::is_same_v<T, std::vector<unsigned>>)
-      {
-        std::vector<unsigned> result;
-
-        luaL_checktype(L_, index, LUA_TTABLE);
-        lua_pushnil(L_);
-        while (lua_next(L_, index - 1) != 0)
+        if constexpr (std::is_same_v<T, std::string>)
         {
-          if (lua_isinteger(L_, -1))
-          {
-            result.emplace_back(lua_tointeger(L_, -1));
-          }
-          lua_pop(L_, 1);
+            // lua_tolstring returns nullptr for values that are neither string nor
+            // number — constructing std::string from it is UB (#266).
+            size_t len = 0;
+            const char *cstr = lua_tolstring(L_, index, &len);
+            if (cstr == nullptr)
+            {
+                throw LuaException(std::string("Expected a string return value, got ") + luaL_typename(L_, index));
+            }
+            return std::string(cstr, len);
         }
+        else if constexpr (std::is_same_v<T, std::vector<std::string>>)
+        {
+            std::vector<std::string> result;
 
-        return result;
-      }
-      else if constexpr (std::is_same_v<T, TableReference>)
-      {
-        lua_pushvalue(L_, index);
-        int ref = luaL_ref(L_, LUA_REGISTRYINDEX);
-        return static_cast<T>(ref);
-      }
-      else if constexpr (std::is_integral_v<T>)
-      {
-        return static_cast<T>(lua_tointeger(L_, index));
-      }
-      else if constexpr (std::is_floating_point_v<T>)
-      {
-        return static_cast<T>(lua_tonumber(L_, index));
-      }
-      else if constexpr (std::is_same_v<T, bool>)
-      {
-        return static_cast<T>(lua_toboolean(L_, index));
-      }
-      else
-      {
-        // Reject at compile time rather than falling off the end of a
-        // value-returning function at run time, which is UB (#266). The old
-        // code placed a throw after the if-constexpr chain, but for any type
-        // that matched a branch the throw was unreachable, and for types that
-        // matched none the compiler still had to instantiate a path with no
-        // return.
-        static_assert(sizeof(T) == 0,
-                      "LuaTableFacade::getReturnValue: unsupported return type. "
-                      "Supported: std::string, std::vector<std::string>, "
-                      "std::vector<unsigned>, TableReference, integral, "
-                      "floating point, bool, void.");
-      }
+            luaL_checktype(L_, index, LUA_TTABLE);
+            lua_pushnil(L_);
+            while (lua_next(L_, index - 1) != 0)
+            {
+                if (lua_isstring(L_, -1))
+                {
+                    result.emplace_back(lua_tostring(L_, -1));
+                }
+                lua_pop(L_, 1);
+            }
+
+            return result;
+        }
+        else if constexpr (std::is_same_v<T, std::vector<unsigned>>)
+        {
+            std::vector<unsigned> result;
+
+            luaL_checktype(L_, index, LUA_TTABLE);
+            lua_pushnil(L_);
+            while (lua_next(L_, index - 1) != 0)
+            {
+                if (lua_isinteger(L_, -1))
+                {
+                    result.emplace_back(lua_tointeger(L_, -1));
+                }
+                lua_pop(L_, 1);
+            }
+
+            return result;
+        }
+        else if constexpr (std::is_same_v<T, TableReference>)
+        {
+            lua_pushvalue(L_, index);
+            int ref = luaL_ref(L_, LUA_REGISTRYINDEX);
+            return static_cast<T>(ref);
+        }
+        else if constexpr (std::is_integral_v<T>)
+        {
+            return static_cast<T>(lua_tointeger(L_, index));
+        }
+        else if constexpr (std::is_floating_point_v<T>)
+        {
+            return static_cast<T>(lua_tonumber(L_, index));
+        }
+        else if constexpr (std::is_same_v<T, bool>)
+        {
+            return static_cast<T>(lua_toboolean(L_, index));
+        }
+        else
+        {
+            // Reject at compile time rather than falling off the end of a
+            // value-returning function at run time, which is UB (#266). The old
+            // code placed a throw after the if-constexpr chain, but for any type
+            // that matched a branch the throw was unreachable, and for types that
+            // matched none the compiler still had to instantiate a path with no
+            // return.
+            static_assert(sizeof(T) == 0, "LuaTableFacade::getReturnValue: unsupported return type. "
+                                          "Supported: std::string, std::vector<std::string>, "
+                                          "std::vector<unsigned>, TableReference, integral, "
+                                          "floating point, bool, void.");
+        }
     }
 
     bool checkLuaTable(lua_State *L, int tableRef);
-  };
-}
+};
+} // namespace LuaScripting

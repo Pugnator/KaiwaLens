@@ -56,7 +56,7 @@ struct HttpResponse
 
 class HttpServerTest : public ::testing::Test
 {
-protected:
+  protected:
     std::unique_ptr<HttpServer> server;
     const int test_port = 18080; // Use different port from production
     const std::string base_url = "http://localhost:18080";
@@ -95,16 +95,12 @@ protected:
 
 TEST_F(HttpServerTest, ConstructorSucceeds)
 {
-    EXPECT_NO_THROW({
-        auto s = std::make_unique<HttpServer>(18081);
-    });
+    EXPECT_NO_THROW({ auto s = std::make_unique<HttpServer>(18081); });
 }
 
 TEST_F(HttpServerTest, StartServerSucceeds)
 {
-    EXPECT_NO_THROW({
-        server->start();
-    });
+    EXPECT_NO_THROW({ server->start(); });
 
     // Give server time to start
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -115,17 +111,13 @@ TEST_F(HttpServerTest, StopServerSucceeds)
     server->start();
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
-    EXPECT_NO_THROW({
-        server->stop(2000);
-    });
+    EXPECT_NO_THROW({ server->stop(2000); });
 }
 
 TEST_F(HttpServerTest, StopWithoutStartSucceeds)
 {
     // Should handle stop() without start() gracefully
-    EXPECT_NO_THROW({
-        server->stop(1000);
-    });
+    EXPECT_NO_THROW({ server->stop(1000); });
 }
 
 TEST_F(HttpServerTest, MultipleStopsSucceed)
@@ -324,12 +316,15 @@ TEST_F(HttpServerTest, ConcurrentRequestsSucceed)
 
     for (int i = 0; i < num_threads; ++i)
     {
-        threads.emplace_back([&, i]()
-                             {
-            auto response = HttpResponse::get(base_url + "/api/health");
-            if (response.status_code == 200) {
-                successful_requests++;
-            } });
+        threads.emplace_back(
+            [&, i]()
+            {
+                auto response = HttpResponse::get(base_url + "/api/health");
+                if (response.status_code == 200)
+                {
+                    successful_requests++;
+                }
+            });
     }
 
     for (auto &t : threads)
@@ -352,14 +347,15 @@ TEST_F(HttpServerTest, ConcurrentLookupRequestsSucceed)
 
     for (int i = 0; i < num_threads; ++i)
     {
-        threads.emplace_back([&, i]()
-                             {
-            auto response = HttpResponse::get(
-                base_url + "/api/lookup?q=" + queries[i] + "&mode=dict"
-            );
-            if (response.status_code == 200) {
-                successful_requests++;
-            } });
+        threads.emplace_back(
+            [&, i]()
+            {
+                auto response = HttpResponse::get(base_url + "/api/lookup?q=" + queries[i] + "&mode=dict");
+                if (response.status_code == 200)
+                {
+                    successful_requests++;
+                }
+            });
     }
 
     for (auto &t : threads)
@@ -410,8 +406,7 @@ TEST_F(HttpServerTest, HealthEndpointFastResponse)
 
     EXPECT_EQ(response.status_code, 200);
     // Health check should be very fast (< 1 second)
-    EXPECT_LT(duration.count(), 1000)
-        << "Health check took " << duration.count() << "ms (expected < 1000ms)";
+    EXPECT_LT(duration.count(), 1000) << "Health check took " << duration.count() << "ms (expected < 1000ms)";
 }
 
 TEST_F(HttpServerTest, LookupEndpointReasonableResponse)
@@ -426,6 +421,5 @@ TEST_F(HttpServerTest, LookupEndpointReasonableResponse)
 
     EXPECT_EQ(response.status_code, 200);
     // Allow up to 15 seconds for first request (DB load + search)
-    EXPECT_LT(duration.count(), 15000)
-        << "Lookup took " << duration.count() << "ms (expected < 15000ms)";
+    EXPECT_LT(duration.count(), 15000) << "Lookup took " << duration.count() << "ms (expected < 15000ms)";
 }

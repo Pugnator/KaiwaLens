@@ -10,12 +10,12 @@
 
 namespace KaiwaLens
 {
-    namespace MiniApp
-    {
+namespace MiniApp
+{
 
-        // Handler functions will be added here
+// Handler functions will be added here
 
-    } // namespace MiniApp
+} // namespace MiniApp
 } // namespace KaiwaLens
 
 #endif // KAIWA_BOT_MINIAPP_MINIAPP_HANDLER_HPP

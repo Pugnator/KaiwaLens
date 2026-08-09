@@ -13,591 +13,596 @@
 
 namespace TatoebaSearchStrategies
 {
-  std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest &request)
-  {
+std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest &request)
+{
     RECORD_CALL();
     LOG_DEBUG("ReadingStrategy: {}\n", request.getStringToSearch());
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*db->getDatabase(),
-                                 "SELECT TatoebaID FROM TatoebaIndices WHERE reading LIKE ? AND good_example in (?, ?) ORDER BY TatoebaID ASC;");
+        SQLite::Statement entryIDs(*db->getDatabase(), "SELECT TatoebaID FROM TatoebaIndices WHERE reading LIKE ? AND "
+                                                       "good_example in (?, ?) ORDER BY TatoebaID ASC;");
 
-      LOG_DEBUG("Is there an indice with a reading like '{}'?\n", request.getStringToSearch());
-      entryIDs.bind(1, request.getStringToSearch());
-      if (request.shouldSearchOnlyGoodExamples())
-      {
-        entryIDs.bind(2, 1);
-        entryIDs.bind(3, 1);
-      }
-      else
-      {
-        entryIDs.bind(2, 0);
-        entryIDs.bind(3, 1);
-      }
-      LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
-      while (entryIDs.executeStep())
-      {
-        uint32_t posid = std::stoi(entryIDs.getColumn("TatoebaID"));
-        result.emplace_back(posid);
-      }
+        LOG_DEBUG("Is there an indice with a reading like '{}'?\n", request.getStringToSearch());
+        entryIDs.bind(1, request.getStringToSearch());
+        if (request.shouldSearchOnlyGoodExamples())
+        {
+            entryIDs.bind(2, 1);
+            entryIDs.bind(3, 1);
+        }
+        else
+        {
+            entryIDs.bind(2, 0);
+            entryIDs.bind(3, 1);
+        }
+        LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
+        while (entryIDs.executeStep())
+        {
+            uint32_t posid = std::stoi(entryIDs.getColumn("TatoebaID"));
+            result.emplace_back(posid);
+        }
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
-      return std::vector<uint32_t>();
+        LOG_EXCEPTION("Exception", e);
+        return std::vector<uint32_t>();
     }
     return result;
-  }
+}
 
-  std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest &request)
-  {
+std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest &request)
+{
     RECORD_CALL();
     LOG_DEBUG("KanjiStrategy: {}\n", request.getStringToSearch());
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*db->getDatabase(),
-                                 "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form LIKE ? AND good_example in (?, ?) ORDER BY TatoebaID ASC;");
+        SQLite::Statement entryIDs(*db->getDatabase(), "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form LIKE ? "
+                                                       "AND good_example in (?, ?) ORDER BY TatoebaID ASC;");
 
-      LOG_DEBUG("Is there an indice with a writing like '{}'?\n", request.getStringToSearch());
-      entryIDs.bind(1, request.getStringToSearch());
-      if (request.shouldSearchOnlyGoodExamples())
-      {
-        entryIDs.bind(2, 1);
-        entryIDs.bind(3, 1);
-      }
-      else
-      {
-        entryIDs.bind(2, 0);
-        entryIDs.bind(3, 1);
-      }
-      LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
-      while (entryIDs.executeStep())
-      {
-        uint32_t posid = std::stoi(entryIDs.getColumn("TatoebaID"));
-        result.emplace_back(posid);
-      }
+        LOG_DEBUG("Is there an indice with a writing like '{}'?\n", request.getStringToSearch());
+        entryIDs.bind(1, request.getStringToSearch());
+        if (request.shouldSearchOnlyGoodExamples())
+        {
+            entryIDs.bind(2, 1);
+            entryIDs.bind(3, 1);
+        }
+        else
+        {
+            entryIDs.bind(2, 0);
+            entryIDs.bind(3, 1);
+        }
+        LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
+        while (entryIDs.executeStep())
+        {
+            uint32_t posid = std::stoi(entryIDs.getColumn("TatoebaID"));
+            result.emplace_back(posid);
+        }
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
-      return std::vector<uint32_t>();
+        LOG_EXCEPTION("Exception", e);
+        return std::vector<uint32_t>();
     }
     return result;
-  }
+}
 
-  std::vector<uint32_t> InflectionStrategy::search(const Search::SearchRequest &request)
-  {
+std::vector<uint32_t> InflectionStrategy::search(const Search::SearchRequest &request)
+{
     RECORD_CALL();
     LOG_DEBUG("InflectionStrategy: {}\n", request.getStringToSearch());
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*db->getDatabase(),
-                                 "SELECT TatoebaID FROM TatoebaIndices WHERE as_written LIKE ? AND good_example in (?, ?) ORDER BY TatoebaID ASC;");
+        SQLite::Statement entryIDs(*db->getDatabase(), "SELECT TatoebaID FROM TatoebaIndices WHERE as_written LIKE ? "
+                                                       "AND good_example in (?, ?) ORDER BY TatoebaID ASC;");
 
-      LOG_DEBUG("Is there an example sentence with a translation containing '{}'?\n", request.getStringToSearch());
-      std::string searchString = "%" + request.getStringToSearch() + "%";
-      entryIDs.bind(1, searchString);
-      if (request.shouldSearchOnlyGoodExamples())
-      {
-        entryIDs.bind(2, 1);
-        entryIDs.bind(3, 1);
-      }
-      else
-      {
-        entryIDs.bind(2, 0);
-        entryIDs.bind(3, 1);
-      }
-      LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
-      while (entryIDs.executeStep())
-      {
-        uint32_t posid = std::stoi(entryIDs.getColumn("TatoebaID"));
-        result.emplace_back(posid);
-      }
+        LOG_DEBUG("Is there an example sentence with a translation containing '{}'?\n", request.getStringToSearch());
+        std::string searchString = "%" + request.getStringToSearch() + "%";
+        entryIDs.bind(1, searchString);
+        if (request.shouldSearchOnlyGoodExamples())
+        {
+            entryIDs.bind(2, 1);
+            entryIDs.bind(3, 1);
+        }
+        else
+        {
+            entryIDs.bind(2, 0);
+            entryIDs.bind(3, 1);
+        }
+        LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
+        while (entryIDs.executeStep())
+        {
+            uint32_t posid = std::stoi(entryIDs.getColumn("TatoebaID"));
+            result.emplace_back(posid);
+        }
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
-      return std::vector<uint32_t>();
+        LOG_EXCEPTION("Exception", e);
+        return std::vector<uint32_t>();
     }
     return result;
-  }
+}
 
-  std::vector<uint32_t> TranslationStrategy::search(const Search::SearchRequest &request)
-  {
+std::vector<uint32_t> TranslationStrategy::search(const Search::SearchRequest &request)
+{
     RECORD_CALL();
     LOG_DEBUG("TranslationStrategy: {}\n", request.getStringToSearch());
     std::vector<uint32_t> result;
     try
     {
-      SQLite::Statement entryIDs(*db->getDatabase(),
-                                 "SELECT "
-                                 "TatoebaJPNExamples.ID "
-                                 "FROM "
-                                 "TatoebaJPNExamples "
-                                 "JOIN "
-                                 "TatoebaJPNENGLinks ON TatoebaJPNExamples.ID = TatoebaJPNENGLinks.JPNID "
-                                 "JOIN "
-                                 "TatoebaENGExamples ON TatoebaJPNENGLinks.ENGID = TatoebaENGExamples.ID "
-                                 "WHERE "
-                                 "TatoebaENGExamples.example LIKE ?;");
+        SQLite::Statement entryIDs(*db->getDatabase(),
+                                   "SELECT "
+                                   "TatoebaJPNExamples.ID "
+                                   "FROM "
+                                   "TatoebaJPNExamples "
+                                   "JOIN "
+                                   "TatoebaJPNENGLinks ON TatoebaJPNExamples.ID = TatoebaJPNENGLinks.JPNID "
+                                   "JOIN "
+                                   "TatoebaENGExamples ON TatoebaJPNENGLinks.ENGID = TatoebaENGExamples.ID "
+                                   "WHERE "
+                                   "TatoebaENGExamples.example LIKE ?;");
 
-      LOG_DEBUG("Is there an example sentence with a translation containing '{}'?\n", request.getStringToSearch());
-      std::string searchString = "%" + request.getStringToSearch() + "%";
-      entryIDs.bind(1, searchString);
-      LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
-      while (entryIDs.executeStep())
-      {
-        uint32_t posid = std::stoi(entryIDs.getColumn("ID"));
-        result.emplace_back(posid);
-      }
+        LOG_DEBUG("Is there an example sentence with a translation containing '{}'?\n", request.getStringToSearch());
+        std::string searchString = "%" + request.getStringToSearch() + "%";
+        entryIDs.bind(1, searchString);
+        LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
+        while (entryIDs.executeStep())
+        {
+            uint32_t posid = std::stoi(entryIDs.getColumn("ID"));
+            result.emplace_back(posid);
+        }
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
-      return std::vector<uint32_t>();
+        LOG_EXCEPTION("Exception", e);
+        return std::vector<uint32_t>();
     }
     return result;
-  }
+}
 
-  std::vector<uint32_t> CompositeStrategy::search(const Search::SearchRequest &request)
-  {
+std::vector<uint32_t> CompositeStrategy::search(const Search::SearchRequest &request)
+{
     RECORD_CALL();
     LOG_DEBUG("Tatoeba Search Request: {}\n", request.getStringToSearch());
     std::set<uint32_t> uniqueResults;
     for (const auto &strategy : strategies)
     {
-      LOG_DEBUG("Strategy: {}\n", strategy->name());
-      auto ids = strategy->search(request);
-      uniqueResults.insert(ids.begin(), ids.end());
+        LOG_DEBUG("Strategy: {}\n", strategy->name());
+        auto ids = strategy->search(request);
+        uniqueResults.insert(ids.begin(), ids.end());
     }
     LOG_DEBUG("Unique results: {}\n", uniqueResults.size());
     return std::vector<uint32_t>(uniqueResults.begin(), uniqueResults.end());
-  }
 }
+} // namespace TatoebaSearchStrategies
 
 namespace Search
 {
-  std::vector<uint32_t> TatoebaSearch::examples_for_plain_form(const std::string &plain_form, std::size_t limit) const
-  {
+std::vector<uint32_t> TatoebaSearch::examples_for_plain_form(const std::string &plain_form, std::size_t limit) const
+{
     RECORD_CALL();
 
     // LRU only for the default (no limit) case
     if (limit == 0)
     {
-      if (auto hit = plainFormCache_.get(plain_form))
+        if (auto hit = plainFormCache_.get(plain_form))
+        {
+            return *hit;
+        }
+    }
+
+    try
+    {
+        std::vector<uint32_t> result;
+        if (limit > 0)
+        {
+            static constexpr const char SQL_LIM[] =
+                "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC LIMIT ?;";
+            auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_LIM);
+            stmt.bind(1, plain_form);
+            stmt.bind(2, static_cast<int>(limit));
+            while (stmt.executeStep())
+            {
+                result.push_back(stmt.getColumn("TatoebaID"));
+            }
+        }
+        else
+        {
+            static constexpr const char SQL_ALL[] =
+                "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC;";
+            auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_ALL);
+            stmt.bind(1, plain_form);
+            while (stmt.executeStep())
+            {
+                result.push_back(stmt.getColumn("TatoebaID"));
+            }
+            plainFormCache_.put(plain_form, result);
+        }
+        return result;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return std::vector<uint32_t>();
+}
+
+std::vector<uint32_t> TatoebaSearch::voiced_examples_for_plain_form(const std::string &plain_form,
+                                                                    std::size_t limit) const
+{
+    RECORD_CALL();
+    LOG_DEBUG("Searching for the plain form '{}' with audio\n", plain_form);
+    try
+    {
+        std::vector<uint32_t> result;
+        std::string query = "SELECT TatoebaID "
+                            "FROM TatoebaIndices "
+                            "WHERE plain_form = ? "
+                            "AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
+                            "ORDER BY TatoebaID ASC";
+        if (limit > 0)
+        {
+            query.append(" LIMIT ?");
+        }
+        query.push_back(';');
+
+        SQLite::Statement requestStmt(*base_->getDatabase(), query);
+        requestStmt.bind(1, plain_form);
+        if (limit > 0)
+        {
+            requestStmt.bind(2, static_cast<int>(limit));
+        }
+        while (requestStmt.executeStep())
+        {
+            result.push_back(requestStmt.getColumn("TatoebaID"));
+        }
+        return result;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return std::vector<uint32_t>();
+}
+
+std::string TatoebaSearch::url_for_audio_example(uint32_t id) const
+{
+    RECORD_CALL();
+    std::string url = std::format("https://tatoeba.org/en/audio/download/{}", id);
+    LOG_DEBUG("Downloading link for the audio for the sentence {}: {}\n", id, url);
+    return url;
+}
+
+std::string TatoebaSearch::author_for_audio_example(uint32_t id) const
+{
+    RECORD_CALL();
+    try
+    {
+        SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT Author FROM TatoebaAudio WHERE AudioID=?;");
+        entryIDs.bind(1, id);
+
+        if (entryIDs.executeStep())
+        {
+            return entryIDs.getColumn("Author");
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("SQL Exception", e);
+    }
+    return std::string();
+}
+
+std::string TatoebaSearch::license_for_audio_example(uint32_t id) const
+{
+    RECORD_CALL();
+    try
+    {
+        SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT License FROM TatoebaAudio WHERE AudioID=?;");
+        entryIDs.bind(1, id);
+
+        if (entryIDs.executeStep())
+        {
+            return entryIDs.getColumn("License");
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("SQL Exception", e);
+    }
+    return std::string();
+}
+
+std::vector<uint32_t> TatoebaSearch::example_ids_by_reading(const std::string &reading, std::size_t limit) const
+{
+    RECORD_CALL();
+    try
+    {
+        std::vector<uint32_t> result;
+        std::string query = "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? ORDER BY TatoebaID ASC";
+        if (limit > 0)
+        {
+            query.append(" LIMIT ?");
+        }
+        query.push_back(';');
+
+        SQLite::Statement requestStmt(*base_->getDatabase(), query);
+        requestStmt.bind(1, reading);
+        if (limit > 0)
+        {
+            requestStmt.bind(2, static_cast<int>(limit));
+        }
+
+        while (requestStmt.executeStep())
+        {
+            result.push_back(requestStmt.getColumn("TatoebaID"));
+        }
+        return result;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return std::vector<uint32_t>();
+}
+
+std::vector<uint32_t> TatoebaSearch::example_ids_by_reading_with_audio(const std::string &reading,
+                                                                       std::size_t limit) const
+{
+    RECORD_CALL();
+    try
+    {
+        std::vector<uint32_t> result;
+        std::string query =
+            "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
+            "ORDER BY TatoebaID ASC";
+        if (limit > 0)
+        {
+            query.append(" LIMIT ?");
+        }
+        query.push_back(';');
+
+        SQLite::Statement requestStmt(*base_->getDatabase(), query);
+        requestStmt.bind(1, reading);
+        if (limit > 0)
+        {
+            requestStmt.bind(2, static_cast<int>(limit));
+        }
+
+        while (requestStmt.executeStep())
+        {
+            result.push_back(requestStmt.getColumn("TatoebaID"));
+        }
+        return result;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return std::vector<uint32_t>();
+}
+
+std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form(const std::string &inflected) const
+{
+    RECORD_CALL();
+    try
+    {
+        std::vector<uint32_t> result;
+        SQLite::Statement requestStmt(*base_->getDatabase(), "SELECT TatoebaID "
+                                                             "FROM TatoebaIndices "
+                                                             "WHERE as_written = ? "
+
+                                                             "UNION "
+
+                                                             "SELECT ID "
+                                                             "FROM TatoebaJPNExamples "
+                                                             "WHERE example LIKE ?;");
+        requestStmt.bind(1, inflected);
+        requestStmt.bind(2, "%" + inflected + "%");
+        while (requestStmt.executeStep())
+        {
+            result.push_back(requestStmt.getColumn(0));
+        }
+        return result;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return std::vector<uint32_t>();
+}
+
+std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form_with_audio(const std::string &inflected) const
+{
+    RECORD_CALL();
+    try
+    {
+        std::vector<uint32_t> result;
+        SQLite::Statement requestStmt(*base_->getDatabase(), "SELECT TatoebaID "
+                                                             "FROM TatoebaIndices "
+                                                             "WHERE as_written = ? "
+                                                             "AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
+
+                                                             "UNION "
+
+                                                             "SELECT ID "
+                                                             "FROM TatoebaJPNExamples "
+                                                             "WHERE example LIKE ? "
+                                                             "AND ID IN (SELECT ID FROM TatoebaAudio);"
+
+        );
+        requestStmt.bind(1, inflected);
+        requestStmt.bind(2, "%" + inflected + "%");
+        while (requestStmt.executeStep())
+        {
+            result.push_back(requestStmt.getColumn(0));
+        }
+        return result;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return std::vector<uint32_t>();
+}
+
+std::string TatoebaSearch::tatoeba_example(uint32_t id) const
+{
+    RECORD_CALL();
+
+    if (auto hit = exampleCache_.get(id))
+    {
         return *hit;
     }
 
     try
     {
-      std::vector<uint32_t> result;
-      if (limit > 0)
-      {
-        static constexpr const char SQL_LIM[] =
-            "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC LIMIT ?;";
-        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_LIM);
-        stmt.bind(1, plain_form);
-        stmt.bind(2, static_cast<int>(limit));
+        static constexpr const char SQL[] = "SELECT example FROM TatoebaJPNExamples WHERE id=?;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, id);
+
+        if (stmt.executeStep())
+        {
+            std::string ex = stmt.getColumn("example").getString();
+            exampleCache_.put(id, ex);
+            return ex;
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_DEBUG("SQL exception: {0}\r\n", e.what());
+    }
+    return std::string();
+}
+
+std::vector<std::string> TatoebaSearch::tatoeba_translation_eng(uint32_t id) const
+{
+    RECORD_CALL();
+    try
+    {
+        static constexpr const char SQL[] =
+            "SELECT TatoebaENGExamples.example "
+            "FROM TatoebaENGExamples "
+            "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
+            "WHERE TatoebaJPNENGLinks.JPNID = ?;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, id);
+
+        std::vector<std::string> result;
         while (stmt.executeStep())
-          result.push_back(stmt.getColumn("TatoebaID"));
-      }
-      else
-      {
-        static constexpr const char SQL_ALL[] =
-            "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC;";
-        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_ALL);
-        stmt.bind(1, plain_form);
-        while (stmt.executeStep())
-          result.push_back(stmt.getColumn("TatoebaID"));
-        plainFormCache_.put(plain_form, result);
-      }
-      return result;
+        {
+            result.push_back(stmt.getColumn(0));
+        }
+        return result;
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
-    }
-    return std::vector<uint32_t>();
-  }
-
-  std::vector<uint32_t> TatoebaSearch::voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit) const
-  {
-    RECORD_CALL();
-    LOG_DEBUG("Searching for the plain form '{}' with audio\n", plain_form);
-    try
-    {
-      std::vector<uint32_t> result;
-      std::string query =
-          "SELECT TatoebaID "
-          "FROM TatoebaIndices "
-          "WHERE plain_form = ? "
-          "AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
-          "ORDER BY TatoebaID ASC";
-      if (limit > 0)
-      {
-        query.append(" LIMIT ?");
-      }
-      query.push_back(';');
-
-      SQLite::Statement requestStmt(*base_->getDatabase(), query);
-      requestStmt.bind(1, plain_form);
-      if (limit > 0)
-      {
-        requestStmt.bind(2, static_cast<int>(limit));
-      }
-      while (requestStmt.executeStep())
-      {
-        result.push_back(requestStmt.getColumn("TatoebaID"));
-      }
-      return result;
-    }
-    catch (const SQLite::Exception &e)
-    {
-      LOG_EXCEPTION("Exception", e);
-    }
-    return std::vector<uint32_t>();
-  }
-
-  std::string TatoebaSearch::url_for_audio_example(uint32_t id) const
-  {
-    RECORD_CALL();
-    std::string url = std::format("https://tatoeba.org/en/audio/download/{}", id);
-    LOG_DEBUG("Downloading link for the audio for the sentence {}: {}\n", id, url);
-    return url;
-  }
-
-  std::string TatoebaSearch::author_for_audio_example(uint32_t id) const
-  {
-    RECORD_CALL();
-    try
-    {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT Author FROM TatoebaAudio WHERE AudioID=?;");
-      entryIDs.bind(1, id);
-
-      if (entryIDs.executeStep())
-      {
-        return entryIDs.getColumn("Author");
-      }
-    }
-    catch (const SQLite::Exception &e)
-    {
-      LOG_EXCEPTION("SQL Exception", e);
-    }
-    return std::string();
-  }
-
-  std::string TatoebaSearch::license_for_audio_example(uint32_t id) const
-  {
-    RECORD_CALL();
-    try
-    {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT License FROM TatoebaAudio WHERE AudioID=?;");
-      entryIDs.bind(1, id);
-
-      if (entryIDs.executeStep())
-      {
-        return entryIDs.getColumn("License");
-      }
-    }
-    catch (const SQLite::Exception &e)
-    {
-      LOG_EXCEPTION("SQL Exception", e);
-    }
-    return std::string();
-  }
-
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading(const std::string &reading, std::size_t limit) const
-  {
-    RECORD_CALL();
-    try
-    {
-      std::vector<uint32_t> result;
-      std::string query = "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? ORDER BY TatoebaID ASC";
-      if (limit > 0)
-      {
-        query.append(" LIMIT ?");
-      }
-      query.push_back(';');
-
-      SQLite::Statement requestStmt(*base_->getDatabase(), query);
-      requestStmt.bind(1, reading);
-      if (limit > 0)
-      {
-        requestStmt.bind(2, static_cast<int>(limit));
-      }
-
-      while (requestStmt.executeStep())
-      {
-        result.push_back(requestStmt.getColumn("TatoebaID"));
-      }
-      return result;
-    }
-    catch (const SQLite::Exception &e)
-    {
-      LOG_EXCEPTION("Exception", e);
-    }
-    return std::vector<uint32_t>();
-  }
-
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_reading_with_audio(const std::string &reading, std::size_t limit) const
-  {
-    RECORD_CALL();
-    try
-    {
-      std::vector<uint32_t> result;
-      std::string query =
-          "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
-          "ORDER BY TatoebaID ASC";
-      if (limit > 0)
-      {
-        query.append(" LIMIT ?");
-      }
-      query.push_back(';');
-
-      SQLite::Statement requestStmt(*base_->getDatabase(), query);
-      requestStmt.bind(1, reading);
-      if (limit > 0)
-      {
-        requestStmt.bind(2, static_cast<int>(limit));
-      }
-
-      while (requestStmt.executeStep())
-      {
-        result.push_back(requestStmt.getColumn("TatoebaID"));
-      }
-      return result;
-    }
-    catch (const SQLite::Exception &e)
-    {
-      LOG_EXCEPTION("Exception", e);
-    }
-    return std::vector<uint32_t>();
-  }
-
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form(const std::string &inflected) const
-  {
-    RECORD_CALL();
-    try
-    {
-      std::vector<uint32_t> result;
-      SQLite::Statement requestStmt(*base_->getDatabase(),
-                                    "SELECT TatoebaID "
-                                    "FROM TatoebaIndices "
-                                    "WHERE as_written = ? "
-
-                                    "UNION "
-
-                                    "SELECT ID "
-                                    "FROM TatoebaJPNExamples "
-                                    "WHERE example LIKE ?;");
-      requestStmt.bind(1, inflected);
-      requestStmt.bind(2, "%" + inflected + "%");
-      while (requestStmt.executeStep())
-      {
-        result.push_back(requestStmt.getColumn(0));
-      }
-      return result;
-    }
-    catch (const SQLite::Exception &e)
-    {
-      LOG_EXCEPTION("Exception", e);
-    }
-    return std::vector<uint32_t>();
-  }
-
-  std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form_with_audio(const std::string &inflected) const
-  {
-    RECORD_CALL();
-    try
-    {
-      std::vector<uint32_t> result;
-      SQLite::Statement requestStmt(*base_->getDatabase(),
-                                    "SELECT TatoebaID "
-                                    "FROM TatoebaIndices "
-                                    "WHERE as_written = ? "
-                                    "AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
-
-                                    "UNION "
-
-                                    "SELECT ID "
-                                    "FROM TatoebaJPNExamples "
-                                    "WHERE example LIKE ? "
-                                    "AND ID IN (SELECT ID FROM TatoebaAudio);"
-
-      );
-      requestStmt.bind(1, inflected);
-      requestStmt.bind(2, "%" + inflected + "%");
-      while (requestStmt.executeStep())
-      {
-        result.push_back(requestStmt.getColumn(0));
-      }
-      return result;
-    }
-    catch (const SQLite::Exception &e)
-    {
-      LOG_EXCEPTION("Exception", e);
-    }
-    return std::vector<uint32_t>();
-  }
-
-  std::string TatoebaSearch::tatoeba_example(uint32_t id) const
-  {
-    RECORD_CALL();
-
-    if (auto hit = exampleCache_.get(id))
-      return *hit;
-
-    try
-    {
-      static constexpr const char SQL[] =
-          "SELECT example FROM TatoebaJPNExamples WHERE id=?;";
-      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
-      stmt.bind(1, id);
-
-      if (stmt.executeStep())
-      {
-        std::string ex = stmt.getColumn("example").getString();
-        exampleCache_.put(id, ex);
-        return ex;
-      }
-    }
-    catch (const SQLite::Exception &e)
-    {
-      LOG_DEBUG("SQL exception: {0}\r\n", e.what());
-    }
-    return std::string();
-  }
-
-  std::vector<std::string> TatoebaSearch::tatoeba_translation_eng(uint32_t id) const
-  {
-    RECORD_CALL();
-    try
-    {
-      static constexpr const char SQL[] =
-          "SELECT TatoebaENGExamples.example "
-          "FROM TatoebaENGExamples "
-          "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
-          "WHERE TatoebaJPNENGLinks.JPNID = ?;";
-      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
-      stmt.bind(1, id);
-
-      std::vector<std::string> result;
-      while (stmt.executeStep())
-      {
-        result.push_back(stmt.getColumn(0));
-      }
-      return result;
-    }
-    catch (const SQLite::Exception &e)
-    {
-      LOG_EXCEPTION("Exception", e);
+        LOG_EXCEPTION("Exception", e);
     }
     return std::vector<std::string>();
-  }
+}
 
-  std::vector<std::string> TatoebaSearch::tatoeba_translation_rus(uint32_t id) const
-  {
+std::vector<std::string> TatoebaSearch::tatoeba_translation_rus(uint32_t id) const
+{
     RECORD_CALL();
     try
     {
-      static constexpr const char SQL[] =
-          "SELECT TatoebaRUSExamples.example "
-          "FROM TatoebaRUSExamples "
-          "JOIN TatoebaJPNRUSLinks ON TatoebaRUSExamples.ID = TatoebaJPNRUSLinks.RUSID "
-          "WHERE TatoebaJPNRUSLinks.JPNID = ?;";
-      auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
-      stmt.bind(1, id);
+        static constexpr const char SQL[] =
+            "SELECT TatoebaRUSExamples.example "
+            "FROM TatoebaRUSExamples "
+            "JOIN TatoebaJPNRUSLinks ON TatoebaRUSExamples.ID = TatoebaJPNRUSLinks.RUSID "
+            "WHERE TatoebaJPNRUSLinks.JPNID = ?;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, id);
 
-      std::vector<std::string> result;
-      while (stmt.executeStep())
-      {
-        result.push_back(stmt.getColumn(0));
-      }
-      return result;
+        std::vector<std::string> result;
+        while (stmt.executeStep())
+        {
+            result.push_back(stmt.getColumn(0));
+        }
+        return result;
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
+        LOG_EXCEPTION("Exception", e);
     }
     return std::vector<std::string>();
-  }
+}
 
-  std::vector<uint32_t> TatoebaSearch::examples_by_english_text(const std::string &english_text, std::size_t limit) const
-  {
+std::vector<uint32_t> TatoebaSearch::examples_by_english_text(const std::string &english_text, std::size_t limit) const
+{
     RECORD_CALL();
     LOG_DEBUG("Searching for examples by English text: '{}'\n", english_text);
 
     // Return empty vector if search text is empty
     if (english_text.empty())
     {
-      return std::vector<uint32_t>();
+        return std::vector<uint32_t>();
     }
 
     try
     {
-      // Search for English translations that contain the search text (case-insensitive)
-      // Then get the corresponding Japanese example IDs
-      std::string query =
-          "SELECT DISTINCT TatoebaJPNENGLinks.JPNID "
-          "FROM TatoebaENGExamples "
-          "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
-          "WHERE TatoebaENGExamples.example LIKE ? COLLATE NOCASE "
-          "ORDER BY TatoebaJPNENGLinks.JPNID ASC";
+        // Search for English translations that contain the search text (case-insensitive)
+        // Then get the corresponding Japanese example IDs
+        std::string query = "SELECT DISTINCT TatoebaJPNENGLinks.JPNID "
+                            "FROM TatoebaENGExamples "
+                            "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
+                            "WHERE TatoebaENGExamples.example LIKE ? COLLATE NOCASE "
+                            "ORDER BY TatoebaJPNENGLinks.JPNID ASC";
 
-      if (limit > 0)
-      {
-        query += std::format(" LIMIT {}", limit);
-      }
+        if (limit > 0)
+        {
+            query += std::format(" LIMIT {}", limit);
+        }
 
-      SQLite::Statement entryIDs(*base_->getDatabase(), query);
+        SQLite::Statement entryIDs(*base_->getDatabase(), query);
 
-      // Use LIKE with wildcards for substring matching
-      std::string search_pattern = "%" + english_text + "%";
-      entryIDs.bind(1, search_pattern);
+        // Use LIKE with wildcards for substring matching
+        std::string search_pattern = "%" + english_text + "%";
+        entryIDs.bind(1, search_pattern);
 
-      LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
+        LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
 
-      std::vector<uint32_t> result;
-      while (entryIDs.executeStep())
-      {
-        uint32_t jpn_id = entryIDs.getColumn(0).getUInt();
-        result.push_back(jpn_id);
-      }
+        std::vector<uint32_t> result;
+        while (entryIDs.executeStep())
+        {
+            uint32_t jpn_id = entryIDs.getColumn(0).getUInt();
+            result.push_back(jpn_id);
+        }
 
-      LOG_DEBUG("Found {} examples for English text '{}'\n", result.size(), english_text);
-      return result;
+        LOG_DEBUG("Found {} examples for English text '{}'\n", result.size(), english_text);
+        return result;
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
+        LOG_EXCEPTION("Exception", e);
     }
     return std::vector<uint32_t>();
-  }
+}
 
-  uint32_t TatoebaSearch::audio_for_example(uint32_t id) const
-  {
+uint32_t TatoebaSearch::audio_for_example(uint32_t id) const
+{
     RECORD_CALL();
     try
     {
-      SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT AudioID FROM TatoebaAudio WHERE id=?;");
-      entryIDs.bind(1, id);
-      if (entryIDs.executeStep())
-      {
-        return entryIDs.getColumn("AudioID").getUInt();
-      }
+        SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT AudioID FROM TatoebaAudio WHERE id=?;");
+        entryIDs.bind(1, id);
+        if (entryIDs.executeStep())
+        {
+            return entryIDs.getColumn("AudioID").getUInt();
+        }
     }
     catch (const SQLite::Exception &e)
     {
-      LOG_EXCEPTION("Exception", e);
+        LOG_EXCEPTION("Exception", e);
     }
     return 0;
-  }
+}
 
-  std::vector<uint32_t> TatoebaSearch::search(const SearchRequest::Ptr request) const
-  {
+std::vector<uint32_t> TatoebaSearch::search(const SearchRequest::Ptr request) const
+{
     RECORD_CALL();
     std::vector<std::shared_ptr<SearchStrategy>> strategies;
 
@@ -608,5 +613,5 @@ namespace Search
 
     auto strategy = std::make_shared<TatoebaSearchStrategies::CompositeStrategy>(strategies.begin(), strategies.end());
     return strategy->search(*request);
-  }
 }
+} // namespace Search

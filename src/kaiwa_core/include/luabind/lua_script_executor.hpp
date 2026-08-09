@@ -5,8 +5,8 @@
 
 namespace LuaScripting
 {
-  class ScriptExecutor
-  {
+class ScriptExecutor
+{
   public:
     ScriptExecutor();
 
@@ -19,7 +19,7 @@ namespace LuaScripting
   private:
     bool isFuncExists(const char *funcName);
     lua_State *luactx;
-  };
-}
+};
+} // namespace LuaScripting
 
 KAIWA_API bool runScriptFromTextFile(const char *fileName);

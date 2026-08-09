@@ -24,243 +24,237 @@ namespace fs = std::filesystem;
 
 namespace Update
 {
-  namespace
-  {
-    size_t writeToString(const char *data, size_t size, size_t nmemb, void *userp)
-    {
-      auto *buf = static_cast<std::string *>(userp);
-      buf->append(data, size * nmemb);
-      return size * nmemb;
-    }
+namespace
+{
+size_t writeToString(const char *data, size_t size, size_t nmemb, void *userp)
+{
+    auto *buf = static_cast<std::string *>(userp);
+    buf->append(data, size * nmemb);
+    return size * nmemb;
+}
 
-    size_t writeToStream(const char *data, size_t size, size_t nmemb, void *userp)
-    {
-      auto *out = static_cast<std::ofstream *>(userp);
-      out->write(data, static_cast<std::streamsize>(size * nmemb));
-      return out->good() ? size * nmemb : 0;
-    }
+size_t writeToStream(const char *data, size_t size, size_t nmemb, void *userp)
+{
+    auto *out = static_cast<std::ofstream *>(userp);
+    out->write(data, static_cast<std::streamsize>(size * nmemb));
+    return out->good() ? size * nmemb : 0;
+}
 
-    bool isFileUrl(const std::string &url)
-    {
-      return url.rfind("file://", 0) == 0;
-    }
+bool isFileUrl(const std::string &url)
+{
+    return url.rfind("file://", 0) == 0;
+}
 
-    /// file:// URL → filesystem path (handles file:///C:/... and file:///home/...).
-    fs::path fileUrlToPath(const std::string &url)
+/// file:// URL → filesystem path (handles file:///C:/... and file:///home/...).
+fs::path fileUrlToPath(const std::string &url)
+{
+    std::string path = url.substr(7); // strip "file://"
+    // file:///C:/x — drop the leading slash before a drive letter.
+    if (path.size() >= 3 && path[0] == '/' && std::isalpha(static_cast<unsigned char>(path[1])) && path[2] == ':')
     {
-      std::string path = url.substr(7); // strip "file://"
-      // file:///C:/x — drop the leading slash before a drive letter.
-      if (path.size() >= 3 && path[0] == '/' && std::isalpha(static_cast<unsigned char>(path[1])) && path[2] == ':')
-      {
         path.erase(0, 1);
-      }
-      return fs::path(path);
     }
+    return fs::path(path);
+}
 
-    bool fetchToString(const std::string &url, std::string &out)
+bool fetchToString(const std::string &url, std::string &out)
+{
+    if (isFileUrl(url))
     {
-      if (isFileUrl(url))
-      {
         std::ifstream in(fileUrlToPath(url), std::ios::binary);
         if (!in.good())
         {
-          return false;
+            return false;
         }
         out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         return true;
-      }
-
-      CURL *curl = curl_easy_init();
-      if (curl == nullptr)
-      {
-        return false;
-      }
-      curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-      curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-      curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
-      curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToString);
-      curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out);
-      curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
-      const CURLcode rc = curl_easy_perform(curl);
-      curl_easy_cleanup(curl);
-      return rc == CURLE_OK;
     }
 
-    bool downloadToFile(const std::string &url, const fs::path &target)
+    CURL *curl = curl_easy_init();
+    if (curl == nullptr)
     {
-      if (isFileUrl(url))
-      {
+        return false;
+    }
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToString);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out);
+    curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+    const CURLcode rc = curl_easy_perform(curl);
+    curl_easy_cleanup(curl);
+    return rc == CURLE_OK;
+}
+
+bool downloadToFile(const std::string &url, const fs::path &target)
+{
+    if (isFileUrl(url))
+    {
         std::error_code ec;
         fs::copy_file(fileUrlToPath(url), target, fs::copy_options::overwrite_existing, ec);
         return !ec;
-      }
+    }
 
-      std::ofstream out(target, std::ios::binary | std::ios::trunc);
-      if (!out.good())
-      {
+    std::ofstream out(target, std::ios::binary | std::ios::trunc);
+    if (!out.good())
+    {
         return false;
-      }
+    }
 
-      CURL *curl = curl_easy_init();
-      if (curl == nullptr)
-      {
+    CURL *curl = curl_easy_init();
+    if (curl == nullptr)
+    {
         return false;
-      }
-      curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-      curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-      curl_easy_setopt(curl, CURLOPT_TIMEOUT, 600L);
-      curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToStream);
-      curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out);
-      curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
-      const CURLcode rc = curl_easy_perform(curl);
-      curl_easy_cleanup(curl);
-      out.close();
+    }
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 600L);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToStream);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out);
+    curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+    const CURLcode rc = curl_easy_perform(curl);
+    curl_easy_cleanup(curl);
+    out.close();
 
-      if (rc != CURLE_OK)
-      {
+    if (rc != CURLE_OK)
+    {
         std::error_code ec;
         fs::remove(target, ec);
         return false;
-      }
-      return true;
     }
+    return true;
+}
 
-    std::string toLowerHex(std::string value)
-    {
-      std::transform(value.begin(), value.end(), value.begin(),
-                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-      return value;
-    }
-  } // namespace
+std::string toLowerHex(std::string value)
+{
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return value;
+}
+} // namespace
 
-  std::optional<ModelManifest> parseModelManifest(const std::string &json)
-  {
+std::optional<ModelManifest> parseModelManifest(const std::string &json)
+{
     // Tolerate a UTF-8 BOM — manifests edited on Windows commonly carry one.
     std::string_view text(json);
     if (text.size() >= 3 && text.substr(0, 3) == "\xEF\xBB\xBF")
     {
-      text.remove_prefix(3);
+        text.remove_prefix(3);
     }
     const auto parsed = Anki::parseJson(std::string(text));
     if (!parsed || !parsed->isObject())
     {
-      return std::nullopt;
+        return std::nullopt;
     }
 
     ModelManifest manifest;
     if (!parsed->has("version") || !(*parsed)["version"].isString())
     {
-      return std::nullopt;
+        return std::nullopt;
     }
     manifest.version = (*parsed)["version"].asString();
     if (manifest.version.empty())
     {
-      return std::nullopt;
+        return std::nullopt;
     }
 
     if (!parsed->has("files") || !(*parsed)["files"].isArray())
     {
-      return std::nullopt;
+        return std::nullopt;
     }
 
     for (const auto &entry : (*parsed)["files"].arrayItems())
     {
-      if (!entry.isObject())
-      {
-        return std::nullopt;
-      }
-      ModelFileSpec spec;
-      if (entry.has("name") && entry["name"].isString())
-      {
-        spec.name = entry["name"].asString();
-      }
-      if (entry.has("url") && entry["url"].isString())
-      {
-        spec.url = entry["url"].asString();
-      }
-      if (entry.has("sha256") && entry["sha256"].isString())
-      {
-        spec.sha256 = toLowerHex(entry["sha256"].asString());
-      }
-      if (spec.name.empty() || spec.url.empty() || spec.sha256.empty())
-      {
-        return std::nullopt;
-      }
-      // A manifest that could write outside the models directory is invalid.
-      if (spec.name.find('/') != std::string::npos ||
-          spec.name.find('\\') != std::string::npos ||
-          spec.name.find("..") != std::string::npos)
-      {
-        return std::nullopt;
-      }
-      manifest.files.push_back(std::move(spec));
+        if (!entry.isObject())
+        {
+            return std::nullopt;
+        }
+        ModelFileSpec spec;
+        if (entry.has("name") && entry["name"].isString())
+        {
+            spec.name = entry["name"].asString();
+        }
+        if (entry.has("url") && entry["url"].isString())
+        {
+            spec.url = entry["url"].asString();
+        }
+        if (entry.has("sha256") && entry["sha256"].isString())
+        {
+            spec.sha256 = toLowerHex(entry["sha256"].asString());
+        }
+        if (spec.name.empty() || spec.url.empty() || spec.sha256.empty())
+        {
+            return std::nullopt;
+        }
+        // A manifest that could write outside the models directory is invalid.
+        if (spec.name.find('/') != std::string::npos || spec.name.find('\\') != std::string::npos ||
+            spec.name.find("..") != std::string::npos)
+        {
+            return std::nullopt;
+        }
+        manifest.files.push_back(std::move(spec));
     }
 
     if (manifest.files.empty())
     {
-      return std::nullopt;
+        return std::nullopt;
     }
     return manifest;
-  }
+}
 
-  std::string installedModelVersion(const std::string &modelsDir)
-  {
+std::string installedModelVersion(const std::string &modelsDir)
+{
     std::ifstream in(fs::path(modelsDir) / "models_version.txt");
     if (!in.good())
     {
-      return {};
+        return {};
     }
     std::string version;
     std::getline(in, version);
-    while (!version.empty() && (version.back() == '\r' || version.back() == '\n' ||
-                                version.back() == ' '))
+    while (!version.empty() && (version.back() == '\r' || version.back() == '\n' || version.back() == ' '))
     {
-      version.pop_back();
+        version.pop_back();
     }
     return version;
-  }
+}
 
-  bool verifyFileSha256(const std::string &path, const std::string &expectedHex)
-  {
+bool verifyFileSha256(const std::string &path, const std::string &expectedHex)
+{
     std::ifstream in(path, std::ios::binary);
     if (!in.good())
     {
-      return false;
+        return false;
     }
     std::vector<unsigned char> hash(picosha2::k_digest_size);
-    picosha2::hash256(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(),
-                      hash.begin(), hash.end());
+    picosha2::hash256(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(), hash.begin(), hash.end());
     return picosha2::bytes_to_hex_string(hash.begin(), hash.end()) == toLowerHex(expectedHex);
-  }
+}
 
-  ModelUpdateStatus updateModels(const std::string &manifestUrl,
-                                 const std::string &modelsDir,
-                                 std::string &statusMessage)
-  {
+ModelUpdateStatus updateModels(const std::string &manifestUrl, const std::string &modelsDir, std::string &statusMessage)
+{
     // ── 1. Manifest ────────────────────────────────────────────────────────
     std::string manifestJson;
     if (!fetchToString(manifestUrl, manifestJson))
     {
-      statusMessage = "Model manifest unavailable (" + manifestUrl + ")";
-      return ModelUpdateStatus::ManifestUnavailable;
+        statusMessage = "Model manifest unavailable (" + manifestUrl + ")";
+        return ModelUpdateStatus::ManifestUnavailable;
     }
 
     const auto manifest = parseModelManifest(manifestJson);
     if (!manifest)
     {
-      statusMessage = "Model manifest is malformed";
-      return ModelUpdateStatus::ManifestUnavailable;
+        statusMessage = "Model manifest is malformed";
+        return ModelUpdateStatus::ManifestUnavailable;
     }
 
     const std::string installed = installedModelVersion(modelsDir);
     if (installed == manifest->version)
     {
-      statusMessage = "Models are up to date (" + installed + ")";
-      return ModelUpdateStatus::UpToDate;
+        statusMessage = "Models are up to date (" + installed + ")";
+        return ModelUpdateStatus::UpToDate;
     }
 
-    LOG_INFO("Model update: '{}' -> '{}'\n",
-             installed.empty() ? "<none>" : installed, manifest->version);
+    LOG_INFO("Model update: '{}' -> '{}'\n", installed.empty() ? "<none>" : installed, manifest->version);
 
     // ── 2. Download + verify into staging ──────────────────────────────────
     const fs::path dir(modelsDir);
@@ -270,26 +264,26 @@ namespace Update
     fs::create_directories(staging, ec);
     if (ec)
     {
-      statusMessage = "Cannot create staging directory";
-      return ModelUpdateStatus::DownloadFailed;
+        statusMessage = "Cannot create staging directory";
+        return ModelUpdateStatus::DownloadFailed;
     }
 
     for (const auto &file : manifest->files)
     {
-      const fs::path stagedFile = staging / file.name;
-      LOG_INFO("Model update: downloading {}\n", file.name);
-      if (!downloadToFile(file.url, stagedFile))
-      {
-        statusMessage = "Download failed: " + file.name;
-        fs::remove_all(staging, ec);
-        return ModelUpdateStatus::DownloadFailed;
-      }
-      if (!verifyFileSha256(stagedFile.string(), file.sha256))
-      {
-        statusMessage = "Checksum mismatch: " + file.name;
-        fs::remove_all(staging, ec);
-        return ModelUpdateStatus::VerifyFailed;
-      }
+        const fs::path stagedFile = staging / file.name;
+        LOG_INFO("Model update: downloading {}\n", file.name);
+        if (!downloadToFile(file.url, stagedFile))
+        {
+            statusMessage = "Download failed: " + file.name;
+            fs::remove_all(staging, ec);
+            return ModelUpdateStatus::DownloadFailed;
+        }
+        if (!verifyFileSha256(stagedFile.string(), file.sha256))
+        {
+            statusMessage = "Checksum mismatch: " + file.name;
+            fs::remove_all(staging, ec);
+            return ModelUpdateStatus::VerifyFailed;
+        }
     }
 
     // ── 3. Atomic-ish swap with rollback ───────────────────────────────────
@@ -297,45 +291,45 @@ namespace Update
     bool swapOk = true;
     for (const auto &file : manifest->files)
     {
-      const fs::path live = dir / file.name;
-      const fs::path backup = dir / (file.name + ".old");
-      fs::remove(backup, ec);
-      if (fs::exists(live))
-      {
-        fs::rename(live, backup, ec);
+        const fs::path live = dir / file.name;
+        const fs::path backup = dir / (file.name + ".old");
+        fs::remove(backup, ec);
+        if (fs::exists(live))
+        {
+            fs::rename(live, backup, ec);
+            if (ec)
+            {
+                swapOk = false;
+                break;
+            }
+        }
+        fs::rename(staging / file.name, live, ec);
         if (ec)
         {
-          swapOk = false;
-          break;
+            // Put this file's backup back before rolling back the rest.
+            fs::rename(backup, live, ec);
+            swapOk = false;
+            break;
         }
-      }
-      fs::rename(staging / file.name, live, ec);
-      if (ec)
-      {
-        // Put this file's backup back before rolling back the rest.
-        fs::rename(backup, live, ec);
-        swapOk = false;
-        break;
-      }
-      swappedLive.push_back(live);
+        swappedLive.push_back(live);
     }
 
     if (!swapOk)
     {
-      for (const auto &live : swappedLive)
-      {
-        const fs::path backup = live.string() + ".old";
-        fs::remove(live, ec);
-        fs::rename(backup, live, ec);
-      }
-      fs::remove_all(staging, ec);
-      statusMessage = "File swap failed — previous models restored";
-      return ModelUpdateStatus::SwapFailed;
+        for (const auto &live : swappedLive)
+        {
+            const fs::path backup = live.string() + ".old";
+            fs::remove(live, ec);
+            fs::rename(backup, live, ec);
+        }
+        fs::remove_all(staging, ec);
+        statusMessage = "File swap failed — previous models restored";
+        return ModelUpdateStatus::SwapFailed;
     }
 
     for (const auto &file : manifest->files)
     {
-      fs::remove(dir / (file.name + ".old"), ec);
+        fs::remove(dir / (file.name + ".old"), ec);
     }
     fs::remove_all(staging, ec);
 
@@ -345,5 +339,5 @@ namespace Update
     statusMessage = "Models updated to " + manifest->version;
     LOG_INFO("Model update: complete ({})\n", manifest->version);
     return ModelUpdateStatus::Updated;
-  }
+}
 } // namespace Update

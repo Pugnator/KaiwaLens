@@ -42,343 +42,364 @@ INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
 
 namespace
 {
-  using json = nlohmann::json;
+using json = nlohmann::json;
 
-  void SignalHandler(int signum)
-  {
+void SignalHandler(int signum)
+{
     LOG_DEBUG("Signal received: {}\n", signum);
     isAppRunning = false;
     glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
     glfwPostEmptyEvent();
-  }
+}
 
-  TraceType logTypeFromName(const std::string &name)
-  {
+TraceType logTypeFromName(const std::string &name)
+{
     if (name == "console")
-      return TraceType::console;
+    {
+        return TraceType::console;
+    }
     if (name == "devnull" || name == "none")
-      return TraceType::devnull;
+    {
+        return TraceType::devnull;
+    }
     return TraceType::file;
-  }
+}
 
-  TraceSeverity logSeverityFromName(const std::string &name)
-  {
+TraceSeverity logSeverityFromName(const std::string &name)
+{
     if (name == "verbose")
-      return TraceSeverity::verbose;
+    {
+        return TraceSeverity::verbose;
+    }
     if (name == "debug")
-      return TraceSeverity::debug;
+    {
+        return TraceSeverity::debug;
+    }
     if (name == "warning")
-      return TraceSeverity::warning;
+    {
+        return TraceSeverity::warning;
+    }
     if (name == "error")
-      return TraceSeverity::error;
+    {
+        return TraceSeverity::error;
+    }
     if (name == "critical")
-      return TraceSeverity::critical;
+    {
+        return TraceSeverity::critical;
+    }
     return TraceSeverity::info;
-  }
+}
 
-  void setTrayTooltip(const std::string &text)
-  {
+void setTrayTooltip(const std::string &text)
+{
     strncpy(nid.szTip, text.c_str(), sizeof(nid.szTip) - 1);
     nid.szTip[sizeof(nid.szTip) - 1] = '\0';
     Shell_NotifyIcon(NIM_MODIFY, &nid);
-  }
 }
+} // namespace
 
 void showTrayBalloon(const std::string &title, const std::string &text)
 {
-  NOTIFYICONDATA balloon = nid;
-  balloon.uFlags = NIF_INFO;
-  balloon.dwInfoFlags = NIIF_WARNING;
-  strncpy(balloon.szInfoTitle, title.c_str(), sizeof(balloon.szInfoTitle) - 1);
-  balloon.szInfoTitle[sizeof(balloon.szInfoTitle) - 1] = '\0';
-  strncpy(balloon.szInfo, text.c_str(), sizeof(balloon.szInfo) - 1);
-  balloon.szInfo[sizeof(balloon.szInfo) - 1] = '\0';
-  Shell_NotifyIcon(NIM_MODIFY, &balloon);
+    NOTIFYICONDATA balloon = nid;
+    balloon.uFlags = NIF_INFO;
+    balloon.dwInfoFlags = NIIF_WARNING;
+    strncpy(balloon.szInfoTitle, title.c_str(), sizeof(balloon.szInfoTitle) - 1);
+    balloon.szInfoTitle[sizeof(balloon.szInfoTitle) - 1] = '\0';
+    strncpy(balloon.szInfo, text.c_str(), sizeof(balloon.szInfo) - 1);
+    balloon.szInfo[sizeof(balloon.szInfo) - 1] = '\0';
+    Shell_NotifyIcon(NIM_MODIFY, &balloon);
 }
 
 namespace
 {
 
-  static void glfw_error_callback(int error, const char *description)
-  {
+static void glfw_error_callback(int error, const char *description)
+{
     LOG_DEBUG("Glfw Error {}: {}\n", error, description);
-  }
 }
+} // namespace
 
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 int main()
 {
-  // Honour the configured destination and verbosity. This is a windowed binary
-  // with no console attached, so console output would go nowhere: log to file
-  // unless the configuration explicitly asks otherwise.
-  {
-    const auto &settings = Settings::SettingsManager::get();
-    Log::get().configure(logTypeFromName(settings.getString("log_type", "file")));
-    Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
-  }
+    // Honour the configured destination and verbosity. This is a windowed binary
+    // with no console attached, so console output would go nowhere: log to file
+    // unless the configuration explicitly asks otherwise.
+    {
+        const auto &settings = Settings::SettingsManager::get();
+        Log::get().configure(logTypeFromName(settings.getString("log_type", "file")));
+        Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
+    }
 
-  HWND mainHhiddenWindow = CreateHiddenWindow();
-  if (mainHhiddenWindow == nullptr)
-  {
-    LOG_DEBUG("Window creation failed.\n");
-    return 0;
-  }
+    HWND mainHhiddenWindow = CreateHiddenWindow();
+    if (mainHhiddenWindow == nullptr)
+    {
+        LOG_DEBUG("Window creation failed.\n");
+        return 0;
+    }
 
-  if (!WTSRegisterSessionNotification(mainHhiddenWindow, NOTIFY_FOR_ALL_SESSIONS))
-  {
-    return 1;
-  }
+    if (!WTSRegisterSessionNotification(mainHhiddenWindow, NOTIFY_FOR_ALL_SESSIONS))
+    {
+        return 1;
+    }
 
-  if (AddClipboardFormatListener(mainHhiddenWindow))
-  {
-    LOG_DEBUG("Clipboard listener added\n");
-  }
-  else
-  {
-    LOG_DEBUG("Failed to add clipboard listener\n");
-  }
+    if (AddClipboardFormatListener(mainHhiddenWindow))
+    {
+        LOG_DEBUG("Clipboard listener added\n");
+    }
+    else
+    {
+        LOG_DEBUG("Failed to add clipboard listener\n");
+    }
 
-  LOG_INFO("=== KaiwaLens Hotkeys ===\n");
-  std::thread hotkeyThread(systemHotkeyListener); // logs each registration
-  hotkeyThread.detach();
+    LOG_INFO("=== KaiwaLens Hotkeys ===\n");
+    std::thread hotkeyThread(systemHotkeyListener); // logs each registration
+    hotkeyThread.detach();
 
-  ULONG_PTR gdiplusToken;
-  Gdiplus::GdiplusStartupInput gdiplusStartupInput;
-  Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
-  glfwSetErrorCallback(glfw_error_callback);
-  if (!glfwInit())
-    return 1;
+    ULONG_PTR gdiplusToken;
+    Gdiplus::GdiplusStartupInput gdiplusStartupInput;
+    Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
+    glfwSetErrorCallback(glfw_error_callback);
+    if (!glfwInit())
+    {
+        return 1;
+    }
 
-  overlayWindow = captureOverlayInit();
+    overlayWindow = captureOverlayInit();
 
-  HICON hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(AppIcon));
-  SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
-  nid.cbSize = sizeof(NOTIFYICONDATA);
-  nid.hWnd = mainHhiddenWindow;
-  nid.uID = 1;
-  nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
-  nid.uCallbackMessage = WM_TRAYICON;
-  nid.hIcon = hIcon;
-  strcpy(nid.szTip, "KaiwaLens");
-  Shell_NotifyIcon(NIM_ADD, &nid);
+    HICON hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(AppIcon));
+    SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
+    nid.cbSize = sizeof(NOTIFYICONDATA);
+    nid.hWnd = mainHhiddenWindow;
+    nid.uID = 1;
+    nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    nid.uCallbackMessage = WM_TRAYICON;
+    nid.hIcon = hIcon;
+    strcpy(nid.szTip, "KaiwaLens");
+    Shell_NotifyIcon(NIM_ADD, &nid);
 
-  if (!gladLoadGL())
-  {
-    LOG_DEBUG("Failed to initialize OpenGL loader!\n");
-    return 1;
-  }
+    if (!gladLoadGL())
+    {
+        LOG_DEBUG("Failed to initialize OpenGL loader!\n");
+        return 1;
+    }
 
-  IMGUI_CHECKVERSION();
-  ImGui::CreateContext();
-  ImGui_ImplOpenGL3_Init("#version 330");
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui_ImplOpenGL3_Init("#version 330");
 
-  // FONTS
-  ImGuiIO &io = ImGui::GetIO();
-  io.Fonts->Clear();
-  ImVector<ImWchar> ranges;
-  ImFontGlyphRangesBuilder builder;
-  builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
-  builder.BuildRanges(&ranges);
-  std::vector<BYTE> fontData(font_FontNotoSansSize);
-  std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
-  ImFontConfig fontCfg;
-  fontCfg.FontDataOwnedByAtlas = false; // vector is the sole owner; ImGui must not free this pointer
-  io.Fonts->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg, ranges.Data)->Scale = 2.0f;
+    // FONTS
+    ImGuiIO &io = ImGui::GetIO();
+    io.Fonts->Clear();
+    ImVector<ImWchar> ranges;
+    ImFontGlyphRangesBuilder builder;
+    builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
+    builder.BuildRanges(&ranges);
+    std::vector<BYTE> fontData(font_FontNotoSansSize);
+    std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
+    ImFontConfig fontCfg;
+    fontCfg.FontDataOwnedByAtlas = false; // vector is the sole owner; ImGui must not free this pointer
+    io.Fonts
+        ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg,
+                               ranges.Data)
+        ->Scale = 2.0f;
 
-  // OPENGLFW
+    // OPENGLFW
 
-  ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
-  glfwMakeContextCurrent(overlayWindow);
-  // Pace the render loop to the display instead of spinning a core: this is a
-  // background tray utility that is invisible most of the time.
-  glfwSwapInterval(1);
+    ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
+    glfwMakeContextCurrent(overlayWindow);
+    // Pace the render loop to the display instead of spinning a core: this is a
+    // background tray utility that is invisible most of the time.
+    glfwSwapInterval(1);
 
-  // THREADS — OCR engine
+    // THREADS — OCR engine
 #ifdef KAIWA_HAS_PADDLEOCR
-  {
-    auto &sm = Settings::SettingsManager::get();
-    auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-    ocrMgr.setCompletionCallback([]()
-                                 {
-                                   // In watch mode the loop consumes results itself and
-                                   // must stay in Watch; flipping to OCR_result would
-                                   // stop the capture loop after the first subtitle.
-                                   KaiwaMode expected = kaiwaCurrentMode.load(std::memory_order_relaxed);
-                                   if (expected != KaiwaMode::Watch)
-                                   {
-                                     kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
-                                   }
-                                 });
-    // Tokenize on the worker thread so the render thread only has to create the
-    // popup windows when the result lands.
-    ocrMgr.setResultPostProcessor([](Kaiwa::OCR::OCREngineResult &result)
-                                  {
-                                    for (auto &item : result.items)
-                                    {
-                                      item.display_text = tokenizeForDisplay(item.text);
-                                    }
-                                  });
-    ocrMgr.start(sm);
-    LOG_INFO("OCR engine: {} (loading in background)\n",
-             ocrMgr.engineName());
+    {
+        auto &sm = Settings::SettingsManager::get();
+        auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+        ocrMgr.setCompletionCallback(
+            []()
+            {
+                // In watch mode the loop consumes results itself and
+                // must stay in Watch; flipping to OCR_result would
+                // stop the capture loop after the first subtitle.
+                KaiwaMode expected = kaiwaCurrentMode.load(std::memory_order_relaxed);
+                if (expected != KaiwaMode::Watch)
+                {
+                    kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+                }
+            });
+        // Tokenize on the worker thread so the render thread only has to create the
+        // popup windows when the result lands.
+        ocrMgr.setResultPostProcessor(
+            [](Kaiwa::OCR::OCREngineResult &result)
+            {
+                for (auto &item : result.items)
+                {
+                    item.display_text = tokenizeForDisplay(item.text);
+                }
+            });
+        ocrMgr.start(sm);
+        LOG_INFO("OCR engine: {} (loading in background)\n", ocrMgr.engineName());
 
-    // The worker thread loads the models; the main loop refreshes this tooltip
-    // once the engine reports ready.
-    setTrayTooltip("KaiwaLens - OCR: " + ocrMgr.engineName() + " loading...");
-  }
+        // The worker thread loads the models; the main loop refreshes this tooltip
+        // once the engine reports ready.
+        setTrayTooltip("KaiwaLens - OCR: " + ocrMgr.engineName() + " loading...");
+    }
 #else
-  std::thread poller(ocrProcessorThread);
-  poller.detach();
+    std::thread poller(ocrProcessorThread);
+    poller.detach();
 #endif
-  // Pre-initialize SnippetProcessor so first OCR click doesn't stall.
-  SnippetProcessor::get();
+    // Pre-initialize SnippetProcessor so first OCR click doesn't stall.
+    SnippetProcessor::get();
 
-  // Check for application updates in the background.
-  startBackgroundUpdateCheck();
+    // Check for application updates in the background.
+    startBackgroundUpdateCheck();
 
-  std::signal(SIGTERM, SignalHandler);
-  std::signal(SIGINT, SignalHandler);
-  MinimizeToTray(glfwGetWin32Window(overlayWindow));
+    std::signal(SIGTERM, SignalHandler);
+    std::signal(SIGINT, SignalHandler);
+    MinimizeToTray(glfwGetWin32Window(overlayWindow));
 
-  // MAIN LOOP
-  LOG_DEBUG("Entering main loop...\n");
+    // MAIN LOOP
+    LOG_DEBUG("Entering main loop...\n");
 #ifdef KAIWA_HAS_PADDLEOCR
-  bool ocrStatusPublished = false;
+    bool ocrStatusPublished = false;
 #endif
-  while (isAppRunning)
-  {
+    while (isAppRunning)
+    {
 #ifdef KAIWA_HAS_PADDLEOCR
-    if (!ocrStatusPublished)
-    {
-      auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-      if (ocrMgr.isReady())
-      {
-        setTrayTooltip("KaiwaLens - OCR: " + ocrMgr.engineName() + " ready");
-        ocrStatusPublished = true;
-      }
-    }
+        if (!ocrStatusPublished)
+        {
+            auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+            if (ocrMgr.isReady())
+            {
+                setTrayTooltip("KaiwaLens - OCR: " + ocrMgr.engineName() + " ready");
+                ocrStatusPublished = true;
+            }
+        }
 #endif
 
-    // Hotkey registration failures are raised here so the balloon comes from
-    // the thread that owns the tray icon (#283).
-    if (std::string hotkeyFailures; takeHotkeyFailures(hotkeyFailures))
-    {
-      showTrayBalloon("KaiwaLens: hotkey unavailable",
-                      "Already used by another application:\n" + hotkeyFailures);
+        // Hotkey registration failures are raised here so the balloon comes from
+        // the thread that owns the tray icon (#283).
+        if (std::string hotkeyFailures; takeHotkeyFailures(hotkeyFailures))
+        {
+            showTrayBalloon("KaiwaLens: hotkey unavailable", "Already used by another application:\n" + hotkeyFailures);
+        }
+
+        MSG msg;
+        while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
+        {
+            if (msg.message == WM_QUIT)
+            {
+                isAppRunning = false;
+                break;
+            }
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+        }
+        if (!isAppRunning)
+        {
+            break;
+        }
+
+        glfwPollEvents();
+
+        // Handle OS close request (X button on decorated window, Alt+F4, etc.)
+        // Clear the flag and return to Idle rather than exiting the app.
+        if (glfwWindowShouldClose(overlayWindow))
+        {
+            glfwSetWindowShouldClose(overlayWindow, GLFW_FALSE);
+            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+            glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
+            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        }
+
+        {
+            const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+            if (mode == KaiwaMode::OCR || mode == KaiwaMode::WatchSelect)
+            {
+                drawOCR_UI(); // same rubber-band selection for one-shot and watch
+            }
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR_result)
+        {
+            drawOCR_Results();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
+        {
+            drawKaiwa_watchWindow();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+        {
+            drawKaiwa_wordInfoWindow();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Dictionary)
+        {
+            drawKaiwa_dictionaryWindow();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Settings)
+        {
+            drawKaiwa_settingsWindow();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::GrammarAnalysis)
+        {
+            drawKaiwa_grammarWindow();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::AnkiDeckBrowser)
+        {
+            drawKaiwa_ankiDeckWindow();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::KotobaBattle)
+        {
+            drawKaiwa_kotobaBattleWindow();
+        }
+
+        // Always render update prompt overlay (mode-independent)
+        drawKaiwa_appUpdatePrompt();
+
+        // Capture status toast lifetime (#278)
+        updateCaptureStatus();
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
+        {
+            destroyOcrPopups();
+            if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
+            {
+                glfwSetWindowOpacity(overlayWindow, 0.0f);
+            }
+        }
+
+        glfwSwapBuffers(overlayWindow);
     }
 
-    MSG msg;
-    while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
-    {
-      if (msg.message == WM_QUIT)
-      {
-        isAppRunning = false;
-        break;
-      }
-      TranslateMessage(&msg);
-      DispatchMessage(&msg);
-    }
-    if (!isAppRunning)
-      break;
+    LOG_DEBUG("Cleaning up...\n");
 
-    glfwPollEvents();
+    // Destroy any remaining OCR popup windows before teardown.
+    destroyOcrPopups();
 
-    // Handle OS close request (X button on decorated window, Alt+F4, etc.)
-    // Clear the flag and return to Idle rather than exiting the app.
-    if (glfwWindowShouldClose(overlayWindow))
-    {
-      glfwSetWindowShouldClose(overlayWindow, GLFW_FALSE);
-      glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
-      glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
-      kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-    }
-
-    {
-      const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
-      if (mode == KaiwaMode::OCR || mode == KaiwaMode::WatchSelect)
-      {
-        drawOCR_UI(); // same rubber-band selection for one-shot and watch
-      }
-    }
-
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::OCR_result)
-    {
-      drawOCR_Results();
-    }
-
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
-    {
-      drawKaiwa_watchWindow();
-    }
-
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
-    {
-      drawKaiwa_wordInfoWindow();
-    }
-
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Dictionary)
-    {
-      drawKaiwa_dictionaryWindow();
-    }
-
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Settings)
-    {
-      drawKaiwa_settingsWindow();
-    }
-
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::GrammarAnalysis)
-    {
-      drawKaiwa_grammarWindow();
-    }
-
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::AnkiDeckBrowser)
-    {
-      drawKaiwa_ankiDeckWindow();
-    }
-
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::KotobaBattle)
-    {
-      drawKaiwa_kotobaBattleWindow();
-    }
-
-    // Always render update prompt overlay (mode-independent)
-    drawKaiwa_appUpdatePrompt();
-
-    // Capture status toast lifetime (#278)
-    updateCaptureStatus();
-
-    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
-    {
-      destroyOcrPopups();
-      if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
-      {
-        glfwSetWindowOpacity(overlayWindow, 0.0f);
-      }
-    }
-
-    glfwSwapBuffers(overlayWindow);
-  }
-
-  LOG_DEBUG("Cleaning up...\n");
-
-  // Destroy any remaining OCR popup windows before teardown.
-  destroyOcrPopups();
-
-  // Stop background threads FIRST so they don't touch torn-down resources.
-  stopHotkeyListener();
-  SnippetProcessor::get().stop();
-  Kotoba::KotobaBattle::get().shutdown();
+    // Stop background threads FIRST so they don't touch torn-down resources.
+    stopHotkeyListener();
+    SnippetProcessor::get().stop();
+    Kotoba::KotobaBattle::get().shutdown();
 #ifdef KAIWA_HAS_PADDLEOCR
-  Kaiwa::OCR::OCRManager::get().stop();
+    Kaiwa::OCR::OCRManager::get().stop();
 #endif
 
-  ImGui_ImplOpenGL3_Shutdown();
-  ImGui_ImplGlfw_Shutdown();
-  ImGui::DestroyContext();
-  glfwDestroyWindow(overlayWindow);
-  glfwTerminate();
-  Gdiplus::GdiplusShutdown(gdiplusToken);
-  Shell_NotifyIcon(NIM_DELETE, &nid);
-  LOG_DEBUG("Exiting...\n");
-  return 0;
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
+    glfwDestroyWindow(overlayWindow);
+    glfwTerminate();
+    Gdiplus::GdiplusShutdown(gdiplusToken);
+    Shell_NotifyIcon(NIM_DELETE, &nid);
+    LOG_DEBUG("Exiting...\n");
+    return 0;
 }

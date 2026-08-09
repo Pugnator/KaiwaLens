@@ -21,38 +21,38 @@
 
 namespace Search
 {
-  DictSearch::JLPT::JLPT(Nihongo::CorpusBase *base)
-  {
+DictSearch::JLPT::JLPT(Nihongo::CorpusBase *base)
+{
     RECORD_CALL();
     jlptdict_ = std::make_unique<JlptSearch>(base);
-  }
+}
 
-  DictSearch::JLPT::~JLPT()
-  {
+DictSearch::JLPT::~JLPT()
+{
     RECORD_CALL();
-  }
+}
 
-  std::vector<uint32_t> DictSearch::JLPT::get_words(uint32_t level) const
-  {
+std::vector<uint32_t> DictSearch::JLPT::get_words(uint32_t level) const
+{
     RECORD_CALL();
     return jlptdict_->get_words(level);
-  }
+}
 
-  std::vector<uint32_t> DictSearch::JLPT::get_voiced_words(uint32_t level) const
-  {
+std::vector<uint32_t> DictSearch::JLPT::get_voiced_words(uint32_t level) const
+{
     RECORD_CALL();
     return jlptdict_->get_voiced_words(level);
-  }
+}
 
-  std::string DictSearch::JLPT::get_word_by_id(uint32_t id) const
-  {
+std::string DictSearch::JLPT::get_word_by_id(uint32_t id) const
+{
     RECORD_CALL();
     return jlptdict_->get_word_by_id(id);
-  }
+}
 
-  uint32_t DictSearch::JLPT::get_id_by_word(const std::string &word) const
-  {
+uint32_t DictSearch::JLPT::get_id_by_word(const std::string &word) const
+{
     RECORD_CALL();
     return jlptdict_->get_id_by_word(word);
-  }
 }
+} // namespace Search

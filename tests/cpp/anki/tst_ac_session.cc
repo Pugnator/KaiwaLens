@@ -21,7 +21,7 @@ using namespace Anki;
 
 class AcSessionTest : public ::testing::Test
 {
-protected:
+  protected:
     std::string dbPath_;
     std::unique_ptr<AcStore> store_;
 
@@ -61,7 +61,9 @@ protected:
     void freeItems(AcStudyItem *items, int count)
     {
         if (!items)
+        {
             return;
+        }
         for (int i = 0; i < count; ++i)
         {
             delete[] const_cast<char *>(items[i].surface);

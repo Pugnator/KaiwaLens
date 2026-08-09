@@ -43,23 +43,22 @@ void llm_smoke_test()
     }
     const llama_vocab *vocab = llama_model_get_vocab(model);
 
-    std::string prompt_text = "User: I gave you a cookie.\n\nPlease respond in JSON format with your reply, mood, and intent";
+    std::string prompt_text =
+        "User: I gave you a cookie.\n\nPlease respond in JSON format with your reply, mood, and intent";
 
     std::vector<llama_token> prompt_tokens;
     {
         // add BOS explicitly (common for llama-* models)
         const llama_token bos = llama_vocab_bos(vocab);
         if (bos != -1)
+        {
             prompt_tokens.push_back(bos);
+        }
 
         // ask tokenizer for token count first
-        int n_needed = -llama_tokenize(
-            vocab,
-            prompt_text.c_str(),
-            (int)prompt_text.size(),
-            nullptr, 0,
-            /*add_special*/ true,
-            /*parse_special*/ true);
+        int n_needed = -llama_tokenize(vocab, prompt_text.c_str(), (int)prompt_text.size(), nullptr, 0,
+                                       /*add_special*/ true,
+                                       /*parse_special*/ true);
         if (n_needed < 0)
         {
             fprintf(stderr, "Failed to count tokens\n");
@@ -70,14 +69,10 @@ void llm_smoke_test()
         size_t base = prompt_tokens.size();
         prompt_tokens.resize(base + n_needed);
 
-        int n_got = llama_tokenize(
-            vocab,
-            prompt_text.c_str(),
-            (int)prompt_text.size(),
-            prompt_tokens.data() + base,
-            n_needed,
-            /*add_special*/ true,
-            /*parse_special*/ true);
+        int n_got =
+            llama_tokenize(vocab, prompt_text.c_str(), (int)prompt_text.size(), prompt_tokens.data() + base, n_needed,
+                           /*add_special*/ true,
+                           /*parse_special*/ true);
         if (n_got < 0)
         {
             fprintf(stderr, "Failed to tokenize prompt\n");
@@ -117,8 +112,7 @@ void llm_smoke_test()
     // (Optionally add temp/top-p etc. before greedy if you want stochasticity)
 
     // ---- First batch = the prompt ----
-    llama_batch batch = llama_batch_get_one(prompt_tokens.data(),
-                                            (int)prompt_tokens.size());
+    llama_batch batch = llama_batch_get_one(prompt_tokens.data(), (int)prompt_tokens.size());
 
     const auto t_start = ggml_time_us();
     int n_decode = 0;
@@ -137,8 +131,7 @@ void llm_smoke_test()
 
     const auto t_end = ggml_time_us();
     double dt = (t_end - t_start) / 1e6;
-    fprintf(stderr, "decoded %d tokens in %.2f s (%.2f t/s)\n",
-            n_decode, dt, n_decode / std::max(1e-6, dt));
+    fprintf(stderr, "decoded %d tokens in %.2f s (%.2f t/s)\n", n_decode, dt, n_decode / std::max(1e-6, dt));
 
     llama_perf_sampler_print(smpl);
     llama_perf_context_print(ctx);

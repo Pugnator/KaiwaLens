@@ -15,22 +15,22 @@ using ProgressCallback = std::function<void(int, const char *)>;
 
 enum class SearchErrorCode
 {
-  KanjiNotFound = 99000
+    KanjiNotFound = 99000
 };
 
 enum class WordOrder
 {
-  Tategaki,
-  Yokogaki
+    Tategaki,
+    Yokogaki
 };
 
 enum class Mode
 {
-  ReadingOnly,
-  JapaneseOnly,
-  CyrOnly,
-  LatOnly,
-  Any
+    ReadingOnly,
+    JapaneseOnly,
+    CyrOnly,
+    LatOnly,
+    Any
 };
 
 // DictManagement lives in dicts/dict_mgmt.hpp. It used to be re-declared here
@@ -42,55 +42,55 @@ enum class Mode
 
 namespace Notes
 {
-  bool notesAddWord(const uint32_t jmid, int64_t userId);
-  bool notesRmWord(const uint32_t jmid, int64_t userId);
-  bool notesAddKanji(const uint32_t kanjiId, int64_t userId);
-  bool notesRmKanji(const uint32_t kanjiId, int64_t userId);
-  bool notesAddSentence(const uint32_t tatoebaId, int64_t userId);
-  bool notesRmSentence(const uint32_t tatoebaId, int64_t userId);
-  bool notesIsWordAdded(const uint32_t jmid, int64_t userId);
-  bool notesIsKanjiAdded(const uint32_t kanjiId, int64_t userId);
-  bool notesIsSentenceAdded(const uint32_t tatoebaId, int64_t userId);
+bool notesAddWord(const uint32_t jmid, int64_t userId);
+bool notesRmWord(const uint32_t jmid, int64_t userId);
+bool notesAddKanji(const uint32_t kanjiId, int64_t userId);
+bool notesRmKanji(const uint32_t kanjiId, int64_t userId);
+bool notesAddSentence(const uint32_t tatoebaId, int64_t userId);
+bool notesRmSentence(const uint32_t tatoebaId, int64_t userId);
+bool notesIsWordAdded(const uint32_t jmid, int64_t userId);
+bool notesIsKanjiAdded(const uint32_t kanjiId, int64_t userId);
+bool notesIsSentenceAdded(const uint32_t tatoebaId, int64_t userId);
 
-  void notesWordNotesListClear(int64_t userId);
-  void notesKanjiNotesListClear(int64_t userId);
-  void notesSentenceNotesListClear(int64_t userId);
+void notesWordNotesListClear(int64_t userId);
+void notesKanjiNotesListClear(int64_t userId);
+void notesSentenceNotesListClear(int64_t userId);
 
-  bool notesExportWordList(int64_t userId, const std::string &filename);
-  bool notesExportKanjiList(int64_t userId, const std::string &filename);
-  bool notesExportSentenceList(int64_t userId, const std::string &filename);
-  bool notesImportWordList(int64_t userId, const std::string &filename);
-  bool notesImportKanjiList(int64_t userId, const std::string &filename);
-  bool notesImportSentenceList(int64_t userId, const std::string &filename);
-  std::vector<uint32_t> notesGetUserWordNotesList(int64_t userId);
-  std::vector<uint32_t> notesGetUserKanjiNotesList(int64_t userId);
-  std::vector<uint32_t> notesGetUserSentenceNotesList(int64_t userId);
-}
+bool notesExportWordList(int64_t userId, const std::string &filename);
+bool notesExportKanjiList(int64_t userId, const std::string &filename);
+bool notesExportSentenceList(int64_t userId, const std::string &filename);
+bool notesImportWordList(int64_t userId, const std::string &filename);
+bool notesImportKanjiList(int64_t userId, const std::string &filename);
+bool notesImportSentenceList(int64_t userId, const std::string &filename);
+std::vector<uint32_t> notesGetUserWordNotesList(int64_t userId);
+std::vector<uint32_t> notesGetUserKanjiNotesList(int64_t userId);
+std::vector<uint32_t> notesGetUserSentenceNotesList(int64_t userId);
+} // namespace Notes
 
 bool runScriptFromTextFile(const char *fileName);
 namespace Settings
 {
-  std::vector<std::string> getDictionaryNames();
-  std::vector<std::string> getDictionaryUrls(const std::string &dictionaryName);
-  bool isDictionaryEnabled(const std::string &dictionaryName);
-  void setDictionaryEnabled(const std::string &dictionaryName, bool enabled);
-  time_t getDictionaryLastUpdate(const std::string &dictionaryName);
-  bool setDictionaryLastUpdate(const std::string &dictionaryName, time_t updateTime);
-  std::string getRomanizationMode();
-  std::string getMainDatabasePath();
-}
+std::vector<std::string> getDictionaryNames();
+std::vector<std::string> getDictionaryUrls(const std::string &dictionaryName);
+bool isDictionaryEnabled(const std::string &dictionaryName);
+void setDictionaryEnabled(const std::string &dictionaryName, bool enabled);
+time_t getDictionaryLastUpdate(const std::string &dictionaryName);
+bool setDictionaryLastUpdate(const std::string &dictionaryName, time_t updateTime);
+std::string getRomanizationMode();
+std::string getMainDatabasePath();
+} // namespace Settings
 
 namespace UnicodeConvert
 {
-  std::u32string toUTF32(const std::string &source);
-  std::u32string toUTF32(const std::wstring &source);
-  std::string fromUTF32(const std::u32string &source);
-}
+std::u32string toUTF32(const std::string &source);
+std::u32string toUTF32(const std::wstring &source);
+std::string fromUTF32(const std::u32string &source);
+} // namespace UnicodeConvert
 
 namespace Training
 {
-  class JlptTraining
-  {
+class JlptTraining
+{
   public:
     using Ptr = std::unique_ptr<JlptTraining>;
 
@@ -114,10 +114,11 @@ namespace Training
     std::vector<std::string> getExamplesForWord(const std::string &word) const;
     std::vector<std::string> getWordTranslations(const std::string &word) const;
     std::vector<std::string> getWordReadings(const std::string &word) const;
-    std::vector<std::string> prepareQuizTranslationsForWord(const std::string &word, uint32_t numTranslations = 4) const;
+    std::vector<std::string> prepareQuizTranslationsForWord(const std::string &word,
+                                                            uint32_t numTranslations = 4) const;
     std::vector<std::string> prepareQuizReadingsForWord(const std::string &word, uint32_t numTranslations = 4) const;
-  };
-}
+};
+} // namespace Training
 
 // Issue #261: these declarations were previously hand-copied here with
 // diverging enumerator values (Copula=2 vs the real 5) — an ODR violation

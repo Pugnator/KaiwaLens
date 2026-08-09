@@ -178,12 +178,10 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
     Tokenizer::Options opts;
     opts.morph_recheck = search_->unidict && !DictManagement::isUniDicEmpty();
     Grammar::UniDicLemmatizerSource morphSrc(search_->unidict.get());
-    Tokenizer::MaxMatchTokenizer tk(tokDict, opts,
-                                    opts.morph_recheck ? &morphSrc : nullptr);
+    Tokenizer::MaxMatchTokenizer tk(tokDict, opts, opts.morph_recheck ? &morphSrc : nullptr);
 
     const std::vector<Tokenizer::Token> tokens = tk.tokenize(snippetText);
-    LOG_DEBUG("Snippet '{}' tokenised into {} token(s)\n",
-              snippetText, tokens.size());
+    LOG_DEBUG("Snippet '{}' tokenised into {} token(s)\n", snippetText, tokens.size());
 
     std::set<uint32_t> unique_ids;
 
@@ -209,16 +207,20 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
             stemmer.setWord(tok.text);
             const std::string stemmed = stemmer.getStemmed();
             if (!stemmed.empty() && stemmed != tok.text)
+            {
                 candidates.push_back(stemmed);
+            }
             for (const auto &alt : stemmer.allPlainForms())
             {
                 if (!alt.empty() && alt != tok.text && alt != stemmed)
+                {
                     candidates.push_back(alt);
+                }
             }
 
             // i-adjective suffix heuristic.
             static const std::pair<const char *, const char *> kIAdjSuffixes[] = {
-                {"\xe3\x81\x8f\xe3\x81\xa6", "\xe3\x81\x84"},           // くて → い
+                {"\xe3\x81\x8f\xe3\x81\xa6", "\xe3\x81\x84"},             // くて → い
                 {"\xe3\x81\x8b\xe3\x81\xa3\xe3\x81\x9f", "\xe3\x81\x84"}, // かった → い
                 {"\xe3\x81\x8f\xe3\x81\xaa\xe3\x81\x84", "\xe3\x81\x84"}, // くない → い
                 {"\xe3\x81\x8f", "\xe3\x81\x84"}};                        // く → い
@@ -226,12 +228,13 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
             {
                 std::string sufStr(suf);
                 if (tok.text.size() > sufStr.size() &&
-                    tok.text.compare(tok.text.size() - sufStr.size(),
-                                     sufStr.size(), sufStr) == 0)
+                    tok.text.compare(tok.text.size() - sufStr.size(), sufStr.size(), sufStr) == 0)
                 {
                     std::string cand = tok.text.substr(0, tok.text.size() - sufStr.size()) + repl;
                     if (std::find(candidates.begin(), candidates.end(), cand) == candidates.end())
+                    {
                         candidates.push_back(std::move(cand));
+                    }
                     break;
                 }
             }
@@ -239,11 +242,13 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
 
         for (const auto &term : candidates)
         {
-            auto kanji_ids  = search_->jmdict->id_by_kanji(term);
+            auto kanji_ids = search_->jmdict->id_by_kanji(term);
             auto reading_ids = search_->jmdict->id_by_reading(term);
             if (!kanji_ids.empty() || !reading_ids.empty())
-                LOG_DEBUG("  Token '{}' candidate '{}' → {} kanji, {} reading matches\n",
-                          tok.text, term, kanji_ids.size(), reading_ids.size());
+            {
+                LOG_DEBUG("  Token '{}' candidate '{}' → {} kanji, {} reading matches\n", tok.text, term,
+                          kanji_ids.size(), reading_ids.size());
+            }
             unique_ids.insert(kanji_ids.begin(), kanji_ids.end());
             unique_ids.insert(reading_ids.begin(), reading_ids.end());
         }

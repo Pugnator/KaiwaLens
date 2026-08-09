@@ -5,8 +5,8 @@
 
 namespace Search
 {
-  class KanjiDictSearch
-  {
+class KanjiDictSearch
+{
   public:
     using Ptr = std::unique_ptr<KanjiDictSearch>;
     explicit KanjiDictSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
@@ -40,5 +40,5 @@ namespace Search
     mutable Nihongo::StringVecCache meaningCache_{512};
     mutable Nihongo::StringVecCache kunCache_{512};
     mutable Nihongo::StringVecCache onCache_{512};
-  };
-}
+};
+} // namespace Search

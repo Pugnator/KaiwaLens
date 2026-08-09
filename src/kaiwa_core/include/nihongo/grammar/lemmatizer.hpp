@@ -29,45 +29,45 @@
 
 namespace Grammar
 {
-  /// Lemmatization result for one surface form / morpheme.
-  struct LemmaResult
-  {
-    std::string surface;           ///< The matched surface (may be a morpheme prefix of input).
-    std::string lemma;             ///< 語彙素 — dictionary/citation form.
-    std::string reading;           ///< lemma_reading in katakana.
-    std::string pos;               ///< pos1 e.g. "動詞", "形容詞", "名詞", …
-    std::string conjugation_type;  ///< 活用型 e.g. "五段-カ行", "一段", "サ変".
-    std::string conjugation_form;  ///< 活用形 e.g. "連用形", "終止形".
-    bool found = false;            ///< false when UniDic had no entry for the surface.
-    bool via_fallback = false;     ///< true when the lemma was produced by the rule-based OOV fallback.
-  };
+/// Lemmatization result for one surface form / morpheme.
+struct LemmaResult
+{
+    std::string surface;          ///< The matched surface (may be a morpheme prefix of input).
+    std::string lemma;            ///< 語彙素 — dictionary/citation form.
+    std::string reading;          ///< lemma_reading in katakana.
+    std::string pos;              ///< pos1 e.g. "動詞", "形容詞", "名詞", …
+    std::string conjugation_type; ///< 活用型 e.g. "五段-カ行", "一段", "サ変".
+    std::string conjugation_form; ///< 活用形 e.g. "連用形", "終止形".
+    bool found = false;           ///< false when UniDic had no entry for the surface.
+    bool via_fallback = false;    ///< true when the lemma was produced by the rule-based OOV fallback.
+};
 
-  /**
-   * @brief One UniDic morpheme candidate starting at a lattice position.
-   *
-   * Lightweight value used to build the segmentation lattice. Carries the UniDic
-   * word emission @ref cost so @ref Lemmatizer::analyze can pick the minimum-cost
-   * path instead of a naive longest match.
-   */
-  struct MorphCandidate
-  {
-    std::string surface;           ///< Surface form (a codepoint-prefix of the remaining text).
-    std::string lemma;             ///< 語彙素 — dictionary/citation form.
-    std::string reading;           ///< lemma_reading in katakana.
-    std::string pos;               ///< pos1.
-    std::string conjugation_type;  ///< 活用型.
-    std::string conjugation_form;  ///< 活用形.
-    std::int32_t cost = 0;         ///< UniDic word emission cost (lower = more likely).
-  };
+/**
+ * @brief One UniDic morpheme candidate starting at a lattice position.
+ *
+ * Lightweight value used to build the segmentation lattice. Carries the UniDic
+ * word emission @ref cost so @ref Lemmatizer::analyze can pick the minimum-cost
+ * path instead of a naive longest match.
+ */
+struct MorphCandidate
+{
+    std::string surface;          ///< Surface form (a codepoint-prefix of the remaining text).
+    std::string lemma;            ///< 語彙素 — dictionary/citation form.
+    std::string reading;          ///< lemma_reading in katakana.
+    std::string pos;              ///< pos1.
+    std::string conjugation_type; ///< 活用型.
+    std::string conjugation_form; ///< 活用形.
+    std::int32_t cost = 0;        ///< UniDic word emission cost (lower = more likely).
+};
 
-  /**
-   * @brief Abstract source of UniDic morphological data.
-   *
-   * Header-only pure abstract (inline destructor) so mocks can derive without
-   * an exported symbol.
-   */
-  class IUniDicSource
-  {
+/**
+ * @brief Abstract source of UniDic morphological data.
+ *
+ * Header-only pure abstract (inline destructor) so mocks can derive without
+ * an exported symbol.
+ */
+class IUniDicSource
+{
   public:
     virtual ~IUniDicSource() = default;
 
@@ -89,15 +89,15 @@ namespace Grammar
      * @return Candidates (any order); empty when nothing matches.
      */
     virtual std::vector<MorphCandidate> commonPrefixes(std::string_view text) const = 0;
-  };
+};
 
-  /**
-   * @brief UniDic-primary lemmatizer.
-   *
-   * Holds a reference to an @ref IUniDicSource for the lifetime of the lemmatizer.
-   */
-  class KAIWA_API Lemmatizer
-  {
+/**
+ * @brief UniDic-primary lemmatizer.
+ *
+ * Holds a reference to an @ref IUniDicSource for the lifetime of the lemmatizer.
+ */
+class KAIWA_API Lemmatizer
+{
   public:
     /// Callback type for out-of-vocabulary fallback (e.g. wrapping Grammar::Stemmer).
     /// Receives the surface; should return the best-guess dictionary form, or an empty
@@ -129,5 +129,5 @@ namespace Grammar
   private:
     const IUniDicSource &source_;
     OovFallback fallback_;
-  };
-}
+};
+} // namespace Grammar

@@ -8,8 +8,8 @@
 
 namespace Search
 {
-  class JmdictSearch
-  {
+class JmdictSearch
+{
   public:
     using Ptr = std::unique_ptr<JmdictSearch>;
     explicit JmdictSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
@@ -52,57 +52,71 @@ namespace Search
     Nihongo::IdVecCache idByKanjiCache_{2048};
     Nihongo::IdVecCache idByReadingCache_{2048};
     Nihongo::IdVecCache idByGlossaryCache_{2048};
-  };
-}
+};
+} // namespace Search
 
 namespace JMdictSearchStrategies
 {
-  class ReadingStrategy : public Search::DatabaseSearchStrategy
-  {
+class ReadingStrategy : public Search::DatabaseSearchStrategy
+{
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
-    std::string name() const override { return "Reading"; }
-  };
+    std::string name() const override
+    {
+        return "Reading";
+    }
+};
 
-  class KanjiStrategy : public Search::DatabaseSearchStrategy
-  {
+class KanjiStrategy : public Search::DatabaseSearchStrategy
+{
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
-    std::string name() const override { return "Kanji"; }
-  };
+    std::string name() const override
+    {
+        return "Kanji";
+    }
+};
 
-  class GlossaryStrategy : public Search::DatabaseSearchStrategy
-  {
+class GlossaryStrategy : public Search::DatabaseSearchStrategy
+{
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
-    std::string name() const override { return "Glossary"; }
-  };
+    std::string name() const override
+    {
+        return "Glossary";
+    }
+};
 
-  class CompositeStrategy : public Search::SearchStrategy
-  {
+class CompositeStrategy : public Search::SearchStrategy
+{
     std::vector<std::shared_ptr<Search::SearchStrategy>> strategies;
 
   public:
     explicit CompositeStrategy(const std::initializer_list<std::shared_ptr<Search::SearchStrategy>> &strategiesList)
-        : strategies(strategiesList) {}
+        : strategies(strategiesList)
+    {
+    }
 
-    template <std::input_iterator Iterator>
-    CompositeStrategy(Iterator begin, Iterator end)
-        : strategies(begin, end) {}
+    template <std::input_iterator Iterator> CompositeStrategy(Iterator begin, Iterator end) : strategies(begin, end)
+    {
+    }
 
     void addStrategy(const std::shared_ptr<Search::SearchStrategy> &strategy)
     {
-      strategies.push_back(strategy);
+        strategies.push_back(strategy);
     }
 
-    std::string name() const override { return "Composite"; }
+    std::string name() const override
+    {
+        return "Composite";
+    }
 
     std::vector<uint32_t> search(const Search::SearchRequest &request) override;
-  };
-}
+};
+} // namespace JMdictSearchStrategies

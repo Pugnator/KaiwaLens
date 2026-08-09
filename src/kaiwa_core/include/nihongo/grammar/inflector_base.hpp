@@ -15,39 +15,39 @@
 
 namespace Grammar
 {
-  /**
-   * @brief Identifies which Lua inflection backend to use
-   *
-   * @note IrregVerb is currently unused — irregular verbs are handled
-   *       by the Ichidan/Godan backends with special-case logic.
-   *       Kept for future expansion.
-   */
-  enum class InflectorType
-  {
+/**
+ * @brief Identifies which Lua inflection backend to use
+ *
+ * @note IrregVerb is currently unused — irregular verbs are handled
+ *       by the Ichidan/Godan backends with special-case logic.
+ *       Kept for future expansion.
+ */
+enum class InflectorType
+{
     Ichidan,
     Godan,
     IrregVerb,
     Adjective,
     Adverb,
     Copula,
-  };
+};
 
-  /**
-   * @brief Abstract base for fluent-API Japanese word inflection
-   *
-   * Uses PIMPL to hide Lua scripting dependencies. Each conjugation method
-   * returns `*this` for chaining, e.g.:
-   * @code
-   * inflector->plainForm("食べる").pastPlain().String(); // "食べた"
-   * @endcode
-   *
-   * Call restart() between chains to reset to the dictionary form.
-   *
-   * @note Method names `presentNegativeContinous` and `politeImparative`
-   *       contain known typos preserved for API compatibility.
-   */
-  class BaseInflector
-  {
+/**
+ * @brief Abstract base for fluent-API Japanese word inflection
+ *
+ * Uses PIMPL to hide Lua scripting dependencies. Each conjugation method
+ * returns `*this` for chaining, e.g.:
+ * @code
+ * inflector->plainForm("食べる").pastPlain().String(); // "食べた"
+ * @endcode
+ *
+ * Call restart() between chains to reset to the dictionary form.
+ *
+ * @note Method names `presentNegativeContinous` and `politeImparative`
+ *       contain known typos preserved for API compatibility.
+ */
+class BaseInflector
+{
   protected:
     KAIWA_API explicit BaseInflector(InflectorType type);
 
@@ -116,16 +116,16 @@ namespace Grammar
   private:
     class Impl;
     std::unique_ptr<Impl> pimpl_;
-  };
+};
 
-  /**
-   * @brief Auto-detecting inflector factory
-   *
-   * Attempts to create an IchidanInflector first, then falls back to
-   * GodanInflector. Returns nullptr if the word doesn't match either class.
-   */
-  class AnyInflector
-  {
+/**
+ * @brief Auto-detecting inflector factory
+ *
+ * Attempts to create an IchidanInflector first, then falls back to
+ * GodanInflector. Returns nullptr if the word doesn't match either class.
+ */
+class AnyInflector
+{
   public:
     /** @brief Construct with a dictionary form to conjugate */
     KAIWA_API explicit AnyInflector(const std::string &plainForm);
@@ -134,6 +134,6 @@ namespace Grammar
 
   private:
     std::string plainForm_;
-  };
+};
 
-}
+} // namespace Grammar

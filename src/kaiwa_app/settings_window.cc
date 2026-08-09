@@ -25,19 +25,19 @@
 
 namespace
 {
-  struct DictionaryDisplayEntry
-  {
+struct DictionaryDisplayEntry
+{
     std::string name;
     size_t sourceCount;
     bool enabled;
     time_t lastUpdate;
-  };
+};
 
-  std::string formatTimestamp(time_t timestamp)
-  {
+std::string formatTimestamp(time_t timestamp)
+{
     if (timestamp == 0)
     {
-      return "Never";
+        return "Never";
     }
 
     std::tm timeInfo{};
@@ -49,382 +49,399 @@ namespace
     char buffer[64] = {0};
     if (std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", &timeInfo) == 0)
     {
-      return "Unknown";
+        return "Unknown";
     }
     return buffer;
-  }
 }
+} // namespace
 
 void drawKaiwa_settingsWindow()
 {
-  static bool initialized = false;
-  static std::vector<DictionaryDisplayEntry> cachedDictionaries;
-  static std::string statusMessage;
-  static bool lastUpdateResultApplied = false;
+    static bool initialized = false;
+    static std::vector<DictionaryDisplayEntry> cachedDictionaries;
+    static std::string statusMessage;
+    static bool lastUpdateResultApplied = false;
 
-  auto refreshDictionaries = []()
-  {
-    std::vector<DictionaryDisplayEntry> refreshed;
-    auto dictionaryNames = Settings::getDictionaryNames();
-    refreshed.reserve(dictionaryNames.size());
-    for (const auto &name : dictionaryNames)
+    auto refreshDictionaries = []()
     {
-      DictionaryDisplayEntry entry;
-      entry.name = name;
-      entry.enabled = Settings::isDictionaryEnabled(name);
-      auto urls = Settings::getDictionaryUrls(name);
-      entry.sourceCount = urls.size();
-      entry.lastUpdate = Settings::getDictionaryLastUpdate(name);
-      refreshed.emplace_back(std::move(entry));
-    }
-    cachedDictionaries = std::move(refreshed);
-  };
-
-  if (!initialized)
-  {
-    refreshDictionaries();
-    statusMessage = "Ready.";
-    initialized = true;
-  }
-
-  DictionaryUpdateView updateView = getDictionaryUpdateView();
-  if (!updateView.hasResult)
-  {
-    lastUpdateResultApplied = false;
-  }
-  else if (!lastUpdateResultApplied && !updateView.running)
-  {
-    refreshDictionaries();
-    statusMessage = updateView.message;
-    lastUpdateResultApplied = true;
-  }
-
-  if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
-    glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
-  glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_TRUE);
-
-  if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
-  {
-    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-    centerWindowOnCursorMonitor(overlayWindow, 660, 480);
-    glfwRestoreWindow(overlayWindow);
-    glfwFocusWindow(overlayWindow);
-  }
-  glfwSetWindowOpacity(overlayWindow, 0.9f);
-
-  // Skip frame if framebuffer is in a transient invalid state
-  {
-    int fbW = 0, fbH = 0, wW = 0, wH = 0;
-    glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
-    glfwGetWindowSize(overlayWindow, &wW, &wH);
-    if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
-      return;
-  }
-
-  ImGui_ImplOpenGL3_NewFrame();
-  ImGui_ImplGlfw_NewFrame();
-  ImGui::NewFrame();
-  glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
-  ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
-  ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
-
-  const ImGuiWindowFlags kInnerFlags =
-      ImGuiWindowFlags_NoTitleBar |
-      ImGuiWindowFlags_NoMove |
-      ImGuiWindowFlags_NoResize |
-      ImGuiWindowFlags_NoCollapse;
-
-  ImGui::Begin("KaiwaLens", nullptr, kInnerFlags);
-
-  if (ImGui::BeginChild("SettingsContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
-  {
-    ImGui::TextUnformatted("Settings");
-    ImGui::Separator();
-
-    ImGui::Text("Database path: %s", Settings::getMainDatabasePath().c_str());
-    ImGui::Text("Romanization mode: %s", Settings::getRomanizationMode().c_str());
-
-    ImGui::Spacing();
-    ImGui::SetWindowFontScale(0.5f);
-    if (ImGui::Button("Reload settings"))
-    {
-      refreshDictionaries();
-      statusMessage = "Settings reloaded.";
-    }
-    ImGui::SameLine();
-    if (updateView.running)
-      ImGui::BeginDisabled();
-    if (ImGui::Button("Update dictionaries"))
-    {
-      bool launched = startDictionaryUpdate();
-      statusMessage = "Updating dictionaries...";
-      if (launched)
-      {
-        lastUpdateResultApplied = false;
-      }
-    }
-    if (updateView.running)
-      ImGui::EndDisabled();
-    ImGui::SetWindowFontScale(1.0f);
-
-    ImGui::Spacing();
-    if (updateView.running && !updateView.message.empty())
-    {
-      ImGui::TextWrapped("%s", updateView.message.c_str());
-    }
-    else if (!statusMessage.empty())
-    {
-      ImGui::TextWrapped("%s", statusMessage.c_str());
-    }
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-    drawDictionaryUpdateContent(false);
-
-    ImGui::Spacing();
-    ImGui::TextUnformatted("Dictionaries");
-    if (ImGui::BeginTable("DictionariesTable", 4, ImGuiTableFlags_BordersOuter | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable))
-    {
-      ImGui::TableSetupColumn("Name");
-      ImGui::TableSetupColumn("Enabled", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-      ImGui::TableSetupColumn("Sources", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-      ImGui::TableSetupColumn("Last update");
-      ImGui::TableHeadersRow();
-
-      for (auto &entry : cachedDictionaries)
-      {
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted(entry.name.c_str());
-        ImGui::TableSetColumnIndex(1);
-        ImGui::PushID(entry.name.c_str());
-        if (updateView.running)
-          ImGui::BeginDisabled();
-        bool changed = ImGui::Checkbox("##Enabled", &entry.enabled);
-        if (updateView.running)
-          ImGui::EndDisabled();
-        if (changed)
+        std::vector<DictionaryDisplayEntry> refreshed;
+        auto dictionaryNames = Settings::getDictionaryNames();
+        refreshed.reserve(dictionaryNames.size());
+        for (const auto &name : dictionaryNames)
         {
-          Settings::setDictionaryEnabled(entry.name, entry.enabled);
-          statusMessage = entry.enabled ? (entry.name + " enabled.") : (entry.name + " disabled.");
+            DictionaryDisplayEntry entry;
+            entry.name = name;
+            entry.enabled = Settings::isDictionaryEnabled(name);
+            auto urls = Settings::getDictionaryUrls(name);
+            entry.sourceCount = urls.size();
+            entry.lastUpdate = Settings::getDictionaryLastUpdate(name);
+            refreshed.emplace_back(std::move(entry));
         }
-        ImGui::PopID();
-        ImGui::TableSetColumnIndex(2);
-        ImGui::Text("%zu", entry.sourceCount);
-        ImGui::TableSetColumnIndex(3);
-        std::string formattedTime = formatTimestamp(entry.lastUpdate);
-        ImGui::TextUnformatted(formattedTime.c_str());
-      }
+        cachedDictionaries = std::move(refreshed);
+    };
 
-      ImGui::EndTable();
-    }
-    else if (cachedDictionaries.empty())
+    if (!initialized)
     {
-      ImGui::TextUnformatted("No dictionaries found in configuration.");
+        refreshDictionaries();
+        statusMessage = "Ready.";
+        initialized = true;
     }
 
-    // ── OCR Engine Section ───────────────────────────────────────────
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-    ImGui::TextUnformatted("OCR Engine");
+    DictionaryUpdateView updateView = getDictionaryUpdateView();
+    if (!updateView.hasResult)
+    {
+        lastUpdateResultApplied = false;
+    }
+    else if (!lastUpdateResultApplied && !updateView.running)
+    {
+        refreshDictionaries();
+        statusMessage = updateView.message;
+        lastUpdateResultApplied = true;
+    }
+
+    if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
+    {
+        glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
+    }
+    glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_TRUE);
+
+    if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
+    {
+        glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+        centerWindowOnCursorMonitor(overlayWindow, 660, 480);
+        glfwRestoreWindow(overlayWindow);
+        glfwFocusWindow(overlayWindow);
+    }
+    glfwSetWindowOpacity(overlayWindow, 0.9f);
+
+    // Skip frame if framebuffer is in a transient invalid state
+    {
+        int fbW = 0, fbH = 0, wW = 0, wH = 0;
+        glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
+        glfwGetWindowSize(overlayWindow, &wW, &wH);
+        if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
+        {
+            return;
+        }
+    }
+
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+    ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
+    ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+
+    const ImGuiWindowFlags kInnerFlags =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+
+    ImGui::Begin("KaiwaLens", nullptr, kInnerFlags);
+
+    if (ImGui::BeginChild("SettingsContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
+    {
+        ImGui::TextUnformatted("Settings");
+        ImGui::Separator();
+
+        ImGui::Text("Database path: %s", Settings::getMainDatabasePath().c_str());
+        ImGui::Text("Romanization mode: %s", Settings::getRomanizationMode().c_str());
+
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        if (ImGui::Button("Reload settings"))
+        {
+            refreshDictionaries();
+            statusMessage = "Settings reloaded.";
+        }
+        ImGui::SameLine();
+        if (updateView.running)
+        {
+            ImGui::BeginDisabled();
+        }
+        if (ImGui::Button("Update dictionaries"))
+        {
+            bool launched = startDictionaryUpdate();
+            statusMessage = "Updating dictionaries...";
+            if (launched)
+            {
+                lastUpdateResultApplied = false;
+            }
+        }
+        if (updateView.running)
+        {
+            ImGui::EndDisabled();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+
+        ImGui::Spacing();
+        if (updateView.running && !updateView.message.empty())
+        {
+            ImGui::TextWrapped("%s", updateView.message.c_str());
+        }
+        else if (!statusMessage.empty())
+        {
+            ImGui::TextWrapped("%s", statusMessage.c_str());
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        drawDictionaryUpdateContent(false);
+
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Dictionaries");
+        if (ImGui::BeginTable("DictionariesTable", 4,
+                              ImGuiTableFlags_BordersOuter | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable))
+        {
+            ImGui::TableSetupColumn("Name");
+            ImGui::TableSetupColumn("Enabled", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+            ImGui::TableSetupColumn("Sources", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+            ImGui::TableSetupColumn("Last update");
+            ImGui::TableHeadersRow();
+
+            for (auto &entry : cachedDictionaries)
+            {
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::TextUnformatted(entry.name.c_str());
+                ImGui::TableSetColumnIndex(1);
+                ImGui::PushID(entry.name.c_str());
+                if (updateView.running)
+                {
+                    ImGui::BeginDisabled();
+                }
+                bool changed = ImGui::Checkbox("##Enabled", &entry.enabled);
+                if (updateView.running)
+                {
+                    ImGui::EndDisabled();
+                }
+                if (changed)
+                {
+                    Settings::setDictionaryEnabled(entry.name, entry.enabled);
+                    statusMessage = entry.enabled ? (entry.name + " enabled.") : (entry.name + " disabled.");
+                }
+                ImGui::PopID();
+                ImGui::TableSetColumnIndex(2);
+                ImGui::Text("%zu", entry.sourceCount);
+                ImGui::TableSetColumnIndex(3);
+                std::string formattedTime = formatTimestamp(entry.lastUpdate);
+                ImGui::TextUnformatted(formattedTime.c_str());
+            }
+
+            ImGui::EndTable();
+        }
+        else if (cachedDictionaries.empty())
+        {
+            ImGui::TextUnformatted("No dictionaries found in configuration.");
+        }
+
+        // ── OCR Engine Section ───────────────────────────────────────────
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::TextUnformatted("OCR Engine");
 
 #ifdef KAIWA_HAS_PADDLEOCR
-    {
-      auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-      std::string engineName = ocrMgr.engineName();
-      bool ready = ocrMgr.isReady();
-      std::string statusLabel = ready ? "Ready" : "Not Available";
-
-      ImGui::Text("Engine: %s", engineName.c_str());
-      ImGui::Text("Status: %s", statusLabel.c_str());
-
-      auto &sm = Settings::SettingsManager::get();
-
-      // ── Tuneable OCR parameters ──────────────────────────────────
-      ImGui::Spacing();
-      ImGui::TextUnformatted("Detection & Recognition");
-
-      // Detection threshold  (default 0.3)
-      static float detThresh = ocrMgr.detThreshold();
-      if (ImGui::SliderFloat("Det threshold", &detThresh, 0.05f, 0.95f, "%.2f"))
-      {
-        ocrMgr.setDetThreshold(detThresh);
-        sm.setFloat("ocr.det_threshold", detThresh);
-      }
-      if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Minimum confidence for text detection boxes.\n"
-                          "Lower = more detections (may include noise).\n"
-                          "Higher = fewer, more confident detections.");
-
-      // Recognition threshold (default 0.3)
-      static float recThresh = ocrMgr.recThreshold();
-      if (ImGui::SliderFloat("Rec threshold", &recThresh, 0.05f, 0.95f, "%.2f"))
-      {
-        ocrMgr.setRecThreshold(recThresh);
-        sm.setFloat("ocr.rec_threshold", recThresh);
-      }
-      if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Minimum confidence for recognized text.\n"
-                          "Lower = accept more uncertain results.\n"
-                          "Higher = only high-confidence text.");
-
-      // Max detection side length (default 960)
-      static int maxSide = ocrMgr.maxSide();
-      if (ImGui::SliderInt("Max side (px)", &maxSide, 320, 1920))
-      {
-        ocrMgr.setMaxSide(maxSide);
-        sm.setInt("ocr.paddleocr.max_side", maxSide);
-      }
-      if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Maximum resolution for detection input.\n"
-                          "Higher = better for small text but slower.\n"
-                          "Lower = faster but may miss tiny text.");
-
-      // Inference timeout
-      static int timeoutMs = ocrMgr.timeoutMs();
-      if (ImGui::SliderInt("Timeout (ms)", &timeoutMs, 1000, 15000))
-      {
-        ocrMgr.setTimeoutMs(timeoutMs);
-        sm.setInt("ocr.timeout_ms", timeoutMs); // persist like the neighbours (#284)
-      }
-      if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Maximum time to wait for a single OCR inference.\n"
-                          "Increase if OCR times out on large captures.");
-
-      // Model paths (read-only)
-      ImGui::Spacing();
-      ImGui::TextUnformatted("Model paths");
-      std::string detPath = sm.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
-      std::string recPath = sm.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
-      std::string dictPath = sm.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");
-
-      ImGui::Text("Det model: %s", detPath.c_str());
-      ImGui::Text("Rec model: %s", recPath.c_str());
-      ImGui::Text("Dictionary: %s", dictPath.c_str());
-
-      // ── Runtime model updates (issue #281) ─────────────────────────
-      ImGui::Spacing();
-      const std::string modelsDir = sm.getRunningProcessDirectory() + "/models/ppocr";
-      const std::string installedVersion = Update::installedModelVersion(modelsDir);
-      ImGui::Text("Model bundle: %s",
-                  installedVersion.empty() ? "(unversioned)" : installedVersion.c_str());
-
-      static std::atomic<bool> modelUpdateRunning{false};
-      static std::mutex modelUpdateMutex;
-      static std::string modelUpdateStatus;
-
-      if (modelUpdateRunning.load(std::memory_order_acquire))
-      {
-        ImGui::TextUnformatted("Checking for model updates...");
-      }
-      else if (ImGui::Button("Check for model updates"))
-      {
-        modelUpdateRunning.store(true, std::memory_order_release);
-        const std::string manifestUrl =
-            sm.getString("ocr.models.manifest_url",
-                         "https://kaiwalens.org/update/models.json");
-        std::thread([manifestUrl, modelsDir]()
-                    {
-                      std::string message;
-                      const auto status = Update::updateModels(manifestUrl, modelsDir, message);
-                      {
-                        std::lock_guard<std::mutex> lock(modelUpdateMutex);
-                        modelUpdateStatus = message;
-                      }
-                      if (status == Update::ModelUpdateStatus::Updated)
-                      {
-                        Kaiwa::OCR::OCRManager::get().requestEngineReload();
-                      }
-                      modelUpdateRunning.store(false, std::memory_order_release);
-                    })
-            .detach();
-      }
-      {
-        std::lock_guard<std::mutex> lock(modelUpdateMutex);
-        if (!modelUpdateStatus.empty())
         {
-          ImGui::TextWrapped("%s", modelUpdateStatus.c_str());
+            auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+            std::string engineName = ocrMgr.engineName();
+            bool ready = ocrMgr.isReady();
+            std::string statusLabel = ready ? "Ready" : "Not Available";
+
+            ImGui::Text("Engine: %s", engineName.c_str());
+            ImGui::Text("Status: %s", statusLabel.c_str());
+
+            auto &sm = Settings::SettingsManager::get();
+
+            // ── Tuneable OCR parameters ──────────────────────────────────
+            ImGui::Spacing();
+            ImGui::TextUnformatted("Detection & Recognition");
+
+            // Detection threshold  (default 0.3)
+            static float detThresh = ocrMgr.detThreshold();
+            if (ImGui::SliderFloat("Det threshold", &detThresh, 0.05f, 0.95f, "%.2f"))
+            {
+                ocrMgr.setDetThreshold(detThresh);
+                sm.setFloat("ocr.det_threshold", detThresh);
+            }
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("Minimum confidence for text detection boxes.\n"
+                                  "Lower = more detections (may include noise).\n"
+                                  "Higher = fewer, more confident detections.");
+            }
+
+            // Recognition threshold (default 0.3)
+            static float recThresh = ocrMgr.recThreshold();
+            if (ImGui::SliderFloat("Rec threshold", &recThresh, 0.05f, 0.95f, "%.2f"))
+            {
+                ocrMgr.setRecThreshold(recThresh);
+                sm.setFloat("ocr.rec_threshold", recThresh);
+            }
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("Minimum confidence for recognized text.\n"
+                                  "Lower = accept more uncertain results.\n"
+                                  "Higher = only high-confidence text.");
+            }
+
+            // Max detection side length (default 960)
+            static int maxSide = ocrMgr.maxSide();
+            if (ImGui::SliderInt("Max side (px)", &maxSide, 320, 1920))
+            {
+                ocrMgr.setMaxSide(maxSide);
+                sm.setInt("ocr.paddleocr.max_side", maxSide);
+            }
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("Maximum resolution for detection input.\n"
+                                  "Higher = better for small text but slower.\n"
+                                  "Lower = faster but may miss tiny text.");
+            }
+
+            // Inference timeout
+            static int timeoutMs = ocrMgr.timeoutMs();
+            if (ImGui::SliderInt("Timeout (ms)", &timeoutMs, 1000, 15000))
+            {
+                ocrMgr.setTimeoutMs(timeoutMs);
+                sm.setInt("ocr.timeout_ms", timeoutMs); // persist like the neighbours (#284)
+            }
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("Maximum time to wait for a single OCR inference.\n"
+                                  "Increase if OCR times out on large captures.");
+            }
+
+            // Model paths (read-only)
+            ImGui::Spacing();
+            ImGui::TextUnformatted("Model paths");
+            std::string detPath = sm.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
+            std::string recPath = sm.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
+            std::string dictPath = sm.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");
+
+            ImGui::Text("Det model: %s", detPath.c_str());
+            ImGui::Text("Rec model: %s", recPath.c_str());
+            ImGui::Text("Dictionary: %s", dictPath.c_str());
+
+            // ── Runtime model updates (issue #281) ─────────────────────────
+            ImGui::Spacing();
+            const std::string modelsDir = sm.getRunningProcessDirectory() + "/models/ppocr";
+            const std::string installedVersion = Update::installedModelVersion(modelsDir);
+            ImGui::Text("Model bundle: %s", installedVersion.empty() ? "(unversioned)" : installedVersion.c_str());
+
+            static std::atomic<bool> modelUpdateRunning{false};
+            static std::mutex modelUpdateMutex;
+            static std::string modelUpdateStatus;
+
+            if (modelUpdateRunning.load(std::memory_order_acquire))
+            {
+                ImGui::TextUnformatted("Checking for model updates...");
+            }
+            else if (ImGui::Button("Check for model updates"))
+            {
+                modelUpdateRunning.store(true, std::memory_order_release);
+                const std::string manifestUrl =
+                    sm.getString("ocr.models.manifest_url", "https://kaiwalens.org/update/models.json");
+                std::thread(
+                    [manifestUrl, modelsDir]()
+                    {
+                        std::string message;
+                        const auto status = Update::updateModels(manifestUrl, modelsDir, message);
+                        {
+                            std::lock_guard<std::mutex> lock(modelUpdateMutex);
+                            modelUpdateStatus = message;
+                        }
+                        if (status == Update::ModelUpdateStatus::Updated)
+                        {
+                            Kaiwa::OCR::OCRManager::get().requestEngineReload();
+                        }
+                        modelUpdateRunning.store(false, std::memory_order_release);
+                    })
+                    .detach();
+            }
+            {
+                std::lock_guard<std::mutex> lock(modelUpdateMutex);
+                if (!modelUpdateStatus.empty())
+                {
+                    ImGui::TextWrapped("%s", modelUpdateStatus.c_str());
+                }
+            }
         }
-      }
-    }
 #else
-    ImGui::TextUnformatted("Engine: HTTP OCR (legacy)");
-    ImGui::TextUnformatted("Status: Active (server required)");
+        ImGui::TextUnformatted("Engine: HTTP OCR (legacy)");
+        ImGui::TextUnformatted("Status: Active (server required)");
 #endif
 
-    // ── Hotkeys (#283) ───────────────────────────────────────────────
-    ImGui::Spacing();
-    if (ImGui::CollapsingHeader("Hotkeys"))
-    {
-      for (const auto &[combo, description] : activeHotkeys())
-      {
-        ImGui::Text("%-14s %s", combo.c_str(), description.c_str());
-      }
-      ImGui::TextDisabled("Rebind under `hotkeys:` in config.yml (restart to apply).");
+        // ── Hotkeys (#283) ───────────────────────────────────────────────
+        ImGui::Spacing();
+        if (ImGui::CollapsingHeader("Hotkeys"))
+        {
+            for (const auto &[combo, description] : activeHotkeys())
+            {
+                ImGui::Text("%-14s %s", combo.c_str(), description.c_str());
+            }
+            ImGui::TextDisabled("Rebind under `hotkeys:` in config.yml (restart to apply).");
+        }
+
+        // ── Licences & acknowledgements (#292) ───────────────────────────
+        // The dictionary data is CC BY-SA / CC BY; EDRDG asks that applications
+        // using JMdict and KANJIDIC acknowledge them visibly. This section is
+        // that acknowledgement — it is not optional decoration.
+        ImGui::Spacing();
+        if (ImGui::CollapsingHeader("Licences & acknowledgements"))
+        {
+            ImGui::TextWrapped("KaiwaLens is MIT-licensed. Its dictionary data is contributed by "
+                               "volunteers and carries its own terms:");
+            ImGui::Spacing();
+
+            struct DataSource
+            {
+                const char *name;
+                const char *licence;
+                const char *url;
+            };
+            static const DataSource kSources[] = {
+                {"JMdict / JMnedict", "CC BY-SA 4.0 — Electronic Dictionary Research and Development Group",
+                 "https://www.edrdg.org/"},
+                {"KANJIDIC2", "CC BY-SA 4.0 — EDRDG", "https://www.edrdg.org/"},
+                {"UniDic", "GPL-2.0 / LGPL-2.1 / BSD — NINJAL", "https://clrd.ninjal.ac.jp/unidic/"},
+                {"Tatoeba", "CC BY 2.0 FR — Tatoeba contributors", "https://tatoeba.org/"},
+                {"KanjiVG", "CC BY-SA 3.0 — Ulrich Apel", "https://kanjivg.tagaini.net/"},
+                {"Japanese WordNet", "see upstream licence", "https://bond-lab.github.io/wnja/"},
+                {"PP-OCRv5 models", "Apache-2.0 — PaddlePaddle", "https://github.com/PaddlePaddle/PaddleOCR"},
+                {"Noto Sans JP", "SIL Open Font License 1.1 — Google", "https://fonts.google.com/noto"},
+            };
+
+            for (const auto &source : kSources)
+            {
+                ImGui::Bullet();
+                ImGui::SameLine();
+                ImGui::TextUnformatted(source.name);
+                ImGui::Indent();
+                ImGui::TextDisabled("%s", source.licence);
+                ImGui::TextDisabled("%s", source.url);
+                ImGui::Unindent();
+            }
+
+            ImGui::Spacing();
+            ImGui::TextWrapped("Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, "
+                               "ONNX Runtime, OpenCV, Lua and others) are listed with their licences "
+                               "in THIRD-PARTY-NOTICES.md, shipped alongside the application.");
+        }
+
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        if (ImGui::Button("Close"))
+        {
+            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            glfwSetWindowOpacity(overlayWindow, 0.0f);
+        }
+        ImGui::SetWindowFontScale(1.0f);
     }
+    ImGui::EndChild();
 
-    // ── Licences & acknowledgements (#292) ───────────────────────────
-    // The dictionary data is CC BY-SA / CC BY; EDRDG asks that applications
-    // using JMdict and KANJIDIC acknowledge them visibly. This section is
-    // that acknowledgement — it is not optional decoration.
-    ImGui::Spacing();
-    if (ImGui::CollapsingHeader("Licences & acknowledgements"))
-    {
-      ImGui::TextWrapped("KaiwaLens is MIT-licensed. Its dictionary data is contributed by "
-                         "volunteers and carries its own terms:");
-      ImGui::Spacing();
+    ImGui::End();
+    ImGui::Render();
 
-      struct DataSource
-      {
-        const char *name;
-        const char *licence;
-        const char *url;
-      };
-      static const DataSource kSources[] = {
-          {"JMdict / JMnedict", "CC BY-SA 4.0 — Electronic Dictionary Research and Development Group",
-           "https://www.edrdg.org/"},
-          {"KANJIDIC2", "CC BY-SA 4.0 — EDRDG", "https://www.edrdg.org/"},
-          {"UniDic", "GPL-2.0 / LGPL-2.1 / BSD — NINJAL", "https://clrd.ninjal.ac.jp/unidic/"},
-          {"Tatoeba", "CC BY 2.0 FR — Tatoeba contributors", "https://tatoeba.org/"},
-          {"KanjiVG", "CC BY-SA 3.0 — Ulrich Apel", "https://kanjivg.tagaini.net/"},
-          {"Japanese WordNet", "see upstream licence", "https://bond-lab.github.io/wnja/"},
-          {"PP-OCRv5 models", "Apache-2.0 — PaddlePaddle", "https://github.com/PaddlePaddle/PaddleOCR"},
-          {"Noto Sans JP", "SIL Open Font License 1.1 — Google", "https://fonts.google.com/noto"},
-      };
-
-      for (const auto &source : kSources)
-      {
-        ImGui::Bullet();
-        ImGui::SameLine();
-        ImGui::TextUnformatted(source.name);
-        ImGui::Indent();
-        ImGui::TextDisabled("%s", source.licence);
-        ImGui::TextDisabled("%s", source.url);
-        ImGui::Unindent();
-      }
-
-      ImGui::Spacing();
-      ImGui::TextWrapped("Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, "
-                         "ONNX Runtime, OpenCV, Lua and others) are listed with their licences "
-                         "in THIRD-PARTY-NOTICES.md, shipped alongside the application.");
-    }
-
-    ImGui::Spacing();
-    ImGui::SetWindowFontScale(0.5f);
-    if (ImGui::Button("Close"))
-    {
-      kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-      glfwSetWindowOpacity(overlayWindow, 0.0f);
-    }
-    ImGui::SetWindowFontScale(1.0f);
-  }
-  ImGui::EndChild();
-
-  ImGui::End();
-  ImGui::Render();
-
-  glClear(GL_COLOR_BUFFER_BIT);
-  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    glClear(GL_COLOR_BUFFER_BIT);
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }

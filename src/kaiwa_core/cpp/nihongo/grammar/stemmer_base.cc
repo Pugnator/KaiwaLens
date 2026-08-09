@@ -10,286 +10,286 @@
 
 namespace Grammar
 {
-  namespace
-  {
-    constexpr const char *kDefaultStemmerModule = "Stemmer";
+namespace
+{
+constexpr const char *kDefaultStemmerModule = "Stemmer";
 
-    std::vector<std::string> readStringField(lua_State *L, int tableIndex, const char *field)
+std::vector<std::string> readStringField(lua_State *L, int tableIndex, const char *field)
+{
+    std::vector<std::string> result;
+    const int absIndex = lua_absindex(L, tableIndex);
+    lua_getfield(L, absIndex, field);
+    if (lua_istable(L, -1))
     {
-      std::vector<std::string> result;
-      const int absIndex = lua_absindex(L, tableIndex);
-      lua_getfield(L, absIndex, field);
-      if (lua_istable(L, -1))
-      {
         const int arrayIndex = lua_absindex(L, -1);
         lua_pushnil(L);
         while (lua_next(L, arrayIndex) != 0)
         {
-          if (lua_isstring(L, -1))
-          {
-            size_t len = 0;
-            const char *value = lua_tolstring(L, -1, &len);
-            result.emplace_back(value, len);
-          }
-          lua_pop(L, 1);
+            if (lua_isstring(L, -1))
+            {
+                size_t len = 0;
+                const char *value = lua_tolstring(L, -1, &len);
+                result.emplace_back(value, len);
+            }
+            lua_pop(L, 1);
         }
-      }
-      lua_pop(L, 1);
-      return result;
     }
+    lua_pop(L, 1);
+    return result;
+}
 
-    StemMatch readSingleStemMatch(lua_State *L, int tableIndex)
+StemMatch readSingleStemMatch(lua_State *L, int tableIndex)
+{
+    StemMatch detail;
+
+    lua_getfield(L, tableIndex, "base");
+    if (lua_isstring(L, -1))
     {
-      StemMatch detail;
-
-      lua_getfield(L, tableIndex, "base");
-      if (lua_isstring(L, -1))
-      {
         size_t len = 0;
         const char *value = lua_tolstring(L, -1, &len);
         detail.base.assign(value, len);
-      }
-      lua_pop(L, 1);
+    }
+    lua_pop(L, 1);
 
-      lua_getfield(L, tableIndex, "matches");
-      if (lua_istable(L, -1))
-      {
+    lua_getfield(L, tableIndex, "matches");
+    if (lua_istable(L, -1))
+    {
         const int matchesIndex = lua_absindex(L, -1);
         lua_pushnil(L);
         while (lua_next(L, matchesIndex) != 0)
         {
-          if (lua_isstring(L, -1))
-          {
-            size_t len = 0;
-            const char *matchValue = lua_tolstring(L, -1, &len);
-            detail.matches.emplace_back(matchValue, len);
-          }
-          lua_pop(L, 1);
+            if (lua_isstring(L, -1))
+            {
+                size_t len = 0;
+                const char *matchValue = lua_tolstring(L, -1, &len);
+                detail.matches.emplace_back(matchValue, len);
+            }
+            lua_pop(L, 1);
         }
-      }
-      lua_pop(L, 1);
-
-      return detail;
     }
+    lua_pop(L, 1);
 
-    void readMatchDetails(lua_State *L, int detailsIndex, const char *field, std::vector<StemMatch> &out)
+    return detail;
+}
+
+void readMatchDetails(lua_State *L, int detailsIndex, const char *field, std::vector<StemMatch> &out)
+{
+    lua_getfield(L, detailsIndex, field);
+    if (!lua_istable(L, -1))
     {
-      lua_getfield(L, detailsIndex, field);
-      if (!lua_istable(L, -1))
-      {
         lua_pop(L, 1);
         return;
-      }
+    }
 
-      const int listIndex = lua_absindex(L, -1);
-      lua_pushnil(L);
-      while (lua_next(L, listIndex) != 0)
-      {
+    const int listIndex = lua_absindex(L, -1);
+    lua_pushnil(L);
+    while (lua_next(L, listIndex) != 0)
+    {
         if (lua_istable(L, -1))
         {
-          out.emplace_back(readSingleStemMatch(L, lua_absindex(L, -1)));
+            out.emplace_back(readSingleStemMatch(L, lua_absindex(L, -1)));
         }
         lua_pop(L, 1);
-      }
-
-      lua_pop(L, 1);
     }
-  }
 
-  class BaseStemmer::Impl
-  {
+    lua_pop(L, 1);
+}
+} // namespace
+
+class BaseStemmer::Impl
+{
   public:
     explicit Impl(std::string word)
     {
-      if (!word.empty())
-      {
-        setWord(std::move(word));
-      }
+        if (!word.empty())
+        {
+            setWord(std::move(word));
+        }
     }
 
     void setWord(std::string word)
     {
-      RECORD_CALL();
+        RECORD_CALL();
 
-      input_ = std::move(word);
-      bareStem_.clear();
-      terminalForm_.clear();
-      stems_.clear();
-      possiblePos_.clear();
-      ichidan_.clear();
-      godan_.clear();
-      irregular_.clear();
-      all_.clear();
-      ichidanDetails_.clear();
-      godanDetails_.clear();
-      irregularDetails_.clear();
-      bestPlainForm_.clear();
+        input_ = std::move(word);
+        bareStem_.clear();
+        terminalForm_.clear();
+        stems_.clear();
+        possiblePos_.clear();
+        ichidan_.clear();
+        godan_.clear();
+        irregular_.clear();
+        all_.clear();
+        ichidanDetails_.clear();
+        godanDetails_.clear();
+        irregularDetails_.clear();
+        bestPlainForm_.clear();
 
-      if (input_.empty())
-      {
-        return;
-      }
+        if (input_.empty())
+        {
+            return;
+        }
 
-      LuaScripting::TableReference tableRef = LUA_NOREF;
-      auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
-      try
-      {
-        tableRef = facade_->callFunction<LuaScripting::TableReference>("getPlainForms", input_);
-        parseResults(tableRef);
-        bestPlainForm_ = facade_->callFunction<std::string>("getBestPlainForm", input_);
-      }
-      catch (const LuaScripting::LuaException &e)
-      {
+        LuaScripting::TableReference tableRef = LUA_NOREF;
+        auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
+        try
+        {
+            tableRef = facade_->callFunction<LuaScripting::TableReference>("getPlainForms", input_);
+            parseResults(tableRef);
+            bestPlainForm_ = facade_->callFunction<std::string>("getBestPlainForm", input_);
+        }
+        catch (const LuaScripting::LuaException &e)
+        {
+            if (tableRef != LUA_NOREF)
+            {
+                luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
+            }
+            LOG_DEBUG("BaseStemmer Lua exception: {}\n", e.what());
+            throw;
+        }
+
         if (tableRef != LUA_NOREF)
         {
-          luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
+            luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
         }
-        LOG_DEBUG("BaseStemmer Lua exception: {}\n", e.what());
-        throw;
-      }
 
-      if (tableRef != LUA_NOREF)
-      {
-        luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
-      }
+        if (bestPlainForm_.empty() && !all_.empty())
+        {
+            bestPlainForm_ = all_.front();
+        }
 
-      if (bestPlainForm_.empty() && !all_.empty())
-      {
-        bestPlainForm_ = all_.front();
-      }
-
-      bareStem_ = bestPlainForm_;
-      terminalForm_ = input_;
-      stems_ = all_;
-
-      if (!ichidan_.empty())
-      {
-        possiblePos_.emplace_back("Ichidan");
-      }
-      if (!godan_.empty())
-      {
-        possiblePos_.emplace_back("Godan");
-      }
-      if (!irregular_.empty())
-      {
-        possiblePos_.emplace_back("Irregular");
-      }
-
-      if (bareStem_.empty())
-      {
-        bareStem_ = input_;
-      }
-      if (terminalForm_.empty())
-      {
+        bareStem_ = bestPlainForm_;
         terminalForm_ = input_;
-      }
-      if (stems_.empty() && !bareStem_.empty())
-      {
-        stems_.push_back(bareStem_);
-      }
+        stems_ = all_;
+
+        if (!ichidan_.empty())
+        {
+            possiblePos_.emplace_back("Ichidan");
+        }
+        if (!godan_.empty())
+        {
+            possiblePos_.emplace_back("Godan");
+        }
+        if (!irregular_.empty())
+        {
+            possiblePos_.emplace_back("Irregular");
+        }
+
+        if (bareStem_.empty())
+        {
+            bareStem_ = input_;
+        }
+        if (terminalForm_.empty())
+        {
+            terminalForm_ = input_;
+        }
+        if (stems_.empty() && !bareStem_.empty())
+        {
+            stems_.push_back(bareStem_);
+        }
     }
 
     const std::string &input() const
     {
-      return input_;
+        return input_;
     }
 
     const std::string &bareStem() const
     {
-      return bareStem_;
+        return bareStem_;
     }
 
     const std::string &terminal() const
     {
-      return terminalForm_;
+        return terminalForm_;
     }
 
     const std::vector<std::string> &stems() const
     {
-      return stems_;
+        return stems_;
     }
 
     const std::vector<std::string> &possiblePos() const
     {
-      return possiblePos_;
+        return possiblePos_;
     }
 
     const std::vector<std::string> &ichidan() const
     {
-      return ichidan_;
+        return ichidan_;
     }
 
     const std::vector<std::string> &godan() const
     {
-      return godan_;
+        return godan_;
     }
 
     const std::vector<std::string> &irregular() const
     {
-      return irregular_;
+        return irregular_;
     }
 
     const std::vector<std::string> &all() const
     {
-      return all_;
+        return all_;
     }
 
     const std::vector<StemMatch> &ichidanDetails() const
     {
-      return ichidanDetails_;
+        return ichidanDetails_;
     }
 
     const std::vector<StemMatch> &godanDetails() const
     {
-      return godanDetails_;
+        return godanDetails_;
     }
 
     const std::vector<StemMatch> &irregularDetails() const
     {
-      return irregularDetails_;
+        return irregularDetails_;
     }
 
     const std::vector<StemMatch> &chainDetails() const
     {
-      return chainDetails_;
+        return chainDetails_;
     }
 
     const std::string &bestPlainForm() const
     {
-      return bestPlainForm_;
+        return bestPlainForm_;
     }
 
   private:
     void parseResults(LuaScripting::TableReference tableRef)
     {
-      auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
-      lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
-      const int resultsIndex = lua_gettop(L);
+        auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
+        lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
+        const int resultsIndex = lua_gettop(L);
 
-      ichidan_ = readStringField(L, resultsIndex, "ichidan");
-      godan_ = readStringField(L, resultsIndex, "godan");
-      irregular_ = readStringField(L, resultsIndex, "irregular");
-      all_ = readStringField(L, resultsIndex, "all");
+        ichidan_ = readStringField(L, resultsIndex, "ichidan");
+        godan_ = readStringField(L, resultsIndex, "godan");
+        irregular_ = readStringField(L, resultsIndex, "irregular");
+        all_ = readStringField(L, resultsIndex, "all");
 
-      lua_getfield(L, resultsIndex, "details");
-      if (lua_istable(L, -1))
-      {
-        const int detailsIndex = lua_absindex(L, -1);
-        readMatchDetails(L, detailsIndex, "ichidan", ichidanDetails_);
-        readMatchDetails(L, detailsIndex, "godan", godanDetails_);
-        readMatchDetails(L, detailsIndex, "irregular", irregularDetails_);
-        readMatchDetails(L, detailsIndex, "chains", chainDetails_);
-      }
-      lua_pop(L, 1);
+        lua_getfield(L, resultsIndex, "details");
+        if (lua_istable(L, -1))
+        {
+            const int detailsIndex = lua_absindex(L, -1);
+            readMatchDetails(L, detailsIndex, "ichidan", ichidanDetails_);
+            readMatchDetails(L, detailsIndex, "godan", godanDetails_);
+            readMatchDetails(L, detailsIndex, "irregular", irregularDetails_);
+            readMatchDetails(L, detailsIndex, "chains", chainDetails_);
+        }
+        lua_pop(L, 1);
 
-      if (all_.empty())
-      {
-        all_ = ichidan_;
-        all_.insert(all_.end(), godan_.begin(), godan_.end());
-        all_.insert(all_.end(), irregular_.begin(), irregular_.end());
-      }
+        if (all_.empty())
+        {
+            all_ = ichidan_;
+            all_.insert(all_.end(), godan_.begin(), godan_.end());
+            all_.insert(all_.end(), irregular_.begin(), irregular_.end());
+        }
 
-      lua_pop(L, 1);
+        lua_pop(L, 1);
     }
 
     LuaScripting::LuaTableFacade::Ptr facade_ = std::make_unique<LuaScripting::LuaTableFacade>(kDefaultStemmerModule);
@@ -307,126 +307,124 @@ namespace Grammar
     std::vector<StemMatch> irregularDetails_;
     std::vector<StemMatch> chainDetails_;
     std::string bestPlainForm_;
-  };
+};
 
-  BaseStemmer::BaseStemmer(std::string word)
-      : pimpl_(std::make_unique<Impl>(std::move(word)))
-  {
-  }
+BaseStemmer::BaseStemmer(std::string word) : pimpl_(std::make_unique<Impl>(std::move(word)))
+{
+}
 
-  BaseStemmer::~BaseStemmer() = default;
+BaseStemmer::~BaseStemmer() = default;
 
-  BaseStemmer::BaseStemmer(BaseStemmer &&) noexcept = default;
+BaseStemmer::BaseStemmer(BaseStemmer &&) noexcept = default;
 
-  BaseStemmer &BaseStemmer::operator=(BaseStemmer &&) noexcept = default;
+BaseStemmer &BaseStemmer::operator=(BaseStemmer &&) noexcept = default;
 
-  BaseStemmer &BaseStemmer::word(const std::string &word)
-  {
+BaseStemmer &BaseStemmer::word(const std::string &word)
+{
     pimpl_->setWord(word);
     return *this;
-  }
+}
 
-  const std::string &BaseStemmer::word() const
-  {
+const std::string &BaseStemmer::word() const
+{
     return pimpl_->input();
-  }
+}
 
-  std::string BaseStemmer::String() const
-  {
+std::string BaseStemmer::String() const
+{
     if (!pimpl_->bestPlainForm().empty())
     {
-      return pimpl_->bestPlainForm();
+        return pimpl_->bestPlainForm();
     }
-    if (const auto &stemList = pimpl_->all();
-        !stemList.empty())
+    if (const auto &stemList = pimpl_->all(); !stemList.empty())
     {
-      return stemList.front();
+        return stemList.front();
     }
     return pimpl_->bareStem();
-  }
+}
 
-  std::string BaseStemmer::bareStem() const
-  {
+std::string BaseStemmer::bareStem() const
+{
     return pimpl_->bareStem();
-  }
+}
 
-  std::string BaseStemmer::terminalForm() const
-  {
+std::string BaseStemmer::terminalForm() const
+{
     return pimpl_->terminal();
-  }
+}
 
-  std::vector<std::string> BaseStemmer::stems() const
-  {
+std::vector<std::string> BaseStemmer::stems() const
+{
     return pimpl_->stems();
-  }
+}
 
-  std::vector<std::string> BaseStemmer::possiblePos() const
-  {
+std::vector<std::string> BaseStemmer::possiblePos() const
+{
     return pimpl_->possiblePos();
-  }
+}
 
-  std::vector<std::string> BaseStemmer::ichidanPlainForms() const
-  {
+std::vector<std::string> BaseStemmer::ichidanPlainForms() const
+{
     return pimpl_->ichidan();
-  }
+}
 
-  std::vector<std::string> BaseStemmer::godanPlainForms() const
-  {
+std::vector<std::string> BaseStemmer::godanPlainForms() const
+{
     return pimpl_->godan();
-  }
+}
 
-  std::vector<std::string> BaseStemmer::irregularPlainForms() const
-  {
+std::vector<std::string> BaseStemmer::irregularPlainForms() const
+{
     return pimpl_->irregular();
-  }
+}
 
-  std::vector<std::string> BaseStemmer::allPlainForms() const
-  {
+std::vector<std::string> BaseStemmer::allPlainForms() const
+{
     return pimpl_->all();
-  }
+}
 
-  std::vector<StemMatch> BaseStemmer::ichidanDetails() const
-  {
+std::vector<StemMatch> BaseStemmer::ichidanDetails() const
+{
     return pimpl_->ichidanDetails();
-  }
+}
 
-  std::vector<StemMatch> BaseStemmer::godanDetails() const
-  {
+std::vector<StemMatch> BaseStemmer::godanDetails() const
+{
     return pimpl_->godanDetails();
-  }
+}
 
-  std::vector<StemMatch> BaseStemmer::irregularDetails() const
-  {
+std::vector<StemMatch> BaseStemmer::irregularDetails() const
+{
     return pimpl_->irregularDetails();
-  }
+}
 
-  std::vector<StemMatch> BaseStemmer::chainDetails() const
-  {
+std::vector<StemMatch> BaseStemmer::chainDetails() const
+{
     return pimpl_->chainDetails();
-  }
+}
 
-  std::string scanLookupPrefix(const std::string &utf8)
-  {
+std::string scanLookupPrefix(const std::string &utf8)
+{
     if (utf8.empty())
     {
-      return {};
+        return {};
     }
     // Function-local facade: this runs on the UI/grammar call chain like the
     // stemmer itself (see the shared-DictSearch threading contract).
     static LuaScripting::LuaTableFacade facade("Stemmer"); // NOSONAR — lazy init by design
     try
     {
-      return facade.callFunction<std::string>("scanPrefix", utf8);
+        return facade.callFunction<std::string>("scanPrefix", utf8);
     }
     catch (const LuaScripting::LuaException &e)
     {
-      LOG_DEBUG("scanLookupPrefix Lua exception: {}\n", e.what());
-      return {};
+        LOG_DEBUG("scanLookupPrefix Lua exception: {}\n", e.what());
+        return {};
     }
-  }
+}
 
-  std::string BaseStemmer::bestPlainForm() const
-  {
+std::string BaseStemmer::bestPlainForm() const
+{
     return pimpl_->bestPlainForm();
-  }
+}
 } // namespace Grammar

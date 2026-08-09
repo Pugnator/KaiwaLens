@@ -128,7 +128,9 @@ TEST_F(KotobaFeedbackTest, FourCharWord)
     auto fb = computeFeedback("しんぶん", "しんぶん");
     ASSERT_EQ(fb.size(), 4u);
     for (auto f : fb)
+    {
         EXPECT_EQ(f, CharFeedback::Correct);
+    }
 }
 
 // ════════════════════════ Katakana Input ══════════════════════════════════

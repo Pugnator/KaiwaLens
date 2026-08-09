@@ -25,61 +25,60 @@
 
 namespace
 {
-  using Grammar::WordAnalysisResult;
-  using Grammar::WordAnalyzer;
+using Grammar::WordAnalysisResult;
+using Grammar::WordAnalyzer;
 
-  /**
-   * @brief Test fixture for WordAnalyzer tests
-   *
-   * Provides a fresh WordAnalyzer instance for each test case.
-   */
-  class WordAnalyzerTest : public ::testing::Test
-  {
+/**
+ * @brief Test fixture for WordAnalyzer tests
+ *
+ * Provides a fresh WordAnalyzer instance for each test case.
+ */
+class WordAnalyzerTest : public ::testing::Test
+{
   protected:
     void SetUp() override
     {
-      // Declare the data we need; never rebuild the user's corpus (#288).
-      // This suite used to force-update on a false-empty reading, which is how
-      // a killed test process turned into a full dictionary re-download.
-      KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict, KaiwaTest::Dict::UniDic);
-      // Fresh analyzer for each test
-      analyzer = std::make_unique<WordAnalyzer>();
+        // Declare the data we need; never rebuild the user's corpus (#288).
+        // This suite used to force-update on a false-empty reading, which is how
+        // a killed test process turned into a full dictionary re-download.
+        KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict, KaiwaTest::Dict::UniDic);
+        // Fresh analyzer for each test
+        analyzer = std::make_unique<WordAnalyzer>();
     }
 
     void TearDown() override
     {
-      analyzer.reset();
+        analyzer.reset();
     }
 
     std::unique_ptr<WordAnalyzer> analyzer;
-  };
+};
 
-  void trimInPlace(std::string &value)
-  {
-    auto notSpace = [](unsigned char ch)
-    { return !std::isspace(ch); };
+void trimInPlace(std::string &value)
+{
+    auto notSpace = [](unsigned char ch) { return !std::isspace(ch); };
 
     value.erase(value.begin(), std::find_if(value.begin(), value.end(), notSpace));
     value.erase(std::find_if(value.rbegin(), value.rend(), notSpace).base(), value.end());
-  }
+}
 
-  // ============================================================================
-  // User Story 1: Basic Word Analysis Tests (TDD - Write FIRST)
-  // ============================================================================
+// ============================================================================
+// User Story 1: Basic Word Analysis Tests (TDD - Write FIRST)
+// ============================================================================
 
-  /**
-   * @test T011: Identify Ichidan verb
-   *
-   * Input: 食べる (taberu, "to eat")
-   * Expected:
-   * - POS: "Ichidan verb"
-   * - Dictionary form: "食べる"
-   * - Input preserved: "食べる"
-   *
-   * This test should FAIL until T015 (POS detection) is implemented.
-   */
-  TEST_F(WordAnalyzerTest, IdentifyIchidanVerb)
-  {
+/**
+ * @test T011: Identify Ichidan verb
+ *
+ * Input: 食べる (taberu, "to eat")
+ * Expected:
+ * - POS: "Ichidan verb"
+ * - Dictionary form: "食べる"
+ * - Input preserved: "食べる"
+ *
+ * This test should FAIL until T015 (POS detection) is implemented.
+ */
+TEST_F(WordAnalyzerTest, IdentifyIchidanVerb)
+{
     const std::string input = "食べる";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -87,30 +86,28 @@ namespace
     EXPECT_EQ(result.input, input) << "Input word should be preserved in result";
 
     // Verify POS identification
-    EXPECT_EQ(result.pos, "Ichidan verb")
-        << "Expected Ichidan verb classification for 食べる";
+    EXPECT_EQ(result.pos, "Ichidan verb") << "Expected Ichidan verb classification for 食べる";
 
     // Verify dictionary form extraction
-    EXPECT_EQ(result.dictionary_form, "食べる")
-        << "Dictionary form should be 食べる (already in dictionary form)";
+    EXPECT_EQ(result.dictionary_form, "食べる") << "Dictionary form should be 食べる (already in dictionary form)";
 
     // Result should have valid data
     EXPECT_FALSE(result.pos.empty()) << "POS should not be empty";
     EXPECT_FALSE(result.dictionary_form.empty()) << "Dictionary form should not be empty";
-  }
+}
 
-  /**
-   * @test T012: Identify Godan verb
-   *
-   * Input: 行く (iku, "to go")
-   * Expected:
-   * - POS: "Godan verb"
-   * - Dictionary form: "行く"
-   *
-   * This test should FAIL until T015 (POS detection) is implemented.
-   */
-  TEST_F(WordAnalyzerTest, IdentifyGodanVerb)
-  {
+/**
+ * @test T012: Identify Godan verb
+ *
+ * Input: 行く (iku, "to go")
+ * Expected:
+ * - POS: "Godan verb"
+ * - Dictionary form: "行く"
+ *
+ * This test should FAIL until T015 (POS detection) is implemented.
+ */
+TEST_F(WordAnalyzerTest, IdentifyGodanVerb)
+{
     const std::string input = "行く";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -118,32 +115,30 @@ namespace
     EXPECT_EQ(result.input, input);
 
     // Verify POS identification
-    EXPECT_EQ(result.pos, "Godan verb")
-        << "Expected Godan verb classification for 行く";
+    EXPECT_EQ(result.pos, "Godan verb") << "Expected Godan verb classification for 行く";
 
     // Verify dictionary form extraction
-    EXPECT_EQ(result.dictionary_form, "行く")
-        << "Dictionary form should be 行く (already in dictionary form)";
+    EXPECT_EQ(result.dictionary_form, "行く") << "Dictionary form should be 行く (already in dictionary form)";
 
     // Result should have valid data
     EXPECT_FALSE(result.pos.empty());
     EXPECT_FALSE(result.dictionary_form.empty());
-  }
+}
 
-  /**
-   * @test T013: Identify noun
-   *
-   * Input: 本 (hon, "book")
-   * Expected:
-   * - POS: "Noun"
-   * - Dictionary form: "本"
-   * - Conjugation table: Empty (nouns don't conjugate)
-   * - Note: Should mention nouns don't conjugate
-   *
-   * This test should FAIL until T015 (POS detection) is implemented.
-   */
-  TEST_F(WordAnalyzerTest, IdentifyNoun)
-  {
+/**
+ * @test T013: Identify noun
+ *
+ * Input: 本 (hon, "book")
+ * Expected:
+ * - POS: "Noun"
+ * - Dictionary form: "本"
+ * - Conjugation table: Empty (nouns don't conjugate)
+ * - Note: Should mention nouns don't conjugate
+ *
+ * This test should FAIL until T015 (POS detection) is implemented.
+ */
+TEST_F(WordAnalyzerTest, IdentifyNoun)
+{
     const std::string input = "本";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -151,34 +146,30 @@ namespace
     EXPECT_EQ(result.input, input);
 
     // Verify POS identification
-    EXPECT_EQ(result.pos, "Noun")
-        << "Expected Noun classification for 本";
+    EXPECT_EQ(result.pos, "Noun") << "Expected Noun classification for 本";
 
     // Verify dictionary form extraction
-    EXPECT_EQ(result.dictionary_form, "本")
-        << "Dictionary form should be 本 (nouns don't change)";
+    EXPECT_EQ(result.dictionary_form, "本") << "Dictionary form should be 本 (nouns don't change)";
 
     // Nouns don't conjugate - conjugation table should be empty
-    EXPECT_TRUE(result.conjugation_table.empty())
-        << "Conjugation table should be empty for nouns";
+    EXPECT_TRUE(result.conjugation_table.empty()) << "Conjugation table should be empty for nouns";
 
     // Should have a note explaining nouns don't conjugate
-    EXPECT_FALSE(result.note.empty())
-        << "Note should explain that nouns don't conjugate";
-  }
+    EXPECT_FALSE(result.note.empty()) << "Note should explain that nouns don't conjugate";
+}
 
-  /**
-   * @test T014: Handle unknown word
-   *
-   * Input: "xyzabc" (nonsense word)
-   * Expected:
-   * - POS: "Unknown"
-   * - Note: Should contain message about unable to determine POS
-   *
-   * This test should FAIL until T015 (POS detection) is implemented.
-   */
-  TEST_F(WordAnalyzerTest, HandleUnknownWord)
-  {
+/**
+ * @test T014: Handle unknown word
+ *
+ * Input: "xyzabc" (nonsense word)
+ * Expected:
+ * - POS: "Unknown"
+ * - Note: Should contain message about unable to determine POS
+ *
+ * This test should FAIL until T015 (POS detection) is implemented.
+ */
+TEST_F(WordAnalyzerTest, HandleUnknownWord)
+{
     const std::string input = "xyzabc";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -186,33 +177,31 @@ namespace
     EXPECT_EQ(result.input, input);
 
     // Verify unknown POS
-    EXPECT_EQ(result.pos, "Unknown")
-        << "Expected Unknown classification for nonsense word";
+    EXPECT_EQ(result.pos, "Unknown") << "Expected Unknown classification for nonsense word";
 
     // Should have a note explaining why analysis failed
-    EXPECT_FALSE(result.note.empty())
-        << "Note should explain inability to determine part of speech";
+    EXPECT_FALSE(result.note.empty()) << "Note should explain inability to determine part of speech";
 
     // Note should contain meaningful message
     EXPECT_TRUE(result.note.find("Unable to determine") != std::string::npos ||
                 result.note.find("unknown") != std::string::npos ||
                 result.note.find("not recognized") != std::string::npos)
         << "Note should contain explanation: " << result.note;
-  }
+}
 
-  /**
-   * @test Additional test: Empty input validation
-   *
-   * Input: "" (empty string)
-   * Expected:
-   * - Should handle gracefully without crashing
-   * - POS: "Unknown"
-   * - Note: Should mention empty input
-   *
-   * This validates T017 (input validation).
-   */
-  TEST_F(WordAnalyzerTest, HandleEmptyInput)
-  {
+/**
+ * @test Additional test: Empty input validation
+ *
+ * Input: "" (empty string)
+ * Expected:
+ * - Should handle gracefully without crashing
+ * - POS: "Unknown"
+ * - Note: Should mention empty input
+ *
+ * This validates T017 (input validation).
+ */
+TEST_F(WordAnalyzerTest, HandleEmptyInput)
+{
     const std::string input = "";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -220,30 +209,27 @@ namespace
     EXPECT_EQ(result.input, input);
 
     // Should classify as unknown
-    EXPECT_EQ(result.pos, "Unknown")
-        << "Empty input should result in Unknown POS";
+    EXPECT_EQ(result.pos, "Unknown") << "Empty input should result in Unknown POS";
 
     // Should have a note explaining the issue
-    EXPECT_FALSE(result.note.empty())
-        << "Note should explain empty input";
+    EXPECT_FALSE(result.note.empty()) << "Note should explain empty input";
 
     // Dictionary form should be empty
-    EXPECT_TRUE(result.dictionary_form.empty())
-        << "Dictionary form should be empty for empty input";
-  }
+    EXPECT_TRUE(result.dictionary_form.empty()) << "Dictionary form should be empty for empty input";
+}
 
-  /**
-   * @test Additional test: Conjugated ichidan verb
-   *
-   * Input: 食べた (tabeta, "ate" - past tense of 食べる)
-   * Expected:
-   * - POS: "Ichidan verb"
-   * - Dictionary form: "食べる" (NOT "食べた")
-   *
-   * This validates T016 (handle conjugated verbs).
-   */
-  TEST_F(WordAnalyzerTest, HandleConjugatedIchidanVerb)
-  {
+/**
+ * @test Additional test: Conjugated ichidan verb
+ *
+ * Input: 食べた (tabeta, "ate" - past tense of 食べる)
+ * Expected:
+ * - POS: "Ichidan verb"
+ * - Dictionary form: "食べる" (NOT "食べた")
+ *
+ * This validates T016 (handle conjugated verbs).
+ */
+TEST_F(WordAnalyzerTest, HandleConjugatedIchidanVerb)
+{
     const std::string input = "食べた";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -251,26 +237,24 @@ namespace
     EXPECT_EQ(result.input, input);
 
     // Should still identify as Ichidan verb
-    EXPECT_EQ(result.pos, "Ichidan verb")
-        << "Should identify 食べた as Ichidan verb";
+    EXPECT_EQ(result.pos, "Ichidan verb") << "Should identify 食べた as Ichidan verb";
 
     // Should extract dictionary form (食べる, not 食べた)
-    EXPECT_EQ(result.dictionary_form, "食べる")
-        << "Dictionary form should be 食べる (base form of 食べた)";
-  }
+    EXPECT_EQ(result.dictionary_form, "食べる") << "Dictionary form should be 食べる (base form of 食べた)";
+}
 
-  /**
-   * @test Additional test: Conjugated godan verb
-   *
-   * Input: 行った (itta, "went" - past tense of 行く)
-   * Expected:
-   * - POS: "Godan verb"
-   * - Dictionary form: "行く" (NOT "行った")
-   *
-   * This validates T016 (handle conjugated verbs).
-   */
-  TEST_F(WordAnalyzerTest, HandleConjugatedGodanVerb)
-  {
+/**
+ * @test Additional test: Conjugated godan verb
+ *
+ * Input: 行った (itta, "went" - past tense of 行く)
+ * Expected:
+ * - POS: "Godan verb"
+ * - Dictionary form: "行く" (NOT "行った")
+ *
+ * This validates T016 (handle conjugated verbs).
+ */
+TEST_F(WordAnalyzerTest, HandleConjugatedGodanVerb)
+{
     const std::string input = "行った";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -278,124 +262,115 @@ namespace
     EXPECT_EQ(result.input, input);
 
     // Should still identify as Godan verb
-    EXPECT_EQ(result.pos, "Godan verb")
-        << "Should identify 行った as Godan verb";
+    EXPECT_EQ(result.pos, "Godan verb") << "Should identify 行った as Godan verb";
 
     // Should extract dictionary form (行く, not 行った)
-    EXPECT_EQ(result.dictionary_form, "行く")
-        << "Dictionary form should be 行く (base form of 行った)";
-  }
+    EXPECT_EQ(result.dictionary_form, "行く") << "Dictionary form should be 行く (base form of 行った)";
+}
 
-  /**
-   * @test T020: Detect plain past conjugation for ichidan verbs
-   *
-   * Input: 食べた (tabeta, ate)
-   * Expected conjugation metadata populated with past/plain/positive attributes.
-   */
-  TEST_F(WordAnalyzerTest, DetectPlainPast)
-  {
+/**
+ * @test T020: Detect plain past conjugation for ichidan verbs
+ *
+ * Input: 食べた (tabeta, ate)
+ * Expected conjugation metadata populated with past/plain/positive attributes.
+ */
+TEST_F(WordAnalyzerTest, DetectPlainPast)
+{
     const std::string input = "食べた";
     WordAnalysisResult result = analyzer->analyze(input);
 
-    ASSERT_TRUE(result.conjugation.has_value())
-        << "Conjugation info should be present for 食べた";
+    ASSERT_TRUE(result.conjugation.has_value()) << "Conjugation info should be present for 食べた";
 
     EXPECT_EQ(result.conjugation->tense, "past");
     EXPECT_EQ(result.conjugation->polarity, "positive");
     EXPECT_EQ(result.conjugation->formality, "plain");
     EXPECT_EQ(result.conjugation->form_type, "plain past");
-  }
+}
 
-  /**
-   * @test T021: Detect polite present conjugation for ichidan verbs
-   */
-  TEST_F(WordAnalyzerTest, DetectPolitePresent)
-  {
+/**
+ * @test T021: Detect polite present conjugation for ichidan verbs
+ */
+TEST_F(WordAnalyzerTest, DetectPolitePresent)
+{
     const std::string input = "食べます";
     WordAnalysisResult result = analyzer->analyze(input);
 
-    ASSERT_TRUE(result.conjugation.has_value())
-        << "Conjugation info should be present for 食べます";
+    ASSERT_TRUE(result.conjugation.has_value()) << "Conjugation info should be present for 食べます";
 
     EXPECT_EQ(result.conjugation->tense, "present");
     EXPECT_EQ(result.conjugation->polarity, "positive");
     EXPECT_EQ(result.conjugation->formality, "polite");
     EXPECT_EQ(result.conjugation->form_type, "polite present");
-  }
+}
 
-  /**
-   * @test T022: Detect te-form conjugation
-   */
-  TEST_F(WordAnalyzerTest, DetectTeForm)
-  {
+/**
+ * @test T022: Detect te-form conjugation
+ */
+TEST_F(WordAnalyzerTest, DetectTeForm)
+{
     const std::string input = "食べて";
     WordAnalysisResult result = analyzer->analyze(input);
 
-    ASSERT_TRUE(result.conjugation.has_value())
-        << "Conjugation info should be present for 食べて";
+    ASSERT_TRUE(result.conjugation.has_value()) << "Conjugation info should be present for 食べて";
 
     EXPECT_EQ(result.conjugation->tense, "present");
     EXPECT_EQ(result.conjugation->polarity, "positive");
     EXPECT_EQ(result.conjugation->formality, "plain");
     EXPECT_EQ(result.conjugation->form_type, "te-form");
-  }
+}
 
-  /**
-   * @test T023: Detect plain past negative conjugation
-   */
-  TEST_F(WordAnalyzerTest, DetectNegative)
-  {
+/**
+ * @test T023: Detect plain past negative conjugation
+ */
+TEST_F(WordAnalyzerTest, DetectNegative)
+{
     const std::string input = "食べなかった";
     WordAnalysisResult result = analyzer->analyze(input);
 
-    ASSERT_TRUE(result.conjugation.has_value())
-        << "Conjugation info should be present for 食べなかった";
+    ASSERT_TRUE(result.conjugation.has_value()) << "Conjugation info should be present for 食べなかった";
 
     EXPECT_EQ(result.conjugation->tense, "past");
     EXPECT_EQ(result.conjugation->polarity, "negative");
     EXPECT_EQ(result.conjugation->formality, "plain");
     EXPECT_EQ(result.conjugation->form_type, "plain past negative");
-  }
+}
 
-  /**
-   * @test T024: Detect adjective conjugation metadata
-   */
-  TEST_F(WordAnalyzerTest, DetectAdjectiveConjugation)
-  {
+/**
+ * @test T024: Detect adjective conjugation metadata
+ */
+TEST_F(WordAnalyzerTest, DetectAdjectiveConjugation)
+{
     const std::string input = "楽しかった";
     WordAnalysisResult result = analyzer->analyze(input);
 
-    EXPECT_EQ(result.pos, "I-adjective")
-        << "POS should remain I-adjective for 楽しかった";
+    EXPECT_EQ(result.pos, "I-adjective") << "POS should remain I-adjective for 楽しかった";
 
-    EXPECT_EQ(result.dictionary_form, "楽しい")
-        << "Dictionary form should resolve to 楽しい";
+    EXPECT_EQ(result.dictionary_form, "楽しい") << "Dictionary form should resolve to 楽しい";
 
-    ASSERT_TRUE(result.conjugation.has_value())
-        << "Conjugation info should be present for 楽しかった";
+    ASSERT_TRUE(result.conjugation.has_value()) << "Conjugation info should be present for 楽しかった";
 
     EXPECT_EQ(result.conjugation->tense, "past");
     EXPECT_EQ(result.conjugation->polarity, "positive");
     EXPECT_EQ(result.conjugation->formality, "plain");
     EXPECT_EQ(result.conjugation->form_type, "plain past");
-  }
+}
 
-  // ============================================================================
-  // User Story 3: Conjugation Table Generation Tests (Phase 5)
-  // ============================================================================
+// ============================================================================
+// User Story 3: Conjugation Table Generation Tests (Phase 5)
+// ============================================================================
 
-  /**
-   * @test T031: Generate conjugation table for ichidan verb
-   *
-   * Input: 食べる (dictionary form ichidan verb)
-   * Expected: Table with at least 8 conjugation forms
-   * - dictionary form, polite present, plain past, te-form
-   * - potential, passive, causative, plain negative
-   *
-   * This test should FAIL until conjugation table generation is implemented.
-   */
-  TEST_F(WordAnalyzerTest, ConjugationTableForIchidanVerb)
-  {
+/**
+ * @test T031: Generate conjugation table for ichidan verb
+ *
+ * Input: 食べる (dictionary form ichidan verb)
+ * Expected: Table with at least 8 conjugation forms
+ * - dictionary form, polite present, plain past, te-form
+ * - potential, passive, causative, plain negative
+ *
+ * This test should FAIL until conjugation table generation is implemented.
+ */
+TEST_F(WordAnalyzerTest, ConjugationTableForIchidanVerb)
+{
     const std::string input = "食べる";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -404,24 +379,22 @@ namespace
     EXPECT_EQ(result.dictionary_form, "食べる");
 
     // Conjugation table should be populated
-    EXPECT_FALSE(result.conjugation_table.empty())
-        << "Conjugation table should not be empty for ichidan verb";
+    EXPECT_FALSE(result.conjugation_table.empty()) << "Conjugation table should not be empty for ichidan verb";
 
     // Should have at least 8 forms
-    EXPECT_GE(result.conjugation_table.size(), 8)
-        << "Conjugation table should contain at least 8 forms";
+    EXPECT_GE(result.conjugation_table.size(), 8) << "Conjugation table should contain at least 8 forms";
 
     // Helper to find a form in the table
     auto findForm = [&](const std::string &label) -> std::optional<std::string>
     {
-      for (const auto &form : result.conjugation_table)
-      {
-        if (form.form_label == label)
+        for (const auto &form : result.conjugation_table)
         {
-          return form.conjugation;
+            if (form.form_label == label)
+            {
+                return form.conjugation;
+            }
         }
-      }
-      return std::nullopt;
+        return std::nullopt;
     };
 
     // Verify specific conjugations exist and are correct
@@ -456,19 +429,19 @@ namespace
     auto plainNegative = findForm("plain negative");
     ASSERT_TRUE(plainNegative.has_value()) << "Should have 'plain negative' entry";
     EXPECT_EQ(*plainNegative, "食べない");
-  }
+}
 
-  /**
-   * @test T032: Generate conjugation table for godan verb
-   *
-   * Input: 行く (iku, to go - godan verb)
-   * Expected: Table with at least 8 conjugation forms
-   * - dictionary form, plain past, te-form, potential, etc.
-   *
-   * This test should FAIL until conjugation table generation is implemented.
-   */
-  TEST_F(WordAnalyzerTest, ConjugationTableForGodanVerb)
-  {
+/**
+ * @test T032: Generate conjugation table for godan verb
+ *
+ * Input: 行く (iku, to go - godan verb)
+ * Expected: Table with at least 8 conjugation forms
+ * - dictionary form, plain past, te-form, potential, etc.
+ *
+ * This test should FAIL until conjugation table generation is implemented.
+ */
+TEST_F(WordAnalyzerTest, ConjugationTableForGodanVerb)
+{
     const std::string input = "行く";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -477,24 +450,22 @@ namespace
     EXPECT_EQ(result.dictionary_form, "行く");
 
     // Conjugation table should be populated
-    EXPECT_FALSE(result.conjugation_table.empty())
-        << "Conjugation table should not be empty for godan verb";
+    EXPECT_FALSE(result.conjugation_table.empty()) << "Conjugation table should not be empty for godan verb";
 
     // Should have at least 8 forms
-    EXPECT_GE(result.conjugation_table.size(), 8)
-        << "Conjugation table should contain at least 8 forms";
+    EXPECT_GE(result.conjugation_table.size(), 8) << "Conjugation table should contain at least 8 forms";
 
     // Helper to find a form in the table
     auto findForm = [&](const std::string &label) -> std::optional<std::string>
     {
-      for (const auto &form : result.conjugation_table)
-      {
-        if (form.form_label == label)
+        for (const auto &form : result.conjugation_table)
         {
-          return form.conjugation;
+            if (form.form_label == label)
+            {
+                return form.conjugation;
+            }
         }
-      }
-      return std::nullopt;
+        return std::nullopt;
     };
 
     // Verify specific conjugations exist and are correct
@@ -529,19 +500,19 @@ namespace
     auto causative = findForm("causative");
     ASSERT_TRUE(causative.has_value()) << "Should have 'causative' entry";
     EXPECT_EQ(*causative, "行かせる");
-  }
+}
 
-  /**
-   * @test T033: Generate conjugation table for i-adjective
-   *
-   * Input: 楽しい (tanoshii, fun - i-adjective)
-   * Expected: Table with at least 5 conjugation forms
-   * - present, past, negative, past negative, adverbial
-   *
-   * This test should FAIL until conjugation table generation is implemented.
-   */
-  TEST_F(WordAnalyzerTest, ConjugationTableForAdjective)
-  {
+/**
+ * @test T033: Generate conjugation table for i-adjective
+ *
+ * Input: 楽しい (tanoshii, fun - i-adjective)
+ * Expected: Table with at least 5 conjugation forms
+ * - present, past, negative, past negative, adverbial
+ *
+ * This test should FAIL until conjugation table generation is implemented.
+ */
+TEST_F(WordAnalyzerTest, ConjugationTableForAdjective)
+{
     const std::string input = "楽しい";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -550,24 +521,22 @@ namespace
     EXPECT_EQ(result.dictionary_form, "楽しい");
 
     // Conjugation table should be populated
-    EXPECT_FALSE(result.conjugation_table.empty())
-        << "Conjugation table should not be empty for i-adjective";
+    EXPECT_FALSE(result.conjugation_table.empty()) << "Conjugation table should not be empty for i-adjective";
 
     // Should have at least 5 forms
-    EXPECT_GE(result.conjugation_table.size(), 5)
-        << "Conjugation table should contain at least 5 forms";
+    EXPECT_GE(result.conjugation_table.size(), 5) << "Conjugation table should contain at least 5 forms";
 
     // Helper to find a form in the table
     auto findForm = [&](const std::string &label) -> std::optional<std::string>
     {
-      for (const auto &form : result.conjugation_table)
-      {
-        if (form.form_label == label)
+        for (const auto &form : result.conjugation_table)
         {
-          return form.conjugation;
+            if (form.form_label == label)
+            {
+                return form.conjugation;
+            }
         }
-      }
-      return std::nullopt;
+        return std::nullopt;
     };
 
     // Verify specific conjugations exist and are correct
@@ -590,19 +559,19 @@ namespace
     auto adverbial = findForm("adverbial");
     ASSERT_TRUE(adverbial.has_value()) << "Should have 'adverbial' entry";
     EXPECT_EQ(*adverbial, "楽しく");
-  }
+}
 
-  /**
-   * @test T034: Verify nouns do not have conjugation tables
-   *
-   * Input: 本 (hon, book - noun)
-   * Expected: Empty conjugation_table
-   *
-   * This test verifies that nouns are handled correctly and don't attempt
-   * to generate conjugation forms.
-   */
-  TEST_F(WordAnalyzerTest, NoConjugationTableForNoun)
-  {
+/**
+ * @test T034: Verify nouns do not have conjugation tables
+ *
+ * Input: 本 (hon, book - noun)
+ * Expected: Empty conjugation_table
+ *
+ * This test verifies that nouns are handled correctly and don't attempt
+ * to generate conjugation forms.
+ */
+TEST_F(WordAnalyzerTest, NoConjugationTableForNoun)
+{
     const std::string input = "本";
     WordAnalysisResult result = analyzer->analyze(input);
 
@@ -611,15 +580,14 @@ namespace
     EXPECT_EQ(result.dictionary_form, "本");
 
     // Conjugation table should be empty for nouns
-    EXPECT_TRUE(result.conjugation_table.empty())
-        << "Conjugation table should be empty for nouns";
+    EXPECT_TRUE(result.conjugation_table.empty()) << "Conjugation table should be empty for nouns";
 
     // Note field should indicate why (optional but helpful)
     // This may already pass from US1 implementation
-  }
+}
 
-  TEST_F(WordAnalyzerTest, RegressionAgainstCsvDataset)
-  {
+TEST_F(WordAnalyzerTest, RegressionAgainstCsvDataset)
+{
     namespace fs = std::filesystem;
     auto dataPath = fs::path(__FILE__).parent_path() / ".." / ".." / "data" / "word_info_test_words.csv";
     dataPath = fs::absolute(dataPath);
@@ -638,61 +606,63 @@ namespace
     std::size_t lineNumber = 0;
     while (std::getline(stream, line))
     {
-      ++lineNumber;
-      std::string trimmed = line;
-      trimInPlace(trimmed);
-      if (trimmed.empty() || trimmed.front() == '#')
-      {
-        continue;
-      }
+        ++lineNumber;
+        std::string trimmed = line;
+        trimInPlace(trimmed);
+        if (trimmed.empty() || trimmed.front() == '#')
+        {
+            continue;
+        }
 
-      std::vector<std::string> columns;
-      std::stringstream ss(line);
-      std::string cell;
-      while (std::getline(ss, cell, ','))
-      {
-        trimInPlace(cell);
-        columns.push_back(cell);
-      }
+        std::vector<std::string> columns;
+        std::stringstream ss(line);
+        std::string cell;
+        while (std::getline(ss, cell, ','))
+        {
+            trimInPlace(cell);
+            columns.push_back(cell);
+        }
 
-      if (columns.size() < 3)
-      {
-        continue;
-      }
+        if (columns.size() < 3)
+        {
+            continue;
+        }
 
-      const std::string &word = columns[0];
-      const std::string &expectedPos = columns[1];
-      const std::string &expectedDictForm = columns[2];
+        const std::string &word = columns[0];
+        const std::string &expectedPos = columns[1];
+        const std::string &expectedDictForm = columns[2];
 
-      auto result = analyzer->analyze(word);
+        auto result = analyzer->analyze(word);
 
-      ++total;
+        ++total;
 
-      const bool posMatch = result.pos == expectedPos;
-      const bool dictMatch = result.dictionary_form == expectedDictForm;
+        const bool posMatch = result.pos == expectedPos;
+        const bool dictMatch = result.dictionary_form == expectedDictForm;
 
-      if (posMatch)
-      {
-        ++posMatches;
-      }
-      else
-      {
-        posFailures.emplace_back(word + " expected POS '" + expectedPos + "' but got '" + result.pos + "' (" + result.note + ")");
-      }
+        if (posMatch)
+        {
+            ++posMatches;
+        }
+        else
+        {
+            posFailures.emplace_back(word + " expected POS '" + expectedPos + "' but got '" + result.pos + "' (" +
+                                     result.note + ")");
+        }
 
-      if (dictMatch)
-      {
-        ++dictMatches;
-      }
-      else
-      {
-        dictFailures.emplace_back(word + " expected dictionary form '" + expectedDictForm + "' but got '" + result.dictionary_form + "' (" + result.note + ")");
-      }
+        if (dictMatch)
+        {
+            ++dictMatches;
+        }
+        else
+        {
+            dictFailures.emplace_back(word + " expected dictionary form '" + expectedDictForm + "' but got '" +
+                                      result.dictionary_form + "' (" + result.note + ")");
+        }
 
-      if (posMatch && dictMatch)
-      {
-        ++fullMatches;
-      }
+        if (posMatch && dictMatch)
+        {
+            ++fullMatches;
+        }
     }
 
     ASSERT_GT(total, 0u) << "Regression dataset contained no rows";
@@ -703,64 +673,61 @@ namespace
 
     if (posAccuracy < 0.9)
     {
-      std::ostringstream details;
-      for (const auto &failure : posFailures)
-      {
-        details << failure << "\n";
-      }
-      ADD_FAILURE() << "POS accuracy " << posAccuracy << " below threshold. Failures:\n"
-                    << details.str();
+        std::ostringstream details;
+        for (const auto &failure : posFailures)
+        {
+            details << failure << "\n";
+        }
+        ADD_FAILURE() << "POS accuracy " << posAccuracy << " below threshold. Failures:\n" << details.str();
     }
 
     if (dictAccuracy < 0.9)
     {
-      std::ostringstream details;
-      for (const auto &failure : dictFailures)
-      {
-        details << failure << "\n";
-      }
-      ADD_FAILURE() << "Dictionary accuracy " << dictAccuracy << " below threshold. Failures:\n"
-                    << details.str();
+        std::ostringstream details;
+        for (const auto &failure : dictFailures)
+        {
+            details << failure << "\n";
+        }
+        ADD_FAILURE() << "Dictionary accuracy " << dictAccuracy << " below threshold. Failures:\n" << details.str();
     }
 
     EXPECT_GE(posAccuracy, 0.9);
     EXPECT_GE(dictAccuracy, 0.9);
     EXPECT_GE(combinedAccuracy, 0.9);
-  }
+}
 
-  // ============================================================================
-  // T068: Performance Profiling Test
-  // ============================================================================
+// ============================================================================
+// T068: Performance Profiling Test
+// ============================================================================
 
-  /**
-   * @test Profile analysis time for all test words
-   *
-   * Reads word_info_test_words.csv, analyzes every word, measures per-word
-   * timing, and asserts every word completes in <500ms (target <200ms).
-   * Prints a summary with min/max/mean/p95 timings.
-   */
-  TEST_F(WordAnalyzerTest, PerformanceProfile)
-  {
+/**
+ * @test Profile analysis time for all test words
+ *
+ * Reads word_info_test_words.csv, analyzes every word, measures per-word
+ * timing, and asserts every word completes in <500ms (target <200ms).
+ * Prints a summary with min/max/mean/p95 timings.
+ */
+TEST_F(WordAnalyzerTest, PerformanceProfile)
+{
     namespace fs = std::filesystem;
     namespace chrono = std::chrono;
 
-    const std::vector<std::string> searchPaths = {
-        "tests/data/word_info_test_words.csv",
-        "../tests/data/word_info_test_words.csv",
-        "../../tests/data/word_info_test_words.csv"};
+    const std::vector<std::string> searchPaths = {"tests/data/word_info_test_words.csv",
+                                                  "../tests/data/word_info_test_words.csv",
+                                                  "../../tests/data/word_info_test_words.csv"};
 
     std::string csvPath;
     for (const auto &path : searchPaths)
     {
-      if (fs::exists(path))
-      {
-        csvPath = path;
-        break;
-      }
+        if (fs::exists(path))
+        {
+            csvPath = path;
+            break;
+        }
     }
     if (csvPath.empty())
     {
-      GTEST_SKIP() << "word_info_test_words.csv not found";
+        GTEST_SKIP() << "word_info_test_words.csv not found";
     }
 
     std::ifstream file(csvPath);
@@ -770,19 +737,21 @@ namespace
     std::string line;
     while (std::getline(file, line))
     {
-      if (line.empty() || line[0] == '#')
-        continue;
-
-      std::istringstream ss(line);
-      std::string word;
-      if (std::getline(ss, word, ','))
-      {
-        trimInPlace(word);
-        if (!word.empty())
+        if (line.empty() || line[0] == '#')
         {
-          words.push_back(word);
+            continue;
         }
-      }
+
+        std::istringstream ss(line);
+        std::string word;
+        if (std::getline(ss, word, ','))
+        {
+            trimInPlace(word);
+            if (!word.empty())
+            {
+                words.push_back(word);
+            }
+        }
     }
 
     ASSERT_GT(words.size(), 0u) << "No words loaded from CSV";
@@ -822,13 +791,12 @@ namespace
     const double kPerWordCeilingMs = kBasePerWordCeilingMs * slack;
     const double kMeanTargetMs = kBaseMeanTargetMs * slack;
     const double kP95TargetMs = kBaseP95TargetMs * slack;
-    const std::string profileLabel =
-        std::string(buildLabel) + (onSharedRunner ? ", CI limits x10" : "");
+    const std::string profileLabel = std::string(buildLabel) + (onSharedRunner ? ", CI limits x10" : "");
 
     struct TimingEntry
     {
-      std::string word;
-      double ms;
+        std::string word;
+        double ms;
     };
 
     std::vector<TimingEntry> timings;
@@ -847,29 +815,30 @@ namespace
 
     for (const auto &word : words)
     {
-      auto start = chrono::high_resolution_clock::now();
-      auto result = analyzer->analyze(word);
-      auto end = chrono::high_resolution_clock::now();
+        auto start = chrono::high_resolution_clock::now();
+        auto result = analyzer->analyze(word);
+        auto end = chrono::high_resolution_clock::now();
 
-      double elapsed = chrono::duration<double, std::milli>(end - start).count();
-      timings.push_back({word, elapsed});
-      totalMs += elapsed;
+        double elapsed = chrono::duration<double, std::milli>(end - start).count();
+        timings.push_back({word, elapsed});
+        totalMs += elapsed;
 
-      if (elapsed > maxMs)
-      {
-        maxMs = elapsed;
-        slowestWord = word;
-      }
-      if (elapsed < minMs)
-      {
-        minMs = elapsed;
-      }
-      if (elapsed > 200.0)
-      {
-        ++exceeds200ms;
-      }
+        if (elapsed > maxMs)
+        {
+            maxMs = elapsed;
+            slowestWord = word;
+        }
+        if (elapsed < minMs)
+        {
+            minMs = elapsed;
+        }
+        if (elapsed > 200.0)
+        {
+            ++exceeds200ms;
+        }
 
-      EXPECT_LT(elapsed, kPerWordCeilingMs) << "Word '" << word << "' took " << elapsed << "ms (limit " << kPerWordCeilingMs << "ms)";
+        EXPECT_LT(elapsed, kPerWordCeilingMs)
+            << "Word '" << word << "' took " << elapsed << "ms (limit " << kPerWordCeilingMs << "ms)";
     }
 
     // Sort timings for percentile calculation
@@ -877,7 +846,7 @@ namespace
     sorted.reserve(timings.size());
     for (const auto &t : timings)
     {
-      sorted.push_back(t.ms);
+        sorted.push_back(t.ms);
     }
     std::sort(sorted.begin(), sorted.end());
 
@@ -894,31 +863,33 @@ namespace
               << "  Max:            " << maxMs << " ms (" << slowestWord << ")\n"
               << "  P95:            " << p95Ms << " ms\n"
               << "  Exceeds 200ms:  " << exceeds200ms << " / " << words.size() << "\n"
-              << "  Thresholds:     mean<" << kMeanTargetMs << "ms  P95<" << kP95TargetMs << "ms  per-word<" << kPerWordCeilingMs << "ms\n"
+              << "  Thresholds:     mean<" << kMeanTargetMs << "ms  P95<" << kP95TargetMs << "ms  per-word<"
+              << kPerWordCeilingMs << "ms\n"
               << "=============================================\n"
               << std::endl;
 
-    EXPECT_LT(meanMs, kMeanTargetMs) << "Mean analysis time exceeds " << kMeanTargetMs << "ms target (" << profileLabel << ")";
+    EXPECT_LT(meanMs, kMeanTargetMs) << "Mean analysis time exceeds " << kMeanTargetMs << "ms target (" << profileLabel
+                                     << ")";
     EXPECT_LT(p95Ms, kP95TargetMs) << "P95 analysis time exceeds " << kP95TargetMs << "ms (" << profileLabel << ")";
-  }
+}
 
-  /**
-   * @test Issue #267: conjugation detection covers the full inflector form
-   * inventory via the stemmer's match records, not just the six re-generated
-   * forms. Before the fix, every one of these reported "This conjugation form
-   * could not be identified".
-   */
-  TEST_F(WordAnalyzerTest, DetectsExtendedConjugationForms)
-  {
+/**
+ * @test Issue #267: conjugation detection covers the full inflector form
+ * inventory via the stemmer's match records, not just the six re-generated
+ * forms. Before the fix, every one of these reported "This conjugation form
+ * could not be identified".
+ */
+TEST_F(WordAnalyzerTest, DetectsExtendedConjugationForms)
+{
     struct Expectation
     {
-      const char *dict;
-      const char *labelFragment;
+        const char *dict;
+        const char *labelFragment;
     };
     struct Case
     {
-      const char *word;
-      std::vector<Expectation> accepted; ///< analysis must match one of these
+        const char *word;
+        std::vector<Expectation> accepted; ///< analysis must match one of these
     };
 
     const std::vector<Case> cases = {
@@ -947,90 +918,82 @@ namespace
 
     for (const auto &testCase : cases)
     {
-      SCOPED_TRACE(testCase.word);
-      const auto result = analyzer->analyze(testCase.word);
-      ASSERT_TRUE(result.conjugation.has_value())
-          << "No conjugation detected for " << testCase.word
-          << " (dict='" << result.dictionary_form << "')";
+        SCOPED_TRACE(testCase.word);
+        const auto result = analyzer->analyze(testCase.word);
+        ASSERT_TRUE(result.conjugation.has_value())
+            << "No conjugation detected for " << testCase.word << " (dict='" << result.dictionary_form << "')";
 
-      const auto matches = [&](const Expectation &expectation)
-      {
-        return result.dictionary_form == expectation.dict &&
-               result.conjugation->form_type.find(expectation.labelFragment) != std::string::npos;
-      };
-      EXPECT_TRUE(std::any_of(testCase.accepted.begin(), testCase.accepted.end(), matches))
-          << "Got dict='" << result.dictionary_form << "' form_type='"
-          << result.conjugation->form_type << "'";
+        const auto matches = [&](const Expectation &expectation)
+        {
+            return result.dictionary_form == expectation.dict &&
+                   result.conjugation->form_type.find(expectation.labelFragment) != std::string::npos;
+        };
+        EXPECT_TRUE(std::any_of(testCase.accepted.begin(), testCase.accepted.end(), matches))
+            << "Got dict='" << result.dictionary_form << "' form_type='" << result.conjugation->form_type << "'";
     }
-  }
+}
 
-  /**
-   * @test Issue #262: adjective conjugation detection works now that the
-   * AdjectiveInflector Lua backend is registered. Na-adjectives previously
-   * had no working path at all (the dispatcher reaches the keiyodoshi
-   * module); i-adjective te-form comes from the fallback list, which is now
-   * consulted regardless of backend availability.
-   */
-  TEST_F(WordAnalyzerTest, DetectsAdjectiveConjugations)
-  {
+/**
+ * @test Issue #262: adjective conjugation detection works now that the
+ * AdjectiveInflector Lua backend is registered. Na-adjectives previously
+ * had no working path at all (the dispatcher reaches the keiyodoshi
+ * module); i-adjective te-form comes from the fallback list, which is now
+ * consulted regardless of backend availability.
+ */
+TEST_F(WordAnalyzerTest, DetectsAdjectiveConjugations)
+{
     struct Case
     {
-      const char *word;
-      const char *expectedDict;
-      const char *labelFragment;
+        const char *word;
+        const char *expectedDict;
+        const char *labelFragment;
     };
 
     const std::vector<Case> cases = {
-        {"静かだった", "静か", "plain past"},
-        {"静かではない", "静か", "plain negative"},
-        {"便利です", "便利", "polite present"},
-        {"楽しくて", "楽しい", "te-form"},
+        {"静かだった", "静か", "plain past"},      {"静かではない", "静か", "plain negative"},
+        {"便利です", "便利", "polite present"},    {"楽しくて", "楽しい", "te-form"},
         {"高くなかった", "高い", "past negative"},
     };
 
     for (const auto &testCase : cases)
     {
-      SCOPED_TRACE(testCase.word);
-      const auto result = analyzer->analyze(testCase.word);
-      EXPECT_EQ(result.dictionary_form, testCase.expectedDict);
-      ASSERT_TRUE(result.conjugation.has_value())
-          << "No conjugation detected for " << testCase.word
-          << " (dict='" << result.dictionary_form << "', pos='" << result.pos << "')";
-      EXPECT_NE(result.conjugation->form_type.find(testCase.labelFragment), std::string::npos)
-          << "form_type '" << result.conjugation->form_type << "' does not mention '"
-          << testCase.labelFragment << "'";
+        SCOPED_TRACE(testCase.word);
+        const auto result = analyzer->analyze(testCase.word);
+        EXPECT_EQ(result.dictionary_form, testCase.expectedDict);
+        ASSERT_TRUE(result.conjugation.has_value()) << "No conjugation detected for " << testCase.word << " (dict='"
+                                                    << result.dictionary_form << "', pos='" << result.pos << "')";
+        EXPECT_NE(result.conjugation->form_type.find(testCase.labelFragment), std::string::npos)
+            << "form_type '" << result.conjugation->form_type << "' does not mention '" << testCase.labelFragment
+            << "'";
     }
-  }
+}
 
-  /**
-   * @test Issue #271: whole-chain inputs get their grammar pattern named in
-   * the note, even though the chain itself validates in no dictionary.
-   */
-  TEST_F(WordAnalyzerTest, AnnotatesGrammarConstructions)
-  {
+/**
+ * @test Issue #271: whole-chain inputs get their grammar pattern named in
+ * the note, even though the chain itself validates in no dictionary.
+ */
+TEST_F(WordAnalyzerTest, AnnotatesGrammarConstructions)
+{
     const auto result = analyzer->analyze("行かなければならない");
-    EXPECT_NE(result.note.find("なければならない"), std::string::npos)
-        << "note: " << result.note;
-    EXPECT_NE(result.note.find("must"), std::string::npos)
-        << "note: " << result.note;
+    EXPECT_NE(result.note.find("なければならない"), std::string::npos) << "note: " << result.note;
+    EXPECT_NE(result.note.find("must"), std::string::npos) << "note: " << result.note;
 
     // Plain single words must not accumulate pattern noise.
     const auto plain = analyzer->analyze("食べる");
-    EXPECT_EQ(plain.note.find("Grammar pattern"), std::string::npos)
-        << "note: " << plain.note;
-  }
+    EXPECT_EQ(plain.note.find("Grammar pattern"), std::string::npos) << "note: " << plain.note;
+}
 
-  /**
-   * @test Ambiguous られる surfaces report both readings instead of silently
-   * picking one.
-   */
-  TEST_F(WordAnalyzerTest, AmbiguousRareruReportsBothReadings)
-  {
+/**
+ * @test Ambiguous られる surfaces report both readings instead of silently
+ * picking one.
+ */
+TEST_F(WordAnalyzerTest, AmbiguousRareruReportsBothReadings)
+{
     const auto result = analyzer->analyze("食べられる");
     ASSERT_TRUE(result.conjugation.has_value());
     const auto &label = result.conjugation->form_type;
     EXPECT_NE(label.find("passive"), std::string::npos) << label;
     EXPECT_NE(label.find("potential"), std::string::npos) << label;
-  }
+}
 
 } // anonymous namespace

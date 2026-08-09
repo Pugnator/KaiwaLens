@@ -4,8 +4,8 @@
 
 namespace Search
 {
-  class SynonymsSearch
-  {
+class SynonymsSearch
+{
   public:
     using Ptr = std::unique_ptr<SynonymsSearch>;
     explicit SynonymsSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
@@ -15,5 +15,5 @@ namespace Search
 
   private:
     Nihongo::CorpusBase *base_;
-  };
-}
+};
+} // namespace Search

@@ -8,8 +8,8 @@
 
 namespace Bot
 {
-  enum class BotCommand
-  {
+enum class BotCommand
+{
     none,
     searchSingleWord,
     searchExample,
@@ -19,29 +19,29 @@ namespace Bot
     quizReading,
     stop,
     outputPause,
-  };
+};
 
-  enum class UserReply
-  {
+enum class UserReply
+{
     none,
     waiting,
     goon,
     stop
-  };
+};
 
-  enum class DifficultyLevel
-  {
+enum class DifficultyLevel
+{
     easy,
     medium,
     hard,
     ultra,
-  };
+};
 
-  using CommandStack = std::unordered_map<int64_t /*userId*/, BotCommand>;
-  using UserReplyStack = std::unordered_map<int64_t /*userId*/, UserReply>;
+using CommandStack = std::unordered_map<int64_t /*userId*/, BotCommand>;
+using UserReplyStack = std::unordered_map<int64_t /*userId*/, UserReply>;
 
-  class BotCommander
-  {
+class BotCommander
+{
   public:
     using Ptr = std::unique_ptr<BotCommander>;
     using ReplyCallback = std::function<void(TgBot::PollAnswer::Ptr answer)>;
@@ -85,7 +85,8 @@ namespace Bot
 
     void createOneColumnKeyboard(const std::vector<std::string> &buttonStrings, TgBot::ReplyKeyboardMarkup::Ptr &kb);
     void createKeyboard(const std::vector<std::vector<std::string>> &buttonLayout, TgBot::ReplyKeyboardMarkup::Ptr &kb);
-    void createInlineKeyboard(const std::vector<std::vector<std::string>> &buttonLayout, TgBot::InlineKeyboardMarkup::Ptr &kb);
+    void createInlineKeyboard(const std::vector<std::vector<std::string>> &buttonLayout,
+                              TgBot::InlineKeyboardMarkup::Ptr &kb);
 
     UserReply waitForUserReply(int64_t userID);
 
@@ -106,5 +107,5 @@ namespace Bot
 
     std::map<int64_t, ReplyCallback> replyCallbacks_;
     std::mutex replyCallbacksMutex;
-  };
-}
+};
+} // namespace Bot

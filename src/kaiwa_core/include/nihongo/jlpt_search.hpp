@@ -6,8 +6,8 @@
 /*! A JLPT search class */
 namespace Search
 {
-  class JlptSearch
-  {
+class JlptSearch
+{
   public:
     using Ptr = std::unique_ptr<JlptSearch>;
     explicit JlptSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
@@ -20,5 +20,5 @@ namespace Search
 
   private:
     Nihongo::CorpusBase *base_;
-  };
-}
+};
+} // namespace Search

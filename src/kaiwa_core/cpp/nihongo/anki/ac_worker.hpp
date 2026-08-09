@@ -18,99 +18,111 @@
 namespace Anki
 {
 
-    /**
-     * Command types for the worker thread.
-     */
-    enum class CommandType
-    {
-        ImportDue,
-        AddNote,
-        AddBatch,
-        CheckConnection
-    };
+/**
+ * Command types for the worker thread.
+ */
+enum class CommandType
+{
+    ImportDue,
+    AddNote,
+    AddBatch,
+    CheckConnection
+};
+
+/**
+ * Base command submitted to the worker thread.
+ */
+struct AcCommand
+{
+    CommandType type;
+    virtual ~AcCommand() = default;
+};
+
+/**
+ * Worker thread that processes AnkiConnect commands sequentially.
+ *
+ * Only one command runs at a time. The caller enqueues commands and
+ * polls for results. Progress and log callbacks are invoked on the
+ * worker thread.
+ */
+class AcWorker
+{
+  public:
+    using CommandHandler = std::function<AcResult(AcCommand &, std::atomic<bool> &)>;
+
+    AcWorker();
+    ~AcWorker();
 
     /**
-     * Base command submitted to the worker thread.
+     * Enqueue a command for processing.
+     * @return false if the worker is already busy.
      */
-    struct AcCommand
+    bool enqueue(std::unique_ptr<AcCommand> cmd);
+
+    /** Check if a command is currently executing. */
+    bool isBusy() const
     {
-        CommandType type;
-        virtual ~AcCommand() = default;
-    };
+        return busy_.load();
+    }
 
-    /**
-     * Worker thread that processes AnkiConnect commands sequentially.
-     *
-     * Only one command runs at a time. The caller enqueues commands and
-     * polls for results. Progress and log callbacks are invoked on the
-     * worker thread.
-     */
-    class AcWorker
+    /** Request cancellation of the current command. */
+    void requestCancel()
     {
-    public:
-        using CommandHandler = std::function<AcResult(AcCommand &, std::atomic<bool> &)>;
+        cancelRequested_.store(true);
+    }
 
-        AcWorker();
-        ~AcWorker();
+    /** Check if cancellation has been requested. */
+    bool isCancelRequested() const
+    {
+        return cancelRequested_.load();
+    }
 
-        /**
-         * Enqueue a command for processing.
-         * @return false if the worker is already busy.
-         */
-        bool enqueue(std::unique_ptr<AcCommand> cmd);
+    /** Get the result of the last completed operation. */
+    AcResult getLastResult() const;
 
-        /** Check if a command is currently executing. */
-        bool isBusy() const { return busy_.load(); }
+    /** Get the last error string. */
+    std::string getLastError() const;
 
-        /** Request cancellation of the current command. */
-        void requestCancel() { cancelRequested_.store(true); }
+    /** Set the command handler (called by AcContext). */
+    void setCommandHandler(CommandHandler handler)
+    {
+        handler_ = std::move(handler);
+    }
 
-        /** Check if cancellation has been requested. */
-        bool isCancelRequested() const { return cancelRequested_.load(); }
+    // Callbacks
+    void setProgressCallback(AcProgressCallback cb, void *userData);
+    void setLogCallback(AcLogCallback cb, void *userData);
 
-        /** Get the result of the last completed operation. */
-        AcResult getLastResult() const;
+    /** Report progress (called from command handlers). */
+    void reportProgress(int percent, const char *stage, const std::string &message);
 
-        /** Get the last error string. */
-        std::string getLastError() const;
+    /** Log a message (called from command handlers). */
+    void log(AcLogLevel level, const std::string &message);
 
-        /** Set the command handler (called by AcContext). */
-        void setCommandHandler(CommandHandler handler) { handler_ = std::move(handler); }
+  private:
+    void run();
 
-        // Callbacks
-        void setProgressCallback(AcProgressCallback cb, void *userData);
-        void setLogCallback(AcLogCallback cb, void *userData);
+    std::jthread thread_;
+    std::atomic<bool> stop_{false};
+    std::atomic<bool> busy_{false};
+    std::atomic<bool> cancelRequested_{false};
 
-        /** Report progress (called from command handlers). */
-        void reportProgress(int percent, const char *stage, const std::string &message);
+    std::mutex queueMutex_;
+    std::condition_variable queueCv_;
+    std::unique_ptr<AcCommand> pendingCmd_;
 
-        /** Log a message (called from command handlers). */
-        void log(AcLogLevel level, const std::string &message);
+    mutable std::mutex resultMutex_;
+    AcResult lastResult_{};
+    std::string lastErrorStr_;
 
-    private:
-        void run();
+    std::mutex callbackMutex_;
+    AcProgressCallback progressCb_{nullptr};
+    void *progressUserData_{nullptr};
+    AcLogCallback logCb_{nullptr};
+    void *logUserData_{nullptr};
 
-        std::jthread thread_;
-        std::atomic<bool> stop_{false};
-        std::atomic<bool> busy_{false};
-        std::atomic<bool> cancelRequested_{false};
-
-        std::mutex queueMutex_;
-        std::condition_variable queueCv_;
-        std::unique_ptr<AcCommand> pendingCmd_;
-
-        mutable std::mutex resultMutex_;
-        AcResult lastResult_{};
-        std::string lastErrorStr_;
-
-        std::mutex callbackMutex_;
-        AcProgressCallback progressCb_{nullptr};
-        void *progressUserData_{nullptr};
-        AcLogCallback logCb_{nullptr};
-        void *logUserData_{nullptr};
-
-        CommandHandler handler_;
-    };
+    CommandHandler handler_;
+};
 
 } // namespace Anki
 

@@ -12,7 +12,7 @@
 #endif
 #ifdef _WIN32
 #include <windows.h> // NOSONAR — MinGW SDK uses lowercase header names
-#include <shlobj.h> // NOSONAR — MinGW SDK uses lowercase header names
+#include <shlobj.h>  // NOSONAR — MinGW SDK uses lowercase header names
 #endif
 
 #define INCBIN_PREFIX settings_
@@ -22,67 +22,67 @@ INCTXT(BasicSettings, "basic_settings.yml");
 
 namespace Settings
 {
-  SettingsManager &SettingsManager::get()
-  {
+SettingsManager &SettingsManager::get()
+{
     static SettingsManager instance; // NOSONAR(S6018) Meyer's singleton required for DLL-exported class lazy init
     return instance;
-  }
+}
 
-  namespace
-  {
-    YAML::Node loadDefaultSettingsTemplate()
-    {
-      return YAML::Load(settings_BasicSettingsData);
-    }
-  }
+namespace
+{
+YAML::Node loadDefaultSettingsTemplate()
+{
+    return YAML::Load(settings_BasicSettingsData);
+}
+} // namespace
 
-  SettingsManager::SettingsManager()
-  {
+SettingsManager::SettingsManager()
+{
     const std::string defaultSettingsFileName = "config.yml";
     const std::string procDir(getRunningProcessDirectory());
     const std::string initialPath = procDir.empty() ? defaultSettingsFileName : procDir + "/" + defaultSettingsFileName;
 
     if (!loadConfigFromPath(initialPath, true))
     {
-      LOG_DEBUG("Failed to initialize settings from {}\n", initialPath);
+        LOG_DEBUG("Failed to initialize settings from {}\n", initialPath);
     }
-  }
+}
 
-  bool SettingsManager::save()
-  {
+bool SettingsManager::save()
+{
     if (!wasChanged)
     {
-      LOG_DEBUG("Nothing to save\n");
-      return true;
+        LOG_DEBUG("Nothing to save\n");
+        return true;
     }
 
     try
     {
-      LOG_DEBUG("Saving settings\n");
-      std::ofstream fout(configPath_);
-      if (!fout.is_open())
-      {
-        LOG_DEBUG("Failed to open settings file for writing.\n");
-        return false;
-      }
-      fout << config_;
-      return true;
+        LOG_DEBUG("Saving settings\n");
+        std::ofstream fout(configPath_);
+        if (!fout.is_open())
+        {
+            LOG_DEBUG("Failed to open settings file for writing.\n");
+            return false;
+        }
+        fout << config_;
+        return true;
     }
     catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
     {
-      LOG_DEBUG("An error occurred while saving settings: {}", e.what());
+        LOG_DEBUG("An error occurred while saving settings: {}", e.what());
     }
 
     return false;
-  }
+}
 
-  DictionaryEntry SettingsManager::getDictionarySettings(const std::string &dictionaryName) const
-  {
+DictionaryEntry SettingsManager::getDictionarySettings(const std::string &dictionaryName) const
+{
     DictionaryEntry entry;
     std::shared_lock lock(configMutex);
     if (!config_["dictionaries"][dictionaryName])
     {
-      return entry;
+        return entry;
     }
 
     const YAML::Node &node = config_["dictionaries"][dictionaryName];
@@ -91,166 +91,179 @@ namespace Settings
     entry.last_update = node["last_update"].as<time_t>();
     for (const auto &it : node["urls"])
     {
-      entry.urls.push_back(it.as<std::string>());
+        entry.urls.push_back(it.as<std::string>());
     }
     return entry;
-  }
+}
 
-  bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, const DictionaryEntry &entry)
-  {
+bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, const DictionaryEntry &entry)
+{
     std::unique_lock lock(configMutex);
     if (config_["dictionaries"][dictionaryName])
     {
-      config_["dictionaries"][dictionaryName]["enabled"] = entry.enabled;
-      config_["dictionaries"][dictionaryName]["last_update"] = entry.last_update;
-      wasChanged = true;
-      return save();
+        config_["dictionaries"][dictionaryName]["enabled"] = entry.enabled;
+        config_["dictionaries"][dictionaryName]["last_update"] = entry.last_update;
+        wasChanged = true;
+        return save();
     }
     LOG_DEBUG("Failed to update dictionary {} configuration.\n", dictionaryName);
     return false;
-  }
+}
 
-  RomanizationEntry SettingsManager::getRomanizationSettings() const
-  {
+RomanizationEntry SettingsManager::getRomanizationSettings() const
+{
     RomanizationEntry entry;
     std::shared_lock lock(configMutex);
     if (!config_["romanization"])
     {
-      return entry;
+        return entry;
     }
     entry.mode = config_["romanization"]["mode"].as<std::string>();
     return entry;
-  }
+}
 
-  std::vector<DictionaryEntry> SettingsManager::getDictionaries() const
-  {
+std::vector<DictionaryEntry> SettingsManager::getDictionaries() const
+{
     std::vector<DictionaryEntry> dictionaries;
     std::shared_lock lock(configMutex);
     const YAML::Node &node = config_["dictionaries"];
     for (const auto &dictIt : node)
     {
-      auto dict = getDictionarySettings(dictIt.first.as<std::string>());
-      dictionaries.push_back(dict);
+        auto dict = getDictionarySettings(dictIt.first.as<std::string>());
+        dictionaries.push_back(dict);
     }
     return dictionaries;
-  }
+}
 
-  int SettingsManager::getLoggingLevelSettings() const
-  {
+int SettingsManager::getLoggingLevelSettings() const
+{
     std::shared_lock lock(configMutex);
     const auto &level = config_["log_level"].as<std::string>();
     if (level == "debug")
-      return 2;
+    {
+        return 2;
+    }
     else if (level == "warning")
-      return 1;
+    {
+        return 1;
+    }
     else if (level == "info")
-      return 0;
+    {
+        return 0;
+    }
 
     LOG_DEBUG("Unknown log level: {}\n", level);
     LOG_DEBUG("Setting log level to info\n");
     return 0;
-  }
+}
 
-  int SettingsManager::getLoggingTypeSettings() const
-  {
+int SettingsManager::getLoggingTypeSettings() const
+{
     std::shared_lock lock(configMutex);
     const auto &type = config_["log_type"].as<std::string>();
     if (type == "file")
-      return 1;
+    {
+        return 1;
+    }
     else if (type == "console")
-      return 0;
+    {
+        return 0;
+    }
 
     LOG_DEBUG("Unknown log type: {}\n", type);
     LOG_DEBUG("Setting log type to console\n");
     return 0;
-  }
+}
 
-  int SettingsManager::getConfigVersion() const
-  {
+int SettingsManager::getConfigVersion() const
+{
     std::shared_lock lock(configMutex);
     return config_["version"].as<int>();
-  }
+}
 
-  std::string SettingsManager::getAppKey() const
-  {
+std::string SettingsManager::getAppKey() const
+{
     std::shared_lock lock(configMutex);
     return config_["app_key"].as<std::string>();
-  }
+}
 
-  std::string SettingsManager::getAppDir() const
-  {
+std::string SettingsManager::getAppDir() const
+{
 #ifdef _WIN32
     auto key = getAppKey();
     if (key.empty())
     {
-      return getRunningProcessDirectory();
+        return getRunningProcessDirectory();
     }
     return getInstallationPathFromRegistry(key);
 #else
     return getRunningProcessDirectory();
 #endif
-  }
+}
 
-  std::string SettingsManager::getDictDir() const
-  {
+std::string SettingsManager::getDictDir() const
+{
     std::shared_lock lock(configMutex);
     return config_["dict_dir"].as<std::string>();
-  }
+}
 
-  std::string SettingsManager::getDictFile() const
-  {
+std::string SettingsManager::getDictFile() const
+{
     std::shared_lock lock(configMutex);
     return config_["dict_file"].as<std::string>();
-  }
+}
 
-  bool SettingsManager::reloadFromFile(const std::string &path, bool createIfMissing)
-  {
+bool SettingsManager::reloadFromFile(const std::string &path, bool createIfMissing)
+{
     return loadConfigFromPath(path, createIfMissing);
-  }
+}
 
-  std::string SettingsManager::getConfigPath() const
-  {
+std::string SettingsManager::getConfigPath() const
+{
     std::shared_lock lock(configMutex);
     return configPath_;
-  }
+}
 
-  std::string SettingsManager::getInstallationPathFromRegistry(const std::string &appKey) const
-  {
+std::string SettingsManager::getInstallationPathFromRegistry(const std::string &appKey) const
+{
     std::string path;
 #ifdef _WIN32
     HKEY hKey;
-    auto subkey = std::format(R"(SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{{{}}}}}_is1)", appKey);
+    auto subkey =
+        std::format(R"(SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{{{}}}}}_is1)", appKey);
     LOG_DEBUG("Looking for installation path in {}\n", subkey);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, subkey.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
     {
-      if (DWORD dataSize; RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
-      {
-        std::vector<char> data(dataSize);
-        if (RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, reinterpret_cast<LPBYTE>(data.data()), &dataSize) == ERROR_SUCCESS)
+        if (DWORD dataSize;
+            RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
         {
-          path = data.data();
+            std::vector<char> data(dataSize);
+            if (RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, reinterpret_cast<LPBYTE>(data.data()),
+                                 &dataSize) == ERROR_SUCCESS)
+            {
+                path = data.data();
+            }
         }
-      }
-      RegCloseKey(hKey);
+        RegCloseKey(hKey);
     }
 #endif
     return path;
-  }
+}
 
-  std::string SettingsManager::getRunningProcessDirectory() const
-  {
+std::string SettingsManager::getRunningProcessDirectory() const
+{
 #ifdef _WIN32
     std::vector<char> buffer(MAX_PATH);
     if (DWORD length = GetModuleFileNameA(nullptr, &buffer[0], buffer.size()); length == 0 || length == buffer.size())
     {
-      // Handle error
-      return std::string();
+        // Handle error
+        return std::string();
     }
 
     std::string fullPath(&buffer[0]);
     if (size_t lastIndex = fullPath.find_last_of("\\"); lastIndex != std::string::npos)
     {
-      return fullPath.substr(0, lastIndex);
+        return fullPath.substr(0, lastIndex);
     }
 #endif
 #ifndef _WIN32
@@ -258,92 +271,96 @@ namespace Settings
     ssize_t length = ::readlink("/proc/self/exe", pathBuffer.data(), pathBuffer.size() - 1);
     if (length > 0)
     {
-      pathBuffer[length] = '\0';
-      std::filesystem::path fullPath(pathBuffer.data());
-      return fullPath.parent_path().string();
+        pathBuffer[length] = '\0';
+        std::filesystem::path fullPath(pathBuffer.data());
+        return fullPath.parent_path().string();
     }
 #endif
     return std::string();
-  }
+}
 
-  KAIWA_API std::vector<std::string> getDictionaryUrls(const std::string &dictionaryName)
-  {
+KAIWA_API std::vector<std::string> getDictionaryUrls(const std::string &dictionaryName)
+{
     std::vector<std::string> urls;
     auto options = Settings::SettingsManager::get().getDictionarySettings(dictionaryName);
     for (const auto &it : options.urls)
     {
-      urls.push_back(it);
+        urls.push_back(it);
     }
     return urls;
-  }
+}
 
-  KAIWA_API std::vector<std::string> getDictionaryNames()
-  {
+KAIWA_API std::vector<std::string> getDictionaryNames()
+{
     auto dictionaries = Settings::SettingsManager::get().getDictionaries();
     std::vector<std::string> names;
     for (const auto &it : dictionaries)
     {
-      names.push_back(it.name);
+        names.push_back(it.name);
     }
     return names;
-  }
+}
 
-  KAIWA_API bool isDictionaryEnabled(const std::string &dictionaryName)
-  {
+KAIWA_API bool isDictionaryEnabled(const std::string &dictionaryName)
+{
     auto options = Settings::SettingsManager::get().getDictionarySettings(dictionaryName);
     return options.enabled;
-  }
+}
 
-  KAIWA_API void setDictionaryEnabled(const std::string &dictionaryName, bool enabled)
-  {
+KAIWA_API void setDictionaryEnabled(const std::string &dictionaryName, bool enabled)
+{
     auto dictOptions = Settings::SettingsManager::get().getDictionarySettings(dictionaryName);
     dictOptions.enabled = enabled;
     LOG_DEBUG("Setting dictionary {} enabled: {}\n", dictionaryName, enabled);
     Settings::SettingsManager::get().setDictionarySettings(dictionaryName, dictOptions);
-  }
+}
 
-  KAIWA_API time_t getDictionaryLastUpdate(const std::string &dictionaryName)
-  {
+KAIWA_API time_t getDictionaryLastUpdate(const std::string &dictionaryName)
+{
     auto options = Settings::SettingsManager::get().getDictionarySettings(dictionaryName);
     return options.last_update;
-  }
+}
 
-  KAIWA_API bool setDictionaryLastUpdate(const std::string &dictionaryName,
-                                         time_t updateTime)
-  {
+KAIWA_API bool setDictionaryLastUpdate(const std::string &dictionaryName, time_t updateTime)
+{
     auto dictOptions = Settings::SettingsManager::get().getDictionarySettings(dictionaryName);
     dictOptions.last_update = updateTime;
     LOG_DEBUG("Setting dictionary {} last update time: {}\n", dictionaryName, updateTime);
     return Settings::SettingsManager::get().setDictionarySettings(dictionaryName, dictOptions);
-  }
+}
 
-  KAIWA_API std::string getRomanizationMode()
-  {
+KAIWA_API std::string getRomanizationMode()
+{
     auto options = Settings::SettingsManager::get().getRomanizationSettings();
     return options.mode;
-  }
+}
 
-  /** Resolve the base directory path for dictionary files.
-   *  Combines appDir and dictDir according to absolute/relative rules. */
-  [[nodiscard]] static std::filesystem::path resolveBasePath(
-      const std::string &appDir, const std::string &dictDir)
-  {
+/** Resolve the base directory path for dictionary files.
+ *  Combines appDir and dictDir according to absolute/relative rules. */
+[[nodiscard]] static std::filesystem::path resolveBasePath(const std::string &appDir, const std::string &dictDir)
+{
     if (!dictDir.empty())
     {
-      std::filesystem::path configuredDir(dictDir);
-      if (configuredDir.is_absolute())
+        std::filesystem::path configuredDir(dictDir);
+        if (configuredDir.is_absolute())
+        {
+            return configuredDir;
+        }
+        if (!appDir.empty())
+        {
+            return std::filesystem::path(appDir) / configuredDir;
+        }
         return configuredDir;
-      if (!appDir.empty())
-        return std::filesystem::path(appDir) / configuredDir;
-      return configuredDir;
     }
     if (!appDir.empty())
-      return std::filesystem::path(appDir);
+    {
+        return std::filesystem::path(appDir);
+    }
     return {};
-  }
+}
 
-  KAIWA_API std::string getMainDatabasePath()
-  {
+KAIWA_API std::string getMainDatabasePath()
+{
     const std::string MAIN_DATABASE_FILENAME = "corpus.db3";
 
     std::string appDir(Settings::SettingsManager::get().getAppDir());
@@ -357,14 +374,14 @@ namespace Settings
     if (!basePath.empty())
     {
 #ifdef _WIN32
-      SHCreateDirectoryExA(nullptr, basePath.string().c_str(), nullptr);
+        SHCreateDirectoryExA(nullptr, basePath.string().c_str(), nullptr);
 #else
-      std::error_code dirEc;
-      std::filesystem::create_directories(basePath, dirEc);
-      if (dirEc)
-      {
-        LOG_DEBUG("Failed to create dictionary directory {}: {}\n", basePath.string(), dirEc.message());
-      }
+        std::error_code dirEc;
+        std::filesystem::create_directories(basePath, dirEc);
+        if (dirEc)
+        {
+            LOG_DEBUG("Failed to create dictionary directory {}: {}\n", basePath.string(), dirEc.message());
+        }
 #endif
     }
 
@@ -372,47 +389,47 @@ namespace Settings
 
     if (!dictFileName.empty())
     {
-      std::filesystem::path filePath(dictFileName);
-      if (filePath.is_absolute())
-      {
-        resultPath = filePath;
-      }
-      else if (!basePath.empty())
-      {
-        resultPath = basePath / filePath;
-      }
-      else
-      {
-        resultPath = filePath;
-      }
+        std::filesystem::path filePath(dictFileName);
+        if (filePath.is_absolute())
+        {
+            resultPath = filePath;
+        }
+        else if (!basePath.empty())
+        {
+            resultPath = basePath / filePath;
+        }
+        else
+        {
+            resultPath = filePath;
+        }
     }
     else if (!basePath.empty())
     {
-      resultPath = basePath / defaultDictFileName;
+        resultPath = basePath / defaultDictFileName;
     }
 
     if (resultPath.empty())
     {
-      LOG_DEBUG("Full path is empty, using default\n");
-      return MAIN_DATABASE_FILENAME;
+        LOG_DEBUG("Full path is empty, using default\n");
+        return MAIN_DATABASE_FILENAME;
     }
 
     if (auto parentPath = resultPath.parent_path(); !parentPath.empty())
     {
-      std::error_code parentEc;
-      std::filesystem::create_directories(parentPath, parentEc);
-      if (parentEc)
-      {
-        LOG_DEBUG("Failed to create directory for {}: {}\n", resultPath.string(), parentEc.message());
-      }
+        std::error_code parentEc;
+        std::filesystem::create_directories(parentPath, parentEc);
+        if (parentEc)
+        {
+            LOG_DEBUG("Failed to create directory for {}: {}\n", resultPath.string(), parentEc.message());
+        }
     }
 
     LOG_DEBUG("Full path: {}\n", resultPath.string());
     return resultPath.string();
-  }
+}
 
-  [[nodiscard]] KAIWA_API std::string getUserDatabasePath()
-  {
+[[nodiscard]] KAIWA_API std::string getUserDatabasePath()
+{
     const std::string USER_DATABASE_FILENAME = "userdict.db3";
 
     std::string appDir(Settings::SettingsManager::get().getAppDir());
@@ -423,79 +440,82 @@ namespace Settings
 
     if (!dictDir.empty())
     {
-      std::filesystem::path configuredDir(dictDir);
-      if (configuredDir.is_absolute())
-      {
-        basePath = configuredDir;
-      }
-      else if (!appDir.empty())
-      {
-        basePath = std::filesystem::path(appDir) / configuredDir;
-      }
-      else
-      {
-        basePath = configuredDir;
-      }
+        std::filesystem::path configuredDir(dictDir);
+        if (configuredDir.is_absolute())
+        {
+            basePath = configuredDir;
+        }
+        else if (!appDir.empty())
+        {
+            basePath = std::filesystem::path(appDir) / configuredDir;
+        }
+        else
+        {
+            basePath = configuredDir;
+        }
     }
     else if (!appDir.empty())
     {
-      basePath = std::filesystem::path(appDir);
+        basePath = std::filesystem::path(appDir);
     }
 
     std::filesystem::path resultPath;
 
     if (!basePath.empty())
     {
-      std::error_code dirEc;
-      std::filesystem::create_directories(basePath, dirEc);
-      if (dirEc)
-      {
-        LOG_DEBUG("Failed to create user dictionary directory {}: {}\n", basePath.string(), dirEc.message());
-      }
-      resultPath = basePath / USER_DATABASE_FILENAME;
+        std::error_code dirEc;
+        std::filesystem::create_directories(basePath, dirEc);
+        if (dirEc)
+        {
+            LOG_DEBUG("Failed to create user dictionary directory {}: {}\n", basePath.string(), dirEc.message());
+        }
+        resultPath = basePath / USER_DATABASE_FILENAME;
     }
 
     if (resultPath.empty())
     {
-      resultPath = USER_DATABASE_FILENAME;
+        resultPath = USER_DATABASE_FILENAME;
     }
 
     if (auto parentPath = resultPath.parent_path(); !parentPath.empty())
     {
-      std::error_code parentEc;
-      std::filesystem::create_directories(parentPath, parentEc);
-      if (parentEc)
-      {
-        LOG_DEBUG("Failed to create directory for {}: {}\n", resultPath.string(), parentEc.message());
-      }
+        std::error_code parentEc;
+        std::filesystem::create_directories(parentPath, parentEc);
+        if (parentEc)
+        {
+            LOG_DEBUG("Failed to create directory for {}: {}\n", resultPath.string(), parentEc.message());
+        }
     }
 
     return resultPath.string();
-  }
+}
 
 } // namespace Settings
 
 namespace
 {
-  template <typename T>
-  void readYamlField(const YAML::Node &node, const char *key, T &out)
-  {
+template <typename T> void readYamlField(const YAML::Node &node, const char *key, T &out)
+{
     if (const auto &field = node[key])
-      out = field.as<T>();
-  }
+    {
+        out = field.as<T>();
+    }
+}
 } // anonymous namespace
 
 namespace Settings
 {
-  // ──────── Anki Settings ────────
+// ──────── Anki Settings ────────
 
-  AnkiSettings SettingsManager::getAnkiSettings() const
-  {
+AnkiSettings SettingsManager::getAnkiSettings() const
+{
     AnkiSettings s;
     std::shared_lock lock(configMutex);
     const auto &anki = config_["anki"];
     if (!anki)
-      return s;
+    {
+        return s;
+    }
 
     readYamlField(anki, "enabled", s.enabled);
     readYamlField(anki, "consent_shown", s.consentShown);
@@ -510,26 +530,26 @@ namespace Settings
 
     if (const auto &fm = anki["field_mapping"])
     {
-      readYamlField(fm, "surface", s.fieldMapping.surface);
-      readYamlField(fm, "reading", s.fieldMapping.reading);
-      readYamlField(fm, "meaning", s.fieldMapping.meaning);
-      readYamlField(fm, "example_ja", s.fieldMapping.exampleJa);
-      readYamlField(fm, "example_en", s.fieldMapping.exampleEn);
+        readYamlField(fm, "surface", s.fieldMapping.surface);
+        readYamlField(fm, "reading", s.fieldMapping.reading);
+        readYamlField(fm, "meaning", s.fieldMapping.meaning);
+        readYamlField(fm, "example_ja", s.fieldMapping.exampleJa);
+        readYamlField(fm, "example_en", s.fieldMapping.exampleEn);
     }
 
     if (const auto &game = anki["game"])
     {
-      readYamlField(game, "source_deck", s.game.sourceDeck);
-      readYamlField(game, "source_tag", s.game.sourceTag);
-      readYamlField(game, "session_limit", s.game.sessionLimit);
-      readYamlField(game, "include_new", s.game.includeNew);
+        readYamlField(game, "source_deck", s.game.sourceDeck);
+        readYamlField(game, "source_tag", s.game.sourceTag);
+        readYamlField(game, "session_limit", s.game.sessionLimit);
+        readYamlField(game, "include_new", s.game.includeNew);
     }
 
     return s;
-  }
+}
 
-  bool SettingsManager::setAnkiSettings(const AnkiSettings &settings)
-  {
+bool SettingsManager::setAnkiSettings(const AnkiSettings &settings)
+{
     std::unique_lock lock(configMutex);
     config_["anki"]["enabled"] = settings.enabled;
     config_["anki"]["consent_shown"] = settings.consentShown;
@@ -555,76 +575,98 @@ namespace Settings
 
     wasChanged = true;
     return save();
-  }
+}
 
-  bool SettingsManager::isAnkiEnabled() const
-  {
+bool SettingsManager::isAnkiEnabled() const
+{
     std::shared_lock lock(configMutex);
     const auto &anki = config_["anki"];
     if (!anki || !anki["enabled"])
-      return false;
+    {
+        return false;
+    }
     return anki["enabled"].as<bool>();
-  }
+}
 
-  void SettingsManager::setAnkiEnabled(bool enabled)
-  {
+void SettingsManager::setAnkiEnabled(bool enabled)
+{
     std::unique_lock lock(configMutex);
     config_["anki"]["enabled"] = enabled;
     wasChanged = true;
-  }
+}
 
-  bool SettingsManager::isAnkiConsentShown() const
-  {
+bool SettingsManager::isAnkiConsentShown() const
+{
     std::shared_lock lock(configMutex);
     const auto &anki = config_["anki"];
     if (!anki || !anki["consent_shown"])
-      return false;
+    {
+        return false;
+    }
     return anki["consent_shown"].as<bool>();
-  }
+}
 
-  void SettingsManager::setAnkiConsentShown(bool shown)
-  {
+void SettingsManager::setAnkiConsentShown(bool shown)
+{
     std::unique_lock lock(configMutex);
     config_["anki"]["consent_shown"] = shown;
     wasChanged = true;
-  }
+}
 
-  KotobaBattleSettings SettingsManager::getKotobaBattleSettings() const
-  {
+KotobaBattleSettings SettingsManager::getKotobaBattleSettings() const
+{
     std::shared_lock lock(configMutex);
     KotobaBattleSettings s;
     const auto &kb = config_["kotoba_battle"];
     if (!kb)
-      return s;
+    {
+        return s;
+    }
     try
     {
-      if (kb["word_source"])
-        s.wordSource = kb["word_source"].as<std::string>();
-      if (kb["jlpt_filter"])
-        s.jlptFilter = kb["jlpt_filter"].as<std::string>();
-      if (kb["deck_filter"])
-        s.deckFilter = kb["deck_filter"].as<std::string>();
-      if (kb["pos_filter"])
-        s.posFilter = kb["pos_filter"].as<int>();
-      if (kb["exclude_loan_words"])
-        s.excludeLoanWords = kb["exclude_loan_words"].as<bool>();
-      if (kb["word_len_min"])
-        s.wordLenMin = kb["word_len_min"].as<int>();
-      if (kb["word_len_max"])
-        s.wordLenMax = kb["word_len_max"].as<int>();
-      if (kb["min_review_count"])
-        s.minReviewCount = kb["min_review_count"].as<int>();
+        if (kb["word_source"])
+        {
+            s.wordSource = kb["word_source"].as<std::string>();
+        }
+        if (kb["jlpt_filter"])
+        {
+            s.jlptFilter = kb["jlpt_filter"].as<std::string>();
+        }
+        if (kb["deck_filter"])
+        {
+            s.deckFilter = kb["deck_filter"].as<std::string>();
+        }
+        if (kb["pos_filter"])
+        {
+            s.posFilter = kb["pos_filter"].as<int>();
+        }
+        if (kb["exclude_loan_words"])
+        {
+            s.excludeLoanWords = kb["exclude_loan_words"].as<bool>();
+        }
+        if (kb["word_len_min"])
+        {
+            s.wordLenMin = kb["word_len_min"].as<int>();
+        }
+        if (kb["word_len_max"])
+        {
+            s.wordLenMax = kb["word_len_max"].as<int>();
+        }
+        if (kb["min_review_count"])
+        {
+            s.minReviewCount = kb["min_review_count"].as<int>();
+        }
     }
     catch (const YAML::Exception &e)
     {
-      // Malformed or missing YAML node; return default KotobaBattleSettings
-      (void)e;
+        // Malformed or missing YAML node; return default KotobaBattleSettings
+        (void)e;
     }
     return s;
-  }
+}
 
-  bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings &s)
-  {
+bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings &s)
+{
     std::unique_lock lock(configMutex);
     config_["kotoba_battle"]["word_source"] = s.wordSource;
     config_["kotoba_battle"]["jlpt_filter"] = s.jlptFilter;
@@ -636,207 +678,219 @@ namespace Settings
     config_["kotoba_battle"]["min_review_count"] = s.minReviewCount;
     wasChanged = true;
     return save();
-  }
+}
 
-  bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfMissing)
-  {
+bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfMissing)
+{
     YAML::Node loadedConfig;
     try
     {
-      loadedConfig = YAML::LoadFile(path);
+        loadedConfig = YAML::LoadFile(path);
     }
     catch (const YAML::Exception &e)
     {
-      if (!createIfMissing)
-      {
-        LOG_DEBUG("Error loading {}: {}\n", path, e.what());
-        return false;
-      }
-
-      loadedConfig = loadDefaultSettingsTemplate();
-      LOG_DEBUG("Error loading {}: {}, recreating\n", path, e.what());
-      try
-      {
-        std::ofstream fout(path);
-        if (!fout.is_open())
+        if (!createIfMissing)
         {
-          LOG_DEBUG("Failed to open settings file {} for writing.\n", path);
-          return false;
+            LOG_DEBUG("Error loading {}: {}\n", path, e.what());
+            return false;
         }
-        fout << loadedConfig << std::flush;
-      }
-      catch (const std::runtime_error &writeError)
-      {
-        LOG_DEBUG("An error occurred while saving settings: {}", writeError.what());
-        return false;
-      }
+
+        loadedConfig = loadDefaultSettingsTemplate();
+        LOG_DEBUG("Error loading {}: {}, recreating\n", path, e.what());
+        try
+        {
+            std::ofstream fout(path);
+            if (!fout.is_open())
+            {
+                LOG_DEBUG("Failed to open settings file {} for writing.\n", path);
+                return false;
+            }
+            fout << loadedConfig << std::flush;
+        }
+        catch (const std::runtime_error &writeError)
+        {
+            LOG_DEBUG("An error occurred while saving settings: {}", writeError.what());
+            return false;
+        }
     }
 
     try
     {
-      const auto defaultConfig = loadDefaultSettingsTemplate();
-      if (loadedConfig["version"] && defaultConfig["version"])
-      {
-        const auto currentVersion = loadedConfig["version"].as<int>();
-        const auto builtinVersion = defaultConfig["version"].as<int>();
-        if (builtinVersion > currentVersion)
+        const auto defaultConfig = loadDefaultSettingsTemplate();
+        if (loadedConfig["version"] && defaultConfig["version"])
         {
-          LOG_DEBUG("Settings file has to be updated\n");
+            const auto currentVersion = loadedConfig["version"].as<int>();
+            const auto builtinVersion = defaultConfig["version"].as<int>();
+            if (builtinVersion > currentVersion)
+            {
+                LOG_DEBUG("Settings file has to be updated\n");
+            }
         }
-      }
     }
     catch (const YAML::Exception &versionError)
     {
-      LOG_DEBUG("Failed to validate settings version for {}: {}\n", path, versionError.what());
+        LOG_DEBUG("Failed to validate settings version for {}: {}\n", path, versionError.what());
     }
 
     {
-      std::unique_lock lock(configMutex);
-      config_ = loadedConfig;
-      configPath_ = path;
-      wasChanged = false;
+        std::unique_lock lock(configMutex);
+        config_ = loadedConfig;
+        configPath_ = path;
+        wasChanged = false;
     }
 
     return true;
-  }
-
-  // -----------------------------------------------------------------------
-  // Generic value accessors (dot-notation key navigation)
-  // -----------------------------------------------------------------------
-
-  namespace
-  {
-    /// Navigate a YAML::Node tree using dot-separated keys.
-    /// E.g. "ocr.paddleocr.det_model" → config_["ocr"]["paddleocr"]["det_model"]
-    YAML::Node resolveKey(const YAML::Node &root, const std::string &key)
-    {
-      YAML::Node node = YAML::Clone(root);
-      std::istringstream stream(key);
-      std::string part;
-      while (std::getline(stream, part, '.'))
-      {
-        if (!node.IsMap() || !node[part])
-          return YAML::Node();
-        node = node[part];
-      }
-      return node;
-    }
-
-    /// Navigate a mutable YAML::Node tree, creating intermediate maps as needed.
-    YAML::Node resolveOrCreateKey(const YAML::Node &root, const std::string &key)
-    {
-      YAML::Node node = root;
-      std::istringstream stream(key);
-      std::string part;
-      while (std::getline(stream, part, '.'))
-      {
-        if (!node[part])
-          node[part] = YAML::Node(YAML::NodeType::Map);
-        node = node[part];
-      }
-      return node;
-    }
-  }
-
-  std::string SettingsManager::getString(const std::string &key, const std::string &defaultValue) const
-  {
-    std::shared_lock lock(configMutex);
-    try
-    {
-      auto node = resolveKey(config_, key);
-      if (node.IsDefined() && !node.IsNull())
-        return node.as<std::string>();
-    }
-    catch (const YAML::Exception &e)
-    {
-      // Key absent or not convertible to string; fall through to defaultValue
-      (void)e;
-    }
-    return defaultValue;
-  }
-
-  int SettingsManager::getInt(const std::string &key, int defaultValue) const
-  {
-    std::shared_lock lock(configMutex);
-    try
-    {
-      auto node = resolveKey(config_, key);
-      if (node.IsDefined() && !node.IsNull())
-        return node.as<int>();
-    }
-    catch (const YAML::Exception &e)
-    {
-      // Key absent or not convertible to int; fall through to defaultValue
-      (void)e;
-    }
-    return defaultValue;
-  }
-
-  bool SettingsManager::getBool(const std::string &key, bool defaultValue) const
-  {
-    std::shared_lock lock(configMutex);
-    try
-    {
-      auto node = resolveKey(config_, key);
-      if (node.IsDefined() && !node.IsNull())
-        return node.as<bool>();
-    }
-    catch (const YAML::Exception &e)
-    {
-      // Key absent or not convertible to bool; fall through to defaultValue
-      (void)e;
-    }
-    return defaultValue;
-  }
-
-  float SettingsManager::getFloat(const std::string &key, float defaultValue) const
-  {
-    std::shared_lock lock(configMutex);
-    try
-    {
-      auto node = resolveKey(config_, key);
-      if (node.IsDefined() && !node.IsNull())
-        return node.as<float>();
-    }
-    catch (const YAML::Exception &e)
-    {
-      // Key absent or not convertible to float; fall through to defaultValue
-      (void)e;
-    }
-    return defaultValue;
-  }
-
-  void SettingsManager::setFloat(const std::string &key, float value)
-  {
-    std::unique_lock lock(configMutex);
-    try
-    {
-      auto node = resolveOrCreateKey(config_, key);
-      node = static_cast<double>(value);
-      wasChanged = true;
-    }
-    catch (const YAML::Exception &e)
-    {
-      // Invalid key path; silently ignore to keep caller simple
-      (void)e;
-    }
-  }
-
-  void SettingsManager::setInt(const std::string &key, int value)
-  {
-    std::unique_lock lock(configMutex);
-    try
-    {
-      auto node = resolveOrCreateKey(config_, key);
-      node = value;
-      wasChanged = true;
-    }
-    catch (const YAML::Exception &e)
-    {
-      // Invalid key path; silently ignore to keep caller simple
-      (void)e;
-    }
-  }
-
 }
+
+// -----------------------------------------------------------------------
+// Generic value accessors (dot-notation key navigation)
+// -----------------------------------------------------------------------
+
+namespace
+{
+/// Navigate a YAML::Node tree using dot-separated keys.
+/// E.g. "ocr.paddleocr.det_model" → config_["ocr"]["paddleocr"]["det_model"]
+YAML::Node resolveKey(const YAML::Node &root, const std::string &key)
+{
+    YAML::Node node = YAML::Clone(root);
+    std::istringstream stream(key);
+    std::string part;
+    while (std::getline(stream, part, '.'))
+    {
+        if (!node.IsMap() || !node[part])
+        {
+            return YAML::Node();
+        }
+        node = node[part];
+    }
+    return node;
+}
+
+/// Navigate a mutable YAML::Node tree, creating intermediate maps as needed.
+YAML::Node resolveOrCreateKey(const YAML::Node &root, const std::string &key)
+{
+    YAML::Node node = root;
+    std::istringstream stream(key);
+    std::string part;
+    while (std::getline(stream, part, '.'))
+    {
+        if (!node[part])
+        {
+            node[part] = YAML::Node(YAML::NodeType::Map);
+        }
+        node = node[part];
+    }
+    return node;
+}
+} // namespace
+
+std::string SettingsManager::getString(const std::string &key, const std::string &defaultValue) const
+{
+    std::shared_lock lock(configMutex);
+    try
+    {
+        auto node = resolveKey(config_, key);
+        if (node.IsDefined() && !node.IsNull())
+        {
+            return node.as<std::string>();
+        }
+    }
+    catch (const YAML::Exception &e)
+    {
+        // Key absent or not convertible to string; fall through to defaultValue
+        (void)e;
+    }
+    return defaultValue;
+}
+
+int SettingsManager::getInt(const std::string &key, int defaultValue) const
+{
+    std::shared_lock lock(configMutex);
+    try
+    {
+        auto node = resolveKey(config_, key);
+        if (node.IsDefined() && !node.IsNull())
+        {
+            return node.as<int>();
+        }
+    }
+    catch (const YAML::Exception &e)
+    {
+        // Key absent or not convertible to int; fall through to defaultValue
+        (void)e;
+    }
+    return defaultValue;
+}
+
+bool SettingsManager::getBool(const std::string &key, bool defaultValue) const
+{
+    std::shared_lock lock(configMutex);
+    try
+    {
+        auto node = resolveKey(config_, key);
+        if (node.IsDefined() && !node.IsNull())
+        {
+            return node.as<bool>();
+        }
+    }
+    catch (const YAML::Exception &e)
+    {
+        // Key absent or not convertible to bool; fall through to defaultValue
+        (void)e;
+    }
+    return defaultValue;
+}
+
+float SettingsManager::getFloat(const std::string &key, float defaultValue) const
+{
+    std::shared_lock lock(configMutex);
+    try
+    {
+        auto node = resolveKey(config_, key);
+        if (node.IsDefined() && !node.IsNull())
+        {
+            return node.as<float>();
+        }
+    }
+    catch (const YAML::Exception &e)
+    {
+        // Key absent or not convertible to float; fall through to defaultValue
+        (void)e;
+    }
+    return defaultValue;
+}
+
+void SettingsManager::setFloat(const std::string &key, float value)
+{
+    std::unique_lock lock(configMutex);
+    try
+    {
+        auto node = resolveOrCreateKey(config_, key);
+        node = static_cast<double>(value);
+        wasChanged = true;
+    }
+    catch (const YAML::Exception &e)
+    {
+        // Invalid key path; silently ignore to keep caller simple
+        (void)e;
+    }
+}
+
+void SettingsManager::setInt(const std::string &key, int value)
+{
+    std::unique_lock lock(configMutex);
+    try
+    {
+        auto node = resolveOrCreateKey(config_, key);
+        node = value;
+        wasChanged = true;
+    }
+    catch (const YAML::Exception &e)
+    {
+        // Invalid key path; silently ignore to keep caller simple
+        (void)e;
+    }
+}
+
+} // namespace Settings
 // Path: kaiwa_core/include/settings/manager.hpp

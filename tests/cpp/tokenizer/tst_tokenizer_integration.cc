@@ -22,24 +22,24 @@ using Tokenizer::MaxMatchTokenizer;
 
 namespace
 {
-  class TokenizerIntegrationTest : public ::testing::Test
-  {
+class TokenizerIntegrationTest : public ::testing::Test
+{
   protected:
     void SetUp() override
     {
-      if (DictManagement::isJmDictEmpty())
-      {
-        GTEST_SKIP() << "JMdict not populated; skipping tokenizer integration tests.";
-      }
-      search = std::make_unique<Search::DictSearch>();
+        if (DictManagement::isJmDictEmpty())
+        {
+            GTEST_SKIP() << "JMdict not populated; skipping tokenizer integration tests.";
+        }
+        search = std::make_unique<Search::DictSearch>();
     }
 
     Search::DictSearch::Ptr search;
-  };
+};
 
-  // I1 — JMdict adapter tokenizes a real sentence into dictionary words.
-  TEST_F(TokenizerIntegrationTest, TokenizesRealSentence)
-  {
+// I1 — JMdict adapter tokenizes a real sentence into dictionary words.
+TEST_F(TokenizerIntegrationTest, TokenizesRealSentence)
+{
     ASSERT_NE(search, nullptr);
     JMDictTokenizerDict dict(search->jmdict.get());
     MaxMatchTokenizer tk(dict);
@@ -51,26 +51,26 @@ namespace
     bool hasNihongo = false;
     for (const auto &t : tokens)
     {
-      if (t.known)
-      {
-        ++known;
-      }
-      if (t.text == "日本語")
-      {
-        hasNihongo = true;
-      }
+        if (t.known)
+        {
+            ++known;
+        }
+        if (t.text == "日本語")
+        {
+            hasNihongo = true;
+        }
     }
     EXPECT_GT(known, 0u);
     EXPECT_TRUE(hasNihongo);
-  }
+}
 
-  // B001 — JMdict adapter recognizes common words, returns ids, and scores frequency.
-  TEST_F(TokenizerIntegrationTest, JMDictAdapterMatchesCommonWords)
-  {
+// B001 — JMdict adapter recognizes common words, returns ids, and scores frequency.
+TEST_F(TokenizerIntegrationTest, JMDictAdapterMatchesCommonWords)
+{
     ASSERT_NE(search, nullptr);
     JMDictTokenizerDict jm(search->jmdict.get());
     EXPECT_TRUE(jm.contains(U"日本語"));
     EXPECT_TRUE(jm.lookupId(U"日本語").has_value());
     EXPECT_GT(jm.frequency(U"日本語"), 0u);
-  }
 }
+} // namespace
