@@ -10,6 +10,62 @@
 #include <glfw/glfw3native.h>
 #include "kaiwa_app.hpp"
 #include "kaiwa_snippet.hpp"
+#include "furigana_layout.hpp"
+#include "nihongo/furigana.hpp"
+
+namespace
+{
+/// Draw one word as ruby over its base text (#289 §3).
+///
+/// The layout arithmetic lives in furigana_layout.cc and is unit-tested; this
+/// is only the ImGui half — measure, reserve the space, and blit two lines.
+/// Reserving with Dummy() is what keeps the surrounding layout honest: without
+/// it ImGui would not know the run occupies two lines and the next widget
+/// would overlap the ruby.
+void drawFuriganaRun(const std::string &surface, const std::string &reading)
+{
+    const auto segments = Nihongo::distributeFurigana(surface, reading);
+    if (segments.empty())
+    {
+        return;
+    }
+
+    constexpr float kRubyScale = 0.5f;
+    constexpr float kLineGap = 1.0f;
+
+    const float baseHeight = ImGui::GetTextLineHeight();
+    const auto measure = [](const std::string &text, float scale) -> float
+    { return ImGui::CalcTextSize(text.c_str()).x * scale; };
+
+    const auto layout = KaiwaUI::layoutFurigana(segments, measure, kRubyScale, kLineGap, baseHeight);
+    if (layout.segments.empty())
+    {
+        return;
+    }
+
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    ImFont *font = ImGui::GetFont();
+    const float fontSize = ImGui::GetFontSize();
+    const ImU32 baseColour = ImGui::GetColorU32(ImGuiCol_Text);
+    const ImU32 rubyColour = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+
+    const float rubyY = origin.y;
+    const float baseY = origin.y + baseHeight * kRubyScale + kLineGap;
+
+    for (const auto &segment : layout.segments)
+    {
+        if (!segment.ruby.empty())
+        {
+            draw->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + segment.rubyX, rubyY), rubyColour,
+                          segment.ruby.c_str());
+        }
+        draw->AddText(font, fontSize, ImVec2(origin.x + segment.baseX, baseY), baseColour, segment.base.c_str());
+    }
+
+    ImGui::Dummy(ImVec2(layout.width, layout.height));
+}
+} // namespace
 
 void drawKaiwa_wordInfoWindow()
 {
@@ -149,27 +205,44 @@ void drawKaiwa_wordInfoWindow()
         }
         else
         {
-            // Readings, joined, dimmed — copyable via the meanings below.
-            std::string readingsLine;
+            // Readings. Where the word has a kanji spelling, the reading is
+            // drawn as ruby over the characters it belongs to (#289 §3) —
+            // 食[た]べる rather than "食べる" and "たべる" side by side, which
+            // told the reader the two were related and nothing more.
+            //
+            // Alignment can decline (irregular readings like 大人/おとな have
+            // no per-character correspondence), in which case distributeFurigana
+            // returns the whole word with the whole reading and this renders
+            // exactly the flat line it always did.
             std::unordered_set<std::string> seenReadings;
+            std::string plainReadings;
+
             for (const auto &wordInfo : info.getWords())
             {
+                const auto &kanjiForms = wordInfo.getKanji();
                 for (const auto &reading : wordInfo.getReadings())
                 {
                     if (!seenReadings.insert(reading).second)
                     {
                         continue;
                     }
-                    if (!readingsLine.empty())
+                    if (kanjiForms.empty())
                     {
-                        readingsLine += "  ";
+                        // Kana-only word: nothing to annotate.
+                        if (!plainReadings.empty())
+                        {
+                            plainReadings += "  ";
+                        }
+                        plainReadings += reading;
+                        continue;
                     }
-                    readingsLine += reading;
+                    drawFuriganaRun(kanjiForms.front(), reading);
                 }
             }
-            if (!readingsLine.empty())
+
+            if (!plainReadings.empty())
             {
-                ImGui::TextDisabled("%s", readingsLine.c_str());
+                ImGui::TextDisabled("%s", plainReadings.c_str());
             }
             ImGui::Separator();
 
