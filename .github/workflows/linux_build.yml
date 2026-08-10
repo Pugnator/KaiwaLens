@@ -5,31 +5,43 @@ concurrency:
   group: ${{ github.workflow }} ${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Manual only — automatic runs are off to control Actions spend.
+#
+# Windows is the platform KaiwaLens ships on and the only one whose failures
+# block a release, so it keeps its push/PR triggers. Linux duplicates most of
+# that coverage at extra cost, and the parts it does NOT duplicate (the
+# UNIX-only kaiwa_webapp/Crow target) are not shipped anywhere.
+#
+# Run it by hand from the Actions tab, or `gh workflow run linux_build.yml`,
+# before anything that could plausibly break the POSIX build — touching
+# linux_lib_main.cc, the CMake platform branches, or any #ifdef _WIN32.
+#
+# Restore the automatic triggers by uncommenting the block below.
 on:
   workflow_dispatch:
 
-  push:
-    branches:
-      - 'develop'
-      - 'master'
-    paths:
-      - 'src/kaiwa_core/**.cc'
-      - 'src/kaiwa_core/**.hpp'
-      - 'src/kaiwa_app/**.cc'
-      - 'src/kaiwa_app/**.hpp'
-      - 'src/kaiwa_core/lua/**.lua'
+  # push:
+  #   branches:
+  #     - 'develop'
+  #     - 'master'
+  #   paths:
+  #     - 'src/kaiwa_core/**.cc'
+  #     - 'src/kaiwa_core/**.hpp'
+  #     - 'src/kaiwa_app/**.cc'
+  #     - 'src/kaiwa_app/**.hpp'
+  #     - 'src/kaiwa_core/lua/**.lua'
 
-  pull_request:
-    types: [opened, reopened, synchronize]
-    branches:
-      - 'develop'
-      - 'master'
-    paths:
-      - 'src/kaiwa_core/**.cc'
-      - 'src/kaiwa_core/**.hpp'
-      - 'src/kaiwa_app/**.cc'
-      - 'src/kaiwa_app/**.hpp'
-      - 'src/kaiwa_core/lua/**.lua'
+  # pull_request:
+  #   types: [opened, reopened, synchronize]
+  #   branches:
+  #     - 'develop'
+  #     - 'master'
+  #   paths:
+  #     - 'src/kaiwa_core/**.cc'
+  #     - 'src/kaiwa_core/**.hpp'
+  #     - 'src/kaiwa_app/**.cc'
+  #     - 'src/kaiwa_app/**.hpp'
+  #     - 'src/kaiwa_core/lua/**.lua'
 
 jobs:
   Linux-build:

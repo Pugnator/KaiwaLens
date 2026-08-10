@@ -33,6 +33,10 @@ jobs:
   # ---------------------------------------------------------------------------
   Linux-integration:
     name: Integration tests (Linux)
+    # Off to control Actions spend: Windows is the platform we ship, and the
+    # Windows job below covers the same script. Set this to `false` (or delete
+    # the line) to bring Linux integration back.
+    if: false
     runs-on: ubuntu-latest
     container: gcc:13
 
