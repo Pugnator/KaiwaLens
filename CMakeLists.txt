@@ -246,6 +246,17 @@ if (KAIWA_LENS_WITH_KAIWALIB)
 endif()
 
 if(KAIWA_LENS_WITH_TESTS)
+  # enable_testing() must run in the ROOT scope, not only inside tests/ (#321).
+  #
+  # CMake writes a CTestTestfile.cmake for the directory that enabled testing
+  # and for its children — never for its parents. With the call living only in
+  # tests/CMakeLists.txt the build tree got build/tests/CTestTestfile.cmake and
+  # no top-level one, so `ctest` in the build directory answered
+  # "No tests were found!!!" while six suites sat one level down. That reads as
+  # "this project has no tests" rather than "you are in the wrong directory",
+  # and any CI or hook wired to ctest at the root would have passed while
+  # running nothing.
+  enable_testing()
   add_subdirectory(tests)
   target_include_directories(KaiwaCPP_tests PUBLIC
     src/kaiwa_core/include

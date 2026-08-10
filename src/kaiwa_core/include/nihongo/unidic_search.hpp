@@ -3,6 +3,7 @@
 #include "dicts/corpus_base.hpp"
 #include "dicts/query_cache.hpp"
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -234,6 +235,18 @@ class UniDicSearch
      * @return Candidate morphemes (unordered), empty if none match.
      */
     std::vector<UniDicMorpheme> common_prefix_morphemes(const std::string &text);
+
+    /**
+     * @brief Lowest UniDic emission cost for an exact surface (issue #322).
+     *
+     * The cost is a corpus-frequency proxy: lower means more likely. Exposed
+     * so callers choosing between equally-valid analyses can prefer the word
+     * people actually use — 行く (2229) over 行う (5524) — instead of falling
+     * back on something arbitrary like alphabetical order.
+     * @param surface Exact UTF-8 surface, not a prefix.
+     * @return The cost, or std::nullopt when the surface is not in UniDic.
+     */
+    std::optional<int32_t> surface_cost(const std::string &surface);
 
   private:
     Nihongo::CorpusBase *base_; ///< Database connection

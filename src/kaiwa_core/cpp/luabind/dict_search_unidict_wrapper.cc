@@ -104,6 +104,33 @@ static int DictSearch_UNIDICT_surface_by_id(lua_State *L)
 }
 
 /**
+ * @brief Lua binding for UnidicSearch::surface_cost() (issue #322)
+ *
+ * Lua usage: local cost = UnidicSearch.surfaceCost("行く")  -- 2229, or nil
+ *
+ * The UniDic emission cost is a corpus-frequency proxy: lower means more
+ * likely. Returns nil rather than a sentinel when the surface is unknown, so
+ * callers must decide explicitly what an unranked candidate means.
+ *
+ * @param L Lua state with the surface string on the stack
+ * @return 1 (integer cost, or nil)
+ */
+static int DictSearch_UNIDICT_surface_cost(lua_State *L)
+{
+    RECORD_CALL();
+
+    const char *surface = luaL_checkstring(L, -1);
+    const auto cost = getDictSearchInstance()->unidict->surface_cost(surface);
+    if (!cost.has_value())
+    {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushinteger(L, static_cast<lua_Integer>(*cost));
+    return 1;
+}
+
+/**
  * @brief Lua binding for UnidicSearch::lemma_by_id()
  *
  * Lua usage: local lemma = Kaiwa.Unidict_lemma_by_id(12345)
@@ -423,6 +450,7 @@ static const luaL_Reg UnidicSearchMethodsLib[] = {{"lookup", DictSearch_UNIDICT_
                                                   {"conjugationFormByID", DictSearch_UNIDICT_conjugation_form_by_id},
                                                   {"getEntry", DictSearch_UNIDICT_get_entry},
                                                   {"lookupFirst", DictSearch_UNIDICT_lookup_first},
+                                                  {"surfaceCost", DictSearch_UNIDICT_surface_cost},
                                                   {nullptr, nullptr}};
 
 void registerUnidicSearch(lua_State *L)
