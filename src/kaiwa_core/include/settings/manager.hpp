@@ -79,6 +79,14 @@ struct KotobaBattleSettings
 class KAIWA_API SettingsManager
 {
   public:
+    /// Process-wide settings.
+    ///
+    /// Threading: SAFE from any thread. Every accessor takes `configMutex`
+    /// (shared for reads, unique for writes), so the OCR worker and the UI
+    /// may both read and write without external locking (#301).
+    ///
+    /// Lifetime: function-local static, constructed on first use and
+    /// destroyed at exit. Do not call during static destruction.
     static SettingsManager &get();
 
     DictionaryEntry getDictionarySettings(const std::string &dictionaryName) const;

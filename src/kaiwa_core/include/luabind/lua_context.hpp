@@ -18,6 +18,21 @@ class LuaException : public std::runtime_error
 class LuaContextManager
 {
   public:
+    /// Owner of the process-wide lua_State.
+    ///
+    /// Threading: NOT SAFE, and not merely uncontended — this type holds no
+    /// lock of any kind, and neither does anything between it and a Lua call
+    /// (LuaTableFacade, BaseStemmer, WordAnalyzer). A lua_State carries its
+    /// own value stack, GC state and interned-string table; two threads
+    /// inside one corrupts all three.
+    ///
+    /// This contract is currently VIOLATED: the snippet worker reaches Lua
+    /// through Grammar::Stemmer while the UI thread does the same from the
+    /// grammar window. Tracked in #329. Until that is resolved, treat every
+    /// Lua entry point as UI-thread-only.
+    ///
+    /// Lifetime: function-local static; the lua_State outlives every facade
+    /// that borrows it.
     static LuaContextManager &getInstance();
 
     lua_State *getLuaState() const;

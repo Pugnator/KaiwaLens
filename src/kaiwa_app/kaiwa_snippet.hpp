@@ -168,6 +168,16 @@ class SnippetInfo
 class SnippetProcessor
 {
   public:
+    /// Hover-lookup pipeline: owns a worker thread and a private DictSearch.
+    ///
+    /// Threading: the accessors below are individually safe (snapshot() takes
+    /// a shared_ptr copy; the queue is lock-free). getSearch() is NOT — see
+    /// searchMutex() and #328, where two callers query the returned pointer
+    /// without holding it.
+    ///
+    /// Lifetime: function-local static. The worker thread is started in the
+    /// constructor and joined in the destructor, so stop() must be called
+    /// before exit or shutdown blocks on an in-flight lookup.
     static SnippetProcessor &get();
 
     bool addSnippet(const std::string &snippetText);
