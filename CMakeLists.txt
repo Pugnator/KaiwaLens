@@ -10,7 +10,19 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
 
-set(CMAKE_BUILD_TYPE "Release" CACHE STRING "" FORCE)
+# Release by default, but only as a DEFAULT (#297).
+#
+# This was an unconditional FORCE, which overrides -DCMAKE_BUILD_TYPE on the
+# command line — silently, since CMake does not warn when a cache FORCE
+# discards what you asked for. Debug was therefore unreachable, and with it
+# every Debug-gated feature: the -fprofile-arcs/-ftest-coverage flags in
+# kaiwa_core and kaiwa_cli have not run since someone last edited this line by
+# hand. The stale .gcno files in build/ are dated months back and their objects
+# have long been rebuilt as Release, which is what made the instrumentation
+# look live.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type (Release, Debug, RelWithDebInfo, MinSizeRel)" FORCE)
+endif()
 
 set(CMAKE_USE_RELATIVE_PATHS ON)
 
