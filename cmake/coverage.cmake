@@ -12,6 +12,15 @@
 # Requires gcovr (pip install gcovr) or lcov+genhtml. The target reports
 # clearly when neither is installed instead of failing obscurely.
 #
+# On Windows, two constraints learned the hard way (#297):
+#   * the build directory must be on the SAME DRIVE as the sources. gcovr
+#     works in relative paths and rejects absolute ones outright, so a build
+#     on C: with sources on E: aborts with "invalid relative_path value"
+#     before reading a single counter;
+#   * keep the build path short. zstd's nested object paths in the logger
+#     submodule exceed MAX_PATH from a deep directory and the Debug build
+#     fails to compile at all, with an error that blames a dependency file.
+#
 # NOTE: the test suite must not mutate the user's corpus for this to be
 # repeatable — see issue #288. Destructive updater tests are opt-in via
 # KAIWA_TEST_ALLOW_DICT_UPDATE and stay skipped here on purpose.
@@ -23,16 +32,20 @@ find_program(GENHTML_EXECUTABLE genhtml)
 set(COVERAGE_OUTPUT_DIR "${CMAKE_BINARY_DIR}/coverage")
 
 # Everything that is not our own code, or is generated.
+#
+# Anchored with .* on both sides on purpose. gcovr matches these against the
+# paths it resolves, which are not always relative to the source root — the
+# unanchored "externals/.*" form matched nothing, and picosha2, yaml-cpp,
+# rapidcsv and the logger all still showed up in the report (#297).
 set(COVERAGE_EXCLUDES
-    "externals/.*"
-    "tests/googletest/.*"
-    "src/kaiwa_app/imgui/.*"
-    "src/kaiwa_app/glfw/.*"
-    "src/kaiwa_app/glad/.*"
-    "src/kaiwa_app/readerwriterqueue/.*"
-    "src/kaiwa_cli/CLI11/.*"
-    "externals/llama.cpp/.*"
-    "src/kaiwa_core/lua/luaunit/.*"
+    ".*externals/.*"
+    ".*/tests/.*"
+    ".*/imgui/.*"
+    ".*/glfw/.*"
+    ".*/glad/.*"
+    ".*/readerwriterqueue/.*"
+    ".*/CLI11/.*"
+    ".*/luaunit/.*"
     ".*/build/.*"
 )
 
@@ -47,6 +60,9 @@ if(GCOVR_EXECUTABLE)
         # Run the suites first; keep going so a failing test still yields a report.
         COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure || ${CMAKE_COMMAND} -E true
         COMMAND ${GCOVR_EXECUTABLE}
+            # By name, not by absolute path: an absolute gcov.exe made gcovr's
+            # worker thread die with FileNotFoundError on MinGW (#297).
+            --gcov-executable gcov
             --root "${CMAKE_SOURCE_DIR}"
             ${_gcovr_excludes}
             --html-details "${COVERAGE_OUTPUT_DIR}/index.html"
