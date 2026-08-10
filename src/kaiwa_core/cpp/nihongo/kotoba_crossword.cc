@@ -211,7 +211,12 @@ static std::vector<const GameWord *> buildCandidateList(const std::vector<GameWo
 
     for (const auto &w : words)
     {
-        if (w.charCount < 2 || w.charCount > maxLen)
+        // charCount is populated by the caller and defaults to 0, so a caller
+        // that builds GameWord without setting it had every word silently
+        // rejected here and got an empty grid with no indication why. Measure
+        // the reading instead of trusting a field that is easy to forget.
+        const int length = w.charCount > 0 ? w.charCount : static_cast<int>(splitKana(w.reading).size());
+        if (length < 2 || length > maxLen)
         {
             continue;
         }
@@ -231,8 +236,13 @@ static std::vector<const GameWord *> buildCandidateList(const std::vector<GameWo
     }
 
     std::shuffle(sorted.begin(), sorted.end(), rng);
+    // Longest first. Derived the same way as the filter above, so a caller
+    // that left charCount unset still gets a genuine length ordering rather
+    // than an all-zero comparison that leaves the shuffle order untouched.
+    const auto lengthOf = [](const GameWord *w)
+    { return w->charCount > 0 ? w->charCount : static_cast<int>(splitKana(w->reading).size()); };
     std::stable_sort(sorted.begin(), sorted.end(),
-                     [](const GameWord *a, const GameWord *b) { return a->charCount > b->charCount; });
+                     [&lengthOf](const GameWord *a, const GameWord *b) { return lengthOf(a) > lengthOf(b); });
     return sorted;
 }
 
@@ -392,7 +402,7 @@ static std::optional<Placement> tryIntersectCandidate(std::vector<std::vector<st
 /* ═══════════════════════════ Generator ══════════════════════════════════ */
 
 CrosswordGrid generateGrid(const std::vector<GameWord> &words, int gridWidth, int gridHeight, int targetWords,
-                           int maxIterations)
+                           int maxIterations, unsigned seed)
 {
     CrosswordGrid result;
     result.width = gridWidth;
@@ -408,7 +418,10 @@ CrosswordGrid generateGrid(const std::vector<GameWord> &words, int gridWidth, in
         return result;
     }
 
-    std::mt19937 rng(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
+    // seed == 0 keeps the historical clock-seeded behaviour; anything else
+    // makes a run reproducible, which is what lets this be tested at all.
+    std::mt19937 rng(seed != 0 ? seed
+                               : static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
 
     auto sorted = buildCandidateList(words, gridWidth, gridHeight, rng);
 

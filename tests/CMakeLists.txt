@@ -85,6 +85,7 @@ set(TESTCASE_ANKICONNECT
 set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_feedback.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_battle.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_crossword.cc
 )
 
 # UI logic without a UI: popup text geometry (click targets, highlight spans).
@@ -126,6 +127,7 @@ set(ANKI_INTERNAL_SRCS
 set(KOTOBA_CORE_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp/nihongo)
 set(KOTOBA_INTERNAL_SRCS
     ${KOTOBA_CORE_DIR}/kotoba_feedback.cc
+    ${KOTOBA_CORE_DIR}/kotoba_crossword.cc
 )
 
 set(TESTCASE_MINIAPP

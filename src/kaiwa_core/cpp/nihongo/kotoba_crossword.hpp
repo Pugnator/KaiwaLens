@@ -78,9 +78,17 @@ struct CrosswordGrid
  * @param gridHeight  Grid height (4–6).
  * @param targetWords Target number of words to place (4–8).
  * @param maxIterations Maximum backtracking iterations (default 1000).
+ * @param seed        RNG seed. 0 (the default) seeds from the clock, which is
+ *                    the historical behaviour; any other value makes the
+ *                    generation reproducible. Needed to test a randomised
+ *                    algorithm at all, and a precondition for a daily puzzle
+ *                    that is the same for everyone (issue #298).
  * @return A CrosswordGrid with placements. Empty placements on failure.
+ *
+ * @note Words whose @ref GameWord::charCount is unset are measured from their
+ *       reading rather than discarded — see the implementation.
  */
 CrosswordGrid generateGrid(const std::vector<GameWord> &words, int gridWidth, int gridHeight, int targetWords = 6,
-                           int maxIterations = 1000);
+                           int maxIterations = 1000, unsigned seed = 0);
 
 } // namespace Kotoba
