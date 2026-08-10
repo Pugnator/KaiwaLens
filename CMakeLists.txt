@@ -73,6 +73,11 @@ if(WIN32)
   set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
   set(KAIWA_WITH_PADDLEOCR ON CACHE BOOL "Build with PaddleOCR native inference (ONNX Runtime)")
+  # KAIWA_WITH_PADDLEOCR is a preference: a developer box without OpenCV 4
+  # degrades to a build with OCR compiled out rather than failing. That is
+  # wrong for a release, where OCR is the product — so a release asks for it
+  # as a requirement and the missing-OpenCV path becomes fatal (#294).
+  set(KAIWA_REQUIRE_OCR OFF CACHE BOOL "Fail configuration if OCR cannot be built (release builds)")
 endif()
 
 if(UNIX)

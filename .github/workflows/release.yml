@@ -52,9 +52,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+          # KAIWA_REQUIRE_OCR makes a missing OpenCV 4 fatal instead of
+          # silently building the app with OCR compiled out (#294). Without
+          # it a release could ship the models and an app unable to use them:
+          # the model download happens in the root list file and is unaffected
+          # by the OCR opt-out, which is directory-scoped to src/kaiwa_app.
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DKAIWA_WITH_PADDLEOCR=ON \
+            -DKAIWA_REQUIRE_OCR=ON \
             -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
           cmake --build build
 
@@ -79,10 +86,13 @@ jobs:
           ZIP_NAME="KaiwaLens-${VERSION}-win64.zip"
           STAGE="release_staging"
 
-          mkdir -p "$STAGE"
+          mkdir -p "$STAGE" "$STAGE/dicts" "$STAGE/fonts"
 
-          # Binaries (exclude test executables, dev tools, and debug symbols)
+          # Binaries (exclude test executables, dev tools, and debug symbols).
+          # The DLL pass used to run again unfiltered right after this loop,
+          # which put the excluded test DLLs back into the ZIP.
           for f in build/bin/*.exe build/bin/*.dll; do
+            [ -f "$f" ] || continue
             base=$(basename "$f")
             case "$base" in
               ocr_*|*_tests*|*.dbg|paddle2onnx_converter*|spm_*) continue ;;
@@ -90,15 +100,21 @@ jobs:
             cp "$f" "$STAGE/"
           done
 
-          # Copy runtime DLLs that are next to the exe
-          for f in build/bin/*.dll; do
-            [ -f "$f" ] && cp "$f" "$STAGE/"
-          done
+          # The app must have been built WITH OCR. Model files prove only that
+          # the download ran — they are fetched from the root list file whether
+          # or not the app opted out of OCR (#294). These test binaries are
+          # produced only when OpenCV 4 was found, so their presence in the
+          # build tree is evidence the OCR sources actually compiled. They are
+          # deliberately not shipped.
+          if [ ! -f build/bin/ocr_smoke_tests.exe ]; then
+            echo "::error::OCR was not built (build/bin/ocr_smoke_tests.exe missing) — refusing to package a release whose app cannot OCR"
+            exit 1
+          fi
 
           # Config & assets
           cp build/basic_settings.yml "$STAGE/"
           cp -r build/dicts/jlpt     "$STAGE/dicts/"
-          cp -r build/fonts           "$STAGE/fonts/"
+          cp -r build/fonts/.         "$STAGE/fonts/"
 
           # Licences (#292). The dictionary data is CC BY-SA / CC BY and the
           # bundled libraries have their own terms; both must ship.

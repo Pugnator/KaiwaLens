@@ -44,11 +44,27 @@ if(KAIWA_WITH_PADDLEOCR)
     find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
   endif()
   if(NOT OpenCV_FOUND)
-    message(WARNING
+    # Fatal when OCR was required rather than merely preferred (#294).
+    #
+    # This branch is why a release could ship OCR models next to an app that
+    # cannot OCR. The model download runs from the root list file, long before
+    # this directory is added, so it is unaffected — and the `set(... OFF)`
+    # below is directory-scoped, so the root never learns OCR was dropped
+    # either. The release then packaged det.onnx/rec.onnx, checked they were
+    # present, and called that proof: the guard asserted on the artifact that
+    # is always there and never on the capability. Fail at configure time,
+    # where the cause is still legible.
+    set(KAIWA_OCR_MISSING_OPENCV
       "OpenCV 4 not found (found version: '${OpenCV_VERSION}').\n"
       "Install via: pacman -S mingw-w64-ucrt-x86_64-opencv\n"
       "Or set OpenCV_DIR to your OpenCV 4 CMake config directory.\n"
-      "OCR will be built out; OpenCV 5 is not yet supported.")
+      "OpenCV 5 is not yet supported (#307).\n")
+    if(KAIWA_REQUIRE_OCR)
+      message(FATAL_ERROR
+        ${KAIWA_OCR_MISSING_OPENCV}
+        "KAIWA_REQUIRE_OCR is ON, so refusing to build an app without OCR.")
+    endif()
+    message(WARNING ${KAIWA_OCR_MISSING_OPENCV} "OCR will be built out.")
     set(OCR_NATIVE_SOURCES "")
     set(KAIWA_WITH_PADDLEOCR OFF)
   else()
