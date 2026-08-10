@@ -82,6 +82,69 @@ TEST_F(ConstructionsTest, RecognizesCoreConstructions)
     }
 }
 
+TEST_F(ConstructionsTest, RecognizesN2N1Constructions)
+{
+    // The N2-N1 block (#271). Each of these is unguessable from its parts,
+    // which is the test for belonging in the catalogue at all.
+    struct Case
+    {
+        const char *text;
+        const char *expectedId;
+    };
+    const std::vector<Case> cases = {
+        {"やるほかない", "no-choice"},
+        {"彼が犯人に違いない", "certainty"},
+        {"お答えしかねます", "inability"},
+        {"分かり次第です", "immediately-after"},
+        {"天候にかかわらず出発する", "regardless-of"},
+        {"私にとって大切だ", "from-standpoint"},
+        {"事件について話す", "concerning"},
+        {"新聞によると雨らしい", "according-to"},
+        {"人によって違う", "by-means-of"},
+        {"遅れるところだった", "on-the-verge"},
+        {"帰ったかと思うと出かけた", "no-sooner"},
+        {"やりがいのある仕事", "worth-doing"},
+        {"疲れ気味だ", "inclination"},
+        {"安い一方で品質が悪い", "while-contrary"},
+        {"言うまでもない", "not-worth"},
+        {"嬉しくてたまらない", "cannot-help"},
+        {"毎日掃除することになっています", "supposed-to"},
+        {"食べきれない", "manage-to"},
+    };
+
+    for (const auto &testCase : cases)
+    {
+        SCOPED_TRACE(testCase.text);
+        const auto *match = findId(finder.find(testCase.text), testCase.expectedId);
+        ASSERT_NE(match, nullptr) << "construction not found";
+        EXPECT_FALSE(match->name.empty());
+        EXPECT_FALSE(match->meaning.empty());
+    }
+}
+
+TEST_F(ConstructionsTest, CatalogueEntriesAreWellFormed)
+{
+    // Cheap guard against a malformed table entry: every construction the
+    // finder can emit must carry a name and a meaning, or the word card gets
+    // a blank annotation. Driven through find() so it only inspects entries
+    // that can actually match.
+    const std::vector<std::string> probes = {
+        "やるほかない",   "彼が犯人に違いない", "行かなければならない", "食べてしまった",
+        "言うまでもない", "嬉しくてたまらない", "新聞によると雨らしい", "毎日することになっています",
+    };
+    for (const auto &probe : probes)
+    {
+        SCOPED_TRACE(probe);
+        for (const auto &m : finder.find(probe))
+        {
+            EXPECT_FALSE(m.id.empty());
+            EXPECT_FALSE(m.name.empty()) << "no name for id " << m.id;
+            EXPECT_FALSE(m.meaning.empty()) << "no meaning for id " << m.id;
+            EXPECT_LT(m.from, m.to) << "empty span for id " << m.id;
+        }
+    }
+}
+
 TEST_F(ConstructionsTest, LongestVariantWins)
 {
     // なくてもいい contains てもいい; the longer (no-obligation) pattern must

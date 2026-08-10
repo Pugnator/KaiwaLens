@@ -376,6 +376,108 @@ local catalogue = {{
     name = "～最中に (in the middle of)",
     meaning = "right in the middle of doing",
     variants = {"最中に", "さいちゅうに"}
+}, -- ── N2-N1 ───────────────────────────────────────────────────────────
+-- Chosen for what actually blocks a reader in news and novels rather than
+-- for covering a syllabus. Each is multi-morpheme and unguessable from its
+-- parts, which is the whole test for belonging here: ざるを得ない is not
+-- "ざる + を + 得る", and に違いない is not a statement about violation.
+{
+    id = "no-choice",
+    name = "～ほかない (no alternative)",
+    meaning = "there is nothing for it but to",
+    variants = {"ほかない", "ほかはない", "より他ない", "ほかありません"}
+}, {
+    id = "certainty",
+    name = "～に違いない (certainty)",
+    meaning = "must be; I am sure that",
+    variants = {"に違いない", "にちがいない", "に違いありません"}
+}, {
+    id = "inability",
+    name = "～かねる (cannot bring oneself to)",
+    meaning = "is unable to; cannot quite",
+    -- Business/formal register: 分かりかねます is a refusal, not ignorance.
+    variants = {"かねる", "かねます", "かねません"}
+}, {
+    id = "immediately-after",
+    name = "～次第 (as soon as)",
+    meaning = "as soon as; depending on",
+    variants = {"次第です", "次第だ", "しだいで"}
+}, {
+    id = "regardless-of",
+    name = "～にかかわらず (regardless of)",
+    meaning = "regardless of; irrespective of",
+    variants = {"にかかわらず", "に関わらず", "にもかかわらず", "にも関わらず"}
+}, {
+    id = "from-standpoint",
+    name = "～にとって (for; from the standpoint of)",
+    meaning = "for someone; from the point of view of",
+    variants = {"にとって", "にとっては", "にとっての"}
+}, {
+    id = "concerning",
+    name = "～について・～に関して (concerning)",
+    meaning = "about; concerning",
+    variants = {"について", "に関して", "につきまして", "に関する"}
+}, {
+    id = "according-to",
+    name = "～によると (according to)",
+    meaning = "according to (a source)",
+    variants = {"によると", "によれば"}
+}, {
+    id = "by-means-of",
+    name = "～によって (by; depending on)",
+    meaning = "by means of; depending on; by (agent)",
+    variants = {"によって", "により", "による"}
+}, {
+    id = "on-the-verge",
+    name = "～ところだった (nearly happened)",
+    meaning = "was about to; nearly did",
+    -- The forms including the preceding る are listed explicitly so they beat
+    -- in-progress-point's るところだ. The matcher is non-overlapping and scans
+    -- left to right, so the earlier-starting variant wins unless a longer one
+    -- also starts there — length alone is not enough when they start at
+    -- different positions. 遅れるところだった is "nearly was late", not
+    -- "is in the middle of being late" plus a stray past tense.
+    variants = {"るところだった", "るところでした", "ところだった", "ところでした"}
+}, {
+    id = "no-sooner",
+    name = "～かと思うと (no sooner than)",
+    meaning = "no sooner ... than; hardly ... when",
+    variants = {"かと思うと", "かと思ったら", "かとおもうと"}
+}, {
+    id = "worth-doing",
+    name = "～がい (worth doing)",
+    meaning = "worth doing; rewarding to do",
+    variants = {"がいがある", "甲斐がある", "やりがい", "生きがい"}
+}, {
+    id = "inclination",
+    name = "～ぎみ (a touch of)",
+    meaning = "slightly; showing signs of",
+    variants = {"ぎみだ", "気味だ", "ぎみで", "気味で"}
+}, {
+    id = "while-contrary",
+    name = "～一方で・～反面 (whereas)",
+    meaning = "on the other hand; whereas",
+    variants = {"一方で", "反面", "半面"}
+}, {
+    id = "not-worth",
+    name = "～までもない (not worth doing)",
+    meaning = "there is no need to; it goes without saying",
+    variants = {"までもない", "までもありません"}
+}, {
+    id = "cannot-help",
+    name = "～てたまらない・～てならない (unbearably)",
+    meaning = "unbearably; cannot help feeling",
+    variants = {"てたまらない", "でたまらない", "てならない", "でならない", "てしょうがない", "てしかたがない"}
+}, {
+    id = "supposed-to",
+    name = "～ことになっている (rule / arrangement)",
+    meaning = "it is a rule that; is supposed to",
+    variants = {"ことになっています", "ことになっており"}
+}, {
+    id = "manage-to",
+    name = "～きる・～きれない (do completely)",
+    meaning = "do thoroughly / cannot finish doing",
+    variants = {"きれない", "切れない", "きれる", "り切る"}
 }}
 
 -- ── Matcher ─────────────────────────────────────────────────────────────
