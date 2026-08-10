@@ -102,6 +102,7 @@ set(CPPSRC
   ocr_http.cc
   ocr_overlay_window.cc
   popup_text.cc
+  furigana_layout.cc
   popup_interaction.cc
   watch_window.cc
   first_run_window.cc

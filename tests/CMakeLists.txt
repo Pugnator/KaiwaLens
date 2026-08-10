@@ -95,8 +95,12 @@ set(TESTCASE_KOTOBA
 set(TESTCASE_UI
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_popup_text.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_popup_interaction.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_furigana_layout.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/popup_text.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/popup_interaction.cc
+    # Ruby layout is deliberately renderer-free (#289 §3) — it takes a text
+    # measuring function, so it compiles into the tests without ImGui or GL.
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/furigana_layout.cc
 )
 
 # Real-window Win32 tests: create an actual RichEdit and message it the way
