@@ -11,6 +11,10 @@
 using ProgressCallback = std::function<void(int, const char *)>;
 
 class BaseDictCompiler;
+// UpdateResult lives with the compiler base class; declared here rather than
+// including that header, which drags in libxml and SQLiteCpp for consumers
+// that only want the management API.
+enum class UpdateResult;
 
 namespace DictManagement
 {
@@ -22,11 +26,48 @@ KAIWA_API std::vector<std::string> getAvailableDictionaryNames();
 
 bool backupDatabase();
 bool recoverDatabase();
+/**
+ * @brief What an update run actually did, per dictionary (issue #318).
+ *
+ * updateDatabases() returns true when nothing *failed*, which is not the same
+ * as everything being installed: a dictionary that is disabled in settings, or
+ * already current, also reports success. A caller that reads the bool as
+ * "the corpus is complete now" is wrong, and the first-run screen was — it
+ * announced "Dictionaries are ready" after a run that installed JMdict and
+ * skipped the rest.
+ *
+ * The bool keeps its meaning (nothing failed). This says which dictionaries
+ * were actually written, which were skipped and why, so callers that care
+ * about completeness can ask instead of assuming.
+ */
+struct UpdateSummary
+{
+    bool ok = false;                         ///< No step failed or was cancelled.
+    bool cancelled = false;                  ///< The run stopped at the user's request.
+    std::vector<std::string> updated;        ///< Compiled and merged during this run.
+    std::vector<std::string> alreadyCurrent; ///< Present and up to date; nothing to do.
+    std::vector<std::string> disabled;       ///< Turned off in settings, deliberately skipped.
+    std::vector<std::string> failed;         ///< Attempted and failed.
+
+    /// True when nothing was skipped for any reason — the only honest basis
+    /// for telling a user the corpus is complete.
+    bool everythingInstalled() const
+    {
+        return ok && failed.empty() && disabled.empty();
+    }
+};
+
 KAIWA_API bool updateDatabases(const ProgressCallback &progressCallback = nullptr);
+
+/// As updateDatabases(), reporting what each dictionary actually did (#318).
+KAIWA_API UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback = nullptr);
 KAIWA_API void cancelUpdate();
 KAIWA_API bool isUpdateCancelled();
 KAIWA_API bool reindexDatabases();
 bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate = false);
+/// As updateDictionary(), reporting the outcome instead of collapsing
+/// "disabled" and "already current" into the same true as "installed" (#318).
+UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpdate = false);
 KAIWA_API bool updateKanji(bool force = false);
 KAIWA_API bool updateKanjiVG(bool force = false);
 KAIWA_API bool updateJmDict(bool force = false);

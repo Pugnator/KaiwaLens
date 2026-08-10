@@ -259,8 +259,13 @@ void drawKaiwa_firstRunWindow()
             // Report what actually happened. A partially built corpus must not
             // present itself as ready, so success is judged by re-reading the
             // dictionary state rather than by trusting the result flag.
+            // Two independent checks, deliberately. updateView.complete is
+            // what the run reports; missingDictionaries() re-reads the corpus
+            // itself. A run can report success and leave nothing usable —
+            // that is the whole of #312 — so the screen believes the data,
+            // and uses the run's report only to explain what happened.
             const auto missing = missingDictionaries();
-            if (updateView.success && missing.empty())
+            if (updateView.success && updateView.complete && missing.empty())
             {
                 ImGui::TextUnformatted("Dictionaries are ready.");
                 ImGui::Spacing();
@@ -285,6 +290,23 @@ void drawKaiwa_firstRunWindow()
                         ImGui::TextUnformatted(name.c_str());
                     }
                 }
+                // What the run itself reported, which names causes the corpus
+                // cannot: a dictionary turned off in settings was skipped on
+                // purpose and will keep being skipped until it is enabled, so
+                // "Retry" alone would not fix it (#318).
+                if (!updateView.skipped.empty())
+                {
+                    ImGui::Spacing();
+                    ImGui::TextUnformatted("Skipped during the update:");
+                    for (const auto &name : updateView.skipped)
+                    {
+                        ImGui::Bullet();
+                        ImGui::SameLine();
+                        ImGui::TextUnformatted(name.c_str());
+                    }
+                    ImGui::TextDisabled("Dictionaries disabled in Settings are skipped deliberately.");
+                }
+
                 ImGui::Spacing();
                 ImGui::TextWrapped("Nothing was left half-applied that would look like success: lookups will "
                                    "keep reporting no results until this finishes. You can retry now, or later "

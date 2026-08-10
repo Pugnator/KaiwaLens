@@ -276,7 +276,7 @@ bool recoverDatabase()
     return err == SQLITE_DONE ? true : false;
 }
 
-bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate)
+UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpdate)
 {
     RECORD_CALL();
 
@@ -284,13 +284,13 @@ bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate)
     if (result == UpdateResult::NoUpdateRequired)
     {
         LOG_DEBUG("Dictionary {} is up to date, skipped\n", compiler->getSelfName());
-        return true;
+        return result;
     }
 
     if (result == UpdateResult::Disabled)
     {
         LOG_DEBUG("Dictionary {} is disabled, skipped\n", compiler->getSelfName());
-        return true;
+        return result;
     }
 
     if (result == UpdateResult::Success)
@@ -298,18 +298,32 @@ bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate)
         LOG_DEBUG("Dictionary compiled successfully\n");
         auto corpus = Nihongo::CorpusBaseFactory::create();
         LOG_DEBUG("Merging to the main database\n");
-        bool updateResult = corpus->mergeDatabase(compiler->getSelfFileNameRef());
-        if (updateResult)
+        if (!corpus->mergeDatabase(compiler->getSelfFileNameRef()))
         {
-            LOG_DEBUG("Dictionary {} updated successfully\n", compiler->getSelfName());
-            auto dict = Settings::SettingsManager::get().getDictionarySettings(compiler->getSelfName());
-            dict.last_update = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-            Settings::SettingsManager::get().setDictionarySettings(compiler->getSelfName(), dict);
+            // Compiled but never merged: the data did not reach the corpus, so
+            // this is a failure however well the compile itself went (#318).
+            LOG_DEBUG("Dictionary {} compiled but could not be merged\n", compiler->getSelfName());
+            return UpdateResult::SQLerror;
         }
-        return updateResult;
+
+        LOG_DEBUG("Dictionary {} updated successfully\n", compiler->getSelfName());
+        auto dict = Settings::SettingsManager::get().getDictionarySettings(compiler->getSelfName());
+        dict.last_update = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        Settings::SettingsManager::get().setDictionarySettings(compiler->getSelfName(), dict);
+        return UpdateResult::Success;
     }
 
-    return false;
+    return result;
+}
+
+bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate)
+{
+    // "Nothing failed" — a disabled or already-current dictionary counts as
+    // success here, which is why this bool cannot answer "is the corpus
+    // complete". Callers that need that must use the detailed form (#318).
+    const UpdateResult result = updateDictionaryDetailed(compiler, forceUpdate);
+    return result == UpdateResult::Success || result == UpdateResult::NoUpdateRequired ||
+           result == UpdateResult::Disabled;
 }
 
 bool updateKanji(bool force)
@@ -694,62 +708,109 @@ bool reindexDatabases()
     return true;
 }
 
-bool updateDatabases(const ProgressCallback &progressCallback)
+UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
 {
     RECORD_CALL();
     LOG_DEBUG("Starting dictionary update\n");
     cancelledLastRun.store(false, std::memory_order_relaxed);
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
+
+    UpdateSummary summary;
+
     // custom memory allocation functions. For better error handling.
     if (xmlMemSetup(&xmlFreeFuncEx, &xmlMallocFuncEx, &xmlReallocFuncEx, &xmlStrdupFuncEx))
     {
         LOG_DEBUG("Failed to reallocate memory functions\n");
-        return false;
+        return summary;
     }
 
     auto checkCancel = [&progressCallback](int progressValue)
     { return shouldCancel(progressCallback, progressValue, "Cancelling update..."); };
 
-    const std::array<DictUpdateStep, 9> steps = {{
-        {10, "Updating the JLPT dictionary", []() { return updateJLPTdict(); }, "JLPT dictionary updated successfully",
-         "Failed to update JLPT dictionary"},
-        {20, "Updating the JM dict", []() { return updateJmDict(); }, "JM dictionary updated successfully",
-         "Failed to update JM dictionary"},
-        {30, "Updating the Tatoeba dict", []() { return updateTatoebaDict(); },
-         "Tatoeba dictionary updated successfully", "Failed to update Tatoeba dictionary"},
-        {40, "Updating the Tatoeba audio", []() { return updateTatoebaAudio(); }, "Tatoeba audio updated successfully",
-         "Failed to update Tatoeba audio"},
-        {50, "Updating the Kanji dict", []() { return updateKanji(); }, "Kanji dictionary updated successfully",
-         "Failed to update Kanji dictionary"},
-        {60, "Updating the KanjiVG dict", []() { return updateKanjiVG(); }, "KanjiVG dictionary updated successfully",
-         "Failed to update KanjiVG dictionary"},
-        {70, "Updating the WordNet synonyms", []() { return updateWordNetSynonyms(); },
-         "WordNet synonyms updated successfully", "Failed to update WordNet synonyms"},
-        {80, "Updating the UniDic", []() { return updateUniDic(); }, "UniDic updated successfully",
-         "Failed to update UniDic"},
-        {90, "Updating the settings", []() { return reindexDatabases(); }, "Databases reindexed successfully",
-         "Failed to reindex databases"},
+    // Driven from the dictionary registry rather than a parallel list of
+    // lambdas, so a dictionary cannot be added to one and forgotten in the
+    // other. Order is preserved from the previous hand-written sequence.
+    struct DictStep
+    {
+        int progressValue;
+        const char *progressMessage;
+        const char *dictName;
+    };
+    const std::array<DictStep, 8> dictSteps = {{
+        {10, "Updating the JLPT dictionary", "JLPT"},
+        {20, "Updating the JM dict", "JMDICT"},
+        {30, "Updating the Tatoeba dict", "TATOEBA"},
+        {40, "Updating the Tatoeba audio", "TATOEBA_AUDIO"},
+        {50, "Updating the Kanji dict", "KANJIDICT"},
+        {60, "Updating the KanjiVG dict", "KANJI_VG"},
+        {70, "Updating the WordNet synonyms", "WORDNET_SYN"},
+        {80, "Updating the UniDic", "UNIDIC"},
     }};
 
-    for (const auto &step : steps)
+    for (const auto &step : dictSteps)
     {
-        if (!executeUpdateStep(step, progressCallback, checkCancel))
+        if (progressCallback != nullptr)
         {
-            return false;
+            progressCallback(step.progressValue, step.progressMessage);
+        }
+        if (checkCancel(step.progressValue))
+        {
+            summary.cancelled = true;
+            return summary;
+        }
+
+        const auto *entry = resolveDictionaryEntry(step.dictName);
+        auto compiler = (entry != nullptr) ? entry->factory() : nullptr;
+        if (!compiler)
+        {
+            LOG_DEBUG("No compiler for {}\n", step.dictName);
+            summary.failed.emplace_back(step.dictName);
+            return summary;
+        }
+
+        switch (updateDictionaryDetailed(compiler.get()))
+        {
+        case UpdateResult::Success:
+            LOG_DEBUG("{} updated successfully\n", step.dictName);
+            summary.updated.emplace_back(step.dictName);
+            break;
+        case UpdateResult::NoUpdateRequired:
+            summary.alreadyCurrent.emplace_back(step.dictName);
+            break;
+        case UpdateResult::Disabled:
+            // Not a failure — but not an installation either, and the
+            // difference is the whole point of this summary (#318).
+            summary.disabled.emplace_back(step.dictName);
+            break;
+        default:
+            LOG_DEBUG("Failed to update {}\n", step.dictName);
+            summary.failed.emplace_back(step.dictName);
+            return summary;
         }
     }
 
     if (progressCallback != nullptr)
     {
-        progressCallback(95, "Updating the settings");
+        progressCallback(90, "Updating the settings");
+    }
+    if (checkCancel(90))
+    {
+        summary.cancelled = true;
+        return summary;
+    }
+    if (!reindexDatabases())
+    {
+        LOG_DEBUG("Failed to reindex databases\n");
+        summary.failed.emplace_back("reindex");
+        return summary;
     }
 
     if (checkCancel(95))
     {
-        return false;
+        summary.cancelled = true;
+        return summary;
     }
 
-    // Update the settings
     auto end = std::chrono::steady_clock::now();
     LOG_DEBUG("In total the update took {0}s\n",
               std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
@@ -759,7 +820,18 @@ bool updateDatabases(const ProgressCallback &progressCallback)
         progressCallback(100, "Update completed");
     }
 
-    return true;
+    summary.ok = true;
+    LOG_INFO("Dictionary update finished: {} updated, {} already current, {} disabled, {} failed", //
+             summary.updated.size(), summary.alreadyCurrent.size(), summary.disabled.size(), summary.failed.size());
+    return summary;
+}
+
+bool updateDatabases(const ProgressCallback &progressCallback)
+{
+    // Preserves the historical meaning: true when nothing FAILED. A disabled
+    // dictionary is skipped and still reports success, so this cannot answer
+    // "is the corpus complete" — use updateDatabasesDetailed for that (#318).
+    return updateDatabasesDetailed(progressCallback).ok;
 }
 
 void cancelUpdate()
