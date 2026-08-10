@@ -272,6 +272,9 @@ JlptTraining::JlptTraining(unsigned level) : pimpl_(std::make_unique<Impl>(level
 {
 }
 
+// Out of line where Impl is complete (see header).
+JlptTraining::~JlptTraining() = default;
+
 std::string JlptTraining::getRandomWord() const
 {
     return pimpl_->getRandomWord();

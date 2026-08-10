@@ -335,6 +335,11 @@ class BaseDictCompiler
   public:
     explicit BaseDictCompiler(const std::string &filename = std::string()) : selfFileName_(filename) {};
 
+    // Compilers are created by factories as unique_ptr<BaseDictCompiler> and
+    // destroyed through that base pointer (dict_mgmt.cc); without a virtual
+    // destructor that delete is undefined behaviour (#301).
+    virtual ~BaseDictCompiler() = default;
+
     virtual UpdateResult compile(bool force = false) = 0;
     virtual bool drop() = 0;
     const std::string &getSelfFileNameRef() const

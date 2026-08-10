@@ -54,7 +54,11 @@ class BaseInflector
   public:
     using Ptr = std::unique_ptr<BaseInflector>;
 
-    KAIWA_API ~BaseInflector();
+    // Deleted through Ptr-to-base by AnyInflector::createInflector and
+    // WordAnalyzer::createInflectorForPos, so the destructor must be virtual
+    // (#301). Survivable while every derived inflector is an empty type tag;
+    // formally UB, and a real leak the moment one of them gains state.
+    KAIWA_API virtual ~BaseInflector();
 
     KAIWA_API BaseInflector(const BaseInflector &) = delete;
     KAIWA_API BaseInflector &operator=(const BaseInflector &) = delete;

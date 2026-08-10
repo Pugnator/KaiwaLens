@@ -80,45 +80,19 @@ std::string getRomanizationMode();
 std::string getMainDatabasePath();
 } // namespace Settings
 
-namespace UnicodeConvert
-{
-std::u32string toUTF32(const std::string &source);
-std::u32string toUTF32(const std::wstring &source);
-std::string fromUTF32(const std::u32string &source);
-} // namespace UnicodeConvert
+// UnicodeConvert used to be re-declared here by hand, including a
+// toUTF32(std::wstring) overload that was never defined anywhere — any call
+// would have resolved to it and failed at link. Include the real header.
+#include "nihongo/unicode_convert.hpp"
 
-namespace Training
-{
-class JlptTraining
-{
-  public:
-    using Ptr = std::unique_ptr<JlptTraining>;
-
-    explicit JlptTraining(uint32_t level = 0);
-    JlptTraining(const JlptTraining &) = delete;
-    JlptTraining &operator=(const JlptTraining &) = delete;
-
-    std::string getRandomWord() const;
-    std::string getRandomKanaWord(uint32_t len, float hiraganaPercentage = 0.5f) const;
-    std::string getRandomRomajiWord(uint32_t len) const;
-    std::string getRandomKirijiWord(uint32_t len) const;
-    std::string getRandomExampleForWord(const std::string &word) const;
-    uint32_t getRandomExampleIDForLevel() const;
-    uint32_t getRandomAudioExampleIDForLevel() const;
-    uint32_t getRandomCounterSuffix() const;
-    std::vector<std::string> getCounterDescription(uint32_t id) const;
-    uint64_t getRandomNumber() const;
-    std::string getNumberString(uint64_t number) const;
-    uint64_t getNumberFromKanjiString(const std::string &number) const;
-    std::vector<std::string> getRandomTranslation(uint32_t numTranslations = 4) const;
-    std::vector<std::string> getExamplesForWord(const std::string &word) const;
-    std::vector<std::string> getWordTranslations(const std::string &word) const;
-    std::vector<std::string> getWordReadings(const std::string &word) const;
-    std::vector<std::string> prepareQuizTranslationsForWord(const std::string &word,
-                                                            uint32_t numTranslations = 4) const;
-    std::vector<std::string> prepareQuizReadingsForWord(const std::string &word, uint32_t numTranslations = 4) const;
-};
-} // namespace Training
+// Training::JlptTraining used to be a hand-copied class DEFINITION here —
+// without the pimpl_ member the real class has. TUs including this header
+// (the Lua training wrapper) computed sizeof from the member-less copy, so
+// `new JlptTraining` under-allocated by a pointer and the real constructor
+// wrote pimpl_ past the end of the block; the copy's trivial destructor then
+// leaked the Impl on every delete. Same defect class as #261, worse payload
+// (#301). Include the real header instead.
+#include "nihongo/training/jlpt_training.hpp"
 
 // Issue #261: these declarations were previously hand-copied here with
 // diverging enumerator values (Copula=2 vs the real 5) — an ODR violation

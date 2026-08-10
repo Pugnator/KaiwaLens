@@ -146,6 +146,12 @@ class SearchRequest
 class SearchStrategy
 {
   public:
+    // Strategies are held as shared_ptr made with make_shared<Derived>, whose
+    // captured deleter destroys the right type even without this. The virtual
+    // destructor makes correctness a property of the class rather than of the
+    // ownership style — a switch to unique_ptr must not become UB (#301).
+    virtual ~SearchStrategy() = default;
+
     virtual std::vector<uint32_t> search(const SearchRequest &request) = 0;
     virtual std::string name() const = 0;
 };

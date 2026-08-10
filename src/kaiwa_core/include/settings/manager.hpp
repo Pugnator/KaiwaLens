@@ -19,8 +19,11 @@ struct DictionaryEntry
 {
     std::string name;
     std::vector<std::string> urls;
-    bool enabled;
-    time_t last_update;
+    // Initialised at declaration (#301): these are populated from parsed
+    // YAML, and a config missing a key must read as "disabled, never
+    // updated" rather than as whatever the stack held.
+    bool enabled = false;
+    time_t last_update = 0;
 };
 
 struct RomanizationEntry

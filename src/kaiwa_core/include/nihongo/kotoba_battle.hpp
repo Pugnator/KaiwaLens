@@ -196,12 +196,12 @@ class KB_API KotobaBattle
     int getCrosswordPlacementCount() const;
     struct CrosswordClue
     {
-        int index;
+        int index = 0;
         std::string direction; // "Across" or "Down"
         std::string clue;
-        int row;
-        int col;
-        int length; // Number of kana characters
+        int row = 0;
+        int col = 0;
+        int length = 0; // Number of kana characters
     };
     std::vector<CrosswordClue> getCrosswordClues() const;
 

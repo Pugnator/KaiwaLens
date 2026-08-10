@@ -12,7 +12,12 @@ namespace Training
 class JlptTraining
 {
   public:
+    using Ptr = std::unique_ptr<JlptTraining>;
+
     KAIWA_API explicit JlptTraining(uint32_t level = 0);
+    // Declared so TUs that only see this header can delete the object: the
+    // implicit inline destructor would need Impl complete (#301).
+    KAIWA_API ~JlptTraining();
     KAIWA_API JlptTraining(const JlptTraining &) = delete;
     KAIWA_API JlptTraining &operator=(const JlptTraining &) = delete;
 
