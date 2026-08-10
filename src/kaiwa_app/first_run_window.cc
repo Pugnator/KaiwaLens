@@ -48,7 +48,8 @@ constexpr DataSource kSources[] = {
     {"KANJIDIC2", "CC BY-SA 4.0 - EDRDG"},
     {"KanjiVG", "CC BY-SA 3.0 - Ulrich Apel"},
     {"Tatoeba example sentences", "CC BY 2.0 FR - Tatoeba contributors"},
-    {"UniDic", "GPL-2.0 / LGPL-2.1 / BSD - NINJAL"},
+    // BSD-3-Clause arm (#292): the data is read, no UniDic code is linked.
+    {"UniDic", "BSD-3-Clause - NINJAL"},
     {"Japanese WordNet", "see upstream licence"},
 };
 

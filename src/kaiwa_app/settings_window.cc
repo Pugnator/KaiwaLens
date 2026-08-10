@@ -410,7 +410,9 @@ void drawKaiwa_settingsWindow()
                 {"JMdict / JMnedict", "CC BY-SA 4.0 — Electronic Dictionary Research and Development Group",
                  "https://www.edrdg.org/"},
                 {"KANJIDIC2", "CC BY-SA 4.0 — EDRDG", "https://www.edrdg.org/"},
-                {"UniDic", "GPL-2.0 / LGPL-2.1 / BSD — NINJAL", "https://clrd.ninjal.ac.jp/unidic/"},
+                // BSD-3-Clause arm, not the copyleft ones: KaiwaLens reads the
+                // published data and links no UniDic code (#292).
+                {"UniDic", "BSD-3-Clause — NINJAL", "https://clrd.ninjal.ac.jp/unidic/"},
                 {"Tatoeba", "CC BY 2.0 FR — Tatoeba contributors", "https://tatoeba.org/"},
                 {"KanjiVG", "CC BY-SA 3.0 — Ulrich Apel", "https://kanjivg.tagaini.net/"},
                 {"Japanese WordNet", "see upstream licence", "https://bond-lab.github.io/wnja/"},
