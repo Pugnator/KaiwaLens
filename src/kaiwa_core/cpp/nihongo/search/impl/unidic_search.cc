@@ -512,4 +512,33 @@ std::vector<UniDicMorpheme> UniDicSearch::common_prefix_morphemes(const std::str
     return result;
 }
 
+std::optional<int32_t> UniDicSearch::surface_cost(const std::string &surface)
+{
+    RECORD_CALL();
+
+    if (surface.empty())
+    {
+        return std::nullopt;
+    }
+
+    try
+    {
+        // Static literal, so the pointer-keyed statement cache is safe here —
+        // unlike the built-per-call SQL in common_prefix_morphemes above.
+        static constexpr const char SQL[] = "SELECT MIN(CAST(cost AS INTEGER)) AS mcost FROM UniDic WHERE surface = ?;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, surface);
+
+        if (stmt.executeStep() && !stmt.getColumn("mcost").isNull())
+        {
+            return stmt.getColumn("mcost").getInt();
+        }
+    }
+    catch (const std::exception &e)
+    {
+        LOG_EXCEPTION("UniDicSearch::surface_cost", e);
+    }
+    return std::nullopt;
+}
+
 } // namespace Search

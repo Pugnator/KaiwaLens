@@ -894,7 +894,12 @@ TEST_F(WordAnalyzerTest, DetectsExtendedConjugationForms)
 
     const std::vector<Case> cases = {
         {"書いている", {{"書く", "progressive"}}},
-        {"向いています", {{"向く", "polite progressive"}}},
+        // Genuinely two readings, and the Lua deinflection suite asserts both:
+        // the ～ている chain down to 向く, and the lexicalized 向いている, which
+        // is its own JMdict entry. Since #322 the analyzer no longer demotes
+        // the stemmer's pick, so the least-stripped reading wins — consistent
+        // with #290's principle that the written word outranks guesses about it.
+        {"向いています", {{"向く", "polite progressive"}, {"向いている", "polite present"}}},
         // Rule-chain fallback (#286): forms outside the class catalogs get a
         // Yomitan-style chain label rendered from the deinflection trace.
         {"書かれた", {{"書く", "passive"}}},

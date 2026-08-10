@@ -729,18 +729,71 @@ local function validates_as(group, candidate)
     return validates_with(group_pos_matchers[group], candidate)
 end
 
+-- UniDic emission cost as a frequency proxy (#322): lower means more likely.
+-- Absent UniDic (or an unknown surface) yields nil, and the caller treats that
+-- as "no evidence" rather than as "infinitely rare".
+local cost_cache = {}
+
+local function surface_cost(candidate)
+    local cached = cost_cache[candidate]
+    if cached ~= nil then
+        if cached == false then
+            return nil
+        end
+        return cached
+    end
+
+    local ok, cost = pcall(function()
+        return UnidicSearch.surfaceCost(candidate)
+    end)
+    if ok and type(cost) == "number" then
+        cost_cache[candidate] = cost
+        return cost
+    end
+    cost_cache[candidate] = false
+    return nil
+end
+
 local function first_validated(group, list)
-    -- Collection order inherits pairs() hash order from the collectors; sort a
-    -- copy so the chosen lemma is deterministic across runs.
+    -- Order the candidates before validating, because the FIRST one that
+    -- validates wins and several may.
+    --
+    -- Sorting alphabetically alone made codepoint order the tiebreaker between
+    -- two equally-real analyses: 行った is genuinely both 行く (いった) and
+    -- 行う (おこなった), and う sorts before く, so every 行っ… form resolved
+    -- to 行う — the formal verb almost nobody means (#322). Alphabetical order
+    -- is deterministic, which is why it was there, but it is not evidence.
+    --
+    -- Corpus frequency is. Candidates UniDic knows sort first, cheapest cost
+    -- (most frequent) first; unknown ones keep the alphabetical order after
+    -- them, so behaviour without UniDic is exactly what it was.
     local sorted = {}
     for _, candidate in ipairs(list) do
         table.insert(sorted, candidate)
     end
     table.sort(sorted)
 
-    for _, candidate in ipairs(sorted) do
-        if validates_as(group, candidate) then
-            return candidate
+    local ranked = {}
+    for index, candidate in ipairs(sorted) do
+        ranked[index] = {
+            text = candidate,
+            cost = surface_cost(candidate),
+            order = index
+        }
+    end
+    table.sort(ranked, function(a, b)
+        if (a.cost ~= nil) ~= (b.cost ~= nil) then
+            return a.cost ~= nil
+        end
+        if a.cost ~= nil and a.cost ~= b.cost then
+            return a.cost < b.cost
+        end
+        return a.order < b.order
+    end)
+
+    for _, entry in ipairs(ranked) do
+        if validates_as(group, entry.text) then
+            return entry.text
         end
     end
     return nil
@@ -763,12 +816,42 @@ function Stemmer.getBestPlainForm(word)
 
     -- Rule-chain candidates (#286): deep auxiliary stacks the catalogs cannot
     -- enumerate. Each candidate is validated against the dictionary classes
-    -- its chain's final conditions permit (already sorted: least-stripped
-    -- first, so lexicalized forms like 向いている win over deeper bases).
-    for _, candidate in ipairs(results.chains or {}) do
-        for _, class in ipairs(candidate.classes) do
-            if validates_with(chain_class_matchers[class], candidate.base) then
-                return candidate.base
+    -- its chain's final conditions permit.
+    --
+    -- Chain order is least-stripped first, so lexicalized forms like 向いている
+    -- win over deeper bases — that ordering carries real meaning and is kept.
+    -- Frequency only breaks ties WITHIN one strip depth (#322): 行っちまう
+    -- yields 行う and 行く at the same depth, and without a tiebreak the winner
+    -- was whichever the collector happened to emit first.
+    do
+        local chains = results.chains or {}
+        local ranked = {}
+        for index, candidate in ipairs(chains) do
+            ranked[index] = {
+                candidate = candidate,
+                depth = #(candidate.trace or {}),
+                cost = surface_cost(candidate.base),
+                order = index
+            }
+        end
+        table.sort(ranked, function(a, b)
+            if a.depth ~= b.depth then
+                return a.depth < b.depth
+            end
+            if (a.cost ~= nil) ~= (b.cost ~= nil) then
+                return a.cost ~= nil
+            end
+            if a.cost ~= nil and a.cost ~= b.cost then
+                return a.cost < b.cost
+            end
+            return a.order < b.order
+        end)
+
+        for _, entry in ipairs(ranked) do
+            for _, class in ipairs(entry.candidate.classes) do
+                if validates_with(chain_class_matchers[class], entry.candidate.base) then
+                    return entry.candidate.base
+                end
             end
         end
     end

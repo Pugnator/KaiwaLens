@@ -108,4 +108,10 @@ std::vector<UniDicMorpheme> DictSearch::UNIDICT::common_prefix_morphemes(const s
     RECORD_CALL();
     return unidict_->common_prefix_morphemes(text);
 }
+
+std::optional<int32_t> DictSearch::UNIDICT::surface_cost(const std::string &surface)
+{
+    RECORD_CALL();
+    return unidict_->surface_cost(surface);
+}
 } // namespace Search

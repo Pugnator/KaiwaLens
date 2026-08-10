@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -248,6 +249,9 @@ class KAIWA_API DictSearch
         Search::UniDicEntry get_entry(uint32_t id);
         Search::UniDicEntry lookup_first(const std::string &word);
         std::vector<Search::UniDicMorpheme> common_prefix_morphemes(const std::string &text);
+        /// Lowest emission cost for an exact surface — a frequency proxy,
+        /// lower being more likely. Empty when UniDic does not know it (#322).
+        std::optional<int32_t> surface_cost(const std::string &surface);
 
       private:
         std::unique_ptr<Search::UniDicSearch> unidict_;

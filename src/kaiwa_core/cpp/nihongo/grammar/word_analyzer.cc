@@ -63,6 +63,9 @@ class WordAnalyzer::Impl
     {
         std::string form;
         CandidateType type;
+        /// The stemmer's own pick among the plain forms (#322). A tiebreak,
+        /// not a score: it separates candidates that are otherwise equal.
+        bool preferred = false;
     };
 
     struct ValidationResult
@@ -255,6 +258,8 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
         auto candidateTier = [](CandidateType type) { return type == CandidateType::Original ? 1 : 0; };
         int bestCompatibleTier = std::numeric_limits<int>::min();
         int bestOverallTier = std::numeric_limits<int>::min();
+        int bestCompatiblePreferred = std::numeric_limits<int>::min();
+        int bestOverallPreferred = std::numeric_limits<int>::min();
 
         // Some surfaces are both a listed entry and an inflection of another
         // word: 食べられる and 見られる are in the dictionary *and* are the
@@ -304,20 +309,28 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
                 bestDerived = attempt;
             }
 
+            // The stemmer's pick breaks exact ties (#322). 行った validates as
+            // both 行く and 行う, same class and therefore same score; without
+            // this the winner was whichever the loop happened to see last.
+            const int preferred = candidate.preferred ? 1 : 0;
+
             // >= on the tuple preserves the previous tie behaviour (a later
-            // candidate wins an exact tie); only the added tier key changes
-            // which candidate is reachable at all.
-            if (std::tie(tier, score) >= std::tie(bestOverallTier, bestOverallScore))
+            // candidate wins an exact tie); only the added keys change which
+            // candidate is reachable at all.
+            if (std::tie(tier, score, preferred) >= std::tie(bestOverallTier, bestOverallScore, bestOverallPreferred))
             {
                 bestOverallTier = tier;
                 bestOverallScore = score;
+                bestOverallPreferred = preferred;
                 bestOverall = attempt;
             }
 
-            if (posCompatible && std::tie(tier, score) >= std::tie(bestCompatibleTier, bestCompatibleScore))
+            if (posCompatible && std::tie(tier, score, preferred) >=
+                                     std::tie(bestCompatibleTier, bestCompatibleScore, bestCompatiblePreferred))
             {
                 bestCompatibleTier = tier;
                 bestCompatibleScore = score;
+                bestCompatiblePreferred = preferred;
                 bestCompatible = attempt;
                 hasCompatible = true;
             }
@@ -441,11 +454,39 @@ std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates
         pushCandidate(word, CandidateType::Original);
     }
 
+    // The stemmer's chosen plain form, typed the way the class lists would
+    // type it (#322).
+    //
+    // It used to be pushed here as CandidateType::Generic and logged as
+    // "inserted with priority" — which is backwards. Generic scores 250 and
+    // Godan 400, and dedup means the FIRST push fixes the type, so naming a
+    // form as the best plain form actively DEMOTED it below the same form
+    // arriving from a class list. The analyzer therefore preferred whichever
+    // reading the stemmer had rejected. Harmless while the stemmer's own pick
+    // was the wrong one anyway; it surfaced the moment the stemmer started
+    // choosing 行く over 行う.
     const auto bestForm = stemmer.bestPlainForm();
     if (!bestForm.empty())
     {
-        pushCandidate(bestForm, CandidateType::Generic);
-        LOG_DEBUG("WordAnalyzer::collectCandidates - best plain form '{}' inserted with priority", bestForm);
+        const auto classOf = [&stemmer, &bestForm]
+        {
+            const auto has = [&bestForm](const std::vector<std::string> &forms)
+            { return std::find(forms.begin(), forms.end(), bestForm) != forms.end(); };
+            if (has(stemmer.irregularPlainForms()))
+            {
+                return CandidateType::Irregular;
+            }
+            if (has(stemmer.ichidanPlainForms()))
+            {
+                return CandidateType::Ichidan;
+            }
+            if (has(stemmer.godanPlainForms()))
+            {
+                return CandidateType::Godan;
+            }
+            return CandidateType::Generic;
+        };
+        pushCandidate(bestForm, classOf());
     }
 
     auto pushVector = [&pushCandidate](const std::vector<std::string> &source, CandidateType type)
@@ -474,6 +515,22 @@ std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates
     if (isLikelySuruConjugation(word))
     {
         pushCandidate("する", CandidateType::Irregular);
+    }
+
+    // Mark the stemmer's own pick (#322). Position is deliberately unchanged —
+    // the ranking below resolves exact ties in favour of the LATER candidate,
+    // so moving a push silently changes outcomes.
+    if (const auto bestForm = stemmer.bestPlainForm(); !bestForm.empty())
+    {
+        for (auto &candidate : ordered)
+        {
+            if (candidate.form == bestForm)
+            {
+                candidate.preferred = true;
+                LOG_DEBUG("WordAnalyzer::collectCandidates - best plain form '{}' marked preferred", bestForm);
+                break;
+            }
+        }
     }
 
     LOG_DEBUG("WordAnalyzer::collectCandidates - '{}' produced {} unique candidates", word, ordered.size());
