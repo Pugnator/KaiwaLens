@@ -232,6 +232,16 @@ target_compile_definitions(KaiwaCPP_tests PRIVATE
     ASIO_STANDALONE  # Use standalone ASIO
 )
 
+if(KAIWA_WITH_MECAB)
+    # MeCabTokenizer is exported from kaiwa_core.dll, so no direct link to the
+    # engine is needed — only the define that compiles the comparison TEST_F,
+    # and psapi for the startup memory measurement.
+    target_compile_definitions(KaiwaCPP_tests PRIVATE KAIWA_HAS_MECAB)
+    if(WIN32)
+        target_link_libraries(KaiwaCPP_tests PRIVATE psapi)
+    endif()
+endif()
+
 set_target_properties(KaiwaCPP_tests PROPERTIES PREFIX "")
 set_target_properties(KaiwaCPP_tests PROPERTIES OUTPUT_NAME "cpp_tests")
 

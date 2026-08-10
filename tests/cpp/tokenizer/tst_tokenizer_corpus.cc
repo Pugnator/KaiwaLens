@@ -24,6 +24,14 @@
 #include "kaiwalens.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
+#ifdef KAIWA_HAS_MECAB
+#include "nihongo/mecab_tokenizer.hpp"
+#include <cstdlib>
+#ifdef _WIN32
+#include <windows.h>
+#include <psapi.h>
+#endif
+#endif
 #include "nihongo/unicode_convert.hpp"
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 
@@ -125,7 +133,11 @@ struct ProfileScore
     double totalMs = 0.0;
 };
 
-ProfileScore scoreProfile(const std::string &name, const MaxMatchTokenizer &tk)
+// Templated on the tokenizer type (#317): anything with a
+// words(string_view) -> vector<string> whose surfaces concatenate back to the
+// input can be scored on the same table. Construction happens at the call
+// site, outside the timed region, for every profile alike.
+template <typename Tokenizer> ProfileScore scoreProfile(const std::string &name, const Tokenizer &tk)
 {
     std::size_t truePositive = 0, predicted = 0, expected = 0;
     int exact = 0;
@@ -260,4 +272,85 @@ TEST_F(TokenizerCorpusTest, ProfileComparison)
     ASSERT_NE(it, scores.end());
     EXPECT_GE(it->f1, floor) << "Shipping profile '" << shipping << "' regressed below the corpus floor.";
 }
+#ifdef KAIWA_HAS_MECAB
+/**
+ * @test #317: MeCab scored on the same corpus, same metric, same table.
+ *
+ * A separate TEST_F on purpose — its skip conditions (no dicdir configured)
+ * must not take the MaxMatch table or the shipping-floor assertion with it,
+ * and its rows never participate in that floor: the floor names a MaxMatch
+ * profile explicitly.
+ *
+ * Needs KAIWA_MECAB_DICDIR pointing at a MeCab-format UniDic directory
+ * (sys.dic / matrix.bin / char.bin / unk.dic / dicrc). The updater retains
+ * one from the UniDic download when dictionaries.UNIDIC.keep_mecab_dic is
+ * enabled; any compatible dicdir works for measurement.
+ */
+TEST_F(TokenizerCorpusTest, MeCabComparison)
+{
+    const char *dicdir = std::getenv("KAIWA_MECAB_DICDIR");
+    if (dicdir == nullptr || *dicdir == '\0')
+    {
+        GTEST_SKIP() << "KAIWA_MECAB_DICDIR not set; skipping MeCab comparison.";
+    }
+
+    JMDictTokenizerDict dict(search->jmdict.get());
+
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS_EX memBefore{};
+    GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&memBefore),
+                         sizeof(memBefore));
+#endif
+
+    // Startup cost is the mmap + header validation of a multi-hundred-MB
+    // sys.dic — one of the open questions #317 says must be measured, so it
+    // is timed explicitly rather than folded into the first parse.
+    const auto s0 = std::chrono::steady_clock::now();
+    Tokenizer::MeCabTokenizer::Options rawOptions;
+    rawOptions.dicdir = dicdir;
+    rawOptions.merge_compounds = false;
+    const Tokenizer::MeCabTokenizer raw(rawOptions, &dict);
+    const auto s1 = std::chrono::steady_clock::now();
+
+    ASSERT_TRUE(raw.ok()) << raw.error()
+                          << " — KAIWA_MECAB_DICDIR was set, so an unusable dictionary is a "
+                             "failure, not a skip.";
+
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS_EX memAfter{};
+    GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&memAfter), sizeof(memAfter));
+    printf("[corpus] mecab startup: %.1f ms, private bytes delta: %.1f MB\n",
+           std::chrono::duration<double, std::milli>(s1 - s0).count(),
+           static_cast<double>(memAfter.PrivateUsage - memBefore.PrivateUsage) / (1024.0 * 1024.0));
+#else
+    printf("[corpus] mecab startup: %.1f ms\n", std::chrono::duration<double, std::milli>(s1 - s0).count());
+#endif
+
+    Tokenizer::MeCabTokenizer::Options mergeOptions = rawOptions;
+    mergeOptions.merge_compounds = true;
+    const Tokenizer::MeCabTokenizer merging(mergeOptions, &dict);
+    ASSERT_TRUE(merging.ok()) << merging.error();
+
+    std::vector<ProfileScore> scores;
+    scores.push_back(scoreProfile("mecab (short units)", raw));
+    scores.push_back(scoreProfile("mecab+merge", merging));
+
+    printf("[corpus] MeCab on the same %zu sentences (informational; not part of the shipping floor):\n",
+           kCorpus.size());
+    for (const auto &score : scores)
+    {
+        printScore(score);
+    }
+
+    // Not a shipping gate — but if MeCab ever scores WORSE than the flat
+    // baseline something is broken in the wrapper (wrong offsets, surfaces
+    // not reproducing the input), and that should fail loudly rather than
+    // publish a nonsense row.
+    for (const auto &score : scores)
+    {
+        EXPECT_GE(score.f1, 0.80) << score.name << " scored implausibly low — wrapper bug, not model quality.";
+    }
+}
+#endif // KAIWA_HAS_MECAB
+
 } // namespace

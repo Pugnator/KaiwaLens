@@ -92,6 +92,12 @@ if(WIN32)
   set(KAIWA_REQUIRE_OCR OFF CACHE BOOL "Fail configuration if OCR cannot be built (release builds)")
 endif()
 
+# MeCab tokenizer (#317): vendored engine + MeCabTokenizer, off by default.
+# The corpus numbers favour it (F1 0.976 vs 0.922) but the cost side —
+# retained-dictionary size, startup, memory — decides the default, and that
+# is measured behind this flag first.
+set(KAIWA_WITH_MECAB OFF CACHE BOOL "Build the vendored MeCab engine and MeCabTokenizer")
+
 if(UNIX)
   set(KAIWA_LENS_WITH_SERVER ON CACHE BOOL "Build the server for kaiwa_core")
 endif()
@@ -181,6 +187,10 @@ set(SQLITECPP_RUN_CPPLINT OFF CACHE BOOL "" FORCE)
 add_subdirectory(externals/SQLiteCpp)
 
 add_subdirectory(externals/rapidcsv)
+
+if(KAIWA_WITH_MECAB)
+  include(cmake/mecab.cmake)
+endif()
 
 find_package(OpenSSL REQUIRED)
 

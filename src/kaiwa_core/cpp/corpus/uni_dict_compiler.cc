@@ -1,4 +1,6 @@
+#include <array>
 #include <chrono>
+#include <filesystem>
 #include <memory>
 #include <regex>
 #include <format>
@@ -95,13 +97,96 @@ UpdateResult UniDictCompiler::compile(bool force)
     if (!parseDictionary(dict_file))
     {
         transaction.rollback();
+        // The temp zip used to be leaked on this path — deletion only
+        // happened after a successful parse.
+        std::remove(dict_file.c_str());
         return UpdateResult::ParseError;
     }
 
     transaction.commit();
+    retainMeCabDictionary(dict_file, url);
     std::remove(dict_file.c_str());
 
     return UpdateResult::Success;
+}
+
+void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const std::string &url) const
+{
+    RECORD_CALL();
+
+    // Opt-in (#317): the MeCab-format files inside the UniDic zip are the
+    // dictionary the MeCab tokenizer runs on, and we have always thrown them
+    // away after extracting the lexicon rows. Retaining them costs several
+    // hundred MB of disk on top of an ~800 MB install, so it stays off until
+    // the user (or the MeCab default flip) asks for it.
+    if (!Settings::SettingsManager::get().getBool("dictionaries.UNIDIC.keep_mecab_dic", false))
+    {
+        return;
+    }
+
+    // Entry paths inside the zip are "<archive-stem>/<file>". Derive the stem
+    // from the URL basename instead of hardcoding unidic-cwj-3.1.0, so the
+    // commented-out csj variant in basic_settings.yml keeps working if it is
+    // ever switched on.
+    std::string stem = url;
+    if (const auto slash = stem.find_last_of('/'); slash != std::string::npos)
+    {
+        stem.erase(0, slash + 1);
+    }
+    if (const auto dot = stem.rfind(".zip"); dot != std::string::npos)
+    {
+        stem.erase(dot);
+    }
+
+    namespace fs = std::filesystem;
+    const fs::path targetDir = fs::path(Settings::getMainDatabasePath()).parent_path() / "unidic-mecab";
+
+    std::error_code ec;
+    fs::create_directories(targetDir, ec);
+    if (ec)
+    {
+        LOG_DEBUG("keep_mecab_dic: cannot create {} ({})\n", targetDir.string(), ec.message());
+        return;
+    }
+
+    // A retention failure must not fail the dictionary build — the corpus is
+    // already committed and correct; this is a bonus artefact.
+    static constexpr std::array kFiles = {"sys.dic", "matrix.bin", "char.bin", "unk.dic", "dicrc"};
+    std::size_t kept = 0;
+    for (const char *name : kFiles)
+    {
+        try
+        {
+            DictManagement::ArchiveExtractor extractor(DictManagement::ArchiveFormat::ZIP, zipPath);
+            const std::string entry = stem + "/" + name;
+            const std::string out = (targetDir / name).string();
+            if (extractor.extract(entry, out))
+            {
+                ++kept;
+            }
+            else
+            {
+                LOG_DEBUG("keep_mecab_dic: entry {} not found in {}\n", entry, zipPath);
+                std::remove(out.c_str());
+            }
+        }
+        catch (const std::exception &e)
+        {
+            LOG_DEBUG("keep_mecab_dic: {} failed: {}\n", name, e.what());
+        }
+    }
+
+    // Partial retention is worse than none: a dicdir missing matrix.bin fails
+    // at tagger creation with an error the user cannot act on. All or nothing.
+    if (kept != kFiles.size())
+    {
+        LOG_INFO("keep_mecab_dic: retained {}/{} files — removing incomplete {}\n", kept, kFiles.size(),
+                 targetDir.string());
+        fs::remove_all(targetDir, ec);
+        return;
+    }
+
+    LOG_INFO("keep_mecab_dic: MeCab dictionary retained at {}\n", targetDir.string());
 }
 
 bool UniDictCompiler::drop()
