@@ -41,8 +41,8 @@ class BaseStemmer
   protected:
     /** @brief Construct with a Japanese word to stem */
     KAIWA_API explicit BaseStemmer(std::string word);
-    KAIWA_API BaseStemmer(const BaseStemmer &) = delete;
-    KAIWA_API BaseStemmer &operator=(const BaseStemmer &) = delete;
+    BaseStemmer(const BaseStemmer &) = delete;
+    BaseStemmer &operator=(const BaseStemmer &) = delete;
 
   public:
     KAIWA_API virtual ~BaseStemmer();

@@ -60,8 +60,8 @@ class BaseInflector
     // formally UB, and a real leak the moment one of them gains state.
     KAIWA_API virtual ~BaseInflector();
 
-    KAIWA_API BaseInflector(const BaseInflector &) = delete;
-    KAIWA_API BaseInflector &operator=(const BaseInflector &) = delete;
+    BaseInflector(const BaseInflector &) = delete;
+    BaseInflector &operator=(const BaseInflector &) = delete;
 
     /** @brief Set the dictionary (plain) form to conjugate from */
     KAIWA_API BaseInflector &plainForm(const std::string &plainForm);

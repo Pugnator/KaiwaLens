@@ -23,11 +23,11 @@ class AdverbInflector : public BaseInflector
   public:
     using Ptr = std::unique_ptr<AdverbInflector>;
 
-    KAIWA_API AdverbInflector() : BaseInflector(InflectorType::Adverb)
+    AdverbInflector() : BaseInflector(InflectorType::Adverb)
     {
     }
 
-    KAIWA_API AdverbInflector(const AdverbInflector &) = delete;
-    KAIWA_API AdverbInflector &operator=(const AdverbInflector &) = delete;
+    AdverbInflector(const AdverbInflector &) = delete;
+    AdverbInflector &operator=(const AdverbInflector &) = delete;
 };
 } // namespace Grammar

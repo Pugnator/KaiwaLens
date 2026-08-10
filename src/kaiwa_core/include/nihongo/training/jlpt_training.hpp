@@ -18,8 +18,8 @@ class JlptTraining
     // Declared so TUs that only see this header can delete the object: the
     // implicit inline destructor would need Impl complete (#301).
     KAIWA_API ~JlptTraining();
-    KAIWA_API JlptTraining(const JlptTraining &) = delete;
-    KAIWA_API JlptTraining &operator=(const JlptTraining &) = delete;
+    JlptTraining(const JlptTraining &) = delete;
+    JlptTraining &operator=(const JlptTraining &) = delete;
 
     KAIWA_API std::string getRandomWord() const;
     KAIWA_API std::string getRandomKanaWord(uint32_t len, float hiraganaPercentage = 0.5f) const;

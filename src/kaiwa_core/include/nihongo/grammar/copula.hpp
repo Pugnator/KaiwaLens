@@ -23,11 +23,11 @@ class CopulaInflector : public BaseInflector
   public:
     using Ptr = std::unique_ptr<CopulaInflector>;
 
-    KAIWA_API CopulaInflector() : BaseInflector(InflectorType::Copula)
+    CopulaInflector() : BaseInflector(InflectorType::Copula)
     {
     }
 
-    KAIWA_API CopulaInflector(const CopulaInflector &) = delete;
-    KAIWA_API CopulaInflector &operator=(const CopulaInflector &) = delete;
+    CopulaInflector(const CopulaInflector &) = delete;
+    CopulaInflector &operator=(const CopulaInflector &) = delete;
 };
 } // namespace Grammar

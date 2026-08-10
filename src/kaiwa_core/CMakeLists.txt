@@ -220,6 +220,10 @@ else()
 endif()
 
 add_library(KAIWA_CORE SHARED ${CPPSRC})
+# KAIWA_API reads as dllexport only while building this target; every
+# consumer of the headers gets dllimport (#300). PRIVATE on purpose — the
+# define must not propagate to targets that link the DLL.
+target_compile_definitions(KAIWA_CORE PRIVATE KAIWA_CORE_BUILD)
 if(MSVC)
   target_compile_options(KAIWA_CORE PRIVATE /bigobj)
 endif()
