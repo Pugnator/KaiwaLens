@@ -66,6 +66,10 @@ set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_constructions.cc
 )
 
+set(TESTCASE_LUABIND
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/luabind/tst_lua_facade.cc
+)
+
 set(TESTCASE_ANKICONNECT
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_json.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_protocol.cc
@@ -140,6 +144,7 @@ set(ALL_TESTS
     ${TESTCASE_UNICODE}
     ${TESTCASE_SETTINGS}
     ${TESTCASE_GRAMMAR}
+    ${TESTCASE_LUABIND}
     ${TESTCASE_ANKICONNECT}
     ${TESTCASE_KOTOBA}
     ${TESTCASE_TOKENIZER}

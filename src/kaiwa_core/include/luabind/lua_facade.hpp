@@ -1,5 +1,6 @@
 #pragma once
 #include <format>
+#include <limits>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -19,8 +20,14 @@ class LuaTableFacade
   public:
     using Ptr = std::unique_ptr<LuaTableFacade>;
 
-    explicit LuaTableFacade(const std::string &luaModule);
-    ~LuaTableFacade();
+    // Exported per-member rather than at class level (#300 item 4): the
+    // call surface is templates that must instantiate in the caller, and
+    // marking the whole class would try to export those too. Only the
+    // out-of-line members need to cross the boundary — without them the
+    // facade was unreachable from the test binary, which is why #266's
+    // crash path had no coverage.
+    KAIWA_API explicit LuaTableFacade(const std::string &luaModule);
+    KAIWA_API ~LuaTableFacade();
 
     LuaTableFacade(const LuaTableFacade &) = delete;
     LuaTableFacade &operator=(const LuaTableFacade &) = delete;
@@ -35,7 +42,7 @@ class LuaTableFacade
         return callInternal<Ret>(CallMode::Function, functionName, std::forward<Args>(args)...);
     }
 
-    void newSelfInstance(int newReference);
+    KAIWA_API void newSelfInstance(int newReference);
 
   private:
     enum class CallMode
@@ -165,6 +172,23 @@ class LuaTableFacade
         }
     }
 
+    /// Throw (do not raise a Lua error) when @p index is not a table.
+    ///
+    /// luaL_checktype raises a raw Lua error, and these conversions run
+    /// AFTER the surrounding lua_pcall has returned — so there is no
+    /// protected frame to catch it. The error would longjmp across C++
+    /// frames, skipping every destructor on the way out (StackRestore
+    /// among them) and usually aborting the process. A Lua module whose
+    /// return type drifted took the app down instead of raising something
+    /// the caller could handle (#266).
+    void requireTable(int index)
+    {
+        if (!lua_istable(L_, index))
+        {
+            throw LuaException(std::string("Expected a table return value, got ") + luaL_typename(L_, index));
+        }
+    }
+
     template <typename T> T getReturnValue(int index)
     {
         if (lua_isnil(L_, index))
@@ -186,15 +210,25 @@ class LuaTableFacade
         }
         else if constexpr (std::is_same_v<T, std::vector<std::string>>)
         {
-            std::vector<std::string> result;
+            requireTable(index);
 
-            luaL_checktype(L_, index, LUA_TTABLE);
+            std::vector<std::string> result;
             lua_pushnil(L_);
             while (lua_next(L_, index - 1) != 0)
             {
-                if (lua_isstring(L_, -1))
+                // lua_tostring would CONVERT a number in place, replacing the
+                // key's value slot mid-traversal and confusing the next
+                // lua_next. Copy only genuine strings; numbers are read
+                // through a separate conversion below.
+                if (lua_type(L_, -1) == LUA_TSTRING)
                 {
-                    result.emplace_back(lua_tostring(L_, -1));
+                    size_t len = 0;
+                    const char *cstr = lua_tolstring(L_, -1, &len);
+                    result.emplace_back(cstr, len);
+                }
+                else if (lua_isnumber(L_, -1))
+                {
+                    result.emplace_back(std::to_string(lua_tonumber(L_, -1)));
                 }
                 lua_pop(L_, 1);
             }
@@ -203,15 +237,23 @@ class LuaTableFacade
         }
         else if constexpr (std::is_same_v<T, std::vector<unsigned>>)
         {
-            std::vector<unsigned> result;
+            requireTable(index);
 
-            luaL_checktype(L_, index, LUA_TTABLE);
+            std::vector<unsigned> result;
             lua_pushnil(L_);
             while (lua_next(L_, index - 1) != 0)
             {
-                if (lua_isinteger(L_, -1))
+                // Accept any number, not only lua_isinteger: Lua arithmetic
+                // yields floats readily (a count divided by something), and
+                // silently dropping those produced short lists with no error
+                // anywhere.
+                if (lua_isnumber(L_, -1))
                 {
-                    result.emplace_back(lua_tointeger(L_, -1));
+                    const lua_Number value = lua_tonumber(L_, -1);
+                    if (value >= 0 && value <= static_cast<lua_Number>(std::numeric_limits<unsigned>::max()))
+                    {
+                        result.emplace_back(static_cast<unsigned>(value));
+                    }
                 }
                 lua_pop(L_, 1);
             }
