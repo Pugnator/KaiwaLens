@@ -113,9 +113,20 @@ set(TESTCASE_TOKENIZER
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_corpus.cc
 )
 
-# AnkiConnect internal sources compiled directly into the test binary
-# (needed because CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS doesn't export C++ class
-# symbols from kaiwa_core.dll on MinGW/GCC)
+# AnkiConnect internal sources compiled directly into the test binary.
+#
+# Not a workaround for export-all (#300): these classes live under cpp/ and are
+# deliberately NOT part of the ABI, so they are unreachable from outside the
+# DLL by design. Compiling them into the test binary is how internals get
+# tested without widening the public surface for test convenience.
+#
+# The cost is that these translation units exist twice in a running test
+# process — once in kaiwa_core.dll, once in the exe. That is only safe while
+# they hold no mutable process state, which was checked: everything static in
+# them is either a static *function* or a constexpr constant. Adding a
+# file-scope variable or a function-local static here would give the DLL and
+# the test binary separate copies, and ac_store owns database state, so that
+# would be a real bug rather than a tidiness issue.
 set(ANKI_CORE_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp/nihongo/anki)
 set(ANKI_INTERNAL_SRCS
     ${ANKI_CORE_DIR}/ac_json.cc
@@ -124,7 +135,7 @@ set(ANKI_INTERNAL_SRCS
     ${ANKI_CORE_DIR}/ac_session.cc
 )
 
-# Kotoba Battle internal sources (feedback algorithm uses internal header)
+# Kotoba Battle internal sources — same reasoning and same caveat as above.
 set(KOTOBA_CORE_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp/nihongo)
 set(KOTOBA_INTERNAL_SRCS
     ${KOTOBA_CORE_DIR}/kotoba_feedback.cc

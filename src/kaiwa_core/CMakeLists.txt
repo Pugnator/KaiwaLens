@@ -12,7 +12,19 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+# Explicit exports only (#300).
+#
+# This was ON alongside the KAIWA_API markings — two mechanisms for the same
+# job, which is how the ABI stopped being reviewable: nothing distinguished a
+# symbol we meant to publish from one that leaked. With it OFF the marking is
+# the whole answer, and the resulting table is 629 symbols covering exactly
+# the public types (DictSearch and its sub-searches, KanaProc, SettingsManager,
+# the grammar stack, DictManagement, Notes, KotobaBattle, JlptTraining) with no
+# internals in it.
+#
+# Turning it off needed no other change: the markings were already sufficient,
+# which was not a given — the issue expected fallout.
+set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS OFF)
 set(BUILD_SHARED_LIBS ON)
 
 option(BUILD_TESTS "Enable building tests" OFF)
