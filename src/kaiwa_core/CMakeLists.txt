@@ -111,6 +111,7 @@ set(CORPUS_SRCS
 
 # Nihongo Block
 set(NIHONGO_SRCS
+  ${SRCDIR}/nihongo/furigana.cc
   ${SRCDIR}/nihongo/search/dict_search.cc
   ${SRCDIR}/nihongo/search/dict_search_jlpt.cc
   ${SRCDIR}/nihongo/search/dict_search_jmdict.cc

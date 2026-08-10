@@ -1,0 +1,196 @@
+/**
+ * @file tst_furigana.cc
+ * @brief Surface/reading alignment for ruby text (issue #289 §3).
+ *
+ * No dictionary required — this is pure string alignment.
+ *
+ * The interesting assertions are the ones about *failure*. A wrong ruby
+ * placement teaches a learner something false; a whole-word reading merely
+ * fails to teach them something extra. So every case where alignment cannot be
+ * trusted must degrade to the flat display we already had, and these tests pin
+ * that as hard as they pin the successes.
+ */
+
+#include <gtest/gtest.h>
+
+#include "nihongo/furigana.hpp"
+
+#include <string>
+#include <vector>
+
+namespace
+{
+using Nihongo::distributeFurigana;
+using Nihongo::distributeFuriganaInflected;
+using Nihongo::FuriganaSegment;
+
+/// Compact spelling of an expected result: {text, furigana} pairs.
+using Expected = std::vector<std::pair<std::string, std::string>>;
+
+void expectSegments(const std::vector<FuriganaSegment> &actual, const Expected &expected)
+{
+    ASSERT_EQ(actual.size(), expected.size()) << [&]
+    {
+        std::string got;
+        for (const auto &s : actual)
+        {
+            got += "[" + s.text + "|" + s.furigana + "]";
+        }
+        return "got " + got;
+    }();
+
+    for (size_t i = 0; i < expected.size(); ++i)
+    {
+        EXPECT_EQ(actual[i].text, expected[i].first) << "segment " << i << " text";
+        EXPECT_EQ(actual[i].furigana, expected[i].second) << "segment " << i << " furigana";
+    }
+}
+
+TEST(Furigana, SplitsOkurigana)
+{
+    // The case the whole feature exists for.
+    expectSegments(distributeFurigana("食べる", "たべる"), {{"食", "た"}, {"べる", ""}});
+}
+
+TEST(Furigana, HandlesLeadingKana)
+{
+    expectSegments(distributeFurigana("お茶", "おちゃ"), {{"お", ""}, {"茶", "ちゃ"}});
+}
+
+TEST(Furigana, KeepsAdjacentKanjiAsOneGroup)
+{
+    // Splitting にほんご across 日/本/語 would require knowing each reading,
+    // which the dictionary does not provide. One group is honest.
+    expectSegments(distributeFurigana("日本語", "にほんご"), {{"日本語", "にほんご"}});
+}
+
+TEST(Furigana, SplitsMultipleKanjiRuns)
+{
+    // 取り出す/とりだす — two kanji runs separated by kana anchors. This is the
+    // case that distinguishes real alignment from a whole-word fallback.
+    expectSegments(distributeFurigana("取り出す", "とりだす"),
+                   {{"取", "と"}, {"り", ""}, {"出", "だ"}, {"す", ""}});
+}
+
+TEST(Furigana, KanaOnlySurfaceNeedsNoRuby)
+{
+    expectSegments(distributeFurigana("たべる", "たべる"), {{"たべる", ""}});
+    expectSegments(distributeFurigana("カタカナ", "かたかな"), {{"カタカナ", ""}});
+}
+
+TEST(Furigana, KatakanaSurfaceAnchorsAgainstHiraganaReading)
+{
+    // The surface kana and the reading kana differ in script but must still
+    // anchor, or every mixed-script word falls back unnecessarily.
+    expectSegments(distributeFurigana("お茶", "オチャ"), {{"お", ""}, {"茶", "チャ"}});
+}
+
+TEST(Furigana, IrregularReadingFallsBackToWholeWord)
+{
+    // 大人/おとな has no per-character correspondence. One kanji run, so it is
+    // trivially the whole word — but it must carry the reading, not lose it.
+    expectSegments(distributeFurigana("大人", "おとな"), {{"大人", "おとな"}});
+}
+
+TEST(Furigana, MismatchedReadingFallsBackRatherThanGuessing)
+{
+    // The reading does not describe this surface at all. Better to show it
+    // flat than to attach あ to 食 and pretend.
+    expectSegments(distributeFurigana("食べる", "あべこべ"), {{"食べる", "あべこべ"}});
+}
+
+TEST(Furigana, ReadingShorterThanTheKanaItMustCoverFallsBack)
+{
+    // 取り出す needs reading left over for 出 after the り anchor; a reading
+    // that runs out must not produce an empty-furigana kanji segment.
+    const auto segments = distributeFurigana("取り出す", "とり");
+    ASSERT_FALSE(segments.empty());
+    for (const auto &s : segments)
+    {
+        if (s.text == "出")
+        {
+            FAIL() << "kanji segment emitted with reading '" << s.furigana << "' from an exhausted reading";
+        }
+    }
+    expectSegments(segments, {{"取り出す", "とり"}});
+}
+
+TEST(Furigana, LeftoverReadingFallsBack)
+{
+    // Every mora must be consumed; a tail means the reading is not this word's.
+    expectSegments(distributeFurigana("食べる", "たべるもの"), {{"食べる", "たべるもの"}});
+}
+
+TEST(Furigana, EmptyInputs)
+{
+    EXPECT_TRUE(distributeFurigana("", "たべる").empty());
+    expectSegments(distributeFurigana("食べる", ""), {{"食べる", ""}});
+    EXPECT_TRUE(distributeFurigana("", "").empty());
+}
+
+// ── Inflected forms ──────────────────────────────────────────────────────
+
+TEST(FuriganaInflected, MapsDictionaryReadingOntoAConjugatedSurface)
+{
+    // The dictionary knows 食べる/たべる; the screen shows 食べました.
+    expectSegments(distributeFuriganaInflected("食べました", "食べる", "たべる"),
+                   {{"食", "た"}, {"べ", ""}, {"ました", ""}});
+}
+
+TEST(FuriganaInflected, UninflectedSurfaceBehavesLikeThePlainCase)
+{
+    expectSegments(distributeFuriganaInflected("食べる", "食べる", "たべる"), {{"食", "た"}, {"べる", ""}});
+}
+
+TEST(FuriganaInflected, HandlesGodanTailChange)
+{
+    // 書く/かく -> 書いて. The stem 書 covers the kanji, the tail is kana.
+    const auto segments = distributeFuriganaInflected("書いて", "書く", "かく");
+    ASSERT_FALSE(segments.empty());
+    EXPECT_EQ(segments.front().text, "書");
+    EXPECT_EQ(segments.front().furigana, "か");
+
+    std::string rebuilt;
+    for (const auto &s : segments)
+    {
+        rebuilt += s.text;
+    }
+    EXPECT_EQ(rebuilt, "書いて") << "segments must reconstruct the surface exactly";
+}
+
+TEST(FuriganaInflected, UnrelatedSurfaceFallsBack)
+{
+    // No shared stem: attaching た to 飲 would be a fabrication.
+    expectSegments(distributeFuriganaInflected("飲みます", "食べる", "たべる"), {{"飲みます", ""}});
+}
+
+TEST(FuriganaInflected, SegmentsAlwaysReconstructTheSurface)
+{
+    // The invariant that makes this safe to render: whatever the alignment
+    // decided, concatenating the segments must give back exactly what was on
+    // screen. A renderer that drops or duplicates a character is worse than
+    // one that shows no ruby.
+    const std::vector<std::array<std::string, 3>> cases = {
+        {"食べました", "食べる", "たべる"}, {"書いて", "書く", "かく"},   {"取り出した", "取り出す", "とりだす"},
+        {"飲みます", "食べる", "たべる"},   {"お茶", "お茶", "おちゃ"},   {"日本語", "日本語", "にほんご"},
+        {"たべる", "食べる", "たべる"},     {"大人", "大人", "おとな"},
+    };
+
+    for (const auto &c : cases)
+    {
+        const auto segments = distributeFuriganaInflected(c[0], c[1], c[2]);
+        std::string rebuilt;
+        for (const auto &s : segments)
+        {
+            rebuilt += s.text;
+        }
+        EXPECT_EQ(rebuilt, c[0]) << "segments did not reconstruct " << c[0];
+    }
+}
+
+TEST(FuriganaInflected, EmptyInputs)
+{
+    EXPECT_TRUE(distributeFuriganaInflected("", "食べる", "たべる").empty());
+    expectSegments(distributeFuriganaInflected("食べる", "", ""), {{"食べる", ""}});
+}
+} // anonymous namespace
