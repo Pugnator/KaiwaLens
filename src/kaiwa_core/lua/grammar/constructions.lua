@@ -7,16 +7,53 @@
     construction surfaces and returns the matched spans with a name and a
     learner-facing meaning template.
 
-    v1 is surface-based: each construction lists its dictionary form and the
-    conjugated/casual variants that actually occur in subtitles. Patterns that
-    are too ambiguous as plain substrings (たら, ため, 前に, bare らしい)
-    are deliberately absent — they need morpheme-aware matching (phase 2,
-    UniDic lattice).
+    v1 was surface-based: each construction lists its dictionary form and the
+    conjugated/casual variants that actually occur in subtitles.
 
-    Matching: at each position the longest variant wins, and matches never
-    overlap. Offsets in results are 0-based codepoint indices, matching the
-    tokenizer's convention.
+    Phase 3 (#271) adds guards for the patterns that are too ambiguous as
+    plain substrings (たら, ため, 前に, bare らしい, ている). An entry may
+    carry a `guard` table; a variant matches only when every guard passes:
+
+      before      string of codepoints allowed immediately before the match.
+                  Grammar attaches to morphology: ～前に is temporal only
+                  after a plain verb ending, so the preceding character is
+                  real evidence. A match at text start fails the guard —
+                  these patterns all need something to attach to.
+      before_kanji with `before`: also accept any CJK ideograph before the
+                  match (noun attachment, e.g. 学生らしい).
+      not_after   string of codepoints that must NOT follow the match
+                  (たら followed by し is らしい arriving, not a conditional).
+      confirm     rule-name fragment for Stemmer.endsWithGrammar: the text
+                  ending at the match must deinflect to a dictionary-validated
+                  word through a chain using this rule. This is the morpheme-
+                  aware check — the deinflection engine plus JMdict acting as
+                  the morphology oracle. あたらしい fails it; 食べたら passes.
+      not_lexical reject when a strictly longer JMdict word ends exactly
+                  where the match ends: らしい inside かわいらしい is part of
+                  the word, and the dictionary card already explains it.
+                  Only entries with a kanji headword count — JMdict also
+                  carries kana-only suffix entries (たらしい, ったらしい)
+                  that are grammar wearing a dictionary coat, and treating
+                  those as words would swallow every らしい after a past
+                  tense.
+
+    Guards degrade conservatively: when the machinery they need (deinflector,
+    dictionary) is unavailable, the match is dropped. No annotation beats a
+    wrong one.
+
+    Matching: at each position the longest guard-passing variant wins, and
+    matches never overlap. Offsets in results are 0-based codepoint indices,
+    matching the tokenizer's convention. Results order substantive patterns
+    before minor ones (rank), then by position — the analyzer caps how many
+    it reports, and ～ている must not crowd out ～ざるを得ない.
 ]] local utf8 = require("utf8")
+
+-- The morphology oracle for `confirm` guards. Optional — pure-Lua test
+-- environments without it simply never match confirm-guarded variants.
+local stemmerOk, Stemmer = pcall(require, "Stemmer")
+if not stemmerOk then
+    Stemmer = nil
+end
 
 local Constructions = {}
 
@@ -180,7 +217,13 @@ local catalogue = {{
     id = "hearsay",
     name = "～そうだ (hearsay)",
     meaning = "I hear that ...; reportedly",
-    variants = {"そうだ", "そうです"}
+    -- Hearsay attaches to the plain form (行くそうだ, 高いそうだ);
+    -- appearance attaches to the stem (おいしそうだ). Requiring a plain
+    -- ending before the match is what separates the two readings.
+    variants = {"そうだ", "そうです"},
+    guard = {
+        before = "うくぐすつぬぶむるいただ"
+    }
 }, {
     id = "appearance",
     name = "～そう (looks like)",
@@ -192,6 +235,21 @@ local catalogue = {{
     meaning = "apparently; seems (from indirect evidence)",
     variants = {"らしいです", "らしくない"}
 }, {
+    id = "evidential",
+    name = "～らしい (apparently)",
+    meaning = "apparently; seems; typical of",
+    -- Bare らしい lives inside a whole family of lexicalized adjectives
+    -- (かわいらしい, 素晴らしい, 男らしい). Those are JMdict entries — the
+    -- dictionary card already explains them — so a match contained in a
+    -- longer dictionary word is rejected and only genuine hearsay/typicality
+    -- attachment (plain form or noun) is annotated.
+    variants = {"らしい"},
+    guard = {
+        before = "うくぐすつぬぶむるいただん",
+        before_kanji = true,
+        not_lexical = true
+    }
+}, {
     id = "unavoidable",
     name = "～ざるを得ない (unavoidable)",
     meaning = "cannot help but do; have no choice but to",
@@ -200,7 +258,12 @@ local catalogue = {{
     id = "while-doing",
     name = "～ながら (simultaneous)",
     meaning = "while doing (two actions at once)",
-    variants = {"ながら"}
+    -- 残念ながら, しかしながら, 我ながら are set phrases with their own
+    -- JMdict entries; the lexical check leaves those to the dictionary.
+    variants = {"ながら"},
+    guard = {
+        not_lexical = true
+    }
 }, {
     id = "excess",
     name = "～すぎる (excess)",
@@ -210,12 +273,64 @@ local catalogue = {{
     id = "purpose",
     name = "～ために (purpose/cause)",
     meaning = "in order to; because of",
-    variants = {"ために", "ため"}
+    -- Guarded (#271 phase 3): ため is also the first mora of ためらう,
+    -- ためす and ため息. Purpose ため attaches to a plain predicate or の,
+    -- so the preceding character is required to be one.
+    variants = {"ために", "ための"},
+    guard = {
+        before = "うくぐすつぬぶむるただいの"
+    }
+}, {
+    id = "purpose",
+    name = "～ために (purpose/cause)",
+    meaning = "in order to; because of",
+    variants = {"ため"},
+    guard = {
+        before = "うくぐすつぬぶむるただいの",
+        not_after = "息ら" -- ため息, ためらう survive the precheck after の
+    }
 }, {
     id = "conditional-tara",
     name = "～たら (conditional)",
     meaning = "if/when ... then",
     variants = {"たらどう", "たら良い", "たらいい"}
+}, {
+    id = "conditional-tara",
+    name = "～たら (conditional)",
+    meaning = "if/when ... then",
+    -- Bare たら needs morphology: あたらしい contains it, だったらしい is
+    -- hearsay past, not a conditional. The confirm guard requires the text
+    -- to deinflect through the ～たら rule to a real verb.
+    variants = {"たら", "だら"},
+    guard = {
+        confirm = "たら",
+        not_after = "し" -- ...たらしい is らしい arriving
+    }
+}, {
+    id = "before-doing",
+    name = "～前に (before doing)",
+    meaning = "before doing",
+    -- Temporal 前に attaches to the dictionary form (寝る前に); after の or
+    -- a noun it is spatial (駅の前に) and after お it is お前. Requiring a
+    -- plain verb ending keeps only the grammar reading.
+    variants = {"前に", "まえに"},
+    guard = {
+        before = "うくぐすつぬぶむる"
+    }
+}, {
+    id = "progressive",
+    name = "～ている (progressive/resultative)",
+    meaning = "is doing; is in the state of having done",
+    -- Minor (rank 1): this is the most frequent construction in the language,
+    -- and it must not crowd substantive patterns out of the annotation cap.
+    -- Confirmed through the deinflector because the contracted forms collide
+    -- with ordinary words: てる is inside 勝てる (potential), でる is 出る.
+    rank = 1,
+    variants = {"ている", "ています", "ていた", "ていました", "ていて", "でいる", "でいます", "でいた", "てる",
+                "でる", "てた", "でた"},
+    guard = {
+        confirm = "ている"
+    }
 }, {
     id = "obligation-soft",
     name = "～べき (should)",
@@ -230,12 +345,22 @@ local catalogue = {{
     id = "during",
     name = "～うちに (while)",
     meaning = "while; before the situation changes",
-    variants = {"うちに"}
+    -- うち is also 家/内: 家のうちに… Attachment to い/る/の/た keeps the
+    -- temporal reading (若いうちに, 寝ているうちに, 朝のうちに).
+    variants = {"うちに"},
+    guard = {
+        before = "いるのただ"
+    }
 }, {
     id = "regardless",
     name = "～のに (although)",
     meaning = "although; despite",
-    variants = {"のに"}
+    -- のに after a noun is possessive の + に (彼のには). The concessive
+    -- reading attaches to a plain predicate or copular な.
+    variants = {"のに"},
+    guard = {
+        before = "うくぐすつぬぶむるいただんな"
+    }
 }, {
     id = "only",
     name = "～しかない (nothing but)",
@@ -255,16 +380,37 @@ local catalogue = {{
 
 -- ── Matcher ─────────────────────────────────────────────────────────────
 
+local function toCodepointSet(chars)
+    if not chars then
+        return nil
+    end
+    local set = {}
+    for _, cp in utf8.codes(chars) do
+        set[cp] = true
+    end
+    return set
+end
+
+local function isKanji(cp)
+    return (cp >= 0x4E00 and cp <= 0x9FFF) or (cp >= 0x3400 and cp <= 0x4DBF) or cp == 0x3005 -- 々
+end
+
 -- Flattened variant list, longest first, so the most specific surface wins
--- (なくてもいい must beat the てもいい it contains).
+-- (なくてもいい must beat the てもいい it contains). Guard character sets
+-- are compiled to codepoint sets here, once.
 local orderedVariants = nil
 
 local function buildOrderedVariants()
     local list = {}
     for _, entry in ipairs(catalogue) do
+        if entry.guard then
+            entry.guard.beforeSet = toCodepointSet(entry.guard.before)
+            entry.guard.notAfterSet = toCodepointSet(entry.guard.not_after)
+        end
         for _, variant in ipairs(entry.variants) do
             table.insert(list, {
                 surface = variant,
+                cpLen = utf8.len(variant),
                 entry = entry
             })
         end
@@ -278,9 +424,134 @@ local function buildOrderedVariants()
     return list
 end
 
+--- Is @p word plausibly a real dictionary word *as spelled*?
+---
+--- A kanji-column hit is decisive: the text spells the word the way the
+--- headword does. A reading hit is only circumstantial — the text is kana
+--- and the reading matches — and it counts as lexical evidence only when
+--- BOTH hold:
+---
+---   * the entry has a kanji headword. JMdict also lists kana-only grammar
+---     suffixes (らしい, たらしい, ったらしい) as entries, and treating
+---     those as words would reject the very grammar this check exists to
+---     keep;
+---   * the entry is not a plain noun. A noun that merely shares the reading
+---     is no evidence that kana text is that word — しながら is the reading
+---     of the obscure noun 品柄, and calling every ～しながら a sighting of
+---     品柄 would swallow the ながら after every する compound. Adjectives
+---     and expressions that end in the matched surface (可愛らしい,
+---     居ながら) are exactly the lexicalizations this check exists to catch.
+---     (The JMdict "uk" tag would be the cleaner signal, but this corpus
+---     does not surface it for these senses.)
+---
+--- かわいらしい passes both and is correctly left to its dictionary card.
+--- @return lexical, consulted — consulted is false when no lookup succeeded
+---         (dictionary unavailable), so the caller can stay conservative.
+local function isLexicalWord(word)
+    local okKanji, kanjiIds = pcall(function()
+        return JmdictSearch.IDbyKanji(word)
+    end)
+    if okKanji and type(kanjiIds) == "table" and #kanjiIds > 0 then
+        return true, true
+    end
+
+    local okReading, ids = pcall(function()
+        return JmdictSearch.IDbyReading(word)
+    end)
+    if not okReading then
+        return false, okKanji
+    end
+    if type(ids) == "table" then
+        for index, id in ipairs(ids) do
+            if index > 4 then
+                break
+            end
+            local okList, kanjiList = pcall(function()
+                return JmdictSearch.kanjiByID(id)
+            end)
+            if okList and type(kanjiList) == "table" and #kanjiList > 0 then
+                local okPos, posList = pcall(function()
+                    return JmdictSearch.posByID(id)
+                end)
+                if okPos and type(posList) == "table" then
+                    for _, pos in ipairs(posList) do
+                        if type(pos) == "string" and not pos:lower():find("noun", 1, true) then
+                            return true, true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return false, true
+end
+
+--- Evaluate a candidate's guards at match position [firstIndex, lastIndex]
+--- (1-based codepoint indices). Guards whose machinery is unavailable fail:
+--- no annotation beats a wrong one.
+local function passesGuards(candidate, text, starts, codes, firstIndex, lastIndex)
+    local guard = candidate.entry.guard
+    if not guard then
+        return true
+    end
+
+    if guard.beforeSet then
+        local previous = codes[firstIndex - 1]
+        local allowed = previous ~= nil and
+                            (guard.beforeSet[previous] or (guard.before_kanji and isKanji(previous)))
+        if not allowed then
+            return false
+        end
+    end
+
+    if guard.notAfterSet then
+        local following = codes[lastIndex + 1]
+        if following and guard.notAfterSet[following] then
+            return false
+        end
+    end
+
+    if guard.confirm then
+        if not (Stemmer and Stemmer.endsWithGrammar) then
+            return false
+        end
+        -- Context: up to 10 codepoints before the match, plus the match.
+        local contextIndex = math.max(1, firstIndex - 10)
+        local context = text:sub(starts[contextIndex], starts[lastIndex + 1] - 1)
+        local ok, confirmed = pcall(Stemmer.endsWithGrammar, context, guard.confirm)
+        if not (ok and confirmed) then
+            return false
+        end
+    end
+
+    if guard.not_lexical and firstIndex > 1 then
+        -- Reject when a strictly longer dictionary word ends exactly where
+        -- the match ends: らしい inside かわいらしい belongs to the word.
+        local consulted = false
+        for back = 1, 6 do
+            local wordIndex = firstIndex - back
+            if wordIndex < 1 then
+                break
+            end
+            local word = text:sub(starts[wordIndex], starts[lastIndex + 1] - 1)
+            local lexical, checked = isLexicalWord(word)
+            consulted = consulted or checked
+            if lexical then
+                return false
+            end
+        end
+        if not consulted then
+            return false -- dictionary unavailable: cannot rule it out
+        end
+    end
+
+    return true
+end
+
 --- Find known grammar constructions in @p text.
 --- @return array of { surface, id, name, meaning, from, to } with 0-based
----         codepoint offsets ([from, to) like the tokenizer).
+---         codepoint offsets ([from, to) like the tokenizer). Substantive
+---         patterns come before minor ones (～ている), then position order.
 function Constructions.find(text)
     local results = {}
     if type(text) ~= "string" or text == "" then
@@ -289,40 +560,52 @@ function Constructions.find(text)
 
     orderedVariants = orderedVariants or buildOrderedVariants()
 
-    local byteLen = #text
-    local bytePos = 1
-    local cpPos = 0
+    -- Codepoint start offsets, with a sentinel so starts[i + 1] - 1 is
+    -- always the byte end of codepoint i.
+    local starts, codes = {}, {}
+    for pos, cp in utf8.codes(text) do
+        starts[#starts + 1] = pos
+        codes[#codes + 1] = cp
+    end
+    starts[#starts + 1] = #text + 1
 
-    while bytePos <= byteLen do
+    local total = #codes
+    local index = 1
+    while index <= total do
         local matched = nil
         for _, candidate in ipairs(orderedVariants) do
-            local surface = candidate.surface
-            if bytePos + #surface - 1 <= byteLen and text:sub(bytePos, bytePos + #surface - 1) == surface then
+            local lastIndex = index + candidate.cpLen - 1
+            if lastIndex <= total and text:sub(starts[index], starts[lastIndex + 1] - 1) == candidate.surface and
+                passesGuards(candidate, text, starts, codes, index, lastIndex) then
                 matched = candidate
                 break
             end
         end
 
         if matched then
-            local cpCount = utf8.len(matched.surface)
             table.insert(results, {
                 surface = matched.surface,
                 id = matched.entry.id,
                 name = matched.entry.name,
                 meaning = matched.entry.meaning,
-                from = cpPos,
-                to = cpPos + cpCount
+                from = index - 1,
+                to = index - 1 + matched.cpLen,
+                rank = matched.entry.rank or 0
             })
-            bytePos = bytePos + #matched.surface
-            cpPos = cpPos + cpCount
+            index = index + matched.cpLen
         else
-            local nextPos = utf8.offset(text, 2, bytePos)
-            if not nextPos then
-                break
-            end
-            bytePos = nextPos
-            cpPos = cpPos + 1
+            index = index + 1
         end
+    end
+
+    table.sort(results, function(a, b)
+        if a.rank ~= b.rank then
+            return a.rank < b.rank
+        end
+        return a.from < b.from
+    end)
+    for _, result in ipairs(results) do
+        result.rank = nil
     end
 
     return results

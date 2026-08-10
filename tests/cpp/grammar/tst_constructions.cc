@@ -2,13 +2,17 @@
  * @file tst_constructions.cc
  * @brief Tests for the grammar construction finder (issue #271).
  *
- * Pure Lua-catalogue matching — no dictionary required, so these run
- * everywhere the embedded Lua runtime runs.
+ * The catalogue and its character-class guards need no dictionary, so most
+ * of these run everywhere the embedded Lua runtime runs. The morphology-
+ * confirmed patterns (phase 3: bare たら, ている, bare らしい, ながら)
+ * validate candidates against JMdict and skip when the corpus is absent —
+ * without a dictionary those guards deliberately refuse to match.
  */
 
 #include <gtest/gtest.h>
 
 #include "nihongo/grammar/constructions.hpp"
+#include "../dict_requirements.hpp"
 
 #include <algorithm>
 #include <string>
@@ -116,8 +120,131 @@ TEST_F(ConstructionsTest, MultipleConstructionsInOneSentence)
 TEST_F(ConstructionsTest, NoFalsePositivesOnPlainText)
 {
     EXPECT_TRUE(finder.find("私は学生です").empty());
-    EXPECT_TRUE(finder.find("東京都に住んでいます").empty());
+    EXPECT_TRUE(finder.find("東京は大きい").empty());
     EXPECT_TRUE(finder.find("").empty());
     EXPECT_TRUE(finder.find("hello world").empty());
+}
+
+// ── Phase 3: guarded patterns (issue #271) ──────────────────────────────
+
+TEST_F(ConstructionsTest, CharClassGuardsAcceptGrammar)
+{
+    // Character-class guards only — these run without a dictionary.
+    struct Case
+    {
+        const char *text;
+        const char *expectedId;
+    };
+    const std::vector<Case> cases = {
+        {"寝る前に本を読む", "before-doing"}, // dictionary form + 前に
+        {"勝つために練習する", "purpose"},    // plain verb + ために
+        {"子供のために働く", "purpose"},      // の + ために
+        {"高いのに買った", "regardless"},     // plain adjective + のに
+        {"明日は雨が降るそうだ", "hearsay"},  // plain form + そうだ
+    };
+    for (const auto &testCase : cases)
+    {
+        SCOPED_TRACE(testCase.text);
+        EXPECT_NE(findId(finder.find(testCase.text), testCase.expectedId), nullptr);
+    }
+}
+
+TEST_F(ConstructionsTest, CharClassGuardsRejectLookalikes)
+{
+    struct Case
+    {
+        const char *text;
+        const char *bannedId;
+    };
+    const std::vector<Case> cases = {
+        {"駅の前に立つ", "before-doing"},       // spatial の前に, not temporal
+        {"お前にはわからない", "before-doing"}, // お前 is a pronoun
+        {"少しためらう", "purpose"},            // ためらう, ため at word start
+        {"彼のには触るな", "regardless"},       // possessive の + に
+        {"すばらしい", "evidential"},           // lexical らしい, ば precedes
+        {"おいしそうだ", "hearsay"},            // stem + そう is appearance
+    };
+    for (const auto &testCase : cases)
+    {
+        SCOPED_TRACE(testCase.text);
+        EXPECT_EQ(findId(finder.find(testCase.text), testCase.bannedId), nullptr);
+    }
+}
+
+TEST_F(ConstructionsTest, MorphologyConfirmsRealGrammar)
+{
+    KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict);
+
+    struct Case
+    {
+        const char *text;
+        const char *expectedId;
+    };
+    const std::vector<Case> cases = {
+        {"食べたら電話して", "conditional-tara"}, // 食べたら -> 食べる
+        {"雨が降ったら中止", "conditional-tara"},
+        {"東京に住んでいる", "progressive"},
+        {"手紙を書いています", "progressive"},
+        {"ご飯食べてる", "progressive"},  // contracted てる
+        {"明日は雨らしい", "evidential"}, // noun + らしい
+        {"来るらしい", "evidential"},     // plain form + らしい
+        {"音楽を聞きながら走る", "while-doing"},
+    };
+    for (const auto &testCase : cases)
+    {
+        SCOPED_TRACE(testCase.text);
+        EXPECT_NE(findId(finder.find(testCase.text), testCase.expectedId), nullptr);
+    }
+}
+
+TEST_F(ConstructionsTest, MorphologyRefutesLookalikes)
+{
+    KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict);
+
+    struct Case
+    {
+        const char *text;
+        const char *bannedId;
+    };
+    const std::vector<Case> cases = {
+        {"あたらしい家", "conditional-tara"}, // 新しい contains たら
+        {"そのたらこ", "conditional-tara"},   // たらこ is cod roe, not a conditional
+        {"勝てるはずだ", "progressive"},      // 勝てる is potential, not てる
+        {"家をでた", "progressive"},          // でた is plain past of 出る
+        {"かわいらしい人", "evidential"},     // lexicalized らしい adjective
+        {"残念ながら", "while-doing"},        // set phrase, its own JMdict entry
+    };
+    for (const auto &testCase : cases)
+    {
+        SCOPED_TRACE(testCase.text);
+        EXPECT_EQ(findId(finder.find(testCase.text), testCase.bannedId), nullptr);
+    }
+}
+
+TEST_F(ConstructionsTest, TaraDoesNotEatRashii)
+{
+    KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict);
+
+    // だったらしい is hearsay of the past, not a conditional followed by しい.
+    // The たら guard refuses a following し, which frees らしい to match.
+    const auto matches = finder.find("学生だったらしい");
+    EXPECT_EQ(findId(matches, "conditional-tara"), nullptr);
+    EXPECT_NE(findId(matches, "evidential"), nullptr);
+}
+
+TEST_F(ConstructionsTest, MinorPatternsSortAfterSubstantiveOnes)
+{
+    KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict);
+
+    // 寝ているうちに: progressive (rank 1) must sort after the substantive
+    // うちに even though it comes first in the text — the analyzer caps how
+    // many notes it reports, and ている is the most frequent pattern there is.
+    const auto matches = finder.find("寝ているうちに");
+    const auto *during = findId(matches, "during");
+    const auto *progressive = findId(matches, "progressive");
+    ASSERT_NE(during, nullptr);
+    ASSERT_NE(progressive, nullptr);
+    EXPECT_LT(during - matches.data(), progressive - matches.data())
+        << "progressive should be ordered after substantive patterns";
 }
 } // anonymous namespace

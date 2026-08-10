@@ -853,5 +853,68 @@ function Stemmer.scanPrefix(text)
     return ""
 end
 
+-- ── Construction confirmation (#271 phase 3) ────────────────────────────
+--
+-- The construction finder matches surfaces like たら or ている, which are
+-- also substrings of ordinary words (あたらしい, 勝てる). Deciding whether
+-- such a match is real grammar requires morphology, and the deinflection
+-- engine plus dictionary validation *is* a morphology oracle: if the text
+-- ending at the match deinflects — through a chain that actually uses the
+-- construction's rule — to a word the dictionary confirms, the construction
+-- is real. あたらしい fails because its only たら-chain lands on ある typed
+-- as ichidan, which JMdict refutes; 食べたら passes through 食べる.
+
+--- True when some suffix of @p text deinflects to a dictionary-validated
+--- base through a chain in which some applied rule's display name contains
+--- @p needle.
+---
+--- The needle is checked against the whole trace, not just the outermost
+--- rule: in 住んでいます the outermost strip is ～ます and ～ている appears
+--- mid-chain, yet the progressive reading is exactly right.
+---
+--- Conservative on missing infrastructure: without the deinflector or the
+--- dictionary nothing validates, so this returns false and the caller drops
+--- the match — no annotation rather than a wrong one.
+function Stemmer.endsWithGrammar(text, needle)
+    if not deinflector or type(text) ~= "string" or text == "" or type(needle) ~= "string" or needle == "" then
+        return false
+    end
+
+    local starts = {}
+    for pos in utf8.codes(text) do
+        table.insert(starts, pos)
+    end
+    -- Suffixes only: the construction sits at the end of the context the
+    -- finder hands us, and 12 codepoints is deeper than any auxiliary stack
+    -- the rule table can strip.
+    local firstIndex = math.max(1, #starts - 12 + 1)
+
+    for index = firstIndex, #starts do
+        local suffix = text:sub(starts[index])
+        local ok, results = pcall(deinflector.deinflect, suffix)
+        if ok and type(results) == "table" then
+            for _, result in ipairs(results) do
+                if result.text ~= suffix and #result.trace > 0 then
+                    local named = false
+                    for _, ruleName in ipairs(result.trace) do
+                        if ruleName:find(needle, 1, true) then
+                            named = true
+                            break
+                        end
+                    end
+                    if named then
+                        for _, class in ipairs(deinflector.conditionNames(result.conditions)) do
+                            if validates_with(chain_class_matchers[class], result.text) then
+                                return true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
 return Stemmer
 
