@@ -207,6 +207,11 @@ end
 --- Alternative spellings to try when @p text itself is not in the dictionary,
 --- ordered least destructive first.
 ---
+--- Each entry is { text = <spelling>, why = <short phrase or nil> }. The
+--- phrase explains, in the user's terms, what had to be changed for the match
+--- to happen — a lookup that only worked after emphasis was stripped should
+--- say so on the card rather than presenting the result as a plain hit (#290).
+---
 --- The list never contains @p text and never contains duplicates or empty
 --- strings, so a caller can walk it without extra checks. It is bounded at
 --- three entries: lookups are the expensive part, and every variant beyond a
@@ -233,16 +238,27 @@ function M.variants(text)
     -- whenever the conservative one had nothing to do. That is every ordinary
     -- case: すっごーい has no doubled run, so its only useful variant was the
     -- one being skipped.
-    local function offer(variant)
+    local function offer(variant, why)
         if variant and variant ~= "" and not seen[variant] then
             seen[variant] = true
-            out[#out + 1] = variant
+            out[#out + 1] = {
+                text = variant,
+                why = why
+            }
         end
     end
 
-    offer(canonical)
-    offer(M.collapseEmphatic(canonical, false))
-    offer(M.collapseEmphatic(canonical, true))
+    -- `why` is shown to the user when a lookup only succeeded because of a
+    -- rewrite (#290). Phrased as what was done to the text, not as the name
+    -- of the function that did it — "matched after composing the voiced mark"
+    -- means something to a learner; "composeVoicedMarks" does not.
+    local canonicalWhy = nil
+    if canonical ~= text then
+        canonicalWhy = "after normalising the spelling"
+    end
+    offer(canonical, canonicalWhy)
+    offer(M.collapseEmphatic(canonical, false), "after trimming repeated characters")
+    offer(M.collapseEmphatic(canonical, true), "after removing stretched emphasis")
     return out
 end
 

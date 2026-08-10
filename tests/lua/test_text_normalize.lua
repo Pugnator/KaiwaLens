@@ -17,19 +17,30 @@ end
 
 local normalize = require("TextNormalize")
 
+-- variants() returns { text = , why = } entries (#290): the phrase explaining
+-- what had to change is part of the contract, not decoration.
 local function indexOf(list, value)
     for index, entry in ipairs(list) do
-        if entry == value then
+        if entry.text == value then
             return index
         end
     end
     return nil
 end
 
+local function textsOf(list)
+    local out = {}
+    for _, entry in ipairs(list) do
+        out[#out + 1] = entry.text
+    end
+    return out
+end
+
 local function assertVariantContains(text, expected)
     local variants = normalize.variants(text)
     lu.assertNotIsNil(indexOf(variants, expected),
-        string.format("%s should offer the variant %s (got: %s)", text, expected, table.concat(variants, ", ")))
+        string.format("%s should offer the variant %s (got: %s)", text, expected,
+            table.concat(textsOf(variants), ", ")))
 end
 
 -- ----------------------------------------------------------------------------
@@ -142,9 +153,9 @@ function TestVariantsAreBoundedAndClean()
         lu.assertTrue(#variants <= 3, word .. " produced too many variants: " .. #variants)
         local seen = {}
         for _, variant in ipairs(variants) do
-            lu.assertNotEquals(variant, "", word .. " produced an empty variant")
-            lu.assertNil(seen[variant], word .. " produced a duplicate variant: " .. variant)
-            seen[variant] = true
+            lu.assertNotEquals(variant.text, "", word .. " produced an empty variant")
+            lu.assertNil(seen[variant.text], word .. " produced a duplicate variant: " .. variant.text)
+            seen[variant.text] = true
         end
     end
 end
@@ -156,6 +167,21 @@ function TestEmptyAndNonStringInputs()
     lu.assertNil(normalize.collapseEmphatic(nil, true))
     lu.assertNil(normalize.composeVoicedMarks(""))
     lu.assertNil(normalize.narrowAlphanumerics(nil))
+end
+
+function TestVariantsExplainThemselves()
+    -- A rewrite the user can see the result of must also be explainable, or
+    -- the card shows a match with no account of why it matched (#290).
+    for _, word in ipairs({"すっごーい", "かわいいいい", "９時"}) do
+        local variants = normalize.variants(word)
+        lu.assertTrue(#variants > 0, word .. " produced no variants")
+        for _, variant in ipairs(variants) do
+            lu.assertEquals(type(variant.text), "string", word .. ": variant has no text")
+            lu.assertEquals(type(variant.why), "string",
+                string.format("%s -> %s has no explanation", word, variant.text))
+            lu.assertNotEquals(variant.why, "", word .. ": explanation is empty")
+        end
+    end
 end
 
 os.exit(lu.LuaUnit.run())

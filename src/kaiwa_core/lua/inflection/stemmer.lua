@@ -671,16 +671,20 @@ local function ids_by_spelling_or_reading(text)
     return ids_by_spelling(katakana_to_hiragana(text))
 end
 
+--- @return ids, why — `why` is nil when the candidate matched as written,
+--- and otherwise a short phrase naming what had to change for it to match.
+--- The caller shows that to the user rather than presenting a rewritten hit
+--- as a plain one (#290).
 local function jmdict_ids_for(candidate)
     local ids = ids_by_spelling_or_reading(candidate)
     if ids then
-        return ids
+        return ids, nil
     end
 
     -- Half-width kana from OCR (ｱｲｳ, ﾀﾞ) — retry as full-width.
     ids = ids_by_spelling_or_reading(halfwidth_to_fullwidth(candidate))
     if ids then
-        return ids
+        return ids, "after converting half-width kana"
     end
 
     -- Screen-text spellings (#289): a decomposed voiced mark, full-width
@@ -688,12 +692,30 @@ local function jmdict_ids_for(candidate)
     -- Deliberately last: the candidate as written always wins, so a word that
     -- genuinely contains っ or a doubled vowel is never reinterpreted.
     for _, variant in ipairs(TextNormalize.variants(candidate)) do
-        ids = ids_by_spelling_or_reading(variant)
+        ids = ids_by_spelling_or_reading(variant.text)
         if ids then
-            return ids
+            return ids, variant.why
         end
     end
-    return nil
+    return nil, nil
+end
+
+--- Why @p text matched the dictionary, when it only matched after a rewrite.
+---
+--- Returns "" for the ordinary case — found as written, or not found at all —
+--- so a caller can append it unconditionally. Exposed for the word card:
+--- a hit that required stripping emphasis or composing a voiced mark is a
+--- weaker claim than an exact hit, and the user should be able to see which
+--- they are looking at (#290).
+function Stemmer.matchNote(text)
+    if type(text) ~= "string" or text == "" then
+        return ""
+    end
+    local ids, why = jmdict_ids_for(text)
+    if not ids or not why then
+        return ""
+    end
+    return why
 end
 
 --- True when @p candidate exists in JMdict at all (any POS).
