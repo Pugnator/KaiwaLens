@@ -47,11 +47,59 @@ What BSD-3-Clause obliges us to do:
 - **not** use NINJAL's name, or the names of its contributors, to endorse or
   promote KaiwaLens.
 
-> **Outstanding:** the verbatim BSD notice from the UniDic distribution's
-> `COPYING` file still has to be pasted in here. It is deliberately *not*
-> paraphrased or reconstructed from memory — a licence notice reproduced
-> approximately is not a licence notice. Copy it from the extracted
-> `unidic-cwj-3.1.0` package the updater downloads.
+#### UniDic BSD notice, retained
+
+```
+Copyright (c) 2011-2013, The UniDic Consortium
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+ * Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+ * Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the
+   distribution.
+
+ * Neither the name of the UniDic Consortium nor the names of its
+   contributors may be used to endorse or promote products derived
+   from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+Its `COPYING` states the tri-licence directly: *"unidic-mecab is copyrighted
+free software by the UniDic Consortium, and is released under any of the GPL
+(see the file GPL), the LGPL (see the file LGPL), or the BSD License (see the
+file BSD)."*
+
+> **Provenance, stated rather than glossed over.** This text is transcribed
+> from the `BSD` and `COPYING` files of the **unidic-mecab** distribution (as
+> shipped in the `unidic-lite` package). KaiwaLens downloads
+> **unidic-cwj-3.1.0**, a later distribution from the same consortium under
+> the same tri-licence. The conditions above are the standard BSD-3-Clause
+> terms and do not vary between versions, but **the copyright year range may**
+> — 3.1.0 postdates 2013. Re-check the line against unidic-cwj-3.1.0's own
+> `BSD` file when that package is next extracted, and correct the years here.
+>
+> The file could not be fetched directly to verify: `clrd.ninjal.ac.jp`
+> refuses a TLS handshake from this toolchain (the application reaches it via
+> vendored libcurl/OpenSSL, which negotiates successfully where the system
+> stack does not).
 
 ### Decision — `corpus.db3` is not redistributed
 
