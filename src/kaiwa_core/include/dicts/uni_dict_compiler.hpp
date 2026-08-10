@@ -22,5 +22,9 @@ class UniDictCompiler : public BaseDictCompiler
   private:
     [[nodiscard]] bool createTables() final;
     [[nodiscard]] bool parseDictionary(const std::string &filename) final;
+    /// Keep the MeCab-format dictionary files from the downloaded zip when
+    /// dictionaries.UNIDIC.keep_mecab_dic is enabled (#317). Best-effort and
+    /// all-or-nothing; never fails the build.
+    void retainMeCabDictionary(const std::string &zipPath, const std::string &url) const;
     std::shared_ptr<Nihongo::CorpusBase> base_;
 };

@@ -193,6 +193,9 @@ set(TOKENIZER_SRCS
   ${SRCDIR}/nihongo/tokenizer.cc
   ${SRCDIR}/nihongo/tokenizer_dicts.cc
 )
+if(KAIWA_WITH_MECAB)
+  list(APPEND TOKENIZER_SRCS ${SRCDIR}/nihongo/mecab_tokenizer.cc)
+endif()
 
 # Update Block
 set(UPDATE_SRCS
@@ -237,6 +240,12 @@ add_library(KAIWA_CORE SHARED ${CPPSRC})
 # consumer of the headers gets dllimport (#300). PRIVATE on purpose — the
 # define must not propagate to targets that link the DLL.
 target_compile_definitions(KAIWA_CORE PRIVATE KAIWA_CORE_BUILD)
+if(KAIWA_WITH_MECAB)
+  target_compile_definitions(KAIWA_CORE PRIVATE KAIWA_HAS_MECAB)
+  # PRIVATE: the engine is an implementation detail; MeCabTokenizer is the
+  # exported surface and consumers reach it through kaiwa_core.dll.
+  target_link_libraries(KAIWA_CORE PRIVATE mecab_engine)
+endif()
 if(MSVC)
   target_compile_options(KAIWA_CORE PRIVATE /bigobj)
 endif()

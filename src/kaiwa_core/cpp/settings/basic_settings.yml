@@ -42,6 +42,10 @@ dictionaries:
     # the user as wrong lookups — the symptom hardest to report usefully.
     enabled: true
     last_update: 0
+    # Keep the MeCab-format dictionary (sys.dic etc.) from the UniDic zip
+    # under <dict_dir>/unidic-mecab/ (#317). Off by default: it costs several
+    # hundred MB of disk and only the MeCab tokenizer reads it.
+    keep_mecab_dic: false
   
   WORDNET_SYN:
     urls:
