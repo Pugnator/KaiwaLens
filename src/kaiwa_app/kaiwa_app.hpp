@@ -85,7 +85,14 @@ struct DictionaryUpdateView
     bool running;
     bool cancelRequested;
     bool hasResult;
+    /// Nothing failed. NOT the same as "the corpus is complete" — a
+    /// dictionary disabled in settings is skipped and still succeeds (#318).
     bool success;
+    /// Every dictionary actually present: the only honest basis for telling
+    /// a user the corpus is ready.
+    bool complete;
+    /// Dictionaries skipped or failed, for reporting what is missing.
+    std::vector<std::string> skipped;
     int progress;
     std::string message;
 };

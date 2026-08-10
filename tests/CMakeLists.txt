@@ -45,6 +45,7 @@ set(TESTCASE_DICT_SEARCH
 
 set(TESTCASE_DICT_UPDATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update_summary.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_model_updater.cc
 )
 
