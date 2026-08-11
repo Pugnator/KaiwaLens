@@ -98,6 +98,26 @@ struct DictionaryUpdateView
 };
 
 DictionaryUpdateView getDictionaryUpdateView();
+
+/// Which segmentation engine is live, and whether the better one is one
+/// download away (#335). Read by the settings window every frame, so it is a
+/// cached snapshot rather than a filesystem probe.
+struct TokenizerEngineView
+{
+    /// "mecab" or "maxmatch" — what a tokenizer built right now would be.
+    std::string engine;
+    /// The MeCab dictionary is absent but recoverable without rebuilding the
+    /// corpus. False on a fresh install, whose first update retains it anyway.
+    bool mecabFetchable = false;
+    bool fetching = false;
+    std::string message;
+};
+
+TokenizerEngineView getTokenizerEngineView();
+
+/// Start the retain-only UniDic download on a worker thread. Returns false if
+/// one is already running. Large download; never called implicitly.
+bool startMeCabDictionaryFetch();
 bool drawDictionaryUpdateContent(bool showCloseButton);
 
 /// True when the corpus holds no usable data and setup should be shown (#311).

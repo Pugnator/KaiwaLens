@@ -24,6 +24,30 @@ std::string getFilePath(const std::string &url);
 KAIWA_API bool updateOneDictionary(const std::string &dictName, bool force = false);
 KAIWA_API std::vector<std::string> getAvailableDictionaryNames();
 
+/**
+ * @brief Whether the MeCab dictionary is missing but recoverable (#335).
+ *
+ * True only when fetching it would change something: the corpus already has
+ * UniDic (so this is an install that predates #317 rather than a fresh one
+ * still downloading), and <dict_dir>/unidic-mecab is absent or incomplete.
+ * Callers use it to offer the download rather than to perform it — the
+ * archive is large, and starting that unasked is not a courtesy.
+ */
+KAIWA_API bool meCabDictionaryFetchable();
+
+/**
+ * @brief Download the UniDic archive for its MeCab files alone (#335).
+ *
+ * The corpus database is never written — no table is created, dropped or
+ * rewritten — so an install with a working corpus cannot lose it here, and
+ * UniDic's last_update is left alone because the lexicon genuinely is still
+ * current. (meCabDictionaryFetchable above does read it, to ask whether
+ * UniDic is present at all.)
+ *
+ * @return true once the dicdir is complete, including when it already was.
+ */
+KAIWA_API bool fetchMeCabDictionary();
+
 bool backupDatabase();
 bool recoverDatabase();
 /**

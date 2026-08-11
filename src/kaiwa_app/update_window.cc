@@ -11,6 +11,8 @@
 
 #include "kaiwa_app.hpp"
 #include "kaiwalens.hpp"
+#include "dicts/dict_mgmt.hpp"
+#include "nihongo/tokenizer_factory.hpp"
 
 namespace
 {
@@ -231,4 +233,91 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
     }
 
     return requestClose;
+}
+
+// ── MeCab dictionary recovery (#335) ────────────────────────────────────────
+//
+// An install that imported UniDic before #317 has the lexicon in the corpus
+// and no MeCab dicdir on disk, and a normal update will not fix it: the
+// lexicon is genuinely current, so compile() correctly reports
+// NoUpdateRequired and the retention step never runs. The result is an
+// install permanently on max-match while new installs get MeCab, with nothing
+// on screen to explain the difference.
+//
+// The fetch re-downloads the archive for five files and never opens the
+// corpus. It is offered, not performed: ~1 GB started without asking is not a
+// courtesy, however good the reason.
+namespace
+{
+struct MeCabFetchState
+{
+    std::mutex mutex;
+    bool running = false;
+    std::string message;
+    std::future<bool> worker;
+    // Probing the filesystem every frame for a button that is almost always
+    // hidden would be wasteful; refreshed on demand instead.
+    bool fetchableCached = false;
+    bool fetchableKnown = false;
+};
+
+MeCabFetchState &mecabState()
+{
+    static MeCabFetchState s;
+    return s;
+}
+} // namespace
+
+TokenizerEngineView getTokenizerEngineView()
+{
+    auto &s = mecabState();
+    std::lock_guard<std::mutex> lock(s.mutex);
+
+    if (!s.fetchableKnown)
+    {
+        s.fetchableCached = DictManagement::meCabDictionaryFetchable();
+        s.fetchableKnown = true;
+    }
+
+    TokenizerEngineView view;
+    view.engine = Tokenizer::mecabDictionaryDir().empty() ? "maxmatch" : "mecab";
+    view.mecabFetchable = s.fetchableCached && !s.running;
+    view.fetching = s.running;
+    view.message = s.message;
+    return view;
+}
+
+bool startMeCabDictionaryFetch()
+{
+    auto &s = mecabState();
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        if (s.running)
+        {
+            return false;
+        }
+        s.running = true;
+        s.message = "Downloading the UniDic archive. Your dictionaries are not modified.";
+    }
+
+    auto worker = std::async(std::launch::async,
+                             []()
+                             {
+                                 const bool ok = DictManagement::fetchMeCabDictionary();
+                                 auto &st = mecabState();
+                                 std::lock_guard<std::mutex> lock(st.mutex);
+                                 st.running = false;
+                                 // Re-probe rather than assuming: a partial
+                                 // extraction is cleaned up and leaves nothing.
+                                 st.fetchableKnown = false;
+                                 st.message = ok ? "MeCab dictionary installed. It is used from the next lookup."
+                                                 : "Could not fetch the MeCab dictionary. Segmentation is unchanged.";
+                                 return ok;
+                             });
+
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        s.worker = std::move(worker);
+    }
+    return true;
 }

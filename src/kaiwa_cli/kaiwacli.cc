@@ -114,6 +114,7 @@ int main(int argc, char *argv[])
     std::string luaScript, dictName, userInput, configOverride, tokenizeInput;
     std::string lemmaInput, morphInput;
     bool doUpdate = false, force = false;
+    bool fetchMecabDic = false;
     bool doUpdateModels = false;
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
@@ -131,6 +132,9 @@ int main(int argc, char *argv[])
     app.add_option("--models-manifest", modelsManifestUrl, "Override the OCR models manifest URL");
     app.add_option("--dict", dictName, "Input dictionary name to update");
     app.add_flag("-f,--force", force, "Force update");
+    app.add_flag("--fetch-mecab-dic", fetchMecabDic,
+                 "Download the UniDic archive for its MeCab tokenizer files only, without "
+                 "touching the corpus");
     app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
     app.add_option("--config", configOverride, "Override configuration file path");
     app.add_option("--tokenize", tokenizeInput, "Tokenize a Japanese string into dictionary words");
@@ -560,6 +564,36 @@ int main(int argc, char *argv[])
         const auto status = Update::updateModels(manifestUrl, modelsDir, message);
         std::cout << message << std::endl;
         return (status == Update::ModelUpdateStatus::Updated || status == Update::ModelUpdateStatus::UpToDate) ? 0 : 1;
+    }
+
+    if (fetchMecabDic)
+    {
+        // Deliberately not folded into --update: this must not be reachable
+        // by accident, and its whole point is that it does NOT rebuild the
+        // corpus (#335).
+        if (!DictManagement::meCabDictionaryFetchable())
+        {
+            if (DictManagement::isUniDicEmpty())
+            {
+                std::cerr << "UniDic is not installed yet; a normal update will retain the MeCab "
+                             "dictionary on its own.\n"
+                          << "  Run: kaiwa_cli --update --dict=UNIDIC" << std::endl;
+                return 1;
+            }
+            std::cout << "MeCab dictionary is already present; nothing to do." << std::endl;
+            return 0;
+        }
+
+        std::cout << "Downloading the UniDic archive for its MeCab files. The corpus is not "
+                     "modified."
+                  << std::endl;
+        if (!DictManagement::fetchMeCabDictionary())
+        {
+            std::cerr << "Failed to fetch the MeCab dictionary." << std::endl;
+            return 1;
+        }
+        std::cout << "MeCab dictionary installed. The tokenizer will use it from the next run." << std::endl;
+        return 0;
     }
 
     if (doUpdate)

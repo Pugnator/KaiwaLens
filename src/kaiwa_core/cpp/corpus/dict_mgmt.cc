@@ -14,6 +14,7 @@
 #include "jlpt_dict_compiler.hpp"
 #include "kanji_vg_dict_compiler_v2.hpp"
 #include "uni_dict_compiler.hpp"
+#include "nihongo/tokenizer_factory.hpp"
 
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
@@ -196,6 +197,31 @@ bool updateOneDictionary(const std::string &dictName, bool force)
     }
 
     return updateDictionary(compiler.get(), force);
+}
+
+bool meCabDictionaryFetchable()
+{
+    RECORD_CALL();
+    // A fresh install has no UniDic yet, and its first update retains the
+    // MeCab files by itself — there is nothing to offer and saying otherwise
+    // would race the first-run download.
+    if (isUniDicEmpty())
+    {
+        return false;
+    }
+    return Tokenizer::mecabDictionaryDir().empty();
+}
+
+bool fetchMeCabDictionary()
+{
+    RECORD_CALL();
+    auto compiler = UniDictCompiler::UniDictCompilerPtr();
+    if (!compiler)
+    {
+        LOG_DEBUG("Failed to construct the UniDic compiler for the MeCab fetch\n");
+        return false;
+    }
+    return compiler->retainMeCabDictionaryOnly() == UpdateResult::Success;
 }
 
 std::vector<std::string> getAvailableDictionaryNames()

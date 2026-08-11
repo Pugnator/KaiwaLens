@@ -110,7 +110,7 @@ UpdateResult UniDictCompiler::compile(bool force)
     return UpdateResult::Success;
 }
 
-void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const std::string &url) const
+void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const std::string &url, bool force) const
 {
     RECORD_CALL();
 
@@ -124,7 +124,7 @@ void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const st
     // install — so the default is a genuine trade, not a free win.
     // The C++ default matters as much as the YAML one: an install whose
     // config.yml predates this key falls through to here.
-    if (!Settings::SettingsManager::get().getBool("dictionaries.UNIDIC.keep_mecab_dic", true))
+    if (!force && !Settings::SettingsManager::get().getBool("dictionaries.UNIDIC.keep_mecab_dic", true))
     {
         return;
     }
@@ -192,6 +192,57 @@ void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const st
     }
 
     LOG_INFO("keep_mecab_dic: MeCab dictionary retained at {}\n", targetDir.string());
+}
+
+bool UniDictCompiler::meCabDictionaryPresent()
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path dir = fs::path(Settings::getMainDatabasePath()).parent_path() / "unidic-mecab";
+    // Same two-file test the tokenizer factory uses to decide whether MeCab
+    // can start (tokenizer_factory.cc). Kept in agreement deliberately: if
+    // this said "present" for a directory the factory rejects, the offer to
+    // download would vanish while max-match kept running.
+    return fs::exists(dir / "sys.dic", ec) && fs::exists(dir / "matrix.bin", ec);
+}
+
+UpdateResult UniDictCompiler::retainMeCabDictionaryOnly()
+{
+    RECORD_CALL();
+
+    if (meCabDictionaryPresent())
+    {
+        LOG_DEBUG("MeCab dictionary already present; nothing to fetch\n");
+        return UpdateResult::Success;
+    }
+
+    const auto dict = Settings::SettingsManager::get().getDictionarySettings(DICT_NAME);
+    if (dict.urls.empty())
+    {
+        LOG_INFO("No UniDic URL configured; cannot fetch the MeCab dictionary\n");
+        return UpdateResult::Error;
+    }
+    const auto url = dict.urls[0];
+
+    LOG_INFO("Fetching {} for its MeCab dictionary only (the corpus is left untouched)\n", url);
+    const auto dict_file = downloadURL(url, getTempFileName(), true);
+    if (dict_file.empty())
+    {
+        return UpdateResult::NetworkError;
+    }
+
+    retainMeCabDictionary(dict_file, url, true);
+    std::remove(dict_file.c_str());
+
+    // retainMeCabDictionary is best-effort by design (it must never fail a
+    // corpus build). Here it is the entire point of the call, so its outcome
+    // is the return value rather than a log line.
+    if (!meCabDictionaryPresent())
+    {
+        LOG_INFO("MeCab dictionary not recovered from {}\n", url);
+        return UpdateResult::Error;
+    }
+    return UpdateResult::Success;
 }
 
 bool UniDictCompiler::drop()

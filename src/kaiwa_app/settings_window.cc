@@ -187,6 +187,36 @@ void drawKaiwa_settingsWindow()
         ImGui::Spacing();
         drawDictionaryUpdateContent(false);
 
+        // Segmentation engine (#317/#335). Shown always, not only when
+        // something is wrong: which engine produced a segmentation is the
+        // first thing a bug report needs, and it was previously invisible.
+        {
+            const auto engineView = getTokenizerEngineView();
+            ImGui::Spacing();
+            ImGui::Text("Tokenizer engine: %s", engineView.engine.c_str());
+
+            if (engineView.mecabFetchable)
+            {
+                ImGui::TextWrapped("MeCab segments Japanese more accurately than the built-in "
+                                   "max-match, but its dictionary is missing. It can be recovered "
+                                   "without rebuilding your corpus (~1 GB download, ~724 MB kept).");
+                ImGui::SetWindowFontScale(0.5f);
+                if (ImGui::Button("Download MeCab dictionary"))
+                {
+                    startMeCabDictionaryFetch();
+                }
+                ImGui::SetWindowFontScale(1.0f);
+            }
+            if (engineView.fetching)
+            {
+                ImGui::TextDisabled("Fetching MeCab dictionary...");
+            }
+            if (!engineView.message.empty())
+            {
+                ImGui::TextWrapped("%s", engineView.message.c_str());
+            }
+        }
+
         ImGui::Spacing();
         ImGui::TextUnformatted("Dictionaries");
         if (ImGui::BeginTable("DictionariesTable", 4,
