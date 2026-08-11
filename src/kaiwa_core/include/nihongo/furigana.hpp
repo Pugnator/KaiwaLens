@@ -75,4 +75,31 @@ KAIWA_API std::vector<FuriganaSegment> distributeFuriganaInflected(std::string_v
                                                                    std::string_view dictionarySurface,
                                                                    std::string_view dictionaryReading);
 
+/**
+ * @brief Pick the right alignment for a word card and return its segments.
+ *
+ * The card is opened by hovering a word in scanned text, so the form on screen
+ * is usually conjugated while the entry behind it is not. Aligning against the
+ * dictionary form would answer 認めました with 認[みと]める — correct about the
+ * entry, but not about anything the reader can see. Aligning against
+ * @p scannedSurface puts the reading over the characters actually in front of
+ * them and leaves the inflected tail bare, since it is kana they can read.
+ *
+ * This is the rule, in one place, so the display layer only has to draw:
+ *   - no scanned surface (the entry was reached some other way, e.g. a
+ *     dictionary search), or it is the dictionary form already -> plain
+ *     alignment against @p dictionarySurface;
+ *   - otherwise -> inflected alignment against @p scannedSurface.
+ *
+ * Both paths degrade to a single whole-word segment when alignment cannot be
+ * trusted, so a caller can always render the result.
+ *
+ * @param scannedSurface Form as it appeared on screen; may be empty.
+ * @param dictionarySurface Dictionary spelling the entry was found under.
+ * @param dictionaryReading Reading of @p dictionarySurface.
+ */
+KAIWA_API std::vector<FuriganaSegment> distributeFuriganaForDisplay(std::string_view scannedSurface,
+                                                                    std::string_view dictionarySurface,
+                                                                    std::string_view dictionaryReading);
+
 } // namespace Nihongo

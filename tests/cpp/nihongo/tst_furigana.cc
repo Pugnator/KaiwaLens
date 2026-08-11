@@ -15,12 +15,14 @@
 
 #include "nihongo/furigana.hpp"
 
+#include <array>
 #include <string>
 #include <vector>
 
 namespace
 {
 using Nihongo::distributeFurigana;
+using Nihongo::distributeFuriganaForDisplay;
 using Nihongo::distributeFuriganaInflected;
 using Nihongo::FuriganaSegment;
 
@@ -68,8 +70,7 @@ TEST(Furigana, SplitsMultipleKanjiRuns)
 {
     // 取り出す/とりだす — two kanji runs separated by kana anchors. This is the
     // case that distinguishes real alignment from a whole-word fallback.
-    expectSegments(distributeFurigana("取り出す", "とりだす"),
-                   {{"取", "と"}, {"り", ""}, {"出", "だ"}, {"す", ""}});
+    expectSegments(distributeFurigana("取り出す", "とりだす"), {{"取", "と"}, {"り", ""}, {"出", "だ"}, {"す", ""}});
 }
 
 TEST(Furigana, KanaOnlySurfaceNeedsNoRuby)
@@ -171,8 +172,8 @@ TEST(FuriganaInflected, SegmentsAlwaysReconstructTheSurface)
     // screen. A renderer that drops or duplicates a character is worse than
     // one that shows no ruby.
     const std::vector<std::array<std::string, 3>> cases = {
-        {"食べました", "食べる", "たべる"}, {"書いて", "書く", "かく"},   {"取り出した", "取り出す", "とりだす"},
-        {"飲みます", "食べる", "たべる"},   {"お茶", "お茶", "おちゃ"},   {"日本語", "日本語", "にほんご"},
+        {"食べました", "食べる", "たべる"}, {"書いて", "書く", "かく"}, {"取り出した", "取り出す", "とりだす"},
+        {"飲みます", "食べる", "たべる"},   {"お茶", "お茶", "おちゃ"}, {"日本語", "日本語", "にほんご"},
         {"たべる", "食べる", "たべる"},     {"大人", "大人", "おとな"},
     };
 
@@ -192,5 +193,75 @@ TEST(FuriganaInflected, EmptyInputs)
 {
     EXPECT_TRUE(distributeFuriganaInflected("", "食べる", "たべる").empty());
     expectSegments(distributeFuriganaInflected("食べる", "", ""), {{"食べる", ""}});
+}
+
+// ── Display rule ─────────────────────────────────────────────────────────
+//
+// What the word card asks for. The card is opened by hovering scanned text, so
+// the surface on screen is usually conjugated while the entry behind it is not.
+// These pin which alignment wins, because getting it wrong is invisible: both
+// branches return renderable segments, so a card wired to the wrong one looks
+// fine and simply annotates a word the reader cannot see.
+
+TEST(FuriganaDisplay, AnnotatesTheFormOnScreenRatherThanTheDictionaryForm)
+{
+    // The regression this rule exists to prevent: hovering 認めました must not
+    // answer with ruby over 認める. The reader can only see the former.
+    const auto shown = distributeFuriganaForDisplay("認めました", "認める", "みとめる");
+
+    std::string rebuilt;
+    for (const auto &s : shown)
+    {
+        rebuilt += s.text;
+    }
+    EXPECT_EQ(rebuilt, "認めました") << "the card must render exactly the scanned word";
+    ASSERT_FALSE(shown.empty());
+    EXPECT_EQ(shown.front().text, "認");
+    EXPECT_EQ(shown.front().furigana, "みと");
+}
+
+TEST(FuriganaDisplay, AnnotatesTheShortUnitsMeCabActuallyProduces)
+{
+    // The shapes that reach the card in practice, taken from what the shipping
+    // tokenizer emits (kaiwa_cli --tokenize): MeCab splits 高くて into 高く|て
+    // and 食べさせられた into 食べ|させ|られ|た, so the surface handed to the
+    // card is a bare stem, not the full conjugation. Those stems are exactly
+    // the tokens the stemmer fallback resolves to a dictionary entry, which is
+    // where scanned and dictionary forms diverge — and therefore the only
+    // place this feature can fire at all.
+    expectSegments(distributeFuriganaForDisplay("高く", "高い", "たかい"), {{"高", "たか"}, {"く", ""}});
+    expectSegments(distributeFuriganaForDisplay("読ま", "読む", "よむ"), {{"読", "よ"}, {"ま", ""}});
+    expectSegments(distributeFuriganaForDisplay("食べ", "食べる", "たべる"), {{"食", "た"}, {"べ", ""}});
+}
+
+TEST(FuriganaDisplay, NoScannedSurfaceFallsBackToTheDictionaryForm)
+{
+    // Entries reached by dictionary search carry no scanned surface; the card
+    // must still show ruby rather than nothing.
+    expectSegments(distributeFuriganaForDisplay("", "食べる", "たべる"), {{"食", "た"}, {"べる", ""}});
+}
+
+TEST(FuriganaDisplay, UninflectedHoverIsTheDictionaryForm)
+{
+    expectSegments(distributeFuriganaForDisplay("食べる", "食べる", "たべる"), {{"食", "た"}, {"べる", ""}});
+}
+
+TEST(FuriganaDisplay, AlwaysReconstructsTheScannedSurface)
+{
+    // The invariant the renderer depends on, across both branches.
+    const std::vector<std::array<std::string, 3>> cases = {
+        {"認めました", "認める", "みとめる"},   {"食べました", "食べる", "たべる"}, {"書いて", "書く", "かく"},
+        {"取り出した", "取り出す", "とりだす"}, {"飲みます", "食べる", "たべる"},   {"高くて", "高い", "たかい"},
+    };
+
+    for (const auto &c : cases)
+    {
+        std::string rebuilt;
+        for (const auto &s : distributeFuriganaForDisplay(c[0], c[1], c[2]))
+        {
+            rebuilt += s.text;
+        }
+        EXPECT_EQ(rebuilt, c[0]) << "display segments did not reconstruct " << c[0];
+    }
 }
 } // anonymous namespace

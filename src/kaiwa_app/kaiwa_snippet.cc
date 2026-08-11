@@ -6,6 +6,7 @@
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "logger/log.hpp"
 #include <algorithm>
+#include <map>
 #include <set>
 #include <cstddef>
 #include <mutex>
@@ -186,7 +187,13 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
     const std::vector<Tokenizer::Token> tokens = tk->tokenize(snippetText);
     LOG_DEBUG("Snippet '{}' tokenised into {} token(s)\n", snippetText, tokens.size());
 
-    std::set<uint32_t> unique_ids;
+    // id -> the token surface that reached it. A set of bare ids used to be
+    // enough, but the card now draws the reading over the *conjugated* word
+    // (#289 §3), and that needs to know which token produced the entry.
+    // First writer wins: when two tokens in one snippet resolve to the same
+    // entry, the earlier one is the one the reader is looking at.
+    std::map<uint32_t, std::string> unique_ids;
+    const auto remember = [&unique_ids](uint32_t id, const std::string &surface) { unique_ids.emplace(id, surface); };
 
     for (const Tokenizer::Token &tok : tokens)
     {
@@ -194,7 +201,7 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
         if (tok.known && tok.dict_id.has_value())
         {
             LOG_DEBUG("  Token '{}' → JMDict id={}\n", tok.text, *tok.dict_id);
-            unique_ids.insert(*tok.dict_id);
+            remember(*tok.dict_id, tok.text);
             continue;
         }
 
@@ -252,15 +259,21 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
                 LOG_DEBUG("  Token '{}' candidate '{}' → {} kanji, {} reading matches\n", tok.text, term,
                           kanji_ids.size(), reading_ids.size());
             }
-            unique_ids.insert(kanji_ids.begin(), kanji_ids.end());
-            unique_ids.insert(reading_ids.begin(), reading_ids.end());
+            for (uint32_t id : kanji_ids)
+            {
+                remember(id, tok.text);
+            }
+            for (uint32_t id : reading_ids)
+            {
+                remember(id, tok.text);
+            }
         }
     }
 
-    for (uint32_t id : unique_ids)
+    for (const auto &[id, surface] : unique_ids)
     {
-        LOG_DEBUG("  Adding WordInfo id={}\n", id);
-        newInfo.addWordInfo(WordInfo(id, includeExamples));
+        LOG_DEBUG("  Adding WordInfo id={} surface='{}'\n", id, surface);
+        newInfo.addWordInfo(WordInfo(id, includeExamples, surface));
     }
     newInfo.ok = true;
     return newInfo;
@@ -276,7 +289,7 @@ std::string SnippetProcessor::wstring_to_utf8(const std::wstring &str)
     return UnicodeConvert::toUTF8(str);
 }
 
-WordInfo::WordInfo(uint32_t id, bool includeExamples)
+WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface) : surface_(std::move(surface))
 {
     id_ = id;
     auto *search = SnippetProcessor::get().getSearch();

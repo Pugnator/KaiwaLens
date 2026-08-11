@@ -186,8 +186,7 @@ std::vector<FuriganaSegment> distributeFurigana(std::string_view surface, std::s
             return wholeWord(surface32, reading32);
         }
 
-        segments.push_back(
-            FuriganaSegment{toUtf8(run.text), toUtf8(reading32.substr(readPos, end - readPos))});
+        segments.push_back(FuriganaSegment{toUtf8(run.text), toUtf8(reading32.substr(readPos, end - readPos))});
         readPos = end;
     }
 
@@ -273,6 +272,17 @@ std::vector<FuriganaSegment> distributeFuriganaInflected(std::string_view inflec
         segments.push_back(FuriganaSegment{toUtf8(inflected32.substr(shared)), std::string()});
     }
     return segments;
+}
+
+std::vector<FuriganaSegment> distributeFuriganaForDisplay(std::string_view scannedSurface,
+                                                          std::string_view dictionarySurface,
+                                                          std::string_view dictionaryReading)
+{
+    if (scannedSurface.empty() || scannedSurface == dictionarySurface)
+    {
+        return distributeFurigana(dictionarySurface, dictionaryReading);
+    }
+    return distributeFuriganaInflected(scannedSurface, dictionarySurface, dictionaryReading);
 }
 
 } // namespace Nihongo

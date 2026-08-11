@@ -31,7 +31,11 @@ inline std::string trimTrailingWhitespaceCopy(const std::string &value)
 class WordInfo
 {
   public:
-    explicit WordInfo(uint32_t id, bool includeExamples = true);
+    /// @param surface The form as it appeared in the scanned text, when the
+    ///        lookup came from a token. Kept so the card can put the reading
+    ///        over the conjugated word the user is actually looking at
+    ///        (#289 §3); empty when the entry was reached some other way.
+    explicit WordInfo(uint32_t id, bool includeExamples = true, std::string surface = {});
     void addReading(const std::string &reading)
     {
         auto cleaned = trimTrailingWhitespaceCopy(reading);
@@ -107,6 +111,7 @@ class WordInfo
         meanings_.clear();
         examples_.clear();
         kanji_.clear();
+        surface_.clear();
     }
 
     uint32_t getId() const
@@ -129,6 +134,12 @@ class WordInfo
     {
         return kanji_;
     }
+    /// The token text this entry was matched from — conjugated, as scanned.
+    /// Empty when the entry was not reached through a token.
+    const std::string &getSurface() const
+    {
+        return surface_;
+    }
 
   private:
     uint32_t id_;
@@ -136,6 +147,7 @@ class WordInfo
     std::vector<std::string> meanings_;
     std::vector<std::string> examples_;
     std::vector<std::string> kanji_;
+    std::string surface_;
 };
 
 class SnippetInfo

@@ -22,9 +22,8 @@ namespace
 /// Reserving with Dummy() is what keeps the surrounding layout honest: without
 /// it ImGui would not know the run occupies two lines and the next widget
 /// would overlap the ruby.
-void drawFuriganaRun(const std::string &surface, const std::string &reading)
+void drawFuriganaSegments(const std::vector<Nihongo::FuriganaSegment> &segments)
 {
-    const auto segments = Nihongo::distributeFurigana(surface, reading);
     if (segments.empty())
     {
         return;
@@ -64,6 +63,20 @@ void drawFuriganaRun(const std::string &surface, const std::string &reading)
     }
 
     ImGui::Dummy(ImVec2(layout.width, layout.height));
+}
+
+/// Ruby for the dictionary form: 食べる over たべる.
+void drawFuriganaRun(const std::string &surface, const std::string &reading)
+{
+    drawFuriganaSegments(Nihongo::distributeFurigana(surface, reading));
+}
+
+/// Ruby for the form actually on screen (#289 §3). Which alignment applies is
+/// decided in core (distributeFuriganaForDisplay) so it can be tested without
+/// a window; this only draws the answer.
+void drawFuriganaForSurface(const std::string &scanned, const std::string &dictionaryForm, const std::string &reading)
+{
+    drawFuriganaSegments(Nihongo::distributeFuriganaForDisplay(scanned, dictionaryForm, reading));
 }
 } // namespace
 
@@ -236,7 +249,7 @@ void drawKaiwa_wordInfoWindow()
                         plainReadings += reading;
                         continue;
                     }
-                    drawFuriganaRun(kanjiForms.front(), reading);
+                    drawFuriganaForSurface(wordInfo.getSurface(), kanjiForms.front(), reading);
                 }
             }
 
