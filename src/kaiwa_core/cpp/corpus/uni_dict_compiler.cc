@@ -115,11 +115,16 @@ void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const st
     RECORD_CALL();
 
     // Opt-in (#317): the MeCab-format files inside the UniDic zip are the
-    // dictionary the MeCab tokenizer runs on, and we have always thrown them
-    // away after extracting the lexicon rows. Retaining them costs several
-    // hundred MB of disk on top of an ~800 MB install, so it stays off until
-    // the user (or the MeCab default flip) asks for it.
-    if (!Settings::SettingsManager::get().getBool("dictionaries.UNIDIC.keep_mecab_dic", false))
+    // dictionary the MeCab tokenizer runs on, and we used to throw them away
+    // after extracting the lexicon rows. On by default since #317 made MeCab
+    // the preferred engine: without these files the factory silently falls
+    // back to max-match (boundary F1 0.922 vs 0.988), and a segmentation
+    // difference is the hardest kind of regression for a user to report.
+    // The cost is real — ~724 MB for unidic-cwj-3.1.0, on top of an ~800 MB
+    // install — so the default is a genuine trade, not a free win.
+    // The C++ default matters as much as the YAML one: an install whose
+    // config.yml predates this key falls through to here.
+    if (!Settings::SettingsManager::get().getBool("dictionaries.UNIDIC.keep_mecab_dic", true))
     {
         return;
     }

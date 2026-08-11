@@ -192,6 +192,7 @@ set(KOTOBA_SRCS
 set(TOKENIZER_SRCS
   ${SRCDIR}/nihongo/tokenizer.cc
   ${SRCDIR}/nihongo/tokenizer_dicts.cc
+  ${SRCDIR}/nihongo/tokenizer_factory.cc
 )
 if(KAIWA_WITH_MECAB)
   list(APPEND TOKENIZER_SRCS ${SRCDIR}/nihongo/mecab_tokenizer.cc)

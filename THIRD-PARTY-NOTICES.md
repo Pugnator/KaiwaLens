@@ -156,12 +156,79 @@ Verified from the licence files in each checkout unless marked otherwise.
 | ONNX Runtime — Microsoft | MIT *(declared upstream)* |
 | OpenCV | Apache-2.0 *(declared upstream)* |
 | Crow — ipkn, CrowCpp | BSD-3-Clause |
+| MeCab — Taku Kudo, Nippon Telegraph and Telephone Corporation | GPL-2.0 / LGPL-2.1 / BSD-3 (triple) — used under the BSD-3-Clause arm; see below |
 
 All of the above are compatible with distributing KaiwaLens under MIT.
 
 Build- and test-only, not shipped in the installer or release ZIP, and listed
 here for completeness rather than obligation: **GoogleTest** (BSD-3-Clause) and
 **LuaUnit** (BSD).
+
+### Decision — MeCab is used under its BSD-3-Clause arm
+
+MeCab is offered under GPL-2.0 **or** LGPL-2.1 **or** BSD-3-Clause, at the
+recipient's choice. Its `COPYING` states this directly: *"MeCab is copyrighted
+free software by Taku Kudo and Nippon Telegraph and Telephone Corporation, and
+is released under any of the GPL (see the file GPL), the LGPL (see the file
+LGPL), or the BSD License (see the file BSD)."* KaiwaLens elects the
+BSD-3-Clause arm, which imposes only attribution and is compatible with
+distributing KaiwaLens under MIT. The GPL arm is not selected and its terms do
+not apply.
+
+Unlike UniDic — which is data KaiwaLens reads — MeCab is **code that is
+compiled and linked into `kaiwa_core`** (`cmake/mecab.cmake`, built when
+`KAIWA_WITH_MECAB=ON`, the default since #317). The BSD arm's binary-form
+condition therefore applies to our releases, and is satisfied by reproducing
+the notice below in this file, which ships with the installer and release ZIP.
+
+Two source files carry KaiwaLens patches, both guarded by `MECAB_STATIC` and
+documented in `externals/mecab/README.md`: `src/mecab.h` gains a plain-linkage
+branch (upstream offers only dllexport/dllimport), and `src/libmecab.cpp`
+routes the error channel through a `__thread` buffer instead of `DllMain`,
+which a static library has no way to run. Neither changes the analysis, and
+the BSD arm permits modification provided the notice is retained.
+
+The dictionary MeCab runs on is UniDic, covered separately in section 1. It is
+downloaded by the user's own install, not redistributed by us.
+
+#### MeCab BSD notice, retained
+
+Reproduced verbatim from `externals/mecab/BSD`:
+
+```
+Copyright (c) 2001-2008, Taku Kudo
+Copyright (c) 2004-2008, Nippon Telegraph and Telephone Corporation
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are
+permitted provided that the following conditions are met:
+
+ * Redistributions of source code must retain the above
+   copyright notice, this list of conditions and the
+   following disclaimer.
+
+ * Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and the
+   following disclaimer in the documentation and/or other
+   materials provided with the distribution.
+
+ * Neither the name of the Nippon Telegraph and Telegraph Corporation
+   nor the names of its contributors may be used to endorse or
+   promote products derived from this software without specific
+   prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+The `AUTHORS`, `COPYING`, `GPL`, `LGPL` and `BSD` files are kept alongside the
+vendored sources in `externals/mecab/` so the full grant travels with the code.
 
 ### Present in the tree but not built
 
@@ -184,11 +251,9 @@ deinflection engine and its Japanese rule table were written independently;
 only the general algorithmic approach (rule chaining with grammatical condition
 flags) is shared, and that approach predates Yomitan.
 
-**`externals/mecab-master/` — tri-licensed GPL-2.0 / LGPL-2.1 / BSD-3-Clause.**
-Reference material for the tokenizer evaluation in #317. Nothing is built from
-it today. If MeCab is ever adopted, the BSD-3-Clause arm applies for the same
-reason as UniDic above, and this section must be replaced by a real entry in
-section 2 — a dependency that ships is not "reference material".
+MeCab used to be listed here as reference material. It is now vendored at
+`externals/mecab/`, compiled into `kaiwa_core`, and shipped — so it has moved
+to the bundled table in section 2, with its notice below.
 
 ---
 

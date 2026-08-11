@@ -9,6 +9,7 @@
 #include "kaiwa_ocr.hpp"
 #include "kaiwa_snippet.hpp"
 #include "nihongo/tokenizer.hpp"
+#include "nihongo/tokenizer_factory.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
 #include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/stemmer_base.hpp"
@@ -254,9 +255,11 @@ std::string tokenizeForDisplay(const std::string &text)
     // +1.5pt F1 on top of morph_recheck; bidirectional measurably hurts.
     opts.frequency_weighted = true;
     Grammar::UniDicLemmatizerSource morphSrc(search->unidict.get());
-    Tokenizer::MaxMatchTokenizer tk(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+    // Engine chosen by the factory (#317): MeCab when its dictionary is
+    // retained, this max-match profile as the fallback.
+    const auto tk = Tokenizer::makeTokenizer(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
 
-    const auto tokens = tk.tokenize(text);
+    const auto tokens = tk->tokenize(text);
     std::string out;
     out.reserve(text.size() + tokens.size());
     for (const auto &t : tokens)

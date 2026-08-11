@@ -92,11 +92,21 @@ if(WIN32)
   set(KAIWA_REQUIRE_OCR OFF CACHE BOOL "Fail configuration if OCR cannot be built (release builds)")
 endif()
 
-# MeCab tokenizer (#317): vendored engine + MeCabTokenizer, off by default.
-# The corpus numbers favour it (F1 0.976 vs 0.922) but the cost side —
-# retained-dictionary size, startup, memory — decides the default, and that
-# is measured behind this flag first.
-set(KAIWA_WITH_MECAB OFF CACHE BOOL "Build the vendored MeCab engine and MeCabTokenizer")
+# MeCab tokenizer (#317): vendored engine + MeCabTokenizer, ON by default.
+# Corpus boundary F1 0.992 vs max-match's 0.922 on the same gold sentences,
+# and faster (0.25ms vs 0.57ms/sentence). Building it in does not commit an
+# install to using it — the factory only selects MeCab when the retained
+# dictionary is actually on disk, so max-match stays the fallback.
+# Default ON for Windows only: cmake/mecab.cmake mirrors upstream's
+# Makefile.msvc.in and hardcodes HAVE_WINDOWS_H, and the two vendored patches
+# are keyed on Win32 linkage. The POSIX build is manual-only (Linux CI) and
+# ships nowhere, so it stays on max-match rather than gaining an untested
+# second engine. Override explicitly to build it anywhere else.
+if(WIN32)
+  set(KAIWA_WITH_MECAB ON CACHE BOOL "Build the vendored MeCab engine and MeCabTokenizer")
+else()
+  set(KAIWA_WITH_MECAB OFF CACHE BOOL "Build the vendored MeCab engine and MeCabTokenizer")
+endif()
 
 if(UNIX)
   set(KAIWA_LENS_WITH_SERVER ON CACHE BOOL "Build the server for kaiwa_core")
