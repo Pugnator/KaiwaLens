@@ -187,7 +187,7 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
     const std::vector<Tokenizer::Token> tokens = tk->tokenize(snippetText);
     LOG_DEBUG("Snippet '{}' tokenised into {} token(s)\n", snippetText, tokens.size());
 
-    // Candidate entries, with enough context to rank them (#336).
+    // Candidate entries, with enough context to rank them (#337).
     //
     // This used to be a flat set of ids, which made every match equal and the
     // total unbounded. Hovering しています was the case that showed why: it

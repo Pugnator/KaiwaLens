@@ -126,7 +126,7 @@ bool drawDictionaryUpdateContent(bool showCloseButton);
 /// invalidateCorpusStateCache for the one thing that changes it.
 bool firstRunSetupNeeded();
 
-/// Drop the cached answer behind firstRunSetupNeeded (#336).
+/// Drop the cached answer behind firstRunSetupNeeded (#337).
 ///
 /// Call after anything that can install or remove a dictionary. Cheap: the
 /// next caller re-reads once, not once per frame.

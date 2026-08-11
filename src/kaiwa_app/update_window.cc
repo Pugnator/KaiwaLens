@@ -1,328 +1,328 @@
-#include "imgui.h"
-#include "backends/imgui_impl_glfw.h"
-#include "backends/imgui_impl_opengl3.h"
-#include "glad/glad.h"
-#include <GLFW/glfw3.h>
-#include <algorithm>
-#include <future>
-#include <mutex>
-#include <string>
-#include <vector>
-
-#include "kaiwa_app.hpp"
-#include "kaiwalens.hpp"
-#include "dicts/dict_mgmt.hpp"
-#include "nihongo/tokenizer_factory.hpp"
-
-namespace
-{
-struct UpdateState
-{
-    std::mutex mutex;
-    std::future<bool> worker;
-    bool running = false;
-    bool cancelRequested = false;
-    bool hasResult = false;
-    bool success = false;
-    /// Every dictionary present, nothing skipped (#318). Distinct from
-    /// `success`, which only means nothing failed.
-    bool complete = false;
-    std::vector<std::string> skipped;
-    int progress = 0;
-    std::string message = "Ready.";
-};
-
-UpdateState &state()
-{
-    static UpdateState global;
-    return global;
-}
-
-void updateProgressFromCallback(int pct, const char *msg)
-{
-    auto &s = state();
-    std::lock_guard<std::mutex> lock(s.mutex);
-    s.progress = (std::max)(0, (std::min)(pct, 100));
-    if (msg != nullptr)
-    {
-        s.message = msg;
-    }
-}
-
-void markUpdateFinished(const DictManagement::UpdateSummary &summary)
-{
-    // An update is the only thing that can turn an empty corpus into a
-    // populated one, so it is the only thing that invalidates the cached
-    // first-run answer (#336).
-    invalidateCorpusStateCache();
-
-    auto &s = state();
-    std::lock_guard<std::mutex> lock(s.mutex);
-    s.running = false;
-    s.hasResult = true;
-    s.success = summary.ok;
-    s.complete = summary.everythingInstalled();
-    s.skipped = summary.disabled;
-    s.skipped.insert(s.skipped.end(), summary.failed.begin(), summary.failed.end());
-    if (summary.ok)
-    {
-        s.progress = 100;
-        // "Nothing failed" is not "everything is here" (#318): a dictionary
-        // disabled in settings is skipped and still reports success.
-        s.message =
-            s.complete ? "Dictionaries updated successfully." : "Update finished, but some dictionaries were skipped.";
-    }
-    else
-    {
-        s.message = "Dictionary update failed.";
-    }
-}
-
-std::string joinNames(const std::vector<std::string> &names)
-{
-    std::string joined;
-    for (const auto &name : names)
-    {
-        joined += joined.empty() ? name : ", " + name;
-    }
-    return joined;
-}
-
-void requestCancel()
-{
-    auto &s = state();
-    std::lock_guard<std::mutex> lock(s.mutex);
-    if (!s.running)
-    {
-        return;
-    }
-    s.cancelRequested = true;
-    DictManagement::cancelUpdate();
-    s.message = "Cancelling update...";
-}
-} // namespace
-
-bool startDictionaryUpdate()
-{
-    auto &s = state();
-    {
-        std::lock_guard<std::mutex> lock(s.mutex);
-        if (s.running)
-        {
-            return false;
-        }
-
-        s.running = true;
-        s.cancelRequested = false;
-        s.hasResult = false;
-        s.success = false;
-        s.progress = 0;
-        s.message = "Preparing dictionary update...";
-    }
-
-    auto worker = std::async(std::launch::async,
-                             []()
-                             {
-                                 const auto summary = DictManagement::updateDatabasesDetailed(
-                                     [](int pct, const char *msg) { updateProgressFromCallback(pct, msg); });
-                                 markUpdateFinished(summary);
-                                 return summary.ok;
-                             });
-
-    {
-        std::lock_guard<std::mutex> lock(s.mutex);
-        s.worker = std::move(worker);
-    }
-
-    return true;
-}
-
-bool isDictionaryUpdateRunning()
-{
-    auto &s = state();
-    std::lock_guard<std::mutex> lock(s.mutex);
-    return s.running;
-}
-
-void requestDictionaryUpdateCancel()
-{
-    requestCancel();
-}
-
-DictionaryUpdateView getDictionaryUpdateView()
-{
-    auto &s = state();
-    std::lock_guard<std::mutex> lock(s.mutex);
-    return DictionaryUpdateView{.running = s.running,
-                                .cancelRequested = s.cancelRequested,
-                                .hasResult = s.hasResult,
-                                .success = s.success,
-                                .complete = s.complete,
-                                .skipped = s.skipped,
-                                .progress = s.progress,
-                                .message = s.message};
-}
-
-bool drawDictionaryUpdateContent(bool showCloseButton)
-{
-    DictionaryUpdateView view = getDictionaryUpdateView();
-
-    int clampedProgress = (std::max)(0, (std::min)(view.progress, 100));
-    float progressValue = static_cast<float>(clampedProgress) / 100.0f;
-    ImVec2 avail = ImGui::GetContentRegionAvail();
-    float progressWidth = avail.x > 0.0f ? avail.x : 320.0f;
-
-    ImGui::TextUnformatted(view.running ? "Updating dictionaries" : "Dictionary update status");
-    ImGui::Spacing();
-
-    std::string progressLabel = std::to_string(clampedProgress) + "%";
-    ImGui::ProgressBar(progressValue, ImVec2(progressWidth, 0.0f), progressLabel.c_str());
-
-    ImGui::Spacing();
-    if (!view.message.empty())
-    {
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + progressWidth);
-        ImGui::TextWrapped("%s", view.message.c_str());
-        ImGui::PopTextWrapPos();
-    }
-
-    if (view.hasResult && !view.running)
-    {
-        ImGui::Spacing();
-        // Three outcomes, not two (#318). A run that skipped dictionaries did
-        // not fail, but calling it "complete" is how the first-run screen came
-        // to announce a corpus that was mostly absent.
-        const ImVec4 green(0.2f, 0.6f, 0.2f, 1.0f);
-        const ImVec4 amber(0.75f, 0.6f, 0.15f, 1.0f);
-        const ImVec4 red(0.8f, 0.25f, 0.25f, 1.0f);
-        if (!view.success)
-        {
-            ImGui::TextColored(red, "Update failed.");
-        }
-        else if (view.complete)
-        {
-            ImGui::TextColored(green, "Update complete.");
-        }
-        else
-        {
-            ImGui::TextColored(amber, "Update finished with dictionaries skipped.");
-            if (!view.skipped.empty())
-            {
-                ImGui::TextDisabled("Skipped: %s", joinNames(view.skipped).c_str());
-            }
-        }
-    }
-
-    bool requestClose = false;
-    if (showCloseButton)
-    {
-        ImGui::Spacing();
-        ImGui::SetWindowFontScale(0.5f);
-        ImGui::BeginDisabled(!view.running);
-        if (ImGui::Button(view.cancelRequested ? "Cancelling..." : "Cancel", ImVec2(120.0f, 0.0f)))
-        {
-            if (!view.cancelRequested)
-            {
-                requestDictionaryUpdateCancel();
-            }
-        }
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(view.running);
-        if (ImGui::Button("Close", ImVec2(120.0f, 0.0f)))
-        {
-            requestClose = true;
-        }
-        ImGui::EndDisabled();
-        ImGui::SetWindowFontScale(1.0f);
-    }
-
-    return requestClose;
-}
-
-// ── MeCab dictionary recovery (#335) ────────────────────────────────────────
-//
-// An install that imported UniDic before #317 has the lexicon in the corpus
-// and no MeCab dicdir on disk, and a normal update will not fix it: the
-// lexicon is genuinely current, so compile() correctly reports
-// NoUpdateRequired and the retention step never runs. The result is an
-// install permanently on max-match while new installs get MeCab, with nothing
-// on screen to explain the difference.
-//
-// The fetch re-downloads the archive for five files and never opens the
-// corpus. It is offered, not performed: ~1 GB started without asking is not a
-// courtesy, however good the reason.
-namespace
-{
-struct MeCabFetchState
-{
-    std::mutex mutex;
-    bool running = false;
-    std::string message;
-    std::future<bool> worker;
-    // Probing the filesystem every frame for a button that is almost always
-    // hidden would be wasteful; refreshed on demand instead.
-    bool fetchableCached = false;
-    bool fetchableKnown = false;
-};
-
-MeCabFetchState &mecabState()
-{
-    static MeCabFetchState s;
-    return s;
-}
-} // namespace
-
-TokenizerEngineView getTokenizerEngineView()
-{
-    auto &s = mecabState();
-    std::lock_guard<std::mutex> lock(s.mutex);
-
-    if (!s.fetchableKnown)
-    {
-        s.fetchableCached = DictManagement::meCabDictionaryFetchable();
-        s.fetchableKnown = true;
-    }
-
-    TokenizerEngineView view;
-    view.engine = Tokenizer::mecabDictionaryDir().empty() ? "maxmatch" : "mecab";
-    view.mecabFetchable = s.fetchableCached && !s.running;
-    view.fetching = s.running;
-    view.message = s.message;
-    return view;
-}
-
-bool startMeCabDictionaryFetch()
-{
-    auto &s = mecabState();
-    {
-        std::lock_guard<std::mutex> lock(s.mutex);
-        if (s.running)
-        {
-            return false;
-        }
-        s.running = true;
-        s.message = "Downloading the UniDic archive. Your dictionaries are not modified.";
-    }
-
-    auto worker = std::async(std::launch::async,
-                             []()
-                             {
-                                 const bool ok = DictManagement::fetchMeCabDictionary();
-                                 auto &st = mecabState();
-                                 std::lock_guard<std::mutex> lock(st.mutex);
-                                 st.running = false;
-                                 // Re-probe rather than assuming: a partial
-                                 // extraction is cleaned up and leaves nothing.
-                                 st.fetchableKnown = false;
-                                 st.message = ok ? "MeCab dictionary installed. It is used from the next lookup."
-                                                 : "Could not fetch the MeCab dictionary. Segmentation is unchanged.";
-                                 return ok;
-                             });
-
-    {
-        std::lock_guard<std::mutex> lock(s.mutex);
-        s.worker = std::move(worker);
-    }
-    return true;
-}
+#include "imgui.h"
+#include "backends/imgui_impl_glfw.h"
+#include "backends/imgui_impl_opengl3.h"
+#include "glad/glad.h"
+#include <GLFW/glfw3.h>
+#include <algorithm>
+#include <future>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "kaiwa_app.hpp"
+#include "kaiwalens.hpp"
+#include "dicts/dict_mgmt.hpp"
+#include "nihongo/tokenizer_factory.hpp"
+
+namespace
+{
+struct UpdateState
+{
+    std::mutex mutex;
+    std::future<bool> worker;
+    bool running = false;
+    bool cancelRequested = false;
+    bool hasResult = false;
+    bool success = false;
+    /// Every dictionary present, nothing skipped (#318). Distinct from
+    /// `success`, which only means nothing failed.
+    bool complete = false;
+    std::vector<std::string> skipped;
+    int progress = 0;
+    std::string message = "Ready.";
+};
+
+UpdateState &state()
+{
+    static UpdateState global;
+    return global;
+}
+
+void updateProgressFromCallback(int pct, const char *msg)
+{
+    auto &s = state();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    s.progress = (std::max)(0, (std::min)(pct, 100));
+    if (msg != nullptr)
+    {
+        s.message = msg;
+    }
+}
+
+void markUpdateFinished(const DictManagement::UpdateSummary &summary)
+{
+    // An update is the only thing that can turn an empty corpus into a
+    // populated one, so it is the only thing that invalidates the cached
+    // first-run answer (#337).
+    invalidateCorpusStateCache();
+
+    auto &s = state();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    s.running = false;
+    s.hasResult = true;
+    s.success = summary.ok;
+    s.complete = summary.everythingInstalled();
+    s.skipped = summary.disabled;
+    s.skipped.insert(s.skipped.end(), summary.failed.begin(), summary.failed.end());
+    if (summary.ok)
+    {
+        s.progress = 100;
+        // "Nothing failed" is not "everything is here" (#318): a dictionary
+        // disabled in settings is skipped and still reports success.
+        s.message =
+            s.complete ? "Dictionaries updated successfully." : "Update finished, but some dictionaries were skipped.";
+    }
+    else
+    {
+        s.message = "Dictionary update failed.";
+    }
+}
+
+std::string joinNames(const std::vector<std::string> &names)
+{
+    std::string joined;
+    for (const auto &name : names)
+    {
+        joined += joined.empty() ? name : ", " + name;
+    }
+    return joined;
+}
+
+void requestCancel()
+{
+    auto &s = state();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    if (!s.running)
+    {
+        return;
+    }
+    s.cancelRequested = true;
+    DictManagement::cancelUpdate();
+    s.message = "Cancelling update...";
+}
+} // namespace
+
+bool startDictionaryUpdate()
+{
+    auto &s = state();
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        if (s.running)
+        {
+            return false;
+        }
+
+        s.running = true;
+        s.cancelRequested = false;
+        s.hasResult = false;
+        s.success = false;
+        s.progress = 0;
+        s.message = "Preparing dictionary update...";
+    }
+
+    auto worker = std::async(std::launch::async,
+                             []()
+                             {
+                                 const auto summary = DictManagement::updateDatabasesDetailed(
+                                     [](int pct, const char *msg) { updateProgressFromCallback(pct, msg); });
+                                 markUpdateFinished(summary);
+                                 return summary.ok;
+                             });
+
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        s.worker = std::move(worker);
+    }
+
+    return true;
+}
+
+bool isDictionaryUpdateRunning()
+{
+    auto &s = state();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    return s.running;
+}
+
+void requestDictionaryUpdateCancel()
+{
+    requestCancel();
+}
+
+DictionaryUpdateView getDictionaryUpdateView()
+{
+    auto &s = state();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    return DictionaryUpdateView{.running = s.running,
+                                .cancelRequested = s.cancelRequested,
+                                .hasResult = s.hasResult,
+                                .success = s.success,
+                                .complete = s.complete,
+                                .skipped = s.skipped,
+                                .progress = s.progress,
+                                .message = s.message};
+}
+
+bool drawDictionaryUpdateContent(bool showCloseButton)
+{
+    DictionaryUpdateView view = getDictionaryUpdateView();
+
+    int clampedProgress = (std::max)(0, (std::min)(view.progress, 100));
+    float progressValue = static_cast<float>(clampedProgress) / 100.0f;
+    ImVec2 avail = ImGui::GetContentRegionAvail();
+    float progressWidth = avail.x > 0.0f ? avail.x : 320.0f;
+
+    ImGui::TextUnformatted(view.running ? "Updating dictionaries" : "Dictionary update status");
+    ImGui::Spacing();
+
+    std::string progressLabel = std::to_string(clampedProgress) + "%";
+    ImGui::ProgressBar(progressValue, ImVec2(progressWidth, 0.0f), progressLabel.c_str());
+
+    ImGui::Spacing();
+    if (!view.message.empty())
+    {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + progressWidth);
+        ImGui::TextWrapped("%s", view.message.c_str());
+        ImGui::PopTextWrapPos();
+    }
+
+    if (view.hasResult && !view.running)
+    {
+        ImGui::Spacing();
+        // Three outcomes, not two (#318). A run that skipped dictionaries did
+        // not fail, but calling it "complete" is how the first-run screen came
+        // to announce a corpus that was mostly absent.
+        const ImVec4 green(0.2f, 0.6f, 0.2f, 1.0f);
+        const ImVec4 amber(0.75f, 0.6f, 0.15f, 1.0f);
+        const ImVec4 red(0.8f, 0.25f, 0.25f, 1.0f);
+        if (!view.success)
+        {
+            ImGui::TextColored(red, "Update failed.");
+        }
+        else if (view.complete)
+        {
+            ImGui::TextColored(green, "Update complete.");
+        }
+        else
+        {
+            ImGui::TextColored(amber, "Update finished with dictionaries skipped.");
+            if (!view.skipped.empty())
+            {
+                ImGui::TextDisabled("Skipped: %s", joinNames(view.skipped).c_str());
+            }
+        }
+    }
+
+    bool requestClose = false;
+    if (showCloseButton)
+    {
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        ImGui::BeginDisabled(!view.running);
+        if (ImGui::Button(view.cancelRequested ? "Cancelling..." : "Cancel", ImVec2(120.0f, 0.0f)))
+        {
+            if (!view.cancelRequested)
+            {
+                requestDictionaryUpdateCancel();
+            }
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(view.running);
+        if (ImGui::Button("Close", ImVec2(120.0f, 0.0f)))
+        {
+            requestClose = true;
+        }
+        ImGui::EndDisabled();
+        ImGui::SetWindowFontScale(1.0f);
+    }
+
+    return requestClose;
+}
+
+// ── MeCab dictionary recovery (#335) ────────────────────────────────────────
+//
+// An install that imported UniDic before #317 has the lexicon in the corpus
+// and no MeCab dicdir on disk, and a normal update will not fix it: the
+// lexicon is genuinely current, so compile() correctly reports
+// NoUpdateRequired and the retention step never runs. The result is an
+// install permanently on max-match while new installs get MeCab, with nothing
+// on screen to explain the difference.
+//
+// The fetch re-downloads the archive for five files and never opens the
+// corpus. It is offered, not performed: ~1 GB started without asking is not a
+// courtesy, however good the reason.
+namespace
+{
+struct MeCabFetchState
+{
+    std::mutex mutex;
+    bool running = false;
+    std::string message;
+    std::future<bool> worker;
+    // Probing the filesystem every frame for a button that is almost always
+    // hidden would be wasteful; refreshed on demand instead.
+    bool fetchableCached = false;
+    bool fetchableKnown = false;
+};
+
+MeCabFetchState &mecabState()
+{
+    static MeCabFetchState s;
+    return s;
+}
+} // namespace
+
+TokenizerEngineView getTokenizerEngineView()
+{
+    auto &s = mecabState();
+    std::lock_guard<std::mutex> lock(s.mutex);
+
+    if (!s.fetchableKnown)
+    {
+        s.fetchableCached = DictManagement::meCabDictionaryFetchable();
+        s.fetchableKnown = true;
+    }
+
+    TokenizerEngineView view;
+    view.engine = Tokenizer::mecabDictionaryDir().empty() ? "maxmatch" : "mecab";
+    view.mecabFetchable = s.fetchableCached && !s.running;
+    view.fetching = s.running;
+    view.message = s.message;
+    return view;
+}
+
+bool startMeCabDictionaryFetch()
+{
+    auto &s = mecabState();
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        if (s.running)
+        {
+            return false;
+        }
+        s.running = true;
+        s.message = "Downloading the UniDic archive. Your dictionaries are not modified.";
+    }
+
+    auto worker = std::async(std::launch::async,
+                             []()
+                             {
+                                 const bool ok = DictManagement::fetchMeCabDictionary();
+                                 auto &st = mecabState();
+                                 std::lock_guard<std::mutex> lock(st.mutex);
+                                 st.running = false;
+                                 // Re-probe rather than assuming: a partial
+                                 // extraction is cleaned up and leaves nothing.
+                                 st.fetchableKnown = false;
+                                 st.message = ok ? "MeCab dictionary installed. It is used from the next lookup."
+                                                 : "Could not fetch the MeCab dictionary. Segmentation is unchanged.";
+                                 return ok;
+                             });
+
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        s.worker = std::move(worker);
+    }
+    return true;
+}

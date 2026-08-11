@@ -441,7 +441,7 @@ bool removeDictionaries()
 //
 // Cost still matters even at O(1): each call opens its own read-only
 // connection, so callers on a per-frame path must cache the answer rather
-// than lean on these being cheap now (first_run_window.cc, and #336).
+// than lean on these being cheap now (first_run_window.cc, and #337).
 bool isKanjiEmpty()
 {
     RECORD_CALL();
