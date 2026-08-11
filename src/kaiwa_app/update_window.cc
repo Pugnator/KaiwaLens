@@ -11,6 +11,7 @@
 
 #include "kaiwa_app.hpp"
 #include "kaiwalens.hpp"
+#include "logger/log.hpp"
 #include "dicts/dict_mgmt.hpp"
 #include "nihongo/tokenizer_factory.hpp"
 
@@ -120,13 +121,40 @@ bool startDictionaryUpdate()
         s.message = "Preparing dictionary update...";
     }
 
+    // markUpdateFinished is what clears `running` and moves the bar to 100.
+    // If updateDatabasesDetailed throws, std::async stores the exception in a
+    // future nobody ever get()s, so it is discarded in silence and the UI sits
+    // on the last reported step for ever — which is exactly how a failed
+    // UniDic step presented: "Updating the UniDic", 80%, indefinitely, while
+    // the log had already moved on. An unfinished update must end visibly.
     auto worker = std::async(std::launch::async,
                              []()
                              {
-                                 const auto summary = DictManagement::updateDatabasesDetailed(
-                                     [](int pct, const char *msg) { updateProgressFromCallback(pct, msg); });
-                                 markUpdateFinished(summary);
-                                 return summary.ok;
+                                 try
+                                 {
+                                     const auto summary = DictManagement::updateDatabasesDetailed(
+                                         [](int pct, const char *msg) { updateProgressFromCallback(pct, msg); });
+                                     markUpdateFinished(summary);
+                                     return summary.ok;
+                                 }
+                                 catch (const std::exception &e)
+                                 {
+                                     LOG_INFO("Dictionary update aborted by an exception: {}\n", e.what());
+                                     DictManagement::UpdateSummary aborted;
+                                     aborted.ok = false;
+                                     aborted.failed.emplace_back("update");
+                                     markUpdateFinished(aborted);
+                                     return false;
+                                 }
+                                 catch (...)
+                                 {
+                                     LOG_INFO("Dictionary update aborted by an unknown exception\n");
+                                     DictManagement::UpdateSummary aborted;
+                                     aborted.ok = false;
+                                     aborted.failed.emplace_back("update");
+                                     markUpdateFinished(aborted);
+                                     return false;
+                                 }
                              });
 
     {

@@ -813,7 +813,23 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
             return summary;
         }
 
-        switch (updateDictionaryDetailed(compiler.get()))
+        // A compiler that throws used to unwind all the way out of the
+        // update thread, taking the completion callback with it. Catching per
+        // dictionary keeps the name of the one that failed, which the summary
+        // then reports instead of a bare "update".
+        UpdateResult stepResult = UpdateResult::Error;
+        try
+        {
+            stepResult = updateDictionaryDetailed(compiler.get());
+        }
+        catch (const std::exception &e)
+        {
+            LOG_INFO("Dictionary {} threw during update: {}\n", step.dictName, e.what());
+            summary.failed.emplace_back(step.dictName);
+            return summary;
+        }
+
+        switch (stepResult)
         {
         case UpdateResult::Success:
             LOG_DEBUG("{} updated successfully\n", step.dictName);

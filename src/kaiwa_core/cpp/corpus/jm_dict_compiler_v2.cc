@@ -822,7 +822,14 @@ UpdateResult JmdictCompilerV2::compile(bool force)
     {
         const time_t serverTime = urlGetDatetime(url);
         LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
-        if (!force && dictTime <= serverTime)
+        // Up to date when our copy is at least as new as the server's. This
+        // read "<=" — up to date when the SERVER is newer — which inverted
+        // every decision: JMdict skipped a genuinely newer file while UniDic
+        // re-downloaded half a gigabyte it already had, on every run.
+        // serverTime == 0 means the HEAD request failed; treat an unknown
+        // server date as "cannot tell" and update, rather than as epoch,
+        // which would make everything look current for ever.
+        if (!force && serverTime > 0 && dictTime >= serverTime)
         {
             LOG_DEBUG("Up to date\n");
             return UpdateResult::NoUpdateRequired;
