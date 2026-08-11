@@ -142,7 +142,15 @@ void drawKaiwa_settingsWindow()
         ImGui::TextUnformatted("Settings");
         ImGui::Separator();
 
-        ImGui::Text("Database path: %s", Settings::getMainDatabasePath().c_str());
+        // Resolved once rather than per frame. getMainDatabasePath memoises
+        // now, but a display string has no business asking the settings
+        // singleton anything sixty times a second.
+        static std::string cachedDbPath;
+        if (cachedDbPath.empty())
+        {
+            cachedDbPath = Settings::getMainDatabasePath();
+        }
+        ImGui::Text("Database path: %s", cachedDbPath.c_str());
         ImGui::Text("Romanization mode: %s", Settings::getRomanizationMode().c_str());
 
         ImGui::Spacing();

@@ -2,6 +2,7 @@
 #include "settings/manager.hpp"
 #include "kaiwa_api.hpp"
 #include <filesystem>
+#include <mutex>
 #include <array>
 #include <fstream>
 #include <sstream>
@@ -388,6 +389,20 @@ KAIWA_API std::string getRomanizationMode()
     return {};
 }
 
+/**
+ * @brief Absolute path to the corpus, creating its directory if needed.
+ *
+ * Reads like a getter and is used like one — the settings window prints it
+ * every frame — but it creates directories and logs. That has now produced
+ * two separate "the app is hung" reports: once from the idle first-run check
+ * (#337) and again with the settings window open, where it ran twice per
+ * frame and burned a core.
+ *
+ * So the work is memoised on the three settings it derives from. Repeat calls
+ * cost three string reads and a compare. Caching the result alone would be
+ * wrong: dict_dir and dict_file are user-editable at runtime, and a stale
+ * path would keep pointing at a location the user has moved away from.
+ */
 KAIWA_API std::string getMainDatabasePath()
 {
     const std::string MAIN_DATABASE_FILENAME = "corpus.db3";
@@ -396,6 +411,35 @@ KAIWA_API std::string getMainDatabasePath()
     std::string dictDir(Settings::SettingsManager::get().getDictDir());
     std::string dictFileName(Settings::SettingsManager::get().getDictFile());
     std::string defaultDictFileName(MAIN_DATABASE_FILENAME);
+
+    // Guards the memo below. Static rather than a member because this is a
+    // free function over the settings singleton, and recursive calls are not
+    // possible: nothing below re-enters it.
+    static std::mutex pathCacheMutex;
+    static bool pathCacheValid = false;
+    static std::string cachedAppDir;
+    static std::string cachedDictDir;
+    static std::string cachedDictFile;
+    static std::string cachedPath;
+
+    {
+        std::lock_guard<std::mutex> lock(pathCacheMutex);
+        if (pathCacheValid && cachedAppDir == appDir && cachedDictDir == dictDir && cachedDictFile == dictFileName)
+        {
+            return cachedPath;
+        }
+    }
+
+    const auto memoise = [&](const std::string &result)
+    {
+        std::lock_guard<std::mutex> lock(pathCacheMutex);
+        cachedAppDir = appDir;
+        cachedDictDir = dictDir;
+        cachedDictFile = dictFileName;
+        cachedPath = result;
+        pathCacheValid = true;
+        return result;
+    };
 
     std::filesystem::path basePath = resolveBasePath(appDir, dictDir);
 
@@ -439,7 +483,7 @@ KAIWA_API std::string getMainDatabasePath()
     if (resultPath.empty())
     {
         LOG_DEBUG("Full path is empty, using default\n");
-        return MAIN_DATABASE_FILENAME;
+        return memoise(MAIN_DATABASE_FILENAME);
     }
 
     if (auto parentPath = resultPath.parent_path(); !parentPath.empty())
@@ -453,7 +497,7 @@ KAIWA_API std::string getMainDatabasePath()
     }
 
     LOG_DEBUG("Full path: {}\n", resultPath.string());
-    return resultPath.string();
+    return memoise(resultPath.string());
 }
 
 [[nodiscard]] KAIWA_API std::string getUserDatabasePath()
