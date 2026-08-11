@@ -90,11 +90,22 @@ void SnippetProcessor::workerThread()
 
         // ── Slow pass: examples — skipped when a newer hover already queued
         // another word (the user has moved on). ──
-        if (shouldFetchExamples() && !shouldStop_ && snipQ_->peek() == nullptr)
+        //
+        // Checking only before the pass was not enough. Once started it ran to
+        // completion, so a hover arriving a moment later waited for every
+        // remaining entry — twelve seconds, in the #336 report, for a word
+        // whose own lookup was a single direct hit. The pass now polls between
+        // entries and drops what nobody is waiting for any more.
+        //
+        // Only this thread dequeues, so once peek() is non-null it stays
+        // non-null until we take it: the check cannot flap, and the existing
+        // post-check below then correctly refuses to publish a partial build.
+        const auto superseded = [this] { return shouldStop_ || snipQ_->peek() != nullptr; };
+        if (shouldFetchExamples() && !superseded())
         {
             std::lock_guard<std::mutex> lock(searchMutex_);
-            SnippetInfo withExamples = buildInfoCore(snippetText, true);
-            if (snipQ_->peek() == nullptr)
+            SnippetInfo withExamples = buildInfoCore(snippetText, true, superseded);
+            if (!superseded())
             {
                 publish(std::move(withExamples));
             }
@@ -164,7 +175,8 @@ SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText
     return buildInfoCore(snippetText, fetchExamples_.load(std::memory_order_acquire));
 }
 
-SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool includeExamples)
+SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool includeExamples,
+                                            const std::function<bool()> &abandon)
 {
     SnippetInfo newInfo;
     newInfo.clear();
@@ -341,6 +353,14 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
 
     for (const auto &candidate : candidatesFound)
     {
+        // Between entries, not inside one: a half-built WordInfo is not worth
+        // the extra checks, and one entry is now milliseconds (#336).
+        if (abandon && abandon())
+        {
+            LOG_DEBUG("Snippet '{}' abandoned: a newer lookup is waiting\n", snippetText);
+            break;
+        }
+
         LOG_DEBUG("  Adding WordInfo id={} surface='{}'\n", candidate.id, candidate.surface);
         newInfo.addWordInfo(WordInfo(candidate.id, includeExamples, candidate.surface));
     }

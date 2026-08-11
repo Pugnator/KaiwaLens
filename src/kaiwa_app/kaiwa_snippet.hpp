@@ -9,6 +9,7 @@
 #include <atomic>
 #include <thread>
 #include <mutex>
+#include <functional>
 #include <readerwriterqueue.h>
 
 using namespace moodycamel;
@@ -239,7 +240,19 @@ class SnippetProcessor
     SnippetProcessor &operator=(SnippetProcessor &&) = delete;
     ~SnippetProcessor();
 
-    SnippetInfo buildInfoCore(const std::string &snippetText, bool includeExamples);
+    /**
+     * @brief Build the card contents for @p snippetText.
+     *
+     * @param includeExamples Fetch example sentences per entry. The card is
+     *        published once without them and again with them, so it opens
+     *        immediately and fills in.
+     * @param abandon Polled between entries; when it returns true the build
+     *        stops early and the partial result must not be published. The
+     *        worker is single-threaded, so a hover that is no longer wanted
+     *        is a hover that is delaying the one that is.
+     */
+    SnippetInfo buildInfoCore(const std::string &snippetText, bool includeExamples,
+                              const std::function<bool()> &abandon = {});
 
     std::atomic<bool> shouldStop_;
     // Blocking queue: the worker wakes on enqueue instead of polling — the old
