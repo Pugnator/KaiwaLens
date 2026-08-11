@@ -690,6 +690,13 @@ bool reindexDatabases()
                     "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense);",
                     "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_good_example ON TatoebaIndices(good_example);"};
                 break;
+            case TatoebaJPNExamples:
+                // Queried by ID for every example sentence displayed (#336).
+                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnexamples_id ON TatoebaJPNExamples(ID);"};
+                break;
+            case TatoebaENGExamples:
+                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_tatoeba_engexamples_id ON TatoebaENGExamples(ID);"};
+                break;
             case TatoebaJPNENGLinks:
                 indexQueries = {
                     "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",

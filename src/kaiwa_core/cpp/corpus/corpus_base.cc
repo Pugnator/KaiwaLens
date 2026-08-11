@@ -295,7 +295,7 @@ void CorpusAccessPoint::ensureIndexes()
     // NOTE: columns store Japanese text in default BINARY collation so
     // indexes must NOT specify COLLATE NOCASE or the query planner will
     // refuse to use them for equality lookups (collation mismatch).
-    static constexpr std::array<const char *, 38> kIndexDDL = {
+    static constexpr std::array<const char *, 40> kIndexDDL = {
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
         "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);",
@@ -332,6 +332,14 @@ void CorpusAccessPoint::ensureIndexes()
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_rusid ON TatoebaJPNRUSLinks(RUSID);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_transcriptions_id ON TatoebaTranscriptions(TatoebaID);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_audio_audioid ON TatoebaAudio(AudioID);",
+        // The sentence bodies are fetched by ID for every example shown, and
+        // both tables were unindexed: "WHERE id=?" was a full scan of 248k
+        // rows for the Japanese side and 2.03M for the English, so a word
+        // card with five examples read on the order of ten million rows and
+        // took about a second per entry. That serialised behind the snippet
+        // worker, delaying the *next* hover by up to half a minute (#336).
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnexamples_id ON TatoebaJPNExamples(ID);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_engexamples_id ON TatoebaENGExamples(ID);",
         // ── UniDic ─────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface);",
         "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
