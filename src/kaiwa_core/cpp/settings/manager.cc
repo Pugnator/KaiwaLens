@@ -396,7 +396,6 @@ KAIWA_API std::string getMainDatabasePath()
     std::string dictDir(Settings::SettingsManager::get().getDictDir());
     std::string dictFileName(Settings::SettingsManager::get().getDictFile());
     std::string defaultDictFileName(MAIN_DATABASE_FILENAME);
-    LOG_DEBUG("Dict file: {}\n", dictFileName);
 
     std::filesystem::path basePath = resolveBasePath(appDir, dictDir);
 

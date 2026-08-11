@@ -25,6 +25,7 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -63,9 +64,27 @@ std::string g_status;
 /// Deliberately checks JMdict specifically rather than "is the file present":
 /// #312 showed that a wrong path produces an empty database that exists, so
 /// file presence proves nothing about whether lookups will work.
+///
+/// Cached, because firstRunSetupNeeded() below is evaluated by the render
+/// loop on every frame (main.cc) and the underlying check opens its own
+/// read-only connection to a corpus that may be approaching a gigabyte.
+/// Uncached this cost ~48 ms per frame and capped the whole application near
+/// 20 fps while idle — the app looked hung, and the snippet worker's queries
+/// were starved by the render thread reopening the same database 35 times a
+/// second.
+///
+/// The answer only changes when a dictionary update installs JMdict, which
+/// the application performs itself, so invalidation has exactly one trigger
+/// (invalidateCorpusStateCache) rather than needing to be polled for.
+std::optional<bool> g_corpusEmptyCache;
+
 bool corpusIsEmpty()
 {
-    return DictManagement::isJmDictEmpty();
+    if (!g_corpusEmptyCache.has_value())
+    {
+        g_corpusEmptyCache = DictManagement::isJmDictEmpty();
+    }
+    return *g_corpusEmptyCache;
 }
 
 /// Dictionaries the setup screen promises, and must therefore verify (#318).
@@ -77,6 +96,10 @@ bool corpusIsEmpty()
 /// has to be read back per dictionary.
 std::vector<std::string> missingDictionaries()
 {
+    // Called after an update run, deliberately re-reading the corpus, so this
+    // is also the moment the cached answer above stops being trustworthy.
+    g_corpusEmptyCache.reset();
+
     std::vector<std::string> missing;
     if (DictManagement::isJmDictEmpty())
     {
@@ -101,6 +124,11 @@ bool firstRunSetupNeeded()
         return false;
     }
     return corpusIsEmpty();
+}
+
+void invalidateCorpusStateCache()
+{
+    g_corpusEmptyCache.reset();
 }
 
 void drawKaiwa_firstRunWindow()

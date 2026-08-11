@@ -187,21 +187,61 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
     const std::vector<Tokenizer::Token> tokens = tk->tokenize(snippetText);
     LOG_DEBUG("Snippet '{}' tokenised into {} token(s)\n", snippetText, tokens.size());
 
-    // id -> the token surface that reached it. A set of bare ids used to be
-    // enough, but the card now draws the reading over the *conjugated* word
-    // (#289 §3), and that needs to know which token produced the entry.
-    // First writer wins: when two tokens in one snippet resolve to the same
-    // entry, the earlier one is the one the reader is looking at.
-    std::map<uint32_t, std::string> unique_ids;
-    const auto remember = [&unique_ids](uint32_t id, const std::string &surface) { unique_ids.emplace(id, surface); };
-
-    for (const Tokenizer::Token &tok : tokens)
+    // Candidate entries, with enough context to rank them (#336).
+    //
+    // This used to be a flat set of ids, which made every match equal and the
+    // total unbounded. Hovering しています was the case that showed why: it
+    // segments into し|て|い|ます, none of which the tokenizer can resolve to
+    // a single entry, so each fell through to the stemmer and expanded into
+    // する/しる/す/る/てる/つ… Union the kanji and reading matches for all of
+    // those and the card was asked to build 238 entries, each with its own
+    // gloss, kanji, reading and example-sentence queries. It spent 92 seconds
+    // on "Looking up...".
+    //
+    // Two things fix that. Rank, so the entries a reader actually wants
+    // survive; and cap, so a common kana cannot cost unbounded work.
+    enum class MatchRank
     {
+        DirectHit = 0, ///< The tokenizer resolved this token to this entry.
+        ExactSurface,  ///< The entry is spelled/read exactly as written.
+        StemDerived,   ///< Reached by deinflecting or stemming the token.
+    };
+
+    struct Candidate
+    {
+        MatchRank rank;
+        std::size_t tokenIndex; ///< Left-to-right, so earlier words win ties.
+        uint32_t id;
+        std::string surface;
+    };
+
+    // A hovered word has a handful of real senses; 238 was never a display
+    // anyone could read. This is generous enough that the cap is invisible on
+    // ordinary words and only bites on the pathological ones.
+    constexpr std::size_t kMaxCardEntries = 32;
+
+    std::vector<Candidate> candidatesFound;
+    std::set<uint32_t> seenIds;
+    const auto remember = [&](MatchRank rank, std::size_t tokenIndex, uint32_t id, const std::string &surface)
+    {
+        // First writer wins, and because tokens are visited left to right the
+        // first writer is the earlier word — the one the reader is looking at
+        // (#289 §3 needs the surface to draw ruby over the right characters).
+        if (seenIds.insert(id).second)
+        {
+            candidatesFound.push_back(Candidate{rank, tokenIndex, id, surface});
+        }
+    };
+
+    for (std::size_t tokenIndex = 0; tokenIndex < tokens.size(); ++tokenIndex)
+    {
+        const Tokenizer::Token &tok = tokens[tokenIndex];
+
         // ── Direct JMDict hit (tokenizer already resolved the id) ──
         if (tok.known && tok.dict_id.has_value())
         {
             LOG_DEBUG("  Token '{}' → JMDict id={}\n", tok.text, *tok.dict_id);
-            remember(*tok.dict_id, tok.text);
+            remember(MatchRank::DirectHit, tokenIndex, *tok.dict_id, tok.text);
             continue;
         }
 
@@ -259,21 +299,50 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
                 LOG_DEBUG("  Token '{}' candidate '{}' → {} kanji, {} reading matches\n", tok.text, term,
                           kanji_ids.size(), reading_ids.size());
             }
+            // An entry spelled exactly as the token is written outranks one
+            // reached by stemming: 高く -> 高い is a guess about grammar,
+            // 高く -> 高く is not.
+            const MatchRank rank = (term == tok.text) ? MatchRank::ExactSurface : MatchRank::StemDerived;
             for (uint32_t id : kanji_ids)
             {
-                remember(id, tok.text);
+                remember(rank, tokenIndex, id, tok.text);
             }
             for (uint32_t id : reading_ids)
             {
-                remember(id, tok.text);
+                remember(rank, tokenIndex, id, tok.text);
             }
         }
     }
 
-    for (const auto &[id, surface] : unique_ids)
+    // Rank first, then cap. Sorting by (rank, token order, id) keeps the
+    // result deterministic and puts the entries a reader wants at the front,
+    // so truncation removes the speculative tail rather than the answer.
+    std::stable_sort(candidatesFound.begin(), candidatesFound.end(),
+                     [](const Candidate &a, const Candidate &b)
+                     {
+                         if (a.rank != b.rank)
+                         {
+                             return a.rank < b.rank;
+                         }
+                         if (a.tokenIndex != b.tokenIndex)
+                         {
+                             return a.tokenIndex < b.tokenIndex;
+                         }
+                         return a.id < b.id;
+                     });
+
+    if (candidatesFound.size() > kMaxCardEntries)
     {
-        LOG_DEBUG("  Adding WordInfo id={} surface='{}'\n", id, surface);
-        newInfo.addWordInfo(WordInfo(id, includeExamples, surface));
+        // Say so rather than silently showing part of the answer.
+        LOG_INFO("Snippet '{}' matched {} entries; showing the {} best-ranked\n", snippetText, candidatesFound.size(),
+                 kMaxCardEntries);
+        candidatesFound.resize(kMaxCardEntries);
+    }
+
+    for (const auto &candidate : candidatesFound)
+    {
+        LOG_DEBUG("  Adding WordInfo id={} surface='{}'\n", candidate.id, candidate.surface);
+        newInfo.addWordInfo(WordInfo(candidate.id, includeExamples, candidate.surface));
     }
     newInfo.ok = true;
     return newInfo;

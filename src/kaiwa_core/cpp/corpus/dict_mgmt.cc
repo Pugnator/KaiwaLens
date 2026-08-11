@@ -430,6 +430,18 @@ bool removeDictionaries()
     return result;
 }
 
+// ── "is this dictionary populated?" ─────────────────────────────────────────
+//
+// These answer a yes/no question, so they must not count rows. They used to:
+// isJmDictEmpty summed COUNT(*) over six JMdict tables — three million rows,
+// ~30 ms against a 900 MB corpus — to learn whether the first one was
+// non-empty. EXISTS stops at the first row and the same query drops to below
+// timer resolution. The callers all test "== 0", and a sum of EXISTS flags is
+// zero exactly when a sum of counts would be, so the answers are unchanged.
+//
+// Cost still matters even at O(1): each call opens its own read-only
+// connection, so callers on a per-frame path must cache the answer rather
+// than lean on these being cheap now (first_run_window.cc, and #336).
 bool isKanjiEmpty()
 {
     RECORD_CALL();
@@ -438,11 +450,11 @@ bool isKanjiEmpty()
     {
         auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
         SQLite::Statement query(*db, "SELECT"
-                                     "(SELECT COUNT(*) FROM KanjiDict) + "
-                                     "(SELECT COUNT(*) FROM KanjiDictMeaning) +"
-                                     "(SELECT COUNT(*) FROM KanjiDictNanori) +"
-                                     "(SELECT COUNT(*) FROM KanjiDictOn) +"
-                                     "(SELECT COUNT(*) FROM KanjiDictKun)");
+                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDict)) + "
+                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDictMeaning)) +"
+                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDictNanori)) +"
+                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDictOn)) +"
+                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDictKun))");
         query.executeStep();
         result = query.getColumn(0).getInt() == 0;
     }
@@ -461,9 +473,9 @@ bool isKanjiVGEmpty()
     {
         auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
         SQLite::Statement query(*db, "SELECT"
-                                     "(SELECT COUNT(*) FROM KanjiVG) +"
-                                     "(SELECT COUNT(*) FROM KanjiVG_group) +"
-                                     "(SELECT COUNT(*) FROM KanjiVG_stroke)");
+                                     "(SELECT EXISTS(SELECT 1 FROM KanjiVG)) +"
+                                     "(SELECT EXISTS(SELECT 1 FROM KanjiVG_group)) +"
+                                     "(SELECT EXISTS(SELECT 1 FROM KanjiVG_stroke))");
         query.executeStep();
         result = query.getColumn(0).getInt() == 0;
     }
@@ -482,12 +494,12 @@ bool isJmDictEmpty()
     {
         auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
         SQLite::Statement query(*db, "SELECT"
-                                     "(SELECT COUNT(*) FROM KanjiElement) + "
-                                     "(SELECT COUNT(*) FROM ReadElement) +"
-                                     "(SELECT COUNT(*) FROM SenseElement) +"
-                                     "(SELECT COUNT(*) FROM POS) +"
-                                     "(SELECT COUNT(*) FROM GLOSS) +"
-                                     "(SELECT COUNT(*) FROM MISC)");
+                                     "(SELECT EXISTS(SELECT 1 FROM KanjiElement)) + "
+                                     "(SELECT EXISTS(SELECT 1 FROM ReadElement)) +"
+                                     "(SELECT EXISTS(SELECT 1 FROM SenseElement)) +"
+                                     "(SELECT EXISTS(SELECT 1 FROM POS)) +"
+                                     "(SELECT EXISTS(SELECT 1 FROM GLOSS)) +"
+                                     "(SELECT EXISTS(SELECT 1 FROM MISC))");
         query.executeStep();
         result = query.getColumn(0).getInt() == 0;
     }
@@ -506,8 +518,8 @@ bool isTatoebaDictEmpty()
     {
         auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
         SQLite::Statement query(*db, "SELECT"
-                                     "(SELECT COUNT(*) FROM TatoebaJPNExamples) + "
-                                     "(SELECT COUNT(*) FROM TatoebaIndices)");
+                                     "(SELECT EXISTS(SELECT 1 FROM TatoebaJPNExamples)) + "
+                                     "(SELECT EXISTS(SELECT 1 FROM TatoebaIndices))");
         query.executeStep();
         result = query.getColumn(0).getInt() == 0;
     }
@@ -526,10 +538,10 @@ bool isTatoebaAudioEmpty()
     try
     {
         auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT COUNT(*) FROM TatoebaAudio");
+        SQLite::Statement query(*db, "SELECT EXISTS(SELECT 1 FROM TatoebaAudio)");
         query.executeStep();
         result = query.getColumn(0).getInt() == 0;
-        LOG_DEBUG("TatoebaAudio count: {}\n", query.getColumn(0).getInt());
+        LOG_DEBUG("TatoebaAudio present: {}\n", !result);
     }
     catch (const SQLite::Exception &e)
     {
@@ -545,7 +557,7 @@ bool isJLPTdictEmpty()
     try
     {
         auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT COUNT(*) FROM JLPT");
+        SQLite::Statement query(*db, "SELECT EXISTS(SELECT 1 FROM JLPT)");
         query.executeStep();
         result = query.getColumn(0).getInt() == 0;
     }
@@ -563,7 +575,7 @@ bool isUniDicEmpty()
     try
     {
         auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT COUNT(*) FROM UniDic");
+        SQLite::Statement query(*db, "SELECT EXISTS(SELECT 1 FROM UniDic)");
         query.executeStep();
         result = query.getColumn(0).getInt() == 0;
     }
@@ -581,7 +593,7 @@ bool isWordNetSynonymsEmpty()
     try
     {
         auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT COUNT(*) FROM WordNetSynonyms");
+        SQLite::Statement query(*db, "SELECT EXISTS(SELECT 1 FROM WordNetSynonyms)");
         query.executeStep();
         result = query.getColumn(0).getInt() == 0;
     }

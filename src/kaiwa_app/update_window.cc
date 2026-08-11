@@ -51,6 +51,11 @@ void updateProgressFromCallback(int pct, const char *msg)
 
 void markUpdateFinished(const DictManagement::UpdateSummary &summary)
 {
+    // An update is the only thing that can turn an empty corpus into a
+    // populated one, so it is the only thing that invalidates the cached
+    // first-run answer (#336).
+    invalidateCorpusStateCache();
+
     auto &s = state();
     std::lock_guard<std::mutex> lock(s.mutex);
     s.running = false;
