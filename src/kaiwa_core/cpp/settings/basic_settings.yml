@@ -43,9 +43,13 @@ dictionaries:
     enabled: true
     last_update: 0
     # Keep the MeCab-format dictionary (sys.dic etc.) from the UniDic zip
-    # under <dict_dir>/unidic-mecab/ (#317). Off by default: it costs several
-    # hundred MB of disk and only the MeCab tokenizer reads it.
-    keep_mecab_dic: false
+    # under <dict_dir>/unidic-mecab/ (#317). On by default — the MeCab
+    # tokenizer needs it, and without it every install silently runs the
+    # weaker max-match segmentation (boundary F1 0.922 vs 0.988).
+    # Costs ~724 MB of disk for unidic-cwj-3.1.0 (matrix.bin is 458 MB of
+    # that, and is mmap'd, so it does not land in RSS). Set to false to
+    # reclaim the space; the tokenizer falls back to max-match on its own.
+    keep_mecab_dic: true
   
   WORDNET_SYN:
     urls:
@@ -56,6 +60,15 @@ dictionaries:
 app_key: "7C4A4BA2-380B-4DA3-A600-31F195D8753F"
 dict_dir: ./db/
 dict_file: corpus.db3
+tokenizer:
+  # Which segmentation engine the lookup pipeline uses (#317).
+  #   auto     - MeCab when its dictionary is on disk, max-match otherwise
+  #   mecab    - same as auto, but logs when it has to fall back
+  #   maxmatch - never use MeCab
+  # Either way the deinflection engine does the explaining; the engine only
+  # decides where the boundaries are.
+  engine: "auto"
+
 romanization:
   mode: hepburn
 log_level: "debug"

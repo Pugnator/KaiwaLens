@@ -7,6 +7,7 @@
 #include "dict_search.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/tokenizer_factory.hpp"
 #include "nihongo/grammar/lemmatizer.hpp"
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "nihongo/grammar/stemmer.hpp"
@@ -609,9 +610,9 @@ int main(int argc, char *argv[])
                 morphSrc = std::make_unique<Grammar::UniDicLemmatizerSource>(search->unidict.get());
             }
 
-            Tokenizer::MaxMatchTokenizer tk(dict, opts, morphSrc.get());
-            const auto tokens = tk.tokenize(tokenizeInput);
-            std::cout << tokens.size() << " token(s):" << std::endl;
+            const auto tk = Tokenizer::makeTokenizer(dict, opts, morphSrc.get());
+            const auto tokens = tk->tokenize(tokenizeInput);
+            std::cout << tokens.size() << " token(s) [engine: " << tk->engine() << "]:" << std::endl;
             for (const auto &t : tokens)
             {
                 std::cout << "  [" << t.start << '-' << t.end << "] " << t.text << (t.known ? "  known" : "  unknown");

@@ -2,6 +2,7 @@
 #include "nihongo/unicode_convert.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/tokenizer_factory.hpp"
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "logger/log.hpp"
 #include <algorithm>
@@ -178,9 +179,11 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
     Tokenizer::Options opts;
     opts.morph_recheck = search_->unidict && !DictManagement::isUniDicEmpty();
     Grammar::UniDicLemmatizerSource morphSrc(search_->unidict.get());
-    Tokenizer::MaxMatchTokenizer tk(tokDict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+    // Engine chosen by the factory (#317). MeCab tokens carry the same
+    // known/dict_id shape, so the stemmer-fallback flow below is unchanged.
+    const auto tk = Tokenizer::makeTokenizer(tokDict, opts, opts.morph_recheck ? &morphSrc : nullptr);
 
-    const std::vector<Tokenizer::Token> tokens = tk.tokenize(snippetText);
+    const std::vector<Tokenizer::Token> tokens = tk->tokenize(snippetText);
     LOG_DEBUG("Snippet '{}' tokenised into {} token(s)\n", snippetText, tokens.size());
 
     std::set<uint32_t> unique_ids;

@@ -11,6 +11,7 @@
 #include "dicts/dict_mgmt.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/tokenizer_factory.hpp"
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include <luabind/lua_bind.hpp>
 #include "logger/log.hpp"
@@ -45,8 +46,8 @@ static int Tokenizer_tokenize(lua_State *L)
     Tokenizer::JMDictTokenizerDict dict(ds->jmdict.get());
     Tokenizer::Options opts = defaultTokenizerOptions();
     Grammar::UniDicLemmatizerSource morphSrc(ds->unidict.get());
-    Tokenizer::MaxMatchTokenizer tk(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
-    const std::vector<Tokenizer::Token> tokens = tk.tokenize(input);
+    const auto tk = Tokenizer::makeTokenizer(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+    const std::vector<Tokenizer::Token> tokens = tk->tokenize(input);
 
     lua_createtable(L, static_cast<int>(tokens.size()), 0);
     for (std::size_t i = 0; i < tokens.size(); ++i)
@@ -90,9 +91,9 @@ static int Tokenizer_words(lua_State *L)
     // (#265). Options are constructed identically here and there.
     Tokenizer::Options opts = defaultTokenizerOptions();
     Grammar::UniDicLemmatizerSource morphSrc(ds->unidict.get());
-    Tokenizer::MaxMatchTokenizer tk(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+    const auto tk = Tokenizer::makeTokenizer(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
 
-    return luaPushVectorString(L, tk.words(input));
+    return luaPushVectorString(L, tk->words(input));
 }
 
 static const luaL_Reg TokenizerMethodsLib[] = {
