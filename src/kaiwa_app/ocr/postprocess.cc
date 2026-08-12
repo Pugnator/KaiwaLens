@@ -10,6 +10,13 @@
 #include <fstream>
 #include <numeric>
 #include <opencv2/imgproc.hpp>
+#if CV_VERSION_MAJOR >= 5
+// OpenCV 5 moved contourArea/boundingRect/minAreaRect/getPerspectiveTransform
+// out of imgproc into the new geometry module (#330). Same cv:: namespace and
+// same signatures, so only the include changes; imgproc is still needed for
+// findContours, dilate, cvtColor and the rest.
+#include <opencv2/geometry.hpp>
+#endif
 #include "ocr/ocr_log.hpp"
 
 namespace Kaiwa::OCR
