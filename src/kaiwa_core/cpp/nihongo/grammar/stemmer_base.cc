@@ -130,6 +130,9 @@ class BaseStemmer::Impl
             return;
         }
 
+        // Spans the calls and the unref of the reference they return (#329).
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+
         LuaScripting::TableReference tableRef = LUA_NOREF;
         auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
         try
@@ -262,6 +265,10 @@ class BaseStemmer::Impl
   private:
     void parseResults(LuaScripting::TableReference tableRef)
     {
+        // Reached with the lock already held from the caller above; taken
+        // again so the function is safe on its own terms (#329).
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+
         auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
         lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
         const int resultsIndex = lua_gettop(L);

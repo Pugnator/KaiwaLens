@@ -58,6 +58,12 @@ class ConstructionFinder::Impl
             return matches;
         }
 
+        // The whole sequence, not the call alone: find() returns a registry
+        // reference that is walked below, and another thread inside the state
+        // between the two would be reading a stack it does not own (#329).
+        // The facade re-enters this lock; it is recursive for that reason.
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+
         auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
         LuaScripting::TableReference tableRef = LUA_NOREF;
         try
