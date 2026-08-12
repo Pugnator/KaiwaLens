@@ -432,5 +432,8 @@ const std::map<TableName, std::map<ColumnKey, std::string>> SQLBuilder::tableCol
       {UniDicColumn::pronunciation_form, "pronunciation_form"},
       {UniDicColumn::surface_base, "surface_base"},
       {UniDicColumn::pronunciation_base, "pronunciation_base"},
-      {UniDicColumn::language_type, "language_type"}}},
+      {UniDicColumn::language_type, "language_type"},
+      {UniDicColumn::accent_type, "accent_type"},
+      {UniDicColumn::accent_con_type, "accent_con_type"},
+      {UniDicColumn::accent_mod_type, "accent_mod_type"}}},
 };
