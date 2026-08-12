@@ -8,10 +8,13 @@
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
 #include "nihongo/tokenizer_factory.hpp"
+#include "nihongo/kanji_similarity.hpp"
 #include "nihongo/grammar/lemmatizer.hpp"
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "nihongo/grammar/stemmer.hpp"
 #include <filesystem>
+#include <fstream>
+#include <map>
 #include <thread>
 #include <chrono>
 #include <CLI/CLI.hpp>
@@ -115,6 +118,7 @@ int main(int argc, char *argv[])
     std::string lemmaInput, morphInput;
     bool doUpdate = false, force = false;
     bool fetchMecabDic = false;
+    std::string similarKanjiOut;
     bool doUpdateModels = false;
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
@@ -144,6 +148,8 @@ int main(int argc, char *argv[])
                  "Tokenize: prefer higher-frequency words on ties");
     app.add_flag("--morph-recheck", tokenizeMorphRecheck,
                  "Tokenize: re-segment all-hiragana tokens before verb auxiliaries using UniDic");
+    app.add_option("--similar-kanji-pack", similarKanjiOut,
+                   "Generate a YAML pack of visually similar kanji (KanjiVG component overlap) to the given file");
     app.add_option("--lemma", lemmaInput, "Lemmatize a single Japanese word (UniDic surface → dictionary form)");
     app.add_option("--morph", morphInput, "Morpheme-segment and lemmatize a Japanese phrase");
 
@@ -564,6 +570,116 @@ int main(int argc, char *argv[])
         const auto status = Update::updateModels(manifestUrl, modelsDir, message);
         std::cout << message << std::endl;
         return (status == Update::ModelUpdateStatus::Updated || status == Update::ModelUpdateStatus::UpToDate) ? 0 : 1;
+    }
+
+    if (!similarKanjiOut.empty())
+    {
+        // Similar-kanji pack generator (#176). Offline batch tool: walks the
+        // KanjiVG decomposition of every kanji, scores component overlap
+        // (kanjiSimilarity), and writes the neighbourhoods as YAML. Brute
+        // force over ~7k kanji is a couple of minutes nobody waits on
+        // interactively; determinism matters more, so ties are broken by
+        // codepoint and two runs emit identical files.
+        try
+        {
+            auto search = std::make_unique<Search::DictSearch>();
+            SQLite::Database db(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
+
+            // Decompositions: every group row of a kanji is one component;
+            // the row whose element is the kanji itself is the whole, not a
+            // part, and one such instance is skipped.
+            std::map<uint32_t, Nihongo::KanjiComponents> byCp;
+            {
+                SQLite::Statement q(db, "SELECT groupID, element FROM KanjiVG_group WHERE element != '';");
+                while (q.executeStep())
+                {
+                    const std::string gid = q.getColumn(0).getString();
+                    const std::string element = q.getColumn(1).getString();
+                    const auto cp = static_cast<uint32_t>(std::strtoul(gid.c_str(), nullptr, 16));
+                    if (cp == 0)
+                    {
+                        continue;
+                    }
+                    auto &entry = byCp[cp];
+                    entry.codepoint = cp;
+                    entry.parts.push_back(element);
+                }
+            }
+            // Stroke counts, and the set of characters KANJIDIC considers
+            // kanji at all — KanjiVG also decomposes kana and punctuation,
+            // which have no business in a confusion pack.
+            std::map<uint32_t, std::string> literals;
+            {
+                SQLite::Statement q(db, "SELECT cp_value, literal, stroke_count FROM KanjiDict;");
+                while (q.executeStep())
+                {
+                    const auto cp =
+                        static_cast<uint32_t>(std::strtoul(q.getColumn(0).getString().c_str(), nullptr, 16));
+                    if (const auto it = byCp.find(cp); it != byCp.end())
+                    {
+                        it->second.strokes = static_cast<uint32_t>(q.getColumn(2).getInt());
+                        literals[cp] = q.getColumn(1).getString();
+                    }
+                }
+            }
+
+            std::vector<Nihongo::KanjiComponents> pool;
+            pool.reserve(literals.size());
+            for (const auto &[cp, comps] : byCp)
+            {
+                // Keep only real kanji, and drop the self-element: 語 is not
+                // a part of 語, and leaving it in dilutes every score.
+                if (!literals.count(cp))
+                {
+                    continue;
+                }
+                auto entry = comps;
+                const std::string &self = literals[cp];
+                if (auto it = std::find(entry.parts.begin(), entry.parts.end(), self); it != entry.parts.end())
+                {
+                    entry.parts.erase(it);
+                }
+                if (!entry.parts.empty())
+                {
+                    pool.push_back(std::move(entry));
+                }
+            }
+            std::cout << "Scoring " << pool.size() << " decomposed kanji..." << std::endl;
+
+            std::ofstream out(similarKanjiOut, std::ios::binary);
+            if (!out)
+            {
+                std::cerr << "Cannot write " << similarKanjiOut << std::endl;
+                return 1;
+            }
+            out << "# Visually similar kanji, generated by kaiwa_cli --similar-kanji-pack.\n"
+                << "# Score: multiset Jaccard over KanjiVG components, damped by stroke distance.\n"
+                << "# Data: KanjiVG (CC BY-SA 3.0, Ulrich Apel) — this file inherits that licence.\n";
+            std::size_t emitted = 0;
+            for (const auto &target : pool)
+            {
+                const auto similar = Nihongo::mostSimilarKanji(target, pool, 8);
+                if (similar.empty())
+                {
+                    continue;
+                }
+                out << literals[target.codepoint] << ":\n";
+                for (const auto &s : similar)
+                {
+                    char buf[16];
+                    std::snprintf(buf, sizeof(buf), "%.3f", s.score);
+                    out << "  - {kanji: " << literals[s.codepoint] << ", score: " << buf << "}\n";
+                }
+                ++emitted;
+            }
+            std::cout << "Wrote " << emitted << " entries to " << similarKanjiOut << std::endl;
+            return 0;
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "Similar-kanji generation failed: " << e.what() << std::endl;
+            return 1;
+        }
     }
 
     if (fetchMecabDic)
