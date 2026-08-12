@@ -56,6 +56,11 @@ class LuaTableFacade
 
     template <typename Ret, typename... Args> Ret callInternal(CallMode mode, const std::string &name, Args &&...args)
     {
+        // Held for the whole call, including reading the result back off the
+        // stack. Locking only around lua_pcall would leave the pushes and the
+        // result conversion racing (#329).
+        LuaLock luaLock(LuaContextManager::getInstance().stateMutex());
+
         struct StackRestore
         {
             explicit StackRestore(lua_State *state) : L(state), top(lua_gettop(state))

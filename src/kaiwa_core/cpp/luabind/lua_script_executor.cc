@@ -46,6 +46,7 @@ bool ScriptExecutor::loadScriptFromBinaryFile(const char *fileName)
 void ScriptExecutor::loadScriptFromResource(const unsigned char *start, const unsigned char *end)
 {
     RECORD_CALL();
+    LuaLock luaLock(LuaContextManager::getInstance().stateMutex());
     lua_State *L = LuaContextManager::getInstance().getLuaState();
 
     int bytecodeSize = end - start;

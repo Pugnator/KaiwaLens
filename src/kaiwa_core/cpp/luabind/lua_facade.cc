@@ -11,6 +11,10 @@ LuaTableFacade::LuaTableFacade(const std::string &luaModule) : L_(LuaContextMana
 
     LOG_DEBUG("Loading module {}\n", luaModule);
 
+    // require() runs module code on first load and touches the registry on
+    // every call; both need the state to itself (#329).
+    LuaLock luaLock(LuaContextManager::getInstance().stateMutex());
+
     const int requireType = lua_getglobal(L_, "require");
     if (requireType != LUA_TFUNCTION)
     {
@@ -41,12 +45,14 @@ LuaTableFacade::~LuaTableFacade()
 {
     if (tableRef_ != LUA_NOREF)
     {
+        LuaLock luaLock(LuaContextManager::getInstance().stateMutex());
         luaL_unref(L_, LUA_REGISTRYINDEX, tableRef_);
     }
 }
 
 void LuaTableFacade::newSelfInstance(int self)
 {
+    LuaLock luaLock(LuaContextManager::getInstance().stateMutex());
     if (!checkLuaTable(L_, self))
     {
         std::string err = "Failed to create new instance: not a table.";
