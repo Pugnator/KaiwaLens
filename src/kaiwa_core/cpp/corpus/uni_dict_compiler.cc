@@ -310,6 +310,9 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
         std::string surface_base;
         std::string pronunciation_base;
         std::string language_type;
+        std::string accent_type;
+        std::string accent_con_type;
+        std::string accent_mod_type;
 
         uint32_t lastLoggedProgress = 0;
         for (size_t i = 0; i < rows; i++)
@@ -320,7 +323,18 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
                 lastLoggedProgress = progress;
             }
 
-            for (size_t j = 0; j < 18; j++)
+            // 0-16 are the fields we already used; 28-30 are the accent
+            // columns (#289 §4). Everything between is orthography detail we
+            // have no use for, so the switch skips it rather than the loop
+            // stopping short as it did.
+            //
+            // Those indices are into the CSV, which is four columns wider
+            // than the feature list dicrc documents: surface/left_id/right_id/
+            // cost come first, then f[0..28]. So dicrc's f[24] aType is column
+            // 28 here. The existing mapping already encodes that offset —
+            // f[0] pos1 is column 4, f[12] goshu is column 16 — and 4 + 29 is
+            // the 33 columns the parse reports.
+            for (size_t j = 0; j < 31 && j < cols; j++)
             {
                 std::string cell = doc.GetCell<std::string>(j, i);
                 switch (j)
@@ -376,6 +390,15 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
                 case 16:
                     language_type = cell;
                     break;
+                case 28:
+                    accent_type = cell;
+                    break;
+                case 29:
+                    accent_con_type = cell;
+                    break;
+                case 30:
+                    accent_mod_type = cell;
+                    break;
                 default:
                     break;
                 }
@@ -385,8 +408,8 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
                 *base_->getDatabase(),
                 "INSERT INTO UniDic (surface, left_id, right_id, cost, POS1, POS2, POS3, POS4, conjugation_type, "
                 "conjugation_form, lemma_reading, lemma, surface_form, pronunciation_form, "
-                "surface_base, pronunciation_base, language_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                "?, ?);");
+                "surface_base, pronunciation_base, language_type, accent_type, accent_con_type, accent_mod_type) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
 
             stmt.bind(1, surface);
             stmt.bind(2, left_id);
@@ -405,6 +428,9 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
             stmt.bind(15, surface_base);
             stmt.bind(16, pronunciation_base);
             stmt.bind(17, language_type);
+            stmt.bind(18, accent_type);
+            stmt.bind(19, accent_con_type);
+            stmt.bind(20, accent_mod_type);
             stmt.exec();
         }
     }
