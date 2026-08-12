@@ -233,15 +233,13 @@ static std::string scanMergedDisplay(const std::string &raw)
 
 std::string tokenizeForDisplay(const std::string &text)
 {
-    auto *search = SnippetProcessor::get().getSearch();
+    // Locked before the object is touched: the previous order read
+    // search->jmdict to decide readiness and only then took the lock (#328).
+    auto search = SnippetProcessor::get().lockSearch();
     if (!search || !search->jmdict)
     {
         return text; // DictSearch not ready yet (before first snippet)
     }
-
-    // The snippet worker queries the same DictSearch; its statement caches are
-    // not thread-safe, so serialize (issue #269).
-    std::lock_guard<std::mutex> searchLock(SnippetProcessor::get().searchMutex());
 
     // Whether UniDic holds data cannot change while the app runs, and answering
     // it opens a connection and counts a whole table — resolve it once rather

@@ -2310,9 +2310,16 @@ void drawKaiwa_kotobaBattleWindow()
         // Heavy init (DictSearch + reloadWordPool) in background thread
         // so the render loop stays responsive.
         AcHandle ankiCtx = s_ankiCtx;
-        Search::DictSearch *sharedDict = SnippetProcessor::get().getSearch();
+        // Deliberately NOT the snippet worker's DictSearch (#328). Kotoba kept
+        // that raw pointer for its whole session and queried it from the UI
+        // thread and its own, never taking searchMutex_ — a data race on the
+        // shared statement and LRU caches, and a lifetime it did not own.
+        // Passing null makes KotobaBattle::init build its own connection, the
+        // path it already had. SQLite is happy with several; sharing the
+        // caches was the problem, and locking instead would make a word game
+        // and hover lookups block each other.
         std::thread(
-            [ankiCtx, sharedDict]()
+            [ankiCtx]()
             {
                 try
                 {
@@ -2329,7 +2336,7 @@ void drawKaiwa_kotobaBattleWindow()
                     g.setWordLengthRange(kbs.wordLenMin, kbs.wordLenMax);
                     g.setMinReviewCount(kbs.minReviewCount);
 
-                    g.init(ankiCtx, sharedDict);
+                    g.init(ankiCtx, nullptr);
                     LOG_INFO("KotobaBattle: lazy-init complete (ankiCtx={}, pool={})\n", ankiCtx ? "ok" : "null",
                              g.getWordPoolSize());
                 }
