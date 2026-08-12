@@ -11,6 +11,8 @@
 #include <glfw/glfw3native.h>
 #include "kaiwa_app.hpp"
 #include "kaiwa_snippet.hpp"
+#include "kanji_stroke_widget.hpp"
+#include "nihongo/unicode_convert.hpp"
 
 void drawKaiwa_dictionaryWindow()
 {
@@ -249,6 +251,24 @@ void drawKaiwa_dictionaryWindow()
                     ImGui::Separator();
                     auto &wordInfo = state.results[state.selectedIndex];
                     ImGui::Text("Entry %u", wordInfo.getId());
+
+                    // Stroke-order diagrams (#194), one per kanji in the
+                    // entry's first spelling. drawKanjiStrokes draws nothing
+                    // for characters KanjiVG lacks, so kana and rare kanji
+                    // cost only the (cached) lookup.
+                    if (!wordInfo.getKanji().empty())
+                    {
+                        const auto codepoints = UnicodeConvert::detail::utf8ToUtf32(wordInfo.getKanji().front());
+                        bool anyDrawn = false;
+                        for (const char32_t cp : codepoints)
+                        {
+                            if (anyDrawn)
+                            {
+                                ImGui::SameLine();
+                            }
+                            anyDrawn |= KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(cp), 96.0f);
+                        }
+                    }
 
                     if (!wordInfo.getReadings().empty())
                     {

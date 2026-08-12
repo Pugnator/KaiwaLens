@@ -57,6 +57,7 @@ set(TESTCASE_UNICODE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_unicode_convert.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_furigana.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_pitch_accent.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_kanji_strokes.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_stemmer.cc
 )
 

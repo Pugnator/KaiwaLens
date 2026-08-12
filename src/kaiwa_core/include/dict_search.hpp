@@ -19,6 +19,15 @@ class JmdictSearch;
 class KanjiDictSearch;
 class JlptSearch;
 class GraphicsSearch;
+
+/// One kanji's stroke paths in writing order (#194): the SVG `d` data and the
+/// KanjiVG stroke-type annotation, parallel vectors. Lives at namespace scope
+/// so dict_search.hpp can name it with GraphicsSearch only forward-declared.
+struct KanjiStrokePaths
+{
+    std::vector<std::string> d;
+    std::vector<std::string> type;
+};
 class TatoebaSearch;
 class SynonymsSearch;
 class UniDicSearch;
@@ -171,6 +180,9 @@ class KAIWA_API DictSearch
         KANJI_SVG &operator=(KANJI_SVG &&) = delete;
 
         std::string vector_graphics_for_code_point(uint32_t id) const;
+        /// Ordered stroke paths for one kanji (#194); see
+        /// GraphicsSearch::stroke_paths_by_cp.
+        KanjiStrokePaths stroke_paths_for_code_point(uint32_t cp) const;
         std::vector<std::string> radical_list_by_code_point(uint32_t cp) const;
         std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 

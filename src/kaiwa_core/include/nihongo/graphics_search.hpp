@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dicts/corpus_base.hpp"
+#include "dict_search.hpp"
 #include "search_request.hpp"
 #include <iterator>
 
@@ -14,6 +15,10 @@ class GraphicsSearch
 
     std::string svg_by_cp(uint32_t id) const;
     std::vector<std::string> radicals_by_cp(uint32_t id) const;
+
+    /// One kanji's stroke paths in writing order (#194). Empty when the
+    /// codepoint is not in KanjiVG. Feed to Nihongo::buildKanjiStrokes.
+    Search::KanjiStrokePaths stroke_paths_by_cp(uint32_t cp) const;
     std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
   private:
