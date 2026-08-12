@@ -184,9 +184,10 @@ class SnippetProcessor
     /// Hover-lookup pipeline: owns a worker thread and a private DictSearch.
     ///
     /// Threading: the accessors below are individually safe (snapshot() takes
-    /// a shared_ptr copy; the queue is lock-free). getSearch() is NOT — see
-    /// searchMutex() and #328, where two callers query the returned pointer
-    /// without holding it.
+    /// a shared_ptr copy; the queue is lock-free). Access to the search object
+    /// goes through lockSearch(), which cannot be used without holding the
+    /// lock — the previous bare-pointer accessor was ignored by half its
+    /// callers (#328).
     ///
     /// Lifetime: function-local static. The worker thread is started in the
     /// constructor and joined in the destructor, so stop() must be called
@@ -200,13 +201,68 @@ class SnippetProcessor
     /// The word-info window renders every frame; returning SnippetInfo by value
     /// deep-copied every word/reading/meaning/example per frame (#284).
     std::shared_ptr<const SnippetInfo> snapshot() const;
-    Search::DictSearch *getSearch()
+    /**
+     * @brief The search object with its lock held for the handle's lifetime.
+     *
+     * DictSearch is not internally synchronized — each sub-search owns
+     * prepared-statement and LRU caches — so concurrent use corrupts them.
+     * The old shape returned a bare pointer next to a mutex the caller was
+     * asked to remember, and two of four callers did not (#328). Handing back
+     * a locked handle removes the option.
+     *
+     * @code
+     *   auto search = SnippetProcessor::get().lockSearch();
+     *   if (search) { auto ids = search->jmdict->id_by_kanji(term); }
+     * @endcode
+     *
+     * Held for as long as the handle lives, so scope it to the queries and do
+     * not hold it across a render. Not recursive: code already running under
+     * the lock must use getSearchUnlocked().
+     */
+    class SearchHandle
+    {
+      public:
+        SearchHandle(Search::DictSearch *search, std::mutex &mutex) : lock_(mutex), search_(search)
+        {
+        }
+
+        Search::DictSearch *operator->() const
+        {
+            return search_;
+        }
+        Search::DictSearch &operator*() const
+        {
+            return *search_;
+        }
+        Search::DictSearch *get() const
+        {
+            return search_;
+        }
+        explicit operator bool() const
+        {
+            return search_ != nullptr;
+        }
+
+      private:
+        std::unique_lock<std::mutex> lock_;
+        Search::DictSearch *search_;
+    };
+
+    [[nodiscard]] SearchHandle lockSearch()
+    {
+        return SearchHandle(search_.get(), searchMutex_);
+    }
+
+    /// The search object WITHOUT taking the lock. Only for code already
+    /// running under it — the worker's own lookup path, where taking a
+    /// non-recursive mutex a second time would deadlock. Everywhere else
+    /// wants lockSearch().
+    Search::DictSearch *getSearchUnlocked()
     {
         return search_.get();
     }
-    /// Serializes access to getSearch(): the snippet worker and the OCR worker
-    /// (tokenizeForDisplay) both query it, and DictSearch's statement caches are
-    /// not thread-safe. Hold this while using the search object.
+    /// Exposed for the worker, which holds the lock across a whole lookup
+    /// rather than per query. New call sites should prefer lockSearch().
     std::mutex &searchMutex()
     {
         return searchMutex_;

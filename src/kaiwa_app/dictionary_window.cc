@@ -40,7 +40,10 @@ void drawKaiwa_dictionaryWindow()
         auto trimEnd = query.find_last_not_of(" \t\n\r");
         query = query.substr(trimPos, trimEnd - trimPos + 1);
 
-        auto *search = SnippetProcessor::get().getSearch();
+        // Runs on the UI thread on demand. Held only for these queries, so a
+        // hover lookup in flight can delay a search but never interleave with
+        // it — the statement caches are shared and not thread-safe (#328).
+        auto search = SnippetProcessor::get().lockSearch();
         if (!search || !search->jmdict)
         {
             state.statusMessage = "Dictionary search engine is unavailable.";

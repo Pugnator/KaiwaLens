@@ -381,7 +381,9 @@ std::string SnippetProcessor::wstring_to_utf8(const std::wstring &str)
 WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface) : surface_(std::move(surface))
 {
     id_ = id;
-    auto *search = SnippetProcessor::get().getSearch();
+    // Reached only from buildInfoCore, which already holds searchMutex_.
+    // lockSearch() here would deadlock on a non-recursive mutex (#328).
+    auto *search = SnippetProcessor::get().getSearchUnlocked();
     if (!search)
     {
         LOG_DEBUG("DictSearch not available when building WordInfo for id {}\n", id);
