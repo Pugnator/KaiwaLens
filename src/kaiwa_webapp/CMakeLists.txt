@@ -72,10 +72,23 @@ if(WIN32)
     target_link_libraries(KAIWA_WEBAPP PRIVATE ws2_32 mswsock)
 endif()
 
-# Compiler flags for Crow
+# Compiler flags for Crow.
+# The ASIO_HAS_* set was global until #293; it is scoped here now, because
+# these two targets are the only ones that include asio. They are feature
+# assertions for compilers that predate C++11 detection and are almost
+# certainly redundant under C++20 — kept rather than dropped because this
+# target is UNIX-only and cannot be built here to prove it.
 target_compile_definitions(KAIWA_WEBAPP PRIVATE
     CROW_ENABLE_DEBUG  # Enable debug mode in development
     ASIO_STANDALONE    # Use standalone ASIO (no Boost)
+    ASIO_HAS_STD_ADDRESSOF
+    ASIO_HAS_STD_ARRAY
+    ASIO_HAS_CSTDINT
+    ASIO_HAS_STD_SHARED_PTR
+    ASIO_HAS_STD_TYPE_TRAITS
+    ASIO_HAS_VARIADIC_TEMPLATES
+    ASIO_HAS_STD_FUNCTION
+    ASIO_HAS_STD_CHRONO
 )
 
 # Separate debug and release outputs
@@ -101,6 +114,14 @@ target_link_libraries(miniapp_test PRIVATE
 )
 target_compile_definitions(miniapp_test PRIVATE
     ASIO_STANDALONE
+    ASIO_HAS_STD_ADDRESSOF
+    ASIO_HAS_STD_ARRAY
+    ASIO_HAS_CSTDINT
+    ASIO_HAS_STD_SHARED_PTR
+    ASIO_HAS_STD_TYPE_TRAITS
+    ASIO_HAS_VARIADIC_TEMPLATES
+    ASIO_HAS_STD_FUNCTION
+    ASIO_HAS_STD_CHRONO
 )
 if(KAIWA_MINIAPP_ENABLE_TLS)
     target_link_libraries(miniapp_test PRIVATE OpenSSL::SSL OpenSSL::Crypto)

@@ -147,13 +147,14 @@ set(KOTOBA_INTERNAL_SRCS
     ${KOTOBA_CORE_DIR}/kotoba_crossword.cc
 )
 
-set(TESTCASE_MINIAPP
-    # Miniapp tests disabled on Linux - Crow wvalue API differences
-    # ${CMAKE_CURRENT_SOURCE_DIR}/cpp/miniapp/tst_core_wrapper.cc
-    # ${CMAKE_CURRENT_SOURCE_DIR}/cpp/miniapp/tst_http_server.cc
-    # ${CMAKE_CURRENT_SOURCE_DIR}/cpp/miniapp/tst_json_helpers.cc
-    # ${CMAKE_CURRENT_SOURCE_DIR}/cpp/miniapp/tst_lookup_handler.cc
-)
+# The miniapp tests were listed here, commented out, when Crow's wvalue API
+# diverged on Linux — along with the include paths and link entry they
+# needed. Removed rather than left looking like a to-do (#293).
+#
+# Their sources are still on disk (tests/cpp/miniapp, four files, ~54KB) and
+# are compiled by NOTHING: the webapp's own miniapp_test target builds
+# miniapp_test.cc, not these. They are dead test code, and whether to revive
+# or delete them is a decision about the webapp, not about this binary.
 
 set(ALL_TESTS
     ${TESTCASE_KANA_MANIP}
@@ -169,15 +170,12 @@ set(ALL_TESTS
     ${TESTCASE_KOTOBA}
     ${TESTCASE_TOKENIZER}
     ${TESTCASE_UI}
-    # ${TESTCASE_MINIAPP}  # Disabled on Linux
 )
 
 add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${KOTOBA_INTERNAL_SRCS} ${GTestFiles})
 
 target_include_directories(KaiwaCPP_tests PUBLIC 
     ${GTestIncludes}
-    # ${CMAKE_SOURCE_DIR}/src/kaiwa_webapp  # Not needed without miniapp tests
-    # ${CMAKE_SOURCE_DIR}/externals/asio/asio/include  # Not needed without miniapp tests
     ${CMAKE_SOURCE_DIR}/externals/curl/include  # For vendored libcurl
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include  # Public API headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include/nihongo/anki  # AnkiConnect public headers
@@ -220,18 +218,13 @@ target_link_libraries(KaiwaCPP_tests PUBLIC
     KAIWA_CORE 
     tinyLog
     SQLiteCpp  # For AnkiConnect internal tests (ac_store)
-    # kaiwa_bot_miniapp  # Miniapp library removed - webapp is now standalone executable
-    Threads::Threads  # Threading for Crow
+    Threads::Threads  # std::thread in the store and session tests
     libcurl  # Vendored libcurl for HTTP testing
 )
 
 if(WIN32)
     target_link_libraries(KaiwaCPP_tests PRIVATE ws2_32 mswsock)
 endif()
-
-target_compile_definitions(KaiwaCPP_tests PRIVATE
-    ASIO_STANDALONE  # Use standalone ASIO
-)
 
 if(KAIWA_WITH_MECAB)
     # MeCabTokenizer is exported from kaiwa_core.dll, so no direct link to the

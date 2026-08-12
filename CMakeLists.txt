@@ -163,20 +163,14 @@ add_dependencies(liblua LuaCompiler)
 ExternalProject_Get_property(LuaCompiler SOURCE_DIR)
 message("Lua will be found at '${SOURCE_DIR}/src'")
 
-add_definitions(-DASIO_STANDALONE)
-add_definitions(-DASIO_HAS_STD_ADDRESSOF)
-add_definitions(-DASIO_HAS_STD_ARRAY)
-add_definitions(-DASIO_HAS_CSTDINT)
-add_definitions(-DASIO_HAS_STD_SHARED_PTR)
-add_definitions(-DASIO_HAS_STD_TYPE_TRAITS)
-add_definitions(-DASIO_HAS_VARIADIC_TEMPLATES)
-add_definitions(-DASIO_HAS_STD_FUNCTION)
-add_definitions(-DASIO_HAS_STD_CHRONO)
+# ASIO's defines used to live here, applied to every target on every
+# platform for a library only kaiwa_webapp uses — and that is gated on
+# KAIWA_LENS_WITH_SERVER, which is set under if(UNIX) alone, so on the
+# primary platform nothing ever compiled a line of asio with them (#293).
+# They are now on the two targets that actually include it.
 add_definitions(-DBOOST_ALL_NO_LIB)
 add_definitions(-D_WIN32_WINNT=0x0501)
 add_definitions(-D_WINSOCK_DEPRECATED_NO_WARNINGS)
-
-set(ASIO_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/externals/asio/asio/include)
 
 set(LIBXML2_WITH_LZMA OFF)
 set(LIBXML2_WITH_ZLIB OFF)
