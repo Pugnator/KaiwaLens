@@ -125,6 +125,7 @@ set(CORPUS_SRCS
 set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/furigana.cc
   ${SRCDIR}/nihongo/pitch_accent.cc
+  ${SRCDIR}/nihongo/kanji_strokes.cc
   ${SRCDIR}/nihongo/search/dict_search.cc
   ${SRCDIR}/nihongo/search/dict_search_jlpt.cc
   ${SRCDIR}/nihongo/search/dict_search_jmdict.cc

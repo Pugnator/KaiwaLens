@@ -67,6 +67,32 @@ std::string GraphicsSearch::svg_by_cp(uint32_t cp) const
     }
 }
 
+Search::KanjiStrokePaths GraphicsSearch::stroke_paths_by_cp(uint32_t cp) const
+{
+    RECORD_CALL();
+    Search::KanjiStrokePaths result;
+    try
+    {
+        // strokeID is "<kvg>-s<N>". N is decimal without padding, so string
+        // order would put s10 before s2 — and stroke ORDER is the payload
+        // here, not an implementation detail. Sort on the numeric suffix.
+        SQLite::Statement query(*base_->getDatabase(),
+                                std::format("SELECT d, type FROM KanjiVG_stroke WHERE strokeID LIKE '{:05x}-s%' "
+                                            "ORDER BY CAST(substr(strokeID, 8) AS INTEGER);",
+                                            cp));
+        while (query.executeStep())
+        {
+            result.d.push_back(query.getColumn(0).getString());
+            result.type.push_back(query.getColumn(1).getString());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return result;
+}
+
 std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const
 {
     RECORD_CALL();
