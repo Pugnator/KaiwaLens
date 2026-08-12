@@ -33,13 +33,32 @@ if(KAIWA_WITH_PADDLEOCR)
   )
   # Find OpenCV (prefer MSYS2 ucrt64 install).
   #
-  # Major version 4 is required, not merely preferred: OpenCV 5 moved the
-  # contour/geometry functions this code calls, so an unpinned toolchain that
-  # upgrades itself produces a wall of template errors rather than a clear
-  # "wrong version" message. Ask for the version we ship against.
-  find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
+  # Build against either major (#330). The four contour/geometry entry points
+  # this code uses moved into a new `geometry` module in 5, so the component
+  # list differs — but they kept their namespace and signatures, so the call
+  # sites needed one conditional include and nothing else.
+  #
+  # 4 is tried FIRST on purpose. It is what we ship and what CI pins, and the
+  # OpenCV 5 build is verified to compile and link but not yet to produce
+  # identical detection geometry. A box with both installed should keep
+  # building what it ships until that comparison has been run.
+  # An explicitly-set OpenCV_DIR wins, whichever major it names — otherwise
+  # asking for 4 first would quietly ignore it and use the system 4 instead,
+  # which is worse than either default.
+  if(OpenCV_DIR)
+    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  endif()
   if(NOT OpenCV_FOUND)
-    # Fallback: try MSYS2 ucrt64 path explicitly
+    find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
+  endif()
+  if(NOT OpenCV_FOUND)
+    find_package(OpenCV 5 QUIET COMPONENTS core imgproc imgcodecs geometry)
+  endif()
+  # Whatever route got us to 5, the geometry module has to be linked.
+  if(OpenCV_FOUND AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
+    find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs geometry)
+  endif()
+  if(NOT OpenCV_FOUND)
     set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
     find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
   endif()

@@ -468,13 +468,31 @@ endif()
 if(KAIWA_WITH_PADDLEOCR AND WIN32)
   # Find OpenCV in root scope for the test target.
   #
-  # The major version is pinned deliberately. OpenCV 5 relocated the contour
-  # and geometry entry points this code uses (contourArea, boundingRect,
-  # minAreaRect, getPerspectiveTransform), so building against it fails deep
-  # inside template instantiation with errors that read like our bug. Without
-  # a version constraint an unpinned CI toolchain silently upgraded itself to
-  # 5.x and broke every pull request at once. Ask for what we ship against.
-  find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
+  # Build against either major (#330). The four contour/geometry entry points
+  # this code uses moved into a new `geometry` module in 5, so the component
+  # list differs — but they kept their namespace and signatures, so the call
+  # sites needed one conditional include and nothing else.
+  #
+  # 4 is tried FIRST on purpose. It is what we ship and what CI pins, and the
+  # OpenCV 5 build is verified to compile and link but not yet to produce
+  # identical detection geometry. A box with both installed should keep
+  # building what it ships until that comparison has been run.
+  # An explicitly-set OpenCV_DIR wins, whichever major it names — otherwise
+  # asking for 4 first would quietly ignore it and use the system 4 instead,
+  # which is worse than either default.
+  if(OpenCV_DIR)
+    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+  endif()
+  if(NOT OpenCV_FOUND)
+    find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
+  endif()
+  if(NOT OpenCV_FOUND)
+    find_package(OpenCV 5 QUIET COMPONENTS core imgproc imgcodecs geometry)
+  endif()
+  # Whatever route got us to 5, the geometry module has to be linked.
+  if(OpenCV_FOUND AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
+    find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs geometry)
+  endif()
   if(NOT OpenCV_FOUND)
     set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
     find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
@@ -482,9 +500,8 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
 
   if(NOT OpenCV_FOUND)
     message(WARNING
-      "OpenCV 4 not found (found version: '${OpenCV_VERSION}'). "
-      "The OCR smoke tests will be skipped. Porting to OpenCV 5 is tracked "
-      "separately — do not silently build OCR against it.")
+      "OpenCV not found (looked for 5 then 4). "
+      "The OCR smoke tests will be skipped.")
   endif()
 
   if(OpenCV_FOUND)
