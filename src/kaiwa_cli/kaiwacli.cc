@@ -119,6 +119,11 @@ int main(int argc, char *argv[])
     bool doUpdate = false, force = false;
     bool fetchMecabDic = false;
     std::string similarKanjiOut;
+    bool findSentences = false;
+    std::string sentenceKanji;
+    uint32_t sentenceJlptFloor = 0;
+    float sentenceKnownRatio = 0.0f;
+    std::size_t sentenceLimit = 20;
     bool doUpdateModels = false;
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
@@ -150,6 +155,14 @@ int main(int argc, char *argv[])
                  "Tokenize: re-segment all-hiragana tokens before verb auxiliaries using UniDic");
     app.add_option("--similar-kanji-pack", similarKanjiOut,
                    "Generate a YAML pack of visually similar kanji (KanjiVG component overlap) to the given file");
+    app.add_flag("--find-sentences", findSentences,
+                 "Search Tatoeba example sentences by criteria (#138); combine with the options below");
+    app.add_option("--containing", sentenceKanji, "Find sentences: every given character must appear");
+    app.add_option("--jlpt-floor", sentenceJlptFloor,
+                   "Find sentences: treat words of JLPT level >= N as known (5 = N5 only, 1 = everything listed)");
+    app.add_option("--known-ratio", sentenceKnownRatio,
+                   "Find sentences: minimum fraction of dictionary words that are known (0..1, needs --jlpt-floor)");
+    app.add_option("--max-results", sentenceLimit, "Find sentences: stop after this many matches (default 20)");
     app.add_option("--lemma", lemmaInput, "Lemmatize a single Japanese word (UniDic surface → dictionary form)");
     app.add_option("--morph", morphInput, "Morpheme-segment and lemmatize a Japanese phrase");
 
@@ -570,6 +583,120 @@ int main(int argc, char *argv[])
         const auto status = Update::updateModels(manifestUrl, modelsDir, message);
         std::cout << message << std::endl;
         return (status == Update::ModelUpdateStatus::Updated || status == Update::ModelUpdateStatus::UpToDate) ? 0 : 1;
+    }
+
+    if (findSentences)
+    {
+        // Sentence search by criteria (#138). Two criteria the corpus can
+        // answer without a product decision: kanji containment, and "how much
+        // of this will a learner at JLPT level N recognise" — with known
+        // defined as listed in the JLPT table at the floor level or easier.
+        // Deliberately a CLI surface first: the GUI home for this is the
+        // redesigned card/window work in #338, and criteria are cheaper to
+        // iterate on here than behind a layout.
+        try
+        {
+            auto search = std::make_unique<Search::DictSearch>();
+            SQLite::Database db(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
+
+            // JLPT word -> level, loaded once. Eight thousand rows; a query
+            // per token over thousands of sentences would be the slow way.
+            std::map<std::string, uint32_t> jlptLevel;
+            {
+                SQLite::Statement q(db, "SELECT word, level FROM JLPT;");
+                while (q.executeStep())
+                {
+                    jlptLevel[q.getColumn(0).getString()] = static_cast<uint32_t>(q.getColumn(1).getInt());
+                }
+            }
+
+            const bool useRatio = sentenceKnownRatio > 0.0f;
+            if (useRatio && sentenceJlptFloor == 0)
+            {
+                std::cerr << "--known-ratio needs --jlpt-floor to say what counts as known." << std::endl;
+                return 1;
+            }
+
+            std::string sql = "SELECT ID, example FROM TatoebaJPNExamples";
+            // Kanji containment in SQL so the scan only tokenizes candidates.
+            std::vector<std::string> likes;
+            for (const char32_t cp : UnicodeConvert::detail::utf8ToUtf32(sentenceKanji))
+            {
+                likes.push_back(UnicodeConvert::toUTF8(std::u32string(1, cp)));
+            }
+            for (std::size_t i = 0; i < likes.size(); ++i)
+            {
+                sql += (i == 0 ? " WHERE" : " AND");
+                sql += " example LIKE '%' || ? || '%'";
+            }
+            SQLite::Statement q(db, sql);
+            for (std::size_t i = 0; i < likes.size(); ++i)
+            {
+                q.bind(static_cast<int>(i + 1), likes[i]);
+            }
+
+            Tokenizer::JMDictTokenizerDict tokDict(search->jmdict.get());
+            Tokenizer::Options opts;
+            opts.morph_recheck = search->unidict && !DictManagement::isUniDicEmpty();
+            Grammar::UniDicLemmatizerSource morphSrc(search->unidict.get());
+            const auto tk = Tokenizer::makeTokenizer(tokDict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+
+            std::size_t shown = 0;
+            std::size_t scanned = 0;
+            while (q.executeStep() && shown < sentenceLimit)
+            {
+                const std::string sentence = q.getColumn(1).getString();
+                ++scanned;
+                float ratio = -1.0f;
+                if (useRatio)
+                {
+                    // Known = the token or its dictionary form is in the JLPT
+                    // table at the floor or an easier level. Tokens with no
+                    // JLPT listing at all count as unknown — for a learner
+                    // that is what they are.
+                    std::size_t words = 0;
+                    std::size_t known = 0;
+                    for (const auto &tok : tk->tokenize(sentence))
+                    {
+                        if (!tok.known)
+                        {
+                            continue; // punctuation, numbers, OOV noise
+                        }
+                        ++words;
+                        const auto it = jlptLevel.find(tok.text);
+                        if (it != jlptLevel.end() && it->second >= sentenceJlptFloor)
+                        {
+                            ++known;
+                        }
+                    }
+                    if (words == 0)
+                    {
+                        continue;
+                    }
+                    ratio = static_cast<float>(known) / static_cast<float>(words);
+                    if (ratio < sentenceKnownRatio)
+                    {
+                        continue;
+                    }
+                }
+                if (ratio >= 0.0f)
+                {
+                    std::printf("[%3.0f%%] %s\n", ratio * 100.0f, sentence.c_str());
+                }
+                else
+                {
+                    std::printf("%s\n", sentence.c_str());
+                }
+                ++shown;
+            }
+            std::cout << shown << " sentence(s) of " << scanned << " scanned." << std::endl;
+            return 0;
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "Sentence search failed: " << e.what() << std::endl;
+            return 1;
+        }
     }
 
     if (!similarKanjiOut.empty())
