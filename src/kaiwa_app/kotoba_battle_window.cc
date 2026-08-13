@@ -1772,6 +1772,33 @@ static void drawPlayingScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(1.0f);
 }
 
+/** Centre the next @p width -wide item in the window's content region.
+ *  The kanji-game screens live in a window far wider than their content;
+ *  left-clinging 150px cells in a 900px window read as a layout accident
+ *  (#350 feedback), so grids and prompts centre and cells scale.
+ */
+static void centerNextItem(float width)
+{
+    const float avail = ImGui::GetContentRegionAvail().x;
+    if (avail > width)
+    {
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - width) * 0.5f);
+    }
+}
+
+/** Cell edge for an n-per-row grid: fill the window, clamped to sane bounds. */
+static float kanjiCellSize(int perRow, float gap, float minPx, float maxPx)
+{
+    const float availW = ImGui::GetContentRegionAvail().x;
+    const float availH = ImGui::GetContentRegionAvail().y - 140.0f; // header/buttons reserve
+    float cell = (availW - gap * static_cast<float>(perRow - 1)) / static_cast<float>(perRow);
+    if (availH > 0.0f)
+    {
+        cell = (std::min)(cell, availH / 2.0f);
+    }
+    return (std::max)(minPx, (std::min)(cell, maxPx));
+}
+
 /** Kanji Forge (#352): pick the component pieces that build the target.
  *  Pieces render from their strokes (showOrder=false) with the character as
  *  a text fallback for anything the widget cannot draw; selection toggles a
@@ -1798,25 +1825,39 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
     }
 
     ImGui::SetWindowFontScale(0.55f);
+    centerNextItem(ImGui::CalcTextSize("Build the kanji for this meaning:").x);
     ImGui::TextDisabled("Build the kanji for this %s:", game.getKanjiForgePromptKindName());
     ImGui::SetWindowFontScale(0.9f);
+    centerNextItem(ImGui::CalcTextSize(game.getKanjiForgePrompt().c_str()).x);
     ImGui::TextUnformatted(game.getKanjiForgePrompt().c_str());
     ImGui::SetWindowFontScale(0.5f);
-    ImGui::TextDisabled("Shape: %s  (%d pieces)", game.getKanjiForgeSlotSummary().c_str(),
-                        static_cast<int>(game.getKanjiForgeAnswerSize()));
+    {
+        char hint[128];
+        std::snprintf(hint, sizeof(hint), "Shape: %s  (%d pieces)", game.getKanjiForgeSlotSummary().c_str(),
+                      static_cast<int>(game.getKanjiForgeAnswerSize()));
+        centerNextItem(ImGui::CalcTextSize(hint).x);
+        ImGui::TextDisabled("%s", hint);
+    }
     ImGui::SetWindowFontScale(1.0f);
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
 
-    constexpr float kCell = 96.0f;
+    constexpr float kGap = 18.0f;
+    const float kCell = kanjiCellSize(4, kGap, 90.0f, 170.0f);
+    const std::size_t perRow = 4;
     ImDrawList *draw = ImGui::GetWindowDrawList();
 
     for (std::size_t i = 0; i < tray.size(); ++i)
     {
-        if (i % 4 != 0)
+        if (i % perRow != 0)
         {
-            ImGui::SameLine(0.0f, 18.0f);
+            ImGui::SameLine(0.0f, kGap);
+        }
+        else
+        {
+            const std::size_t inRow = (std::min)(perRow, tray.size() - i);
+            centerNextItem(kCell * static_cast<float>(inRow) + kGap * static_cast<float>(inRow - 1));
         }
         ImGui::PushID(static_cast<int>(i));
         const ImVec2 corner = ImGui::GetCursorScreenPos();
@@ -1910,24 +1951,30 @@ static void drawKanjiDuelScreen(KotobaBattle &game)
     }
 
     ImGui::SetWindowFontScale(0.55f);
+    centerNextItem(ImGui::CalcTextSize("Which kanji matches this meaning?").x);
     ImGui::TextDisabled("Which kanji matches this %s?", game.getKanjiDuelPromptKindName());
-    ImGui::SetWindowFontScale(1.0f);
     ImGui::SetWindowFontScale(0.9f);
+    centerNextItem(ImGui::CalcTextSize(game.getKanjiDuelPrompt().c_str()).x);
     ImGui::TextUnformatted(game.getKanjiDuelPrompt().c_str());
     ImGui::SetWindowFontScale(1.0f);
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
 
-    constexpr float kCell = 150.0f;
+    constexpr float kGap = 24.0f;
     constexpr float kZoom = 3.0f;
+    const float kCell = kanjiCellSize(2, kGap, 140.0f, 280.0f);
     ImDrawList *draw = ImGui::GetWindowDrawList();
 
     for (std::size_t i = 0; i < choices.size(); ++i)
     {
         if (i % 2 == 1)
         {
-            ImGui::SameLine(0.0f, 24.0f);
+            ImGui::SameLine(0.0f, kGap);
+        }
+        else
+        {
+            centerNextItem(kCell * 2.0f + kGap);
         }
         ImGui::PushID(static_cast<int>(i));
         const ImVec2 corner = ImGui::GetCursorScreenPos();
