@@ -698,6 +698,25 @@ static void drawMenuScreen(KotobaBattle &game)
     {
         startRoundAsync(game, GameMode::KanjiDuel);
     }
+    {
+        // What the duel asks for. Persisted with the other Kotoba filters.
+        int sel = game.getKanjiDuelPromptSelection();
+        bool changed = false;
+        ImGui::SetWindowFontScale(0.45f);
+        changed |= ImGui::RadioButton("Mixed", &sel, 0);
+        ImGui::SameLine();
+        changed |= ImGui::RadioButton("Meaning", &sel, 1);
+        ImGui::SameLine();
+        changed |= ImGui::RadioButton("Reading", &sel, 2);
+        ImGui::SetWindowFontScale(0.5f);
+        if (changed)
+        {
+            game.setKanjiDuelPromptSelection(sel);
+            auto kbs = Settings::SettingsManager::get().getKotobaBattleSettings();
+            kbs.kanjiDuelPrompt = sel;
+            Settings::SettingsManager::get().setKotobaBattleSettings(kbs);
+        }
+    }
 
     if (starting)
     {
@@ -2465,6 +2484,7 @@ void drawKaiwa_kotobaBattleWindow()
                     g.setExcludeLoanWords(kbs.excludeLoanWords);
                     g.setWordLengthRange(kbs.wordLenMin, kbs.wordLenMax);
                     g.setMinReviewCount(kbs.minReviewCount);
+                    g.setKanjiDuelPromptSelection(kbs.kanjiDuelPrompt);
 
                     g.init(ankiCtx, nullptr);
                     LOG_INFO("KotobaBattle: lazy-init complete (ankiCtx={}, pool={})\n", ankiCtx ? "ok" : "null",

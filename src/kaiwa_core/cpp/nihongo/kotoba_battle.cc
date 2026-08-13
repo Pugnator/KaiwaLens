@@ -500,6 +500,7 @@ struct KotobaBattle::Impl
     std::string kanjiDuelPoolKey; // jlpt filter the pool was built for
     std::optional<Kotoba::KanjiDuel::Round> duelRound;
     int duelChosen = -1;
+    int duelPromptSelection = 0; // 0=mixed, 1=meaning, 2=reading
 
     /** Build the duel pool from KANJIDIC x KanjiVG for the current filter.
      *  Runs on the round-start worker thread (startRoundAsync), never the UI
@@ -585,7 +586,16 @@ struct KotobaBattle::Impl
         duelChosen = -1;
         maxAttempts = 1; // one choice, one round
         const auto seed = static_cast<uint32_t>(rng());
-        duelRound = Kotoba::KanjiDuel::generateRound(kanjiDuelPool, seed, Kotoba::KanjiDuel::kNormal);
+        std::optional<Kotoba::KanjiDuel::PromptKind> forced;
+        if (duelPromptSelection == 1)
+        {
+            forced = Kotoba::KanjiDuel::PromptKind::Meaning;
+        }
+        else if (duelPromptSelection == 2)
+        {
+            forced = Kotoba::KanjiDuel::PromptKind::Reading;
+        }
+        duelRound = Kotoba::KanjiDuel::generateRound(kanjiDuelPool, seed, Kotoba::KanjiDuel::kNormal, forced);
         if (!duelRound)
         {
             lastError = "Could not build a fair duel round from this pool.";
@@ -2053,6 +2063,16 @@ const std::string &KotobaBattle::getKanjiDuelTargetLiteral() const
 {
     static const std::string empty;
     return pImpl->duelRound ? pImpl->duelRound->targetLiteral : empty;
+}
+
+void KotobaBattle::setKanjiDuelPromptSelection(int selection)
+{
+    pImpl->duelPromptSelection = (selection >= 0 && selection <= 2) ? selection : 0;
+}
+
+int KotobaBattle::getKanjiDuelPromptSelection() const
+{
+    return pImpl->duelPromptSelection;
 }
 
 bool KotobaBattle::submitKanjiDuelChoice(int index)

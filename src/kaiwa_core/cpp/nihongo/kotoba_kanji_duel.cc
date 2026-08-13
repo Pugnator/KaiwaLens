@@ -47,7 +47,8 @@ bool satisfiesPrompt(const PoolEntry &entry, PromptKind kind, const std::string 
 }
 } // namespace
 
-std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t seed, Difficulty band)
+std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t seed, Difficulty band,
+                                   std::optional<PromptKind> forcedKind)
 {
     if (pool.size() < 4)
     {
@@ -63,7 +64,15 @@ std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t 
     for (std::size_t i = 0; i < pool.size(); ++i)
     {
         const auto &e = pool[i];
-        if (!e.components.parts.empty() && (!e.meanings.empty() || !e.kun.empty() || !e.on.empty()))
+        if (e.components.parts.empty())
+        {
+            continue;
+        }
+        const bool hasMeaning = !e.meanings.empty();
+        const bool hasReading = !e.kun.empty() || !e.on.empty();
+        if (forcedKind == PromptKind::Meaning   ? hasMeaning
+            : forcedKind == PromptKind::Reading ? hasReading
+                                                : (hasMeaning || hasReading))
         {
             targetable.push_back(i);
         }
@@ -80,17 +89,26 @@ std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t 
     {
         const auto &target = pool[targetable[rng() % targetable.size()]];
 
-        // Prompt kind from what the target actually has.
-        std::vector<PromptKind> kinds;
-        if (!target.meanings.empty())
+        // Prompt kind: the player's choice when forced, otherwise from
+        // what the target actually has.
+        PromptKind kind;
+        if (forcedKind)
         {
-            kinds.push_back(PromptKind::Meaning);
+            kind = *forcedKind; // targetable already guarantees the data
         }
-        if (!target.kun.empty() || !target.on.empty())
+        else
         {
-            kinds.push_back(PromptKind::Reading);
+            std::vector<PromptKind> kinds;
+            if (!target.meanings.empty())
+            {
+                kinds.push_back(PromptKind::Meaning);
+            }
+            if (!target.kun.empty() || !target.on.empty())
+            {
+                kinds.push_back(PromptKind::Reading);
+            }
+            kind = kinds[rng() % kinds.size()];
         }
-        const PromptKind kind = kinds[rng() % kinds.size()];
 
         std::string prompt;
         if (kind == PromptKind::Meaning)

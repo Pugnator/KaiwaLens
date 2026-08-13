@@ -81,6 +81,12 @@ inline constexpr Difficulty kHard{0.60f, 1.00f};
 /**
  * @brief Build one round from @p pool, deterministically under @p seed.
  *
+ * @param forcedKind Restrict the prompt: nullopt mixes meaning and reading
+ *        rounds; a concrete kind makes every round that kind, and kanji
+ *        lacking that prompt (no meanings / no readings) are skipped as
+ *        targets. Drilling readings and drilling meanings are different
+ *        exercises, and the player picks which one they are doing.
+ *
  * Rules, in order:
  *  - The target needs a decomposition and at least one prompt (meaning or
  *    reading); the kind is chosen from what it has.
@@ -97,6 +103,7 @@ inline constexpr Difficulty kHard{0.60f, 1.00f};
  *         produce one (fewer than 4 usable kanji after fairness).
  */
 KAIWA_API std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t seed,
-                                             Difficulty band = kNormal);
+                                             Difficulty band = kNormal,
+                                             std::optional<PromptKind> forcedKind = std::nullopt);
 
 } // namespace Kotoba::KanjiDuel

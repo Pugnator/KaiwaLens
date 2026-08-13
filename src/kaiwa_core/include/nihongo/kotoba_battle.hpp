@@ -222,6 +222,10 @@ class KB_API KotobaBattle
     /// Scoring, streaks, XP and badges flow through the same completeRound
     /// path as every other mode.
     bool submitKanjiDuelChoice(int index);
+    /// What the duel asks for: 0 = mixed, 1 = meanings only, 2 = readings
+    /// only. Takes effect from the next round.
+    void setKanjiDuelPromptSelection(int selection);
+    int getKanjiDuelPromptSelection() const;
 
     /* ── Configuration ── */
     void setWordSource(WordSource src);

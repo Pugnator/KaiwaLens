@@ -190,4 +190,38 @@ TEST(KanjiDuel, MeaningFairnessIsCaseInsensitive)
         }
     }
 }
+TEST(KanjiDuel, ForcedKindIsHonouredAcrossSeeds)
+{
+    for (uint32_t seed = 0; seed < 100; ++seed)
+    {
+        const auto m = generateRound(archetypePool(), seed, Kotoba::KanjiDuel::kNormal, PromptKind::Meaning);
+        if (m)
+        {
+            EXPECT_EQ(m->kind, PromptKind::Meaning) << "seed " << seed;
+        }
+        const auto r = generateRound(archetypePool(), seed, Kotoba::KanjiDuel::kNormal, PromptKind::Reading);
+        if (r)
+        {
+            EXPECT_EQ(r->kind, PromptKind::Reading) << "seed " << seed;
+        }
+    }
+}
+
+TEST(KanjiDuel, ForcedReadingSkipsTargetsWithoutReadings)
+{
+    // 弋 has on-yomi only, fine; but an entry with NO readings at all must
+    // never be the target of a reading round.
+    auto pool = archetypePool();
+    pool[0].kun.clear();
+    pool[0].on.clear(); // 太 now has meanings only
+    for (uint32_t seed = 0; seed < 100; ++seed)
+    {
+        const auto r = generateRound(pool, seed, Kotoba::KanjiDuel::kNormal, PromptKind::Reading);
+        if (r)
+        {
+            EXPECT_NE(r->targetCp, 0x592Au) << "seed " << seed;
+        }
+    }
+}
+
 } // anonymous namespace
