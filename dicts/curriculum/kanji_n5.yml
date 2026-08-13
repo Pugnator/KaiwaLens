@@ -1,0 +1,121 @@
+# Curriculum kanji list - N5
+# Inventory + lesson grouping: Nihongo Challenge Kanji N4-N5 (ASK Publishing).
+#   The character list and lesson numbers are facts about the curriculum;
+#   no text from the book is reproduced here.
+# Readings/meanings/strokes: KANJIDIC2 via the corpus (CC BY-SA 4.0, EDRDG).
+# Verified: chart page and table of contents extracted independently and
+#   agreed 310/310 on inventory and lesson assignment.
+source: "Nihongo Challenge Kanji N4-N5"
+kind: kanji
+level: N5
+items:
+  - {kanji: "山", lesson: 1, seq: 1, strokes: 3, kun: ["やま"], on: ["サン", "セン"], meanings: []}
+  - {kanji: "川", lesson: 1, seq: 2, strokes: 3, kun: ["かわ"], on: ["セン"], meanings: []}
+  - {kanji: "田", lesson: 1, seq: 3, strokes: 5, kun: ["た"], on: ["デン"], meanings: []}
+  - {kanji: "日", lesson: 1, seq: 4, strokes: 4, kun: ["ひ", "-び", "-か"], on: ["ニチ", "ジツ"], meanings: []}
+  - {kanji: "月", lesson: 1, seq: 5, strokes: 4, kun: ["つき"], on: ["ゲツ", "ガツ"], meanings: []}
+  - {kanji: "火", lesson: 1, seq: 6, strokes: 4, kun: ["ひ", "-び", "ほ-"], on: ["カ"], meanings: []}
+  - {kanji: "水", lesson: 1, seq: 7, strokes: 4, kun: ["みず", "みず-"], on: ["スイ"], meanings: []}
+  - {kanji: "木", lesson: 1, seq: 8, strokes: 4, kun: ["き", "こ-"], on: ["ボク", "モク"], meanings: []}
+  - {kanji: "金", lesson: 1, seq: 9, strokes: 8, kun: ["かね", "かな-", "-がね"], on: ["キン", "コン", "ゴン"], meanings: []}
+  - {kanji: "土", lesson: 1, seq: 10, strokes: 3, kun: ["つち"], on: ["ド", "ト"], meanings: []}
+  - {kanji: "一", lesson: 2, seq: 11, strokes: 1, kun: ["ひと-", "ひと.つ"], on: ["イチ", "イツ"], meanings: []}
+  - {kanji: "二", lesson: 2, seq: 12, strokes: 2, kun: ["ふた", "ふた.つ", "ふたたび"], on: ["ニ", "ジ"], meanings: []}
+  - {kanji: "三", lesson: 2, seq: 13, strokes: 3, kun: ["み", "み.つ", "みっ.つ"], on: ["サン", "ゾウ"], meanings: []}
+  - {kanji: "四", lesson: 2, seq: 14, strokes: 5, kun: ["よ", "よ.つ", "よっ.つ", "よん"], on: ["シ"], meanings: []}
+  - {kanji: "五", lesson: 2, seq: 15, strokes: 4, kun: ["いつ", "いつ.つ"], on: ["ゴ"], meanings: []}
+  - {kanji: "六", lesson: 2, seq: 16, strokes: 4, kun: ["む", "む.つ", "むっ.つ", "むい"], on: ["ロク", "リク"], meanings: []}
+  - {kanji: "七", lesson: 2, seq: 17, strokes: 2, kun: ["なな", "なな.つ", "なの"], on: ["シチ"], meanings: []}
+  - {kanji: "八", lesson: 2, seq: 18, strokes: 2, kun: ["や", "や.つ", "やっ.つ", "よう"], on: ["ハチ", "ハツ"], meanings: []}
+  - {kanji: "九", lesson: 2, seq: 19, strokes: 2, kun: ["ここの", "ここの.つ"], on: ["キュウ", "ク"], meanings: []}
+  - {kanji: "十", lesson: 2, seq: 20, strokes: 2, kun: ["とお", "と", "そ"], on: ["ジュウ", "ジッ", "ジュッ"], meanings: []}
+  - {kanji: "百", lesson: 3, seq: 21, strokes: 6, kun: ["もも"], on: ["ヒャク", "ビャク"], meanings: []}
+  - {kanji: "千", lesson: 3, seq: 22, strokes: 3, kun: ["ち"], on: ["セン"], meanings: []}
+  - {kanji: "万", lesson: 3, seq: 23, strokes: 3, kun: ["よろず"], on: ["マン", "バン"], meanings: []}
+  - {kanji: "円", lesson: 3, seq: 24, strokes: 4, kun: ["まる.い", "まる", "まど", "まど.か", "まろ.やか"], on: ["エン"], meanings: []}
+  - {kanji: "年", lesson: 3, seq: 25, strokes: 6, kun: ["とし"], on: ["ネン"], meanings: []}
+  - {kanji: "上", lesson: 3, seq: 26, strokes: 3, kun: ["うえ", "-うえ", "うわ-", "かみ", "あ.げる", "-あ.げる", "あ.がる", "-あ.がる", "あ.がり", "-あ.がり", "のぼ.る", "のぼ.り", "のぼ.せる", "のぼ.す", "たてまつ.る"], on: ["ジョウ", "ショウ", "シャン"], meanings: []}
+  - {kanji: "下", lesson: 3, seq: 27, strokes: 3, kun: ["した", "しも", "もと", "さ.げる", "さ.がる", "くだ.る", "くだ.り", "くだ.す", "-くだ.す", "くだ.さる", "お.ろす", "お.りる"], on: ["カ", "ゲ"], meanings: []}
+  - {kanji: "中", lesson: 3, seq: 28, strokes: 4, kun: ["なか", "うち", "あた.る"], on: ["チュウ"], meanings: []}
+  - {kanji: "半", lesson: 3, seq: 29, strokes: 5, kun: ["なか.ば"], on: ["ハン"], meanings: []}
+  - {kanji: "分", lesson: 3, seq: 30, strokes: 4, kun: ["わ.ける", "わ.け", "わ.かれる", "わ.かる", "わ.かつ"], on: ["ブン", "フン", "ブ"], meanings: []}
+  - {kanji: "人", lesson: 4, seq: 31, strokes: 2, kun: ["ひと", "-り", "-と"], on: ["ジン", "ニン"], meanings: []}
+  - {kanji: "子", lesson: 4, seq: 32, strokes: 3, kun: ["こ", "-こ", "ね"], on: ["シ", "ス", "ツ"], meanings: []}
+  - {kanji: "女", lesson: 4, seq: 33, strokes: 3, kun: ["おんな", "め"], on: ["ジョ", "ニョ", "ニョウ"], meanings: []}
+  - {kanji: "男", lesson: 4, seq: 34, strokes: 7, kun: ["おとこ", "お"], on: ["ダン", "ナン"], meanings: []}
+  - {kanji: "目", lesson: 4, seq: 35, strokes: 5, kun: ["め", "-め", "ま-"], on: ["モク", "ボク"], meanings: []}
+  - {kanji: "口", lesson: 4, seq: 36, strokes: 3, kun: ["くち"], on: ["コウ", "ク"], meanings: []}
+  - {kanji: "耳", lesson: 4, seq: 37, strokes: 6, kun: ["みみ"], on: ["ジ"], meanings: []}
+  - {kanji: "手", lesson: 4, seq: 38, strokes: 4, kun: ["て", "て-", "-て", "た-"], on: ["シュ", "ズ"], meanings: []}
+  - {kanji: "足", lesson: 4, seq: 39, strokes: 7, kun: ["あし", "た.りる", "た.る", "た.す"], on: ["ソク"], meanings: []}
+  - {kanji: "力", lesson: 4, seq: 40, strokes: 2, kun: ["ちから"], on: ["リョク", "リキ", "リイ"], meanings: []}
+  - {kanji: "父", lesson: 5, seq: 41, strokes: 4, kun: ["ちち"], on: ["フ"], meanings: []}
+  - {kanji: "母", lesson: 5, seq: 42, strokes: 5, kun: ["はは", "も"], on: ["ボ"], meanings: []}
+  - {kanji: "先", lesson: 5, seq: 43, strokes: 6, kun: ["さき", "ま.ず"], on: ["セン"], meanings: []}
+  - {kanji: "生", lesson: 5, seq: 44, strokes: 5, kun: ["い.きる", "い.かす", "い.ける", "う.まれる", "うま.れる", "う.まれ", "うまれ", "う.む", "お.う", "は.える", "は.やす", "き", "なま", "なま-", "な.る", "な.す", "む.す", "-う"], on: ["セイ", "ショウ"], meanings: []}
+  - {kanji: "学", lesson: 5, seq: 45, strokes: 8, kun: ["まな.ぶ"], on: ["ガク"], meanings: []}
+  - {kanji: "校", lesson: 5, seq: 46, strokes: 10, kun: [], on: ["コウ", "キョウ"], meanings: []}
+  - {kanji: "友", lesson: 5, seq: 47, strokes: 4, kun: ["とも"], on: ["ユウ"], meanings: []}
+  - {kanji: "本", lesson: 5, seq: 48, strokes: 5, kun: ["もと"], on: ["ホン"], meanings: []}
+  - {kanji: "毎", lesson: 5, seq: 49, strokes: 6, kun: ["ごと", "-ごと.に"], on: ["マイ"], meanings: []}
+  - {kanji: "何", lesson: 5, seq: 50, strokes: 7, kun: ["なに", "なん", "なに-", "なん-"], on: ["カ"], meanings: []}
+  - {kanji: "前", lesson: 6, seq: 51, strokes: 9, kun: ["まえ", "-まえ"], on: ["ゼン"], meanings: []}
+  - {kanji: "後", lesson: 6, seq: 52, strokes: 9, kun: ["のち", "うし.ろ", "うしろ", "あと", "おく.れる"], on: ["ゴ", "コウ"], meanings: []}
+  - {kanji: "外", lesson: 6, seq: 53, strokes: 5, kun: ["そと", "ほか", "はず.す", "はず.れる", "と-"], on: ["ガイ", "ゲ"], meanings: []}
+  - {kanji: "左", lesson: 6, seq: 54, strokes: 5, kun: ["ひだり"], on: ["サ", "シャ"], meanings: []}
+  - {kanji: "右", lesson: 6, seq: 55, strokes: 5, kun: ["みぎ"], on: ["ウ", "ユウ"], meanings: []}
+  - {kanji: "東", lesson: 6, seq: 56, strokes: 8, kun: ["ひがし"], on: ["トウ"], meanings: []}
+  - {kanji: "西", lesson: 6, seq: 57, strokes: 6, kun: ["にし"], on: ["セイ", "サイ", "ス"], meanings: []}
+  - {kanji: "南", lesson: 6, seq: 58, strokes: 9, kun: ["みなみ"], on: ["ナン", "ナ"], meanings: []}
+  - {kanji: "北", lesson: 6, seq: 59, strokes: 5, kun: ["きた"], on: ["ホク"], meanings: []}
+  - {kanji: "名", lesson: 6, seq: 60, strokes: 6, kun: ["な", "-な"], on: ["メイ", "ミョウ"], meanings: []}
+  - {kanji: "牛", lesson: 7, seq: 61, strokes: 4, kun: ["うし"], on: ["ギュウ"], meanings: []}
+  - {kanji: "馬", lesson: 7, seq: 62, strokes: 10, kun: ["うま", "ま"], on: ["バ", "メ", "マ", "ボ", "モ"], meanings: []}
+  - {kanji: "魚", lesson: 7, seq: 63, strokes: 11, kun: ["うお", "さかな", "-ざかな"], on: ["ギョ"], meanings: []}
+  - {kanji: "貝", lesson: 7, seq: 64, strokes: 7, kun: ["かい"], on: ["バイ"], meanings: []}
+  - {kanji: "雨", lesson: 7, seq: 65, strokes: 8, kun: ["あめ", "あま-", "-さめ"], on: ["ウ"], meanings: []}
+  - {kanji: "天", lesson: 7, seq: 66, strokes: 4, kun: ["あまつ", "あめ", "あま-"], on: ["テン"], meanings: []}
+  - {kanji: "気", lesson: 7, seq: 67, strokes: 6, kun: ["いき", "き"], on: ["キ", "ケ"], meanings: []}
+  - {kanji: "車", lesson: 7, seq: 68, strokes: 7, kun: ["くるま"], on: ["シャ"], meanings: []}
+  - {kanji: "門", lesson: 7, seq: 69, strokes: 8, kun: ["かど", "と"], on: ["モン"], meanings: []}
+  - {kanji: "午", lesson: 7, seq: 70, strokes: 4, kun: ["うま"], on: ["ゴ"], meanings: []}
+  - {kanji: "大", lesson: 8, seq: 71, strokes: 3, kun: ["おお-", "おお.きい", "-おお.いに"], on: ["ダイ", "タイ"], meanings: []}
+  - {kanji: "小", lesson: 8, seq: 72, strokes: 3, kun: ["ちい.さい", "こ-", "お-", "さ-"], on: ["ショウ"], meanings: []}
+  - {kanji: "高", lesson: 8, seq: 73, strokes: 10, kun: ["たか.い", "たか", "-だか", "たか.まる", "たか.める"], on: ["コウ"], meanings: []}
+  - {kanji: "安", lesson: 8, seq: 74, strokes: 6, kun: ["やす.い", "やす.まる", "やす", "やす.らか"], on: ["アン"], meanings: []}
+  - {kanji: "新", lesson: 8, seq: 75, strokes: 13, kun: ["あたら.しい", "あら.た", "あら-", "にい-"], on: ["シン"], meanings: []}
+  - {kanji: "古", lesson: 8, seq: 76, strokes: 5, kun: ["ふる.い", "ふる-", "-ふる.す"], on: ["コ"], meanings: []}
+  - {kanji: "長", lesson: 8, seq: 77, strokes: 8, kun: ["なが.い", "おさ"], on: ["チョウ"], meanings: []}
+  - {kanji: "多", lesson: 8, seq: 78, strokes: 6, kun: ["おお.い", "まさ.に", "まさ.る"], on: ["タ"], meanings: []}
+  - {kanji: "少", lesson: 8, seq: 79, strokes: 4, kun: ["すく.ない", "すこ.し"], on: ["ショウ"], meanings: []}
+  - {kanji: "早", lesson: 8, seq: 80, strokes: 6, kun: ["はや.い", "はや", "はや-", "はや.まる", "はや.める", "さ-"], on: ["ソウ", "サッ"], meanings: []}
+  - {kanji: "行", lesson: 9, seq: 81, strokes: 6, kun: ["い.く", "ゆ.く", "-ゆ.き", "-ゆき", "-い.き", "-いき", "おこな.う", "おこ.なう"], on: ["コウ", "ギョウ", "アン"], meanings: []}
+  - {kanji: "来", lesson: 9, seq: 82, strokes: 7, kun: ["く.る", "きた.る", "きた.す", "き.たす", "き.たる", "き", "こ"], on: ["ライ", "タイ"], meanings: []}
+  - {kanji: "食", lesson: 9, seq: 83, strokes: 9, kun: ["く.う", "く.らう", "た.べる", "は.む"], on: ["ショク", "ジキ"], meanings: []}
+  - {kanji: "見", lesson: 9, seq: 84, strokes: 7, kun: ["み.る", "み.える", "み.せる"], on: ["ケン"], meanings: []}
+  - {kanji: "入", lesson: 9, seq: 85, strokes: 2, kun: ["い.る", "-い.る", "-い.り", "い.れる", "-い.れ", "はい.る"], on: ["ニュウ", "ジュ"], meanings: []}
+  - {kanji: "出", lesson: 9, seq: 86, strokes: 5, kun: ["で.る", "-で", "だ.す", "-だ.す", "い.でる", "い.だす"], on: ["シュツ", "スイ"], meanings: []}
+  - {kanji: "立", lesson: 9, seq: 87, strokes: 5, kun: ["た.つ", "-た.つ", "た.ち-", "た.てる", "-た.てる", "た.て-", "たて-", "-た.て", "-だ.て", "-だ.てる"], on: ["リツ", "リュウ", "リットル"], meanings: []}
+  - {kanji: "書", lesson: 9, seq: 88, strokes: 10, kun: ["か.く", "-が.き", "-がき"], on: ["ショ"], meanings: []}
+  - {kanji: "言", lesson: 9, seq: 89, strokes: 7, kun: ["い.う", "こと"], on: ["ゲン", "ゴン"], meanings: []}
+  - {kanji: "飲", lesson: 9, seq: 90, strokes: 12, kun: ["の.む", "-の.み"], on: ["イン", "オン"], meanings: []}
+  - {kanji: "話", lesson: 10, seq: 91, strokes: 13, kun: ["はな.す", "はなし"], on: ["ワ"], meanings: []}
+  - {kanji: "読", lesson: 10, seq: 92, strokes: 14, kun: ["よ.む", "-よ.み"], on: ["ドク", "トク", "トウ"], meanings: []}
+  - {kanji: "語", lesson: 10, seq: 93, strokes: 14, kun: ["かた.る", "かた.らう"], on: ["ゴ"], meanings: []}
+  - {kanji: "間", lesson: 10, seq: 94, strokes: 12, kun: ["あいだ", "ま", "あい"], on: ["カン", "ケン"], meanings: []}
+  - {kanji: "聞", lesson: 10, seq: 95, strokes: 14, kun: ["き.く", "き.こえる"], on: ["ブン", "モン"], meanings: []}
+  - {kanji: "買", lesson: 10, seq: 96, strokes: 12, kun: ["か.う"], on: ["バイ"], meanings: []}
+  - {kanji: "休", lesson: 10, seq: 97, strokes: 6, kun: ["やす.む", "やす.まる", "やす.める"], on: ["キュウ"], meanings: []}
+  - {kanji: "時", lesson: 10, seq: 98, strokes: 10, kun: ["とき", "-どき"], on: ["ジ"], meanings: []}
+  - {kanji: "週", lesson: 10, seq: 99, strokes: 10, kun: [], on: ["シュウ"], meanings: []}
+  - {kanji: "道", lesson: 10, seq: 100, strokes: 11, kun: ["みち", "いう"], on: ["ドウ", "トウ"], meanings: []}
+  - {kanji: "今", lesson: 11, seq: 101, strokes: 4, kun: ["いま"], on: ["コン", "キン"], meanings: []}
+  - {kanji: "会", lesson: 11, seq: 102, strokes: 6, kun: ["あ.う", "あ.わせる", "あつ.まる"], on: ["カイ", "エ"], meanings: []}
+  - {kanji: "社", lesson: 11, seq: 103, strokes: 7, kun: ["やしろ"], on: ["シャ"], meanings: []}
+  - {kanji: "店", lesson: 11, seq: 104, strokes: 8, kun: ["みせ", "たな"], on: ["テン"], meanings: []}
+  - {kanji: "駅", lesson: 11, seq: 105, strokes: 14, kun: [], on: ["エキ"], meanings: []}
+  - {kanji: "花", lesson: 11, seq: 106, strokes: 7, kun: ["はな"], on: ["カ", "ケ"], meanings: []}
+  - {kanji: "国", lesson: 11, seq: 107, strokes: 8, kun: ["くに"], on: ["コク"], meanings: []}
+  - {kanji: "白", lesson: 11, seq: 108, strokes: 5, kun: ["しろ", "しら-", "しろ.い"], on: ["ハク", "ビャク"], meanings: []}
+  - {kanji: "空", lesson: 11, seq: 109, strokes: 8, kun: ["そら", "あ.く", "あ.き", "あ.ける", "から", "す.く", "す.かす", "むな.しい"], on: ["クウ"], meanings: []}
+  - {kanji: "電", lesson: 11, seq: 110, strokes: 13, kun: [], on: ["デン"], meanings: []}
