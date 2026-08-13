@@ -140,8 +140,9 @@ void drawKaiwa_wordInfoWindow()
     glfwSetWindowOpacity(overlayWindow, 1.0f);
 
     // Skip frame if framebuffer is in a transient invalid state
+    int fbW = 0, fbH = 0;
     {
-        int fbW = 0, fbH = 0, wW = 0, wH = 0;
+        int wW = 0, wH = 0;
         glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
         glfwGetWindowSize(overlayWindow, &wW, &wH);
         if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
@@ -154,13 +155,23 @@ void drawKaiwa_wordInfoWindow()
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
     glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
-    ImGui::SetNextWindowSize(ImVec2(600, 400), ImGuiCond_FirstUseEver);
+    // Pinned to the actual framebuffer, under its own name, never saved.
+    // The card used to Begin("KaiwaLens") — the SAME window name every other
+    // mode uses — sized with FirstUseEver. The full-screen OCR overlay had
+    // persisted Size=2560,1415 into imgui.ini under that shared name, so the
+    // card ran as a 1415px-tall ImGui window inside a 399px OS window:
+    // content shorter than the phantom height had scrollMaxY == 0, the
+    // framebuffer clipped it at 399px, and the wheel arrived with nothing to
+    // move. Cards taller than the phantom height scrolled fine, which is
+    // what made the bug look intermittent.
+    ImGui::SetNextWindowSize(ImVec2(static_cast<float>(fbW), static_cast<float>(fbH)), ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 
-    const ImGuiWindowFlags kInnerFlags =
-        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+    const ImGuiWindowFlags kInnerFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+                                         ImGuiWindowFlags_NoSavedSettings;
 
-    ImGui::Begin("KaiwaLens", nullptr, kInnerFlags);
+    ImGui::Begin("KaiwaLensWordInfo", nullptr, kInnerFlags);
 
     // 食べる
     // What to display:
