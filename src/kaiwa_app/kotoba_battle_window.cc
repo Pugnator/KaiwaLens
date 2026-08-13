@@ -15,6 +15,7 @@
 #include <glfw/glfw3native.h>
 
 #include "kaiwa_app.hpp"
+#include "kanji_stroke_widget.hpp"
 #include "kaiwa_snippet.hpp"
 #include <nihongo/kotoba_battle.hpp>
 #include <nihongo/anki/ankiconnect_api.h>
@@ -690,6 +691,12 @@ static void drawMenuScreen(KotobaBattle &game)
     if (ImGui::Button("Mini Crossword", ImVec2(200, 40)))
     {
         startRoundAsync(game, GameMode::Crossword);
+    }
+
+    // #350: pick the kanji among its lookalikes, drawn from strokes.
+    if (ImGui::Button("Kanji Duel", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::KanjiDuel);
     }
 
     if (starting)
@@ -1731,9 +1738,125 @@ static void drawPlayingScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(1.0f);
 }
 
+/** Kanji Duel (#350): a meaning/reading prompt over four stroke-drawn kanji.
+ *  The strokes carry no order numbers (showOrder=false) — the glyph is the
+ *  question. Hovering any choice re-renders it at 3x in a tooltip; the
+ *  stroke cache is size-independent, so the zoom costs one extra draw.
+ */
+static void drawKanjiDuelScreen(KotobaBattle &game)
+{
+    const auto choices = game.getKanjiDuelChoices();
+    if (choices.empty())
+    {
+        ImGui::TextUnformatted("No duel round.");
+        return;
+    }
+
+    ImGui::SetWindowFontScale(0.55f);
+    ImGui::TextDisabled("Which kanji matches this %s?", game.getKanjiDuelPromptKindName());
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::SetWindowFontScale(0.9f);
+    ImGui::TextUnformatted(game.getKanjiDuelPrompt().c_str());
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    constexpr float kCell = 150.0f;
+    constexpr float kZoom = 3.0f;
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+
+    for (std::size_t i = 0; i < choices.size(); ++i)
+    {
+        if (i % 2 == 1)
+        {
+            ImGui::SameLine(0.0f, 24.0f);
+        }
+        ImGui::PushID(static_cast<int>(i));
+        const ImVec2 corner = ImGui::GetCursorScreenPos();
+        const bool drawn = KaiwaUI::drawKanjiStrokes(choices[i], kCell, /*showOrder=*/false);
+        if (!drawn)
+        {
+            // The pool filters to KanjiVG-covered kanji, so this is a bug if
+            // it ever shows — but a visible placeholder beats a collapsed
+            // cell that shifts every other choice.
+            ImGui::Dummy(ImVec2(kCell, kCell));
+        }
+        const bool hovered = ImGui::IsItemHovered();
+        if (hovered)
+        {
+            draw->AddRect(corner, ImVec2(corner.x + kCell, corner.y + kCell),
+                          ImGui::GetColorU32(ImGuiCol_ButtonHovered), 0.0f, 0, 2.0f);
+            ImGui::BeginTooltip();
+            KaiwaUI::drawKanjiStrokes(choices[i], kCell * kZoom, /*showOrder=*/false);
+            ImGui::EndTooltip();
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+            {
+                game.submitKanjiDuelChoice(static_cast<int>(i));
+            }
+        }
+        ImGui::PopID();
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    if (ImGui::Button("Give Up", ImVec2(140, 40)))
+    {
+        game.skipRound();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
 /** T025: Round result screen — win/loss banner, word details, buttons. */
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    // ── Kanji Duel result: the answer, drawn large with stroke order ──
+    if (game.isKanjiDuelMode())
+    {
+        const int chosen = game.getKanjiDuelChosenIndex();
+        const int correct = game.getKanjiDuelCorrectIndex();
+        const bool won = chosen >= 0 && chosen == correct;
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.55f);
+        ImGui::TextDisabled("The %s \"%s\" belongs to:", game.getKanjiDuelPromptKindName(),
+                            game.getKanjiDuelPrompt().c_str());
+        ImGui::SetWindowFontScale(1.0f);
+        const auto cps = game.getKanjiDuelChoices();
+        if (correct >= 0 && correct < static_cast<int>(cps.size()))
+        {
+            // Order numbers ON here: the result screen is where the stroke
+            // order teaches, not the quiz.
+            KaiwaUI::drawKanjiStrokes(cps[static_cast<std::size_t>(correct)], 220.0f, /*showOrder=*/true);
+        }
+        if (game.getLastRoundPoints() > 0)
+        {
+            ImGui::Text("+%d points", game.getLastRoundPoints());
+        }
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        if (ImGui::Button("Next Round", ImVec2(160, 40)))
+        {
+            startRoundAsync(game, GameMode::KanjiDuel);
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Menu", ImVec2(140, 40)))
+        {
+            game.returnToMenu();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+
     // ── Crossword result: show the filled grid with correct answers ──
     if (game.isCrosswordMode())
     {
@@ -2505,6 +2628,10 @@ void drawKaiwa_kotobaBattleWindow()
                 if (game.isCrosswordMode())
                 {
                     drawCrosswordScreen(game);
+                }
+                else if (game.isKanjiDuelMode())
+                {
+                    drawKanjiDuelScreen(game);
                 }
                 else
                 {

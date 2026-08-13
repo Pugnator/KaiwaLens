@@ -1,4 +1,8 @@
+#include <algorithm>
+#include <format>
 #include <set>
+
+#include "nihongo/unicode_convert.hpp"
 
 #include "nihongo/graphics_search.hpp"
 #include "logger/log.hpp"
@@ -91,6 +95,37 @@ Search::KanjiStrokePaths GraphicsSearch::stroke_paths_by_cp(uint32_t cp) const
         LOG_EXCEPTION("Exception", e);
     }
     return result;
+}
+
+std::vector<std::string> GraphicsSearch::components_by_cp(uint32_t cp) const
+{
+    RECORD_CALL();
+    std::vector<std::string> parts;
+    try
+    {
+        SQLite::Statement query(*base_->getDatabase(),
+                                std::format("SELECT element FROM KanjiVG_group WHERE groupID='{:05x}' "
+                                            "AND element != '';",
+                                            cp));
+        while (query.executeStep())
+        {
+            parts.push_back(query.getColumn(0).getString());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+
+    // Drop ONE instance of the kanji itself — the whole, not a part. Leaving
+    // it in dilutes every similarity score by a constant (#176).
+    const std::string self = UnicodeConvert::toUTF8(std::u32string(1, static_cast<char32_t>(cp)));
+    if (const auto it = std::find(parts.begin(), parts.end(), self); it != parts.end())
+    {
+        parts.erase(it);
+    }
+    return parts;
 }
 
 std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const

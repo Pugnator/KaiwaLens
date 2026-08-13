@@ -11,6 +11,7 @@
 #include "kotoba_feedback.hpp"
 #include "kotoba_store.hpp"
 #include "kotoba_crossword.hpp"
+#include <nihongo/kotoba_kanji_duel.hpp>
 #include "logger/log.hpp"
 
 #include <nihongo/anki/ankiconnect_api.h>
@@ -418,6 +419,8 @@ static const char *gameModeName(GameMode m)
         return "KanjiReveal";
     case Crossword:
         return "Crossword";
+    case KanjiDuel:
+        return "KanjiDuel";
     }
     return "Unknown";
 }
@@ -491,6 +494,118 @@ struct KotobaBattle::Impl
     std::unique_ptr<Search::DictSearch> ownedDictSearch;
     Search::DictSearch *dictSearch = nullptr; // borrowed or owned
     std::mt19937 rng{static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count())};
+
+    /* ── Kanji Duel (#350) ── */
+    std::vector<Kotoba::KanjiDuel::PoolEntry> kanjiDuelPool;
+    std::string kanjiDuelPoolKey; // jlpt filter the pool was built for
+    std::optional<Kotoba::KanjiDuel::Round> duelRound;
+    int duelChosen = -1;
+
+    /** Build the duel pool from KANJIDIC x KanjiVG for the current filter.
+     *  Runs on the round-start worker thread (startRoundAsync), never the UI
+     *  thread: ~300 indexed queries against the corpus.
+     */
+    bool buildKanjiDuelPool()
+    {
+        if (dictSearch == nullptr || !dictSearch->kanjidict || !dictSearch->graph)
+        {
+            return false;
+        }
+
+        // KANJIDIC's jlpt column is the OLD 4-level scale. The N-scale filter
+        // maps onto it cumulatively — a learner at N4 still plays their N5
+        // kanji: N5 -> {4}, N4 -> {3,4}, N3 -> {2,3,4}, N2/N1 -> {1,2,3,4}.
+        // (Measured mapping: the N5/N4 curriculum books land 94% in old-4 and
+        // old-3 respectively — dicts/curriculum, 4f6ca5b.)
+        std::vector<uint32_t> oldLevels;
+        if (jlptFilter == "N5")
+        {
+            oldLevels = {4};
+        }
+        else if (jlptFilter == "N4" || jlptFilter.empty())
+        {
+            oldLevels = {3, 4};
+        }
+        else if (jlptFilter == "N3")
+        {
+            oldLevels = {2, 3, 4};
+        }
+        else
+        {
+            oldLevels = {1, 2, 3, 4};
+        }
+
+        kanjiDuelPool.clear();
+        for (const uint32_t lvl : oldLevels)
+        {
+            for (const uint32_t id : dictSearch->kanjidict->ids_by_jlpt(lvl))
+            {
+                Kotoba::KanjiDuel::PoolEntry entry;
+                entry.codepoint = dictSearch->kanjidict->code_point_by_id(id);
+                if (entry.codepoint == 0)
+                {
+                    continue;
+                }
+                entry.components.codepoint = entry.codepoint;
+                entry.components.parts = dictSearch->graph->components_for_code_point(entry.codepoint);
+                if (entry.components.parts.empty())
+                {
+                    // Not decomposed by KanjiVG: unrankable as a target and,
+                    // more importantly, possibly undrawable — the stroke
+                    // widget silently draws NOTHING for missing codepoints
+                    // and a quiz cell that renders blank is a broken round.
+                    continue;
+                }
+                entry.literal = dictSearch->kanjidict->literal_by_id(id);
+                entry.components.strokes = dictSearch->kanjidict->stroke_number_by_id(id);
+                entry.meanings = dictSearch->kanjidict->meaning_by_id(id);
+                entry.kun = dictSearch->kanjidict->kun_by_id(id);
+                entry.on = dictSearch->kanjidict->on_by_id(id);
+                kanjiDuelPool.push_back(std::move(entry));
+            }
+        }
+        kanjiDuelPoolKey = jlptFilter;
+        LOG_INFO("KanjiDuel: pool built, {} drawable kanji for filter '{}'{}", kanjiDuelPool.size(), jlptFilter, "\n");
+        return kanjiDuelPool.size() >= 4;
+    }
+
+    /** Start a duel round; sibling of startCrosswordRound. */
+    bool startKanjiDuelRound()
+    {
+        if (kanjiDuelPool.empty() || kanjiDuelPoolKey != jlptFilter)
+        {
+            if (!buildKanjiDuelPool())
+            {
+                lastError = "Not enough drawable kanji for a duel. Set a JLPT level (N5-N1) in Word Pool Filters.";
+                state = GameState::Menu;
+                return false;
+            }
+        }
+
+        duelChosen = -1;
+        maxAttempts = 1; // one choice, one round
+        const auto seed = static_cast<uint32_t>(rng());
+        duelRound = Kotoba::KanjiDuel::generateRound(kanjiDuelPool, seed, Kotoba::KanjiDuel::kNormal);
+        if (!duelRound)
+        {
+            lastError = "Could not build a fair duel round from this pool.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        // Synthesized target so buildRoundRecord / scoring / word-performance
+        // flow unchanged through completeRound, like every other mode.
+        targetWord = GameWord{};
+        targetWord.surface = duelRound->targetLiteral;
+        targetWord.reading =
+            duelRound->kind == Kotoba::KanjiDuel::PromptKind::Reading ? duelRound->prompt : duelRound->targetLiteral;
+        targetWord.meaning = duelRound->kind == Kotoba::KanjiDuel::PromptKind::Meaning ? duelRound->prompt : "";
+        targetWord.source = "kanjiduel";
+        targetWord.charCount = 1;
+
+        state = GameState::Playing;
+        return true;
+    }
 
     /* ── Internal helpers ── */
 
@@ -1406,6 +1521,14 @@ bool KotobaBattle::startRound(GameMode mode)
         LOG_INFO("KotobaBattle: BOSS ROUND! (streak = {})\n", pImpl->profile.currentStreak);
     }
 
+    // Kanji Duel builds its own pool from KANJIDIC x KanjiVG — the word
+    // pool and its emptiness are irrelevant to it, so it branches before
+    // both the pool reload and the empty-pool gate.
+    if (mode == GameMode::KanjiDuel)
+    {
+        return pImpl->startKanjiDuelRound();
+    }
+
     // Reload word pool if filters changed since last load
     if (pImpl->poolDirty.load(std::memory_order_relaxed))
     {
@@ -1878,6 +2001,86 @@ std::vector<KotobaBattle::CrosswordClue> KotobaBattle::getCrosswordClues() const
         clues.push_back(std::move(cc));
     }
     return clues;
+}
+
+/* ══════════════════════ Kanji Duel Mode (#350) ══════════════════════════ */
+
+bool KotobaBattle::isKanjiDuelMode() const
+{
+    return pImpl->mode == GameMode::KanjiDuel && pImpl->duelRound.has_value();
+}
+
+const std::string &KotobaBattle::getKanjiDuelPrompt() const
+{
+    static const std::string empty;
+    return pImpl->duelRound ? pImpl->duelRound->prompt : empty;
+}
+
+const char *KotobaBattle::getKanjiDuelPromptKindName() const
+{
+    if (!pImpl->duelRound)
+    {
+        return "";
+    }
+    return pImpl->duelRound->kind == Kotoba::KanjiDuel::PromptKind::Meaning ? "meaning" : "reading";
+}
+
+std::vector<uint32_t> KotobaBattle::getKanjiDuelChoices() const
+{
+    std::vector<uint32_t> cps;
+    if (pImpl->duelRound)
+    {
+        cps.reserve(pImpl->duelRound->choices.size());
+        for (const auto &c : pImpl->duelRound->choices)
+        {
+            cps.push_back(c.codepoint);
+        }
+    }
+    return cps;
+}
+
+int KotobaBattle::getKanjiDuelCorrectIndex() const
+{
+    return pImpl->duelRound ? pImpl->duelRound->correctIndex : -1;
+}
+
+int KotobaBattle::getKanjiDuelChosenIndex() const
+{
+    return pImpl->duelChosen;
+}
+
+const std::string &KotobaBattle::getKanjiDuelTargetLiteral() const
+{
+    static const std::string empty;
+    return pImpl->duelRound ? pImpl->duelRound->targetLiteral : empty;
+}
+
+bool KotobaBattle::submitKanjiDuelChoice(int index)
+{
+    if (!isKanjiDuelMode() || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const auto &round = *pImpl->duelRound;
+    if (index < 0 || index >= static_cast<int>(round.choices.size()))
+    {
+        return false;
+    }
+
+    pImpl->duelChosen = index;
+    pImpl->attempt = 1;
+
+    const bool correct = index == round.correctIndex;
+    // The record's guess column carries what was actually picked, so a wrong
+    // round says which lookalike fooled the player — that is the datum a
+    // review screen wants.
+    GuessResult guess;
+    guess.guess = round.choices[static_cast<std::size_t>(index)].literal;
+    guess.isCorrect = correct;
+    pImpl->guessHistory.push_back(std::move(guess));
+    pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
+    evaluateBadges();
+    return correct;
 }
 
 /* ══════════════════════ Configuration ═══════════════════════════════════ */

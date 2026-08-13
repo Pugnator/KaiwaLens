@@ -183,6 +183,9 @@ class KAIWA_API DictSearch
         /// Ordered stroke paths for one kanji (#194); see
         /// GraphicsSearch::stroke_paths_by_cp.
         KanjiStrokePaths stroke_paths_for_code_point(uint32_t cp) const;
+        /// KanjiVG component parts, self-element removed (#350); see
+        /// GraphicsSearch::components_by_cp.
+        std::vector<std::string> components_for_code_point(uint32_t cp) const;
         std::vector<std::string> radical_list_by_code_point(uint32_t cp) const;
         std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 

@@ -42,7 +42,8 @@ enum class GameMode
     Classic,
     MeaningClue,
     KanjiReveal,
-    Crossword
+    Crossword,
+    KanjiDuel
 };
 enum class GameState
 {
@@ -204,6 +205,23 @@ class KB_API KotobaBattle
         int length = 0; // Number of kana characters
     };
     std::vector<CrosswordClue> getCrosswordClues() const;
+
+    /* ── Kanji Duel Mode (#350) ── */
+    bool isKanjiDuelMode() const;
+    /// The question: a meaning or a reading of exactly one of the choices.
+    const std::string &getKanjiDuelPrompt() const;
+    /// "meaning" or "reading" — the UI labels the prompt with it.
+    const char *getKanjiDuelPromptKindName() const;
+    /// Codepoints of the choices, in display order. Render with the stroke
+    /// widget; the pool guarantees every one of them is KanjiVG-drawable.
+    std::vector<uint32_t> getKanjiDuelChoices() const;
+    int getKanjiDuelCorrectIndex() const;
+    int getKanjiDuelChosenIndex() const;
+    const std::string &getKanjiDuelTargetLiteral() const;
+    /// One choice ends the round: Win on the correct kanji, Loss otherwise.
+    /// Scoring, streaks, XP and badges flow through the same completeRound
+    /// path as every other mode.
+    bool submitKanjiDuelChoice(int index);
 
     /* ── Configuration ── */
     void setWordSource(WordSource src);
