@@ -725,6 +725,23 @@ static void drawMenuScreen(KotobaBattle &game)
     {
         startRoundAsync(game, GameMode::KanjiForge);
     }
+    {
+        // Pick = choose the pieces; Place = put each piece in its slot.
+        int forgeMode = game.getKanjiForgePlaceMode() ? 1 : 0;
+        bool forgeChanged = false;
+        ImGui::SetWindowFontScale(0.45f);
+        forgeChanged |= ImGui::RadioButton("Pick", &forgeMode, 0);
+        ImGui::SameLine();
+        forgeChanged |= ImGui::RadioButton("Place", &forgeMode, 1);
+        ImGui::SetWindowFontScale(0.5f);
+        if (forgeChanged)
+        {
+            game.setKanjiForgePlaceMode(forgeMode == 1);
+            auto kbs = Settings::SettingsManager::get().getKotobaBattleSettings();
+            kbs.kanjiForgePlace = forgeMode;
+            Settings::SettingsManager::get().setKotobaBattleSettings(kbs);
+        }
+    }
 
     if (starting)
     {
@@ -1805,6 +1822,7 @@ static float kanjiCellSize(int perRow, float gap, float minPx, float maxPx)
  *  frame; Submit validates the multiset (品 needs all three 口).
  */
 static std::vector<int> s_forgeSelection;
+static std::vector<int> s_forgePlacement; // slot -> tray index, -1 empty
 static std::size_t s_forgeRoundStamp = 0;
 
 static void drawKanjiForgeScreen(KotobaBattle &game)
@@ -1818,10 +1836,17 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
 
     // New round -> clear the selection. The tray identity works as a stamp.
     const std::size_t stamp = std::hash<std::string>{}(game.getKanjiForgeTargetLiteral() + game.getKanjiForgePrompt());
+    const auto slots = game.getKanjiForgeSlots();
+    const bool placeMode = game.getKanjiForgePlaceMode();
     if (stamp != s_forgeRoundStamp)
     {
         s_forgeRoundStamp = stamp;
         s_forgeSelection.clear();
+        s_forgePlacement.assign(slots.size(), -1);
+    }
+    if (placeMode && s_forgePlacement.size() != slots.size())
+    {
+        s_forgePlacement.assign(slots.size(), -1);
     }
 
     ImGui::SetWindowFontScale(0.55f);
@@ -1848,6 +1873,54 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
     const std::size_t perRow = 4;
     ImDrawList *draw = ImGui::GetWindowDrawList();
 
+    if (placeMode && !slots.empty())
+    {
+        // The skeleton: one bordered slot per position, labelled underneath.
+        // Clicking a filled slot returns its piece to the tray.
+        const float kSlot = (std::min)(kCell, 120.0f);
+        const auto n = static_cast<float>(slots.size());
+        centerNextItem(kSlot * n + kGap * (n - 1.0f));
+        for (std::size_t s = 0; s < slots.size(); ++s)
+        {
+            if (s > 0)
+            {
+                ImGui::SameLine(0.0f, kGap);
+            }
+            ImGui::PushID(static_cast<int>(1000 + s));
+            ImGui::BeginGroup();
+            const ImVec2 corner = ImGui::GetCursorScreenPos();
+            const int placed = s_forgePlacement[s];
+            const auto tray2 = game.getKanjiForgeTray();
+            if (placed >= 0 && placed < static_cast<int>(tray2.size()))
+            {
+                if (!KaiwaUI::drawKanjiStrokes(tray2[static_cast<std::size_t>(placed)].codepoint, kSlot, false))
+                {
+                    ImGui::Dummy(ImVec2(kSlot, kSlot));
+                }
+            }
+            else
+            {
+                ImGui::Dummy(ImVec2(kSlot, kSlot));
+            }
+            draw->AddRect(
+                corner, ImVec2(corner.x + kSlot, corner.y + kSlot),
+                ImGui::GetColorU32(placed >= 0 ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(0.5f, 0.5f, 0.55f, 1.0f)),
+                0.0f, 0, 2.0f);
+            if (ImGui::IsItemHovered() && placed >= 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+            {
+                s_forgePlacement[s] = -1;
+            }
+            ImGui::SetWindowFontScale(0.45f);
+            const float labelW = ImGui::CalcTextSize(slots[s].c_str()).x;
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (kSlot - labelW) * 0.5f);
+            ImGui::TextDisabled("%s", slots[s].c_str());
+            ImGui::SetWindowFontScale(1.0f);
+            ImGui::EndGroup();
+            ImGui::PopID();
+        }
+        ImGui::Spacing();
+    }
+
     for (std::size_t i = 0; i < tray.size(); ++i)
     {
         if (i % perRow != 0)
@@ -1871,8 +1944,11 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
                           ImGui::GetColorU32(ImGuiCol_Text), tray[i].element.c_str());
         }
 
-        const bool selected =
-            std::find(s_forgeSelection.begin(), s_forgeSelection.end(), static_cast<int>(i)) != s_forgeSelection.end();
+        const bool selected = placeMode
+                                  ? std::find(s_forgePlacement.begin(), s_forgePlacement.end(), static_cast<int>(i)) !=
+                                        s_forgePlacement.end()
+                                  : std::find(s_forgeSelection.begin(), s_forgeSelection.end(), static_cast<int>(i)) !=
+                                        s_forgeSelection.end();
         const bool hovered = ImGui::IsItemHovered();
         if (selected)
         {
@@ -1894,7 +1970,25 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
             ImGui::EndTooltip();
             if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
             {
-                if (selected)
+                if (placeMode)
+                {
+                    // Into the first empty slot; clicking a placed piece's
+                    // slot (above) frees it again.
+                    const bool alreadyPlaced = std::find(s_forgePlacement.begin(), s_forgePlacement.end(),
+                                                         static_cast<int>(i)) != s_forgePlacement.end();
+                    if (!alreadyPlaced)
+                    {
+                        for (auto &slotIdx : s_forgePlacement)
+                        {
+                            if (slotIdx < 0)
+                            {
+                                slotIdx = static_cast<int>(i);
+                                break;
+                            }
+                        }
+                    }
+                }
+                else if (selected)
                 {
                     std::erase(s_forgeSelection, static_cast<int>(i));
                 }
@@ -1910,13 +2004,32 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::SetWindowFontScale(0.5f);
-    ImGui::Text("Picked %d of %d", static_cast<int>(s_forgeSelection.size()),
-                static_cast<int>(game.getKanjiForgeAnswerSize()));
-    const bool ready = s_forgeSelection.size() == game.getKanjiForgeAnswerSize();
+    bool ready = false;
+    if (placeMode)
+    {
+        const int filled = static_cast<int>(
+            std::count_if(s_forgePlacement.begin(), s_forgePlacement.end(), [](int v) { return v >= 0; }));
+        ImGui::Text("Placed %d of %d", filled, static_cast<int>(slots.size()));
+        ready = !slots.empty() && filled == static_cast<int>(slots.size());
+    }
+    else
+    {
+        ImGui::Text("Picked %d of %d", static_cast<int>(s_forgeSelection.size()),
+                    static_cast<int>(game.getKanjiForgeAnswerSize()));
+        ready = s_forgeSelection.size() == game.getKanjiForgeAnswerSize();
+    }
     ImGui::BeginDisabled(!ready);
     if (ImGui::Button("Forge!", ImVec2(140, 40)))
     {
-        game.submitKanjiForgeSelection(s_forgeSelection);
+        if (placeMode)
+        {
+            game.submitKanjiForgePlacement(s_forgePlacement);
+            s_forgePlacement.clear();
+        }
+        else
+        {
+            game.submitKanjiForgeSelection(s_forgeSelection);
+        }
         s_forgeSelection.clear();
     }
     ImGui::EndDisabled();
@@ -2788,6 +2901,7 @@ void drawKaiwa_kotobaBattleWindow()
                     g.setWordLengthRange(kbs.wordLenMin, kbs.wordLenMax);
                     g.setMinReviewCount(kbs.minReviewCount);
                     g.setKanjiDuelPromptSelection(kbs.kanjiDuelPrompt);
+                    g.setKanjiForgePlaceMode(kbs.kanjiForgePlace == 1);
 
                     g.init(ankiCtx, nullptr);
                     LOG_INFO("KotobaBattle: lazy-init complete (ankiCtx={}, pool={})\n", ankiCtx ? "ok" : "null",

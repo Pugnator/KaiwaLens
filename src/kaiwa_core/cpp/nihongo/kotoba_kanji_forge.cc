@@ -114,6 +114,38 @@ bool selectionIsCorrect(const Round &round, const std::vector<int> &selectedIndi
     return chosen == answer;
 }
 
+bool placementIsCorrect(const Round &round, const std::vector<int> &slotToTray)
+{
+    if (slotToTray.size() != round.slots.size() || round.slots.size() != round.slotElements.size())
+    {
+        return false;
+    }
+    if (std::set<int>(slotToTray.begin(), slotToTray.end()).size() != slotToTray.size())
+    {
+        return false; // one piece cannot sit in two slots
+    }
+
+    // Group by position: within one position the elements form a multiset,
+    // so 品's interchangeable 口 pass in any permutation while 語's
+    // left/right reversal fails.
+    std::map<std::string, std::map<std::string, int>> expected;
+    for (std::size_t i = 0; i < round.slots.size(); ++i)
+    {
+        ++expected[round.slots[i]][round.slotElements[i]];
+    }
+    std::map<std::string, std::map<std::string, int>> placed;
+    for (std::size_t i = 0; i < slotToTray.size(); ++i)
+    {
+        const int idx = slotToTray[i];
+        if (idx < 0 || idx >= static_cast<int>(round.tray.size()))
+        {
+            return false;
+        }
+        ++placed[round.slots[i]][round.tray[static_cast<std::size_t>(idx)].element];
+    }
+    return placed == expected;
+}
+
 std::optional<Round> generateRound(const std::vector<ForgeEntry> &pool, uint32_t seed,
                                    std::optional<KanjiDuel::PromptKind> forcedKind, std::size_t trayDistractors)
 {
@@ -265,7 +297,10 @@ std::optional<Round> generateRound(const std::vector<ForgeEntry> &pool, uint32_t
             {
                 round.slotSummary += " + ";
             }
-            round.slotSummary += target.placed[i].position.empty() ? "?" : target.placed[i].position;
+            const std::string pos = target.placed[i].position.empty() ? "?" : target.placed[i].position;
+            round.slotSummary += pos;
+            round.slots.push_back(pos);
+            round.slotElements.push_back(target.placed[i].element);
             round.tray.push_back(Piece{target.placed[i].element, target.placed[i].codepoint, true});
         }
         round.tray.insert(round.tray.end(), distractors.begin(), distractors.end());

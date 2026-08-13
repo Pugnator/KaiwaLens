@@ -672,6 +672,7 @@ struct KotobaBattle::Impl
     std::vector<Kotoba::KanjiForge::ForgeEntry> kanjiForgePool;
     std::string kanjiForgePoolKey;
     std::optional<Kotoba::KanjiForge::Round> forgeRound;
+    bool forgePlaceMode = false;
 
     /** Build the Forge pool: the duel pool plus positioned parts, keeping
      *  only kanji with >= 2 placed parts whose every piece is itself
@@ -2326,6 +2327,53 @@ std::vector<int> KotobaBattle::getKanjiForgeAnswerIndices() const
         }
     }
     return idx;
+}
+
+void KotobaBattle::setKanjiForgePlaceMode(bool place)
+{
+    pImpl->forgePlaceMode = place;
+}
+
+bool KotobaBattle::getKanjiForgePlaceMode() const
+{
+    return pImpl->forgePlaceMode;
+}
+
+std::vector<std::string> KotobaBattle::getKanjiForgeSlots() const
+{
+    return pImpl->forgeRound ? pImpl->forgeRound->slots : std::vector<std::string>{};
+}
+
+bool KotobaBattle::submitKanjiForgePlacement(const std::vector<int> &slotToTray)
+{
+    if (!isKanjiForgeMode() || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    pImpl->attempt = 1;
+
+    const bool correct = Kotoba::KanjiForge::placementIsCorrect(*pImpl->forgeRound, slotToTray);
+    GuessResult guess;
+    for (std::size_t i = 0; i < slotToTray.size(); ++i)
+    {
+        const int idx = slotToTray[i];
+        if (idx >= 0 && idx < static_cast<int>(pImpl->forgeRound->tray.size()))
+        {
+            if (!guess.guess.empty())
+            {
+                guess.guess += " ";
+            }
+            guess.guess += pImpl->forgeRound->tray[static_cast<std::size_t>(idx)].element;
+            guess.guess += "@";
+            guess.guess += i < pImpl->forgeRound->slots.size() ? pImpl->forgeRound->slots[i] : "?";
+        }
+    }
+    guess.isCorrect = correct;
+    pImpl->guessHistory.push_back(std::move(guess));
+
+    pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
+    evaluateBadges();
+    return correct;
 }
 
 bool KotobaBattle::submitKanjiForgeSelection(const std::vector<int> &selectedIndices)

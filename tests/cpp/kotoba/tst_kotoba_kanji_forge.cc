@@ -236,4 +236,127 @@ TEST(KanjiForge, ForcedKindHonoured)
         }
     }
 }
+using Kotoba::KanjiForge::placementIsCorrect;
+
+/// slot index -> tray index of the answer piece whose element matches
+/// slotElements[slot], honouring multiplicity.
+std::vector<int> correctPlacement(const Round &r)
+{
+    std::vector<int> assign(r.slots.size(), -1);
+    std::vector<bool> used(r.tray.size(), false);
+    for (std::size_t s = 0; s < r.slots.size(); ++s)
+    {
+        for (std::size_t t = 0; t < r.tray.size(); ++t)
+        {
+            if (!used[t] && r.tray[t].inAnswer && r.tray[t].element == r.slotElements[s])
+            {
+                assign[s] = static_cast<int>(t);
+                used[t] = true;
+                break;
+            }
+        }
+    }
+    return assign;
+}
+
+TEST(KanjiForgePlace, SlotsMirrorTheTargetStructure)
+{
+    for (uint32_t seed = 0; seed < 50; ++seed)
+    {
+        const auto round = generateRound(forgePool(), seed);
+        if (!round)
+        {
+            continue;
+        }
+        EXPECT_EQ(round->slots.size(), round->answerSize) << "seed " << seed;
+        EXPECT_EQ(round->slotElements.size(), round->answerSize) << "seed " << seed;
+    }
+}
+
+TEST(KanjiForgePlace, CorrectAssignmentWins)
+{
+    for (uint32_t seed = 0; seed < 50; ++seed)
+    {
+        const auto round = generateRound(forgePool(), seed);
+        if (!round)
+        {
+            continue;
+        }
+        EXPECT_TRUE(placementIsCorrect(*round, correctPlacement(*round))) << "seed " << seed;
+    }
+}
+
+TEST(KanjiForgePlace, ReversedTwoPartAssignmentLoses)
+{
+    // 語 as 吾(left)+言(right) is the mistake Place mode exists to catch.
+    for (uint32_t seed = 0; seed < 200; ++seed)
+    {
+        const auto round = generateRound(forgePool(), seed);
+        if (!round || round->answerSize != 2)
+        {
+            continue;
+        }
+        if (round->slotElements[0] == round->slotElements[1])
+        {
+            continue; // 林-style identical parts: reversal is legitimately fine
+        }
+        auto assign = correctPlacement(*round);
+        std::swap(assign[0], assign[1]);
+        EXPECT_FALSE(placementIsCorrect(*round, assign))
+            << round->targetLiteral << " accepted reversed parts (seed " << seed << ")";
+        return;
+    }
+    GTEST_SKIP() << "no two-distinct-part round in 200 seeds";
+}
+
+TEST(KanjiForgePlace, IdenticalPiecesPassInAnyPermutation)
+{
+    // 品: three 口 across top/left/right — any arrangement of the three
+    // identical pieces is the same answer.
+    for (uint32_t seed = 0; seed < 200; ++seed)
+    {
+        const auto round = generateRound(forgePool(), seed);
+        if (!round || round->targetCp != 0x54C1)
+        {
+            continue;
+        }
+        auto assign = correctPlacement(*round);
+        std::swap(assign[0], assign[2]);
+        EXPECT_TRUE(placementIsCorrect(*round, assign)) << "seed " << seed;
+        return;
+    }
+    GTEST_SKIP() << "no 品 round in 200 seeds";
+}
+
+TEST(KanjiForgePlace, WrongPieceOrIncompleteLoses)
+{
+    for (uint32_t seed = 0; seed < 50; ++seed)
+    {
+        const auto round = generateRound(forgePool(), seed);
+        if (!round)
+        {
+            continue;
+        }
+        auto assign = correctPlacement(*round);
+        // A distractor into slot 0.
+        for (std::size_t t = 0; t < round->tray.size(); ++t)
+        {
+            if (!round->tray[t].inAnswer)
+            {
+                assign[0] = static_cast<int>(t);
+                break;
+            }
+        }
+        EXPECT_FALSE(placementIsCorrect(*round, assign)) << "seed " << seed;
+        // Too few slots filled.
+        auto shorter = correctPlacement(*round);
+        shorter.pop_back();
+        EXPECT_FALSE(placementIsCorrect(*round, shorter)) << "seed " << seed;
+        // One piece in two slots.
+        auto duplicated = correctPlacement(*round);
+        duplicated[duplicated.size() - 1] = duplicated[0];
+        EXPECT_FALSE(placementIsCorrect(*round, duplicated)) << "seed " << seed;
+    }
+}
+
 } // anonymous namespace

@@ -746,6 +746,10 @@ KotobaBattleSettings SettingsManager::getKotobaBattleSettings() const
         {
             s.kanjiDuelPrompt = kb["kanji_duel_prompt"].as<int>();
         }
+        if (kb["kanji_forge_place"])
+        {
+            s.kanjiForgePlace = kb["kanji_forge_place"].as<int>();
+        }
         if (kb["min_review_count"])
         {
             s.minReviewCount = kb["min_review_count"].as<int>();
@@ -771,6 +775,7 @@ bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings &s)
     config_["kotoba_battle"]["word_len_max"] = s.wordLenMax;
     config_["kotoba_battle"]["min_review_count"] = s.minReviewCount;
     config_["kotoba_battle"]["kanji_duel_prompt"] = s.kanjiDuelPrompt;
+    config_["kotoba_battle"]["kanji_forge_place"] = s.kanjiForgePlace;
     wasChanged = true;
     return save();
 }

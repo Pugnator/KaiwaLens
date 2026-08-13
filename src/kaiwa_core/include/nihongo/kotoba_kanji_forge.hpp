@@ -71,6 +71,13 @@ struct Round
     std::vector<Piece> tray;
     /// How many pieces the answer needs (= count of inAnswer pieces).
     std::size_t answerSize = 0;
+
+    /// Place mode (#352): the layout slots in canonical order, parallel to
+    /// slotElements. For 語: slots = {left, right}, slotElements = {言, 吾}.
+    /// The UI shows slots (the structural skeleton); slotElements is the
+    /// answer key and must never be displayed during play.
+    std::vector<std::string> slots;
+    std::vector<std::string> slotElements;
 };
 
 /**
@@ -82,6 +89,20 @@ struct Round
  * refuses to offer them — see generateRound).
  */
 KAIWA_API bool selectionIsCorrect(const Round &round, const std::vector<int> &selectedIndices);
+
+/**
+ * @brief Validate a Place-mode assignment: @p slotToTray[i] is the tray
+ *        index placed into slot i (every slot must be filled, indices
+ *        distinct).
+ *
+ * Grouped-by-position multiset semantics: 語 as 言(left)+吾(right) is
+ * correct and 吾(left)+言(right) is WRONG — that reversal is the mistake
+ * Place mode exists to catch. But 品's three identical 口 across
+ * top/left/right pass in any permutation, because indistinguishable pieces
+ * in interchangeable slots are not a distinction a learner can be quizzed
+ * on.
+ */
+KAIWA_API bool placementIsCorrect(const Round &round, const std::vector<int> &slotToTray);
 
 /**
  * @brief Build one Forge round from @p pool, deterministically under @p seed.

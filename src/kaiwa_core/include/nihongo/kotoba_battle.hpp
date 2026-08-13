@@ -258,6 +258,19 @@ class KB_API KotobaBattle
     /// completeRound path as every other mode.
     bool submitKanjiForgeSelection(const std::vector<int> &selectedIndices);
 
+    /* ── Forge Place mode (#352) ── */
+    /// 0 = Pick (choose the pieces), 1 = Place (assign pieces to slots).
+    void setKanjiForgePlaceMode(bool place);
+    bool getKanjiForgePlaceMode() const;
+    /// The layout slots in canonical order ("left", "right", ...). The
+    /// skeleton the Place UI draws; the matching elements are the answer
+    /// key and are deliberately NOT exposed.
+    std::vector<std::string> getKanjiForgeSlots() const;
+    /// Submit a Place assignment: slotToTray[i] = tray index put in slot i.
+    /// 語 as 言(left)+吾(right) wins; 吾(left)+言(right) loses — the
+    /// reversal Place mode exists to catch.
+    bool submitKanjiForgePlacement(const std::vector<int> &slotToTray);
+
     /* ── Configuration ── */
     void setWordSource(WordSource src);
     void setDeckFilter(std::string_view deck);
