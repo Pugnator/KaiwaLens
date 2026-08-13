@@ -37,6 +37,16 @@ Search::KanjiStrokePaths DictSearch::KANJI_SVG::stroke_paths_for_code_point(uint
     return graphics_->stroke_paths_by_cp(cp);
 }
 
+std::vector<std::string> DictSearch::KANJI_SVG::components_for_code_point(uint32_t cp) const
+{
+    return graphics_->components_by_cp(cp);
+}
+
+std::vector<Search::KanjiPlacedComponent> DictSearch::KANJI_SVG::placed_components_for_code_point(uint32_t cp) const
+{
+    return graphics_->placed_components_by_cp(cp);
+}
+
 std::string DictSearch::KANJI_SVG::vector_graphics_for_code_point(uint32_t id) const
 {
     RECORD_CALL();

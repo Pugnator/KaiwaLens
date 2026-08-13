@@ -1,4 +1,8 @@
+#include <algorithm>
+#include <format>
 #include <set>
+
+#include "nihongo/unicode_convert.hpp"
 
 #include "nihongo/graphics_search.hpp"
 #include "logger/log.hpp"
@@ -91,6 +95,69 @@ Search::KanjiStrokePaths GraphicsSearch::stroke_paths_by_cp(uint32_t cp) const
         LOG_EXCEPTION("Exception", e);
     }
     return result;
+}
+
+std::vector<std::string> GraphicsSearch::components_by_cp(uint32_t cp) const
+{
+    RECORD_CALL();
+    std::vector<std::string> parts;
+    try
+    {
+        SQLite::Statement query(*base_->getDatabase(),
+                                std::format("SELECT element FROM KanjiVG_group WHERE groupID='{:05x}' "
+                                            "AND element != '';",
+                                            cp));
+        while (query.executeStep())
+        {
+            parts.push_back(query.getColumn(0).getString());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+
+    // Drop ONE instance of the kanji itself — the whole, not a part. Leaving
+    // it in dilutes every similarity score by a constant (#176).
+    const std::string self = UnicodeConvert::toUTF8(std::u32string(1, static_cast<char32_t>(cp)));
+    if (const auto it = std::find(parts.begin(), parts.end(), self); it != parts.end())
+    {
+        parts.erase(it);
+    }
+    return parts;
+}
+
+std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_cp(uint32_t cp) const
+{
+    RECORD_CALL();
+    std::vector<Search::KanjiPlacedComponent> parts;
+    try
+    {
+        // DISTINCT is load-bearing: KanjiVG splits enclosure strokes into
+        // path fragments (国's 囗 appears twice as kamae, part 1 and part 2).
+        // Unfolded, that produced a Forge round asking for 囗+囗 while the
+        // actual content (玉, positionless inside the enclosure) was never
+        // offered at all — the "kamae + kamae" bug report. Collapsed, such
+        // kanji fall below the two-part gate and are excluded as targets,
+        // which is the honest outcome: the flat table cannot express what
+        // sits inside an enclosure.
+        SQLite::Statement query(*base_->getDatabase(),
+                                std::format("SELECT DISTINCT element, position FROM KanjiVG_group "
+                                            "WHERE groupID='{:05x}' AND element != '' AND position != '';",
+                                            cp));
+        while (query.executeStep())
+        {
+            parts.push_back(
+                Search::KanjiPlacedComponent{query.getColumn(0).getString(), query.getColumn(1).getString()});
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return parts;
 }
 
 std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const

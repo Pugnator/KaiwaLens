@@ -42,7 +42,9 @@ enum class GameMode
     Classic,
     MeaningClue,
     KanjiReveal,
-    Crossword
+    Crossword,
+    KanjiDuel,
+    KanjiForge
 };
 enum class GameState
 {
@@ -204,6 +206,70 @@ class KB_API KotobaBattle
         int length = 0; // Number of kana characters
     };
     std::vector<CrosswordClue> getCrosswordClues() const;
+
+    /* ── Kanji Duel Mode (#350) ── */
+    bool isKanjiDuelMode() const;
+    /// The question: a meaning or a reading of exactly one of the choices.
+    const std::string &getKanjiDuelPrompt() const;
+    /// "meaning" or "reading" — the UI labels the prompt with it.
+    const char *getKanjiDuelPromptKindName() const;
+    /// Codepoints of the choices, in display order. Render with the stroke
+    /// widget; the pool guarantees every one of them is KanjiVG-drawable.
+    std::vector<uint32_t> getKanjiDuelChoices() const;
+    int getKanjiDuelCorrectIndex() const;
+    int getKanjiDuelChosenIndex() const;
+    const std::string &getKanjiDuelTargetLiteral() const;
+    /// One choice ends the round: Win on the correct kanji, Loss otherwise.
+    /// Scoring, streaks, XP and badges flow through the same completeRound
+    /// path as every other mode.
+    bool submitKanjiDuelChoice(int index);
+    /// What the duel asks for: 0 = mixed, 1 = meanings only, 2 = readings
+    /// only. Takes effect from the next round. Kanji Forge honours the same
+    /// selection — it is the same question asked of a different skill.
+    void setKanjiDuelPromptSelection(int selection);
+    int getKanjiDuelPromptSelection() const;
+
+    /// Full mini-card for the kanji the round was about, for the result
+    /// screens of both kanji games: all readings (kun / on) and the first
+    /// few meanings. The quiz shows one prompt; the result teaches the rest.
+    const std::string &getKanjiResultReadings() const;
+    const std::string &getKanjiResultMeanings() const;
+
+    /* ── Kanji Forge Mode (#352) ── */
+    bool isKanjiForgeMode() const;
+    const std::string &getKanjiForgePrompt() const;
+    const char *getKanjiForgePromptKindName() const;
+    /// The structural hint: the answer's slot layout, e.g. "left + right".
+    const std::string &getKanjiForgeSlotSummary() const;
+    /// Tray pieces in display order: codepoint for the stroke widget plus
+    /// the element text as a fallback label.
+    struct ForgePieceView
+    {
+        uint32_t codepoint = 0;
+        std::string element;
+    };
+    std::vector<ForgePieceView> getKanjiForgeTray() const;
+    std::size_t getKanjiForgeAnswerSize() const;
+    const std::string &getKanjiForgeTargetLiteral() const;
+    /// Indices of the answer pieces within the tray — for the result screen,
+    /// never the quiz.
+    std::vector<int> getKanjiForgeAnswerIndices() const;
+    /// Submit the picked tray indices; ends the round through the same
+    /// completeRound path as every other mode.
+    bool submitKanjiForgeSelection(const std::vector<int> &selectedIndices);
+
+    /* ── Forge Place mode (#352) ── */
+    /// 0 = Pick (choose the pieces), 1 = Place (assign pieces to slots).
+    void setKanjiForgePlaceMode(bool place);
+    bool getKanjiForgePlaceMode() const;
+    /// The layout slots in canonical order ("left", "right", ...). The
+    /// skeleton the Place UI draws; the matching elements are the answer
+    /// key and are deliberately NOT exposed.
+    std::vector<std::string> getKanjiForgeSlots() const;
+    /// Submit a Place assignment: slotToTray[i] = tray index put in slot i.
+    /// 語 as 言(left)+吾(right) wins; 吾(left)+言(right) loses — the
+    /// reversal Place mode exists to catch.
+    bool submitKanjiForgePlacement(const std::vector<int> &slotToTray);
 
     /* ── Configuration ── */
     void setWordSource(WordSource src);

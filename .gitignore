@@ -181,3 +181,6 @@ externals/yomitan-master/
 # carries an 86 MB CSV. Vendoring the engine (28 .cpp, BSD) is tracked in
 # #317 and would bring in only mecab/src, never the dictionary sources.
 externals/mecab-master/
+
+# Learner textbooks: large scanned PDFs, and copyrighted - never push.
+docs/books/

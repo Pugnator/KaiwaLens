@@ -337,7 +337,13 @@ std::vector<std::string> KanjiDictSearch::meaning(uint32_t id) const
     std::vector<std::string> result;
     try
     {
-        static constexpr const char SQL[] = "SELECT translation FROM KanjiDictMeaning WHERE KanjiId=?;";
+        // English only. KANJIDIC2 carries glosses in four languages and this
+        // corpus tags them 'eng'/'fr'/'es'/'pt'; unfiltered, every fourth
+        // meaning shown to the user was Spanish or Portuguese (#350 report).
+        // A language-aware overload can come when a caller wants one - an
+        // UNLABELLED mixed-language list is useless to every caller.
+        static constexpr const char SQL[] =
+            "SELECT translation FROM KanjiDictMeaning WHERE KanjiId=? AND m_lang='eng';";
         auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
         stmt.bind(1, id);
         while (stmt.executeStep())

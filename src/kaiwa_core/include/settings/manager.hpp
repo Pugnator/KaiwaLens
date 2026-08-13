@@ -74,6 +74,8 @@ struct KotobaBattleSettings
     int wordLenMin = 2;
     int wordLenMax = 8;
     int minReviewCount = 0;
+    int kanjiDuelPrompt = 0; // 0=mixed, 1=meaning, 2=reading (#350)
+    int kanjiForgePlace = 0; // 0=pick the pieces, 1=place into slots (#352)
 };
 
 class KAIWA_API SettingsManager

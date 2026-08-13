@@ -19,6 +19,19 @@ class GraphicsSearch
     /// One kanji's stroke paths in writing order (#194). Empty when the
     /// codepoint is not in KanjiVG. Feed to Nihongo::buildKanjiStrokes.
     Search::KanjiStrokePaths stroke_paths_by_cp(uint32_t cp) const;
+
+    /// The kanji's KanjiVG component elements (#350) — the parts, with one
+    /// instance of the self-element removed (語 is not a part of 語).
+    /// Duplicates are meaningful (品 lists 口 three times); empty when the
+    /// codepoint is not decomposed. This is what radicals_by_cp was meant to
+    /// be; that stub discards its rows and stays untouched for #298 to
+    /// settle.
+    std::vector<std::string> components_by_cp(uint32_t cp) const;
+
+    /// Positioned constituents only (#352): rows of KanjiVG_group carrying a
+    /// position are the immediate layout parts — the corpus stores the group
+    /// tree flat, so position is the one reliable marker of "immediate".
+    std::vector<Search::KanjiPlacedComponent> placed_components_by_cp(uint32_t cp) const;
     std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
   private:
