@@ -123,6 +123,7 @@ set(CPPSRC
   popup_text.cc
   furigana_layout.cc
   kanji_stroke_widget.cc
+  word_card_model.cc
   popup_interaction.cc
   watch_window.cc
   first_run_window.cc
