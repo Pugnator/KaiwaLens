@@ -448,6 +448,35 @@ std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form_with_audio(co
     return std::vector<uint32_t>();
 }
 
+std::vector<uint32_t> TatoebaSearch::random_translated_examples(std::size_t count) const
+{
+    RECORD_CALL();
+    try
+    {
+        // Sampling the links table gives only sentences that HAVE an English
+        // translation, so callers never draw an id just to discard it. ORDER
+        // BY RANDOM() scans the table, which is fine for a per-round call on
+        // a worker thread (#351) -- do not put this on a hover path.
+        static constexpr const char SQL[] =
+            "SELECT DISTINCT JPNID FROM TatoebaJPNENGLinks ORDER BY RANDOM() LIMIT ?;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, static_cast<int64_t>(count));
+
+        std::vector<uint32_t> result;
+        result.reserve(count);
+        while (stmt.executeStep())
+        {
+            result.push_back(stmt.getColumn(0));
+        }
+        return result;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return std::vector<uint32_t>();
+}
+
 std::string TatoebaSearch::tatoeba_example(uint32_t id) const
 {
     RECORD_CALL();

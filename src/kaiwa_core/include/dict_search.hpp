@@ -169,6 +169,10 @@ class KAIWA_API DictSearch
         std::vector<uint32_t> get_voiced_words(uint32_t level) const;
         std::string get_word_by_id(uint32_t id) const;
         uint32_t get_id_by_word(const std::string &word) const;
+        /// JLPT level of @p word (5 = N5 ... 1 = N1), 0 when unlisted. The
+        /// map accessor whose absence made --find-sentences read the table
+        /// raw (#351); per-call cost is one indexed lookup.
+        uint32_t level_by_word(const std::string &word) const;
 
       private:
         std::shared_ptr<JlptSearch> jlptdict_;
@@ -217,6 +221,8 @@ class KAIWA_API DictSearch
         // Complicated search methods
         std::vector<uint32_t> search(SearchRequest::Ptr request) const;
         std::string tatoeba_example(uint32_t id) const;
+        /// Random JPN sentence ids that have an English translation (#351).
+        std::vector<uint32_t> random_translated_examples(std::size_t count) const;
         std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
         std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
         uint32_t audio_for_example(uint32_t id) const;

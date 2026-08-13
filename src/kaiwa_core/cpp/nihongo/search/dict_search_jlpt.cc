@@ -50,6 +50,11 @@ std::string DictSearch::JLPT::get_word_by_id(uint32_t id) const
     return jlptdict_->get_word_by_id(id);
 }
 
+uint32_t DictSearch::JLPT::level_by_word(const std::string &word) const
+{
+    return jlptdict_->level_by_word(word);
+}
+
 uint32_t DictSearch::JLPT::get_id_by_word(const std::string &word) const
 {
     RECORD_CALL();
