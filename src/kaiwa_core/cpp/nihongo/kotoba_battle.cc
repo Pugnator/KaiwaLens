@@ -12,6 +12,8 @@
 #include "kotoba_store.hpp"
 #include "kotoba_crossword.hpp"
 #include <nihongo/kotoba_kanji_duel.hpp>
+#include <nihongo/kotoba_kanji_forge.hpp>
+#include <nihongo/unicode_convert.hpp>
 #include "logger/log.hpp"
 
 #include <nihongo/anki/ankiconnect_api.h>
@@ -421,6 +423,8 @@ static const char *gameModeName(GameMode m)
         return "Crossword";
     case KanjiDuel:
         return "KanjiDuel";
+    case KanjiForge:
+        return "KanjiForge";
     }
     return "Unknown";
 }
@@ -611,6 +615,116 @@ struct KotobaBattle::Impl
             duelRound->kind == Kotoba::KanjiDuel::PromptKind::Reading ? duelRound->prompt : duelRound->targetLiteral;
         targetWord.meaning = duelRound->kind == Kotoba::KanjiDuel::PromptKind::Meaning ? duelRound->prompt : "";
         targetWord.source = "kanjiduel";
+        targetWord.charCount = 1;
+
+        state = GameState::Playing;
+        return true;
+    }
+
+    /* ── Kanji Forge (#352) ── */
+    std::vector<Kotoba::KanjiForge::ForgeEntry> kanjiForgePool;
+    std::string kanjiForgePoolKey;
+    std::optional<Kotoba::KanjiForge::Round> forgeRound;
+
+    /** Build the Forge pool: the duel pool plus positioned parts, keeping
+     *  only kanji with >= 2 placed parts whose every piece is itself
+     *  stroke-drawable (a tray piece the widget cannot draw is a broken
+     *  round, same reasoning as the duel's decomposition gate). Runs on the
+     *  round-start worker thread.
+     */
+    bool buildKanjiForgePool()
+    {
+        if (kanjiDuelPool.empty() || kanjiDuelPoolKey != jlptFilter)
+        {
+            if (!buildKanjiDuelPool())
+            {
+                return false;
+            }
+        }
+        if (dictSearch == nullptr || !dictSearch->graph)
+        {
+            return false;
+        }
+
+        std::map<std::string, bool> pieceDrawable; // element -> has strokes
+        kanjiForgePool.clear();
+        for (const auto &base : kanjiDuelPool)
+        {
+            Kotoba::KanjiForge::ForgeEntry entry;
+            entry.base = base;
+            for (const auto &pc : dictSearch->graph->placed_components_for_code_point(base.codepoint))
+            {
+                Kotoba::KanjiForge::PlacedPart part;
+                part.element = pc.element;
+                part.position = pc.position;
+                const auto u32 = UnicodeConvert::detail::utf8ToUtf32(pc.element);
+                part.codepoint = u32.empty() ? 0 : static_cast<uint32_t>(u32[0]);
+                entry.placed.push_back(std::move(part));
+            }
+            if (entry.placed.size() < 2)
+            {
+                continue;
+            }
+            bool allDrawable = true;
+            for (const auto &part : entry.placed)
+            {
+                auto it = pieceDrawable.find(part.element);
+                if (it == pieceDrawable.end())
+                {
+                    const bool drawable = part.codepoint != 0 &&
+                                          !dictSearch->graph->stroke_paths_for_code_point(part.codepoint).d.empty();
+                    it = pieceDrawable.emplace(part.element, drawable).first;
+                }
+                allDrawable = allDrawable && it->second;
+            }
+            if (allDrawable)
+            {
+                kanjiForgePool.push_back(std::move(entry));
+            }
+        }
+        kanjiForgePoolKey = jlptFilter;
+        LOG_INFO("KanjiForge: pool built, {} assemblable kanji for filter '{}'{}", kanjiForgePool.size(), jlptFilter,
+                 "\n");
+        return kanjiForgePool.size() >= 4;
+    }
+
+    bool startKanjiForgeRound()
+    {
+        if (kanjiForgePool.empty() || kanjiForgePoolKey != jlptFilter)
+        {
+            if (!buildKanjiForgePool())
+            {
+                lastError = "Not enough assemblable kanji for the forge. Set a JLPT level (N5-N1).";
+                state = GameState::Menu;
+                return false;
+            }
+        }
+
+        maxAttempts = 1;
+        const auto seed = static_cast<uint32_t>(rng());
+        std::optional<Kotoba::KanjiDuel::PromptKind> forced;
+        if (duelPromptSelection == 1)
+        {
+            forced = Kotoba::KanjiDuel::PromptKind::Meaning;
+        }
+        else if (duelPromptSelection == 2)
+        {
+            forced = Kotoba::KanjiDuel::PromptKind::Reading;
+        }
+        forgeRound = Kotoba::KanjiForge::generateRound(kanjiForgePool, seed, forced);
+        if (!forgeRound)
+        {
+            lastError = "Could not build a fair forge round from this pool.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        targetWord = GameWord{};
+        targetWord.surface = forgeRound->targetLiteral;
+        targetWord.reading =
+            forgeRound->kind == Kotoba::KanjiDuel::PromptKind::Reading ? forgeRound->prompt : forgeRound->targetLiteral;
+        targetWord.meaning = forgeRound->kind == Kotoba::KanjiDuel::PromptKind::Meaning ? forgeRound->prompt : "";
+        targetWord.source = "kanjiforge";
         targetWord.charCount = 1;
 
         state = GameState::Playing;
@@ -1538,6 +1652,10 @@ bool KotobaBattle::startRound(GameMode mode)
     {
         return pImpl->startKanjiDuelRound();
     }
+    if (mode == GameMode::KanjiForge)
+    {
+        return pImpl->startKanjiForgeRound();
+    }
 
     // Reload word pool if filters changed since last load
     if (pImpl->poolDirty.load(std::memory_order_relaxed))
@@ -2073,6 +2191,100 @@ void KotobaBattle::setKanjiDuelPromptSelection(int selection)
 int KotobaBattle::getKanjiDuelPromptSelection() const
 {
     return pImpl->duelPromptSelection;
+}
+
+/* ── Kanji Forge Mode (#352) ── */
+
+bool KotobaBattle::isKanjiForgeMode() const
+{
+    return pImpl->mode == GameMode::KanjiForge && pImpl->forgeRound.has_value();
+}
+
+const std::string &KotobaBattle::getKanjiForgePrompt() const
+{
+    static const std::string empty;
+    return pImpl->forgeRound ? pImpl->forgeRound->prompt : empty;
+}
+
+const char *KotobaBattle::getKanjiForgePromptKindName() const
+{
+    if (!pImpl->forgeRound)
+    {
+        return "";
+    }
+    return pImpl->forgeRound->kind == Kotoba::KanjiDuel::PromptKind::Meaning ? "meaning" : "reading";
+}
+
+const std::string &KotobaBattle::getKanjiForgeSlotSummary() const
+{
+    static const std::string empty;
+    return pImpl->forgeRound ? pImpl->forgeRound->slotSummary : empty;
+}
+
+std::vector<KotobaBattle::ForgePieceView> KotobaBattle::getKanjiForgeTray() const
+{
+    std::vector<ForgePieceView> tray;
+    if (pImpl->forgeRound)
+    {
+        tray.reserve(pImpl->forgeRound->tray.size());
+        for (const auto &piece : pImpl->forgeRound->tray)
+        {
+            tray.push_back(ForgePieceView{piece.codepoint, piece.element});
+        }
+    }
+    return tray;
+}
+
+std::size_t KotobaBattle::getKanjiForgeAnswerSize() const
+{
+    return pImpl->forgeRound ? pImpl->forgeRound->answerSize : 0;
+}
+
+const std::string &KotobaBattle::getKanjiForgeTargetLiteral() const
+{
+    static const std::string empty;
+    return pImpl->forgeRound ? pImpl->forgeRound->targetLiteral : empty;
+}
+
+std::vector<int> KotobaBattle::getKanjiForgeAnswerIndices() const
+{
+    std::vector<int> idx;
+    if (pImpl->forgeRound)
+    {
+        for (std::size_t i = 0; i < pImpl->forgeRound->tray.size(); ++i)
+        {
+            if (pImpl->forgeRound->tray[i].inAnswer)
+            {
+                idx.push_back(static_cast<int>(i));
+            }
+        }
+    }
+    return idx;
+}
+
+bool KotobaBattle::submitKanjiForgeSelection(const std::vector<int> &selectedIndices)
+{
+    if (!isKanjiForgeMode() || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    pImpl->attempt = 1;
+
+    const bool correct = Kotoba::KanjiForge::selectionIsCorrect(*pImpl->forgeRound, selectedIndices);
+    GuessResult guess;
+    for (const int i : selectedIndices)
+    {
+        if (i >= 0 && i < static_cast<int>(pImpl->forgeRound->tray.size()))
+        {
+            guess.guess += pImpl->forgeRound->tray[static_cast<std::size_t>(i)].element;
+        }
+    }
+    guess.isCorrect = correct;
+    pImpl->guessHistory.push_back(std::move(guess));
+
+    pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
+    evaluateBadges();
+    return correct;
 }
 
 bool KotobaBattle::submitKanjiDuelChoice(int index)

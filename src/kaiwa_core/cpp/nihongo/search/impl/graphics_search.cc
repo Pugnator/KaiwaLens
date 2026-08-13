@@ -128,6 +128,30 @@ std::vector<std::string> GraphicsSearch::components_by_cp(uint32_t cp) const
     return parts;
 }
 
+std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_cp(uint32_t cp) const
+{
+    RECORD_CALL();
+    std::vector<Search::KanjiPlacedComponent> parts;
+    try
+    {
+        SQLite::Statement query(*base_->getDatabase(),
+                                std::format("SELECT element, position FROM KanjiVG_group WHERE groupID='{:05x}' "
+                                            "AND element != '' AND position != '';",
+                                            cp));
+        while (query.executeStep())
+        {
+            parts.push_back(
+                Search::KanjiPlacedComponent{query.getColumn(0).getString(), query.getColumn(1).getString()});
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return parts;
+}
+
 std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const
 {
     RECORD_CALL();

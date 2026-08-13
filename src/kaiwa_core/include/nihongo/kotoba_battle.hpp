@@ -43,7 +43,8 @@ enum class GameMode
     MeaningClue,
     KanjiReveal,
     Crossword,
-    KanjiDuel
+    KanjiDuel,
+    KanjiForge
 };
 enum class GameState
 {
@@ -223,9 +224,33 @@ class KB_API KotobaBattle
     /// path as every other mode.
     bool submitKanjiDuelChoice(int index);
     /// What the duel asks for: 0 = mixed, 1 = meanings only, 2 = readings
-    /// only. Takes effect from the next round.
+    /// only. Takes effect from the next round. Kanji Forge honours the same
+    /// selection — it is the same question asked of a different skill.
     void setKanjiDuelPromptSelection(int selection);
     int getKanjiDuelPromptSelection() const;
+
+    /* ── Kanji Forge Mode (#352) ── */
+    bool isKanjiForgeMode() const;
+    const std::string &getKanjiForgePrompt() const;
+    const char *getKanjiForgePromptKindName() const;
+    /// The structural hint: the answer's slot layout, e.g. "left + right".
+    const std::string &getKanjiForgeSlotSummary() const;
+    /// Tray pieces in display order: codepoint for the stroke widget plus
+    /// the element text as a fallback label.
+    struct ForgePieceView
+    {
+        uint32_t codepoint = 0;
+        std::string element;
+    };
+    std::vector<ForgePieceView> getKanjiForgeTray() const;
+    std::size_t getKanjiForgeAnswerSize() const;
+    const std::string &getKanjiForgeTargetLiteral() const;
+    /// Indices of the answer pieces within the tray — for the result screen,
+    /// never the quiz.
+    std::vector<int> getKanjiForgeAnswerIndices() const;
+    /// Submit the picked tray indices; ends the round through the same
+    /// completeRound path as every other mode.
+    bool submitKanjiForgeSelection(const std::vector<int> &selectedIndices);
 
     /* ── Configuration ── */
     void setWordSource(WordSource src);

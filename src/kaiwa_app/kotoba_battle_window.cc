@@ -16,6 +16,7 @@
 
 #include "kaiwa_app.hpp"
 #include "kanji_stroke_widget.hpp"
+#include "nihongo/unicode_convert.hpp"
 #include "kaiwa_snippet.hpp"
 #include <nihongo/kotoba_battle.hpp>
 #include <nihongo/anki/ankiconnect_api.h>
@@ -716,6 +717,13 @@ static void drawMenuScreen(KotobaBattle &game)
             kbs.kanjiDuelPrompt = sel;
             Settings::SettingsManager::get().setKotobaBattleSettings(kbs);
         }
+    }
+
+    // #352: assemble the kanji from its component pieces. Honours the same
+    // Mixed/Meaning/Reading selection as the duel.
+    if (ImGui::Button("Kanji Forge", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::KanjiForge);
     }
 
     if (starting)
@@ -1764,6 +1772,129 @@ static void drawPlayingScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(1.0f);
 }
 
+/** Kanji Forge (#352): pick the component pieces that build the target.
+ *  Pieces render from their strokes (showOrder=false) with the character as
+ *  a text fallback for anything the widget cannot draw; selection toggles a
+ *  frame; Submit validates the multiset (品 needs all three 口).
+ */
+static std::vector<int> s_forgeSelection;
+static std::size_t s_forgeRoundStamp = 0;
+
+static void drawKanjiForgeScreen(KotobaBattle &game)
+{
+    const auto tray = game.getKanjiForgeTray();
+    if (tray.empty())
+    {
+        ImGui::TextUnformatted("No forge round.");
+        return;
+    }
+
+    // New round -> clear the selection. The tray identity works as a stamp.
+    const std::size_t stamp = std::hash<std::string>{}(game.getKanjiForgeTargetLiteral() + game.getKanjiForgePrompt());
+    if (stamp != s_forgeRoundStamp)
+    {
+        s_forgeRoundStamp = stamp;
+        s_forgeSelection.clear();
+    }
+
+    ImGui::SetWindowFontScale(0.55f);
+    ImGui::TextDisabled("Build the kanji for this %s:", game.getKanjiForgePromptKindName());
+    ImGui::SetWindowFontScale(0.9f);
+    ImGui::TextUnformatted(game.getKanjiForgePrompt().c_str());
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::TextDisabled("Shape: %s  (%d pieces)", game.getKanjiForgeSlotSummary().c_str(),
+                        static_cast<int>(game.getKanjiForgeAnswerSize()));
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    constexpr float kCell = 96.0f;
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+
+    for (std::size_t i = 0; i < tray.size(); ++i)
+    {
+        if (i % 4 != 0)
+        {
+            ImGui::SameLine(0.0f, 18.0f);
+        }
+        ImGui::PushID(static_cast<int>(i));
+        const ImVec2 corner = ImGui::GetCursorScreenPos();
+        bool drawn = KaiwaUI::drawKanjiStrokes(tray[i].codepoint, kCell, /*showOrder=*/false);
+        if (!drawn)
+        {
+            // Pool filtering keeps this rare; the text fallback keeps it
+            // playable rather than blank if it ever happens.
+            ImGui::Dummy(ImVec2(kCell, kCell));
+            draw->AddText(nullptr, kCell * 0.7f, ImVec2(corner.x + kCell * 0.18f, corner.y + kCell * 0.12f),
+                          ImGui::GetColorU32(ImGuiCol_Text), tray[i].element.c_str());
+        }
+
+        const bool selected =
+            std::find(s_forgeSelection.begin(), s_forgeSelection.end(), static_cast<int>(i)) != s_forgeSelection.end();
+        const bool hovered = ImGui::IsItemHovered();
+        if (selected)
+        {
+            draw->AddRect(corner, ImVec2(corner.x + kCell, corner.y + kCell),
+                          ImGui::GetColorU32(ImVec4(0.42f, 0.85f, 0.39f, 1.0f)), 0.0f, 0, 3.0f);
+        }
+        else if (hovered)
+        {
+            draw->AddRect(corner, ImVec2(corner.x + kCell, corner.y + kCell),
+                          ImGui::GetColorU32(ImGuiCol_ButtonHovered), 0.0f, 0, 2.0f);
+        }
+        if (hovered)
+        {
+            ImGui::BeginTooltip();
+            if (!KaiwaUI::drawKanjiStrokes(tray[i].codepoint, kCell * 3.0f, /*showOrder=*/false))
+            {
+                ImGui::TextUnformatted(tray[i].element.c_str());
+            }
+            ImGui::EndTooltip();
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+            {
+                if (selected)
+                {
+                    std::erase(s_forgeSelection, static_cast<int>(i));
+                }
+                else
+                {
+                    s_forgeSelection.push_back(static_cast<int>(i));
+                }
+            }
+        }
+        ImGui::PopID();
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::Text("Picked %d of %d", static_cast<int>(s_forgeSelection.size()),
+                static_cast<int>(game.getKanjiForgeAnswerSize()));
+    const bool ready = s_forgeSelection.size() == game.getKanjiForgeAnswerSize();
+    ImGui::BeginDisabled(!ready);
+    if (ImGui::Button("Forge!", ImVec2(140, 40)))
+    {
+        game.submitKanjiForgeSelection(s_forgeSelection);
+        s_forgeSelection.clear();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Give Up", ImVec2(140, 40)))
+    {
+        s_forgeSelection.clear();
+        game.skipRound();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        s_forgeSelection.clear();
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
 /** Kanji Duel (#350): a meaning/reading prompt over four stroke-drawn kanji.
  *  The strokes carry no order numbers (showOrder=false) — the glyph is the
  *  question. Hovering any choice re-renders it at 3x in a tooltip; the
@@ -1843,6 +1974,64 @@ static void drawKanjiDuelScreen(KotobaBattle &game)
 /** T025: Round result screen — win/loss banner, word details, buttons. */
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    // ── Kanji Forge result: the built kanji, large, with its parts ──
+    if (game.isKanjiForgeMode())
+    {
+        auto &history = game.getGuessHistory();
+        const bool won = !history.empty() && history.back().isCorrect;
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::TextUnformatted(won ? "FORGED!" : "NOT QUITE");
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.55f);
+        ImGui::TextDisabled("The %s \"%s\" builds:", game.getKanjiForgePromptKindName(),
+                            game.getKanjiForgePrompt().c_str());
+        ImGui::SetWindowFontScale(1.0f);
+
+        const auto tray = game.getKanjiForgeTray();
+        const auto answer = game.getKanjiForgeAnswerIndices();
+        // The whole, with stroke order — the teaching moment — then its parts.
+        const auto targetU32 = UnicodeConvert::detail::utf8ToUtf32(game.getKanjiForgeTargetLiteral());
+        if (!targetU32.empty())
+        {
+            KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(targetU32[0]), 200.0f, /*showOrder=*/true);
+        }
+        ImGui::SetWindowFontScale(0.5f);
+        ImGui::TextDisabled("= %s", game.getKanjiForgeSlotSummary().c_str());
+        ImGui::SetWindowFontScale(1.0f);
+        bool first = true;
+        for (const int idx : answer)
+        {
+            if (!first)
+            {
+                ImGui::SameLine();
+            }
+            first = false;
+            if (idx >= 0 && idx < static_cast<int>(tray.size()))
+            {
+                KaiwaUI::drawKanjiStrokes(tray[static_cast<std::size_t>(idx)].codepoint, 72.0f, false);
+            }
+        }
+
+        if (game.getLastRoundPoints() > 0)
+        {
+            ImGui::Text("+%d points", game.getLastRoundPoints());
+        }
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        if (ImGui::Button("Next Round", ImVec2(160, 40)))
+        {
+            startRoundAsync(game, GameMode::KanjiForge);
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Menu", ImVec2(140, 40)))
+        {
+            game.returnToMenu();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+
     // ── Kanji Duel result: the answer, drawn large with stroke order ──
     if (game.isKanjiDuelMode())
     {
@@ -2659,6 +2848,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isKanjiDuelMode())
                 {
                     drawKanjiDuelScreen(game);
+                }
+                else if (game.isKanjiForgeMode())
+                {
+                    drawKanjiForgeScreen(game);
                 }
                 else
                 {

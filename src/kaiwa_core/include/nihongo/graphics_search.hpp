@@ -27,6 +27,11 @@ class GraphicsSearch
     /// be; that stub discards its rows and stays untouched for #298 to
     /// settle.
     std::vector<std::string> components_by_cp(uint32_t cp) const;
+
+    /// Positioned constituents only (#352): rows of KanjiVG_group carrying a
+    /// position are the immediate layout parts — the corpus stores the group
+    /// tree flat, so position is the one reliable marker of "immediate".
+    std::vector<Search::KanjiPlacedComponent> placed_components_by_cp(uint32_t cp) const;
     std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
   private:

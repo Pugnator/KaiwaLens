@@ -28,6 +28,14 @@ struct KanjiStrokePaths
     std::vector<std::string> d;
     std::vector<std::string> type;
 };
+
+/// One positioned constituent of a kanji (#352): the part and the layout
+/// slot KanjiVG places it in (left/right/top/bottom/tare/kamae/nyo...).
+struct KanjiPlacedComponent
+{
+    std::string element;
+    std::string position;
+};
 class TatoebaSearch;
 class SynonymsSearch;
 class UniDicSearch;
@@ -186,6 +194,10 @@ class KAIWA_API DictSearch
         /// KanjiVG component parts, self-element removed (#350); see
         /// GraphicsSearch::components_by_cp.
         std::vector<std::string> components_for_code_point(uint32_t cp) const;
+        /// The POSITIONED constituents only (#352) — the immediate assembly
+        /// parts. Empty for kanji whose top-level split carries no position
+        /// data (e.g. 食); such kanji cannot be Forge targets.
+        std::vector<KanjiPlacedComponent> placed_components_for_code_point(uint32_t cp) const;
         std::vector<std::string> radical_list_by_code_point(uint32_t cp) const;
         std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
