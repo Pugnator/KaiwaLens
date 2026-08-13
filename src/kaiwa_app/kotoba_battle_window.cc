@@ -704,6 +704,12 @@ static void drawMenuScreen(KotobaBattle &game)
         ImGui::EndDisabled();
     }
 
+    // The five mode buttons above sit flush; everything below is a
+    // different kind of thing, and the separator says so — a bare
+    // Spacing() between same-sized buttons read as accidental, not as
+    // grouping (#350 feedback).
+    ImGui::Spacing();
+    ImGui::Separator();
     ImGui::Spacing();
 
     // T041: Daily Challenge button
@@ -732,8 +738,9 @@ static void drawMenuScreen(KotobaBattle &game)
 
     ImGui::Spacing();
 
-    // T034: Dashboard button
-    if (ImGui::Button("Dashboard", ImVec2(200, 30)))
+    // T034: Dashboard button — same width as everything above; the odd
+    // 200x30 was the one differently-sized button in the column.
+    if (ImGui::Button("Dashboard", ImVec2(200, 40)))
     {
         s_showDashboard = true;
     }
