@@ -1,0 +1,92 @@
+/**
+ * @file word_card_model.hpp
+ * @brief What the redesigned word card shows, computed away from ImGui (#338).
+ *
+ * The card's header draws the scanned word large, with the grammar traced on
+ * the word itself: an over-bracket on the stem (the part that survives
+ * deinflection) and an under-bracket labelled with the construction the tail
+ * is (ません → "polite negative"). Next to it, the reading of the form
+ * actually on screen — たべません, not たべる.
+ *
+ * All of that is string geometry and span arithmetic, so it lives here and
+ * is unit-tested without a window (tst_word_card_model.cc); the window only
+ * measures pixels and draws lines. Same split as popup_text and
+ * furigana_layout, for the same reason.
+ */
+
+#pragma once
+
+#include "nihongo/grammar/constructions.hpp"
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+namespace KaiwaUI
+{
+
+/// A span over the scanned surface, in CODEPOINTS (tokenizer convention),
+/// with the label the bracket carries.
+struct CardSpan
+{
+    std::size_t from = 0; ///< inclusive
+    std::size_t to = 0;   ///< exclusive
+    std::string label;
+
+    bool operator==(const CardSpan &) const = default;
+};
+
+/// Everything the card header needs, precomputed.
+struct WordCardModel
+{
+    /// The scanned surface, as hovered — the dominant element.
+    std::string surface;
+
+    /// Reading of the INFLECTED form (たべません), built by mapping the
+    /// dictionary reading onto the scanned surface. Empty when alignment
+    /// declined; the card then shows the dictionary reading instead of a
+    /// wrong guess.
+    std::string inflectedReading;
+
+    /// Over-bracket: the stem — the prefix shared with the dictionary form.
+    /// Empty (from == to) when the word is uninflected or nothing is shared.
+    CardSpan stem;
+
+    /// Under-brackets: recognized constructions inside the surface, labelled.
+    std::vector<CardSpan> constructions;
+
+    /// Dictionary form and its first gloss, for the compact line under the
+    /// header (食べる / to eat).
+    std::string dictionaryForm;
+    std::string gloss;
+};
+
+/**
+ * @brief Build the header model for one scanned word.
+ *
+ * @param scannedSurface The hovered text, as scanned.
+ * @param dictionaryForm Dictionary form of the top-ranked entry ("" allowed).
+ * @param dictionaryReading Kana reading of the dictionary form.
+ * @param gloss First meaning of the top-ranked entry.
+ * @param matches Construction matches for @p scannedSurface (codepoint
+ *        offsets, as ConstructionFinder returns them). Out-of-range spans
+ *        are clipped; empty ones dropped.
+ * @param inflectionLabel What the inflected tail IS ("polite negative"),
+ *        from WordAnalyzer's ConjugationInfo. Plain inflections like ません
+ *        are not in the construction catalogue — they belong to the
+ *        deinflection engine — so when no construction covers the tail and
+ *        the word is inflected, this label gets the under-bracket instead.
+ */
+WordCardModel buildWordCardModel(const std::string &scannedSurface, const std::string &dictionaryForm,
+                                 const std::string &dictionaryReading, const std::string &gloss,
+                                 const std::vector<Grammar::ConstructionMatch> &matches,
+                                 const std::string &inflectionLabel = {});
+
+/// Codepoint count of a UTF-8 string — the unit every span here uses.
+std::size_t cardCodepointCount(const std::string &utf8);
+
+/// The UTF-8 prefix covering the first @p codepoints codepoints, for
+/// measuring bracket x-positions with the renderer's own text metrics.
+std::string cardUtf8Prefix(const std::string &utf8, std::size_t codepoints);
+
+} // namespace KaiwaUI

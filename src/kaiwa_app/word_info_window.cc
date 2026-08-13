@@ -12,6 +12,11 @@
 #include "kaiwa_snippet.hpp"
 #include "furigana_layout.hpp"
 #include "nihongo/furigana.hpp"
+#include "word_card_model.hpp"
+#include "kanji_stroke_widget.hpp"
+#include "nihongo/grammar/constructions.hpp"
+#include "nihongo/grammar/word_analyzer.hpp"
+#include "nihongo/unicode_convert.hpp"
 
 namespace
 {
@@ -198,15 +203,155 @@ void drawKaiwa_wordInfoWindow()
         return ImVec2(width, height);
     };
 
-    // ── Compact Yomitan-style card ─────────────────────────────────────────
-    // The payload (reading + meanings) shows immediately and without tab
-    // clicks; kanji breakdown and example sentences are collapsed sections
-    // (examples arrive in a background pass — see SnippetProcessor).
+    // ── The card, per the #338 mockup ──────────────────────────────────────
+    // Header: the scanned word, large, with its grammar traced ON the word —
+    // over-bracket on the stem, under-bracket labelling the construction —
+    // and the reading of the form actually on screen beside it. Then the
+    // dictionary form with its first gloss, then Word | Kanji | Examples
+    // tabs. Span arithmetic lives in word_card_model.cc (unit-tested); this
+    // function only measures pixels and draws lines.
     {
-        // Header: the looked-up word, large, with its readings beside it.
-        ImGui::SetWindowFontScale(1.6f);
-        ImGui::TextUnformatted(snippet.c_str());
+        // Construction matching is Lua-backed; per-frame would re-enter the
+        // interpreter sixty times a second for an answer that only changes
+        // with the snippet. Cached on the snippet text, like the strokes (#337).
+        static std::string cachedFor;
+        static KaiwaUI::WordCardModel cardModel;
+        if (cachedFor != snippet || !hasWordInfo)
+        {
+            std::string dictForm;
+            std::string dictReading;
+            std::string gloss;
+            if (hasWordInfo)
+            {
+                const auto &top = info.getWords().front();
+                dictForm = !top.getKanji().empty() ? top.getKanji().front()
+                                                   : (!top.getReadings().empty() ? top.getReadings().front() : "");
+                if (!top.getReadings().empty())
+                {
+                    dictReading = top.getReadings().front();
+                }
+                if (!top.getMeanings().empty())
+                {
+                    gloss = top.getMeanings().front();
+                }
+            }
+            static Grammar::ConstructionFinder constructionFinder; // Lua-locked (#329)
+
+            // ません is inflection, not a catalogue construction; its label
+            // comes from the analyzer's own vocabulary ("polite negative").
+            std::string inflectionLabel;
+            if (hasWordInfo && snippet != dictForm)
+            {
+                try
+                {
+                    static Grammar::WordAnalyzer analyzer; // Lua-locked (#329)
+                    const auto analysis = analyzer.analyze(snippet);
+                    if (analysis.conjugation)
+                    {
+                        const auto &c = *analysis.conjugation;
+                        if (c.formality == "polite")
+                        {
+                            inflectionLabel += "polite";
+                        }
+                        if (c.polarity == "negative")
+                        {
+                            inflectionLabel += inflectionLabel.empty() ? "negative" : " negative";
+                        }
+                        if (c.tense == "past")
+                        {
+                            inflectionLabel += inflectionLabel.empty() ? "past" : " past";
+                        }
+                        if (inflectionLabel.empty() && !c.form_type.empty() && c.form_type != "plain")
+                        {
+                            inflectionLabel = c.form_type;
+                        }
+                    }
+                }
+                catch (const std::exception &)
+                {
+                    // No analysis, no bracket — the header still stands.
+                }
+            }
+
+            cardModel = KaiwaUI::buildWordCardModel(snippet, dictForm, dictReading, gloss,
+                                                    constructionFinder.find(snippet), inflectionLabel);
+            if (hasWordInfo)
+            {
+                cachedFor = snippet; // only pin the cache once the entry is in
+            }
+        }
+
+        constexpr float kHeaderScale = 2.0f;
+        const float labelSize = ImGui::GetFontSize() * 0.75f;
+        ImDrawList *draw = ImGui::GetWindowDrawList();
+        const ImU32 bracketColour = ImGui::GetColorU32(ImGuiCol_Text);
+        const ImU32 labelColour = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+
+        // Room for the over-bracket above the headline.
+        const bool hasStem = cardModel.stem.to > cardModel.stem.from;
+        if (hasStem)
+        {
+            ImGui::Dummy(ImVec2(0.0f, 6.0f));
+        }
+
+        ImGui::SetWindowFontScale(kHeaderScale);
+        const ImVec2 headPos = ImGui::GetCursorScreenPos();
+        ImGui::TextUnformatted(cardModel.surface.c_str());
+        const float headBottom = ImGui::GetItemRectMax().y;
+
+        // X position of a codepoint boundary, measured with the header font
+        // still active so the metrics match what was just drawn.
+        const auto xAt = [&](std::size_t cp)
+        {
+            const std::string prefix = KaiwaUI::cardUtf8Prefix(cardModel.surface, cp);
+            return headPos.x + ImGui::CalcTextSize(prefix.c_str()).x;
+        };
+
+        // Over-bracket on the stem.
+        if (hasStem)
+        {
+            const float x1 = xAt(cardModel.stem.from) + 1.0f;
+            const float x2 = xAt(cardModel.stem.to) - 1.0f;
+            const float y = headPos.y - 3.0f;
+            draw->AddLine(ImVec2(x1, y), ImVec2(x2, y), bracketColour, 1.5f);
+            draw->AddLine(ImVec2(x1, y), ImVec2(x1, y + 5.0f), bracketColour, 1.5f);
+            draw->AddLine(ImVec2(x2, y), ImVec2(x2, y + 5.0f), bracketColour, 1.5f);
+        }
+
+        // Under-brackets with the construction name beneath.
+        float labelBottom = headBottom;
+        for (const auto &span : cardModel.constructions)
+        {
+            const float x1 = xAt(span.from) + 1.0f;
+            const float x2 = xAt(span.to) - 1.0f;
+            const float y = headBottom + 2.0f;
+            draw->AddLine(ImVec2(x1, y), ImVec2(x2, y), bracketColour, 1.5f);
+            draw->AddLine(ImVec2(x1, y), ImVec2(x1, y - 5.0f), bracketColour, 1.5f);
+            draw->AddLine(ImVec2(x2, y), ImVec2(x2, y - 5.0f), bracketColour, 1.5f);
+            if (!span.label.empty())
+            {
+                const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(labelSize, FLT_MAX, 0.0f, span.label.c_str());
+                draw->AddText(nullptr, labelSize, ImVec2((x1 + x2 - textSize.x) * 0.5f, y + 2.0f), labelColour,
+                              span.label.c_str());
+                labelBottom = (std::max)(labelBottom, y + 2.0f + textSize.y);
+            }
+        }
         ImGui::SetWindowFontScale(1.0f);
+
+        // Reading of the inflected form, beside the headline.
+        if (!cardModel.inflectedReading.empty() && cardModel.inflectedReading != cardModel.surface)
+        {
+            ImGui::SameLine(0.0f, ImGui::GetFontSize() * 1.5f);
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ImGui::GetTextLineHeight() * 0.35f);
+            ImGui::TextDisabled("%s", cardModel.inflectedReading.c_str());
+        }
+        ImGui::NewLine();
+
+        // Space the under-bracket labels consumed, so the next line clears them.
+        if (labelBottom > headBottom)
+        {
+            ImGui::Dummy(ImVec2(0.0f, labelBottom - headBottom + 2.0f));
+        }
 
         if (isLoading)
         {
@@ -218,18 +363,33 @@ void drawKaiwa_wordInfoWindow()
         }
         else
         {
-            // Readings. Where the word has a kanji spelling, the reading is
-            // drawn as ruby over the characters it belongs to (#289 §3) —
-            // 食[た]べる rather than "食べる" and "たべる" side by side, which
-            // told the reader the two were related and nothing more.
-            //
-            // Alignment can decline (irregular readings like 大人/おとな have
-            // no per-character correspondence), in which case distributeFurigana
-            // returns the whole word with the whole reading and this renders
-            // exactly the flat line it always did.
+            // Dictionary form + gloss, compact.
+            if (!cardModel.dictionaryForm.empty() && cardModel.dictionaryForm != cardModel.surface)
+            {
+                ImGui::Spacing();
+                ImGui::SetWindowFontScale(1.2f);
+                ImGui::TextUnformatted(cardModel.dictionaryForm.c_str());
+                ImGui::SetWindowFontScale(1.0f);
+            }
+            if (!cardModel.gloss.empty())
+            {
+                ImGui::TextWrapped("%s", cardModel.gloss.c_str());
+            }
+        }
+    }
+
+    ImGui::Spacing();
+
+    if (hasWordInfo && ImGui::BeginTabBar("##card_tabs"))
+    {
+        if (ImGui::BeginTabItem("Word"))
+        {
+            // Every matched entry: ruby-annotated readings over the scanned
+            // form (#289 §3), then the meanings. Ranked direct-hit first
+            // (#337), so the entry the header summarised is also the first
+            // one here.
             std::unordered_set<std::string> seenReadings;
             std::string plainReadings;
-
             for (const auto &wordInfo : info.getWords())
             {
                 const auto &kanjiForms = wordInfo.getKanji();
@@ -241,7 +401,6 @@ void drawKaiwa_wordInfoWindow()
                     }
                     if (kanjiForms.empty())
                     {
-                        // Kana-only word: nothing to annotate.
                         if (!plainReadings.empty())
                         {
                             plainReadings += "  ";
@@ -252,14 +411,12 @@ void drawKaiwa_wordInfoWindow()
                     drawFuriganaForSurface(wordInfo.getSurface(), kanjiForms.front(), reading);
                 }
             }
-
             if (!plainReadings.empty())
             {
                 ImGui::TextDisabled("%s", plainReadings.c_str());
             }
             ImGui::Separator();
 
-            // Meanings — the reason the card exists; no tab in the way.
             bool hasMeaning = false;
             std::unordered_set<std::string> seenMeanings;
             size_t meaningIndex = 0;
@@ -284,94 +441,85 @@ void drawKaiwa_wordInfoWindow()
             {
                 ImGui::TextDisabled("No meaning entries available.");
             }
+            ImGui::EndTabItem();
         }
-    }
 
-    ImGui::Spacing();
-
-    if (hasWordInfo && ImGui::CollapsingHeader("Kanji"))
-    {
+        if (ImGui::BeginTabItem("Kanji"))
         {
+            // Stroke-order diagrams (#194) for every distinct kanji across
+            // the matched entries' spellings; characters KanjiVG lacks draw
+            // nothing and reserve no space.
+            std::unordered_set<uint32_t> seenCp;
+            bool anyDrawn = false;
+            for (const auto &wordInfo : info.getWords())
             {
-                bool hasKanji = false;
-                std::unordered_set<std::string> seenKanji;
-                size_t kanjiIndex = 0;
-                for (const auto &wordInfo : info.getWords())
+                for (const auto &kanjiForm : wordInfo.getKanji())
                 {
-                    for (const auto &kanji : wordInfo.getKanji())
+                    for (const char32_t cp : UnicodeConvert::detail::utf8ToUtf32(kanjiForm))
                     {
-                        if (!seenKanji.insert(kanji).second)
+                        if (cp < 0x4E00 || !seenCp.insert(static_cast<uint32_t>(cp)).second)
                         {
-                            continue;
+                            continue; // kana/punctuation, or already shown
                         }
-                        hasKanji = true;
-                        ImGui::PushID(static_cast<int>(kanjiIndex++));
-                        ImGui::SetWindowFontScale(2.0f);
-                        float inputWidth = computeSingleLineWidth(kanji);
-                        ImGui::SetNextItemWidth(inputWidth);
-                        ImGui::InputText("##Kanji", const_cast<char *>(kanji.c_str()), kanji.size() + 1,
-                                         ImGuiInputTextFlags_ReadOnly);
-                        ImGui::SetWindowFontScale(1.0f);
-                        ImGui::PopID();
+                        if (anyDrawn)
+                        {
+                            ImGui::SameLine();
+                        }
+                        anyDrawn |= KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(cp), 110.0f);
                     }
-                }
-
-                if (!hasKanji)
-                {
-                    ImGui::TextUnformatted("No kanji entries available.");
                 }
             }
-        }
-    }
-
-    if (hasWordInfo && ImGui::CollapsingHeader("Examples"))
-    {
-        {
+            if (!anyDrawn)
             {
-                bool hasExamples = false;
-                bool needsSeparator = false;
-                for (const auto &wordInfo : info.getWords())
+                ImGui::TextDisabled("No stroke data for this word.");
+            }
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Examples"))
+        {
+            bool hasExamples = false;
+            bool needsSeparator = false;
+            for (const auto &wordInfo : info.getWords())
+            {
+                const auto &examples = wordInfo.getExamples();
+                if (examples.empty())
                 {
-                    const auto &examples = wordInfo.getExamples();
-                    if (examples.empty())
+                    continue;
+                }
+                hasExamples = true;
+                if (info.getWords().size() > 1)
+                {
+                    if (needsSeparator)
                     {
-                        continue;
+                        ImGui::Separator();
                     }
-
-                    hasExamples = true;
-                    if (info.getWords().size() > 1)
-                    {
-                        if (needsSeparator)
-                        {
-                            ImGui::Separator();
-                        }
-                        ImGui::Text("Entry %u", wordInfo.getId());
-                        needsSeparator = true;
-                    }
-
-                    ImGui::PushID(static_cast<int>(wordInfo.getId()));
-                    size_t exampleIndex = 0;
-                    for (const auto &example : examples)
-                    {
-                        ImGui::PushID(static_cast<int>(exampleIndex++));
-                        ImVec2 size = computeMultilineSize(example);
-                        ImGui::InputTextMultiline("##Example", const_cast<char *>(example.c_str()), example.size() + 1,
-                                                  ImVec2(size.x, ImGui::GetTextLineHeightWithSpacing() * 4.0f),
-                                                  ImGuiInputTextFlags_ReadOnly |
-                                                      ImGuiInputTextFlags_NoHorizontalScroll);
-                        ImGui::Spacing();
-                        ImGui::PopID();
-                    }
+                    ImGui::Text("Entry %u", wordInfo.getId());
+                    needsSeparator = true;
+                }
+                ImGui::PushID(static_cast<int>(wordInfo.getId()));
+                size_t exampleIndex = 0;
+                for (const auto &example : examples)
+                {
+                    ImGui::PushID(static_cast<int>(exampleIndex++));
+                    ImVec2 size = computeMultilineSize(example);
+                    ImGui::InputTextMultiline("##Example", const_cast<char *>(example.c_str()), example.size() + 1,
+                                              ImVec2(size.x, ImGui::GetTextLineHeightWithSpacing() * 4.0f),
+                                              ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+                    ImGui::Spacing();
                     ImGui::PopID();
                 }
-
-                if (!hasExamples)
-                {
-                    // The examples pass runs in the background after the fast card.
-                    ImGui::TextDisabled("No examples yet — they load a moment after the card.");
-                }
+                ImGui::PopID();
             }
+            if (!hasExamples)
+            {
+                // The examples pass runs in the background after the fast card.
+                ImGui::TextDisabled("No examples yet — they load a moment after the card.");
+            }
+            ImGui::EndTabItem();
         }
+
+        ImGui::EndTabBar();
     }
 
     ImGui::End();

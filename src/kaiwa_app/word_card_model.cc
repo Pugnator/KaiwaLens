@@ -1,0 +1,137 @@
+/**
+ * @file word_card_model.cc
+ * @brief Span arithmetic for the word card header (#338).
+ */
+
+#include "word_card_model.hpp"
+
+#include "nihongo/furigana.hpp"
+#include "nihongo/unicode_convert.hpp"
+
+#include <algorithm>
+
+namespace KaiwaUI
+{
+namespace
+{
+/// Shorten a construction's display name to what fits under a bracket:
+/// "～なければならない (obligation)" → "obligation". The pattern is already
+/// drawn ON the word; repeating it in the label says nothing twice.
+std::string bracketLabel(const Grammar::ConstructionMatch &match)
+{
+    const auto open = match.name.rfind('(');
+    const auto close = match.name.rfind(')');
+    if (open != std::string::npos && close != std::string::npos && close > open + 1)
+    {
+        return match.name.substr(open + 1, close - open - 1);
+    }
+    return !match.id.empty() ? match.id : match.name;
+}
+} // namespace
+
+std::size_t cardCodepointCount(const std::string &utf8)
+{
+    return UnicodeConvert::detail::utf8ToUtf32(utf8).size();
+}
+
+std::string cardUtf8Prefix(const std::string &utf8, std::size_t codepoints)
+{
+    const auto u32 = UnicodeConvert::detail::utf8ToUtf32(utf8);
+    if (codepoints >= u32.size())
+    {
+        return utf8;
+    }
+    return UnicodeConvert::toUTF8(u32.substr(0, codepoints));
+}
+
+WordCardModel buildWordCardModel(const std::string &scannedSurface, const std::string &dictionaryForm,
+                                 const std::string &dictionaryReading, const std::string &gloss,
+                                 const std::vector<Grammar::ConstructionMatch> &matches,
+                                 const std::string &inflectionLabel)
+{
+    WordCardModel model;
+    model.surface = scannedSurface;
+    model.dictionaryForm = dictionaryForm;
+    model.gloss = gloss;
+
+    const auto surface32 = UnicodeConvert::detail::utf8ToUtf32(scannedSurface);
+    const auto dict32 = UnicodeConvert::detail::utf8ToUtf32(dictionaryForm);
+
+    // ── Inflected reading ────────────────────────────────────────────────
+    // Map the dictionary reading onto the scanned surface with the same
+    // alignment the ruby uses (#289 §3): every segment contributes its
+    // furigana where it has one (kanji), its own text where it does not
+    // (kana). 食べません + 食べる/たべる → た + べません = たべません.
+    if (!dictionaryReading.empty())
+    {
+        const auto segments = Nihongo::distributeFuriganaForDisplay(scannedSurface, dictionaryForm, dictionaryReading);
+        std::string reading;
+        for (const auto &seg : segments)
+        {
+            reading += seg.furigana.empty() ? seg.text : seg.furigana;
+        }
+        // A reading is kana by definition. When alignment declined, a kanji
+        // surface leaks into the join (飲みます stays 飲みます); accepting
+        // that would print kanji as the "reading". One rule covers every
+        // decline path: kana-only join is a reading, anything else falls
+        // back to the dictionary form's.
+        const auto isKana = [](char32_t cp)
+        { return (cp >= 0x3040 && cp <= 0x309F) || (cp >= 0x30A0 && cp <= 0x30FF) || cp == U'ー'; };
+        bool kanaOnly = !reading.empty();
+        for (const char32_t cp : UnicodeConvert::detail::utf8ToUtf32(reading))
+        {
+            kanaOnly = kanaOnly && isKana(cp);
+        }
+        model.inflectedReading = kanaOnly ? reading : dictionaryReading;
+    }
+
+    // ── Stem span (over-bracket) ─────────────────────────────────────────
+    // The prefix shared with the dictionary form: what survives inflection.
+    // Only drawn when the word actually inflects — bracketing all of 食べる
+    // when 食べる was scanned annotates nothing.
+    if (!dict32.empty() && surface32 != dict32)
+    {
+        std::size_t shared = 0;
+        while (shared < surface32.size() && shared < dict32.size() && surface32[shared] == dict32[shared])
+        {
+            ++shared;
+        }
+        if (shared > 0)
+        {
+            model.stem = CardSpan{0, shared, {}};
+        }
+    }
+
+    // ── Construction spans (under-brackets) ──────────────────────────────
+    for (const auto &match : matches)
+    {
+        CardSpan span;
+        span.from = (std::min)(match.from, surface32.size());
+        span.to = (std::min)(match.to, surface32.size());
+        if (span.from >= span.to)
+        {
+            continue; // clipped away or empty — nothing to bracket
+        }
+        span.label = bracketLabel(match);
+        model.constructions.push_back(std::move(span));
+    }
+
+    // ── Inflection span ──────────────────────────────────────────────────
+    // ません is not a "construction" — the catalogue names multi-morpheme
+    // patterns; plain inflection belongs to the deinflection engine. When the
+    // word is inflected and no construction already brackets the tail, the
+    // analyzer's own words (polite negative) bracket it instead.
+    if (!inflectionLabel.empty() && model.stem.to > 0 && model.stem.to < surface32.size())
+    {
+        const bool tailCovered = std::any_of(model.constructions.begin(), model.constructions.end(),
+                                             [&](const CardSpan &s) { return s.to > model.stem.to; });
+        if (!tailCovered)
+        {
+            model.constructions.push_back(CardSpan{model.stem.to, surface32.size(), inflectionLabel});
+        }
+    }
+
+    return model;
+}
+
+} // namespace KaiwaUI
