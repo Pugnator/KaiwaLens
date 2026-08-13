@@ -2027,36 +2027,58 @@ static void drawRoundResultScreen(KotobaBattle &game)
         auto &history = game.getGuessHistory();
         const bool won = !history.empty() && history.back().isCorrect;
         ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        centerNextItem(ImGui::CalcTextSize(won ? "FORGED!" : "NOT QUITE").x);
         ImGui::TextUnformatted(won ? "FORGED!" : "NOT QUITE");
         ImGui::PopStyleColor();
         ImGui::Spacing();
         ImGui::SetWindowFontScale(0.55f);
-        ImGui::TextDisabled("The %s \"%s\" builds:", game.getKanjiForgePromptKindName(),
-                            game.getKanjiForgePrompt().c_str());
+        {
+            char label[192];
+            std::snprintf(label, sizeof(label), "The %s \"%s\" builds:", game.getKanjiForgePromptKindName(),
+                          game.getKanjiForgePrompt().c_str());
+            centerNextItem(ImGui::CalcTextSize(label).x);
+            ImGui::TextDisabled("%s", label);
+        }
         ImGui::SetWindowFontScale(1.0f);
 
         const auto tray = game.getKanjiForgeTray();
         const auto answer = game.getKanjiForgeAnswerIndices();
         // The whole, with stroke order — the teaching moment — then its parts.
+        // Sized to the window like the quiz cells, so a wide window gets a
+        // properly large kanji rather than a fixed 200px one.
+        const float kBig = kanjiCellSize(1, 0.0f, 200.0f, 320.0f);
         const auto targetU32 = UnicodeConvert::detail::utf8ToUtf32(game.getKanjiForgeTargetLiteral());
         if (!targetU32.empty())
         {
-            KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(targetU32[0]), 200.0f, /*showOrder=*/true);
+            centerNextItem(kBig);
+            KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(targetU32[0]), kBig, /*showOrder=*/true);
         }
         ImGui::SetWindowFontScale(0.5f);
-        ImGui::TextDisabled("= %s", game.getKanjiForgeSlotSummary().c_str());
+        {
+            char slots[128];
+            std::snprintf(slots, sizeof(slots), "= %s", game.getKanjiForgeSlotSummary().c_str());
+            centerNextItem(ImGui::CalcTextSize(slots).x);
+            ImGui::TextDisabled("%s", slots);
+        }
         ImGui::SetWindowFontScale(1.0f);
+        constexpr float kPart = 72.0f;
+        constexpr float kPartGap = 14.0f;
         bool first = true;
         for (const int idx : answer)
         {
             if (!first)
             {
-                ImGui::SameLine();
+                ImGui::SameLine(0.0f, kPartGap);
+            }
+            else
+            {
+                const auto n = static_cast<float>(answer.size());
+                centerNextItem(kPart * n + kPartGap * (n - 1.0f));
             }
             first = false;
             if (idx >= 0 && idx < static_cast<int>(tray.size()))
             {
-                KaiwaUI::drawKanjiStrokes(tray[static_cast<std::size_t>(idx)].codepoint, 72.0f, false);
+                KaiwaUI::drawKanjiStrokes(tray[static_cast<std::size_t>(idx)].codepoint, kPart, false);
             }
         }
 
@@ -2064,20 +2086,26 @@ static void drawRoundResultScreen(KotobaBattle &game)
         ImGui::SetWindowFontScale(0.55f);
         if (!game.getKanjiResultReadings().empty())
         {
+            centerNextItem(ImGui::CalcTextSize(game.getKanjiResultReadings().c_str()).x);
             ImGui::TextUnformatted(game.getKanjiResultReadings().c_str());
         }
         if (!game.getKanjiResultMeanings().empty())
         {
+            centerNextItem(ImGui::CalcTextSize(game.getKanjiResultMeanings().c_str()).x);
             ImGui::TextDisabled("%s", game.getKanjiResultMeanings().c_str());
         }
         ImGui::SetWindowFontScale(1.0f);
 
         if (game.getLastRoundPoints() > 0)
         {
-            ImGui::Text("+%d points", game.getLastRoundPoints());
+            char pts[48];
+            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            centerNextItem(ImGui::CalcTextSize(pts).x);
+            ImGui::Text("%s", pts);
         }
         ImGui::Spacing();
         ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(160.0f + 16.0f + 140.0f);
         if (ImGui::Button("Next Round", ImVec2(160, 40)))
         {
             startRoundAsync(game, GameMode::KanjiForge);
@@ -2098,38 +2126,53 @@ static void drawRoundResultScreen(KotobaBattle &game)
         const int correct = game.getKanjiDuelCorrectIndex();
         const bool won = chosen >= 0 && chosen == correct;
         ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
         ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
         ImGui::PopStyleColor();
         ImGui::Spacing();
         ImGui::SetWindowFontScale(0.55f);
-        ImGui::TextDisabled("The %s \"%s\" belongs to:", game.getKanjiDuelPromptKindName(),
-                            game.getKanjiDuelPrompt().c_str());
+        {
+            char label[192];
+            std::snprintf(label, sizeof(label), "The %s \"%s\" belongs to:", game.getKanjiDuelPromptKindName(),
+                          game.getKanjiDuelPrompt().c_str());
+            centerNextItem(ImGui::CalcTextSize(label).x);
+            ImGui::TextDisabled("%s", label);
+        }
         ImGui::SetWindowFontScale(1.0f);
         const auto cps = game.getKanjiDuelChoices();
         if (correct >= 0 && correct < static_cast<int>(cps.size()))
         {
             // Order numbers ON here: the result screen is where the stroke
-            // order teaches, not the quiz.
-            KaiwaUI::drawKanjiStrokes(cps[static_cast<std::size_t>(correct)], 220.0f, /*showOrder=*/true);
+            // order teaches, not the quiz. Sized to the window like the
+            // quiz cells.
+            const float kBig = kanjiCellSize(1, 0.0f, 220.0f, 340.0f);
+            centerNextItem(kBig);
+            KaiwaUI::drawKanjiStrokes(cps[static_cast<std::size_t>(correct)], kBig, /*showOrder=*/true);
         }
         ImGui::Spacing();
         ImGui::SetWindowFontScale(0.55f);
         if (!game.getKanjiResultReadings().empty())
         {
+            centerNextItem(ImGui::CalcTextSize(game.getKanjiResultReadings().c_str()).x);
             ImGui::TextUnformatted(game.getKanjiResultReadings().c_str());
         }
         if (!game.getKanjiResultMeanings().empty())
         {
+            centerNextItem(ImGui::CalcTextSize(game.getKanjiResultMeanings().c_str()).x);
             ImGui::TextDisabled("%s", game.getKanjiResultMeanings().c_str());
         }
         ImGui::SetWindowFontScale(1.0f);
 
         if (game.getLastRoundPoints() > 0)
         {
-            ImGui::Text("+%d points", game.getLastRoundPoints());
+            char pts[48];
+            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            centerNextItem(ImGui::CalcTextSize(pts).x);
+            ImGui::Text("%s", pts);
         }
         ImGui::Spacing();
         ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(160.0f + 16.0f + 140.0f);
         if (ImGui::Button("Next Round", ImVec2(160, 40)))
         {
             startRoundAsync(game, GameMode::KanjiDuel);
