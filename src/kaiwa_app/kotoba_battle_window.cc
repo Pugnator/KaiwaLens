@@ -2013,6 +2013,18 @@ static void drawRoundResultScreen(KotobaBattle &game)
             }
         }
 
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.55f);
+        if (!game.getKanjiResultReadings().empty())
+        {
+            ImGui::TextUnformatted(game.getKanjiResultReadings().c_str());
+        }
+        if (!game.getKanjiResultMeanings().empty())
+        {
+            ImGui::TextDisabled("%s", game.getKanjiResultMeanings().c_str());
+        }
+        ImGui::SetWindowFontScale(1.0f);
+
         if (game.getLastRoundPoints() > 0)
         {
             ImGui::Text("+%d points", game.getLastRoundPoints());
@@ -2053,6 +2065,18 @@ static void drawRoundResultScreen(KotobaBattle &game)
             // order teaches, not the quiz.
             KaiwaUI::drawKanjiStrokes(cps[static_cast<std::size_t>(correct)], 220.0f, /*showOrder=*/true);
         }
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.55f);
+        if (!game.getKanjiResultReadings().empty())
+        {
+            ImGui::TextUnformatted(game.getKanjiResultReadings().c_str());
+        }
+        if (!game.getKanjiResultMeanings().empty())
+        {
+            ImGui::TextDisabled("%s", game.getKanjiResultMeanings().c_str());
+        }
+        ImGui::SetWindowFontScale(1.0f);
+
         if (game.getLastRoundPoints() > 0)
         {
             ImGui::Text("+%d points", game.getLastRoundPoints());

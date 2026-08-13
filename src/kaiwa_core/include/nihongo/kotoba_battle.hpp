@@ -229,6 +229,12 @@ class KB_API KotobaBattle
     void setKanjiDuelPromptSelection(int selection);
     int getKanjiDuelPromptSelection() const;
 
+    /// Full mini-card for the kanji the round was about, for the result
+    /// screens of both kanji games: all readings (kun / on) and the first
+    /// few meanings. The quiz shows one prompt; the result teaches the rest.
+    const std::string &getKanjiResultReadings() const;
+    const std::string &getKanjiResultMeanings() const;
+
     /* ── Kanji Forge Mode (#352) ── */
     bool isKanjiForgeMode() const;
     const std::string &getKanjiForgePrompt() const;

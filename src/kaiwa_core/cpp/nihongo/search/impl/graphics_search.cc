@@ -134,9 +134,17 @@ std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_c
     std::vector<Search::KanjiPlacedComponent> parts;
     try
     {
+        // DISTINCT is load-bearing: KanjiVG splits enclosure strokes into
+        // path fragments (国's 囗 appears twice as kamae, part 1 and part 2).
+        // Unfolded, that produced a Forge round asking for 囗+囗 while the
+        // actual content (玉, positionless inside the enclosure) was never
+        // offered at all — the "kamae + kamae" bug report. Collapsed, such
+        // kanji fall below the two-part gate and are excluded as targets,
+        // which is the honest outcome: the flat table cannot express what
+        // sits inside an enclosure.
         SQLite::Statement query(*base_->getDatabase(),
-                                std::format("SELECT element, position FROM KanjiVG_group WHERE groupID='{:05x}' "
-                                            "AND element != '' AND position != '';",
+                                std::format("SELECT DISTINCT element, position FROM KanjiVG_group "
+                                            "WHERE groupID='{:05x}' AND element != '' AND position != '';",
                                             cp));
         while (query.executeStep())
         {

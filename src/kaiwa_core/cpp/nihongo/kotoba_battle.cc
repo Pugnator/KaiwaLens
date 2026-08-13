@@ -504,7 +504,45 @@ struct KotobaBattle::Impl
     std::string kanjiDuelPoolKey; // jlpt filter the pool was built for
     std::optional<Kotoba::KanjiDuel::Round> duelRound;
     int duelChosen = -1;
-    int duelPromptSelection = 0; // 0=mixed, 1=meaning, 2=reading
+    int duelPromptSelection = 0;     // 0=mixed, 1=meaning, 2=reading
+    std::string kanjiResultReadings; // "kun ... / on ..." for the result card
+    std::string kanjiResultMeanings;
+
+    /** The result screen shows the full mini-card for the target — readings
+     *  AND meanings, whichever of them was not the prompt included. That is
+     *  the teaching moment; the quiz already showed the prompt.
+     */
+    void fillKanjiResultLines(const Kotoba::KanjiDuel::PoolEntry &entry)
+    {
+        kanjiResultReadings.clear();
+        for (const auto &k : entry.kun)
+        {
+            kanjiResultReadings += kanjiResultReadings.empty() ? k : ("  " + k);
+        }
+        if (!entry.on.empty())
+        {
+            if (!kanjiResultReadings.empty())
+            {
+                kanjiResultReadings += "   /   ";
+            }
+            bool first = true;
+            for (const auto &o : entry.on)
+            {
+                kanjiResultReadings += first ? o : ("  " + o);
+                first = false;
+            }
+        }
+        kanjiResultMeanings.clear();
+        std::size_t shown = 0;
+        for (const auto &m : entry.meanings)
+        {
+            if (shown++ == 4)
+            {
+                break;
+            }
+            kanjiResultMeanings += kanjiResultMeanings.empty() ? m : (", " + m);
+        }
+    }
 
     /** Build the duel pool from KANJIDIC x KanjiVG for the current filter.
      *  Runs on the round-start worker thread (startRoundAsync), never the UI
@@ -605,6 +643,15 @@ struct KotobaBattle::Impl
             lastError = "Could not build a fair duel round from this pool.";
             state = GameState::Menu;
             return false;
+        }
+
+        for (const auto &e : kanjiDuelPool)
+        {
+            if (e.codepoint == duelRound->targetCp)
+            {
+                fillKanjiResultLines(e);
+                break;
+            }
         }
 
         // Synthesized target so buildRoundRecord / scoring / word-performance
@@ -717,6 +764,15 @@ struct KotobaBattle::Impl
             lastError = "Could not build a fair forge round from this pool.";
             state = GameState::Menu;
             return false;
+        }
+
+        for (const auto &e : kanjiForgePool)
+        {
+            if (e.base.codepoint == forgeRound->targetCp)
+            {
+                fillKanjiResultLines(e.base);
+                break;
+            }
         }
 
         targetWord = GameWord{};
@@ -2191,6 +2247,16 @@ void KotobaBattle::setKanjiDuelPromptSelection(int selection)
 int KotobaBattle::getKanjiDuelPromptSelection() const
 {
     return pImpl->duelPromptSelection;
+}
+
+const std::string &KotobaBattle::getKanjiResultReadings() const
+{
+    return pImpl->kanjiResultReadings;
+}
+
+const std::string &KotobaBattle::getKanjiResultMeanings() const
+{
+    return pImpl->kanjiResultMeanings;
 }
 
 /* ── Kanji Forge Mode (#352) ── */
