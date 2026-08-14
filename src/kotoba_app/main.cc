@@ -152,6 +152,39 @@ TraceSeverity logSeverityFromName(const std::string &name)
     return TraceSeverity::info;
 }
 
+/** What the games cannot run without.
+ *
+ *  Asking `isJmDictEmpty()` was the bug behind an evening of confusion: it
+ *  answers "is there a dictionary" when the question is "is the corpus
+ *  complete". JMdict lands first in an update run, so the setup screen
+ *  disappeared mid-download and the game started on a corpus with no
+ *  KANJIDIC and no KanjiVG - and on the next launch the same check saw
+ *  JMdict, decided all was well, and never offered the download again.
+ *  Kanji Forge then reported "not enough assemblable kanji", which blames
+ *  the game for a missing dictionary.
+ *
+ *  Tatoeba is deliberately NOT here: without it only Sentence Builder and
+ *  Pattern Hunt are unavailable, and blocking every mode on the largest
+ *  download would be worse than saying so on screen.
+ */
+std::vector<std::string> missingRequiredDictionaries()
+{
+    std::vector<std::string> missing;
+    if (DictManagement::isJmDictEmpty())
+    {
+        missing.emplace_back("JMdict (words and meanings)");
+    }
+    if (DictManagement::isKanjiEmpty())
+    {
+        missing.emplace_back("KANJIDIC (kanji readings and meanings)");
+    }
+    if (DictManagement::isKanjiVGEmpty())
+    {
+        missing.emplace_back("KanjiVG (stroke order, kanji components)");
+    }
+    return missing;
+}
+
 /// True when a frame can be rendered at all (minimised windows report a
 /// zero framebuffer, and ImGui asserts on a zero display size).
 bool framebufferUsable()
@@ -184,8 +217,17 @@ void drawSetupFrame()
         ImGui::TextUnformatted("ことばバトル");
         ImGui::SetWindowFontScale(0.5f);
         ImGui::Spacing();
-        ImGui::TextWrapped("First run: the game needs its dictionary corpus (JMdict, KANJIDIC, KanjiVG, "
-                           "Tatoeba). It downloads once into this app's own db folder.");
+        ImGui::TextWrapped("The game needs its dictionary corpus. It downloads once into this app's own "
+                           "db folder; leave this running until it finishes.");
+        ImGui::Spacing();
+        for (const auto &name : missingRequiredDictionaries())
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.55f, 1.0f), "missing: %s", name.c_str());
+        }
+        if (DictManagement::isTatoebaDictEmpty())
+        {
+            ImGui::TextDisabled("missing: Tatoeba - only Sentence Builder and Pattern Hunt need it");
+        }
         ImGui::Spacing();
         ImGui::TextDisabled("Dictionary data: JMdict/KANJIDIC (c) EDRDG, CC BY-SA 4.0; KanjiVG (c) Ulrich "
                             "Apel, CC BY-SA 3.0; Tatoeba, CC BY 2.0 FR. See LICENSE and "
@@ -296,11 +338,11 @@ int main()
             ->Scale = 2.0f;
     }
 
-    // First run: an empty corpus means every game would refuse politely.
-    // Raise the download screen instead, and re-probe while it runs. The
-    // engine and the lookup pipeline are constructed lazily AFTER setup,
-    // so they open the corpus that exists by then, not handles to nothing.
-    bool setupNeeded = DictManagement::isJmDictEmpty();
+    // An incomplete corpus means the games refuse politely at best and
+    // report nonsense at worst. Raise the download screen and re-probe
+    // while it runs. The engine and the lookup pipeline are constructed
+    // lazily AFTER setup, so they open the corpus that exists by then.
+    bool setupNeeded = !missingRequiredDictionaries().empty();
     double lastProbe = glfwGetTime();
 
     while (isAppRunning.load(std::memory_order_relaxed))
@@ -310,8 +352,19 @@ int main()
         if (setupNeeded && glfwWindowShouldClose(overlayWindow))
         {
             // During setup the battle window's own close handling is not
-            // running; honour the X directly.
-            break;
+            // running, so honour the X here - but never abandon a download
+            // in flight. Closing mid-run is what left the corpus holding
+            // JMdict and nothing else; cancel properly and leave when the
+            // worker has actually stopped.
+            glfwSetWindowShouldClose(overlayWindow, GLFW_FALSE);
+            if (isDictionaryUpdateRunning())
+            {
+                requestDictionaryUpdateCancel();
+            }
+            else
+            {
+                break;
+            }
         }
 
         if (!framebufferUsable())
@@ -325,7 +378,10 @@ int main()
             const double now = glfwGetTime();
             if (now - lastProbe > 2.0)
             {
-                setupNeeded = DictManagement::isJmDictEmpty();
+                // Never leave setup while a run is in progress: JMdict
+                // merges first, so a mid-run probe sees "enough" long
+                // before KANJIDIC and KanjiVG have been fetched.
+                setupNeeded = isDictionaryUpdateRunning() || !missingRequiredDictionaries().empty();
                 lastProbe = now;
             }
             drawSetupFrame();
