@@ -344,6 +344,7 @@ int main()
     // lazily AFTER setup, so they open the corpus that exists by then.
     bool setupNeeded = !missingRequiredDictionaries().empty();
     double lastProbe = glfwGetTime();
+    double closeRequestedAt = -1.0; // set when the user closes mid-download
 
     while (isAppRunning.load(std::memory_order_relaxed))
     {
@@ -357,12 +358,22 @@ int main()
             // JMdict and nothing else; cancel properly and leave when the
             // worker has actually stopped.
             glfwSetWindowShouldClose(overlayWindow, GLFW_FALSE);
-            if (isDictionaryUpdateRunning())
+            if (!isDictionaryUpdateRunning())
             {
+                break;
+            }
+            // Cancel and let the worker unwind - but never wait forever for
+            // it. Waiting unconditionally turned an unresponsive Cancel into
+            // a window that would not close at all, which is the worse bug
+            // of the two.
+            if (closeRequestedAt < 0.0)
+            {
+                closeRequestedAt = glfwGetTime();
                 requestDictionaryUpdateCancel();
             }
-            else
+            else if (glfwGetTime() - closeRequestedAt > 10.0)
             {
+                LOG_INFO("Update did not stop within 10s of cancelling; leaving anyway\n");
                 break;
             }
         }

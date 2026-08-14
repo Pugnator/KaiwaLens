@@ -81,6 +81,40 @@ std::vector<std::string> BaseDictCompiler::splitString(const std::string &s, cha
     return elems;
 }
 
+namespace
+{
+/** curl progress hook whose only job is to abort on cancel.
+ *
+ *  Cancellation used to be read once per DICTIONARY, between steps, so
+ *  pressing Cancel during KanjiVG's download did nothing until the whole
+ *  file had arrived - and with Tatoeba that is minutes. The UI switched to
+ *  "Cancelling..." immediately and then sat there, which is
+ *  indistinguishable from a hang.
+ *
+ *  A non-zero return aborts the transfer with CURLE_ABORTED_BY_CALLBACK.
+ */
+extern "C" int abortOnCancel(void *, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+{
+    return DictManagement::isUpdateCancelled() ? 1 : 0;
+}
+
+/// Back-off sleep that wakes up to notice a cancel. The retry ladder waits
+/// 5s, 10s, 15s, 20s between attempts; sleeping through that flag is the
+/// other half of an unresponsive Cancel.
+void cancellableSleepMs(int totalMs)
+{
+    constexpr int kSliceMs = 100;
+    for (int elapsed = 0; elapsed < totalMs; elapsed += kSliceMs)
+    {
+        if (DictManagement::isUpdateCancelled())
+        {
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(kSliceMs));
+    }
+}
+} // namespace
+
 time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
 {
     RECORD_CALL();
@@ -143,7 +177,10 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     CURL *curl_handle = curl_easy_init();
     curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl_handle, CURLOPT_VERBOSE, 0L);
-    curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 1L);
+    // Progress reporting stays off; the callback exists purely so a cancel
+    // can interrupt a transfer in flight (#360 review).
+    curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl_handle, CURLOPT_XFERINFOFUNCTION, &abortOnCancel);
     curl_easy_setopt(curl_handle, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, &downloadCallback);
     curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 1L);
@@ -190,7 +227,18 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
 
     for (int i = 1; i <= max_attempts; i++)
     {
+        if (DictManagement::isUpdateCancelled())
+        {
+            LOG_DEBUG("Download of {} cancelled before attempt {}\n", url, i);
+            retcode = CURLE_ABORTED_BY_CALLBACK;
+            break;
+        }
         retcode = curl_easy_perform(curl_handle);
+        if (retcode == CURLE_ABORTED_BY_CALLBACK)
+        {
+            LOG_DEBUG("Download of {} aborted by cancel\n", url);
+            break;
+        }
         long response_code = 0;
         curl_easy_getinfo(curl_handle, CURLINFO_RESPONSE_CODE, &response_code);
         LOG_DEBUG("HTTP Response Code: {}\n", response_code);
@@ -199,7 +247,7 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
             break;
         }
         LOG_DEBUG("CURL error: {} ({})\n", (uint32_t)retcode, errbuf[0] ? errbuf : curl_easy_strerror(retcode));
-        sleepMs(5000 * i);
+        cancellableSleepMs(5000 * i);
         LOG_DEBUG("Retrying download... Attempt {}/{}\n", i, max_attempts);
     }
 
