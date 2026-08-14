@@ -1,4 +1,6 @@
 #include <windows.h>
+#include <shellapi.h>
+#include <string>
 #include "rc.hpp"
 #include "kaiwa_app.hpp"
 #include "logger/log.hpp"
@@ -63,13 +65,31 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                         glfwRestoreWindow(overlayWindow);
                         glfwFocusWindow(overlayWindow);
                         break;
-                    case 6:
+                    case 6: {
                         LOG_DEBUG("KotobaBattle clicked\n");
-                        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
-                        glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-                        glfwRestoreWindow(overlayWindow);
-                        glfwFocusWindow(overlayWindow);
+                        // #360: the game is its own application. Launch it
+                        // beside this executable; fall back to the in-process
+                        // window only when the game binary is missing (an
+                        // old install whose installer predates the split).
+                        char selfPath[MAX_PATH] = {};
+                        GetModuleFileNameA(nullptr, selfPath, MAX_PATH);
+                        std::string gamePath(selfPath);
+                        const auto slash = gamePath.find_last_of("\\/");
+                        gamePath = (slash == std::string::npos ? std::string() : gamePath.substr(0, slash + 1)) +
+                                   "kotoba_app.exe";
+                        const auto launched =
+                            reinterpret_cast<INT_PTR>(ShellExecuteA(nullptr, "open", gamePath.c_str(), nullptr,
+                                                                    nullptr, SW_SHOWNORMAL));
+                        if (launched <= 32)
+                        {
+                            LOG_DEBUG("kotoba_app.exe not launchable ({}); hosting in-process\n", launched);
+                            kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+                            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+                            glfwRestoreWindow(overlayWindow);
+                            glfwFocusWindow(overlayWindow);
+                        }
                         break;
+                    }
                     case 7:
                         LOG_DEBUG("Check for Updates clicked\n");
                         triggerManualUpdateCheck();

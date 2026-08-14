@@ -1,0 +1,67 @@
+; Kotoba Battle Installer - generated from kotoba.iss.in by CMake (#360)
+; The game as its own application: own install dir, own config, own corpus.
+
+#define MyAppName "Kotoba Battle"
+#define MyAppVersion "@KAIWA_ISS_VERSION@"
+#define MyAppPublisher "432 Works"
+#define MyAppURL "https://github.com/Pugnator/KaiwaLens"
+
+[Setup]
+; A DIFFERENT AppId from KaiwaLens - the two installs must never collide.
+AppId={{9E31C7D4-52A8-4F16-B7D9-8A4E0C2F61B3}}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+AppPublisherURL={#MyAppURL}
+AppSupportURL={#MyAppURL}
+AppUpdatesURL={#MyAppURL}
+DefaultDirName={userappdata}\KotobaBattle
+DefaultGroupName={#MyAppName}
+AllowNoIcons=yes
+
+; Per-user install, no elevation - same reasoning as the KaiwaLens installer.
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64
+LicenseFile="..\LICENSE"
+OutputDir="..\build\bin"
+OutputBaseFilename="KotobaBattleInstaller-{#MyAppVersion}"
+SetupIconFile=".\kaiwa.ico"
+UninstallDisplayIcon={app}\kaiwa.ico
+Compression=lzma
+SolidCompression=yes
+
+[UninstallDelete]
+Type: files; Name: "{app}\kaiwa.ico"
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Files]
+; The game executable - no OCR, no models, no CLI.
+Source: "..\build\bin\kotoba_app.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Runtime DLLs (kaiwa_core + MinGW runtime).
+Source: "..\build\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion
+; The game's OWN config: only the dictionaries the games need (#360).
+Source: "kotoba_settings.yml"; DestDir: "{app}"; DestName: "basic_settings.yml"; Flags: ignoreversion
+Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion
+; Licences - dictionary data is CC BY-SA / CC BY and requires attribution.
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+
+[Dirs]
+; The corpus survives uninstall/reinstall - it is a ~large download.
+Name: "{app}\db"; Flags: uninsneveruninstall
+
+[Messages]
+BeveledLabel=Pugnator
+FinishedLabel=On first launch the game downloads its dictionaries once, then you play offline.
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"
+Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"; Tasks: desktopicon
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kaiwa.ico"

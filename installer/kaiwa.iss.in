@@ -47,6 +47,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 ; Executables
 Source: "..\build\bin\kaiwa_app.exe"; DestDir: "{app}"; Flags: ignoreversion
+; The game is its own process (#360); the tray's Word Game entry launches it.
+Source: "..\build\bin\kotoba_app.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\bin\kaiwa_cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\bin\kaiwa_updater.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; Runtime DLLs
