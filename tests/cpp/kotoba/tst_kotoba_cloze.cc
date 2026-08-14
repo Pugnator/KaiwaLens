@@ -58,6 +58,22 @@ TEST(KotobaCloze, BlanksTheTargetTokenAndBuildsFourChoices)
     EXPECT_EQ(r->choices[static_cast<std::size_t>(r->correctIndex)].surface, "学校");
 }
 
+TEST(KotobaCloze, CarriesItsTokensAndTheBlankIndex)
+{
+    const auto r = buildRound(kSentence, kTranslation, kTarget, kTokens, fairPool(), 1, 1);
+    ASSERT_TRUE(r.has_value());
+    ASSERT_EQ(r->tokens.size(), kTokens.size());
+    std::string rebuilt;
+    for (std::size_t i = 0; i < r->tokens.size(); ++i)
+    {
+        EXPECT_EQ(r->tokens[i].text, kTokens[i]);
+        rebuilt += r->tokens[i].text;
+    }
+    EXPECT_EQ(rebuilt, kSentence);
+    ASSERT_GE(r->blankTokenIndex, 0);
+    EXPECT_EQ(r->tokens[static_cast<std::size_t>(r->blankTokenIndex)].text, kTarget.surface);
+}
+
 TEST(KotobaCloze, TheBlankIsATokenNeverASubstring)
 {
     // 車 is inside 電車 but is not a token — blanking mid-word teaches a
@@ -199,6 +215,27 @@ TEST(KotobaClozeCorpus, StartsARoundFromTheRealCorpus)
     EXPECT_EQ(sentence.find("\xE3\x80\x94\xEF\xBC\x9F\xE3\x80\x95"), std::string::npos);
     EXPECT_NE(sentence.find(choices[static_cast<std::size_t>(correct)]), std::string::npos);
     EXPECT_FALSE(game.getClozeWordMeaning().empty());
+
+    // The hoverable sentence view (#368 feedback): tokens rebuild the
+    // sentence, the blank index points at the winning word, and the
+    // tokenizer's dictionary matches gave at least one surrounding token a
+    // meaning to show.
+    const auto tokens = game.getClozeSentenceTokens();
+    ASSERT_FALSE(tokens.empty());
+    std::string rebuilt;
+    for (const auto &t : tokens)
+    {
+        rebuilt += t.text;
+    }
+    EXPECT_EQ(rebuilt, sentence);
+    const int blank = game.getClozeBlankIndex();
+    ASSERT_GE(blank, 0);
+    ASSERT_LT(blank, static_cast<int>(tokens.size()));
+    EXPECT_EQ(tokens[static_cast<std::size_t>(blank)].text, choices[static_cast<std::size_t>(correct)]);
+    EXPECT_TRUE(std::any_of(tokens.begin(), tokens.end(),
+                            [&](const Kotoba::KotobaBattle::ClozeSentenceToken &t)
+                            { return t.text != tokens[static_cast<std::size_t>(blank)].text && !t.meaning.empty(); }))
+        << "no surrounding token carries hover info in: " << sentence;
 
     // Rounds keep coming.
     for (int i = 0; i < 3; ++i)

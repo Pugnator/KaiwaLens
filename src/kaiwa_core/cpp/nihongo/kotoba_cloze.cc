@@ -80,19 +80,19 @@ std::optional<Round> buildRound(const std::string &sentence, const std::string &
     // The blank is a token, never a substring — and the byte offset comes
     // from the concatenation invariant, so verify it holds first.
     std::size_t offset = 0;
-    bool found = false;
+    int blankIndex = -1;
     {
         std::size_t total = 0;
-        for (const auto &tok : tokens)
+        for (std::size_t i = 0; i < tokens.size(); ++i)
         {
-            if (!found && tok == target.surface)
+            if (blankIndex < 0 && tokens[i] == target.surface)
             {
                 offset = total;
-                found = true;
+                blankIndex = static_cast<int>(i);
             }
-            total += tok.size();
+            total += tokens[i].size();
         }
-        if (!found || total != sentence.size() ||
+        if (blankIndex < 0 || total != sentence.size() ||
             sentence.compare(offset, target.surface.size(), target.surface) != 0)
         {
             return std::nullopt;
@@ -104,6 +104,12 @@ std::optional<Round> buildRound(const std::string &sentence, const std::string &
     round.translation = translation;
     round.tatoebaId = tatoebaId;
     round.blanked = sentence.substr(0, offset) + kBlankMark + sentence.substr(offset + target.surface.size());
+    round.blankTokenIndex = blankIndex;
+    round.tokens.reserve(tokens.size());
+    for (const auto &tok : tokens)
+    {
+        round.tokens.push_back(Token{tok, "", ""});
+    }
 
     // Distractors, in the caller's order. FAIRNESS: nothing that appears in
     // the sentence (it would sit in plain sight beside its own blank — or

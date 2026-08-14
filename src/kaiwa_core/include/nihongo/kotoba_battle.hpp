@@ -354,6 +354,22 @@ class KB_API KotobaBattle
     /// The line the answer was last met in ("" when unknown) — the result
     /// screen's "you met this here" moment.
     const std::string &getClozeLookupContext() const;
+    /// One token of the round's sentence, for the hoverable sentence view:
+    /// the words around the blank can be as unknown as the blanked one.
+    /// Dictionary-matched tokens carry a reading (when it differs from the
+    /// text) and a short meaning; others have empty strings.
+    struct ClozeSentenceToken
+    {
+        std::string text;
+        std::string reading;
+        std::string meaning;
+    };
+    /// The sentence as tokens, in order; texts concatenate to
+    /// getClozeSentence(). The blank's info is present — the VIEW masks it
+    /// while the round is live, since it would be the answer.
+    std::vector<ClozeSentenceToken> getClozeSentenceTokens() const;
+    /// Index of the blanked word in getClozeSentenceTokens().
+    int getClozeBlankIndex() const;
     bool submitClozeChoice(int index);
 
     /* ── Configuration ── */

@@ -2281,6 +2281,78 @@ static std::string languageName(const std::string &code)
  *  click. The English meaning is deliberately NOT shown while choosing —
  *  the exercise is knowing the Japanese word, not translating.
  */
+/** The cloze sentence as hoverable tokens: the words around the blank can
+ *  be as unknown as the blanked one, so every dictionary-matched token
+ *  grows a reading/meaning tooltip (a faint underline marks them). While
+ *  the round is live the blank keeps its mark and its secret.
+ */
+static void drawClozeSentenceTokens(KotobaBattle &game, bool revealBlank)
+{
+    const auto tokens = game.getClozeSentenceTokens();
+    const int blank = game.getClozeBlankIndex();
+    if (tokens.empty())
+    {
+        const std::string &plain = revealBlank ? game.getClozeSentence() : game.getClozeBlanked();
+        ImGui::TextWrapped("%s", plain.c_str());
+        return;
+    }
+
+    const auto textOf = [&](std::size_t i) -> const char *
+    { return (!revealBlank && static_cast<int>(i) == blank) ? "〔？〕" : tokens[i].text.c_str(); };
+
+    // Centre when the whole sentence fits one line, like the plain drawing.
+    float total = 0.0f;
+    for (std::size_t i = 0; i < tokens.size(); ++i)
+    {
+        total += ImGui::CalcTextSize(textOf(i)).x;
+    }
+    if (total <= ImGui::GetContentRegionAvail().x)
+    {
+        centerNextItem(total);
+    }
+
+    const float right = ImGui::GetWindowContentRegionMax().x;
+    for (std::size_t i = 0; i < tokens.size(); ++i)
+    {
+        const char *text = textOf(i);
+        if (i != 0)
+        {
+            ImGui::SameLine(0.0f, 0.0f);
+            if (ImGui::GetCursorPosX() + ImGui::CalcTextSize(text).x > right)
+            {
+                ImGui::NewLine();
+            }
+        }
+        ImGui::TextUnformatted(text);
+
+        const bool masked = !revealBlank && static_cast<int>(i) == blank;
+        const bool hasInfo = !masked && (!tokens[i].reading.empty() || !tokens[i].meaning.empty());
+        if (!hasInfo)
+        {
+            continue;
+        }
+        const ImVec2 mn = ImGui::GetItemRectMin();
+        const ImVec2 mx = ImGui::GetItemRectMax();
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(mn.x, mx.y - 1.0f), ImVec2(mx.x, mx.y - 1.0f),
+                                            ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.35f));
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+            if (!tokens[i].reading.empty())
+            {
+                ImGui::TextUnformatted(tokens[i].reading.c_str());
+            }
+            if (!tokens[i].meaning.empty())
+            {
+                ImGui::TextDisabled("%s", tokens[i].meaning.c_str());
+            }
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+    }
+}
+
 /** Cloze Review (#368): a word the player kept looking up, blanked out of
  *  a real Tatoeba sentence; the translation is the clue; pool words compete
  *  for the blank. One click decides, like the duel.
@@ -2313,7 +2385,7 @@ static void drawClozeScreen(KotobaBattle &game)
     centerNextItem(ImGui::CalcTextSize("Which word fills the blank?").x);
     ImGui::TextDisabled("Which word fills the blank?");
     ImGui::SetWindowFontScale(0.85f);
-    sentenceLine(game.getClozeBlanked());
+    drawClozeSentenceTokens(game, false);
     ImGui::SetWindowFontScale(0.55f);
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     sentenceLine(game.getClozeTranslation());
@@ -2694,21 +2766,9 @@ static void drawRoundResultScreen(KotobaBattle &game)
         ImGui::PopStyleColor();
         ImGui::Spacing();
 
-        // The sentence, restored.
-        {
-            const std::string &sentence = game.getClozeSentence();
-            ImGui::SetWindowFontScale(0.85f);
-            const float w = ImGui::CalcTextSize(sentence.c_str()).x;
-            if (w <= ImGui::GetContentRegionAvail().x)
-            {
-                centerNextItem(w);
-                ImGui::TextUnformatted(sentence.c_str());
-            }
-            else
-            {
-                ImGui::TextWrapped("%s", sentence.c_str());
-            }
-        }
+        // The sentence, restored — every word hoverable, the answer too.
+        ImGui::SetWindowFontScale(0.85f);
+        drawClozeSentenceTokens(game, true);
 
         // The word, taught in full: surface（reading）, then the gloss.
         if (correct >= 0 && correct < static_cast<int>(choices.size()))

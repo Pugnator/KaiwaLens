@@ -44,6 +44,18 @@ struct Candidate
     std::string meaning; ///< English gloss — fairness input and result card.
 };
 
+/// One sentence token, for the hoverable sentence view: the words around
+/// the blank can be as unknown as the blanked one. buildRound fills the
+/// texts; the engine fills reading/meaning for dictionary-matched tokens
+/// (empty otherwise). The view masks the blank token while the round is
+/// live — its info would be the answer.
+struct Token
+{
+    std::string text;
+    std::string reading; ///< Kana, "" when it would repeat the text.
+    std::string meaning; ///< Short English gloss, "" when unmatched.
+};
+
 struct Round
 {
     std::string sentence;    ///< The original, word intact (the answer).
@@ -52,6 +64,10 @@ struct Round
     /// Four candidates; exactly one fills the blank.
     std::vector<Candidate> choices;
     int correctIndex = -1;
+    /// The sentence's tokens, in order; texts concatenate to @ref sentence.
+    std::vector<Token> tokens;
+    /// Index into @ref tokens of the blanked word.
+    int blankTokenIndex = -1;
     uint32_t tatoebaId = 0;
 };
 

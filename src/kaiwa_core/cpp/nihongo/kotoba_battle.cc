@@ -1335,6 +1335,39 @@ struct KotobaBattle::Impl
                 clozeLookupCount = target.lookups;
                 clozeLookupContext = target.context;
 
+                // Hover info for the rest of the sentence: the words around
+                // the blank can be as unknown as the blanked one. The
+                // tokenizer already matched each token to its entry, so the
+                // info is exact — and it is resolved here on the worker, so
+                // a hover costs nothing and the UI thread never touches the
+                // database.
+                for (std::size_t i = 0; i < tokens.size() && i < clozeRound->tokens.size(); ++i)
+                {
+                    if (!tokens[i].dict_id)
+                    {
+                        continue;
+                    }
+                    auto &info = clozeRound->tokens[i];
+                    const uint32_t entryId = *tokens[i].dict_id;
+                    const auto reads = dictSearch->jmdict->reading_by_id(entryId);
+                    if (!reads.empty() && reads.front() != info.text)
+                    {
+                        info.reading = reads.front();
+                    }
+                    for (const auto &g : dictSearch->jmdict->gloss_by_id(entryId))
+                    {
+                        if (!info.meaning.empty())
+                        {
+                            info.meaning += "; ";
+                        }
+                        info.meaning += g;
+                        if (info.meaning.size() > 100)
+                        {
+                            break;
+                        }
+                    }
+                }
+
                 targetWord = GameWord{};
                 targetWord.surface = target.cand.surface;
                 targetWord.reading = target.cand.reading;
@@ -3654,6 +3687,24 @@ int KotobaBattle::getClozeLookupCount() const
 const std::string &KotobaBattle::getClozeLookupContext() const
 {
     return isClozeMode() ? pImpl->clozeLookupContext : Impl::emptyCell;
+}
+
+std::vector<KotobaBattle::ClozeSentenceToken> KotobaBattle::getClozeSentenceTokens() const
+{
+    std::vector<ClozeSentenceToken> out;
+    if (isClozeMode())
+    {
+        for (const auto &t : pImpl->clozeRound->tokens)
+        {
+            out.push_back({t.text, t.reading, t.meaning});
+        }
+    }
+    return out;
+}
+
+int KotobaBattle::getClozeBlankIndex() const
+{
+    return isClozeMode() ? pImpl->clozeRound->blankTokenIndex : -1;
 }
 
 bool KotobaBattle::submitClozeChoice(int index)
