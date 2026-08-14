@@ -13,6 +13,12 @@
 #include "kotoba_crossword.hpp"
 #include <nihongo/kotoba_kanji_duel.hpp>
 #include <nihongo/kotoba_kanji_forge.hpp>
+#include <nihongo/kotoba_sentence.hpp>
+#include <nihongo/tokenizer.hpp>
+#include <nihongo/tokenizer_dicts.hpp>
+#include <nihongo/tokenizer_factory.hpp>
+#include <nihongo/grammar/unidic_lemmatizer_source.hpp>
+#include <dicts/dict_mgmt.hpp>
 #include <nihongo/unicode_convert.hpp>
 #include "logger/log.hpp"
 
@@ -425,6 +431,8 @@ static const char *gameModeName(GameMode m)
         return "KanjiDuel";
     case KanjiForge:
         return "KanjiForge";
+    case SentenceBuilder:
+        return "SentenceBuilder";
     }
     return "Unknown";
 }
@@ -786,6 +794,142 @@ struct KotobaBattle::Impl
 
         state = GameState::Playing;
         return true;
+    }
+
+    /* ── Sentence Builder (#351) ── */
+    std::optional<Kotoba::Sentence::Round> sentenceRound;
+
+    /// How many random translated sentences one round start scans before
+    /// giving up. Tokenizing this many short sentences costs tens of
+    /// milliseconds on the round-start worker thread.
+    static constexpr std::size_t kSentenceSampleSize = 200;
+    /// Of the recognizable words, this share must be JLPT-listed at the
+    /// floor or easier for the sentence to qualify (kaiwacli --known-ratio).
+    static constexpr float kSentenceKnownRatio = 0.75f;
+
+    /** The #138 known-ratio gate with the lemma fix: a token counts as known
+     *  when its surface OR its UniDic dictionary form is JLPT-listed at the
+     *  floor or an easier level (level numbers grow easier: N5=5). Surface-
+     *  only lookup marked every inflected verb unknown — 食べた is not in
+     *  the JLPT table, 食べる is.
+     */
+    bool sentenceIsAtLevel(const std::vector<Tokenizer::Token> &tokens, uint32_t floorLevel) const
+    {
+        std::size_t words = 0;
+        std::size_t known = 0;
+        for (const auto &tok : tokens)
+        {
+            if (!tok.known)
+            {
+                continue; // punctuation, numbers, OOV noise
+            }
+            ++words;
+            uint32_t level = dictSearch->jlpt->level_by_word(tok.text);
+            if (level == 0 && dictSearch->unidict)
+            {
+                const auto entry = dictSearch->unidict->lookup_first(tok.text);
+                if (entry.found && !entry.lemma.empty() && entry.lemma != tok.text)
+                {
+                    level = dictSearch->jlpt->level_by_word(entry.lemma);
+                }
+            }
+            if (level >= floorLevel)
+            {
+                ++known;
+            }
+        }
+        return words != 0 && static_cast<float>(known) >= kSentenceKnownRatio * static_cast<float>(words);
+    }
+
+    /** Start a Sentence Builder round: sample translated Tatoeba sentences,
+     *  keep the first one that tokenizes into a puzzle-sized tile set at the
+     *  player's level. Runs on the round-start worker thread — sampling and
+     *  tokenizing are far too slow for the UI thread.
+     */
+    bool startSentenceRound()
+    {
+        if (dictSearch == nullptr || !dictSearch->example || !dictSearch->jmdict || !dictSearch->jlpt)
+        {
+            lastError = "Sentence Builder needs the dictionary corpus.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        maxAttempts = 1;
+
+        // "N5".."N1" -> 5..1; anything else disables the known-ratio gate.
+        uint32_t floorLevel = 0;
+        if (jlptFilter.size() == 2 && jlptFilter[0] == 'N' && jlptFilter[1] >= '1' && jlptFilter[1] <= '5')
+        {
+            floorLevel = static_cast<uint32_t>(jlptFilter[1] - '0');
+        }
+
+        // Same tokenizer rig as kaiwacli --find-sentences (#138): JMDict for
+        // segmentation, UniDic morphology when installed.
+        Tokenizer::JMDictTokenizerDict tokDict(dictSearch->jmdict.get());
+        Tokenizer::Options opts;
+        opts.morph_recheck = dictSearch->unidict && !DictManagement::isUniDicEmpty();
+        Grammar::UniDicLemmatizerSource morphSrc(dictSearch->unidict.get());
+        const auto tk = Tokenizer::makeTokenizer(tokDict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+
+        std::size_t scanned = 0;
+        for (const uint32_t id : dictSearch->example->random_translated_examples(kSentenceSampleSize))
+        {
+            const std::string sentence = dictSearch->example->tatoeba_example(id);
+            if (sentence.empty())
+            {
+                continue;
+            }
+            ++scanned;
+            const auto tokens = tk->tokenize(sentence);
+            // Tile-count gate before the per-token JLPT work; +2 leaves room
+            // for trailing punctuation tokens buildRound strips.
+            if (tokens.size() < Kotoba::Sentence::kMinTiles || tokens.size() > Kotoba::Sentence::kMaxTiles + 2)
+            {
+                continue;
+            }
+            if (floorLevel != 0 && !sentenceIsAtLevel(tokens, floorLevel))
+            {
+                continue;
+            }
+            const auto eng = dictSearch->example->tatoeba_translation_eng(id);
+            if (eng.empty())
+            {
+                continue;
+            }
+            std::vector<std::string> texts;
+            texts.reserve(tokens.size());
+            for (const auto &tok : tokens)
+            {
+                texts.push_back(tok.text);
+            }
+            auto round = Kotoba::Sentence::buildRound(sentence, eng.front(), texts, id, static_cast<uint32_t>(rng()));
+            if (!round)
+            {
+                continue;
+            }
+            sentenceRound = std::move(round);
+
+            // Synthesized target so buildRoundRecord / scoring / persistence
+            // flow unchanged through completeRound, like every other mode.
+            targetWord = GameWord{};
+            targetWord.surface = sentenceRound->sentence;
+            targetWord.reading = sentenceRound->sentence;
+            targetWord.meaning = sentenceRound->translation;
+            targetWord.source = "sentence";
+            targetWord.charCount = static_cast<int>(sentenceRound->tiles.size());
+
+            LOG_INFO("SentenceBuilder: round started, {} tiles, tatoeba id {} ({} scanned)\n",
+                     sentenceRound->tiles.size(), sentenceRound->tatoebaId, scanned);
+            state = GameState::Playing;
+            return true;
+        }
+
+        LOG_INFO("SentenceBuilder: no round from {} scanned (floor N{})\n", scanned, floorLevel);
+        lastError = floorLevel != 0 ? "No sentence at this level came up. Try again or relax the JLPT filter."
+                                    : "Could not pick a sentence. Is the Tatoeba corpus installed?";
+        state = GameState::Menu;
+        return false;
     }
 
     /* ── Internal helpers ── */
@@ -1713,6 +1857,11 @@ bool KotobaBattle::startRound(GameMode mode)
     {
         return pImpl->startKanjiForgeRound();
     }
+    // Sentence Builder draws from Tatoeba, not the word pool.
+    if (mode == GameMode::SentenceBuilder)
+    {
+        return pImpl->startSentenceRound();
+    }
 
     // Reload word pool if filters changed since last load
     if (pImpl->poolDirty.load(std::memory_order_relaxed))
@@ -2424,6 +2573,59 @@ bool KotobaBattle::submitKanjiDuelChoice(int index)
     guess.guess = round.choices[static_cast<std::size_t>(index)].literal;
     guess.isCorrect = correct;
     pImpl->guessHistory.push_back(std::move(guess));
+    pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
+    evaluateBadges();
+    return correct;
+}
+
+bool KotobaBattle::isSentenceMode() const
+{
+    return pImpl->mode == GameMode::SentenceBuilder && pImpl->sentenceRound.has_value();
+}
+
+const std::string &KotobaBattle::getSentencePrompt() const
+{
+    return isSentenceMode() ? pImpl->sentenceRound->translation : Impl::emptyCell;
+}
+
+std::vector<std::string> KotobaBattle::getSentenceTiles() const
+{
+    return isSentenceMode() ? pImpl->sentenceRound->tiles : std::vector<std::string>{};
+}
+
+std::string KotobaBattle::getSentenceTrailing() const
+{
+    return isSentenceMode() ? pImpl->sentenceRound->trailing : std::string{};
+}
+
+const std::string &KotobaBattle::getSentenceAnswer() const
+{
+    return isSentenceMode() ? pImpl->sentenceRound->sentence : Impl::emptyCell;
+}
+
+bool KotobaBattle::submitSentenceOrder(const std::vector<int> &order)
+{
+    if (!isSentenceMode() || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    pImpl->attempt = 1;
+
+    const bool correct = Kotoba::Sentence::arrangementIsCorrect(*pImpl->sentenceRound, order);
+    // The record carries the player's actual arrangement — a wrong round
+    // shows exactly which order they believed in.
+    GuessResult guess;
+    for (const int i : order)
+    {
+        if (i >= 0 && i < static_cast<int>(pImpl->sentenceRound->tiles.size()))
+        {
+            guess.guess += pImpl->sentenceRound->tiles[static_cast<std::size_t>(i)];
+        }
+    }
+    guess.guess += pImpl->sentenceRound->trailing;
+    guess.isCorrect = correct;
+    pImpl->guessHistory.push_back(std::move(guess));
+
     pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
     evaluateBadges();
     return correct;

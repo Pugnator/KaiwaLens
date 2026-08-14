@@ -97,6 +97,25 @@ std::string JlptSearch::get_word_by_id(uint32_t id) const
     }
 }
 
+uint32_t JlptSearch::level_by_word(const std::string &word) const
+{
+    RECORD_CALL();
+    try
+    {
+        SQLite::Statement query(*base_->getDatabase(), "SELECT level FROM JLPT WHERE word=?;");
+        query.bind(1, word);
+        if (query.executeStep())
+        {
+            return static_cast<uint32_t>(query.getColumn(0).getInt());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return 0;
+}
+
 uint32_t JlptSearch::get_id_by_word(const std::string &word) const
 {
     RECORD_CALL();

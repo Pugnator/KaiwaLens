@@ -44,7 +44,8 @@ enum class GameMode
     KanjiReveal,
     Crossword,
     KanjiDuel,
-    KanjiForge
+    KanjiForge,
+    SentenceBuilder
 };
 enum class GameState
 {
@@ -270,6 +271,20 @@ class KB_API KotobaBattle
     /// 語 as 言(left)+吾(right) wins; 吾(left)+言(right) loses — the
     /// reversal Place mode exists to catch.
     bool submitKanjiForgePlacement(const std::vector<int> &slotToTray);
+
+    /* ── Sentence Builder (#351) ── */
+    bool isSentenceMode() const;
+    /// English translation shown as the prompt.
+    const std::string &getSentencePrompt() const;
+    /// The shuffled tiles the player rearranges.
+    std::vector<std::string> getSentenceTiles() const;
+    /// Auto-placed trailing punctuation ("" when none).
+    std::string getSentenceTrailing() const;
+    /// The original sentence, for the result screen.
+    const std::string &getSentenceAnswer() const;
+    /// Submit the tile order (indices into getSentenceTiles). One shot:
+    /// scores and ends the round like the duel/forge submits.
+    bool submitSentenceOrder(const std::vector<int> &order);
 
     /* ── Configuration ── */
     void setWordSource(WordSource src);

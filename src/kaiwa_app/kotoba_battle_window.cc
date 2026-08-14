@@ -743,6 +743,12 @@ static void drawMenuScreen(KotobaBattle &game)
         }
     }
 
+    // #351: rebuild a Tatoeba sentence from its shuffled tokens.
+    if (ImGui::Button("Sentence Builder", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::SentenceBuilder);
+    }
+
     if (starting)
     {
         ImGui::EndDisabled();
@@ -2131,9 +2137,256 @@ static void drawKanjiDuelScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(1.0f);
 }
 
+/** Sentence Builder (#351): rebuild a Tatoeba sentence from its shuffled
+ *  tokens, prompted by the English translation. Click a bank tile to append
+ *  it to the sentence; click an assembled tile to send it back. Trailing
+ *  punctuation is shown greyed at the end — never part of the puzzle.
+ */
+static std::vector<int> s_sentenceOrder;
+static std::size_t s_sentenceStamp = 0;
+
+static void drawSentenceScreen(KotobaBattle &game)
+{
+    const auto tiles = game.getSentenceTiles();
+    if (tiles.empty())
+    {
+        ImGui::TextUnformatted("No sentence round.");
+        return;
+    }
+
+    // New round -> reset the arrangement.
+    const std::size_t stamp = std::hash<std::string>{}(game.getSentenceAnswer());
+    if (stamp != s_sentenceStamp)
+    {
+        s_sentenceStamp = stamp;
+        s_sentenceOrder.clear();
+    }
+
+    ImGui::SetWindowFontScale(0.55f);
+    centerNextItem(ImGui::CalcTextSize("Rebuild the Japanese for:").x);
+    ImGui::TextDisabled("Rebuild the Japanese for:");
+    ImGui::SetWindowFontScale(0.7f);
+    {
+        const std::string &prompt = game.getSentencePrompt();
+        const float w = ImGui::CalcTextSize(prompt.c_str()).x;
+        if (w <= ImGui::GetContentRegionAvail().x)
+        {
+            centerNextItem(w);
+            ImGui::TextUnformatted(prompt.c_str());
+        }
+        else
+        {
+            ImGui::TextWrapped("%s", prompt.c_str());
+        }
+    }
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const float rowRight = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+    // Emits SameLine unless the next tile would cross the window edge —
+    // tiles flow like text and wrap like it too.
+    auto flowNext = [&](bool firstInFlow, const char *label) {
+        if (firstInFlow)
+        {
+            return;
+        }
+        const float nextW = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
+        if (ImGui::GetItemRectMax().x + style.ItemSpacing.x + nextW < rowRight)
+        {
+            ImGui::SameLine();
+        }
+    };
+
+    // ── The sentence so far: click a tile to send it back to the bank ──
+    ImGui::SetWindowFontScale(0.7f);
+    if (s_sentenceOrder.empty())
+    {
+        ImGui::SetWindowFontScale(0.5f);
+        ImGui::TextDisabled("(click the tiles below, in order)");
+        ImGui::SetWindowFontScale(0.7f);
+    }
+    int removeAt = -1;
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.32f, 0.22f, 1.0f));
+    for (std::size_t i = 0; i < s_sentenceOrder.size(); ++i)
+    {
+        const int tileIdx = s_sentenceOrder[i];
+        if (tileIdx < 0 || tileIdx >= static_cast<int>(tiles.size()))
+        {
+            continue;
+        }
+        const std::string &label = tiles[static_cast<std::size_t>(tileIdx)];
+        flowNext(i == 0, label.c_str());
+        ImGui::PushID(static_cast<int>(1000 + i));
+        if (ImGui::Button(label.c_str()))
+        {
+            removeAt = static_cast<int>(i);
+        }
+        ImGui::PopID();
+    }
+    ImGui::PopStyleColor();
+    if (!game.getSentenceTrailing().empty() && !s_sentenceOrder.empty())
+    {
+        flowNext(false, game.getSentenceTrailing().c_str());
+        ImGui::TextDisabled("%s", game.getSentenceTrailing().c_str());
+    }
+    if (removeAt >= 0)
+    {
+        s_sentenceOrder.erase(s_sentenceOrder.begin() + removeAt);
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    // ── The bank: the tiles not yet placed ──
+    std::vector<bool> used(tiles.size(), false);
+    for (const int idx : s_sentenceOrder)
+    {
+        if (idx >= 0 && idx < static_cast<int>(tiles.size()))
+        {
+            used[static_cast<std::size_t>(idx)] = true;
+        }
+    }
+    bool firstBank = true;
+    for (std::size_t i = 0; i < tiles.size(); ++i)
+    {
+        if (used[i])
+        {
+            continue;
+        }
+        flowNext(firstBank, tiles[i].c_str());
+        firstBank = false;
+        ImGui::PushID(static_cast<int>(2000 + i));
+        if (ImGui::Button(tiles[i].c_str()))
+        {
+            s_sentenceOrder.push_back(static_cast<int>(i));
+        }
+        ImGui::PopID();
+    }
+    if (firstBank)
+    {
+        ImGui::SetWindowFontScale(0.5f);
+        ImGui::TextDisabled("(all tiles placed)");
+        ImGui::SetWindowFontScale(0.7f);
+    }
+    ImGui::SetWindowFontScale(1.0f);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    {
+        char progress[64];
+        std::snprintf(progress, sizeof(progress), "Placed %d of %d", static_cast<int>(s_sentenceOrder.size()),
+                      static_cast<int>(tiles.size()));
+        centerNextItem(ImGui::CalcTextSize(progress).x);
+        ImGui::TextDisabled("%s", progress);
+    }
+    const bool complete = s_sentenceOrder.size() == tiles.size();
+    centerNextItem(160.0f + 16.0f + 140.0f + 16.0f + 140.0f);
+    if (!complete)
+    {
+        ImGui::BeginDisabled();
+    }
+    if (ImGui::Button("Check!", ImVec2(160, 40)))
+    {
+        game.submitSentenceOrder(s_sentenceOrder);
+    }
+    if (!complete)
+    {
+        ImGui::EndDisabled();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Give Up", ImVec2(140, 40)))
+    {
+        game.skipRound();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
 /** T025: Round result screen — win/loss banner, word details, buttons. */
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    // ── Sentence Builder result: the sentence, what was built, translation ──
+    if (game.isSentenceMode())
+    {
+        auto &history = game.getGuessHistory();
+        const bool won = !history.empty() && history.back().isCorrect;
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        centerNextItem(ImGui::CalcTextSize(won ? "PERFECT!" : "NOT QUITE").x);
+        ImGui::TextUnformatted(won ? "PERFECT!" : "NOT QUITE");
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+
+        // Centre one-liners; wrap anything longer. Sentences vary too much
+        // for the fixed centring the kanji results use.
+        auto sentenceLine = [](const std::string &text) {
+            const float w = ImGui::CalcTextSize(text.c_str()).x;
+            if (w <= ImGui::GetContentRegionAvail().x)
+            {
+                centerNextItem(w);
+                ImGui::TextUnformatted(text.c_str());
+            }
+            else
+            {
+                ImGui::TextWrapped("%s", text.c_str());
+            }
+        };
+
+        ImGui::SetWindowFontScale(0.55f);
+        centerNextItem(ImGui::CalcTextSize("The sentence was:").x);
+        ImGui::TextDisabled("The sentence was:");
+        ImGui::SetWindowFontScale(0.8f);
+        sentenceLine(game.getSentenceAnswer());
+        if (!won && !history.empty() && history.back().guess != game.getSentenceAnswer())
+        {
+            ImGui::Spacing();
+            ImGui::SetWindowFontScale(0.55f);
+            centerNextItem(ImGui::CalcTextSize("You built:").x);
+            ImGui::TextDisabled("You built:");
+            ImGui::SetWindowFontScale(0.7f);
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.55f, 1.0f));
+            sentenceLine(history.back().guess);
+            ImGui::PopStyleColor();
+        }
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.55f);
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        sentenceLine(game.getSentencePrompt());
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale(1.0f);
+
+        if (game.getLastRoundPoints() > 0)
+        {
+            char pts[48];
+            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            centerNextItem(ImGui::CalcTextSize(pts).x);
+            ImGui::Text("%s", pts);
+        }
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(160.0f + 16.0f + 140.0f);
+        if (ImGui::Button("Next Round", ImVec2(160, 40)))
+        {
+            startRoundAsync(game, GameMode::SentenceBuilder);
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Menu", ImVec2(140, 40)))
+        {
+            game.returnToMenu();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+
     // ── Kanji Forge result: the built kanji, large, with its parts ──
     if (game.isKanjiForgeMode())
     {
@@ -3080,6 +3333,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isKanjiForgeMode())
                 {
                     drawKanjiForgeScreen(game);
+                }
+                else if (game.isSentenceMode())
+                {
+                    drawSentenceScreen(game);
                 }
                 else
                 {
