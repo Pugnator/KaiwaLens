@@ -95,6 +95,7 @@ set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_sentence.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_curriculum.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_pattern_hunt.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_gairaigo.cc
 )
 
 # UI logic without a UI: popup text geometry (click targets, highlight spans).

@@ -46,7 +46,8 @@ enum class GameMode
     KanjiDuel,
     KanjiForge,
     SentenceBuilder,
-    PatternHunt ///< Blank the grammar pattern, four book patterns compete (#353).
+    PatternHunt, ///< Blank the grammar pattern, four book patterns compete (#353).
+    Gairaigo     ///< Pick the native word a katakana loanword stands for (#364).
 };
 enum class GameState
 {
@@ -313,6 +314,23 @@ class KB_API KotobaBattle
     int getPatternHuntPage() const;
     /// Submit a choice; one shot, scores and ends the round.
     bool submitPatternHuntChoice(int index);
+
+    /* ── 外来語 → 和語 (#364) ── */
+    bool isGairaigoMode() const;
+    /// The katakana loanword being asked about.
+    const std::string &getGairaigoPrompt() const;
+    /// Four native words, as written; parallel to getGairaigoChoiceReadings().
+    std::vector<std::string> getGairaigoChoices() const;
+    std::vector<std::string> getGairaigoChoiceReadings() const;
+    int getGairaigoChosenIndex() const;
+    int getGairaigoCorrectIndex() const;
+    /// The meaning both words share — revealed with the answer, not before.
+    const std::string &getGairaigoGloss() const;
+    /// JMdict's source language ("" when unrecorded) and whether the word is
+    /// 和製英語 — both shown on the result card.
+    const std::string &getGairaigoSourceLanguage() const;
+    bool getGairaigoWasei() const;
+    bool submitGairaigoChoice(int index);
 
     /* ── Configuration ── */
     void setWordSource(WordSource src);
