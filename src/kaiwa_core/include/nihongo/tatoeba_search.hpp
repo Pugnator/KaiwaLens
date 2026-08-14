@@ -22,6 +22,7 @@ class TatoebaSearch
     std::vector<uint32_t> example_ids_by_inflected_form_with_audio(const std::string &inflected) const;
     std::vector<uint32_t> examples_by_english_text(const std::string &english_text, std::size_t limit = 0) const;
     std::vector<uint32_t> random_translated_examples(std::size_t count) const;
+    std::vector<uint32_t> examples_containing(const std::string &text, std::size_t limit) const;
     std::string tatoeba_example(uint32_t id) const;
     std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
     std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;

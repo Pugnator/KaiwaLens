@@ -15,6 +15,7 @@
 #include <nihongo/kotoba_kanji_forge.hpp>
 #include <nihongo/kotoba_sentence.hpp>
 #include <nihongo/kotoba_curriculum.hpp>
+#include <nihongo/kotoba_pattern_hunt.hpp>
 #include <nihongo/tokenizer.hpp>
 #include <nihongo/tokenizer_dicts.hpp>
 #include <nihongo/tokenizer_factory.hpp>
@@ -434,6 +435,8 @@ static const char *gameModeName(GameMode m)
         return "KanjiForge";
     case SentenceBuilder:
         return "SentenceBuilder";
+    case PatternHunt:
+        return "PatternHunt";
     }
     return "Unknown";
 }
@@ -854,6 +857,171 @@ struct KotobaBattle::Impl
         return true;
     }
 
+    /* ── Pattern Hunt (#353 phase 2) ── */
+    std::optional<Kotoba::PatternHunt::Round> huntRound;
+    int huntChosen = -1;
+    std::vector<Kotoba::PatternHunt::PatternEntry> huntPool; // usable templates, built once
+
+    /* ── Composed generator (#353): allowed-kanji window ── */
+    std::set<char32_t> curriculumKanjiAllowed;
+    std::string curriculumKanjiKey;
+
+    /** #353's composed-generator predicate: every kanji in @p sentence is
+     *  one the curriculum has taught. Same selection rule as the duel
+     *  targets — the range applies to the pack the JLPT filter picks, and
+     *  on N4 the whole N5 chart counts as review. Cached on the pool key.
+     */
+    bool sentenceKanjiWithinCurriculum(const std::string &sentence)
+    {
+        if (curriculumKanjiKey != kanjiPoolKey())
+        {
+            curriculumKanjiAllowed.clear();
+            const auto addPack = [&](const Kotoba::Curriculum::KanjiPack &pack, bool applyRange)
+            {
+                for (const auto &e : pack.items)
+                {
+                    if (applyRange && ((lessonFrom > 0 && e.lesson < lessonFrom) ||
+                                       (lessonTo > 0 && e.lesson > lessonTo)))
+                    {
+                        continue;
+                    }
+                    const auto u32 = UnicodeConvert::detail::utf8ToUtf32(e.literal);
+                    if (!u32.empty())
+                    {
+                        curriculumKanjiAllowed.insert(u32[0]);
+                    }
+                }
+            };
+            if (jlptFilter == "N5")
+            {
+                addPack(Kotoba::Curriculum::kanjiN5(), true);
+            }
+            else
+            {
+                addPack(Kotoba::Curriculum::kanjiN5(), false);
+                addPack(Kotoba::Curriculum::kanjiN4(), true);
+            }
+            curriculumKanjiKey = kanjiPoolKey();
+        }
+        for (const char32_t cp : UnicodeConvert::detail::utf8ToUtf32(sentence))
+        {
+            if (cp >= 0x4E00 && cp <= 0x9FFF && curriculumKanjiAllowed.count(cp) == 0)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Start a Pattern Hunt round: pick a template (lesson-scoped when the
+     *  range matches the grammar book's 21-40 numbering — the kanji charts
+     *  number 1-20, so a kanji-range setting simply does not constrain
+     *  grammar), find a translated sentence containing its needle, cloze it.
+     *  Runs on the round-start worker thread: LIKE scans and per-id fetches.
+     */
+    bool startPatternHuntRound()
+    {
+        if (dictSearch == nullptr || !dictSearch->example)
+        {
+            lastError = "Pattern Hunt needs the Tatoeba corpus.";
+            state = GameState::Menu;
+            return false;
+        }
+        if (huntPool.empty())
+        {
+            for (const auto &p : Kotoba::Curriculum::grammarShokyu2().patterns)
+            {
+                const auto needle = Kotoba::PatternHunt::needleFor(p.pattern);
+                if (!needle.empty())
+                {
+                    huntPool.push_back(Kotoba::PatternHunt::PatternEntry{p.pattern, needle, p.lesson, p.page});
+                }
+            }
+            LOG_INFO("PatternHunt: {} of {} book patterns are cloze-usable\n", huntPool.size(),
+                     Kotoba::Curriculum::grammarShokyu2().patterns.size());
+        }
+
+        std::vector<std::size_t> targets;
+        for (std::size_t i = 0; i < huntPool.size(); ++i)
+        {
+            const int l = huntPool[i].lesson;
+            if ((lessonFrom <= 0 || l >= lessonFrom) && (lessonTo <= 0 || l <= lessonTo))
+            {
+                targets.push_back(i);
+            }
+        }
+        if (targets.empty())
+        {
+            for (std::size_t i = 0; i < huntPool.size(); ++i)
+            {
+                targets.push_back(i);
+            }
+        }
+        if (targets.empty())
+        {
+            lastError = "No usable grammar patterns in the pack.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        maxAttempts = 1;
+        huntChosen = -1;
+        for (int attempt = 0; attempt < 8; ++attempt)
+        {
+            const auto &entry = huntPool[targets[rng() % targets.size()]];
+            for (const uint32_t id : dictSearch->example->examples_containing(entry.needle, 40))
+            {
+                const std::string sentence = dictSearch->example->tatoeba_example(id);
+                if (sentence.empty())
+                {
+                    continue;
+                }
+                // Display bound: the cloze must fit a card, and a three-line
+                // monster drowns the pattern it is supposed to spotlight.
+                const auto cpCount = UnicodeConvert::detail::utf8ToUtf32(sentence).size();
+                if (cpCount < 8 || cpCount > 42)
+                {
+                    continue;
+                }
+                if (wordSource == WordSource::Curriculum && !sentenceKanjiWithinCurriculum(sentence))
+                {
+                    continue; // composed generator: only taught kanji
+                }
+                const auto eng = dictSearch->example->tatoeba_translation_eng(id);
+                if (eng.empty())
+                {
+                    continue;
+                }
+                auto round = Kotoba::PatternHunt::buildRound(sentence, eng.front(), entry, huntPool, id,
+                                                             static_cast<uint32_t>(rng()));
+                if (!round)
+                {
+                    continue;
+                }
+                huntRound = std::move(round);
+
+                // Synthesized target so scoring/persistence flow unchanged.
+                targetWord = GameWord{};
+                targetWord.surface = huntRound->sentence;
+                targetWord.reading = huntRound->sentence;
+                targetWord.meaning = huntRound->translation;
+                targetWord.source = "patternhunt";
+                targetWord.charCount = static_cast<int>(cpCount);
+
+                LOG_INFO("PatternHunt: round started — pattern '{}' (lesson {}), tatoeba id {}\n",
+                         huntRound->patternName, huntRound->lesson, huntRound->tatoebaId);
+                state = GameState::Playing;
+                return true;
+            }
+        }
+
+        lastError = wordSource == WordSource::Curriculum
+                        ? "No pattern sentence fit the curriculum kanji window. Widen the lessons or try again."
+                        : "No sentence with a book pattern came up. Try again.";
+        state = GameState::Menu;
+        return false;
+    }
+
     /* ── Sentence Builder (#351) ── */
     std::optional<Kotoba::Sentence::Round> sentenceRound;
 
@@ -1001,7 +1169,9 @@ struct KotobaBattle::Impl
             }
             if (wordSource == WordSource::Curriculum)
             {
-                if (!sentenceIsInCurriculum(tokens))
+                // The composed generator (#353): vocabulary from the goi
+                // list AND every kanji already taught by the charts.
+                if (!sentenceIsInCurriculum(tokens) || !sentenceKanjiWithinCurriculum(sentence))
                 {
                     continue;
                 }
@@ -2031,6 +2201,11 @@ bool KotobaBattle::startRound(GameMode mode)
     {
         return pImpl->startSentenceRound();
     }
+    // Pattern Hunt draws from the grammar pack x Tatoeba.
+    if (mode == GameMode::PatternHunt)
+    {
+        return pImpl->startPatternHuntRound();
+    }
 
     // Reload word pool if filters changed since last load
     if (pImpl->poolDirty.load(std::memory_order_relaxed))
@@ -2806,6 +2981,83 @@ void KotobaBattle::setWordSource(WordSource src)
 {
     pImpl->wordSource = src;
     pImpl->poolDirty.store(true, std::memory_order_relaxed);
+}
+
+bool KotobaBattle::isPatternHuntMode() const
+{
+    return pImpl->mode == GameMode::PatternHunt && pImpl->huntRound.has_value();
+}
+
+const std::string &KotobaBattle::getPatternHuntBlanked() const
+{
+    return isPatternHuntMode() ? pImpl->huntRound->blanked : Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getPatternHuntTranslation() const
+{
+    return isPatternHuntMode() ? pImpl->huntRound->translation : Impl::emptyCell;
+}
+
+std::vector<std::string> KotobaBattle::getPatternHuntChoices() const
+{
+    return isPatternHuntMode() ? pImpl->huntRound->choices : std::vector<std::string>{};
+}
+
+int KotobaBattle::getPatternHuntChosenIndex() const
+{
+    return pImpl->huntChosen;
+}
+
+int KotobaBattle::getPatternHuntCorrectIndex() const
+{
+    return isPatternHuntMode() ? pImpl->huntRound->correctIndex : -1;
+}
+
+const std::string &KotobaBattle::getPatternHuntSentence() const
+{
+    return isPatternHuntMode() ? pImpl->huntRound->sentence : Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getPatternHuntPatternName() const
+{
+    return isPatternHuntMode() ? pImpl->huntRound->patternName : Impl::emptyCell;
+}
+
+int KotobaBattle::getPatternHuntLesson() const
+{
+    return isPatternHuntMode() ? pImpl->huntRound->lesson : 0;
+}
+
+int KotobaBattle::getPatternHuntPage() const
+{
+    return isPatternHuntMode() ? pImpl->huntRound->page : 0;
+}
+
+bool KotobaBattle::submitPatternHuntChoice(int index)
+{
+    if (!isPatternHuntMode() || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const auto &round = *pImpl->huntRound;
+    if (index < 0 || index >= static_cast<int>(round.choices.size()))
+    {
+        return false;
+    }
+
+    pImpl->huntChosen = index;
+    pImpl->attempt = 1;
+
+    const bool correct = index == round.correctIndex;
+    // The record carries which pattern fooled the player — the datum a
+    // review screen wants (same reasoning as the duel).
+    GuessResult guess;
+    guess.guess = round.choices[static_cast<std::size_t>(index)];
+    guess.isCorrect = correct;
+    pImpl->guessHistory.push_back(std::move(guess));
+    pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
+    evaluateBadges();
+    return correct;
 }
 
 void KotobaBattle::setLessonRange(int from, int to)

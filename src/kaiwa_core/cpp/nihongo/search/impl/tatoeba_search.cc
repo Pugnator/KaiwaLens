@@ -477,6 +477,41 @@ std::vector<uint32_t> TatoebaSearch::random_translated_examples(std::size_t coun
     return std::vector<uint32_t>();
 }
 
+std::vector<uint32_t> TatoebaSearch::examples_containing(const std::string &text, std::size_t limit) const
+{
+    RECORD_CALL();
+    if (text.empty())
+    {
+        return std::vector<uint32_t>();
+    }
+    try
+    {
+        // Full-table LIKE scan; a per-round call on a worker thread (#353),
+        // never a hover path. Translated-only up front so callers never draw
+        // an id just to discard it, random order so repeated rounds on the
+        // same pattern see different sentences.
+        static constexpr const char SQL[] =
+            "SELECT ID FROM TatoebaJPNExamples WHERE example LIKE '%' || ? || '%' "
+            "AND ID IN (SELECT JPNID FROM TatoebaJPNENGLinks) ORDER BY RANDOM() LIMIT ?;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, text);
+        stmt.bind(2, static_cast<int64_t>(limit));
+
+        std::vector<uint32_t> result;
+        result.reserve(limit);
+        while (stmt.executeStep())
+        {
+            result.push_back(stmt.getColumn(0));
+        }
+        return result;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return std::vector<uint32_t>();
+}
+
 std::string TatoebaSearch::tatoeba_example(uint32_t id) const
 {
     RECORD_CALL();
