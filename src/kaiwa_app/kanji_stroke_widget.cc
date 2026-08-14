@@ -18,25 +18,38 @@ namespace KaiwaUI
 {
 namespace
 {
-/// Strokes per codepoint, parsed once. The render loop asks every frame and
-/// the answer never changes while the app runs — same reasoning as the
-/// first-run cache (#337), and this one additionally avoids a DB query and
-/// an SVG parse per frame. UI-thread only, like every ImGui call here.
-std::unordered_map<uint32_t, std::vector<Nihongo::KanjiStroke>> &strokeCache()
+/// Strokes per codepoint, parsed once. The render loop asks every frame,
+/// so hits must be cheap — but an EMPTY answer is not cached forever: a
+/// kanji first drawn while the corpus was mid-rebuild used to be blank for
+/// the rest of the session, because the permanent negative cache pinned the
+/// "no strokes" answer from a database that did not have its KanjiVG rows
+/// yet. Empties now retry on a timer, so the cells heal themselves a couple
+/// of seconds after the data lands. UI-thread only, like every ImGui call.
+struct CachedStrokes
 {
-    static std::unordered_map<uint32_t, std::vector<Nihongo::KanjiStroke>> cache;
+    std::vector<Nihongo::KanjiStroke> strokes;
+    double retryAfter = 0.0; ///< meaningful only while strokes is empty
+};
+
+std::unordered_map<uint32_t, CachedStrokes> &strokeCache()
+{
+    static std::unordered_map<uint32_t, CachedStrokes> cache;
     return cache;
 }
 
 const std::vector<Nihongo::KanjiStroke> &strokesFor(uint32_t codepoint)
 {
     auto &cache = strokeCache();
+    const double now = ImGui::GetTime();
     if (const auto it = cache.find(codepoint); it != cache.end())
     {
-        return it->second;
+        if (!it->second.strokes.empty() || now < it->second.retryAfter)
+        {
+            return it->second.strokes;
+        }
     }
 
-    std::vector<Nihongo::KanjiStroke> strokes;
+    CachedStrokes entry;
     // Held only for the query; parsing happens outside the lock (#328).
     Search::KanjiStrokePaths paths;
     {
@@ -48,9 +61,13 @@ const std::vector<Nihongo::KanjiStroke> &strokesFor(uint32_t codepoint)
     }
     if (!paths.d.empty())
     {
-        strokes = Nihongo::buildKanjiStrokes(paths.d, paths.type);
+        entry.strokes = Nihongo::buildKanjiStrokes(paths.d, paths.type);
     }
-    return cache.emplace(codepoint, std::move(strokes)).first->second;
+    else
+    {
+        entry.retryAfter = now + 2.0;
+    }
+    return (cache[codepoint] = std::move(entry)).strokes;
 }
 
 /// Stroke-order palette: early strokes cool, late strokes warm, so the eye
@@ -120,6 +137,49 @@ bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
 
     ImGui::Dummy(ImVec2(size, size));
     return true;
+}
+
+void drawKanjiLens(uint32_t codepoint, ImVec2 cellMin, float cellSize, float lensSize, float zoom)
+{
+    const auto &strokes = strokesFor(codepoint);
+    if (strokes.empty() || cellSize <= 0.0f)
+    {
+        return;
+    }
+
+    const ImVec2 mouse = ImGui::GetMousePos();
+    ImDrawList *draw = ImGui::GetForegroundDrawList();
+    const float half = lensSize * 0.5f;
+    const ImVec2 lensMin(mouse.x - half, mouse.y - half);
+    const ImVec2 lensMax(mouse.x + half, mouse.y + half);
+    const float rounding = lensSize * 0.18f;
+
+    draw->AddRectFilled(lensMin, lensMax, ImGui::GetColorU32(ImGuiCol_PopupBg), rounding);
+    draw->PushClipRect(lensMin, lensMax, true);
+
+    // The magnification is a similarity transform about the cursor: the
+    // stroke point under the mouse stays under the mouse, everything else
+    // spreads out by @p zoom — which is what makes it feel like glass
+    // rather than a second, bigger picture.
+    const float cellScale = cellSize / Nihongo::kKanjiVgViewBox;
+    const float thickness = (std::max)(1.5f, 3.0f * cellScale * zoom);
+    std::vector<ImVec2> scratch;
+    for (const auto &stroke : strokes)
+    {
+        scratch.clear();
+        scratch.reserve(stroke.points.size());
+        for (const auto &p : stroke.points)
+        {
+            const float cellX = cellMin.x + p.x * cellScale;
+            const float cellY = cellMin.y + p.y * cellScale;
+            scratch.emplace_back(mouse.x + (cellX - mouse.x) * zoom, mouse.y + (cellY - mouse.y) * zoom);
+        }
+        draw->AddPolyline(scratch.data(), static_cast<int>(scratch.size()), ImGui::GetColorU32(ImGuiCol_Text),
+                          ImDrawFlags_None, thickness);
+    }
+
+    draw->PopClipRect();
+    draw->AddRect(lensMin, lensMax, ImGui::GetColorU32(ImGuiCol_Border), rounding, 0, 2.0f);
 }
 
 } // namespace KaiwaUI

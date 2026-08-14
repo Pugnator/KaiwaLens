@@ -2081,12 +2081,9 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
         }
         if (hovered)
         {
-            ImGui::BeginTooltip();
-            if (!KaiwaUI::drawKanjiStrokes(tray[i].codepoint, kCell * 3.0f, /*showOrder=*/false))
-            {
-                ImGui::TextUnformatted(tray[i].element.c_str());
-            }
-            ImGui::EndTooltip();
+            // Same loupe as the duel; pieces without strokes already render
+            // as text in the cell itself, so no tooltip fallback is needed.
+            KaiwaUI::drawKanjiLens(tray[i].codepoint, corner, kCell);
             if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
             {
                 if (placeMode)
@@ -2194,7 +2191,6 @@ static void drawKanjiDuelScreen(KotobaBattle &game)
     ImGui::Spacing();
 
     constexpr float kGap = 24.0f;
-    constexpr float kZoom = 3.0f;
     const float kCell = kanjiCellSize(2, kGap, 140.0f, 280.0f);
     ImDrawList *draw = ImGui::GetWindowDrawList();
 
@@ -2213,19 +2209,27 @@ static void drawKanjiDuelScreen(KotobaBattle &game)
         const bool drawn = KaiwaUI::drawKanjiStrokes(choices[i], kCell, /*showOrder=*/false);
         if (!drawn)
         {
-            // The pool filters to KanjiVG-covered kanji, so this is a bug if
-            // it ever shows — but a visible placeholder beats a collapsed
-            // cell that shifts every other choice.
+            // The pool filters to KanjiVG-covered kanji, so a miss here is
+            // transient (the stroke cache retries while the corpus loads).
+            // Show the character as text meanwhile — a readable cell beats
+            // both a blank one and a collapsed layout.
             ImGui::Dummy(ImVec2(kCell, kCell));
+            const std::string literal = UnicodeConvert::toUTF8(std::u32string(1, static_cast<char32_t>(choices[i])));
+            const float glyphSize = kCell * 0.6f;
+            const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(glyphSize, FLT_MAX, 0.0f, literal.c_str());
+            draw->AddText(nullptr, glyphSize,
+                          ImVec2(corner.x + (kCell - textSize.x) * 0.5f, corner.y + (kCell - textSize.y) * 0.5f),
+                          ImGui::GetColorU32(ImGuiCol_Text), literal.c_str());
         }
         const bool hovered = ImGui::IsItemHovered();
         if (hovered)
         {
             draw->AddRect(corner, ImVec2(corner.x + kCell, corner.y + kCell),
                           ImGui::GetColorU32(ImGuiCol_ButtonHovered), 0.0f, 0, 2.0f);
-            ImGui::BeginTooltip();
-            KaiwaUI::drawKanjiStrokes(choices[i], kCell * kZoom, /*showOrder=*/false);
-            ImGui::EndTooltip();
+            // Magnifier loupe instead of the whole-kanji tooltip: the 3×
+            // blow-up covered half the board; the lens magnifies the stroke
+            // detail under the cursor and travels with it.
+            KaiwaUI::drawKanjiLens(choices[i], corner, kCell);
             if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
             {
                 game.submitKanjiDuelChoice(static_cast<int>(i));
