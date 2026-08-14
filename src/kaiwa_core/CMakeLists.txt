@@ -193,6 +193,7 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_curriculum.cc
   ${SRCDIR}/nihongo/kotoba_pattern_hunt.cc
   ${SRCDIR}/nihongo/kotoba_gairaigo.cc
+  ${SRCDIR}/kaiwa_runtime.cc
 )
 
 # Tokenizer Block
@@ -259,6 +260,16 @@ if(MSVC)
 endif()
 separate_release_and_debug(KAIWA_CORE)
 set_property(TARGET KAIWA_CORE PROPERTY POSITION_INDEPENDENT_CODE 1)
+# ELF surface control (#366): without this every symbol is exported on
+# Linux and KAIWA_API restricts nothing there. No effect on the PE build,
+# which already exports only annotated symbols (verified: no lua* in the
+# export table). Untested on Linux from this box (manual-only CI); missing
+# KAIWA_API annotations will surface as link errors there, which is the
+# point of the exercise.
+set_target_properties(KAIWA_CORE PROPERTIES
+  CXX_VISIBILITY_PRESET hidden
+  C_VISIBILITY_PRESET hidden
+  VISIBILITY_INLINES_HIDDEN ON)
 set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
 
 set_target_properties(KAIWA_CORE PROPERTIES PREFIX "")

@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "kaiwa_runtime.hpp"
 #include "logger/log.hpp"
 
 #include <chrono>
@@ -82,6 +83,7 @@ class ExpectListener : public ::testing::EmptyTestEventListener
 
 int main(int argc, char *argv[])
 {
+    kaiwaCoreInit(); // the file-logging DllMain used to set up on load (#366)
     ::testing::InitGoogleTest(&argc, argv);
     ::testing::TestEventListeners &listeners = ::testing::UnitTest::GetInstance()->listeners();
     ::testing::AddGlobalTestEnvironment(new LoggingEnvironment);

@@ -26,6 +26,7 @@
 #include <Windows.h>
 
 #include "kaiwa_app.hpp"
+#include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
@@ -279,6 +280,7 @@ void drawSetupFrame()
 
 int main()
 {
+    kaiwaCoreInit(); // explicit — loading the DLL no longer configures anything (#366)
     {
         const auto &settings = Settings::SettingsManager::get();
         Log::get().configure(logTypeFromName(settings.getString("log_type", "file")));
@@ -443,6 +445,9 @@ int main()
     ImGui::DestroyContext();
     glfwDestroyWindow(overlayWindow);
     glfwTerminate();
+    // _Exit skips atexit, so settle the library's debts (the metrics
+    // report) here; the call is idempotent.
+    kaiwaCoreShutdown();
     // Skip static destruction entirely: detached threads (Anki context,
     // round starts) must not be able to hold the corpse in memory.
     std::_Exit(0);
