@@ -336,11 +336,74 @@ bool recoverDatabase()
     return err == SQLITE_DONE ? true : false;
 }
 
+/**
+ * @brief Is this dictionary's data actually in the corpus right now?
+ *
+ * `last_update` records when we last imported, not whether the corpus still
+ * holds the result. The two disagree whenever the corpus is newer than the
+ * config: delete corpus.db3, or point a fresh corpus at an existing
+ * config.yml, and every dictionary reports "up to date" while its tables do
+ * not exist. That is how a rebuilt corpus came back with no KanjiVG — and
+ * therefore no stroke diagrams, no Kanji Duel and no Kanji Forge — with the
+ * update reporting success. Same family as #342.
+ *
+ * Unknown names answer true: the date check is the authority unless we have
+ * a specific reason to override it.
+ */
+bool dictionaryDataPresent(const std::string &dictName)
+{
+    const auto normalized = normalizeDictionaryName(dictName);
+    const auto is = [&normalized](const char *name) { return normalized == normalizeDictionaryName(name); };
+
+    if (is("JMDICT"))
+    {
+        return !isJmDictEmpty();
+    }
+    if (is("KANJIDICT"))
+    {
+        return !isKanjiEmpty();
+    }
+    if (is("KANJI_VG"))
+    {
+        return !isKanjiVGEmpty();
+    }
+    if (is("TATOEBA"))
+    {
+        return !isTatoebaDictEmpty();
+    }
+    if (is("TATOEBA_AUDIO"))
+    {
+        return !isTatoebaAudioEmpty();
+    }
+    if (is("JLPT"))
+    {
+        return !isJLPTdictEmpty();
+    }
+    if (is("UNIDIC"))
+    {
+        return !isUniDicEmpty();
+    }
+    if (is("WORDNET_SYN"))
+    {
+        return !isWordNetSynonymsEmpty();
+    }
+    return true;
+}
+
 UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpdate)
 {
     RECORD_CALL();
 
     auto result = compiler->compile(forceUpdate);
+    if (result == UpdateResult::NoUpdateRequired && !forceUpdate && !dictionaryDataPresent(compiler->getSelfName()))
+    {
+        // Current by date, absent from the corpus. Import it rather than
+        // reporting success over a hole the user will meet later as a game
+        // that cannot start or a card with no strokes.
+        LOG_INFO("Dictionary {} is up to date but missing from the corpus — importing anyway\n",
+                 compiler->getSelfName());
+        result = compiler->compile(/*forceUpdate=*/true);
+    }
     if (result == UpdateResult::NoUpdateRequired)
     {
         LOG_DEBUG("Dictionary {} is up to date, skipped\n", compiler->getSelfName());

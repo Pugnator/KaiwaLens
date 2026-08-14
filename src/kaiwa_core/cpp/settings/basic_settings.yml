@@ -29,7 +29,12 @@ dictionaries:
     urls:
       - https://github.com/KanjiVG/kanjivg/releases/download/r20240807/kanjivg-20240807-all.zip
       - https://github.com/KanjiVG/kanjivg/releases/download/r20240807/kanjivg-20240807.xml.gz
-    enabled: false
+    # On by default: stroke-order diagrams (#194) on the word card, and both
+    # kanji games (#350 Duel, #352 Forge) need the decompositions. With it
+    # off, Forge answers "Not enough assemblable kanji" on a corpus that is
+    # otherwise complete, which reads as a game bug rather than a missing
+    # dictionary. ~30 MB.
+    enabled: true
     last_update: 0
   UNIDIC:
     urls:
