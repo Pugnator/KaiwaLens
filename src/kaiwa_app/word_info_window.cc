@@ -22,6 +22,90 @@
 
 namespace
 {
+
+/// KANJIDIC facts for one character of the current word (#338): shown in
+/// the Kanji tab and in the headline hover tooltip. Built once per word
+/// under lockSearch and cached — both consumers redraw every frame.
+struct KanjiCardRow
+{
+    uint32_t cp = 0;
+    std::string kun;
+    std::string on;
+    std::string meanings;
+    uint32_t strokes = 0;
+};
+static std::string s_kanjiRowsFor;
+static std::vector<KanjiCardRow> s_kanjiRows;
+
+/// Rebuild s_kanjiRows for @p snippet if stale: every distinct kanji of the
+/// scanned surface and of the matched entries' spellings, with its KANJIDIC
+/// facts. Callers gate on hasWordInfo so a mid-lookup frame cannot pin an
+/// empty cache under the final key.
+static void ensureKanjiRows(const std::string &snippet, const SnippetInfo &info)
+{
+    if (s_kanjiRowsFor == snippet)
+    {
+        return;
+    }
+    s_kanjiRowsFor = snippet;
+    s_kanjiRows.clear();
+
+    std::unordered_set<uint32_t> seenCp;
+    std::vector<uint32_t> orderedCps;
+    const auto collect = [&](const std::string &text)
+    {
+        for (const char32_t cp32 : UnicodeConvert::detail::utf8ToUtf32(text))
+        {
+            const auto cp = static_cast<uint32_t>(cp32);
+            if (cp >= 0x4E00 && seenCp.insert(cp).second)
+            {
+                orderedCps.push_back(cp);
+            }
+        }
+    };
+    collect(snippet); // the headline itself first — tooltip order follows it
+    for (const auto &wordInfo : info.getWords())
+    {
+        for (const auto &kanjiForm : wordInfo.getKanji())
+        {
+            collect(kanjiForm);
+        }
+    }
+
+    auto search = SnippetProcessor::get().lockSearch();
+    for (const uint32_t cp : orderedCps)
+    {
+        KanjiCardRow row;
+        row.cp = cp;
+        if (search && search->kanjidict)
+        {
+            const uint32_t id = search->kanjidict->id_by_code_point(cp);
+            if (id != 0)
+            {
+                row.strokes = search->kanjidict->stroke_number_by_id(id);
+                for (const auto &k : search->kanjidict->kun_by_id(id))
+                {
+                    row.kun += row.kun.empty() ? k : ("  " + k);
+                }
+                for (const auto &o : search->kanjidict->on_by_id(id))
+                {
+                    row.on += row.on.empty() ? o : ("  " + o);
+                }
+                std::size_t shown = 0;
+                for (const auto &m : search->kanjidict->meaning_by_id(id))
+                {
+                    if (shown++ == 5)
+                    {
+                        break;
+                    }
+                    row.meanings += row.meanings.empty() ? m : (", " + m);
+                }
+            }
+        }
+        s_kanjiRows.push_back(std::move(row));
+    }
+}
+
 /** Draw @p kana with the Tokyo pitch contour for the first accent in
  *  @p accents: an overline above the high morae and a drop tick where the
  *  pitch falls (#341). After it, the accent number(s) and the shape name.
@@ -391,6 +475,7 @@ void drawKaiwa_wordInfoWindow()
         const ImVec2 headPos = ImGui::GetCursorScreenPos();
         ImGui::TextUnformatted(cardModel.surface.c_str());
         const float headBottom = ImGui::GetItemRectMax().y;
+        const bool headHovered = ImGui::IsItemHovered();
 
         // X position of a codepoint boundary, measured with the header font
         // still active so the metrics match what was just drawn.
@@ -429,21 +514,75 @@ void drawKaiwa_wordInfoWindow()
                 labelBottom = (std::max)(labelBottom, y + 2.0f + textSize.y);
             }
         }
-        ImGui::SetWindowFontScale(1.0f);
-
-        // Reading of the inflected form, beside the headline.
-        if (!cardModel.inflectedReading.empty() && cardModel.inflectedReading != cardModel.surface)
+        // Which headline kanji the mouse is on — resolved while the header
+        // metrics are still active, so the codepoint boundaries match the
+        // pixels just drawn (#338: hover a kanji for its readings).
+        uint32_t hoveredKanjiCp = 0;
+        if (headHovered && hasWordInfo)
         {
-            ImGui::SameLine(0.0f, ImGui::GetFontSize() * 1.5f);
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ImGui::GetTextLineHeight() * 0.35f);
-            ImGui::TextDisabled("%s", cardModel.inflectedReading.c_str());
+            const float mouseX = ImGui::GetMousePos().x;
+            const auto surface32 = UnicodeConvert::detail::utf8ToUtf32(cardModel.surface);
+            for (std::size_t i = 0; i < surface32.size(); ++i)
+            {
+                if (surface32[i] >= 0x4E00 && mouseX >= xAt(i) && mouseX < xAt(i + 1))
+                {
+                    hoveredKanjiCp = static_cast<uint32_t>(surface32[i]);
+                    break;
+                }
+            }
         }
+        ImGui::SetWindowFontScale(1.0f);
         ImGui::NewLine();
 
         // Space the under-bracket labels consumed, so the next line clears them.
         if (labelBottom > headBottom)
         {
             ImGui::Dummy(ImVec2(0.0f, labelBottom - headBottom + 2.0f));
+        }
+
+        // Reading of the inflected form, on its own line BELOW the word —
+        // beside it, a long word pushed the kana off the card (#338 review).
+        if (!cardModel.inflectedReading.empty() && cardModel.inflectedReading != cardModel.surface)
+        {
+            ImGui::TextDisabled("%s", cardModel.inflectedReading.c_str());
+        }
+
+        // The hover card: the character with its KANJIDIC basics.
+        if (hoveredKanjiCp != 0)
+        {
+            ensureKanjiRows(snippet, info);
+            for (const auto &row : s_kanjiRows)
+            {
+                if (row.cp != hoveredKanjiCp)
+                {
+                    continue;
+                }
+                ImGui::BeginTooltip();
+                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+                if (!row.kun.empty())
+                {
+                    ImGui::TextUnformatted(row.kun.c_str());
+                }
+                if (!row.on.empty())
+                {
+                    ImGui::TextDisabled("%s", row.on.c_str());
+                }
+                if (!row.meanings.empty())
+                {
+                    ImGui::TextWrapped("%s", row.meanings.c_str());
+                }
+                if (row.strokes > 0)
+                {
+                    ImGui::TextDisabled("%u strokes", row.strokes);
+                }
+                if (row.kun.empty() && row.on.empty() && row.meanings.empty())
+                {
+                    ImGui::TextDisabled("No KANJIDIC entry.");
+                }
+                ImGui::PopTextWrapPos();
+                ImGui::EndTooltip();
+                break;
+            }
         }
 
         if (isLoading)
@@ -563,69 +702,9 @@ void drawKaiwa_wordInfoWindow()
         if (ImGui::BeginTabItem("Kanji"))
         {
             // Stroke-order diagrams (#194) plus each character's KANJIDIC
-            // facts (#338): readings and meanings beside the strokes. The
-            // queries run once per word, cached — the tab redraws per frame
-            // and per-frame corpus queries under lockSearch would stall the
-            // hover worker.
-            struct KanjiCardRow
-            {
-                uint32_t cp = 0;
-                std::string kun;
-                std::string on;
-                std::string meanings;
-                uint32_t strokes = 0;
-            };
-            static std::string s_kanjiRowsFor;
-            static std::vector<KanjiCardRow> s_kanjiRows;
-            if (s_kanjiRowsFor != snippet)
-            {
-                s_kanjiRowsFor = snippet;
-                s_kanjiRows.clear();
-                std::unordered_set<uint32_t> seenCp;
-                auto search = SnippetProcessor::get().lockSearch();
-                for (const auto &wordInfo : info.getWords())
-                {
-                    for (const auto &kanjiForm : wordInfo.getKanji())
-                    {
-                        for (const char32_t cp32 : UnicodeConvert::detail::utf8ToUtf32(kanjiForm))
-                        {
-                            const auto cp = static_cast<uint32_t>(cp32);
-                            if (cp < 0x4E00 || !seenCp.insert(cp).second)
-                            {
-                                continue; // kana/punctuation, or already listed
-                            }
-                            KanjiCardRow row;
-                            row.cp = cp;
-                            if (search && search->kanjidict)
-                            {
-                                const uint32_t id = search->kanjidict->id_by_code_point(cp);
-                                if (id != 0)
-                                {
-                                    row.strokes = search->kanjidict->stroke_number_by_id(id);
-                                    for (const auto &k : search->kanjidict->kun_by_id(id))
-                                    {
-                                        row.kun += row.kun.empty() ? k : ("  " + k);
-                                    }
-                                    for (const auto &o : search->kanjidict->on_by_id(id))
-                                    {
-                                        row.on += row.on.empty() ? o : ("  " + o);
-                                    }
-                                    std::size_t shown = 0;
-                                    for (const auto &m : search->kanjidict->meaning_by_id(id))
-                                    {
-                                        if (shown++ == 5)
-                                        {
-                                            break;
-                                        }
-                                        row.meanings += row.meanings.empty() ? m : (", " + m);
-                                    }
-                                }
-                            }
-                            s_kanjiRows.push_back(std::move(row));
-                        }
-                    }
-                }
-            }
+            // facts (#338), from the shared per-word cache — the same rows
+            // back the headline hover tooltip.
+            ensureKanjiRows(snippet, info);
 
             bool anyDrawn = false;
             for (const auto &row : s_kanjiRows)

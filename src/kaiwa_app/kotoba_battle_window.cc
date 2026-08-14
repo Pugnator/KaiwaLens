@@ -648,8 +648,8 @@ static void drawMenuScreen(KotobaBattle &game)
         ImGui::Spacing();
         ImGui::BulletText("Classic Kana — guess the reading with no hints.");
         ImGui::BulletText("Meaning Clue — the English meaning is shown as a hint.");
-        ImGui::BulletText("Kanji Reveal — kanji characters are revealed one by one\n"
-                          "after each wrong guess.");
+        ImGui::BulletText("Kanji Duel / Forge — pick the kanji among its lookalikes,\n"
+                          "or assemble it from its component pieces.");
         ImGui::BulletText("Mini Crossword — fill a small crossword grid using\n"
                           "word clues (meanings). Navigate with arrow keys or click.");
         ImGui::BulletText("Daily Challenge — one special round per day. Builds a\n"
@@ -682,11 +682,10 @@ static void drawMenuScreen(KotobaBattle &game)
         startRoundAsync(game, GameMode::MeaningClue);
     }
 
-    // T037: Kanji Reveal mode is now enabled
-    if (ImGui::Button("Kanji Reveal", ImVec2(200, 40)))
-    {
-        startRoundAsync(game, GameMode::KanjiReveal);
-    }
+    // Kanji Reveal retired (#352): masking kanji behind a Wordle loop
+    // taught guessing, not kanji — Duel and Forge are its replacement. The
+    // engine keeps the mode so recorded rounds keep their name; only the
+    // entry point is gone.
 
     // T049: Mini Crossword mode is now enabled
     if (ImGui::Button("Mini Crossword", ImVec2(200, 40)))
