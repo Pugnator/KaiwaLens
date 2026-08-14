@@ -84,8 +84,6 @@ extern "C" KAIWA_API int luaopen_kaiwa_core(lua_State *L)
     LuaScripting::registerSettings(L);
     LOG_DEBUG("Registering Unicode\n");
     LuaScripting::registerUnicode(L);
-    LOG_DEBUG("Registering JlptTraining\n");
-    LuaScripting::registerJlptTraining(L);
     LOG_DEBUG("Registering Grammar\n");
     LuaScripting::registerGrammar(L);
     LOG_DEBUG("Registering ScriptUtilities\n");

@@ -85,14 +85,11 @@ std::string getMainDatabasePath();
 // would have resolved to it and failed at link. Include the real header.
 #include "nihongo/unicode_convert.hpp"
 
-// Training::JlptTraining used to be a hand-copied class DEFINITION here —
-// without the pimpl_ member the real class has. TUs including this header
-// (the Lua training wrapper) computed sizeof from the member-less copy, so
-// `new JlptTraining` under-allocated by a pointer and the real constructor
-// wrote pimpl_ past the end of the block; the copy's trivial destructor then
-// leaked the Impl on every delete. Same defect class as #261, worse payload
-// (#301). Include the real header instead.
-#include "nihongo/training/jlpt_training.hpp"
+// Training::JlptTraining lived here (first as a hand-copied definition that
+// under-allocated by a pointer — #301 — then as the real include). The whole
+// chain went with the orphaned Lua training modules in #298: nothing outside
+// the Lua wrapper ever called it, and the wrapper existed only for those
+// modules. Git has it if it is ever wanted back.
 
 // Issue #261: these declarations were previously hand-copied here with
 // diverging enumerator values (Copula=2 vs the real 5) — an ODR violation
