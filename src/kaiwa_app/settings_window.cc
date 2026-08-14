@@ -200,10 +200,28 @@ void drawKaiwa_settingsWindow()
         // first thing a bug report needs, and it was previously invisible.
         {
             const auto engineView = getTokenizerEngineView();
+            const auto accentView = getAccentDataView();
             ImGui::Spacing();
             ImGui::Text("Tokenizer engine: %s", engineView.engine.c_str());
 
-            if (engineView.mecabFetchable)
+            if (accentView.refetchable)
+            {
+                // One fetch, not two (#342): the forced re-import also
+                // retains the MeCab files, so while it is on the table the
+                // separate MeCab offer stays hidden.
+                ImGui::TextWrapped("This install predates pitch accent: the UniDic table has no accent "
+                                   "columns, and the normal update correctly reports it as current. "
+                                   "Re-import once to add them (~1 GB download, a few minutes of "
+                                   "parsing)%s.",
+                                   engineView.mecabFetchable ? " - this also restores the MeCab dictionary" : "");
+                ImGui::SetWindowFontScale(0.5f);
+                if (ImGui::Button("Re-import UniDic with pitch accent"))
+                {
+                    startAccentDataRefetch();
+                }
+                ImGui::SetWindowFontScale(1.0f);
+            }
+            else if (engineView.mecabFetchable)
             {
                 ImGui::TextWrapped("MeCab segments Japanese more accurately than the built-in "
                                    "max-match, but its dictionary is missing. It can be recovered "
@@ -219,9 +237,17 @@ void drawKaiwa_settingsWindow()
             {
                 ImGui::TextDisabled("Fetching MeCab dictionary...");
             }
+            if (accentView.fetching)
+            {
+                ImGui::TextDisabled("Re-importing UniDic with pitch accent...");
+            }
             if (!engineView.message.empty())
             {
                 ImGui::TextWrapped("%s", engineView.message.c_str());
+            }
+            if (!accentView.message.empty())
+            {
+                ImGui::TextWrapped("%s", accentView.message.c_str());
             }
         }
 

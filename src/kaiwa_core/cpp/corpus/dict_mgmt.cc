@@ -224,6 +224,40 @@ bool fetchMeCabDictionary()
     return compiler->retainMeCabDictionaryOnly() == UpdateResult::Success;
 }
 
+bool accentDataMissing()
+{
+    RECORD_CALL();
+    // A fresh install has no UniDic yet; its first import fills the accent
+    // columns itself, and offering a re-download would race it — the same
+    // guard meCabDictionaryFetchable uses.
+    if (isUniDicEmpty())
+    {
+        return false;
+    }
+    try
+    {
+        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
+        SQLite::Statement cols(*db, "SELECT COUNT(*) FROM pragma_table_info('UniDic') WHERE name='accent_type';");
+        cols.executeStep();
+        if (cols.getColumn(0).getInt() == 0)
+        {
+            return true; // pre-#341 schema: the columns do not exist at all
+        }
+        // The columns can exist yet hold nothing (an import interrupted
+        // between schema and data): as far as pitch accent is concerned,
+        // that is still missing.
+        SQLite::Statement any(*db,
+                              "SELECT EXISTS(SELECT 1 FROM UniDic WHERE accent_type IS NOT NULL AND accent_type != '');");
+        any.executeStep();
+        return any.getColumn(0).getInt() == 0;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_DEBUG("Failed to check the accent columns: {}\n", e.what());
+    }
+    return false;
+}
+
 std::vector<std::string> getAvailableDictionaryNames()
 {
     std::vector<std::string> names;

@@ -326,6 +326,84 @@ TokenizerEngineView getTokenizerEngineView()
     return view;
 }
 
+namespace
+{
+/// #342 mirror of MeCabFetchState: the settings window polls every frame,
+/// so the missing-columns probe is cached and refreshed only on demand.
+struct AccentFetchState
+{
+    std::mutex mutex;
+    bool running = false;
+    std::string message;
+    std::future<bool> worker;
+    bool missingCached = false;
+    bool missingKnown = false;
+};
+
+AccentFetchState &accentState()
+{
+    static AccentFetchState s;
+    return s;
+}
+} // namespace
+
+AccentDataView getAccentDataView()
+{
+    auto &s = accentState();
+    std::lock_guard<std::mutex> lock(s.mutex);
+
+    if (!s.missingKnown)
+    {
+        s.missingCached = DictManagement::accentDataMissing();
+        s.missingKnown = true;
+    }
+
+    AccentDataView view;
+    view.refetchable = s.missingCached && !s.running;
+    view.fetching = s.running;
+    view.message = s.message;
+    return view;
+}
+
+bool startAccentDataRefetch()
+{
+    auto &s = accentState();
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        if (s.running)
+        {
+            return false;
+        }
+        s.running = true;
+        s.message = "Re-importing UniDic with pitch accent. Full archive download and re-parse - minutes, not seconds.";
+    }
+
+    auto worker = std::async(std::launch::async,
+                             []()
+                             {
+                                 // The full update path, forced past the (correct)
+                                 // up-to-date verdict: recreates the schema with the
+                                 // accent columns, re-parses, and retains the MeCab
+                                 // files as any UniDic update does.
+                                 const bool ok = DictManagement::updateUniDic(/*force=*/true);
+                                 auto &st = accentState();
+                                 std::lock_guard<std::mutex> lock(st.mutex);
+                                 st.running = false;
+                                 // Re-probe rather than assume: a failed run leaves
+                                 // the old table, and the offer should return.
+                                 st.missingKnown = false;
+                                 st.message = ok ? "Pitch accent data installed."
+                                                 : "UniDic re-import failed. The existing dictionary is unchanged.";
+                                 return ok;
+                             });
+
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        s.worker = std::move(worker);
+    }
+    return true;
+}
+
 bool startMeCabDictionaryFetch()
 {
     auto &s = mecabState();

@@ -48,6 +48,21 @@ KAIWA_API bool meCabDictionaryFetchable();
  */
 KAIWA_API bool fetchMeCabDictionary();
 
+/**
+ * @brief Whether pitch-accent data is absent from a populated UniDic (#342).
+ *
+ * True for installs whose UniDic predates the accent columns (#341): the
+ * date-based update check correctly reports "up to date" (abdbaec), so the
+ * normal path will never fill them. The remedy is updateUniDic(force=true),
+ * offered rather than started — it is a full archive download and an 879k-row
+ * re-parse, and starting that unasked is not a courtesy (#335 precedent).
+ *
+ * False on a fresh install (its first import fills the columns itself), and
+ * false when the check cannot run — unknown is not grounds to offer a
+ * half-gigabyte download.
+ */
+KAIWA_API bool accentDataMissing();
+
 bool backupDatabase();
 bool recoverDatabase();
 /**
