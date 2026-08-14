@@ -750,6 +750,14 @@ KotobaBattleSettings SettingsManager::getKotobaBattleSettings() const
         {
             s.kanjiForgePlace = kb["kanji_forge_place"].as<int>();
         }
+        if (kb["lesson_from"])
+        {
+            s.lessonFrom = kb["lesson_from"].as<int>();
+        }
+        if (kb["lesson_to"])
+        {
+            s.lessonTo = kb["lesson_to"].as<int>();
+        }
         if (kb["min_review_count"])
         {
             s.minReviewCount = kb["min_review_count"].as<int>();
@@ -776,6 +784,8 @@ bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings &s)
     config_["kotoba_battle"]["min_review_count"] = s.minReviewCount;
     config_["kotoba_battle"]["kanji_duel_prompt"] = s.kanjiDuelPrompt;
     config_["kotoba_battle"]["kanji_forge_place"] = s.kanjiForgePlace;
+    config_["kotoba_battle"]["lesson_from"] = s.lessonFrom;
+    config_["kotoba_battle"]["lesson_to"] = s.lessonTo;
     wasChanged = true;
     return save();
 }
