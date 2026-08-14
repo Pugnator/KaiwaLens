@@ -30,10 +30,21 @@ SnippetProcessor::~SnippetProcessor()
     }
 }
 
+namespace
+{
+std::atomic<bool> s_processorConstructed{false};
+} // namespace
+
 SnippetProcessor &SnippetProcessor::get()
 {
     static SnippetProcessor instance;
+    s_processorConstructed.store(true, std::memory_order_release);
     return instance;
+}
+
+bool SnippetProcessor::exists()
+{
+    return s_processorConstructed.load(std::memory_order_acquire);
 }
 
 void SnippetProcessor::workerThread()

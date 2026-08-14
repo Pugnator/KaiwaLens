@@ -194,6 +194,12 @@ class SnippetProcessor
     /// before exit or shutdown blocks on an in-flight lookup.
     static SnippetProcessor &get();
 
+    /// Whether the singleton has been constructed. Shutdown paths need
+    /// this: get() CONSTRUCTS on first use — opening the corpus and
+    /// starting the worker — and building the whole lookup pipeline just
+    /// to stop it turned the game's exit into seconds of disk work (#360).
+    static bool exists();
+
     bool addSnippet(const std::string &snippetText);
     bool addSnippet(const std::wstring &snippetText);
     std::string getNextWordSnippet();

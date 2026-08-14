@@ -33,7 +33,10 @@
 #include <nihongo/kotoba_battle.hpp>
 
 #include <atomic>
+#include <chrono>
+#include <cstdlib>
 #include <string>
+#include <thread>
 #include <vector>
 
 #define INCBIN_PREFIX font_
@@ -309,7 +312,30 @@ int main()
     }
 
     LOG_DEBUG("Kotoba Battle shutting down...\n");
-    SnippetProcessor::get().stop();
+
+    // Guarantee the process actually dies (#360 review): teardown can be
+    // held up by work the shell cannot join — the battle window's detached
+    // round-start thread, an engine init still in flight — and a game that
+    // lingers in Task Manager after its window closed is a bug regardless
+    // of whose thread is to blame. The watchdog gives graceful teardown
+    // five seconds, then the OS reclaims everything; SQLite recovers from
+    // a hard stop via its journal by design, and the game store commits
+    // per round.
+    std::thread(
+        []
+        {
+            std::this_thread::sleep_for(std::chrono::seconds(5));
+            ExitProcess(0);
+        })
+        .detach();
+
+    // Only stop what was actually built: get() CONSTRUCTS the lookup
+    // pipeline — corpus open, worker start — and a menu-only session never
+    // made one. Building it here just to stop it was seconds of exit lag.
+    if (SnippetProcessor::exists())
+    {
+        SnippetProcessor::get().stop();
+    }
     Kotoba::KotobaBattle::get().shutdown();
 
     ImGui_ImplOpenGL3_Shutdown();
@@ -317,5 +343,7 @@ int main()
     ImGui::DestroyContext();
     glfwDestroyWindow(overlayWindow);
     glfwTerminate();
-    return 0;
+    // Skip static destruction entirely: detached threads (Anki context,
+    // round starts) must not be able to hold the corpse in memory.
+    std::_Exit(0);
 }
