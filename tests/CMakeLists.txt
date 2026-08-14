@@ -98,6 +98,7 @@ set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_gairaigo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_cloze.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_game_corpus.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_bridge.cc
 )
 
 # UI logic without a UI: popup text geometry (click targets, highlight spans).
