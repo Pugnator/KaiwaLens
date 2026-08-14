@@ -263,8 +263,11 @@ class KB_API KotobaBattle
 
     /* ── Forge Place mode (#352) ── */
     /// 0 = Pick (choose the pieces), 1 = Place (assign pieces to slots).
-    void setKanjiForgePlaceMode(bool place);
-    bool getKanjiForgePlaceMode() const;
+    /// Forge screen mode (#352): 0 = pick the pieces, 1 = place each into
+    /// its slot, 2 = recall — the target is flashed first, then rebuilt
+    /// from memory. Pure presentation; rounds and scoring are identical.
+    void setKanjiForgeScreenMode(int mode);
+    int getKanjiForgeScreenMode() const;
     /// The layout slots in canonical order ("left", "right", ...). The
     /// skeleton the Place UI draws; the matching elements are the answer
     /// key and are deliberately NOT exposed.

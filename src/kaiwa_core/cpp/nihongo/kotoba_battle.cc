@@ -734,7 +734,7 @@ struct KotobaBattle::Impl
     std::vector<Kotoba::KanjiForge::ForgeEntry> kanjiForgePool;
     std::string kanjiForgePoolKey;
     std::optional<Kotoba::KanjiForge::Round> forgeRound;
-    bool forgePlaceMode = false;
+    int forgeScreenMode = 0; // 0=pick, 1=place, 2=recall (#352)
 
     /** Build the Forge pool: the duel pool plus positioned parts, keeping
      *  only kanji with >= 2 placed parts whose every piece is itself
@@ -2822,14 +2822,14 @@ std::vector<int> KotobaBattle::getKanjiForgeAnswerIndices() const
     return idx;
 }
 
-void KotobaBattle::setKanjiForgePlaceMode(bool place)
+void KotobaBattle::setKanjiForgeScreenMode(int mode)
 {
-    pImpl->forgePlaceMode = place;
+    pImpl->forgeScreenMode = (mode >= 0 && mode <= 2) ? mode : 0;
 }
 
-bool KotobaBattle::getKanjiForgePlaceMode() const
+int KotobaBattle::getKanjiForgeScreenMode() const
 {
-    return pImpl->forgePlaceMode;
+    return pImpl->forgeScreenMode;
 }
 
 std::vector<std::string> KotobaBattle::getKanjiForgeSlots() const

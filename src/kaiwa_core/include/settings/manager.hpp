@@ -75,7 +75,7 @@ struct KotobaBattleSettings
     int wordLenMax = 8;
     int minReviewCount = 0;
     int kanjiDuelPrompt = 0; // 0=mixed, 1=meaning, 2=reading (#350)
-    int kanjiForgePlace = 0; // 0=pick the pieces, 1=place into slots (#352)
+    int kanjiForgePlace = 0; // 0=pick, 1=place into slots, 2=recall (#352)
     int lessonFrom = 0;      // curriculum lesson scope (#353); 0 = open end
     int lessonTo = 0;
 };

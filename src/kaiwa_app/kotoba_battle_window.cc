@@ -726,17 +726,20 @@ static void drawMenuScreen(KotobaBattle &game)
         startRoundAsync(game, GameMode::KanjiForge);
     }
     {
-        // Pick = choose the pieces; Place = put each piece in its slot.
-        int forgeMode = game.getKanjiForgePlaceMode() ? 1 : 0;
+        // Pick = choose the pieces; Place = put each piece in its slot;
+        // Recall = the kanji flashes first, then is rebuilt from memory.
+        int forgeMode = game.getKanjiForgeScreenMode();
         bool forgeChanged = false;
         ImGui::SetWindowFontScale(0.45f);
         forgeChanged |= ImGui::RadioButton("Pick", &forgeMode, 0);
         ImGui::SameLine();
         forgeChanged |= ImGui::RadioButton("Place", &forgeMode, 1);
+        ImGui::SameLine();
+        forgeChanged |= ImGui::RadioButton("Recall", &forgeMode, 2);
         ImGui::SetWindowFontScale(0.5f);
         if (forgeChanged)
         {
-            game.setKanjiForgePlaceMode(forgeMode == 1);
+            game.setKanjiForgeScreenMode(forgeMode);
             auto kbs = Settings::SettingsManager::get().getKotobaBattleSettings();
             kbs.kanjiForgePlace = forgeMode;
             Settings::SettingsManager::get().setKotobaBattleSettings(kbs);
@@ -1883,6 +1886,7 @@ static float kanjiCellSize(int perRow, float gap, float minPx, float maxPx)
 static std::vector<int> s_forgeSelection;
 static std::vector<int> s_forgePlacement; // slot -> tray index, -1 empty
 static std::size_t s_forgeRoundStamp = 0;
+static bool s_recallBuilding = false; // recall (#352): flash seen, tray up
 
 static void drawKanjiForgeScreen(KotobaBattle &game)
 {
@@ -1896,12 +1900,53 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
     // New round -> clear the selection. The tray identity works as a stamp.
     const std::size_t stamp = std::hash<std::string>{}(game.getKanjiForgeTargetLiteral() + game.getKanjiForgePrompt());
     const auto slots = game.getKanjiForgeSlots();
-    const bool placeMode = game.getKanjiForgePlaceMode();
+    const int screenMode = game.getKanjiForgeScreenMode();
+    const bool placeMode = screenMode == 1;
     if (stamp != s_forgeRoundStamp)
     {
         s_forgeRoundStamp = stamp;
         s_forgeSelection.clear();
         s_forgePlacement.assign(slots.size(), -1);
+        s_recallBuilding = false;
+    }
+
+    // Recall (#352): flash the whole kanji first — no prompt, no tray —
+    // and only then let the build begin. The player decides when they have
+    // it; a timer would test stress, not memory.
+    if (screenMode == 2 && !s_recallBuilding)
+    {
+        ImGui::SetWindowFontScale(0.55f);
+        centerNextItem(ImGui::CalcTextSize("Memorize the kanji:").x);
+        ImGui::TextDisabled("Memorize the kanji:");
+        ImGui::SetWindowFontScale(1.0f);
+        const float kBig = kanjiCellSize(1, 0.0f, 200.0f, 320.0f);
+        const auto targetU32 = UnicodeConvert::detail::utf8ToUtf32(game.getKanjiForgeTargetLiteral());
+        if (!targetU32.empty())
+        {
+            centerNextItem(kBig);
+            KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(targetU32[0]), kBig, /*showOrder=*/false);
+        }
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(200.0f);
+        if (ImGui::Button("Got it — build!", ImVec2(200, 44)))
+        {
+            s_recallBuilding = true;
+        }
+        ImGui::Spacing();
+        centerNextItem(140.0f + 16.0f + 140.0f);
+        if (ImGui::Button("Give Up", ImVec2(140, 40)))
+        {
+            game.skipRound();
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+        {
+            game.skipRound();
+            game.returnToMenu();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
     }
     if (placeMode && s_forgePlacement.size() != slots.size())
     {
@@ -1909,11 +1954,21 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
     }
 
     ImGui::SetWindowFontScale(0.55f);
-    centerNextItem(ImGui::CalcTextSize("Build the kanji for this meaning:").x);
-    ImGui::TextDisabled("Build the kanji for this %s:", game.getKanjiForgePromptKindName());
-    ImGui::SetWindowFontScale(0.9f);
-    centerNextItem(ImGui::CalcTextSize(game.getKanjiForgePrompt().c_str()).x);
-    ImGui::TextUnformatted(game.getKanjiForgePrompt().c_str());
+    if (screenMode == 2)
+    {
+        // The flash was the prompt; naming the meaning here would turn the
+        // memory drill back into a pick round.
+        centerNextItem(ImGui::CalcTextSize("Rebuild the kanji you memorized:").x);
+        ImGui::TextDisabled("Rebuild the kanji you memorized:");
+    }
+    else
+    {
+        centerNextItem(ImGui::CalcTextSize("Build the kanji for this meaning:").x);
+        ImGui::TextDisabled("Build the kanji for this %s:", game.getKanjiForgePromptKindName());
+        ImGui::SetWindowFontScale(0.9f);
+        centerNextItem(ImGui::CalcTextSize(game.getKanjiForgePrompt().c_str()).x);
+        ImGui::TextUnformatted(game.getKanjiForgePrompt().c_str());
+    }
     ImGui::SetWindowFontScale(0.5f);
     {
         char hint[128];
@@ -3364,7 +3419,7 @@ void drawKaiwa_kotobaBattleWindow()
                     g.setWordLengthRange(kbs.wordLenMin, kbs.wordLenMax);
                     g.setMinReviewCount(kbs.minReviewCount);
                     g.setKanjiDuelPromptSelection(kbs.kanjiDuelPrompt);
-                    g.setKanjiForgePlaceMode(kbs.kanjiForgePlace == 1);
+                    g.setKanjiForgeScreenMode(kbs.kanjiForgePlace);
 
                     g.init(ankiCtx, nullptr);
                     LOG_INFO("KotobaBattle: lazy-init complete (ankiCtx={}, pool={})\n", ankiCtx ? "ok" : "null",
