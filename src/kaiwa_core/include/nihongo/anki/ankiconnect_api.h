@@ -19,10 +19,16 @@
 
 #include "ac_types.h"
 
-/* DLL export/import for Windows; visibility for GCC/Clang */
+/* DLL export/import for Windows; visibility for GCC/Clang. dllexport only
+ * while building the core itself — consumers must see dllimport, which this
+ * always-export version got wrong (#366). Same switch KAIWA_API uses. */
 #ifndef AC_API
 #ifdef _WIN32
+#ifdef KAIWA_CORE_BUILD
 #define AC_API __declspec(dllexport)
+#else
+#define AC_API __declspec(dllimport)
+#endif
 #else
 #define AC_API __attribute__((visibility("default")))
 #endif

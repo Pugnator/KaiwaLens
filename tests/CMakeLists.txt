@@ -182,7 +182,14 @@ set(ALL_TESTS
     ${TESTCASE_UI}
 )
 
+# The Anki header claims C; compiling it as C11 keeps the claim true
+# (#366). An object library is enough — the file declares, never calls.
+add_library(ac_c_contract OBJECT ${CMAKE_CURRENT_SOURCE_DIR}/c/ac_contract.c)
+set_target_properties(ac_c_contract PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+target_include_directories(ac_c_contract PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include)
+
 add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${KOTOBA_INTERNAL_SRCS} ${GTestFiles})
+add_dependencies(KaiwaCPP_tests ac_c_contract)
 
 target_include_directories(KaiwaCPP_tests PUBLIC 
     ${GTestIncludes}

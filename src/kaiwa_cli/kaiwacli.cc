@@ -1,5 +1,6 @@
 #include "logger/log.hpp"
 #include "kaiwalens.hpp"
+#include "kaiwa_runtime.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include <iostream>
 #include <algorithm>
@@ -59,6 +60,7 @@ BOOL ctrlCHandler(DWORD ctrlType)
 
 int main(int argc, char *argv[])
 {
+    kaiwaCoreInit(); // explicit — loading the DLL no longer configures anything (#366)
     Log::get().configure(TraceType::console);
     Log::get().set_level(TraceSeverity::debug);
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))

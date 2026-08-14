@@ -27,6 +27,7 @@
 #include <fstream>
 #include "kaiwa_snippet.hpp"
 #include "kaiwa_app.hpp"
+#include "kaiwa_runtime.hpp"
 #include <nihongo/kotoba_battle.hpp>
 
 #include "settings/manager.hpp"
@@ -122,6 +123,11 @@ static void glfw_error_callback(int error, const char *description)
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 int main()
 {
+    // Library init is explicit now — loading kaiwa_core no longer parses
+    // config under the loader lock (#366). The block below then overrides
+    // with this shell's own preferences, exactly as it always has.
+    kaiwaCoreInit();
+
     // Honour the configured destination and verbosity. This is a windowed binary
     // with no console attached, so console output would go nowhere: log to file
     // unless the configuration explicitly asks otherwise.
