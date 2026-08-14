@@ -224,6 +224,10 @@ class UniDicSearch
      * This is the recommended method for simple word lookups.
      */
     UniDicEntry lookup_first(const std::string &word);
+    /// UniDic aType of the first entry for @p word that has one, "" when
+    /// none — including on a pre-#341 schema without the column (#342), so
+    /// callers need no schema awareness.
+    std::string accent_type_by_surface(const std::string &word);
 
     /**
      * @brief All morphemes whose surface is a codepoint-prefix of @p text.

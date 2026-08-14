@@ -16,10 +16,73 @@
 #include "kanji_stroke_widget.hpp"
 #include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
+#include "nihongo/pitch_accent.hpp"
 #include "nihongo/unicode_convert.hpp"
+#include <dict_search.hpp>
 
 namespace
 {
+/** Draw @p kana with the Tokyo pitch contour for the first accent in
+ *  @p accents: an overline above the high morae and a drop tick where the
+ *  pitch falls (#341). After it, the accent number(s) and the shape name.
+ *  Declines silently when the contour cannot describe this reading —
+ *  drawing a wrong contour teaches something false (pitch_accent.hpp's own
+ *  rule).
+ */
+static void drawPitchReading(const std::string &kana, const std::vector<int> &accents)
+{
+    const auto morae = Nihongo::getKanaMorae(kana);
+    const auto pitches = Nihongo::getMoraPitches(accents.front(), morae.size());
+    if (pitches.empty())
+    {
+        return;
+    }
+
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    ImGui::TextUnformatted(kana.c_str());
+
+    // Mora boundaries measured with the live font, same trick as the header
+    // brackets: metrics from the renderer that just drew the text.
+    const ImU32 colour = ImGui::GetColorU32(ImGuiCol_PlotHistogram);
+    std::string prefix;
+    float xPrev = pos.x;
+    const float yTop = pos.y - 2.0f;
+    for (std::size_t i = 0; i < morae.size(); ++i)
+    {
+        prefix += morae[i];
+        const float xNext = pos.x + ImGui::CalcTextSize(prefix.c_str()).x;
+        if (pitches[i] == Nihongo::MoraPitch::High)
+        {
+            draw->AddLine(ImVec2(xPrev, yTop), ImVec2(xNext, yTop), colour, 2.0f);
+            // The drop tick: after the accented mora, and — for odaka — at
+            // the word edge, where a following particle would fall.
+            const bool drops =
+                (i + 1 < pitches.size() && pitches[i + 1] == Nihongo::MoraPitch::Low) ||
+                (i + 1 == pitches.size() && !Nihongo::isFollowingParticleHigh(accents.front(), morae.size()));
+            if (drops)
+            {
+                draw->AddLine(ImVec2(xNext, yTop), ImVec2(xNext, yTop + 6.0f), colour, 2.0f);
+            }
+        }
+        xPrev = xNext;
+    }
+
+    // [2] nakadaka — plus the alternates UniDic accepts, if any.
+    std::string label = "[" + std::to_string(accents.front()) + "]";
+    for (std::size_t i = 1; i < accents.size(); ++i)
+    {
+        label += " [" + std::to_string(accents[i]) + "]";
+    }
+    if (const auto cat = Nihongo::getPitchCategory(accents.front(), morae.size()))
+    {
+        label += "  ";
+        label += Nihongo::pitchCategoryName(*cat);
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", label.c_str());
+}
+
 /// Draw one word as ruby over its base text (#289 §3).
 ///
 /// The layout arithmetic lives in furigana_layout.cc and is unit-tested; this
@@ -214,6 +277,12 @@ void drawKaiwa_wordInfoWindow()
         return ImVec2(width, height);
     };
 
+    // Card-wide state the tabs share: the Word tab's entry pager (#338 Q3
+    // — one entry at a time, not 32 stacked) and the dictionary form's
+    // parsed accent types. Reset together when the snippet changes.
+    static int s_entryPage = 0;
+    static std::vector<int> s_cardAccents;
+
     // ── The card, per the #338 mockup ──────────────────────────────────────
     // Header: the scanned word, large, with its grammar traced ON the word —
     // over-bracket on the stem, under-bracket labelling the construction —
@@ -229,6 +298,7 @@ void drawKaiwa_wordInfoWindow()
         static KaiwaUI::WordCardModel cardModel;
         if (cachedFor != snippet || !hasWordInfo)
         {
+            s_entryPage = 0; // a new word starts at its top-ranked entry
             std::string dictForm;
             std::string dictReading;
             std::string gloss;
@@ -286,6 +356,18 @@ void drawKaiwa_wordInfoWindow()
 
             cardModel = KaiwaUI::buildWordCardModel(snippet, dictForm, dictReading, gloss,
                                                     constructionFinder.find(snippet), inflectionLabel);
+            // Pitch accent for the dictionary form (#341): one query per new
+            // word, only once the entry is in — while the lookup is still in
+            // flight this block runs per frame and must not touch the lock.
+            s_cardAccents.clear();
+            if (hasWordInfo && !dictForm.empty())
+            {
+                auto search = SnippetProcessor::get().lockSearch();
+                if (search && search->unidict)
+                {
+                    s_cardAccents = Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(dictForm));
+                }
+            }
             if (hasWordInfo)
             {
                 cachedFor = snippet; // only pin the cache once the entry is in
@@ -382,6 +464,14 @@ void drawKaiwa_wordInfoWindow()
                 ImGui::TextUnformatted(cardModel.dictionaryForm.c_str());
                 ImGui::SetWindowFontScale(1.0f);
             }
+            // Pitch accent on the dictionary reading (#338 Q2/#341): the
+            // contour belongs to the lexeme, so it renders here and not on
+            // the conjugated headline. Absent data (pre-#342 install, or a
+            // word UniDic has no accent for) simply draws nothing.
+            if (!s_cardAccents.empty() && !cardModel.dictionaryReading.empty())
+            {
+                drawPitchReading(cardModel.dictionaryReading, s_cardAccents);
+            }
             if (!cardModel.gloss.empty())
             {
                 ImGui::TextWrapped("%s", cardModel.gloss.c_str());
@@ -395,32 +485,51 @@ void drawKaiwa_wordInfoWindow()
     {
         if (ImGui::BeginTabItem("Word"))
         {
-            // Every matched entry: ruby-annotated readings over the scanned
-            // form (#289 §3), then the meanings. Ranked direct-hit first
-            // (#337), so the entry the header summarised is also the first
-            // one here.
+            // ONE entry at a time (#338 Q3): ranked direct-hit first (#337),
+            // so page 1 is the entry the header summarised; the し-style
+            // pile-up of 30 homophones becomes a pager instead of a wall.
+            const auto &words = info.getWords();
+            const int entryCount = static_cast<int>(words.size());
+            if (s_entryPage >= entryCount)
+            {
+                s_entryPage = 0;
+            }
+            if (entryCount > 1)
+            {
+                if (ImGui::ArrowButton("##prev_entry", ImGuiDir_Left))
+                {
+                    s_entryPage = (s_entryPage + entryCount - 1) % entryCount;
+                }
+                ImGui::SameLine();
+                ImGui::Text("Entry %d of %d", s_entryPage + 1, entryCount);
+                ImGui::SameLine();
+                if (ImGui::ArrowButton("##next_entry", ImGuiDir_Right))
+                {
+                    s_entryPage = (s_entryPage + 1) % entryCount;
+                }
+                ImGui::Separator();
+            }
+
+            const auto &wordInfo = words[static_cast<std::size_t>(s_entryPage)];
+            const auto &kanjiForms = wordInfo.getKanji();
             std::unordered_set<std::string> seenReadings;
             std::string plainReadings;
-            for (const auto &wordInfo : info.getWords())
+            for (const auto &reading : wordInfo.getReadings())
             {
-                const auto &kanjiForms = wordInfo.getKanji();
-                for (const auto &reading : wordInfo.getReadings())
+                if (!seenReadings.insert(reading).second)
                 {
-                    if (!seenReadings.insert(reading).second)
-                    {
-                        continue;
-                    }
-                    if (kanjiForms.empty())
-                    {
-                        if (!plainReadings.empty())
-                        {
-                            plainReadings += "  ";
-                        }
-                        plainReadings += reading;
-                        continue;
-                    }
-                    drawFuriganaForSurface(wordInfo.getSurface(), kanjiForms.front(), reading);
+                    continue;
                 }
+                if (kanjiForms.empty())
+                {
+                    if (!plainReadings.empty())
+                    {
+                        plainReadings += "  ";
+                    }
+                    plainReadings += reading;
+                    continue;
+                }
+                drawFuriganaForSurface(wordInfo.getSurface(), kanjiForms.front(), reading);
             }
             if (!plainReadings.empty())
             {
@@ -431,22 +540,18 @@ void drawKaiwa_wordInfoWindow()
             bool hasMeaning = false;
             std::unordered_set<std::string> seenMeanings;
             size_t meaningIndex = 0;
-            for (const auto &wordInfo : info.getWords())
+            for (const auto &meaning : wordInfo.getMeanings())
             {
-                for (const auto &meaning : wordInfo.getMeanings())
+                if (!seenMeanings.insert(meaning).second)
                 {
-                    if (!seenMeanings.insert(meaning).second)
-                    {
-                        continue;
-                    }
-                    hasMeaning = true;
-                    ImGui::PushID(static_cast<int>(meaningIndex++));
-                    ImVec2 size = computeMultilineSize(meaning);
-                    ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1,
-                                              size,
-                                              ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
-                    ImGui::PopID();
+                    continue;
                 }
+                hasMeaning = true;
+                ImGui::PushID(static_cast<int>(meaningIndex++));
+                ImVec2 size = computeMultilineSize(meaning);
+                ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
+                                          ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
+                ImGui::PopID();
             }
             if (!hasMeaning)
             {
@@ -457,28 +562,108 @@ void drawKaiwa_wordInfoWindow()
 
         if (ImGui::BeginTabItem("Kanji"))
         {
-            // Stroke-order diagrams (#194) for every distinct kanji across
-            // the matched entries' spellings; characters KanjiVG lacks draw
-            // nothing and reserve no space.
-            std::unordered_set<uint32_t> seenCp;
-            bool anyDrawn = false;
-            for (const auto &wordInfo : info.getWords())
+            // Stroke-order diagrams (#194) plus each character's KANJIDIC
+            // facts (#338): readings and meanings beside the strokes. The
+            // queries run once per word, cached — the tab redraws per frame
+            // and per-frame corpus queries under lockSearch would stall the
+            // hover worker.
+            struct KanjiCardRow
             {
-                for (const auto &kanjiForm : wordInfo.getKanji())
+                uint32_t cp = 0;
+                std::string kun;
+                std::string on;
+                std::string meanings;
+                uint32_t strokes = 0;
+            };
+            static std::string s_kanjiRowsFor;
+            static std::vector<KanjiCardRow> s_kanjiRows;
+            if (s_kanjiRowsFor != snippet)
+            {
+                s_kanjiRowsFor = snippet;
+                s_kanjiRows.clear();
+                std::unordered_set<uint32_t> seenCp;
+                auto search = SnippetProcessor::get().lockSearch();
+                for (const auto &wordInfo : info.getWords())
                 {
-                    for (const char32_t cp : UnicodeConvert::detail::utf8ToUtf32(kanjiForm))
+                    for (const auto &kanjiForm : wordInfo.getKanji())
                     {
-                        if (cp < 0x4E00 || !seenCp.insert(static_cast<uint32_t>(cp)).second)
+                        for (const char32_t cp32 : UnicodeConvert::detail::utf8ToUtf32(kanjiForm))
                         {
-                            continue; // kana/punctuation, or already shown
+                            const auto cp = static_cast<uint32_t>(cp32);
+                            if (cp < 0x4E00 || !seenCp.insert(cp).second)
+                            {
+                                continue; // kana/punctuation, or already listed
+                            }
+                            KanjiCardRow row;
+                            row.cp = cp;
+                            if (search && search->kanjidict)
+                            {
+                                const uint32_t id = search->kanjidict->id_by_code_point(cp);
+                                if (id != 0)
+                                {
+                                    row.strokes = search->kanjidict->stroke_number_by_id(id);
+                                    for (const auto &k : search->kanjidict->kun_by_id(id))
+                                    {
+                                        row.kun += row.kun.empty() ? k : ("  " + k);
+                                    }
+                                    for (const auto &o : search->kanjidict->on_by_id(id))
+                                    {
+                                        row.on += row.on.empty() ? o : ("  " + o);
+                                    }
+                                    std::size_t shown = 0;
+                                    for (const auto &m : search->kanjidict->meaning_by_id(id))
+                                    {
+                                        if (shown++ == 5)
+                                        {
+                                            break;
+                                        }
+                                        row.meanings += row.meanings.empty() ? m : (", " + m);
+                                    }
+                                }
+                            }
+                            s_kanjiRows.push_back(std::move(row));
                         }
-                        if (anyDrawn)
-                        {
-                            ImGui::SameLine();
-                        }
-                        anyDrawn |= KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(cp), 110.0f);
                     }
                 }
+            }
+
+            bool anyDrawn = false;
+            for (const auto &row : s_kanjiRows)
+            {
+                ImGui::PushID(static_cast<int>(row.cp));
+                const bool drawn = KaiwaUI::drawKanjiStrokes(row.cp, 110.0f);
+                anyDrawn |= drawn;
+                const bool hasFacts = !row.kun.empty() || !row.on.empty() || !row.meanings.empty();
+                if (hasFacts)
+                {
+                    if (drawn)
+                    {
+                        ImGui::SameLine();
+                    }
+                    ImGui::BeginGroup();
+                    if (!row.kun.empty())
+                    {
+                        ImGui::TextUnformatted(row.kun.c_str());
+                    }
+                    if (!row.on.empty())
+                    {
+                        ImGui::TextDisabled("%s", row.on.c_str());
+                    }
+                    if (!row.meanings.empty())
+                    {
+                        ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + ImGui::GetContentRegionAvail().x);
+                        ImGui::TextWrapped("%s", row.meanings.c_str());
+                        ImGui::PopTextWrapPos();
+                    }
+                    if (row.strokes > 0)
+                    {
+                        ImGui::TextDisabled("%u strokes", row.strokes);
+                    }
+                    ImGui::EndGroup();
+                    anyDrawn = true;
+                }
+                ImGui::Separator();
+                ImGui::PopID();
             }
             if (!anyDrawn)
             {

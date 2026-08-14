@@ -48,6 +48,36 @@ std::vector<uint32_t> UniDicSearch::id_by_surface(const std::string &word)
     return result;
 }
 
+std::string UniDicSearch::accent_type_by_surface(const std::string &word)
+{
+    RECORD_CALL();
+    if (word.empty())
+    {
+        return std::string();
+    }
+    try
+    {
+        // Deliberately NOT through the statement cache: on a pre-#341 schema
+        // the PREPARE itself throws (no accent_type column), which is an
+        // expected state (#342) answered with "" — not an error to log per
+        // call, and not a statement worth caching a failure for.
+        SQLite::Statement stmt(*base_->getDatabase(),
+                               "SELECT accent_type FROM UniDic WHERE surface = ? AND accent_type IS NOT NULL "
+                               "AND accent_type != '' ORDER BY ID ASC LIMIT 1;");
+        stmt.bind(1, word);
+        if (stmt.executeStep())
+        {
+            return stmt.getColumn(0).getString();
+        }
+    }
+    catch (const SQLite::Exception &)
+    {
+        // Pre-accent schema: the column does not exist yet. Silent — the
+        // settings window is where that state is surfaced (#342).
+    }
+    return std::string();
+}
+
 std::vector<uint32_t> UniDicSearch::id_by_lemma(const std::string &lemma)
 {
     RECORD_CALL();

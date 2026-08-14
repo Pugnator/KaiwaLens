@@ -53,6 +53,7 @@ WordCardModel buildWordCardModel(const std::string &scannedSurface, const std::s
     model.surface = scannedSurface;
     model.dictionaryForm = dictionaryForm;
     model.gloss = gloss;
+    model.dictionaryReading = dictionaryReading;
 
     const auto surface32 = UnicodeConvert::detail::utf8ToUtf32(scannedSurface);
     const auto dict32 = UnicodeConvert::detail::utf8ToUtf32(dictionaryForm);
