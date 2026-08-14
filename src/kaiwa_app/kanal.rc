@@ -1,6 +1,6 @@
 #include "rc.hpp"
-AppIcon ICON "kanal.ico"
-id ICON "kanal.ico"
+AppIcon ICON "kaiwa.ico"
+id ICON "kaiwa.ico"
 
 1 VERSIONINFO
  FILEVERSION FILEVER

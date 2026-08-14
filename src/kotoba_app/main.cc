@@ -1,0 +1,321 @@
+/**
+ * @file main.cc
+ * @brief Kotoba Battle as its own application (#360 phase 1).
+ *
+ * The game engine has always been UI-free core; this shell gives it a
+ * process of its own — a plain decorated window hosting the battle UI,
+ * with none of the OCR pipeline linked in. The battle window, stroke
+ * widget, lookup pipeline and dictionary-update flow are the SAME source
+ * files kaiwa_app compiles; this file only supplies the app globals they
+ * expect (overlayWindow, kaiwaCurrentMode) and a first-run screen that
+ * downloads the corpus into this install's own db/ directory.
+ *
+ * Own process, own config: the installer places a game-specific
+ * basic_settings.yml beside this executable (only the dictionaries the
+ * games need), so the OCR app and the game never share state — which is
+ * also the shape a mobile port wants.
+ */
+
+#include "imgui.h"
+#include "backends/imgui_impl_glfw.h"
+#include "backends/imgui_impl_opengl3.h"
+#include "glad/glad.h"
+#include <GLFW/glfw3.h>
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <glfw/glfw3native.h>
+#include <Windows.h>
+
+#include "kaiwa_app.hpp"
+#include "kaiwa_snippet.hpp"
+#include "logger/log.hpp"
+#include "settings/manager.hpp"
+#include <dicts/dict_mgmt.hpp>
+#include <nihongo/kotoba_battle.hpp>
+
+#include <atomic>
+#include <string>
+#include <vector>
+
+#define INCBIN_PREFIX font_
+#include "../kaiwa_core/cpp/incbin.h"
+
+INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
+
+/* ── The app globals the shared windows expect ──────────────────────────
+ * kaiwa_app defines these across main.cc/window.cc; here the shell owns
+ * them. The battle window drives overlayWindow directly (decorations,
+ * placement, opacity) and reports "the user left" by storing Idle — which
+ * for a single-purpose process means exit.
+ */
+std::atomic<KaiwaMode> kaiwaCurrentMode{KaiwaMode::KotobaBattle};
+std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
+std::atomic<bool> isAppRunning{true};
+GLFWwindow *overlayWindow = nullptr;
+HWND mainHhiddenWindow = nullptr;
+
+/** The corpus-state cache lives in first_run_window.cc, which this app
+ *  does not compile — the shell probes DictManagement directly on its own
+ *  timer instead. update_window.cc still notifies here after an update;
+ *  nothing to invalidate, so a notification is a no-op.
+ */
+void invalidateCorpusStateCache()
+{
+}
+
+/** Centre a window on the monitor under the cursor (window.cc's helper,
+ *  reimplemented — window.cc itself is OCR-overlay machinery this app
+ *  deliberately does not compile).
+ */
+void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
+{
+    POINT pt{};
+    GetCursorPos(&pt);
+
+    GLFWmonitor *target = glfwGetPrimaryMonitor();
+    int count = 0;
+    GLFWmonitor **monitors = glfwGetMonitors(&count);
+    for (int i = 0; i < count; ++i)
+    {
+        int mx = 0;
+        int my = 0;
+        glfwGetMonitorPos(monitors[i], &mx, &my);
+        const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
+        if (mode != nullptr && pt.x >= mx && pt.x < mx + mode->width && pt.y >= my && pt.y < my + mode->height)
+        {
+            target = monitors[i];
+            break;
+        }
+    }
+    if (target == nullptr)
+    {
+        return;
+    }
+
+    int mx = 0;
+    int my = 0;
+    glfwGetMonitorPos(target, &mx, &my);
+    const GLFWvidmode *mode = glfwGetVideoMode(target);
+    if (mode == nullptr)
+    {
+        return;
+    }
+    glfwSetWindowSize(window, winW, winH);
+    glfwSetWindowPos(window, mx + (mode->width - winW) / 2, my + (mode->height - winH) / 2);
+}
+
+namespace
+{
+
+void glfwErrorCallback(int error, const char *description)
+{
+    LOG_DEBUG("Glfw Error {}: {}\n", error, description);
+}
+
+TraceType logTypeFromName(const std::string &name)
+{
+    if (name == "console")
+    {
+        return TraceType::console;
+    }
+    if (name == "devnull" || name == "none")
+    {
+        return TraceType::devnull;
+    }
+    return TraceType::file;
+}
+
+TraceSeverity logSeverityFromName(const std::string &name)
+{
+    if (name == "verbose")
+    {
+        return TraceSeverity::verbose;
+    }
+    if (name == "debug")
+    {
+        return TraceSeverity::debug;
+    }
+    if (name == "warning")
+    {
+        return TraceSeverity::warning;
+    }
+    if (name == "error")
+    {
+        return TraceSeverity::error;
+    }
+    if (name == "critical")
+    {
+        return TraceSeverity::critical;
+    }
+    return TraceSeverity::info;
+}
+
+/// True when a frame can be rendered at all (minimised windows report a
+/// zero framebuffer, and ImGui asserts on a zero display size).
+bool framebufferUsable()
+{
+    int w = 0;
+    int h = 0;
+    glfwGetFramebufferSize(overlayWindow, &w, &h);
+    return w > 0 && h > 0;
+}
+
+/** First-run screen: no corpus yet, offer the dictionary download. The
+ *  update flow is the shared update_window.cc, writing into THIS app's own
+ *  db/ directory per its own basic_settings.yml.
+ */
+void drawSetupFrame()
+{
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+
+    glClearColor(0.12f, 0.12f, 0.14f, 1.0f);
+    ImGuiIO &io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.12f, 0.12f, 0.14f, 1.0f));
+    constexpr ImGuiWindowFlags kFlags =
+        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
+    if (ImGui::Begin("KotobaBattleSetup", nullptr, kFlags))
+    {
+        ImGui::TextUnformatted("ことばバトル");
+        ImGui::SetWindowFontScale(0.5f);
+        ImGui::Spacing();
+        ImGui::TextWrapped("First run: the game needs its dictionary corpus (JMdict, KANJIDIC, KanjiVG, "
+                           "Tatoeba). It downloads once into this app's own db folder.");
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        drawDictionaryUpdateContent(false);
+        ImGui::SetWindowFontScale(1.0f);
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+
+    ImGui::Render();
+    glClear(GL_COLOR_BUFFER_BIT);
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}
+
+} // namespace
+
+int main()
+{
+    {
+        const auto &settings = Settings::SettingsManager::get();
+        Log::get().configure(logTypeFromName(settings.getString("log_type", "file")));
+        Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
+    }
+    LOG_INFO("=== Kotoba Battle (standalone, #360) ===\n");
+
+    glfwSetErrorCallback(glfwErrorCallback);
+    if (!glfwInit())
+    {
+        return 1;
+    }
+
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    overlayWindow = glfwCreateWindow(860, 720, "ことばバトル — Kotoba Battle", nullptr, nullptr);
+    if (overlayWindow == nullptr)
+    {
+        glfwTerminate();
+        return 1;
+    }
+    glfwMakeContextCurrent(overlayWindow);
+    if (HICON hIcon = LoadIconA(GetModuleHandleA(nullptr), "AppIcon"); hIcon != nullptr)
+    {
+        SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hIcon));
+        SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hIcon));
+    }
+    if (!gladLoadGL())
+    {
+        LOG_DEBUG("Failed to initialize OpenGL loader!\n");
+        return 1;
+    }
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
+    ImGui_ImplOpenGL3_Init("#version 330");
+    glfwSwapInterval(1);
+
+    // Same font rig as kaiwa_app: embedded Noto Sans JP with the full
+    // Japanese ranges, big base size scaled down per-widget by the UI.
+    {
+        ImGuiIO &io = ImGui::GetIO();
+        io.IniFilename = nullptr; // single fullscreen host window; nothing worth persisting
+        io.Fonts->Clear();
+        static ImVector<ImWchar> ranges;
+        ImFontGlyphRangesBuilder builder;
+        builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
+        builder.BuildRanges(&ranges);
+        static std::vector<unsigned char> fontData(font_FontNotoSansSize);
+        std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
+        ImFontConfig fontCfg;
+        fontCfg.FontDataOwnedByAtlas = false;
+        io.Fonts
+            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg,
+                                   ranges.Data)
+            ->Scale = 2.0f;
+    }
+
+    // First run: an empty corpus means every game would refuse politely.
+    // Raise the download screen instead, and re-probe while it runs. The
+    // engine and the lookup pipeline are constructed lazily AFTER setup,
+    // so they open the corpus that exists by then, not handles to nothing.
+    bool setupNeeded = DictManagement::isJmDictEmpty();
+    double lastProbe = glfwGetTime();
+
+    while (isAppRunning.load(std::memory_order_relaxed))
+    {
+        glfwPollEvents();
+
+        if (setupNeeded && glfwWindowShouldClose(overlayWindow))
+        {
+            // During setup the battle window's own close handling is not
+            // running; honour the X directly.
+            break;
+        }
+
+        if (!framebufferUsable())
+        {
+            glfwWaitEventsTimeout(0.1);
+            continue;
+        }
+
+        if (setupNeeded)
+        {
+            const double now = glfwGetTime();
+            if (now - lastProbe > 2.0)
+            {
+                setupNeeded = DictManagement::isJmDictEmpty();
+                lastProbe = now;
+            }
+            drawSetupFrame();
+        }
+        else
+        {
+            drawKaiwa_kotobaBattleWindow();
+            if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::KotobaBattle)
+            {
+                // The battle window "left" the mode — in the OCR app that
+                // returns to the tray; here it is quitting the game.
+                isAppRunning.store(false, std::memory_order_relaxed);
+            }
+        }
+
+        glfwSwapBuffers(overlayWindow);
+    }
+
+    LOG_DEBUG("Kotoba Battle shutting down...\n");
+    SnippetProcessor::get().stop();
+    Kotoba::KotobaBattle::get().shutdown();
+
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
+    glfwDestroyWindow(overlayWindow);
+    glfwTerminate();
+    return 0;
+}

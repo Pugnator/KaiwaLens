@@ -310,6 +310,36 @@ if(KAIWA_LENS_WITH_INSTALLER)
   endif()
   if(KAIWA_LENS_WITH_APP)
     add_dependencies(BuildInstaller KAIWA_APP)
+    # The main app launches the game as a separate process (#360), so its
+    # installer must ship the game executable too.
+    add_dependencies(BuildInstaller KOTOBA_APP)
+  endif()
+
+  # Kotoba Battle's own installer (#360): own AppId, own install dir, a
+  # game-specific basic_settings.yml with only the needed dictionaries.
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/installer/kotoba.iss.in"
+    "${CMAKE_BINARY_DIR}/kotoba.iss"
+    @ONLY
+  )
+  # Next to the generated kotoba.iss — Inno resolves relative Source paths
+  # against the script's own directory.
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/installer/kotoba_settings.yml"
+    "${CMAKE_BINARY_DIR}/kotoba_settings.yml"
+    COPYONLY
+  )
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/installer/kotoba.ico"
+    "${CMAKE_BINARY_DIR}/kotoba.ico"
+    COPYONLY
+  )
+  add_custom_target(BuildKotobaInstaller
+                    COMMAND ISCC.exe "${CMAKE_BINARY_DIR}/kotoba.iss"
+                    COMMENT "Building the Kotoba Battle installer using Inno Setup..."
+  )
+  if(KAIWA_LENS_WITH_APP)
+    add_dependencies(BuildKotobaInstaller KOTOBA_APP)
   endif()
 endif()
 
@@ -445,6 +475,21 @@ if (KAIWA_LENS_WITH_APP)
       externals/yaml-cpp/include)
     target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
     add_dependencies(KAIWA_APP KAIWA_CORE)
+
+    # Kotoba Battle as its own application (#360): same battle window and
+    # engine, its own process and shell, no OCR linked. Added after
+    # kaiwa_app so the glfw target it reuses exists.
+    add_subdirectory(src/kotoba_app)
+    target_include_directories(KOTOBA_APP PUBLIC
+      src/kaiwa_core/include
+      src/kaiwa_core/include/dicts
+      src/kaiwa_core/cpp
+      src/kaiwa_core/src
+      ${LUA_INCLUDE_DIR}
+      externals/logger
+      externals/yaml-cpp/include)
+    target_link_libraries(KOTOBA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
+    add_dependencies(KOTOBA_APP KAIWA_CORE)
 
     # Updater tool
     add_subdirectory(src/kaiwa_updater)
