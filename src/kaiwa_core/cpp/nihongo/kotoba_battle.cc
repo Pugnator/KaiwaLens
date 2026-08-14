@@ -16,6 +16,7 @@
 #include <nihongo/kotoba_sentence.hpp>
 #include <nihongo/kotoba_curriculum.hpp>
 #include <nihongo/kotoba_pattern_hunt.hpp>
+#include <nihongo/kotoba_gairaigo.hpp>
 #include <nihongo/tokenizer.hpp>
 #include <nihongo/tokenizer_dicts.hpp>
 #include <nihongo/tokenizer_factory.hpp>
@@ -28,6 +29,7 @@
 #include <kana_proc.hpp>
 #include <dict_search.hpp>
 #include <settings/manager.hpp>
+#include <SQLiteCpp/SQLiteCpp.h>
 
 #include <filesystem>
 
@@ -437,6 +439,8 @@ static const char *gameModeName(GameMode m)
         return "SentenceBuilder";
     case PatternHunt:
         return "PatternHunt";
+    case Gairaigo:
+        return "Gairaigo";
     }
     return "Unknown";
 }
@@ -853,6 +857,263 @@ struct KotobaBattle::Impl
         targetWord.source = "kanjiforge";
         targetWord.charCount = 1;
 
+        state = GameState::Playing;
+        return true;
+    }
+
+    /* ── 外来語 → 和語 (#364) ── */
+    std::vector<Kotoba::Gairaigo::PoolEntry> gairaigoPool;
+    std::optional<Kotoba::Gairaigo::Round> gairaigoRound;
+    int gairaigoChosen = -1;
+
+    /** Pair katakana loanwords with their native equivalents.
+     *
+     *  JMdict records no such link, so it is derived from the English
+     *  glosses — and the rule that carries the whole feature is requiring
+     *  TWO shared senses, not one. On one shared gloss "earth" pairs
+     *  アース with 地球, the planet, when the word means electrical earth;
+     *  on two it finds 接地. Measured against this corpus: one gloss gives
+     *  9,854 pairs of unusable quality, two gives ~372 that are right about
+     *  nine times in ten.
+     *
+     *  The other filters are there because most katakana-only entries are
+     *  not loanwords at all but mimetics (ウロウロ, ガッカリ), which paired
+     *  against natives like 蚛蝰に塩.
+     *
+     *  Its own read-only connection, like the CLI's batch tools: this is a
+     *  handful of full-table scans over JMdict, not a lookup, and it runs
+     *  once per process on the round-start worker thread.
+     */
+    bool buildGairaigoPool()
+    {
+        if (dictSearch == nullptr || !dictSearch->jmdict)
+        {
+            return false;
+        }
+
+        try
+        {
+            SQLite::Database db(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
+
+            // "Common" is a boolean here; the finer score is only needed to
+            // break ties between candidate natives, and comes from the
+            // JMDICT accessor below.
+            std::set<uint32_t> common;
+            for (const char *sql : {"SELECT entry_id FROM KanjiElement WHERE ke_pri IS NOT NULL AND ke_pri != '';",
+                                    "SELECT entry_id FROM ReadElement WHERE re_pri IS NOT NULL AND re_pri != '';"})
+            {
+                SQLite::Statement q(db, sql);
+                while (q.executeStep())
+                {
+                    common.insert(static_cast<uint32_t>(q.getColumn(0).getInt()));
+                }
+            }
+
+            const auto lower = [](std::string s)
+            {
+                std::transform(s.begin(), s.end(), s.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                return s;
+            };
+
+            std::set<uint32_t> nouns;
+            {
+                SQLite::Statement q(db, "SELECT entry_id, pos FROM POS;");
+                while (q.executeStep())
+                {
+                    if (lower(q.getColumn(1).getString()).find("noun") != std::string::npos)
+                    {
+                        nouns.insert(static_cast<uint32_t>(q.getColumn(0).getInt()));
+                    }
+                }
+            }
+
+            std::set<uint32_t> mimetic;
+            {
+                SQLite::Statement q(db, "SELECT entry_id, misc FROM MISC;");
+                while (q.executeStep())
+                {
+                    const std::string m = lower(q.getColumn(1).getString());
+                    if (m.find("onomatop") != std::string::npos || m.find("mimet") != std::string::npos)
+                    {
+                        mimetic.insert(static_cast<uint32_t>(q.getColumn(0).getInt()));
+                    }
+                }
+            }
+
+            std::map<uint32_t, std::string> kanjiOf;
+            {
+                SQLite::Statement q(db, "SELECT entry_id, keb FROM KanjiElement;");
+                while (q.executeStep())
+                {
+                    kanjiOf.emplace(static_cast<uint32_t>(q.getColumn(0).getInt()), q.getColumn(1).getString());
+                }
+            }
+            std::map<uint32_t, std::string> readingOf;
+            {
+                SQLite::Statement q(db, "SELECT entry_id, reb FROM ReadElement;");
+                while (q.executeStep())
+                {
+                    readingOf.emplace(static_cast<uint32_t>(q.getColumn(0).getInt()), q.getColumn(1).getString());
+                }
+            }
+
+            const auto usable = [&](uint32_t id) { return nouns.count(id) != 0 && common.count(id) != 0; };
+
+            // GLOSS is ~1.4M rows; keep only what can take part.
+            std::map<uint32_t, std::set<std::string>> senses;
+            {
+                SQLite::Statement q(db, "SELECT entry_id, gloss FROM GLOSS WHERE g_lang='eng';");
+                while (q.executeStep())
+                {
+                    const auto id = static_cast<uint32_t>(q.getColumn(0).getInt());
+                    if (!usable(id))
+                    {
+                        continue;
+                    }
+                    std::string g = lower(q.getColumn(1).getString());
+                    if (!g.empty())
+                    {
+                        senses[id].insert(std::move(g));
+                    }
+                }
+            }
+
+            std::map<uint32_t, std::pair<std::string, bool>> loanSource;
+            {
+                SQLite::Statement q(db, "SELECT entry_id, ls_lang, ls_wasei FROM SenseElement "
+                                        "WHERE (ls_lang IS NOT NULL AND ls_lang != '') "
+                                        "OR (ls_wasei IS NOT NULL AND ls_wasei != '');");
+                while (q.executeStep())
+                {
+                    const auto id = static_cast<uint32_t>(q.getColumn(0).getInt());
+                    loanSource.emplace(id, std::make_pair(q.getColumn(1).getString(),
+                                                          !q.getColumn(2).getString().empty()));
+                }
+            }
+
+            std::map<std::string, std::vector<uint32_t>> nativesBySense;
+            for (const auto &[id, keb] : kanjiOf)
+            {
+                if (usable(id))
+                {
+                    for (const auto &g : senses[id])
+                    {
+                        nativesBySense[g].push_back(id);
+                    }
+                }
+            }
+
+            // Frequency only decides between equally-overlapping natives.
+            std::map<uint32_t, uint32_t> scoreCache;
+            const auto scoreOf = [&](uint32_t id)
+            {
+                if (const auto it = scoreCache.find(id); it != scoreCache.end())
+                {
+                    return it->second;
+                }
+                const uint32_t s = dictSearch->jmdict->priority_score_by_id(id, kanjiOf.count(id) ? kanjiOf[id] : "");
+                scoreCache.emplace(id, s);
+                return s;
+            };
+
+            gairaigoPool.clear();
+            for (const auto &[id, reb] : readingOf)
+            {
+                if (kanjiOf.count(id) != 0 || mimetic.count(id) != 0 || !usable(id) || !isAllKatakana(reb))
+                {
+                    continue;
+                }
+                const auto &mine = senses[id];
+                if (mine.size() < 2)
+                {
+                    continue; // cannot reach the two-sense bar at all
+                }
+
+                uint32_t best = 0;
+                std::size_t bestOverlap = 0;
+                std::set<uint32_t> considered;
+                for (const auto &g : mine)
+                {
+                    const auto found = nativesBySense.find(g);
+                    if (found == nativesBySense.end())
+                    {
+                        continue;
+                    }
+                    for (const uint32_t nid : found->second)
+                    {
+                        if (!considered.insert(nid).second)
+                        {
+                            continue;
+                        }
+                        std::vector<std::string> shared;
+                        std::set_intersection(mine.begin(), mine.end(), senses[nid].begin(), senses[nid].end(),
+                                              std::back_inserter(shared));
+                        if (shared.size() > bestOverlap ||
+                            (shared.size() == bestOverlap && best != 0 && scoreOf(nid) > scoreOf(best)))
+                        {
+                            best = nid;
+                            bestOverlap = shared.size();
+                        }
+                    }
+                }
+                if (best == 0 || bestOverlap < 2)
+                {
+                    continue;
+                }
+
+                Kotoba::Gairaigo::PoolEntry entry;
+                entry.katakana = reb;
+                entry.native = kanjiOf[best];
+                entry.nativeReading = readingOf.count(best) != 0 ? readingOf[best] : std::string();
+                std::set_intersection(mine.begin(), mine.end(), senses[best].begin(), senses[best].end(),
+                                      std::back_inserter(entry.sharedGlosses));
+                if (const auto ls = loanSource.find(id); ls != loanSource.end())
+                {
+                    entry.sourceLanguage = ls->second.first;
+                    entry.wasei = ls->second.second;
+                }
+                gairaigoPool.push_back(std::move(entry));
+            }
+        }
+        catch (const SQLite::Exception &e)
+        {
+            LOG_EXCEPTION("Gairaigo pool", e);
+            return false;
+        }
+
+        LOG_INFO("Gairaigo: pool built, {} loanword/native pairs\n", gairaigoPool.size());
+        return gairaigoPool.size() >= 4;
+    }
+
+    bool startGairaigoRound()
+    {
+        if (gairaigoPool.empty() && !buildGairaigoPool())
+        {
+            lastError = "Could not pair loanwords with native words. Is JMdict installed?";
+            state = GameState::Menu;
+            return false;
+        }
+
+        maxAttempts = 1;
+        gairaigoChosen = -1;
+        gairaigoRound = Kotoba::Gairaigo::generateRound(gairaigoPool, static_cast<uint32_t>(rng()));
+        if (!gairaigoRound)
+        {
+            lastError = "Could not build a fair round from this pool.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        const auto &answer = gairaigoRound->choices[static_cast<std::size_t>(gairaigoRound->correctIndex)];
+        targetWord = GameWord{};
+        targetWord.surface = answer.native;
+        targetWord.reading = answer.reading;
+        targetWord.meaning = gairaigoRound->gloss;
+        targetWord.source = "gairaigo";
+        targetWord.charCount = countUtf8Codepoints(targetWord.reading);
+
+        LOG_INFO("Gairaigo: round started — {} -> {}\n", gairaigoRound->prompt, targetWord.surface);
         state = GameState::Playing;
         return true;
     }
@@ -2206,6 +2467,11 @@ bool KotobaBattle::startRound(GameMode mode)
     {
         return pImpl->startPatternHuntRound();
     }
+    // Gairaigo pairs JMdict entries; no word pool involved.
+    if (mode == GameMode::Gairaigo)
+    {
+        return pImpl->startGairaigoRound();
+    }
 
     // Reload word pool if filters changed since last load
     if (pImpl->poolDirty.load(std::memory_order_relaxed))
@@ -2981,6 +3247,92 @@ void KotobaBattle::setWordSource(WordSource src)
 {
     pImpl->wordSource = src;
     pImpl->poolDirty.store(true, std::memory_order_relaxed);
+}
+
+bool KotobaBattle::isGairaigoMode() const
+{
+    return pImpl->mode == GameMode::Gairaigo && pImpl->gairaigoRound.has_value();
+}
+
+const std::string &KotobaBattle::getGairaigoPrompt() const
+{
+    return isGairaigoMode() ? pImpl->gairaigoRound->prompt : Impl::emptyCell;
+}
+
+std::vector<std::string> KotobaBattle::getGairaigoChoices() const
+{
+    std::vector<std::string> out;
+    if (isGairaigoMode())
+    {
+        for (const auto &c : pImpl->gairaigoRound->choices)
+        {
+            out.push_back(c.native);
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> KotobaBattle::getGairaigoChoiceReadings() const
+{
+    std::vector<std::string> out;
+    if (isGairaigoMode())
+    {
+        for (const auto &c : pImpl->gairaigoRound->choices)
+        {
+            out.push_back(c.reading);
+        }
+    }
+    return out;
+}
+
+int KotobaBattle::getGairaigoChosenIndex() const
+{
+    return pImpl->gairaigoChosen;
+}
+
+int KotobaBattle::getGairaigoCorrectIndex() const
+{
+    return isGairaigoMode() ? pImpl->gairaigoRound->correctIndex : -1;
+}
+
+const std::string &KotobaBattle::getGairaigoGloss() const
+{
+    return isGairaigoMode() ? pImpl->gairaigoRound->gloss : Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getGairaigoSourceLanguage() const
+{
+    return isGairaigoMode() ? pImpl->gairaigoRound->sourceLanguage : Impl::emptyCell;
+}
+
+bool KotobaBattle::getGairaigoWasei() const
+{
+    return isGairaigoMode() && pImpl->gairaigoRound->wasei;
+}
+
+bool KotobaBattle::submitGairaigoChoice(int index)
+{
+    if (!isGairaigoMode() || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const auto &round = *pImpl->gairaigoRound;
+    if (index < 0 || index >= static_cast<int>(round.choices.size()))
+    {
+        return false;
+    }
+
+    pImpl->gairaigoChosen = index;
+    pImpl->attempt = 1;
+
+    const bool correct = index == round.correctIndex;
+    GuessResult guess;
+    guess.guess = round.choices[static_cast<std::size_t>(index)].native;
+    guess.isCorrect = correct;
+    pImpl->guessHistory.push_back(std::move(guess));
+    pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
+    evaluateBadges();
+    return correct;
 }
 
 bool KotobaBattle::isPatternHuntMode() const

@@ -757,6 +757,12 @@ static void drawMenuScreen(KotobaBattle &game)
         startRoundAsync(game, GameMode::PatternHunt);
     }
 
+    // #364: the katakana word, said in Japanese.
+    if (ImGui::Button("Say It In Japanese", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::Gairaigo);
+    }
+
     if (starting)
     {
         ImGui::EndDisabled();
@@ -2244,6 +2250,86 @@ static void drawKanjiDuelScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(1.0f);
 }
 
+/// JMdict's ISO-639 language codes, spelled out. Only the ones that
+/// actually appear on loanwords in the corpus; anything else shows its code
+/// rather than a wrong guess.
+static std::string languageName(const std::string &code)
+{
+    static const std::map<std::string, const char *> kNames = {
+        {"eng", "English"},    {"fre", "French"},  {"ger", "German"},   {"ita", "Italian"},
+        {"chi", "Chinese"},    {"lat", "Latin"},   {"por", "Portuguese"}, {"spa", "Spanish"},
+        {"dut", "Dutch"},      {"rus", "Russian"}, {"kor", "Korean"},   {"gre", "Greek"},
+        {"ara", "Arabic"},     {"heb", "Hebrew"},  {"hin", "Hindi"},    {"tur", "Turkish"},
+        {"swe", "Swedish"},    {"nor", "Norwegian"}, {"dan", "Danish"}, {"pol", "Polish"},
+        {"haw", "Hawaiian"},   {"may", "Malay"},   {"tha", "Thai"},     {"vie", "Vietnamese"},
+    };
+    const auto it = kNames.find(code);
+    return it != kNames.end() ? it->second : code;
+}
+
+/** 外来語 → 和語 (#364): a katakana loanword, four native words, one
+ *  click. The English meaning is deliberately NOT shown while choosing —
+ *  the exercise is knowing the Japanese word, not translating.
+ */
+static void drawGairaigoScreen(KotobaBattle &game)
+{
+    const auto choices = game.getGairaigoChoices();
+    const auto readings = game.getGairaigoChoiceReadings();
+    if (choices.empty())
+    {
+        ImGui::TextUnformatted("No round.");
+        return;
+    }
+
+    ImGui::SetWindowFontScale(0.55f);
+    centerNextItem(ImGui::CalcTextSize("Which Japanese word means the same?").x);
+    ImGui::TextDisabled("Which Japanese word means the same?");
+    ImGui::SetWindowFontScale(1.6f);
+    centerNextItem(ImGui::CalcTextSize(game.getGairaigoPrompt().c_str()).x);
+    ImGui::TextUnformatted(game.getGairaigoPrompt().c_str());
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    // Wide buttons stacked: the words vary in length and a grid would make
+    // the short ones look like the odd one out.
+    ImGui::SetWindowFontScale(0.8f);
+    float buttonW = 300.0f;
+    for (const auto &c : choices)
+    {
+        buttonW = (std::max)(buttonW, ImGui::CalcTextSize(c.c_str()).x + 64.0f);
+    }
+    buttonW = (std::min)(buttonW, ImGui::GetContentRegionAvail().x);
+    for (std::size_t i = 0; i < choices.size(); ++i)
+    {
+        ImGui::PushID(static_cast<int>(i));
+        centerNextItem(buttonW);
+        if (ImGui::Button(choices[i].c_str(), ImVec2(buttonW, 52)))
+        {
+            game.submitGairaigoChoice(static_cast<int>(i));
+        }
+        ImGui::PopID();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    centerNextItem(140.0f + 16.0f + 140.0f);
+    if (ImGui::Button("Give Up", ImVec2(140, 40)))
+    {
+        game.skipRound();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
 /** Pattern Hunt (#353): the sentence with its grammar pattern blanked, the
  *  translation as context, four book patterns competing for the blank.
  *  One click decides, like the duel.
@@ -2503,6 +2589,86 @@ static void drawSentenceScreen(KotobaBattle &game)
 /** T025: Round result screen — win/loss banner, word details, buttons. */
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    // ── 外来語 result: the pair, its meaning, and where the word came from ──
+    if (game.isGairaigoMode())
+    {
+        const int chosen = game.getGairaigoChosenIndex();
+        const int correct = game.getGairaigoCorrectIndex();
+        const bool won = chosen >= 0 && chosen == correct;
+        const auto choices = game.getGairaigoChoices();
+        const auto readings = game.getGairaigoChoiceReadings();
+
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
+        ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+
+        if (correct >= 0 && correct < static_cast<int>(choices.size()))
+        {
+            char pair[256];
+            std::snprintf(pair, sizeof(pair), "%s  =  %s", game.getGairaigoPrompt().c_str(),
+                          choices[static_cast<std::size_t>(correct)].c_str());
+            ImGui::SetWindowFontScale(1.2f);
+            centerNextItem(ImGui::CalcTextSize(pair).x);
+            ImGui::TextUnformatted(pair);
+            ImGui::SetWindowFontScale(0.6f);
+            if (correct < static_cast<int>(readings.size()) && !readings[static_cast<std::size_t>(correct)].empty())
+            {
+                centerNextItem(ImGui::CalcTextSize(readings[static_cast<std::size_t>(correct)].c_str()).x);
+                ImGui::TextDisabled("%s", readings[static_cast<std::size_t>(correct)].c_str());
+            }
+        }
+
+        ImGui::SetWindowFontScale(0.6f);
+        if (!game.getGairaigoGloss().empty())
+        {
+            centerNextItem(ImGui::CalcTextSize(game.getGairaigoGloss().c_str()).x);
+            ImGui::TextUnformatted(game.getGairaigoGloss().c_str());
+        }
+        // The etymology is the reward for finishing the round: アルバイト being
+        // German surprises people, and 和製英語 is worth knowing by name.
+        {
+            std::string note;
+            if (game.getGairaigoWasei())
+            {
+                note = "和製英語 — English-looking, coined in Japan";
+            }
+            else if (!game.getGairaigoSourceLanguage().empty())
+            {
+                note = "from " + languageName(game.getGairaigoSourceLanguage());
+            }
+            if (!note.empty())
+            {
+                centerNextItem(ImGui::CalcTextSize(note.c_str()).x);
+                ImGui::TextDisabled("%s", note.c_str());
+            }
+        }
+        ImGui::SetWindowFontScale(1.0f);
+
+        if (game.getLastRoundPoints() > 0)
+        {
+            char pts[48];
+            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            centerNextItem(ImGui::CalcTextSize(pts).x);
+            ImGui::Text("%s", pts);
+        }
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(160.0f + 16.0f + 140.0f);
+        if (ImGui::Button("Next Round", ImVec2(160, 40)))
+        {
+            startRoundAsync(game, GameMode::Gairaigo);
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Menu", ImVec2(140, 40)))
+        {
+            game.returnToMenu();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+
     // ── Pattern Hunt result: the sentence restored, the pattern named ──
     if (game.isPatternHuntMode())
     {
@@ -3605,6 +3771,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isPatternHuntMode())
                 {
                     drawPatternHuntScreen(game);
+                }
+                else if (game.isGairaigoMode())
+                {
+                    drawGairaigoScreen(game);
                 }
                 else
                 {
