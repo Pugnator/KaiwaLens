@@ -178,6 +178,20 @@ class SnippetInfo
     std::vector<WordInfo> words_;
 };
 
+namespace Notes
+{
+class LookupLog;
+}
+
+/// One queued lookup: the word plus the line it was met in (#368). The
+/// context rides the queue with its word so a burst of hovers cannot pair
+/// one word with another word's sentence.
+struct SnippetRequest
+{
+    std::string text;
+    std::string context;
+};
+
 class SnippetProcessor
 {
   public:
@@ -200,8 +214,11 @@ class SnippetProcessor
     /// to stop it turned the game's exit into seconds of disk work (#360).
     static bool exists();
 
-    bool addSnippet(const std::string &snippetText);
-    bool addSnippet(const std::wstring &snippetText);
+    /// @param context The full line @p snippetText was met in — recorded
+    /// into the user's lookup history (#368) when the lookup completes
+    /// un-superseded. "" for sources with no line (clipboard).
+    bool addSnippet(const std::string &snippetText, const std::string &context = {});
+    bool addSnippet(const std::wstring &snippetText, const std::string &context = {});
     std::string getNextWordSnippet();
     /// Cheap snapshot of the current result — a shared_ptr copy, never null.
     /// The word-info window renders every frame; returning SnippetInfo by value
@@ -319,7 +336,7 @@ class SnippetProcessor
     std::atomic<bool> shouldStop_;
     // Blocking queue: the worker wakes on enqueue instead of polling — the old
     // 100 ms sleep added up to 100 ms to every hover lookup (#284).
-    std::unique_ptr<BlockingReaderWriterQueue<std::string>> snipQ_;
+    std::unique_ptr<BlockingReaderWriterQueue<SnippetRequest>> snipQ_;
     std::unique_ptr<ReaderWriterQueue<std::string>> resultsQ_;
     std::thread workerThread_;
 
@@ -327,6 +344,9 @@ class SnippetProcessor
     std::mutex searchMutex_;
 
     std::string processedSnippet_;
+    /// The user's lookup history (#368). Constructed on the worker thread
+    /// (it opens the user database); worker-thread use only.
+    std::unique_ptr<Notes::LookupLog> lookupLog_;
     std::shared_ptr<const SnippetInfo> info_ = std::make_shared<const SnippetInfo>();
     mutable std::mutex infoMutex_;
     std::atomic<bool> isLoading_;
