@@ -187,6 +187,39 @@ void drawSetupFrame()
         ImGui::TextWrapped("First run: the game needs its dictionary corpus (JMdict, KANJIDIC, KanjiVG, "
                            "Tatoeba). It downloads once into this app's own db folder.");
         ImGui::Spacing();
+        ImGui::TextDisabled("Dictionary data: JMdict/KANJIDIC (c) EDRDG, CC BY-SA 4.0; KanjiVG (c) Ulrich "
+                            "Apel, CC BY-SA 3.0; Tatoeba, CC BY 2.0 FR. See LICENSE and "
+                            "THIRD-PARTY-NOTICES.md.");
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        // The panel above is status only — it never starts a run. Without
+        // these controls the screen was a dead end: "Ready." at 0%, and
+        // nothing to press.
+        const bool running = isDictionaryUpdateRunning();
+        ImGui::BeginDisabled(running);
+        if (ImGui::Button("Download dictionaries", ImVec2(240.0f, 40.0f)))
+        {
+            startDictionaryUpdate();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!running);
+        if (ImGui::Button("Cancel", ImVec2(120.0f, 40.0f)))
+        {
+            requestDictionaryUpdateCancel();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(running);
+        if (ImGui::Button("Quit", ImVec2(120.0f, 40.0f)))
+        {
+            isAppRunning.store(false, std::memory_order_relaxed);
+        }
+        ImGui::EndDisabled();
+
+        ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
         drawDictionaryUpdateContent(false);
