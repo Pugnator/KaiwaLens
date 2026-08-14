@@ -763,12 +763,18 @@ static void drawMenuScreen(KotobaBattle &game)
         startRoundAsync(game, GameMode::Gairaigo);
     }
 
+    // #368: your own looked-up words, recalled back into real sentences.
+    if (ImGui::Button("Cloze Review", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::Cloze);
+    }
+
     if (starting)
     {
         ImGui::EndDisabled();
     }
 
-    // The five mode buttons above sit flush; everything below is a
+    // The mode buttons above sit flush; everything below is a
     // different kind of thing, and the separator says so — a bare
     // Spacing() between same-sized buttons read as accidental, not as
     // grouping (#350 feedback).
@@ -2275,6 +2281,157 @@ static std::string languageName(const std::string &code)
  *  click. The English meaning is deliberately NOT shown while choosing —
  *  the exercise is knowing the Japanese word, not translating.
  */
+/** The cloze sentence as hoverable tokens: the words around the blank can
+ *  be as unknown as the blanked one, so every dictionary-matched token
+ *  grows a reading/meaning tooltip (a faint underline marks them). While
+ *  the round is live the blank keeps its mark and its secret.
+ */
+static void drawClozeSentenceTokens(KotobaBattle &game, bool revealBlank)
+{
+    const auto tokens = game.getClozeSentenceTokens();
+    const int blank = game.getClozeBlankIndex();
+    if (tokens.empty())
+    {
+        const std::string &plain = revealBlank ? game.getClozeSentence() : game.getClozeBlanked();
+        ImGui::TextWrapped("%s", plain.c_str());
+        return;
+    }
+
+    const auto textOf = [&](std::size_t i) -> const char *
+    { return (!revealBlank && static_cast<int>(i) == blank) ? "〔？〕" : tokens[i].text.c_str(); };
+
+    // Centre when the whole sentence fits one line, like the plain drawing.
+    float total = 0.0f;
+    for (std::size_t i = 0; i < tokens.size(); ++i)
+    {
+        total += ImGui::CalcTextSize(textOf(i)).x;
+    }
+    if (total <= ImGui::GetContentRegionAvail().x)
+    {
+        centerNextItem(total);
+    }
+
+    const float right = ImGui::GetWindowContentRegionMax().x;
+    for (std::size_t i = 0; i < tokens.size(); ++i)
+    {
+        const char *text = textOf(i);
+        if (i != 0)
+        {
+            ImGui::SameLine(0.0f, 0.0f);
+            if (ImGui::GetCursorPosX() + ImGui::CalcTextSize(text).x > right)
+            {
+                ImGui::NewLine();
+            }
+        }
+        ImGui::TextUnformatted(text);
+
+        const bool masked = !revealBlank && static_cast<int>(i) == blank;
+        const bool hasInfo = !masked && (!tokens[i].reading.empty() || !tokens[i].meaning.empty());
+        if (!hasInfo)
+        {
+            continue;
+        }
+        const ImVec2 mn = ImGui::GetItemRectMin();
+        const ImVec2 mx = ImGui::GetItemRectMax();
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(mn.x, mx.y - 1.0f), ImVec2(mx.x, mx.y - 1.0f),
+                                            ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.35f));
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+            if (!tokens[i].reading.empty())
+            {
+                ImGui::TextUnformatted(tokens[i].reading.c_str());
+            }
+            if (!tokens[i].meaning.empty())
+            {
+                ImGui::TextDisabled("%s", tokens[i].meaning.c_str());
+            }
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+    }
+}
+
+/** Cloze Review (#368): a word the player kept looking up, blanked out of
+ *  a real Tatoeba sentence; the translation is the clue; pool words compete
+ *  for the blank. One click decides, like the duel.
+ */
+static void drawClozeScreen(KotobaBattle &game)
+{
+    const auto choices = game.getClozeChoices();
+    if (choices.empty())
+    {
+        ImGui::TextUnformatted("No cloze round.");
+        return;
+    }
+
+    // Centre one-liners, wrap the rest (same treatment as Pattern Hunt).
+    const auto sentenceLine = [](const std::string &text)
+    {
+        const float w = ImGui::CalcTextSize(text.c_str()).x;
+        if (w <= ImGui::GetContentRegionAvail().x)
+        {
+            centerNextItem(w);
+            ImGui::TextUnformatted(text.c_str());
+        }
+        else
+        {
+            ImGui::TextWrapped("%s", text.c_str());
+        }
+    };
+
+    ImGui::SetWindowFontScale(0.55f);
+    centerNextItem(ImGui::CalcTextSize("Which word fills the blank?").x);
+    ImGui::TextDisabled("Which word fills the blank?");
+    ImGui::SetWindowFontScale(0.85f);
+    drawClozeSentenceTokens(game, false);
+    ImGui::SetWindowFontScale(0.55f);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    sentenceLine(game.getClozeTranslation());
+    ImGui::PopStyleColor();
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    // Wide buttons stacked, like the Gairaigo screen — word lengths vary.
+    ImGui::SetWindowFontScale(0.8f);
+    float buttonW = 300.0f;
+    for (const auto &c : choices)
+    {
+        buttonW = (std::max)(buttonW, ImGui::CalcTextSize(c.c_str()).x + 64.0f);
+    }
+    buttonW = (std::min)(buttonW, ImGui::GetContentRegionAvail().x);
+    for (std::size_t i = 0; i < choices.size(); ++i)
+    {
+        ImGui::PushID(static_cast<int>(i));
+        centerNextItem(buttonW);
+        if (ImGui::Button(choices[i].c_str(), ImVec2(buttonW, 52)))
+        {
+            game.submitClozeChoice(static_cast<int>(i));
+        }
+        ImGui::PopID();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    centerNextItem(140.0f + 16.0f + 140.0f);
+    if (ImGui::Button("Give Up", ImVec2(140, 40)))
+    {
+        game.skipRound();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
 static void drawGairaigoScreen(KotobaBattle &game)
 {
     const auto choices = game.getGairaigoChoices();
@@ -2593,6 +2750,101 @@ static void drawSentenceScreen(KotobaBattle &game)
 /** T025: Round result screen — win/loss banner, word details, buttons. */
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    // ── Cloze result: the sentence restored, the word taught, and the
+    //    lookup history that put it in the round (#368) ──
+    if (game.isClozeMode())
+    {
+        const int chosen = game.getClozeChosenIndex();
+        const int correct = game.getClozeCorrectIndex();
+        const bool won = chosen >= 0 && chosen == correct;
+        const auto choices = game.getClozeChoices();
+        const auto readings = game.getClozeChoiceReadings();
+
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
+        ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+
+        // The sentence, restored — every word hoverable, the answer too.
+        ImGui::SetWindowFontScale(0.85f);
+        drawClozeSentenceTokens(game, true);
+
+        // The word, taught in full: surface（reading）, then the gloss.
+        if (correct >= 0 && correct < static_cast<int>(choices.size()))
+        {
+            const std::string &surface = choices[static_cast<std::size_t>(correct)];
+            const std::string reading =
+                correct < static_cast<int>(readings.size()) ? readings[static_cast<std::size_t>(correct)] : "";
+            char line[512];
+            if (!reading.empty() && reading != surface)
+            {
+                std::snprintf(line, sizeof(line), "%s（%s）", surface.c_str(), reading.c_str());
+            }
+            else
+            {
+                std::snprintf(line, sizeof(line), "%s", surface.c_str());
+            }
+            ImGui::SetWindowFontScale(1.2f);
+            centerNextItem(ImGui::CalcTextSize(line).x);
+            ImGui::TextUnformatted(line);
+        }
+        ImGui::SetWindowFontScale(0.6f);
+        if (!game.getClozeWordMeaning().empty())
+        {
+            centerNextItem(ImGui::CalcTextSize(game.getClozeWordMeaning().c_str()).x);
+            ImGui::TextUnformatted(game.getClozeWordMeaning().c_str());
+        }
+
+        // Why this word was in the round: the player's own history.
+        if (game.getClozeLookupCount() > 0)
+        {
+            char why[96];
+            std::snprintf(why, sizeof(why), "You have looked this up %d times.", game.getClozeLookupCount());
+            centerNextItem(ImGui::CalcTextSize(why).x);
+            ImGui::TextDisabled("%s", why);
+            if (!game.getClozeLookupContext().empty())
+            {
+                const std::string met = "Last met: " + game.getClozeLookupContext();
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                const float w = ImGui::CalcTextSize(met.c_str()).x;
+                if (w <= ImGui::GetContentRegionAvail().x)
+                {
+                    centerNextItem(w);
+                    ImGui::TextUnformatted(met.c_str());
+                }
+                else
+                {
+                    ImGui::TextWrapped("%s", met.c_str());
+                }
+                ImGui::PopStyleColor();
+            }
+        }
+        ImGui::SetWindowFontScale(1.0f);
+
+        if (game.getLastRoundPoints() > 0)
+        {
+            char pts[48];
+            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            centerNextItem(ImGui::CalcTextSize(pts).x);
+            ImGui::Text("%s", pts);
+        }
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(160.0f + 16.0f + 140.0f);
+        if (ImGui::Button("Next Round", ImVec2(160, 40)))
+        {
+            startRoundAsync(game, GameMode::Cloze);
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Menu", ImVec2(140, 40)))
+        {
+            game.returnToMenu();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+
     // ── 外来語 result: the pair, its meaning, and where the word came from ──
     if (game.isGairaigoMode())
     {
@@ -3779,6 +4031,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isGairaigoMode())
                 {
                     drawGairaigoScreen(game);
+                }
+                else if (game.isClozeMode())
+                {
+                    drawClozeScreen(game);
                 }
                 else
                 {

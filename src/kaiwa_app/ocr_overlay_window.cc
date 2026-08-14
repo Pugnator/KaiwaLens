@@ -627,14 +627,15 @@ static std::wstring editText(HWND hEdit)
 
 /// Queue @p word for analysis and switch the UI to the word-info view.
 /// addSnippet is a non-blocking enqueue, so this is safe to call from a window
-/// procedure — the snippet worker already owns the lookup.
-static void requestWordInfo(const std::string &word)
+/// procedure — the snippet worker already owns the lookup. @p context is the
+/// OCR line the word came from, recorded into the lookup history (#368).
+static void requestWordInfo(const std::string &word, const std::string &context = {})
 {
     if (word.empty())
     {
         return;
     }
-    SnippetProcessor::get().addSnippet(word);
+    SnippetProcessor::get().addSnippet(word, context);
     // Remember where to return on ESC: back to watching when the lookup was
     // opened from a watch-mode popup, otherwise to the static result view.
     const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
@@ -674,7 +675,7 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
         case Action::LookupExact:
             data->lastHoveredWord = decision.payload;
             LOG_DEBUG("Popup lookup: {}\n", decision.payload);
-            requestWordInfo(decision.payload);
+            requestWordInfo(decision.payload, data->text);
             return true;
         case Action::ScanFrom:
         {
@@ -689,7 +690,7 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
             }
             data->lastHoveredWord = decision.fallback; // debounce on the token
             LOG_DEBUG("Popup scan lookup: {}\n", resolved);
-            requestWordInfo(resolved);
+            requestWordInfo(resolved, data->text);
             return true;
         }
         case Action::ReturnToResults:

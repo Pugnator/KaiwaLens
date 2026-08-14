@@ -93,6 +93,7 @@ set(LUABIND_SRCS
 # Corpus Block
 set(CORPUS_SRCS
   ${SRCDIR}/corpus/user_notes.cc
+  ${SRCDIR}/corpus/lookup_log.cc
   ${SRCDIR}/corpus/base64.cc
   ${SRCDIR}/corpus/errors.cc
   ${SRCDIR}/corpus/utils.cc
@@ -193,6 +194,7 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_curriculum.cc
   ${SRCDIR}/nihongo/kotoba_pattern_hunt.cc
   ${SRCDIR}/nihongo/kotoba_gairaigo.cc
+  ${SRCDIR}/nihongo/kotoba_cloze.cc
   ${SRCDIR}/kaiwa_runtime.cc
 )
 

@@ -1,4 +1,5 @@
 #include "kaiwa_snippet.hpp"
+#include "lookup_log.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
@@ -16,7 +17,7 @@
 SnippetProcessor::SnippetProcessor() : shouldStop_(false), isLoading_(false), fetchExamples_(true)
 {
     const int maxSnippets = 3;
-    snipQ_.reset(new BlockingReaderWriterQueue<std::string>(maxSnippets));
+    snipQ_.reset(new BlockingReaderWriterQueue<SnippetRequest>(maxSnippets));
     resultsQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
     workerThread_ = std::thread(&SnippetProcessor::workerThread, this);
     // info_ is default-initialised to an empty shared SnippetInfo.
@@ -56,6 +57,9 @@ void SnippetProcessor::workerThread()
     // can take several seconds).
     search_.reset(new Search::DictSearch());
     LOG_DEBUG("DictSearch initialised on worker thread\n");
+    // The lookup history opens the user database — also worker-side, so the
+    // GUI never waits on it (#368).
+    lookupLog_ = std::make_unique<Notes::LookupLog>();
 
     // Pre-warm the tokenizer surface index (#268) so its one-time build
     // (~0.5 s bulk load) happens here instead of on the first capture.
@@ -66,15 +70,16 @@ void SnippetProcessor::workerThread()
         warmup.contains(U"の");
     }
 
-    std::string snippetText;
+    SnippetRequest request;
     while (!shouldStop_)
     {
         // Blocking dequeue: wakes immediately on enqueue; the timeout only
         // exists so shouldStop_ is observed promptly.
-        if (!snipQ_->wait_dequeue_timed(snippetText, std::chrono::milliseconds(200)))
+        if (!snipQ_->wait_dequeue_timed(request, std::chrono::milliseconds(200)))
         {
             continue;
         }
+        const std::string &snippetText = request.text;
 
         LOG_DEBUG("Processing user snippet '{}'\n", snippetText);
 
@@ -97,6 +102,15 @@ void SnippetProcessor::workerThread()
         {
             std::lock_guard<std::mutex> lock(searchMutex_);
             publish(buildInfoCore(snippetText, false));
+        }
+
+        // A meeting counts only when the user actually stayed on the card:
+        // hover-triggered lookups include drive-by words the cursor crossed,
+        // and those are superseded by the next word before this line runs.
+        // record() additionally debounces same-word repeats (#368).
+        if (lookupLog_ && snipQ_->peek() == nullptr && !shouldStop_)
+        {
+            lookupLog_->record(snippetText, request.context);
         }
 
         // ── Slow pass: examples — skipped when a newer hover already queued
@@ -131,9 +145,9 @@ std::shared_ptr<const SnippetInfo> SnippetProcessor::snapshot() const
     return info_;
 }
 
-bool SnippetProcessor::addSnippet(const std::string &text)
+bool SnippetProcessor::addSnippet(const std::string &text, const std::string &context)
 {
-    if (!snipQ_->try_enqueue(text))
+    if (!snipQ_->try_enqueue(SnippetRequest{text, context}))
     {
         return false;
     }
@@ -151,9 +165,9 @@ bool SnippetProcessor::addSnippet(const std::string &text)
     return true;
 }
 
-bool SnippetProcessor::addSnippet(const std::wstring &text)
+bool SnippetProcessor::addSnippet(const std::wstring &text, const std::string &context)
 {
-    return addSnippet(wstring_to_utf8(text));
+    return addSnippet(wstring_to_utf8(text), context);
 }
 
 void SnippetProcessor::clearSnippet()

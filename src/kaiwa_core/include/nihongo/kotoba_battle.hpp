@@ -47,7 +47,8 @@ enum class GameMode
     KanjiForge,
     SentenceBuilder,
     PatternHunt, ///< Blank the grammar pattern, four book patterns compete (#353).
-    Gairaigo     ///< Pick the native word a katakana loanword stands for (#364).
+    Gairaigo,    ///< Pick the native word a katakana loanword stands for (#364).
+    Cloze        ///< Your own looked-up word, recalled back into a sentence (#368).
 };
 enum class GameState
 {
@@ -331,6 +332,45 @@ class KB_API KotobaBattle
     const std::string &getGairaigoSourceLanguage() const;
     bool getGairaigoWasei() const;
     bool submitGairaigoChoice(int index);
+
+    /* ── Cloze Review (#368) ── */
+    bool isClozeMode() const;
+    /// The sentence with the target word blanked to 〔？〕.
+    const std::string &getClozeBlanked() const;
+    /// English translation — the clue that makes the blank decidable.
+    const std::string &getClozeTranslation() const;
+    /// Four words, as written; parallel to getClozeChoiceReadings().
+    std::vector<std::string> getClozeChoices() const;
+    std::vector<std::string> getClozeChoiceReadings() const;
+    int getClozeChosenIndex() const;
+    int getClozeCorrectIndex() const;
+    /// The original sentence, word intact (result screen).
+    const std::string &getClozeSentence() const;
+    /// The answer's gloss (result screen).
+    const std::string &getClozeWordMeaning() const;
+    /// How many times the player looked the answer up — the round's reason
+    /// for existing. 0 when the round fell back to the plain word pool.
+    int getClozeLookupCount() const;
+    /// The line the answer was last met in ("" when unknown) — the result
+    /// screen's "you met this here" moment.
+    const std::string &getClozeLookupContext() const;
+    /// One token of the round's sentence, for the hoverable sentence view:
+    /// the words around the blank can be as unknown as the blanked one.
+    /// Dictionary-matched tokens carry a reading (when it differs from the
+    /// text) and a short meaning; others have empty strings.
+    struct ClozeSentenceToken
+    {
+        std::string text;
+        std::string reading;
+        std::string meaning;
+    };
+    /// The sentence as tokens, in order; texts concatenate to
+    /// getClozeSentence(). The blank's info is present — the VIEW masks it
+    /// while the round is live, since it would be the answer.
+    std::vector<ClozeSentenceToken> getClozeSentenceTokens() const;
+    /// Index of the blanked word in getClozeSentenceTokens().
+    int getClozeBlankIndex() const;
+    bool submitClozeChoice(int index);
 
     /* ── Configuration ── */
     void setWordSource(WordSource src);

@@ -17,6 +17,7 @@
 #include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
 #include "nihongo/pitch_accent.hpp"
+#include "lookup_log.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include <dict_search.hpp>
 
@@ -366,6 +367,7 @@ void drawKaiwa_wordInfoWindow()
     // parsed accent types. Reset together when the snippet changes.
     static int s_entryPage = 0;
     static std::vector<int> s_cardAccents;
+    static Notes::LookupStats s_lookupStats;
 
     // ── The card, per the #338 mockup ──────────────────────────────────────
     // Header: the scanned word, large, with its grammar traced ON the word —
@@ -451,6 +453,15 @@ void drawKaiwa_wordInfoWindow()
                 {
                     s_cardAccents = Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(dictForm));
                 }
+            }
+            // The forget counter (#368): how many times this word has been
+            // looked up. One indexed read per new word; the worker records
+            // this very lookup just before the card publishes, so the count
+            // shown includes today's meeting.
+            if (hasWordInfo)
+            {
+                static Notes::LookupLog lookupLog;
+                s_lookupStats = lookupLog.stats(snippet);
             }
             if (hasWordInfo)
             {
@@ -614,6 +625,27 @@ void drawKaiwa_wordInfoWindow()
             if (!cardModel.gloss.empty())
             {
                 ImGui::TextWrapped("%s", cardModel.gloss.c_str());
+            }
+            // "5th lookup since Aug 2" — every lookup after the first is a
+            // moment the word was met and not remembered. Silent on a first
+            // meeting; a counter of 1 would just be noise.
+            if (s_lookupStats.count > 1)
+            {
+                char firstSeen[32] = "";
+                std::tm tmv{};
+#ifdef _WIN32
+                localtime_s(&tmv, &s_lookupStats.firstSeen);
+#else
+                localtime_r(&s_lookupStats.firstSeen, &tmv);
+#endif
+                std::strftime(firstSeen, sizeof(firstSeen), "%b %d", &tmv);
+                const int n = s_lookupStats.count;
+                const char *suffix = (n % 100 / 10 == 1) ? "th"
+                                     : (n % 10 == 1)     ? "st"
+                                     : (n % 10 == 2)     ? "nd"
+                                     : (n % 10 == 3)     ? "rd"
+                                                         : "th";
+                ImGui::TextDisabled("%d%s lookup since %s", n, suffix, firstSeen);
             }
         }
     }
