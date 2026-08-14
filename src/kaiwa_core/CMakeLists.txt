@@ -194,6 +194,7 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_curriculum.cc
   ${SRCDIR}/nihongo/kotoba_pattern_hunt.cc
   ${SRCDIR}/nihongo/kotoba_gairaigo.cc
+  ${SRCDIR}/nihongo/kotoba_cloze.cc
   ${SRCDIR}/kaiwa_runtime.cc
 )
 

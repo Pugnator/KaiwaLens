@@ -17,6 +17,8 @@
 #include <nihongo/kotoba_curriculum.hpp>
 #include <nihongo/kotoba_pattern_hunt.hpp>
 #include <nihongo/kotoba_gairaigo.hpp>
+#include <nihongo/kotoba_cloze.hpp>
+#include <lookup_log.hpp>
 #include <nihongo/tokenizer.hpp>
 #include <nihongo/tokenizer_dicts.hpp>
 #include <nihongo/tokenizer_factory.hpp>
@@ -38,6 +40,7 @@
 #include <charconv>
 #include <cstdint>
 #include <memory>
+#include <numeric>
 #include <format>
 #include <random>
 #include <chrono>
@@ -441,6 +444,8 @@ static const char *gameModeName(GameMode m)
         return "PatternHunt";
     case Gairaigo:
         return "Gairaigo";
+    case Cloze:
+        return "Cloze";
     }
     return "Unknown";
 }
@@ -1116,6 +1121,238 @@ struct KotobaBattle::Impl
         LOG_INFO("Gairaigo: round started — {} -> {}\n", gairaigoRound->prompt, targetWord.surface);
         state = GameState::Playing;
         return true;
+    }
+
+    /* ── Cloze Review (#368) ── */
+    std::optional<Kotoba::Cloze::Round> clozeRound;
+    int clozeChosen = -1;
+    /// Provenance of the round's target: how often the player looked it up
+    /// (0 when the round fell back to the plain word pool) and the line it
+    /// was last met in — the result screen's "you met this here" payoff.
+    int clozeLookupCount = 0;
+    std::string clozeLookupContext;
+    std::unique_ptr<Notes::LookupLog> reviewLog; ///< Lazy; round-start worker only.
+
+    /** Resolve a logged word to a display candidate via JMdict. The log
+     *  stores surfaces, not entry ids, so the written-form priority score
+     *  picks the entry (the とき→時-not-斎 rule); the first reading and the
+     *  leading glosses come along for the result card.
+     */
+    std::optional<Kotoba::Cloze::Candidate> resolveClozeWord(const std::string &word) const
+    {
+        auto ids = dictSearch->jmdict->id_by_kanji(word);
+        if (ids.empty())
+        {
+            ids = dictSearch->jmdict->id_by_reading(word);
+        }
+        if (ids.empty())
+        {
+            return std::nullopt;
+        }
+        uint32_t best = ids.front();
+        uint32_t bestScore = 0;
+        for (const uint32_t id : ids)
+        {
+            const uint32_t s = dictSearch->jmdict->priority_score_by_id(id, word);
+            if (s > bestScore)
+            {
+                best = id;
+                bestScore = s;
+            }
+        }
+        Kotoba::Cloze::Candidate cand;
+        cand.surface = word;
+        const auto reads = dictSearch->jmdict->reading_by_id(best);
+        cand.reading = reads.empty() ? word : reads.front();
+        std::string meaning;
+        for (const auto &g : dictSearch->jmdict->gloss_by_id(best))
+        {
+            if (!meaning.empty())
+            {
+                meaning += "; ";
+            }
+            meaning += g;
+            if (meaning.size() > 120)
+            {
+                break;
+            }
+        }
+        if (meaning.empty())
+        {
+            return std::nullopt; // no gloss — no fairness check and no result card
+        }
+        cand.meaning = std::move(meaning);
+        return cand;
+    }
+
+    /** Start a Cloze Review round (#368): pick a word from the forget queue
+     *  (words looked up twice or more), find a translated Tatoeba sentence
+     *  containing it as a whole token, blank it, and let word-pool words
+     *  compete for the blank. Falls back to plain pool words so the mode
+     *  has rounds before the log has history. Runs on the round-start
+     *  worker thread — this samples and tokenizes like the Sentence
+     *  Builder.
+     */
+    bool startClozeRound()
+    {
+        if (dictSearch == nullptr || !dictSearch->example || !dictSearch->jmdict)
+        {
+            lastError = "Cloze Review needs the dictionary and Tatoeba corpus.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        maxAttempts = 1;
+        clozeChosen = -1;
+        clozeRound.reset();
+        clozeLookupCount = 0;
+        clozeLookupContext.clear();
+
+        // Same tokenizer rig as the Sentence Builder (#138).
+        Tokenizer::JMDictTokenizerDict tokDict(dictSearch->jmdict.get());
+        Tokenizer::Options opts;
+        opts.morph_recheck = dictSearch->unidict && !DictManagement::isUniDicEmpty();
+        Grammar::UniDicLemmatizerSource morphSrc(dictSearch->unidict.get());
+        const auto tk = Tokenizer::makeTokenizer(tokDict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+
+        // Distractor supply: the player's own word pool, shuffled without
+        // bias. buildRound rejects the unfair ones, so give it plenty to
+        // reject from.
+        std::vector<Kotoba::Cloze::Candidate> distractors;
+        {
+            std::vector<std::size_t> order(wordPool.size());
+            std::iota(order.begin(), order.end(), std::size_t{0});
+            std::shuffle(order.begin(), order.end(), rng);
+            for (const std::size_t i : order)
+            {
+                const GameWord &w = wordPool[i];
+                const std::string &surface = w.surface.empty() ? w.reading : w.surface;
+                if (surface.empty())
+                {
+                    continue;
+                }
+                distractors.push_back({surface, w.reading, w.meaning});
+                if (distractors.size() >= 48)
+                {
+                    break;
+                }
+            }
+        }
+        if (distractors.size() < 3)
+        {
+            lastError = "Not enough words in the pool for distractors.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        // Targets: the forget queue first — words looked up twice or more,
+        // shuffled so the queue's head is not drilled forever — then pool
+        // words, so the mode has rounds before the log has history.
+        struct ClozeTarget
+        {
+            Kotoba::Cloze::Candidate cand;
+            int lookups = 0;
+            std::string context;
+        };
+        std::vector<ClozeTarget> targets;
+        if (!reviewLog)
+        {
+            reviewLog = std::make_unique<Notes::LookupLog>();
+        }
+        {
+            auto hot = reviewLog->mostLookedUp(60);
+            std::erase_if(hot, [](const Notes::FrequentLookup &f) { return f.count < 2; });
+            std::shuffle(hot.begin(), hot.end(), rng);
+            if (hot.size() > 10)
+            {
+                hot.resize(10);
+            }
+            for (const auto &f : hot)
+            {
+                if (auto cand = resolveClozeWord(f.word))
+                {
+                    targets.push_back({std::move(*cand), f.count, reviewLog->stats(f.word).lastContext});
+                }
+            }
+        }
+        const std::size_t fromLog = targets.size();
+        for (const auto &d : distractors) // already shuffled pool words
+        {
+            if (targets.size() >= fromLog + 10)
+            {
+                break;
+            }
+            if (!d.meaning.empty())
+            {
+                targets.push_back({d, 0, ""});
+            }
+        }
+
+        std::size_t scanned = 0;
+        for (const auto &target : targets)
+        {
+            auto ids = dictSearch->example->examples_for_plain_form(target.cand.surface, 60);
+            std::shuffle(ids.begin(), ids.end(), rng);
+            std::size_t tried = 0;
+            for (const uint32_t id : ids)
+            {
+                if (tried >= 10)
+                {
+                    break; // this word has no usable sentence today; next word
+                }
+                const std::string sentence = dictSearch->example->tatoeba_example(id);
+                // Cheap literal pre-check: the indices list inflected
+                // occurrences too, and those can never blank the plain form.
+                if (sentence.empty() || sentence.find(target.cand.surface) == std::string::npos)
+                {
+                    continue;
+                }
+                if (countUtf8Codepoints(sentence) > 48)
+                {
+                    continue; // a flashcard, not a wall of text
+                }
+                ++tried;
+                ++scanned;
+                const auto eng = dictSearch->example->tatoeba_translation_eng(id);
+                if (eng.empty())
+                {
+                    continue;
+                }
+                const auto tokens = tk->tokenize(sentence);
+                std::vector<std::string> texts;
+                texts.reserve(tokens.size());
+                for (const auto &tok : tokens)
+                {
+                    texts.push_back(tok.text);
+                }
+                auto round = Kotoba::Cloze::buildRound(sentence, eng.front(), target.cand, texts, distractors,
+                                                       id, static_cast<uint32_t>(rng()));
+                if (!round)
+                {
+                    continue;
+                }
+                clozeRound = std::move(round);
+                clozeLookupCount = target.lookups;
+                clozeLookupContext = target.context;
+
+                targetWord = GameWord{};
+                targetWord.surface = target.cand.surface;
+                targetWord.reading = target.cand.reading;
+                targetWord.meaning = target.cand.meaning;
+                targetWord.source = "cloze";
+                targetWord.charCount = countUtf8Codepoints(targetWord.reading);
+
+                LOG_INFO("Cloze: round started — '{}' ({} lookups), tatoeba id {} ({} scanned)\n",
+                         target.cand.surface, target.lookups, id, scanned);
+                state = GameState::Playing;
+                return true;
+            }
+        }
+
+        LOG_INFO("Cloze: no round from {} sentences scanned ({} log words)\n", scanned, fromLog);
+        lastError = "No cloze sentence came up. Try again — the review queue grows with every lookup.";
+        state = GameState::Menu;
+        return false;
     }
 
     /* ── Pattern Hunt (#353 phase 2) ── */
@@ -2488,6 +2725,14 @@ bool KotobaBattle::startRound(GameMode mode)
         return false;
     }
 
+    // Cloze Review draws targets from the lookup log and distractors from
+    // the word pool — it needs the pool loaded, so it branches after the
+    // reload and the empty-pool gate (#368).
+    if (mode == GameMode::Cloze)
+    {
+        return pImpl->startClozeRound();
+    }
+
     // T048: Crossword mode — delegate to helper
     if (mode == GameMode::Crossword)
     {
@@ -3328,6 +3573,107 @@ bool KotobaBattle::submitGairaigoChoice(int index)
     const bool correct = index == round.correctIndex;
     GuessResult guess;
     guess.guess = round.choices[static_cast<std::size_t>(index)].native;
+    guess.isCorrect = correct;
+    pImpl->guessHistory.push_back(std::move(guess));
+    pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
+    evaluateBadges();
+    return correct;
+}
+
+bool KotobaBattle::isClozeMode() const
+{
+    return pImpl->mode == GameMode::Cloze && pImpl->clozeRound.has_value();
+}
+
+const std::string &KotobaBattle::getClozeBlanked() const
+{
+    return isClozeMode() ? pImpl->clozeRound->blanked : Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getClozeTranslation() const
+{
+    return isClozeMode() ? pImpl->clozeRound->translation : Impl::emptyCell;
+}
+
+std::vector<std::string> KotobaBattle::getClozeChoices() const
+{
+    std::vector<std::string> out;
+    if (isClozeMode())
+    {
+        for (const auto &c : pImpl->clozeRound->choices)
+        {
+            out.push_back(c.surface);
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> KotobaBattle::getClozeChoiceReadings() const
+{
+    std::vector<std::string> out;
+    if (isClozeMode())
+    {
+        for (const auto &c : pImpl->clozeRound->choices)
+        {
+            out.push_back(c.reading);
+        }
+    }
+    return out;
+}
+
+int KotobaBattle::getClozeChosenIndex() const
+{
+    return pImpl->clozeChosen;
+}
+
+int KotobaBattle::getClozeCorrectIndex() const
+{
+    return isClozeMode() ? pImpl->clozeRound->correctIndex : -1;
+}
+
+const std::string &KotobaBattle::getClozeSentence() const
+{
+    return isClozeMode() ? pImpl->clozeRound->sentence : Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getClozeWordMeaning() const
+{
+    if (!isClozeMode())
+    {
+        return Impl::emptyCell;
+    }
+    const auto &round = *pImpl->clozeRound;
+    return round.choices[static_cast<std::size_t>(round.correctIndex)].meaning;
+}
+
+int KotobaBattle::getClozeLookupCount() const
+{
+    return isClozeMode() ? pImpl->clozeLookupCount : 0;
+}
+
+const std::string &KotobaBattle::getClozeLookupContext() const
+{
+    return isClozeMode() ? pImpl->clozeLookupContext : Impl::emptyCell;
+}
+
+bool KotobaBattle::submitClozeChoice(int index)
+{
+    if (!isClozeMode() || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const auto &round = *pImpl->clozeRound;
+    if (index < 0 || index >= static_cast<int>(round.choices.size()))
+    {
+        return false;
+    }
+
+    pImpl->clozeChosen = index;
+    pImpl->attempt = 1;
+
+    const bool correct = index == round.correctIndex;
+    GuessResult guess;
+    guess.guess = round.choices[static_cast<std::size_t>(index)].surface;
     guess.isCorrect = correct;
     pImpl->guessHistory.push_back(std::move(guess));
     pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
