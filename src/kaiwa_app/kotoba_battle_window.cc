@@ -749,6 +749,12 @@ static void drawMenuScreen(KotobaBattle &game)
         startRoundAsync(game, GameMode::SentenceBuilder);
     }
 
+    // #353: fill the blanked grammar pattern, choices from the book.
+    if (ImGui::Button("Pattern Hunt", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::PatternHunt);
+    }
+
     if (starting)
     {
         ImGui::EndDisabled();
@@ -2184,6 +2190,87 @@ static void drawKanjiDuelScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(1.0f);
 }
 
+/** Pattern Hunt (#353): the sentence with its grammar pattern blanked, the
+ *  translation as context, four book patterns competing for the blank.
+ *  One click decides, like the duel.
+ */
+static void drawPatternHuntScreen(KotobaBattle &game)
+{
+    const auto choices = game.getPatternHuntChoices();
+    if (choices.empty())
+    {
+        ImGui::TextUnformatted("No pattern round.");
+        return;
+    }
+
+    // Centre one-liners, wrap the rest — sentence widths vary too much for
+    // fixed centring (same treatment as the Sentence Builder screens).
+    const auto sentenceLine = [](const std::string &text)
+    {
+        const float w = ImGui::CalcTextSize(text.c_str()).x;
+        if (w <= ImGui::GetContentRegionAvail().x)
+        {
+            centerNextItem(w);
+            ImGui::TextUnformatted(text.c_str());
+        }
+        else
+        {
+            ImGui::TextWrapped("%s", text.c_str());
+        }
+    };
+
+    ImGui::SetWindowFontScale(0.55f);
+    centerNextItem(ImGui::CalcTextSize("Which pattern fills the blank?").x);
+    ImGui::TextDisabled("Which pattern fills the blank?");
+    ImGui::SetWindowFontScale(0.85f);
+    sentenceLine(game.getPatternHuntBlanked());
+    ImGui::SetWindowFontScale(0.55f);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    sentenceLine(game.getPatternHuntTranslation());
+    ImGui::PopStyleColor();
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    // The four patterns, stacked and centred; the printed template is the
+    // label — the learner picks the pattern, not just its needle.
+    ImGui::SetWindowFontScale(0.7f);
+    float buttonW = 320.0f;
+    for (const auto &c : choices)
+    {
+        buttonW = (std::max)(buttonW, ImGui::CalcTextSize(c.c_str()).x + 48.0f);
+    }
+    buttonW = (std::min)(buttonW, ImGui::GetContentRegionAvail().x);
+    for (std::size_t i = 0; i < choices.size(); ++i)
+    {
+        ImGui::PushID(static_cast<int>(i));
+        centerNextItem(buttonW);
+        if (ImGui::Button(choices[i].c_str(), ImVec2(buttonW, 44)))
+        {
+            game.submitPatternHuntChoice(static_cast<int>(i));
+        }
+        ImGui::PopID();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    centerNextItem(140.0f + 16.0f + 140.0f);
+    if (ImGui::Button("Give Up", ImVec2(140, 40)))
+    {
+        game.skipRound();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
 /** Sentence Builder (#351): rebuild a Tatoeba sentence from its shuffled
  *  tokens, prompted by the English translation. Click a bank tile to append
  *  it to the sentence; click an assembled tile to send it back. Trailing
@@ -2362,6 +2449,79 @@ static void drawSentenceScreen(KotobaBattle &game)
 /** T025: Round result screen — win/loss banner, word details, buttons. */
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    // ── Pattern Hunt result: the sentence restored, the pattern named ──
+    if (game.isPatternHuntMode())
+    {
+        const int chosen = game.getPatternHuntChosenIndex();
+        const bool won = chosen >= 0 && chosen == game.getPatternHuntCorrectIndex();
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT QUITE").x);
+        ImGui::TextUnformatted(won ? "CORRECT!" : "NOT QUITE");
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+
+        const auto sentenceLine = [](const std::string &text)
+        {
+            const float w = ImGui::CalcTextSize(text.c_str()).x;
+            if (w <= ImGui::GetContentRegionAvail().x)
+            {
+                centerNextItem(w);
+                ImGui::TextUnformatted(text.c_str());
+            }
+            else
+            {
+                ImGui::TextWrapped("%s", text.c_str());
+            }
+        };
+
+        ImGui::SetWindowFontScale(0.8f);
+        sentenceLine(game.getPatternHuntSentence());
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.65f);
+        {
+            char label[192];
+            if (game.getPatternHuntPage() > 0)
+            {
+                std::snprintf(label, sizeof(label), "%s — Lesson %d, p. %d", game.getPatternHuntPatternName().c_str(),
+                              game.getPatternHuntLesson(), game.getPatternHuntPage());
+            }
+            else
+            {
+                std::snprintf(label, sizeof(label), "%s — Lesson %d", game.getPatternHuntPatternName().c_str(),
+                              game.getPatternHuntLesson());
+            }
+            centerNextItem(ImGui::CalcTextSize(label).x);
+            ImGui::TextUnformatted(label);
+        }
+        ImGui::SetWindowFontScale(0.55f);
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        sentenceLine(game.getPatternHuntTranslation());
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale(1.0f);
+
+        if (game.getLastRoundPoints() > 0)
+        {
+            char pts[48];
+            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            centerNextItem(ImGui::CalcTextSize(pts).x);
+            ImGui::Text("%s", pts);
+        }
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(160.0f + 16.0f + 140.0f);
+        if (ImGui::Button("Next Round", ImVec2(160, 40)))
+        {
+            startRoundAsync(game, GameMode::PatternHunt);
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Menu", ImVec2(140, 40)))
+        {
+            game.returnToMenu();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+
     // ── Sentence Builder result: the sentence, what was built, translation ──
     if (game.isSentenceMode())
     {
@@ -3387,6 +3547,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isSentenceMode())
                 {
                     drawSentenceScreen(game);
+                }
+                else if (game.isPatternHuntMode())
+                {
+                    drawPatternHuntScreen(game);
                 }
                 else
                 {

@@ -38,6 +38,11 @@ std::vector<uint32_t> DictSearch::TATOEBA::random_translated_examples(std::size_
     return tatoeba_->random_translated_examples(count);
 }
 
+std::vector<uint32_t> DictSearch::TATOEBA::examples_containing(const std::string &text, std::size_t limit) const
+{
+    return tatoeba_->examples_containing(text, limit);
+}
+
 std::string DictSearch::TATOEBA::tatoeba_example(uint32_t id) const
 {
     RECORD_CALL();

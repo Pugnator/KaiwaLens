@@ -223,6 +223,8 @@ class KAIWA_API DictSearch
         std::string tatoeba_example(uint32_t id) const;
         /// Random JPN sentence ids that have an English translation (#351).
         std::vector<uint32_t> random_translated_examples(std::size_t count) const;
+        /// Random translated JPN sentence ids containing @p text (#353).
+        std::vector<uint32_t> examples_containing(const std::string &text, std::size_t limit) const;
         std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
         std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
         uint32_t audio_for_example(uint32_t id) const;

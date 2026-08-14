@@ -193,6 +193,7 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_kanji_forge.cc
   ${SRCDIR}/nihongo/kotoba_sentence.cc
   ${SRCDIR}/nihongo/kotoba_curriculum.cc
+  ${SRCDIR}/nihongo/kotoba_pattern_hunt.cc
 )
 
 # Tokenizer Block

@@ -45,7 +45,8 @@ enum class GameMode
     Crossword,
     KanjiDuel,
     KanjiForge,
-    SentenceBuilder
+    SentenceBuilder,
+    PatternHunt ///< Blank the grammar pattern, four book patterns compete (#353).
 };
 enum class GameState
 {
@@ -290,6 +291,25 @@ class KB_API KotobaBattle
     /// Curriculum lesson scope for the kanji games (#353). Applies to the
     /// lesson-graded kanji pack the JLPT filter selects; 0 = unbounded end.
     void setLessonRange(int from, int to);
+
+    /* ── Pattern Hunt (#353 phase 2) ── */
+    bool isPatternHuntMode() const;
+    /// The sentence with the pattern blanked to 〔？〕.
+    const std::string &getPatternHuntBlanked() const;
+    /// English translation — the context that makes the choice decidable.
+    const std::string &getPatternHuntTranslation() const;
+    /// Four pattern display strings, as the book prints them.
+    std::vector<std::string> getPatternHuntChoices() const;
+    int getPatternHuntChosenIndex() const;
+    int getPatternHuntCorrectIndex() const;
+    /// The original sentence, pattern intact (result screen).
+    const std::string &getPatternHuntSentence() const;
+    const std::string &getPatternHuntPatternName() const;
+    int getPatternHuntLesson() const;
+    /// Book page for the cross-reference line; 0 when the pack has none.
+    int getPatternHuntPage() const;
+    /// Submit a choice; one shot, scores and ends the round.
+    bool submitPatternHuntChoice(int index);
 
     /* ── Configuration ── */
     void setWordSource(WordSource src);
