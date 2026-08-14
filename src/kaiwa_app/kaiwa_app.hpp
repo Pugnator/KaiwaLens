@@ -118,6 +118,23 @@ TokenizerEngineView getTokenizerEngineView();
 /// Start the retain-only UniDic download on a worker thread. Returns false if
 /// one is already running. Large download; never called implicitly.
 bool startMeCabDictionaryFetch();
+
+/// Pitch-accent columns state (#342): missing on installs whose UniDic
+/// predates #341, recoverable by a forced re-import. Cached snapshot, same
+/// per-frame reasoning as TokenizerEngineView.
+struct AccentDataView
+{
+    /// Accent data is missing and no re-import is running — offer the button.
+    bool refetchable = false;
+    bool fetching = false;
+    std::string message;
+};
+
+AccentDataView getAccentDataView();
+
+/// Start the forced UniDic re-import on a worker thread (#342). Full archive
+/// download plus an 879k-row parse; never called implicitly.
+bool startAccentDataRefetch();
 bool drawDictionaryUpdateContent(bool showCloseButton);
 
 /// True when the corpus holds no usable data and setup should be shown (#311).
