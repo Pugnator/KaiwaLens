@@ -833,11 +833,14 @@ static void drawMenuScreen(KotobaBattle &game)
         static int posIdx = 0;
         static bool excludeLoan = false;
         static int wLenMin = 2, wLenMax = 8;
+        static int lessonFrom = 0, lessonTo = 0;
         if (!s_filtersLoaded)
         {
             s_filtersLoaded = true;
             auto kbs = Settings::SettingsManager::get().getKotobaBattleSettings();
-            srcIdx = (kbs.wordSource == "anki") ? 0 : 1;
+            srcIdx = (kbs.wordSource == "anki") ? 0 : (kbs.wordSource == "curriculum") ? 2 : 1;
+            lessonFrom = kbs.lessonFrom;
+            lessonTo = kbs.lessonTo;
             posIdx = kbs.posFilter;
             excludeLoan = kbs.excludeLoanWords;
             wLenMin = kbs.wordLenMin;
@@ -890,7 +893,9 @@ static void drawMenuScreen(KotobaBattle &game)
         auto saveFilters = [&]()
         {
             Settings::KotobaBattleSettings kbs;
-            kbs.wordSource = (srcIdx == 0) ? "anki" : "dictionary";
+            kbs.wordSource = (srcIdx == 0) ? "anki" : (srcIdx == 1) ? "dictionary" : "curriculum";
+            kbs.lessonFrom = lessonFrom;
+            kbs.lessonTo = lessonTo;
             const char *jlptLabels[] = {"", "N5", "N4", "N3", "N2", "N1"};
             kbs.jlptFilter = (srcIdx == 0) ? jlptLabels[jlptIdx] : jlptLabels[dictJlptIdx];
             kbs.deckFilter =
@@ -904,11 +909,13 @@ static void drawMenuScreen(KotobaBattle &game)
         };
 
         // Word source selector
-        const char *srcItems[] = {"Anki", "Dictionary"};
+        const char *srcItems[] = {"Anki", "Dictionary", "Curriculum"};
         ImGui::SetNextItemWidth(140);
-        if (ImGui::Combo("Source", &srcIdx, srcItems, 2))
+        if (ImGui::Combo("Source", &srcIdx, srcItems, 3))
         {
-            game.setWordSource(srcIdx == 0 ? Kotoba::WordSource::Anki : Kotoba::WordSource::Dictionary);
+            game.setWordSource(srcIdx == 0   ? Kotoba::WordSource::Anki
+                               : srcIdx == 1 ? Kotoba::WordSource::Dictionary
+                                             : Kotoba::WordSource::Curriculum);
             saveFilters();
         }
 
@@ -990,7 +997,7 @@ static void drawMenuScreen(KotobaBattle &game)
                 saveFilters();
             }
         }
-        else
+        else if (srcIdx == 1)
         {
             // ── Dictionary mode filters ──
             const char *dictJlptItems[] = {"Any", "N5", "N4", "N3", "N2", "N1"};
@@ -1047,6 +1054,46 @@ static void drawMenuScreen(KotobaBattle &game)
                 game.setWordLengthRange(wLenMin, wLenMax);
                 saveFilters();
             }
+        }
+        else
+        {
+            // ── Curriculum mode filters (#353) ──
+            ImGui::TextDisabled("Nihongo Challenge kanji + Shin Kanzen Master goi");
+
+            const char *curJlptItems[] = {"Any", "N5", "N4"};
+            if (dictJlptIdx > 2)
+            {
+                dictJlptIdx = 0; // N3-N1 have no packs; shared combo index
+            }
+            ImGui::SetNextItemWidth(100);
+            if (ImGui::Combo("JLPT Level", &dictJlptIdx, curJlptItems, 3))
+            {
+                game.setJlptFilter(dictJlptIdx == 0 ? "" : curJlptItems[dictJlptIdx]);
+                saveFilters();
+            }
+
+            // Lesson scope for the kanji games' ANSWERS: the N5 chart is
+            // lessons 1-11, the N4 chart 1-20 (numbered separately). 0 =
+            // open end.
+            bool lessonsChanged = false;
+            ImGui::SetNextItemWidth(80);
+            if (ImGui::InputInt("Lesson from", &lessonFrom))
+            {
+                lessonFrom = (std::max)(0, lessonFrom);
+                lessonsChanged = true;
+            }
+            ImGui::SetNextItemWidth(80);
+            if (ImGui::InputInt("Lesson to", &lessonTo))
+            {
+                lessonTo = (std::max)(0, lessonTo);
+                lessonsChanged = true;
+            }
+            if (lessonsChanged)
+            {
+                game.setLessonRange(lessonFrom, lessonTo);
+                saveFilters();
+            }
+            ImGui::TextDisabled("Lessons scope Kanji Duel/Forge answers (0 = all).");
         }
 
         if (game.isPoolDirty())
@@ -3146,7 +3193,10 @@ void drawKaiwa_kotobaBattleWindow()
                     // reloadWordPool() inside init() uses the correct source
                     // (avoids unnecessary slow dictionary load when Anki is saved).
                     auto kbs = Settings::SettingsManager::get().getKotobaBattleSettings();
-                    g.setWordSource(kbs.wordSource == "anki" ? WordSource::Anki : WordSource::Dictionary);
+                    g.setWordSource(kbs.wordSource == "anki"         ? WordSource::Anki
+                                    : kbs.wordSource == "curriculum" ? WordSource::Curriculum
+                                                                     : WordSource::Dictionary);
+                    g.setLessonRange(kbs.lessonFrom, kbs.lessonTo);
                     g.setJlptFilter(kbs.jlptFilter);
                     g.setDeckFilter(kbs.deckFilter);
                     g.setPosFilter(static_cast<PartOfSpeech>(kbs.posFilter));

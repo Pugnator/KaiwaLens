@@ -39,6 +39,11 @@ struct PoolEntry
     std::vector<std::string> meanings;
     std::vector<std::string> kun; ///< As KANJIDIC stores them (okurigana dots kept).
     std::vector<std::string> on;
+    /// May this entry be the ANSWER? Curriculum scoping (#353) narrows
+    /// answers to the learner's book while the whole pool stays available
+    /// as distractors — a lookalike is a fair wrong choice whether or not
+    /// the book has taught it yet.
+    bool targetEligible = true;
 };
 
 enum class PromptKind

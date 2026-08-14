@@ -72,7 +72,8 @@ enum class RoundOutcome
 enum class WordSource
 {
     Anki,
-    Dictionary
+    Dictionary,
+    Curriculum ///< The learner's books — dicts/curriculum packs (#353).
 };
 enum class PartOfSpeech
 {
@@ -285,6 +286,10 @@ class KB_API KotobaBattle
     /// Submit the tile order (indices into getSentenceTiles). One shot:
     /// scores and ends the round like the duel/forge submits.
     bool submitSentenceOrder(const std::vector<int> &order);
+
+    /// Curriculum lesson scope for the kanji games (#353). Applies to the
+    /// lesson-graded kanji pack the JLPT filter selects; 0 = unbounded end.
+    void setLessonRange(int from, int to);
 
     /* ── Configuration ── */
     void setWordSource(WordSource src);

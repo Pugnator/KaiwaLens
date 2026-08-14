@@ -160,6 +160,10 @@ std::optional<Round> generateRound(const std::vector<ForgeEntry> &pool, uint32_t
     for (std::size_t i = 0; i < pool.size(); ++i)
     {
         const auto &e = pool[i];
+        if (!e.base.targetEligible)
+        {
+            continue; // distractor/piece-donor only (curriculum scoping, #353)
+        }
         if (e.placed.size() < 2)
         {
             continue; // nothing to assemble

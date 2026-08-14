@@ -76,6 +76,8 @@ struct KotobaBattleSettings
     int minReviewCount = 0;
     int kanjiDuelPrompt = 0; // 0=mixed, 1=meaning, 2=reading (#350)
     int kanjiForgePlace = 0; // 0=pick the pieces, 1=place into slots (#352)
+    int lessonFrom = 0;      // curriculum lesson scope (#353); 0 = open end
+    int lessonTo = 0;
 };
 
 class KAIWA_API SettingsManager

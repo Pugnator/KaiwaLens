@@ -14,6 +14,7 @@
 #include <nihongo/kotoba_kanji_duel.hpp>
 #include <nihongo/kotoba_kanji_forge.hpp>
 #include <nihongo/kotoba_sentence.hpp>
+#include <nihongo/kotoba_curriculum.hpp>
 #include <nihongo/tokenizer.hpp>
 #include <nihongo/tokenizer_dicts.hpp>
 #include <nihongo/tokenizer_factory.hpp>
@@ -490,6 +491,8 @@ struct KotobaBattle::Impl
     std::string jlptFilter;
     int minReviewCount = 0;
     WordSource wordSource = WordSource::Dictionary;
+    int lessonFrom = 0; // curriculum lesson scope (#353); 0 = from the start
+    int lessonTo = 0;   // 0 = to the end
     PartOfSpeech posFilter = PartOfSpeech::All;
     bool excludeLoanWords = false;
     int wordLenMin = 2;
@@ -550,6 +553,15 @@ struct KotobaBattle::Impl
             }
             kanjiResultMeanings += kanjiResultMeanings.empty() ? m : (", " + m);
         }
+    }
+
+    /** Cache key for the duel/forge pools: JLPT filter plus curriculum
+     *  scope, so changing source or lesson range rebuilds them (#353).
+     */
+    std::string kanjiPoolKey() const
+    {
+        return std::format("{}|{}|{}-{}", jlptFilter, wordSource == WordSource::Curriculum ? "cur" : "all",
+                           lessonFrom, lessonTo);
     }
 
     /** Build the duel pool from KANJIDIC x KanjiVG for the current filter.
@@ -615,19 +627,58 @@ struct KotobaBattle::Impl
                 kanjiDuelPool.push_back(std::move(entry));
             }
         }
-        kanjiDuelPoolKey = jlptFilter;
-        LOG_INFO("KanjiDuel: pool built, {} drawable kanji for filter '{}'{}", kanjiDuelPool.size(), jlptFilter, "\n");
-        return kanjiDuelPool.size() >= 4;
+        // #353: curriculum scope — only the learner's book may ANSWER; the
+        // full pool stays as distractors. The lesson range applies to the
+        // lesson-graded pack the JLPT filter selects; on N4 the whole N5
+        // chart stays eligible as review (its lessons number separately).
+        std::size_t eligibleTargets = kanjiDuelPool.size();
+        if (wordSource == WordSource::Curriculum)
+        {
+            std::map<std::string, int> bookLesson; // literal -> lesson, 0 = always eligible
+            if (jlptFilter == "N5")
+            {
+                for (const auto &e : Kotoba::Curriculum::kanjiN5().items)
+                {
+                    bookLesson.emplace(e.literal, e.lesson);
+                }
+            }
+            else
+            {
+                for (const auto &e : Kotoba::Curriculum::kanjiN5().items)
+                {
+                    bookLesson.emplace(e.literal, 0);
+                }
+                for (const auto &e : Kotoba::Curriculum::kanjiN4().items)
+                {
+                    bookLesson.emplace(e.literal, e.lesson);
+                }
+            }
+            eligibleTargets = 0;
+            for (auto &entry : kanjiDuelPool)
+            {
+                const auto it = bookLesson.find(entry.literal);
+                entry.targetEligible =
+                    it != bookLesson.end() && (it->second == 0 || ((lessonFrom <= 0 || it->second >= lessonFrom) &&
+                                                                   (lessonTo <= 0 || it->second <= lessonTo)));
+                eligibleTargets += entry.targetEligible ? 1 : 0;
+            }
+        }
+        kanjiDuelPoolKey = kanjiPoolKey();
+        LOG_INFO("KanjiDuel: pool built, {} drawable kanji ({} answer-eligible) for key '{}'{}", kanjiDuelPool.size(),
+                 eligibleTargets, kanjiDuelPoolKey, "\n");
+        return kanjiDuelPool.size() >= 4 && eligibleTargets >= 1;
     }
 
     /** Start a duel round; sibling of startCrosswordRound. */
     bool startKanjiDuelRound()
     {
-        if (kanjiDuelPool.empty() || kanjiDuelPoolKey != jlptFilter)
+        if (kanjiDuelPool.empty() || kanjiDuelPoolKey != kanjiPoolKey())
         {
             if (!buildKanjiDuelPool())
             {
-                lastError = "Not enough drawable kanji for a duel. Set a JLPT level (N5-N1) in Word Pool Filters.";
+                lastError = wordSource == WordSource::Curriculum
+                                ? "No curriculum kanji in this lesson range. Widen the lessons in Word Pool Filters."
+                                : "Not enough drawable kanji for a duel. Set a JLPT level (N5-N1) in Word Pool Filters.";
                 state = GameState::Menu;
                 return false;
             }
@@ -690,7 +741,7 @@ struct KotobaBattle::Impl
      */
     bool buildKanjiForgePool()
     {
-        if (kanjiDuelPool.empty() || kanjiDuelPoolKey != jlptFilter)
+        if (kanjiDuelPool.empty() || kanjiDuelPoolKey != kanjiPoolKey())
         {
             if (!buildKanjiDuelPool())
             {
@@ -738,19 +789,26 @@ struct KotobaBattle::Impl
                 kanjiForgePool.push_back(std::move(entry));
             }
         }
-        kanjiForgePoolKey = jlptFilter;
-        LOG_INFO("KanjiForge: pool built, {} assemblable kanji for filter '{}'{}", kanjiForgePool.size(), jlptFilter,
-                 "\n");
-        return kanjiForgePool.size() >= 4;
+        kanjiForgePoolKey = kanjiPoolKey();
+        std::size_t eligibleTargets = 0;
+        for (const auto &e : kanjiForgePool)
+        {
+            eligibleTargets += e.base.targetEligible ? 1 : 0;
+        }
+        LOG_INFO("KanjiForge: pool built, {} assemblable kanji ({} answer-eligible) for key '{}'{}",
+                 kanjiForgePool.size(), eligibleTargets, kanjiForgePoolKey, "\n");
+        return kanjiForgePool.size() >= 4 && eligibleTargets >= 1;
     }
 
     bool startKanjiForgeRound()
     {
-        if (kanjiForgePool.empty() || kanjiForgePoolKey != jlptFilter)
+        if (kanjiForgePool.empty() || kanjiForgePoolKey != kanjiPoolKey())
         {
             if (!buildKanjiForgePool())
             {
-                lastError = "Not enough assemblable kanji for the forge. Set a JLPT level (N5-N1).";
+                lastError = wordSource == WordSource::Curriculum
+                                ? "No assemblable curriculum kanji in this lesson range. Widen the lessons."
+                                : "Not enough assemblable kanji for the forge. Set a JLPT level (N5-N1).";
                 state = GameState::Menu;
                 return false;
             }
@@ -806,6 +864,59 @@ struct KotobaBattle::Impl
     /// Of the recognizable words, this share must be JLPT-listed at the
     /// floor or easier for the sentence to qualify (kaiwacli --known-ratio).
     static constexpr float kSentenceKnownRatio = 0.75f;
+
+    /// Curriculum-known lookup set (#353): goi base forms and readings.
+    /// Lazy; the embedded packs are immutable, so never invalidated.
+    std::unordered_set<std::string, StringHash, std::equal_to<>> curriculumKnown;
+
+    bool tokenInCurriculum(const std::string &text)
+    {
+        if (curriculumKnown.empty())
+        {
+            for (const auto &w : Kotoba::Curriculum::vocabN4().items)
+            {
+                if (!w.base.empty())
+                {
+                    curriculumKnown.insert(w.base);
+                }
+                if (!w.reading.empty())
+                {
+                    curriculumKnown.insert(w.reading);
+                }
+            }
+        }
+        return curriculumKnown.contains(text);
+    }
+
+    /** #353: the curriculum variant of the known gate — a token counts as
+     *  known when the book teaches it (goi index, surface or lemma, base
+     *  form or reading) or it is N5 material, which the book assumes as
+     *  review. Same ratio and lemma fallback as the JLPT gate below.
+     */
+    bool sentenceIsInCurriculum(const std::vector<Tokenizer::Token> &tokens)
+    {
+        std::size_t words = 0;
+        std::size_t known = 0;
+        for (const auto &tok : tokens)
+        {
+            if (!tok.known)
+            {
+                continue;
+            }
+            ++words;
+            bool ok = tokenInCurriculum(tok.text) || dictSearch->jlpt->level_by_word(tok.text) == 5;
+            if (!ok && dictSearch->unidict)
+            {
+                const auto entry = dictSearch->unidict->lookup_first(tok.text);
+                if (entry.found && !entry.lemma.empty() && entry.lemma != tok.text)
+                {
+                    ok = tokenInCurriculum(entry.lemma) || dictSearch->jlpt->level_by_word(entry.lemma) == 5;
+                }
+            }
+            known += ok ? 1 : 0;
+        }
+        return words != 0 && static_cast<float>(known) >= kSentenceKnownRatio * static_cast<float>(words);
+    }
 
     /** The #138 known-ratio gate with the lemma fix: a token counts as known
      *  when its surface OR its UniDic dictionary form is JLPT-listed at the
@@ -888,7 +999,14 @@ struct KotobaBattle::Impl
             {
                 continue;
             }
-            if (floorLevel != 0 && !sentenceIsAtLevel(tokens, floorLevel))
+            if (wordSource == WordSource::Curriculum)
+            {
+                if (!sentenceIsInCurriculum(tokens))
+                {
+                    continue;
+                }
+            }
+            else if (floorLevel != 0 && !sentenceIsAtLevel(tokens, floorLevel))
             {
                 continue;
             }
@@ -926,8 +1044,10 @@ struct KotobaBattle::Impl
         }
 
         LOG_INFO("SentenceBuilder: no round from {} scanned (floor N{})\n", scanned, floorLevel);
-        lastError = floorLevel != 0 ? "No sentence at this level came up. Try again or relax the JLPT filter."
-                                    : "Could not pick a sentence. Is the Tatoeba corpus installed?";
+        lastError = wordSource == WordSource::Curriculum
+                        ? "No sentence within the curriculum came up. Try again — or it may be too strict a book."
+                    : floorLevel != 0 ? "No sentence at this level came up. Try again or relax the JLPT filter."
+                                      : "Could not pick a sentence. Is the Tatoeba corpus installed?";
         state = GameState::Menu;
         return false;
     }
@@ -1622,6 +1742,55 @@ struct KotobaBattle::Impl
         }
 
         LOG_INFO("KotobaBattle: {} words from Dictionary (JLPT+JMDict)\n", wordPool.size());
+    }
+
+    /** Load the curriculum goi pack (#353) into wordPool: the book's
+     *  headwords (markers stripped) with the printed furigana as the
+     *  answer reading and a JMDict gloss as the clue. The goi index has no
+     *  lesson grouping, so the whole book is the pool — the lesson range
+     *  scopes the KANJI games, not this one.
+     */
+    void loadCurriculumPool()
+    {
+        const auto &pack = Kotoba::Curriculum::vocabN4();
+        for (std::size_t i = 0; i < pack.items.size(); ++i)
+        {
+            const auto &w = pack.items[i];
+            if (w.base.empty())
+            {
+                continue;
+            }
+            if (excludeLoanWords && (isAllKatakana(w.base) || (!w.reading.empty() && isAllKatakana(w.reading))))
+            {
+                continue;
+            }
+
+            GameWord gw;
+            gw.surface = w.base;
+            gw.reading = KanaProc::katakanaToHiragana(w.reading.empty() ? w.base : w.reading);
+            gw.jlptLevel = "N4";
+            gw.source = "curriculum";
+            gw.sourceId = static_cast<int64_t>(i);
+            if (dictSearch && dictSearch->jmdict)
+            {
+                auto entryIds = dictSearch->jmdict->id_by_kanji(w.base);
+                if (entryIds.empty())
+                {
+                    entryIds = dictSearch->jmdict->id_by_reading(w.base);
+                }
+                if (!entryIds.empty())
+                {
+                    auto glosses = dictSearch->jmdict->gloss_by_id(entryIds.front());
+                    if (!glosses.empty())
+                    {
+                        gw.meaning = glosses.front();
+                    }
+                }
+            }
+            gw.charCount = countUtf8Codepoints(gw.reading);
+            wordPool.push_back(std::move(gw));
+        }
+        LOG_INFO("KotobaBattle: {} words from curriculum pack '{}'\n", wordPool.size(), pack.source);
     }
 
     /** Apply length, kana, dedup, and JLPT filters to wordPool. */
@@ -2639,6 +2808,14 @@ void KotobaBattle::setWordSource(WordSource src)
     pImpl->poolDirty.store(true, std::memory_order_relaxed);
 }
 
+void KotobaBattle::setLessonRange(int from, int to)
+{
+    // Only the kanji-game pools care; they rebuild via kanjiPoolKey().
+    // The word pool is untouched, so no poolDirty.
+    pImpl->lessonFrom = from;
+    pImpl->lessonTo = to;
+}
+
 void KotobaBattle::setDeckFilter(std::string_view deck)
 {
     pImpl->deckFilter = deck;
@@ -2716,7 +2893,9 @@ bool KotobaBattle::reloadWordPool()
 {
     pImpl->poolLoading.store(true, std::memory_order_relaxed);
     LOG_INFO("KotobaBattle::reloadWordPool() source={}\n",
-             pImpl->wordSource == WordSource::Anki ? "Anki" : "Dictionary");
+             pImpl->wordSource == WordSource::Anki         ? "Anki"
+             : pImpl->wordSource == WordSource::Curriculum ? "Curriculum"
+                                                           : "Dictionary");
     auto poolStart = std::chrono::steady_clock::now();
     pImpl->wordPool.clear();
 
@@ -2732,6 +2911,11 @@ bool KotobaBattle::reloadWordPool()
     if (pImpl->wordSource == WordSource::Dictionary)
     {
         pImpl->loadDictionaryPool();
+    }
+
+    if (pImpl->wordSource == WordSource::Curriculum)
+    {
+        pImpl->loadCurriculumPool();
     }
 
     pImpl->filterPool();

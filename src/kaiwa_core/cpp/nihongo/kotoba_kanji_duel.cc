@@ -64,6 +64,10 @@ std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t 
     for (std::size_t i = 0; i < pool.size(); ++i)
     {
         const auto &e = pool[i];
+        if (!e.targetEligible)
+        {
+            continue; // distractor-only (curriculum scoping, #353)
+        }
         if (e.components.parts.empty())
         {
             continue;
