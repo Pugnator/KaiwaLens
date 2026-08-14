@@ -117,16 +117,18 @@ the application, under CC BY-SA 4.0, with attribution to EDRDG, Tatoeba and
 Ulrich Apel — and that does not affect the MIT licence on KaiwaLens's own
 source code, which is a separate work.
 
-### Unresolved — JLPT vocabulary lists
+### JLPT vocabulary lists — first-party
 
-`dicts/jlpt/n1.csv` … `n5.csv` are compiled into the binary (via `INCBIN`) and
-copied by the installer, but their provenance is not recorded anywhere in this
-repository and they are therefore **not covered by any entry above**.
+`dicts/jlpt/n1.csv` … `n5.csv` are **the author's own compilation**, not a
+third party's work: they were assembled by hand for this project. They are
+therefore covered by KaiwaLens's own MIT licence along with the rest of the
+source, and need no entry in the tables below.
 
+Worth stating explicitly because the files invite the opposite assumption:
 JLPT level lists have not been published officially since the 2010 exam
-revision; the lists in circulation are community reconstructions under varying
-(often unstated) terms. Until the source of these files is established they are
-an unattributed data dependency being shipped. Tracked in #292.
+revision, so most lists in circulation are community reconstructions under
+varying and often unstated terms. These are not one of those. (Resolved
+in #292.)
 
 ---
 
