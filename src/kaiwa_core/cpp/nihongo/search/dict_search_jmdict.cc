@@ -80,6 +80,12 @@ std::vector<std::string> DictSearch::JMDICT::reading_by_id(uint32_t id)
     return jmdict_->read_by_id(id);
 }
 
+uint32_t DictSearch::JMDICT::priority_score_by_id(uint32_t id, const std::string &writtenForm)
+{
+    RECORD_CALL();
+    return jmdict_->priority_score_by_id(id, writtenForm);
+}
+
 std::vector<std::string> DictSearch::JMDICT::relevantInfo_by_id(uint32_t id) const
 {
     RECORD_CALL();

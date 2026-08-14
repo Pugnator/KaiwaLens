@@ -159,6 +159,92 @@ std::vector<uint32_t> JmdictSearch::cross_refs_by_id(uint32_t origId) const
     return result;
 }
 
+namespace
+{
+/// Score one ke_pri/re_pri cell (newline-separated tags, e.g.
+/// "ichi1\nnews1\nnf04"). Tier-1 tags (ichi1/news1/spec1/gai1) mark the
+/// core common vocabulary; tier-2 the next band; nfXX is the wordfreq
+/// bucket, 01 most frequent. The result is a coarse frequency ordinal —
+/// enough to put 時 above 斎, which is all ranking needs.
+uint32_t priorityCellScore(const std::string &cell)
+{
+    uint32_t tier = 0;
+    uint32_t nfBonus = 0;
+    std::size_t pos = 0;
+    while (pos < cell.size())
+    {
+        std::size_t end = cell.find('\n', pos);
+        if (end == std::string::npos)
+        {
+            end = cell.size();
+        }
+        const std::string tag = cell.substr(pos, end - pos);
+        if (tag == "ichi1" || tag == "news1" || tag == "spec1" || tag == "gai1")
+        {
+            tier = (std::max)(tier, 100u);
+        }
+        else if (tag == "ichi2" || tag == "news2" || tag == "spec2" || tag == "gai2")
+        {
+            tier = (std::max)(tier, 50u);
+        }
+        else if (tag.size() > 2 && tag.compare(0, 2, "nf") == 0)
+        {
+            const int bucket = std::atoi(tag.c_str() + 2);
+            if (bucket >= 1 && bucket <= 48)
+            {
+                nfBonus = (std::max)(nfBonus, static_cast<uint32_t>(49 - bucket));
+            }
+        }
+        pos = end + 1;
+    }
+    return tier + nfBonus;
+}
+} // namespace
+
+uint32_t JmdictSearch::priority_score_by_id(uint32_t id, const std::string &writtenForm)
+{
+    RECORD_CALL();
+    uint32_t entryBest = 0;
+    uint32_t formBest = 0;
+    try
+    {
+        static constexpr const char SQL_KE[] = "SELECT keb, ke_pri FROM KanjiElement WHERE entry_id=?;";
+        auto &ke = stmtCache_.get(*base_->getDatabase(), SQL_KE);
+        ke.bind(1, id);
+        while (ke.executeStep())
+        {
+            const uint32_t score = priorityCellScore(ke.getColumn(1).getString());
+            entryBest = (std::max)(entryBest, score);
+            if (!writtenForm.empty() && ke.getColumn(0).getString() == writtenForm)
+            {
+                formBest = (std::max)(formBest, score);
+            }
+        }
+
+        static constexpr const char SQL_RE[] = "SELECT reb, re_pri FROM ReadElement WHERE entry_id=?;";
+        auto &re = stmtCache_.get(*base_->getDatabase(), SQL_RE);
+        re.bind(1, id);
+        while (re.executeStep())
+        {
+            const uint32_t score = priorityCellScore(re.getColumn(1).getString());
+            entryBest = (std::max)(entryBest, score);
+            if (!writtenForm.empty() && re.getColumn(0).getString() == writtenForm)
+            {
+                formBest = (std::max)(formBest, score);
+            }
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return 0;
+    }
+    // The form term is what "prioritize how it is actually written" means:
+    // 時 hovered as とき scores its re_pri again, so an entry common AS
+    // WRITTEN outranks one merely common in some other spelling.
+    return entryBest + formBest;
+}
+
 std::vector<std::string> JmdictSearch::gloss_by_id(uint32_t id)
 {
     RECORD_CALL();

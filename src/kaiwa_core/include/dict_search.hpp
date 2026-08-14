@@ -88,6 +88,12 @@ class KAIWA_API DictSearch
         // Simple search methods
         std::vector<std::string> gloss_by_id(uint32_t id);
         std::vector<std::string> reading_by_id(uint32_t id);
+        /// Coarse frequency ordinal from JMdict's own ke_pri/re_pri tags
+        /// (ichi/news/spec/gai tiers + nf buckets); 0 = no priority data.
+        /// @p writtenForm scores again when it matches a tagged spelling,
+        /// so an entry common AS WRITTEN outranks one common in another
+        /// spelling — the homograph ranking signal (#337 follow-up).
+        uint32_t priority_score_by_id(uint32_t id, const std::string &writtenForm);
         std::vector<std::string> relevantInfo_by_id(uint32_t id) const;
         std::vector<std::string> sense_info_by_id(uint32_t id) const;
         std::vector<std::string> kanji_by_id(uint32_t id);

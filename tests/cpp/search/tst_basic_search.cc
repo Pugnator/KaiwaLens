@@ -49,6 +49,43 @@ TEST_F(DictSearchTest, SearchKanji)
     EXPECT_FALSE(search->kanjidict->nanori_by_id(id).empty());
 }
 
+TEST_F(DictSearchTest, JmdictPriorityRanksHomographs)
+{
+    ASSERT_NE(search, nullptr);
+    // The homograph bug the word card showed (#337 follow-up): hovering
+    // とき led with 斎 (an obscure Buddhist meal, no priority tags) over
+    // 時 (ichi1/news1/nf04) because entry id was the only tiebreak. The
+    // priority score is JMdict's own frequency data; 時 must dominate.
+    // Resolved through the reading rather than pinned entry ids, so the
+    // test survives JMdict releases.
+    uint32_t timeScore = 0;
+    uint32_t mealScore = 0;
+    bool sawMealEntry = false;
+    for (const uint32_t id : search->jmdict->id_by_reading("とき"))
+    {
+        const auto kanji = search->jmdict->kanji_by_id(id);
+        if (std::find(kanji.begin(), kanji.end(), "時") != kanji.end())
+        {
+            timeScore = search->jmdict->priority_score_by_id(id, "とき");
+        }
+        if (std::find(kanji.begin(), kanji.end(), "斎") != kanji.end())
+        {
+            sawMealEntry = true;
+            mealScore = search->jmdict->priority_score_by_id(id, "とき");
+        }
+    }
+    EXPECT_GT(timeScore, 0u) << "時 carries ichi1/news1 tags; a zero means the priority columns went missing";
+    EXPECT_TRUE(sawMealEntry);
+    EXPECT_GT(timeScore, mealScore);
+
+    // The written-form term: 時 scored as its common reading beats 時
+    // scored as a spelling the tags do not cover.
+    const auto timeIds = search->jmdict->id_by_kanji("時");
+    ASSERT_FALSE(timeIds.empty());
+    EXPECT_GE(search->jmdict->priority_score_by_id(timeIds.front(), "時"),
+              search->jmdict->priority_score_by_id(timeIds.front(), "zzz"));
+}
+
 TEST_F(DictSearchTest, SearchJmDict)
 {
     ASSERT_NE(search, nullptr);

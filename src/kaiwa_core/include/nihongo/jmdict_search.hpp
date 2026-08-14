@@ -20,6 +20,7 @@ class JmdictSearch
     std::vector<std::string> misc_by_id(uint32_t id) const;
     std::vector<std::string> sense_info_by_id(uint32_t id) const;
     std::vector<std::string> kanji_by_id(uint32_t id);
+    uint32_t priority_score_by_id(uint32_t id, const std::string &writtenForm);
 
     std::vector<uint32_t> cross_refs_by_id(uint32_t origId) const;
     std::vector<std::string> misc_list() const;

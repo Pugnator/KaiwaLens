@@ -225,6 +225,9 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
         std::size_t tokenIndex; ///< Left-to-right, so earlier words win ties.
         uint32_t id;
         std::string surface;
+        /// JMdict priority score for (entry, surface-as-written); the
+        /// frequency signal that orders homographs (#337 follow-up).
+        uint32_t priority = 0;
     };
 
     // A hovered word has a handful of real senses; 238 was never a display
@@ -241,7 +244,8 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
         // (#289 §3 needs the surface to draw ruby over the right characters).
         if (seenIds.insert(id).second)
         {
-            candidatesFound.push_back(Candidate{rank, tokenIndex, id, surface});
+            const uint32_t priority = search_->jmdict->priority_score_by_id(id, surface);
+            candidatesFound.push_back(Candidate{rank, tokenIndex, id, surface, priority});
         }
     };
 
@@ -326,19 +330,32 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
         }
     }
 
-    // Rank first, then cap. Sorting by (rank, token order, id) keeps the
-    // result deterministic and puts the entries a reader wants at the front,
-    // so truncation removes the speculative tail rather than the answer.
+    // Rank, then frequency, then cap. DirectHit and ExactSurface compare
+    // as ONE tier: for kana homographs the tokenizer's id pick among
+    // same-surface entries is essentially arbitrary (lowest id), and とき
+    // led with 斎 (an obscure Buddhist meal) over 時 because of it. Within
+    // the tier, JMdict's own priority tags order the homographs — the
+    // frequency dictionary was in the corpus all along. The tokenizer's
+    // pick and the id return only as final tiebreaks for determinism.
+    const auto tierOf = [](MatchRank r) { return r == MatchRank::StemDerived ? 1 : 0; };
     std::stable_sort(candidatesFound.begin(), candidatesFound.end(),
-                     [](const Candidate &a, const Candidate &b)
+                     [&tierOf](const Candidate &a, const Candidate &b)
                      {
-                         if (a.rank != b.rank)
+                         if (tierOf(a.rank) != tierOf(b.rank))
                          {
-                             return a.rank < b.rank;
+                             return tierOf(a.rank) < tierOf(b.rank);
                          }
                          if (a.tokenIndex != b.tokenIndex)
                          {
                              return a.tokenIndex < b.tokenIndex;
+                         }
+                         if (a.priority != b.priority)
+                         {
+                             return a.priority > b.priority;
+                         }
+                         if (a.rank != b.rank)
+                         {
+                             return a.rank < b.rank;
                          }
                          return a.id < b.id;
                      });
