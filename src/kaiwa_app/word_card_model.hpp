@@ -59,6 +59,10 @@ struct WordCardModel
     /// header (食べる / to eat).
     std::string dictionaryForm;
     std::string gloss;
+    /// Kana reading of the DICTIONARY form — the line pitch accent renders
+    /// on (#341): accent is a property of the lexeme, and drawing a contour
+    /// over a conjugated form would assert something the data does not say.
+    std::string dictionaryReading;
 };
 
 /**
