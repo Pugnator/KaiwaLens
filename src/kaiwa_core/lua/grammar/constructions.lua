@@ -160,7 +160,8 @@ local catalogue = {{
     id = "expectation",
     name = "～はずだ (expectation)",
     meaning = "is supposed to; should be the case",
-    variants = {"はずだ", "はずです", "はずだった", "はずがない", "はずはない"}
+    variants = {"はずだ", "はずです", "はずだった", "はずがない", "はずはない", "はずがありません",
+                "はずはありません"}
 }, {
     id = "denial",
     name = "～わけではない (partial denial)",
@@ -478,6 +479,132 @@ local catalogue = {{
     name = "～きる・～きれない (do completely)",
     meaning = "do thoroughly / cannot finish doing",
     variants = {"きれない", "切れない", "きれる", "り切る"}
+}, -- ── Curriculum coverage (#271 x #353) ───────────────────────────────
+-- The Manabou! Shokyu 2 pack (dicts/curriculum) names 59 patterns; these
+-- close the catalogue's gaps against that book. Deliberately NOT here:
+-- plain conjugation families (可能・命令/禁止・受身・使役・～ば — the
+-- deinflection engine's domain, not a chain), お～になります／お～します
+-- (two-part prefix+suffix patterns this substring matcher cannot express;
+-- a future phase-4 shape), and bare ～と／～か (too ambiguous as
+-- substrings to annotate honestly).
+{
+    id = "reason",
+    name = "～ので (reason)",
+    meaning = "because; so (objective reason)",
+    -- Attaches to a plain predicate, copular な, or past だ (読んだので).
+    -- Not のです／のである — that is explanatory のだ, a different thing —
+    -- and never after a bare noun, where の+で is possession plus particle
+    -- (彼のでいい).
+    variants = {"ので"},
+    guard = {
+        before = "うくぐすつぬぶむるいたなだ",
+        not_after = "すあ"
+    }
+}, {
+    id = "conditional-nara",
+    name = "～なら (conditional)",
+    meaning = "if it is the case that; as for",
+    -- Two very common kana, so every neighbour is a trap: ならう／ならぶ
+    -- (not_after う/び/わ), ならない (not_after な), さようなら
+    -- (not_lexical — JMdict carries 左様なら with a kanji headword).
+    variants = {"なら"},
+    guard = {
+        before = "うくぐすつぬぶむるいた",
+        before_kanji = true,
+        not_after = "うわびな",
+        not_lexical = true
+    }
+}, {
+    id = "volitional-intent",
+    name = "～(よ)うと思う (intention)",
+    meaning = "think I will do; planning to",
+    -- The う of the match must sit on a volitional: the character before
+    -- it is an o-row stem (行こ|う, 飲も|う) or ichidan よ (食べよ|う).
+    -- A plain form before と思う (行くと思う) is quotative "I think
+    -- that ..." and stays unannotated.
+    variants = {"うと思います", "うと思って", "うと思った", "うと思う", "うとおもう"},
+    guard = {
+        before = "おこそとのぼもろごよ"
+    }
+}, {
+    id = "plan",
+    name = "～予定だ (scheduled to)",
+    meaning = "is scheduled to; plan to",
+    -- る-prefixed so only dictionary-form attachment matches (出張する
+    -- 予定です); bare 予定 is an ordinary noun best left to its card.
+    variants = {"る予定だ", "る予定です", "る予定でした"}
+}, {
+    id = "seems",
+    name = "～ようだ (conjecture)",
+    meaning = "it seems that; appears that",
+    -- ようにする／ようになる are longer and win where they apply.
+    variants = {"ようだ", "ようです", "ようでした"},
+    guard = {
+        before = "うくぐすつぬぶむるいたのなだ"
+    }
+}, {
+    id = "meaning-is",
+    name = "～という意味だ (definition)",
+    meaning = "means ...; the meaning is ...",
+    variants = {"という意味だ", "という意味です", "という意味でした"}
+}, {
+    id = "quotative-nominal",
+    name = "～ということ (the fact that)",
+    meaning = "the fact that; (I hear) that",
+    -- not_after: ということわざ／ということば are という + a noun the
+    -- dictionary explains, not the nominalizer.
+    variants = {"ということだ", "ということです", "ということ", "とのこと"},
+    guard = {
+        not_after = "わば"
+    }
+}, {
+    id = "direction-come",
+    name = "～てくる (coming / beginning)",
+    meaning = "do and come back; a change has begun",
+    -- て-forms only: the で-attached row (飲んでき…) collides head-on with
+    -- できる/出来た, and a wrong "began to" on every できました would be
+    -- worse than missing 飲んできた.
+    variants = {"てくる", "てきます", "てきました", "てきて", "てこない", "てこなかった"}
+}, {
+    id = "direction-go",
+    name = "～ていく (going / continuing)",
+    meaning = "do and go; a change will go on",
+    variants = {"ていく", "ていきます", "ていきました", "ていって", "でいく", "でいきます"}
+}, {
+    id = "request",
+    name = "～てください (request)",
+    meaning = "please do",
+    -- Minor rank like ～ている: it is everywhere, and must not crowd
+    -- substantive patterns out of the annotation cap. させてください
+    -- ("please let me") shares this surface — the causative before it is
+    -- the analyzer's to name, the request part is honestly this.
+    rank = 1,
+    variants = {"てください", "でください", "てくださいませんか", "て下さい", "で下さい"}
+}, {
+    id = "favor-give",
+    name = "～てくれる・～てくださる (does for me)",
+    meaning = "someone does (a favor) for me/us",
+    -- not_after ば: 持ってくれば is 来る's conditional after て, not a
+    -- favor.
+    variants = {"てくれる", "てくれた", "てくれます", "てくれました", "てくれて", "てくれない", "てくれ",
+                "でくれる", "でくれた", "でくれ", "てくださる", "てくださった", "てくださいます",
+                "てくださいました"},
+    guard = {
+        not_after = "ば"
+    }
+}, {
+    id = "favor-receive",
+    name = "～てもらう・～ていただく (have someone do)",
+    meaning = "have someone do; receive the favor of doing",
+    variants = {"てもらう", "てもらった", "てもらいます", "てもらいました", "てもらって", "てもらえますか",
+                "でもらう", "でもらった", "ていただく", "ていただいた", "ていただきます", "ていただきました",
+                "ていただいて", "ていただけませんか", "ていただけますか"}
+}, {
+    id = "favor-do-for",
+    name = "～てあげる・～てやる (do for someone)",
+    meaning = "do (a favor) for someone",
+    variants = {"てあげる", "てあげた", "てあげます", "てあげました", "てあげて", "であげる", "であげた",
+                "てやる", "てやった", "てやります", "てやりました"}
 }}
 
 -- ── Matcher ─────────────────────────────────────────────────────────────

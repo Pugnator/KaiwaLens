@@ -234,6 +234,89 @@ TEST_F(ConstructionsTest, CharClassGuardsRejectLookalikes)
     }
 }
 
+
+// ── Curriculum coverage (#271 x #353) ───────────────────────────────────
+
+TEST_F(ConstructionsTest, RecognizesCurriculumConstructions)
+{
+    // The gaps the Manabou! Shokyu 2 pack exposed, closed. Dictionary-free
+    // cases only (no guard, or character-class guards); なら needs the
+    // lexical guard and lives in its own dict-gated test.
+    struct Case
+    {
+        const char *text;
+        const char *expectedId;
+    };
+    const std::vector<Case> cases = {
+        {"雨が降ったので、行きません", "reason"},
+        {"静かなので、よく眠れる", "reason"},
+        {"国へ帰ろうと思います", "volitional-intent"},
+        {"日本の会社に勤めようと思う", "volitional-intent"},
+        {"来週から出張する予定です", "plan"},
+        {"あの人は人間ではないようです", "seems"},
+        {"雨が降るようだ", "seems"},
+        {"吸うなという意味です", "meaning-is"},
+        {"元気になったということです", "quotative-nominal"},
+        {"学校へ行ってきます", "direction-come"},
+        {"花を買っていきました", "direction-go"},
+        {"これから寒くなっていく", "direction-go"},
+        {"早く寝てください", "request"},
+        {"先生が本を見てくださいました", "favor-give"},
+        {"友だちが手伝ってくれた", "favor-give"},
+        {"教授に論文を直していただきました", "favor-receive"},
+        {"弟に本を読んでもらった", "favor-receive"},
+        {"子どもに絵本を買ってやりました", "favor-do-for"},
+        {"妹に貸してあげた", "favor-do-for"},
+        {"彼は来るはずがありません", "expectation"},
+    };
+    for (const auto &testCase : cases)
+    {
+        SCOPED_TRACE(testCase.text);
+        const auto *match = findId(finder.find(testCase.text), testCase.expectedId);
+        ASSERT_NE(match, nullptr) << "construction not found";
+        EXPECT_FALSE(match->name.empty());
+        EXPECT_FALSE(match->meaning.empty());
+    }
+}
+
+TEST_F(ConstructionsTest, CurriculumGuardsRejectLookalikes)
+{
+    // Each of these contains the raw surface of a curriculum pattern and
+    // must stay silent — a wrong annotation on a real card outranks
+    // coverage (the standing rule of this catalogue).
+    struct Case
+    {
+        const char *text;
+        const char *bannedId;
+    };
+    const std::vector<Case> cases = {
+        {"それは彼のです", "reason"},                      // explanatory のです
+        {"彼のでいい", "reason"},                          // possessive の + で
+        {"日本語ができました", "direction-come"},         // できる, not ～てくる
+        {"漢字を使うと思います", "volitional-intent"},    // quotative, plain form
+        {"予定がある", "plan"},                            // bare noun 予定
+        {"ということわざを知っていますか", "quotative-nominal"}, // という + ことわざ
+        {"持ってくれば", "favor-give"},                    // 来る conditional
+        {"漢字をならう", "conditional-nara"},              // 習う, not なら
+    };
+    for (const auto &testCase : cases)
+    {
+        SCOPED_TRACE(testCase.text);
+        EXPECT_EQ(findId(finder.find(testCase.text), testCase.bannedId), nullptr);
+    }
+}
+
+TEST_F(ConstructionsTest, NaraConditionalNeedsTheDictionary)
+{
+    KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict);
+
+    // Accept: plain form + なら, kanji noun + なら.
+    EXPECT_NE(findId(finder.find("あなたが行くなら、わたしも行きます"), "conditional-nara"), nullptr);
+    EXPECT_NE(findId(finder.find("コーヒー豆なら、ブラジルです"), "conditional-nara"), nullptr);
+    // Reject: さようなら is a word (JMdict 左様なら), not a conditional.
+    EXPECT_EQ(findId(finder.find("それではさようなら"), "conditional-nara"), nullptr);
+}
+
 TEST_F(ConstructionsTest, MorphologyConfirmsRealGrammar)
 {
     KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict);
