@@ -322,9 +322,11 @@ if(KAIWA_LENS_WITH_INSTALLER)
     "${CMAKE_BINARY_DIR}/kotoba.iss"
     @ONLY
   )
+  # Next to the generated kotoba.iss — Inno resolves relative Source paths
+  # against the script's own directory.
   configure_file(
     "${CMAKE_SOURCE_DIR}/installer/kotoba_settings.yml"
-    "${CMAKE_BINARY_DIR}/installer/kotoba_settings.yml"
+    "${CMAKE_BINARY_DIR}/kotoba_settings.yml"
     COPYONLY
   )
   add_custom_target(BuildKotobaInstaller
