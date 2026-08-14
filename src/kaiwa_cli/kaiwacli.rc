@@ -1,6 +1,6 @@
 #include "resources.h"
-AppIcon ICON "kaiwacli.ico"
-id ICON "kaiwacli.ico"
+AppIcon ICON "kaiwa.ico"
+id ICON "kaiwa.ico"
 
 // Executable version information.
 1 VERSIONINFO
