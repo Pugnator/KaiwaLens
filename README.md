@@ -12,6 +12,10 @@ and shows readings, meanings, and example sentences on the spot. Under the hood
 sits a C++20 engine with a multi-dictionary corpus, a UniDic-powered
 morphological analyzer, Lua automation, and Anki integration.
 
+How the pieces fit together — the layering, the game architecture, the
+grammar stack, and the rules that keep the core UI-free — is documented in
+[ARCHITECTURE.md](./ARCHITECTURE.md).
+
 ## Why KaiwaLens?
 
 - **Reads pixels, not just text.** Screen-capture OCR (PaddleOCR) means you can
@@ -34,7 +38,8 @@ KaiwaLens ships as several front-ends over one shared engine:
 
 | Front-end | Platform | What it does |
 | --------- | -------- | ------------ |
-| **Desktop overlay** (`kaiwa_app`) | Windows | Translucent always-on overlay: screen-capture OCR, hover-to-lookup, dictionary search, grammar analysis, Anki deck browser, a vocab mini-game, and settings. |
+| **Desktop overlay** (`kaiwa_app`) | Windows | Translucent always-on overlay: screen-capture OCR, hover-to-lookup, dictionary search, grammar analysis, Anki deck browser, and settings. |
+| **Word games** (`kotoba_app`) | Windows | *Kotoba Battle* as a standalone app with its own installer: nine learning-game modes — kana Wordle, kanji lookalike duels, assemble-the-kanji, sentence rebuilding, grammar-pattern cloze, loanword→native — with XP, streaks, daily challenges, and JLPT/textbook-curriculum scoping. |
 | **Command-line tool** (`kaiwa_cli`) | Windows · Linux | Scriptable access to the whole engine: tokenize/lemmatize, kana↔romaji conversion, dictionary updates, Lua automation, and Anki push. |
 | **Web mini-app** (`kaiwa_webapp`) | Linux | A [Crow](https://github.com/CrowCpp/Crow)-based HTTP server exposing the engine for browser / Telegram mini-app front-ends. |
 
@@ -52,7 +57,11 @@ KaiwaLens ships as several front-ends over one shared engine:
 - **Kana tools** — hiragana ↔ katakana ↔ romaji ↔ Cyrillic (kiriji) conversion.
 - **Anki integration** — add and sync cards through [AnkiConnect](https://foosoft.net/projects/anki-connect/).
 - **Lua scripting** — automate the engine and drive regression tests.
-- **Learning extras** — JLPT training helpers and a built-in *Kotoba Battle* vocab game.
+- **Learning games** — *Kotoba Battle*: nine modes built on the corpus and
+  the grammar engine, from kanji-lookalike duels (distractors chosen by a
+  component-similarity model) to rebuilding tokenized Tatoeba sentences.
+  Every mode enforces one design rule: a wrong answer is never defensibly
+  correct.
 
 ## Desktop hotkeys
 
@@ -104,6 +113,7 @@ the target for the CLI and server. macOS is not currently targeted.
 
 - `src/kaiwa_core/` – core engine (dictionaries, morphology, Unicode helpers, Lua bindings).
 - `src/kaiwa_app/` – Windows GUI overlay, PaddleOCR integration, and auxiliary tools.
+- `src/kotoba_app/` – the standalone word-game app (shares the battle window sources with `kaiwa_app`; no OCR dependencies).
 - `src/kaiwa_cli/` – command line client built on [CLI11](https://github.com/CLIUtils/CLI11).
 - `src/kaiwa_webapp/` – Crow-based mini-app web server.
 - `src/llm/` – llama.cpp wrapper, parked and not built; see `src/llm/README.md`.
