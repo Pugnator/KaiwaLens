@@ -403,8 +403,33 @@ KAIWA_API std::string getRomanizationMode()
  * wrong: dict_dir and dict_file are user-editable at runtime, and a stale
  * path would keep pointing at a location the user has moved away from.
  */
+namespace
+{
+// Host-supplied paths (#370). Guarded by their own mutex: written once
+// during initialization, read from every thread that opens a database.
+std::mutex overrideMutex;
+std::string corpusPathOverride;
+std::string userDatabaseDirOverride;
+} // namespace
+
+KAIWA_API void setDatabasePathOverrides(const std::string &corpusPath, const std::string &userDatabaseDir)
+{
+    const std::lock_guard<std::mutex> lock(overrideMutex);
+    corpusPathOverride = corpusPath;
+    userDatabaseDirOverride = userDatabaseDir;
+}
+
 KAIWA_API std::string getMainDatabasePath()
 {
+    {
+        // Ahead of the memo below: an override is the whole answer.
+        const std::lock_guard<std::mutex> lock(overrideMutex);
+        if (!corpusPathOverride.empty())
+        {
+            return corpusPathOverride;
+        }
+    }
+
     const std::string MAIN_DATABASE_FILENAME = "corpus.db3";
 
     std::string appDir(Settings::SettingsManager::get().getAppDir());
@@ -503,6 +528,14 @@ KAIWA_API std::string getMainDatabasePath()
 [[nodiscard]] KAIWA_API std::string getUserDatabasePath()
 {
     const std::string USER_DATABASE_FILENAME = "userdict.db3";
+
+    {
+        const std::lock_guard<std::mutex> lock(overrideMutex);
+        if (!userDatabaseDirOverride.empty())
+        {
+            return (std::filesystem::path(userDatabaseDirOverride) / USER_DATABASE_FILENAME).string();
+        }
+    }
 
     std::string appDir(Settings::SettingsManager::get().getAppDir());
     std::string dictDir(Settings::SettingsManager::get().getDictDir());

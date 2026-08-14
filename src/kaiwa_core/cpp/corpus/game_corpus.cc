@@ -1,0 +1,286 @@
+/**
+ * @file game_corpus.cc
+ * @brief Trimmed-corpus builder (#360). See game_corpus.hpp.
+ */
+
+#include "dicts/game_corpus.hpp"
+#include "logger/log.hpp"
+
+#include <SQLiteCpp/SQLiteCpp.h>
+
+#include <array>
+#include <filesystem>
+#include <format>
+
+namespace DictManagement
+{
+
+namespace
+{
+
+/// Copied whole: the dictionaries the games read cover to cover.
+constexpr std::array kWholeTables = {
+    // JMdict — the tokenizer, word pool, gairaigo pairing and cloze glosses
+    // all need full coverage, so no entry filtering happens here.
+    "GLOSS", "SenseElement", "POS", "ReadElement", "KanjiElement", "MISC",
+    // KANJIDIC — duel and forge prompts.
+    "KanjiDict", "KanjiDictMeaning", "KanjiDictOn", "KanjiDictKun", "KanjiDictNanori",
+    // KanjiVG — stroke drawing and the forge's component tree.
+    "KanjiVG", "KanjiVG_group", "KanjiVG_stroke",
+    // JLPT levels drive every filter; GlobalEvents keeps update bookkeeping
+    // so the shell does not mistake a game corpus for an empty one.
+    "JLPT", "GlobalEvents",
+};
+
+/// Copied in part: Tatoeba, restricted to sentences that carry an English
+/// translation, since every mode that shows a sentence shows the meaning too.
+/// Deliberately absent: TatoebaRUSExamples + TatoebaJPNRUSLinks (1.25M rows
+/// the games never read) and TatoebaTranscriptions (nothing queries it).
+struct SubsetTable
+{
+    const char *name;
+    const char *whereClause;
+};
+constexpr std::array<SubsetTable, 4> kSubsetTables = {{
+    {"TatoebaJPNENGLinks", ""},
+    {"TatoebaJPNExamples", "WHERE ID IN (SELECT JPNID FROM src.TatoebaJPNENGLinks)"},
+    {"TatoebaENGExamples", "WHERE ID IN (SELECT ENGID FROM src.TatoebaJPNENGLinks)"},
+    {"TatoebaIndices", "WHERE TatoebaID IN (SELECT JPNID FROM src.TatoebaJPNENGLinks)"},
+}};
+
+/// The indexes the games' queries actually use. Notably absent:
+/// idx_gloss_lang_gloss (English→Japanese search, which no game performs —
+/// ~46 MB) and the two retired in corpus_base.cc.
+constexpr std::array kGameIndexes = {
+    "CREATE INDEX idx_gloss_entry ON GLOSS(entry_id);",
+    "CREATE INDEX idx_readelement_entryid ON ReadElement(entry_id);",
+    "CREATE INDEX idx_readelement_reb ON ReadElement(reb);",
+    "CREATE INDEX idx_kanjielement_entryid ON KanjiElement(entry_id);",
+    "CREATE INDEX idx_kanjielement_keb ON KanjiElement(keb);",
+    "CREATE INDEX idx_sense_entry ON SenseElement(entry_id);",
+    "CREATE INDEX idx_sense_field ON SenseElement(field);",
+    "CREATE INDEX idx_sense_dial ON SenseElement(dial);",
+    "CREATE INDEX idx_pos_entry ON POS(entry_id);",
+    "CREATE INDEX idx_pos_pos ON POS(pos);",
+    "CREATE INDEX idx_misc_entry ON MISC(entry_id);",
+    "CREATE INDEX idx_kanjidict_literal ON KanjiDict(literal);",
+    "CREATE INDEX idx_kanjidict_cp_value ON KanjiDict(cp_value);",
+    "CREATE INDEX idx_kanjidict_jlpt ON KanjiDict(jlpt);",
+    "CREATE INDEX idx_kanjidict_strokes ON KanjiDict(stroke_count);",
+    "CREATE INDEX idx_kanjidict_grade ON KanjiDict(grade);",
+    "CREATE INDEX idx_kanjidict_freq ON KanjiDict(freq);",
+    "CREATE INDEX idx_kanjidictmeaning_kanjiId ON KanjiDictMeaning(kanjiID);",
+    "CREATE INDEX idx_kanjidictnanori_kanjiId ON KanjiDictNanori(kanjiID);",
+    "CREATE INDEX idx_kanjidicton_kanjiId ON KanjiDictOn(kanjiID);",
+    "CREATE INDEX idx_kanjidictkun_kanjiId ON KanjiDictKun(kanjiID);",
+    "CREATE INDEX idx_kanjivg_id ON KanjiVG(ID);",
+    "CREATE INDEX idx_kanjivg_group_groupId ON KanjiVG_group(groupID);",
+    "CREATE INDEX idx_kanjivg_stroke_strokeId ON KanjiVG_stroke(strokeID);",
+    "CREATE INDEX idx_tatoeba_indices_plain ON TatoebaIndices(plain_form);",
+    "CREATE INDEX idx_tatoeba_indices_reading ON TatoebaIndices(reading);",
+    "CREATE INDEX idx_tatoeba_indices_as_written ON TatoebaIndices(as_written);",
+    "CREATE INDEX idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",
+    "CREATE INDEX idx_tatoeba_jpnenglinks_engid ON TatoebaJPNENGLinks(ENGID);",
+    "CREATE INDEX idx_tatoeba_jpnexamples_id ON TatoebaJPNExamples(ID);",
+    "CREATE INDEX idx_tatoeba_engexamples_id ON TatoebaENGExamples(ID);",
+    "CREATE INDEX idx_jlpt_level ON JLPT(level);",
+    "CREATE INDEX idx_jlpt_word ON JLPT(word);",
+};
+
+std::uint64_t fileSize(const std::string &path)
+{
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(path, ec);
+    return ec ? 0 : static_cast<std::uint64_t>(size);
+}
+
+} // namespace
+
+GameCorpusResult makeGameCorpus(const std::string &sourcePath, const std::string &destPath,
+                               const GameCorpusOptions &options,
+                               const std::function<void(const std::string &)> &progress)
+{
+    GameCorpusResult result;
+    const auto say = [&progress](const std::string &line)
+    {
+        LOG_INFO("GameCorpus: {}\n", line);
+        if (progress)
+        {
+            progress(line);
+        }
+    };
+
+    std::error_code ec;
+    if (!std::filesystem::exists(sourcePath, ec))
+    {
+        result.error = "Source corpus not found: " + sourcePath;
+        return result;
+    }
+    result.sourceBytes = fileSize(sourcePath);
+
+    try
+    {
+        std::filesystem::remove(destPath, ec);
+        SQLite::Database out(destPath, SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
+        // Bulk load: the output is rebuilt from scratch on every run, so
+        // durability during the build buys nothing.
+        out.exec("PRAGMA journal_mode=OFF;");
+        out.exec("PRAGMA synchronous=OFF;");
+        {
+            SQLite::Statement attach(out, "ATTACH DATABASE ? AS src;");
+            attach.bind(1, sourcePath);
+            attach.exec();
+        }
+
+        const auto createFromSource = [&out](const char *table) -> bool
+        {
+            SQLite::Statement q(out, "SELECT sql FROM src.sqlite_master WHERE type='table' AND name=?;");
+            q.bind(1, table);
+            if (!q.executeStep())
+            {
+                return false;
+            }
+            out.exec(q.getColumn(0).getString());
+            return true;
+        };
+
+        say("copying dictionaries");
+        for (const char *table : kWholeTables)
+        {
+            if (!createFromSource(table))
+            {
+                say(std::format("  {} absent in source, skipped", table));
+                continue;
+            }
+            // GLOSS is the one whole-copy table with a filter: the app only
+            // ever displays English, so the other 1M rows are dead weight.
+            const bool filterLang = options.englishGlossesOnly && std::string_view(table) == "GLOSS";
+            out.exec(std::format("INSERT INTO main.\"{0}\" SELECT * FROM src.\"{0}\"{1};", table,
+                                 filterLang ? " WHERE g_lang='eng'" : ""));
+        }
+
+        say("copying translated sentences");
+        for (const auto &[table, where] : kSubsetTables)
+        {
+            if (!createFromSource(table))
+            {
+                say(std::format("  {} absent in source, skipped", table));
+                continue;
+            }
+            out.exec(std::format("INSERT INTO main.\"{0}\" SELECT * FROM src.\"{0}\" {1};", table, where));
+        }
+
+        out.exec("DETACH DATABASE src;");
+
+        if (options.dropRawSvg)
+        {
+            say("clearing raw SVG (strokes are what the games draw)");
+            out.exec("UPDATE KanjiVG SET SVG='';");
+        }
+
+        if (options.sentencesPerWord > 0)
+        {
+            // WHICH sentences a word keeps matters as much as how many.
+            // Capping by id alone quietly selects AGAINST beginners: a
+            // common word like は is in thousands of sentences and keeps
+            // twelve, while a rare word keeps all of its three — so the
+            // sentences made of common words are the ones culled. Measured
+            // on the real corpus, that cap kept only 17.7% of
+            // beginner-level sentences and left Sentence Builder unable to
+            // find an N5 round at all.
+            //
+            // So each sentence is scored by how much of it a learner has
+            // met (JLPT-listed words, N5/N4 counting double) and every word
+            // keeps its most learnable sentences.
+            say("scoring sentences by how learnable and how usable they are");
+            // A ratio alone is not enough: it peaks on two-word fragments
+            // (分かる、分かる。 scores 1.0) and every sentence mode needs at
+            // least four tiles to be a puzzle at all. So each sentence
+            // carries both its learnable share AND whether it is
+            // puzzle-sized, and the ordering below takes size first.
+            out.exec("CREATE TEMP TABLE sentence_score AS "
+                     "SELECT i.TatoebaID AS sid, "
+                     "       CAST(SUM(CASE WHEN j.level >= 4 THEN 2 WHEN j.level IS NOT NULL THEN 1 ELSE 0 END) "
+                     "            AS REAL) / COUNT(*) AS score, "
+                     "       CASE WHEN COUNT(*) BETWEEN 3 AND 12 THEN 1 ELSE 0 END AS usable, "
+                     "       CAST(SUM(CASE WHEN j.level = 5 THEN 1 ELSE 0 END) AS REAL) / COUNT(*) AS n5share "
+                     "FROM TatoebaIndices i "
+                     "LEFT JOIN (SELECT word, MAX(level) AS level FROM JLPT GROUP BY word) j "
+                     "       ON j.word = i.plain_form "
+                     "GROUP BY i.TatoebaID;");
+            out.exec("CREATE INDEX temp.idx_sentence_score ON sentence_score(sid);");
+
+            // Sentences the caller measured as beginner-level survive the
+            // cap outright. There are few enough that keeping every one is
+            // free, and without them the level-filtered modes find no round
+            // at all — the failure that made this parameter exist.
+            out.exec("CREATE TEMP TABLE protected_sentence (sid INTEGER PRIMARY KEY);");
+            if (!options.protectSentences.empty())
+            {
+                SQLite::Transaction tx(out);
+                SQLite::Statement ins(out, "INSERT OR IGNORE INTO protected_sentence(sid) VALUES(?);");
+                for (const std::uint32_t sid : options.protectSentences)
+                {
+                    ins.bind(1, sid);
+                    ins.exec();
+                    ins.reset();
+                }
+                tx.commit();
+                say(std::format("protecting {} beginner sentences from the cap", options.protectSentences.size()));
+            }
+
+            say(std::format("keeping the {} most useful sentences per word", options.sentencesPerWord));
+            // Flagged examples first, then puzzle-sized, then learnability,
+            // then id — the id tail keeps it deterministic, so the same
+            // source always produces the same corpus.
+            out.exec(std::format("DELETE FROM TatoebaIndices WHERE rowid NOT IN ("
+                                 "  SELECT rowid FROM ("
+                                 "    SELECT ti.rowid AS rowid, ROW_NUMBER() OVER ("
+                                 "      PARTITION BY ti.plain_form"
+                                 "      ORDER BY ti.good_example DESC, COALESCE(s.usable, 0) DESC,"
+                                 "               COALESCE(s.score, 0) DESC, ti.TatoebaID)"
+                                 "      AS rn"
+                                 "    FROM TatoebaIndices ti"
+                                 "    LEFT JOIN sentence_score s ON s.sid = ti.TatoebaID) WHERE rn <= {}) "
+                                 "AND TatoebaID NOT IN (SELECT sid FROM protected_sentence);",
+                                 options.sentencesPerWord));
+            say("dropping sentences no word points at any more");
+            out.exec("DELETE FROM TatoebaJPNExamples WHERE ID NOT IN (SELECT TatoebaID FROM TatoebaIndices) "
+                     "AND ID NOT IN (SELECT sid FROM protected_sentence);");
+            out.exec("DELETE FROM TatoebaJPNENGLinks WHERE JPNID NOT IN (SELECT ID FROM TatoebaJPNExamples);");
+            out.exec("DELETE FROM TatoebaENGExamples WHERE ID NOT IN (SELECT ENGID FROM TatoebaJPNENGLinks);");
+        }
+
+        say("building indexes");
+        for (const char *ddl : kGameIndexes)
+        {
+            try
+            {
+                out.exec(ddl);
+            }
+            catch (const SQLite::Exception &e)
+            {
+                // A table absent from the source takes its indexes with it.
+                LOG_DEBUG("GameCorpus: index skipped ({}): {}\n", e.what(), ddl);
+            }
+        }
+        out.exec("ANALYZE;");
+        // The corpus opens at v2 so the app's migration finds nothing to do.
+        out.exec("PRAGMA user_version = 2;");
+
+        say("compacting");
+        out.exec("VACUUM;");
+    }
+    catch (const SQLite::Exception &e)
+    {
+        result.error = std::string("SQLite error: ") + e.what();
+        LOG_EXCEPTION("GameCorpus", e);
+        return result;
+    }
+
+    result.outputBytes = fileSize(destPath);
+    result.ok = true;
+    return result;
+}
+
+} // namespace DictManagement

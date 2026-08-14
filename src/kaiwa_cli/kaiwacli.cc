@@ -30,6 +30,7 @@ using enum AcLogLevel;
 #endif
 #include "settings/manager.hpp"
 #include "update/model_updater.hpp"
+#include "dicts/game_corpus.hpp"
 
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
 BOOL ctrlCHandler(DWORD ctrlType)
@@ -130,6 +131,9 @@ int main(int argc, char *argv[])
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
     bool listDictionaries = false;
+    std::string gameCorpusOut;
+    int gameCorpusSentences = 12;
+    std::string corpusOverride;
     bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
 
     app.add_option("--script", luaScript, "Run a Lua script from a file");
@@ -147,6 +151,12 @@ int main(int argc, char *argv[])
                  "Download the UniDic archive for its MeCab tokenizer files only, without "
                  "touching the corpus");
     app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
+    app.add_option("--corpus", corpusOverride,
+                   "Use this corpus file instead of the configured one (#370)");
+    app.add_option("--make-game-corpus", gameCorpusOut,
+                   "Write a trimmed, game-only copy of the corpus to this path (#360)");
+    app.add_option("--game-corpus-sentences", gameCorpusSentences,
+                   "Sentences kept per word when making a game corpus (0 = all, default 12)");
     app.add_option("--config", configOverride, "Override configuration file path");
     app.add_option("--tokenize", tokenizeInput, "Tokenize a Japanese string into dictionary words");
     app.add_flag("--bidirectional", tokenizeBidirectional,
@@ -237,6 +247,19 @@ int main(int argc, char *argv[])
             std::cerr << "Failed to load configuration file '" << overridePath.string() << "'." << std::endl;
             return 1;
         }
+    }
+
+    // After the config so it wins over it: point every lookup at one file
+    // (#370). Inspecting a game corpus, or any corpus that is not the
+    // installed one, needs no settings surgery.
+    if (!corpusOverride.empty())
+    {
+        if (!std::filesystem::exists(corpusOverride))
+        {
+            std::cerr << "Corpus '" << corpusOverride << "' not found." << std::endl;
+            return 1;
+        }
+        Settings::setDatabasePathOverrides(corpusOverride, "");
     }
 
     // ──────── Anki subcommand handlers ────────
@@ -809,6 +832,82 @@ int main(int argc, char *argv[])
             std::cerr << "Similar-kanji generation failed: " << e.what() << std::endl;
             return 1;
         }
+    }
+
+    if (!gameCorpusOut.empty())
+    {
+        // The mobile shells never compile dictionaries; they download the
+        // output of this command (#360 phase 2, #370 phase 0).
+        const std::string source = Settings::getMainDatabasePath();
+        std::cout << "Building a game corpus from " << source << std::endl;
+
+        DictManagement::GameCorpusOptions options;
+        options.sentencesPerWord = gameCorpusSentences;
+
+        // Which sentences the beginner modes can actually use is a question
+        // only the tokenizer can answer — the games count recognized TOKENS,
+        // particles and all, and no SQL approximation over the index table
+        // agrees with it. So scan the source with the real rig (#138) and
+        // hand the generator the ids that must survive its cap.
+        {
+            std::cout << "  scanning for beginner-level sentences (the level filters need them)" << std::endl;
+            Search::DictSearch search;
+            Tokenizer::JMDictTokenizerDict tokDict(search.jmdict.get());
+            Tokenizer::Options tokOptions;
+            const auto tk = Tokenizer::makeTokenizer(tokDict, tokOptions, nullptr);
+
+            // Floor N4: a superset of the N5-only sentences, so one pass
+            // protects the pool for every level the games offer.
+            constexpr uint32_t kFloor = 4;
+            constexpr float kRatio = 0.75f;
+            for (const uint32_t id : search.example->random_translated_examples(1'000'000))
+            {
+                const std::string sentence = search.example->tatoeba_example(id);
+                if (sentence.empty())
+                {
+                    continue;
+                }
+                const auto tokens = tk->tokenize(sentence);
+                if (tokens.size() < 4 || tokens.size() > 14)
+                {
+                    continue; // never a puzzle, whatever its vocabulary
+                }
+                std::size_t words = 0;
+                std::size_t known = 0;
+                for (const auto &tok : tokens)
+                {
+                    if (!tok.known)
+                    {
+                        continue;
+                    }
+                    ++words;
+                    if (search.jlpt->level_by_word(tok.text) >= kFloor)
+                    {
+                        ++known;
+                    }
+                }
+                if (words != 0 && static_cast<float>(known) >= kRatio * static_cast<float>(words))
+                {
+                    options.protectSentences.push_back(id);
+                }
+            }
+            std::cout << "  " << options.protectSentences.size() << " beginner sentences will be kept whole"
+                      << std::endl;
+        }
+        const auto result = DictManagement::makeGameCorpus(
+            source, gameCorpusOut, options, [](const std::string &line) { std::cout << "  " << line << std::endl; });
+
+        if (!result.ok)
+        {
+            std::cerr << "Game corpus failed: " << result.error << std::endl;
+            return 1;
+        }
+        const double srcMb = static_cast<double>(result.sourceBytes) / 1e6;
+        const double outMb = static_cast<double>(result.outputBytes) / 1e6;
+        std::cout << std::format("Wrote {} — {:.1f} MB from {:.1f} MB ({:.0f}% smaller)", gameCorpusOut, outMb, srcMb,
+                                 srcMb > 0.0 ? (1.0 - outMb / srcMb) * 100.0 : 0.0)
+                  << std::endl;
+        return 0;
     }
 
     if (fetchMecabDic)

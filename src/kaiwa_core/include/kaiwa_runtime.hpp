@@ -18,6 +18,22 @@
 
 #include "kaiwa_api.hpp"
 
+#include <string>
+
+/**
+ * @brief What a host can tell the library about its own storage (#370).
+ *
+ * Every field is optional; an empty string keeps the desktop's derived
+ * behaviour. A mobile shell fills all three, because on Android nothing
+ * about the install layout is guessable from inside a library.
+ */
+struct KaiwaCoreConfig
+{
+    std::string configPath;    ///< Settings file to load instead of the default.
+    std::string corpusPath;    ///< The dictionary database file.
+    std::string userDataDir;   ///< Where userdict.db3 lives (created if needed).
+};
+
 /**
  * @brief Initialize the library: logging destination and level from the
  *        settings, metrics-dump-at-exit registration.
@@ -28,6 +44,16 @@
  * exit (std::_Exit) should call it explicitly.
  */
 KAIWA_API void kaiwaCoreInit();
+
+/**
+ * @brief Initialize with host-supplied paths.
+ *
+ * Applies @p config (settings file, corpus, user data directory) BEFORE
+ * logging is configured and before anything can open a database, then
+ * performs the same initialization as kaiwaCoreInit(). Idempotent in the
+ * same way: the first call wins.
+ */
+KAIWA_API void kaiwaCoreInit(const KaiwaCoreConfig &config);
 
 /**
  * @brief Flush what the library owes the disk (the metrics report).

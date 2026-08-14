@@ -15,6 +15,17 @@ namespace Settings
 std::string KAIWA_API getMainDatabasePath();
 [[nodiscard]] std::string KAIWA_API getUserDatabasePath();
 
+/**
+ * @brief Point the corpus and user database at explicit paths (#370).
+ *
+ * The desktop derives both from the settings file and the install layout;
+ * a host that owns its storage (a mobile shell handed a sandboxed data
+ * directory, a test fixing a corpus) states them instead. Empty strings
+ * restore the derived behaviour. Set before anything opens a database —
+ * kaiwaCoreInit(KaiwaCoreConfig) is the intended caller.
+ */
+void KAIWA_API setDatabasePathOverrides(const std::string &corpusPath, const std::string &userDatabaseDir);
+
 struct DictionaryEntry
 {
     std::string name;

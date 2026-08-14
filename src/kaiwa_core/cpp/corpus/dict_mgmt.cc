@@ -783,9 +783,9 @@ bool reindexDatabases()
                 indexQueries = {
                     "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form);",
                     "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading);",
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written);",
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense);",
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_good_example ON TatoebaIndices(good_example);"};
+                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written);"};
+                // sense and good_example are not indexed: no query filters on
+                // them (see kRetiredIndexes in corpus_base.cc).
                 break;
             case TatoebaJPNExamples:
                 // Queried by ID for every example sentence displayed (#336).

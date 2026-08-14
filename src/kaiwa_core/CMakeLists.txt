@@ -94,6 +94,7 @@ set(LUABIND_SRCS
 set(CORPUS_SRCS
   ${SRCDIR}/corpus/user_notes.cc
   ${SRCDIR}/corpus/lookup_log.cc
+  ${SRCDIR}/corpus/game_corpus.cc
   ${SRCDIR}/corpus/base64.cc
   ${SRCDIR}/corpus/errors.cc
   ${SRCDIR}/corpus/utils.cc

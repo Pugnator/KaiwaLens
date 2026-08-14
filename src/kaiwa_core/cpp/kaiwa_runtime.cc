@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <cstdlib>
+#include <filesystem>
 
 namespace
 {
@@ -24,6 +25,26 @@ void kaiwaCoreShutdown()
         return;
     }
     Profiler::getInstance().dumpTextReport("metrics.txt");
+}
+
+void kaiwaCoreInit(const KaiwaCoreConfig &config)
+{
+    // Paths first: logging configuration below already reads the settings,
+    // and a host that named a config file means that one.
+    if (!config.configPath.empty())
+    {
+        Settings::SettingsManager::get().reloadFromFile(config.configPath, false);
+    }
+    if (!config.userDataDir.empty())
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(config.userDataDir, ec);
+    }
+    if (!config.corpusPath.empty() || !config.userDataDir.empty())
+    {
+        Settings::setDatabasePathOverrides(config.corpusPath, config.userDataDir);
+    }
+    kaiwaCoreInit();
 }
 
 void kaiwaCoreInit()

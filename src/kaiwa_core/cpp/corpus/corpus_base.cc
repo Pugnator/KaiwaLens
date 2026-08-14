@@ -295,7 +295,7 @@ void CorpusAccessPoint::ensureIndexes()
     // NOTE: columns store Japanese text in default BINARY collation so
     // indexes must NOT specify COLLATE NOCASE or the query planner will
     // refuse to use them for equality lookups (collation mismatch).
-    static constexpr std::array<const char *, 40> kIndexDDL = {
+    static constexpr std::array<const char *, 38> kIndexDDL = {
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
         "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);",
@@ -324,8 +324,8 @@ void CorpusAccessPoint::ensureIndexes()
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written);",
-        "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_sense ON TatoebaIndices(sense);",
-        "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_good_example ON TatoebaIndices(good_example);",
+        // NOTE: sense and good_example are deliberately NOT indexed — see
+        // kRetiredIndexes below.
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_engid ON TatoebaJPNENGLinks(ENGID);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_jpnid ON TatoebaJPNRUSLinks(JPNID);",
@@ -353,7 +353,7 @@ void CorpusAccessPoint::ensureIndexes()
     // COLLATE NOCASE so the IF NOT EXISTS below recreates them with the
     // correct (BINARY) collation.  Gated on user_version so the heavy
     // re-index only happens once per database.
-    static constexpr int kSchemaVersion = 1;
+    static constexpr int kSchemaVersion = 2;
     static constexpr std::array<const char *, 16> kMigrationDrops = {
         "DROP INDEX IF EXISTS idx_gloss_lang_gloss;",
         "DROP INDEX IF EXISTS idx_readelement_reb;",
@@ -373,14 +373,36 @@ void CorpusAccessPoint::ensureIndexes()
         "DROP INDEX IF EXISTS idx_jlpt_word;",
     };
 
+    // v2: indexes that were built for every user and never queried. Nothing
+    // in the codebase filters TatoebaIndices by sense (25 distinct values) or
+    // by good_example (a flag: 1.15M zeros to 32k ones) — an index over 1.17M
+    // rows that no WHERE clause can use. Retiring both returns ~21 MB per
+    // install, and the query planner never wanted them anyway.
+    static constexpr std::array<const char *, 2> kRetiredIndexes = {
+        "DROP INDEX IF EXISTS idx_tatoeba_indices_sense;",
+        "DROP INDEX IF EXISTS idx_tatoeba_indices_good_example;",
+    };
+
     try
     {
-        if (int ver = db->execAndGet("PRAGMA user_version;").getInt(); ver < kSchemaVersion)
+        const int ver = db->execAndGet("PRAGMA user_version;").getInt();
+        if (ver < kSchemaVersion)
         {
             LOG_DEBUG("ensureIndexes: migrating schema v{} → v{}\n", ver, kSchemaVersion);
-            for (const auto &drop : kMigrationDrops)
+            // Staged: a database already at v1 needs only the v2 step.
+            if (ver < 1)
             {
-                trySqlExec(*db, drop);
+                for (const auto &drop : kMigrationDrops)
+                {
+                    trySqlExec(*db, drop);
+                }
+            }
+            if (ver < 2)
+            {
+                for (const auto &drop : kRetiredIndexes)
+                {
+                    trySqlExec(*db, drop);
+                }
             }
             db->exec(std::format("PRAGMA user_version = {};", kSchemaVersion));
         }
