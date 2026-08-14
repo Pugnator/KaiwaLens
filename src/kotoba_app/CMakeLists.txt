@@ -42,6 +42,7 @@ add_executable(KOTOBA_APP
   ${KAIWA_APP_DIR}/kanji_stroke_widget.cc
   ${KAIWA_APP_DIR}/kaiwa_snippet.cc
   ${KAIWA_APP_DIR}/update_window.cc
+  kotoba_app.rc
 )
 separate_release_and_debug(KOTOBA_APP)
 

@@ -329,6 +329,11 @@ if(KAIWA_LENS_WITH_INSTALLER)
     "${CMAKE_BINARY_DIR}/kotoba_settings.yml"
     COPYONLY
   )
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/installer/kotoba.ico"
+    "${CMAKE_BINARY_DIR}/kotoba.ico"
+    COPYONLY
+  )
   add_custom_target(BuildKotobaInstaller
                     COMMAND ISCC.exe "${CMAKE_BINARY_DIR}/kotoba.iss"
                     COMMENT "Building the Kotoba Battle installer using Inno Setup..."

@@ -223,6 +223,11 @@ int main()
         return 1;
     }
     glfwMakeContextCurrent(overlayWindow);
+    if (HICON hIcon = LoadIconA(GetModuleHandleA(nullptr), "AppIcon"); hIcon != nullptr)
+    {
+        SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hIcon));
+        SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hIcon));
+    }
     if (!gladLoadGL())
     {
         LOG_DEBUG("Failed to initialize OpenGL loader!\n");

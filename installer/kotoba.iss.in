@@ -25,13 +25,13 @@ ArchitecturesAllowed=x64
 LicenseFile="..\LICENSE"
 OutputDir="..\build\bin"
 OutputBaseFilename="KotobaBattleInstaller-{#MyAppVersion}"
-SetupIconFile=".\kaiwa.ico"
-UninstallDisplayIcon={app}\kaiwa.ico
+SetupIconFile=".\kotoba.ico"
+UninstallDisplayIcon={app}\kotoba.ico
 Compression=lzma
 SolidCompression=yes
 
 [UninstallDelete]
-Type: files; Name: "{app}\kaiwa.ico"
+Type: files; Name: "{app}\kotoba.ico"
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -45,7 +45,7 @@ Source: "..\build\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "kotoba_settings.yml"; DestDir: "{app}"; DestName: "basic_settings.yml"; Flags: ignoreversion
 Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "kotoba.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Licences - dictionary data is CC BY-SA / CC BY and requires attribution.
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -64,4 +64,4 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"
 Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"; Tasks: desktopicon
-Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kaiwa.ico"
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kotoba.ico"
