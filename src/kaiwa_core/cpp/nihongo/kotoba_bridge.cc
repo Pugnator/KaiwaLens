@@ -1,0 +1,446 @@
+/**
+ * @file kotoba_bridge.cc
+ * @brief The mobile C ABI over KotobaBattle (#370). See kotoba_bridge.h.
+ *
+ * Everything here is translation: JSON in, engine call, engine state out
+ * as JSON. No game logic lives at this layer — if a rule needs writing,
+ * it belongs in the engine where the desktop gets it too.
+ */
+
+#include "nihongo/kotoba_bridge.h"
+
+#include "nihongo/kotoba_battle.hpp"
+#include "anki/ac_json.hpp"
+#include "kaiwa_runtime.hpp"
+#include "logger/log.hpp"
+
+#include <atomic>
+#include <string>
+
+using Anki::JsonBuilder;
+using Kotoba::GameMode;
+using Kotoba::GameState;
+using Kotoba::KotobaBattle;
+
+namespace
+{
+
+/// Returned strings are owned by the library. Thread-local so two threads
+/// calling the bridge cannot tear each other's buffer, and stable until
+/// the same thread calls again — the contract the header states.
+thread_local std::string tlsSnapshot;
+thread_local std::string tlsError;
+
+std::atomic<bool> ready{false};
+
+void setError(const std::string &message)
+{
+    tlsError = message;
+    if (!message.empty())
+    {
+        LOG_INFO("kb bridge: {}\n", message);
+    }
+}
+
+const char *modeName(GameMode mode)
+{
+    switch (mode)
+    {
+        using enum GameMode;
+    case Classic:
+        return "Classic";
+    case MeaningClue:
+        return "MeaningClue";
+    case KanjiReveal:
+        return "KanjiReveal";
+    case Crossword:
+        return "Crossword";
+    case KanjiDuel:
+        return "KanjiDuel";
+    case KanjiForge:
+        return "KanjiForge";
+    case SentenceBuilder:
+        return "SentenceBuilder";
+    case PatternHunt:
+        return "PatternHunt";
+    case Gairaigo:
+        return "Gairaigo";
+    case Cloze:
+        return "Cloze";
+    }
+    return "Unknown";
+}
+
+bool modeFromName(const std::string &name, GameMode &out)
+{
+    static constexpr GameMode kAll[] = {
+        GameMode::Classic,   GameMode::MeaningClue,     GameMode::KanjiReveal, GameMode::Crossword,
+        GameMode::KanjiDuel, GameMode::KanjiForge,      GameMode::SentenceBuilder,
+        GameMode::PatternHunt, GameMode::Gairaigo,      GameMode::Cloze,
+    };
+    for (const GameMode mode : kAll)
+    {
+        if (name == modeName(mode))
+        {
+            out = mode;
+            return true;
+        }
+    }
+    return false;
+}
+
+const char *stateName(GameState state)
+{
+    switch (state)
+    {
+        using enum GameState;
+    case Menu:
+        return "Menu";
+    case Loading:
+        return "Loading";
+    case Playing:
+        return "Playing";
+    case RoundResult:
+        return "RoundResult";
+    case Dashboard:
+        return "Dashboard";
+    }
+    return "Unknown";
+}
+
+void writeStrings(JsonBuilder &out, const std::string &key, const std::vector<std::string> &values)
+{
+    out.key(key).beginArray();
+    for (const auto &v : values)
+    {
+        out.value(v);
+    }
+    out.endArray();
+}
+
+/// The round's own fields. Each mode contributes only what its view needs,
+/// so a Compose or SwiftUI screen can switch on "mode" and read exactly
+/// the keys its layout binds.
+void writeRound(JsonBuilder &out, KotobaBattle &game)
+{
+    if (game.isClozeMode())
+    {
+        out.kv("blanked", game.getClozeBlanked());
+        out.kv("translation", game.getClozeTranslation());
+        out.kv("sentence", game.getClozeSentence());
+        out.kv("meaning", game.getClozeWordMeaning());
+        out.kv("lookupCount", game.getClozeLookupCount());
+        out.kv("lookupContext", game.getClozeLookupContext());
+        out.kv("correctIndex", game.getClozeCorrectIndex());
+        out.kv("chosenIndex", game.getClozeChosenIndex());
+        writeStrings(out, "choices", game.getClozeChoices());
+        writeStrings(out, "readings", game.getClozeChoiceReadings());
+        return;
+    }
+    if (game.isGairaigoMode())
+    {
+        out.kv("prompt", game.getGairaigoPrompt());
+        out.kv("gloss", game.getGairaigoGloss());
+        out.kv("sourceLanguage", game.getGairaigoSourceLanguage());
+        out.kv("wasei", game.getGairaigoWasei());
+        out.kv("correctIndex", game.getGairaigoCorrectIndex());
+        out.kv("chosenIndex", game.getGairaigoChosenIndex());
+        writeStrings(out, "choices", game.getGairaigoChoices());
+        writeStrings(out, "readings", game.getGairaigoChoiceReadings());
+        return;
+    }
+    if (game.isPatternHuntMode())
+    {
+        out.kv("blanked", game.getPatternHuntBlanked());
+        out.kv("translation", game.getPatternHuntTranslation());
+        out.kv("sentence", game.getPatternHuntSentence());
+        out.kv("patternName", game.getPatternHuntPatternName());
+        out.kv("lesson", game.getPatternHuntLesson());
+        out.kv("page", game.getPatternHuntPage());
+        out.kv("correctIndex", game.getPatternHuntCorrectIndex());
+        out.kv("chosenIndex", game.getPatternHuntChosenIndex());
+        writeStrings(out, "choices", game.getPatternHuntChoices());
+        return;
+    }
+    if (game.isSentenceMode())
+    {
+        out.kv("prompt", game.getSentencePrompt());
+        out.kv("answer", game.getSentenceAnswer());
+        out.kv("trailing", game.getSentenceTrailing());
+        writeStrings(out, "tiles", game.getSentenceTiles());
+        return;
+    }
+    if (game.isKanjiDuelMode())
+    {
+        out.kv("prompt", game.getKanjiDuelPrompt());
+        out.kv("promptKind", game.getKanjiDuelPromptKindName());
+        out.kv("targetLiteral", game.getKanjiDuelTargetLiteral());
+        out.kv("correctIndex", game.getKanjiDuelCorrectIndex());
+        out.kv("chosenIndex", game.getKanjiDuelChosenIndex());
+        out.kv("resultReadings", game.getKanjiResultReadings());
+        out.kv("resultMeanings", game.getKanjiResultMeanings());
+        // Codepoints, not glyphs: the view draws them from the stroke data
+        // the corpus carries, so the phone needs no Japanese font for these.
+        out.key("choices").beginArray();
+        for (const uint32_t cp : game.getKanjiDuelChoices())
+        {
+            out.value(static_cast<int64_t>(cp));
+        }
+        out.endArray();
+        return;
+    }
+    if (game.isKanjiForgeMode())
+    {
+        out.kv("prompt", game.getKanjiForgePrompt());
+        out.kv("promptKind", game.getKanjiForgePromptKindName());
+        out.kv("slotSummary", game.getKanjiForgeSlotSummary());
+        out.kv("targetLiteral", game.getKanjiForgeTargetLiteral());
+        out.kv("answerSize", static_cast<int64_t>(game.getKanjiForgeAnswerSize()));
+        out.kv("screenMode", game.getKanjiForgeScreenMode());
+        writeStrings(out, "slots", game.getKanjiForgeSlots());
+        out.key("tray").beginArray();
+        for (const auto &piece : game.getKanjiForgeTray())
+        {
+            out.beginObject();
+            out.kv("codepoint", static_cast<int64_t>(piece.codepoint));
+            out.kv("element", piece.element);
+            out.endObject();
+        }
+        out.endArray();
+        return;
+    }
+
+    // Classic and MeaningClue: the guessing modes.
+    const auto &word = game.getTargetWord();
+    out.kv("targetLength", game.getTargetLength());
+    out.kv("attempt", game.getAttempt());
+    out.kv("maxAttempts", game.getMaxAttempts());
+    out.kv("meaningClue", game.getMeaningClue());
+    // The answer itself only after the round has ended.
+    const bool over = game.getState() != GameState::Playing;
+    out.kv("answerReading", over ? word.reading : std::string());
+    out.kv("answerSurface", over ? word.surface : std::string());
+    out.kv("answerMeaning", over ? word.meaning : std::string());
+    out.key("guesses").beginArray();
+    for (const auto &guess : game.getGuessHistory())
+    {
+        out.beginObject();
+        out.kv("guess", guess.guess);
+        out.kv("correct", guess.isCorrect);
+        out.key("feedback").beginArray();
+        for (const auto fb : guess.feedback)
+        {
+            out.value(static_cast<int>(fb));
+        }
+        out.endArray();
+        out.endObject();
+    }
+    out.endArray();
+}
+
+} // namespace
+
+extern "C"
+{
+
+    int kb_init(const char *data_dir, const char *corpus_path)
+    {
+        setError("");
+        if (data_dir == nullptr || corpus_path == nullptr)
+        {
+            setError("kb_init needs a data directory and a corpus path");
+            return KB_ERR_BAD_ARGUMENT;
+        }
+        if (ready.load())
+        {
+            return KB_OK;
+        }
+
+        // The host owns its storage; nothing is derived from an install
+        // layout, which on Android does not exist (#370).
+        KaiwaCoreConfig config;
+        config.corpusPath = corpus_path;
+        config.userDataDir = data_dir;
+        kaiwaCoreInit(config);
+
+        if (!KotobaBattle::get().init(nullptr))
+        {
+            setError("Could not open the corpus: " + KotobaBattle::get().getLastError());
+            return KB_ERR_NO_CORPUS;
+        }
+        ready.store(true);
+        LOG_INFO("kb bridge: ready on {}\n", corpus_path);
+        return KB_OK;
+    }
+
+    void kb_shutdown(void)
+    {
+        if (ready.exchange(false))
+        {
+            KotobaBattle::get().shutdown();
+        }
+        kaiwaCoreShutdown();
+    }
+
+    int kb_command(const char *json)
+    {
+        setError("");
+        if (!ready.load())
+        {
+            setError("kb_init has not been called");
+            return KB_ERR_NOT_INITIALIZED;
+        }
+        if (json == nullptr)
+        {
+            setError("kb_command needs a JSON object");
+            return KB_ERR_BAD_ARGUMENT;
+        }
+
+        const auto parsed = Anki::parseJson(json);
+        if (!parsed || !parsed->has("cmd"))
+        {
+            setError("Malformed command JSON");
+            return KB_ERR_BAD_ARGUMENT;
+        }
+        const std::string cmd = (*parsed)["cmd"].asString();
+        auto &game = KotobaBattle::get();
+
+        if (cmd == "startRound")
+        {
+            GameMode mode = GameMode::Classic;
+            if (!parsed->has("mode") || !modeFromName((*parsed)["mode"].asString(), mode))
+            {
+                setError("Unknown mode");
+                return KB_ERR_BAD_ARGUMENT;
+            }
+            if (!game.startRound(mode))
+            {
+                setError(game.getLastError());
+                return KB_ERR_REFUSED;
+            }
+            return KB_OK;
+        }
+        if (cmd == "submitChoice")
+        {
+            if (!parsed->has("index"))
+            {
+                setError("submitChoice needs an index");
+                return KB_ERR_BAD_ARGUMENT;
+            }
+            const int index = static_cast<int>((*parsed)["index"].asInt());
+            // One entry point for every one-click mode: the shells send a
+            // choice, the engine knows which round is live.
+            const bool accepted = game.isClozeMode()        ? game.submitClozeChoice(index)
+                                  : game.isGairaigoMode()   ? game.submitGairaigoChoice(index)
+                                  : game.isPatternHuntMode() ? game.submitPatternHuntChoice(index)
+                                  : game.isKanjiDuelMode()  ? game.submitKanjiDuelChoice(index)
+                                                            : false;
+            // A wrong answer is a legitimate outcome, not an error: only a
+            // choice the engine could not accept at all is refused.
+            if (!accepted && game.getState() == GameState::Playing)
+            {
+                setError("This round does not take a single choice");
+                return KB_ERR_REFUSED;
+            }
+            return KB_OK;
+        }
+        if (cmd == "submitGuess")
+        {
+            if (!parsed->has("guess"))
+            {
+                setError("submitGuess needs a guess");
+                return KB_ERR_BAD_ARGUMENT;
+            }
+            game.submitGuess((*parsed)["guess"].asString());
+            return KB_OK;
+        }
+        if (cmd == "skipRound")
+        {
+            game.skipRound();
+            return KB_OK;
+        }
+        if (cmd == "nextRound")
+        {
+            if (!game.nextRound())
+            {
+                setError(game.getLastError());
+                return KB_ERR_REFUSED;
+            }
+            return KB_OK;
+        }
+        if (cmd == "returnToMenu")
+        {
+            game.returnToMenu();
+            return KB_OK;
+        }
+        if (cmd == "setFilter")
+        {
+            if (parsed->has("source"))
+            {
+                const std::string source = (*parsed)["source"].asString();
+                game.setWordSource(source == "Anki"         ? Kotoba::WordSource::Anki
+                                   : source == "Curriculum" ? Kotoba::WordSource::Curriculum
+                                                            : Kotoba::WordSource::Dictionary);
+            }
+            if (parsed->has("jlpt"))
+            {
+                game.setJlptFilter((*parsed)["jlpt"].asString());
+            }
+            return KB_OK;
+        }
+
+        setError("Unknown command: " + cmd);
+        return KB_ERR_BAD_ARGUMENT;
+    }
+
+    const char *kb_snapshot(void)
+    {
+        JsonBuilder out;
+        out.beginObject();
+        if (!ready.load())
+        {
+            out.kv("state", "Uninitialized");
+            out.kv("mode", "");
+            out.kv("error", tlsError);
+            out.endObject();
+            tlsSnapshot = out.str();
+            return tlsSnapshot.c_str();
+        }
+
+        auto &game = KotobaBattle::get();
+        out.kv("state", stateName(game.getState()));
+        out.kv("mode", modeName(game.getMode()));
+        out.kv("error", tlsError);
+        out.kv("bossRound", game.isBossRound());
+        out.kv("lastRoundPoints", game.getLastRoundPoints());
+        out.kv("wordPoolSize", game.getWordPoolSize());
+
+        const auto &profile = game.getProfile();
+        out.key("profile").beginObject();
+        out.kv("level", profile.level);
+        out.kv("totalXp", profile.totalXp);
+        out.kv("totalGames", profile.totalGames);
+        out.kv("totalWins", profile.totalWins);
+        out.kv("currentStreak", profile.currentStreak);
+        out.kv("bestStreak", profile.bestStreak);
+        out.kv("dailyStreak", profile.dailyStreak);
+        out.endObject();
+
+        if (game.getState() == GameState::Playing || game.getState() == GameState::RoundResult)
+        {
+            out.key("round").beginObject();
+            writeRound(out, game);
+            out.endObject();
+        }
+        out.endObject();
+
+        tlsSnapshot = out.str();
+        return tlsSnapshot.c_str();
+    }
+
+    const char *kb_last_error(void)
+    {
+        return tlsError.c_str();
+    }
+
+} // extern "C"
