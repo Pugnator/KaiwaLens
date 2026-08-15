@@ -184,3 +184,6 @@ externals/mecab-master/
 
 # Learner textbooks: large scanned PDFs, and copyrighted - never push.
 docs/books/
+
+# Android NDK build trees (#370)
+build-android*/
