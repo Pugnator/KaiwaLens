@@ -187,3 +187,10 @@ docs/books/
 
 # Android NDK build trees (#370)
 build-android*/
+
+# Android app build outputs (#370)
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/app/.cxx/
+mobile/android/local.properties
