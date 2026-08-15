@@ -6,6 +6,7 @@
 #include "metrics/profiler.hpp"
 #include <SQLiteCpp/SQLiteCpp.h>
 
+#include <charconv> // std::from_chars — transitive on MinGW, not on libc++
 #include <format>
 #include <iostream>
 

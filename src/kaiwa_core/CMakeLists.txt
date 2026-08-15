@@ -100,6 +100,7 @@ set(CORPUS_SRCS
   ${SRCDIR}/corpus/utils.cc
   ${SRCDIR}/corpus/dict_mgmt.cc
   ${SRCDIR}/corpus/unpacker.cc
+  ${SRCDIR}/corpus/sql_names.cc
   ${SRCDIR}/corpus/base_dict_compiler.cc
   ${SRCDIR}/corpus/tatoeba/tatoeba_dict_compiler.cc
   ${SRCDIR}/corpus/tatoeba/sentences.cc
