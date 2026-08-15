@@ -348,6 +348,36 @@ extern "C"
             }
             return KB_OK;
         }
+        if (cmd == "submitOrder")
+        {
+            // The modes that answer with an ARRANGEMENT rather than a
+            // single pick: tile order for Sentence Builder, chosen pieces
+            // for Kanji Forge. One command, because the shell knows it is
+            // sending an ordered list and the engine knows which round is
+            // live — the same reasoning as submitChoice.
+            if (!parsed->has("order"))
+            {
+                setError("submitOrder needs an order array");
+                return KB_ERR_BAD_ARGUMENT;
+            }
+            const auto &array = (*parsed)["order"];
+            std::vector<int> order;
+            order.reserve(array.size());
+            for (std::size_t i = 0; i < array.size(); ++i)
+            {
+                order.push_back(static_cast<int>(array[i].asInt()));
+            }
+
+            const bool accepted = game.isSentenceMode()  ? game.submitSentenceOrder(order)
+                                  : game.isKanjiForgeMode() ? game.submitKanjiForgeSelection(order)
+                                                            : false;
+            if (!accepted && game.getState() == GameState::Playing)
+            {
+                setError("This round does not take an arrangement");
+                return KB_ERR_REFUSED;
+            }
+            return KB_OK;
+        }
         if (cmd == "submitGuess")
         {
             if (!parsed->has("guess"))
