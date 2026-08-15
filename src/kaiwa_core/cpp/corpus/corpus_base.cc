@@ -354,6 +354,15 @@ void CorpusAccessPoint::ensureIndexes()
     // correct (BINARY) collation.  Gated on user_version so the heavy
     // re-index only happens once per database.
     static constexpr int kSchemaVersion = 2;
+
+    /// user_version at or above this means the corpus was built to a
+    /// deliberate shape (kaiwa_cli --make-game-corpus) and must be left
+    /// alone. Healing is for corpora this application compiled itself; a
+    /// curated one ships exactly the indexes its consumer needs, and
+    /// "helpfully" adding the rest undoes the trimming it exists for. The
+    /// game corpus grew 13.6 MB on first open — the English-gloss search
+    /// index, rebuilt on a phone for a search no game performs (#370).
+    static constexpr int kCuratedCorpus = 1000;
     static constexpr std::array<const char *, 16> kMigrationDrops = {
         "DROP INDEX IF EXISTS idx_gloss_lang_gloss;",
         "DROP INDEX IF EXISTS idx_readelement_reb;",
@@ -386,6 +395,11 @@ void CorpusAccessPoint::ensureIndexes()
     try
     {
         const int ver = db->execAndGet("PRAGMA user_version;").getInt();
+        if (ver >= kCuratedCorpus)
+        {
+            LOG_DEBUG("ensureIndexes: curated corpus (v{}), leaving its schema untouched\n", ver);
+            return;
+        }
         if (ver < kSchemaVersion)
         {
             LOG_DEBUG("ensureIndexes: migrating schema v{} → v{}\n", ver, kSchemaVersion);

@@ -265,8 +265,11 @@ GameCorpusResult makeGameCorpus(const std::string &sourcePath, const std::string
             }
         }
         out.exec("ANALYZE;");
-        // The corpus opens at v2 so the app's migration finds nothing to do.
-        out.exec("PRAGMA user_version = 2;");
+        // 1000 + schema version: marks this as CURATED, so the reader's
+        // self-healing leaves it alone. Without the marker it re-created
+        // the English-gloss search index this trimmer deliberately drops,
+        // costing 13.6 MB on the device the first time the app opened it.
+        out.exec("PRAGMA user_version = 1002;");
 
         say("compacting");
         out.exec("VACUUM;");

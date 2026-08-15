@@ -33,7 +33,12 @@ void kaiwaCoreInit(const KaiwaCoreConfig &config)
     // and a host that named a config file means that one.
     if (!config.configPath.empty())
     {
-        Settings::SettingsManager::get().reloadFromFile(config.configPath, false);
+        // Create it from the embedded defaults when absent: a host that
+        // names a settings file is telling us where its storage is, not
+        // asserting that a file is already there. On Android nothing has
+        // ever written one, and there is no writable working directory to
+        // fall back to.
+        Settings::SettingsManager::get().reloadFromFile(config.configPath, true);
     }
     if (!config.userDataDir.empty())
     {
@@ -56,33 +61,48 @@ void kaiwaCoreInit()
 
     // Ported verbatim from the old DllMain attach path: destination and
     // level from the settings, rotation for the file sink.
+    //
+    // Wrapped, because reading settings can throw and NOTHING here is worth
+    // aborting a process over. A host with no settings file — an Android
+    // app, where there is also no writable working directory to fall back
+    // to — used to die on startup with YAML::InvalidNode escaping this
+    // function: a missing `log_type` key killed the app before a single
+    // line of the game ran (#370).
     constexpr RotationConfig logRotation{.max_file_size = 5 * 1024 * 1024, .max_backup_count = 5, .compress = true};
-    switch (Settings::SettingsManager::get().getLoggingTypeSettings())
+    try
     {
-    case 0:
-        Log::get().configure(TraceType::console);
-        break;
-    case 1:
-        Log::get().configure(TraceType::file, "log.txt", logRotation);
-        break;
-    default:
-        break;
+        switch (Settings::SettingsManager::get().getLoggingTypeSettings())
+        {
+        case 0:
+            Log::get().configure(TraceType::console);
+            break;
+        case 1:
+            Log::get().configure(TraceType::file, "log.txt", logRotation);
+            break;
+        default:
+            break;
+        }
+        switch (Settings::SettingsManager::get().getLoggingLevelSettings())
+        {
+            using enum TraceSeverity;
+        case 0:
+            Log::get().set_level(info);
+            break;
+        case 1:
+            Log::get().set_level(warning);
+            break;
+        case 2:
+            Log::get().set_level(debug);
+            break;
+        default:
+            Log::get().set_level(info);
+            break;
+        }
     }
-    switch (Settings::SettingsManager::get().getLoggingLevelSettings())
+    catch (const std::exception &)
     {
-        using enum TraceSeverity;
-    case 0:
-        Log::get().set_level(info);
-        break;
-    case 1:
-        Log::get().set_level(warning);
-        break;
-    case 2:
-        Log::get().set_level(debug);
-        break;
-    default:
-        Log::get().set_level(info);
-        break;
+        // Unconfigured logging is a degraded log, not a dead application.
+        Log::get().set_level(TraceSeverity::info);
     }
 
     // Safety net for hosts that exit normally; hosts that hard-exit

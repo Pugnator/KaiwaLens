@@ -261,6 +261,10 @@ extern "C"
         KaiwaCoreConfig config;
         config.corpusPath = corpus_path;
         config.userDataDir = data_dir;
+        // Settings live in the app's own storage, written from the embedded
+        // defaults on first run. Without this the library looks for a
+        // config relative to a working directory an app does not have.
+        config.configPath = std::string(data_dir) + "/kotoba_settings.yml";
         kaiwaCoreInit(config);
 
         if (!KotobaBattle::get().init(nullptr))
