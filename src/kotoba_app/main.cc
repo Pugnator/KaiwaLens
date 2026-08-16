@@ -27,6 +27,7 @@
 
 #include "kaiwa_app.hpp"
 #include "dicts/game_corpus.hpp"
+#include "update/update_checker.hpp"
 #include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
 #include "logger/log.hpp"
@@ -169,6 +170,85 @@ TraceSeverity logSeverityFromName(const std::string &name)
  *  Pattern Hunt are unavailable, and blocking every mode on the largest
  *  download would be worse than saying so on screen.
  */
+/* ── Update check (#370) ──────────────────────────────────────────────
+ *
+ * The game is installed by an Inno setup from kaiwalens.org, so it can
+ * tell you when a newer one is published. It does NOT install anything
+ * itself: it opens the download in a browser and lets Windows and the
+ * installer do what they already do well. Checking is one small GET on a
+ * worker thread at startup, and a failure is silent — an unreachable
+ * update server is not the player's problem.
+ */
+namespace
+{
+std::atomic<bool> updateAvailable{false};
+std::atomic<bool> updateDismissed{false};
+std::mutex updateMutex;
+std::string updateVersion;
+std::string updateUrl;
+std::thread updateThread;
+
+void startUpdateCheck()
+{
+    updateThread = std::thread(
+        []
+        {
+            const std::string manifest = Settings::SettingsManager::get().getString(
+                "update.manifest_url", "https://kaiwalens.org/downloads/kotoba_latest.json");
+            const auto info = Update::checkForUpdate(KAIWA_VERSION, manifest);
+            if (!info.error.empty())
+            {
+                LOG_INFO("Update check skipped: {}\n", info.error);
+                return;
+            }
+            if (info.updateAvailable && !info.url.empty())
+            {
+                {
+                    const std::lock_guard<std::mutex> lock(updateMutex);
+                    updateVersion = info.version;
+                    updateUrl = info.url;
+                }
+                updateAvailable.store(true);
+                LOG_INFO("Update available: {} at {}\n", info.version, info.url);
+            }
+        });
+}
+
+void openInBrowser(const std::string &url)
+{
+    ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+/// Ask once, on the main thread. A native prompt rather than an ImGui one
+/// because the game window owns its frame loop, and an update notice has
+/// no business threading itself through the renderer.
+void maybePromptForUpdate(HWND owner)
+{
+    if (!updateAvailable.load() || updateDismissed.exchange(true))
+    {
+        return;
+    }
+    std::string version;
+    std::string url;
+    {
+        const std::lock_guard<std::mutex> lock(updateMutex);
+        version = updateVersion;
+        url = updateUrl;
+    }
+    const std::string text = "Kotoba Battle " + version + " is available (you have " + KAIWA_VERSION +
+                             ").
+
+Open the download in your browser?
+
+Your progress and dictionaries "
+                             "are kept.";
+    if (MessageBoxA(owner, text.c_str(), "Update available", MB_YESNO | MB_ICONINFORMATION) == IDYES)
+    {
+        ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+}
+} // namespace
+
 /* ── The published corpus (#360/#370) ─────────────────────────────────
  *
  * The game does not need to compile dictionaries: a desktop already did
@@ -459,6 +539,7 @@ int main()
     // report nonsense at worst. Raise the download screen and re-probe
     // while it runs. The engine and the lookup pipeline are constructed
     // lazily AFTER setup, so they open the corpus that exists by then.
+    startUpdateCheck();
     bool setupNeeded = !missingRequiredDictionaries().empty();
     double lastProbe = glfwGetTime();
     double closeRequestedAt = -1.0; // set when the user closes mid-download
@@ -523,6 +604,13 @@ int main()
                 // returns to the tray; here it is quitting the game.
                 isAppRunning.store(false, std::memory_order_relaxed);
             }
+        }
+
+        // Once the check has come back, and never during setup — a
+        // dialog over a running download is the wrong moment to ask.
+        if (!setupNeeded)
+        {
+            maybePromptForUpdate(glfwGetWin32Window(overlayWindow));
         }
 
         glfwSwapBuffers(overlayWindow);
