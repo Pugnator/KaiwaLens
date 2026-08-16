@@ -159,9 +159,59 @@ static std::unordered_map<std::string, CharFeedback> buildKanaFeedbackMap(const 
 // File-scope flags: set by the virtual keyboard when dakuten/small
 // buttons are pressed.  Crossword mode reads+clears them to modify
 // the previously-placed cell (since its buffer is cleared immediately).
-static bool s_kbdDakutenPressed = false;
-static bool s_kbdSmallPressed = false;
-static bool s_kbdBackspacePressed = false;
+/**
+ * One pending key from the on-screen keyboard (#363).
+ *
+ * The modifier buttons cannot always act on the text buffer — a dakuten
+ * with nothing typed belongs to the previously placed cell instead — so
+ * they hand the intent to whichever screen is drawing. That used to be
+ * three loose bools which one mode set and another "read and cleared",
+ * where the clear was the only thing stopping a flag leaking into the
+ * next mode. With Duel, Forge, Sentence Builder, Pattern Hunt, Gairaigo
+ * and Cloze added since, there are far more paths through that state
+ * than when it was written.
+ *
+ * So: one slot, and taking it always empties it. A signal no screen can
+ * use is dropped rather than left lying around for a screen it was never
+ * meant for.
+ */
+enum class PendingKey
+{
+    None,
+    Dakuten,
+    Small,
+    Backspace
+};
+
+class KeyboardSignal
+{
+  public:
+    void post(PendingKey key)
+    {
+        pending_ = key;
+    }
+    /// True when @p key was pending. Consumed either way.
+    bool take(PendingKey key)
+    {
+        const bool matched = pending_ == key;
+        pending_ = PendingKey::None;
+        return matched;
+    }
+    bool empty() const
+    {
+        return pending_ == PendingKey::None;
+    }
+    /// Leaving a round or a mode drops anything unconsumed.
+    void clear()
+    {
+        pending_ = PendingKey::None;
+    }
+
+  private:
+    PendingKey pending_ = PendingKey::None;
+};
+
+static KeyboardSignal s_kbdSignal;
 
 /**
  * Cycle the last kana in `buf` through dakuten / handakuten variants.
@@ -485,7 +535,7 @@ static void drawVirtualKeyboard(char *buf, size_t bufSize,
     {
         if (!cycleDakuten(buf))
         {
-            s_kbdDakutenPressed = true; // flag for crossword to modify previous cell
+            s_kbdSignal.post(PendingKey::Dakuten); // the previous cell takes it
         }
     }
     ImGui::SameLine(0.0f, 4.0f);
@@ -493,7 +543,7 @@ static void drawVirtualKeyboard(char *buf, size_t bufSize,
     {
         if (!cycleSmallKana(buf))
         {
-            s_kbdSmallPressed = true; // flag for crossword to modify previous cell
+            s_kbdSignal.post(PendingKey::Small); // the previous cell takes it
         }
     }
     ImGui::SameLine(0.0f, 4.0f);
@@ -525,7 +575,7 @@ static void drawVirtualKeyboard(char *buf, size_t bufSize,
         }
         else
         {
-            s_kbdBackspacePressed = true; // flag for crossword mode
+            s_kbdSignal.post(PendingKey::Backspace);
         }
     }
     ImGui::SameLine(0.0f, 8.0f);
@@ -546,6 +596,9 @@ static void startRoundAsync(KotobaBattle &game, GameMode mode, bool daily = fals
         return; // already starting
     }
     s_startingRound.store(true, std::memory_order_release);
+    // Whatever the last round left unconsumed dies here, so a dakuten
+    // pressed in a crossword can never arrive in a duel (#363).
+    s_kbdSignal.clear();
     std::thread(
         [&game, mode, daily]()
         {
@@ -661,6 +714,33 @@ static void drawMenuScreen(KotobaBattle &game)
 
     // Disable game mode buttons while a round is starting in background
     bool starting = s_startingRound.load(std::memory_order_acquire);
+
+    // A mode that draws from the word pool cannot deal a round when the
+    // pool is empty (#363). It used to let you press anyway: the click
+    // spawned a worker that failed and surfaced getLastError() a moment
+    // later, so the answer arrived after the question. Disabled says it
+    // first — and only for the modes it is true of. Kanji Duel, Forge,
+    // Sentence Builder, Pattern Hunt and Gairaigo build their own pools
+    // from the corpus and are unaffected by an empty Anki deck.
+    const bool poolEmpty = game.getWordPoolSize() == 0 && !game.isPoolLoading();
+    const auto beginPoolMode = [&]
+    {
+        if (poolEmpty)
+        {
+            ImGui::BeginDisabled();
+        }
+    };
+    const auto endPoolMode = [&]
+    {
+        if (poolEmpty)
+        {
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            {
+                ImGui::SetTooltip("Needs a word pool — set a JLPT level or connect Anki below.");
+            }
+        }
+    };
     if (starting)
     {
         ImGui::BeginDisabled();
@@ -670,17 +750,21 @@ static void drawMenuScreen(KotobaBattle &game)
         ImGui::Text("Preparing round%s", dots[dotIdx]);
     }
 
+    beginPoolMode();
     if (ImGui::Button("Classic Kana", ImVec2(200, 40)))
     {
         LOG_INFO("KotobaBattle: Classic Kana button pressed\n");
         startRoundAsync(game, GameMode::Classic);
     }
+    endPoolMode();
 
     // T029: Meaning Clue mode is now enabled
+    beginPoolMode();
     if (ImGui::Button("Meaning Clue", ImVec2(200, 40)))
     {
         startRoundAsync(game, GameMode::MeaningClue);
     }
+    endPoolMode();
 
     // Kanji Reveal retired (#352): masking kanji behind a Wordle loop
     // taught guessing, not kanji — Duel and Forge are its replacement. The
@@ -688,10 +772,12 @@ static void drawMenuScreen(KotobaBattle &game)
     // entry point is gone.
 
     // T049: Mini Crossword mode is now enabled
+    beginPoolMode();
     if (ImGui::Button("Mini Crossword", ImVec2(200, 40)))
     {
         startRoundAsync(game, GameMode::Crossword);
     }
+    endPoolMode();
 
     // #350: pick the kanji among its lookalikes, drawn from strokes.
     if (ImGui::Button("Kanji Duel", ImVec2(200, 40)))
@@ -764,10 +850,12 @@ static void drawMenuScreen(KotobaBattle &game)
     }
 
     // #368: your own looked-up words, recalled back into real sentences.
+    beginPoolMode();
     if (ImGui::Button("Cloze Review", ImVec2(200, 40)))
     {
         startRoundAsync(game, GameMode::Cloze);
     }
+    endPoolMode();
 
     if (starting)
     {
@@ -1476,7 +1564,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
     }
 
     // Dakuten/small pressed on empty buffer → modify the previously placed cell
-    if (s_kbdDakutenPressed && s_cwLastR >= 0)
+    if (s_kbdSignal.take(PendingKey::Dakuten) && s_cwLastR >= 0)
     {
         auto prev = game.getCrosswordUserInput(s_cwLastR, s_cwLastC);
         char tmp[16] = {};
@@ -1485,9 +1573,8 @@ static void drawCrosswordScreen(KotobaBattle &game)
         {
             game.setCrosswordUserInput(s_cwLastR, s_cwLastC, tmp);
         }
-        s_kbdDakutenPressed = false;
     }
-    if (s_kbdSmallPressed && s_cwLastR >= 0)
+    if (s_kbdSignal.take(PendingKey::Small) && s_cwLastR >= 0)
     {
         auto prev = game.getCrosswordUserInput(s_cwLastR, s_cwLastC);
         char tmp[16] = {};
@@ -1496,10 +1583,9 @@ static void drawCrosswordScreen(KotobaBattle &game)
         {
             game.setCrosswordUserInput(s_cwLastR, s_cwLastC, tmp);
         }
-        s_kbdSmallPressed = false;
     }
     // Backspace: clear current cell (or previous if current is empty) and step back
-    if (s_kbdBackspacePressed && s_cwSelClue >= 0 && s_cwSelClue < static_cast<int>(clues.size()))
+    if (s_kbdSignal.take(PendingKey::Backspace) && s_cwSelClue >= 0 && s_cwSelClue < static_cast<int>(clues.size()))
     {
         auto &cl = clues[s_cwSelClue];
         int dr = (cl.direction == "Down") ? 1 : 0;
@@ -1530,7 +1616,6 @@ static void drawCrosswordScreen(KotobaBattle &game)
         }
         s_cwLastR = s_cwCurRow;
         s_cwLastC = s_cwCurCol;
-        s_kbdBackspacePressed = false;
     }
 
     ImGui::EndChild();
@@ -1794,7 +1879,7 @@ static void drawPlayingScreen(KotobaBattle &game)
     }
 
     // Dakuten on empty buffer → modify the previous cell
-    if (s_kbdDakutenPressed)
+    if (s_kbdSignal.take(PendingKey::Dakuten))
     {
         int prev = (s_cursorPos - 1 + targetLen) % targetLen;
         if (!s_cells[prev].empty())
@@ -1806,9 +1891,8 @@ static void drawPlayingScreen(KotobaBattle &game)
                 s_cells[prev] = tmp;
             }
         }
-        s_kbdDakutenPressed = false;
     }
-    if (s_kbdSmallPressed)
+    if (s_kbdSignal.take(PendingKey::Small))
     {
         int prev = (s_cursorPos - 1 + targetLen) % targetLen;
         if (!s_cells[prev].empty())
@@ -1820,10 +1904,9 @@ static void drawPlayingScreen(KotobaBattle &game)
                 s_cells[prev] = tmp;
             }
         }
-        s_kbdSmallPressed = false;
     }
     // Backspace — clear current cell or step back
-    if (s_kbdBackspacePressed)
+    if (s_kbdSignal.take(PendingKey::Backspace))
     {
         if (s_cursorPos >= 0 && s_cursorPos < targetLen && !s_cells[s_cursorPos].empty())
         {
@@ -1835,7 +1918,6 @@ static void drawPlayingScreen(KotobaBattle &game)
             s_cursorPos = (s_cursorPos - 1 + targetLen) % targetLen;
             s_cells[s_cursorPos].clear();
         }
-        s_kbdBackspacePressed = false;
     }
 
     ImGui::EndChild();
