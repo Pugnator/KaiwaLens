@@ -236,12 +236,8 @@ void maybePromptForUpdate(HWND owner)
         url = updateUrl;
     }
     const std::string text = "Kotoba Battle " + version + " is available (you have " + KAIWA_VERSION +
-                             ").
-
-Open the download in your browser?
-
-Your progress and dictionaries "
-                             "are kept.";
+                             ").\n\nOpen the download in your browser?\n\n"
+                             "Your progress and dictionaries are kept.";
     if (MessageBoxA(owner, text.c_str(), "Update available", MB_YESNO | MB_ICONINFORMATION) == IDYES)
     {
         ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);

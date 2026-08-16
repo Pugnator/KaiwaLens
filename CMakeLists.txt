@@ -49,10 +49,23 @@ else()
   set(KAIWA_VERSION_MINOR 0)
 endif()
 
-# Build number: prefer the CMake cache variable, then VERSION.txt third field, then 0.
+# Build number, in order of precedence:
+#   1. -DKAIWA_BUILD_NUMBER=<n>  — CI passes its run number.
+#   2. src/kaiwa_core/BUILD_NUMBER — committed, and only ever incremented
+#      by release_upload.cmd, so every published build has a number that
+#      is unique, ordered, and traceable to a commit.
+#   3. 0, for a working tree with neither.
 if(NOT DEFINED KAIWA_BUILD_NUMBER)
+  set(KAIWA_BUILD_NUMBER_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/BUILD_NUMBER)
+  if(EXISTS ${KAIWA_BUILD_NUMBER_FILE})
+    file(STRINGS "${KAIWA_BUILD_NUMBER_FILE}" KAIWA_BUILD_NUMBER LIMIT_COUNT 1)
+    string(STRIP "${KAIWA_BUILD_NUMBER}" KAIWA_BUILD_NUMBER)
+  endif()
+endif()
+if(NOT KAIWA_BUILD_NUMBER MATCHES "^[0-9]+$")
   set(KAIWA_BUILD_NUMBER 0)
 endif()
+message(STATUS "Build number: ${KAIWA_BUILD_NUMBER}")
 set(KAIWA_VERSION_PATCH ${KAIWA_BUILD_NUMBER})
 set(KAIWA_VERSION_BUILD 0)
 

@@ -7,8 +7,8 @@ REM  startup and offers the download when the version there is newer than
 REM  its own. It never installs anything itself - it opens the browser and
 REM  lets the Inno setup do the job it already does.
 REM
-REM  Usage:  release_upload.cmd            -> version from VERSION.txt
-REM          release_upload.cmd 0.41.0     -> explicit version
+REM  Usage:  release_upload.cmd            -> bump, build, publish
+REM          release_upload.cmd 7          -> force build number 7
 REM ---------------------------------------------------------------------
 setlocal EnableDelayedExpansion
 
@@ -16,10 +16,39 @@ set "DEPLOY_HOST=phelectronics"
 set "WEB_ROOT=/var/www/kaiwalens.org/downloads"
 set "BUILD_DIR=%~dp0build"
 
+REM  Bump the build number FIRST, and commit it. Every published build then
+REM  has a number that is unique, ordered, and traceable to a commit - and a
+REM  release can never quietly reuse a version already on the server.
+set "BUILD_FILE=%~dp0src\kaiwa_core\BUILD_NUMBER"
 if not "%~1"=="" (
-    set "VERSION=%~1"
+    echo ==^> Using build number %~1 as given
+    >"%BUILD_FILE%" echo %~1
 ) else (
-    for /f "usebackq delims=" %%v in ("%~dp0src\kaiwa_core\VERSION.txt") do set "VERSION=%%v"
+    echo ==^> Bumping the build number
+    powershell -NoProfile -Command "$f='%BUILD_FILE%'; $n=0; if (Test-Path $f) { $n=[int]((Get-Content $f -First 1).Trim()) }; Set-Content -Path $f -Value ($n+1) -Encoding ascii"
+    if errorlevel 1 goto :fail
+)
+for /f "usebackq delims=" %%b in ("%BUILD_FILE%") do set "BUILD_NUMBER=%%b"
+for /f "usebackq delims=" %%v in ("%~dp0src\kaiwa_core\VERSION.txt") do set "BASE=%%v"
+set "BASE=!BASE: =!"
+set "BUILD_NUMBER=!BUILD_NUMBER: =!"
+set "VERSION=!BASE!.!BUILD_NUMBER!"
+set "SETUP=KotobaBattleInstaller-!VERSION!.exe"
+echo     version !VERSION!
+
+git -C "%~dp0." add "src/kaiwa_core/BUILD_NUMBER"
+git -C "%~dp0." commit -q -m "Build !VERSION!"
+
+echo.
+echo ==^> Building the installer at !VERSION!
+cmake -S "%~dp0." -B "%BUILD_DIR%" -DKAIWA_BUILD_NUMBER=!BUILD_NUMBER! >nul
+if errorlevel 1 goto :fail
+cmake --build "%BUILD_DIR%" --target BuildKotobaInstaller -j 12 >nul
+if errorlevel 1 goto :fail
+
+if not exist "%BUILD_DIR%\bin\%SETUP%" (
+    echo ERROR: %BUILD_DIR%\bin\%SETUP% was not produced.
+    exit /b 1
 )
 set "VERSION=!VERSION: =!"
 set "SETUP=KotobaBattleInstaller-!VERSION!.exe"
