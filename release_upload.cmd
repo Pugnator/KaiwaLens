@@ -1,24 +1,35 @@
 @echo off
 REM ---------------------------------------------------------------------
-REM  Publish the Kotoba Battle installer and its update manifest (#370).
+REM  Publish a Kotoba Battle release to kaiwalens.org (#360/#370).
 REM
-REM  The game checks https://kaiwalens.org/downloads/kotoba_latest.json on
-REM  startup and offers the download when the version there is newer than
-REM  its own. It never installs anything itself - it opens the browser and
-REM  lets the Inno setup do the job it already does.
+REM  One command, everything a release consists of:
+REM    - bump the build number and COMMIT it, so the version on the server
+REM      always corresponds to a commit and can never be reused
+REM    - build the installer at that version
+REM    - cut a fresh game corpus, compress and checksum it
+REM    - upload installer, corpus and both manifests
 REM
-REM  Usage:  release_upload.cmd            -> bump, build, publish
-REM          release_upload.cmd 7          -> force build number 7
+REM  The clients read the manifests: the game checks kotoba_latest.json on
+REM  startup and offers the newer installer; the game and the phone read
+REM  corpus_manifest.json to decide whether the corpus they hold is current.
+REM
+REM  Usage:  release_upload.cmd              -> bump, build, publish all
+REM          release_upload.cmd 7            -> force build number 7
+REM          release_upload.cmd 7 nocorpus   -> skip the corpus (installer only)
 REM ---------------------------------------------------------------------
 setlocal EnableDelayedExpansion
 
 set "DEPLOY_HOST=phelectronics"
-set "WEB_ROOT=/var/www/kaiwalens.org/downloads"
+set "DOWNLOAD_ROOT=/var/www/kaiwalens.org/downloads"
+set "CORPUS_ROOT=/var/www/kaiwalens.org/corpus"
 set "BUILD_DIR=%~dp0build"
+set "CLI=%BUILD_DIR%\bin\kaiwa_cli.exe"
+set "WITH_CORPUS=1"
+if /I "%~2"=="nocorpus" set "WITH_CORPUS=0"
 
-REM  Bump the build number FIRST, and commit it. Every published build then
-REM  has a number that is unique, ordered, and traceable to a commit - and a
-REM  release can never quietly reuse a version already on the server.
+REM  Bump first, and commit. A release that fails later has still burned a
+REM  number, which is the right trade: numbers are cheap, and a version
+REM  that was ever built must never be handed out twice.
 set "BUILD_FILE=%~dp0src\kaiwa_core\BUILD_NUMBER"
 if not "%~1"=="" (
     echo ==^> Using build number %~1 as given
@@ -45,57 +56,102 @@ cmake -S "%~dp0." -B "%BUILD_DIR%" -DKAIWA_BUILD_NUMBER=!BUILD_NUMBER! >nul
 if errorlevel 1 goto :fail
 cmake --build "%BUILD_DIR%" --target BuildKotobaInstaller -j 12 >nul
 if errorlevel 1 goto :fail
-
 if not exist "%BUILD_DIR%\bin\%SETUP%" (
     echo ERROR: %BUILD_DIR%\bin\%SETUP% was not produced.
     exit /b 1
 )
-set "VERSION=!VERSION: =!"
-set "SETUP=KotobaBattleInstaller-!VERSION!.exe"
 
-if not exist "%BUILD_DIR%\bin\%SETUP%" (
-    echo ERROR: %BUILD_DIR%\bin\%SETUP% not found.
-    echo Build it first:  cmake --build build --target BuildKotobaInstaller
-    exit /b 1
-)
-
-echo ==^> Checksumming %SETUP%
+echo ==^> Checksumming the installer
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^
   "$exe='%BUILD_DIR%\bin\%SETUP%';" ^
   "$h=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLower();" ^
-  "$m=[ordered]@{version='%VERSION%';" ^
+  "$m=[ordered]@{version='!VERSION!';" ^
   "  url='https://kaiwalens.org/downloads/%SETUP%';" ^
   "  sha256=$h; size_bytes=(Get-Item $exe).Length;" ^
   "  min_version='0.0.0'; notes='';" ^
   "  released=(Get-Date -Format s)};" ^
   "$enc=New-Object Text.UTF8Encoding($false);" ^
   "[IO.File]::WriteAllText('%BUILD_DIR%\kotoba_latest.json',($m|ConvertTo-Json),$enc);" ^
-  "Write-Host ('sha256 ' + $h)"
+  "Write-Host ('    installer sha256 ' + $h)"
 if errorlevel 1 goto :fail
+
+set "ARTIFACT="
+if "%WITH_CORPUS%"=="1" (
+    if not exist "%CLI%" (
+        echo ERROR: %CLI% not found - cannot cut a corpus.
+        exit /b 1
+    )
+    echo.
+    echo ==^> Generating the game corpus
+    "%CLI%" --make-game-corpus "%BUILD_DIR%\kotoba_corpus.db3"
+    if errorlevel 1 goto :fail
+
+    for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd"') do set "CORPUS_VERSION=%%d"
+    set "ARTIFACT=kotoba_corpus_!CORPUS_VERSION!.db3.gz"
+
+    echo ==^> Compressing and checksumming the corpus
+    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+      "$ErrorActionPreference='Stop';" ^
+      "$src='%BUILD_DIR%\kotoba_corpus.db3'; $gz='%BUILD_DIR%\!ARTIFACT!';" ^
+      "$in=[IO.File]::OpenRead($src); $out=[IO.File]::Create($gz);" ^
+      "$z=New-Object IO.Compression.GZipStream($out,[IO.Compression.CompressionLevel]::Optimal);" ^
+      "$in.CopyTo($z); $z.Close(); $out.Close(); $in.Close();" ^
+      "$h=(Get-FileHash $gz -Algorithm SHA256).Hash.ToLower();" ^
+      "$plain=(Get-Item $src).Length; $comp=(Get-Item $gz).Length;" ^
+      "$m=[ordered]@{version='!CORPUS_VERSION!'; file='!ARTIFACT!';" ^
+      "  url='https://kaiwalens.org/corpus/!ARTIFACT!';" ^
+      "  sha256=$h; compressed_bytes=$comp; uncompressed_bytes=$plain;" ^
+      "  built=(Get-Date -Format s)};" ^
+      "$enc=New-Object Text.UTF8Encoding($false);" ^
+      "[IO.File]::WriteAllText('%BUILD_DIR%\corpus_manifest.json',($m|ConvertTo-Json),$enc);" ^
+      "'    {0:N1} MB -> {1:N1} MB compressed' -f ($plain/1MB), ($comp/1MB) | Write-Host;" ^
+      "Write-Host ('    corpus sha256 ' + $h)"
+    if errorlevel 1 goto :fail
+)
 
 echo.
-echo ==^> Uploading to %DEPLOY_HOST%:%WEB_ROOT%
-ssh %DEPLOY_HOST% "mkdir -p %WEB_ROOT%"
+echo ==^> Uploading to %DEPLOY_HOST%
+ssh %DEPLOY_HOST% "mkdir -p %DOWNLOAD_ROOT% %CORPUS_ROOT%"
 if errorlevel 1 goto :fail
 
-REM Installer first, manifest last: a client that reads the manifest must
-REM never be pointed at a setup.exe that is still uploading.
-scp "%BUILD_DIR%\bin\%SETUP%" %DEPLOY_HOST%:%WEB_ROOT%/%SETUP%.part
+REM  Payloads first as .part, manifests last: a client polling a manifest
+REM  must never be pointed at a file that is still uploading.
+scp "%BUILD_DIR%\bin\%SETUP%" %DEPLOY_HOST%:%DOWNLOAD_ROOT%/%SETUP%.part
 if errorlevel 1 goto :fail
-scp "%BUILD_DIR%\kotoba_latest.json" %DEPLOY_HOST%:%WEB_ROOT%/kotoba_latest.json.part
+scp "%BUILD_DIR%\kotoba_latest.json" %DEPLOY_HOST%:%DOWNLOAD_ROOT%/kotoba_latest.json.part
 if errorlevel 1 goto :fail
 
-ssh %DEPLOY_HOST% "set -e; cd %WEB_ROOT%; echo -n 'remote sha256: '; sha256sum %SETUP%.part | cut -d' ' -f1; mv %SETUP%.part %SETUP%; mv kotoba_latest.json.part kotoba_latest.json; chown www-data:www-data %SETUP% kotoba_latest.json; chmod 644 %SETUP% kotoba_latest.json; ls -lh %WEB_ROOT%"
+if "%WITH_CORPUS%"=="1" (
+    scp "%BUILD_DIR%\!ARTIFACT!" %DEPLOY_HOST%:%CORPUS_ROOT%/!ARTIFACT!.part
+    if errorlevel 1 goto :fail
+    scp "%BUILD_DIR%\corpus_manifest.json" %DEPLOY_HOST%:%CORPUS_ROOT%/corpus_manifest.json.part
+    if errorlevel 1 goto :fail
+)
+
+echo ==^> Verifying and publishing
+ssh %DEPLOY_HOST% "set -e; cd %DOWNLOAD_ROOT%; echo -n '    installer remote sha256: '; sha256sum %SETUP%.part | cut -d' ' -f1; mv %SETUP%.part %SETUP%; mv kotoba_latest.json.part kotoba_latest.json; chown www-data:www-data %SETUP% kotoba_latest.json; chmod 644 %SETUP% kotoba_latest.json"
 if errorlevel 1 goto :fail
+
+if "%WITH_CORPUS%"=="1" (
+    ssh %DEPLOY_HOST% "set -e; cd %CORPUS_ROOT%; echo -n '    corpus remote sha256: '; sha256sum !ARTIFACT!.part | cut -d' ' -f1; mv !ARTIFACT!.part !ARTIFACT!; mv corpus_manifest.json.part corpus_manifest.json; chown www-data:www-data !ARTIFACT! corpus_manifest.json; chmod 644 !ARTIFACT! corpus_manifest.json"
+    if errorlevel 1 goto :fail
+)
 
 echo.
-echo Published:
+echo Published !VERSION!:
 echo   https://kaiwalens.org/downloads/%SETUP%
 echo   https://kaiwalens.org/downloads/kotoba_latest.json
+if "%WITH_CORPUS%"=="1" (
+    echo   https://kaiwalens.org/corpus/!ARTIFACT!
+    echo   https://kaiwalens.org/corpus/corpus_manifest.json
+)
+echo.
+echo Compare each local sha256 with the remote one printed above.
 exit /b 0
 
 :fail
 echo.
-echo FAILED. Nothing was published (uploads land as .part first).
+echo FAILED. Nothing was published (uploads land as .part and are only
+echo moved into place after the transfer succeeds).
 exit /b 1
