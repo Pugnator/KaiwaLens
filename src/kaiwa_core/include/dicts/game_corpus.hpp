@@ -75,4 +75,33 @@ KAIWA_API GameCorpusResult makeGameCorpus(const std::string &sourcePath, const s
                                           const GameCorpusOptions &options = {},
                                           const std::function<void(const std::string &)> &progress = {});
 
+struct GameCorpusFetch
+{
+    bool ok = false;
+    std::string error;
+    std::string path;    ///< The installed corpus, when ok.
+    std::string version; ///< Manifest version that was installed.
+};
+
+/**
+ * @brief Download the published game corpus and install it at @p destPath.
+ *
+ * The counterpart to makeGameCorpus: that one builds the artifact on a
+ * desktop, this one fetches it. The standalone game and the phone then
+ * provision identically — neither compiles a dictionary, both read the
+ * same manifest from the same host.
+ *
+ * Verifies the SHA-256 the manifest declares BEFORE decompressing: a
+ * truncated SQLite file does not announce itself, it fails strangely
+ * later, deep inside a game.
+ *
+ * @param progress Receives (stage, percent); percent is -1 when unknown.
+ * @param cancelled Polled during the transfer; returning true aborts.
+ *
+ * Blocking — network and disk. Call from a worker thread.
+ */
+KAIWA_API GameCorpusFetch fetchGameCorpus(const std::string &manifestUrl, const std::string &destPath,
+                                          const std::function<void(const std::string &, int)> &progress = {},
+                                          const std::function<bool()> &cancelled = {});
+
 } // namespace DictManagement

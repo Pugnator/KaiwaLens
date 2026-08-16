@@ -26,6 +26,7 @@
 #include <Windows.h>
 
 #include "kaiwa_app.hpp"
+#include "dicts/game_corpus.hpp"
 #include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
 #include "logger/log.hpp"
@@ -168,6 +169,76 @@ TraceSeverity logSeverityFromName(const std::string &name)
  *  Pattern Hunt are unavailable, and blocking every mode on the largest
  *  download would be worse than saying so on screen.
  */
+/* ── The published corpus (#360/#370) ─────────────────────────────────
+ *
+ * The game does not need to compile dictionaries: a desktop already did
+ * that, and `corpus_upload.cmd` published the result. Downloading it is
+ * ~62 MB and a few seconds, against several hundred megabytes and a long
+ * import — and it is the same artifact, from the same manifest, that the
+ * Android app fetches, so both shells provision identically.
+ */
+namespace
+{
+std::atomic<bool> corpusFetching{false};
+std::atomic<int> corpusPercent{-1};
+std::atomic<bool> corpusCancel{false};
+std::mutex corpusMutex;
+std::string corpusStage;
+std::string corpusError;
+std::thread corpusThread;
+
+std::string corpusManifestUrl()
+{
+    // Overridable so a mirror, or a local file:// copy, needs no rebuild.
+    return Settings::SettingsManager::get().getString("corpus.manifest_url",
+                                                      "https://kaiwalens.org/corpus/corpus_manifest.json");
+}
+
+void startCorpusFetch()
+{
+    if (corpusFetching.exchange(true))
+    {
+        return;
+    }
+    corpusCancel.store(false);
+    corpusPercent.store(-1);
+    {
+        const std::lock_guard<std::mutex> lock(corpusMutex);
+        corpusStage = "starting";
+        corpusError.clear();
+    }
+    if (corpusThread.joinable())
+    {
+        corpusThread.join();
+    }
+    corpusThread = std::thread(
+        []
+        {
+            const auto result = DictManagement::fetchGameCorpus(
+                corpusManifestUrl(), Settings::getMainDatabasePath(),
+                [](const std::string &stage, int percent)
+                {
+                    corpusPercent.store(percent);
+                    const std::lock_guard<std::mutex> lock(corpusMutex);
+                    corpusStage = stage;
+                },
+                [] { return corpusCancel.load(); });
+            {
+                const std::lock_guard<std::mutex> lock(corpusMutex);
+                corpusStage = result.ok ? "ready" : "failed";
+                corpusError = result.error;
+            }
+            if (result.ok)
+            {
+                // The corpus changed under the app; anything cached about
+                // its emptiness is now wrong.
+                invalidateCorpusStateCache();
+            }
+            corpusFetching.store(false);
+        });
+}
+} // namespace
+
 std::vector<std::string> missingRequiredDictionaries()
 {
     std::vector<std::string> missing;
@@ -241,21 +312,65 @@ void drawSetupFrame()
         // these controls the screen was a dead end: "Ready." at 0%, and
         // nothing to press.
         const bool running = isDictionaryUpdateRunning();
-        ImGui::BeginDisabled(running);
+        const bool fetching = corpusFetching.load();
+        const bool busy = running || fetching;
+
+        // The fast path first, because it is the one nearly everybody
+        // wants: one prepared file instead of four downloads and an
+        // import that takes minutes.
+        ImGui::BeginDisabled(busy);
+        if (ImGui::Button("Get the ready-made corpus (~62 MB)", ImVec2(320.0f, 40.0f)))
+        {
+            startCorpusFetch();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::TextDisabled("recommended");
+
+        {
+            const std::lock_guard<std::mutex> lock(corpusMutex);
+            if (!corpusStage.empty())
+            {
+                const int percent = corpusPercent.load();
+                if (fetching && percent >= 0)
+                {
+                    ImGui::ProgressBar(static_cast<float>(percent) / 100.0f, ImVec2(320.0f, 0.0f));
+                }
+                if (!corpusError.empty())
+                {
+                    ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.55f, 1.0f), "%s", corpusError.c_str());
+                }
+                else
+                {
+                    ImGui::TextDisabled("corpus: %s", corpusStage.c_str());
+                }
+            }
+        }
+
+        ImGui::Spacing();
+        ImGui::TextDisabled("Or build the corpus here from the original dictionaries — much larger and slower:");
+        ImGui::BeginDisabled(busy);
         if (ImGui::Button("Download dictionaries", ImVec2(240.0f, 40.0f)))
         {
             startDictionaryUpdate();
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
-        ImGui::BeginDisabled(!running);
+        ImGui::BeginDisabled(!busy);
         if (ImGui::Button("Cancel", ImVec2(120.0f, 40.0f)))
         {
-            requestDictionaryUpdateCancel();
+            if (fetching)
+            {
+                corpusCancel.store(true);
+            }
+            else
+            {
+                requestDictionaryUpdateCancel();
+            }
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
-        ImGui::BeginDisabled(running);
+        ImGui::BeginDisabled(busy);
         if (ImGui::Button("Quit", ImVec2(120.0f, 40.0f)))
         {
             isAppRunning.store(false, std::memory_order_relaxed);

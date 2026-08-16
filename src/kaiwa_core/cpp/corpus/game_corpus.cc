@@ -5,6 +5,13 @@
 
 #include "dicts/game_corpus.hpp"
 #include "logger/log.hpp"
+#include "dicts/unpacker.hpp"
+#include "update/model_updater.hpp"
+#include "nihongo/anki/ac_json.hpp"
+
+#include <curl/curl.h>
+#include <cstdio>
+#include <cstdlib>
 
 #include <SQLiteCpp/SQLiteCpp.h>
 
@@ -283,6 +290,213 @@ GameCorpusResult makeGameCorpus(const std::string &sourcePath, const std::string
 
     result.outputBytes = fileSize(destPath);
     result.ok = true;
+    return result;
+}
+
+
+
+/* ── Fetching the published artifact (#360/#370) ─────────────────────── */
+
+namespace
+{
+
+std::size_t writeToStdio(void *data, std::size_t size, std::size_t count, void *sink)
+{
+    return std::fwrite(data, size, count, static_cast<std::FILE *>(sink));
+}
+
+std::size_t writeToString(void *data, std::size_t size, std::size_t count, void *sink)
+{
+    static_cast<std::string *>(sink)->append(static_cast<char *>(data), size * count);
+    return size * count;
+}
+
+struct TransferState
+{
+    const std::function<void(const std::string &, int)> *progress;
+    const std::function<bool()> *cancelled;
+};
+
+int reportTransfer(void *state, curl_off_t total, curl_off_t got, curl_off_t, curl_off_t)
+{
+    auto *s = static_cast<TransferState *>(state);
+    if (s->cancelled != nullptr && *s->cancelled && (*s->cancelled)())
+    {
+        return 1; // aborts the transfer
+    }
+    if (s->progress != nullptr && *s->progress)
+    {
+        const int percent = total > 0 ? static_cast<int>((got * 100) / total) : -1;
+        (*s->progress)("downloading", percent);
+    }
+    return 0;
+}
+
+/// GET @p url. Body goes to @p file when given, otherwise to @p body.
+bool httpGet(const std::string &url, std::FILE *file, std::string *body, TransferState *state, std::string &error)
+{
+    CURL *curl = curl_easy_init();
+    if (curl == nullptr)
+    {
+        error = "curl unavailable";
+        return false;
+    }
+    // Same CA lookup the dictionary downloader uses: this libcurl is
+    // vendored and has no built-in bundle, so HTTPS fails outright without
+    // one ("SSL peer certificate ... was not OK").
+    if (const char *env = std::getenv("KAIWA_CA_BUNDLE"); env != nullptr && *env != 0)
+    {
+        curl_easy_setopt(curl, CURLOPT_CAINFO, env);
+    }
+    else
+    {
+        for (const char *candidate : {"C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt",
+                                      "C:/msys64/mingw64/etc/ssl/certs/ca-bundle.crt",
+                                      "C:/msys64/usr/ssl/certs/ca-bundle.crt",
+                                      "/etc/ssl/certs/ca-certificates.crt"})
+        {
+            std::error_code probe;
+            if (std::filesystem::exists(candidate, probe))
+            {
+                curl_easy_setopt(curl, CURLOPT_CAINFO, candidate);
+                break;
+            }
+        }
+    }
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 20L);
+    if (file != nullptr)
+    {
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToStdio);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, file);
+    }
+    else
+    {
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToString);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, body);
+    }
+    if (state != nullptr)
+    {
+        curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, reportTransfer);
+        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, state);
+    }
+    const CURLcode rc = curl_easy_perform(curl);
+    curl_easy_cleanup(curl);
+    if (rc == CURLE_ABORTED_BY_CALLBACK)
+    {
+        error = "cancelled";
+        return false;
+    }
+    if (rc != CURLE_OK)
+    {
+        error = curl_easy_strerror(rc);
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+GameCorpusFetch fetchGameCorpus(const std::string &manifestUrl, const std::string &destPath,
+                                const std::function<void(const std::string &, int)> &progress,
+                                const std::function<bool()> &cancelled)
+{
+    GameCorpusFetch result;
+    const auto say = [&progress](const std::string &stage, int percent)
+    {
+        LOG_INFO("GameCorpus fetch: {} ({}%)\n", stage, percent);
+        if (progress)
+        {
+            progress(stage, percent);
+        }
+    };
+
+    say("checking", -1);
+    std::string manifestJson;
+    TransferState state{&progress, &cancelled};
+    if (!httpGet(manifestUrl, nullptr, &manifestJson, nullptr, result.error))
+    {
+        result.error = "Could not read " + manifestUrl + ": " + result.error;
+        return result;
+    }
+
+    const auto manifest = Anki::parseJson(manifestJson);
+    if (!manifest || !manifest->has("url") || !manifest->has("sha256"))
+    {
+        result.error = "The manifest at " + manifestUrl + " is not a corpus manifest.";
+        return result;
+    }
+    const std::string url = (*manifest)["url"].asString();
+    const std::string sha = (*manifest)["sha256"].asString();
+    result.version = manifest->has("version") ? (*manifest)["version"].asString() : std::string();
+
+    std::error_code ec;
+    const auto archive = std::filesystem::path(destPath).parent_path() / "game_corpus.download";
+    std::filesystem::create_directories(archive.parent_path(), ec);
+
+    {
+        std::FILE *out = nullptr;
+#ifdef _WIN32
+        fopen_s(&out, archive.string().c_str(), "wb");
+#else
+        out = std::fopen(archive.string().c_str(), "wb");
+#endif
+        if (out == nullptr)
+        {
+            result.error = "Cannot write to " + archive.string();
+            return result;
+        }
+        const bool got = httpGet(url, out, nullptr, &state, result.error);
+        std::fclose(out);
+        if (!got)
+        {
+            std::filesystem::remove(archive, ec);
+            result.error = "Download failed: " + result.error;
+            return result;
+        }
+    }
+
+    // Before decompressing, not after: a truncated database opens happily
+    // and fails somewhere unrelated hours later.
+    say("verifying", -1);
+    if (!Update::verifyFileSha256(archive.string(), sha))
+    {
+        std::filesystem::remove(archive, ec);
+        result.error = "The download did not match the checksum the site published.";
+        return result;
+    }
+
+    say("unpacking", -1);
+    const auto staged = std::filesystem::path(destPath).string() + ".part";
+    {
+        ArchiveExtractor extractor(ArchiveFormat::GZ, archive.string());
+        if (!extractor.extract(staged))
+        {
+            std::filesystem::remove(archive, ec);
+            std::filesystem::remove(staged, ec);
+            result.error = "Could not unpack the downloaded corpus.";
+            return result;
+        }
+    }
+
+    // Only a complete, verified corpus ever takes the real name.
+    std::filesystem::remove(destPath, ec);
+    std::filesystem::rename(staged, destPath, ec);
+    if (ec)
+    {
+        std::filesystem::remove(staged, ec);
+        result.error = "Could not install the corpus: " + ec.message();
+        return result;
+    }
+    std::filesystem::remove(archive, ec);
+
+    say("ready", 100);
+    result.ok = true;
+    result.path = destPath;
     return result;
 }
 

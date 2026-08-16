@@ -134,6 +134,7 @@ int main(int argc, char *argv[])
     std::string gameCorpusOut;
     int gameCorpusSentences = 12;
     std::string corpusOverride;
+    std::string fetchCorpusTo;
     bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
 
     app.add_option("--script", luaScript, "Run a Lua script from a file");
@@ -153,6 +154,8 @@ int main(int argc, char *argv[])
     app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
     app.add_option("--corpus", corpusOverride,
                    "Use this corpus file instead of the configured one (#370)");
+    app.add_option("--fetch-game-corpus", fetchCorpusTo,
+                   "Download the published game corpus to this path (the same artifact the apps use)");
     app.add_option("--make-game-corpus", gameCorpusOut,
                    "Write a trimmed, game-only copy of the corpus to this path (#360)");
     app.add_option("--game-corpus-sentences", gameCorpusSentences,
@@ -832,6 +835,29 @@ int main(int argc, char *argv[])
             std::cerr << "Similar-kanji generation failed: " << e.what() << std::endl;
             return 1;
         }
+    }
+
+    if (!fetchCorpusTo.empty())
+    {
+        const auto result = DictManagement::fetchGameCorpus(
+            "https://kaiwalens.org/corpus/corpus_manifest.json", fetchCorpusTo,
+            [](const std::string &stage, int percent)
+            {
+                static std::string last;
+                if (stage != last || percent % 10 == 0)
+                {
+                    last = stage;
+                    std::cout << "  " << stage << (percent >= 0 ? " " + std::to_string(percent) + "%" : "")
+                              << std::endl;
+                }
+            });
+        if (!result.ok)
+        {
+            std::cerr << "Fetch failed: " << result.error << std::endl;
+            return 1;
+        }
+        std::cout << "Installed corpus " << result.version << " at " << result.path << std::endl;
+        return 0;
     }
 
     if (!gameCorpusOut.empty())
