@@ -1,4 +1,4 @@
-; Kotoba Battle Installer - generated from kotoba.iss.in by CMake (#360)
+﻿; Kotoba Battle Installer - generated from kotoba.iss.in by CMake (#360)
 ; The game as its own application: own install dir, own config, own corpus.
 
 #define MyAppName "Kotoba Battle"
@@ -63,5 +63,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"
-Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"; Tasks: desktopicon
+; {userdesktop}, not {commondesktop}: this installs per-user with
+; PrivilegesRequired=lowest, and the all-users desktop needs elevation —
+; Inno fails the whole install with "IPersistFile::Save failed; code
+; 0x80070005" when it cannot write the shortcut.
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"; Tasks: desktopicon
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kotoba.ico"
+
