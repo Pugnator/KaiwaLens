@@ -566,7 +566,12 @@ int main()
                 // Never leave setup while a run is in progress: JMdict
                 // merges first, so a mid-run probe sees "enough" long
                 // before KANJIDIC and KanjiVG have been fetched.
-                setupNeeded = corpusFetching.load() || !missingRequiredDictionaries().empty();
+                // Never probe while the corpus is being installed: these
+                // checks OPEN the corpus with SQLite, and the download's
+                // last step replaces that very file. Polling it twice a
+                // second is what made a verified download fail at the
+                // final rename with the file busy (#374).
+                setupNeeded = corpusFetching.load() ? true : !missingRequiredDictionaries().empty();
                 lastProbe = now;
             }
             drawSetupFrame();

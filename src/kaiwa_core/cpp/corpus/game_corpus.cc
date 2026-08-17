@@ -13,6 +13,8 @@
 
 #include <curl/curl.h>
 #include <cstdio>
+#include <chrono>
+#include <thread>
 #include <cstdlib>
 
 #include <SQLiteCpp/SQLiteCpp.h>
@@ -347,7 +349,11 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 20L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 30L);
+    // No overall timeout: a 62 MB body on a slow line is not an error.
+    // Stalling is, so fail only when nothing moves for a while.
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
     if (file != nullptr)
     {
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToStdio);
@@ -464,14 +470,73 @@ GameCorpusFetch fetchGameCorpus(const std::string &manifestUrl, const std::strin
     }
 
     // Only a complete, verified corpus ever takes the real name.
-    std::filesystem::remove(destPath, ec);
-    std::filesystem::rename(staged, destPath, ec);
-    if (ec)
+    //
+    // Replacing it is the step that actually failed in the field: the
+    // shell polls the corpus with SQLite while this runs, so the
+    // destination can be open at the moment we try to replace it, and the
+    // rename fails with a sharing violation. Retry briefly rather than
+    // throwing away a download that is already verified on disk, and fall
+    // back to copying the bytes if the rename simply will not happen.
+    say("installing", -1);
+    for (const char *suffix : {"-wal", "-shm"})
     {
-        std::filesystem::remove(staged, ec);
-        result.error = "Could not install the corpus: " + ec.message();
-        return result;
+        std::filesystem::remove(destPath + suffix, ec); // stale journals of the old corpus
     }
+
+    bool installed = false;
+    std::string lastFailure;
+    // Thirty attempts over fifteen seconds, not three: the likeliest thing
+    // holding a freshly written 195 MB file on a user's machine is the
+    // antivirus scanning it, and that takes far longer than a moment.
+    for (int attempt = 0; attempt < 30 && !installed; ++attempt)
+    {
+        if (attempt > 0)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            say("installing (file busy, retrying)", -1);
+        }
+        std::error_code step;
+        std::filesystem::remove(destPath, step);
+        std::filesystem::rename(staged, destPath, step);
+        if (!step)
+        {
+            installed = true;
+            break;
+        }
+        // ec.message() here has produced "The operation completed
+        // successfully", which tells a user nothing and is worse than
+        // saying plainly that the file was busy.
+        lastFailure = step.message();
+    }
+
+    if (!installed)
+    {
+        std::error_code copyErr;
+        std::filesystem::copy_file(staged, destPath, std::filesystem::copy_options::overwrite_existing, copyErr);
+        if (!copyErr)
+        {
+            installed = true;
+            std::filesystem::remove(staged, ec);
+        }
+        else
+        {
+            lastFailure = copyErr.message();
+        }
+    }
+
+    if (!installed)
+    {
+        result.error = "Downloaded and checked, but the corpus file could not be replaced - "
+                       "something else on this machine has it open. Close Kotoba Battle's other "
+                       "windows and press Download again.";
+        if (!lastFailure.empty() && lastFailure.find("successfully") == std::string::npos)
+        {
+            result.error += "\n(" + lastFailure + ")";
+        }
+        LOG_INFO("GameCorpus: install failed, staged file kept at {}\n", staged);
+        return result; // the .part stays: the next attempt can reuse it
+    }
+
     std::filesystem::remove(archive, ec);
 
     say("ready", 100);
