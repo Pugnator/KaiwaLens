@@ -41,7 +41,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 ; download nothing on a machine that never installed MSYS2, which
 ; is every user machine (#374). The Windows certificate store is
 ; tried first; this is the fallback.
-Source: "..uildin\ca-bundle.crt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\bin\ca-bundle.crt"; DestDir: "{app}"; Flags: ignoreversion
 ; The game executable - no OCR, no models, no CLI.
 Source: "..\build\bin\kotoba_app.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; Runtime DLLs (kaiwa_core + MinGW runtime).

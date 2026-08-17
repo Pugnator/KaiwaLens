@@ -52,10 +52,27 @@ git -C "%~dp0." commit -q -m "Build !VERSION!"
 
 echo.
 echo ==^> Building the installer at !VERSION!
-cmake -S "%~dp0." -B "%BUILD_DIR%" -DKAIWA_BUILD_NUMBER=!BUILD_NUMBER! >nul
-if errorlevel 1 goto :fail
-cmake --build "%BUILD_DIR%" --target BuildKotobaInstaller -j 12 >nul
-if errorlevel 1 goto :fail
+REM  Output goes to a log rather than nul: swallowing it meant a failed
+REM  build printed only stray warnings and "FAILED", with the actual error
+REM  discarded. Quiet on success, and on failure say where to look and
+REM  show the end of it.
+set "BUILD_LOG=%BUILD_DIR%\release_build.log"
+cmake -S "%~dp0." -B "%BUILD_DIR%" -DKAIWA_BUILD_NUMBER=!BUILD_NUMBER! >"%BUILD_LOG%" 2>&1
+if errorlevel 1 (
+    echo.
+    echo CMake configure failed. Full log: %BUILD_LOG%
+    powershell -NoProfile -Command "Get-Content '%BUILD_LOG%' -Tail 25"
+    goto :fail
+)
+cmake --build "%BUILD_DIR%" --target BuildKotobaInstaller -j 12 >>"%BUILD_LOG%" 2>&1
+if errorlevel 1 (
+    echo.
+    echo Build failed. Full log: %BUILD_LOG%
+    REM  No pipes here: the escaping that cmd needs is not the escaping
+    REM  PowerShell needs when this script is invoked from a PS prompt.
+    powershell -NoProfile -Command "Get-Content '%BUILD_LOG%' -Tail 20"
+    goto :fail
+)
 if not exist "%BUILD_DIR%\bin\%SETUP%" (
     echo ERROR: %BUILD_DIR%\bin\%SETUP% was not produced.
     exit /b 1
@@ -85,7 +102,10 @@ if "%WITH_CORPUS%"=="1" (
     echo.
     echo ==^> Generating the game corpus
     "%CLI%" --make-game-corpus "%BUILD_DIR%\kotoba_corpus.db3"
-    if errorlevel 1 goto :fail
+    if errorlevel 1 (
+        echo Corpus generation failed - is the full corpus present on this machine?
+        goto :fail
+    )
 
     for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd"') do set "CORPUS_VERSION=%%d"
     set "ARTIFACT=kotoba_corpus_!CORPUS_VERSION!.db3.gz"
@@ -154,4 +174,5 @@ exit /b 0
 echo.
 echo FAILED. Nothing was published (uploads land as .part and are only
 echo moved into place after the transfer succeeds).
+if exist "%BUILD_DIR%elease_build.log" echo Build log: %BUILD_DIR%elease_build.log
 exit /b 1
