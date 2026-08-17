@@ -365,8 +365,8 @@ void drawSetupFrame()
         ImGui::TextUnformatted("ことばバトル");
         ImGui::SetWindowFontScale(0.5f);
         ImGui::Spacing();
-        ImGui::TextWrapped("The game needs its dictionary corpus. It downloads once into this app's own "
-                           "db folder; leave this running until it finishes.");
+        ImGui::TextWrapped("The game needs its dictionary. It downloads once - about 62 MB - into this "
+                           "app's own folder, and then everything works offline.");
         ImGui::Spacing();
         for (const auto &name : missingRequiredDictionaries())
         {
@@ -384,69 +384,34 @@ void drawSetupFrame()
         ImGui::Separator();
         ImGui::Spacing();
 
-        // The panel above is status only — it never starts a run. Without
-        // these controls the screen was a dead end: "Ready." at 0%, and
-        // nothing to press.
-        const bool running = isDictionaryUpdateRunning();
+        // The game compiles no dictionaries. It downloads the prepared
+        // corpus a desktop already built and published, and that is the
+        // only path there is (#374).
+        //
+        // The old "Download dictionaries" button fetched four sources and
+        // imported them here: hundreds of megabytes, minutes of work, and
+        // every failure mode that came with it - a cancel that did not
+        // cancel, a half-finished import that looked complete, a corpus
+        // holding JMdict and nothing else. All of it to produce, slowly
+        // and unreliably, a worse copy of a file that is 62 MB and
+        // already verified.
         const bool fetching = corpusFetching.load();
-        const bool busy = running || fetching;
 
-        // The fast path first, because it is the one nearly everybody
-        // wants: one prepared file instead of four downloads and an
-        // import that takes minutes.
-        ImGui::BeginDisabled(busy);
-        if (ImGui::Button("Get the ready-made corpus (~62 MB)", ImVec2(320.0f, 40.0f)))
+        ImGui::BeginDisabled(fetching);
+        if (ImGui::Button("Download (~62 MB)", ImVec2(240.0f, 40.0f)))
         {
             startCorpusFetch();
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
-        ImGui::TextDisabled("recommended");
-
-        {
-            const std::lock_guard<std::mutex> lock(corpusMutex);
-            if (!corpusStage.empty())
-            {
-                const int percent = corpusPercent.load();
-                if (fetching && percent >= 0)
-                {
-                    ImGui::ProgressBar(static_cast<float>(percent) / 100.0f, ImVec2(320.0f, 0.0f));
-                }
-                if (!corpusError.empty())
-                {
-                    ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.55f, 1.0f), "%s", corpusError.c_str());
-                }
-                else
-                {
-                    ImGui::TextDisabled("corpus: %s", corpusStage.c_str());
-                }
-            }
-        }
-
-        ImGui::Spacing();
-        ImGui::TextDisabled("Or build the corpus here from the original dictionaries — much larger and slower:");
-        ImGui::BeginDisabled(busy);
-        if (ImGui::Button("Download dictionaries", ImVec2(240.0f, 40.0f)))
-        {
-            startDictionaryUpdate();
-        }
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!busy);
+        ImGui::BeginDisabled(!fetching);
         if (ImGui::Button("Cancel", ImVec2(120.0f, 40.0f)))
         {
-            if (fetching)
-            {
-                corpusCancel.store(true);
-            }
-            else
-            {
-                requestDictionaryUpdateCancel();
-            }
+            corpusCancel.store(true);
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
-        ImGui::BeginDisabled(busy);
+        ImGui::BeginDisabled(fetching);
         if (ImGui::Button("Quit", ImVec2(120.0f, 40.0f)))
         {
             isAppRunning.store(false, std::memory_order_relaxed);
@@ -454,9 +419,24 @@ void drawSetupFrame()
         ImGui::EndDisabled();
 
         ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-        drawDictionaryUpdateContent(false);
+        {
+            const std::lock_guard<std::mutex> lock(corpusMutex);
+            const int percent = corpusPercent.load();
+            if (fetching && percent >= 0)
+            {
+                ImGui::ProgressBar(static_cast<float>(percent) / 100.0f, ImVec2(360.0f, 0.0f));
+            }
+            if (!corpusError.empty())
+            {
+                ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.55f, 1.0f), "%s", corpusError.c_str());
+                ImGui::TextDisabled("Check your connection and press Download again.");
+            }
+            else if (!corpusStage.empty())
+            {
+                ImGui::TextDisabled("%s", corpusStage.c_str());
+            }
+        }
+
         ImGui::SetWindowFontScale(1.0f);
     }
     ImGui::End();
@@ -552,7 +532,7 @@ int main()
             // JMdict and nothing else; cancel properly and leave when the
             // worker has actually stopped.
             glfwSetWindowShouldClose(overlayWindow, GLFW_FALSE);
-            if (!isDictionaryUpdateRunning())
+            if (!corpusFetching.load())
             {
                 break;
             }
@@ -563,7 +543,7 @@ int main()
             if (closeRequestedAt < 0.0)
             {
                 closeRequestedAt = glfwGetTime();
-                requestDictionaryUpdateCancel();
+                corpusCancel.store(true);
             }
             else if (glfwGetTime() - closeRequestedAt > 10.0)
             {
@@ -586,7 +566,7 @@ int main()
                 // Never leave setup while a run is in progress: JMdict
                 // merges first, so a mid-run probe sees "enough" long
                 // before KANJIDIC and KanjiVG have been fetched.
-                setupNeeded = isDictionaryUpdateRunning() || !missingRequiredDictionaries().empty();
+                setupNeeded = corpusFetching.load() || !missingRequiredDictionaries().empty();
                 lastProbe = now;
             }
             drawSetupFrame();

@@ -539,6 +539,27 @@ bool removeDictionaries()
 // Cost still matters even at O(1): each call opens its own read-only
 // connection, so callers on a per-frame path must cache the answer rather
 // than lean on these being cheap now (first_run_window.cc, and #337).
+namespace
+{
+/**
+ * @brief Is there a corpus file at all?
+ *
+ * The is-it-empty probes below open the corpus and let SQLite complain
+ * when it is not there. The setup screen polls them every two seconds, so
+ * a first run with no corpus wrote four "unable to open database file"
+ * lines per poll - 5,372 of them in one session's log, drowning
+ * everything a support question would actually need (#374).
+ *
+ * A missing corpus on first run is the expected state, not an error. No
+ * file means empty; say so without opening anything.
+ */
+bool corpusFilePresent()
+{
+    std::error_code ec;
+    return std::filesystem::exists(Settings::getMainDatabasePath(), ec);
+}
+} // namespace
+
 bool isKanjiEmpty()
 {
     RECORD_CALL();
@@ -565,6 +586,10 @@ bool isKanjiEmpty()
 bool isKanjiVGEmpty()
 {
     RECORD_CALL();
+    if (!corpusFilePresent())
+    {
+        return true;
+    }
     bool result = true;
     try
     {
@@ -586,6 +611,10 @@ bool isKanjiVGEmpty()
 bool isJmDictEmpty()
 {
     RECORD_CALL();
+    if (!corpusFilePresent())
+    {
+        return true;
+    }
     bool result = true;
     try
     {
@@ -610,6 +639,10 @@ bool isJmDictEmpty()
 bool isTatoebaDictEmpty()
 {
     RECORD_CALL();
+    if (!corpusFilePresent())
+    {
+        return true;
+    }
     bool result = true;
     try
     {
@@ -630,6 +663,10 @@ bool isTatoebaDictEmpty()
 bool isTatoebaAudioEmpty()
 {
     RECORD_CALL();
+    if (!corpusFilePresent())
+    {
+        return true;
+    }
     bool result = true;
     LOG_DEBUG("Checking if Tatoeba audio is empty\n");
     try
@@ -650,6 +687,10 @@ bool isTatoebaAudioEmpty()
 bool isJLPTdictEmpty()
 {
     RECORD_CALL();
+    if (!corpusFilePresent())
+    {
+        return true;
+    }
     bool result = true;
     try
     {
@@ -668,6 +709,10 @@ bool isJLPTdictEmpty()
 bool isUniDicEmpty()
 {
     RECORD_CALL();
+    if (!corpusFilePresent())
+    {
+        return true;
+    }
     bool result = true;
     try
     {
