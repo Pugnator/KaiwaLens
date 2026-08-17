@@ -6,6 +6,8 @@
 #define MyAppPublisher "432 Works"
 #define MyAppURL "https://github.com/Pugnator/KaiwaLens"
 
+#define MyAppExeName "kotoba_app.exe"
+
 [Setup]
 ; A DIFFERENT AppId from KaiwaLens - the two installs must never collide.
 AppId={{9E31C7D4-52A8-4F16-B7D9-8A4E0C2F61B3}}
@@ -72,6 +74,41 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"
 ; PrivilegesRequired=lowest, and the all-users desktop needs elevation —
 ; Inno fails the whole install with "IPersistFile::Save failed; code
 ; 0x80070005" when it cannot write the shortcut.
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"; Tasks: desktopicon
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"; Tasks: desktopicon; Check: DesktopShortcutNeeded
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kotoba.ico"
 
+[Code]
+
+// Leave an existing desktop shortcut alone when it already points at this
+// executable. Inno rewrites [Icons] entries on every install, and a
+// rewritten .lnk is a NEW file as far as the shell is concerned, so it
+// loses the position the user dragged it to. Reinstalling or updating
+// should not rearrange somebody's desktop.
+//
+// It is still recreated when missing, or when it points somewhere else -
+// an older install directory, say - because then it is simply wrong.
+function DesktopShortcutNeeded(): Boolean;
+var
+  LinkPath: String;
+  Shell: Variant;
+  Target: String;
+begin
+  LinkPath := ExpandConstant('{autodesktop}\{#MyAppName}.lnk');
+  if not FileExists(LinkPath) then
+  begin
+    Result := True;
+    Exit;
+  end;
+
+  Result := True;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Target := Shell.CreateShortcut(LinkPath).TargetPath;
+    // Same target: keep the shortcut, and its position, exactly as it is.
+    if CompareText(Target, ExpandConstant('{app}\{#MyAppExeName}')) = 0 then
+      Result := False;
+  except
+    // Unreadable shortcut: recreate rather than leave the user without one.
+    Result := True;
+  end;
+end;

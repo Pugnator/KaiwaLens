@@ -6,6 +6,8 @@
 #define MyAppPublisher "432 Works"
 #define MyAppURL "https://github.com/Pugnator/KaiwaLens"
 
+#define MyAppExeName "kaiwa_app.exe"
+
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application.
 ; Do not use the same AppId value in installers for other applications.
@@ -88,11 +90,46 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
 ; {autodesktop}, not {commondesktop}: the all-users desktop needs admin, which
 ; a per-user install does not have. And the desktop icon must honour the task
 ; checkbox — it was created unconditionally, ignoring the user's choice.
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"; Tasks: desktopicon
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"; Tasks: desktopicon; Check: DesktopShortcutNeeded
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kaiwa.ico"
 
 
 [Code]
+
+// Leave an existing desktop shortcut alone when it already points at this
+// executable. Inno rewrites [Icons] entries on every install, and a
+// rewritten .lnk is a NEW file as far as the shell is concerned, so it
+// loses the position the user dragged it to. Reinstalling or updating
+// should not rearrange somebody's desktop.
+//
+// It is still recreated when missing, or when it points somewhere else -
+// an older install directory, say - because then it is simply wrong.
+function DesktopShortcutNeeded(): Boolean;
+var
+  LinkPath: String;
+  Shell: Variant;
+  Target: String;
+begin
+  LinkPath := ExpandConstant('{autodesktop}\{#MyAppName}.lnk');
+  if not FileExists(LinkPath) then
+  begin
+    Result := True;
+    Exit;
+  end;
+
+  Result := True;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Target := Shell.CreateShortcut(LinkPath).TargetPath;
+    // Same target: keep the shortcut, and its position, exactly as it is.
+    if CompareText(Target, ExpandConstant('{app}\{#MyAppExeName}')) = 0 then
+      Result := False;
+  except
+    // Unreadable shortcut: recreate rather than leave the user without one.
+    Result := True;
+  end;
+end;
+
 
 function NeedsAddPath(Param: string): boolean;
 var
