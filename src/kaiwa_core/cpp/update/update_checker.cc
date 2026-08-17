@@ -7,6 +7,8 @@
 #include "update/update_checker.hpp"
 #include "logger/log.hpp"
 #include <curl/curl.h>
+#include "dicts/curl_tls.hpp"
+#include "settings/manager.hpp"
 #include <format>
 #include <sstream>
 #include <stdexcept>
@@ -228,6 +230,12 @@ UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &
     UpdateInfo info;
 
     CURL *curl = curl_easy_init();
+
+    // Certificate trust: without this every https request fails on a
+
+    // machine that never installed the toolchain (#374).
+
+    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
     if (!curl)
     {
         info.error = "Failed to initialize libcurl";

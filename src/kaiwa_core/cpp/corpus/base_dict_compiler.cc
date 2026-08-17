@@ -2,6 +2,8 @@
 #include "dict_mgmt.hpp"
 #include <curl/curl.h>
 #include "logger/log.hpp"
+#include "dicts/curl_tls.hpp"
+#include "settings/manager.hpp"
 #include <chrono>
 #include <thread>
 #include "metrics/profiler.hpp"
@@ -12,44 +14,11 @@
 
 namespace
 {
-/**
- * @brief Set CURLOPT_CAINFO to the best available CA bundle path.
- *
- * Priority:
- *   1. CURL_CA_BUNDLE environment variable (user-set override)
- *   2. Well-known MSYS2/UCRT64 bundle (Windows OpenSSL builds)
- *   3. Other common MSYS2 variants
- * If none found, leaves curl to use its compiled-in default (may fail).
- */
+/// Certificate trust now lives in one place, because it was wrong here in
+/// a way no development machine could reveal (#374).
 void applyCaBundle(CURL *handle)
 {
-#ifdef _WIN32
-    static const char *const kCandidates[] = {
-        "C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt",
-        "C:/msys64/mingw64/etc/ssl/certs/ca-bundle.crt",
-        "C:/msys64/usr/ssl/certs/ca-bundle.crt",
-    };
-
-    // 1. Env override
-    if (const char *env = std::getenv("CURL_CA_BUNDLE"); env && env[0])
-    {
-        LOG_DEBUG("Using CA bundle from CURL_CA_BUNDLE env: {}\n", env);
-        curl_easy_setopt(handle, CURLOPT_CAINFO, env);
-        return;
-    }
-    // 2. Well-known paths
-    for (const char *path : kCandidates)
-    {
-        if (std::filesystem::exists(path))
-        {
-            LOG_DEBUG("Using CA bundle: {}\n", path);
-            curl_easy_setopt(handle, CURLOPT_CAINFO, path);
-            return;
-        }
-    }
-    LOG_DEBUG("No CA bundle found — SSL peer verification may fail on this system.\n");
-#endif
-    (void)handle;
+    DictManagement::applyTlsTrust(handle, Settings::SettingsManager::get().getRunningProcessDirectory());
 }
 } // namespace
 

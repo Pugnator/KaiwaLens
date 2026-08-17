@@ -45,6 +45,11 @@ Type: files; Name: "{app}\kaiwa.ico"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
+; The CA bundle libcurl verifies against. Without it the app can
+; download nothing on a machine that never installed MSYS2, which
+; is every user machine (#374). The Windows certificate store is
+; tried first; this is the fallback.
+Source: "..uildin\ca-bundle.crt"; DestDir: "{app}"; Flags: ignoreversion
 ; Executables
 Source: "..\build\bin\kaiwa_app.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; The game is its own process (#360); the tray's Word Game entry launches it.

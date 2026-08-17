@@ -6,6 +6,8 @@
 #include "dicts/game_corpus.hpp"
 #include "logger/log.hpp"
 #include "dicts/unpacker.hpp"
+#include "dicts/curl_tls.hpp"
+#include "settings/manager.hpp"
 #include "update/model_updater.hpp"
 #include "nihongo/anki/ac_json.hpp"
 
@@ -341,29 +343,7 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
         error = "curl unavailable";
         return false;
     }
-    // Same CA lookup the dictionary downloader uses: this libcurl is
-    // vendored and has no built-in bundle, so HTTPS fails outright without
-    // one ("SSL peer certificate ... was not OK").
-    if (const char *env = std::getenv("KAIWA_CA_BUNDLE"); env != nullptr && *env != 0)
-    {
-        curl_easy_setopt(curl, CURLOPT_CAINFO, env);
-    }
-    else
-    {
-        for (const char *candidate : {"C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt",
-                                      "C:/msys64/mingw64/etc/ssl/certs/ca-bundle.crt",
-                                      "C:/msys64/usr/ssl/certs/ca-bundle.crt",
-                                      "/etc/ssl/certs/ca-certificates.crt"})
-        {
-            std::error_code probe;
-            if (std::filesystem::exists(candidate, probe))
-            {
-                curl_easy_setopt(curl, CURLOPT_CAINFO, candidate);
-                break;
-            }
-        }
-    }
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);

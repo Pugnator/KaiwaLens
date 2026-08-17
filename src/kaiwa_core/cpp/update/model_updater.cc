@@ -11,6 +11,8 @@
 #include <picosha2.h>
 
 #include <curl/curl.h>
+#include "dicts/curl_tls.hpp"
+#include "settings/manager.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -71,6 +73,12 @@ bool fetchToString(const std::string &url, std::string &out)
     }
 
     CURL *curl = curl_easy_init();
+
+    // Certificate trust: without this every https request fails on a
+
+    // machine that never installed the toolchain (#374).
+
+    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
     if (curl == nullptr)
     {
         return false;
@@ -102,6 +110,12 @@ bool downloadToFile(const std::string &url, const fs::path &target)
     }
 
     CURL *curl = curl_easy_init();
+
+    // Certificate trust: without this every https request fails on a
+
+    // machine that never installed the toolchain (#374).
+
+    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
     if (curl == nullptr)
     {
         return false;
