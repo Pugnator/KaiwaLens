@@ -1,1 +1,43 @@
+#include "../kaiwa_core/include/resources.h"
+
 AppIcon ICON "kotoba.ico"
+id ICON "kotoba.ico"
+
+// Every binary this project ships carries its version, so a support
+// question can start from what the user actually has installed rather
+// than what they remember downloading. This one had none at all: the
+// game executable reported a blank version in its properties while
+// kaiwa_core.dll beside it reported 0.40.8.
+1 VERSIONINFO
+ FILEVERSION FILEVER
+ PRODUCTVERSION PRODUCTVER
+ FILEFLAGSMASK 0x17L
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x4L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041904b0"
+        BEGIN
+            VALUE "Comments", "Japanese word game\0"
+            VALUE "CompanyName", "432 works"
+            VALUE "FileDescription", "Kotoba Battle"
+            VALUE "FileVersion", STRFILEVER
+            VALUE "InternalName", "Kotoba Battle"
+            VALUE "LegalCopyright", "Lavrentii Ivanov"
+            VALUE "OriginalFilename", "kotoba_app.exe"
+            VALUE "ProductName", "Kotoba Battle"
+            VALUE "ProductVersion", STRPRODUCTVER
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x419, 1200
+    END
+END
