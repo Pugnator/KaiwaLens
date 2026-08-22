@@ -108,6 +108,31 @@ const char *stateName(GameState state)
     return "Unknown";
 }
 
+/**
+ * @brief Write one kanji's strokes as nested arrays of numbers.
+ *
+ * [[x0,y0,x1,y1,...], ...] - one array per stroke, in writing order,
+ * already flattened from SVG by core and expressed in KanjiVG's 109x109
+ * viewBox. A shell scales by (size / 109) and draws polylines; it needs
+ * no path parser and no font (#370).
+ */
+void writeStrokes(JsonBuilder &out, KotobaBattle &game, std::uint32_t codepoint)
+{
+    out.beginArray();
+    for (const auto &stroke : game.getKanjiStrokes(codepoint))
+    {
+        out.beginArray();
+        for (const float value : stroke.points)
+        {
+            // One decimal is plenty on a 109-unit canvas and keeps the
+            // snapshot small: four choices of a dozen strokes each.
+            out.value(static_cast<int64_t>(value * 10.0f + (value < 0 ? -0.5f : 0.5f)));
+        }
+        out.endArray();
+    }
+    out.endArray();
+}
+
 void writeStrings(JsonBuilder &out, const std::string &key, const std::vector<std::string> &values)
 {
     out.key(key).beginArray();
@@ -181,10 +206,18 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         out.kv("resultMeanings", game.getKanjiResultMeanings());
         // Codepoints, not glyphs: the view draws them from the stroke data
         // the corpus carries, so the phone needs no Japanese font for these.
+        const auto choices = game.getKanjiDuelChoices();
         out.key("choices").beginArray();
-        for (const uint32_t cp : game.getKanjiDuelChoices())
+        for (const uint32_t cp : choices)
         {
             out.value(static_cast<int64_t>(cp));
+        }
+        out.endArray();
+        // Parallel to "choices": strokes[i] belongs to choices[i].
+        out.key("strokes").beginArray();
+        for (const uint32_t cp : choices)
+        {
+            writeStrokes(out, game, cp);
         }
         out.endArray();
         return;
@@ -204,6 +237,8 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
             out.beginObject();
             out.kv("codepoint", static_cast<int64_t>(piece.codepoint));
             out.kv("element", piece.element);
+            out.key("strokes");
+            writeStrokes(out, game, piece.codepoint);
             out.endObject();
         }
         out.endArray();

@@ -333,6 +333,23 @@ class KB_API KotobaBattle
     bool getGairaigoWasei() const;
     bool submitGairaigoChoice(int index);
 
+    /* ── Kanji stroke data, for shells that draw it (#370) ── */
+    /**
+     * @brief One kanji's strokes as polylines, in writing order.
+     *
+     * The desktop widget reads KanjiVG and flattens the SVG itself; a
+     * phone should not have to. Points are already flattened and are in
+     * KanjiVG's 109x109 viewBox, so a caller scales by (size / 109).
+     * Empty when the kanji has no stroke data.
+     */
+    struct StrokePolyline
+    {
+        /// x0,y0,x1,y1,... - flat so it crosses a C ABI as plain numbers.
+        std::vector<float> points;
+        std::string type; ///< KanjiVG stroke-type annotation, may be empty.
+    };
+    std::vector<StrokePolyline> getKanjiStrokes(std::uint32_t codepoint) const;
+
     /* ── Cloze Review (#368) ── */
     bool isClozeMode() const;
     /// The sentence with the target word blanked to 〔？〕.

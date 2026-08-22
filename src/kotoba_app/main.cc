@@ -5,10 +5,13 @@
  * The game engine has always been UI-free core; this shell gives it a
  * process of its own — a plain decorated window hosting the battle UI,
  * with none of the OCR pipeline linked in. The battle window, stroke
- * widget, lookup pipeline and dictionary-update flow are the SAME source
- * files kaiwa_app compiles; this file only supplies the app globals they
- * expect (overlayWindow, kaiwaCurrentMode) and a first-run screen that
- * downloads the corpus into this install's own db/ directory.
+ * widget and lookup pipeline are the SAME source files kaiwa_app
+ * compiles; this file only supplies the app globals they expect
+ * (overlayWindow, kaiwaCurrentMode) and a first-run screen that downloads
+ * the prepared corpus into this install's own db/ directory.
+ *
+ * It compiles no dictionaries. That belongs to kaiwa_app, which is the
+ * tool that BUILDS a corpus; the game only ever consumes one (#374).
  *
  * Own process, own config: the installer places a game-specific
  * basic_settings.yml beside this executable (only the dictionaries the
@@ -155,21 +158,6 @@ TraceSeverity logSeverityFromName(const std::string &name)
     return TraceSeverity::info;
 }
 
-/** What the games cannot run without.
- *
- *  Asking `isJmDictEmpty()` was the bug behind an evening of confusion: it
- *  answers "is there a dictionary" when the question is "is the corpus
- *  complete". JMdict lands first in an update run, so the setup screen
- *  disappeared mid-download and the game started on a corpus with no
- *  KANJIDIC and no KanjiVG - and on the next launch the same check saw
- *  JMdict, decided all was well, and never offered the download again.
- *  Kanji Forge then reported "not enough assemblable kanji", which blames
- *  the game for a missing dictionary.
- *
- *  Tatoeba is deliberately NOT here: without it only Sentence Builder and
- *  Pattern Hunt are unavailable, and blocking every mode on the largest
- *  download would be worse than saying so on screen.
- */
 /* ── Update check (#370) ──────────────────────────────────────────────
  *
  * The game is installed by an Inno setup from kaiwalens.org, so it can
@@ -179,8 +167,6 @@ TraceSeverity logSeverityFromName(const std::string &name)
  * worker thread at startup, and a failure is silent — an unreachable
  * update server is not the player's problem.
  */
-namespace
-{
 std::atomic<bool> updateAvailable{false};
 std::atomic<bool> updateDismissed{false};
 std::mutex updateMutex;
@@ -240,10 +226,9 @@ void maybePromptForUpdate(HWND owner)
                              "Your progress and dictionaries are kept.";
     if (MessageBoxA(owner, text.c_str(), "Update available", MB_YESNO | MB_ICONINFORMATION) == IDYES)
     {
-        ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        openInBrowser(url);
     }
 }
-} // namespace
 
 /* ── The published corpus (#360/#370) ─────────────────────────────────
  *
@@ -315,6 +300,20 @@ void startCorpusFetch()
 }
 } // namespace
 
+/** What the games cannot run without.
+ *
+ *  Asking `isJmDictEmpty()` was the bug behind an evening of confusion: it
+ *  answers "is there a dictionary" when the question is "is the corpus
+ *  usable". JMdict used to land first in a dictionary run, so the setup
+ *  screen disappeared mid-download and the game started on a corpus with
+ *  no KANJIDIC and no KanjiVG. That run no longer exists - the game
+ *  downloads one prepared corpus - but the check is still the right one:
+ *  a half-written or truncated file must not read as ready.
+ *
+ *  Tatoeba is deliberately NOT here: without it only Sentence Builder and
+ *  Pattern Hunt are unavailable, and blocking every mode on the largest
+ *  part of the corpus would be worse than saying so on screen.
+ */
 std::vector<std::string> missingRequiredDictionaries()
 {
     std::vector<std::string> missing;

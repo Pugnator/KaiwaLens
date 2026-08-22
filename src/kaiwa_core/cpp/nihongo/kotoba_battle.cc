@@ -18,6 +18,7 @@
 #include <nihongo/kotoba_pattern_hunt.hpp>
 #include <nihongo/kotoba_gairaigo.hpp>
 #include <nihongo/kotoba_cloze.hpp>
+#include <nihongo/kanji_strokes.hpp>
 #include <lookup_log.hpp>
 #include <nihongo/tokenizer.hpp>
 #include <nihongo/tokenizer_dicts.hpp>
@@ -3611,6 +3612,32 @@ bool KotobaBattle::submitGairaigoChoice(int index)
     pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
     evaluateBadges();
     return correct;
+}
+
+std::vector<KotobaBattle::StrokePolyline> KotobaBattle::getKanjiStrokes(std::uint32_t codepoint) const
+{
+    std::vector<StrokePolyline> out;
+    if (pImpl->dictSearch == nullptr || !pImpl->dictSearch->graph)
+    {
+        return out;
+    }
+
+    const auto paths = pImpl->dictSearch->graph->stroke_paths_for_code_point(codepoint);
+    // Flattening lives in core so every shell draws the same shape from the
+    // same data - the desktop widget uses this exact function (#194).
+    for (const auto &stroke : Nihongo::buildKanjiStrokes(paths.d, paths.type))
+    {
+        StrokePolyline line;
+        line.points.reserve(stroke.points.size() * 2);
+        for (const auto &pt : stroke.points)
+        {
+            line.points.push_back(pt.x);
+            line.points.push_back(pt.y);
+        }
+        line.type = stroke.type;
+        out.push_back(std::move(line));
+    }
+    return out;
 }
 
 bool KotobaBattle::isClozeMode() const
