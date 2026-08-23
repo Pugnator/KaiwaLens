@@ -12,8 +12,10 @@
 #include "nihongo/kotoba_battle.hpp"
 #include "anki/ac_json.hpp"
 #include "kaiwa_runtime.hpp"
+#include "nihongo/unicode_convert.hpp"
 #include "logger/log.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <string>
 
@@ -245,6 +247,70 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         return;
     }
 
+    if (game.isCrosswordMode())
+    {
+        const int width = game.getCrosswordWidth();
+        const int height = game.getCrosswordHeight();
+        out.kv("width", width);
+        out.kv("height", height);
+        // One string per row, '1' = playable, '0' = blocked. The mask is
+        // the puzzle's SHAPE; the solution stays engine-side until the
+        // round is over.
+        out.key("mask").beginArray();
+        for (int r = 0; r < height; ++r)
+        {
+            std::string row;
+            for (int c = 0; c < width; ++c)
+            {
+                row.push_back(game.getCrosswordCell(r, c).empty() ? '0' : '1');
+            }
+            out.value(row);
+        }
+        out.endArray();
+        // What the player has entered, cell by cell (kana are multi-byte,
+        // so each cell is its own string).
+        out.key("input").beginArray();
+        for (int r = 0; r < height; ++r)
+        {
+            out.beginArray();
+            for (int c = 0; c < width; ++c)
+            {
+                out.value(game.getCrosswordUserInput(r, c));
+            }
+            out.endArray();
+        }
+        out.endArray();
+        out.key("clues").beginArray();
+        for (const auto &clue : game.getCrosswordClues())
+        {
+            out.beginObject();
+            out.kv("index", clue.index);
+            out.kv("direction", clue.direction);
+            out.kv("clue", clue.clue);
+            out.kv("row", clue.row);
+            out.kv("col", clue.col);
+            out.kv("length", clue.length);
+            out.endObject();
+        }
+        out.endArray();
+        // The answer grid only once there is nothing left to spoil.
+        if (game.getState() == GameState::RoundResult)
+        {
+            out.key("solution").beginArray();
+            for (int r = 0; r < height; ++r)
+            {
+                out.beginArray();
+                for (int c = 0; c < width; ++c)
+                {
+                    out.value(game.getCrosswordCell(r, c));
+                }
+                out.endArray();
+            }
+            out.endArray();
+        }
+        return;
+    }
+
     // Classic and MeaningClue: the guessing modes.
     const auto &word = game.getTargetWord();
     out.kv("targetLength", game.getTargetLength());
@@ -411,6 +477,50 @@ extern "C"
                 setError("This round does not take an arrangement");
                 return KB_ERR_REFUSED;
             }
+            return KB_OK;
+        }
+        if (cmd == "enterWord")
+        {
+            // The phone types whole words via the system IME rather than
+            // steering a cursor cell by cell: the shell names the clue and
+            // the text, and this walks the run. Distribution is
+            // translation, not game logic - the checking stays in
+            // checkCrosswordComplete, which also ends the round when the
+            // grid is right.
+            if (!game.isCrosswordMode())
+            {
+                setError("No crossword round is live");
+                return KB_ERR_REFUSED;
+            }
+            if (!parsed->has("clue") || !parsed->has("text"))
+            {
+                setError("enterWord needs a clue index and text");
+                return KB_ERR_BAD_ARGUMENT;
+            }
+            const int clueIndex = static_cast<int>((*parsed)["clue"].asInt());
+            const auto clues = game.getCrosswordClues();
+            const auto found = std::find_if(clues.begin(), clues.end(),
+                                            [&](const auto &c) { return c.index == clueIndex; });
+            if (found == clues.end())
+            {
+                setError("No such clue");
+                return KB_ERR_BAD_ARGUMENT;
+            }
+            const std::u32string text = UnicodeConvert::detail::utf8ToUtf32((*parsed)["text"].asString());
+            const bool across = found->direction == "Across";
+            for (int i = 0; i < found->length; ++i)
+            {
+                const int r = found->row + (across ? 0 : i);
+                const int c = found->col + (across ? i : 0);
+                // Shorter text clears the tail of the run, so retyping a
+                // word never leaves stale kana behind it.
+                const std::string cell =
+                    i < static_cast<int>(text.size())
+                        ? UnicodeConvert::detail::utf32ToUtf8(std::u32string(1, text[static_cast<std::size_t>(i)]))
+                        : std::string();
+                game.setCrosswordUserInput(r, c, cell);
+            }
+            game.checkCrosswordComplete();
             return KB_OK;
         }
         if (cmd == "submitGuess")

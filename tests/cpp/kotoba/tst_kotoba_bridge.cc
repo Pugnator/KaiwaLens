@@ -12,6 +12,7 @@
  */
 
 #include <nihongo/kotoba_bridge.h>
+#include <nihongo/kotoba_battle.hpp>
 #include <settings/manager.hpp>
 #include "../dict_requirements.hpp"
 
@@ -123,6 +124,50 @@ TEST_F(BridgeTest, EveryModeRoundTripsAsJson)
         kb_command(R"({"cmd":"skipRound"})");
         kb_command(R"({"cmd":"returnToMenu"})");
     }
+}
+
+/**
+ * The crossword can be PLAYED through the C ABI: the snapshot describes
+ * the grid without leaking answers, enterWord types a whole run, and
+ * filling every run correctly ends the round. Solutions are read through
+ * the engine directly - the test links it; a phone cannot - and fed back
+ * through the bridge, so this exercises exactly the path Android uses.
+ */
+TEST_F(BridgeTest, SolvesACrosswordThroughEnterWord)
+{
+    int status = KB_ERR_REFUSED;
+    for (int attempt = 0; attempt < 8 && status != KB_OK; ++attempt)
+    {
+        status = kb_command(R"({"cmd":"startRound","mode":"Crossword"})");
+    }
+    ASSERT_EQ(status, KB_OK) << kb_last_error();
+
+    const char *playing = kb_snapshot();
+    EXPECT_TRUE(contains(playing, "\"mask\"")) << playing;
+    EXPECT_TRUE(contains(playing, "\"clues\"")) << playing;
+    EXPECT_TRUE(contains(playing, "\"input\"")) << playing;
+    // No spoilers while the round is live.
+    EXPECT_FALSE(contains(playing, "\"solution\"")) << playing;
+
+    auto &game = Kotoba::KotobaBattle::get();
+    for (const auto &clue : game.getCrosswordClues())
+    {
+        std::string word;
+        for (int i = 0; i < clue.length; ++i)
+        {
+            const int r = clue.row + (clue.direction == "Across" ? 0 : i);
+            const int c = clue.col + (clue.direction == "Across" ? i : 0);
+            word += game.getCrosswordCell(r, c);
+        }
+        const std::string command = std::string(R"({"cmd":"enterWord","clue":)") +
+                                    std::to_string(clue.index) + R"(,"text":")" + word + R"("})";
+        ASSERT_EQ(kb_command(command.c_str()), KB_OK) << kb_last_error();
+    }
+
+    const char *result = kb_snapshot();
+    EXPECT_TRUE(contains(result, "\"state\":\"RoundResult\"")) << result;
+    // And now the answers may show.
+    EXPECT_TRUE(contains(result, "\"solution\"")) << result;
 }
 
 TEST_F(BridgeTest, RejectsNonsenseWithoutCrashing)
