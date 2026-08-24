@@ -170,6 +170,38 @@ TEST_F(BridgeTest, SolvesACrosswordThroughEnterWord)
     EXPECT_TRUE(contains(result, "\"solution\"")) << result;
 }
 
+/**
+ * A finished forge round must hand the shell the answer it can show: which
+ * tray pieces build the target, and the target's own strokes so it is
+ * drawn like everything else on the screen — and neither before the round
+ * ends, because both ARE the answer.
+ */
+TEST_F(BridgeTest, ForgeResultCarriesTheCompositionAndTheDrawnTarget)
+{
+    int status = KB_ERR_REFUSED;
+    for (int attempt = 0; attempt < 8 && status != KB_OK; ++attempt)
+    {
+        status = kb_command(R"({"cmd":"startRound","mode":"KanjiForge"})");
+    }
+    ASSERT_EQ(status, KB_OK) << kb_last_error();
+
+    const char *playing = kb_snapshot();
+    EXPECT_TRUE(contains(playing, "\"tray\"")) << playing;
+    EXPECT_FALSE(contains(playing, "\"answerIndices\"")) << playing;
+    EXPECT_FALSE(contains(playing, "\"targetStrokes\"")) << playing;
+
+    ASSERT_EQ(kb_command(R"({"cmd":"skipRound"})"), KB_OK) << kb_last_error();
+    const char *result = kb_snapshot();
+    EXPECT_TRUE(contains(result, "\"state\":\"RoundResult\"")) << result;
+    EXPECT_TRUE(contains(result, "\"answerIndices\"")) << result;
+    EXPECT_TRUE(contains(result, "\"resultMeanings\"")) << result;
+    // Strokes for the target need KanjiVG coverage, which the curated
+    // corpus has for the forge pool - their absence would mean the result
+    // screen fell back to the system font.
+    EXPECT_TRUE(contains(result, "\"targetStrokes\"")) << result;
+    kb_command(R"({"cmd":"returnToMenu"})");
+}
+
 TEST_F(BridgeTest, RejectsNonsenseWithoutCrashing)
 {
     EXPECT_EQ(kb_command("not json at all"), KB_ERR_BAD_ARGUMENT);

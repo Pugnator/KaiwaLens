@@ -135,6 +135,24 @@ void writeStrokes(JsonBuilder &out, KotobaBattle &game, std::uint32_t codepoint)
     out.endArray();
 }
 
+/**
+ * @brief Write the finished round's target kanji as stroke data.
+ *
+ * The result screen should DRAW the answer the same way the choices were
+ * drawn during play — a typeset glyph next to hand-shaped ones looks like
+ * a different character. Emitted only for a single-character literal,
+ * which is what both kanji modes target.
+ */
+void writeTargetStrokes(JsonBuilder &out, KotobaBattle &game, const std::string &literal)
+{
+    const std::u32string cps = UnicodeConvert::detail::utf8ToUtf32(literal);
+    if (cps.size() == 1)
+    {
+        out.key("targetStrokes");
+        writeStrokes(out, game, static_cast<std::uint32_t>(cps.front()));
+    }
+}
+
 void writeStrings(JsonBuilder &out, const std::string &key, const std::vector<std::string> &values)
 {
     out.key(key).beginArray();
@@ -222,6 +240,10 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
             writeStrokes(out, game, cp);
         }
         out.endArray();
+        if (game.getState() == GameState::RoundResult)
+        {
+            writeTargetStrokes(out, game, game.getKanjiDuelTargetLiteral());
+        }
         return;
     }
     if (game.isKanjiForgeMode())
@@ -232,6 +254,8 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         out.kv("targetLiteral", game.getKanjiForgeTargetLiteral());
         out.kv("answerSize", static_cast<int64_t>(game.getKanjiForgeAnswerSize()));
         out.kv("screenMode", game.getKanjiForgeScreenMode());
+        out.kv("resultReadings", game.getKanjiResultReadings());
+        out.kv("resultMeanings", game.getKanjiResultMeanings());
         writeStrings(out, "slots", game.getKanjiForgeSlots());
         out.key("tray").beginArray();
         for (const auto &piece : game.getKanjiForgeTray())
@@ -244,6 +268,19 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
             out.endObject();
         }
         out.endArray();
+        // The composition, only once there is nothing left to spoil: which
+        // tray pieces build the target, and the target's own strokes so
+        // the result can be drawn rather than typeset.
+        if (game.getState() == GameState::RoundResult)
+        {
+            out.key("answerIndices").beginArray();
+            for (const int index : game.getKanjiForgeAnswerIndices())
+            {
+                out.value(static_cast<int64_t>(index));
+            }
+            out.endArray();
+            writeTargetStrokes(out, game, game.getKanjiForgeTargetLiteral());
+        }
         return;
     }
 
