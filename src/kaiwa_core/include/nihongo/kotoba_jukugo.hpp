@@ -129,6 +129,23 @@ struct Match
     Side hintSide = Side::Left;
 
     std::optional<Defense> defense; ///< an open risk event blocks other moves
+
+    /// How the LAST defense ended — the shells must announce it, because
+    /// a silently shrinking multiplier reads as nothing happening (field
+    /// feedback). Cleared by the next play, draw or opened defense.
+    enum class DefenseVerdict
+    {
+        None,
+        Defended, ///< both picks real: free
+        Failed,   ///< the bet lost: full penalty
+        Folded    ///< quiz skipped: flat penalty
+    };
+    DefenseVerdict verdict = DefenseVerdict::None;
+    /// On Failed only: the real readings of both kanji ("学: ガク · 車:
+    /// シャ・くるま") — the teaching the lost bet buys. Folding stays
+    /// unrevealed on purpose: information must cost (§20 of the design).
+    std::string verdictTruth;
+
     int passes = 0;                 ///< consecutive turn-passes; 2 ends the match
     bool over = false;
     bool playerWon = false;

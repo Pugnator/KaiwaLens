@@ -180,6 +180,82 @@ TEST(JukugoPlay, AFailedDefenseCostsMoreThanSkippingIt)
     EXPECT_LT(failed.confidence, skipped.confidence) << "a lost bet must cost more than folding";
 }
 
+/**
+ * Field feedback: the only sign a defense had resolved was the quietly
+ * smaller multiplier. The match now carries an explicit verdict — and a
+ * FAILED defense also carries the real readings, which is the teaching
+ * the lost bet buys. Folding learns nothing: information must cost.
+ */
+TEST(JukugoDefense, TheVerdictIsAnnouncedAndAFailureTeachesTheRealReadings)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車", "生"};
+    m.cpuHand = {"車"};
+
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened);
+    int wrongLeft = -1, realRight = -1;
+    for (std::size_t i = 0; i < m.defense->leftReal.size(); ++i)
+    {
+        if (!m.defense->leftReal[i]) wrongLeft = static_cast<int>(i);
+    }
+    for (std::size_t i = 0; i < m.defense->rightReal.size(); ++i)
+    {
+        if (m.defense->rightReal[i]) realRight = static_cast<int>(i);
+    }
+    ASSERT_GE(wrongLeft, 0);
+    ASSERT_GE(realRight, 0);
+    EXPECT_FALSE(rules.defend(m, wrongLeft, realRight, discovered));
+    EXPECT_EQ(m.verdict, Match::DefenseVerdict::Failed);
+    // 学 reads ガク; the truth line must say so.
+    EXPECT_NE(m.verdictTruth.find("ガク"), std::string::npos) << m.verdictTruth;
+    EXPECT_NE(m.verdictTruth.find("学"), std::string::npos) << m.verdictTruth;
+
+    // The next action clears the announcement.
+    ASSERT_TRUE(rules.play(m, 1, Side::Right, discovered).valid); // 学生
+    EXPECT_EQ(m.verdict, Match::DefenseVerdict::None);
+    EXPECT_TRUE(m.verdictTruth.empty());
+}
+
+TEST(JukugoDefense, AFoldIsAnnouncedButRevealsNothing)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車"};
+    m.cpuHand = {"車"};
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened);
+    rules.acceptPenalty(m, discovered);
+    EXPECT_EQ(m.verdict, Match::DefenseVerdict::Folded);
+    EXPECT_TRUE(m.verdictTruth.empty()) << "folding must not be a cheap reveal";
+}
+
+TEST(JukugoDefense, ASuccessIsAnnouncedAsDefended)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車"};
+    m.cpuHand = {"車"};
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened);
+    int l = -1, r = -1;
+    for (std::size_t i = 0; i < m.defense->leftReal.size(); ++i)
+    {
+        if (m.defense->leftReal[i]) l = static_cast<int>(i);
+    }
+    for (std::size_t i = 0; i < m.defense->rightReal.size(); ++i)
+    {
+        if (m.defense->rightReal[i]) r = static_cast<int>(i);
+    }
+    ASSERT_TRUE(rules.defend(m, l, r, discovered));
+    EXPECT_EQ(m.verdict, Match::DefenseVerdict::Defended);
+    EXPECT_TRUE(m.verdictTruth.empty());
+}
+
 TEST(JukugoEconomy, BruteForceAtTheFloorCostsTheTurnInstead)
 {
     Rules rules = makeRules();

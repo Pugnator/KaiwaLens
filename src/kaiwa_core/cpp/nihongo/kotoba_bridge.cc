@@ -267,6 +267,16 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         out.kv("hintCard", static_cast<int64_t>(match->hintCard));
         out.kv("hintSide", match->hintSide == Kotoba::Jukugo::Side::Left ? "Left" : "Right");
         out.kv("outcome", match->outcome);
+        // How the last defense ended — a silently shrinking multiplier
+        // reads as nothing happening, so the shells announce it.
+        using Verdict = Kotoba::Jukugo::Match::DefenseVerdict;
+        if (match->verdict != Verdict::None)
+        {
+            out.kv("defenseVerdict", match->verdict == Verdict::Defended ? "Defended"
+                                     : match->verdict == Verdict::Failed ? "Failed"
+                                                                         : "Folded");
+            out.kv("defenseTruth", match->verdictTruth);
+        }
         out.key("chain").beginArray();
         for (const auto &word : match->chain)
         {

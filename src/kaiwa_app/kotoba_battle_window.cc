@@ -2862,7 +2862,6 @@ static void drawJukugoScreen(KotobaBattle &game)
     static Kotoba::Jukugo::MoveResult s_last;
     static int s_defLeft = -1, s_defRight = -1;
     static bool s_defenseWasOpen = false;
-    static const char *s_defenseVerdict = nullptr;
     if (!match->defense.has_value() && !s_defenseWasOpen)
     {
         s_defLeft = s_defRight = -1;
@@ -2946,11 +2945,40 @@ static void drawJukugoScreen(KotobaBattle &game)
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale(1.0f);
     }
-    else if (s_defenseVerdict != nullptr)
+    else if (match->verdict != Kotoba::Jukugo::Match::DefenseVerdict::None)
     {
-        ImGui::SetWindowFontScale(0.6f);
-        centerNextItem(ImGui::CalcTextSize(s_defenseVerdict).x);
-        ImGui::TextDisabled("%s", s_defenseVerdict);
+        // The defense's outcome, announced — a quietly shrinking
+        // multiplier read as "nothing happened" in the field.
+        using Verdict = Kotoba::Jukugo::Match::DefenseVerdict;
+        const char *line = nullptr;
+        ImVec4 tint;
+        switch (match->verdict)
+        {
+        case Verdict::Defended:
+            line = "DEFENDED - plausible reading, no penalty";
+            tint = ImVec4(0.42f, 0.85f, 0.39f, 1.0f);
+            break;
+        case Verdict::Failed:
+            line = "NOT HOW THOSE READ - confidence -0.25";
+            tint = ImVec4(1.0f, 0.45f, 0.40f, 1.0f);
+            break;
+        default:
+            line = "Penalty taken - confidence -0.20";
+            tint = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            break;
+        }
+        ImGui::SetWindowFontScale(0.7f);
+        ImGui::PushStyleColor(ImGuiCol_Text, tint);
+        centerNextItem(ImGui::CalcTextSize(line).x);
+        ImGui::TextUnformatted(line);
+        ImGui::PopStyleColor();
+        if (!match->verdictTruth.empty())
+        {
+            // What the lost bet bought: the real readings.
+            ImGui::SetWindowFontScale(0.62f);
+            centerNextItem(ImGui::CalcTextSize(match->verdictTruth.c_str()).x);
+            ImGui::TextUnformatted(match->verdictTruth.c_str());
+        }
         ImGui::SetWindowFontScale(1.0f);
     }
     ImGui::Separator();
@@ -3008,10 +3036,8 @@ static void drawJukugoScreen(KotobaBattle &game)
         ImGui::BeginDisabled(s_defLeft < 0 || s_defRight < 0);
         if (ImGui::Button("Defend", ImVec2(180, 40)))
         {
-            const bool ok = game.jukugoDefend(s_defLeft, s_defRight);
+            game.jukugoDefend(s_defLeft, s_defRight); // the verdict banner reads Match
             s_last = {};
-            s_defenseVerdict = ok ? "Defended - your reading was plausible; no penalty."
-                                  : "Not how those read - full penalty taken.";
             s_defenseWasOpen = false;
         }
         ImGui::EndDisabled();
@@ -3020,7 +3046,6 @@ static void drawJukugoScreen(KotobaBattle &game)
         {
             game.jukugoAcceptPenalty();
             s_last = {};
-            s_defenseVerdict = "Penalty taken.";
             s_defenseWasOpen = false;
         }
         ImGui::SetWindowFontScale(1.0f);
@@ -3073,7 +3098,6 @@ static void drawJukugoScreen(KotobaBattle &game)
         if (ImGui::Button(leftLabel.c_str(), ImVec2(170, 46)))
         {
             s_last = game.jukugoPlay(s_selected, true);
-            s_defenseVerdict = nullptr;
             if (s_last.valid || s_last.defenseOpened)
             {
                 s_selected = -1;
@@ -3083,7 +3107,6 @@ static void drawJukugoScreen(KotobaBattle &game)
         if (ImGui::Button(rightLabel.c_str(), ImVec2(170, 46)))
         {
             s_last = game.jukugoPlay(s_selected, false);
-            s_defenseVerdict = nullptr;
             if (s_last.valid || s_last.defenseOpened)
             {
                 s_selected = -1;
@@ -3099,7 +3122,6 @@ static void drawJukugoScreen(KotobaBattle &game)
     {
         game.jukugoDraw();
         s_last = {};
-        s_defenseVerdict = nullptr;
         s_selected = -1;
     }
     ImGui::SameLine(0.0f, 16.0f);
@@ -3112,7 +3134,6 @@ static void drawJukugoScreen(KotobaBattle &game)
     {
         s_selected = -1;
         s_last = {};
-        s_defenseVerdict = nullptr;
         game.skipRound();
         game.returnToMenu();
     }

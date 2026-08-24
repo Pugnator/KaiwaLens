@@ -342,6 +342,8 @@ MoveResult Rules::play(Match &m, int index, Side side, std::set<std::string> &ev
     {
         return result;
     }
+    m.verdict = Match::DefenseVerdict::None;
+    m.verdictTruth.clear();
     const std::string card = m.hand[static_cast<std::size_t>(index)];
     const std::string left = side == Side::Left ? card : m.table;
     const std::string right = side == Side::Left ? m.table : card;
@@ -409,18 +411,41 @@ bool Rules::defend(Match &m, int leftPick, int rightPick, std::set<std::string> 
     {
         return false;
     }
-    const Defense &d = *m.defense;
+    const Defense d = *m.defense;
     const bool ok =
         leftPick >= 0 && leftPick < static_cast<int>(d.leftReal.size()) && d.leftReal[static_cast<std::size_t>(leftPick)] &&
         rightPick >= 0 && rightPick < static_cast<int>(d.rightReal.size()) && d.rightReal[static_cast<std::size_t>(rightPick)];
     m.defense.reset();
-    if (!ok)
+    if (ok)
     {
-        // Full penalty: the bet was placed and lost (§14.2).
-        applyInvalidPenalty(m, Match::kPenaltyFailedDefense, everDiscovered);
+        // Success costs nothing: the exploration was justified (§14.1).
+        m.verdict = Match::DefenseVerdict::Defended;
+        m.verdictTruth.clear();
+        return true;
     }
-    // Success costs nothing: the exploration was justified (§14.1).
-    return ok;
+    // Full penalty — and the truth: a lost bet at least buys the real
+    // readings, which is the teaching moment the quiz was pointing at.
+    // (Folding deliberately learns nothing; information must cost.)
+    m.verdict = Match::DefenseVerdict::Failed;
+    const auto realOf = [this](const std::string &kanji) -> std::string
+    {
+        std::string out;
+        if (const auto it = readings_.find(kanji); it != readings_.end())
+        {
+            for (const auto &r : it->second.on)
+            {
+                out += out.empty() ? r : ("\xE3\x83\xBB" + r); // ・
+            }
+            for (const auto &r : it->second.kun)
+            {
+                out += out.empty() ? r : ("\xE3\x83\xBB" + r);
+            }
+        }
+        return out.empty() ? "?" : out;
+    };
+    m.verdictTruth = d.left + ": " + realOf(d.left) + "   " + d.right + ": " + realOf(d.right);
+    applyInvalidPenalty(m, Match::kPenaltyFailedDefense, everDiscovered);
+    return false;
 }
 
 void Rules::acceptPenalty(Match &m, std::set<std::string> &everDiscovered)
@@ -430,6 +455,8 @@ void Rules::acceptPenalty(Match &m, std::set<std::string> &everDiscovered)
         return;
     }
     m.defense.reset();
+    m.verdict = Match::DefenseVerdict::Folded;
+    m.verdictTruth.clear();
     applyInvalidPenalty(m, Match::kPenaltyAccept, everDiscovered);
 }
 
@@ -477,6 +504,8 @@ void Rules::draw(Match &m, std::set<std::string> &everDiscovered)
     {
         return;
     }
+    m.verdict = Match::DefenseVerdict::None;
+    m.verdictTruth.clear();
     if (!m.deck.empty())
     {
         m.hand.push_back(m.deck.back());
