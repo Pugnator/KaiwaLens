@@ -1,0 +1,264 @@
+/**
+ * Jukugo Dominoes rules (PC prototype). Pure logic against a synthetic
+ * compound graph — no corpus, no engine. What these tests pin down is the
+ * ECONOMY the design demands: valid play chains and scores, invalid play
+ * opens a defendable risk event instead of a scolding, and brute force is
+ * never free (docs/jukugo_dominoes_current_game_design.md §12–§16).
+ */
+#include <gtest/gtest.h>
+
+#include "nihongo/kotoba_jukugo.hpp"
+
+using namespace Kotoba::Jukugo;
+
+namespace
+{
+std::vector<PoolWord> smallPool()
+{
+    return {
+        {"大学", "だいがく", "university", "N5"},
+        {"学生", "がくせい", "student", "N5"},
+        {"学校", "がっこう", "school", "N5"},
+        {"生活", "せいかつ", "life", "N4"},
+        {"活動", "かつどう", "activity", "N3"},
+        {"動物", "どうぶつ", "animal", "N5"},
+        {"校長", "こうちょう", "principal", "N2"},
+        {"生涯", "しょうがい", "lifetime", "N1"},
+        {"人生", "じんせい", "one's life", "N4"},
+        {"大人", "おとな", "adult", "N5"},
+        {"人物", "じんぶつ", "person", "N3"},
+        {"物語", "ものがたり", "tale", "N3"},
+        {"言語", "げんご", "language", "N2"},
+        {"学問", "がくもん", "scholarship", "N2"},
+        {"質問", "しつもん", "question", "N5"},
+        {"電車", "でんしゃ", "train", "N5"},
+        {"電気", "でんき", "electricity", "N5"},
+        {"気分", "きぶん", "mood", "N4"},
+        {"分野", "ぶんや", "field", "N2"},
+        {"野生", "やせい", "wild", "N3"},
+        {"車内", "しゃない", "inside the car", "N3"},
+        {"内容", "ないよう", "content", "N2"},
+    };
+}
+
+std::map<std::string, KanjiReadings> smallReadings()
+{
+    return {
+        {"大", {{"ダイ", "タイ"}, {"おお"}}}, {"学", {{"ガク"}, {"まな"}}},
+        {"校", {{"コウ"}, {}}},              {"生", {{"セイ", "ショウ"}, {"い"}}},
+        {"活", {{"カツ"}, {}}},              {"動", {{"ドウ"}, {"うご"}}},
+        {"物", {{"ブツ", "モツ"}, {"もの"}}}, {"長", {{"チョウ"}, {"なが"}}},
+        {"涯", {{"ガイ"}, {}}},              {"人", {{"ジン", "ニン"}, {"ひと"}}},
+        {"語", {{"ゴ"}, {"かた"}}},          {"言", {{"ゲン"}, {"い"}}},
+        {"問", {{"モン"}, {"と"}}},          {"質", {{"シツ"}, {}}},
+        {"車", {{"シャ"}, {"くるま"}}},      {"電", {{"デン"}, {}}},
+        {"気", {{"キ", "ケ"}, {}}},          {"分", {{"ブン", "フン"}, {"わ"}}},
+        {"野", {{"ヤ"}, {"の"}}},            {"内", {{"ナイ"}, {"うち"}}},
+        {"容", {{"ヨウ"}, {}}},
+    };
+}
+
+Rules makeRules(uint32_t seed = 7) { return Rules(buildGraph(smallPool()), smallReadings(), seed); }
+} // namespace
+
+TEST(JukugoGraph, DirectionMattersAndDegreeCountsBothSides)
+{
+    const Graph g = buildGraph(smallPool());
+    ASSERT_NE(g.find("大", "学"), nullptr);
+    EXPECT_EQ(g.find("大", "学")->surface, "大学");
+    EXPECT_EQ(g.find("学", "大"), nullptr) << "学大 is not a word; direction is part of the move";
+    // 学: out 学生+学校+学問, in 大学 → degree 4.
+    EXPECT_EQ(g.degree("学"), 4);
+}
+
+TEST(JukugoGraph, OnlyTwoKanjiWordsBecomeEdges)
+{
+    auto pool = smallPool();
+    pool.push_back({"日本語", "にほんご", "Japanese", "N5"}); // three kanji
+    pool.push_back({"お茶", "おちゃ", "tea", "N5"});          // kana + kanji
+    const Graph g = buildGraph(pool);
+    EXPECT_EQ(g.find("日本", "語"), nullptr);
+    EXPECT_EQ(g.degree("茶"), 0);
+}
+
+TEST(JukugoDeal, HandsAlwaysOpenWithAtLeastOneLegalMove)
+{
+    for (uint32_t seed = 1; seed <= 25; ++seed)
+    {
+        Rules rules = makeRules(seed);
+        Match m;
+        ASSERT_TRUE(rules.deal(m)) << "seed " << seed;
+        EXPECT_EQ(m.hand.size(), 7u);
+        EXPECT_EQ(m.cpuHand.size(), 7u);
+        EXPECT_TRUE(rules.playerHasMove(m)) << "seed " << seed << " dealt a dead opening hand";
+    }
+}
+
+TEST(JukugoPlay, AValidWordChainsScoresAndHandsTheTurnToTheCpu)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"生", "車"};
+    m.cpuHand = {"活"}; // 生活 becomes legal the moment 生 hits the table
+
+    const MoveResult r = rules.play(m, 0, Side::Right, discovered); // 学+生
+    ASSERT_TRUE(r.valid);
+    EXPECT_EQ(r.word.surface, "学生");
+    EXPECT_TRUE(r.word.discovered);
+    // N5 base 10 × confidence 1.2 × NEW 1.5 = 18.
+    EXPECT_EQ(r.word.points, 18);
+    EXPECT_EQ(m.score, 18);
+    // The CPU answered 生 with 活 (生活) — its word teaches in the chain.
+    ASSERT_EQ(m.chain.size(), 2u);
+    EXPECT_EQ(m.chain[1].surface, "生活");
+    EXPECT_FALSE(m.chain[1].byPlayer);
+    EXPECT_EQ(m.table, "活");
+    EXPECT_FLOAT_EQ(m.confidence, 1.25f);
+}
+
+TEST(JukugoPlay, AnInvalidPairOpensADefendableRiskEventNotAWrongBuzzer)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車"};
+    m.cpuHand = {"生"};
+
+    const MoveResult r = rules.play(m, 0, Side::Right, discovered); // 学+車 is no word
+    EXPECT_FALSE(r.valid);
+    ASSERT_TRUE(r.defenseOpened);
+    ASSERT_TRUE(m.defense.has_value());
+    EXPECT_EQ(m.hand.size(), 1u) << "the card stays; the move never happened";
+    ASSERT_EQ(m.defense->leftOptions.size(), m.defense->leftReal.size());
+    EXPECT_GE(m.defense->leftOptions.size(), 2u);
+
+    // Construct the plausible reading: any real pick on each side wins.
+    int leftPick = -1, rightPick = -1;
+    for (std::size_t i = 0; i < m.defense->leftReal.size(); ++i)
+    {
+        if (m.defense->leftReal[i]) leftPick = static_cast<int>(i);
+    }
+    for (std::size_t i = 0; i < m.defense->rightReal.size(); ++i)
+    {
+        if (m.defense->rightReal[i]) rightPick = static_cast<int>(i);
+    }
+    ASSERT_GE(leftPick, 0);
+    ASSERT_GE(rightPick, 0);
+    EXPECT_TRUE(rules.defend(m, leftPick, rightPick, discovered));
+    // Justified exploration is free (§14.1).
+    EXPECT_FLOAT_EQ(m.confidence, 1.2f);
+    EXPECT_FALSE(m.defense.has_value());
+}
+
+TEST(JukugoPlay, AFailedDefenseCostsMoreThanSkippingIt)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match failed, skipped;
+    for (Match *m : {&failed, &skipped})
+    {
+        m->table = "学";
+        m->hand = {"車"};
+        m->cpuHand = {"生"};
+        ASSERT_TRUE(rules.play(*m, 0, Side::Right, discovered).defenseOpened);
+    }
+
+    int wrongLeft = -1;
+    for (std::size_t i = 0; i < failed.defense->leftReal.size(); ++i)
+    {
+        if (!failed.defense->leftReal[i]) wrongLeft = static_cast<int>(i);
+    }
+    ASSERT_GE(wrongLeft, 0);
+    EXPECT_FALSE(rules.defend(failed, wrongLeft, 0, discovered));
+    rules.acceptPenalty(skipped, discovered);
+
+    EXPECT_FLOAT_EQ(failed.confidence, 1.2f - Match::kPenaltyFailedDefense);
+    EXPECT_FLOAT_EQ(skipped.confidence, 1.2f - Match::kPenaltyAccept);
+    EXPECT_LT(failed.confidence, skipped.confidence) << "a lost bet must cost more than folding";
+}
+
+TEST(JukugoEconomy, BruteForceAtTheFloorCostsTheTurnInstead)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車", "生"};
+    m.cpuHand = {"活", "動"};
+    m.confidence = Match::kConfidenceFloor;
+
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened);
+    rules.acceptPenalty(m, discovered);
+    // Confidence cannot fall further — so the CPU got to move: with 学 on
+    // the table it has no word, so it drew or passed; either way the turn
+    // was consumed.
+    EXPECT_TRUE(m.cpuHand.size() > 2 || m.passes > 0)
+        << "floored invalids must consume the turn or brute force is free";
+}
+
+TEST(JukugoEconomy, TheHintHalvesTheNextRewardOnly)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車", "生"};
+    m.cpuHand = {"車"}; // no move for the CPU, deck empty → it will pass
+
+    ASSERT_TRUE(rules.hint(m));
+    EXPECT_EQ(m.hintCard, 1);
+    EXPECT_TRUE(m.nextRewardHalved);
+
+    const MoveResult r = rules.play(m, 1, Side::Right, discovered); // 学生
+    ASSERT_TRUE(r.valid);
+    // 10 × 1.2 × 1.5(NEW) × 0.5(hint) = 9.
+    EXPECT_EQ(r.word.points, 9);
+    EXPECT_FALSE(m.nextRewardHalved) << "the tax is on ONE word, not the match";
+}
+
+TEST(JukugoEnd, EmptyingTheHandWinsAndDoublePassEndsOnScore)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    {
+        Match m;
+        m.table = "学";
+        m.hand = {"生"};
+        m.cpuHand = {"車"};
+        ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).valid);
+        EXPECT_TRUE(m.over);
+        EXPECT_TRUE(m.playerWon);
+    }
+    {
+        Match m;
+        m.table = "涯"; // nothing continues from 涯 in this pool
+        m.hand = {"車"};
+        m.cpuHand = {"車"};
+        m.score = 5;
+        m.cpuScore = 3;
+        rules.draw(m, discovered); // empty deck: player passes, CPU passes
+        EXPECT_TRUE(m.over);
+        EXPECT_TRUE(m.playerWon) << "score decides a locked board";
+    }
+}
+
+TEST(JukugoDiscovery, ANewWordIsNewOnceAcrossMatches)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"生", "車"};
+    m.cpuHand = {"車"};
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).word.discovered);
+
+    Match again;
+    again.table = "学";
+    again.hand = {"生", "車"};
+    again.cpuHand = {"車"};
+    EXPECT_FALSE(rules.play(again, 0, Side::Right, discovered).word.discovered)
+        << "✨NEW belongs to the first meeting only";
+}

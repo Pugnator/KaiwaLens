@@ -236,6 +236,76 @@ TEST_F(BridgeTest, AForgedAnswerComesBackAsAWin)
     kb_command(R"({"cmd":"returnToMenu"})");
 }
 
+/**
+ * A whole Jukugo Dominoes match through the C ABI, the way a shell plays
+ * it: try placements, accept the risk events, draw when stuck. Whatever
+ * happens, the match must END (no deadlock) and the snapshot must carry
+ * the chain — the artifact the design says a match produces (§11, §35).
+ */
+TEST_F(BridgeTest, PlaysAJukugoMatchToItsEndThroughTheCApi)
+{
+    int status = KB_ERR_REFUSED;
+    for (int attempt = 0; attempt < 8 && status != KB_OK; ++attempt)
+    {
+        status = kb_command(R"({"cmd":"startRound","mode":"JukugoDominoes"})");
+    }
+    ASSERT_EQ(status, KB_OK) << kb_last_error();
+
+    const char *opening = kb_snapshot();
+    EXPECT_TRUE(contains(opening, "\"table\"")) << opening;
+    EXPECT_TRUE(contains(opening, "\"hand\"")) << opening;
+    EXPECT_TRUE(contains(opening, "\"confidencePct\"")) << opening;
+    EXPECT_FALSE(contains(opening, "\"leftReal\"")) << "the defense answer key must never ship";
+
+    auto &game = Kotoba::KotobaBattle::get();
+    // Brute force every placement — the least knowledgeable player
+    // possible. The economy may bleed them dry; the MATCH must still end.
+    for (int turn = 0; turn < 400 && game.getState() == Kotoba::GameState::Playing; ++turn)
+    {
+        const auto *match = game.getJukugoMatch();
+        ASSERT_NE(match, nullptr);
+        if (match->defense.has_value())
+        {
+            ASSERT_EQ(kb_command(R"({"cmd":"jukugoAccept"})"), KB_OK);
+            continue;
+        }
+        bool played = false;
+        for (int i = 0; i < static_cast<int>(match->hand.size()) && !played; ++i)
+        {
+            for (const char *side : {"Left", "Right"})
+            {
+                const std::string cmd = std::string(R"({"cmd":"jukugoPlay","index":)") +
+                                        std::to_string(i) + R"(,"side":")" + side + R"("})";
+                ASSERT_EQ(kb_command(cmd.c_str()), KB_OK);
+                const auto *now = game.getJukugoMatch();
+                if (now == nullptr || now->defense.has_value() ||
+                    game.getState() != Kotoba::GameState::Playing)
+                {
+                    played = true; // something advanced; reassess from the top
+                    break;
+                }
+                if (!now->chain.empty() && now->chain.back().byPlayer &&
+                    now->hand.size() < match->hand.size())
+                {
+                    played = true;
+                    break;
+                }
+            }
+        }
+        if (!played && game.getState() == Kotoba::GameState::Playing &&
+            !game.getJukugoMatch()->defense.has_value())
+        {
+            ASSERT_EQ(kb_command(R"({"cmd":"jukugoDraw"})"), KB_OK);
+        }
+    }
+
+    EXPECT_EQ(game.getState(), Kotoba::GameState::RoundResult) << "a match must always end";
+    const char *result = kb_snapshot();
+    EXPECT_TRUE(contains(result, "\"chain\"")) << result;
+    EXPECT_TRUE(contains(result, "\"outcome\"")) << result;
+    kb_command(R"({"cmd":"returnToMenu"})");
+}
+
 TEST_F(BridgeTest, RejectsNonsenseWithoutCrashing)
 {
     EXPECT_EQ(kb_command("not json at all"), KB_ERR_BAD_ARGUMENT);

@@ -1,0 +1,202 @@
+/**
+ * @file kotoba_jukugo.hpp
+ * @brief Jukugo Dominoes — the compound-chain card game (PC prototype).
+ *
+ * docs/jukugo_dominoes_current_game_design.md is the design source. This
+ * module is the MVP slice of §58, built to answer one question: is the
+ * cycle of choosing, risking, discovering and controlling the kanji chain
+ * fun? Everything here is pure match logic over data handed in by the
+ * engine — no database, no threads — so the rules are unit-testable and
+ * the numbers are tunable in one place.
+ *
+ * Deliberately NOT here yet (§59): Crack/Forge, radical/reading/component
+ * moves, Insight as a resource, CPU personalities beyond a frequency
+ * bias, stroke burden. They only matter if the core loop proves fun.
+ */
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace Kotoba::Jukugo
+{
+
+/** One playable two-kanji word: an edge of the compound graph. */
+struct Edge
+{
+    std::string surface; ///< AB, exactly two kanji
+    std::string reading;
+    std::string meaning;
+    std::string jlpt; ///< of the WORD ("N5".."N1", "" unknown)
+};
+
+/**
+ * The compound graph over the current word pool. Nodes are kanji, edges
+ * are real two-kanji words; direction matters (大学 ≠ 学大).
+ */
+struct Graph
+{
+    std::map<std::pair<std::string, std::string>, Edge> words; ///< (left,right) → word
+    std::map<std::string, std::vector<std::string>> rightOf;   ///< A → every B with word AB
+    std::map<std::string, std::vector<std::string>> leftOf;    ///< B → every A with word AB
+
+    const Edge *find(const std::string &left, const std::string &right) const;
+    /// Connectivity — the natural strength of a kanji (§7.7, §30).
+    int degree(const std::string &kanji) const;
+};
+
+/** A minimal word view so the graph builder does not depend on the engine. */
+struct PoolWord
+{
+    std::string surface;
+    std::string reading;
+    std::string meaning;
+    std::string jlpt;
+};
+
+/** Two-kanji all-kanji surfaces become edges; everything else is ignored. */
+Graph buildGraph(const std::vector<PoolWord> &pool);
+
+/** Readings a kanji brings to Reading Defense (§13). */
+struct KanjiReadings
+{
+    std::vector<std::string> on;  ///< katakana, as KANJIDIC stores them
+    std::vector<std::string> kun; ///< hiragana; okurigana after '.' stripped by the builder
+};
+
+/** Which side of the table kanji a card is played to. Direction is part
+ *  of the move (§9): Left forms card+table, Right forms table+card. */
+enum class Side
+{
+    Left,
+    Right
+};
+
+/** One link of the match chain — the history AND the vocabulary list (§11). */
+struct PlayedWord
+{
+    std::string surface;
+    std::string reading;
+    std::string meaning;
+    int points = 0;       ///< 0 for the CPU's words: its moves teach, not score
+    bool discovered = false; ///< ✨NEW at the time it was played
+    bool byPlayer = false;
+};
+
+/**
+ * The risk event an invalid pair opens (§12–§14). Four readings per
+ * column, independently picked; the defense succeeds when BOTH picks are
+ * real readings of their kanji — "if this word existed, this is how it
+ * would plausibly be read".
+ */
+struct Defense
+{
+    std::string left, right;               ///< the attempted pair, in word order
+    std::vector<std::string> leftOptions;  ///< 4, shuffled
+    std::vector<std::string> rightOptions; ///< 4, shuffled
+    std::vector<bool> leftReal;
+    std::vector<bool> rightReal;
+    int cardIndex = -1; ///< hand slot the card came from
+    Side side = Side::Left;
+};
+
+/** Everything a shell needs to draw one match. */
+struct Match
+{
+    std::string table;                ///< current table kanji
+    std::vector<std::string> hand;    ///< player cards
+    std::vector<std::string> cpuHand; ///< hidden; shells show only the count
+    std::vector<std::string> deck;    ///< draw pile, shared
+    std::vector<PlayedWord> chain;
+
+    // ── Tuning hypotheses (§15, §20, §32; all unplaytested) ──────────────
+    float confidence = 1.2f;    ///< score multiplier; the anti-brute-force economy
+    static constexpr float kConfidenceCap = 1.5f;
+    static constexpr float kConfidenceFloor = 0.6f;
+    static constexpr float kConfidenceRecover = 0.05f; ///< per valid word
+    static constexpr float kPenaltyAccept = 0.20f;     ///< skip the defense
+    static constexpr float kPenaltyFailedDefense = 0.25f; ///< bet lost
+
+    int score = 0;
+    int cpuScore = 0;
+    bool nextRewardHalved = false; ///< the price of the "show a move" hint (§20)
+    int hintCard = -1;             ///< revealed legal move, -1 = none
+    Side hintSide = Side::Left;
+
+    std::optional<Defense> defense; ///< an open risk event blocks other moves
+    int passes = 0;                 ///< consecutive turn-passes; 2 ends the match
+    bool over = false;
+    bool playerWon = false;
+    std::string outcome; ///< one line for the result banner
+};
+
+/** Result of one player action, for the shell's reveal panel. */
+struct MoveResult
+{
+    bool valid = false;      ///< a word was formed
+    bool defenseOpened = false;
+    PlayedWord word;         ///< filled when valid
+};
+
+/**
+ * The match rules. Owns no data source: the graph, the readings and the
+ * random seed come from outside.
+ */
+class Rules
+{
+  public:
+    Rules(Graph graph, std::map<std::string, KanjiReadings> readings, uint32_t seed);
+
+    /// Deal a match: a connected region around a start kanji, hands that
+    /// are guaranteed opening moves, a small deck (§37–§38).
+    bool deal(Match &m);
+
+    /// Play hand card @p index to @p side of the table. Valid → the word
+    /// is chained and the CPU responds. Invalid → a Defense opens; the
+    /// turn is NOT consumed — confidence is the economy (§15).
+    MoveResult play(Match &m, int index, Side side, std::set<std::string> &everDiscovered);
+
+    /// Resolve the open defense with one pick per column.
+    /// @return true when both picks were real readings (§14.1).
+    bool defend(Match &m, int leftPick, int rightPick, std::set<std::string> &everDiscovered);
+
+    /// Skip the defense and take the flat confidence penalty (§14.3).
+    void acceptPenalty(Match &m, std::set<std::string> &everDiscovered);
+
+    /// Draw a card (consumes the turn; the CPU responds). With an empty
+    /// deck this is a pass; two consecutive passes end the match on score.
+    void draw(Match &m, std::set<std::string> &everDiscovered);
+
+    /// Reveal one legal move; the next successful word scores ×0.5 (§20).
+    /// @return false when no legal move exists (drawing is the answer).
+    bool hint(Match &m);
+
+    /// True when the player has at least one legal compound right now.
+    bool playerHasMove(const Match &m) const;
+
+    const Graph &graph() const { return graph_; }
+
+  private:
+    void cpuTurn(Match &m, std::set<std::string> &everDiscovered);
+    void applyInvalidPenalty(Match &m, float penalty, std::set<std::string> &everDiscovered);
+    void finish(Match &m, bool playerEmptied);
+    int scoreWord(const Edge &edge, float confidence, bool discovered, bool halved) const;
+    Defense buildDefense(const std::string &left, const std::string &right,
+                         int cardIndex, Side side) const;
+
+    Graph graph_;
+    std::map<std::string, KanjiReadings> readings_;
+    uint32_t rng_;
+    uint32_t nextRand();
+};
+
+/** Word score before multipliers, from the word's JLPT level (§32–§33:
+ *  usefulness first — rarity bounded, no dictionary curiosities). */
+int baseScore(const std::string &jlpt);
+
+} // namespace Kotoba::Jukugo

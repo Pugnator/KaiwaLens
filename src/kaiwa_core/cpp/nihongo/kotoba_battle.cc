@@ -447,6 +447,8 @@ static const char *gameModeName(GameMode m)
         return "Gairaigo";
     case Cloze:
         return "Cloze";
+    case JukugoDominoes:
+        return "JukugoDominoes";
     }
     return "Unknown";
 }
@@ -1126,6 +1128,116 @@ struct KotobaBattle::Impl
         LOG_INFO("Gairaigo: round started — {} -> {}\n", gairaigoRound->prompt, targetWord.surface);
         state = GameState::Playing;
         return true;
+    }
+
+    /* ── Jukugo Dominoes (prototype) ── */
+    std::optional<Kotoba::Jukugo::Rules> jukugoRules;
+    Kotoba::Jukugo::Match jukugoMatch;
+    /// ✨NEW is "first time this app run" for the prototype; persisting
+    /// discoveries through the store is a decision for after the playtest.
+    std::set<std::string> jukugoDiscovered;
+    std::string jukugoPoolKey;
+
+    /** Build the compound graph and the readings the defense quizzes with,
+     *  then deal a match. The graph comes from the CURRENT word pool, so
+     *  the JLPT/source filters shape the game like every other mode. */
+    bool startJukugoRound()
+    {
+        if (jukugoPoolKey != kanjiPoolKey() || !jukugoRules.has_value())
+        {
+            std::vector<Kotoba::Jukugo::PoolWord> words;
+            words.reserve(wordPool.size());
+            for (const auto &w : wordPool)
+            {
+                words.push_back({w.surface, w.reading, w.meaning, w.jlptLevel});
+            }
+            Kotoba::Jukugo::Graph graph = Kotoba::Jukugo::buildGraph(words);
+
+            // Readings for every kanji the graph knows — the defense needs
+            // both real answers and plausible distractors from this world.
+            std::map<std::string, Kotoba::Jukugo::KanjiReadings> readings;
+            const auto harvest = [&](const std::string &literal)
+            {
+                if (readings.contains(literal) || dictSearch == nullptr || !dictSearch->kanjidict)
+                {
+                    return;
+                }
+                const auto cps = UnicodeConvert::detail::utf8ToUtf32(literal);
+                if (cps.size() != 1)
+                {
+                    return;
+                }
+                const uint32_t id = dictSearch->kanjidict->id_by_literal(cps[0]);
+                if (id == 0)
+                {
+                    return;
+                }
+                Kotoba::Jukugo::KanjiReadings r;
+                r.on = dictSearch->kanjidict->on_by_id(id);
+                for (std::string kun : dictSearch->kanjidict->kun_by_id(id))
+                {
+                    // い.きる → い: the stem is what a compound would use;
+                    // KANJIDIC's affix dashes are notation, not kana.
+                    if (const auto dot = kun.find('.'); dot != std::string::npos)
+                    {
+                        kun.resize(dot);
+                    }
+                    std::erase(kun, '-');
+                    if (!kun.empty())
+                    {
+                        r.kun.push_back(std::move(kun));
+                    }
+                }
+                readings.emplace(literal, std::move(r));
+            };
+            for (const auto &[kanji, outs] : graph.rightOf)
+            {
+                harvest(kanji);
+            }
+            for (const auto &[kanji, ins] : graph.leftOf)
+            {
+                harvest(kanji);
+            }
+
+            const auto seed = static_cast<uint32_t>(
+                std::chrono::steady_clock::now().time_since_epoch().count());
+            jukugoRules.emplace(std::move(graph), std::move(readings), seed);
+            jukugoPoolKey = kanjiPoolKey();
+            LOG_INFO("Jukugo: graph built, {} words for key '{}'\n",
+                     jukugoRules->graph().words.size(), jukugoPoolKey);
+        }
+
+        if (!jukugoRules->deal(jukugoMatch))
+        {
+            lastError = "Not enough two-kanji compounds in this word pool for a match. "
+                        "Widen the JLPT filter.";
+            state = GameState::Menu;
+            return false;
+        }
+        targetWord = GameWord{};
+        state = GameState::Playing;
+        return true;
+    }
+
+    /** A finished match becomes a round record like every other mode's. */
+    void completeJukugoIfOver()
+    {
+        if (!jukugoMatch.over || state != GameState::Playing)
+        {
+            return;
+        }
+        for (const auto &word : jukugoMatch.chain)
+        {
+            if (word.byPlayer)
+            {
+                targetWord = GameWord{};
+                targetWord.surface = word.surface;
+                targetWord.reading = word.reading;
+                targetWord.meaning = word.meaning;
+                break;
+            }
+        }
+        completeRound(jukugoMatch.playerWon ? RoundOutcome::Win : RoundOutcome::Loss);
     }
 
     /* ── Cloze Review (#368) ── */
@@ -2773,6 +2885,13 @@ bool KotobaBattle::startRound(GameMode mode)
         return pImpl->startClozeRound();
     }
 
+    // Jukugo Dominoes builds its compound graph from the word pool, so it
+    // branches after the reload and the empty-pool gate too.
+    if (mode == GameMode::JukugoDominoes)
+    {
+        return pImpl->startJukugoRound();
+    }
+
     // T048: Crossword mode — delegate to helper
     if (mode == GameMode::Crossword)
     {
@@ -3308,6 +3427,72 @@ const std::string &KotobaBattle::getKanjiResultReadings() const
 const std::string &KotobaBattle::getKanjiResultMeanings() const
 {
     return pImpl->kanjiResultMeanings;
+}
+
+/* ── Jukugo Dominoes (prototype) ── */
+
+bool KotobaBattle::isJukugoMode() const
+{
+    return pImpl->mode == GameMode::JukugoDominoes;
+}
+
+const Kotoba::Jukugo::Match *KotobaBattle::getJukugoMatch() const
+{
+    return isJukugoMode() ? &pImpl->jukugoMatch : nullptr;
+}
+
+Kotoba::Jukugo::MoveResult KotobaBattle::jukugoPlay(int index, bool leftSide)
+{
+    Kotoba::Jukugo::MoveResult result;
+    if (!isJukugoMode() || !pImpl->jukugoRules || pImpl->state != GameState::Playing)
+    {
+        return result;
+    }
+    result = pImpl->jukugoRules->play(pImpl->jukugoMatch, index,
+                                      leftSide ? Kotoba::Jukugo::Side::Left : Kotoba::Jukugo::Side::Right,
+                                      pImpl->jukugoDiscovered);
+    pImpl->completeJukugoIfOver();
+    return result;
+}
+
+bool KotobaBattle::jukugoDefend(int leftPick, int rightPick)
+{
+    if (!isJukugoMode() || !pImpl->jukugoRules || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const bool ok = pImpl->jukugoRules->defend(pImpl->jukugoMatch, leftPick, rightPick, pImpl->jukugoDiscovered);
+    pImpl->completeJukugoIfOver();
+    return ok;
+}
+
+void KotobaBattle::jukugoAcceptPenalty()
+{
+    if (!isJukugoMode() || !pImpl->jukugoRules || pImpl->state != GameState::Playing)
+    {
+        return;
+    }
+    pImpl->jukugoRules->acceptPenalty(pImpl->jukugoMatch, pImpl->jukugoDiscovered);
+    pImpl->completeJukugoIfOver();
+}
+
+void KotobaBattle::jukugoDraw()
+{
+    if (!isJukugoMode() || !pImpl->jukugoRules || pImpl->state != GameState::Playing)
+    {
+        return;
+    }
+    pImpl->jukugoRules->draw(pImpl->jukugoMatch, pImpl->jukugoDiscovered);
+    pImpl->completeJukugoIfOver();
+}
+
+bool KotobaBattle::jukugoHint()
+{
+    if (!isJukugoMode() || !pImpl->jukugoRules || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    return pImpl->jukugoRules->hint(pImpl->jukugoMatch);
 }
 
 /* ── Kanji Forge Mode (#352) ── */

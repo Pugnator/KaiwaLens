@@ -857,6 +857,16 @@ static void drawMenuScreen(KotobaBattle &game)
     }
     endPoolMode();
 
+    // Jukugo Dominoes prototype: chain two-kanji compounds against the
+    // CPU. On the desktop first to answer the design's one question - is
+    // the core loop fun? (docs/jukugo_dominoes_current_game_design.md §58)
+    beginPoolMode();
+    if (ImGui::Button("Jukugo Dominoes", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::JukugoDominoes);
+    }
+    endPoolMode();
+
     if (starting)
     {
         ImGui::EndDisabled();
@@ -2830,8 +2840,346 @@ static void drawSentenceScreen(KotobaBattle &game)
 }
 
 /** T025: Round result screen — win/loss banner, word details, buttons. */
+/**
+ * Jukugo Dominoes (PC prototype; docs/jukugo_dominoes_current_game_design.md).
+ *
+ * One screen holds the whole match: the chain so far, the table kanji
+ * drawn from its strokes, the hand as cards, and — when a pair is not a
+ * word — the Reading Defense risk dialog. Selection then placement keeps
+ * left/right physical (§9): the two placement buttons show the actual
+ * candidate pairs, not "left"/"right" labels.
+ */
+static void drawJukugoScreen(KotobaBattle &game)
+{
+    const auto *match = game.getJukugoMatch();
+    if (match == nullptr)
+    {
+        ImGui::TextUnformatted("No match.");
+        return;
+    }
+
+    static int s_selected = -1;
+    static Kotoba::Jukugo::MoveResult s_last;
+    static int s_defLeft = -1, s_defRight = -1;
+    static bool s_defenseWasOpen = false;
+    static const char *s_defenseVerdict = nullptr;
+    if (!match->defense.has_value() && !s_defenseWasOpen)
+    {
+        s_defLeft = s_defRight = -1;
+    }
+
+    // ── Header: the match economy at a glance ──
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::Text("CPU holds %d cards   ·   deck %d", static_cast<int>(match->cpuHand.size()),
+                static_cast<int>(match->deck.size()));
+    ImGui::SameLine(0.0f, 40.0f);
+    ImGui::Text("You %d : %d CPU", match->score, match->cpuScore);
+    ImGui::SameLine(0.0f, 40.0f);
+    const bool lowConf = match->confidence < 0.95f;
+    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f)
+                                                 : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+    ImGui::Text("Confidence x%.2f", match->confidence);
+    ImGui::PopStyleColor();
+    if (match->nextRewardHalved)
+    {
+        ImGui::SameLine(0.0f, 40.0f);
+        ImGui::TextDisabled("next word x0.5 (hint)");
+    }
+
+    // ── The chain so far — hover any link for its word (§11) ──
+    if (!match->chain.empty())
+    {
+        ImGui::SetWindowFontScale(0.75f);
+        const std::size_t from = match->chain.size() > 8 ? match->chain.size() - 8 : 0;
+        for (std::size_t i = from; i < match->chain.size(); ++i)
+        {
+            const auto &word = match->chain[i];
+            if (i > from)
+            {
+                ImGui::SameLine(0.0f, 6.0f);
+                ImGui::TextDisabled("-");
+                ImGui::SameLine(0.0f, 6.0f);
+            }
+            ImGui::PushStyleColor(ImGuiCol_Text, word.byPlayer ? ImVec4(0.85f, 0.85f, 1.0f, 1.0f)
+                                                               : ImVec4(0.75f, 0.65f, 0.55f, 1.0f));
+            ImGui::TextUnformatted(word.surface.c_str());
+            ImGui::PopStyleColor();
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("%s\n%s%s", word.reading.c_str(), word.meaning.c_str(),
+                                  word.discovered ? "\nNEW" : "");
+            }
+        }
+    }
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Separator();
+
+    // ── The table kanji, stroke-drawn like the duel's ──
+    const auto tableCps = UnicodeConvert::detail::utf8ToUtf32(match->table);
+    constexpr float kTable = 120.0f;
+    centerNextItem(kTable);
+    const ImVec2 tableCorner = ImGui::GetCursorScreenPos();
+    if (tableCps.size() == 1 &&
+        !KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(tableCps[0]), kTable, false))
+    {
+        ImGui::Dummy(ImVec2(kTable, kTable));
+        ImDrawList *draw = ImGui::GetWindowDrawList();
+        const float glyph = kTable * 0.8f;
+        const ImVec2 sz = ImGui::GetFont()->CalcTextSizeA(glyph, FLT_MAX, 0.0f, match->table.c_str());
+        draw->AddText(nullptr, glyph,
+                      ImVec2(tableCorner.x + (kTable - sz.x) * 0.5f, tableCorner.y + (kTable - sz.y) * 0.5f),
+                      ImGui::GetColorU32(ImGuiCol_Text), match->table.c_str());
+    }
+
+    // ── The last formed word — the reveal is the reward (§10) ──
+    if (s_last.valid)
+    {
+        ImGui::SetWindowFontScale(0.65f);
+        char line[512];
+        std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(),
+                      s_last.word.reading.c_str(), s_last.word.meaning.c_str(), s_last.word.points,
+                      s_last.word.discovered ? "  NEW!" : "");
+        centerNextItem(ImGui::CalcTextSize(line).x);
+        ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
+                                                                    : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+        ImGui::TextUnformatted(line);
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale(1.0f);
+    }
+    else if (s_defenseVerdict != nullptr)
+    {
+        ImGui::SetWindowFontScale(0.6f);
+        centerNextItem(ImGui::CalcTextSize(s_defenseVerdict).x);
+        ImGui::TextDisabled("%s", s_defenseVerdict);
+        ImGui::SetWindowFontScale(1.0f);
+    }
+    ImGui::Separator();
+
+    // ── Reading Defense: the risk dialog replaces the hand (§13) ──
+    if (match->defense.has_value())
+    {
+        s_defenseWasOpen = true;
+        const auto &d = *match->defense;
+        ImGui::SetWindowFontScale(0.6f);
+        char headline[256];
+        std::snprintf(headline, sizeof(headline), "%s%s is not a word.", d.left.c_str(), d.right.c_str());
+        centerNextItem(ImGui::CalcTextSize(headline).x);
+        ImGui::TextUnformatted(headline);
+        const char *ask = "If it were - how would each kanji read in a compound?";
+        centerNextItem(ImGui::CalcTextSize(ask).x);
+        ImGui::TextDisabled("%s", ask);
+        ImGui::Spacing();
+
+        const float colW = 220.0f;
+        centerNextItem(colW * 2.0f + 40.0f);
+        ImGui::BeginGroup();
+        ImGui::SetWindowFontScale(0.9f);
+        ImGui::TextUnformatted(d.left.c_str());
+        ImGui::SetWindowFontScale(0.55f);
+        for (std::size_t i = 0; i < d.leftOptions.size(); ++i)
+        {
+            ImGui::PushID(static_cast<int>(i));
+            if (ImGui::RadioButton(d.leftOptions[i].c_str(), s_defLeft == static_cast<int>(i)))
+            {
+                s_defLeft = static_cast<int>(i);
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndGroup();
+        ImGui::SameLine(0.0f, 40.0f);
+        ImGui::BeginGroup();
+        ImGui::SetWindowFontScale(0.9f);
+        ImGui::TextUnformatted(d.right.c_str());
+        ImGui::SetWindowFontScale(0.55f);
+        for (std::size_t i = 0; i < d.rightOptions.size(); ++i)
+        {
+            ImGui::PushID(1000 + static_cast<int>(i));
+            if (ImGui::RadioButton(d.rightOptions[i].c_str(), s_defRight == static_cast<int>(i)))
+            {
+                s_defRight = static_cast<int>(i);
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndGroup();
+
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(180.0f + 16.0f + 220.0f);
+        ImGui::BeginDisabled(s_defLeft < 0 || s_defRight < 0);
+        if (ImGui::Button("Defend", ImVec2(180, 40)))
+        {
+            const bool ok = game.jukugoDefend(s_defLeft, s_defRight);
+            s_last = {};
+            s_defenseVerdict = ok ? "Defended - your reading was plausible; no penalty."
+                                  : "Not how those read - full penalty taken.";
+            s_defenseWasOpen = false;
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Take the penalty", ImVec2(220, 40)))
+        {
+            game.jukugoAcceptPenalty();
+            s_last = {};
+            s_defenseVerdict = "Penalty taken.";
+            s_defenseWasOpen = false;
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+    s_defenseWasOpen = false;
+
+    // ── The hand ──
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::TextDisabled("Your hand - pick a card, then a side:");
+    ImGui::SetWindowFontScale(1.1f);
+    for (std::size_t i = 0; i < match->hand.size(); ++i)
+    {
+        if (i > 0)
+        {
+            ImGui::SameLine(0.0f, 8.0f);
+        }
+        ImGui::PushID(static_cast<int>(i));
+        const bool isSel = s_selected == static_cast<int>(i);
+        const bool isHint = match->hintCard == static_cast<int>(i);
+        if (isSel)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.45f, 0.75f, 1.0f));
+        }
+        else if (isHint)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.45f, 0.15f, 1.0f));
+        }
+        if (ImGui::Button(match->hand[i].c_str(), ImVec2(64, 64)))
+        {
+            s_selected = isSel ? -1 : static_cast<int>(i);
+        }
+        if (isSel || isHint)
+        {
+            ImGui::PopStyleColor();
+        }
+        ImGui::PopID();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+
+    // ── Placement: the two candidate pairs, spelled out (§9) ──
+    if (s_selected >= 0 && s_selected < static_cast<int>(match->hand.size()))
+    {
+        const std::string &card = match->hand[static_cast<std::size_t>(s_selected)];
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.7f);
+        const std::string leftLabel = card + match->table + "?";
+        const std::string rightLabel = match->table + card + "?";
+        centerNextItem(170.0f * 2.0f + 16.0f);
+        if (ImGui::Button(leftLabel.c_str(), ImVec2(170, 46)))
+        {
+            s_last = game.jukugoPlay(s_selected, true);
+            s_defenseVerdict = nullptr;
+            if (s_last.valid || s_last.defenseOpened)
+            {
+                s_selected = -1;
+            }
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button(rightLabel.c_str(), ImVec2(170, 46)))
+        {
+            s_last = game.jukugoPlay(s_selected, false);
+            s_defenseVerdict = nullptr;
+            if (s_last.valid || s_last.defenseOpened)
+            {
+                s_selected = -1;
+            }
+        }
+        ImGui::SetWindowFontScale(1.0f);
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    if (ImGui::Button(match->deck.empty() ? "Pass" : "Draw", ImVec2(120, 40)))
+    {
+        game.jukugoDraw();
+        s_last = {};
+        s_defenseVerdict = nullptr;
+        s_selected = -1;
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Hint (x0.5 next word)", ImVec2(220, 40)))
+    {
+        game.jukugoHint();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        s_selected = -1;
+        s_last = {};
+        s_defenseVerdict = nullptr;
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    // ── Jukugo Dominoes result: the chain IS the artifact (§35) ──
+    if (game.isJukugoMode())
+    {
+        const auto *match = game.getJukugoMatch();
+        if (match != nullptr)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, match->playerWon ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f)
+                                                                  : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+            centerNextItem(ImGui::CalcTextSize(match->outcome.c_str()).x);
+            ImGui::TextUnformatted(match->outcome.c_str());
+            ImGui::PopStyleColor();
+            ImGui::SetWindowFontScale(0.55f);
+            char score[96];
+            std::snprintf(score, sizeof(score), "You %d : %d CPU", match->score, match->cpuScore);
+            centerNextItem(ImGui::CalcTextSize(score).x);
+            ImGui::TextUnformatted(score);
+            ImGui::Spacing();
+
+            // The vocabulary list this match created.
+            if (ImGui::BeginTable("##jkchain", 4, ImGuiTableFlags_SizingStretchProp))
+            {
+                for (const auto &word : match->chain)
+                {
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(word.surface.c_str());
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(word.reading.c_str());
+                    ImGui::TableNextColumn();
+                    ImGui::TextWrapped("%s", word.meaning.c_str());
+                    ImGui::TableNextColumn();
+                    if (word.discovered)
+                    {
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.85f, 0.35f, 1.0f));
+                        ImGui::TextUnformatted("NEW");
+                        ImGui::PopStyleColor();
+                        ImGui::SameLine();
+                    }
+                    ImGui::TextDisabled(word.byPlayer ? "you" : "cpu");
+                }
+                ImGui::EndTable();
+            }
+
+            ImGui::Spacing();
+            centerNextItem(170.0f + 16.0f + 140.0f);
+            if (ImGui::Button("Next Match", ImVec2(170, 40)))
+            {
+                startRoundAsync(game, GameMode::JukugoDominoes);
+            }
+            ImGui::SameLine(0.0f, 16.0f);
+            if (ImGui::Button("Menu", ImVec2(140, 40)))
+            {
+                game.returnToMenu();
+            }
+            ImGui::SetWindowFontScale(1.0f);
+            return;
+        }
+    }
+
     // ── Cloze result: the sentence restored, the word taught, and the
     //    lookup history that put it in the round (#368) ──
     if (game.isClozeMode())
@@ -4117,6 +4465,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isClozeMode())
                 {
                     drawClozeScreen(game);
+                }
+                else if (game.isJukugoMode())
+                {
+                    drawJukugoScreen(game);
                 }
                 else
                 {

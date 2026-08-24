@@ -10,6 +10,7 @@
 #pragma once
 
 #include <nihongo/anki/ac_types.h>
+#include <nihongo/kotoba_jukugo.hpp>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -48,7 +49,10 @@ enum class GameMode
     SentenceBuilder,
     PatternHunt, ///< Blank the grammar pattern, four book patterns compete (#353).
     Gairaigo,    ///< Pick the native word a katakana loanword stands for (#364).
-    Cloze        ///< Your own looked-up word, recalled back into a sentence (#368).
+    Cloze,       ///< Your own looked-up word, recalled back into a sentence (#368).
+    /// The compound-chain card game vs the CPU — PC prototype of
+    /// docs/jukugo_dominoes_current_game_design.md, MVP scope (§58).
+    JukugoDominoes
 };
 enum class GameState
 {
@@ -282,6 +286,19 @@ class KB_API KotobaBattle
     /// 語 as 言(left)+吾(right) wins; 吾(left)+言(right) loses — the
     /// reversal Place mode exists to catch.
     bool submitKanjiForgePlacement(const std::vector<int> &slotToTray);
+
+    /* ── Jukugo Dominoes (prototype; design doc is the spec) ── */
+    bool isJukugoMode() const;
+    /// The whole match the shell draws from; nullptr outside the mode.
+    const Kotoba::Jukugo::Match *getJukugoMatch() const;
+    /// Play hand card @p index to the left/right of the table kanji.
+    Kotoba::Jukugo::MoveResult jukugoPlay(int index, bool leftSide);
+    /// Resolve the open Reading Defense; true = both picks were real.
+    bool jukugoDefend(int leftPick, int rightPick);
+    void jukugoAcceptPenalty();
+    void jukugoDraw();
+    /// Reveal one legal move at the cost of the next word's reward.
+    bool jukugoHint();
 
     /* ── Sentence Builder (#351) ── */
     bool isSentenceMode() const;

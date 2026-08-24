@@ -69,6 +69,8 @@ const char *modeName(GameMode mode)
         return "Gairaigo";
     case Cloze:
         return "Cloze";
+    case JukugoDominoes:
+        return "JukugoDominoes";
     }
     return "Unknown";
 }
@@ -79,6 +81,7 @@ bool modeFromName(const std::string &name, GameMode &out)
         GameMode::Classic,   GameMode::MeaningClue,     GameMode::KanjiReveal, GameMode::Crossword,
         GameMode::KanjiDuel, GameMode::KanjiForge,      GameMode::SentenceBuilder,
         GameMode::PatternHunt, GameMode::Gairaigo,      GameMode::Cloze,
+        GameMode::JukugoDominoes,
     };
     for (const GameMode mode : kAll)
     {
@@ -243,6 +246,51 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         if (game.getState() == GameState::RoundResult)
         {
             writeTargetStrokes(out, game, game.getKanjiDuelTargetLiteral());
+        }
+        return;
+    }
+    if (game.isJukugoMode())
+    {
+        const auto *match = game.getJukugoMatch();
+        if (match == nullptr)
+        {
+            return;
+        }
+        out.kv("table", match->table);
+        writeStrings(out, "hand", match->hand);
+        out.kv("cpuCards", static_cast<int64_t>(match->cpuHand.size()));
+        out.kv("deckCards", static_cast<int64_t>(match->deck.size()));
+        // JsonBuilder has no double; ×100 keeps the multiplier exact enough.
+        out.kv("confidencePct", static_cast<int64_t>(match->confidence * 100.0f + 0.5f));
+        out.kv("score", static_cast<int64_t>(match->score));
+        out.kv("cpuScore", static_cast<int64_t>(match->cpuScore));
+        out.kv("hintCard", static_cast<int64_t>(match->hintCard));
+        out.kv("hintSide", match->hintSide == Kotoba::Jukugo::Side::Left ? "Left" : "Right");
+        out.kv("outcome", match->outcome);
+        out.key("chain").beginArray();
+        for (const auto &word : match->chain)
+        {
+            out.beginObject();
+            out.kv("surface", word.surface);
+            out.kv("reading", word.reading);
+            out.kv("meaning", word.meaning);
+            out.kv("points", static_cast<int64_t>(word.points));
+            out.kv("discovered", word.discovered);
+            out.kv("byPlayer", word.byPlayer);
+            out.endObject();
+        }
+        out.endArray();
+        if (match->defense.has_value())
+        {
+            const auto &d = *match->defense;
+            out.key("defense").beginObject();
+            out.kv("left", d.left);
+            out.kv("right", d.right);
+            writeStrings(out, "leftOptions", d.leftOptions);
+            writeStrings(out, "rightOptions", d.rightOptions);
+            // Which options are real stays server-side: the quiz would be
+            // no quiz if the snapshot carried the answer key.
+            out.endObject();
         }
         return;
     }
@@ -568,6 +616,48 @@ extern "C"
                 return KB_ERR_BAD_ARGUMENT;
             }
             game.submitGuess((*parsed)["guess"].asString());
+            return KB_OK;
+        }
+        if (cmd == "jukugoPlay")
+        {
+            if (!game.isJukugoMode())
+            {
+                setError("No dominoes match is live");
+                return KB_ERR_REFUSED;
+            }
+            if (!parsed->has("index") || !parsed->has("side"))
+            {
+                setError("jukugoPlay needs index and side");
+                return KB_ERR_BAD_ARGUMENT;
+            }
+            game.jukugoPlay(static_cast<int>((*parsed)["index"].asInt()),
+                            (*parsed)["side"].asString() == "Left");
+            return KB_OK;
+        }
+        if (cmd == "jukugoDefend")
+        {
+            if (!game.isJukugoMode())
+            {
+                setError("No dominoes match is live");
+                return KB_ERR_REFUSED;
+            }
+            game.jukugoDefend(static_cast<int>((*parsed)["left"].asInt()),
+                              static_cast<int>((*parsed)["right"].asInt()));
+            return KB_OK;
+        }
+        if (cmd == "jukugoAccept")
+        {
+            game.jukugoAcceptPenalty();
+            return KB_OK;
+        }
+        if (cmd == "jukugoDraw")
+        {
+            game.jukugoDraw();
+            return KB_OK;
+        }
+        if (cmd == "jukugoHint")
+        {
+            game.jukugoHint();
             return KB_OK;
         }
         if (cmd == "skipRound")
