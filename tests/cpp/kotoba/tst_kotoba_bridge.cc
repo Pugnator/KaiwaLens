@@ -199,6 +199,40 @@ TEST_F(BridgeTest, ForgeResultCarriesTheCompositionAndTheDrawnTarget)
     // corpus has for the forge pool - their absence would mean the result
     // screen fell back to the system font.
     EXPECT_TRUE(contains(result, "\"targetStrokes\"")) << result;
+    // A reveal is Abandoned, not a loss: the banner depends on knowing.
+    EXPECT_TRUE(contains(result, "\"outcome\":\"Abandoned\"")) << result;
+    kb_command(R"({"cmd":"returnToMenu"})");
+}
+
+/**
+ * The snapshot must say HOW a round ended, because zero points is what a
+ * wrong answer and a reveal have in common. A correct forge, submitted
+ * through the same submitOrder command the phone uses, comes back Win.
+ */
+TEST_F(BridgeTest, AForgedAnswerComesBackAsAWin)
+{
+    int status = KB_ERR_REFUSED;
+    for (int attempt = 0; attempt < 8 && status != KB_OK; ++attempt)
+    {
+        status = kb_command(R"({"cmd":"startRound","mode":"KanjiForge"})");
+    }
+    ASSERT_EQ(status, KB_OK) << kb_last_error();
+    EXPECT_FALSE(contains(kb_snapshot(), "\"outcome\"")) << "outcome leaked into a live round";
+
+    // The answer read through the engine, played through the C ABI.
+    const auto answer = Kotoba::KotobaBattle::get().getKanjiForgeAnswerIndices();
+    ASSERT_GE(answer.size(), 2u);
+    std::string command = R"({"cmd":"submitOrder","order":[)";
+    for (std::size_t i = 0; i < answer.size(); ++i)
+    {
+        command += (i > 0 ? "," : "") + std::to_string(answer[i]);
+    }
+    command += "]}";
+    ASSERT_EQ(kb_command(command.c_str()), KB_OK) << kb_last_error();
+
+    const char *result = kb_snapshot();
+    EXPECT_TRUE(contains(result, "\"state\":\"RoundResult\"")) << result;
+    EXPECT_TRUE(contains(result, "\"outcome\":\"Win\"")) << result;
     kb_command(R"({"cmd":"returnToMenu"})");
 }
 

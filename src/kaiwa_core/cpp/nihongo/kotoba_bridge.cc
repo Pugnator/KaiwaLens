@@ -629,6 +629,28 @@ extern "C"
         out.kv("error", tlsError);
         out.kv("bossRound", game.isBossRound());
         out.kv("lastRoundPoints", game.getLastRoundPoints());
+        // Points cannot carry this: a wrong answer and a reveal both score
+        // zero, and the shell's banner has to tell them apart.
+        if (game.getState() == GameState::RoundResult)
+        {
+            const char *outcome = "";
+            switch (game.getLastRoundOutcome())
+            {
+                using enum Kotoba::RoundOutcome;
+            case Win:
+                outcome = "Win";
+                break;
+            case Loss:
+                outcome = "Loss";
+                break;
+            case Abandoned:
+                outcome = "Abandoned";
+                break;
+            case InProgress:
+                break;
+            }
+            out.kv("outcome", outcome);
+        }
         out.kv("wordPoolSize", game.getWordPoolSize());
 
         const auto &profile = game.getProfile();

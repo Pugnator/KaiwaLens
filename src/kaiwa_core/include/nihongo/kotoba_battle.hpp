@@ -179,6 +179,10 @@ class KB_API KotobaBattle
     WordPerformance getWordStats(const std::string &reading) const;
     const std::string &getLastError() const;
     int getLastRoundPoints() const;
+    /// How the last round ended; InProgress until one has (Win, Loss, or
+    /// Abandoned — the last is a reveal, which no result screen may scold
+    /// as a wrong answer.
+    RoundOutcome getLastRoundOutcome() const;
     const std::string &getWordPoolSource() const;
     float getVocabCoverage() const;
     int getWordPoolSize() const;

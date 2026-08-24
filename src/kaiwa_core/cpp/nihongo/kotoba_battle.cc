@@ -511,6 +511,10 @@ struct KotobaBattle::Impl
     int wordLenMin = 2;
     int wordLenMax = 8;
     int lastRoundPoints = 0;
+    /// HOW the last round ended. Points alone cannot say: a wrong answer
+    /// and a give-up both score zero, and a result screen that cannot
+    /// tell "you were wrong" from "you asked to see" scolds the curious.
+    RoundOutcome lastRoundOutcome = RoundOutcome::InProgress;
     std::atomic<bool> poolDirty{false};   // filters changed, reload on next startRound
     std::atomic<bool> poolLoading{false}; // background pool reload in progress
     std::string wordPoolSource;           // F2: "anki", "jlpt", or "mixed"
@@ -1902,6 +1906,7 @@ struct KotobaBattle::Impl
     {
         state = GameState::RoundResult;
         lastRoundPoints = 0;
+        lastRoundOutcome = outcome;
 
         if (!store)
         {
@@ -2706,6 +2711,7 @@ bool KotobaBattle::startRound(GameMode mode)
     pImpl->dailyRound = false;
     pImpl->lastError.clear();
     pImpl->lastRoundPoints = 0;
+    pImpl->lastRoundOutcome = RoundOutcome::InProgress;
     pImpl->revealCount = 0;
     pImpl->revealedKanji.clear();
     pImpl->roundStartTime = std::chrono::steady_clock::now();
@@ -2952,6 +2958,7 @@ bool KotobaBattle::startDailyChallenge()
     pImpl->dailyRound = true;
     pImpl->lastError.clear();
     pImpl->lastRoundPoints = 0;
+    pImpl->lastRoundOutcome = RoundOutcome::InProgress;
     pImpl->revealCount = 0;
     pImpl->revealedKanji.clear();
     pImpl->roundStartTime = std::chrono::steady_clock::now();
@@ -3041,6 +3048,11 @@ const std::string &KotobaBattle::getLastError() const
 int KotobaBattle::getLastRoundPoints() const
 {
     return pImpl->lastRoundPoints;
+}
+
+RoundOutcome KotobaBattle::getLastRoundOutcome() const
+{
+    return pImpl->lastRoundOutcome;
 }
 
 const std::string &KotobaBattle::getWordPoolSource() const

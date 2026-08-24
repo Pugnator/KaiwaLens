@@ -28,9 +28,11 @@ class GraphicsSearch
     /// settle.
     std::vector<std::string> components_by_cp(uint32_t cp) const;
 
-    /// Positioned constituents only (#352): rows of KanjiVG_group carrying a
-    /// position are the immediate layout parts — the corpus stores the group
-    /// tree flat, so position is the one reliable marker of "immediate".
+    /// The IMMEDIATE positioned constituents (#352): 買 → 罒+貝, not 貝's
+    /// own 目+八 as well. The flat KanjiVG_group table carries positions at
+    /// every depth of the tree and stores no parent links, so the top level
+    /// is recovered by subtraction: one instance of every element found
+    /// inside a listed part is removed as that part's internals.
     std::vector<Search::KanjiPlacedComponent> placed_components_by_cp(uint32_t cp) const;
     std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 

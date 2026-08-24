@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <format>
+#include <map>
 #include <set>
 
 #include "nihongo/unicode_convert.hpp"
@@ -131,24 +132,18 @@ std::vector<std::string> GraphicsSearch::components_by_cp(uint32_t cp) const
 std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_cp(uint32_t cp) const
 {
     RECORD_CALL();
-    std::vector<Search::KanjiPlacedComponent> parts;
+    std::vector<Search::KanjiPlacedComponent> rows;
     try
     {
         // DISTINCT is load-bearing: KanjiVG splits enclosure strokes into
         // path fragments (国's 囗 appears twice as kamae, part 1 and part 2).
-        // Unfolded, that produced a Forge round asking for 囗+囗 while the
-        // actual content (玉, positionless inside the enclosure) was never
-        // offered at all — the "kamae + kamae" bug report. Collapsed, such
-        // kanji fall below the two-part gate and are excluded as targets,
-        // which is the honest outcome: the flat table cannot express what
-        // sits inside an enclosure.
         SQLite::Statement query(*base_->getDatabase(),
                                 std::format("SELECT DISTINCT element, position FROM KanjiVG_group "
                                             "WHERE groupID='{:05x}' AND element != '' AND position != '';",
                                             cp));
         while (query.executeStep())
         {
-            parts.push_back(
+            rows.push_back(
                 Search::KanjiPlacedComponent{query.getColumn(0).getString(), query.getColumn(1).getString()});
         }
     }
@@ -156,6 +151,38 @@ std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_c
     {
         LOG_EXCEPTION("Exception", e);
         return {};
+    }
+
+    // The flat table keeps EVERY group of the kanji with no parent links,
+    // so the rows are the whole tree flattened: for 買 that is 罒+貝 and
+    // then 貝's own 目+八 again — a four-part "top + bottom + top + bottom"
+    // answer no player could defend (the corpus stores no SVG text to walk,
+    // only these tables). Recover the immediate split by subtraction: each
+    // listed part that is itself decomposed accounts for its internals, so
+    // one instance of every element inside a listed part is removed. What
+    // survives is the top-level assembly.
+    std::map<std::string, int> internals;
+    for (const auto &row : rows)
+    {
+        const auto u32 = UnicodeConvert::detail::utf8ToUtf32(row.element);
+        if (u32.size() != 1)
+        {
+            continue;
+        }
+        for (const auto &inner : components_by_cp(static_cast<uint32_t>(u32[0])))
+        {
+            ++internals[inner];
+        }
+    }
+    std::vector<Search::KanjiPlacedComponent> parts;
+    for (const auto &row : rows)
+    {
+        if (auto it = internals.find(row.element); it != internals.end() && it->second > 0)
+        {
+            --it->second; // an internal of another part, not a part itself
+            continue;
+        }
+        parts.push_back(row);
     }
     return parts;
 }
