@@ -3299,13 +3299,25 @@ static void drawJukugoScreen(KotobaBattle &game)
     //    what result, what should I do?" — a message that only states
     //    the problem reads as a dead end, not a decision) ──
     const bool hasMove = game.jukugoPlayerHasMove();
+    bool anyBreakable = false;
+    for (int i = 0; i < static_cast<int>(match->hand.size()); ++i)
+    {
+        anyBreakable = anyBreakable || breakable(i);
+    }
+    // Dead-hand mode strips the board to what is REAL (field feedback:
+    // pair buttons in a dead hand "look strange" — the game just said no
+    // pair is a word, so offering them is a trap, not a choice). A card
+    // must support an actual action to be clickable: exchange keeps
+    // every card live while air lasts; without air, only a card that
+    // cracks or cuts still is one.
+    const auto cardActive = [&](int index)
+    { return hasMove || match->air > 0 || breakable(index); };
+    if (s_selected >= 0 && !cardActive(s_selected))
+    {
+        s_selected = -1; // the hand died under the selection
+    }
     if (!hasMove)
     {
-        bool anyBreakable = false;
-        for (int i = 0; i < static_cast<int>(match->hand.size()); ++i)
-        {
-            anyBreakable = anyBreakable || breakable(i);
-        }
         ImGui::SetWindowFontScale(0.62f);
         const char *deadLine =
             match->air > 0
@@ -3314,7 +3326,7 @@ static void drawJukugoScreen(KotobaBattle &game)
                 : (anyBreakable
                        ? "Dead hand and no air left to exchange - crack or cut a card: "
                          "one of its parts becomes a new card."
-                       : "Dead hand, no air, nothing splits - Exchange passes the turn.");
+                       : "Dead hand, no air, nothing splits - Pass the turn below.");
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.72f, 0.35f, 1.0f));
         centerNextItem(ImGui::CalcTextSize(deadLine).x);
         ImGui::TextUnformatted(deadLine);
@@ -3355,13 +3367,20 @@ static void drawJukugoScreen(KotobaBattle &game)
         {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.45f, 0.15f, 1.0f));
         }
+        const bool active = cardActive(static_cast<int>(i));
+        ImGui::BeginDisabled(!active);
         if (ImGui::Button(match->hand[i].c_str(), ImVec2(64, 64)))
         {
             s_selected = isSel ? -1 : static_cast<int>(i);
         }
+        ImGui::EndDisabled();
         if (isSel || (leftTried && rightTried) || isHint)
         {
             ImGui::PopStyleColor();
+        }
+        if (!active && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        {
+            ImGui::SetTooltip("Dead card: no parts to crack, no air to exchange.");
         }
         if ((leftTried || rightTried) && !(leftTried && rightTried))
         {
@@ -3529,8 +3548,12 @@ static void drawJukugoScreen(KotobaBattle &game)
         s_cutStrokes.clear(); // next Cut starts with nothing lit
     }
 
-    // ── Placement: the two candidate pairs, spelled out (§9) ──
-    if (!s_cutting && s_selected >= 0 && s_selected < static_cast<int>(match->hand.size()))
+    // ── Placement: the two candidate pairs, spelled out (§9) — but not
+    //    in a dead hand: the game just certified no pair is a word, so
+    //    the pair buttons would only sell guaranteed penalties (field
+    //    feedback). Dead-hand mode is exchange, crack, cut — nothing
+    //    pretending to be a play. ──
+    if (!s_cutting && hasMove && s_selected >= 0 && s_selected < static_cast<int>(match->hand.size()))
     {
         const std::string &card = match->hand[static_cast<std::size_t>(s_selected)];
         ImGui::Spacing();
@@ -3581,19 +3604,32 @@ static void drawJukugoScreen(KotobaBattle &game)
     // Exchange, not draw (field redesign): the chosen card returns to the
     // recycling pool and replacements are drawn until the hand can play —
     // classic dominoes. The hand never grows; playing shrinks it.
-    ImGui::BeginDisabled(s_selected < 0);
-    if (ImGui::Button("Exchange", ImVec2(140, 40)))
+    // Airless, an exchange IS a pass — the button says so instead of
+    // pretending cards will move. And when the hand is fully dead (no
+    // air, nothing splits), passing must not demand a selection that
+    // every disabled card refuses to give.
+    const bool fullyDead = !hasMove && match->air == 0 && !anyBreakable;
+    ImGui::BeginDisabled(s_selected < 0 && !fullyDead);
+    if (ImGui::Button(match->air > 0 ? "Exchange" : "Pass the turn", ImVec2(150, 40)))
     {
-        game.jukugoExchange(s_selected);
+        game.jukugoExchange(s_selected); // airless the engine passes; -1 is fine
         s_last = {};
         s_break = {};
         s_selected = -1;
         s_cutting = false;
     }
     ImGui::EndDisabled();
-    if (s_selected < 0 && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
     {
-        ImGui::SetTooltip("Pick the card to give back to the pool first.");
+        if (s_selected < 0 && !fullyDead)
+        {
+            ImGui::SetTooltip(match->air > 0 ? "Pick the card to give back to the pool first."
+                                             : "No air left - this only gives up the turn.");
+        }
+        else if (match->air == 0)
+        {
+            ImGui::SetTooltip("No air left - the turn is given up without a word.");
+        }
     }
     // Crack and Cut (D17): the escape hatch that costs no air — a dead
     // card is raw material, not a wall.
