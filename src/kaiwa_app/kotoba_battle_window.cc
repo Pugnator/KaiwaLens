@@ -3232,38 +3232,71 @@ static void drawJukugoScreen(KotobaBattle &game)
     }
     s_defenseWasOpen = false;
 
-    // ── What the last Crack/Cut produced — announced like a verdict ──
-    if (s_break.happened)
+    // ── What the last Crack/Cut produced — a MODAL, not a banner (field
+    //    feedback: "that should be a popup with OK button. you give
+    //    information"). The break's outcome is delivered knowledge — what
+    //    was lost, what was gained, what the radical really was — and
+    //    information handed to the player must be acknowledged, not
+    //    drift by in the margins while the eye is on the hand. ──
+    if (s_break.happened && !ImGui::IsPopupOpen("The break"))
     {
-        ImGui::SetWindowFontScale(0.62f);
-        char breakLine[256];
+        ImGui::OpenPopup("The break");
+    }
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
+                            ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("The break", nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove))
+    {
+        char headline[128];
         ImVec4 tint(0.85f, 0.82f, 0.75f, 1.0f);
         if (!s_break.wasCut)
         {
-            std::snprintf(breakLine, sizeof(breakLine), "%s cracked - %s is now your card.",
-                          s_break.broken.c_str(), s_break.gained.c_str());
+            std::snprintf(headline, sizeof(headline), "%s cracked.", s_break.broken.c_str());
         }
         else if (s_break.correct)
         {
-            std::snprintf(breakLine, sizeof(breakLine), "You cut true - the radical %s of %s is yours.",
-                          s_break.gained.c_str(), s_break.broken.c_str());
+            std::snprintf(headline, sizeof(headline), "You cut true - that IS the radical of %s.",
+                          s_break.broken.c_str());
             tint = ImVec4(0.55f, 0.85f, 0.55f, 1.0f);
         }
         else
         {
             // A missed cut teaches, the way a failed defense does: the
             // real radical is named, so the loss buys knowledge.
-            std::snprintf(breakLine, sizeof(breakLine),
-                          "Not the radical - that was %s. %s shattered into %s.",
-                          s_break.radicalElement.c_str(), s_break.broken.c_str(),
-                          s_break.gained.c_str());
+            std::snprintf(headline, sizeof(headline), "Not the radical - the radical of %s is %s.",
+                          s_break.broken.c_str(), s_break.radicalElement.c_str());
             tint = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
         }
+        ImGui::SetWindowFontScale(0.6f);
         ImGui::PushStyleColor(ImGuiCol_Text, tint);
-        centerNextItem(ImGui::CalcTextSize(breakLine).x);
-        ImGui::TextUnformatted(breakLine);
+        ImGui::TextUnformatted(headline);
         ImGui::PopStyleColor();
+
+        // The transaction itself, card-sized: what left the hand, what
+        // joined it.
+        char trade[64];
+        std::snprintf(trade, sizeof(trade), "%s \xE2\x86\x92 %s", s_break.broken.c_str(),
+                      s_break.gained.c_str());
+        ImGui::SetWindowFontScale(1.2f);
+        centerNextItem(ImGui::CalcTextSize(trade).x);
+        ImGui::TextUnformatted(trade);
+        ImGui::SetWindowFontScale(0.5f);
+        const char *note = s_break.wasCut && !s_break.correct
+                               ? "The kanji shattered; chance picked the part you keep."
+                               : "The part is now a card in your hand.";
+        centerNextItem(ImGui::CalcTextSize(note).x);
+        ImGui::TextDisabled("%s", note);
+
+        ImGui::Spacing();
+        centerNextItem(120.0f);
+        if (ImGui::Button("OK", ImVec2(120, 36)) || ImGui::IsKeyPressed(ImGuiKey_Enter) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            s_break = {};
+            ImGui::CloseCurrentPopup();
+        }
         ImGui::SetWindowFontScale(1.0f);
+        ImGui::EndPopup();
     }
 
     // ── A dead position is announced, never silently waited out — and
