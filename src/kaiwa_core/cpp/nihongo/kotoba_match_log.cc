@@ -138,7 +138,9 @@ void MatchLog::exchanged(const Match &m, const std::string &card, bool byPlayer)
 void MatchLog::broke(const Match &m, bool wasCut, bool correct,
                      const std::string &from, const std::string &to)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    // No lock here: write() takes mutex_ itself, like every method above.
+    // Locking first self-deadlocked the UI thread on the first logged cut
+    // (found by gdb on a hung playtest, of course).
     const char *verdict = !wasCut ? "" : correct ? " radical" : " missed";
     write(std::format("{}{} {}>{}{}{}", plyPrefix(), wasCut ? "T" : "K", from, to,
                       verdict, trailer(m)));

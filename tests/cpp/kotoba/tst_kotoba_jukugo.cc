@@ -514,6 +514,13 @@ TEST(JukugoMatchLog, WritesAReadableScoreSheet)
         log.invalid(m, "学", "車", true);
         log.defense(m, "failed", "学: ガク   車: シャ");
         log.exchanged(m, "車", true);
+        // Every ply KIND must pass through here at least once: broke()
+        // shipped self-deadlocked because no test ever called it (gdb on
+        // a hung playtest found what the suite should have).
+        log.broke(m, false, false, "\xE6\x99\xA9", "\xE6\x97\xA5");         // K 晩>日
+        log.broke(m, true, true, "\xE8\xAA\x9E", "\xE8\xA8\x80");           // T 語>言 radical
+        log.broke(m, true, false, "\xE8\xAA\x9E", "\xE4\xBA\x94");          // T 語>五 missed
+        log.hint(m, "\xE7\x94\x9F");
         log.endMatch(m);
         EXPECT_TRUE(log.active());
     }
@@ -533,6 +540,10 @@ TEST(JukugoMatchLog, WritesAReadableScoreSheet)
     EXPECT_NE(text.find("! 学車 not-a-word -> defense"), std::string::npos) << text;
     EXPECT_NE(text.find("D failed [学: ガク"), std::string::npos) << text;
     EXPECT_NE(text.find("X out:車"), std::string::npos) << text;
+    EXPECT_NE(text.find("K 晩>日"), std::string::npos) << text;
+    EXPECT_NE(text.find("T 語>言 radical"), std::string::npos) << text;
+    EXPECT_NE(text.find("T 語>五 missed"), std::string::npos) << text;
+    EXPECT_NE(text.find("H shows:生"), std::string::npos) << text;
     EXPECT_NE(text.find("[Result "), std::string::npos) << text;
     // The state trailer rides every ply line: confidence, hand, yama.
     // Playing refilled the hand from the yama (D16), so the hand is back
