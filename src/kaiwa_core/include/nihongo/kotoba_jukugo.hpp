@@ -62,11 +62,15 @@ struct PoolWord
 /** Two-kanji all-kanji surfaces become edges; everything else is ignored. */
 Graph buildGraph(const std::vector<PoolWord> &pool);
 
-/** Readings a kanji brings to Reading Defense (§13). */
+/** What a kanji card knows about itself: the readings the defense
+ *  quizzes with (§13), and the meanings a hovered card teaches — your
+ *  own cards' faces are free information; the hint economy prices
+ *  compounds, not card faces. */
 struct KanjiReadings
 {
     std::vector<std::string> on;  ///< katakana, as KANJIDIC stores them
     std::vector<std::string> kun; ///< hiragana; okurigana after '.' stripped by the builder
+    std::vector<std::string> meanings;
 };
 
 /** Which side of the table kanji a card is played to. Direction is part
@@ -214,6 +218,14 @@ class Rules
 
     /// True when the player has at least one legal compound right now.
     bool playerHasMove(const Match &m) const;
+
+    /// The card's own face — readings and meanings — or nullptr when the
+    /// dictionary had nothing for it.
+    const KanjiReadings *readingsOf(const std::string &kanji) const
+    {
+        const auto it = readings_.find(kanji);
+        return it == readings_.end() ? nullptr : &it->second;
+    }
 
     /// The longest chain that could play @p hand out from @p table if the
     /// table only ever changed by these plays (bitmask DFS; hands are ≤8

@@ -258,6 +258,34 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         }
         out.kv("table", match->table);
         writeStrings(out, "hand", match->hand);
+        // Parallel to "hand": each card's own face for the shells'
+        // tooltips — free information, unlike compound hints.
+        out.key("handInfo").beginArray();
+        for (const auto &card : match->hand)
+        {
+            out.beginObject();
+            if (const auto *info = game.getJukugoKanjiInfo(card))
+            {
+                std::string readings;
+                for (const auto &r : info->on)
+                {
+                    readings += readings.empty() ? r : ("\xE3\x83\xBB" + r);
+                }
+                for (const auto &r : info->kun)
+                {
+                    readings += readings.empty() ? r : ("\xE3\x83\xBB" + r);
+                }
+                std::string meanings;
+                for (const auto &meaning : info->meanings)
+                {
+                    meanings += meanings.empty() ? meaning : (", " + meaning);
+                }
+                out.kv("readings", readings);
+                out.kv("meanings", meanings);
+            }
+            out.endObject();
+        }
+        out.endArray();
         out.kv("cpuCards", static_cast<int64_t>(match->cpuHand.size()));
         out.kv("deckCards", static_cast<int64_t>(match->deck.size()));
         // JsonBuilder has no double; ×100 keeps the multiplier exact enough.

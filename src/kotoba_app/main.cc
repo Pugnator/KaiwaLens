@@ -29,6 +29,7 @@
 #include <Windows.h>
 
 #include "kaiwa_app.hpp"
+#include <resources.h>
 #include "dicts/game_corpus.hpp"
 #include "update/update_checker.hpp"
 #include "kaiwa_runtime.hpp"
@@ -342,6 +343,110 @@ bool framebufferUsable()
     return w > 0 && h > 0;
 }
 
+/* ── Startup banner (#360 field feedback) ─────────────────────────────
+ *
+ * Between the window appearing and the first real frame sit the font
+ * atlas build (the full Japanese ranges — seconds on a cold machine) and
+ * the corpus probes. Nothing painted in that gap meant a default white
+ * window: the first thing a player ever saw of the game was a glitch.
+ * The splash owns that gap — board-navy ground, the tile-chain motif,
+ * and an honest status line.
+ */
+void drawSplashFrame(const char *status)
+{
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+
+    const ImVec4 navy(0.149f, 0.180f, 0.259f, 1.0f);   // #262E42 board
+    const ImVec4 paper(0.969f, 0.953f, 0.918f, 1.0f);  // #F7F3EA tile face
+    const ImVec4 ink(0.102f, 0.125f, 0.188f, 1.0f);    // #1A2030
+    const ImVec4 gold(0.690f, 0.541f, 0.180f, 1.0f);   // #B08A2E
+
+    glClearColor(navy.x, navy.y, navy.z, 1.0f);
+    ImGuiIO &io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, navy);
+    constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar |
+                                        ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                        ImGuiWindowFlags_NoScrollbar;
+    if (ImGui::Begin("KotobaBattleSplash", nullptr, kFlags))
+    {
+        ImDrawList *draw = ImGui::GetWindowDrawList();
+        ImFont *font = ImGui::GetFont();
+        const float cx = io.DisplaySize.x * 0.5f;
+        const float cy = io.DisplaySize.y * 0.42f;
+
+        // The chain motif: three tiles making 大学 and 学生 — the game in
+        // one picture, drawn with primitives so it costs nothing.
+        const char *tiles[] = {"\xE5\xA4\xA7", "\xE5\xAD\xA6", "\xE7\x94\x9F"}; // 大 学 生
+        constexpr float kTile = 84.0f;
+        constexpr float kGap = 34.0f;
+        const float rowW = 3.0f * kTile + 2.0f * kGap;
+        float x = cx - rowW * 0.5f;
+        const float tileY = cy - kTile * 0.5f;
+        for (int i = 0; i < 3; ++i)
+        {
+            const ImVec2 a(x, tileY);
+            const ImVec2 b(x + kTile, tileY + kTile);
+            draw->AddRectFilled(ImVec2(a.x, a.y + 3.0f), ImVec2(b.x, b.y + 3.0f),
+                                ImGui::GetColorU32(ImVec4(0, 0, 0, 0.35f)), 8.0f);
+            draw->AddRectFilled(a, b, ImGui::GetColorU32(paper), 8.0f);
+            const float glyph = kTile * 0.72f;
+            const ImVec2 sz = font->CalcTextSizeA(glyph, FLT_MAX, 0.0f, tiles[i]);
+            draw->AddText(font, glyph, ImVec2(a.x + (kTile - sz.x) * 0.5f, a.y + (kTile - sz.y) * 0.5f),
+                          ImGui::GetColorU32(ink), tiles[i]);
+            if (i < 2)
+            {
+                const float ax = b.x + kGap * 0.5f;
+                const float ay = a.y + kTile * 0.5f;
+                draw->AddTriangleFilled(ImVec2(ax - 7.0f, ay - 8.0f), ImVec2(ax + 7.0f, ay),
+                                        ImVec2(ax - 7.0f, ay + 8.0f), ImGui::GetColorU32(gold));
+            }
+            x += kTile + kGap;
+        }
+
+        // Name, in both scripts the game lives in.
+        const char *title = "\xE3\x81\x93\xE3\x81\xA8\xE3\x81\xB0\xE3\x83\x90\xE3\x83\x88\xE3\x83\xAB"; // ことばバトル
+        const float titleSize = 40.0f;
+        const ImVec2 titleSz = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, title);
+        draw->AddText(font, titleSize, ImVec2(cx - titleSz.x * 0.5f, tileY + kTile + 34.0f),
+                      ImGui::GetColorU32(paper), title);
+        const char *latin = "K O T O B A   B A T T L E";
+        const float latinSize = 15.0f;
+        const ImVec2 latinSz = font->CalcTextSizeA(latinSize, FLT_MAX, 0.0f, latin);
+        draw->AddText(font, latinSize, ImVec2(cx - latinSz.x * 0.5f, tileY + kTile + 34.0f + titleSize + 10.0f),
+                      ImGui::GetColorU32(ImVec4(0.55f, 0.60f, 0.72f, 1.0f)), latin);
+
+        // The honest status, with a walking dot so a slow disk still
+        // reads as "working", never as "hung".
+        const int dots = static_cast<int>(ImGui::GetTime() * 2.5) % 4;
+        std::string line = status;
+        for (int i = 0; i < dots; ++i)
+        {
+            line += '.';
+        }
+        const float statusSize = 16.0f;
+        const ImVec2 statusSz = font->CalcTextSizeA(statusSize, FLT_MAX, 0.0f, status);
+        draw->AddText(font, statusSize,
+                      ImVec2(cx - statusSz.x * 0.5f, io.DisplaySize.y * 0.80f),
+                      ImGui::GetColorU32(ImVec4(0.55f, 0.60f, 0.72f, 1.0f)), line.c_str());
+
+        const std::string version = std::string("v") + KAIWA_VERSION;
+        const ImVec2 verSz = font->CalcTextSizeA(13.0f, FLT_MAX, 0.0f, version.c_str());
+        draw->AddText(font, 13.0f,
+                      ImVec2(io.DisplaySize.x - verSz.x - 14.0f, io.DisplaySize.y - verSz.y - 10.0f),
+                      ImGui::GetColorU32(ImVec4(0.42f, 0.47f, 0.58f, 1.0f)), version.c_str());
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+
+    ImGui::Render();
+    glClear(GL_COLOR_BUFFER_BIT);
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}
+
 /** First-run screen: no corpus yet, offer the dictionary download. The
  *  update flow is the shared update_window.cc, writing into THIS app's own
  *  db/ directory per its own basic_settings.yml.
@@ -466,6 +571,11 @@ int main()
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    // Born hidden: the window is centred and dressed FIRST, shown once.
+    // Splash, setup and game then all live in one place — appearing at
+    // the OS default position and jumping to centre a moment later read
+    // as two different windows (field feedback).
+    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     overlayWindow = glfwCreateWindow(860, 720, "ことばバトル — Kotoba Battle", nullptr, nullptr);
     if (overlayWindow == nullptr)
     {
@@ -473,16 +583,45 @@ int main()
         return 1;
     }
     glfwMakeContextCurrent(overlayWindow);
-    if (HICON hIcon = LoadIconA(GetModuleHandleA(nullptr), "AppIcon"); hIcon != nullptr)
+    centerWindowOnCursorMonitor(overlayWindow, 860, 720);
+    kotobaBattleWindowAlreadyPlaced();
+
+    // The title-bar icon, by ORDINAL and in both sizes. resources.h
+    // defines AppIcon as 101, so the .rc stored the icon under that
+    // number — the old LoadIconA(..., "AppIcon") looked up a NAME that
+    // never existed and failed silently, which is why the title bar has
+    // shown the stock window glyph since day one (field feedback). Class
+    // icons cover alt-tab and the taskbar.
     {
-        SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hIcon));
-        SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hIcon));
+        HINSTANCE inst = GetModuleHandleA(nullptr);
+        HWND hwnd = glfwGetWin32Window(overlayWindow);
+        if (HICON big = static_cast<HICON>(
+                LoadImageA(inst, MAKEINTRESOURCEA(AppIcon), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR)))
+        {
+            SendMessage(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
+            SetClassLongPtrA(hwnd, GCLP_HICON, reinterpret_cast<LONG_PTR>(big));
+        }
+        if (HICON small = static_cast<HICON>(
+                LoadImageA(inst, MAKEINTRESOURCEA(AppIcon), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR)))
+        {
+            SendMessage(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(small));
+            SetClassLongPtrA(hwnd, GCLP_HICONSM, reinterpret_cast<LONG_PTR>(small));
+        }
     }
     if (!gladLoadGL())
     {
         LOG_DEBUG("Failed to initialize OpenGL loader!\n");
         return 1;
     }
+
+    // First light: paint the board colour and swap BEFORE any heavy work.
+    // Without this the OS shows a default white client area for as long
+    // as the font atlas and corpus probes take — the ugly startup window
+    // of the field report.
+    glfwShowWindow(overlayWindow);
+    glClearColor(0.149f, 0.180f, 0.259f, 1.0f); // #262E42
+    glClear(GL_COLOR_BUFFER_BIT);
+    glfwSwapBuffers(overlayWindow);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -510,12 +649,61 @@ int main()
             ->Scale = 2.0f;
     }
 
+    // The splash owns the remaining pre-game stalls: its first frame pays
+    // the font-atlas build (full Japanese ranges) over a navy window
+    // instead of a white one, and the corpus probe runs behind it on a
+    // worker — the probes open SQLite and can stall on a cold disk.
+    drawSplashFrame("Waking up");
+    glfwSwapBuffers(overlayWindow);
+
+    startUpdateCheck();
+    std::atomic<int> probeResult{-1};
+    std::thread probe([&probeResult]
+                      { probeResult.store(missingRequiredDictionaries().empty() ? 0 : 1); });
+    // The probe thread captures locals by reference, so it must land
+    // before this scope is left — but leaving the loop on close and then
+    // join()ing cold would freeze the UI thread on exactly the stall the
+    // worker exists to hide (review finding). So: a close request only
+    // drops the minimum hold; the loop keeps pumping and drawing until
+    // the probe lands, and a probe still stuck five seconds after the
+    // user asked to leave is taken from it — ExitProcess ends every
+    // thread at once, so the by-ref capture never dangles.
+    const double splashShownAt = glfwGetTime();
+    double closeAskedAt = -1.0;
+    while (probeResult.load() < 0 ||
+           (closeAskedAt < 0.0 && glfwGetTime() - splashShownAt < 0.7))
+    {
+        glfwPollEvents();
+        if (closeAskedAt < 0.0 && glfwWindowShouldClose(overlayWindow))
+        {
+            closeAskedAt = glfwGetTime();
+        }
+        if (closeAskedAt >= 0.0 && glfwGetTime() - closeAskedAt > 5.0)
+        {
+            LOG_INFO("Corpus probe still running 5s after close; leaving anyway\n");
+            ExitProcess(0);
+        }
+        if (framebufferUsable())
+        {
+            drawSplashFrame(closeAskedAt >= 0.0 ? "Closing" : "Opening the dictionary");
+            glfwSwapBuffers(overlayWindow);
+        }
+        else
+        {
+            glfwWaitEventsTimeout(0.05);
+        }
+    }
+    probe.join();
+    if (closeAskedAt >= 0.0)
+    {
+        isAppRunning.store(false, std::memory_order_relaxed);
+    }
+
     // An incomplete corpus means the games refuse politely at best and
     // report nonsense at worst. Raise the download screen and re-probe
     // while it runs. The engine and the lookup pipeline are constructed
     // lazily AFTER setup, so they open the corpus that exists by then.
-    startUpdateCheck();
-    bool setupNeeded = !missingRequiredDictionaries().empty();
+    bool setupNeeded = probeResult.load() != 0;
     double lastProbe = glfwGetTime();
     double closeRequestedAt = -1.0; // set when the user closes mid-download
 

@@ -1173,6 +1173,7 @@ struct KotobaBattle::Impl
                     return;
                 }
                 Kotoba::Jukugo::KanjiReadings r;
+                r.meanings = dictSearch->kanjidict->meaning_by_id(id);
                 r.on = dictSearch->kanjidict->on_by_id(id);
                 for (std::string kun : dictSearch->kanjidict->kun_by_id(id))
                 {
@@ -3511,6 +3512,15 @@ std::vector<std::string> KotobaBattle::getJukugoDebugTree() const
         return {};
     }
     return pImpl->jukugoRules->possibilityTree(pImpl->jukugoMatch);
+}
+
+const Kotoba::Jukugo::KanjiReadings *KotobaBattle::getJukugoKanjiInfo(const std::string &literal) const
+{
+    if (!isJukugoMode() || !pImpl->jukugoRules)
+    {
+        return nullptr;
+    }
+    return pImpl->jukugoRules->readingsOf(literal);
 }
 
 /* ── Kanji Forge Mode (#352) ── */

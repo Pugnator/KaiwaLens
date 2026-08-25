@@ -42,6 +42,11 @@ static AcHandle s_ankiCtx = nullptr;
 static std::atomic<bool> s_initialized{false};
 static std::atomic<bool> s_initInProgress{false};
 static bool s_windowPlaced = false;
+
+void kotobaBattleWindowAlreadyPlaced()
+{
+    s_windowPlaced = true;
+}
 static bool s_syncDone = false;              // true once full Anki import finished
 static bool s_syncing = false;               // true while async import in progress
 static int s_syncCount = 0;                  // items imported in last sync
@@ -3102,9 +3107,21 @@ static void drawJukugoScreen(KotobaBattle &game)
         ImGui::PushID(static_cast<int>(i));
         const bool isSel = s_selected == static_cast<int>(i);
         const bool isHint = match->hintCard == static_cast<int>(i);
+        // The card itself carries its history against the CURRENT table
+        // (field feedback: a wrongly tried card looked untouched). Both
+        // directions proven not-words → the whole card goes orange; one
+        // direction burnt → an orange border, because the other side may
+        // still be a word.
+        const bool leftTried = match->tried(match->hand[i], match->table);
+        const bool rightTried = match->tried(match->table, match->hand[i]);
+        const ImVec4 orange(0.72f, 0.45f, 0.12f, 1.0f);
         if (isSel)
         {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.45f, 0.75f, 1.0f));
+        }
+        else if (leftTried && rightTried)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, orange);
         }
         else if (isHint)
         {
@@ -3114,9 +3131,75 @@ static void drawJukugoScreen(KotobaBattle &game)
         {
             s_selected = isSel ? -1 : static_cast<int>(i);
         }
-        if (isSel || isHint)
+        if (isSel || (leftTried && rightTried) || isHint)
         {
             ImGui::PopStyleColor();
+        }
+        if ((leftTried || rightTried) && !(leftTried && rightTried))
+        {
+            const ImVec2 mn = ImGui::GetItemRectMin();
+            const ImVec2 mx = ImGui::GetItemRectMax();
+            ImGui::GetWindowDrawList()->AddRect(mn, mx, ImGui::GetColorU32(orange), 4.0f, 0, 2.5f);
+        }
+        if (ImGui::IsItemHovered())
+        {
+            // The card's own face is free information (field feedback):
+            // the hint economy prices compounds, never your own cards.
+            // Compose first, open the tooltip only when there is anything
+            // to say — an empty hovering box reads as a glitch.
+            std::string readings;
+            std::string meanings;
+            if (const auto *info = game.getJukugoKanjiInfo(match->hand[i]))
+            {
+                for (const auto &r : info->on)
+                {
+                    readings += readings.empty() ? r : ("\xE3\x83\xBB" + r);
+                }
+                for (const auto &r : info->kun)
+                {
+                    readings += readings.empty() ? r : ("\xE3\x83\xBB" + r);
+                }
+                for (const auto &meaning : info->meanings)
+                {
+                    meanings += meanings.empty() ? meaning : (", " + meaning);
+                }
+            }
+            if (!readings.empty() || !meanings.empty() || leftTried || rightTried)
+            {
+            ImGui::BeginTooltip();
+            if (!readings.empty())
+            {
+                ImGui::TextUnformatted(readings.c_str());
+            }
+            if (!meanings.empty())
+            {
+                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+                ImGui::TextDisabled("%s", meanings.c_str());
+                ImGui::PopTextWrapPos();
+            }
+            if (leftTried || rightTried)
+            {
+                const ImVec4 orange(0.90f, 0.62f, 0.25f, 1.0f);
+                if (leftTried && rightTried)
+                {
+                    ImGui::TextColored(orange, "Neither side makes a word with %s.",
+                                       match->table.c_str());
+                }
+                else if (leftTried)
+                {
+                    ImGui::TextColored(orange, "%s%s is not a word; %s%s is untried.",
+                                       match->hand[i].c_str(), match->table.c_str(),
+                                       match->table.c_str(), match->hand[i].c_str());
+                }
+                else
+                {
+                    ImGui::TextColored(orange, "%s%s is not a word; %s%s is untried.",
+                                       match->table.c_str(), match->hand[i].c_str(),
+                                       match->hand[i].c_str(), match->table.c_str());
+                }
+            }
+            ImGui::EndTooltip();
+            }
         }
         ImGui::PopID();
     }
@@ -4453,7 +4536,10 @@ void drawKaiwa_kotobaBattleWindow()
         glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
     }
 
-    // Set position/size only on first frame so the user can move freely
+    // Set position/size only on first frame so the user can move freely.
+    // The standalone game pre-places the window before its splash and
+    // says so via kotobaBattleWindowAlreadyPlaced() — moving it again
+    // here put the splash and the game in different places.
     if (!s_windowPlaced)
     {
         centerWindowOnCursorMonitor(overlayWindow, 860, 720);

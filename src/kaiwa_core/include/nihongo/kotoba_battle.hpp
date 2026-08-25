@@ -305,6 +305,9 @@ class KB_API KotobaBattle
     /// The possibility tree from the current position, one indented line
     /// per node — the deal's debug view.
     std::vector<std::string> getJukugoDebugTree() const;
+    /// A card's own face — readings and meanings for the hover tooltip;
+    /// nullptr when the dictionary had nothing.
+    const Kotoba::Jukugo::KanjiReadings *getJukugoKanjiInfo(const std::string &literal) const;
 
     /* ── Sentence Builder (#351) ── */
     bool isSentenceMode() const;

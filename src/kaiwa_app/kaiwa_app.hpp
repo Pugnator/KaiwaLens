@@ -72,6 +72,12 @@ void drawKaiwa_settingsWindow();
 void drawKaiwa_grammarWindow();
 void drawKaiwa_ankiDeckWindow();
 void drawKaiwa_kotobaBattleWindow();
+/// Tell the battle window its host window is already centred, so its
+/// first frame does not move it again. The standalone game places the
+/// window BEFORE the splash; jumping to a new position seconds later —
+/// splash here, game there — read as a glitch (field feedback). The OCR
+/// app never calls this and keeps the first-frame centring it needs.
+void kotobaBattleWindowAlreadyPlaced();
 void drawKaiwa_appUpdatePrompt();
 void startBackgroundUpdateCheck();
 void triggerManualUpdateCheck();
