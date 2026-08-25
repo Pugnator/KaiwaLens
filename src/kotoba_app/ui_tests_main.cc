@@ -1,0 +1,234 @@
+/**
+ * @file ui_tests_main.cc
+ * @brief Automated UI tests for the game via Dear ImGui Test Engine (#376).
+ *
+ * The game's UI used to be verified by synthesizing real mouse input from
+ * scripts — fragile, focus-dependent, and blind. This runner hosts the
+ * SAME battle window kotoba_app ships, drives it in-process through
+ * ImGuiTestEngine (items addressed by label, kanji included), and exits
+ * nonzero when a test fails. It needs the corpus installed, like the game.
+ *
+ * License note (#292): imgui_test_engine is used under the Dear ImGui
+ * Test Engine License — free for individuals, open source and entities
+ * under $2M turnover; see src/kaiwa_app/imgui_test_engine/LICENSE.txt.
+ */
+
+#include "imgui.h"
+#include "backends/imgui_impl_glfw.h"
+#include "backends/imgui_impl_opengl3.h"
+#include "glad/glad.h"
+#include <GLFW/glfw3.h>
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <glfw/glfw3native.h>
+#include <Windows.h>
+
+#include "imgui_test_engine/imgui_te_engine.h"
+#include "imgui_test_engine/imgui_te_context.h"
+#include "imgui_test_engine/imgui_te_ui.h"
+
+#include "kaiwa_app.hpp"
+#include "kaiwa_runtime.hpp"
+#include "kaiwa_snippet.hpp"
+#include "logger/log.hpp"
+#include <nihongo/kotoba_battle.hpp>
+
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+
+#define INCBIN_PREFIX font_
+#include "../kaiwa_core/cpp/incbin.h"
+
+INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
+
+/* ── The app globals the shared battle window expects (same contract as
+ * kotoba_app's main.cc; the runner is a second shell over the same view). */
+std::atomic<KaiwaMode> kaiwaCurrentMode{KaiwaMode::KotobaBattle};
+std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
+std::atomic<bool> isAppRunning{true};
+GLFWwindow *overlayWindow = nullptr;
+HWND mainHhiddenWindow = nullptr;
+
+void invalidateCorpusStateCache()
+{
+}
+
+/// The tests do not care where the window sits; placement is marked done
+/// so the battle window's first frame does not move it either.
+void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
+{
+    glfwSetWindowSize(window, winW, winH);
+}
+
+namespace
+{
+
+/// The battle window's host ImGui window — SetRef target for every test.
+constexpr const char *kBattleWindow = "\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\x83\x90\xe3\x83\x88\xe3\x83\xab";
+
+/// Yield frames until an item with @p label exists under the current ref.
+/// The menu appears only after the corpus opens and the pool builds —
+/// seconds, not frames — so every "is it there" check must be a wait.
+bool waitForItem(ImGuiTestContext *ctx, const char *label, int maxFrames = 3000)
+{
+    for (int i = 0; i < maxFrames; ++i)
+    {
+        const ImGuiTestItemInfo info = ctx->ItemInfo(label, ImGuiTestOpFlags_NoError);
+        if (info.ID != 0)
+        {
+            return true;
+        }
+        ctx->Yield();
+    }
+    return false;
+}
+
+void registerTests(ImGuiTestEngine *engine)
+{
+    ImGuiTest *test = IM_REGISTER_TEST(engine, "kotoba", "boot_reaches_menu");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->SetRef(kBattleWindow);
+        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
+    };
+
+    test = IM_REGISTER_TEST(engine, "kotoba", "menu_offers_every_mode");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->SetRef(kBattleWindow);
+        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
+        for (const char *mode : {"Meaning Clue", "Mini Crossword", "Kanji Duel", "Kanji Forge",
+                                 "Sentence Builder", "Pattern Hunt", "Say It In Japanese",
+                                 "Cloze Review", "Jukugo Dominoes", "Daily Challenge", "Dashboard"})
+        {
+            IM_CHECK_NO_RET(ctx->ItemInfo(mode, ImGuiTestOpFlags_NoError).ID != 0);
+        }
+    };
+
+    test = IM_REGISTER_TEST(engine, "kotoba", "jukugo_deals_a_playable_match");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->SetRef(kBattleWindow);
+        IM_CHECK_SILENT(waitForItem(ctx, "Jukugo Dominoes"));
+        ctx->ItemClick("Jukugo Dominoes");
+        // The deal runs on a worker (graph build on first entry); the Draw
+        // button is the match screen's fixed landmark ("Pass" when the
+        // deck is empty, which a fresh deal never is).
+        IM_CHECK_SILENT(waitForItem(ctx, "Draw"));
+        // The hint reveals a legal move; a fresh deal guarantees one, so
+        // the button must be enabled and clicking it must not end play.
+        ctx->ItemClick("Hint (x0.5 next word)");
+        IM_CHECK(ctx->ItemInfo("Draw", ImGuiTestOpFlags_NoError).ID != 0);
+    };
+}
+
+} // namespace
+
+int main()
+{
+    kaiwaCoreInit();
+    Log::get().configure(TraceType::console);
+    Log::get().set_level(TraceSeverity::info);
+    LOG_INFO("=== Kotoba Battle UI tests (#376) ===\n");
+
+    if (!glfwInit())
+    {
+        std::fprintf(stderr, "glfwInit failed\n");
+        return 1;
+    }
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    overlayWindow = glfwCreateWindow(860, 720, "Kotoba UI tests", nullptr, nullptr);
+    if (overlayWindow == nullptr)
+    {
+        glfwTerminate();
+        return 1;
+    }
+    glfwMakeContextCurrent(overlayWindow);
+    if (!gladLoadGL())
+    {
+        std::fprintf(stderr, "gladLoadGL failed\n");
+        return 1;
+    }
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
+    ImGui_ImplOpenGL3_Init("#version 330");
+    glfwSwapInterval(0); // fast mode has no business waiting on vsync
+
+    {
+        ImGuiIO &io = ImGui::GetIO();
+        io.IniFilename = nullptr;
+        io.Fonts->Clear();
+        static ImVector<ImWchar> ranges;
+        ImFontGlyphRangesBuilder builder;
+        builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
+        builder.BuildRanges(&ranges);
+        static std::vector<unsigned char> fontData(font_FontNotoSansSize);
+        std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
+        ImFontConfig fontCfg;
+        fontCfg.FontDataOwnedByAtlas = false;
+        io.Fonts
+            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg,
+                                   ranges.Data)
+            ->Scale = 2.0f;
+    }
+
+    kotobaBattleWindowAlreadyPlaced();
+
+    ImGuiTestEngine *engine = ImGuiTestEngine_CreateContext();
+    ImGuiTestEngineIO &testIo = ImGuiTestEngine_GetIO(engine);
+    testIo.ConfigRunSpeed = ImGuiTestRunSpeed_Fast;
+    testIo.ConfigVerboseLevel = ImGuiTestVerboseLevel_Info;
+    testIo.ConfigVerboseLevelOnError = ImGuiTestVerboseLevel_Debug;
+    registerTests(engine);
+    ImGuiTestEngine_Start(engine, ImGui::GetCurrentContext());
+    ImGuiTestEngine_QueueTests(engine, ImGuiTestGroup_Tests, "all");
+
+    // A wall clock, not a frame count: the first frames carry corpus and
+    // pool loads measured in seconds. A wedged run must still END.
+    const double deadline = glfwGetTime() + 300.0;
+    while (!glfwWindowShouldClose(overlayWindow))
+    {
+        glfwPollEvents();
+        drawKaiwa_kotobaBattleWindow();
+        glfwSwapBuffers(overlayWindow);
+        ImGuiTestEngine_PostSwap(engine);
+        if (ImGuiTestEngine_IsTestQueueEmpty(engine))
+        {
+            break;
+        }
+        if (glfwGetTime() > deadline)
+        {
+            std::fprintf(stderr, "UI tests: 300s deadline hit; aborting\n");
+            break;
+        }
+        // A test leaving the mode would exit the real game; the runner
+        // pins the mode so the window keeps rendering.
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+    }
+
+    int tested = 0;
+    int passed = 0;
+    ImGuiTestEngine_GetResult(engine, tested, passed);
+    const bool ok = tested > 0 && passed == tested;
+
+    ImGuiTestEngine_Stop(engine);
+    Kotoba::KotobaBattle::get().shutdown();
+    if (SnippetProcessor::exists())
+    {
+        SnippetProcessor::get().stop();
+    }
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
+    ImGuiTestEngine_DestroyContext(engine); // after the imgui context, per its docs
+    glfwDestroyWindow(overlayWindow);
+    glfwTerminate();
+
+    std::printf("UI tests: %d/%d passed\n", passed, tested);
+    // Same exit discipline as the game: detached engine threads must not
+    // hold the corpse in memory.
+    std::_Exit(ok ? 0 : 1);
+}

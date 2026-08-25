@@ -503,6 +503,18 @@ if (KAIWA_LENS_WITH_APP)
       externals/yaml-cpp/include)
     target_link_libraries(KOTOBA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
     add_dependencies(KOTOBA_APP KAIWA_CORE)
+    # The UI test runner (#376) hosts the same battle window over the same
+    # engine, so it needs the same includes and links.
+    target_include_directories(KOTOBA_UI_TESTS PUBLIC
+      src/kaiwa_core/include
+      src/kaiwa_core/include/dicts
+      src/kaiwa_core/cpp
+      src/kaiwa_core/src
+      ${LUA_INCLUDE_DIR}
+      externals/logger
+      externals/yaml-cpp/include)
+    target_link_libraries(KOTOBA_UI_TESTS PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
+    add_dependencies(KOTOBA_UI_TESTS KAIWA_CORE)
 
     # Updater tool
     add_subdirectory(src/kaiwa_updater)

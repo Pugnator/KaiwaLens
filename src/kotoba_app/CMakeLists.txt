@@ -70,6 +70,59 @@ target_compile_definitions(KOTOBA_APP PRIVATE
   $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>
   $<$<NOT:$<CONFIG:Debug>>:KAIWA_APP_RELEASE>)
 
+# ── Automated UI tests (#376) ────────────────────────────────────────────
+# The same battle window, hosted by imgui_test_engine instead of a player.
+# A separate target because the engine hooks must be compiled INTO imgui
+# (IMGUI_ENABLE_TEST_ENGINE), and the shipping game must not carry them.
+# License: Dear ImGui Test Engine License (free under $2M turnover) —
+# src/kaiwa_app/imgui_test_engine/LICENSE.txt, noted for #292.
+set(IMGUI_TEST_ENGINE
+  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_engine.cpp
+  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_context.cpp
+  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_coroutine.cpp
+  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_exporters.cpp
+  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_perftool.cpp
+  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_ui.cpp
+  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_utils.cpp
+  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_capture_tool.cpp
+)
+
+add_executable(KOTOBA_UI_TESTS
+  ${IMGUI}
+  ${IMGUI_TEST_ENGINE}
+  ui_tests_main.cc
+  ${KAIWA_APP_DIR}/kotoba_battle_window.cc
+  ${KAIWA_APP_DIR}/kanji_stroke_widget.cc
+  ${KAIWA_APP_DIR}/kaiwa_snippet.cc
+  ${KAIWA_APP_DIR}/update_window.cc
+)
+
+target_include_directories(KOTOBA_UI_TESTS PUBLIC
+  ${KAIWA_APP_DIR}/imgui
+  ${KAIWA_APP_DIR}/glfw/include
+  ${KAIWA_APP_DIR}/readerwriterqueue
+  ${KAIWA_APP_DIR}
+  ${CMAKE_CURRENT_SOURCE_DIR}
+)
+add_dependencies(KOTOBA_UI_TESTS Fonts)
+set_target_properties(KOTOBA_UI_TESTS PROPERTIES OUTPUT_NAME "kotoba_ui_tests")
+
+# Console subsystem on purpose: the results ARE the output.
+target_link_libraries(KOTOBA_UI_TESTS PUBLIC glfw opengl32)
+target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
+  IMGUI_ENABLE_TEST_ENGINE
+  IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=1
+  IMGUI_TEST_ENGINE_ENABLE_CAPTURE=0
+  $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>
+  $<$<NOT:$<CONFIG:Debug>>:KAIWA_APP_RELEASE>)
+
+if(NOT MSVC)
+  target_compile_options(KOTOBA_UI_TESTS PRIVATE
+    $<$<CONFIG:Debug>:-ggdb;-Og>
+    $<$<NOT:$<CONFIG:Debug>>:-O2>)
+  target_link_options(KOTOBA_UI_TESTS PRIVATE -Wl,--build-id)
+endif()
+
 if(MSVC)
   target_compile_options(KOTOBA_APP PRIVATE /bigobj)
 else()
