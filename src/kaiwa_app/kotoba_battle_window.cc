@@ -1233,22 +1233,93 @@ static void drawMenuScreen(KotobaBattle &game)
 }
 
 /** T026: Loading screen. */
+/**
+ * The house banner: the tile chain 大→学→生, the name in both scripts,
+ * and one honest status line on the board colour.
+ *
+ * Shared on purpose. It was written for the standalone game's startup —
+ * the white default window that used to greet every launch — and the
+ * pool load wants exactly the same thing: a wait with the game's face on
+ * it rather than bare text over whatever sits behind the window.
+ *
+ * Draws into the CURRENT window; the caller owns the background.
+ */
+void drawKotobaBanner(const char *status, float centerY)
+{
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    ImFont *font = ImGui::GetFont();
+    const ImVec2 origin = ImGui::GetWindowPos();
+    const ImVec2 size = ImGui::GetWindowSize();
+    const float cx = origin.x + size.x * 0.5f;
+    const float cy = origin.y + size.y * centerY;
+
+    const ImVec4 paper(0.969f, 0.953f, 0.918f, 1.0f); // #F7F3EA
+    const ImVec4 ink(0.102f, 0.125f, 0.188f, 1.0f);   // #1A2030
+    const ImVec4 gold(0.690f, 0.541f, 0.180f, 1.0f);  // #B08A2E
+    const ImVec4 muted(0.55f, 0.60f, 0.72f, 1.0f);
+
+    const char *tiles[] = {"\xE5\xA4\xA7", "\xE5\xAD\xA6", "\xE7\x94\x9F"}; // 大 学 生
+    constexpr float kTile = 84.0f;
+    constexpr float kGap = 34.0f;
+    float x = cx - (3.0f * kTile + 2.0f * kGap) * 0.5f;
+    const float tileY = cy - kTile * 0.5f;
+    for (int i = 0; i < 3; ++i)
+    {
+        const ImVec2 a(x, tileY);
+        const ImVec2 b(x + kTile, tileY + kTile);
+        draw->AddRectFilled(ImVec2(a.x, a.y + 3.0f), ImVec2(b.x, b.y + 3.0f),
+                            ImGui::GetColorU32(ImVec4(0, 0, 0, 0.35f)), 8.0f);
+        draw->AddRectFilled(a, b, ImGui::GetColorU32(paper), 8.0f);
+        const float glyph = kTile * 0.72f;
+        const ImVec2 sz = font->CalcTextSizeA(glyph, FLT_MAX, 0.0f, tiles[i]);
+        draw->AddText(font, glyph, ImVec2(a.x + (kTile - sz.x) * 0.5f, a.y + (kTile - sz.y) * 0.5f),
+                      ImGui::GetColorU32(ink), tiles[i]);
+        if (i < 2)
+        {
+            const float ax = b.x + kGap * 0.5f;
+            const float ay = a.y + kTile * 0.5f;
+            draw->AddTriangleFilled(ImVec2(ax - 7.0f, ay - 8.0f), ImVec2(ax + 7.0f, ay),
+                                    ImVec2(ax - 7.0f, ay + 8.0f), ImGui::GetColorU32(gold));
+        }
+        x += kTile + kGap;
+    }
+
+    const char *title = "\xE3\x81\x93\xE3\x81\xA8\xE3\x81\xB0\xE3\x83\x90\xE3\x83\x88\xE3\x83\xAB";
+    constexpr float titleSize = 40.0f;
+    const ImVec2 titleSz = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, title);
+    draw->AddText(font, titleSize, ImVec2(cx - titleSz.x * 0.5f, tileY + kTile + 34.0f),
+                  ImGui::GetColorU32(paper), title);
+    const char *latin = "K O T O B A   B A T T L E";
+    constexpr float latinSize = 15.0f;
+    const ImVec2 latinSz = font->CalcTextSizeA(latinSize, FLT_MAX, 0.0f, latin);
+    draw->AddText(font, latinSize, ImVec2(cx - latinSz.x * 0.5f, tileY + kTile + 84.0f),
+                  ImGui::GetColorU32(muted), latin);
+
+    if (status != nullptr && *status != 0)
+    {
+        // A walking dot, so a slow disk still reads as "working".
+        const int walking = static_cast<int>(ImGui::GetTime() * 2.5) % 4;
+        std::string line = status;
+        line.append(static_cast<std::size_t>(walking), '.');
+        constexpr float statusSize = 16.0f;
+        const ImVec2 statusSz = font->CalcTextSizeA(statusSize, FLT_MAX, 0.0f, status);
+        draw->AddText(font, statusSize, ImVec2(cx - statusSz.x * 0.5f, origin.y + size.y * 0.82f),
+                      ImGui::GetColorU32(muted), line.c_str());
+    }
+}
+
 static void drawLoadingScreen()
 {
-    ImGui::Spacing();
-    ImGui::Spacing();
-    float t = static_cast<float>(ImGui::GetTime());
-    const char *dots[] = {".", "..", "...", "....", "....."};
-    int idx = static_cast<int>(t * 2.0f) % 5;
+    // The banner owns the wait now: the same face as startup, on the
+    // board colour, instead of bare text over whatever is behind us.
     auto &game = KotobaBattle::get();
-    if (game.isPoolLoading() || game.isPoolDirty())
-    {
-        ImGui::Text("Loading word pool%s", dots[idx]);
-    }
-    else
-    {
-        ImGui::Text("Preparing round%s", dots[idx]);
-    }
+    const bool pool = game.isPoolLoading() || game.isPoolDirty();
+    const ImVec2 origin = ImGui::GetWindowPos();
+    const ImVec2 size = ImGui::GetWindowSize();
+    ImGui::GetWindowDrawList()->AddRectFilled(
+        origin, ImVec2(origin.x + size.x, origin.y + size.y),
+        ImGui::GetColorU32(ImVec4(0.149f, 0.180f, 0.259f, 1.0f)));
+    drawKotobaBanner(pool ? "Preparing the word pool" : "Dealing a round", 0.40f);
 }
 
 /** T024 + T029: Playing screen — guess grid, input row, submit. */

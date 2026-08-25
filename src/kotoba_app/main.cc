@@ -358,11 +358,7 @@ void drawSplashFrame(const char *status)
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 
-    const ImVec4 navy(0.149f, 0.180f, 0.259f, 1.0f);   // #262E42 board
-    const ImVec4 paper(0.969f, 0.953f, 0.918f, 1.0f);  // #F7F3EA tile face
-    const ImVec4 ink(0.102f, 0.125f, 0.188f, 1.0f);    // #1A2030
-    const ImVec4 gold(0.690f, 0.541f, 0.180f, 1.0f);   // #B08A2E
-
+    const ImVec4 navy(0.149f, 0.180f, 0.259f, 1.0f); // #262E42 board
     glClearColor(navy.x, navy.y, navy.z, 1.0f);
     ImGuiIO &io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
@@ -373,69 +369,14 @@ void drawSplashFrame(const char *status)
                                         ImGuiWindowFlags_NoScrollbar;
     if (ImGui::Begin("KotobaBattleSplash", nullptr, kFlags))
     {
-        ImDrawList *draw = ImGui::GetWindowDrawList();
-        ImFont *font = ImGui::GetFont();
-        const float cx = io.DisplaySize.x * 0.5f;
-        const float cy = io.DisplaySize.y * 0.42f;
-
-        // The chain motif: three tiles making 大学 and 学生 — the game in
-        // one picture, drawn with primitives so it costs nothing.
-        const char *tiles[] = {"\xE5\xA4\xA7", "\xE5\xAD\xA6", "\xE7\x94\x9F"}; // 大 学 生
-        constexpr float kTile = 84.0f;
-        constexpr float kGap = 34.0f;
-        const float rowW = 3.0f * kTile + 2.0f * kGap;
-        float x = cx - rowW * 0.5f;
-        const float tileY = cy - kTile * 0.5f;
-        for (int i = 0; i < 3; ++i)
-        {
-            const ImVec2 a(x, tileY);
-            const ImVec2 b(x + kTile, tileY + kTile);
-            draw->AddRectFilled(ImVec2(a.x, a.y + 3.0f), ImVec2(b.x, b.y + 3.0f),
-                                ImGui::GetColorU32(ImVec4(0, 0, 0, 0.35f)), 8.0f);
-            draw->AddRectFilled(a, b, ImGui::GetColorU32(paper), 8.0f);
-            const float glyph = kTile * 0.72f;
-            const ImVec2 sz = font->CalcTextSizeA(glyph, FLT_MAX, 0.0f, tiles[i]);
-            draw->AddText(font, glyph, ImVec2(a.x + (kTile - sz.x) * 0.5f, a.y + (kTile - sz.y) * 0.5f),
-                          ImGui::GetColorU32(ink), tiles[i]);
-            if (i < 2)
-            {
-                const float ax = b.x + kGap * 0.5f;
-                const float ay = a.y + kTile * 0.5f;
-                draw->AddTriangleFilled(ImVec2(ax - 7.0f, ay - 8.0f), ImVec2(ax + 7.0f, ay),
-                                        ImVec2(ax - 7.0f, ay + 8.0f), ImGui::GetColorU32(gold));
-            }
-            x += kTile + kGap;
-        }
-
-        // Name, in both scripts the game lives in.
-        const char *title = "\xE3\x81\x93\xE3\x81\xA8\xE3\x81\xB0\xE3\x83\x90\xE3\x83\x88\xE3\x83\xAB"; // ことばバトル
-        const float titleSize = 40.0f;
-        const ImVec2 titleSz = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, title);
-        draw->AddText(font, titleSize, ImVec2(cx - titleSz.x * 0.5f, tileY + kTile + 34.0f),
-                      ImGui::GetColorU32(paper), title);
-        const char *latin = "K O T O B A   B A T T L E";
-        const float latinSize = 15.0f;
-        const ImVec2 latinSz = font->CalcTextSizeA(latinSize, FLT_MAX, 0.0f, latin);
-        draw->AddText(font, latinSize, ImVec2(cx - latinSz.x * 0.5f, tileY + kTile + 34.0f + titleSize + 10.0f),
-                      ImGui::GetColorU32(ImVec4(0.55f, 0.60f, 0.72f, 1.0f)), latin);
-
-        // The honest status, with a walking dot so a slow disk still
-        // reads as "working", never as "hung".
-        const int dots = static_cast<int>(ImGui::GetTime() * 2.5) % 4;
-        std::string line = status;
-        for (int i = 0; i < dots; ++i)
-        {
-            line += '.';
-        }
-        const float statusSize = 16.0f;
-        const ImVec2 statusSz = font->CalcTextSizeA(statusSize, FLT_MAX, 0.0f, status);
-        draw->AddText(font, statusSize,
-                      ImVec2(cx - statusSz.x * 0.5f, io.DisplaySize.y * 0.80f),
-                      ImGui::GetColorU32(ImVec4(0.55f, 0.60f, 0.72f, 1.0f)), line.c_str());
-
+        // One banner, drawn by the battle window's shared painter - the
+        // startup screen and the in-game loading screen must not drift
+        // apart, and the game's face belongs to the game.
+        drawKotobaBanner(status, 0.42f);
         const std::string version = std::string("v") + KAIWA_VERSION;
-        const ImVec2 verSz = font->CalcTextSizeA(13.0f, FLT_MAX, 0.0f, version.c_str());
-        draw->AddText(font, 13.0f,
+        ImDrawList *draw = ImGui::GetWindowDrawList();
+        const ImVec2 verSz = ImGui::GetFont()->CalcTextSizeA(13.0f, FLT_MAX, 0.0f, version.c_str());
+        draw->AddText(ImGui::GetFont(), 13.0f,
                       ImVec2(io.DisplaySize.x - verSz.x - 14.0f, io.DisplaySize.y - verSz.y - 10.0f),
                       ImGui::GetColorU32(ImVec4(0.42f, 0.47f, 0.58f, 1.0f)), version.c_str());
     }

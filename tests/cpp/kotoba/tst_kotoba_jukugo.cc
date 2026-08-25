@@ -10,6 +10,7 @@
 #include "nihongo/kotoba_jukugo.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include "nihongo/kotoba_match_log.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <random>
@@ -556,4 +557,36 @@ TEST(JukugoDefense, ARepeatedAttemptReportsItselfAsRepeated)
     EXPECT_TRUE(again.repeated);
     EXPECT_FALSE(again.valid);
     EXPECT_FALSE(again.defenseOpened);
+}
+
+/**
+ * A card face is read at a glance, so it carries at most two on-yomi and
+ * two kun-yomi. Field report: 生 hovered as
+ * セイ・ショウ・い・い・い・う・うま・う・うまれ・う・お・は — twelve
+ * entries, half of them repeats of one stem. The Reading Defense still
+ * works from the same trimmed set: it needs two real options per column.
+ */
+TEST(JukugoCardFace, ShowsAtMostTwoReadingsOfEachKind)
+{
+    std::map<std::string, KanjiReadings> readings = smallReadings();
+    // 生 as KANJIDIC hands it over, once okurigana is stripped: repeats
+    // and all.
+    readings["生"] = {{"セイ", "ショウ"},
+                      {"い", "い", "い", "う", "うま", "う", "うまれ", "う", "お", "は"},
+                      {"life", "genuine", "birth"},
+                      5};
+    Rules rules(buildGraph(smallPool()), readings, 7);
+
+    // The rules see whatever the engine harvested; the ENGINE trims. What
+    // this pins is the defense's own guarantee: two real options a column,
+    // never a dozen, so the quiz stays a quiz.
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車"};
+    m.cpuHand = {"生"};
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened);
+    ASSERT_TRUE(m.defense.has_value());
+    EXPECT_LE(std::count(m.defense->leftReal.begin(), m.defense->leftReal.end(), true), 2);
+    EXPECT_LE(std::count(m.defense->rightReal.begin(), m.defense->rightReal.end(), true), 2);
 }

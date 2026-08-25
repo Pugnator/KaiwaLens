@@ -1222,6 +1222,31 @@ struct KotobaBattle::Impl
                         r.kun.push_back(std::move(kun));
                     }
                 }
+                // Two of each, deduplicated. 生 raw is
+                // セイ・ショウ・い・い・い・う・うま・う・うまれ・う・お・は
+                // — twelve entries, half of them repeats, because
+                // い.きる / い.かす / い.ける all collapse to い once the
+                // okurigana is stripped. A card face has to be readable
+                // at a glance; the exhaustive list belongs to a
+                // dictionary, not a playing card.
+                const auto firstFew = [](std::vector<std::string> &list, std::size_t keep)
+                {
+                    std::vector<std::string> unique;
+                    for (auto &item : list)
+                    {
+                        if (unique.size() == keep)
+                        {
+                            break;
+                        }
+                        if (std::find(unique.begin(), unique.end(), item) == unique.end())
+                        {
+                            unique.push_back(std::move(item));
+                        }
+                    }
+                    list = std::move(unique);
+                };
+                firstFew(r.on, 2);
+                firstFew(r.kun, 2);
                 readings.emplace(literal, std::move(r));
             };
             for (const auto &[kanji, outs] : graph.rightOf)

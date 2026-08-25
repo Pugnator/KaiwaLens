@@ -78,6 +78,10 @@ void drawKaiwa_kotobaBattleWindow();
 /// splash here, game there — read as a glitch (field feedback). The OCR
 /// app never calls this and keeps the first-frame centring it needs.
 void kotobaBattleWindowAlreadyPlaced();
+/// The game's banner - tile chain, name, status line - drawn into the
+/// CURRENT window at @p centerY (0..1). Shared by the standalone shell's
+/// startup splash and the in-game loading screen.
+void drawKotobaBanner(const char *status, float centerY);
 void drawKaiwa_appUpdatePrompt();
 void startBackgroundUpdateCheck();
 void triggerManualUpdateCheck();
