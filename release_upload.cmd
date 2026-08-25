@@ -158,6 +158,30 @@ if "%WITH_CORPUS%"=="1" (
     if errorlevel 1 goto :fail
 )
 
+REM  Outdated artifacts go AFTER the new ones are live: the manifests
+REM  already point at the fresh files, so nothing a client can be reading
+REM  is removed. Only the currently published installer and corpus stay;
+REM  stale .part leftovers from failed runs go too. A cleanup hiccup must
+REM  not fail a release that has already been published.
+echo ==^> Removing outdated artifacts
+ssh %DEPLOY_HOST% "cd %DOWNLOAD_ROOT% && find . -maxdepth 1 -name 'KotobaBattleInstaller-*.exe' ! -name '%SETUP%' -delete; rm -f KotobaBattleInstaller-*.exe.part"
+if errorlevel 1 echo     WARNING: server installer cleanup failed - old files remain.
+if "%WITH_CORPUS%"=="1" (
+    REM  Corpus cleanup only when a corpus was published this run: on a
+    REM  nocorpus release the live manifest still points at an older
+    REM  artifact, and deleting it would strand every client.
+    ssh %DEPLOY_HOST% "cd %CORPUS_ROOT% && find . -maxdepth 1 -name 'kotoba_corpus_*.db3.gz' ! -name '!ARTIFACT!' -delete; rm -f kotoba_corpus_*.db3.gz.part"
+    if errorlevel 1 echo     WARNING: server corpus cleanup failed - old files remain.
+)
+for %%f in ("%BUILD_DIR%\bin\KotobaBattleInstaller-*.exe") do (
+    if /I not "%%~nxf"=="%SETUP%" del "%%f"
+)
+if "%WITH_CORPUS%"=="1" (
+    for %%f in ("%BUILD_DIR%\kotoba_corpus_*.db3.gz") do (
+        if /I not "%%~nxf"=="!ARTIFACT!" del "%%f"
+    )
+)
+
 echo.
 echo Published !VERSION!:
 echo   https://kaiwalens.org/downloads/%SETUP%
