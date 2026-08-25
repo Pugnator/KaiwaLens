@@ -693,9 +693,12 @@ extern "C"
             game.jukugoAcceptPenalty();
             return KB_OK;
         }
-        if (cmd == "jukugoDraw")
+        if (cmd == "jukugoExchange" || cmd == "jukugoDraw")
         {
-            game.jukugoDraw();
+            // jukugoDraw is the old name; with no index it exchanges the
+            // least connected card, which is what drawing became.
+            const int index = parsed->has("index") ? static_cast<int>((*parsed)["index"].asInt()) : -1;
+            game.jukugoExchange(index);
             return KB_OK;
         }
         if (cmd == "jukugoHint")

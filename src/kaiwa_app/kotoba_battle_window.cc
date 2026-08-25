@@ -2874,7 +2874,7 @@ static void drawJukugoScreen(KotobaBattle &game)
 
     // ── Header: the match economy at a glance ──
     ImGui::SetWindowFontScale(0.5f);
-    ImGui::Text("CPU holds %d cards   ·   deck %d", static_cast<int>(match->cpuHand.size()),
+    ImGui::Text("CPU holds %d cards   ·   pool %d", static_cast<int>(match->cpuHand.size()),
                 static_cast<int>(match->deck.size()));
     ImGui::SameLine(0.0f, 40.0f);
     ImGui::Text("You %d : %d CPU", match->score, match->cpuScore);
@@ -2954,6 +2954,43 @@ static void drawJukugoScreen(KotobaBattle &game)
         draw->AddText(nullptr, glyph,
                       ImVec2(tableCorner.x + (kTable - sz.x) * 0.5f, tableCorner.y + (kTable - sz.y) * 0.5f),
                       ImGui::GetColorU32(ImGuiCol_Text), match->table.c_str());
+    }
+    // The table kanji teaches its face like the hand cards do (field
+    // feedback): its readings are half of every compound decision.
+    if (ImGui::IsItemHovered())
+    {
+        if (const auto *info = game.getJukugoKanjiInfo(match->table))
+        {
+            std::string readings;
+            for (const auto &r : info->on)
+            {
+                readings += readings.empty() ? r : ("\xE3\x83\xBB" + r);
+            }
+            for (const auto &r : info->kun)
+            {
+                readings += readings.empty() ? r : ("\xE3\x83\xBB" + r);
+            }
+            std::string meanings;
+            for (const auto &meaning : info->meanings)
+            {
+                meanings += meanings.empty() ? meaning : (", " + meaning);
+            }
+            if (!readings.empty() || !meanings.empty())
+            {
+                ImGui::BeginTooltip();
+                if (!readings.empty())
+                {
+                    ImGui::TextUnformatted(readings.c_str());
+                }
+                if (!meanings.empty())
+                {
+                    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+                    ImGui::TextDisabled("%s", meanings.c_str());
+                    ImGui::PopTextWrapPos();
+                }
+                ImGui::EndTooltip();
+            }
+        }
     }
 
     // ── The last formed word — the reveal is the reward (§10) ──
@@ -3084,9 +3121,7 @@ static void drawJukugoScreen(KotobaBattle &game)
     if (!hasMove)
     {
         ImGui::SetWindowFontScale(0.62f);
-        const char *deadLine = match->deck.empty()
-                                   ? "No word is possible from this hand - pass."
-                                   : "No word is possible from this hand - draw a card.";
+        const char *deadLine = "No word is possible - pick a card and exchange it.";
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.72f, 0.35f, 1.0f));
         centerNextItem(ImGui::CalcTextSize(deadLine).x);
         ImGui::TextUnformatted(deadLine);
@@ -3253,11 +3288,20 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::SetWindowFontScale(0.5f);
-    if (ImGui::Button(match->deck.empty() ? "Pass" : "Draw", ImVec2(120, 40)))
+    // Exchange, not draw (field redesign): the chosen card returns to the
+    // recycling pool and replacements are drawn until the hand can play —
+    // classic dominoes. The hand never grows; playing shrinks it.
+    ImGui::BeginDisabled(s_selected < 0);
+    if (ImGui::Button("Exchange", ImVec2(140, 40)))
     {
-        game.jukugoDraw();
+        game.jukugoExchange(s_selected);
         s_last = {};
         s_selected = -1;
+    }
+    ImGui::EndDisabled();
+    if (s_selected < 0 && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::SetTooltip("Pick the card to give back to the pool first.");
     }
     ImGui::SameLine(0.0f, 16.0f);
     // A hint that "gives nothing" reads as broken; when the position is

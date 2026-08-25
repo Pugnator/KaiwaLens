@@ -3477,13 +3477,13 @@ void KotobaBattle::jukugoAcceptPenalty()
     pImpl->completeJukugoIfOver();
 }
 
-void KotobaBattle::jukugoDraw()
+void KotobaBattle::jukugoExchange(int index)
 {
     if (!isJukugoMode() || !pImpl->jukugoRules || pImpl->state != GameState::Playing)
     {
         return;
     }
-    pImpl->jukugoRules->draw(pImpl->jukugoMatch, pImpl->jukugoDiscovered);
+    pImpl->jukugoRules->exchange(pImpl->jukugoMatch, index, pImpl->jukugoDiscovered);
     pImpl->completeJukugoIfOver();
 }
 

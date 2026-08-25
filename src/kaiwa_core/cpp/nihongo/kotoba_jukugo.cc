@@ -119,7 +119,9 @@ bool Rules::deal(Match &m)
         const int mine = longestChain(candidate.table, candidate.hand, &plan);
         const int theirs = longestChain(candidate.table, candidate.cpuHand);
         candidate.plannedChain = std::move(plan);
-        if (mine == static_cast<int>(candidate.hand.size()) && theirs >= 4) // [H]
+        // Certificate thresholds tuned to the 4-card hand: a 3-chain plan
+        // plus a CPU opener is the simulation's accepted deal. [H]
+        if (mine >= std::min<int>(3, Match::kHandSize) && theirs >= 1)
         {
             m = std::move(candidate);
             return true;
@@ -143,13 +145,19 @@ bool Rules::dealOnce(Match &m)
 {
     m = Match{};
 
-    // A start kanji of middling connectivity (§38): enough branches for
-    // choice, not so many that every card is playable and nothing matters.
+    // ONE SMALL DENSE WORLD (field redesign). The old wide-region deal
+    // died in play: after a single exchange of moves the table lands on
+    // the opponent's card, which a diffuse 40-kanji region rarely
+    // connects to — 70% dead turns in simulation. Dominoes works because
+    // the universe is tiny and everything connects; this grows ~kWorldSize
+    // kanji around the start, each pick maximising INTERNAL edges, and
+    // deals BOTH hands and the whole pool from it (simulation: dead turns
+    // 70%→~45%, stalls 95%→~25%, tools/jukugo_hand_size_sim.py).
     std::vector<std::string> starts;
     for (const auto &[kanji, outs] : graph_.rightOf)
     {
         const int d = graph_.degree(kanji);
-        if (d >= 3 && d <= 12)
+        if (d >= 4 && d <= 14)
         {
             starts.push_back(kanji);
         }
@@ -170,114 +178,70 @@ bool Rules::dealOnce(Match &m)
     }
     m.table = starts[nextRand() % starts.size()];
 
-    // The connected region around it — cards are dealt from here so the
-    // match is a possibility space, not a lottery (§37).
-    std::vector<std::string> region;
-    std::set<std::string> seen{m.table};
-    std::vector<std::string> frontier{m.table};
-    while (!frontier.empty() && region.size() < 40)
+    std::set<std::string> world{m.table};
+    const auto internalDegree = [&](const std::string &k)
     {
-        std::vector<std::string> next;
-        for (const auto &k : frontier)
+        int internal = 0;
+        for (const auto &w : world)
         {
-            const auto push = [&](const std::string &n)
+            internal += graph_.find(k, w) != nullptr ? 1 : 0;
+            internal += graph_.find(w, k) != nullptr ? 1 : 0;
+        }
+        return internal;
+    };
+    while (static_cast<int>(world.size()) < Match::kWorldSize)
+    {
+        std::vector<std::string> best;
+        int bestScore = 0;
+        for (const auto &k : world)
+        {
+            const auto consider = [&](const std::string &n)
             {
-                if (seen.insert(n).second)
+                if (world.contains(n))
                 {
-                    region.push_back(n);
-                    next.push_back(n);
+                    return;
+                }
+                const int score = internalDegree(n);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best.clear();
+                }
+                if (score == bestScore)
+                {
+                    best.push_back(n);
                 }
             };
             if (const auto it = graph_.rightOf.find(k); it != graph_.rightOf.end())
             {
-                for (const auto &n : it->second) push(n);
+                for (const auto &n : it->second) consider(n);
             }
             if (const auto it = graph_.leftOf.find(k); it != graph_.leftOf.end())
             {
-                for (const auto &n : it->second) push(n);
+                for (const auto &n : it->second) consider(n);
             }
         }
-        frontier = std::move(next);
-    }
-    if (region.size() < 8)
-    {
-        return false; // too sparse for two hands and a deck
-    }
-
-    // Openers: cards adjacent to the table kanji right now.
-    std::vector<std::string> openers;
-    if (const auto it = graph_.rightOf.find(m.table); it != graph_.rightOf.end())
-    {
-        openers.insert(openers.end(), it->second.begin(), it->second.end());
-    }
-    if (const auto it = graph_.leftOf.find(m.table); it != graph_.leftOf.end())
-    {
-        openers.insert(openers.end(), it->second.begin(), it->second.end());
-    }
-
-    const auto sample = [&](std::vector<std::string> &from) -> std::string
-    {
-        const std::size_t at = nextRand() % from.size();
-        std::string k = from[at];
-        from.erase(from.begin() + static_cast<long long>(at));
-        return k;
-    };
-
-    // Hands: two guaranteed opening moves for the player, one for the CPU
-    // (§38 — several legal openings, no pre-scripted route). The rest of
-    // both hands and the deck come from the wider region: connected to the
-    // NEIGHBOURHOOD, not necessarily to the current table — that gap is
-    // where drawing, blocking and dead cards come from.
-    std::vector<std::string> openPool = openers;
-    while (m.hand.size() < 2 && !openPool.empty())
-    {
-        m.hand.push_back(sample(openPool));
-    }
-    while (m.cpuHand.size() < 1 && !openPool.empty())
-    {
-        m.cpuHand.push_back(sample(openPool));
-    }
-
-    std::vector<std::string> rest = region;
-    // A small graph component may not fill two hands and a deck; the rest
-    // of the pool tops it up. Those strays are the natural "dead cards" —
-    // hard to place, exactly the hand-management pressure §31 wants.
-    if (rest.size() < 24)
-    {
-        for (const auto &[kanji, outs] : graph_.rightOf)
+        if (best.empty())
         {
-            if (!seen.contains(kanji))
-            {
-                rest.push_back(kanji);
-                seen.insert(kanji);
-            }
+            break; // component exhausted
         }
-        for (const auto &[kanji, ins] : graph_.leftOf)
-        {
-            if (!seen.contains(kanji))
-            {
-                rest.push_back(kanji);
-                seen.insert(kanji);
-            }
-        }
+        world.insert(best[nextRand() % best.size()]);
     }
-    std::erase_if(rest, [&](const std::string &k)
-                  { return k == m.table ||
-                           std::find(m.hand.begin(), m.hand.end(), k) != m.hand.end() ||
-                           std::find(m.cpuHand.begin(), m.cpuHand.end(), k) != m.cpuHand.end(); });
-    while (m.hand.size() < 7 && !rest.empty())
+    if (static_cast<int>(world.size()) < Match::kHandSize * 2 + 3)
     {
-        m.hand.push_back(sample(rest));
+        return false; // too sparse even for two hands and a working pool
     }
-    while (m.cpuHand.size() < 7 && !rest.empty())
+
+    std::vector<std::string> members(world.begin(), world.end());
+    std::erase(members, m.table);
+    for (std::size_t i = members.size(); i > 1; --i)
     {
-        m.cpuHand.push_back(sample(rest));
+        std::swap(members[i - 1], members[nextRand() % i]);
     }
-    while (m.deck.size() < 10 && !rest.empty())
-    {
-        m.deck.push_back(sample(rest));
-    }
-    return m.hand.size() == 7 && m.cpuHand.size() == 7;
+    m.hand.assign(members.begin(), members.begin() + Match::kHandSize);
+    m.cpuHand.assign(members.begin() + Match::kHandSize, members.begin() + Match::kHandSize * 2);
+    m.deck.assign(members.begin() + Match::kHandSize * 2, members.end());
+    return true;
 }
 
 int Rules::scoreWord(const Edge &edge, float confidence, bool discovered, bool halved) const
@@ -635,28 +599,47 @@ bool Rules::hint(Match &m)
     return false;
 }
 
-void Rules::draw(Match &m, std::set<std::string> &everDiscovered)
+void Rules::exchange(Match &m, int index, std::set<std::string> &everDiscovered)
 {
-    if (m.over || m.defense.has_value())
+    if (m.over || m.defense.has_value() || m.hand.empty() || m.deck.empty())
     {
         return;
     }
     m.verdict = Match::DefenseVerdict::None;
     m.verdictTruth.clear();
-    if (!m.deck.empty())
+    if (index < 0 || index >= static_cast<int>(m.hand.size()))
     {
-        m.hand.push_back(m.deck.back());
-        m.deck.pop_back();
-        m.passes = 0;
-    }
-    else
-    {
-        ++m.passes;
-        if (m.passes >= 2)
+        // No choice given: give up the least connected card.
+        index = 0;
+        for (int i = 1; i < static_cast<int>(m.hand.size()); ++i)
         {
-            finish(m, false);
-            return;
+            if (graph_.degree(m.hand[static_cast<std::size_t>(i)]) <
+                graph_.degree(m.hand[static_cast<std::size_t>(index)]))
+            {
+                index = i;
+            }
         }
+    }
+    // Classic dominoes: draw until playable, bounded by one pool cycle.
+    // Each swap returns the previous card, so the pool never shrinks and
+    // the loop provably ends. Simulation: this within-turn loop (not the
+    // one-swap version) is what halves stalls and doubles wins.
+    const std::size_t cycle = m.deck.size();
+    for (std::size_t i = 0; i < cycle; ++i)
+    {
+        const std::size_t pick = nextRand() % m.deck.size();
+        std::swap(m.hand[static_cast<std::size_t>(index)], m.deck[pick]);
+        if (playerHasMove(m))
+        {
+            break;
+        }
+    }
+    // The exchange is the whole turn, and a wordless one.
+    ++m.passes;
+    if (m.passes >= Match::kStallLimit)
+    {
+        finish(m, false);
+        return;
     }
     cpuTurn(m, everDiscovered);
 }
@@ -690,18 +673,42 @@ void Rules::cpuTurn(Match &m, std::set<std::string> &everDiscovered)
     }
     if (legal.empty())
     {
-        if (!m.deck.empty())
+        // The CPU exchanges too: worst card out, draw until playable,
+        // bounded by one pool cycle — the same rule the player plays by.
+        if (!m.deck.empty() && !m.cpuHand.empty())
         {
-            m.cpuHand.push_back(m.deck.back());
-            m.deck.pop_back();
-        }
-        else
-        {
-            ++m.passes;
-            if (m.passes >= 2)
+            std::size_t worst = 0;
+            for (std::size_t i = 1; i < m.cpuHand.size(); ++i)
             {
-                finish(m, false);
+                if (graph_.degree(m.cpuHand[i]) < graph_.degree(m.cpuHand[worst]))
+                {
+                    worst = i;
+                }
             }
+            const std::size_t cycle = m.deck.size();
+            for (std::size_t i = 0; i < cycle; ++i)
+            {
+                const std::size_t pick = nextRand() % m.deck.size();
+                std::swap(m.cpuHand[worst], m.deck[pick]);
+                bool playable = false;
+                for (const auto &card : m.cpuHand)
+                {
+                    if (graph_.find(card, m.table) != nullptr || graph_.find(m.table, card) != nullptr)
+                    {
+                        playable = true;
+                        break;
+                    }
+                }
+                if (playable)
+                {
+                    break;
+                }
+            }
+        }
+        ++m.passes;
+        if (m.passes >= Match::kStallLimit)
+        {
+            finish(m, false);
         }
         return;
     }
@@ -745,8 +752,8 @@ void Rules::finish(Match &m, bool playerEmptied)
     else
     {
         m.playerWon = m.score >= m.cpuScore;
-        m.outcome = m.playerWon ? "No moves left — you led on score."
-                                : "No moves left — the opponent led on score.";
+        m.outcome = m.playerWon ? "The words ran dry — you led on score."
+                                : "The words ran dry — the opponent led on score.";
     }
 }
 

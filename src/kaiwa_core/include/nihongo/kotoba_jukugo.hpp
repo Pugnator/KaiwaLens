@@ -115,8 +115,24 @@ struct Match
     std::string table;                ///< current table kanji
     std::vector<std::string> hand;    ///< player cards
     std::vector<std::string> cpuHand; ///< hidden; shells show only the count
-    std::vector<std::string> deck;    ///< draw pile, shared
+    /// The shared, RECYCLING pool (field redesign): exchanged cards return
+    /// here, replacements leave it — it never empties. It holds the rest
+    /// of the dealt world: good pairs and dull ones alike.
+    std::vector<std::string> deck;
     std::vector<PlayedWord> chain;
+
+    /// Hand size, CALCULATED not guessed: Monte Carlo over the real
+    /// compound graph (tools/jukugo_hand_size_sim.py) at N∈{3..7} —
+    /// N=4 wins the composite (62% wins, 24% stalls, 6-turn matches);
+    /// 3 makes matches too short, 5 matches 4 but slower, 6-7 stall.
+    static constexpr int kHandSize = 4; // [H] — best measured, unplaytested
+    /// The dealt world is ~5×N kanji: the same simulation showed world
+    /// DENSITY, not hand size, is what keeps positions alive.
+    static constexpr int kWorldSize = 20; // [H]
+    /// Consecutive wordless turns (both sides exchanging) before the
+    /// match ends on score — the recycling pool never runs dry, so the
+    /// old empty-deck pass rule cannot end anything.
+    static constexpr int kStallLimit = 8; // [H]
 
     // ── Tuning hypotheses (§15, §20, §32; all unplaytested) ──────────────
     float confidence = 1.2f;    ///< score multiplier; the anti-brute-force economy
@@ -161,7 +177,7 @@ struct Match
     /// unrevealed on purpose: information must cost (§20 of the design).
     std::string verdictTruth;
 
-    int passes = 0;                 ///< consecutive turn-passes; 2 ends the match
+    int passes = 0; ///< consecutive WORDLESS turns; kStallLimit ends on score
     bool over = false;
     bool playerWon = false;
     std::string outcome; ///< one line for the result banner
@@ -208,9 +224,14 @@ class Rules
     /// Skip the defense and take the flat confidence penalty (§14.3).
     void acceptPenalty(Match &m, std::set<std::string> &everDiscovered);
 
-    /// Draw a card (consumes the turn; the CPU responds). With an empty
-    /// deck this is a pass; two consecutive passes end the match on score.
-    void draw(Match &m, std::set<std::string> &everDiscovered);
+    /// Exchange (field redesign, replaces drawing): hand card @p index
+    /// returns to the pool and random pool cards replace it, drawing
+    /// until the hand is playable or the pool has cycled once — the
+    /// classic dominoes draw-until-playable, measured to halve stalls
+    /// (tools/jukugo_hand_size_sim.py, worldD vs world). Consumes the
+    /// turn; the CPU responds. @p index < 0 exchanges the least
+    /// connected card.
+    void exchange(Match &m, int index, std::set<std::string> &everDiscovered);
 
     /// Reveal one legal move; the next successful word scores ×0.5 (§20).
     /// @return false when no legal move exists (drawing is the answer).

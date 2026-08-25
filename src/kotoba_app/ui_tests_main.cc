@@ -111,14 +111,13 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->SetRef(kBattleWindow);
         IM_CHECK_SILENT(waitForItem(ctx, "Jukugo Dominoes"));
         ctx->ItemClick("Jukugo Dominoes");
-        // The deal runs on a worker (graph build on first entry); the Draw
-        // button is the match screen's fixed landmark ("Pass" when the
-        // deck is empty, which a fresh deal never is).
-        IM_CHECK_SILENT(waitForItem(ctx, "Draw"));
+        // The deal runs on a worker (graph build on first entry); the
+        // Exchange button is the match screen's fixed landmark.
+        IM_CHECK_SILENT(waitForItem(ctx, "Exchange"));
         // The hint reveals a legal move; a fresh deal guarantees one, so
         // the button must be enabled and clicking it must not end play.
         ctx->ItemClick("Hint (x0.5 next word)");
-        IM_CHECK(ctx->ItemInfo("Draw", ImGuiTestOpFlags_NoError).ID != 0);
+        IM_CHECK(ctx->ItemInfo("Exchange", ImGuiTestOpFlags_NoError).ID != 0);
     };
 }
 

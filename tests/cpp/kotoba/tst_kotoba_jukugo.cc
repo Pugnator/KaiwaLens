@@ -89,10 +89,55 @@ TEST(JukugoDeal, HandsAlwaysOpenWithAtLeastOneLegalMove)
         Rules rules = makeRules(seed);
         Match m;
         ASSERT_TRUE(rules.deal(m)) << "seed " << seed;
-        EXPECT_EQ(m.hand.size(), 7u);
-        EXPECT_EQ(m.cpuHand.size(), 7u);
+        // The measured hand size (tools/jukugo_hand_size_sim.py): 4.
+        EXPECT_EQ(m.hand.size(), static_cast<std::size_t>(Match::kHandSize));
+        EXPECT_EQ(m.cpuHand.size(), static_cast<std::size_t>(Match::kHandSize));
+        EXPECT_FALSE(m.deck.empty()) << "the recycling pool must exist";
         EXPECT_TRUE(rules.playerHasMove(m)) << "seed " << seed << " dealt a dead opening hand";
     }
+}
+
+/**
+ * The field redesign: drawing became EXCHANGING into a recycling pool,
+ * with the classic dominoes rule - draw until the hand can play, bounded
+ * by one pool cycle. The simulation showed the within-turn loop is what
+ * halves stalls; this pins it.
+ */
+TEST(JukugoExchange, DrawsUntilTheHandCanPlay)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車", "質"};
+    m.cpuHand = {"活"};
+    m.deck = {"涯", "生"}; // 生 unlocks 学生; the loop must reach it
+    ASSERT_FALSE(rules.playerHasMove(m));
+
+    rules.exchange(m, 0, discovered);
+    EXPECT_TRUE(rules.playerHasMove(m)) << "one exchange turn must cycle to a playable card";
+    EXPECT_EQ(m.hand.size(), 2u) << "the hand never grows";
+    EXPECT_EQ(m.deck.size(), 2u) << "the pool never shrinks";
+    EXPECT_GE(m.passes, 1) << "an exchange is a wordless turn";
+}
+
+TEST(JukugoExchange, AStalledMatchEndsOnScore)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "涯"; // nothing continues from 涯 in this pool
+    m.hand = {"車"};
+    m.cpuHand = {"質"};
+    m.deck = {"言"}; // equally dead against 涯
+    m.score = 5;
+    m.cpuScore = 3;
+    for (int i = 0; i < Match::kStallLimit && !m.over; ++i)
+    {
+        rules.exchange(m, 0, discovered);
+    }
+    EXPECT_TRUE(m.over) << "wordless turns must end the match, or it never ends";
+    EXPECT_TRUE(m.playerWon) << "score decides a dried-up board";
 }
 
 TEST(JukugoDeal, TheChainOracleFindsTheFullPlayout)
@@ -399,30 +444,17 @@ TEST(JukugoEconomy, TheHintHalvesTheNextRewardOnly)
     EXPECT_FALSE(m.nextRewardHalved) << "the tax is on ONE word, not the match";
 }
 
-TEST(JukugoEnd, EmptyingTheHandWinsAndDoublePassEndsOnScore)
+TEST(JukugoEnd, EmptyingTheHandWins)
 {
     Rules rules = makeRules();
     std::set<std::string> discovered;
-    {
-        Match m;
-        m.table = "学";
-        m.hand = {"生"};
-        m.cpuHand = {"車"};
-        ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).valid);
-        EXPECT_TRUE(m.over);
-        EXPECT_TRUE(m.playerWon);
-    }
-    {
-        Match m;
-        m.table = "涯"; // nothing continues from 涯 in this pool
-        m.hand = {"車"};
-        m.cpuHand = {"車"};
-        m.score = 5;
-        m.cpuScore = 3;
-        rules.draw(m, discovered); // empty deck: player passes, CPU passes
-        EXPECT_TRUE(m.over);
-        EXPECT_TRUE(m.playerWon) << "score decides a locked board";
-    }
+    Match m;
+    m.table = "学";
+    m.hand = {"生"};
+    m.cpuHand = {"車"};
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).valid);
+    EXPECT_TRUE(m.over);
+    EXPECT_TRUE(m.playerWon);
 }
 
 TEST(JukugoDiscovery, ANewWordIsNewOnceAcrossMatches)

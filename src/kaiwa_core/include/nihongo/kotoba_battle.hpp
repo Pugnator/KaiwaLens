@@ -296,7 +296,9 @@ class KB_API KotobaBattle
     /// Resolve the open Reading Defense; true = both picks were real.
     bool jukugoDefend(int leftPick, int rightPick);
     void jukugoAcceptPenalty();
-    void jukugoDraw();
+    /// Exchange hand card @p index into the recycling pool, drawing until
+    /// playable (one pool cycle max). index < 0 = the least connected.
+    void jukugoExchange(int index);
     /// Reveal one legal move at the cost of the next word's reward.
     bool jukugoHint();
     /// False when the position is dead: the shells must SAY so — a game
