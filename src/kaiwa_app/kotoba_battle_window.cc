@@ -2983,6 +2983,27 @@ static void drawJukugoScreen(KotobaBattle &game)
         return info != nullptr && !info->parts.empty() && !info->radicals.empty();
     };
 
+    // The position's facts, computed once for the whole frame: the badge
+    // states them, the hand and buttons obey them.
+    const bool hasMove = game.jukugoPlayerHasMove();
+    bool anyBreakable = false;
+    for (int i = 0; i < static_cast<int>(match->hand.size()); ++i)
+    {
+        anyBreakable = anyBreakable || breakable(i);
+    }
+    // Dead-hand mode strips the board to what is REAL (field feedback:
+    // pair buttons in a dead hand "look strange" — the game just said no
+    // pair is a word, so offering them is a trap, not a choice). A card
+    // must support an actual action to be clickable: exchange keeps
+    // every card live while air lasts; without air, only a card that
+    // cracks or cuts still is one.
+    const auto cardActive = [&](int index)
+    { return hasMove || match->air > 0 || breakable(index); };
+    if (s_selected >= 0 && !cardActive(s_selected))
+    {
+        s_selected = -1; // the hand died under the selection
+    }
+
     // ── Header: the match economy at a glance ──
     ImGui::SetWindowFontScale(0.5f);
     ImGui::Text("CPU holds %d cards   ·   pool %d", static_cast<int>(match->cpuHand.size()),
@@ -2995,10 +3016,86 @@ static void drawJukugoScreen(KotobaBattle &game)
                                                  : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
     ImGui::Text("Confidence x%.2f", match->confidence);
     ImGui::PopStyleColor();
+    ImGui::SameLine(0.0f, 40.0f);
+    {
+        // The air pips the texts talk about — ◆ per exchange left.
+        std::string pips = "air ";
+        for (int i = 0; i < Kotoba::Jukugo::Match::kAir; ++i)
+        {
+            pips += i < match->air ? "\xE2\x97\x86" : "\xE2\x97\x87";
+        }
+        ImGui::TextUnformatted(pips.c_str());
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("Exchanges left this match. At zero, being stuck costs the turn.");
+        }
+    }
     if (match->nextRewardHalved)
     {
         ImGui::SameLine(0.0f, 40.0f);
         ImGui::TextDisabled("next word x0.5 (hint)");
+    }
+
+    // ── The status badge: the position stated as a FACT in one stable
+    //    spot, the explanation on hover (field feedback: "just state the
+    //    fact. give explanation if hovered... a separate status badge
+    //    that will be changing during the game"). No more paragraph
+    //    pushing the layout around. ──
+    {
+        const char *fact;
+        const char *why;
+        ImVec4 tone;
+        if (match->defense.has_value())
+        {
+            fact = "Reading defense";
+            why = "The pair was not a word. Say how each kanji reads in a compound, or take the penalty.";
+            tone = ImVec4(0.85f, 0.50f, 0.45f, 1.0f);
+        }
+        else if (hasMove)
+        {
+            fact = "Your move";
+            why = "A word is possible - pick a card, then a side.";
+            tone = ImVec4(0.55f, 0.85f, 0.55f, 1.0f);
+        }
+        else if (match->air > 0)
+        {
+            fact = "Dead hand";
+            why = "No pair makes a word. Exchange a card (1 air), or crack / cut one into its parts.";
+            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+        }
+        else if (anyBreakable)
+        {
+            fact = "Dead hand - no air";
+            why = "No pair and no exchanges left. Crack or cut a card - one of its parts becomes a new card.";
+            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+        }
+        else
+        {
+            fact = "Dead hand - pass";
+            why = "No pair, no air, nothing splits. Pass the turn below.";
+            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+        }
+        ImGui::SameLine();
+        const ImVec2 textSize = ImGui::CalcTextSize(fact);
+        const float rightEdge = ImGui::GetWindowWidth() - textSize.x - 34.0f;
+        if (rightEdge > ImGui::GetCursorPosX())
+        {
+            ImGui::SetCursorPosX(rightEdge);
+        }
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x - 9.0f, at.y - 3.0f),
+                                                  ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
+                                                  ImGui::GetColorU32(ImVec4(tone.x, tone.y, tone.z, 0.14f)), 7.0f);
+        ImGui::GetWindowDrawList()->AddRect(ImVec2(at.x - 9.0f, at.y - 3.0f),
+                                            ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
+                                            ImGui::GetColorU32(tone), 7.0f, 0, 1.5f);
+        ImGui::PushStyleColor(ImGuiCol_Text, tone);
+        ImGui::TextUnformatted(fact);
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("%s", why);
+        }
     }
 
     // ── The chain so far — hover any link for its word (§11) ──
@@ -3292,46 +3389,6 @@ static void drawJukugoScreen(KotobaBattle &game)
         }
         ImGui::SetWindowFontScale(1.0f);
         ImGui::EndPopup();
-    }
-
-    // ── A dead position is announced, never silently waited out — and
-    //    every announcement SAYS WHAT TO DO (field feedback: "what air,
-    //    what result, what should I do?" — a message that only states
-    //    the problem reads as a dead end, not a decision) ──
-    const bool hasMove = game.jukugoPlayerHasMove();
-    bool anyBreakable = false;
-    for (int i = 0; i < static_cast<int>(match->hand.size()); ++i)
-    {
-        anyBreakable = anyBreakable || breakable(i);
-    }
-    // Dead-hand mode strips the board to what is REAL (field feedback:
-    // pair buttons in a dead hand "look strange" — the game just said no
-    // pair is a word, so offering them is a trap, not a choice). A card
-    // must support an actual action to be clickable: exchange keeps
-    // every card live while air lasts; without air, only a card that
-    // cracks or cuts still is one.
-    const auto cardActive = [&](int index)
-    { return hasMove || match->air > 0 || breakable(index); };
-    if (s_selected >= 0 && !cardActive(s_selected))
-    {
-        s_selected = -1; // the hand died under the selection
-    }
-    if (!hasMove)
-    {
-        ImGui::SetWindowFontScale(0.62f);
-        const char *deadLine =
-            match->air > 0
-                ? "Dead hand - no pair makes a word. Exchange a card (costs 1 of your "
-                  "air pips above), or crack one into its parts."
-                : (anyBreakable
-                       ? "Dead hand and no air left to exchange - crack or cut a card: "
-                         "one of its parts becomes a new card."
-                       : "Dead hand, no air, nothing splits - Pass the turn below.");
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.72f, 0.35f, 1.0f));
-        centerNextItem(ImGui::CalcTextSize(deadLine).x);
-        ImGui::TextUnformatted(deadLine);
-        ImGui::PopStyleColor();
-        ImGui::SetWindowFontScale(1.0f);
     }
 
     // ── The hand ──

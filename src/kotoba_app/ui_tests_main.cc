@@ -226,6 +226,16 @@ int main()
     glfwDestroyWindow(overlayWindow);
     glfwTerminate();
 
+    // Name the casualties: "2/3 passed" alone sends the reader hunting.
+    ImVector<ImGuiTest *> all;
+    ImGuiTestEngine_GetTestList(engine, &all);
+    for (ImGuiTest *t : all)
+    {
+        if (t->Output.Status != ImGuiTestStatus_Success)
+        {
+            std::printf("UI tests: FAILED %s/%s\n", t->Category, t->Name);
+        }
+    }
     std::printf("UI tests: %d/%d passed\n", passed, tested);
     // Same exit discipline as the game: detached engine threads must not
     // hold the corpse in memory.
