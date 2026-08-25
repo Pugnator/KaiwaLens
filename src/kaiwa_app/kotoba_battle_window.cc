@@ -3319,6 +3319,19 @@ static void drawJukugoScreen(KotobaBattle &game)
             const ImVec2 mx = ImGui::GetItemRectMax();
             ImGui::GetWindowDrawList()->AddRect(mn, mx, ImGui::GetColorU32(orange), 4.0f, 0, 2.5f);
         }
+        // A breakable card wears an amber inner frame (field request):
+        // Crack and Cut are only offers on SOME cards, and which ones must
+        // be readable from the hand, not discovered by clicking around.
+        // Inset so it coexists with the outer tried-border — a dead card
+        // that can still crack is exactly the one to notice.
+        if (breakable(static_cast<int>(i)))
+        {
+            const ImVec2 mn = ImGui::GetItemRectMin();
+            const ImVec2 mx = ImGui::GetItemRectMax();
+            ImGui::GetWindowDrawList()->AddRect(
+                ImVec2(mn.x + 3.5f, mn.y + 3.5f), ImVec2(mx.x - 3.5f, mx.y - 3.5f),
+                ImGui::GetColorU32(ImVec4(0.90f, 0.72f, 0.35f, 0.95f)), 3.0f, 0, 2.0f);
+        }
         if (ImGui::IsItemHovered())
         {
             // The card's own face is free information (field feedback):
