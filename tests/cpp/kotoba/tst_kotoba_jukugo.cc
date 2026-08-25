@@ -116,6 +116,7 @@ TEST(JukugoExchange, DrawsUntilTheHandCanPlay)
     m.hand = {"車", "質"};
     m.cpuHand = {"活"};
     m.deck = {"涯", "生"}; // 生 unlocks 学生; the loop must reach it
+    m.air = Match::kAir;
     ASSERT_FALSE(rules.playerHasMove(m));
 
     rules.exchange(m, 0, discovered);
@@ -123,6 +124,7 @@ TEST(JukugoExchange, DrawsUntilTheHandCanPlay)
     EXPECT_EQ(m.hand.size(), 2u) << "the hand never grows";
     EXPECT_EQ(m.deck.size(), 2u) << "the pool never shrinks";
     EXPECT_GE(m.passes, 1) << "an exchange is a wordless turn";
+    EXPECT_EQ(m.air, Match::kAir - 1) << "an exchange spends air";
 }
 
 TEST(JukugoExchange, AStalledMatchEndsOnScore)
@@ -134,6 +136,7 @@ TEST(JukugoExchange, AStalledMatchEndsOnScore)
     m.hand = {"車"};
     m.cpuHand = {"質"};
     m.deck = {"言"}; // equally dead against 涯
+    m.air = Match::kAir;
     m.score = 5;
     m.cpuScore = 3;
     for (int i = 0; i < Match::kStallLimit && !m.over; ++i)
@@ -177,7 +180,7 @@ TEST(JukugoDeal, EveryDealCarriesAWalkablePlan)
         // Walk the plan: each word must contain the current table kanji,
         // hand the table to its other half, and spend a distinct hand card.
         std::u32string table = UnicodeConvert::detail::utf8ToUtf32(m.table);
-        std::set<std::string> remaining(m.hand.begin(), m.hand.end());
+        std::multiset<std::string> remaining(m.hand.begin(), m.hand.end());
         for (const auto &surface : m.plannedChain)
         {
             const std::u32string cps = UnicodeConvert::detail::utf8ToUtf32(surface);
@@ -186,8 +189,10 @@ TEST(JukugoDeal, EveryDealCarriesAWalkablePlan)
                 << "seed " << seed << ": " << surface << " does not touch the table";
             const char32_t played = cps[0] == table[0] ? cps[1] : cps[0];
             const std::string card = UnicodeConvert::detail::utf32ToUtf8(std::u32string(1, played));
-            ASSERT_TRUE(remaining.erase(card) == 1)
+            const auto held = remaining.find(card);
+            ASSERT_NE(held, remaining.end())
                 << "seed " << seed << ": plan spends " << card << " it does not hold";
+            remaining.erase(held);
             table = std::u32string(1, played);
         }
     }
@@ -529,7 +534,9 @@ TEST(JukugoMatchLog, WritesAReadableScoreSheet)
     EXPECT_NE(text.find("X out:車"), std::string::npos) << text;
     EXPECT_NE(text.find("[Result "), std::string::npos) << text;
     // The state trailer rides every ply line: confidence, hand, yama.
-    EXPECT_NE(text.find(" c1.25 h1 y1"), std::string::npos) << text;
+    // Playing refilled the hand from the yama (D16), so the hand is back
+    // to two and the yama is spent — the trailer must show exactly that.
+    EXPECT_NE(text.find(" c1.25 h2 y0"), std::string::npos) << text;
 }
 
 /** A repeat of a proven non-word is a NO-OP and must announce itself as

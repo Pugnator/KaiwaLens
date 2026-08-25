@@ -3121,7 +3121,9 @@ static void drawJukugoScreen(KotobaBattle &game)
     if (!hasMove)
     {
         ImGui::SetWindowFontScale(0.62f);
-        const char *deadLine = "No word is possible - pick a card and exchange it.";
+        const char *deadLine = match->air > 0
+                                   ? "No word is possible - pick a card and exchange it (1 air)."
+                                   : "No word is possible and no air left - the turn passes.";
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.72f, 0.35f, 1.0f));
         centerNextItem(ImGui::CalcTextSize(deadLine).x);
         ImGui::TextUnformatted(deadLine);

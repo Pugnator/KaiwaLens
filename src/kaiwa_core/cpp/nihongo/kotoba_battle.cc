@@ -1206,6 +1206,7 @@ struct KotobaBattle::Impl
                 }
                 Kotoba::Jukugo::KanjiReadings r;
                 r.meanings = dictSearch->kanjidict->meaning_by_id(id);
+                r.strokes = static_cast<int>(dictSearch->kanjidict->stroke_number_by_id(id));
                 r.on = dictSearch->kanjidict->on_by_id(id);
                 for (std::string kun : dictSearch->kanjidict->kun_by_id(id))
                 {

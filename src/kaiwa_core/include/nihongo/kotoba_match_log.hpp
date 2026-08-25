@@ -31,6 +31,7 @@
  */
 #pragma once
 
+#include <mutex>
 #include <string>
 
 namespace Kotoba::Jukugo
@@ -79,6 +80,10 @@ class MatchLog
     /// " c1.25 h4 y11" — the state trailer every ply line carries.
     static std::string trailer(const Match &m);
 
+    /// Rounds start on a worker thread while the UI thread logs hints and
+    /// clicks: without this the two interleaved mid-line, splicing a hint
+    /// into the middle of the match headers (caught by the log itself).
+    std::mutex mutex_;
     std::string dir_;
     std::string path_;
     bool started_ = false;

@@ -71,6 +71,10 @@ struct KanjiReadings
     std::vector<std::string> on;  ///< katakana, as KANJIDIC stores them
     std::vector<std::string> kun; ///< hiragana; okurigana after '.' stripped by the builder
     std::vector<std::string> meanings;
+    /// Stroke count — the pip value of this card. A hand left holding
+    /// heavy kanji pays for them when the opponent goes out (§45 of the
+    /// design vision, finally load-bearing).
+    int strokes = 0;
 };
 
 /** Which side of the table kanji a card is played to. Direction is part
@@ -121,14 +125,22 @@ struct Match
     std::vector<std::string> deck;
     std::vector<PlayedWord> chain;
 
-    /// Hand size, CALCULATED not guessed: Monte Carlo over the real
-    /// compound graph (tools/jukugo_hand_size_sim.py) at N∈{3..7} —
-    /// N=4 wins the composite (62% wins, 24% stalls, 6-turn matches);
-    /// 3 makes matches too short, 5 matches 4 but slower, 6-7 stall.
-    static constexpr int kHandSize = 4; // [H] — best measured, unplaytested
-    /// The dealt world is ~5×N kanji: the same simulation showed world
-    /// DENSITY, not hand size, is what keeps positions alive.
-    static constexpr int kWorldSize = 20; // [H]
+    /// Air: exchanges left. Relief must be SCARCE or being stuck means
+    /// nothing — the v1 field verdict was "click-click, you won" (D16).
+    int air = 0;
+
+    /// Hand size, re-measured under the v2 structure (refill + duplicate
+    /// cards): 5 gives ~20 words a match at the lowest dead-turn rate and
+    /// the most even win rate. The old measurement chose 4, but it was
+    /// taken under rules where the hand was spent and never refilled.
+    static constexpr int kHandSize = 5; // [H] tools/jukugo_hand_size_sim.py
+    /// The dealt world, in DISTINCT kanji. The deck built from it is a
+    /// multiset — hubs get copies (kDeckCopies), as in a domino set.
+    static constexpr int kWorldSize = 36;  // [H]
+    static constexpr int kDeckCopies = 3;  // [H] most copies one kanji earns
+    static constexpr int kPartnersPerCopy = 3; // [H] partners buying a copy
+    /// Exchanges per player per match. At zero, being stuck means passing.
+    static constexpr int kAir = 3; // [H]
     /// Consecutive wordless turns (both sides exchanging) before the
     /// match ends on score — the recycling pool never runs dry, so the
     /// old empty-deck pass rule cannot end anything.
@@ -181,6 +193,9 @@ struct Match
     bool over = false;
     bool playerWon = false;
     std::string outcome; ///< one line for the result banner
+    /// Points the going-out bonus moved (positive to you, negative to
+    /// them): the weight of the loser's unplayed cards.
+    int goingOutBonus = 0;
 
     /// The deal's playability certificate: one word sequence in which the
     /// whole starting hand could be chained out, found at deal time. The
@@ -271,6 +286,7 @@ class Rules
     void cpuTurn(Match &m, std::set<std::string> &everDiscovered);
     void applyInvalidPenalty(Match &m, float penalty, std::set<std::string> &everDiscovered);
     void finish(Match &m, bool playerEmptied);
+    int handBurden(const std::vector<std::string> &hand) const;
     int scoreWord(const Edge &edge, float confidence, bool discovered, bool halved) const;
     Defense buildDefense(const std::string &left, const std::string &right,
                          int cardIndex, Side side) const;

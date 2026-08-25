@@ -42,6 +42,7 @@ MatchLog::MatchLog(std::string dir) : dir_(std::move(dir))
 
 void MatchLog::write(const std::string &line)
 {
+    const std::lock_guard<std::mutex> lock(mutex_);
     if (broken_)
     {
         return;
@@ -76,7 +77,7 @@ std::string MatchLog::plyPrefix()
 
 std::string MatchLog::trailer(const Match &m)
 {
-    return std::format(" c{:.2f} h{} y{}", m.confidence, m.hand.size(), m.deck.size());
+    return std::format(" c{:.2f} h{} y{} a{}", m.confidence, m.hand.size(), m.deck.size(), m.air);
 }
 
 void MatchLog::beginMatch(const Match &m, const std::string &mode, const std::string &opponent)
@@ -145,6 +146,10 @@ void MatchLog::endMatch(const Match &m)
     write(std::format("[Score \"{}-{}\"]", m.score, m.cpuScore));
     write(std::format("[Outcome \"{}\"]", m.outcome));
     write(std::format("[Plies \"{}\"]", ply_));
+    if (m.goingOutBonus != 0)
+    {
+        write(std::format("[GoingOut \"{:+}\"]", m.goingOutBonus));
+    }
 }
 
 } // namespace Kotoba::Jukugo

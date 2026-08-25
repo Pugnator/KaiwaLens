@@ -232,15 +232,39 @@ bool Rules::dealOnce(Match &m)
         return false; // too sparse even for two hands and a working pool
     }
 
-    std::vector<std::string> members(world.begin(), world.end());
-    std::erase(members, m.table);
-    for (std::size_t i = members.size(); i > 1; --i)
+    // The deck is a MULTISET, as a domino set is (D16). One card per kanji
+    // let a hub like 生 be used exactly once a match, which is why the
+    // chain kept dying; copies by connectivity restore the texture that
+    // makes dominoes work — measured: dead turns 49%→44%, words 18→25.
+    std::vector<std::string> deck;
+    for (const auto &kanji : world)
     {
-        std::swap(members[i - 1], members[nextRand() % i]);
+        if (kanji == m.table)
+        {
+            continue;
+        }
+        int partners = 0;
+        for (const auto &other : world)
+        {
+            partners += other != kanji && (graph_.find(kanji, other) != nullptr ||
+                                           graph_.find(other, kanji) != nullptr);
+        }
+        const int copies =
+            1 + std::min(Match::kDeckCopies - 1, partners / Match::kPartnersPerCopy);
+        deck.insert(deck.end(), static_cast<std::size_t>(copies), kanji);
     }
-    m.hand.assign(members.begin(), members.begin() + Match::kHandSize);
-    m.cpuHand.assign(members.begin() + Match::kHandSize, members.begin() + Match::kHandSize * 2);
-    m.deck.assign(members.begin() + Match::kHandSize * 2, members.end());
+    if (static_cast<int>(deck.size()) < Match::kHandSize * 2 + 6)
+    {
+        return false;
+    }
+    for (std::size_t i = deck.size(); i > 1; --i)
+    {
+        std::swap(deck[i - 1], deck[nextRand() % i]);
+    }
+    m.hand.assign(deck.begin(), deck.begin() + Match::kHandSize);
+    m.cpuHand.assign(deck.begin() + Match::kHandSize, deck.begin() + Match::kHandSize * 2);
+    m.deck.assign(deck.begin() + Match::kHandSize * 2, deck.end());
+    m.air = Match::kAir;
     return true;
 }
 
@@ -388,6 +412,15 @@ MoveResult Rules::play(Match &m, int index, Side side, std::set<std::string> &ev
     m.chain.push_back(word);
     m.table = card;
     m.hand.erase(m.hand.begin() + index);
+    // Refill from the yama: the hand is a WORKING SET, not an allowance
+    // (D16). Spending the hand made 8 words the ceiling of a match; the
+    // yama is now the clock, and a match runs the vision's 15-25 words.
+    if (!m.deck.empty())
+    {
+        const std::size_t pick = nextRand() % m.deck.size();
+        m.hand.push_back(m.deck[pick]);
+        m.deck.erase(m.deck.begin() + static_cast<long long>(pick));
+    }
     m.confidence = std::min(Match::kConfidenceCap, m.confidence + Match::kConfidenceRecover);
     m.passes = 0;
 
@@ -606,6 +639,20 @@ void Rules::exchange(Match &m, int index, std::set<std::string> &everDiscovered)
     {
         return;
     }
+    if (m.air <= 0)
+    {
+        // Out of air: being stuck now costs the turn with no relief. That
+        // scarcity IS the tension the first prototype lacked (D16).
+        ++m.passes;
+        if (m.passes >= Match::kStallLimit)
+        {
+            finish(m, false);
+            return;
+        }
+        cpuTurn(m, everDiscovered);
+        return;
+    }
+    --m.air;
     m.verdict = Match::DefenseVerdict::None;
     m.verdictTruth.clear();
     if (index < 0 || index >= static_cast<int>(m.hand.size()))
@@ -730,6 +777,12 @@ void Rules::cpuTurn(Match &m, std::set<std::string> &everDiscovered)
     m.chain.push_back(word);
     m.table = m.cpuHand[pick.card];
     m.cpuHand.erase(m.cpuHand.begin() + static_cast<long long>(pick.card));
+    if (!m.deck.empty()) // the CPU refills by the same rule
+    {
+        const std::size_t pickUp = nextRand() % m.deck.size();
+        m.cpuHand.push_back(m.deck[pickUp]);
+        m.deck.erase(m.deck.begin() + static_cast<long long>(pickUp));
+    }
     m.passes = 0;
     if (m.cpuHand.empty())
     {
@@ -737,18 +790,39 @@ void Rules::cpuTurn(Match &m, std::set<std::string> &everDiscovered)
     }
 }
 
+/// The weight a hand still carries: stroke counts, the pip value of the
+/// cards you failed to place (§45 of the vision). Unknown kanji weigh a
+/// middling 10 rather than nothing, so an unmeasured card is never free.
+int Rules::handBurden(const std::vector<std::string> &hand) const
+{
+    int total = 0;
+    for (const auto &card : hand)
+    {
+        const auto it = readings_.find(card);
+        total += (it != readings_.end() && it->second.strokes > 0) ? it->second.strokes : 10;
+    }
+    return total;
+}
+
 void Rules::finish(Match &m, bool playerEmptied)
 {
     m.over = true;
     if (playerEmptied)
     {
-        m.playerWon = true;
-        m.outcome = "You emptied your hand!";
+        // Going out pays the opponent's dead weight — the dominoes rule,
+        // and the reason to dump heavy kanji rather than hoard them.
+        m.goingOutBonus = handBurden(m.cpuHand);
+        m.score += m.goingOutBonus;
+        m.playerWon = m.score >= m.cpuScore;
+        m.outcome = m.playerWon ? "You went out first!" : "You went out — but the score was theirs.";
     }
     else if (m.cpuHand.empty())
     {
-        m.playerWon = false;
-        m.outcome = "The opponent emptied theirs first.";
+        m.goingOutBonus = -handBurden(m.hand);
+        m.cpuScore += -m.goingOutBonus;
+        m.playerWon = m.score >= m.cpuScore;
+        m.outcome = m.playerWon ? "They went out — the score was still yours."
+                                : "The opponent went out first.";
     }
     else
     {
