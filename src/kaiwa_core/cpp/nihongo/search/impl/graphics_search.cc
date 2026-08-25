@@ -197,20 +197,38 @@ std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_c
     return parts;
 }
 
-std::vector<int> GraphicsSearch::radical_stroke_ordinals_by_cp(uint32_t cp) const
+std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_by_cp(uint32_t cp) const
 {
     RECORD_CALL();
-    // The radical is a GROUP; its strokes are whatever nests under it.
-    std::vector<std::string> radicalNums;
+    // Each radical-marked GROUP is its own answer; the strokes under it
+    // are that answer's key. Never union them (去: 土 nelson + 厶 tradit).
+    struct Marked
+    {
+        std::string num;
+        Search::KanjiRadicalAnswer answer;
+    };
+    std::vector<Marked> marked;
     try
     {
         SQLite::Statement query(*base_->getDatabase(),
-                                std::format("SELECT groupNUM FROM KanjiVG_group WHERE groupID='{:05x}' "
-                                            "AND radical IS NOT NULL AND radical != '';",
+                                std::format("SELECT groupNUM, element, radical FROM KanjiVG_group "
+                                            "WHERE groupID='{:05x}' AND radical IS NOT NULL "
+                                            "AND radical != '' AND element != '';",
                                             cp));
         while (query.executeStep())
         {
-            radicalNums.push_back(query.getColumn(0).getString());
+            Marked m;
+            m.num = query.getColumn(0).getString();
+            m.answer.element = query.getColumn(1).getString();
+            m.answer.kind = query.getColumn(2).getString();
+            // The named radical becomes a CARD; only a kanji can be one.
+            const auto u32 = UnicodeConvert::detail::utf8ToUtf32(m.answer.element);
+            const bool isKanji = u32.size() == 1 && ((u32[0] >= 0x3400 && u32[0] <= 0x9FFF) ||
+                                                     (u32[0] >= 0xF900 && u32[0] <= 0xFAFF));
+            if (isKanji)
+            {
+                marked.push_back(std::move(m));
+            }
         }
     }
     catch (const SQLite::Exception &e)
@@ -218,9 +236,9 @@ std::vector<int> GraphicsSearch::radical_stroke_ordinals_by_cp(uint32_t cp) cons
         LOG_EXCEPTION("Exception", e);
         return {};
     }
-    if (radicalNums.empty())
+    if (marked.empty())
     {
-        return {}; // KanjiVG flags no radical here; Cut has no answer
+        return {}; // KanjiVG flags no usable radical; Cut has no answer
     }
 
     // Stroke→groups rows: the shipped table first, the raw SVG second
@@ -250,25 +268,43 @@ std::vector<int> GraphicsSearch::radical_stroke_ordinals_by_cp(uint32_t cp) cons
         }
     }
 
-    std::vector<int> ordinals;
     for (const auto &row : rows)
     {
-        const bool inRadical = std::any_of(radicalNums.begin(), radicalNums.end(),
-                                           [&](const std::string &num)
-                                           { return row.groups.find("," + num + ",") != std::string::npos; });
         const auto s = row.strokeID.rfind("-s");
-        if (!inRadical || s == std::string::npos)
+        if (s == std::string::npos)
         {
             continue;
         }
         const int ordinal = std::atoi(row.strokeID.c_str() + s + 2);
-        if (ordinal > 0)
+        if (ordinal <= 0)
         {
-            ordinals.push_back(ordinal - 1);
+            continue;
+        }
+        for (auto &m : marked)
+        {
+            if (row.groups.find("," + m.num + ",") != std::string::npos)
+            {
+                m.answer.strokes.push_back(ordinal - 1);
+            }
         }
     }
-    std::sort(ordinals.begin(), ordinals.end());
-    return ordinals;
+
+    // Classical first: the teach line names answers[0], so "general"
+    // outranks "tradit" outranks "nelson" (and everything else trails).
+    const auto rank = [](const std::string &kind)
+    { return kind == "general" ? 0 : kind == "tradit" ? 1 : kind == "nelson" ? 2 : 3; };
+    std::vector<Search::KanjiRadicalAnswer> answers;
+    for (auto &m : marked)
+    {
+        if (!m.answer.strokes.empty())
+        {
+            std::sort(m.answer.strokes.begin(), m.answer.strokes.end());
+            answers.push_back(std::move(m.answer));
+        }
+    }
+    std::stable_sort(answers.begin(), answers.end(),
+                     [&](const auto &a, const auto &b) { return rank(a.kind) < rank(b.kind); });
+    return answers;
 }
 
 std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const

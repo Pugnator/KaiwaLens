@@ -1268,10 +1268,14 @@ struct KotobaBattle::Impl
                         r.parts.push_back({pc.element, pc.radical});
                     }
                 }
-                // Cut's answer key (D17): the radical's stroke ordinals,
-                // from the stroke-group table the game corpus ships (or
-                // the raw SVG where a full corpus still has it).
-                r.radicalStrokes = dictSearch->graph->radical_stroke_ordinals_for_code_point(cps[0]);
+                // Cut's answer key (D17a): every radical-marked group
+                // as its own acceptable answer, classical first — from
+                // the stroke-group table the game corpus ships (or the
+                // raw SVG where a full corpus still has it).
+                for (const auto &answer : dictSearch->graph->radical_stroke_answers_for_code_point(cps[0]))
+                {
+                    r.radicals.push_back({answer.element, answer.strokes});
+                }
                 readings.emplace(literal, std::move(r));
             };
             for (const auto &[kanji, outs] : graph.rightOf)
@@ -3620,7 +3624,8 @@ Kotoba::Jukugo::Rules::BreakResult KotobaBattle::jukugoCrack(int index)
     result = pImpl->jukugoRules->crack(pImpl->jukugoMatch, index, pImpl->jukugoDiscovered);
     if (result.happened)
     {
-        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken, result.gained);
+        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken,
+                                result.gained, std::string());
     }
     pImpl->logJukugoChain();
     pImpl->completeJukugoIfOver();
@@ -3637,7 +3642,32 @@ Kotoba::Jukugo::Rules::BreakResult KotobaBattle::jukugoCut(int index, const std:
     result = pImpl->jukugoRules->cut(pImpl->jukugoMatch, index, strokes, pImpl->jukugoDiscovered);
     if (result.happened)
     {
-        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken, result.gained);
+        // The audit trail (field request: "I cut exactly 土. now we
+        // can't check it. save user input too"): what was picked and
+        // what would have been accepted, 1-based as KanjiVG numbers
+        // strokes. This line is how the unioned-key bug was CAUGHT —
+        // and how the next dispute gets settled from the log alone.
+        const auto ordinals = [](const std::vector<int> &list)
+        {
+            std::string out;
+            for (const int s : list)
+            {
+                out += (out.empty() ? "" : ",") + std::to_string(s + 1);
+            }
+            return out;
+        };
+        std::string detail = " picked:" + ordinals(result.namedStrokes) + " key:[";
+        if (const auto *face = pImpl->jukugoRules->readingsOf(result.broken))
+        {
+            for (std::size_t i = 0; i < face->radicals.size(); ++i)
+            {
+                detail += (i > 0 ? " | " : "") + face->radicals[i].element + "=" +
+                          ordinals(face->radicals[i].strokes);
+            }
+        }
+        detail += "]";
+        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken,
+                                result.gained, detail);
     }
     pImpl->logJukugoChain();
     pImpl->completeJukugoIfOver();

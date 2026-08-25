@@ -291,10 +291,7 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
                     parts.push_back(part.element);
                 }
                 writeStrings(out, "parts", parts);
-                const bool radicalKnown =
-                    std::any_of(info->parts.begin(), info->parts.end(),
-                                [](const auto &part) { return part.radical; });
-                out.kv("cuttable", !info->radicalStrokes.empty() && radicalKnown);
+                out.kv("cuttable", !info->radicals.empty() && !info->parts.empty());
             }
             out.endObject();
         }

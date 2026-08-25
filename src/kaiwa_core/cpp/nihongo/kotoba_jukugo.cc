@@ -571,13 +571,9 @@ Rules::BreakResult Rules::crack(Match &m, int index, std::set<std::string> &ever
 
 bool Rules::canCut(const std::string &kanji) const
 {
+    // Parts feed the shatter-on-miss; the radical answers are the quiz.
     const auto it = readings_.find(kanji);
-    if (it == readings_.end() || it->second.parts.empty() || it->second.radicalStrokes.empty())
-    {
-        return false;
-    }
-    return std::any_of(it->second.parts.begin(), it->second.parts.end(),
-                       [](const KanjiReadings::Part &p) { return p.radical; });
+    return it != readings_.end() && !it->second.parts.empty() && !it->second.radicals.empty();
 }
 
 Rules::BreakResult Rules::cut(Match &m, int index, const std::vector<int> &strokes,
@@ -595,25 +591,24 @@ Rules::BreakResult Rules::cut(Match &m, int index, const std::vector<int> &strok
         return result;
     }
     const auto &face = readings_.at(card);
-    const auto radicalPart =
-        std::find_if(face.parts.begin(), face.parts.end(),
-                     [](const KanjiReadings::Part &p) { return p.radical; });
 
     result.happened = true;
     result.wasCut = true;
     result.broken = card;
-    result.radicalElement = radicalPart->element;
+    result.radicalElement = face.radicals.front().element; // the classical one teaches
     // The quiz is the strokes themselves (field design): name EXACTLY the
-    // radical's strokes and you keep the radical; any other selection
-    // shatters the kanji and chance decides, as a crack. Seeing the
-    // drawn kanji is free — knowing where its radical ends is the skill.
+    // strokes of A radical — any one of the marked answers, because 去 is
+    // 土 by Nelson and 厶 traditionally, and either is knowledge (D17a).
+    // Anything else shatters the kanji and chance decides, as a crack.
     std::vector<int> named(strokes);
     std::sort(named.begin(), named.end());
     named.erase(std::unique(named.begin(), named.end()), named.end());
-    std::vector<int> key(face.radicalStrokes);
-    std::sort(key.begin(), key.end());
-    result.correct = named == key;
-    result.gained = result.correct ? radicalPart->element
+    result.namedStrokes = named;
+    const auto hit = std::find_if(face.radicals.begin(), face.radicals.end(),
+                                  [&](const KanjiReadings::RadicalAnswer &answer)
+                                  { return named == answer.strokes; });
+    result.correct = hit != face.radicals.end();
+    result.gained = result.correct ? hit->element
                                    : face.parts[nextRand() % face.parts.size()].element;
     m.hand[static_cast<std::size_t>(index)] = result.gained;
     m.verdict = Match::DefenseVerdict::None;

@@ -84,10 +84,18 @@ struct KanjiReadings
         bool radical = false;
     };
     std::vector<Part> parts;
-    /// Which strokes (0-based, writing order) form the radical — Cut's
-    /// answer key, straight from the KanjiVG nesting (学: 子 = {5,6,7}).
-    /// Empty when the corpus does not know; Cut is not offered then.
-    std::vector<int> radicalStrokes;
+    /// Cut's answer key (D17a): each radical-marked KanjiVG group is its
+    /// own acceptable answer — naming EITHER of 去's radicals (厶
+    /// traditionally, 土 by Nelson) exactly is knowledge, and unioning
+    /// them once made the quiz unwinnable (a field .jkg log caught it).
+    /// Ranked classical-first: [0] is the one a miss teaches. Empty when
+    /// the corpus does not know; Cut is not offered then.
+    struct RadicalAnswer
+    {
+        std::string element;
+        std::vector<int> strokes; ///< 0-based ordinals, sorted
+    };
+    std::vector<RadicalAnswer> radicals;
 };
 
 /** Which side of the table kanji a card is played to. Direction is part
@@ -274,10 +282,15 @@ class Rules
     {
         bool happened = false;      ///< the card had parts and was broken
         bool wasCut = false;        ///< a Cut (chosen), not a Crack (random)
-        bool correct = false;       ///< Cut only: the named strokes WERE the radical
+        bool correct = false;       ///< Cut only: the named strokes WERE a radical
         std::string broken;         ///< the kanji that was broken
         std::string gained;         ///< the part now in hand
-        std::string radicalElement; ///< Cut only: the true radical, so a miss teaches
+        std::string radicalElement; ///< Cut only: the classical radical, so a miss teaches
+        /// Cut only: what the player actually selected (normalized), so
+        /// the match log can settle "but I picked exactly 土" disputes —
+        /// which is how the unioned-key bug was caught, and could not be
+        /// proven until this field existed.
+        std::vector<int> namedStrokes;
     };
 
     /// CRACK (D17): break hand card @p index into a RANDOM immediate

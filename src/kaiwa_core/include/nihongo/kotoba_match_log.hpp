@@ -70,9 +70,12 @@ class MatchLog
     /// A hand card went back to the yama (player or CPU).
     void exchanged(const Match &m, const std::string &card, bool byPlayer);
     /// A card was cracked or cut into a part (D17). @p wasCut and
-    /// @p correct distinguish a named radical from a lucky shatter.
+    /// @p correct distinguish a named radical from a lucky shatter;
+    /// @p detail carries the cut's audit trail (picked strokes + the
+    /// accepted keys), because "I picked exactly 土" must be checkable
+    /// from the log alone (field request).
     void broke(const Match &m, bool wasCut, bool correct,
-               const std::string &from, const std::string &to);
+               const std::string &from, const std::string &to, const std::string &detail);
     /// A hint was bought.
     void hint(const Match &m, const std::string &card);
     /// Close the match with its outcome and final scores.

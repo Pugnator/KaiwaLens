@@ -2970,9 +2970,9 @@ static void drawJukugoScreen(KotobaBattle &game)
         const auto *info = game.getJukugoKanjiInfo(match->hand[static_cast<std::size_t>(index)]);
         return info != nullptr && !info->parts.empty();
     };
-    // Cut needs more than parts: the radical must be flagged AND its
-    // stroke set on file (the corpus's stroke-group table) — the quiz
-    // has to have an answer before it may be asked.
+    // Cut needs more than parts: at least one radical ANSWER on file
+    // (the corpus's stroke-group table) — the quiz has to have an answer
+    // before it may be asked.
     const auto cuttable = [&](int index)
     {
         if (index < 0 || index >= static_cast<int>(match->hand.size()))
@@ -2980,12 +2980,7 @@ static void drawJukugoScreen(KotobaBattle &game)
             return false;
         }
         const auto *info = game.getJukugoKanjiInfo(match->hand[static_cast<std::size_t>(index)]);
-        if (info == nullptr || info->parts.empty() || info->radicalStrokes.empty())
-        {
-            return false;
-        }
-        return std::any_of(info->parts.begin(), info->parts.end(),
-                           [](const auto &part) { return part.radical; });
+        return info != nullptr && !info->parts.empty() && !info->radicals.empty();
     };
 
     // ── Header: the match economy at a glance ──

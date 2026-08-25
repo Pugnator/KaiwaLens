@@ -517,9 +517,11 @@ TEST(JukugoMatchLog, WritesAReadableScoreSheet)
         // Every ply KIND must pass through here at least once: broke()
         // shipped self-deadlocked because no test ever called it (gdb on
         // a hung playtest found what the suite should have).
-        log.broke(m, false, false, "\xE6\x99\xA9", "\xE6\x97\xA5");         // K 晩>日
-        log.broke(m, true, true, "\xE8\xAA\x9E", "\xE8\xA8\x80");           // T 語>言 radical
-        log.broke(m, true, false, "\xE8\xAA\x9E", "\xE4\xBA\x94");          // T 語>五 missed
+        log.broke(m, false, false, "\xE6\x99\xA9", "\xE6\x97\xA5", "");    // K 晩>日
+        log.broke(m, true, true, "\xE8\xAA\x9E", "\xE8\xA8\x80",
+                  " picked:1,2,3 key:[" "\xE8\xA8\x80" "=1,2,3]"); // T 語>言 radical
+        log.broke(m, true, false, "\xE8\xAA\x9E", "\xE4\xBA\x94",
+                  " picked:1,2 key:[" "\xE8\xA8\x80" "=1,2,3]");   // T 語>五 missed
         log.hint(m, "\xE7\x94\x9F");
         log.endMatch(m);
         EXPECT_TRUE(log.active());
@@ -541,8 +543,10 @@ TEST(JukugoMatchLog, WritesAReadableScoreSheet)
     EXPECT_NE(text.find("D failed [学: ガク"), std::string::npos) << text;
     EXPECT_NE(text.find("X out:車"), std::string::npos) << text;
     EXPECT_NE(text.find("K 晩>日"), std::string::npos) << text;
-    EXPECT_NE(text.find("T 語>言 radical"), std::string::npos) << text;
-    EXPECT_NE(text.find("T 語>五 missed"), std::string::npos) << text;
+    // The cut lines carry their audit trail: what was picked, what the
+    // keys were - "I picked exactly 土" is checkable from the log alone.
+    EXPECT_NE(text.find("T 語>言 radical picked:1,2,3 key:[言=1,2,3]"), std::string::npos) << text;
+    EXPECT_NE(text.find("T 語>五 missed picked:1,2 key:[言=1,2,3]"), std::string::npos) << text;
     EXPECT_NE(text.find("H shows:生"), std::string::npos) << text;
     EXPECT_NE(text.find("[Result "), std::string::npos) << text;
     // The state trailer rides every ply line: confidence, hand, yama.
@@ -615,8 +619,12 @@ std::map<std::string, KanjiReadings> partReadings()
 {
     auto readings = smallReadings();
     readings["語"].parts = {{"言", true}, {"口", false}, {"五", false}};
-    readings["語"].radicalStrokes = {0, 1, 2}; // fixture truth: 言 = first three
+    readings["語"].radicals = {{"言", {0, 1, 2}}}; // fixture truth: 言 = first three
     readings["質"].parts = {{"貝", true}, {"斤", false}};
+    // 去-shaped: TWO marked radicals (classical first). Naming either
+    // exactly is knowledge; their union is nobody's answer.
+    readings["大"].parts = {{"人", false}, {"一", false}};
+    readings["大"].radicals = {{"人", {0, 2}}, {"一", {1}}};
     return readings;
 }
 } // namespace
@@ -686,6 +694,40 @@ TEST(JukugoBreak, CutMissedIsACrackWithAQuizAttached)
     EXPECT_NE(std::find(expected.begin(), expected.end(), result.gained), expected.end())
         << "a miss shatters: chance picks the part";
     EXPECT_EQ(m.hand[0], result.gained);
+}
+
+TEST(JukugoBreak, EitherMarkedRadicalIsACorrectCut)
+{
+    // The 去 lesson, pinned: a field log showed "picked exactly 土" being
+    // failed because the two marked radicals were unioned into one
+    // unwinnable key. Each answer stands alone now.
+    for (const auto &pick : {std::vector<int>{0, 2}, std::vector<int>{1}})
+    {
+        Rules rules(buildGraph(smallPool()), partReadings(), 7);
+        std::set<std::string> discovered;
+        Match m;
+        m.table = "学";
+        m.hand = {"大"};
+        m.cpuHand = {"生"};
+        m.air = Match::kAir;
+        const auto result = rules.cut(m, 0, pick, discovered);
+        ASSERT_TRUE(result.happened);
+        EXPECT_TRUE(result.correct) << "naming either marked radical exactly is knowledge";
+        EXPECT_EQ(result.gained, pick.size() == 2 ? "人" : "一") << "you keep the one you named";
+        EXPECT_EQ(result.radicalElement, "人") << "the classical one is the teach line";
+    }
+    // The union of both answers is NOT an answer.
+    Rules rules(buildGraph(smallPool()), partReadings(), 7);
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"大"};
+    m.cpuHand = {"生"};
+    m.air = Match::kAir;
+    const auto result = rules.cut(m, 0, {0, 1, 2}, discovered);
+    ASSERT_TRUE(result.happened);
+    EXPECT_FALSE(result.correct) << "the whole kanji is not a radical";
+    EXPECT_EQ(result.namedStrokes, (std::vector<int>{0, 1, 2})) << "the pick is preserved for the log";
 }
 
 TEST(JukugoBreak, CutIsRefusedWithoutAnAnswerKeyButCrackStillWorks)

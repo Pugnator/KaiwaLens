@@ -39,6 +39,19 @@ struct KanjiPlacedComponent
     /// answer key of the Victory Seal, and free with the split.
     bool radical = false;
 };
+
+/// One ACCEPTABLE radical answer for the Cut quiz (Jukugo D17): a
+/// radical-marked KanjiVG group, its kind, and the strokes under it.
+/// Plural because kanji genuinely carry more than one mark — 去 is 土 by
+/// Nelson and 厶 traditionally — and naming either exactly is knowledge.
+/// (Unioning them once produced an unwinnable quiz; a field .jkg log
+/// caught it.)
+struct KanjiRadicalAnswer
+{
+    std::string element;
+    std::string kind;        ///< "general", "tradit", "nelson"
+    std::vector<int> strokes; ///< 0-based ordinals, sorted
+};
 class TatoebaSearch;
 class SynonymsSearch;
 class UniDicSearch;
@@ -212,10 +225,10 @@ class KAIWA_API DictSearch
         /// top-level split carries no position data (e.g. 食); such kanji
         /// cannot be Forge targets.
         std::vector<KanjiPlacedComponent> placed_components_for_code_point(uint32_t cp) const;
-        /// The strokes (0-based, writing order) of the kanji's radical
-        /// group — the Cut answer key (Jukugo D17); see
-        /// GraphicsSearch::radical_stroke_ordinals_by_cp.
-        std::vector<int> radical_stroke_ordinals_for_code_point(uint32_t cp) const;
+        /// Every acceptable radical answer — element, kind, strokes —
+        /// ranked classical first (Jukugo D17's Cut); see
+        /// GraphicsSearch::radical_stroke_answers_by_cp.
+        std::vector<KanjiRadicalAnswer> radical_stroke_answers_for_code_point(uint32_t cp) const;
         std::vector<std::string> radical_list_by_code_point(uint32_t cp) const;
         std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 

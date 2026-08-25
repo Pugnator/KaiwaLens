@@ -35,13 +35,19 @@ class GraphicsSearch
     /// inside a listed part is removed as that part's internals.
     std::vector<Search::KanjiPlacedComponent> placed_components_by_cp(uint32_t cp) const;
 
-    /// Which strokes (0-based, writing order) form the kanji's radical —
-    /// the Cut answer key (Jukugo D17). 学 → {5,6,7}: the 子 group.
+    /// The Cut answer key (Jukugo D17): EVERY radical-marked group as its
+    /// own acceptable answer — element, kind, and the strokes under it —
+    /// ranked general > tradit > nelson, so [0] is the one to teach.
+    /// 学 → {子/general/{5,6,7}}; 去 → {厶/tradit/{3,4}, 土/nelson/{0,1,2}}.
+    /// One flat set once unioned 去's five strokes into a quiz nobody
+    /// could win (a field .jkg log caught it) — answers stay separate.
+    /// Only single-codepoint kanji-range elements qualify: the named
+    /// radical becomes a CARD, and a ⺍-style glyph cannot chain.
     /// Sources, in order: the KanjiVG_stroke_group table the game-corpus
     /// builder ships, else the raw SVG when this corpus still carries it
-    /// (the full corpus does). Empty when neither knows, or the kanji has
-    /// no kvg:radical group — Cut is simply not offered then.
-    std::vector<int> radical_stroke_ordinals_by_cp(uint32_t cp) const;
+    /// (the full corpus does). Empty when neither knows — Cut is simply
+    /// not offered then.
+    std::vector<Search::KanjiRadicalAnswer> radical_stroke_answers_by_cp(uint32_t cp) const;
     std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
   private:
