@@ -22,7 +22,8 @@
  *         |  |             |        points; * = NEW discovery
  *         |  |             the word formed, with its reading
  *         |  the ply: P play, X exchange, D defend, F fold, ! invalid,
- *         |            H hint, C cpu play, E cpu exchange
+ *         |            H hint, C cpu play, E cpu exchange,
+ *         |            K crack, T cut (D17: card broken into a part)
  *         the ply number (both sides share the count, as in chess)
  *
  * Headers open a match ([Oya "学"], [Hand "生校車人"], …) and a result
@@ -68,6 +69,10 @@ class MatchLog
     void defense(const Match &m, const std::string &verdict, const std::string &truth);
     /// A hand card went back to the yama (player or CPU).
     void exchanged(const Match &m, const std::string &card, bool byPlayer);
+    /// A card was cracked or cut into a part (D17). @p wasCut and
+    /// @p correct distinguish a named radical from a lucky shatter.
+    void broke(const Match &m, bool wasCut, bool correct,
+               const std::string &from, const std::string &to);
     /// A hint was bought.
     void hint(const Match &m, const std::string &card);
     /// Close the match with its outcome and final scores.

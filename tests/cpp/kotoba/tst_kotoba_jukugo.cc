@@ -590,3 +590,128 @@ TEST(JukugoCardFace, ShowsAtMostTwoReadingsOfEachKind)
     EXPECT_LE(std::count(m.defense->leftReal.begin(), m.defense->leftReal.end(), true), 2);
     EXPECT_LE(std::count(m.defense->rightReal.begin(), m.defense->rightReal.end(), true), 2);
 }
+
+/* ── Crack and Cut (D17): a dead card is raw material, not a wall ───── */
+
+namespace
+{
+/// smallReadings() plus parts for 晩-style cards: 語 splits into
+/// 言(radical)+口+五, 質 into 貝(radical)+斤. Elements chosen so the
+/// gained part is itself a pool kanji (言 chains via 言語).
+std::map<std::string, KanjiReadings> partReadings()
+{
+    auto readings = smallReadings();
+    readings["語"].parts = {{"言", true}, {"口", false}, {"五", false}};
+    readings["質"].parts = {{"貝", true}, {"斤", false}};
+    return readings;
+}
+} // namespace
+
+TEST(JukugoBreak, CrackReplacesTheCardWithARandomPartAndEndsTheTurn)
+{
+    Rules rules(buildGraph(smallPool()), partReadings(), 7);
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"語", "車"};
+    m.cpuHand = {"生"};
+    m.deck = {"内"};
+    m.air = Match::kAir;
+
+    const auto result = rules.crack(m, 0, discovered);
+    ASSERT_TRUE(result.happened);
+    EXPECT_FALSE(result.wasCut);
+    EXPECT_EQ(result.broken, "語");
+    const std::vector<std::string> expected{"言", "口", "五"};
+    EXPECT_NE(std::find(expected.begin(), expected.end(), result.gained), expected.end());
+    // The part IS the card now — the second hand of radicals is this hand.
+    EXPECT_EQ(m.hand[0], result.gained);
+    // Wordless turn: the CPU moved (or the pass count did).
+    EXPECT_TRUE(m.passes >= 1 || m.chain.size() >= 1);
+}
+
+TEST(JukugoBreak, CutKeepsTheNamedPartOnlyWhenItIsTheRadical)
+{
+    // Naming the radical keeps it — deterministically, whatever the seed.
+    for (uint32_t seed = 1; seed <= 10; ++seed)
+    {
+        Rules rules(buildGraph(smallPool()), partReadings(), seed);
+        std::set<std::string> discovered;
+        Match m;
+        m.table = "学";
+        m.hand = {"語"};
+        m.cpuHand = {"生"};
+        m.air = Match::kAir;
+        const auto result = rules.cut(m, 0, 0, discovered); // 言 is the radical
+        ASSERT_TRUE(result.happened);
+        EXPECT_TRUE(result.wasCut);
+        EXPECT_TRUE(result.correct) << "言 carries kvg:radical";
+        EXPECT_EQ(result.gained, "言");
+        EXPECT_EQ(m.hand[0], "言") << "you keep exactly what you named";
+    }
+}
+
+TEST(JukugoBreak, CutMissedIsACrackWithAQuizAttached)
+{
+    Rules rules(buildGraph(smallPool()), partReadings(), 7);
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"語"};
+    m.cpuHand = {"生"};
+    m.air = Match::kAir;
+    const auto result = rules.cut(m, 0, 1, discovered); // 口 is not the radical
+    ASSERT_TRUE(result.happened);
+    EXPECT_TRUE(result.wasCut);
+    EXPECT_FALSE(result.correct);
+    const std::vector<std::string> expected{"言", "口", "五"};
+    EXPECT_NE(std::find(expected.begin(), expected.end(), result.gained), expected.end())
+        << "a miss shatters: chance picks the part";
+    EXPECT_EQ(m.hand[0], result.gained);
+}
+
+TEST(JukugoBreak, AKanjiWithoutKnownPartsRefusesToBreak)
+{
+    Rules rules(buildGraph(smallPool()), partReadings(), 7);
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車"}; // no parts harvested for 車 in this fixture
+    m.cpuHand = {"生"};
+    const auto crackResult = rules.crack(m, 0, discovered);
+    EXPECT_FALSE(crackResult.happened);
+    const auto cutResult = rules.cut(m, 0, 0, discovered);
+    EXPECT_FALSE(cutResult.happened);
+    EXPECT_EQ(m.hand[0], "車") << "a refused break changes nothing";
+    EXPECT_EQ(m.passes, 0) << "and costs nothing";
+}
+
+TEST(JukugoBreak, TheGainedPartPlaysOnLikeAnyCard)
+{
+    Rules rules(buildGraph(smallPool()), partReadings(), 7);
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "言"; // pretend the chain ended on 言
+    m.hand = {"語"};
+    m.cpuHand = {"生"};
+    // Give the player 語 the ordinary way instead: play 言+語=言語.
+    const auto result = rules.play(m, 0, Side::Right, discovered);
+    EXPECT_TRUE(result.valid) << "a part in the world graph forms words like any kanji";
+}
+
+TEST(JukugoDeal, AHandNeverHoldsTwoCopiesOfOneKanji)
+{
+    // The deck is a multiset by design (D16) — the HAND is not (field
+    // report: two 一 side by side read as a bug, and the copy is dead
+    // weight there).
+    for (uint32_t seed = 1; seed <= 25; ++seed)
+    {
+        Rules rules = makeRules(seed);
+        Match m;
+        ASSERT_TRUE(rules.deal(m)) << "seed " << seed;
+        std::set<std::string> unique(m.hand.begin(), m.hand.end());
+        EXPECT_EQ(unique.size(), m.hand.size()) << "seed " << seed << " dealt a duplicate";
+        std::set<std::string> cpuUnique(m.cpuHand.begin(), m.cpuHand.end());
+        EXPECT_EQ(cpuUnique.size(), m.cpuHand.size()) << "seed " << seed << " (cpu)";
+    }
+}

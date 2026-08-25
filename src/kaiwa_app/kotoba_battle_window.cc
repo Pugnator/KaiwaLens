@@ -2938,10 +2938,37 @@ static void drawJukugoScreen(KotobaBattle &game)
     static Kotoba::Jukugo::MoveResult s_last;
     static int s_defLeft = -1, s_defRight = -1;
     static bool s_defenseWasOpen = false;
+    static Kotoba::Jukugo::Rules::BreakResult s_break; // last Crack/Cut, announced like a verdict
+    static bool s_cutting = false;                     // the Cut part-chooser is open
     if (!match->defense.has_value() && !s_defenseWasOpen)
     {
         s_defLeft = s_defRight = -1;
     }
+    // A fresh deal must not inherit the last match's selection, reveal
+    // line, or break banner. Freshness is the deal's own signature (no
+    // plies of any kind yet); acting on the RISING edge only, so merely
+    // selecting a card in an untouched position is not undone.
+    const bool fresh = match->chain.empty() && match->score == 0 && match->cpuScore == 0 &&
+                       match->passes == 0 && match->triedWords.empty();
+    static bool s_wasFresh = false;
+    if (fresh && !s_wasFresh)
+    {
+        s_selected = -1;
+        s_last = {};
+        s_break = {};
+        s_cutting = false;
+    }
+    s_wasFresh = fresh;
+    // A card can be broken when the dictionary knows its parts.
+    const auto breakable = [&](int index)
+    {
+        if (index < 0 || index >= static_cast<int>(match->hand.size()))
+        {
+            return false;
+        }
+        const auto *info = game.getJukugoKanjiInfo(match->hand[static_cast<std::size_t>(index)]);
+        return info != nullptr && !info->parts.empty();
+    };
 
     // ── Header: the match economy at a glance ──
     ImGui::SetWindowFontScale(0.5f);
@@ -3187,14 +3214,57 @@ static void drawJukugoScreen(KotobaBattle &game)
     }
     s_defenseWasOpen = false;
 
-    // ── A dead position is announced, never silently waited out ──
+    // ── What the last Crack/Cut produced — announced like a verdict ──
+    if (s_break.happened)
+    {
+        ImGui::SetWindowFontScale(0.62f);
+        char breakLine[256];
+        ImVec4 tint(0.85f, 0.82f, 0.75f, 1.0f);
+        if (!s_break.wasCut)
+        {
+            std::snprintf(breakLine, sizeof(breakLine), "%s cracked - %s is now your card.",
+                          s_break.broken.c_str(), s_break.gained.c_str());
+        }
+        else if (s_break.correct)
+        {
+            std::snprintf(breakLine, sizeof(breakLine), "You named the radical - %s gave you %s.",
+                          s_break.broken.c_str(), s_break.gained.c_str());
+            tint = ImVec4(0.55f, 0.85f, 0.55f, 1.0f);
+        }
+        else
+        {
+            std::snprintf(breakLine, sizeof(breakLine), "Not the radical - %s shattered into %s.",
+                          s_break.broken.c_str(), s_break.gained.c_str());
+            tint = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+        }
+        ImGui::PushStyleColor(ImGuiCol_Text, tint);
+        centerNextItem(ImGui::CalcTextSize(breakLine).x);
+        ImGui::TextUnformatted(breakLine);
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale(1.0f);
+    }
+
+    // ── A dead position is announced, never silently waited out — and
+    //    every announcement SAYS WHAT TO DO (field feedback: "what air,
+    //    what result, what should I do?" — a message that only states
+    //    the problem reads as a dead end, not a decision) ──
     const bool hasMove = game.jukugoPlayerHasMove();
     if (!hasMove)
     {
+        bool anyBreakable = false;
+        for (int i = 0; i < static_cast<int>(match->hand.size()); ++i)
+        {
+            anyBreakable = anyBreakable || breakable(i);
+        }
         ImGui::SetWindowFontScale(0.62f);
-        const char *deadLine = match->air > 0
-                                   ? "No word is possible - pick a card and exchange it (1 air)."
-                                   : "No word is possible and no air left - the turn passes.";
+        const char *deadLine =
+            match->air > 0
+                ? "Dead hand - no pair makes a word. Exchange a card (costs 1 of your "
+                  "air pips above), or crack one into its parts."
+                : (anyBreakable
+                       ? "Dead hand and no air left to exchange - crack or cut a card: "
+                         "one of its parts becomes a new card."
+                       : "Dead hand, no air, nothing splits - Exchange passes the turn.");
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.72f, 0.35f, 1.0f));
         centerNextItem(ImGui::CalcTextSize(deadLine).x);
         ImGui::TextUnformatted(deadLine);
@@ -3257,6 +3327,7 @@ static void drawJukugoScreen(KotobaBattle &game)
             // to say — an empty hovering box reads as a glitch.
             std::string readings;
             std::string meanings;
+            std::string parts;
             if (const auto *info = game.getJukugoKanjiInfo(match->hand[i]))
             {
                 for (const auto &r : info->on)
@@ -3271,8 +3342,15 @@ static void drawJukugoScreen(KotobaBattle &game)
                 {
                     meanings += meanings.empty() ? meaning : (", " + meaning);
                 }
+                // The parts are free information — the strategic question
+                // Cut asks is WHICH of them is the radical, not what they
+                // are. Seeing is not knowing (D17).
+                for (const auto &part : info->parts)
+                {
+                    parts += parts.empty() ? part.element : ("\xE3\x83\xBB" + part.element);
+                }
             }
-            if (!readings.empty() || !meanings.empty() || leftTried || rightTried)
+            if (!readings.empty() || !meanings.empty() || !parts.empty() || leftTried || rightTried)
             {
             ImGui::BeginTooltip();
             if (!readings.empty())
@@ -3284,6 +3362,10 @@ static void drawJukugoScreen(KotobaBattle &game)
                 ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
                 ImGui::TextDisabled("%s", meanings.c_str());
                 ImGui::PopTextWrapPos();
+            }
+            if (!parts.empty())
+            {
+                ImGui::TextDisabled("cracks into: %s", parts.c_str());
             }
             if (leftTried || rightTried)
             {
@@ -3313,8 +3395,58 @@ static void drawJukugoScreen(KotobaBattle &game)
     }
     ImGui::SetWindowFontScale(1.0f);
 
+    // ── The Cut chooser: name the radical, keep what you name (D17) ──
+    if (s_cutting && breakable(s_selected))
+    {
+        const std::string &card = match->hand[static_cast<std::size_t>(s_selected)];
+        const auto *info = game.getJukugoKanjiInfo(card);
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.6f);
+        char ask[128];
+        std::snprintf(ask, sizeof(ask), "Cut %s - which part is its radical?", card.c_str());
+        centerNextItem(ImGui::CalcTextSize(ask).x);
+        ImGui::TextUnformatted(ask);
+        const char *stake = "One chance. Name it right and you keep that part; miss and the break decides.";
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(ImGui::CalcTextSize(stake).x);
+        ImGui::TextDisabled("%s", stake);
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(1.0f);
+        const int count = static_cast<int>(info->parts.size());
+        centerNextItem(count * 64.0f + (count - 1) * 12.0f);
+        for (int p = 0; p < count; ++p)
+        {
+            if (p > 0)
+            {
+                ImGui::SameLine(0.0f, 12.0f);
+            }
+            ImGui::PushID(2000 + p);
+            if (ImGui::Button(info->parts[static_cast<std::size_t>(p)].element.c_str(),
+                              ImVec2(64, 64)))
+            {
+                s_break = game.jukugoCut(s_selected, p);
+                s_cutting = false;
+                s_selected = -1;
+                s_last = {};
+            }
+            ImGui::PopID();
+        }
+        ImGui::SetWindowFontScale(0.5f);
+        ImGui::Spacing();
+        centerNextItem(120.0f);
+        if (ImGui::Button("Cancel", ImVec2(120, 32)))
+        {
+            s_cutting = false;
+        }
+        ImGui::SetWindowFontScale(1.0f);
+    }
+    if (s_cutting && !breakable(s_selected))
+    {
+        s_cutting = false; // the selection changed under the chooser
+    }
+
     // ── Placement: the two candidate pairs, spelled out (§9) ──
-    if (s_selected >= 0 && s_selected < static_cast<int>(match->hand.size()))
+    if (!s_cutting && s_selected >= 0 && s_selected < static_cast<int>(match->hand.size()))
     {
         const std::string &card = match->hand[static_cast<std::size_t>(s_selected)];
         ImGui::Spacing();
@@ -3337,6 +3469,7 @@ static void drawJukugoScreen(KotobaBattle &game)
             if (ImGui::Button(label.c_str(), ImVec2(170, 46)) && !dead)
             {
                 s_last = game.jukugoPlay(s_selected, leftSide);
+                s_break = {};
                 if (s_last.valid || s_last.defenseOpened)
                 {
                     s_selected = -1;
@@ -3369,12 +3502,46 @@ static void drawJukugoScreen(KotobaBattle &game)
     {
         game.jukugoExchange(s_selected);
         s_last = {};
+        s_break = {};
         s_selected = -1;
+        s_cutting = false;
     }
     ImGui::EndDisabled();
     if (s_selected < 0 && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
     {
         ImGui::SetTooltip("Pick the card to give back to the pool first.");
+    }
+    // Crack and Cut (D17): the escape hatch that costs no air — a dead
+    // card is raw material, not a wall.
+    const bool canBreak = breakable(s_selected);
+    ImGui::SameLine(0.0f, 16.0f);
+    ImGui::BeginDisabled(!canBreak);
+    if (ImGui::Button("Crack", ImVec2(110, 40)))
+    {
+        s_break = game.jukugoCrack(s_selected);
+        s_cutting = false;
+        s_selected = -1;
+        s_last = {};
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::SetTooltip(canBreak
+                              ? "Shatter the card - a RANDOM part becomes your card. Ends your turn."
+                              : "Pick a card first; only a card with known parts can break.");
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    ImGui::BeginDisabled(!canBreak);
+    if (ImGui::Button(s_cutting ? "Cutting..." : "Cut", ImVec2(110, 40)))
+    {
+        s_cutting = !s_cutting;
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::SetTooltip(canBreak ? "Name the card's radical - keep the part you name if you are "
+                                     "right. One chance; ends your turn."
+                                   : "Pick a card first; only a card with known parts can be cut.");
     }
     ImGui::SameLine(0.0f, 16.0f);
     // A hint that "gives nothing" reads as broken; when the position is
@@ -3394,6 +3561,8 @@ static void drawJukugoScreen(KotobaBattle &game)
     {
         s_selected = -1;
         s_last = {};
+        s_break = {};
+        s_cutting = false;
         game.skipRound();
         game.returnToMenu();
     }

@@ -1247,6 +1247,27 @@ struct KotobaBattle::Impl
                 };
                 firstFew(r.on, 2);
                 firstFew(r.kun, 2);
+                // The card's parts (D17): what Crack and Cut break it
+                // into. Only parts that ARE kanji can become cards — a
+                // radical-block glyph like the left-hand ⺅ can never form
+                // a jukugo and would be a trap in the hand. A kanji part
+                // with no partners in this world is still kept: that risk
+                // is the crack gamble. The radical flag is Cut's answer
+                // key (same source as the Victory Seal's).
+                for (const auto &pc : dictSearch->graph->placed_components_for_code_point(cps[0]))
+                {
+                    const auto pcps = UnicodeConvert::detail::utf8ToUtf32(pc.element);
+                    const bool isKanjiCp = pcps.size() == 1 &&
+                                           ((pcps[0] >= 0x3400 && pcps[0] <= 0x9FFF) ||
+                                            (pcps[0] >= 0xF900 && pcps[0] <= 0xFAFF));
+                    const bool seen =
+                        std::any_of(r.parts.begin(), r.parts.end(),
+                                    [&](const auto &p) { return p.element == pc.element; });
+                    if (isKanjiCp && !seen && pc.element != literal)
+                    {
+                        r.parts.push_back({pc.element, pc.radical});
+                    }
+                }
                 readings.emplace(literal, std::move(r));
             };
             for (const auto &[kanji, outs] : graph.rightOf)
@@ -1256,6 +1277,21 @@ struct KotobaBattle::Impl
             for (const auto &[kanji, ins] : graph.leftOf)
             {
                 harvest(kanji);
+            }
+            // A cracked part joins the hand as a card of its own, so it
+            // needs a face of its own (collected first: harvesting while
+            // iterating would grow the map under the loop).
+            std::vector<std::string> partLiterals;
+            for (const auto &[literal, face] : readings)
+            {
+                for (const auto &part : face.parts)
+                {
+                    partLiterals.push_back(part.element);
+                }
+            }
+            for (const auto &literal : partLiterals)
+            {
+                harvest(literal);
             }
 
             const auto seed = static_cast<uint32_t>(
@@ -3568,6 +3604,40 @@ void KotobaBattle::jukugoExchange(int index)
     pImpl->matchLog().exchanged(pImpl->jukugoMatch, given, true);
     pImpl->logJukugoChain();
     pImpl->completeJukugoIfOver();
+}
+
+Kotoba::Jukugo::Rules::BreakResult KotobaBattle::jukugoCrack(int index)
+{
+    Kotoba::Jukugo::Rules::BreakResult result;
+    if (!isJukugoMode() || !pImpl->jukugoRules || pImpl->state != GameState::Playing)
+    {
+        return result;
+    }
+    result = pImpl->jukugoRules->crack(pImpl->jukugoMatch, index, pImpl->jukugoDiscovered);
+    if (result.happened)
+    {
+        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken, result.gained);
+    }
+    pImpl->logJukugoChain();
+    pImpl->completeJukugoIfOver();
+    return result;
+}
+
+Kotoba::Jukugo::Rules::BreakResult KotobaBattle::jukugoCut(int index, int partIndex)
+{
+    Kotoba::Jukugo::Rules::BreakResult result;
+    if (!isJukugoMode() || !pImpl->jukugoRules || pImpl->state != GameState::Playing)
+    {
+        return result;
+    }
+    result = pImpl->jukugoRules->cut(pImpl->jukugoMatch, index, partIndex, pImpl->jukugoDiscovered);
+    if (result.happened)
+    {
+        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken, result.gained);
+    }
+    pImpl->logJukugoChain();
+    pImpl->completeJukugoIfOver();
+    return result;
 }
 
 bool KotobaBattle::jukugoHint()

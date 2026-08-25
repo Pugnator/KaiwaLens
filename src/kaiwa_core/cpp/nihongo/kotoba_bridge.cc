@@ -282,6 +282,15 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
                 }
                 out.kv("readings", readings);
                 out.kv("meanings", meanings);
+                // What Crack/Cut can break this card into (D17). Elements
+                // only — the radical flag is Cut's answer and stays server
+                // side, like the defense answer key does.
+                std::vector<std::string> parts;
+                for (const auto &part : info->parts)
+                {
+                    parts.push_back(part.element);
+                }
+                writeStrings(out, "parts", parts);
             }
             out.endObject();
         }
@@ -699,6 +708,18 @@ extern "C"
             // least connected card, which is what drawing became.
             const int index = parsed->has("index") ? static_cast<int>((*parsed)["index"].asInt()) : -1;
             game.jukugoExchange(index);
+            return KB_OK;
+        }
+        if (cmd == "jukugoCrack")
+        {
+            game.jukugoCrack(parsed->has("index") ? static_cast<int>((*parsed)["index"].asInt()) : -1);
+            return KB_OK;
+        }
+        if (cmd == "jukugoCut")
+        {
+            const int index = parsed->has("index") ? static_cast<int>((*parsed)["index"].asInt()) : -1;
+            const int part = parsed->has("part") ? static_cast<int>((*parsed)["part"].asInt()) : -1;
+            game.jukugoCut(index, part);
             return KB_OK;
         }
         if (cmd == "jukugoHint")

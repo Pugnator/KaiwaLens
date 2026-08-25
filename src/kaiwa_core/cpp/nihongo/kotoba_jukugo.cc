@@ -261,11 +261,42 @@ bool Rules::dealOnce(Match &m)
     {
         std::swap(deck[i - 1], deck[nextRand() % i]);
     }
-    m.hand.assign(deck.begin(), deck.begin() + Match::kHandSize);
-    m.cpuHand.assign(deck.begin() + Match::kHandSize, deck.begin() + Match::kHandSize * 2);
-    m.deck.assign(deck.begin() + Match::kHandSize * 2, deck.end());
+    m.deck = std::move(deck);
+    while (static_cast<int>(m.hand.size()) < Match::kHandSize && !m.deck.empty())
+    {
+        m.hand.push_back(drawAvoiding(m.deck, m.hand));
+    }
+    while (static_cast<int>(m.cpuHand.size()) < Match::kHandSize && !m.deck.empty())
+    {
+        m.cpuHand.push_back(drawAvoiding(m.deck, m.cpuHand));
+    }
     m.air = Match::kAir;
     return true;
+}
+
+/// Draw from @p deck avoiding kanji @p hand already holds (field report:
+/// two 一 in one hand — the multiset deck is deliberate, a duplicated
+/// HAND card is dead weight). Falls back to any card when only
+/// duplicates remain.
+std::string Rules::drawAvoiding(std::vector<std::string> &deck, const std::vector<std::string> &hand)
+{
+    if (deck.empty())
+    {
+        return {};
+    }
+    std::vector<std::size_t> fresh;
+    for (std::size_t i = 0; i < deck.size(); ++i)
+    {
+        if (std::find(hand.begin(), hand.end(), deck[i]) == hand.end())
+        {
+            fresh.push_back(i);
+        }
+    }
+    const std::size_t at = fresh.empty() ? (nextRand() % deck.size())
+                                         : fresh[nextRand() % fresh.size()];
+    std::string card = deck[at];
+    deck.erase(deck.begin() + static_cast<long long>(at));
+    return card;
 }
 
 int Rules::scoreWord(const Edge &edge, float confidence, bool discovered, bool halved) const
@@ -417,9 +448,7 @@ MoveResult Rules::play(Match &m, int index, Side side, std::set<std::string> &ev
     // yama is now the clock, and a match runs the vision's 15-25 words.
     if (!m.deck.empty())
     {
-        const std::size_t pick = nextRand() % m.deck.size();
-        m.hand.push_back(m.deck[pick]);
-        m.deck.erase(m.deck.begin() + static_cast<long long>(pick));
+        m.hand.push_back(drawAvoiding(m.deck, m.hand));
     }
     m.confidence = std::min(Match::kConfidenceCap, m.confidence + Match::kConfidenceRecover);
     m.passes = 0;
@@ -502,6 +531,77 @@ void Rules::acceptPenalty(Match &m, std::set<std::string> &everDiscovered)
     m.verdict = Match::DefenseVerdict::Folded;
     m.verdictTruth.clear();
     applyInvalidPenalty(m, Match::kPenaltyAccept, everDiscovered);
+}
+
+const std::vector<KanjiReadings::Part> *Rules::partsOf(const std::string &kanji) const
+{
+    const auto it = readings_.find(kanji);
+    return it == readings_.end() || it->second.parts.empty() ? nullptr : &it->second.parts;
+}
+
+Rules::BreakResult Rules::crack(Match &m, int index, std::set<std::string> &everDiscovered)
+{
+    BreakResult result;
+    if (m.over || m.defense.has_value() || index < 0 ||
+        index >= static_cast<int>(m.hand.size()))
+    {
+        return result;
+    }
+    const auto *parts = partsOf(m.hand[static_cast<std::size_t>(index)]);
+    if (parts == nullptr)
+    {
+        return result; // this kanji does not split; the shell says so
+    }
+    result.happened = true;
+    result.broken = m.hand[static_cast<std::size_t>(index)];
+    result.gained = (*parts)[nextRand() % parts->size()].element;
+    m.hand[static_cast<std::size_t>(index)] = result.gained;
+    m.verdict = Match::DefenseVerdict::None;
+    m.verdictTruth.clear();
+    // A break is a wordless turn: strategy, not scoring.
+    ++m.passes;
+    if (m.passes >= Match::kStallLimit)
+    {
+        finish(m, false);
+        return result;
+    }
+    cpuTurn(m, everDiscovered);
+    return result;
+}
+
+Rules::BreakResult Rules::cut(Match &m, int index, int partIndex, std::set<std::string> &everDiscovered)
+{
+    BreakResult result;
+    if (m.over || m.defense.has_value() || index < 0 ||
+        index >= static_cast<int>(m.hand.size()))
+    {
+        return result;
+    }
+    const auto *parts = partsOf(m.hand[static_cast<std::size_t>(index)]);
+    if (parts == nullptr || partIndex < 0 || partIndex >= static_cast<int>(parts->size()))
+    {
+        return result;
+    }
+    result.happened = true;
+    result.wasCut = true;
+    result.broken = m.hand[static_cast<std::size_t>(index)];
+    result.correct = (*parts)[static_cast<std::size_t>(partIndex)].radical;
+    // Right: you keep exactly what you named. Wrong: the kanji shatters
+    // and chance decides — a Cut without knowledge is just a Crack with
+    // a quiz attached (D17).
+    result.gained = result.correct ? (*parts)[static_cast<std::size_t>(partIndex)].element
+                                   : (*parts)[nextRand() % parts->size()].element;
+    m.hand[static_cast<std::size_t>(index)] = result.gained;
+    m.verdict = Match::DefenseVerdict::None;
+    m.verdictTruth.clear();
+    ++m.passes;
+    if (m.passes >= Match::kStallLimit)
+    {
+        finish(m, false);
+        return result;
+    }
+    cpuTurn(m, everDiscovered);
+    return result;
 }
 
 bool Rules::playerHasMove(const Match &m) const
@@ -779,9 +879,7 @@ void Rules::cpuTurn(Match &m, std::set<std::string> &everDiscovered)
     m.cpuHand.erase(m.cpuHand.begin() + static_cast<long long>(pick.card));
     if (!m.deck.empty()) // the CPU refills by the same rule
     {
-        const std::size_t pickUp = nextRand() % m.deck.size();
-        m.cpuHand.push_back(m.deck[pickUp]);
-        m.deck.erase(m.deck.begin() + static_cast<long long>(pickUp));
+        m.cpuHand.push_back(drawAvoiding(m.deck, m.cpuHand));
     }
     m.passes = 0;
     if (m.cpuHand.empty())

@@ -75,6 +75,15 @@ struct KanjiReadings
     /// heavy kanji pays for them when the opponent goes out (§45 of the
     /// design vision, finally load-bearing).
     int strokes = 0;
+    /// The kanji's immediate parts (KanjiVG), radical flagged — the raw
+    /// material of Crack and Cut (D17): a dead card can be broken into a
+    /// part that plays on. 晩 is dead; its 日 chains into 毎日.
+    struct Part
+    {
+        std::string element;
+        bool radical = false;
+    };
+    std::vector<Part> parts;
 };
 
 /** Which side of the table kanji a card is played to. Direction is part
@@ -256,6 +265,33 @@ class Rules
     /// @return false when no legal move exists (drawing is the answer).
     bool hint(Match &m);
 
+    /// What one crack or cut produced, for the shells and the log.
+    struct BreakResult
+    {
+        bool happened = false; ///< the card had parts and was broken
+        bool wasCut = false;   ///< a Cut (chosen), not a Crack (random)
+        bool correct = false;  ///< Cut only: the chosen part WAS the radical
+        std::string broken;    ///< the kanji that was broken
+        std::string gained;    ///< the part now in hand
+    };
+
+    /// CRACK (D17): break hand card @p index into a RANDOM immediate
+    /// part, which replaces it. No knowledge asked, none rewarded.
+    /// Consumes the turn. Refused (happened=false) when the kanji has no
+    /// usable parts.
+    BreakResult crack(Match &m, int index, std::set<std::string> &everDiscovered);
+
+    /// CUT (D17): one chance to name the radical. @p partIndex picks from
+    /// the card's parts (as listed in KanjiReadings::parts). Right → you
+    /// keep exactly that part; wrong → the kanji shatters and a random
+    /// part replaces it, as a crack. Knowledge makes the break
+    /// deterministic; its absence makes Cut just Crack with a quiz.
+    /// Consumes the turn.
+    BreakResult cut(Match &m, int index, int partIndex, std::set<std::string> &everDiscovered);
+
+    /// A card's parts for the Cut chooser (empty when unknown/unsplittable).
+    const std::vector<KanjiReadings::Part> *partsOf(const std::string &kanji) const;
+
     /// True when the player has at least one legal compound right now.
     bool playerHasMove(const Match &m) const;
 
@@ -287,6 +323,7 @@ class Rules
     void applyInvalidPenalty(Match &m, float penalty, std::set<std::string> &everDiscovered);
     void finish(Match &m, bool playerEmptied);
     int handBurden(const std::vector<std::string> &hand) const;
+    std::string drawAvoiding(std::vector<std::string> &deck, const std::vector<std::string> &hand);
     int scoreWord(const Edge &edge, float confidence, bool discovered, bool halved) const;
     Defense buildDefense(const std::string &left, const std::string &right,
                          int cardIndex, Side side) const;
