@@ -2903,10 +2903,31 @@ static void drawJukugoScreen(KotobaBattle &game)
                                                                : ImVec4(0.75f, 0.65f, 0.55f, 1.0f));
             ImGui::TextUnformatted(word.surface.c_str());
             ImGui::PopStyleColor();
+            // The faint underline is the hover invitation, same idiom as
+            // the cloze tokens — without it nobody discovers the tooltip.
+            {
+                const ImVec2 mn = ImGui::GetItemRectMin();
+                const ImVec2 mx = ImGui::GetItemRectMax();
+                ImGui::GetWindowDrawList()->AddLine(
+                    ImVec2(mn.x, mx.y - 1.0f), ImVec2(mx.x, mx.y - 1.0f),
+                    ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.35f));
+            }
             if (ImGui::IsItemHovered())
             {
-                ImGui::SetTooltip("%s\n%s%s", word.reading.c_str(), word.meaning.c_str(),
-                                  word.discovered ? "\nNEW" : "");
+                ImGui::BeginTooltip();
+                ImGui::TextUnformatted(word.reading.c_str());
+                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+                ImGui::TextUnformatted(word.meaning.c_str());
+                ImGui::PopTextWrapPos();
+                if (word.byPlayer)
+                {
+                    ImGui::TextDisabled("+%d - you%s", word.points, word.discovered ? " - NEW" : "");
+                }
+                else
+                {
+                    ImGui::TextDisabled("cpu%s", word.discovered ? " - NEW" : "");
+                }
+                ImGui::EndTooltip();
             }
         }
     }
@@ -3053,6 +3074,21 @@ static void drawJukugoScreen(KotobaBattle &game)
     }
     s_defenseWasOpen = false;
 
+    // ── A dead position is announced, never silently waited out ──
+    const bool hasMove = game.jukugoPlayerHasMove();
+    if (!hasMove)
+    {
+        ImGui::SetWindowFontScale(0.62f);
+        const char *deadLine = match->deck.empty()
+                                   ? "No word is possible from this hand - pass."
+                                   : "No word is possible from this hand - draw a card.";
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.72f, 0.35f, 1.0f));
+        centerNextItem(ImGui::CalcTextSize(deadLine).x);
+        ImGui::TextUnformatted(deadLine);
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale(1.0f);
+    }
+
     // ── The hand ──
     ImGui::SetWindowFontScale(0.5f);
     ImGui::TextDisabled("Your hand - pick a card, then a side:");
@@ -3092,26 +3128,42 @@ static void drawJukugoScreen(KotobaBattle &game)
         const std::string &card = match->hand[static_cast<std::size_t>(s_selected)];
         ImGui::Spacing();
         ImGui::SetWindowFontScale(0.7f);
-        const std::string leftLabel = card + match->table + "?";
-        const std::string rightLabel = match->table + card + "?";
+        // A pair already proven not-a-word goes orange and dead: the game
+        // answered that question this match, and an answered question must
+        // not look clickable (field feedback).
+        const auto placement = [&](const std::string &label, bool leftSide)
+        {
+            const std::string &l = leftSide ? card : match->table;
+            const std::string &r = leftSide ? match->table : card;
+            const bool dead = match->tried(l, r);
+            if (dead)
+            {
+                const ImVec4 orange(0.72f, 0.45f, 0.12f, 1.0f);
+                ImGui::PushStyleColor(ImGuiCol_Button, orange);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, orange);
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, orange);
+            }
+            if (ImGui::Button(label.c_str(), ImVec2(170, 46)) && !dead)
+            {
+                s_last = game.jukugoPlay(s_selected, leftSide);
+                if (s_last.valid || s_last.defenseOpened)
+                {
+                    s_selected = -1;
+                }
+            }
+            if (dead)
+            {
+                ImGui::PopStyleColor(3);
+                if (ImGui::IsItemHovered())
+                {
+                    ImGui::SetTooltip("Not a word - already tried this match.");
+                }
+            }
+        };
         centerNextItem(170.0f * 2.0f + 16.0f);
-        if (ImGui::Button(leftLabel.c_str(), ImVec2(170, 46)))
-        {
-            s_last = game.jukugoPlay(s_selected, true);
-            if (s_last.valid || s_last.defenseOpened)
-            {
-                s_selected = -1;
-            }
-        }
+        placement(card + match->table + "?", true);
         ImGui::SameLine(0.0f, 16.0f);
-        if (ImGui::Button(rightLabel.c_str(), ImVec2(170, 46)))
-        {
-            s_last = game.jukugoPlay(s_selected, false);
-            if (s_last.valid || s_last.defenseOpened)
-            {
-                s_selected = -1;
-            }
-        }
+        placement(match->table + card + "?", false);
         ImGui::SetWindowFontScale(1.0f);
     }
 
@@ -3125,9 +3177,17 @@ static void drawJukugoScreen(KotobaBattle &game)
         s_selected = -1;
     }
     ImGui::SameLine(0.0f, 16.0f);
+    // A hint that "gives nothing" reads as broken; when the position is
+    // dead the button says the truth instead of pretending to help.
+    ImGui::BeginDisabled(!hasMove);
     if (ImGui::Button("Hint (x0.5 next word)", ImVec2(220, 40)))
     {
         game.jukugoHint();
+    }
+    ImGui::EndDisabled();
+    if (!hasMove && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::SetTooltip("Nothing to reveal - no word is possible right now.");
     }
     ImGui::SameLine(0.0f, 16.0f);
     if (ImGui::Button("Stop Game", ImVec2(140, 40)))
@@ -3136,6 +3196,38 @@ static void drawJukugoScreen(KotobaBattle &game)
         s_last = {};
         game.skipRound();
         game.returnToMenu();
+    }
+
+    // ── Debug: the possibility tree the core prepared ──
+    ImGui::Spacing();
+    ImGui::SetWindowFontScale(0.45f);
+    if (ImGui::CollapsingHeader("Possibility tree (debug)"))
+    {
+        if (!match->plannedChain.empty())
+        {
+            std::string plan = "Dealt plan: ";
+            for (std::size_t i = 0; i < match->plannedChain.size(); ++i)
+            {
+                if (i > 0)
+                {
+                    plan += " -> ";
+                }
+                plan += match->plannedChain[i];
+            }
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+            ImGui::TextWrapped("%s", plan.c_str());
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+        }
+        const auto tree = game.getJukugoDebugTree();
+        if (tree.empty())
+        {
+            ImGui::TextDisabled("No continuations from this position.");
+        }
+        for (const auto &line : tree)
+        {
+            ImGui::TextUnformatted(line.c_str());
+        }
     }
     ImGui::SetWindowFontScale(1.0f);
 }

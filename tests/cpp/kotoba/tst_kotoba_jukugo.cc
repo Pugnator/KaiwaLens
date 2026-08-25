@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include "nihongo/kotoba_jukugo.hpp"
+#include "nihongo/unicode_convert.hpp"
 
 using namespace Kotoba::Jukugo;
 
@@ -92,6 +93,81 @@ TEST(JukugoDeal, HandsAlwaysOpenWithAtLeastOneLegalMove)
         EXPECT_EQ(m.cpuHand.size(), 7u);
         EXPECT_TRUE(rules.playerHasMove(m)) << "seed " << seed << " dealt a dead opening hand";
     }
+}
+
+TEST(JukugoDeal, TheChainOracleFindsTheFullPlayout)
+{
+    Rules rules = makeRules();
+    std::vector<std::string> words;
+    // 学 → 学生 → 生活 → 活動: all three cards playable in one order.
+    EXPECT_EQ(rules.longestChain("学", {"生", "活", "動"}, &words), 3);
+    EXPECT_EQ(words, (std::vector<std::string>{"学生", "生活", "活動"}));
+    EXPECT_EQ(rules.longestChain("学", {"車"}), 0);
+}
+
+/**
+ * Field feedback: "10 cards and only one possible combination" is not a
+ * game. The deal must certify PLAYABILITY — a plan in which the whole
+ * hand (or the best achievable part of it, in sparse pools) chains out —
+ * and the plan it publishes must be a real, walkable chain.
+ */
+TEST(JukugoDeal, EveryDealCarriesAWalkablePlan)
+{
+    for (uint32_t seed = 1; seed <= 25; ++seed)
+    {
+        Rules rules = makeRules(seed);
+        Match m;
+        ASSERT_TRUE(rules.deal(m)) << "seed " << seed;
+        ASSERT_FALSE(m.plannedChain.empty()) << "seed " << seed;
+        // The tiny test pool cannot always chain deep; what the deal OWES
+        // is that its published plan is the best this hand can do — the
+        // richness bar itself is set by the real corpus, not this pool.
+        EXPECT_EQ(static_cast<int>(m.plannedChain.size()), rules.longestChain(m.table, m.hand))
+            << "seed " << seed << ": the deal kept a worse plan than the hand allows";
+
+        // Walk the plan: each word must contain the current table kanji,
+        // hand the table to its other half, and spend a distinct hand card.
+        std::u32string table = UnicodeConvert::detail::utf8ToUtf32(m.table);
+        std::set<std::string> remaining(m.hand.begin(), m.hand.end());
+        for (const auto &surface : m.plannedChain)
+        {
+            const std::u32string cps = UnicodeConvert::detail::utf8ToUtf32(surface);
+            ASSERT_EQ(cps.size(), 2u) << surface;
+            ASSERT_TRUE(cps[0] == table[0] || cps[1] == table[0])
+                << "seed " << seed << ": " << surface << " does not touch the table";
+            const char32_t played = cps[0] == table[0] ? cps[1] : cps[0];
+            const std::string card = UnicodeConvert::detail::utf32ToUtf8(std::u32string(1, played));
+            ASSERT_TRUE(remaining.erase(card) == 1)
+                << "seed " << seed << ": plan spends " << card << " it does not hold";
+            table = std::u32string(1, played);
+        }
+    }
+}
+
+TEST(JukugoDebug, ThePossibilityTreeShowsContinuationsAndAdmitsDeadEnds)
+{
+    Rules rules = makeRules();
+    Match live;
+    live.table = "学";
+    live.hand = {"生", "活"};
+    const auto tree = rules.possibilityTree(live);
+    ASSERT_FALSE(tree.empty());
+    EXPECT_NE(tree[0].find("学生"), std::string::npos) << tree[0];
+    // The second level is indented and reuses only unplayed cards.
+    bool sawDeeper = false;
+    for (const auto &line : tree)
+    {
+        if (line.rfind("  ", 0) == 0 && line.find("生活") != std::string::npos)
+        {
+            sawDeeper = true;
+        }
+    }
+    EXPECT_TRUE(sawDeeper);
+
+    Match dead;
+    dead.table = "涯";
+    dead.hand = {"車"};
+    EXPECT_TRUE(rules.possibilityTree(dead).empty());
 }
 
 TEST(JukugoPlay, AValidWordChainsScoresAndHandsTheTurnToTheCpu)
@@ -254,6 +330,34 @@ TEST(JukugoDefense, ASuccessIsAnnouncedAsDefended)
     ASSERT_TRUE(rules.defend(m, l, r, discovered));
     EXPECT_EQ(m.verdict, Match::DefenseVerdict::Defended);
     EXPECT_TRUE(m.verdictTruth.empty());
+}
+
+/**
+ * A pair proven not-a-word is remembered for the match: the shells mark
+ * it, and re-attempting it is a no-op — never a second defense, never a
+ * second penalty (field feedback: an answered question must not charge
+ * twice, or look clickable).
+ */
+TEST(JukugoDefense, AProvenNonWordIsRememberedAndNeverChargedTwice)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車"};
+    m.cpuHand = {"車"};
+
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened);
+    EXPECT_TRUE(m.tried("学", "車"));
+    EXPECT_FALSE(m.tried("車", "学")) << "the other direction is a different question";
+    rules.acceptPenalty(m, discovered);
+    const float confidenceAfter = m.confidence;
+
+    const MoveResult repeat = rules.play(m, 0, Side::Right, discovered);
+    EXPECT_FALSE(repeat.valid);
+    EXPECT_FALSE(repeat.defenseOpened);
+    EXPECT_FALSE(m.defense.has_value());
+    EXPECT_FLOAT_EQ(m.confidence, confidenceAfter) << "no second penalty for the same question";
 }
 
 TEST(JukugoEconomy, BruteForceAtTheFloorCostsTheTurnInstead)

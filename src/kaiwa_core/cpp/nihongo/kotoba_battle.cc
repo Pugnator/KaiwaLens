@@ -3495,6 +3495,24 @@ bool KotobaBattle::jukugoHint()
     return pImpl->jukugoRules->hint(pImpl->jukugoMatch);
 }
 
+bool KotobaBattle::jukugoPlayerHasMove() const
+{
+    if (!isJukugoMode() || !pImpl->jukugoRules)
+    {
+        return false;
+    }
+    return pImpl->jukugoRules->playerHasMove(pImpl->jukugoMatch);
+}
+
+std::vector<std::string> KotobaBattle::getJukugoDebugTree() const
+{
+    if (!isJukugoMode() || !pImpl->jukugoRules)
+    {
+        return {};
+    }
+    return pImpl->jukugoRules->possibilityTree(pImpl->jukugoMatch);
+}
+
 /* ── Kanji Forge Mode (#352) ── */
 
 bool KotobaBattle::isKanjiForgeMode() const

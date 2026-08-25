@@ -277,6 +277,11 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
                                                                          : "Folded");
             out.kv("defenseTruth", match->verdictTruth);
         }
+        writeStrings(out, "tried",
+                     std::vector<std::string>(match->triedWords.begin(), match->triedWords.end()));
+        // A dead position must be ANNOUNCED by every shell, not waited out.
+        out.kv("hasMove", game.jukugoPlayerHasMove());
+        writeStrings(out, "planned", match->plannedChain);
         out.key("chain").beginArray();
         for (const auto &word : match->chain)
         {

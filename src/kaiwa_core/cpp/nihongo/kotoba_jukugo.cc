@@ -7,6 +7,7 @@
 #include "nihongo/unicode_convert.hpp"
 
 #include <algorithm>
+#include <functional>
 
 namespace Kotoba::Jukugo
 {
@@ -100,6 +101,45 @@ uint32_t Rules::nextRand()
 }
 
 bool Rules::deal(Match &m)
+{
+    // Redeal until the starting hand carries a FULL-hand plan and the CPU
+    // a workable one (§38 + field feedback: "10 cards and one possible
+    // combination" is not a game — openings alone left mid-game deserts).
+    // The best attempt is kept as fallback so a sparse pool still deals.
+    Match best;
+    int bestQuality = -1;
+    for (int attempt = 0; attempt < 24; ++attempt) // [H]
+    {
+        Match candidate;
+        if (!dealOnce(candidate))
+        {
+            continue;
+        }
+        std::vector<std::string> plan;
+        const int mine = longestChain(candidate.table, candidate.hand, &plan);
+        const int theirs = longestChain(candidate.table, candidate.cpuHand);
+        candidate.plannedChain = std::move(plan);
+        if (mine == static_cast<int>(candidate.hand.size()) && theirs >= 4) // [H]
+        {
+            m = std::move(candidate);
+            return true;
+        }
+        const int quality = mine * 2 + std::min(theirs, 5);
+        if (quality > bestQuality)
+        {
+            bestQuality = quality;
+            best = std::move(candidate);
+        }
+    }
+    if (bestQuality < 0)
+    {
+        return false;
+    }
+    m = std::move(best);
+    return true;
+}
+
+bool Rules::dealOnce(Match &m)
 {
     m = Match{};
 
@@ -351,6 +391,12 @@ MoveResult Rules::play(Match &m, int index, Side side, std::set<std::string> &ev
     const Edge *edge = graph_.find(left, right);
     if (edge == nullptr)
     {
+        if (!m.triedWords.insert(left + right).second)
+        {
+            // Already proven not-a-word this match: a repeat attempt is a
+            // no-op, never a second penalty. The shells mark these.
+            return result;
+        }
         // A risk event, not a scolding (§12). No readings to quiz with →
         // the flat penalty applies directly and play continues.
         const bool leftKnown = readings_.contains(left) && !(readings_.at(left).on.empty() && readings_.at(left).kun.empty());
@@ -470,6 +516,97 @@ bool Rules::playerHasMove(const Match &m) const
         }
     }
     return false;
+}
+
+int Rules::longestChain(const std::string &table, const std::vector<std::string> &hand,
+                        std::vector<std::string> *words) const
+{
+    // Exhaustive DFS over (table, used-mask): ≤8 cards → ≤256 masks per
+    // table kanji, trivial. This is the deal's playability oracle.
+    const int n = static_cast<int>(hand.size());
+    std::map<std::pair<std::string, unsigned>, std::pair<int, std::vector<std::string>>> memo;
+
+    const std::function<std::pair<int, std::vector<std::string>>(const std::string &, unsigned)> best =
+        [&](const std::string &tbl, unsigned used) -> std::pair<int, std::vector<std::string>>
+    {
+        const auto key = std::make_pair(tbl, used);
+        if (const auto it = memo.find(key); it != memo.end())
+        {
+            return it->second;
+        }
+        std::pair<int, std::vector<std::string>> top{0, {}};
+        for (int i = 0; i < n; ++i)
+        {
+            if (used & (1u << i))
+            {
+                continue;
+            }
+            for (const bool leftSide : {true, false})
+            {
+                const Edge *e = leftSide ? graph_.find(hand[static_cast<std::size_t>(i)], tbl)
+                                         : graph_.find(tbl, hand[static_cast<std::size_t>(i)]);
+                if (e == nullptr)
+                {
+                    continue;
+                }
+                auto sub = best(hand[static_cast<std::size_t>(i)], used | (1u << i));
+                if (sub.first + 1 > top.first)
+                {
+                    top.first = sub.first + 1;
+                    top.second.clear();
+                    top.second.push_back(e->surface);
+                    top.second.insert(top.second.end(), sub.second.begin(), sub.second.end());
+                }
+            }
+        }
+        memo.emplace(key, top);
+        return top;
+    };
+
+    auto result = best(table, 0u);
+    if (words != nullptr)
+    {
+        *words = std::move(result.second);
+    }
+    return result.first;
+}
+
+std::vector<std::string> Rules::possibilityTree(const Match &m, int maxDepth,
+                                                std::size_t maxLines) const
+{
+    std::vector<std::string> lines;
+    const int n = static_cast<int>(m.hand.size());
+    const std::function<void(const std::string &, unsigned, int)> walk =
+        [&](const std::string &tbl, unsigned used, int depth)
+    {
+        if (depth >= maxDepth || lines.size() >= maxLines)
+        {
+            return;
+        }
+        for (int i = 0; i < n && lines.size() < maxLines; ++i)
+        {
+            if (used & (1u << i))
+            {
+                continue;
+            }
+            const std::string &card = m.hand[static_cast<std::size_t>(i)];
+            for (const bool leftSide : {true, false})
+            {
+                const Edge *e = leftSide ? graph_.find(card, tbl) : graph_.find(tbl, card);
+                if (e == nullptr)
+                {
+                    continue;
+                }
+                std::string line(static_cast<std::size_t>(depth) * 2, ' ');
+                line += e->surface;
+                line += leftSide ? "  (" + card + " left)" : "  (" + card + " right)";
+                lines.push_back(std::move(line));
+                walk(card, used | (1u << i), depth + 1);
+            }
+        }
+    };
+    walk(m.table, 0u, 0);
+    return lines;
 }
 
 bool Rules::hint(Match &m)

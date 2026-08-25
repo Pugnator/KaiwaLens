@@ -299,6 +299,12 @@ class KB_API KotobaBattle
     void jukugoDraw();
     /// Reveal one legal move at the cost of the next word's reward.
     bool jukugoHint();
+    /// False when the position is dead: the shells must SAY so — a game
+    /// silently waiting for impossible input reads as broken.
+    bool jukugoPlayerHasMove() const;
+    /// The possibility tree from the current position, one indented line
+    /// per node — the deal's debug view.
+    std::vector<std::string> getJukugoDebugTree() const;
 
     /* ── Sentence Builder (#351) ── */
     bool isSentenceMode() const;

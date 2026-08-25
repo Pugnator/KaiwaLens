@@ -130,6 +130,17 @@ struct Match
 
     std::optional<Defense> defense; ///< an open risk event blocks other moves
 
+    /// Every pair this match has proven NOT to be a word, as "AB"
+    /// surfaces. Shells mark the placement (field feedback: an already
+    /// -answered question must not look clickable), and the engine makes
+    /// re-attempting one a no-op — the game never charges twice for the
+    /// same question.
+    std::set<std::string> triedWords;
+    bool tried(const std::string &left, const std::string &right) const
+    {
+        return triedWords.contains(left + right);
+    }
+
     /// How the LAST defense ended — the shells must announce it, because
     /// a silently shrinking multiplier reads as nothing happening (field
     /// feedback). Cleared by the next play, draw or opened defense.
@@ -150,6 +161,14 @@ struct Match
     bool over = false;
     bool playerWon = false;
     std::string outcome; ///< one line for the result banner
+
+    /// The deal's playability certificate: one word sequence in which the
+    /// whole starting hand could be chained out, found at deal time. The
+    /// deal retries until a full-hand plan exists (field feedback: "10
+    /// cards and one possible combination" is not a game). The CPU's
+    /// interleaved plays can still bend the table off this path — the
+    /// plan proves richness, it does not script the match.
+    std::vector<std::string> plannedChain;
 };
 
 /** Result of one player action, for the shell's reveal panel. */
@@ -196,9 +215,22 @@ class Rules
     /// True when the player has at least one legal compound right now.
     bool playerHasMove(const Match &m) const;
 
+    /// The longest chain that could play @p hand out from @p table if the
+    /// table only ever changed by these plays (bitmask DFS; hands are ≤8
+    /// cards, so exhaustive). @p words receives the sequence when given.
+    int longestChain(const std::string &table, const std::vector<std::string> &hand,
+                     std::vector<std::string> *words = nullptr) const;
+
+    /// The possibility tree from the current position, one indented line
+    /// per node — the debug view of what the core prepared. Depth and
+    /// line count are capped; deeper levels reuse only unplayed cards.
+    std::vector<std::string> possibilityTree(const Match &m, int maxDepth = 3,
+                                             std::size_t maxLines = 48) const;
+
     const Graph &graph() const { return graph_; }
 
   private:
+    bool dealOnce(Match &m);
     void cpuTurn(Match &m, std::set<std::string> &everDiscovered);
     void applyInvalidPenalty(Match &m, float penalty, std::set<std::string> &everDiscovered);
     void finish(Match &m, bool playerEmptied);
