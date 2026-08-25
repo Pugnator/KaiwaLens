@@ -25,6 +25,7 @@
 using enum AcErrorCode;
 using enum AcStatus;
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstring>
@@ -2969,6 +2970,23 @@ static void drawJukugoScreen(KotobaBattle &game)
         const auto *info = game.getJukugoKanjiInfo(match->hand[static_cast<std::size_t>(index)]);
         return info != nullptr && !info->parts.empty();
     };
+    // Cut needs more than parts: the radical must be flagged AND its
+    // stroke set on file (the corpus's stroke-group table) — the quiz
+    // has to have an answer before it may be asked.
+    const auto cuttable = [&](int index)
+    {
+        if (index < 0 || index >= static_cast<int>(match->hand.size()))
+        {
+            return false;
+        }
+        const auto *info = game.getJukugoKanjiInfo(match->hand[static_cast<std::size_t>(index)]);
+        if (info == nullptr || info->parts.empty() || info->radicalStrokes.empty())
+        {
+            return false;
+        }
+        return std::any_of(info->parts.begin(), info->parts.end(),
+                           [](const auto &part) { return part.radical; });
+    };
 
     // ── Header: the match economy at a glance ──
     ImGui::SetWindowFontScale(0.5f);
@@ -3227,14 +3245,18 @@ static void drawJukugoScreen(KotobaBattle &game)
         }
         else if (s_break.correct)
         {
-            std::snprintf(breakLine, sizeof(breakLine), "You named the radical - %s gave you %s.",
-                          s_break.broken.c_str(), s_break.gained.c_str());
+            std::snprintf(breakLine, sizeof(breakLine), "You cut true - the radical %s of %s is yours.",
+                          s_break.gained.c_str(), s_break.broken.c_str());
             tint = ImVec4(0.55f, 0.85f, 0.55f, 1.0f);
         }
         else
         {
-            std::snprintf(breakLine, sizeof(breakLine), "Not the radical - %s shattered into %s.",
-                          s_break.broken.c_str(), s_break.gained.c_str());
+            // A missed cut teaches, the way a failed defense does: the
+            // real radical is named, so the loss buys knowledge.
+            std::snprintf(breakLine, sizeof(breakLine),
+                          "Not the radical - that was %s. %s shattered into %s.",
+                          s_break.radicalElement.c_str(), s_break.broken.c_str(),
+                          s_break.gained.c_str());
             tint = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
         }
         ImGui::PushStyleColor(ImGuiCol_Text, tint);
@@ -3408,54 +3430,75 @@ static void drawJukugoScreen(KotobaBattle &game)
     }
     ImGui::SetWindowFontScale(1.0f);
 
-    // ── The Cut chooser: name the radical, keep what you name (D17) ──
-    if (s_cutting && breakable(s_selected))
+    // ── The Cut quiz (D17, field design): the kanji drawn large, the
+    //    player CLICKS THE STROKES they believe form the radical. Seeing
+    //    the character is free; knowing where its radical ends is the
+    //    bet. Exactly right → keep the radical; anything else → shatter.
+    static std::vector<char> s_cutStrokes;
+    if (s_cutting && cuttable(s_selected))
     {
         const std::string &card = match->hand[static_cast<std::size_t>(s_selected)];
-        const auto *info = game.getJukugoKanjiInfo(card);
+        const auto cardCps = UnicodeConvert::detail::utf8ToUtf32(card);
         ImGui::Spacing();
         ImGui::SetWindowFontScale(0.6f);
         char ask[128];
-        std::snprintf(ask, sizeof(ask), "Cut %s - which part is its radical?", card.c_str());
+        std::snprintf(ask, sizeof(ask), "Cut %s - select the strokes of its radical.", card.c_str());
         centerNextItem(ImGui::CalcTextSize(ask).x);
         ImGui::TextUnformatted(ask);
-        const char *stake = "One chance. Name it right and you keep that part; miss and the break decides.";
+        const char *stake = "Click strokes to light them. One chance: exactly the radical keeps it; anything else shatters.";
         ImGui::SetWindowFontScale(0.5f);
         centerNextItem(ImGui::CalcTextSize(stake).x);
         ImGui::TextDisabled("%s", stake);
         ImGui::Spacing();
         ImGui::SetWindowFontScale(1.0f);
-        const int count = static_cast<int>(info->parts.size());
-        centerNextItem(count * 64.0f + (count - 1) * 12.0f);
-        for (int p = 0; p < count; ++p)
+
+        const float kQuiz = 190.0f;
+        centerNextItem(kQuiz);
+        int strokeCount = 0;
+        if (!cardCps.empty())
         {
-            if (p > 0)
-            {
-                ImGui::SameLine(0.0f, 12.0f);
-            }
-            ImGui::PushID(2000 + p);
-            if (ImGui::Button(info->parts[static_cast<std::size_t>(p)].element.c_str(),
-                              ImVec2(64, 64)))
-            {
-                s_break = game.jukugoCut(s_selected, p);
-                s_cutting = false;
-                s_selected = -1;
-                s_last = {};
-            }
-            ImGui::PopID();
+            strokeCount = KaiwaUI::drawKanjiStrokePicker(static_cast<uint32_t>(cardCps[0]), kQuiz, s_cutStrokes);
         }
+        int chosen = 0;
+        for (const char flag : s_cutStrokes)
+        {
+            chosen += flag != 0 ? 1 : 0;
+        }
+
         ImGui::SetWindowFontScale(0.5f);
         ImGui::Spacing();
-        centerNextItem(120.0f);
-        if (ImGui::Button("Cancel", ImVec2(120, 32)))
+        centerNextItem(220.0f + 16.0f + 120.0f);
+        ImGui::BeginDisabled(strokeCount == 0 || chosen == 0);
+        if (ImGui::Button("Cut the lit strokes", ImVec2(220, 36)))
+        {
+            std::vector<int> strokes;
+            for (int s = 0; s < static_cast<int>(s_cutStrokes.size()); ++s)
+            {
+                if (s_cutStrokes[static_cast<std::size_t>(s)] != 0)
+                {
+                    strokes.push_back(s);
+                }
+            }
+            s_break = game.jukugoCut(s_selected, strokes);
+            s_cutting = false;
+            s_selected = -1;
+            s_last = {};
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Cancel", ImVec2(120, 36)))
         {
             s_cutting = false;
         }
         ImGui::SetWindowFontScale(1.0f);
     }
-    if (s_cutting && !breakable(s_selected))
+    if (s_cutting && !cuttable(s_selected))
     {
-        s_cutting = false; // the selection changed under the chooser
+        s_cutting = false; // the selection changed under the quiz
+    }
+    if (!s_cutting && !s_cutStrokes.empty())
+    {
+        s_cutStrokes.clear(); // next Cut starts with nothing lit
     }
 
     // ── Placement: the two candidate pairs, spelled out (§9) ──
@@ -3544,7 +3587,8 @@ static void drawJukugoScreen(KotobaBattle &game)
                               : "Pick a card first; only a card with known parts can break.");
     }
     ImGui::SameLine(0.0f, 16.0f);
-    ImGui::BeginDisabled(!canBreak);
+    const bool canCutSel = cuttable(s_selected);
+    ImGui::BeginDisabled(!canCutSel);
     if (ImGui::Button(s_cutting ? "Cutting..." : "Cut", ImVec2(110, 40)))
     {
         s_cutting = !s_cutting;
@@ -3552,9 +3596,12 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
     {
-        ImGui::SetTooltip(canBreak ? "Name the card's radical - keep the part you name if you are "
-                                     "right. One chance; ends your turn."
-                                   : "Pick a card first; only a card with known parts can be cut.");
+        ImGui::SetTooltip(canCutSel
+                              ? "Select the radical's strokes on the drawn kanji - exactly right "
+                                "keeps the radical, anything else shatters. Ends your turn."
+                          : canBreak
+                              ? "This card's radical strokes are not on file - Crack is the way in."
+                              : "Pick a card first; only a card with known parts can be cut.");
     }
     ImGui::SameLine(0.0f, 16.0f);
     // A hint that "gives nothing" reads as broken; when the position is

@@ -569,7 +569,19 @@ Rules::BreakResult Rules::crack(Match &m, int index, std::set<std::string> &ever
     return result;
 }
 
-Rules::BreakResult Rules::cut(Match &m, int index, int partIndex, std::set<std::string> &everDiscovered)
+bool Rules::canCut(const std::string &kanji) const
+{
+    const auto it = readings_.find(kanji);
+    if (it == readings_.end() || it->second.parts.empty() || it->second.radicalStrokes.empty())
+    {
+        return false;
+    }
+    return std::any_of(it->second.parts.begin(), it->second.parts.end(),
+                       [](const KanjiReadings::Part &p) { return p.radical; });
+}
+
+Rules::BreakResult Rules::cut(Match &m, int index, const std::vector<int> &strokes,
+                              std::set<std::string> &everDiscovered)
 {
     BreakResult result;
     if (m.over || m.defense.has_value() || index < 0 ||
@@ -577,20 +589,32 @@ Rules::BreakResult Rules::cut(Match &m, int index, int partIndex, std::set<std::
     {
         return result;
     }
-    const auto *parts = partsOf(m.hand[static_cast<std::size_t>(index)]);
-    if (parts == nullptr || partIndex < 0 || partIndex >= static_cast<int>(parts->size()))
+    const std::string &card = m.hand[static_cast<std::size_t>(index)];
+    if (!canCut(card))
     {
         return result;
     }
+    const auto &face = readings_.at(card);
+    const auto radicalPart =
+        std::find_if(face.parts.begin(), face.parts.end(),
+                     [](const KanjiReadings::Part &p) { return p.radical; });
+
     result.happened = true;
     result.wasCut = true;
-    result.broken = m.hand[static_cast<std::size_t>(index)];
-    result.correct = (*parts)[static_cast<std::size_t>(partIndex)].radical;
-    // Right: you keep exactly what you named. Wrong: the kanji shatters
-    // and chance decides — a Cut without knowledge is just a Crack with
-    // a quiz attached (D17).
-    result.gained = result.correct ? (*parts)[static_cast<std::size_t>(partIndex)].element
-                                   : (*parts)[nextRand() % parts->size()].element;
+    result.broken = card;
+    result.radicalElement = radicalPart->element;
+    // The quiz is the strokes themselves (field design): name EXACTLY the
+    // radical's strokes and you keep the radical; any other selection
+    // shatters the kanji and chance decides, as a crack. Seeing the
+    // drawn kanji is free — knowing where its radical ends is the skill.
+    std::vector<int> named(strokes);
+    std::sort(named.begin(), named.end());
+    named.erase(std::unique(named.begin(), named.end()), named.end());
+    std::vector<int> key(face.radicalStrokes);
+    std::sort(key.begin(), key.end());
+    result.correct = named == key;
+    result.gained = result.correct ? radicalPart->element
+                                   : face.parts[nextRand() % face.parts.size()].element;
     m.hand[static_cast<std::size_t>(index)] = result.gained;
     m.verdict = Match::DefenseVerdict::None;
     m.verdictTruth.clear();

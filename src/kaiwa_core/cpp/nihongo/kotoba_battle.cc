@@ -1268,6 +1268,10 @@ struct KotobaBattle::Impl
                         r.parts.push_back({pc.element, pc.radical});
                     }
                 }
+                // Cut's answer key (D17): the radical's stroke ordinals,
+                // from the stroke-group table the game corpus ships (or
+                // the raw SVG where a full corpus still has it).
+                r.radicalStrokes = dictSearch->graph->radical_stroke_ordinals_for_code_point(cps[0]);
                 readings.emplace(literal, std::move(r));
             };
             for (const auto &[kanji, outs] : graph.rightOf)
@@ -3623,14 +3627,14 @@ Kotoba::Jukugo::Rules::BreakResult KotobaBattle::jukugoCrack(int index)
     return result;
 }
 
-Kotoba::Jukugo::Rules::BreakResult KotobaBattle::jukugoCut(int index, int partIndex)
+Kotoba::Jukugo::Rules::BreakResult KotobaBattle::jukugoCut(int index, const std::vector<int> &strokes)
 {
     Kotoba::Jukugo::Rules::BreakResult result;
     if (!isJukugoMode() || !pImpl->jukugoRules || pImpl->state != GameState::Playing)
     {
         return result;
     }
-    result = pImpl->jukugoRules->cut(pImpl->jukugoMatch, index, partIndex, pImpl->jukugoDiscovered);
+    result = pImpl->jukugoRules->cut(pImpl->jukugoMatch, index, strokes, pImpl->jukugoDiscovered);
     if (result.happened)
     {
         pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken, result.gained);

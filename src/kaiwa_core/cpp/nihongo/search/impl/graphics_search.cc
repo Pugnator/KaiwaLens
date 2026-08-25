@@ -5,6 +5,8 @@
 
 #include "nihongo/unicode_convert.hpp"
 
+#include "base64.hpp"
+#include "dicts/kanji_vg_stroke_groups.hpp"
 #include "nihongo/graphics_search.hpp"
 #include "logger/log.hpp"
 #include <SQLiteCpp/SQLiteCpp.h>
@@ -193,6 +195,80 @@ std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_c
         parts.push_back(row);
     }
     return parts;
+}
+
+std::vector<int> GraphicsSearch::radical_stroke_ordinals_by_cp(uint32_t cp) const
+{
+    RECORD_CALL();
+    // The radical is a GROUP; its strokes are whatever nests under it.
+    std::vector<std::string> radicalNums;
+    try
+    {
+        SQLite::Statement query(*base_->getDatabase(),
+                                std::format("SELECT groupNUM FROM KanjiVG_group WHERE groupID='{:05x}' "
+                                            "AND radical IS NOT NULL AND radical != '';",
+                                            cp));
+        while (query.executeStep())
+        {
+            radicalNums.push_back(query.getColumn(0).getString());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    if (radicalNums.empty())
+    {
+        return {}; // KanjiVG flags no radical here; Cut has no answer
+    }
+
+    // Stroke→groups rows: the shipped table first, the raw SVG second
+    // (the full corpus still has it; the game corpus dropped it but
+    // ships the table instead).
+    std::vector<DictManagement::KanjiVgStrokeGroup> rows;
+    try
+    {
+        SQLite::Statement query(*base_->getDatabase(),
+                                std::format("SELECT strokeID, groups FROM KanjiVG_stroke_group "
+                                            "WHERE strokeID LIKE '{:05x}-s%';",
+                                            cp));
+        while (query.executeStep())
+        {
+            rows.push_back({query.getColumn(0).getString(), query.getColumn(1).getString()});
+        }
+    }
+    catch (const SQLite::Exception &)
+    {
+        // No such table: an older corpus. The SVG path below still works.
+    }
+    if (rows.empty())
+    {
+        if (const std::string svg = svg_by_cp(cp); !svg.empty())
+        {
+            rows = DictManagement::strokeGroupsFromKanjiVgSvg(base64_decode(svg));
+        }
+    }
+
+    std::vector<int> ordinals;
+    for (const auto &row : rows)
+    {
+        const bool inRadical = std::any_of(radicalNums.begin(), radicalNums.end(),
+                                           [&](const std::string &num)
+                                           { return row.groups.find("," + num + ",") != std::string::npos; });
+        const auto s = row.strokeID.rfind("-s");
+        if (!inRadical || s == std::string::npos)
+        {
+            continue;
+        }
+        const int ordinal = std::atoi(row.strokeID.c_str() + s + 2);
+        if (ordinal > 0)
+        {
+            ordinals.push_back(ordinal - 1);
+        }
+    }
+    std::sort(ordinals.begin(), ordinals.end());
+    return ordinals;
 }
 
 std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const

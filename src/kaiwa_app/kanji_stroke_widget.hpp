@@ -12,6 +12,7 @@
 #include "imgui.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace KaiwaUI
 {
@@ -30,6 +31,23 @@ namespace KaiwaUI
  * @return true when something was drawn (space was consumed).
  */
 bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder = true);
+
+/**
+ * @brief The Cut quiz canvas (Jukugo D17): the kanji drawn large, every
+ *        stroke clickable, the selected ones lit gold.
+ *
+ * The player's claim "THESE strokes are the radical" is made by clicking
+ * strokes on the drawn character itself — seeing the kanji is free,
+ * knowing where its radical ends is the skill being asked. Hover
+ * brightens the nearest stroke; a click toggles it.
+ *
+ * @param codepoint The kanji being cut.
+ * @param size Edge of the square canvas, in pixels.
+ * @param selected In/out selection flags, resized to the stroke count.
+ * @return The stroke count, 0 when the kanji has no stroke data (nothing
+ *         drawn, no space consumed).
+ */
+int drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &selected);
 
 /**
  * @brief Magnifier loupe over a stroke cell: the area of the kanji under

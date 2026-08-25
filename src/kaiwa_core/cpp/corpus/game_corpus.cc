@@ -4,6 +4,8 @@
  */
 
 #include "dicts/game_corpus.hpp"
+#include "dicts/kanji_vg_stroke_groups.hpp"
+#include "base64.hpp"
 #include "logger/log.hpp"
 #include "dicts/unpacker.hpp"
 #include "dicts/curl_tls.hpp"
@@ -182,6 +184,37 @@ GameCorpusResult makeGameCorpus(const std::string &sourcePath, const std::string
         }
 
         out.exec("DETACH DATABASE src;");
+
+        // The stroke→group nesting exists ONLY in the SVG, and the Cut
+        // mechanic (Jukugo D17) needs it: the radical is a group, its
+        // strokes are the answer. Flatten it into a table now, while the
+        // SVG is still in front of us — after the clear below it is gone
+        // for good on the player's machine.
+        {
+            say("flattening stroke groups (the Cut answer key)");
+            out.exec("DROP TABLE IF EXISTS KanjiVG_stroke_group;");
+            out.exec("CREATE TABLE KanjiVG_stroke_group(strokeID TEXT, groups TEXT);");
+            SQLite::Statement read(out, "SELECT SVG FROM KanjiVG WHERE length(SVG) > 0;");
+            SQLite::Statement insert(out, "INSERT INTO KanjiVG_stroke_group(strokeID, groups) VALUES (?, ?);");
+            SQLite::Transaction tx(out);
+            std::uint64_t strokes = 0;
+            while (read.executeStep())
+            {
+                const auto rows =
+                    strokeGroupsFromKanjiVgSvg(base64_decode(read.getColumn(0).getString()));
+                for (const auto &row : rows)
+                {
+                    insert.bind(1, row.strokeID);
+                    insert.bind(2, row.groups);
+                    insert.exec();
+                    insert.reset();
+                    ++strokes;
+                }
+            }
+            tx.commit();
+            out.exec("CREATE INDEX idx_kanjivg_stroke_group_strokeId ON KanjiVG_stroke_group(strokeID);");
+            say(std::format("  {} strokes mapped to their groups", strokes));
+        }
 
         if (options.dropRawSvg)
         {

@@ -283,14 +283,18 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
                 out.kv("readings", readings);
                 out.kv("meanings", meanings);
                 // What Crack/Cut can break this card into (D17). Elements
-                // only — the radical flag is Cut's answer and stays server
-                // side, like the defense answer key does.
+                // only — the radical flag and its stroke set are Cut's
+                // answer and stay server side, like the defense key does.
                 std::vector<std::string> parts;
                 for (const auto &part : info->parts)
                 {
                     parts.push_back(part.element);
                 }
                 writeStrings(out, "parts", parts);
+                const bool radicalKnown =
+                    std::any_of(info->parts.begin(), info->parts.end(),
+                                [](const auto &part) { return part.radical; });
+                out.kv("cuttable", !info->radicalStrokes.empty() && radicalKnown);
             }
             out.endObject();
         }
@@ -718,8 +722,17 @@ extern "C"
         if (cmd == "jukugoCut")
         {
             const int index = parsed->has("index") ? static_cast<int>((*parsed)["index"].asInt()) : -1;
-            const int part = parsed->has("part") ? static_cast<int>((*parsed)["part"].asInt()) : -1;
-            game.jukugoCut(index, part);
+            // The named radical strokes, 0-based ordinals (D17).
+            std::vector<int> strokes;
+            if (parsed->has("strokes") && (*parsed)["strokes"].isArray())
+            {
+                const auto &arr = (*parsed)["strokes"];
+                for (std::size_t i = 0; i < arr.size(); ++i)
+                {
+                    strokes.push_back(static_cast<int>(arr[i].asInt()));
+                }
+            }
+            game.jukugoCut(index, strokes);
             return KB_OK;
         }
         if (cmd == "jukugoHint")

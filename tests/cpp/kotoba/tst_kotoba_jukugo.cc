@@ -608,11 +608,14 @@ namespace
 {
 /// smallReadings() plus parts for 晩-style cards: 語 splits into
 /// 言(radical)+口+五, 質 into 貝(radical)+斤. Elements chosen so the
-/// gained part is itself a pool kanji (言 chains via 言語).
+/// gained part is itself a pool kanji (言 chains via 言語). 語 also
+/// carries Cut's answer key — the radical's stroke ordinals — while 質
+/// deliberately does not: its Cut must be refused, its Crack allowed.
 std::map<std::string, KanjiReadings> partReadings()
 {
     auto readings = smallReadings();
     readings["語"].parts = {{"言", true}, {"口", false}, {"五", false}};
+    readings["語"].radicalStrokes = {0, 1, 2}; // fixture truth: 言 = first three
     readings["質"].parts = {{"貝", true}, {"斤", false}};
     return readings;
 }
@@ -641,9 +644,10 @@ TEST(JukugoBreak, CrackReplacesTheCardWithARandomPartAndEndsTheTurn)
     EXPECT_TRUE(m.passes >= 1 || m.chain.size() >= 1);
 }
 
-TEST(JukugoBreak, CutKeepsTheNamedPartOnlyWhenItIsTheRadical)
+TEST(JukugoBreak, CutKeepsTheRadicalWhenExactlyItsStrokesAreNamed)
 {
-    // Naming the radical keeps it — deterministically, whatever the seed.
+    // Naming the radical's strokes keeps it — deterministically, whatever
+    // the seed, and whatever order the strokes were clicked in.
     for (uint32_t seed = 1; seed <= 10; ++seed)
     {
         Rules rules(buildGraph(smallPool()), partReadings(), seed);
@@ -653,11 +657,12 @@ TEST(JukugoBreak, CutKeepsTheNamedPartOnlyWhenItIsTheRadical)
         m.hand = {"語"};
         m.cpuHand = {"生"};
         m.air = Match::kAir;
-        const auto result = rules.cut(m, 0, 0, discovered); // 言 is the radical
+        const auto result = rules.cut(m, 0, {2, 0, 1}, discovered); // 言's strokes, any order
         ASSERT_TRUE(result.happened);
         EXPECT_TRUE(result.wasCut);
-        EXPECT_TRUE(result.correct) << "言 carries kvg:radical";
+        EXPECT_TRUE(result.correct) << "exactly the radical's strokes";
         EXPECT_EQ(result.gained, "言");
+        EXPECT_EQ(result.radicalElement, "言");
         EXPECT_EQ(m.hand[0], "言") << "you keep exactly what you named";
     }
 }
@@ -671,14 +676,32 @@ TEST(JukugoBreak, CutMissedIsACrackWithAQuizAttached)
     m.hand = {"語"};
     m.cpuHand = {"生"};
     m.air = Match::kAir;
-    const auto result = rules.cut(m, 0, 1, discovered); // 口 is not the radical
+    // One stroke short of the radical: a subset is NOT the radical.
+    const auto result = rules.cut(m, 0, {0, 1}, discovered);
     ASSERT_TRUE(result.happened);
     EXPECT_TRUE(result.wasCut);
     EXPECT_FALSE(result.correct);
+    EXPECT_EQ(result.radicalElement, "言") << "the miss teaches the truth";
     const std::vector<std::string> expected{"言", "口", "五"};
     EXPECT_NE(std::find(expected.begin(), expected.end(), result.gained), expected.end())
         << "a miss shatters: chance picks the part";
     EXPECT_EQ(m.hand[0], result.gained);
+}
+
+TEST(JukugoBreak, CutIsRefusedWithoutAnAnswerKeyButCrackStillWorks)
+{
+    Rules rules(buildGraph(smallPool()), partReadings(), 7);
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"質"}; // parts known, radical strokes NOT on file
+    m.cpuHand = {"生"};
+    EXPECT_FALSE(rules.canCut("質"));
+    const auto cutResult = rules.cut(m, 0, {0, 1}, discovered);
+    EXPECT_FALSE(cutResult.happened) << "a quiz with no answer must not be asked";
+    EXPECT_EQ(m.passes, 0);
+    const auto crackResult = rules.crack(m, 0, discovered);
+    EXPECT_TRUE(crackResult.happened) << "the blind break needs no key";
 }
 
 TEST(JukugoBreak, AKanjiWithoutKnownPartsRefusesToBreak)
@@ -691,7 +714,7 @@ TEST(JukugoBreak, AKanjiWithoutKnownPartsRefusesToBreak)
     m.cpuHand = {"生"};
     const auto crackResult = rules.crack(m, 0, discovered);
     EXPECT_FALSE(crackResult.happened);
-    const auto cutResult = rules.cut(m, 0, 0, discovered);
+    const auto cutResult = rules.cut(m, 0, {0}, discovered);
     EXPECT_FALSE(cutResult.happened);
     EXPECT_EQ(m.hand[0], "車") << "a refused break changes nothing";
     EXPECT_EQ(m.passes, 0) << "and costs nothing";

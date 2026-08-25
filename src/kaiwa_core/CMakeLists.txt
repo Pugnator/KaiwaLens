@@ -115,6 +115,7 @@ set(CORPUS_SRCS
   ${SRCDIR}/corpus/wordnet_syn_dict_compiler.cc
   ${SRCDIR}/corpus/kanji_vg/kanji_vg_dict_compiler_dom.cc
   ${SRCDIR}/corpus/kanji_vg/kanji_vg_dict_compiler_v2.cc
+  ${SRCDIR}/corpus/kanji_vg/stroke_groups.cc
   ${SRCDIR}/corpus/kanji_vg/update_graphics.cc
   ${SRCDIR}/corpus/jlpt_dict_compiler.cc
   ${SRCDIR}/corpus/uni_dict_compiler.cc

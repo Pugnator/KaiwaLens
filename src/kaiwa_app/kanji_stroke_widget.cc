@@ -10,6 +10,7 @@
 #include "kaiwa_snippet.hpp"
 #include "nihongo/kanji_strokes.hpp"
 
+#include <cmath>
 #include <cstdio>
 #include <unordered_map>
 #include <vector>
@@ -137,6 +138,84 @@ bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
 
     ImGui::Dummy(ImVec2(size, size));
     return true;
+}
+
+int drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &selected)
+{
+    const auto &strokes = strokesFor(codepoint);
+    if (strokes.empty() || size <= 0.0f)
+    {
+        return 0;
+    }
+    selected.resize(strokes.size(), 0);
+
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    const float scale = size / Nihongo::kKanjiVgViewBox;
+    const float thickness = (std::max)(2.0f, 3.0f * scale);
+
+    // One invisible button owns the whole canvas, so clicks here never
+    // fall through to whatever is behind the quiz.
+    ImGui::InvisibleButton("##strokePicker", ImVec2(size, size));
+    const bool hovered = ImGui::IsItemHovered();
+    const bool clicked = ImGui::IsItemClicked();
+    const ImVec2 mouse = ImGui::GetMousePos();
+
+    // The stroke under the mouse: nearest polyline within a finger-sized
+    // reach. Distance to segments, not points — a long straight stroke
+    // has few points.
+    int hot = -1;
+    if (hovered)
+    {
+        float best = (std::max)(10.0f, thickness * 2.5f);
+        for (std::size_t s = 0; s < strokes.size(); ++s)
+        {
+            const auto &points = strokes[s].points;
+            for (std::size_t i = 0; i + 1 < points.size(); ++i)
+            {
+                const ImVec2 a(origin.x + points[i].x * scale, origin.y + points[i].y * scale);
+                const ImVec2 b(origin.x + points[i + 1].x * scale, origin.y + points[i + 1].y * scale);
+                const ImVec2 ab(b.x - a.x, b.y - a.y);
+                const float lenSq = ab.x * ab.x + ab.y * ab.y;
+                float t = lenSq <= 0.0f ? 0.0f : ((mouse.x - a.x) * ab.x + (mouse.y - a.y) * ab.y) / lenSq;
+                t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+                const float dx = mouse.x - (a.x + ab.x * t);
+                const float dy = mouse.y - (a.y + ab.y * t);
+                const float dist = std::sqrt(dx * dx + dy * dy);
+                if (dist < best)
+                {
+                    best = dist;
+                    hot = static_cast<int>(s);
+                }
+            }
+        }
+    }
+    if (clicked && hot >= 0)
+    {
+        selected[static_cast<std::size_t>(hot)] = selected[static_cast<std::size_t>(hot)] ? 0 : 1;
+    }
+
+    draw->AddRect(origin, ImVec2(origin.x + size, origin.y + size), ImGui::GetColorU32(ImGuiCol_Border));
+
+    const ImU32 plain = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    const ImU32 gold = ImGui::GetColorU32(ImVec4(0.85f, 0.66f, 0.22f, 1.0f));
+    const ImU32 bright = ImGui::GetColorU32(ImGuiCol_Text);
+    std::vector<ImVec2> scratch;
+    for (std::size_t s = 0; s < strokes.size(); ++s)
+    {
+        scratch.clear();
+        scratch.reserve(strokes[s].points.size());
+        for (const auto &p : strokes[s].points)
+        {
+            scratch.emplace_back(origin.x + p.x * scale, origin.y + p.y * scale);
+        }
+        const bool isSel = selected[s] != 0;
+        const bool isHot = static_cast<int>(s) == hot;
+        const ImU32 colour = isSel ? gold : (isHot ? bright : plain);
+        draw->AddPolyline(scratch.data(), static_cast<int>(scratch.size()), colour, ImDrawFlags_None,
+                          isSel || isHot ? thickness * 1.35f : thickness);
+    }
+    return static_cast<int>(strokes.size());
 }
 
 void drawKanjiLens(uint32_t codepoint, ImVec2 cellMin, float cellSize, float lensSize, float zoom)

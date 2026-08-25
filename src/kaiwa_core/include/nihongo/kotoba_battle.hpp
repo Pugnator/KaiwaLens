@@ -296,10 +296,11 @@ class KB_API KotobaBattle
     /// Resolve the open Reading Defense; true = both picks were real.
     bool jukugoDefend(int leftPick, int rightPick);
     void jukugoAcceptPenalty();
-    /// Crack (random part) and Cut (name the radical; wrong = crack) —
-    /// D17: a dead card becomes a playable part. Both consume the turn.
+    /// Crack (random part) and Cut (select the radical's STROKES on the
+    /// drawn kanji; wrong = crack) — D17: a dead card becomes a playable
+    /// part. Both consume the turn.
     Kotoba::Jukugo::Rules::BreakResult jukugoCrack(int index);
-    Kotoba::Jukugo::Rules::BreakResult jukugoCut(int index, int partIndex);
+    Kotoba::Jukugo::Rules::BreakResult jukugoCut(int index, const std::vector<int> &strokes);
     /// Exchange hand card @p index into the recycling pool, drawing until
     /// playable (one pool cycle max). index < 0 = the least connected.
     void jukugoExchange(int index);

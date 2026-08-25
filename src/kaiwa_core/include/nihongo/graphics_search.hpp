@@ -34,6 +34,14 @@ class GraphicsSearch
     /// is recovered by subtraction: one instance of every element found
     /// inside a listed part is removed as that part's internals.
     std::vector<Search::KanjiPlacedComponent> placed_components_by_cp(uint32_t cp) const;
+
+    /// Which strokes (0-based, writing order) form the kanji's radical —
+    /// the Cut answer key (Jukugo D17). 学 → {5,6,7}: the 子 group.
+    /// Sources, in order: the KanjiVG_stroke_group table the game-corpus
+    /// builder ships, else the raw SVG when this corpus still carries it
+    /// (the full corpus does). Empty when neither knows, or the kanji has
+    /// no kvg:radical group — Cut is simply not offered then.
+    std::vector<int> radical_stroke_ordinals_by_cp(uint32_t cp) const;
     std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
   private:

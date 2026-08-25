@@ -84,6 +84,10 @@ struct KanjiReadings
         bool radical = false;
     };
     std::vector<Part> parts;
+    /// Which strokes (0-based, writing order) form the radical — Cut's
+    /// answer key, straight from the KanjiVG nesting (学: 子 = {5,6,7}).
+    /// Empty when the corpus does not know; Cut is not offered then.
+    std::vector<int> radicalStrokes;
 };
 
 /** Which side of the table kanji a card is played to. Direction is part
@@ -268,11 +272,12 @@ class Rules
     /// What one crack or cut produced, for the shells and the log.
     struct BreakResult
     {
-        bool happened = false; ///< the card had parts and was broken
-        bool wasCut = false;   ///< a Cut (chosen), not a Crack (random)
-        bool correct = false;  ///< Cut only: the chosen part WAS the radical
-        std::string broken;    ///< the kanji that was broken
-        std::string gained;    ///< the part now in hand
+        bool happened = false;      ///< the card had parts and was broken
+        bool wasCut = false;        ///< a Cut (chosen), not a Crack (random)
+        bool correct = false;       ///< Cut only: the named strokes WERE the radical
+        std::string broken;         ///< the kanji that was broken
+        std::string gained;         ///< the part now in hand
+        std::string radicalElement; ///< Cut only: the true radical, so a miss teaches
     };
 
     /// CRACK (D17): break hand card @p index into a RANDOM immediate
@@ -281,13 +286,20 @@ class Rules
     /// usable parts.
     BreakResult crack(Match &m, int index, std::set<std::string> &everDiscovered);
 
-    /// CUT (D17): one chance to name the radical. @p partIndex picks from
-    /// the card's parts (as listed in KanjiReadings::parts). Right → you
-    /// keep exactly that part; wrong → the kanji shatters and a random
-    /// part replaces it, as a crack. Knowledge makes the break
-    /// deterministic; its absence makes Cut just Crack with a quiz.
-    /// Consumes the turn.
-    BreakResult cut(Match &m, int index, int partIndex, std::set<std::string> &everDiscovered);
+    /// CUT (D17, field design): the card's kanji is shown stroke by
+    /// stroke and the player selects the strokes they believe form the
+    /// RADICAL — seeing is not knowing. @p strokes are 0-based stroke
+    /// ordinals; exactly the radical's stroke set → you keep the radical
+    /// part; anything else → the kanji shatters and a random part
+    /// replaces it, as a crack. One chance, consumes the turn. Refused
+    /// when the corpus knows no radical strokes or no radical part for
+    /// this kanji (canCut says so up front).
+    BreakResult cut(Match &m, int index, const std::vector<int> &strokes,
+                    std::set<std::string> &everDiscovered);
+
+    /// Whether Cut can be offered for this kanji at all: parts known, a
+    /// radical part among them, and the radical's stroke set on file.
+    bool canCut(const std::string &kanji) const;
 
     /// A card's parts for the Cut chooser (empty when unknown/unsplittable).
     const std::vector<KanjiReadings::Part> *partsOf(const std::string &kanji) const;

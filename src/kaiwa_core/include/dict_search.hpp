@@ -212,6 +212,10 @@ class KAIWA_API DictSearch
         /// top-level split carries no position data (e.g. 食); such kanji
         /// cannot be Forge targets.
         std::vector<KanjiPlacedComponent> placed_components_for_code_point(uint32_t cp) const;
+        /// The strokes (0-based, writing order) of the kanji's radical
+        /// group — the Cut answer key (Jukugo D17); see
+        /// GraphicsSearch::radical_stroke_ordinals_by_cp.
+        std::vector<int> radical_stroke_ordinals_for_code_point(uint32_t cp) const;
         std::vector<std::string> radical_list_by_code_point(uint32_t cp) const;
         std::vector<uint32_t> search(SearchRequest::Ptr request) const;
 
