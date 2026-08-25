@@ -359,6 +359,7 @@ MoveResult Rules::play(Match &m, int index, Side side, std::set<std::string> &ev
         {
             // Already proven not-a-word this match: a repeat attempt is a
             // no-op, never a second penalty. The shells mark these.
+            result.repeated = true;
             return result;
         }
         // A risk event, not a scolding (§12). No readings to quiz with →

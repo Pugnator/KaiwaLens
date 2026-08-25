@@ -137,14 +137,22 @@ std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_c
     {
         // DISTINCT is load-bearing: KanjiVG splits enclosure strokes into
         // path fragments (国's 囗 appears twice as kamae, part 1 and part 2).
+        // kvg:radical rides along: KanjiVG names the KIND of radical
+        // ("general", "nelson", "tradit") on the component that IS one, so
+        // its presence is the flag — free with the split, and the answer
+        // key the Victory Seal needs. Measured on the shipped game corpus:
+        // 5096 kanji carry exactly one flagged part, 93% of decomposable.
         SQLite::Statement query(*base_->getDatabase(),
-                                std::format("SELECT DISTINCT element, position FROM KanjiVG_group "
+                                std::format("SELECT DISTINCT element, position, radical FROM KanjiVG_group "
                                             "WHERE groupID='{:05x}' AND element != '' AND position != '';",
                                             cp));
         while (query.executeStep())
         {
-            rows.push_back(
-                Search::KanjiPlacedComponent{query.getColumn(0).getString(), query.getColumn(1).getString()});
+            Search::KanjiPlacedComponent component;
+            component.element = query.getColumn(0).getString();
+            component.position = query.getColumn(1).getString();
+            component.radical = !query.getColumn(2).isNull() && !query.getColumn(2).getString().empty();
+            rows.push_back(std::move(component));
         }
     }
     catch (const SQLite::Exception &e)

@@ -35,6 +35,9 @@ struct KanjiPlacedComponent
 {
     std::string element;
     std::string position;
+    /// KanjiVG marks the radical component itself (kvg:radical). The
+    /// answer key of the Victory Seal, and free with the split.
+    bool radical = false;
 };
 class TatoebaSearch;
 class SynonymsSearch;

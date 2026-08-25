@@ -196,6 +196,10 @@ struct MoveResult
 {
     bool valid = false;      ///< a word was formed
     bool defenseOpened = false;
+    /// The pair was already proven not-a-word this match, so NOTHING
+    /// happened — no defense, no penalty (D5). Shells and the match log
+    /// must not report a no-op as an event.
+    bool repeated = false;
     PlayedWord word;         ///< filled when valid
 };
 

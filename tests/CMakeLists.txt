@@ -160,6 +160,7 @@ set(KOTOBA_INTERNAL_SRCS
     ${KOTOBA_CORE_DIR}/kotoba_feedback.cc
     ${KOTOBA_CORE_DIR}/kotoba_crossword.cc
     ${KOTOBA_CORE_DIR}/kotoba_jukugo.cc
+    ${KOTOBA_CORE_DIR}/kotoba_match_log.cc
 )
 
 # The miniapp tests were listed here, commented out, when Crow's wvalue API

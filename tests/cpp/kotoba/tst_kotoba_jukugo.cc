@@ -9,6 +9,10 @@
 
 #include "nihongo/kotoba_jukugo.hpp"
 #include "nihongo/unicode_convert.hpp"
+#include "nihongo/kotoba_match_log.hpp"
+#include <filesystem>
+#include <fstream>
+#include <random>
 
 using namespace Kotoba::Jukugo;
 
@@ -473,4 +477,76 @@ TEST(JukugoDiscovery, ANewWordIsNewOnceAcrossMatches)
     again.cpuHand = {"車"};
     EXPECT_FALSE(rules.play(again, 0, Side::Right, discovered).word.discovered)
         << "✨NEW belongs to the first meeting only";
+}
+
+/**
+ * The match record (kotoba_match_log): a chess score sheet, one file per
+ * session. Playtesting must produce evidence, not impressions — so the
+ * notation is pinned here: headers open a match, one line per ply carries
+ * the state trailer, and a result closes it.
+ */
+TEST(JukugoMatchLog, WritesAReadableScoreSheet)
+{
+    const auto dir = std::filesystem::temp_directory_path() /
+                     ("jkg-log-test-" + std::to_string(std::random_device{}()));
+    {
+        MatchLog log(dir.string());
+        EXPECT_FALSE(log.active()) << "a session that plays nothing must leave no litter";
+
+        Rules rules = makeRules();
+        std::set<std::string> discovered;
+        Match m;
+        m.table = "学";
+        m.hand = {"生", "車"};
+        m.cpuHand = {"車"};
+        m.deck = {"活"};
+        log.beginMatch(m, "JukugoDominoes", "Tanuki");
+
+        const MoveResult played = rules.play(m, 0, Side::Right, discovered);
+        ASSERT_TRUE(played.valid);
+        log.word(m, m.chain.front());
+        log.invalid(m, "学", "車", true);
+        log.defense(m, "failed", "学: ガク   車: シャ");
+        log.exchanged(m, "車", true);
+        log.endMatch(m);
+        EXPECT_TRUE(log.active());
+    }
+
+    // One file, and it says what happened.
+    std::string text;
+    for (const auto &entry : std::filesystem::directory_iterator(dir))
+    {
+        std::ifstream in(entry.path(), std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    std::filesystem::remove_all(dir);
+
+    EXPECT_NE(text.find("[Oya \"学\"]"), std::string::npos) << text;
+    EXPECT_NE(text.find("[Opponent \"Tanuki\"]"), std::string::npos) << text;
+    EXPECT_NE(text.find("学生 (がくせい)"), std::string::npos) << text;
+    EXPECT_NE(text.find("! 学車 not-a-word -> defense"), std::string::npos) << text;
+    EXPECT_NE(text.find("D failed [学: ガク"), std::string::npos) << text;
+    EXPECT_NE(text.find("X out:車"), std::string::npos) << text;
+    EXPECT_NE(text.find("[Result "), std::string::npos) << text;
+    // The state trailer rides every ply line: confidence, hand, yama.
+    EXPECT_NE(text.find(" c1.25 h1 y1"), std::string::npos) << text;
+}
+
+/** A repeat of a proven non-word is a NO-OP and must announce itself as
+ *  one — the match log read the old silent return as a fresh penalty. */
+TEST(JukugoDefense, ARepeatedAttemptReportsItselfAsRepeated)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車"};
+    m.cpuHand = {"生"};
+
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened);
+    rules.acceptPenalty(m, discovered);
+    const MoveResult again = rules.play(m, 0, Side::Right, discovered);
+    EXPECT_TRUE(again.repeated);
+    EXPECT_FALSE(again.valid);
+    EXPECT_FALSE(again.defenseOpened);
 }

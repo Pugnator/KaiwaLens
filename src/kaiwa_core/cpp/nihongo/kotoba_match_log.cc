@@ -1,0 +1,150 @@
+/**
+ * @file kotoba_match_log.cc
+ * @brief The match record (see kotoba_match_log.hpp).
+ */
+
+#include "nihongo/kotoba_match_log.hpp"
+#include "nihongo/kotoba_jukugo.hpp"
+#include "logger/log.hpp"
+
+#include <chrono>
+#include <filesystem>
+#include <format>
+#include <fstream>
+
+namespace Kotoba::Jukugo
+{
+namespace
+{
+/// "20260825-143512" — sortable, and unique enough for one machine.
+std::string stamp()
+{
+    const auto now = std::chrono::system_clock::now();
+    const auto local = std::chrono::current_zone()->to_local(now);
+    return std::format("{:%Y%m%d-%H%M%S}", std::chrono::floor<std::chrono::seconds>(local));
+}
+
+std::string join(const std::vector<std::string> &cards)
+{
+    std::string out;
+    for (const auto &c : cards)
+    {
+        out += c;
+    }
+    return out;
+}
+} // namespace
+
+MatchLog::MatchLog(std::string dir) : dir_(std::move(dir))
+{
+    path_ = (std::filesystem::path(dir_) / std::format("session-{}.jkg", stamp())).string();
+}
+
+void MatchLog::write(const std::string &line)
+{
+    if (broken_)
+    {
+        return;
+    }
+    try
+    {
+        if (!started_)
+        {
+            std::filesystem::create_directories(dir_);
+        }
+        std::ofstream out(path_, std::ios::app | std::ios::binary);
+        if (!out)
+        {
+            broken_ = true; // say it once, then stay out of the way
+            LOG_INFO("MatchLog: cannot write {}; logging disabled for this session\n", path_);
+            return;
+        }
+        out << line << "\n";
+        started_ = true;
+    }
+    catch (const std::exception &e)
+    {
+        broken_ = true;
+        LOG_INFO("MatchLog: {}; logging disabled for this session\n", e.what());
+    }
+}
+
+std::string MatchLog::plyPrefix()
+{
+    return std::format("{:>4}. ", ++ply_);
+}
+
+std::string MatchLog::trailer(const Match &m)
+{
+    return std::format(" c{:.2f} h{} y{}", m.confidence, m.hand.size(), m.deck.size());
+}
+
+void MatchLog::beginMatch(const Match &m, const std::string &mode, const std::string &opponent)
+{
+    ply_ = 0;
+    ++matchNumber_;
+    if (matchNumber_ > 1)
+    {
+        write("");
+    }
+    write(std::format("[Match \"{}\"]", matchNumber_));
+    write(std::format("[Date \"{}\"]", stamp()));
+    write(std::format("[Mode \"{}\"]", mode));
+    write(std::format("[Opponent \"{}\"]", opponent));
+    write(std::format("[Oya \"{}\"]", m.table));
+    write(std::format("[Hand \"{}\"]", join(m.hand)));
+    write(std::format("[CpuHand \"{}\"]", join(m.cpuHand)));
+    write(std::format("[Yama \"{}\"]", join(m.deck)));
+    // The deal's own claim about itself: what the certificate promised.
+    write(std::format("[Plan \"{}\"]", [&]
+                      {
+                          std::string plan;
+                          for (const auto &w : m.plannedChain)
+                          {
+                              plan += plan.empty() ? w : (" " + w);
+                          }
+                          return plan;
+                      }()));
+}
+
+void MatchLog::word(const Match &m, const PlayedWord &played)
+{
+    // 学生 (がくせい) +18* — the word, its reading, what it paid. The CPU
+    // banks points on its own tally, so a "0" on its lines would be a
+    // lie; its score is in the result headers.
+    const std::string mark = played.discovered ? "*" : "";
+    const std::string points = played.byPlayer ? std::format(" +{}", played.points) : std::string();
+    write(std::format("{}{} {} ({}){}{}{}", plyPrefix(), played.byPlayer ? "P" : "C", played.surface, played.reading,
+                      points, mark, trailer(m)));
+}
+
+void MatchLog::invalid(const Match &m, const std::string &left, const std::string &right, bool defenseOpened)
+{
+    write(std::format("{}! {}{} not-a-word{}{}", plyPrefix(), left, right,
+                      defenseOpened ? " -> defense" : " -> penalty", trailer(m)));
+}
+
+void MatchLog::defense(const Match &m, const std::string &verdict, const std::string &truth)
+{
+    write(std::format("{}D {}{}{}", plyPrefix(), verdict, truth.empty() ? "" : (" [" + truth + "]"), trailer(m)));
+}
+
+void MatchLog::exchanged(const Match &m, const std::string &card, bool byPlayer)
+{
+    write(std::format("{}{} out:{}{}", plyPrefix(), byPlayer ? "X" : "E", card, trailer(m)));
+}
+
+void MatchLog::hint(const Match &m, const std::string &card)
+{
+    write(std::format("{}H shows:{}{}", plyPrefix(), card, trailer(m)));
+}
+
+void MatchLog::endMatch(const Match &m)
+{
+    write(std::format("[Result \"{}\"]", m.playerWon ? "1-0" : "0-1"));
+    write(std::format("[Score \"{}-{}\"]", m.score, m.cpuScore));
+    write(std::format("[Outcome \"{}\"]", m.outcome));
+    write(std::format("[Plies \"{}\"]", ply_));
+}
+
+} // namespace Kotoba::Jukugo

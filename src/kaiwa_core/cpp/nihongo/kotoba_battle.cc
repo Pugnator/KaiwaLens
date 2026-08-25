@@ -18,6 +18,7 @@
 #include <nihongo/kotoba_pattern_hunt.hpp>
 #include <nihongo/kotoba_gairaigo.hpp>
 #include <nihongo/kotoba_cloze.hpp>
+#include <nihongo/kotoba_match_log.hpp>
 #include <nihongo/kanji_strokes.hpp>
 #include <lookup_log.hpp>
 #include <nihongo/tokenizer.hpp>
@@ -1133,6 +1134,37 @@ struct KotobaBattle::Impl
     /* ── Jukugo Dominoes (prototype) ── */
     std::optional<Kotoba::Jukugo::Rules> jukugoRules;
     Kotoba::Jukugo::Match jukugoMatch;
+    /// The score sheet (see kotoba_match_log.hpp): one file per app run,
+    /// so a playtest produces evidence instead of impressions.
+    std::optional<Kotoba::Jukugo::MatchLog> jukugoLog;
+    /// How much of the chain the log has already seen. The chain is the
+    /// engine's own record of every word BOTH sides played, so replaying
+    /// its tail after each call logs the CPU without a second code path.
+    std::size_t jukugoLoggedChain = 0;
+
+    Kotoba::Jukugo::MatchLog &matchLog()
+    {
+        if (!jukugoLog.has_value())
+        {
+            // Beside the corpus, not inside it: <app>/matchlog/.
+            std::filesystem::path dir = std::filesystem::path(Settings::getMainDatabasePath()).parent_path();
+            if (dir.has_parent_path())
+            {
+                dir = dir.parent_path();
+            }
+            jukugoLog.emplace((dir / "matchlog").string());
+        }
+        return *jukugoLog;
+    }
+
+    /// Write every chain entry the log has not seen yet.
+    void logJukugoChain()
+    {
+        for (; jukugoLoggedChain < jukugoMatch.chain.size(); ++jukugoLoggedChain)
+        {
+            matchLog().word(jukugoMatch, jukugoMatch.chain[jukugoLoggedChain]);
+        }
+    }
     /// ✨NEW is "first time this app run" for the prototype; persisting
     /// discoveries through the store is a decision for after the playtest.
     std::set<std::string> jukugoDiscovered;
@@ -1217,6 +1249,8 @@ struct KotobaBattle::Impl
         }
         targetWord = GameWord{};
         state = GameState::Playing;
+        jukugoLoggedChain = 0;
+        matchLog().beginMatch(jukugoMatch, "JukugoDominoes", "Tanuki");
         return true;
     }
 
@@ -1227,6 +1261,8 @@ struct KotobaBattle::Impl
         {
             return;
         }
+        logJukugoChain();
+        matchLog().endMatch(jukugoMatch);
         for (const auto &word : jukugoMatch.chain)
         {
             if (word.byPlayer)
@@ -3449,9 +3485,21 @@ Kotoba::Jukugo::MoveResult KotobaBattle::jukugoPlay(int index, bool leftSide)
     {
         return result;
     }
+    const std::string card = index >= 0 && index < static_cast<int>(pImpl->jukugoMatch.hand.size())
+                                 ? pImpl->jukugoMatch.hand[static_cast<std::size_t>(index)]
+                                 : std::string();
+    const std::string table = pImpl->jukugoMatch.table;
     result = pImpl->jukugoRules->play(pImpl->jukugoMatch, index,
                                       leftSide ? Kotoba::Jukugo::Side::Left : Kotoba::Jukugo::Side::Right,
                                       pImpl->jukugoDiscovered);
+    if (!result.valid && !result.repeated && !card.empty())
+    {
+        // An attempt that formed no word is the most interesting line in
+        // the log: it says what the player BELIEVED.
+        pImpl->matchLog().invalid(pImpl->jukugoMatch, leftSide ? card : table, leftSide ? table : card,
+                                  result.defenseOpened);
+    }
+    pImpl->logJukugoChain();
     pImpl->completeJukugoIfOver();
     return result;
 }
@@ -3463,6 +3511,8 @@ bool KotobaBattle::jukugoDefend(int leftPick, int rightPick)
         return false;
     }
     const bool ok = pImpl->jukugoRules->defend(pImpl->jukugoMatch, leftPick, rightPick, pImpl->jukugoDiscovered);
+    pImpl->matchLog().defense(pImpl->jukugoMatch, ok ? "defended" : "failed", pImpl->jukugoMatch.verdictTruth);
+    pImpl->logJukugoChain();
     pImpl->completeJukugoIfOver();
     return ok;
 }
@@ -3474,6 +3524,8 @@ void KotobaBattle::jukugoAcceptPenalty()
         return;
     }
     pImpl->jukugoRules->acceptPenalty(pImpl->jukugoMatch, pImpl->jukugoDiscovered);
+    pImpl->matchLog().defense(pImpl->jukugoMatch, "folded", "");
+    pImpl->logJukugoChain();
     pImpl->completeJukugoIfOver();
 }
 
@@ -3483,7 +3535,12 @@ void KotobaBattle::jukugoExchange(int index)
     {
         return;
     }
+    const std::string given = index >= 0 && index < static_cast<int>(pImpl->jukugoMatch.hand.size())
+                                  ? pImpl->jukugoMatch.hand[static_cast<std::size_t>(index)]
+                                  : std::string("auto");
     pImpl->jukugoRules->exchange(pImpl->jukugoMatch, index, pImpl->jukugoDiscovered);
+    pImpl->matchLog().exchanged(pImpl->jukugoMatch, given, true);
+    pImpl->logJukugoChain();
     pImpl->completeJukugoIfOver();
 }
 
@@ -3493,7 +3550,16 @@ bool KotobaBattle::jukugoHint()
     {
         return false;
     }
-    return pImpl->jukugoRules->hint(pImpl->jukugoMatch);
+    const bool shown = pImpl->jukugoRules->hint(pImpl->jukugoMatch);
+    if (shown)
+    {
+        const int at = pImpl->jukugoMatch.hintCard;
+        pImpl->matchLog().hint(pImpl->jukugoMatch,
+                               at >= 0 && at < static_cast<int>(pImpl->jukugoMatch.hand.size())
+                                   ? pImpl->jukugoMatch.hand[static_cast<std::size_t>(at)]
+                                   : std::string());
+    }
+    return shown;
 }
 
 bool KotobaBattle::jukugoPlayerHasMove() const

@@ -198,6 +198,7 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_gairaigo.cc
   ${SRCDIR}/nihongo/kotoba_cloze.cc
   ${SRCDIR}/nihongo/kotoba_jukugo.cc
+  ${SRCDIR}/nihongo/kotoba_match_log.cc
   ${SRCDIR}/nihongo/kotoba_bridge.cc
   ${SRCDIR}/kaiwa_runtime.cc
 )
