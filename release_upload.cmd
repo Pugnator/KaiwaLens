@@ -164,13 +164,18 @@ REM  is removed. Only the currently published installer and corpus stay;
 REM  stale .part leftovers from failed runs go too. A cleanup hiccup must
 REM  not fail a release that has already been published.
 echo ==^> Removing outdated artifacts
-ssh %DEPLOY_HOST% "cd %DOWNLOAD_ROOT% && find . -maxdepth 1 -name 'KotobaBattleInstaller-*.exe' ! -name '%SETUP%' -delete; rm -f KotobaBattleInstaller-*.exe.part"
+REM  -not, never "!": with EnableDelayedExpansion cmd EATS a lone ! in
+REM  the command line, which turned "delete everything EXCEPT the new
+REM  installer" into "delete exactly the new installer" - the 0.40.12
+REM  release published a manifest pointing at a file this line had just
+REM  removed.
+ssh %DEPLOY_HOST% "cd %DOWNLOAD_ROOT% && find . -maxdepth 1 -name 'KotobaBattleInstaller-*.exe' -not -name '%SETUP%' -delete; rm -f KotobaBattleInstaller-*.exe.part"
 if errorlevel 1 echo     WARNING: server installer cleanup failed - old files remain.
 if "%WITH_CORPUS%"=="1" (
     REM  Corpus cleanup only when a corpus was published this run: on a
     REM  nocorpus release the live manifest still points at an older
     REM  artifact, and deleting it would strand every client.
-    ssh %DEPLOY_HOST% "cd %CORPUS_ROOT% && find . -maxdepth 1 -name 'kotoba_corpus_*.db3.gz' ! -name '!ARTIFACT!' -delete; rm -f kotoba_corpus_*.db3.gz.part"
+    ssh %DEPLOY_HOST% "cd %CORPUS_ROOT% && find . -maxdepth 1 -name 'kotoba_corpus_*.db3.gz' -not -name '!ARTIFACT!' -delete; rm -f kotoba_corpus_*.db3.gz.part"
     if errorlevel 1 echo     WARNING: server corpus cleanup failed - old files remain.
 )
 for %%f in ("%BUILD_DIR%\bin\KotobaBattleInstaller-*.exe") do (
