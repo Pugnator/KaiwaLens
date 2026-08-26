@@ -18,6 +18,25 @@ bool isKanji(char32_t c)
     return (c >= 0x3400 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF);
 }
 
+/// Hiragana → katakana, everything else untouched (ぁ..ゖ shift by 0x60).
+/// The defense card wears ONE script (D19a): KANJIDIC hands on-yomi
+/// over in katakana and kun in hiragana, so once only on-yomi defends
+/// (D19) the script alone betrayed the answer — the katakana options
+/// were always the real ones (field: "it's too easy to guess"). Shown
+/// uniformly, the quiz asks about sound, not spelling.
+std::string toKatakana(const std::string &kana)
+{
+    std::u32string cps = UnicodeConvert::detail::utf8ToUtf32(kana);
+    for (auto &c : cps)
+    {
+        if (c >= 0x3041 && c <= 0x3096)
+        {
+            c += 0x60;
+        }
+    }
+    return UnicodeConvert::detail::utf32ToUtf8(cps);
+}
+
 /// The two kanji of a surface, or empty when it is not a two-kanji word.
 std::vector<std::string> twoKanjiOf(const std::string &surface)
 {
@@ -374,7 +393,7 @@ Defense Rules::buildDefense(const std::string &left, const std::string &right,
         }
         for (const auto &r : own)
         {
-            options.push_back(r);
+            options.push_back(toKatakana(r)); // one script for the whole card (D19a)
             real.push_back(true);
         }
         for (const auto &r : traps)
@@ -383,16 +402,17 @@ Defense Rules::buildDefense(const std::string &left, const std::string &right,
             {
                 break;
             }
-            if (std::find(options.begin(), options.end(), r) == options.end())
+            const std::string kata = toKatakana(r);
+            if (std::find(options.begin(), options.end(), kata) == options.end())
             {
-                options.push_back(r);
+                options.push_back(kata);
                 real.push_back(false);
             }
         }
         std::size_t stuck = 0;
         while (options.size() < 4 && !foreign.empty() && stuck < 64)
         {
-            const std::string &pick = foreign[roll() % foreign.size()];
+            const std::string pick = toKatakana(foreign[roll() % foreign.size()]);
             if (std::find(options.begin(), options.end(), pick) == options.end())
             {
                 options.push_back(pick);

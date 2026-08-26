@@ -808,7 +808,9 @@ TEST(JukugoDefense, OnlyOnYomiDefendsAndOwnKunIsTheTrap)
     ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened); // 学車 is not a word
     ASSERT_TRUE(m.defense.has_value());
 
-    // 車: on シャ real; kun くるま present, flagged WRONG.
+    // 車: on シャ real; kun trap present — shown as クルマ, because the
+    // whole card wears katakana (D19a: the script must not leak which
+    // options are on-yomi).
     int kunAt = -1;
     for (std::size_t i = 0; i < m.defense->rightOptions.size(); ++i)
     {
@@ -816,11 +818,15 @@ TEST(JukugoDefense, OnlyOnYomiDefendsAndOwnKunIsTheTrap)
         {
             EXPECT_TRUE(m.defense->rightReal[i]) << "the on reading is the compound reading";
         }
-        if (m.defense->rightOptions[i] == "くるま")
+        if (m.defense->rightOptions[i] == "クルマ")
         {
             EXPECT_FALSE(m.defense->rightReal[i]) << "own kun is the trap, not an answer";
             kunAt = static_cast<int>(i);
         }
+        const auto optCps = UnicodeConvert::detail::utf8ToUtf32(m.defense->rightOptions[i]);
+        EXPECT_FALSE(std::any_of(optCps.begin(), optCps.end(),
+                                 [](char32_t c) { return c >= 0x3041 && c <= 0x3096; }))
+            << "no hiragana on the card: " << m.defense->rightOptions[i];
     }
     ASSERT_NE(kunAt, -1) << "the kun trap must be on the card";
     int leftReal = -1;
@@ -859,9 +865,9 @@ TEST(JukugoDefense, AKunOnlyKanjiDefendsWithItsKun)
     bool kunIsReal = false;
     for (std::size_t i = 0; i < m.defense->rightOptions.size(); ++i)
     {
-        kunIsReal = kunIsReal || (m.defense->rightOptions[i] == "くるま" && m.defense->rightReal[i]);
+        kunIsReal = kunIsReal || (m.defense->rightOptions[i] == "クルマ" && m.defense->rightReal[i]);
     }
-    EXPECT_TRUE(kunIsReal);
+    EXPECT_TRUE(kunIsReal) << "kun-only fallback answers wear katakana like everything else";
 }
 
 TEST(JukugoCpu, CruelTanukiNarrowsTheBoardSteadyPlaysCommon)
