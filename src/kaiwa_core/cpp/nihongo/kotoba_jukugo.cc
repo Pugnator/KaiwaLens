@@ -348,11 +348,25 @@ Defense Rules::buildDefense(const std::string &left, const std::string &right,
     const auto column = [&](const std::string &kanji, std::vector<std::string> &options,
                             std::vector<bool> &real)
     {
+        // ONLY on-yomi is a compound reading (D19, field ruling: "defend
+        // should naturally approve only Chinese readings"). A kanji's own
+        // kun readings become the TRAP options — plausible, familiar, and
+        // exactly wrong: the quiz now tests on/kun discrimination, not
+        // kana recognition. Kun-only kanji (畑-shaped) fall back to kun,
+        // because their compound reading IS their kun.
         std::vector<std::string> own;
+        std::vector<std::string> traps;
         if (const auto it = readings_.find(kanji); it != readings_.end())
         {
-            own = it->second.on; // compounds read on-yomi first (§13.2)
-            own.insert(own.end(), it->second.kun.begin(), it->second.kun.end());
+            own = it->second.on;
+            if (own.empty())
+            {
+                own = it->second.kun;
+            }
+            else
+            {
+                traps = it->second.kun;
+            }
         }
         if (own.size() > 2)
         {
@@ -362,6 +376,18 @@ Defense Rules::buildDefense(const std::string &left, const std::string &right,
         {
             options.push_back(r);
             real.push_back(true);
+        }
+        for (const auto &r : traps)
+        {
+            if (options.size() >= 4)
+            {
+                break;
+            }
+            if (std::find(options.begin(), options.end(), r) == options.end())
+            {
+                options.push_back(r);
+                real.push_back(false);
+            }
         }
         std::size_t stuck = 0;
         while (options.size() < 4 && !foreign.empty() && stuck < 64)
@@ -403,6 +429,7 @@ MoveResult Rules::play(Match &m, int index, Side side, std::set<std::string> &ev
     }
     m.verdict = Match::DefenseVerdict::None;
     m.verdictTruth.clear();
+    m.cpuExchanged = false;
     const std::string card = m.hand[static_cast<std::size_t>(index)];
     const std::string left = side == Side::Left ? card : m.table;
     const std::string right = side == Side::Left ? m.table : card;
@@ -502,16 +529,15 @@ bool Rules::defend(Match &m, int leftPick, int rightPick, std::set<std::string> 
     m.verdict = Match::DefenseVerdict::Failed;
     const auto realOf = [this](const std::string &kanji) -> std::string
     {
+        // The answer key, not the dictionary: on-yomi only — what the
+        // defense accepts (D19) — with kun as the kun-only fallback.
         std::string out;
         if (const auto it = readings_.find(kanji); it != readings_.end())
         {
-            for (const auto &r : it->second.on)
+            const auto &list = it->second.on.empty() ? it->second.kun : it->second.on;
+            for (const auto &r : list)
             {
                 out += out.empty() ? r : ("\xE3\x83\xBB" + r); // ・
-            }
-            for (const auto &r : it->second.kun)
-            {
-                out += out.empty() ? r : ("\xE3\x83\xBB" + r);
             }
         }
         return out.empty() ? "?" : out;
@@ -817,31 +843,40 @@ void Rules::cpuTurn(Match &m, std::set<std::string> &everDiscovered)
     {
         return;
     }
-    // Tanuki (§49): plays the most common word it can see, never blocks,
-    // never brute-forces. Its reveal teaches even when it wins (§48).
+    m.cpuExchanged = false; // true only when THIS response is a stuck exchange
+    // Tanuki (§49) plays the most common word it can see and never
+    // brute-forces; under the CRUEL tactic (D20) it also plays to
+    // NARROW the board: among its legal replies it prefers the one
+    // whose card — the next table kanji — has the fewest partners in
+    // this world. Squeeze play on public information: the degree of
+    // every kanji is equally visible to both sides, so this is
+    // tactics, not cheating. Its reveal still teaches (§48).
     struct Candidate
     {
         std::size_t card;
         Side side;
         const Edge *edge;
         int commonness; // higher = more common
+        int narrowness; // degree of the kanji the table would become
     };
     std::vector<Candidate> legal;
     for (std::size_t i = 0; i < m.cpuHand.size(); ++i)
     {
+        const int narrow = graph_.degree(m.cpuHand[i]);
         if (const Edge *e = graph_.find(m.cpuHand[i], m.table))
         {
-            legal.push_back({i, Side::Left, e, 40 - baseScore(e->jlpt)});
+            legal.push_back({i, Side::Left, e, 40 - baseScore(e->jlpt), narrow});
         }
         if (const Edge *e = graph_.find(m.table, m.cpuHand[i]))
         {
-            legal.push_back({i, Side::Right, e, 40 - baseScore(e->jlpt)});
+            legal.push_back({i, Side::Right, e, 40 - baseScore(e->jlpt), narrow});
         }
     }
     if (legal.empty())
     {
         // The CPU exchanges too: worst card out, draw until playable,
         // bounded by one pool cycle — the same rule the player plays by.
+        m.cpuExchanged = true; // the shell tells the player Tanuki is stuck
         if (!m.deck.empty() && !m.cpuHand.empty())
         {
             std::size_t worst = 0;
@@ -879,11 +914,20 @@ void Rules::cpuTurn(Match &m, std::set<std::string> &everDiscovered)
         }
         return;
     }
+    const bool cruel = m.tactic == Match::CpuTactic::Cruel;
     std::stable_sort(legal.begin(), legal.end(),
-                     [](const Candidate &a, const Candidate &b) { return a.commonness > b.commonness; });
+                     [cruel](const Candidate &a, const Candidate &b)
+                     {
+                         if (cruel && a.narrowness != b.narrowness)
+                         {
+                             return a.narrowness < b.narrowness; // squeeze first
+                         }
+                         return a.commonness > b.commonness;
+                     });
     // A little humanity: among the top band, pick randomly.
     std::size_t band = 1;
-    while (band < legal.size() && legal[band].commonness == legal[0].commonness)
+    while (band < legal.size() && legal[band].commonness == legal[0].commonness &&
+           (!cruel || legal[band].narrowness == legal[0].narrowness))
     {
         ++band;
     }

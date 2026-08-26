@@ -213,6 +213,22 @@ struct Match
     int passes = 0; ///< consecutive WORDLESS turns; kStallLimit ends on score
     bool over = false;
     bool playerWon = false;
+    /// How the CPU fights (D20). Steady plays the most common word it
+    /// sees; Cruel plays the reply that lands the table on the
+    /// NARROWEST kanji — honest squeeze play on public information
+    /// (degree is on the board for both sides). Field: "there should be
+    /// some tactical at least opposition." [H] Cruel is the default
+    /// until playtests price it.
+    enum class CpuTactic
+    {
+        Steady,
+        Cruel
+    };
+    CpuTactic tactic = CpuTactic::Cruel;
+    /// The CPU's last response was a stuck exchange, not a word — the
+    /// shell announces it (D18: the opponent's troubles are pressure
+    /// too, if they can be seen). Cleared by every player action.
+    bool cpuExchanged = false;
     std::string outcome; ///< one line for the result banner
     /// Points the going-out bonus moved (positive to you, negative to
     /// them): the weight of the loser's unplayed cards.

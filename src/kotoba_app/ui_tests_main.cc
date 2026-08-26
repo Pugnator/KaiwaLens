@@ -113,7 +113,16 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->ItemClick("Jukugo Dominoes");
         // The deal runs on a worker (graph build on first entry); the
         // Exchange button is the match screen's fixed landmark.
-        IM_CHECK_SILENT(waitForItem(ctx, "Exchange"));
+        if (!waitForItem(ctx, "Exchange"))
+        {
+            // Say WHERE it is stuck, not just that it is (a bare
+            // timeout sent us hunting three times).
+            auto &game = Kotoba::KotobaBattle::get();
+            std::fprintf(stderr, "UI tests: no Exchange; state=%d mode=%d err='%s'\n",
+                         static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
+                         game.getLastError().c_str());
+            IM_CHECK(false);
+        }
         // The hint reveals a legal move; a fresh deal guarantees one, so
         // the button must be enabled and clicking it must not end play.
         ctx->ItemClick("Hint (x0.5 next word)");
@@ -181,6 +190,7 @@ int main()
     testIo.ConfigRunSpeed = ImGuiTestRunSpeed_Fast;
     testIo.ConfigVerboseLevel = ImGuiTestVerboseLevel_Info;
     testIo.ConfigVerboseLevelOnError = ImGuiTestVerboseLevel_Debug;
+    testIo.ConfigLogToTTY = true; // a failing step must NAME itself in CI output
     registerTests(engine);
     ImGuiTestEngine_Start(engine, ImGui::GetCurrentContext());
     ImGuiTestEngine_QueueTests(engine, ImGuiTestGroup_Tests, "all");
@@ -213,6 +223,19 @@ int main()
     ImGuiTestEngine_GetResult(engine, tested, passed);
     const bool ok = tested > 0 && passed == tested;
 
+    // Name the casualties BEFORE the engine dies: "2/3 passed" alone
+    // sends the reader hunting (and reading the list after
+    // DestroyContext read freed memory and named nobody).
+    ImVector<ImGuiTest *> all;
+    ImGuiTestEngine_GetTestList(engine, &all);
+    for (ImGuiTest *t : all)
+    {
+        if (t->Output.Status != ImGuiTestStatus_Success)
+        {
+            std::fprintf(stderr, "UI tests: FAILED %s/%s\n", t->Category, t->Name);
+        }
+    }
+
     ImGuiTestEngine_Stop(engine);
     Kotoba::KotobaBattle::get().shutdown();
     if (SnippetProcessor::exists())
@@ -226,16 +249,6 @@ int main()
     glfwDestroyWindow(overlayWindow);
     glfwTerminate();
 
-    // Name the casualties: "2/3 passed" alone sends the reader hunting.
-    ImVector<ImGuiTest *> all;
-    ImGuiTestEngine_GetTestList(engine, &all);
-    for (ImGuiTest *t : all)
-    {
-        if (t->Output.Status != ImGuiTestStatus_Success)
-        {
-            std::printf("UI tests: FAILED %s/%s\n", t->Category, t->Name);
-        }
-    }
     std::printf("UI tests: %d/%d passed\n", passed, tested);
     // Same exit discipline as the game: detached engine threads must not
     // hold the corpse in memory.

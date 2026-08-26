@@ -3006,8 +3006,34 @@ static void drawJukugoScreen(KotobaBattle &game)
 
     // ── Header: the match economy at a glance ──
     ImGui::SetWindowFontScale(0.5f);
-    ImGui::Text("CPU holds %d cards   ·   pool %d", static_cast<int>(match->cpuHand.size()),
-                static_cast<int>(match->deck.size()));
+    {
+        // The going-out fuse (D18): Tanuki's shrinking hand is the
+        // threat in this game — since D16 its going out confiscates the
+        // stroke weight of everything you still hold. Amber at two,
+        // burning at one.
+        const int cpuCards = static_cast<int>(match->cpuHand.size());
+        const ImVec4 fuse = cpuCards <= 1 ? ImVec4(1.0f, 0.45f, 0.40f, 1.0f)
+                            : cpuCards == 2 ? ImVec4(0.90f, 0.72f, 0.35f, 1.0f)
+                                            : ImGui::GetStyleColorVec4(ImGuiCol_Text);
+        ImGui::PushStyleColor(ImGuiCol_Text, fuse);
+        ImGui::Text(cpuCards == 1 ? "Tanuki: LAST CARD" : "Tanuki holds %d cards", cpuCards);
+        ImGui::PopStyleColor();
+        if (cpuCards <= 2 && ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("If Tanuki goes out, the strokes of your unplayed cards become its points.");
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        // The yama is the match clock: when it dries, the score decides.
+        const int pool = static_cast<int>(match->deck.size());
+        ImGui::PushStyleColor(ImGuiCol_Text, pool < 10 ? ImVec4(0.90f, 0.72f, 0.35f, 1.0f)
+                                                       : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::Text("\xC2\xB7   pool %d", pool);
+        ImGui::PopStyleColor();
+        if (pool < 10 && ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("The pool is the clock - when it dries, the score decides the match.");
+        }
+    }
     ImGui::SameLine(0.0f, 40.0f);
     ImGui::Text("You %d : %d CPU", match->score, match->cpuScore);
     ImGui::SameLine(0.0f, 40.0f);
@@ -3199,6 +3225,63 @@ static void drawJukugoScreen(KotobaBattle &game)
                 ImGui::EndTooltip();
             }
         }
+    }
+
+    // ── The opponent's act, witnessed (D18 slice 1: "I don't feel any
+    //    pressure... just a line at the top"). Tanuki's reply and its
+    //    stuck exchanges are EVENTS the player watches happen, not
+    //    bookkeeping that already happened. Detection is a chain diff —
+    //    the engine resolved everything synchronously; the shell makes
+    //    the opponent's half legible. ──
+    static std::string s_cpuHead, s_cpuSub;
+    static double s_cpuAt = -100.0;
+    static std::size_t s_seenChain = 0;
+    static bool s_seenCpuExchange = false;
+    static bool s_wasFreshCpu = false;
+    if (fresh && !s_wasFreshCpu)
+    {
+        s_seenChain = match->chain.size();
+        s_cpuAt = -100.0;
+        s_seenCpuExchange = false;
+    }
+    s_wasFreshCpu = fresh;
+    if (match->chain.size() != s_seenChain)
+    {
+        if (match->chain.size() > s_seenChain && !match->chain.empty() &&
+            !match->chain.back().byPlayer)
+        {
+            const auto &word = match->chain.back();
+            s_cpuHead = "Tanuki: " + word.surface + " (" + word.reading + ")" +
+                        (word.discovered ? "  NEW" : "");
+            s_cpuSub = word.meaning;
+            s_cpuAt = ImGui::GetTime();
+        }
+        s_seenChain = match->chain.size();
+    }
+    if (match->cpuExchanged && !s_seenCpuExchange)
+    {
+        s_cpuHead = "Tanuki is stuck - it exchanges a card.";
+        s_cpuSub.clear();
+        s_cpuAt = ImGui::GetTime();
+    }
+    s_seenCpuExchange = match->cpuExchanged;
+    if (const double age = ImGui::GetTime() - s_cpuAt; age < 3.4)
+    {
+        const float alpha = age > 2.6 ? static_cast<float>((3.4 - age) / 0.8) : 1.0f;
+        ImGui::SetWindowFontScale(0.62f);
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.92f, 0.62f, 0.45f, alpha));
+        centerNextItem(ImGui::CalcTextSize(s_cpuHead.c_str()).x);
+        ImGui::TextUnformatted(s_cpuHead.c_str());
+        ImGui::PopStyleColor();
+        if (!s_cpuSub.empty())
+        {
+            ImGui::SetWindowFontScale(0.5f);
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.75f, 0.65f, 0.55f, alpha));
+            centerNextItem(ImGui::CalcTextSize(s_cpuSub.c_str()).x);
+            ImGui::TextUnformatted(s_cpuSub.c_str());
+            ImGui::PopStyleColor();
+        }
+        ImGui::SetWindowFontScale(1.0f);
     }
 
     // ── The last formed word — the reveal is the reward (§10) ──

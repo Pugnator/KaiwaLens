@@ -295,7 +295,7 @@ void CorpusAccessPoint::ensureIndexes()
     // NOTE: columns store Japanese text in default BINARY collation so
     // indexes must NOT specify COLLATE NOCASE or the query planner will
     // refuse to use them for equality lookups (collation mismatch).
-    static constexpr std::array<const char *, 38> kIndexDDL = {
+    static constexpr std::array<const char *, 42> kIndexDDL = {
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
         "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);",
@@ -340,6 +340,16 @@ void CorpusAccessPoint::ensureIndexes()
         // worker, delaying the *next* hover by up to half a minute (#336).
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnexamples_id ON TatoebaJPNExamples(ID);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_engexamples_id ON TatoebaENGExamples(ID);",
+        // ── KanjiVG ────────────────────────────────────────────────────
+        // These tables had NO indexes at all on self-compiled corpora:
+        // svg_by_cp scanned 38 MB of base64 per lookup (29 ms), and the
+        // jukugo harvest does a hundred such lookups per round — measured
+        // as the round start timing out the UI suite. The game corpus
+        // ships these from the cutter; the full corpus heals them here.
+        "CREATE INDEX IF NOT EXISTS idx_kanjivg_kvg ON KanjiVG(KVG);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjivg_group_groupId ON KanjiVG_group(groupID);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjivg_stroke_strokeId ON KanjiVG_stroke(strokeID);",
+        "CREATE INDEX IF NOT EXISTS idx_kanjivg_stroke_group_strokeId ON KanjiVG_stroke_group(strokeID);",
         // ── UniDic ─────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface);",
         "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",

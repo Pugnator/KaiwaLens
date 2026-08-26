@@ -791,3 +791,112 @@ TEST(JukugoDeal, AHandNeverHoldsTwoCopiesOfOneKanji)
         EXPECT_EQ(cpuUnique.size(), m.cpuHand.size()) << "seed " << seed << " (cpu)";
     }
 }
+
+/* ── D19/D20: on-yomi defenses and a Tanuki that fights ─────────────── */
+
+TEST(JukugoDefense, OnlyOnYomiDefendsAndOwnKunIsTheTrap)
+{
+    // Field ruling (D19): compounds bind with Chinese readings, so the
+    // defense accepts ONLY on-yomi — and the kanji's own kun becomes the
+    // best wrong answer on the card.
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車"};
+    m.cpuHand = {"生"};
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened); // 学車 is not a word
+    ASSERT_TRUE(m.defense.has_value());
+
+    // 車: on シャ real; kun くるま present, flagged WRONG.
+    int kunAt = -1;
+    for (std::size_t i = 0; i < m.defense->rightOptions.size(); ++i)
+    {
+        if (m.defense->rightOptions[i] == "シャ")
+        {
+            EXPECT_TRUE(m.defense->rightReal[i]) << "the on reading is the compound reading";
+        }
+        if (m.defense->rightOptions[i] == "くるま")
+        {
+            EXPECT_FALSE(m.defense->rightReal[i]) << "own kun is the trap, not an answer";
+            kunAt = static_cast<int>(i);
+        }
+    }
+    ASSERT_NE(kunAt, -1) << "the kun trap must be on the card";
+    int leftReal = -1;
+    for (std::size_t i = 0; i < m.defense->leftReal.size(); ++i)
+    {
+        if (m.defense->leftReal[i])
+        {
+            EXPECT_EQ(m.defense->leftOptions[i], "ガク") << "学 defends only with its on";
+            leftReal = static_cast<int>(i);
+        }
+    }
+    ASSERT_NE(leftReal, -1);
+
+    // Falling for the kun fails the defense, and the truth teaches the
+    // on readings ONLY — the answer key, not the dictionary.
+    EXPECT_FALSE(rules.defend(m, leftReal, kunAt, discovered));
+    EXPECT_EQ(m.verdict, Match::DefenseVerdict::Failed);
+    EXPECT_NE(m.verdictTruth.find("シャ"), std::string::npos) << m.verdictTruth;
+    EXPECT_EQ(m.verdictTruth.find("くるま"), std::string::npos) << m.verdictTruth;
+}
+
+TEST(JukugoDefense, AKunOnlyKanjiDefendsWithItsKun)
+{
+    // 畑-shaped kanji have no on at all; their compound reading IS their
+    // kun, so the fallback keeps their defenses winnable.
+    auto readings = smallReadings();
+    readings["車"] = {{}, {"くるま"}};
+    Rules rules(buildGraph(smallPool()), readings, 7);
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"車"};
+    m.cpuHand = {"生"};
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).defenseOpened);
+    ASSERT_TRUE(m.defense.has_value());
+    bool kunIsReal = false;
+    for (std::size_t i = 0; i < m.defense->rightOptions.size(); ++i)
+    {
+        kunIsReal = kunIsReal || (m.defense->rightOptions[i] == "くるま" && m.defense->rightReal[i]);
+    }
+    EXPECT_TRUE(kunIsReal);
+}
+
+TEST(JukugoCpu, CruelTanukiNarrowsTheBoardSteadyPlaysCommon)
+{
+    // D20: from 生, Tanuki can answer 生活 (活 keeps 2 doors open) or
+    // 生涯 (涯 is a dead end). Cruel squeezes; Steady plays the common
+    // word. Same position, different opponents — measurable in the log.
+    for (const bool cruel : {true, false})
+    {
+        Rules rules = makeRules();
+        std::set<std::string> discovered;
+        Match m;
+        m.table = "学";
+        m.hand = {"生"};
+        m.cpuHand = {"活", "涯"};
+        m.deck = {"内"}; // refill keeps the hand alive: no going-out before the reply
+        m.tactic = cruel ? Match::CpuTactic::Cruel : Match::CpuTactic::Steady;
+        m.air = Match::kAir;
+        ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).valid); // 学生
+        ASSERT_GE(m.chain.size(), 2u) << "Tanuki must have replied";
+        EXPECT_EQ(m.chain.back().surface, cruel ? "生涯" : "生活");
+        EXPECT_EQ(m.table, cruel ? "涯" : "活");
+    }
+}
+
+TEST(JukugoCpu, AStuckTanukiSaysSo)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "学";
+    m.hand = {"生"};
+    m.cpuHand = {"質"}; // nothing continues 生 for it, and the deck is no help
+    m.deck = {"内"};
+    m.air = Match::kAir;
+    ASSERT_TRUE(rules.play(m, 0, Side::Right, discovered).valid); // 学生 → table 生
+    EXPECT_TRUE(m.cpuExchanged) << "the shell announces a stuck opponent (D18)";
+}

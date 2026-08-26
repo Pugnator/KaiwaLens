@@ -1320,7 +1320,12 @@ struct KotobaBattle::Impl
         targetWord = GameWord{};
         state = GameState::Playing;
         jukugoLoggedChain = 0;
-        matchLog().beginMatch(jukugoMatch, "JukugoDominoes", "Tanuki");
+        // The tactic is part of the record: win rates mean nothing if
+        // the log cannot say WHICH Tanuki they were scored against.
+        matchLog().beginMatch(jukugoMatch, "JukugoDominoes",
+                              jukugoMatch.tactic == Kotoba::Jukugo::Match::CpuTactic::Cruel
+                                  ? "Tanuki (cruel)"
+                                  : "Tanuki (steady)");
         return true;
     }
 
