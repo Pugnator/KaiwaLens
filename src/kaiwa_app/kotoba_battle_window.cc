@@ -5141,26 +5141,16 @@ void drawKaiwa_kotobaBattleWindow()
 
         if (!s_initialized.load(std::memory_order_acquire))
         {
-            // Show loading indicator while background init is running
-            float winH = ImGui::GetWindowHeight();
-            float winW = ImGui::GetWindowWidth();
-            ImGui::SetCursorPosY(winH * 0.40f);
-
-            const char *loadText = "Loading word pool...";
-            float textW = ImGui::CalcTextSize(loadText).x;
-            ImGui::SetCursorPosX((winW - textW) * 0.5f);
-            ImGui::TextUnformatted(loadText);
-
-            // Animated dots
-            int dots = static_cast<int>(ImGui::GetTime() * 2.0f) % 4;
-            char buf[8] = {};
-            for (int d = 0; d < dots; ++d)
-            {
-                buf[d] = '.';
-            }
-            float dotsW = ImGui::CalcTextSize("...").x;
-            ImGui::SetCursorPosX((winW - dotsW) * 0.5f);
-            ImGui::TextUnformatted(buf);
+            // The banner owns THIS wait too (field feedback: the bare
+            // "Loading word pool..." line looked nothing like the splash
+            // it directly follows). Same face, same board colour — the
+            // whole start-up reads as one continuous curtain.
+            const ImVec2 origin = ImGui::GetWindowPos();
+            const ImVec2 size = ImGui::GetWindowSize();
+            ImGui::GetWindowDrawList()->AddRectFilled(
+                origin, ImVec2(origin.x + size.x, origin.y + size.y),
+                ImGui::GetColorU32(ImVec4(0.149f, 0.180f, 0.259f, 1.0f)));
+            drawKotobaBanner("Loading the word pool", 0.40f);
         }
         else
         {
