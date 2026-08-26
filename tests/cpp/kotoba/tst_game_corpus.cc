@@ -14,6 +14,7 @@
  */
 
 #include <nihongo/kotoba_battle.hpp>
+#include <dict_search.hpp>
 #include <kaiwa_runtime.hpp>
 #include <settings/manager.hpp>
 #include <dicts/game_corpus.hpp>
@@ -84,6 +85,7 @@ TEST(GameCorpus, EveryModeStartsARound)
         {GameMode::PatternHunt, "PatternHunt"},
         {GameMode::Gairaigo, "Gairaigo"},
         {GameMode::Cloze, "Cloze"},
+        {GameMode::JukugoDominoes, "JukugoDominoes"},
     };
 
     // Retries are part of the contract, not leniency: the sentence-sampling
@@ -102,6 +104,34 @@ TEST(GameCorpus, EveryModeStartsARound)
         game.skipRound();
         game.returnToMenu();
     }
+
+    Settings::setDatabasePathOverrides("", "");
+}
+
+/**
+ * Cut's answer key against REAL data (D17b): the fixtures cannot catch a
+ * query that is wrong about the actual tables. 学 is the canary — its
+ * radical is 子 (general), strokes 6–8 — and it must answer on BOTH
+ * corpus shapes: the game corpus reads the shipped KanjiVG_stroke_group
+ * table, a full corpus falls back to parsing its raw SVG.
+ */
+TEST(GameCorpus, CutAnswersExistForOrdinaryKanji)
+{
+    SKIP_WITHOUT_GAME_CORPUS(path);
+    Settings::setDatabasePathOverrides(path, "");
+
+    auto &search = Search::DictSearch::sharedInstance();
+    ASSERT_TRUE(search && search->graph);
+    const auto answers = search->graph->radical_stroke_answers_for_code_point(0x5B66); // 学
+    ASSERT_FALSE(answers.empty()) << "the Cut quiz has no answer for 学 - the query is broken";
+    EXPECT_EQ(answers.front().element, "子") << "子, the classical radical, ranks first";
+    EXPECT_EQ(answers.front().strokes, (std::vector<int>{5, 6, 7}));
+
+    // 去 carries two marks (土 nelson, 厶 tradit): both must stand as
+    // separate answers, traditional first (the unioned-key lesson).
+    const auto dual = search->graph->radical_stroke_answers_for_code_point(0x53BB);
+    ASSERT_EQ(dual.size(), 2u);
+    EXPECT_EQ(dual.front().kind, "tradit");
 
     Settings::setDatabasePathOverrides("", "");
 }

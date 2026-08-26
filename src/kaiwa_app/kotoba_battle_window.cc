@@ -2954,12 +2954,16 @@ static void drawJukugoScreen(KotobaBattle &game)
     const bool fresh = match->chain.empty() && match->score == 0 && match->cpuScore == 0 &&
                        match->passes == 0 && match->triedWords.empty();
     static bool s_wasFresh = false;
+    static bool s_wasDead = false;   // for the dead-hand flash edge
+    static double s_deadAt = -100.0; // when the position died
     if (fresh && !s_wasFresh)
     {
         s_selected = -1;
         s_last = {};
         s_break = {};
         s_cutting = false;
+        s_wasDead = false;
+        s_deadAt = -100.0;
     }
     s_wasFresh = fresh;
     // A card can be broken when the dictionary knows its parts.
@@ -3124,6 +3128,40 @@ static void drawJukugoScreen(KotobaBattle &game)
         {
             ImGui::SetTooltip("%s", why);
         }
+    }
+
+    // ── The dead-hand FLASH (field request): the moment the position
+    //    dies, say so in the middle of the board — the badge is the
+    //    persistent fact, this is the event. Foreground list: on top of
+    //    everything, fading out in ~2.4s. ──
+    if (!hasMove && !s_wasDead)
+    {
+        s_deadAt = ImGui::GetTime();
+    }
+    s_wasDead = !hasMove;
+    if (const double deadAge = ImGui::GetTime() - s_deadAt; deadAge < 2.4)
+    {
+        const float alpha = deadAge > 1.6 ? static_cast<float>((2.4 - deadAge) / 0.8) : 1.0f;
+        ImDrawList *fg = ImGui::GetForegroundDrawList();
+        ImFont *font = ImGui::GetFont();
+        const ImVec2 winPos = ImGui::GetWindowPos();
+        const ImVec2 winSize = ImGui::GetWindowSize();
+        const float cx = winPos.x + winSize.x * 0.5f;
+        const float cy = winPos.y + winSize.y * 0.40f;
+        const char *head = "DEAD HAND";
+        const char *sub = "exchange, crack, or cut";
+        constexpr float headSize = 46.0f;
+        constexpr float subSize = 21.0f;
+        const ImVec2 headSz = font->CalcTextSizeA(headSize, FLT_MAX, 0.0f, head);
+        const ImVec2 subSz = font->CalcTextSizeA(subSize, FLT_MAX, 0.0f, sub);
+        const float halfW = (std::max)(headSz.x, subSz.x) * 0.5f + 26.0f;
+        fg->AddRectFilled(ImVec2(cx - halfW, cy - 16.0f),
+                          ImVec2(cx + halfW, cy + headSz.y + subSz.y + 24.0f),
+                          ImGui::GetColorU32(ImVec4(0.102f, 0.125f, 0.188f, 0.85f * alpha)), 10.0f);
+        fg->AddText(font, headSize, ImVec2(cx - headSz.x * 0.5f, cy),
+                    ImGui::GetColorU32(ImVec4(0.90f, 0.72f, 0.35f, alpha)), head);
+        fg->AddText(font, subSize, ImVec2(cx - subSz.x * 0.5f, cy + headSz.y + 6.0f),
+                    ImGui::GetColorU32(ImVec4(0.75f, 0.70f, 0.60f, alpha)), sub);
     }
 
     // ── The chain so far — hover any link for its word (§11) ──
@@ -3802,12 +3840,19 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
     {
+        // The refusal states a FACT about the kanji, not "data missing"
+        // (field report read the old wording as a bug: 週's radical ⻌
+        // is real, it just cannot become a card; 日 IS its own radical).
+        // Measured on N5/N4 worlds: 83% of kanji cut, 11% are their own
+        // radical, 6% have a non-kanji radical.
         ImGui::SetTooltip(canCutSel
                               ? "Select the radical's strokes on the drawn kanji - exactly right "
                                 "keeps the radical, anything else shatters. Ends your turn."
                           : canBreak
-                              ? "This card's radical strokes are not on file - Crack is the way in."
-                              : "Pick a card first; only a card with known parts can be cut.");
+                              ? "This kanji's radical is not a standalone kanji, so it cannot "
+                                "become a card - Crack is the way in."
+                              : "Pick a card first. A kanji that IS its own radical has nothing "
+                                "to cut or crack.");
     }
     ImGui::SameLine(0.0f, 16.0f);
     // A hint that "gives nothing" reads as broken; when the position is
