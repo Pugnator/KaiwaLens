@@ -1298,14 +1298,16 @@ void drawKotobaBanner(const char *status, float centerY)
 
     if (status != nullptr && *status != 0)
     {
-        // A walking dot, so a slow disk still reads as "working".
+        // A walking dot, so a slow disk still reads as "working". The
+        // line is a MESSAGE, not a footnote — sized to be read across
+        // the room, not squinted at (field feedback: "way too small").
         const int walking = static_cast<int>(ImGui::GetTime() * 2.5) % 4;
         std::string line = status;
         line.append(static_cast<std::size_t>(walking), '.');
-        constexpr float statusSize = 16.0f;
+        constexpr float statusSize = 27.0f;
         const ImVec2 statusSz = font->CalcTextSizeA(statusSize, FLT_MAX, 0.0f, status);
         draw->AddText(font, statusSize, ImVec2(cx - statusSz.x * 0.5f, origin.y + size.y * 0.82f),
-                      ImGui::GetColorU32(muted), line.c_str());
+                      ImGui::GetColorU32(ImVec4(0.72f, 0.76f, 0.86f, 1.0f)), line.c_str());
     }
 }
 
