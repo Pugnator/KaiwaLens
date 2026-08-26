@@ -68,6 +68,13 @@ FinishedLabel=On first launch the game downloads its dictionaries once, then you
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[Run]
+; Attended install: the classic launch checkbox on the finish page.
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+; Unattended update (the game hands off with /RELAUNCH=1): come back up
+; by ourselves — the player pressed "install now" and walked away.
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WantRelaunch
+
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"
 ; {userdesktop}, not {commondesktop}: this installs per-user with
@@ -78,6 +85,34 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"; Tasks: des
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kotoba.ico"
 
 [Code]
+
+// The answer to "can an Inno script wait for a process to finish": yes,
+// on a named mutex. The game creates "KotobaBattleRunning" at startup
+// and Windows frees it the instant the process dies — including a
+// crash — so waiting on the mutex IS waiting on the process, with no
+// PID plumbing and no orphaned lock. The game's update flow launches
+// this setup /VERYSILENT and exits; by the time files are touched, the
+// old process is provably gone. Bounded at 30 s so a wedged game can
+// never wedge its own update.
+function InitializeSetup(): Boolean;
+var
+  Tries: Integer;
+begin
+  Tries := 0;
+  while CheckForMutexes('KotobaBattleRunning') and (Tries < 150) do
+  begin
+    Sleep(200);
+    Tries := Tries + 1;
+  end;
+  Result := True;
+end;
+
+// /RELAUNCH=1 on the command line: the silent update should bring the
+// game back by itself (see [Run]).
+function WantRelaunch(): Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
 
 // Leave an existing desktop shortcut alone when it already points at this
 // executable. Inno rewrites [Icons] entries on every install, and a

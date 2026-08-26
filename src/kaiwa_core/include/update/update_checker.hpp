@@ -4,6 +4,7 @@
  * @brief Public API for checking application updates from kaiwalens.org.
  */
 
+#include <functional>
 #include <string>
 
 #ifdef _WIN32
@@ -48,5 +49,22 @@ UPDATE_API UpdateInfo checkForUpdate(const std::string &currentVersion, const st
  * @return true if remoteVersion is strictly newer than localVersion.
  */
 UPDATE_API bool isNewerVersion(const std::string &localVersion, const std::string &remoteVersion);
+
+/**
+ * Download @p url into @p destPath, verified.
+ *
+ * Writes destPath + ".part" first and renames only after the SHA256
+ * matches, so a file at destPath is always complete and verified — the
+ * discipline the corpus fetch established. Long-transfer safe: no
+ * overall timeout, but a stalled line (no bytes for 60s) fails.
+ *
+ * @param url       What to fetch.
+ * @param destPath  Final location (parent directories are created).
+ * @param sha256    Expected hex digest; the rename gate.
+ * @param progress  Optional 0..100 callback (-1 while size unknown).
+ * @return Empty on success, else a one-line reason.
+ */
+UPDATE_API std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
+                                    const std::function<void(int)> &progress);
 
 } // namespace Update

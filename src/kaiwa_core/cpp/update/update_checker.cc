@@ -5,10 +5,13 @@
  */
 
 #include "update/update_checker.hpp"
+#include "update/model_updater.hpp"
 #include "logger/log.hpp"
 #include <curl/curl.h>
 #include "dicts/curl_tls.hpp"
 #include "settings/manager.hpp"
+#include <cstdio>
+#include <filesystem>
 #include <format>
 #include <sstream>
 #include <stdexcept>
@@ -315,6 +318,92 @@ UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &
              info.updateAvailable ? "yes" : "no");
 
     return info;
+}
+
+namespace
+{
+size_t writeToFile(void *data, size_t size, size_t count, void *sink)
+{
+    return std::fwrite(data, size, count, static_cast<std::FILE *>(sink));
+}
+
+int reportPercent(void *cb, curl_off_t total, curl_off_t got, curl_off_t, curl_off_t)
+{
+    const auto *progress = static_cast<const std::function<void(int)> *>(cb);
+    if (progress != nullptr && *progress)
+    {
+        (*progress)(total > 0 ? static_cast<int>((got * 100) / total) : -1);
+    }
+    return 0;
+}
+} // namespace
+
+std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
+                         const std::function<void(int)> &progress)
+{
+    std::error_code ec;
+    const std::filesystem::path dest(destPath);
+    std::filesystem::create_directories(dest.parent_path(), ec);
+    const std::string part = destPath + ".part";
+
+    std::FILE *out = nullptr;
+#ifdef _WIN32
+    fopen_s(&out, part.c_str(), "wb");
+#else
+    out = std::fopen(part.c_str(), "wb");
+#endif
+    if (out == nullptr)
+    {
+        return "Cannot write to " + part;
+    }
+
+    CURL *curl = curl_easy_init();
+    if (curl == nullptr)
+    {
+        std::fclose(out);
+        return "Failed to initialize libcurl";
+    }
+    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 30L);
+    // No overall timeout — a big installer on a slow line is not an
+    // error. A stalled one is.
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToFile);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, out);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, reportPercent);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, const_cast<std::function<void(int)> *>(&progress));
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "KaiwaLens-Updater/1.0");
+
+    const CURLcode rc = curl_easy_perform(curl);
+    curl_easy_cleanup(curl);
+    std::fclose(out);
+    if (rc != CURLE_OK)
+    {
+        std::filesystem::remove(part, ec);
+        return std::string("Download failed: ") + curl_easy_strerror(rc);
+    }
+
+    // The rename gate: destPath only ever holds a verified file.
+    if (!sha256.empty() && !verifyFileSha256(part, sha256))
+    {
+        std::filesystem::remove(part, ec);
+        return "The download did not match the published checksum.";
+    }
+    std::filesystem::remove(destPath, ec);
+    std::filesystem::rename(part, destPath, ec);
+    if (ec)
+    {
+        return "Could not move the verified download into place: " + ec.message();
+    }
+    return {};
 }
 
 } // namespace Update

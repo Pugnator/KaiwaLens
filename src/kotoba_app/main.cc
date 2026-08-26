@@ -32,6 +32,7 @@
 #include <resources.h>
 #include "dicts/game_corpus.hpp"
 #include "update/update_checker.hpp"
+#include "update/model_updater.hpp"
 #include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
 #include "logger/log.hpp"
@@ -42,6 +43,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
+#include <format>
 #include <string>
 #include <thread>
 #include <vector>
@@ -159,13 +162,17 @@ TraceSeverity logSeverityFromName(const std::string &name)
     return TraceSeverity::info;
 }
 
-/* ── Update check (#370) ──────────────────────────────────────────────
+/* ── Update flow (#370, field redesign) ───────────────────────────────
  *
- * The game is installed by an Inno setup from kaiwalens.org, so it can
- * tell you when a newer one is published. It does NOT install anything
- * itself: it opens the download in a browser and lets Windows and the
- * installer do what they already do well. Checking is one small GET on a
- * worker thread at startup, and a failure is silent — an unreachable
+ * The game downloads its own installer — with progress in the window
+ * title — verifies it against the manifest's SHA256, ASKS, and only
+ * then hands off to a silent Inno install and closes itself. The
+ * installer waits for this process's named mutex to vanish (see
+ * kotoba.iss InitializeSetup — the direct answer to "can ISS wait for
+ * a process": yes, on a mutex the OS frees at process death), installs
+ * unattended, and relaunches the game via /RELAUNCH=1.
+ *
+ * Checking stays one small GET on a worker at startup; an unreachable
  * update server is not the player's problem.
  */
 std::atomic<bool> updateAvailable{false};
@@ -173,7 +180,32 @@ std::atomic<bool> updateDismissed{false};
 std::mutex updateMutex;
 std::string updateVersion;
 std::string updateUrl;
+std::string updateSha;
+std::string updateInstallerPath; ///< set when downloaded and verified
+std::string updateError;
 std::thread updateThread;
+std::thread updateDownloadThread;
+enum class UpdateFlow
+{
+    Idle,
+    Downloading,
+    Ready,
+    Failed
+};
+std::atomic<UpdateFlow> updateFlow{UpdateFlow::Idle};
+std::atomic<int> updatePercent{-1};
+
+/// Where this install keeps its own downloads: <data root>/updates,
+/// beside db/ — surviving reinstalls the way the corpus does.
+std::filesystem::path updateStagingDir()
+{
+    std::filesystem::path root = std::filesystem::path(Settings::getMainDatabasePath()).parent_path();
+    if (root.has_parent_path())
+    {
+        root = root.parent_path();
+    }
+    return root / "updates";
+}
 
 void startUpdateCheck()
 {
@@ -194,6 +226,7 @@ void startUpdateCheck()
                     const std::lock_guard<std::mutex> lock(updateMutex);
                     updateVersion = info.version;
                     updateUrl = info.url;
+                    updateSha = info.sha256;
                 }
                 updateAvailable.store(true);
                 LOG_INFO("Update available: {} at {}\n", info.version, info.url);
@@ -201,9 +234,67 @@ void startUpdateCheck()
         });
 }
 
-void openInBrowser(const std::string &url)
+void startInstallerDownload()
 {
-    ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    updateFlow.store(UpdateFlow::Downloading);
+    updatePercent.store(-1);
+    updateDownloadThread = std::thread(
+        []
+        {
+            std::string url;
+            std::string sha;
+            std::string version;
+            {
+                const std::lock_guard<std::mutex> lock(updateMutex);
+                url = updateUrl;
+                sha = updateSha;
+                version = updateVersion;
+            }
+            const std::string dest =
+                (updateStagingDir() / ("KotobaBattleInstaller-" + version + ".exe")).string();
+            // A completed earlier download of this exact version is kept
+            // and reused — declining the install ask costs nothing.
+            std::string error;
+            if (!(std::filesystem::exists(dest) && Update::verifyFileSha256(dest, sha)))
+            {
+                error = Update::downloadFile(url, dest, sha, [](int p) { updatePercent.store(p); });
+            }
+            {
+                const std::lock_guard<std::mutex> lock(updateMutex);
+                updateInstallerPath = dest;
+                updateError = error;
+            }
+            updateFlow.store(error.empty() ? UpdateFlow::Ready : UpdateFlow::Failed);
+        });
+}
+
+/// Hand off to the installer and leave. /VERYSILENT: the player already
+/// said yes — the wizard has nothing left to ask. The installer's own
+/// InitializeSetup waits for our mutex to die before touching files.
+void launchInstallerAndExit()
+{
+    std::string setup;
+    {
+        const std::lock_guard<std::mutex> lock(updateMutex);
+        setup = updateInstallerPath;
+    }
+    const std::string log = (updateStagingDir() / "install.log").string();
+    std::string cmd = "\"" + setup + "\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"" +
+                      log + "\"";
+    LOG_INFO("Launching installer: {}\n", cmd);
+    STARTUPINFOA si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
+    {
+        const std::lock_guard<std::mutex> lock(updateMutex);
+        updateError = std::format("Could not start the installer (error {}).", GetLastError());
+        updateFlow.store(UpdateFlow::Failed);
+        return;
+    }
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    isAppRunning.store(false, std::memory_order_relaxed);
 }
 
 /// Ask once, on the main thread. A native prompt rather than an ImGui one
@@ -216,18 +307,80 @@ void maybePromptForUpdate(HWND owner)
         return;
     }
     std::string version;
-    std::string url;
     {
         const std::lock_guard<std::mutex> lock(updateMutex);
         version = updateVersion;
-        url = updateUrl;
     }
     const std::string text = "Kotoba Battle " + version + " is available (you have " + KAIWA_VERSION +
-                             ").\n\nOpen the download in your browser?\n\n"
-                             "Your progress and dictionaries are kept.";
+                             ").\n\nDownload it now? You can keep playing while it downloads - "
+                             "nothing installs until you say so.";
     if (MessageBoxA(owner, text.c_str(), "Update available", MB_YESNO | MB_ICONINFORMATION) == IDYES)
     {
-        openInBrowser(url);
+        startInstallerDownload();
+    }
+}
+
+/// Per-frame: the window title is the progress bar (visible from the
+/// taskbar, zero extra chrome), and the Ready/Failed asks fire once.
+void updateFlowTick(HWND owner)
+{
+    static constexpr const char *kBaseTitle =
+        "\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\x83\x90\xe3\x83\x88\xe3\x83\xab "
+        "\xe2\x80\x94 Kotoba Battle";
+    static int titledPercent = -2; // -2 = base title in place
+    static UpdateFlow announced = UpdateFlow::Idle;
+    const UpdateFlow flow = updateFlow.load();
+
+    if (flow == UpdateFlow::Downloading)
+    {
+        const int percent = updatePercent.load();
+        if (percent != titledPercent)
+        {
+            const std::string title =
+                percent >= 0 ? std::format("{} - downloading update {}%", kBaseTitle, percent)
+                             : std::format("{} - downloading update...", kBaseTitle);
+            glfwSetWindowTitle(overlayWindow, title.c_str());
+            titledPercent = percent;
+        }
+        return;
+    }
+    if (titledPercent != -2)
+    {
+        glfwSetWindowTitle(overlayWindow, kBaseTitle);
+        titledPercent = -2;
+    }
+    if (flow == announced)
+    {
+        return;
+    }
+    announced = flow;
+    if (flow == UpdateFlow::Ready)
+    {
+        std::string version;
+        {
+            const std::lock_guard<std::mutex> lock(updateMutex);
+            version = updateVersion;
+        }
+        const std::string text = "Kotoba Battle " + version +
+                                 " is downloaded and verified.\n\nInstall now? The game closes, updates "
+                                 "silently, and reopens by itself.\n\nYour progress and dictionaries "
+                                 "are kept.";
+        if (MessageBoxA(owner, text.c_str(), "Ready to update", MB_YESNO | MB_ICONQUESTION) == IDYES)
+        {
+            launchInstallerAndExit();
+        }
+        // No: the verified installer stays in updates/ — the next launch
+        // skips the download and comes straight back to this ask.
+    }
+    else if (flow == UpdateFlow::Failed)
+    {
+        std::string error;
+        {
+            const std::lock_guard<std::mutex> lock(updateMutex);
+            error = updateError;
+        }
+        MessageBoxA(owner, ("The update could not be completed.\n\n" + error).c_str(), "Update",
+                    MB_OK | MB_ICONWARNING);
     }
 }
 
@@ -496,6 +649,12 @@ void drawSetupFrame()
 
 int main()
 {
+    // The handshake with the installer: kotoba.iss waits for this named
+    // mutex to disappear before touching files. The OS frees it at
+    // process death — no PID plumbing, no orphaned lock. Deliberately
+    // leaked; it must live exactly as long as the process.
+    CreateMutexA(nullptr, FALSE, "KotobaBattleRunning");
+
     kaiwaCoreInit(); // explicit — loading the DLL no longer configures anything (#366)
     {
         const auto &settings = Settings::SettingsManager::get();
@@ -720,6 +879,7 @@ int main()
         if (!setupNeeded)
         {
             maybePromptForUpdate(glfwGetWin32Window(overlayWindow));
+            updateFlowTick(glfwGetWin32Window(overlayWindow));
         }
 
         glfwSwapBuffers(overlayWindow);
