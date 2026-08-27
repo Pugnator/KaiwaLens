@@ -66,7 +66,12 @@ const std::vector<Nihongo::KanjiStroke> &strokesFor(uint32_t codepoint)
     }
     else
     {
-        entry.retryAfter = now + 2.0;
+        // A short leash, not a long one: the 2s heal was visible in the
+        // field — the table kanji sat as a font glyph before its strokes
+        // arrived. A retry is one cheap indexed query; a quarter second
+        // keeps the heal invisible while still not hammering a corpus
+        // that is mid-rebuild.
+        entry.retryAfter = now + 0.25;
     }
     return (cache[codepoint] = std::move(entry)).strokes;
 }

@@ -758,8 +758,22 @@ int main()
 
     startUpdateCheck();
     std::atomic<int> probeResult{-1};
-    std::thread probe([&probeResult]
-                      { probeResult.store(missingRequiredDictionaries().empty() ? 0 : 1); });
+    std::thread probe(
+        [&probeResult]
+        {
+            const bool ready = missingRequiredDictionaries().empty();
+            probeResult.store(ready ? 0 : 1);
+            if (ready)
+            {
+                // Warm the snippet pipeline behind the splash: the stroke
+                // widget draws through ITS corpus connection, which opens
+                // lazily — cold, the first table kanji rendered as a font
+                // glyph and only healed into strokes seconds later (field
+                // report). Constructing it here means the first match's
+                // kanji is stroke-drawn from frame one.
+                SnippetProcessor::get();
+            }
+        });
     // The probe thread captures locals by reference, so it must land
     // before this scope is left — but leaving the loop on close and then
     // join()ing cold would freeze the UI thread on exactly the stall the
