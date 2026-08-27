@@ -452,6 +452,8 @@ static const char *gameModeName(GameMode m)
         return "JukugoDominoes";
     case KanjiSolitaire:
         return "KanjiSolitaire";
+    case ChainPuzzle:
+        return "ChainPuzzle";
     }
     return "Unknown";
 }
@@ -1366,6 +1368,91 @@ struct KotobaBattle::Impl
             }
         }
         completeRound(jukugoMatch.playerWon ? RoundOutcome::Win : RoundOutcome::Loss);
+    }
+
+    /* ── The Chain Puzzle (D24) ── */
+    std::optional<Kotoba::ChainPuzzle::Rules> puzzleRules;
+    Kotoba::ChainPuzzle::Puzzle puzzle;
+    std::set<std::string> puzzleDiscovered;
+    std::string puzzlePoolKey;
+    std::size_t puzzleLoggedChain = 0;
+    /// The ramp, owned by the shell: length and decoys for the NEXT deal.
+    int puzzleLength = 5;
+    int puzzleDecoys = 0;
+
+    void logPuzzleChain()
+    {
+        for (; puzzleLoggedChain < puzzle.chain.size(); ++puzzleLoggedChain)
+        {
+            const auto &link = puzzle.chain[puzzleLoggedChain];
+            matchLog().ply(std::format("P {} ({}){} m{}/{}", link.surface, link.reading,
+                                       link.discovered ? "*" : "", puzzle.moves, puzzle.required));
+        }
+    }
+
+    bool startChainPuzzleRound()
+    {
+        if (puzzlePoolKey != kanjiPoolKey() || !puzzleRules.has_value())
+        {
+            Kotoba::Jukugo::Graph graph;
+            std::map<std::string, Kotoba::Jukugo::KanjiReadings> readings;
+            buildCompoundData(graph, readings);
+            const auto seed = static_cast<uint32_t>(
+                std::chrono::steady_clock::now().time_since_epoch().count());
+            puzzleRules.emplace(std::move(graph), seed);
+            puzzlePoolKey = kanjiPoolKey();
+            LOG_INFO("ChainPuzzle: graph built, {} words for key '{}'\n",
+                     puzzleRules->graph().words.size(), puzzlePoolKey);
+        }
+
+        // Shorten on failure rather than refusing: a thin pool should
+        // still hand over a real puzzle, just a smaller one.
+        bool made = false;
+        for (int length = puzzleLength; length >= 3 && !made; --length)
+        {
+            made = puzzleRules->generate(puzzle, length, puzzleDecoys, 4);
+        }
+        if (!made)
+        {
+            lastError = "Not enough connected compounds in this word pool for a puzzle. "
+                        "Widen the JLPT filter.";
+            state = GameState::Menu;
+            return false;
+        }
+        targetWord = GameWord{};
+        state = GameState::Playing;
+        puzzleLoggedChain = 0;
+        std::string tray;
+        for (const auto &tile : puzzle.tray)
+        {
+            tray += tile.kanji;
+        }
+        matchLog().beginMatch("ChainPuzzle", "solo",
+                              {{"Start", puzzle.start},
+                               {"Tray", tray},
+                               {"Length", std::to_string(puzzle.required)},
+                               {"Par", std::to_string(puzzle.required)}});
+        return true;
+    }
+
+    void completeChainPuzzleIfSolved()
+    {
+        if (!puzzle.solved || state != GameState::Playing)
+        {
+            return;
+        }
+        logPuzzleChain();
+        matchLog().closeMatch({{"Result", "solved"},
+                               {"Moves", std::to_string(puzzle.moves)},
+                               {"Mistakes", std::to_string(puzzle.mistakes)}});
+        if (!puzzle.chain.empty())
+        {
+            targetWord = GameWord{};
+            targetWord.surface = puzzle.chain.front().surface;
+            targetWord.reading = puzzle.chain.front().reading;
+            targetWord.meaning = puzzle.chain.front().meaning;
+        }
+        completeRound(RoundOutcome::Win);
     }
 
     /* ── Kanji Solitaire (D21+D22) ── */
@@ -3151,6 +3238,10 @@ bool KotobaBattle::startRound(GameMode mode)
     {
         return pImpl->startSolitaireRound();
     }
+    if (mode == GameMode::ChainPuzzle)
+    {
+        return pImpl->startChainPuzzleRound();
+    }
 
     // T048: Crossword mode — delegate to helper
     if (mode == GameMode::Crossword)
@@ -3694,6 +3785,82 @@ const std::string &KotobaBattle::getKanjiResultMeanings() const
 bool KotobaBattle::isJukugoMode() const
 {
     return pImpl->mode == GameMode::JukugoDominoes;
+}
+
+bool KotobaBattle::isChainPuzzleMode() const
+{
+    return pImpl->mode == GameMode::ChainPuzzle;
+}
+
+const Kotoba::ChainPuzzle::Puzzle *KotobaBattle::getChainPuzzle() const
+{
+    return isChainPuzzleMode() ? &pImpl->puzzle : nullptr;
+}
+
+Kotoba::ChainPuzzle::PlaceResult KotobaBattle::chainPuzzlePlace(int tile)
+{
+    Kotoba::ChainPuzzle::PlaceResult result;
+    if (!isChainPuzzleMode() || !pImpl->puzzleRules || pImpl->state != GameState::Playing)
+    {
+        return result;
+    }
+    result = pImpl->puzzleRules->place(pImpl->puzzle, tile, pImpl->puzzleDiscovered);
+    if (!result.placed && !result.repeated && tile >= 0 &&
+        tile < static_cast<int>(pImpl->puzzle.tray.size()))
+    {
+        pImpl->matchLog().ply(std::format("! {}+{} not-a-word m{}", pImpl->puzzle.end,
+                                          pImpl->puzzle.tray[static_cast<std::size_t>(tile)].kanji,
+                                          pImpl->puzzle.moves));
+    }
+    pImpl->logPuzzleChain();
+    pImpl->completeChainPuzzleIfSolved();
+    return result;
+}
+
+bool KotobaBattle::chainPuzzleUndo()
+{
+    if (!isChainPuzzleMode() || !pImpl->puzzleRules || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const bool undone = pImpl->puzzleRules->undo(pImpl->puzzle);
+    if (undone)
+    {
+        // The log keeps what was retracted: a solve path is a record of
+        // thinking, and thinking includes going back.
+        pImpl->matchLog().ply(std::format("U back to {}", pImpl->puzzle.end));
+        pImpl->puzzleLoggedChain = pImpl->puzzle.chain.size();
+    }
+    return undone;
+}
+
+void KotobaBattle::chainPuzzleReset()
+{
+    if (!isChainPuzzleMode() || !pImpl->puzzleRules || pImpl->state != GameState::Playing)
+    {
+        return;
+    }
+    pImpl->puzzleRules->reset(pImpl->puzzle);
+    pImpl->puzzleLoggedChain = 0;
+    pImpl->matchLog().ply("R reset");
+}
+
+int KotobaBattle::chainPuzzleHint() const
+{
+    return isChainPuzzleMode() && pImpl->puzzleRules ? pImpl->puzzleRules->hint(pImpl->puzzle) : -1;
+}
+
+int KotobaBattle::chainPuzzleSolutions() const
+{
+    return isChainPuzzleMode() && pImpl->puzzleRules
+               ? pImpl->puzzleRules->solutionCount(pImpl->puzzle)
+               : 0;
+}
+
+void KotobaBattle::setChainPuzzleShape(int length, int decoys)
+{
+    pImpl->puzzleLength = std::clamp(length, 3, 12);
+    pImpl->puzzleDecoys = std::clamp(decoys, 0, 6);
 }
 
 bool KotobaBattle::isSolitaireMode() const

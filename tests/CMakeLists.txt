@@ -100,6 +100,7 @@ set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_cloze.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_jukugo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_solitaire.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_chain_puzzle.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_game_corpus.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_stroke_groups.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_bridge.cc
@@ -164,6 +165,7 @@ set(KOTOBA_INTERNAL_SRCS
     ${KOTOBA_CORE_DIR}/kotoba_crossword.cc
     ${KOTOBA_CORE_DIR}/kotoba_jukugo.cc
     ${KOTOBA_CORE_DIR}/kotoba_solitaire.cc
+    ${KOTOBA_CORE_DIR}/kotoba_chain_puzzle.cc
     ${KOTOBA_CORE_DIR}/kotoba_match_log.cc
 )
 

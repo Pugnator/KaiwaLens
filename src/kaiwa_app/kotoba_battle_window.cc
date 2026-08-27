@@ -883,6 +883,16 @@ static void drawMenuScreen(KotobaBattle &game)
     }
     endPoolMode();
 
+    // The Chain Puzzle (D24): every tile face-up, one chain to find.
+    // The field's verdict on the solitaire was that a game needs a
+    // problem you can SEE — this is that problem.
+    beginPoolMode();
+    if (ImGui::Button("Chain Puzzle", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::ChainPuzzle);
+    }
+    endPoolMode();
+
     if (starting)
     {
         ImGui::EndDisabled();
@@ -3926,6 +3936,338 @@ static void drawJukugoScreen(KotobaBattle &game)
 }
 
 /**
+ * The Chain Puzzle (D24). A start kanji, every tile face-up, one chain
+ * to find. No clock, no deck, no luck: the whole problem is on the
+ * table from the first move, and the only currency is moves.
+ *
+ * The layout says the puzzle: the CHAIN grows left to right along the
+ * top (the work), the TRAY sits below it (the material), and a tile
+ * that cannot follow the current end is dimmed — the board answers
+ * "what fits here?" only after you have thought about it, because
+ * dimming is by TRIED pairs, never by the solution.
+ */
+static void drawChainPuzzleScreen(KotobaBattle &game)
+{
+    const auto *puzzle = game.getChainPuzzle();
+    if (puzzle == nullptr)
+    {
+        ImGui::TextUnformatted("No puzzle.");
+        return;
+    }
+
+    static Kotoba::ChainPuzzle::PlaceResult s_last;
+    static int s_length = 5;
+    static int s_decoys = 0;
+    static bool s_wasSolved = false;
+    static double s_solvedAt = -100.0;
+    const bool fresh = puzzle->chain.empty() && puzzle->moves == 0;
+    static bool s_wasFresh = false;
+    if (fresh && !s_wasFresh)
+    {
+        s_last = {};
+        s_wasSolved = false;
+        s_solvedAt = -100.0;
+    }
+    s_wasFresh = fresh;
+    if (puzzle->solved && !s_wasSolved)
+    {
+        s_solvedAt = ImGui::GetTime();
+    }
+    s_wasSolved = puzzle->solved;
+
+    // ── Header: the goal, the cost, and how forced the path is ──
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::Text("%d of %d placed", static_cast<int>(puzzle->chain.size()), puzzle->required);
+    ImGui::SameLine(0.0f, 40.0f);
+    const bool overPar = puzzle->moves > puzzle->required;
+    ImGui::PushStyleColor(ImGuiCol_Text, overPar ? ImVec4(0.90f, 0.72f, 0.35f, 1.0f)
+                                                 : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+    ImGui::Text("moves %d   (par %d)", puzzle->moves, puzzle->required);
+    ImGui::PopStyleColor();
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("Every placement and every wrong guess counts. Undo does not refund.");
+    }
+    if (puzzle->mistakes > 0)
+    {
+        ImGui::SameLine(0.0f, 24.0f);
+        ImGui::TextColored(ImVec4(0.90f, 0.55f, 0.45f, 1.0f), "%d wrong", puzzle->mistakes);
+    }
+    {
+        // "One way home" is the puzzle telling you the path is forced —
+        // information about the SHAPE of the problem, not its answer.
+        const int ways = game.chainPuzzleSolutions();
+        const char *fact = puzzle->solved  ? "Solved"
+                           : ways == 0     ? "Stuck - undo and try another order"
+                           : ways == 1     ? "One way home"
+                                           : "Several ways home";
+        const ImVec4 tone = puzzle->solved ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f)
+                            : ways == 0    ? ImVec4(1.0f, 0.45f, 0.40f, 1.0f)
+                                           : ImVec4(0.72f, 0.76f, 0.86f, 1.0f);
+        ImGui::SameLine();
+        const ImVec2 textSize = ImGui::CalcTextSize(fact);
+        const float rightEdge = ImGui::GetWindowWidth() - textSize.x - 34.0f;
+        if (rightEdge > ImGui::GetCursorPosX())
+        {
+            ImGui::SetCursorPosX(rightEdge);
+        }
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddRectFilled(
+            ImVec2(at.x - 9.0f, at.y - 3.0f),
+            ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
+            ImGui::GetColorU32(ImVec4(tone.x, tone.y, tone.z, 0.14f)), 7.0f);
+        ImGui::GetWindowDrawList()->AddRect(
+            ImVec2(at.x - 9.0f, at.y - 3.0f),
+            ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
+            ImGui::GetColorU32(tone), 7.0f, 0, 1.5f);
+        ImGui::PushStyleColor(ImGuiCol_Text, tone);
+        ImGui::TextUnformatted(fact);
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("How many orders still finish the chain from here. "
+                              "It never says WHICH.");
+        }
+    }
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Separator();
+
+    // ── The chain: the anchor, then every link, left to right ──
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::TextDisabled("The chain:");
+    ImGui::SetWindowFontScale(1.1f);
+    {
+        // The anchor is not a tile and can never be spent; it reads as
+        // stone, not as a card.
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.24f, 0.32f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.20f, 0.24f, 0.32f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.20f, 0.24f, 0.32f, 1.0f));
+        ImGui::Button(puzzle->start.c_str(), ImVec2(62, 62));
+        ImGui::PopStyleColor(3);
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("The anchor - the chain starts here.");
+        }
+        for (std::size_t i = 0; i < puzzle->chain.size(); ++i)
+        {
+            const auto &link = puzzle->chain[i];
+            ImGui::SameLine(0.0f, 6.0f);
+            // The word formed, small, between the two kanji it joins.
+            ImGui::SetWindowFontScale(0.42f);
+            ImGui::BeginGroup();
+            ImGui::TextUnformatted(link.surface.c_str());
+            ImGui::TextDisabled("%s", link.reading.c_str());
+            ImGui::EndGroup();
+            ImGui::SetWindowFontScale(1.1f);
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::BeginTooltip();
+                ImGui::TextUnformatted(link.reading.c_str());
+                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+                ImGui::TextUnformatted(link.meaning.c_str());
+                ImGui::PopTextWrapPos();
+                if (link.discovered)
+                {
+                    ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.35f, 1.0f), "NEW");
+                }
+                ImGui::EndTooltip();
+            }
+            ImGui::SameLine(0.0f, 6.0f);
+            const bool isLast = i + 1 == puzzle->chain.size();
+            ImGui::PushStyleColor(ImGuiCol_Button, isLast ? ImVec4(0.30f, 0.45f, 0.75f, 1.0f)
+                                                          : ImVec4(0.24f, 0.45f, 0.22f, 1.0f));
+            ImGui::PushID(static_cast<int>(i) + 700);
+            const std::string &kanji = puzzle->tray[static_cast<std::size_t>(link.tile)].kanji;
+            if (ImGui::Button(kanji.c_str(), ImVec2(62, 62)) && isLast)
+            {
+                game.chainPuzzleUndo();
+                s_last = {};
+            }
+            ImGui::PopID();
+            ImGui::PopStyleColor();
+            if (isLast && ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("The end of the chain. Click to take it back.");
+            }
+        }
+    }
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Spacing();
+
+    // ── The reveal of the last placed link ──
+    if (s_last.placed)
+    {
+        ImGui::SetWindowFontScale(0.65f);
+        char line[512];
+        std::snprintf(line, sizeof(line), "%s  %s  %s%s", s_last.link.surface.c_str(),
+                      s_last.link.reading.c_str(), s_last.link.meaning.c_str(),
+                      s_last.link.discovered ? "   NEW!" : "");
+        centerNextItem(ImGui::CalcTextSize(line).x);
+        ImGui::PushStyleColor(ImGuiCol_Text, s_last.link.discovered
+                                                 ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
+                                                 : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+        ImGui::TextUnformatted(line);
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale(1.0f);
+    }
+    ImGui::Separator();
+
+    // ── The tray: every tile, face-up ──
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::TextDisabled("The tiles - place them all:");
+    ImGui::SetWindowFontScale(1.1f);
+    const int hinted = game.chainPuzzleHint();
+    static bool s_showHint = false;
+    int drawn = 0;
+    for (std::size_t i = 0; i < puzzle->tray.size(); ++i)
+    {
+        const auto &tile = puzzle->tray[i];
+        if (tile.placed)
+        {
+            continue;
+        }
+        if (drawn > 0 && drawn % 8 != 0)
+        {
+            ImGui::SameLine(0.0f, 8.0f);
+        }
+        ++drawn;
+        ImGui::PushID(static_cast<int>(i));
+        // A pair already proven wrong is dimmed and inert: the puzzle
+        // answered that question, and an answered question must not look
+        // clickable (the rule versus taught us).
+        const bool dead = puzzle->tried(puzzle->end, tile.kanji) ||
+                          puzzle->tried(tile.kanji, puzzle->end);
+        const bool isHint = s_showHint && static_cast<int>(i) == hinted;
+        if (dead)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.28f, 0.24f, 0.22f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.48f, 0.45f, 1.0f));
+        }
+        else if (isHint)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.45f, 0.15f, 1.0f));
+        }
+        if (ImGui::Button(tile.kanji.c_str(), ImVec2(64, 64)) && !dead && !puzzle->solved)
+        {
+            s_last = game.chainPuzzlePlace(static_cast<int>(i));
+            s_showHint = false;
+        }
+        if (dead)
+        {
+            ImGui::PopStyleColor(2);
+        }
+        else if (isHint)
+        {
+            ImGui::PopStyleColor();
+        }
+        if (ImGui::IsItemHovered())
+        {
+            if (dead)
+            {
+                ImGui::SetTooltip("%s%s is not a word - already tried.", puzzle->end.c_str(),
+                                  tile.kanji.c_str());
+            }
+            else
+            {
+                ImGui::SetTooltip("Try %s%s / %s%s", puzzle->end.c_str(), tile.kanji.c_str(),
+                                  tile.kanji.c_str(), puzzle->end.c_str());
+            }
+        }
+        ImGui::PopID();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+
+    // ── Solved banner ──
+    if (puzzle->solved)
+    {
+        if (const double age = ImGui::GetTime() - s_solvedAt; age < 3.0)
+        {
+            ImDrawList *fg = ImGui::GetForegroundDrawList();
+            ImFont *font = ImGui::GetFont();
+            const ImVec2 winPos = ImGui::GetWindowPos();
+            const ImVec2 winSize = ImGui::GetWindowSize();
+            const float cx = winPos.x + winSize.x * 0.5f;
+            const float cy = winPos.y + winSize.y * 0.34f;
+            const float alpha = age > 2.2 ? static_cast<float>((3.0 - age) / 0.8) : 1.0f;
+            char sub[96];
+            std::snprintf(sub, sizeof(sub), "%d moves, par %d%s", puzzle->moves, puzzle->required,
+                          puzzle->moves == puzzle->required ? " - perfect" : "");
+            const ImVec2 headSz = font->CalcTextSizeA(46.0f, FLT_MAX, 0.0f, "SOLVED");
+            const ImVec2 subSz = font->CalcTextSizeA(21.0f, FLT_MAX, 0.0f, sub);
+            const float halfW = (std::max)(headSz.x, subSz.x) * 0.5f + 26.0f;
+            fg->AddRectFilled(ImVec2(cx - halfW, cy - 16.0f),
+                              ImVec2(cx + halfW, cy + headSz.y + subSz.y + 24.0f),
+                              ImGui::GetColorU32(ImVec4(0.102f, 0.125f, 0.188f, 0.88f * alpha)), 10.0f);
+            fg->AddText(font, 46.0f, ImVec2(cx - headSz.x * 0.5f, cy),
+                        ImGui::GetColorU32(ImVec4(0.42f, 0.85f, 0.39f, alpha)), "SOLVED");
+            fg->AddText(font, 21.0f, ImVec2(cx - subSz.x * 0.5f, cy + headSz.y + 6.0f),
+                        ImGui::GetColorU32(ImVec4(0.75f, 0.78f, 0.70f, alpha)), sub);
+        }
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::BeginDisabled(puzzle->chain.empty());
+    if (ImGui::Button("Undo", ImVec2(110, 40)))
+    {
+        game.chainPuzzleUndo();
+        s_last = {};
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(0.0f, 12.0f);
+    ImGui::BeginDisabled(puzzle->chain.empty());
+    if (ImGui::Button("Reset", ImVec2(110, 40)))
+    {
+        game.chainPuzzleReset();
+        s_last = {};
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::SetTooltip("Every tile back to the tray. The move count remembers.");
+    }
+    ImGui::SameLine(0.0f, 12.0f);
+    ImGui::BeginDisabled(hinted < 0 || puzzle->solved);
+    if (ImGui::Button("Show a tile", ImVec2(150, 40)))
+    {
+        s_showHint = true;
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::SetTooltip(hinted < 0 ? "Nothing fits the current end - undo instead."
+                                     : "Light up one tile that fits here. It may still be the "
+                                       "wrong turn to take.");
+    }
+    ImGui::SameLine(0.0f, 12.0f);
+    if (ImGui::Button(puzzle->solved ? "Next puzzle" : "New puzzle", ImVec2(150, 40)))
+    {
+        // The ramp: solving grows the puzzle, up to a length where the
+        // tray stops fitting the eye. Decoys arrive once the chains are
+        // long. [H] - the shape of the ramp is a playtest question.
+        if (puzzle->solved)
+        {
+            s_length = (std::min)(s_length + 1, 9);
+            if (s_length >= 7)
+            {
+                s_decoys = (std::min)(s_decoys + 1, 3);
+            }
+        }
+        game.setChainPuzzleShape(s_length, s_decoys);
+        startRoundAsync(game, GameMode::ChainPuzzle);
+    }
+    ImGui::SameLine(0.0f, 12.0f);
+    if (ImGui::Button("Menu", ImVec2(110, 40)))
+    {
+        s_last = {};
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
+/**
  * Kanji Solitaire (D21+D22): the proof-of-game. Two-sided tiles — click
  * a HALF to choose the face — a solo-word on-ramp, and one crisp goal:
  * empty your hand before the chain dies. The defense quiz, the badge,
@@ -4494,6 +4836,15 @@ static void drawSolitaireScreen(KotobaBattle &game)
 
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    // The Chain Puzzle keeps the solved board on screen (the chain IS
+    // the reward) and offers the next puzzle from there; it never
+    // reaches this screen.
+    if (game.isChainPuzzleMode())
+    {
+        drawChainPuzzleScreen(game);
+        return;
+    }
+
     // ── Kanji Solitaire result: won or lost, then the chain (D22: the
     //    loss must be legible as a loss) ──
     if (game.isSolitaireMode())
@@ -5888,6 +6239,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isClozeMode())
                 {
                     drawClozeScreen(game);
+                }
+                else if (game.isChainPuzzleMode())
+                {
+                    drawChainPuzzleScreen(game);
                 }
                 else if (game.isSolitaireMode())
                 {

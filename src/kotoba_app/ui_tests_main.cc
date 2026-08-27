@@ -105,6 +105,32 @@ void registerTests(ImGuiTestEngine *engine)
         }
     };
 
+    test = IM_REGISTER_TEST(engine, "kotoba", "chain_puzzle_generates_and_places");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->SetRef(kBattleWindow);
+        IM_CHECK_SILENT(waitForItem(ctx, "Chain Puzzle"));
+        ctx->ItemClick("Chain Puzzle");
+        if (!waitForItem(ctx, "New puzzle"))
+        {
+            auto &game = Kotoba::KotobaBattle::get();
+            std::fprintf(stderr, "UI tests: no puzzle screen; state=%d mode=%d err='%s'\n",
+                         static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
+                         game.getLastError().c_str());
+            IM_CHECK(false);
+        }
+        // A generated puzzle always has a placeable tile - that is the
+        // construction guarantee, checked through the real UI.
+        auto &game = Kotoba::KotobaBattle::get();
+        IM_CHECK(game.chainPuzzleHint() >= 0);
+        const auto *puzzle = game.getChainPuzzle();
+        IM_CHECK(puzzle != nullptr && puzzle->required >= 3);
+        ctx->ItemClick("Show a tile");
+        IM_CHECK(ctx->ItemInfo("Undo", ImGuiTestOpFlags_NoError).ID != 0);
+        ctx->ItemClick("Menu");
+        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
+    };
+
     test = IM_REGISTER_TEST(engine, "kotoba", "solitaire_deals_a_playable_match");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

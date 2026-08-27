@@ -12,6 +12,7 @@
 #include <nihongo/anki/ac_types.h>
 #include <nihongo/kotoba_jukugo.hpp>
 #include <nihongo/kotoba_solitaire.hpp>
+#include <nihongo/kotoba_chain_puzzle.hpp>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -57,7 +58,11 @@ enum class GameMode
     /// The proof-of-game (D21+D22): two-sided tiles, solo-word plays,
     /// no opponent — empty your hand before the chain dies. ~35%
     /// winnable in simulation, Klondike's own territory.
-    KanjiSolitaire
+    KanjiSolitaire,
+    /// A problem you can SEE (D24): every tile face-up, arrange them
+    /// all into one compound chain. Generated from a solution, so it is
+    /// always solvable — and usually only one way.
+    ChainPuzzle
 };
 enum class GameState
 {
@@ -306,6 +311,22 @@ class KB_API KotobaBattle
     /// part. Both consume the turn.
     Kotoba::Jukugo::Rules::BreakResult jukugoCrack(int index);
     Kotoba::Jukugo::Rules::BreakResult jukugoCut(int index, const std::vector<int> &strokes);
+
+    /* ── The Chain Puzzle (D24) ── */
+    bool isChainPuzzleMode() const;
+    const Kotoba::ChainPuzzle::Puzzle *getChainPuzzle() const;
+    /// Place tray tile @p tile onto the chain's end.
+    Kotoba::ChainPuzzle::PlaceResult chainPuzzlePlace(int tile);
+    /// Retract the last link; a puzzle must allow retreat.
+    bool chainPuzzleUndo();
+    /// Every tile back to the tray; the cost record is kept.
+    void chainPuzzleReset();
+    /// One tile that legally follows the end, or -1.
+    int chainPuzzleHint() const;
+    /// How forced the remaining path is (1 = only one way home).
+    int chainPuzzleSolutions() const;
+    /// The next puzzle's length; the ramp lives in the shell's hands.
+    void setChainPuzzleShape(int length, int decoys);
 
     /* ── Kanji Solitaire (D21+D22) ── */
     bool isSolitaireMode() const;
