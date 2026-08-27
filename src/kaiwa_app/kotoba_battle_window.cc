@@ -3050,8 +3050,11 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, 40.0f);
     {
-        // The air pips the texts talk about — ◆ per exchange left.
-        std::string pips = "air ";
+        // The exchange pips — ◆ per exchange left. "Air" is the design
+        // log's word for this scarcity (D16); the SCREEN says what a
+        // first-time player already knows the meaning of (field:
+        // "change air to something more clear for generic user").
+        std::string pips = "swaps ";
         for (int i = 0; i < Kotoba::Jukugo::Match::kAir; ++i)
         {
             pips += i < match->air ? "\xE2\x97\x86" : "\xE2\x97\x87";
@@ -3059,7 +3062,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         ImGui::TextUnformatted(pips.c_str());
         if (ImGui::IsItemHovered())
         {
-            ImGui::SetTooltip("Exchanges left this match. At zero, being stuck costs the turn.");
+            ImGui::SetTooltip("Card swaps left this match. At zero, being stuck costs the turn.");
         }
     }
     if (match->nextRewardHalved)
@@ -3092,19 +3095,19 @@ static void drawJukugoScreen(KotobaBattle &game)
         else if (match->air > 0)
         {
             fact = "Dead hand";
-            why = "No pair makes a word. Exchange a card (1 air), or crack / cut one into its parts.";
+            why = "No pair makes a word. Exchange a card (uses 1 swap), or crack / cut one into its parts.";
             tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
         }
         else if (anyBreakable)
         {
-            fact = "Dead hand - no air";
-            why = "No pair and no exchanges left. Crack or cut a card - one of its parts becomes a new card.";
+            fact = "Dead hand - no swaps";
+            why = "No pair and no swaps left. Crack or cut a card - one of its parts becomes a new card.";
             tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
         }
         else
         {
             fact = "Dead hand - pass";
-            why = "No pair, no air, nothing splits. Pass the turn below.";
+            why = "No pair, no swaps, nothing splits. Pass the turn below.";
             tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
         }
         ImGui::SameLine();
@@ -3560,7 +3563,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         }
         if (!active && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
         {
-            ImGui::SetTooltip("Dead card: no parts to crack, no air to exchange.");
+            ImGui::SetTooltip("Dead card: no parts to crack, no swaps left to exchange it.");
         }
         if ((leftTried || rightTried) && !(leftTried && rightTried))
         {
@@ -3804,11 +3807,11 @@ static void drawJukugoScreen(KotobaBattle &game)
         if (s_selected < 0 && !fullyDead)
         {
             ImGui::SetTooltip(match->air > 0 ? "Pick the card to give back to the pool first."
-                                             : "No air left - this only gives up the turn.");
+                                             : "No swaps left - this only gives up the turn.");
         }
         else if (match->air == 0)
         {
-            ImGui::SetTooltip("No air left - the turn is given up without a word.");
+            ImGui::SetTooltip("No swaps left - the turn is given up without a word.");
         }
     }
     // Crack and Cut (D17): the escape hatch that costs no air — a dead
