@@ -133,5 +133,14 @@ TEST(GameCorpus, CutAnswersExistForOrdinaryKanji)
     ASSERT_EQ(dual.size(), 2u);
     EXPECT_EQ(dual.front().kind, "tradit");
 
+    // 四's 囗 is an ENCLOSURE: KanjiVG stores it as two fragments (part
+    // 1 = strokes 1–2, part 2 = the closing 5). One radical, one answer
+    // — a field log showed the complete square failed against its own
+    // halves (T 四>囗 missed picked:1,2,5 key:[囗=1,2 | 囗=5]).
+    const auto enclosure = search->graph->radical_stroke_answers_for_code_point(0x56DB);
+    ASSERT_EQ(enclosure.size(), 1u) << "fragments of one component are one answer";
+    EXPECT_EQ(enclosure.front().element, "囗");
+    EXPECT_EQ(enclosure.front().strokes, (std::vector<int>{0, 1, 4}));
+
     Settings::setDatabasePathOverrides("", "");
 }

@@ -293,14 +293,44 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
     // outranks "tradit" outranks "nelson" (and everything else trails).
     const auto rank = [](const std::string &kind)
     { return kind == "general" ? 0 : kind == "tradit" ? 1 : kind == "nelson" ? 2 : 3; };
+
+    // ONE component, many fragments: KanjiVG draws an enclosure in two
+    // runs (四's 囗 is strokes 1–2 and then the closing 5, kvg:part 1
+    // and 2), so the same element carries the radical flag twice. Those
+    // are pieces of ONE answer, not two — a field .jkg line showed the
+    // complete square failed against its own halves:
+    //   T 四>囗 missed picked:1,2,5 key:[囗=1,2 | 囗=5]
+    // Merge marked groups by element into one stroke set; DIFFERENT
+    // elements (去's 土 and 厶) stay separate answers, as D17b ruled.
     std::vector<Search::KanjiRadicalAnswer> answers;
     for (auto &m : marked)
     {
-        if (!m.answer.strokes.empty())
+        if (m.answer.strokes.empty())
         {
-            std::sort(m.answer.strokes.begin(), m.answer.strokes.end());
+            continue;
+        }
+        const auto fragment =
+            std::find_if(answers.begin(), answers.end(),
+                         [&](const Search::KanjiRadicalAnswer &a) { return a.element == m.answer.element; });
+        if (fragment != answers.end())
+        {
+            fragment->strokes.insert(fragment->strokes.end(), m.answer.strokes.begin(),
+                                     m.answer.strokes.end());
+            if (rank(m.answer.kind) < rank(fragment->kind))
+            {
+                fragment->kind = m.answer.kind;
+            }
+        }
+        else
+        {
             answers.push_back(std::move(m.answer));
         }
+    }
+    for (auto &answer : answers)
+    {
+        std::sort(answer.strokes.begin(), answer.strokes.end());
+        answer.strokes.erase(std::unique(answer.strokes.begin(), answer.strokes.end()),
+                             answer.strokes.end());
     }
     std::stable_sort(answers.begin(), answers.end(),
                      [&](const auto &a, const auto &b) { return rank(a.kind) < rank(b.kind); });
