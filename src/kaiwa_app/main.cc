@@ -123,6 +123,12 @@ static void glfw_error_callback(int error, const char *description)
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 int main()
 {
+    // The handshake with the installer: kaiwa.iss waits for this named
+    // mutex to disappear before touching files. The OS frees it at
+    // process death — no PID plumbing, no orphaned lock. Deliberately
+    // leaked; it must live exactly as long as the process.
+    CreateMutexA(nullptr, FALSE, "KaiwaLensRunning");
+
     // Library init is explicit now — loading kaiwa_core no longer parses
     // config under the loader lock (#366). The block below then overrides
     // with this shell's own preferences, exactly as it always has.

@@ -516,15 +516,12 @@ if (KAIWA_LENS_WITH_APP)
     target_link_libraries(KOTOBA_UI_TESTS PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
     add_dependencies(KOTOBA_UI_TESTS KAIWA_CORE)
 
-    # Updater tool
-    add_subdirectory(src/kaiwa_updater)
-    target_include_directories(KAIWA_UPDATER PRIVATE
-        externals/picosha2)
-    add_dependencies(KAIWA_UPDATER libcurl)
-    # The installer ships kaiwa_updater.exe, so build it before packaging.
-    if(TARGET BuildInstaller)
-      add_dependencies(BuildInstaller KAIWA_UPDATER)
-    endif()
+    # The standalone ZIP updater is retired (#370): both shells now
+    # download their own installer, verify it, and hand off to a silent
+    # Inno install (see app_update_window.cc / kotoba_app main.cc). The
+    # source stays in the tree until the last ZIP-updating build is out
+    # of the field, but nothing builds or ships it.
+    # add_subdirectory(src/kaiwa_updater)
   endif()
 endif()
 

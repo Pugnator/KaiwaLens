@@ -2,22 +2,36 @@
  * @file app_update_window.cc
  * @brief ImGui overlay for application update prompts.
  *
+ * The flow (ported from Kotoba Battle, #370): check on a worker, offer,
+ * download the INSTALLER ourselves with a progress bar, verify it against
+ * the manifest's SHA256, ask, then hand off to a silent Inno install and
+ * exit. The installer waits for this process's named mutex to vanish
+ * (kaiwa.iss InitializeSetup) and relaunches us with /RELAUNCH=1.
+ *
+ * This replaces kaiwa_updater.exe, which unpacked a ZIP over the install
+ * directory: that bypassed Inno entirely, so the registered version, the
+ * uninstaller's file list and anything a newer installer would migrate
+ * all drifted from reality.
+ *
  * Provides:
- *   - drawKaiwa_appUpdatePrompt()  — modal with version info, release notes,
- *                                    "Update Now" / "Later" buttons
+ *   - drawKaiwa_appUpdatePrompt()  — modal: version info, release notes,
+ *                                    progress bar, install consent
  *   - startBackgroundUpdateCheck() — spawns a detached thread to call the
  *                                    update checker API
  *   - triggerManualUpdateCheck()   — re-runs the check on demand
- *   - launchUpdaterAndExit()       — spawns kaiwa_updater.exe and exits app
+ *   - launchUpdaterAndExit()       — downloads, asks, installs, exits
  */
 
 #include "kaiwa_app.hpp"
 #include "update/update_checker.hpp"
+#include "update/model_updater.hpp"
 #include "settings/manager.hpp"
 #include "logger/log.hpp"
 #include "imgui/imgui.h"
 
 #include <atomic>
+#include <filesystem>
+#include <format>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -45,6 +59,34 @@ static std::atomic<bool> g_showUpdatePrompt{false};
 static std::atomic<bool> g_showUpToDate{false};
 static std::chrono::steady_clock::time_point g_upToDateTime;
 
+/// Where the download lives and how far along it is. The same shape the
+/// game uses: nothing installs until the file is complete AND verified,
+/// and the player says yes to that specific fact.
+enum class UpdateFlow
+{
+    Idle,
+    Downloading,
+    Ready,
+    Failed
+};
+static std::atomic<UpdateFlow> g_flow{UpdateFlow::Idle};
+static std::atomic<int> g_percent{-1};
+static std::string g_installerPath; ///< guarded by g_updateMtx
+static std::string g_flowError;     ///< guarded by g_updateMtx
+static std::thread g_downloadThread;
+
+/// <data root>/updates, beside db/ — a verified installer survives a
+/// declined ask, so the next launch skips the download.
+static std::filesystem::path updateStagingDir()
+{
+    std::filesystem::path root = std::filesystem::path(Settings::getMainDatabasePath()).parent_path();
+    if (root.has_parent_path())
+    {
+        root = root.parent_path();
+    }
+    return root / "updates";
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Background update check
 // ═══════════════════════════════════════════════════════════════════════════
@@ -60,7 +102,10 @@ static void runUpdateCheck(bool manual)
     g_updateCheckDone.store(false);
 
     auto &sm = Settings::SettingsManager::get();
-    std::string updateUrl = sm.getString("update.url", "https://kaiwalens.org/update/latest.json");
+    // The channel the release script actually publishes. The old default
+    // (/update/latest.json) was never written by any release: this app's
+    // auto-update pointed at a URL nothing maintained.
+    std::string updateUrl = sm.getString("update.url", "https://kaiwalens.org/downloads/kaiwa_latest.json");
     std::string currentVersion = KAIWA_VERSION;
 
     auto info = Update::checkForUpdate(currentVersion, updateUrl);
@@ -118,62 +163,86 @@ void triggerManualUpdateCheck()
 // Launch updater and exit
 // ═══════════════════════════════════════════════════════════════════════════
 
-void launchUpdaterAndExit()
+/// Fetch the installer named by the manifest, verified, on a worker.
+static void startInstallerDownload()
 {
     Update::UpdateInfo info;
     {
         std::lock_guard<std::mutex> lock(g_updateMtx);
         info = g_updateInfo;
     }
-
     if (info.url.empty() || info.sha256.empty())
     {
-        LOG_INFO("Cannot launch updater: missing URL or SHA256\n");
+        std::lock_guard<std::mutex> lock(g_updateMtx);
+        g_flowError = "The update manifest carries no download or checksum.";
+        g_flow.store(UpdateFlow::Failed);
         return;
     }
 
-    // Determine paths
-    auto &sm = Settings::SettingsManager::get();
-    std::string appDir = sm.getAppDir();
-    if (appDir.empty())
+    g_flow.store(UpdateFlow::Downloading);
+    g_percent.store(-1);
+    if (g_downloadThread.joinable())
     {
-        // Fallback: directory of current executable
-        char buf[MAX_PATH] = {};
-        GetModuleFileNameA(nullptr, buf, MAX_PATH);
-        std::string exePath(buf);
-        auto slash = exePath.find_last_of("\\/");
-        appDir = (slash != std::string::npos) ? exePath.substr(0, slash) : ".";
+        g_downloadThread.detach(); // a previous, finished run
+    }
+    g_downloadThread = std::thread(
+        [info]
+        {
+            const std::string dest =
+                (updateStagingDir() / ("KaiwaLensInstaller-" + info.version + ".exe")).string();
+            std::string error;
+            // A completed earlier download of this exact version is kept
+            // and reused — declining the install ask costs nothing.
+            if (!(std::filesystem::exists(dest) && Update::verifyFileSha256(dest, info.sha256)))
+            {
+                error = Update::downloadFile(info.url, dest, info.sha256,
+                                             [](int p) { g_percent.store(p); });
+            }
+            {
+                std::lock_guard<std::mutex> lock(g_updateMtx);
+                g_installerPath = dest;
+                g_flowError = error;
+            }
+            g_flow.store(error.empty() ? UpdateFlow::Ready : UpdateFlow::Failed);
+            glfwPostEmptyEvent(); // the render loop may be idle-waiting
+        });
+}
+
+/// Hand off to the installer and leave. /VERYSILENT: the user already
+/// said yes — the wizard has nothing left to ask. The installer's own
+/// InitializeSetup waits for our mutex to die before touching files.
+void launchUpdaterAndExit()
+{
+    std::string setup;
+    {
+        std::lock_guard<std::mutex> lock(g_updateMtx);
+        setup = g_installerPath;
+    }
+    if (setup.empty())
+    {
+        LOG_INFO("Cannot install: no verified installer on disk\n");
+        return;
     }
 
-#ifdef _WIN32
-    // Build command line for kaiwa_updater.exe
-    DWORD pid = GetCurrentProcessId();
-    std::string updaterPath = appDir + "\\kaiwa_updater.exe";
-
-    std::string cmdLine = "\"" + updaterPath +
-                          "\""
-                          " --pid=" +
-                          std::to_string(pid) + " --url=" + info.url + " --sha256=" + info.sha256 + " --app-dir=\"" +
-                          appDir + "\"";
-
-    LOG_INFO("Launching updater: {}\n", cmdLine);
+    const std::string log = (updateStagingDir() / "install.log").string();
+    std::string cmd =
+        "\"" + setup + "\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"" + log + "\"";
+    LOG_INFO("Launching installer: {}\n", cmd);
 
     STARTUPINFOA si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
-
-    if (!CreateProcessA(nullptr, const_cast<char *>(cmdLine.c_str()), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE,
-                        nullptr, appDir.c_str(), &si, &pi))
+    if (!CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
     {
-        LOG_INFO("Failed to launch updater (error {})\n", GetLastError());
+        std::lock_guard<std::mutex> lock(g_updateMtx);
+        g_flowError = std::format("Could not start the installer (error {}).", GetLastError());
+        g_flow.store(UpdateFlow::Failed);
         return;
     }
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 
-    // Signal app to exit
     isAppRunning.store(false);
-#endif
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -289,21 +358,87 @@ void drawKaiwa_appUpdatePrompt()
         float windowWidth = ImGui::GetContentRegionAvail().x;
         ImGui::SetCursorPosX((windowWidth - totalWidth) * 0.5f + ImGui::GetCursorPosX());
 
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.55f, 0.15f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
-        if (ImGui::Button("Update Now", ImVec2(buttonWidth, 30)))
+        // What the buttons mean depends on where the download is. The
+        // window stays open through the whole flow, so the progress is
+        // visible and the install consent is a SEPARATE yes (#370).
+        const UpdateFlow flow = g_flow.load();
+        if (flow == UpdateFlow::Downloading)
         {
-            g_showUpdatePrompt.store(false);
-            launchUpdaterAndExit();
+            const int percent = g_percent.load();
+            const float fraction = percent >= 0 ? static_cast<float>(percent) / 100.0f : 0.0f;
+            char overlay[32];
+            if (percent >= 0)
+            {
+                std::snprintf(overlay, sizeof(overlay), "%d%%", percent);
+            }
+            else
+            {
+                std::snprintf(overlay, sizeof(overlay), "starting...");
+            }
+            ImGui::ProgressBar(fraction, ImVec2(-FLT_MIN, 22.0f), overlay);
+            ImGui::TextDisabled("Downloading the installer. Nothing is installed until you say so.");
         }
-        ImGui::PopStyleColor(2);
-
-        ImGui::SameLine();
-
-        if (ImGui::Button("Later", ImVec2(buttonWidth, 30)))
+        else if (flow == UpdateFlow::Ready)
         {
-            g_showUpdatePrompt.store(false);
-            returnOverlayToIdle();
+            ImGui::TextColored(ImVec4(0.42f, 0.85f, 0.39f, 1.0f),
+                               "Downloaded and verified. KaiwaLens will close, update silently, "
+                               "and reopen by itself.");
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.55f, 0.15f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
+            if (ImGui::Button("Install and restart", ImVec2(buttonWidth * 1.6f, 30)))
+            {
+                g_showUpdatePrompt.store(false);
+                launchUpdaterAndExit();
+            }
+            ImGui::PopStyleColor(2);
+            ImGui::SameLine();
+            if (ImGui::Button("Not now", ImVec2(buttonWidth, 30)))
+            {
+                // The verified installer stays: the next launch offers it
+                // again without downloading anything.
+                g_showUpdatePrompt.store(false);
+                returnOverlayToIdle();
+            }
+        }
+        else if (flow == UpdateFlow::Failed)
+        {
+            std::string error;
+            {
+                std::lock_guard<std::mutex> lock(g_updateMtx);
+                error = g_flowError;
+            }
+            ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.45f, 1.0f), "The update could not be completed.");
+            ImGui::TextWrapped("%s", error.c_str());
+            ImGui::Spacing();
+            if (ImGui::Button("Try again", ImVec2(buttonWidth, 30)))
+            {
+                startInstallerDownload();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Close", ImVec2(buttonWidth, 30)))
+            {
+                g_showUpdatePrompt.store(false);
+                returnOverlayToIdle();
+            }
+        }
+        else
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.55f, 0.15f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
+            if (ImGui::Button("Download", ImVec2(buttonWidth, 30)))
+            {
+                startInstallerDownload();
+            }
+            ImGui::PopStyleColor(2);
+
+            ImGui::SameLine();
+
+            if (ImGui::Button("Later", ImVec2(buttonWidth, 30)))
+            {
+                g_showUpdatePrompt.store(false);
+                returnOverlayToIdle();
+            }
         }
     }
     ImGui::End();

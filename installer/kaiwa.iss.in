@@ -43,6 +43,12 @@ SolidCompression=yes
 [UninstallDelete]
 Type: files; Name: "{app}\kaiwa.ico"
 
+[InstallDelete]
+; The retired ZIP updater (#370): the app now downloads the installer
+; itself and hands off to a silent setup, so an upgrade should not leave
+; the old tool lying in the install directory.
+Type: files; Name: "{app}\kaiwa_updater.exe"
+
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
@@ -57,7 +63,6 @@ Source: "..\build\bin\kaiwa_app.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; The game is its own process (#360); the tray's Word Game entry launches it.
 Source: "..\build\bin\kotoba_app.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\bin\kaiwa_cli.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\build\bin\kaiwa_updater.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; Runtime DLLs
 Source: "..\build\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; OCR / ML models.
@@ -85,6 +90,13 @@ FinishedLabel=You have to update dictionaries in order to start working with the
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[Run]
+; Attended install: the classic launch checkbox on the finish page.
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+; Unattended update (the app hands off with /RELAUNCH=1): come back up by
+; ourselves - the user pressed "install and restart" and walked away.
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WantRelaunch
+
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
 ; {autodesktop}, not {commondesktop}: the all-users desktop needs admin, which
@@ -95,6 +107,33 @@ Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; 
 
 
 [Code]
+
+// Wait for the running app to exit before touching its files. The app
+// creates "KaiwaLensRunning" at startup and Windows frees it the instant
+// the process dies - crash included - so waiting on the mutex IS waiting
+// on the process, with no PID plumbing and no orphaned lock. The app's
+// update flow launches this setup /VERYSILENT and exits; by the time
+// files are replaced, the old process is provably gone. Bounded at 30 s
+// so a wedged app can never wedge its own update.
+function InitializeSetup(): Boolean;
+var
+  Tries: Integer;
+begin
+  Tries := 0;
+  while CheckForMutexes('KaiwaLensRunning') and (Tries < 150) do
+  begin
+    Sleep(200);
+    Tries := Tries + 1;
+  end;
+  Result := True;
+end;
+
+// /RELAUNCH=1 on the command line: the silent update should bring the
+// app back by itself (see [Run]).
+function WantRelaunch(): Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
 
 // Leave an existing desktop shortcut alone when it already points at this
 // executable. Inno rewrites [Icons] entries on every install, and a

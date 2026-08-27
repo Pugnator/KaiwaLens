@@ -1,21 +1,23 @@
 @echo off
 REM ---------------------------------------------------------------------
-REM  Publish a Kotoba Battle release to kaiwalens.org (#360/#370).
+REM  Publish a KaiwaLens release to kaiwalens.org (#360/#370).
 REM
 REM  One command, everything a release consists of:
 REM    - bump the build number and COMMIT it, so the version on the server
 REM      always corresponds to a commit and can never be reused
-REM    - build the installer at that version
+REM    - build BOTH installers at that version (the game and the OCR app)
 REM    - cut a fresh game corpus, compress and checksum it
-REM    - upload installer, corpus and both manifests
+REM    - upload both installers, the corpus and all three manifests
 REM
-REM  The clients read the manifests: the game checks kotoba_latest.json on
-REM  startup and offers the newer installer; the game and the phone read
-REM  corpus_manifest.json to decide whether the corpus they hold is current.
+REM  The clients read the manifests: each app checks its own on startup
+REM  (kotoba_latest.json / kaiwa_latest.json), downloads the installer it
+REM  names, verifies the sha256 and hands off to a silent install; the
+REM  game and the phone read corpus_manifest.json to decide whether the
+REM  corpus they hold is current.
 REM
 REM  Usage:  release_upload.cmd              -> bump, build, publish all
 REM          release_upload.cmd 7            -> force build number 7
-REM          release_upload.cmd 7 nocorpus   -> skip the corpus (installer only)
+REM          release_upload.cmd 7 nocorpus   -> skip the corpus (installers only)
 REM ---------------------------------------------------------------------
 setlocal EnableDelayedExpansion
 
@@ -45,6 +47,7 @@ set "BASE=!BASE: =!"
 set "BUILD_NUMBER=!BUILD_NUMBER: =!"
 set "VERSION=!BASE!.!BUILD_NUMBER!"
 set "SETUP=KotobaBattleInstaller-!VERSION!.exe"
+set "APPSETUP=KaiwaLensInstaller-!VERSION!.exe"
 echo     version !VERSION!
 
 git -C "%~dp0." add "src/kaiwa_core/BUILD_NUMBER"
@@ -64,7 +67,10 @@ if errorlevel 1 (
     powershell -NoProfile -Command "Get-Content '%BUILD_LOG%' -Tail 25"
     goto :fail
 )
-cmake --build "%BUILD_DIR%" --target BuildKotobaInstaller -j 12 >>"%BUILD_LOG%" 2>&1
+REM  Both shells ship from one release: they share kaiwa_core, so a
+REM  version that exists for one and not the other is a corpus/API skew
+REM  waiting to happen.
+cmake --build "%BUILD_DIR%" --target BuildKotobaInstaller BuildInstaller -j 12 >>"%BUILD_LOG%" 2>&1
 if errorlevel 1 (
     echo.
     echo Build failed. Full log: %BUILD_LOG%
@@ -77,20 +83,26 @@ if not exist "%BUILD_DIR%\bin\%SETUP%" (
     echo ERROR: %BUILD_DIR%\bin\%SETUP% was not produced.
     exit /b 1
 )
+if not exist "%BUILD_DIR%\bin\%APPSETUP%" (
+    echo ERROR: %BUILD_DIR%\bin\%APPSETUP% was not produced.
+    exit /b 1
+)
 
-echo ==^> Checksumming the installer
+echo ==^> Checksumming the installers
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^
-  "$exe='%BUILD_DIR%\bin\%SETUP%';" ^
-  "$h=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLower();" ^
-  "$m=[ordered]@{version='!VERSION!';" ^
-  "  url='https://kaiwalens.org/downloads/%SETUP%';" ^
-  "  sha256=$h; size_bytes=(Get-Item $exe).Length;" ^
-  "  min_version='0.0.0'; notes='';" ^
-  "  released=(Get-Date -Format s)};" ^
   "$enc=New-Object Text.UTF8Encoding($false);" ^
-  "[IO.File]::WriteAllText('%BUILD_DIR%\kotoba_latest.json',($m|ConvertTo-Json),$enc);" ^
-  "Write-Host ('    installer sha256 ' + $h)"
+  "foreach ($p in @(@{exe='%SETUP%'; man='kotoba_latest.json'}," ^
+  "                 @{exe='%APPSETUP%'; man='kaiwa_latest.json'})) {" ^
+  "  $exe='%BUILD_DIR%\bin\' + $p.exe;" ^
+  "  $h=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLower();" ^
+  "  $m=[ordered]@{version='!VERSION!';" ^
+  "    url=('https://kaiwalens.org/downloads/' + $p.exe);" ^
+  "    sha256=$h; size_bytes=(Get-Item $exe).Length;" ^
+  "    min_version='0.0.0'; notes='';" ^
+  "    released=(Get-Date -Format s)};" ^
+  "  [IO.File]::WriteAllText(('%BUILD_DIR%\' + $p.man),($m|ConvertTo-Json),$enc);" ^
+  "  Write-Host ('    ' + $p.exe + ' sha256 ' + $h) }"
 if errorlevel 1 goto :fail
 
 set "ARTIFACT="
@@ -139,7 +151,11 @@ REM  Payloads first as .part, manifests last: a client polling a manifest
 REM  must never be pointed at a file that is still uploading.
 scp "%BUILD_DIR%\bin\%SETUP%" %DEPLOY_HOST%:%DOWNLOAD_ROOT%/%SETUP%.part
 if errorlevel 1 goto :fail
+scp "%BUILD_DIR%\bin\%APPSETUP%" %DEPLOY_HOST%:%DOWNLOAD_ROOT%/%APPSETUP%.part
+if errorlevel 1 goto :fail
 scp "%BUILD_DIR%\kotoba_latest.json" %DEPLOY_HOST%:%DOWNLOAD_ROOT%/kotoba_latest.json.part
+if errorlevel 1 goto :fail
+scp "%BUILD_DIR%\kaiwa_latest.json" %DEPLOY_HOST%:%DOWNLOAD_ROOT%/kaiwa_latest.json.part
 if errorlevel 1 goto :fail
 
 if "%WITH_CORPUS%"=="1" (
@@ -150,7 +166,7 @@ if "%WITH_CORPUS%"=="1" (
 )
 
 echo ==^> Verifying and publishing
-ssh %DEPLOY_HOST% "set -e; cd %DOWNLOAD_ROOT%; echo -n '    installer remote sha256: '; sha256sum %SETUP%.part | cut -d' ' -f1; mv %SETUP%.part %SETUP%; mv kotoba_latest.json.part kotoba_latest.json; chown www-data:www-data %SETUP% kotoba_latest.json; chmod 644 %SETUP% kotoba_latest.json"
+ssh %DEPLOY_HOST% "set -e; cd %DOWNLOAD_ROOT%; echo -n '    game remote sha256: '; sha256sum %SETUP%.part | cut -d' ' -f1; echo -n '    app  remote sha256: '; sha256sum %APPSETUP%.part | cut -d' ' -f1; mv %SETUP%.part %SETUP%; mv %APPSETUP%.part %APPSETUP%; mv kotoba_latest.json.part kotoba_latest.json; mv kaiwa_latest.json.part kaiwa_latest.json; chown www-data:www-data %SETUP% %APPSETUP% kotoba_latest.json kaiwa_latest.json; chmod 644 %SETUP% %APPSETUP% kotoba_latest.json kaiwa_latest.json"
 if errorlevel 1 goto :fail
 
 if "%WITH_CORPUS%"=="1" (
@@ -169,7 +185,7 @@ REM  the command line, which turned "delete everything EXCEPT the new
 REM  installer" into "delete exactly the new installer" - the 0.40.12
 REM  release published a manifest pointing at a file this line had just
 REM  removed.
-ssh %DEPLOY_HOST% "cd %DOWNLOAD_ROOT% && find . -maxdepth 1 -name 'KotobaBattleInstaller-*.exe' -not -name '%SETUP%' -delete; rm -f KotobaBattleInstaller-*.exe.part"
+ssh %DEPLOY_HOST% "cd %DOWNLOAD_ROOT% && find . -maxdepth 1 -name 'KotobaBattleInstaller-*.exe' -not -name '%SETUP%' -delete; find . -maxdepth 1 -name 'KaiwaLensInstaller-*.exe' -not -name '%APPSETUP%' -delete; rm -f KotobaBattleInstaller-*.exe.part KaiwaLensInstaller-*.exe.part"
 if errorlevel 1 echo     WARNING: server installer cleanup failed - old files remain.
 if "%WITH_CORPUS%"=="1" (
     REM  Corpus cleanup only when a corpus was published this run: on a
@@ -181,6 +197,9 @@ if "%WITH_CORPUS%"=="1" (
 for %%f in ("%BUILD_DIR%\bin\KotobaBattleInstaller-*.exe") do (
     if /I not "%%~nxf"=="%SETUP%" del "%%f"
 )
+for %%f in ("%BUILD_DIR%\bin\KaiwaLensInstaller-*.exe") do (
+    if /I not "%%~nxf"=="%APPSETUP%" del "%%f"
+)
 if "%WITH_CORPUS%"=="1" (
     for %%f in ("%BUILD_DIR%\kotoba_corpus_*.db3.gz") do (
         if /I not "%%~nxf"=="!ARTIFACT!" del "%%f"
@@ -191,6 +210,8 @@ echo.
 echo Published !VERSION!:
 echo   https://kaiwalens.org/downloads/%SETUP%
 echo   https://kaiwalens.org/downloads/kotoba_latest.json
+echo   https://kaiwalens.org/downloads/%APPSETUP%
+echo   https://kaiwalens.org/downloads/kaiwa_latest.json
 if "%WITH_CORPUS%"=="1" (
     echo   https://kaiwalens.org/corpus/!ARTIFACT!
     echo   https://kaiwalens.org/corpus/corpus_manifest.json
