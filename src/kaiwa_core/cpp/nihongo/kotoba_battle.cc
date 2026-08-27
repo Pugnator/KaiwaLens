@@ -450,6 +450,8 @@ static const char *gameModeName(GameMode m)
         return "Cloze";
     case JukugoDominoes:
         return "JukugoDominoes";
+    case KanjiSolitaire:
+        return "KanjiSolitaire";
     }
     return "Unknown";
 }
@@ -1173,9 +1175,12 @@ struct KotobaBattle::Impl
     /** Build the compound graph and the readings the defense quizzes with,
      *  then deal a match. The graph comes from the CURRENT word pool, so
      *  the JLPT/source filters shape the game like every other mode. */
-    bool startJukugoRound()
+    /** The compound graph and the readings the defense quizzes with —
+     *  shared by Jukugo Dominoes and Kanji Solitaire (D23): one world,
+     *  two games in it. */
+    void buildCompoundData(Kotoba::Jukugo::Graph &graphOut,
+                           std::map<std::string, Kotoba::Jukugo::KanjiReadings> &readingsOut)
     {
-        if (jukugoPoolKey != kanjiPoolKey() || !jukugoRules.has_value())
         {
             std::vector<Kotoba::Jukugo::PoolWord> words;
             words.reserve(wordPool.size());
@@ -1301,7 +1306,18 @@ struct KotobaBattle::Impl
             {
                 harvest(literal);
             }
+            graphOut = std::move(graph);
+            readingsOut = std::move(readings);
+        }
+    }
 
+    bool startJukugoRound()
+    {
+        if (jukugoPoolKey != kanjiPoolKey() || !jukugoRules.has_value())
+        {
+            Kotoba::Jukugo::Graph graph;
+            std::map<std::string, Kotoba::Jukugo::KanjiReadings> readings;
+            buildCompoundData(graph, readings);
             const auto seed = static_cast<uint32_t>(
                 std::chrono::steady_clock::now().time_since_epoch().count());
             jukugoRules.emplace(std::move(graph), std::move(readings), seed);
@@ -1350,6 +1366,134 @@ struct KotobaBattle::Impl
             }
         }
         completeRound(jukugoMatch.playerWon ? RoundOutcome::Win : RoundOutcome::Loss);
+    }
+
+    /* ── Kanji Solitaire (D21+D22) ── */
+    std::optional<Kotoba::Solitaire::Rules> solitaireRules;
+    Kotoba::Solitaire::Match solitaireMatch;
+    std::set<std::string> solitaireDiscovered;
+    std::string solitairePoolKey;
+    std::size_t solitaireLoggedChain = 0;
+
+    std::string solitaireTrailer() const
+    {
+        return std::format(" c{:.2f} h{} y{} s{}", solitaireMatch.confidence,
+                           solitaireMatch.hand.size(), solitaireMatch.deck.size(),
+                           solitaireMatch.swaps);
+    }
+
+    /// Write chain entries the log has not seen. Solo plays are 'S', the
+    /// on-ramp made visible in the record.
+    void logSolitaireChain()
+    {
+        for (; solitaireLoggedChain < solitaireMatch.chain.size(); ++solitaireLoggedChain)
+        {
+            const auto &word = solitaireMatch.chain[solitaireLoggedChain];
+            const bool solo = UnicodeConvert::detail::utf8ToUtf32(word.surface).size() == 1;
+            matchLog().ply(std::format("{} {} ({}) +{}{}{}", solo ? "S" : "P", word.surface,
+                                       word.reading, word.points, word.discovered ? "*" : "",
+                                       solitaireTrailer()));
+        }
+    }
+
+    bool startSolitaireRound()
+    {
+        if (solitairePoolKey != kanjiPoolKey() || !solitaireRules.has_value())
+        {
+            Kotoba::Jukugo::Graph graph;
+            std::map<std::string, Kotoba::Jukugo::KanjiReadings> readings;
+            buildCompoundData(graph, readings);
+
+            // The on-ramp (D21): every world kanji that is ITSELF a word
+            // at some JLPT level may be played alone. Reading shown
+            // kun-first — the standalone word's natural voice. [H]
+            std::map<std::string, Kotoba::Jukugo::PoolWord> solo;
+            if (dictSearch != nullptr && dictSearch->jlpt)
+            {
+                const auto addSolo = [&](const std::string &kanji)
+                {
+                    if (solo.contains(kanji))
+                    {
+                        return;
+                    }
+                    const uint32_t level = dictSearch->jlpt->level_by_word(kanji);
+                    if (level == 0)
+                    {
+                        return;
+                    }
+                    Kotoba::Jukugo::PoolWord w;
+                    w.surface = kanji;
+                    w.jlpt = "N" + std::to_string(level);
+                    if (const auto it = readings.find(kanji); it != readings.end())
+                    {
+                        const auto &r = it->second;
+                        w.reading = !r.kun.empty() ? r.kun.front()
+                                                   : (!r.on.empty() ? r.on.front() : "");
+                        w.meaning = r.meanings.empty() ? "" : r.meanings.front();
+                    }
+                    solo.emplace(kanji, std::move(w));
+                };
+                for (const auto &[kanji, outs] : graph.rightOf)
+                {
+                    addSolo(kanji);
+                }
+                for (const auto &[kanji, ins] : graph.leftOf)
+                {
+                    addSolo(kanji);
+                }
+            }
+
+            const auto seed = static_cast<uint32_t>(
+                std::chrono::steady_clock::now().time_since_epoch().count());
+            const std::size_t soloCount = solo.size();
+            solitaireRules.emplace(std::move(graph), std::move(readings), std::move(solo), seed);
+            solitairePoolKey = kanjiPoolKey();
+            LOG_INFO("Solitaire: rules built, {} words, {} solo kanji for key '{}'\n",
+                     solitaireRules->graph().words.size(), soloCount, solitairePoolKey);
+        }
+
+        if (!solitaireRules->deal(solitaireMatch))
+        {
+            lastError = "Not enough two-kanji compounds in this word pool for a match. "
+                        "Widen the JLPT filter.";
+            state = GameState::Menu;
+            return false;
+        }
+        targetWord = GameWord{};
+        state = GameState::Playing;
+        solitaireLoggedChain = 0;
+        std::string hand;
+        for (const auto &tile : solitaireMatch.hand)
+        {
+            hand += (hand.empty() ? "" : " ") + tile.a + "|" + tile.b;
+        }
+        matchLog().beginMatch("KanjiSolitaire", "solo",
+                              {{"Oya", solitaireMatch.table},
+                               {"Hand", hand},
+                               {"Yama", std::to_string(solitaireMatch.deck.size()) + " tiles"}});
+        return true;
+    }
+
+    void completeSolitaireIfOver()
+    {
+        if (!solitaireMatch.over || state != GameState::Playing)
+        {
+            return;
+        }
+        logSolitaireChain();
+        matchLog().closeMatch({{"Result", solitaireMatch.won ? "1-0" : "0-1"},
+                               {"Score", std::to_string(solitaireMatch.score)},
+                               {"Outcome", solitaireMatch.outcome},
+                               {"Solo", std::to_string(solitaireMatch.soloPlays)}});
+        for (const auto &word : solitaireMatch.chain)
+        {
+            targetWord = GameWord{};
+            targetWord.surface = word.surface;
+            targetWord.reading = word.reading;
+            targetWord.meaning = word.meaning;
+            break;
+        }
+        completeRound(solitaireMatch.won ? RoundOutcome::Win : RoundOutcome::Loss);
     }
 
     /* ── Cloze Review (#368) ── */
@@ -3003,6 +3147,10 @@ bool KotobaBattle::startRound(GameMode mode)
     {
         return pImpl->startJukugoRound();
     }
+    if (mode == GameMode::KanjiSolitaire)
+    {
+        return pImpl->startSolitaireRound();
+    }
 
     // T048: Crossword mode — delegate to helper
     if (mode == GameMode::Crossword)
@@ -3546,6 +3694,129 @@ const std::string &KotobaBattle::getKanjiResultMeanings() const
 bool KotobaBattle::isJukugoMode() const
 {
     return pImpl->mode == GameMode::JukugoDominoes;
+}
+
+bool KotobaBattle::isSolitaireMode() const
+{
+    return pImpl->mode == GameMode::KanjiSolitaire;
+}
+
+const Kotoba::Solitaire::Match *KotobaBattle::getSolitaireMatch() const
+{
+    return isSolitaireMode() ? &pImpl->solitaireMatch : nullptr;
+}
+
+Kotoba::Jukugo::MoveResult KotobaBattle::solitairePlay(int tile, int face, bool leftSide)
+{
+    Kotoba::Jukugo::MoveResult result;
+    if (!isSolitaireMode() || !pImpl->solitaireRules || pImpl->state != GameState::Playing)
+    {
+        return result;
+    }
+    result = pImpl->solitaireRules->play(pImpl->solitaireMatch, tile, face,
+                                         leftSide ? Kotoba::Jukugo::Side::Left
+                                                  : Kotoba::Jukugo::Side::Right,
+                                         pImpl->solitaireDiscovered);
+    if (result.defenseOpened)
+    {
+        const auto &d = *pImpl->solitaireMatch.defense;
+        pImpl->matchLog().ply(std::format("! {}{} not-a-word -> defense{}", d.left, d.right,
+                                          pImpl->solitaireTrailer()));
+    }
+    pImpl->logSolitaireChain();
+    pImpl->completeSolitaireIfOver();
+    return result;
+}
+
+Kotoba::Jukugo::MoveResult KotobaBattle::solitairePlaySolo(int tile, int face)
+{
+    Kotoba::Jukugo::MoveResult result;
+    if (!isSolitaireMode() || !pImpl->solitaireRules || pImpl->state != GameState::Playing)
+    {
+        return result;
+    }
+    result = pImpl->solitaireRules->playSolo(pImpl->solitaireMatch, tile, face,
+                                             pImpl->solitaireDiscovered);
+    pImpl->logSolitaireChain();
+    pImpl->completeSolitaireIfOver();
+    return result;
+}
+
+bool KotobaBattle::solitaireDefend(int leftPick, int rightPick)
+{
+    if (!isSolitaireMode() || !pImpl->solitaireRules || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const bool ok = pImpl->solitaireRules->defend(pImpl->solitaireMatch, leftPick, rightPick);
+    pImpl->matchLog().ply(std::format("D {}{}{}", ok ? "defended" : "failed",
+                                      pImpl->solitaireMatch.verdictTruth.empty()
+                                          ? std::string()
+                                          : (" [" + pImpl->solitaireMatch.verdictTruth + "]"),
+                                      pImpl->solitaireTrailer()));
+    return ok;
+}
+
+void KotobaBattle::solitaireAcceptPenalty()
+{
+    if (!isSolitaireMode() || !pImpl->solitaireRules || pImpl->state != GameState::Playing)
+    {
+        return;
+    }
+    pImpl->solitaireRules->acceptPenalty(pImpl->solitaireMatch);
+    pImpl->matchLog().ply("D folded" + pImpl->solitaireTrailer());
+}
+
+void KotobaBattle::solitaireExchange(int tile)
+{
+    if (!isSolitaireMode() || !pImpl->solitaireRules || pImpl->state != GameState::Playing)
+    {
+        return;
+    }
+    const int swapsBefore = pImpl->solitaireMatch.swaps;
+    pImpl->solitaireRules->exchange(pImpl->solitaireMatch, tile);
+    pImpl->matchLog().ply((pImpl->solitaireMatch.swaps < swapsBefore ? "X swap" : "X pass") +
+                          pImpl->solitaireTrailer());
+    pImpl->completeSolitaireIfOver();
+}
+
+bool KotobaBattle::solitaireHint()
+{
+    if (!isSolitaireMode() || !pImpl->solitaireRules || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const bool shown = pImpl->solitaireRules->hint(pImpl->solitaireMatch);
+    if (shown)
+    {
+        const auto &m = pImpl->solitaireMatch;
+        pImpl->matchLog().ply(std::format(
+            "H shows:{}{}", m.hand[static_cast<std::size_t>(m.hintTile)].face(m.hintFace),
+            pImpl->solitaireTrailer()));
+    }
+    return shown;
+}
+
+bool KotobaBattle::solitaireHasCompound() const
+{
+    return isSolitaireMode() && pImpl->solitaireRules &&
+           pImpl->solitaireRules->hasCompound(pImpl->solitaireMatch);
+}
+
+bool KotobaBattle::solitaireHasAnyPlay() const
+{
+    return isSolitaireMode() && pImpl->solitaireRules &&
+           pImpl->solitaireRules->hasAnyPlay(pImpl->solitaireMatch);
+}
+
+const Kotoba::Jukugo::KanjiReadings *KotobaBattle::getSolitaireKanjiInfo(const std::string &kanji) const
+{
+    return pImpl->solitaireRules ? pImpl->solitaireRules->readingsOf(kanji) : nullptr;
+}
+
+const Kotoba::Jukugo::PoolWord *KotobaBattle::getSolitaireSoloWord(const std::string &kanji) const
+{
+    return pImpl->solitaireRules ? pImpl->solitaireRules->soloWordOf(kanji) : nullptr;
 }
 
 const Kotoba::Jukugo::Match *KotobaBattle::getJukugoMatch() const

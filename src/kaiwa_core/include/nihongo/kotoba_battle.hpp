@@ -11,6 +11,7 @@
 
 #include <nihongo/anki/ac_types.h>
 #include <nihongo/kotoba_jukugo.hpp>
+#include <nihongo/kotoba_solitaire.hpp>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -52,7 +53,11 @@ enum class GameMode
     Cloze,       ///< Your own looked-up word, recalled back into a sentence (#368).
     /// The compound-chain card game vs the CPU — PC prototype of
     /// docs/jukugo_dominoes_current_game_design.md, MVP scope (§58).
-    JukugoDominoes
+    JukugoDominoes,
+    /// The proof-of-game (D21+D22): two-sided tiles, solo-word plays,
+    /// no opponent — empty your hand before the chain dies. ~35%
+    /// winnable in simulation, Klondike's own territory.
+    KanjiSolitaire
 };
 enum class GameState
 {
@@ -301,6 +306,21 @@ class KB_API KotobaBattle
     /// part. Both consume the turn.
     Kotoba::Jukugo::Rules::BreakResult jukugoCrack(int index);
     Kotoba::Jukugo::Rules::BreakResult jukugoCut(int index, const std::vector<int> &strokes);
+
+    /* ── Kanji Solitaire (D21+D22) ── */
+    bool isSolitaireMode() const;
+    const Kotoba::Solitaire::Match *getSolitaireMatch() const;
+    Kotoba::Jukugo::MoveResult solitairePlay(int tile, int face, bool leftSide);
+    Kotoba::Jukugo::MoveResult solitairePlaySolo(int tile, int face);
+    bool solitaireDefend(int leftPick, int rightPick);
+    void solitaireAcceptPenalty();
+    void solitaireExchange(int tile);
+    bool solitaireHint();
+    bool solitaireHasCompound() const;
+    bool solitaireHasAnyPlay() const;
+    const Kotoba::Jukugo::KanjiReadings *getSolitaireKanjiInfo(const std::string &kanji) const;
+    /// The word a face IS when played alone, or nullptr — the on-ramp.
+    const Kotoba::Jukugo::PoolWord *getSolitaireSoloWord(const std::string &kanji) const;
     /// Exchange hand card @p index into the recycling pool, drawing until
     /// playable (one pool cycle max). index < 0 = the least connected.
     void jukugoExchange(int index);

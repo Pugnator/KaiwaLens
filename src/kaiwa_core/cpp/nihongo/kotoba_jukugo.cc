@@ -110,13 +110,18 @@ Rules::Rules(Graph graph, std::map<std::string, KanjiReadings> readings, uint32_
 {
 }
 
-uint32_t Rules::nextRand()
+uint32_t nextRand32(uint32_t &state)
 {
     // xorshift32: deterministic per seed, so a match can be replayed in a test.
-    rng_ ^= rng_ << 13;
-    rng_ ^= rng_ >> 17;
-    rng_ ^= rng_ << 5;
-    return rng_;
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return state;
+}
+
+uint32_t Rules::nextRand()
+{
+    return nextRand32(rng_);
 }
 
 bool Rules::deal(Match &m)
@@ -160,22 +165,13 @@ bool Rules::deal(Match &m)
     return true;
 }
 
-bool Rules::dealOnce(Match &m)
+std::string growDenseWorld(const Graph &graph, uint32_t &state, int worldSize,
+                           std::set<std::string> &world)
 {
-    m = Match{};
-
-    // ONE SMALL DENSE WORLD (field redesign). The old wide-region deal
-    // died in play: after a single exchange of moves the table lands on
-    // the opponent's card, which a diffuse 40-kanji region rarely
-    // connects to — 70% dead turns in simulation. Dominoes works because
-    // the universe is tiny and everything connects; this grows ~kWorldSize
-    // kanji around the start, each pick maximising INTERNAL edges, and
-    // deals BOTH hands and the whole pool from it (simulation: dead turns
-    // 70%→~45%, stalls 95%→~25%, tools/jukugo_hand_size_sim.py).
     std::vector<std::string> starts;
-    for (const auto &[kanji, outs] : graph_.rightOf)
+    for (const auto &[kanji, outs] : graph.rightOf)
     {
-        const int d = graph_.degree(kanji);
+        const int d = graph.degree(kanji);
         if (d >= 4 && d <= 14)
         {
             starts.push_back(kanji);
@@ -183,9 +179,9 @@ bool Rules::dealOnce(Match &m)
     }
     if (starts.empty())
     {
-        for (const auto &[kanji, outs] : graph_.rightOf)
+        for (const auto &[kanji, outs] : graph.rightOf)
         {
-            if (graph_.degree(kanji) >= 2)
+            if (graph.degree(kanji) >= 2)
             {
                 starts.push_back(kanji);
             }
@@ -193,22 +189,22 @@ bool Rules::dealOnce(Match &m)
     }
     if (starts.empty())
     {
-        return false;
+        return {};
     }
-    m.table = starts[nextRand() % starts.size()];
+    const std::string table = starts[nextRand32(state) % starts.size()];
 
-    std::set<std::string> world{m.table};
+    world = {table};
     const auto internalDegree = [&](const std::string &k)
     {
         int internal = 0;
         for (const auto &w : world)
         {
-            internal += graph_.find(k, w) != nullptr ? 1 : 0;
-            internal += graph_.find(w, k) != nullptr ? 1 : 0;
+            internal += graph.find(k, w) != nullptr ? 1 : 0;
+            internal += graph.find(w, k) != nullptr ? 1 : 0;
         }
         return internal;
     };
-    while (static_cast<int>(world.size()) < Match::kWorldSize)
+    while (static_cast<int>(world.size()) < worldSize)
     {
         std::vector<std::string> best;
         int bestScore = 0;
@@ -231,11 +227,11 @@ bool Rules::dealOnce(Match &m)
                     best.push_back(n);
                 }
             };
-            if (const auto it = graph_.rightOf.find(k); it != graph_.rightOf.end())
+            if (const auto it = graph.rightOf.find(k); it != graph.rightOf.end())
             {
                 for (const auto &n : it->second) consider(n);
             }
-            if (const auto it = graph_.leftOf.find(k); it != graph_.leftOf.end())
+            if (const auto it = graph.leftOf.find(k); it != graph.leftOf.end())
             {
                 for (const auto &n : it->second) consider(n);
             }
@@ -244,7 +240,28 @@ bool Rules::dealOnce(Match &m)
         {
             break; // component exhausted
         }
-        world.insert(best[nextRand() % best.size()]);
+        world.insert(best[nextRand32(state) % best.size()]);
+    }
+    return table;
+}
+
+bool Rules::dealOnce(Match &m)
+{
+    m = Match{};
+
+    // ONE SMALL DENSE WORLD (field redesign). The old wide-region deal
+    // died in play: after a single exchange of moves the table lands on
+    // the opponent's card, which a diffuse 40-kanji region rarely
+    // connects to — 70% dead turns in simulation. Dominoes works because
+    // the universe is tiny and everything connects; this grows ~kWorldSize
+    // kanji around the start, each pick maximising INTERNAL edges, and
+    // deals BOTH hands and the whole pool from it (simulation: dead turns
+    // 70%→~45%, stalls 95%→~25%, tools/jukugo_hand_size_sim.py).
+    std::set<std::string> world;
+    m.table = growDenseWorld(graph_, rng_, Match::kWorldSize, world);
+    if (m.table.empty())
+    {
+        return false;
     }
     if (static_cast<int>(world.size()) < Match::kHandSize * 2 + 3)
     {
@@ -332,19 +349,17 @@ int Rules::scoreWord(const Edge &edge, float confidence, bool discovered, bool h
     return static_cast<int>(value + 0.5f);
 }
 
-Defense Rules::buildDefense(const std::string &left, const std::string &right,
-                            int cardIndex, Side side) const
+Defense buildDefenseCard(const std::string &left, const std::string &right,
+                         const std::map<std::string, KanjiReadings> &readings, uint32_t &state)
 {
     Defense d;
     d.left = left;
     d.right = right;
-    d.cardIndex = cardIndex;
-    d.side = side;
 
     // Distractors are real readings of OTHER kanji in this match's world —
     // plausible kana, wrong kanji (§50 keeps harder distractors for later).
     std::vector<std::string> foreign;
-    for (const auto &[kanji, r] : readings_)
+    for (const auto &[kanji, r] : readings)
     {
         if (kanji == left || kanji == right)
         {
@@ -354,16 +369,7 @@ Defense Rules::buildDefense(const std::string &left, const std::string &right,
         foreign.insert(foreign.end(), r.kun.begin(), r.kun.end());
     }
 
-    // One stream for BOTH columns — a per-column copy would deal the same
-    // distractors to each side. const method, so the member stays put.
-    uint32_t rng = rng_ ^ 0x9E3779B9u;
-    const auto roll = [&rng]() -> uint32_t
-    {
-        rng ^= rng << 13;
-        rng ^= rng >> 17;
-        rng ^= rng << 5;
-        return rng;
-    };
+    const auto roll = [&state]() -> uint32_t { return nextRand32(state); };
     const auto column = [&](const std::string &kanji, std::vector<std::string> &options,
                             std::vector<bool> &real)
     {
@@ -375,7 +381,7 @@ Defense Rules::buildDefense(const std::string &left, const std::string &right,
         // because their compound reading IS their kun.
         std::vector<std::string> own;
         std::vector<std::string> traps;
-        if (const auto it = readings_.find(kanji); it != readings_.end())
+        if (const auto it = readings.find(kanji); it != readings.end())
         {
             own = it->second.on;
             if (own.empty())
@@ -436,6 +442,18 @@ Defense Rules::buildDefense(const std::string &left, const std::string &right,
     };
     column(left, d.leftOptions, d.leftReal);
     column(right, d.rightOptions, d.rightReal);
+    return d;
+}
+
+Defense Rules::buildDefense(const std::string &left, const std::string &right,
+                            int cardIndex, Side side) const
+{
+    // One stream for BOTH columns, derived rather than advanced: a const
+    // method must leave the member state where it found it.
+    uint32_t state = rng_ ^ 0x9E3779B9u;
+    Defense d = buildDefenseCard(left, right, readings_, state);
+    d.cardIndex = cardIndex;
+    d.side = side;
     return d;
 }
 

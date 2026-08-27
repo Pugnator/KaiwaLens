@@ -86,6 +86,7 @@ TEST(GameCorpus, EveryModeStartsARound)
         {GameMode::Gairaigo, "Gairaigo"},
         {GameMode::Cloze, "Cloze"},
         {GameMode::JukugoDominoes, "JukugoDominoes"},
+        {GameMode::KanjiSolitaire, "KanjiSolitaire"},
     };
 
     // Retries are part of the contract, not leniency: the sentence-sampling

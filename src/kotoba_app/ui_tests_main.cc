@@ -105,6 +105,29 @@ void registerTests(ImGuiTestEngine *engine)
         }
     };
 
+    test = IM_REGISTER_TEST(engine, "kotoba", "solitaire_deals_a_playable_match");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->SetRef(kBattleWindow);
+        IM_CHECK_SILENT(waitForItem(ctx, "Kanji Solitaire"));
+        ctx->ItemClick("Kanji Solitaire");
+        // The Stop button is the solitaire screen's fixed landmark; the
+        // Swap/Pass button's label is state-dependent.
+        if (!waitForItem(ctx, "Stop Game"))
+        {
+            auto &game = Kotoba::KotobaBattle::get();
+            std::fprintf(stderr, "UI tests: no solitaire screen; state=%d mode=%d err='%s'\n",
+                         static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
+                         game.getLastError().c_str());
+            IM_CHECK(false);
+        }
+        ctx->ItemClick("Hint (x0.5 next word)");
+        IM_CHECK(ctx->ItemInfo("Stop Game", ImGuiTestOpFlags_NoError).ID != 0);
+        // Leave the mode so the next test starts from the menu.
+        ctx->ItemClick("Stop Game");
+        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
+    };
+
     test = IM_REGISTER_TEST(engine, "kotoba", "jukugo_deals_a_playable_match");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

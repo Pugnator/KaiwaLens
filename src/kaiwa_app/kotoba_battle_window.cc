@@ -873,6 +873,16 @@ static void drawMenuScreen(KotobaBattle &game)
     }
     endPoolMode();
 
+    // Kanji Solitaire (D21+D22): two-sided tiles, solo-word plays, no
+    // opponent — empty your hand before the chain dies. The proof-of-
+    // game: ~35% winnable in simulation, Klondike's own territory.
+    beginPoolMode();
+    if (ImGui::Button("Kanji Solitaire", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::KanjiSolitaire);
+    }
+    endPoolMode();
+
     if (starting)
     {
         ImGui::EndDisabled();
@@ -3915,8 +3925,632 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(1.0f);
 }
 
+/**
+ * Kanji Solitaire (D21+D22): the proof-of-game. Two-sided tiles — click
+ * a HALF to choose the face — a solo-word on-ramp, and one crisp goal:
+ * empty your hand before the chain dies. The defense quiz, the badge,
+ * the dead-hand flash and the swap economy all carry over from versus.
+ */
+static void drawSolitaireScreen(KotobaBattle &game)
+{
+    const auto *match = game.getSolitaireMatch();
+    if (match == nullptr)
+    {
+        ImGui::TextUnformatted("No match.");
+        return;
+    }
+
+    static int s_tile = -1;   // selected tile
+    static int s_face = 0;    // selected half of it
+    static Kotoba::Jukugo::MoveResult s_last;
+    static int s_defLeft = -1, s_defRight = -1;
+    static bool s_defenseWasOpen = false;
+    if (!match->defense.has_value() && !s_defenseWasOpen)
+    {
+        s_defLeft = s_defRight = -1;
+    }
+    const bool fresh = match->chain.empty() && match->score == 0 && match->passes == 0 &&
+                       match->triedWords.empty();
+    static bool s_wasFresh = false;
+    static bool s_wasDead = false;
+    static double s_deadAt = -100.0;
+    if (fresh && !s_wasFresh)
+    {
+        s_tile = -1;
+        s_face = 0;
+        s_last = {};
+        s_wasDead = false;
+        s_deadAt = -100.0;
+    }
+    s_wasFresh = fresh;
+
+    const bool hasCompound = game.solitaireHasCompound();
+    const bool hasAnyPlay = game.solitaireHasAnyPlay();
+
+    // ── Header: goal on the left, economy on the right ──
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::Text("Score %d", match->score);
+    ImGui::SameLine(0.0f, 40.0f);
+    const bool lowConf = match->confidence < 0.95f;
+    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f)
+                                                 : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+    ImGui::Text("Confidence x%.2f", match->confidence);
+    ImGui::PopStyleColor();
+    ImGui::SameLine(0.0f, 40.0f);
+    {
+        std::string pips = "swaps ";
+        for (int i = 0; i < Kotoba::Solitaire::Match::kSwaps; ++i)
+        {
+            pips += i < match->swaps ? "\xE2\x97\x86" : "\xE2\x97\x87";
+        }
+        ImGui::TextUnformatted(pips.c_str());
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("Tile swaps left. At zero, being stuck only burns the clock.");
+        }
+    }
+    ImGui::SameLine(0.0f, 40.0f);
+    {
+        // The clock, stated as what it is: wordless turns until the
+        // chain dies (D22 - the loss must be visible coming).
+        const int leftTicks = Kotoba::Solitaire::Match::kStallLimit - match->passes;
+        ImGui::PushStyleColor(ImGuiCol_Text, leftTicks <= 3 ? ImVec4(1.0f, 0.45f, 0.40f, 1.0f)
+                                                            : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::Text("chain dies in %d", leftTicks);
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("Wordless turns left. Any word - compound or solo - resets it.");
+        }
+    }
+    ImGui::SameLine(0.0f, 40.0f);
+    ImGui::TextDisabled("tiles left %d + %d in hand", static_cast<int>(match->deck.size()),
+                        static_cast<int>(match->hand.size()));
+    if (match->nextRewardHalved)
+    {
+        ImGui::SameLine(0.0f, 40.0f);
+        ImGui::TextDisabled("next word x0.5 (hint)");
+    }
+
+    // ── The status badge, same idiom as versus ──
+    {
+        const char *fact;
+        const char *why;
+        ImVec4 tone;
+        if (match->defense.has_value())
+        {
+            fact = "Reading defense";
+            why = "The pair was not a word. Say how each kanji reads in a compound, or take the penalty.";
+            tone = ImVec4(0.85f, 0.50f, 0.45f, 1.0f);
+        }
+        else if (hasCompound)
+        {
+            fact = "Your move";
+            why = "A compound is possible - pick a tile half, then a side.";
+            tone = ImVec4(0.55f, 0.85f, 0.55f, 1.0f);
+        }
+        else if (hasAnyPlay)
+        {
+            fact = "Solo words only";
+            why = "No compound fits, but a kanji that IS a word can be played alone - for less.";
+            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+        }
+        else if (match->swaps > 0)
+        {
+            fact = "Dead hand";
+            why = "Nothing plays. Swap a tile (uses 1 swap) before the clock runs down.";
+            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+        }
+        else
+        {
+            fact = "Dead hand - no swaps";
+            why = "Nothing plays and nothing is left to spend. Pass, and hope the clock is kind.";
+            tone = ImVec4(1.0f, 0.45f, 0.40f, 1.0f);
+        }
+        ImGui::SameLine();
+        const ImVec2 textSize = ImGui::CalcTextSize(fact);
+        const float rightEdge = ImGui::GetWindowWidth() - textSize.x - 34.0f;
+        if (rightEdge > ImGui::GetCursorPosX())
+        {
+            ImGui::SetCursorPosX(rightEdge);
+        }
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x - 9.0f, at.y - 3.0f),
+                                                  ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
+                                                  ImGui::GetColorU32(ImVec4(tone.x, tone.y, tone.z, 0.14f)), 7.0f);
+        ImGui::GetWindowDrawList()->AddRect(ImVec2(at.x - 9.0f, at.y - 3.0f),
+                                            ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
+                                            ImGui::GetColorU32(tone), 7.0f, 0, 1.5f);
+        ImGui::PushStyleColor(ImGuiCol_Text, tone);
+        ImGui::TextUnformatted(fact);
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("%s", why);
+        }
+    }
+
+    // ── The chain so far ──
+    if (!match->chain.empty())
+    {
+        ImGui::SetWindowFontScale(0.75f);
+        const std::size_t from = match->chain.size() > 8 ? match->chain.size() - 8 : 0;
+        for (std::size_t i = from; i < match->chain.size(); ++i)
+        {
+            const auto &word = match->chain[i];
+            if (i > from)
+            {
+                ImGui::SameLine(0.0f, 6.0f);
+                ImGui::TextDisabled("-");
+                ImGui::SameLine(0.0f, 6.0f);
+            }
+            ImGui::TextUnformatted(word.surface.c_str());
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::BeginTooltip();
+                ImGui::TextUnformatted(word.reading.c_str());
+                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+                ImGui::TextUnformatted(word.meaning.c_str());
+                ImGui::PopTextWrapPos();
+                ImGui::TextDisabled("+%d%s", word.points, word.discovered ? " - NEW" : "");
+                ImGui::EndTooltip();
+            }
+        }
+    }
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Separator();
+
+    // ── The table kanji ──
+    const auto tableCps = UnicodeConvert::detail::utf8ToUtf32(match->table);
+    constexpr float kTable = 120.0f;
+    centerNextItem(kTable);
+    if (tableCps.size() == 1 &&
+        !KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(tableCps[0]), kTable, false))
+    {
+        ImGui::SetWindowFontScale(2.2f);
+        centerNextItem(ImGui::CalcTextSize(match->table.c_str()).x);
+        ImGui::TextUnformatted(match->table.c_str());
+        ImGui::SetWindowFontScale(1.0f);
+    }
+
+    // ── Reveal / verdict, same idiom as versus ──
+    if (s_last.valid)
+    {
+        ImGui::SetWindowFontScale(0.65f);
+        char line[512];
+        std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(),
+                      s_last.word.reading.c_str(), s_last.word.meaning.c_str(), s_last.word.points,
+                      s_last.word.discovered ? "  NEW!" : "");
+        centerNextItem(ImGui::CalcTextSize(line).x);
+        ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
+                                                                    : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+        ImGui::TextUnformatted(line);
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale(1.0f);
+    }
+    else if (match->verdict != Kotoba::Jukugo::Match::DefenseVerdict::None)
+    {
+        using Verdict = Kotoba::Jukugo::Match::DefenseVerdict;
+        const char *line = nullptr;
+        ImVec4 tint;
+        switch (match->verdict)
+        {
+        case Verdict::Defended:
+            line = "DEFENDED - plausible reading, no penalty";
+            tint = ImVec4(0.42f, 0.85f, 0.39f, 1.0f);
+            break;
+        case Verdict::Failed:
+            line = "NOT HOW THOSE READ - confidence -0.25";
+            tint = ImVec4(1.0f, 0.45f, 0.40f, 1.0f);
+            break;
+        default:
+            line = "Penalty taken - confidence -0.20";
+            tint = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            break;
+        }
+        ImGui::SetWindowFontScale(0.7f);
+        ImGui::PushStyleColor(ImGuiCol_Text, tint);
+        centerNextItem(ImGui::CalcTextSize(line).x);
+        ImGui::TextUnformatted(line);
+        ImGui::PopStyleColor();
+        if (!match->verdictTruth.empty())
+        {
+            ImGui::SetWindowFontScale(0.62f);
+            centerNextItem(ImGui::CalcTextSize(match->verdictTruth.c_str()).x);
+            ImGui::TextUnformatted(match->verdictTruth.c_str());
+        }
+        ImGui::SetWindowFontScale(1.0f);
+    }
+    ImGui::Separator();
+
+    // ── Reading Defense (shared card, shared rules) ──
+    if (match->defense.has_value())
+    {
+        s_defenseWasOpen = true;
+        const auto &d = *match->defense;
+        ImGui::SetWindowFontScale(0.6f);
+        char headline[256];
+        std::snprintf(headline, sizeof(headline), "%s%s is not a word.", d.left.c_str(), d.right.c_str());
+        centerNextItem(ImGui::CalcTextSize(headline).x);
+        ImGui::TextUnformatted(headline);
+        const char *ask = "If it were - how would each kanji read in a compound?";
+        centerNextItem(ImGui::CalcTextSize(ask).x);
+        ImGui::TextDisabled("%s", ask);
+        ImGui::Spacing();
+        const float colW = 220.0f;
+        centerNextItem(colW * 2.0f + 40.0f);
+        ImGui::BeginGroup();
+        ImGui::SetWindowFontScale(0.9f);
+        ImGui::TextUnformatted(d.left.c_str());
+        ImGui::SetWindowFontScale(0.55f);
+        for (std::size_t i = 0; i < d.leftOptions.size(); ++i)
+        {
+            ImGui::PushID(static_cast<int>(i));
+            if (ImGui::RadioButton(d.leftOptions[i].c_str(), s_defLeft == static_cast<int>(i)))
+            {
+                s_defLeft = static_cast<int>(i);
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndGroup();
+        ImGui::SameLine(0.0f, 40.0f);
+        ImGui::BeginGroup();
+        ImGui::SetWindowFontScale(0.9f);
+        ImGui::TextUnformatted(d.right.c_str());
+        ImGui::SetWindowFontScale(0.55f);
+        for (std::size_t i = 0; i < d.rightOptions.size(); ++i)
+        {
+            ImGui::PushID(1000 + static_cast<int>(i));
+            if (ImGui::RadioButton(d.rightOptions[i].c_str(), s_defRight == static_cast<int>(i)))
+            {
+                s_defRight = static_cast<int>(i);
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndGroup();
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(180.0f + 16.0f + 220.0f);
+        ImGui::BeginDisabled(s_defLeft < 0 || s_defRight < 0);
+        if (ImGui::Button("Defend", ImVec2(180, 40)))
+        {
+            game.solitaireDefend(s_defLeft, s_defRight);
+            s_last = {};
+            s_defenseWasOpen = false;
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Take the penalty", ImVec2(220, 40)))
+        {
+            game.solitaireAcceptPenalty();
+            s_last = {};
+            s_defenseWasOpen = false;
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+    s_defenseWasOpen = false;
+
+    // ── The dead-hand flash, on the transition ──
+    if (!hasAnyPlay && !s_wasDead)
+    {
+        s_deadAt = ImGui::GetTime();
+    }
+    s_wasDead = !hasAnyPlay;
+    if (const double deadAge = ImGui::GetTime() - s_deadAt; deadAge < 2.4)
+    {
+        const float alpha = deadAge > 1.6 ? static_cast<float>((2.4 - deadAge) / 0.8) : 1.0f;
+        ImDrawList *fg = ImGui::GetForegroundDrawList();
+        ImFont *font = ImGui::GetFont();
+        const ImVec2 winPos = ImGui::GetWindowPos();
+        const ImVec2 winSize = ImGui::GetWindowSize();
+        const float cx = winPos.x + winSize.x * 0.5f;
+        const float cy = winPos.y + winSize.y * 0.40f;
+        const char *head = "DEAD HAND";
+        const char *sub = match->swaps > 0 ? "swap a tile before the clock runs down"
+                                           : "no swaps left - the clock is running";
+        constexpr float headSize = 46.0f;
+        constexpr float subSize = 21.0f;
+        const ImVec2 headSz = font->CalcTextSizeA(headSize, FLT_MAX, 0.0f, head);
+        const ImVec2 subSz = font->CalcTextSizeA(subSize, FLT_MAX, 0.0f, sub);
+        const float halfW = (std::max)(headSz.x, subSz.x) * 0.5f + 26.0f;
+        fg->AddRectFilled(ImVec2(cx - halfW, cy - 16.0f),
+                          ImVec2(cx + halfW, cy + headSz.y + subSz.y + 24.0f),
+                          ImGui::GetColorU32(ImVec4(0.102f, 0.125f, 0.188f, 0.85f * alpha)), 10.0f);
+        fg->AddText(font, headSize, ImVec2(cx - headSz.x * 0.5f, cy),
+                    ImGui::GetColorU32(ImVec4(0.90f, 0.72f, 0.35f, alpha)), head);
+        fg->AddText(font, subSize, ImVec2(cx - subSz.x * 0.5f, cy + headSz.y + 6.0f),
+                    ImGui::GetColorU32(ImVec4(0.75f, 0.70f, 0.60f, alpha)), sub);
+    }
+
+    // ── The hand: two-faced tiles; click a HALF to choose the face ──
+    ImGui::SetWindowFontScale(0.5f);
+    ImGui::TextDisabled("Your tiles - pick a half, then a side:");
+    ImGui::SetWindowFontScale(1.1f);
+    const auto soloOf = [&game](const std::string &k)
+    { return game.getSolitaireSoloWord(k); };
+    for (std::size_t i = 0; i < match->hand.size(); ++i)
+    {
+        if (i > 0)
+        {
+            ImGui::SameLine(0.0f, 10.0f);
+        }
+        const auto &tile = match->hand[i];
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::BeginGroup();
+        for (int face = 0; face < 2; ++face)
+        {
+            const std::string &k = face == 0 ? tile.a : tile.b;
+            const bool isSel = s_tile == static_cast<int>(i) && s_face == face;
+            const bool isHint = match->hintTile == static_cast<int>(i) && match->hintFace == face;
+            if (face == 1)
+            {
+                ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y + 2.0f);
+            }
+            if (isSel)
+            {
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.45f, 0.75f, 1.0f));
+            }
+            else if (isHint)
+            {
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.45f, 0.15f, 1.0f));
+            }
+            ImGui::PushID(face);
+            if (ImGui::Button(k.c_str(), ImVec2(64, 52)))
+            {
+                if (isSel)
+                {
+                    s_tile = -1;
+                }
+                else
+                {
+                    s_tile = static_cast<int>(i);
+                    s_face = face;
+                }
+            }
+            ImGui::PopID();
+            if (isSel || isHint)
+            {
+                ImGui::PopStyleColor();
+            }
+            // A solo-capable face wears a small green corner dot: the
+            // on-ramp is visible before it is needed.
+            if (soloOf(k) != nullptr)
+            {
+                const ImVec2 mx = ImGui::GetItemRectMax();
+                ImGui::GetWindowDrawList()->AddCircleFilled(
+                    ImVec2(mx.x - 7.0f, mx.y - 7.0f), 3.5f,
+                    ImGui::GetColorU32(ImVec4(0.42f, 0.85f, 0.39f, 0.95f)));
+            }
+            if (ImGui::IsItemHovered())
+            {
+                std::string readingsLine;
+                std::string meanings;
+                if (const auto *info = game.getSolitaireKanjiInfo(k))
+                {
+                    for (const auto &r : info->on)
+                    {
+                        readingsLine += readingsLine.empty() ? r : ("\xE3\x83\xBB" + r);
+                    }
+                    for (const auto &r : info->kun)
+                    {
+                        readingsLine += readingsLine.empty() ? r : ("\xE3\x83\xBB" + r);
+                    }
+                    for (const auto &meaning : info->meanings)
+                    {
+                        meanings += meanings.empty() ? meaning : (", " + meaning);
+                    }
+                }
+                const auto *solo = soloOf(k);
+                if (!readingsLine.empty() || !meanings.empty() || solo != nullptr)
+                {
+                    ImGui::BeginTooltip();
+                    if (!readingsLine.empty())
+                    {
+                        ImGui::TextUnformatted(readingsLine.c_str());
+                    }
+                    if (!meanings.empty())
+                    {
+                        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+                        ImGui::TextDisabled("%s", meanings.c_str());
+                        ImGui::PopTextWrapPos();
+                    }
+                    if (solo != nullptr)
+                    {
+                        ImGui::TextColored(ImVec4(0.42f, 0.85f, 0.39f, 1.0f),
+                                           "a word by itself: %s (%s)", solo->surface.c_str(),
+                                           solo->reading.c_str());
+                    }
+                    ImGui::EndTooltip();
+                }
+            }
+        }
+        ImGui::EndGroup();
+        // The tile boundary: both halves are ONE card, spent together.
+        {
+            const ImVec2 mn = ImGui::GetItemRectMin();
+            const ImVec2 mx = ImGui::GetItemRectMax();
+            ImGui::GetWindowDrawList()->AddRect(ImVec2(mn.x - 2.0f, mn.y - 2.0f),
+                                                ImVec2(mx.x + 2.0f, mx.y + 2.0f),
+                                                ImGui::GetColorU32(ImGuiCol_Border), 5.0f, 0, 1.5f);
+        }
+        ImGui::PopID();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+
+    // ── Placement for the chosen face ──
+    if (s_tile >= 0 && s_tile < static_cast<int>(match->hand.size()))
+    {
+        const auto &tile = match->hand[static_cast<std::size_t>(s_tile)];
+        const std::string &k = s_face == 0 ? tile.a : tile.b;
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.7f);
+        const auto placement = [&](const std::string &label, bool leftSide)
+        {
+            const std::string &l = leftSide ? k : match->table;
+            const std::string &r = leftSide ? match->table : k;
+            const bool dead = match->tried(l, r);
+            if (dead)
+            {
+                const ImVec4 orange(0.72f, 0.45f, 0.12f, 1.0f);
+                ImGui::PushStyleColor(ImGuiCol_Button, orange);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, orange);
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, orange);
+            }
+            if (ImGui::Button(label.c_str(), ImVec2(170, 46)) && !dead)
+            {
+                s_last = game.solitairePlay(s_tile, s_face, leftSide);
+                if (s_last.valid || s_last.defenseOpened)
+                {
+                    s_tile = -1;
+                }
+            }
+            if (dead)
+            {
+                ImGui::PopStyleColor(3);
+                if (ImGui::IsItemHovered())
+                {
+                    ImGui::SetTooltip("Not a word - already tried this match.");
+                }
+            }
+        };
+        const auto *solo = game.getSolitaireSoloWord(k);
+        const float soloW = solo != nullptr ? 190.0f + 16.0f : 0.0f;
+        centerNextItem(170.0f * 2.0f + 16.0f + soloW);
+        placement(k + match->table + "?", true);
+        ImGui::SameLine(0.0f, 16.0f);
+        placement(match->table + k + "?", false);
+        if (solo != nullptr)
+        {
+            ImGui::SameLine(0.0f, 16.0f);
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.24f, 0.45f, 0.22f, 1.0f));
+            char soloLabel[64];
+            std::snprintf(soloLabel, sizeof(soloLabel), "%s alone (half points)", k.c_str());
+            if (ImGui::Button(soloLabel, ImVec2(190, 46)))
+            {
+                s_last = game.solitairePlaySolo(s_tile, s_face);
+                if (s_last.valid)
+                {
+                    s_tile = -1;
+                }
+            }
+            ImGui::PopStyleColor();
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("%s (%s) - a word on its own. The on-ramp: less value, "
+                                  "but the chain moves and the clock resets.",
+                                  solo->surface.c_str(), solo->reading.c_str());
+            }
+        }
+        ImGui::SetWindowFontScale(1.0f);
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    const bool canPass = !hasAnyPlay && match->swaps == 0;
+    ImGui::BeginDisabled(s_tile < 0 && !canPass);
+    if (ImGui::Button(match->swaps > 0 ? "Swap" : "Pass", ImVec2(140, 40)))
+    {
+        game.solitaireExchange(s_tile);
+        s_last = {};
+        s_tile = -1;
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        if (match->swaps > 0)
+        {
+            ImGui::SetTooltip(s_tile < 0 ? "Pick the tile to give back first."
+                                         : "Return this tile, draw toward a playable one. Costs 1 swap "
+                                           "and a wordless turn.");
+        }
+        else
+        {
+            ImGui::SetTooltip("No swaps left - passing only burns the clock.");
+        }
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    ImGui::BeginDisabled(!hasAnyPlay);
+    if (ImGui::Button("Hint (x0.5 next word)", ImVec2(220, 40)))
+    {
+        game.solitaireHint();
+    }
+    ImGui::EndDisabled();
+    if (!hasAnyPlay && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::SetTooltip("Nothing to reveal - no play is possible right now.");
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        s_tile = -1;
+        s_last = {};
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    // ── Kanji Solitaire result: won or lost, then the chain (D22: the
+    //    loss must be legible as a loss) ──
+    if (game.isSolitaireMode())
+    {
+        const auto *match = game.getSolitaireMatch();
+        if (match != nullptr)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, match->won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f)
+                                                            : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+            centerNextItem(ImGui::CalcTextSize(match->outcome.c_str()).x);
+            ImGui::TextUnformatted(match->outcome.c_str());
+            ImGui::PopStyleColor();
+            ImGui::SetWindowFontScale(0.5f);
+            if (match->soloPlays > 0)
+            {
+                char solo[64];
+                std::snprintf(solo, sizeof(solo), "%d of them solo words", match->soloPlays);
+                centerNextItem(ImGui::CalcTextSize(solo).x);
+                ImGui::TextDisabled("%s", solo);
+            }
+            ImGui::Spacing();
+            if (!match->chain.empty() &&
+                ImGui::BeginTable("solitaireChain", 4,
+                                  ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg))
+            {
+                for (const auto &word : match->chain)
+                {
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(word.surface.c_str());
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(word.reading.c_str());
+                    ImGui::TableNextColumn();
+                    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 260.0f);
+                    ImGui::TextUnformatted(word.meaning.c_str());
+                    ImGui::PopTextWrapPos();
+                    ImGui::TableNextColumn();
+                    ImGui::Text("+%d%s", word.points, word.discovered ? " NEW" : "");
+                }
+                ImGui::EndTable();
+            }
+            ImGui::Spacing();
+            centerNextItem(170.0f + 16.0f + 140.0f);
+            if (ImGui::Button("Deal Again", ImVec2(170, 40)))
+            {
+                startRoundAsync(game, GameMode::KanjiSolitaire);
+            }
+            ImGui::SameLine(0.0f, 16.0f);
+            if (ImGui::Button("Menu", ImVec2(140, 40)))
+            {
+                game.returnToMenu();
+            }
+            ImGui::SetWindowFontScale(1.0f);
+            return;
+        }
+    }
+
     // ── Jukugo Dominoes result: the chain IS the artifact (§35) ──
     if (game.isJukugoMode())
     {
@@ -5254,6 +5888,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isClozeMode())
                 {
                     drawClozeScreen(game);
+                }
+                else if (game.isSolitaireMode())
+                {
+                    drawSolitaireScreen(game);
                 }
                 else if (game.isJukugoMode())
                 {

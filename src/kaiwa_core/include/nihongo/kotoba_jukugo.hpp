@@ -62,6 +62,19 @@ struct PoolWord
 /** Two-kanji all-kanji surfaces become edges; everything else is ignored. */
 Graph buildGraph(const std::vector<PoolWord> &pool);
 
+/// Advance a shared xorshift32 state (deterministic per seed) — the one
+/// generator every match module uses, so replays stay replayable.
+uint32_t nextRand32(uint32_t &state);
+
+/// Grow the D16 dense world: a start kanji of moderate degree, then
+/// greedily the neighbour with the most INTERNAL edges, until @p worldSize
+/// distinct kanji. Returns the start (the opening table kanji), or an
+/// empty string when the graph cannot host a world. Shared by the versus
+/// game and the solitaire (D23) so both play in the same kind of
+/// neighbourhood.
+std::string growDenseWorld(const Graph &graph, uint32_t &state, int worldSize,
+                           std::set<std::string> &world);
+
 /** What a kanji card knows about itself: the readings the defense
  *  quizzes with (§13), and the meanings a hovered card teaches — your
  *  own cards' faces are free information; the hint economy prices
@@ -242,6 +255,15 @@ struct Match
     /// plan proves richness, it does not script the match.
     std::vector<std::string> plannedChain;
 };
+
+/// Build the option columns of one Reading Defense card for the pair
+/// left+right — the D19/D19a rules in one place: only on'yomi real (kun
+/// fallback for kun-only kanji), the kanji's own kun as the trap, all
+/// options in one script. cardIndex/side stay at their defaults; the
+/// caller records where the attempt came from. Shared by the versus game
+/// and the solitaire (D23): one quiz, one set of rules.
+Defense buildDefenseCard(const std::string &left, const std::string &right,
+                         const std::map<std::string, KanjiReadings> &readings, uint32_t &state);
 
 /** Result of one player action, for the shell's reveal panel. */
 struct MoveResult

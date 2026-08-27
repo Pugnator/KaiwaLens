@@ -71,6 +71,8 @@ const char *modeName(GameMode mode)
         return "Cloze";
     case JukugoDominoes:
         return "JukugoDominoes";
+    case KanjiSolitaire:
+        return "KanjiSolitaire";
     }
     return "Unknown";
 }
@@ -82,6 +84,7 @@ bool modeFromName(const std::string &name, GameMode &out)
         GameMode::KanjiDuel, GameMode::KanjiForge,      GameMode::SentenceBuilder,
         GameMode::PatternHunt, GameMode::Gairaigo,      GameMode::Cloze,
         GameMode::JukugoDominoes,
+        GameMode::KanjiSolitaire,
     };
     for (const GameMode mode : kAll)
     {

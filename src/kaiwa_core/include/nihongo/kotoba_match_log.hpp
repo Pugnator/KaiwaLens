@@ -34,6 +34,8 @@
 
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace Kotoba::Jukugo
 {
@@ -80,6 +82,20 @@ class MatchLog
     void hint(const Match &m, const std::string &card);
     /// Close the match with its outcome and final scores.
     void endMatch(const Match &m);
+
+    /* ── Generic entries (D23): the solitaire's state is not a
+     *    Jukugo::Match, and the log must not care. The battle engine
+     *    composes the lines; the log owns numbering, locking and the
+     *    file. ── */
+
+    /// Open a match with free-form headers; [Match] and [Date] are
+    /// added here so numbering stays the log's job.
+    void beginMatch(const std::string &mode, const std::string &opponent,
+                    const std::vector<std::pair<std::string, std::string>> &headers);
+    /// One already-formatted ply; the "  12. " prefix is added.
+    void ply(const std::string &line);
+    /// Close with free-form result headers.
+    void closeMatch(const std::vector<std::pair<std::string, std::string>> &headers);
 
   private:
     void write(const std::string &line);

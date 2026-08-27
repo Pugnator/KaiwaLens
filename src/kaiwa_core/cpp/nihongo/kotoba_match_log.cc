@@ -151,6 +151,39 @@ void MatchLog::hint(const Match &m, const std::string &card)
     write(std::format("{}H shows:{}{}", plyPrefix(), card, trailer(m)));
 }
 
+void MatchLog::beginMatch(const std::string &mode, const std::string &opponent,
+                          const std::vector<std::pair<std::string, std::string>> &headers)
+{
+    ply_ = 0;
+    ++matchNumber_;
+    if (matchNumber_ > 1)
+    {
+        write("");
+    }
+    write(std::format("[Match \"{}\"]", matchNumber_));
+    write(std::format("[Date \"{}\"]", stamp()));
+    write(std::format("[Mode \"{}\"]", mode));
+    write(std::format("[Opponent \"{}\"]", opponent));
+    for (const auto &[key, value] : headers)
+    {
+        write(std::format("[{} \"{}\"]", key, value));
+    }
+}
+
+void MatchLog::ply(const std::string &line)
+{
+    write(plyPrefix() + line);
+}
+
+void MatchLog::closeMatch(const std::vector<std::pair<std::string, std::string>> &headers)
+{
+    for (const auto &[key, value] : headers)
+    {
+        write(std::format("[{} \"{}\"]", key, value));
+    }
+    write(std::format("[Plies \"{}\"]", ply_));
+}
+
 void MatchLog::endMatch(const Match &m)
 {
     write(std::format("[Result \"{}\"]", m.playerWon ? "1-0" : "0-1"));
