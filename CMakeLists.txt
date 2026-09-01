@@ -2,6 +2,30 @@ cmake_minimum_required(VERSION 3.21)
 
 project(KaiwaLens)
 
+# ─── ccache, when the machine has one ───────────────────────────────────
+#
+# Compilation is ~58% our own code and the tree rebuilds it constantly:
+# switching a branch, touching a widely-included header, or reconfiguring
+# all cost a full pass. ccache makes the second and later passes nearly
+# free without changing a single thing about how the build is structured,
+# which is why it comes before the remaining de-duplication work in
+# specs/020-dependency-diet.
+#
+# Auto-detected and off when absent, so a fresh checkout on a machine
+# without it behaves exactly as before. KAIWA_USE_CCACHE=OFF opts out -
+# useful when measuring real compile times, where a cache would lie.
+option(KAIWA_USE_CCACHE "Use ccache to speed up rebuilds when available" ON)
+if(KAIWA_USE_CCACHE)
+  find_program(KAIWA_CCACHE_PROGRAM ccache)
+  if(KAIWA_CCACHE_PROGRAM)
+    set(CMAKE_C_COMPILER_LAUNCHER "${KAIWA_CCACHE_PROGRAM}")
+    set(CMAKE_CXX_COMPILER_LAUNCHER "${KAIWA_CCACHE_PROGRAM}")
+    message(STATUS "ccache: ${KAIWA_CCACHE_PROGRAM}")
+  else()
+    message(STATUS "ccache: not found, compiling without it")
+  endif()
+endif()
+
 include(ExternalProject)
 include(cmake/objdump.cmake)
 include(cmake/cppcheck.cmake)
