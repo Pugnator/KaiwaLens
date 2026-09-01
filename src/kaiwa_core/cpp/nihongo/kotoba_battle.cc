@@ -600,8 +600,8 @@ struct KotobaBattle::Impl
      */
     std::string kanjiPoolKey() const
     {
-        return std::format("{}|{}|{}-{}", jlptFilter, wordSource == WordSource::Curriculum ? "cur" : "all",
-                           lessonFrom, lessonTo);
+        return std::format("{}|{}|{}-{}", jlptFilter, wordSource == WordSource::Curriculum ? "cur" : "all", lessonFrom,
+                           lessonTo);
     }
 
     /** Build the duel pool from KANJIDIC x KanjiVG for the current filter.
@@ -716,9 +716,10 @@ struct KotobaBattle::Impl
         {
             if (!buildKanjiDuelPool())
             {
-                lastError = wordSource == WordSource::Curriculum
-                                ? "No curriculum kanji in this lesson range. Widen the lessons in Word Pool Filters."
-                                : "Not enough drawable kanji for a duel. Set a JLPT level (N5-N1) in Word Pool Filters.";
+                lastError =
+                    wordSource == WordSource::Curriculum
+                        ? "No curriculum kanji in this lesson range. Widen the lessons in Word Pool Filters."
+                        : "Not enough drawable kanji for a duel. Set a JLPT level (N5-N1) in Word Pool Filters.";
                 state = GameState::Menu;
                 return false;
             }
@@ -1008,8 +1009,7 @@ struct KotobaBattle::Impl
                 // is not insertion order (milk is ID 103985 and comes back
                 // FIFTH), so an unordered read invents a different primary
                 // sense for every entry.
-                SQLite::Statement q(db,
-                    "SELECT entry_id, gloss FROM GLOSS WHERE g_lang='eng' ORDER BY ID;");
+                SQLite::Statement q(db, "SELECT entry_id, gloss FROM GLOSS WHERE g_lang='eng' ORDER BY ID;");
                 while (q.executeStep())
                 {
                     const auto id = static_cast<uint32_t>(q.getColumn(0).getInt());
@@ -1036,8 +1036,8 @@ struct KotobaBattle::Impl
                 while (q.executeStep())
                 {
                     const auto id = static_cast<uint32_t>(q.getColumn(0).getInt());
-                    loanSource.emplace(id, std::make_pair(q.getColumn(1).getString(),
-                                                          !q.getColumn(2).getString().empty()));
+                    loanSource.emplace(id,
+                                       std::make_pair(q.getColumn(1).getString(), !q.getColumn(2).getString().empty()));
                 }
             }
 
@@ -1328,12 +1328,10 @@ struct KotobaBattle::Impl
                 for (const auto &pc : dictSearch->graph->placed_components_for_code_point(cps[0]))
                 {
                     const auto pcps = UnicodeConvert::detail::utf8ToUtf32(pc.element);
-                    const bool isKanjiCp = pcps.size() == 1 &&
-                                           ((pcps[0] >= 0x3400 && pcps[0] <= 0x9FFF) ||
-                                            (pcps[0] >= 0xF900 && pcps[0] <= 0xFAFF));
-                    const bool seen =
-                        std::any_of(r.parts.begin(), r.parts.end(),
-                                    [&](const auto &p) { return p.element == pc.element; });
+                    const bool isKanjiCp = pcps.size() == 1 && ((pcps[0] >= 0x3400 && pcps[0] <= 0x9FFF) ||
+                                                                (pcps[0] >= 0xF900 && pcps[0] <= 0xFAFF));
+                    const bool seen = std::any_of(r.parts.begin(), r.parts.end(),
+                                                  [&](const auto &p) { return p.element == pc.element; });
                     if (isKanjiCp && !seen && pc.element != literal)
                     {
                         r.parts.push_back({pc.element, pc.radical});
@@ -1384,12 +1382,10 @@ struct KotobaBattle::Impl
             Kotoba::Jukugo::Graph graph;
             std::map<std::string, Kotoba::Jukugo::KanjiReadings> readings;
             buildCompoundData(graph, readings);
-            const auto seed = static_cast<uint32_t>(
-                std::chrono::steady_clock::now().time_since_epoch().count());
+            const auto seed = static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
             jukugoRules.emplace(std::move(graph), std::move(readings), seed);
             jukugoPoolKey = kanjiPoolKey();
-            LOG_INFO("Jukugo: graph built, {} words for key '{}'\n",
-                     jukugoRules->graph().words.size(), jukugoPoolKey);
+            LOG_INFO("Jukugo: graph built, {} words for key '{}'\n", jukugoRules->graph().words.size(), jukugoPoolKey);
         }
 
         if (!jukugoRules->deal(jukugoMatch))
@@ -1405,9 +1401,8 @@ struct KotobaBattle::Impl
         // The tactic is part of the record: win rates mean nothing if
         // the log cannot say WHICH Tanuki they were scored against.
         matchLog().beginMatch(jukugoMatch, "JukugoDominoes",
-                              jukugoMatch.tactic == Kotoba::Jukugo::Match::CpuTactic::Cruel
-                                  ? "Tanuki (cruel)"
-                                  : "Tanuki (steady)");
+                              jukugoMatch.tactic == Kotoba::Jukugo::Match::CpuTactic::Cruel ? "Tanuki (cruel)"
+                                                                                            : "Tanuki (steady)");
         return true;
     }
 
@@ -1449,8 +1444,8 @@ struct KotobaBattle::Impl
         for (; puzzleLoggedChain < puzzle.chain.size(); ++puzzleLoggedChain)
         {
             const auto &link = puzzle.chain[puzzleLoggedChain];
-            matchLog().ply(std::format("P {} ({}){} m{}/{}", link.surface, link.reading,
-                                       link.discovered ? "*" : "", puzzle.moves, puzzle.required));
+            matchLog().ply(std::format("P {} ({}){} m{}/{}", link.surface, link.reading, link.discovered ? "*" : "",
+                                       puzzle.moves, puzzle.required));
         }
     }
 
@@ -1461,12 +1456,11 @@ struct KotobaBattle::Impl
             Kotoba::Jukugo::Graph graph;
             std::map<std::string, Kotoba::Jukugo::KanjiReadings> readings;
             buildCompoundData(graph, readings);
-            const auto seed = static_cast<uint32_t>(
-                std::chrono::steady_clock::now().time_since_epoch().count());
+            const auto seed = static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
             puzzleRules.emplace(std::move(graph), seed);
             puzzlePoolKey = kanjiPoolKey();
-            LOG_INFO("ChainPuzzle: graph built, {} words for key '{}'\n",
-                     puzzleRules->graph().words.size(), puzzlePoolKey);
+            LOG_INFO("ChainPuzzle: graph built, {} words for key '{}'\n", puzzleRules->graph().words.size(),
+                     puzzlePoolKey);
         }
 
         // Shorten on failure rather than refusing: a thin pool should
@@ -1528,9 +1522,8 @@ struct KotobaBattle::Impl
 
     std::string solitaireTrailer() const
     {
-        return std::format(" c{:.2f} h{} y{} s{}", solitaireMatch.confidence,
-                           solitaireMatch.hand.size(), solitaireMatch.deck.size(),
-                           solitaireMatch.swaps);
+        return std::format(" c{:.2f} h{} y{} s{}", solitaireMatch.confidence, solitaireMatch.hand.size(),
+                           solitaireMatch.deck.size(), solitaireMatch.swaps);
     }
 
     /// Write chain entries the log has not seen. Solo plays are 'S', the
@@ -1541,9 +1534,8 @@ struct KotobaBattle::Impl
         {
             const auto &word = solitaireMatch.chain[solitaireLoggedChain];
             const bool solo = UnicodeConvert::detail::utf8ToUtf32(word.surface).size() == 1;
-            matchLog().ply(std::format("{} {} ({}) +{}{}{}", solo ? "S" : "P", word.surface,
-                                       word.reading, word.points, word.discovered ? "*" : "",
-                                       solitaireTrailer()));
+            matchLog().ply(std::format("{} {} ({}) +{}{}{}", solo ? "S" : "P", word.surface, word.reading, word.points,
+                                       word.discovered ? "*" : "", solitaireTrailer()));
         }
     }
 
@@ -1578,8 +1570,7 @@ struct KotobaBattle::Impl
                     if (const auto it = readings.find(kanji); it != readings.end())
                     {
                         const auto &r = it->second;
-                        w.reading = !r.kun.empty() ? r.kun.front()
-                                                   : (!r.on.empty() ? r.on.front() : "");
+                        w.reading = !r.kun.empty() ? r.kun.front() : (!r.on.empty() ? r.on.front() : "");
                         w.meaning = r.meanings.empty() ? "" : r.meanings.front();
                     }
                     solo.emplace(kanji, std::move(w));
@@ -1594,8 +1585,7 @@ struct KotobaBattle::Impl
                 }
             }
 
-            const auto seed = static_cast<uint32_t>(
-                std::chrono::steady_clock::now().time_since_epoch().count());
+            const auto seed = static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
             const std::size_t soloCount = solo.size();
             solitaireRules.emplace(std::move(graph), std::move(readings), std::move(solo), seed);
             solitairePoolKey = kanjiPoolKey();
@@ -1849,8 +1839,8 @@ struct KotobaBattle::Impl
                 {
                     texts.push_back(tok.text);
                 }
-                auto round = Kotoba::Cloze::buildRound(sentence, eng.front(), target.cand, texts, distractors,
-                                                       id, static_cast<uint32_t>(rng()));
+                auto round = Kotoba::Cloze::buildRound(sentence, eng.front(), target.cand, texts, distractors, id,
+                                                       static_cast<uint32_t>(rng()));
                 if (!round)
                 {
                     continue;
@@ -1899,8 +1889,8 @@ struct KotobaBattle::Impl
                 targetWord.source = "cloze";
                 targetWord.charCount = countUtf8Codepoints(targetWord.reading);
 
-                LOG_INFO("Cloze: round started — '{}' ({} lookups), tatoeba id {} ({} scanned)\n",
-                         target.cand.surface, target.lookups, id, scanned);
+                LOG_INFO("Cloze: round started — '{}' ({} lookups), tatoeba id {} ({} scanned)\n", target.cand.surface,
+                         target.lookups, id, scanned);
                 state = GameState::Playing;
                 return true;
             }
@@ -1935,8 +1925,8 @@ struct KotobaBattle::Impl
             {
                 for (const auto &e : pack.items)
                 {
-                    if (applyRange && ((lessonFrom > 0 && e.lesson < lessonFrom) ||
-                                       (lessonTo > 0 && e.lesson > lessonTo)))
+                    if (applyRange &&
+                        ((lessonFrom > 0 && e.lesson < lessonFrom) || (lessonTo > 0 && e.lesson > lessonTo)))
                     {
                         continue;
                     }
@@ -3869,8 +3859,7 @@ Kotoba::ChainPuzzle::PlaceResult KotobaBattle::chainPuzzlePlace(int tile)
         return result;
     }
     result = pImpl->puzzleRules->place(pImpl->puzzle, tile, pImpl->puzzleDiscovered);
-    if (!result.placed && !result.repeated && tile >= 0 &&
-        tile < static_cast<int>(pImpl->puzzle.tray.size()))
+    if (!result.placed && !result.repeated && tile >= 0 && tile < static_cast<int>(pImpl->puzzle.tray.size()))
     {
         pImpl->matchLog().ply(std::format("! {}+{} not-a-word m{}", pImpl->puzzle.end,
                                           pImpl->puzzle.tray[static_cast<std::size_t>(tile)].kanji,
@@ -3916,9 +3905,7 @@ int KotobaBattle::chainPuzzleHint() const
 
 int KotobaBattle::chainPuzzleSolutions() const
 {
-    return isChainPuzzleMode() && pImpl->puzzleRules
-               ? pImpl->puzzleRules->solutionCount(pImpl->puzzle)
-               : 0;
+    return isChainPuzzleMode() && pImpl->puzzleRules ? pImpl->puzzleRules->solutionCount(pImpl->puzzle) : 0;
 }
 
 void KotobaBattle::setChainPuzzleShape(int length, int decoys)
@@ -3945,14 +3932,13 @@ Kotoba::Jukugo::MoveResult KotobaBattle::solitairePlay(int tile, int face, bool 
         return result;
     }
     result = pImpl->solitaireRules->play(pImpl->solitaireMatch, tile, face,
-                                         leftSide ? Kotoba::Jukugo::Side::Left
-                                                  : Kotoba::Jukugo::Side::Right,
+                                         leftSide ? Kotoba::Jukugo::Side::Left : Kotoba::Jukugo::Side::Right,
                                          pImpl->solitaireDiscovered);
     if (result.defenseOpened)
     {
         const auto &d = *pImpl->solitaireMatch.defense;
-        pImpl->matchLog().ply(std::format("! {}{} not-a-word -> defense{}", d.left, d.right,
-                                          pImpl->solitaireTrailer()));
+        pImpl->matchLog().ply(
+            std::format("! {}{} not-a-word -> defense{}", d.left, d.right, pImpl->solitaireTrailer()));
     }
     pImpl->logSolitaireChain();
     pImpl->completeSolitaireIfOver();
@@ -3966,8 +3952,7 @@ Kotoba::Jukugo::MoveResult KotobaBattle::solitairePlaySolo(int tile, int face)
     {
         return result;
     }
-    result = pImpl->solitaireRules->playSolo(pImpl->solitaireMatch, tile, face,
-                                             pImpl->solitaireDiscovered);
+    result = pImpl->solitaireRules->playSolo(pImpl->solitaireMatch, tile, face, pImpl->solitaireDiscovered);
     pImpl->logSolitaireChain();
     pImpl->completeSolitaireIfOver();
     return result;
@@ -3980,11 +3965,10 @@ bool KotobaBattle::solitaireDefend(int leftPick, int rightPick)
         return false;
     }
     const bool ok = pImpl->solitaireRules->defend(pImpl->solitaireMatch, leftPick, rightPick);
-    pImpl->matchLog().ply(std::format("D {}{}{}", ok ? "defended" : "failed",
-                                      pImpl->solitaireMatch.verdictTruth.empty()
-                                          ? std::string()
-                                          : (" [" + pImpl->solitaireMatch.verdictTruth + "]"),
-                                      pImpl->solitaireTrailer()));
+    pImpl->matchLog().ply(std::format(
+        "D {}{}{}", ok ? "defended" : "failed",
+        pImpl->solitaireMatch.verdictTruth.empty() ? std::string() : (" [" + pImpl->solitaireMatch.verdictTruth + "]"),
+        pImpl->solitaireTrailer()));
     return ok;
 }
 
@@ -4021,23 +4005,20 @@ bool KotobaBattle::solitaireHint()
     if (shown)
     {
         const auto &m = pImpl->solitaireMatch;
-        pImpl->matchLog().ply(std::format(
-            "H shows:{}{}", m.hand[static_cast<std::size_t>(m.hintTile)].face(m.hintFace),
-            pImpl->solitaireTrailer()));
+        pImpl->matchLog().ply(std::format("H shows:{}{}", m.hand[static_cast<std::size_t>(m.hintTile)].face(m.hintFace),
+                                          pImpl->solitaireTrailer()));
     }
     return shown;
 }
 
 bool KotobaBattle::solitaireHasCompound() const
 {
-    return isSolitaireMode() && pImpl->solitaireRules &&
-           pImpl->solitaireRules->hasCompound(pImpl->solitaireMatch);
+    return isSolitaireMode() && pImpl->solitaireRules && pImpl->solitaireRules->hasCompound(pImpl->solitaireMatch);
 }
 
 bool KotobaBattle::solitaireHasAnyPlay() const
 {
-    return isSolitaireMode() && pImpl->solitaireRules &&
-           pImpl->solitaireRules->hasAnyPlay(pImpl->solitaireMatch);
+    return isSolitaireMode() && pImpl->solitaireRules && pImpl->solitaireRules->hasAnyPlay(pImpl->solitaireMatch);
 }
 
 const Kotoba::Jukugo::KanjiReadings *KotobaBattle::getSolitaireKanjiInfo(const std::string &kanji) const
@@ -4131,8 +4112,8 @@ Kotoba::Jukugo::Rules::BreakResult KotobaBattle::jukugoCrack(int index)
     result = pImpl->jukugoRules->crack(pImpl->jukugoMatch, index, pImpl->jukugoDiscovered);
     if (result.happened)
     {
-        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken,
-                                result.gained, std::string());
+        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken, result.gained,
+                                std::string());
     }
     pImpl->logJukugoChain();
     pImpl->completeJukugoIfOver();
@@ -4168,13 +4149,12 @@ Kotoba::Jukugo::Rules::BreakResult KotobaBattle::jukugoCut(int index, const std:
         {
             for (std::size_t i = 0; i < face->radicals.size(); ++i)
             {
-                detail += (i > 0 ? " | " : "") + face->radicals[i].element + "=" +
-                          ordinals(face->radicals[i].strokes);
+                detail += (i > 0 ? " | " : "") + face->radicals[i].element + "=" + ordinals(face->radicals[i].strokes);
             }
         }
         detail += "]";
-        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken,
-                                result.gained, detail);
+        pImpl->matchLog().broke(pImpl->jukugoMatch, result.wasCut, result.correct, result.broken, result.gained,
+                                detail);
     }
     pImpl->logJukugoChain();
     pImpl->completeJukugoIfOver();
@@ -4191,10 +4171,9 @@ bool KotobaBattle::jukugoHint()
     if (shown)
     {
         const int at = pImpl->jukugoMatch.hintCard;
-        pImpl->matchLog().hint(pImpl->jukugoMatch,
-                               at >= 0 && at < static_cast<int>(pImpl->jukugoMatch.hand.size())
-                                   ? pImpl->jukugoMatch.hand[static_cast<std::size_t>(at)]
-                                   : std::string());
+        pImpl->matchLog().hint(pImpl->jukugoMatch, at >= 0 && at < static_cast<int>(pImpl->jukugoMatch.hand.size())
+                                                       ? pImpl->jukugoMatch.hand[static_cast<std::size_t>(at)]
+                                                       : std::string());
     }
     return shown;
 }
@@ -4848,10 +4827,10 @@ bool KotobaBattle::isPoolLoading() const
 bool KotobaBattle::reloadWordPool()
 {
     pImpl->poolLoading.store(true, std::memory_order_relaxed);
-    LOG_INFO("KotobaBattle::reloadWordPool() source={}\n",
-             pImpl->wordSource == WordSource::Anki         ? "Anki"
-             : pImpl->wordSource == WordSource::Curriculum ? "Curriculum"
-                                                           : "Dictionary");
+    LOG_INFO("KotobaBattle::reloadWordPool() source={}\n", pImpl->wordSource == WordSource::Anki ? "Anki"
+                                                           : pImpl->wordSource == WordSource::Curriculum
+                                                               ? "Curriculum"
+                                                               : "Dictionary");
     auto poolStart = std::chrono::steady_clock::now();
     pImpl->wordPool.clear();
 

@@ -49,17 +49,17 @@ struct Link
     std::string reading;
     std::string meaning;
     std::string jlpt;
-    int tile = -1;        ///< tray index spent
+    int tile = -1;           ///< tray index spent
     bool discovered = false; ///< ✨NEW at the time it was placed
 };
 
 /** Everything a shell needs to draw one puzzle. */
 struct Puzzle
 {
-    std::string start;              ///< the anchor kanji, never spent
-    std::vector<Tile> tray;         ///< every tile, face-up
-    std::vector<Link> chain;        ///< what has been built so far
-    std::string end;                ///< current chain end (start, then last placed)
+    std::string start;       ///< the anchor kanji, never spent
+    std::vector<Tile> tray;  ///< every tile, face-up
+    std::vector<Link> chain; ///< what has been built so far
+    std::string end;         ///< current chain end (start, then last placed)
 
     /// Tiles that must be placed to solve it (tray minus decoys).
     int required = 0;
@@ -73,14 +73,14 @@ struct Puzzle
         return triedWords.contains(left + right);
     }
 
-    int moves = 0;      ///< placements + wrong attempts; par is `required`
-    int mistakes = 0;   ///< wrong attempts alone
+    int moves = 0;    ///< placements + wrong attempts; par is `required`
+    int mistakes = 0; ///< wrong attempts alone
     bool solved = false;
 
     /// Puzzle identity, so a daily puzzle is the same for everyone and a
     /// good one can be replayed or reported.
     uint32_t seed = 0;
-    int length = 0;     ///< the generated solution's length
+    int length = 0; ///< the generated solution's length
 };
 
 /** What one placement attempt did. */
@@ -89,7 +89,7 @@ struct PlaceResult
     bool placed = false;
     bool repeated = false; ///< this pair was already proven wrong: a no-op
     bool solvedNow = false;
-    Link link;             ///< filled when placed
+    Link link; ///< filled when placed
 };
 
 /**
@@ -132,7 +132,10 @@ class Rules
     /// remaining path is forced.
     int solutionCount(const Puzzle &p, int cap = 20) const;
 
-    const Jukugo::Graph &graph() const { return graph_; }
+    const Jukugo::Graph &graph() const
+    {
+        return graph_;
+    }
 
   private:
     /// A random walk of @p length links with no repeated kanji.

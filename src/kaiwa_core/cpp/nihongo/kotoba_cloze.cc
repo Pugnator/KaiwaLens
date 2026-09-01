@@ -68,9 +68,9 @@ bool glossesOverlap(const std::string &a, const std::string &b)
     return false;
 }
 
-std::optional<Round> buildRound(const std::string &sentence, const std::string &translation,
-                                const Candidate &target, const std::vector<std::string> &tokens,
-                                const std::vector<Candidate> &candidates, uint32_t tatoebaId, uint32_t seed)
+std::optional<Round> buildRound(const std::string &sentence, const std::string &translation, const Candidate &target,
+                                const std::vector<std::string> &tokens, const std::vector<Candidate> &candidates,
+                                uint32_t tatoebaId, uint32_t seed)
 {
     if (sentence.empty() || translation.empty() || target.surface.empty())
     {
@@ -126,8 +126,7 @@ std::optional<Round> buildRound(const std::string &sentence, const std::string &
         {
             continue;
         }
-        if (std::any_of(picked.begin(), picked.end(),
-                        [&](const Candidate &p) { return p.surface == cand.surface; }))
+        if (std::any_of(picked.begin(), picked.end(), [&](const Candidate &p) { return p.surface == cand.surface; }))
         {
             continue;
         }

@@ -38,7 +38,7 @@ std::string gameCorpusPath()
     const std::string pathVar = gameCorpusPath();                                                                      \
     if (pathVar.empty() || !std::filesystem::exists(pathVar))                                                          \
     {                                                                                                                  \
-        GTEST_SKIP() << "Set KAIWA_GAME_CORPUS to a corpus built with "                                                 \
+        GTEST_SKIP() << "Set KAIWA_GAME_CORPUS to a corpus built with "                                                \
                         "`kaiwa_cli --make-game-corpus <path>` to run this.";                                          \
     }
 

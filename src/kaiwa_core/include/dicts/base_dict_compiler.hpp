@@ -305,11 +305,11 @@ enum class UniDicColumn
     language_type,      // 語種 (Word type)
     // Accent, for the pitch notation in #289 §4. UniDic carries this and we
     // discarded it: the importer stopped at column 17 of 29.
-    accent_type,        // アクセント型 aType — mora of the downstep, 0 = 平板.
-                        // May hold several ("2,3") where both are accepted,
-                        // which is why it is TEXT and not an integer.
-    accent_con_type,    // アクセント結合型 aConType — compound accent rule.
-    accent_mod_type,    // アクセント修飾型 aModType.
+    accent_type,     // アクセント型 aType — mora of the downstep, 0 = 平板.
+                     // May hold several ("2,3") where both are accepted,
+                     // which is why it is TEXT and not an integer.
+    accent_con_type, // アクセント結合型 aConType — compound accent rule.
+    accent_mod_type, // アクセント修飾型 aModType.
 };
 
 #define _s(X) reinterpret_cast<const char *>(X)

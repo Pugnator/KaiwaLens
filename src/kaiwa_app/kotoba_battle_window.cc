@@ -1299,8 +1299,8 @@ void drawKotobaBanner(const char *status, float centerY)
         {
             const float ax = b.x + kGap * 0.5f;
             const float ay = a.y + kTile * 0.5f;
-            draw->AddTriangleFilled(ImVec2(ax - 7.0f, ay - 8.0f), ImVec2(ax + 7.0f, ay),
-                                    ImVec2(ax - 7.0f, ay + 8.0f), ImGui::GetColorU32(gold));
+            draw->AddTriangleFilled(ImVec2(ax - 7.0f, ay - 8.0f), ImVec2(ax + 7.0f, ay), ImVec2(ax - 7.0f, ay + 8.0f),
+                                    ImGui::GetColorU32(gold));
         }
         x += kTile + kGap;
     }
@@ -1308,13 +1308,13 @@ void drawKotobaBanner(const char *status, float centerY)
     const char *title = "\xE3\x81\x93\xE3\x81\xA8\xE3\x81\xB0\xE3\x83\x90\xE3\x83\x88\xE3\x83\xAB";
     constexpr float titleSize = 40.0f;
     const ImVec2 titleSz = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, title);
-    draw->AddText(font, titleSize, ImVec2(cx - titleSz.x * 0.5f, tileY + kTile + 34.0f),
-                  ImGui::GetColorU32(paper), title);
+    draw->AddText(font, titleSize, ImVec2(cx - titleSz.x * 0.5f, tileY + kTile + 34.0f), ImGui::GetColorU32(paper),
+                  title);
     const char *latin = "K O T O B A   B A T T L E";
     constexpr float latinSize = 15.0f;
     const ImVec2 latinSz = font->CalcTextSizeA(latinSize, FLT_MAX, 0.0f, latin);
-    draw->AddText(font, latinSize, ImVec2(cx - latinSz.x * 0.5f, tileY + kTile + 84.0f),
-                  ImGui::GetColorU32(muted), latin);
+    draw->AddText(font, latinSize, ImVec2(cx - latinSz.x * 0.5f, tileY + kTile + 84.0f), ImGui::GetColorU32(muted),
+                  latin);
 
     if (status != nullptr && *status != 0)
     {
@@ -1339,9 +1339,8 @@ static void drawLoadingScreen()
     const bool pool = game.isPoolLoading() || game.isPoolDirty();
     const ImVec2 origin = ImGui::GetWindowPos();
     const ImVec2 size = ImGui::GetWindowSize();
-    ImGui::GetWindowDrawList()->AddRectFilled(
-        origin, ImVec2(origin.x + size.x, origin.y + size.y),
-        ImGui::GetColorU32(ImVec4(0.149f, 0.180f, 0.259f, 1.0f)));
+    ImGui::GetWindowDrawList()->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y),
+                                              ImGui::GetColorU32(ImVec4(0.149f, 0.180f, 0.259f, 1.0f)));
     drawKotobaBanner(pool ? "Preparing the word pool" : "Dealing a round", 0.40f);
 }
 
@@ -2457,12 +2456,11 @@ static void drawKanjiDuelScreen(KotobaBattle &game)
 static std::string languageName(const std::string &code)
 {
     static const std::map<std::string, const char *> kNames = {
-        {"eng", "English"},    {"fre", "French"},  {"ger", "German"},   {"ita", "Italian"},
-        {"chi", "Chinese"},    {"lat", "Latin"},   {"por", "Portuguese"}, {"spa", "Spanish"},
-        {"dut", "Dutch"},      {"rus", "Russian"}, {"kor", "Korean"},   {"gre", "Greek"},
-        {"ara", "Arabic"},     {"heb", "Hebrew"},  {"hin", "Hindi"},    {"tur", "Turkish"},
-        {"swe", "Swedish"},    {"nor", "Norwegian"}, {"dan", "Danish"}, {"pol", "Polish"},
-        {"haw", "Hawaiian"},   {"may", "Malay"},   {"tha", "Thai"},     {"vie", "Vietnamese"},
+        {"eng", "English"},  {"fre", "French"},     {"ger", "German"},    {"ita", "Italian"},    {"chi", "Chinese"},
+        {"lat", "Latin"},    {"por", "Portuguese"}, {"spa", "Spanish"},   {"dut", "Dutch"},      {"rus", "Russian"},
+        {"kor", "Korean"},   {"gre", "Greek"},      {"ara", "Arabic"},    {"heb", "Hebrew"},     {"hin", "Hindi"},
+        {"tur", "Turkish"},  {"swe", "Swedish"},    {"nor", "Norwegian"}, {"dan", "Danish"},     {"pol", "Polish"},
+        {"haw", "Hawaiian"}, {"may", "Malay"},      {"tha", "Thai"},      {"vie", "Vietnamese"},
     };
     const auto it = kNames.find(code);
     return it != kNames.end() ? it->second : code;
@@ -2814,7 +2812,8 @@ static void drawSentenceScreen(KotobaBattle &game)
     const float rowRight = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
     // Emits SameLine unless the next tile would cross the window edge —
     // tiles flow like text and wrap like it too.
-    auto flowNext = [&](bool firstInFlow, const char *label) {
+    auto flowNext = [&](bool firstInFlow, const char *label)
+    {
         if (firstInFlow)
         {
             return;
@@ -2971,8 +2970,8 @@ static void drawJukugoScreen(KotobaBattle &game)
     // line, or break banner. Freshness is the deal's own signature (no
     // plies of any kind yet); acting on the RISING edge only, so merely
     // selecting a card in an untouched position is not undone.
-    const bool fresh = match->chain.empty() && match->score == 0 && match->cpuScore == 0 &&
-                       match->passes == 0 && match->triedWords.empty();
+    const bool fresh = match->chain.empty() && match->score == 0 && match->cpuScore == 0 && match->passes == 0 &&
+                       match->triedWords.empty();
     static bool s_wasFresh = false;
     static bool s_wasDead = false;   // for the dead-hand flash edge
     static double s_deadAt = -100.0; // when the position died
@@ -3023,8 +3022,7 @@ static void drawJukugoScreen(KotobaBattle &game)
     // must support an actual action to be clickable: exchange keeps
     // every card live while air lasts; without air, only a card that
     // cracks or cuts still is one.
-    const auto cardActive = [&](int index)
-    { return hasMove || match->air > 0 || breakable(index); };
+    const auto cardActive = [&](int index) { return hasMove || match->air > 0 || breakable(index); };
     if (s_selected >= 0 && !cardActive(s_selected))
     {
         s_selected = -1; // the hand died under the selection
@@ -3038,7 +3036,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         // stroke weight of everything you still hold. Amber at two,
         // burning at one.
         const int cpuCards = static_cast<int>(match->cpuHand.size());
-        const ImVec4 fuse = cpuCards <= 1 ? ImVec4(1.0f, 0.45f, 0.40f, 1.0f)
+        const ImVec4 fuse = cpuCards <= 1   ? ImVec4(1.0f, 0.45f, 0.40f, 1.0f)
                             : cpuCards == 2 ? ImVec4(0.90f, 0.72f, 0.35f, 1.0f)
                                             : ImGui::GetStyleColorVec4(ImGuiCol_Text);
         ImGui::PushStyleColor(ImGuiCol_Text, fuse);
@@ -3064,8 +3062,8 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::Text("You %d : %d CPU", match->score, match->cpuScore);
     ImGui::SameLine(0.0f, 40.0f);
     const bool lowConf = match->confidence < 0.95f;
-    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f)
-                                                 : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text,
+                          lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f) : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
     ImGui::Text("Confidence x%.2f", match->confidence);
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, 40.0f);
@@ -3178,8 +3176,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         const ImVec2 headSz = font->CalcTextSizeA(headSize, FLT_MAX, 0.0f, head);
         const ImVec2 subSz = font->CalcTextSizeA(subSize, FLT_MAX, 0.0f, sub);
         const float halfW = (std::max)(headSz.x, subSz.x) * 0.5f + 26.0f;
-        fg->AddRectFilled(ImVec2(cx - halfW, cy - 16.0f),
-                          ImVec2(cx + halfW, cy + headSz.y + subSz.y + 24.0f),
+        fg->AddRectFilled(ImVec2(cx - halfW, cy - 16.0f), ImVec2(cx + halfW, cy + headSz.y + subSz.y + 24.0f),
                           ImGui::GetColorU32(ImVec4(0.102f, 0.125f, 0.188f, 0.85f * alpha)), 10.0f);
         fg->AddText(font, headSize, ImVec2(cx - headSz.x * 0.5f, cy),
                     ImGui::GetColorU32(ImVec4(0.90f, 0.72f, 0.35f, alpha)), head);
@@ -3201,8 +3198,8 @@ static void drawJukugoScreen(KotobaBattle &game)
                 ImGui::TextDisabled("-");
                 ImGui::SameLine(0.0f, 6.0f);
             }
-            ImGui::PushStyleColor(ImGuiCol_Text, word.byPlayer ? ImVec4(0.85f, 0.85f, 1.0f, 1.0f)
-                                                               : ImVec4(0.75f, 0.65f, 0.55f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text,
+                                  word.byPlayer ? ImVec4(0.85f, 0.85f, 1.0f, 1.0f) : ImVec4(0.75f, 0.65f, 0.55f, 1.0f));
             ImGui::TextUnformatted(word.surface.c_str());
             ImGui::PopStyleColor();
             // The faint underline is the hover invitation, same idiom as
@@ -3210,9 +3207,8 @@ static void drawJukugoScreen(KotobaBattle &game)
             {
                 const ImVec2 mn = ImGui::GetItemRectMin();
                 const ImVec2 mx = ImGui::GetItemRectMax();
-                ImGui::GetWindowDrawList()->AddLine(
-                    ImVec2(mn.x, mx.y - 1.0f), ImVec2(mx.x, mx.y - 1.0f),
-                    ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.35f));
+                ImGui::GetWindowDrawList()->AddLine(ImVec2(mn.x, mx.y - 1.0f), ImVec2(mx.x, mx.y - 1.0f),
+                                                    ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.35f));
             }
             if (ImGui::IsItemHovered())
             {
@@ -3241,8 +3237,7 @@ static void drawJukugoScreen(KotobaBattle &game)
     constexpr float kTable = 120.0f;
     centerNextItem(kTable);
     const ImVec2 tableCorner = ImGui::GetCursorScreenPos();
-    if (tableCps.size() == 1 &&
-        !KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(tableCps[0]), kTable, false))
+    if (tableCps.size() == 1 && !KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(tableCps[0]), kTable, false))
     {
         ImGui::Dummy(ImVec2(kTable, kTable));
         ImDrawList *draw = ImGui::GetWindowDrawList();
@@ -3310,12 +3305,10 @@ static void drawJukugoScreen(KotobaBattle &game)
     s_wasFreshCpu = fresh;
     if (match->chain.size() != s_seenChain)
     {
-        if (match->chain.size() > s_seenChain && !match->chain.empty() &&
-            !match->chain.back().byPlayer)
+        if (match->chain.size() > s_seenChain && !match->chain.empty() && !match->chain.back().byPlayer)
         {
             const auto &word = match->chain.back();
-            s_cpuHead = "Tanuki: " + word.surface + " (" + word.reading + ")" +
-                        (word.discovered ? "  NEW" : "");
+            s_cpuHead = "Tanuki: " + word.surface + " (" + word.reading + ")" + (word.discovered ? "  NEW" : "");
             s_cpuSub = word.meaning;
             s_cpuAt = ImGui::GetTime();
         }
@@ -3352,9 +3345,8 @@ static void drawJukugoScreen(KotobaBattle &game)
     {
         ImGui::SetWindowFontScale(0.65f);
         char line[512];
-        std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(),
-                      s_last.word.reading.c_str(), s_last.word.meaning.c_str(), s_last.word.points,
-                      s_last.word.discovered ? "  NEW!" : "");
+        std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(), s_last.word.reading.c_str(),
+                      s_last.word.meaning.c_str(), s_last.word.points, s_last.word.discovered ? "  NEW!" : "");
         centerNextItem(ImGui::CalcTextSize(line).x);
         ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
                                                                     : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
@@ -3480,10 +3472,8 @@ static void drawJukugoScreen(KotobaBattle &game)
     {
         ImGui::OpenPopup("The break");
     }
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
-                            ImVec2(0.5f, 0.5f));
-    if (ImGui::BeginPopupModal("The break", nullptr,
-                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove))
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("The break", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove))
     {
         char headline[128];
         ImVec4 tint(0.85f, 0.82f, 0.75f, 1.0f);
@@ -3513,15 +3503,13 @@ static void drawJukugoScreen(KotobaBattle &game)
         // The transaction itself, card-sized: what left the hand, what
         // joined it.
         char trade[64];
-        std::snprintf(trade, sizeof(trade), "%s \xE2\x86\x92 %s", s_break.broken.c_str(),
-                      s_break.gained.c_str());
+        std::snprintf(trade, sizeof(trade), "%s \xE2\x86\x92 %s", s_break.broken.c_str(), s_break.gained.c_str());
         ImGui::SetWindowFontScale(1.2f);
         centerNextItem(ImGui::CalcTextSize(trade).x);
         ImGui::TextUnformatted(trade);
         ImGui::SetWindowFontScale(0.5f);
-        const char *note = s_break.wasCut && !s_break.correct
-                               ? "The kanji shattered; chance picked the part you keep."
-                               : "The part is now a card in your hand.";
+        const char *note = s_break.wasCut && !s_break.correct ? "The kanji shattered; chance picked the part you keep."
+                                                              : "The part is now a card in your hand.";
         centerNextItem(ImGui::CalcTextSize(note).x);
         ImGui::TextDisabled("%s", note);
 
@@ -3600,9 +3588,8 @@ static void drawJukugoScreen(KotobaBattle &game)
         {
             const ImVec2 mn = ImGui::GetItemRectMin();
             const ImVec2 mx = ImGui::GetItemRectMax();
-            ImGui::GetWindowDrawList()->AddRect(
-                ImVec2(mn.x + 3.5f, mn.y + 3.5f), ImVec2(mx.x - 3.5f, mx.y - 3.5f),
-                ImGui::GetColorU32(ImVec4(0.90f, 0.72f, 0.35f, 0.95f)), 3.0f, 0, 2.0f);
+            ImGui::GetWindowDrawList()->AddRect(ImVec2(mn.x + 3.5f, mn.y + 3.5f), ImVec2(mx.x - 3.5f, mx.y - 3.5f),
+                                                ImGui::GetColorU32(ImVec4(0.90f, 0.72f, 0.35f, 0.95f)), 3.0f, 0, 2.0f);
         }
         if (ImGui::IsItemHovered())
         {
@@ -3637,43 +3624,40 @@ static void drawJukugoScreen(KotobaBattle &game)
             }
             if (!readings.empty() || !meanings.empty() || !parts.empty() || leftTried || rightTried)
             {
-            ImGui::BeginTooltip();
-            if (!readings.empty())
-            {
-                ImGui::TextUnformatted(readings.c_str());
-            }
-            if (!meanings.empty())
-            {
-                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
-                ImGui::TextDisabled("%s", meanings.c_str());
-                ImGui::PopTextWrapPos();
-            }
-            if (!parts.empty())
-            {
-                ImGui::TextDisabled("cracks into: %s", parts.c_str());
-            }
-            if (leftTried || rightTried)
-            {
-                const ImVec4 orange(0.90f, 0.62f, 0.25f, 1.0f);
-                if (leftTried && rightTried)
+                ImGui::BeginTooltip();
+                if (!readings.empty())
                 {
-                    ImGui::TextColored(orange, "Neither side makes a word with %s.",
-                                       match->table.c_str());
+                    ImGui::TextUnformatted(readings.c_str());
                 }
-                else if (leftTried)
+                if (!meanings.empty())
                 {
-                    ImGui::TextColored(orange, "%s%s is not a word; %s%s is untried.",
-                                       match->hand[i].c_str(), match->table.c_str(),
-                                       match->table.c_str(), match->hand[i].c_str());
+                    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
+                    ImGui::TextDisabled("%s", meanings.c_str());
+                    ImGui::PopTextWrapPos();
                 }
-                else
+                if (!parts.empty())
                 {
-                    ImGui::TextColored(orange, "%s%s is not a word; %s%s is untried.",
-                                       match->table.c_str(), match->hand[i].c_str(),
-                                       match->hand[i].c_str(), match->table.c_str());
+                    ImGui::TextDisabled("cracks into: %s", parts.c_str());
                 }
-            }
-            ImGui::EndTooltip();
+                if (leftTried || rightTried)
+                {
+                    const ImVec4 orange(0.90f, 0.62f, 0.25f, 1.0f);
+                    if (leftTried && rightTried)
+                    {
+                        ImGui::TextColored(orange, "Neither side makes a word with %s.", match->table.c_str());
+                    }
+                    else if (leftTried)
+                    {
+                        ImGui::TextColored(orange, "%s%s is not a word; %s%s is untried.", match->hand[i].c_str(),
+                                           match->table.c_str(), match->table.c_str(), match->hand[i].c_str());
+                    }
+                    else
+                    {
+                        ImGui::TextColored(orange, "%s%s is not a word; %s%s is untried.", match->table.c_str(),
+                                           match->hand[i].c_str(), match->hand[i].c_str(), match->table.c_str());
+                    }
+                }
+                ImGui::EndTooltip();
             }
         }
         ImGui::PopID();
@@ -3695,7 +3679,8 @@ static void drawJukugoScreen(KotobaBattle &game)
         std::snprintf(ask, sizeof(ask), "Cut %s - select the strokes of its radical.", card.c_str());
         centerNextItem(ImGui::CalcTextSize(ask).x);
         ImGui::TextUnformatted(ask);
-        const char *stake = "Click strokes to light them. One chance: exactly the radical keeps it; anything else shatters.";
+        const char *stake =
+            "Click strokes to light them. One chance: exactly the radical keeps it; anything else shatters.";
         ImGui::SetWindowFontScale(0.5f);
         centerNextItem(ImGui::CalcTextSize(stake).x);
         ImGui::TextDisabled("%s", stake);
@@ -3849,9 +3834,8 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
     {
-        ImGui::SetTooltip(canBreak
-                              ? "Shatter the card - a RANDOM part becomes your card. Ends your turn."
-                              : "Pick a card first; only a card with known parts can break.");
+        ImGui::SetTooltip(canBreak ? "Shatter the card - a RANDOM part becomes your card. Ends your turn."
+                                   : "Pick a card first; only a card with known parts can break.");
     }
     ImGui::SameLine(0.0f, 16.0f);
     const bool canCutSel = cuttable(s_selected);
@@ -3868,14 +3852,12 @@ static void drawJukugoScreen(KotobaBattle &game)
         // is real, it just cannot become a card; 日 IS its own radical).
         // Measured on N5/N4 worlds: 83% of kanji cut, 11% are their own
         // radical, 6% have a non-kanji radical.
-        ImGui::SetTooltip(canCutSel
-                              ? "Select the radical's strokes on the drawn kanji - exactly right "
-                                "keeps the radical, anything else shatters. Ends your turn."
-                          : canBreak
-                              ? "This kanji's radical is not a standalone kanji, so it cannot "
-                                "become a card - Crack is the way in."
-                              : "Pick a card first. A kanji that IS its own radical has nothing "
-                                "to cut or crack.");
+        ImGui::SetTooltip(canCutSel  ? "Select the radical's strokes on the drawn kanji - exactly right "
+                                       "keeps the radical, anything else shatters. Ends your turn."
+                          : canBreak ? "This kanji's radical is not a standalone kanji, so it cannot "
+                                       "become a card - Crack is the way in."
+                                     : "Pick a card first. A kanji that IS its own radical has nothing "
+                                       "to cut or crack.");
     }
     ImGui::SameLine(0.0f, 16.0f);
     // A hint that "gives nothing" reads as broken; when the position is
@@ -3980,8 +3962,8 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
     ImGui::Text("%d of %d placed", static_cast<int>(puzzle->chain.size()), puzzle->required);
     ImGui::SameLine(0.0f, 40.0f);
     const bool overPar = puzzle->moves > puzzle->required;
-    ImGui::PushStyleColor(ImGuiCol_Text, overPar ? ImVec4(0.90f, 0.72f, 0.35f, 1.0f)
-                                                 : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text,
+                          overPar ? ImVec4(0.90f, 0.72f, 0.35f, 1.0f) : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
     ImGui::Text("moves %d   (par %d)", puzzle->moves, puzzle->required);
     ImGui::PopStyleColor();
     if (ImGui::IsItemHovered())
@@ -3997,10 +3979,10 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
         // "One way home" is the puzzle telling you the path is forced —
         // information about the SHAPE of the problem, not its answer.
         const int ways = game.chainPuzzleSolutions();
-        const char *fact = puzzle->solved  ? "Solved"
-                           : ways == 0     ? "Stuck - undo and try another order"
-                           : ways == 1     ? "One way home"
-                                           : "Several ways home";
+        const char *fact = puzzle->solved ? "Solved"
+                           : ways == 0    ? "Stuck - undo and try another order"
+                           : ways == 1    ? "One way home"
+                                          : "Several ways home";
         const ImVec4 tone = puzzle->solved ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f)
                             : ways == 0    ? ImVec4(1.0f, 0.45f, 0.40f, 1.0f)
                                            : ImVec4(0.72f, 0.76f, 0.86f, 1.0f);
@@ -4012,14 +3994,12 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
             ImGui::SetCursorPosX(rightEdge);
         }
         const ImVec2 at = ImGui::GetCursorScreenPos();
-        ImGui::GetWindowDrawList()->AddRectFilled(
-            ImVec2(at.x - 9.0f, at.y - 3.0f),
-            ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
-            ImGui::GetColorU32(ImVec4(tone.x, tone.y, tone.z, 0.14f)), 7.0f);
-        ImGui::GetWindowDrawList()->AddRect(
-            ImVec2(at.x - 9.0f, at.y - 3.0f),
-            ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
-            ImGui::GetColorU32(tone), 7.0f, 0, 1.5f);
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x - 9.0f, at.y - 3.0f),
+                                                  ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
+                                                  ImGui::GetColorU32(ImVec4(tone.x, tone.y, tone.z, 0.14f)), 7.0f);
+        ImGui::GetWindowDrawList()->AddRect(ImVec2(at.x - 9.0f, at.y - 3.0f),
+                                            ImVec2(at.x + textSize.x + 9.0f, at.y + textSize.y + 3.0f),
+                                            ImGui::GetColorU32(tone), 7.0f, 0, 1.5f);
         ImGui::PushStyleColor(ImGuiCol_Text, tone);
         ImGui::TextUnformatted(fact);
         ImGui::PopStyleColor();
@@ -4074,8 +4054,8 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
             }
             ImGui::SameLine(0.0f, 6.0f);
             const bool isLast = i + 1 == puzzle->chain.size();
-            ImGui::PushStyleColor(ImGuiCol_Button, isLast ? ImVec4(0.30f, 0.45f, 0.75f, 1.0f)
-                                                          : ImVec4(0.24f, 0.45f, 0.22f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button,
+                                  isLast ? ImVec4(0.30f, 0.45f, 0.75f, 1.0f) : ImVec4(0.24f, 0.45f, 0.22f, 1.0f));
             ImGui::PushID(static_cast<int>(i) + 700);
             const std::string &kanji = puzzle->tray[static_cast<std::size_t>(link.tile)].kanji;
             if (ImGui::Button(kanji.c_str(), ImVec2(62, 62)) && isLast)
@@ -4099,13 +4079,11 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
     {
         ImGui::SetWindowFontScale(0.65f);
         char line[512];
-        std::snprintf(line, sizeof(line), "%s  %s  %s%s", s_last.link.surface.c_str(),
-                      s_last.link.reading.c_str(), s_last.link.meaning.c_str(),
-                      s_last.link.discovered ? "   NEW!" : "");
+        std::snprintf(line, sizeof(line), "%s  %s  %s%s", s_last.link.surface.c_str(), s_last.link.reading.c_str(),
+                      s_last.link.meaning.c_str(), s_last.link.discovered ? "   NEW!" : "");
         centerNextItem(ImGui::CalcTextSize(line).x);
-        ImGui::PushStyleColor(ImGuiCol_Text, s_last.link.discovered
-                                                 ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
-                                                 : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, s_last.link.discovered ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
+                                                                    : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
         ImGui::TextUnformatted(line);
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale(1.0f);
@@ -4135,8 +4113,7 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
         // A pair already proven wrong is dimmed and inert: the puzzle
         // answered that question, and an answered question must not look
         // clickable (the rule versus taught us).
-        const bool dead = puzzle->tried(puzzle->end, tile.kanji) ||
-                          puzzle->tried(tile.kanji, puzzle->end);
+        const bool dead = puzzle->tried(puzzle->end, tile.kanji) || puzzle->tried(tile.kanji, puzzle->end);
         const bool isHint = s_showHint && static_cast<int>(i) == hinted;
         if (dead)
         {
@@ -4164,13 +4141,12 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
         {
             if (dead)
             {
-                ImGui::SetTooltip("%s%s is not a word - already tried.", puzzle->end.c_str(),
-                                  tile.kanji.c_str());
+                ImGui::SetTooltip("%s%s is not a word - already tried.", puzzle->end.c_str(), tile.kanji.c_str());
             }
             else
             {
-                ImGui::SetTooltip("Try %s%s / %s%s", puzzle->end.c_str(), tile.kanji.c_str(),
-                                  tile.kanji.c_str(), puzzle->end.c_str());
+                ImGui::SetTooltip("Try %s%s / %s%s", puzzle->end.c_str(), tile.kanji.c_str(), tile.kanji.c_str(),
+                                  puzzle->end.c_str());
             }
         }
         ImGui::PopID();
@@ -4195,8 +4171,7 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
             const ImVec2 headSz = font->CalcTextSizeA(46.0f, FLT_MAX, 0.0f, "SOLVED");
             const ImVec2 subSz = font->CalcTextSizeA(21.0f, FLT_MAX, 0.0f, sub);
             const float halfW = (std::max)(headSz.x, subSz.x) * 0.5f + 26.0f;
-            fg->AddRectFilled(ImVec2(cx - halfW, cy - 16.0f),
-                              ImVec2(cx + halfW, cy + headSz.y + subSz.y + 24.0f),
+            fg->AddRectFilled(ImVec2(cx - halfW, cy - 16.0f), ImVec2(cx + halfW, cy + headSz.y + subSz.y + 24.0f),
                               ImGui::GetColorU32(ImVec4(0.102f, 0.125f, 0.188f, 0.88f * alpha)), 10.0f);
             fg->AddText(font, 46.0f, ImVec2(cx - headSz.x * 0.5f, cy),
                         ImGui::GetColorU32(ImVec4(0.42f, 0.85f, 0.39f, alpha)), "SOLVED");
@@ -4282,8 +4257,8 @@ static void drawSolitaireScreen(KotobaBattle &game)
         return;
     }
 
-    static int s_tile = -1;   // selected tile
-    static int s_face = 0;    // selected half of it
+    static int s_tile = -1; // selected tile
+    static int s_face = 0;  // selected half of it
     static Kotoba::Jukugo::MoveResult s_last;
     static int s_defLeft = -1, s_defRight = -1;
     static bool s_defenseWasOpen = false;
@@ -4291,8 +4266,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
     {
         s_defLeft = s_defRight = -1;
     }
-    const bool fresh = match->chain.empty() && match->score == 0 && match->passes == 0 &&
-                       match->triedWords.empty();
+    const bool fresh = match->chain.empty() && match->score == 0 && match->passes == 0 && match->triedWords.empty();
     static bool s_wasFresh = false;
     static bool s_wasDead = false;
     static double s_deadAt = -100.0;
@@ -4314,8 +4288,8 @@ static void drawSolitaireScreen(KotobaBattle &game)
     ImGui::Text("Score %d", match->score);
     ImGui::SameLine(0.0f, 40.0f);
     const bool lowConf = match->confidence < 0.95f;
-    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f)
-                                                 : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text,
+                          lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f) : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
     ImGui::Text("Confidence x%.2f", match->confidence);
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, 40.0f);
@@ -4446,8 +4420,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
     const auto tableCps = UnicodeConvert::detail::utf8ToUtf32(match->table);
     constexpr float kTable = 120.0f;
     centerNextItem(kTable);
-    if (tableCps.size() == 1 &&
-        !KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(tableCps[0]), kTable, false))
+    if (tableCps.size() == 1 && !KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(tableCps[0]), kTable, false))
     {
         ImGui::SetWindowFontScale(2.2f);
         centerNextItem(ImGui::CalcTextSize(match->table.c_str()).x);
@@ -4460,9 +4433,8 @@ static void drawSolitaireScreen(KotobaBattle &game)
     {
         ImGui::SetWindowFontScale(0.65f);
         char line[512];
-        std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(),
-                      s_last.word.reading.c_str(), s_last.word.meaning.c_str(), s_last.word.points,
-                      s_last.word.discovered ? "  NEW!" : "");
+        std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(), s_last.word.reading.c_str(),
+                      s_last.word.meaning.c_str(), s_last.word.points, s_last.word.discovered ? "  NEW!" : "");
         centerNextItem(ImGui::CalcTextSize(line).x);
         ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
                                                                     : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
@@ -4589,15 +4561,14 @@ static void drawSolitaireScreen(KotobaBattle &game)
         const float cx = winPos.x + winSize.x * 0.5f;
         const float cy = winPos.y + winSize.y * 0.40f;
         const char *head = "DEAD HAND";
-        const char *sub = match->swaps > 0 ? "swap a tile before the clock runs down"
-                                           : "no swaps left - the clock is running";
+        const char *sub =
+            match->swaps > 0 ? "swap a tile before the clock runs down" : "no swaps left - the clock is running";
         constexpr float headSize = 46.0f;
         constexpr float subSize = 21.0f;
         const ImVec2 headSz = font->CalcTextSizeA(headSize, FLT_MAX, 0.0f, head);
         const ImVec2 subSz = font->CalcTextSizeA(subSize, FLT_MAX, 0.0f, sub);
         const float halfW = (std::max)(headSz.x, subSz.x) * 0.5f + 26.0f;
-        fg->AddRectFilled(ImVec2(cx - halfW, cy - 16.0f),
-                          ImVec2(cx + halfW, cy + headSz.y + subSz.y + 24.0f),
+        fg->AddRectFilled(ImVec2(cx - halfW, cy - 16.0f), ImVec2(cx + halfW, cy + headSz.y + subSz.y + 24.0f),
                           ImGui::GetColorU32(ImVec4(0.102f, 0.125f, 0.188f, 0.85f * alpha)), 10.0f);
         fg->AddText(font, headSize, ImVec2(cx - headSz.x * 0.5f, cy),
                     ImGui::GetColorU32(ImVec4(0.90f, 0.72f, 0.35f, alpha)), head);
@@ -4609,8 +4580,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(0.5f);
     ImGui::TextDisabled("Your tiles - pick a half, then a side:");
     ImGui::SetWindowFontScale(1.1f);
-    const auto soloOf = [&game](const std::string &k)
-    { return game.getSolitaireSoloWord(k); };
+    const auto soloOf = [&game](const std::string &k) { return game.getSolitaireSoloWord(k); };
     for (std::size_t i = 0; i < match->hand.size(); ++i)
     {
         if (i > 0)
@@ -4660,9 +4630,8 @@ static void drawSolitaireScreen(KotobaBattle &game)
             if (soloOf(k) != nullptr)
             {
                 const ImVec2 mx = ImGui::GetItemRectMax();
-                ImGui::GetWindowDrawList()->AddCircleFilled(
-                    ImVec2(mx.x - 7.0f, mx.y - 7.0f), 3.5f,
-                    ImGui::GetColorU32(ImVec4(0.42f, 0.85f, 0.39f, 0.95f)));
+                ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(mx.x - 7.0f, mx.y - 7.0f), 3.5f,
+                                                            ImGui::GetColorU32(ImVec4(0.42f, 0.85f, 0.39f, 0.95f)));
             }
             if (ImGui::IsItemHovered())
             {
@@ -4699,9 +4668,8 @@ static void drawSolitaireScreen(KotobaBattle &game)
                     }
                     if (solo != nullptr)
                     {
-                        ImGui::TextColored(ImVec4(0.42f, 0.85f, 0.39f, 1.0f),
-                                           "a word by itself: %s (%s)", solo->surface.c_str(),
-                                           solo->reading.c_str());
+                        ImGui::TextColored(ImVec4(0.42f, 0.85f, 0.39f, 1.0f), "a word by itself: %s (%s)",
+                                           solo->surface.c_str(), solo->reading.c_str());
                     }
                     ImGui::EndTooltip();
                 }
@@ -4712,8 +4680,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
         {
             const ImVec2 mn = ImGui::GetItemRectMin();
             const ImVec2 mx = ImGui::GetItemRectMax();
-            ImGui::GetWindowDrawList()->AddRect(ImVec2(mn.x - 2.0f, mn.y - 2.0f),
-                                                ImVec2(mx.x + 2.0f, mx.y + 2.0f),
+            ImGui::GetWindowDrawList()->AddRect(ImVec2(mn.x - 2.0f, mn.y - 2.0f), ImVec2(mx.x + 2.0f, mx.y + 2.0f),
                                                 ImGui::GetColorU32(ImGuiCol_Border), 5.0f, 0, 1.5f);
         }
         ImGui::PopID();
@@ -4852,8 +4819,8 @@ static void drawRoundResultScreen(KotobaBattle &game)
         const auto *match = game.getSolitaireMatch();
         if (match != nullptr)
         {
-            ImGui::PushStyleColor(ImGuiCol_Text, match->won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f)
-                                                            : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text,
+                                  match->won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
             centerNextItem(ImGui::CalcTextSize(match->outcome.c_str()).x);
             ImGui::TextUnformatted(match->outcome.c_str());
             ImGui::PopStyleColor();
@@ -4867,8 +4834,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
             }
             ImGui::Spacing();
             if (!match->chain.empty() &&
-                ImGui::BeginTable("solitaireChain", 4,
-                                  ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg))
+                ImGui::BeginTable("solitaireChain", 4, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg))
             {
                 for (const auto &word : match->chain)
                 {
@@ -5222,7 +5188,8 @@ static void drawRoundResultScreen(KotobaBattle &game)
 
         // Centre one-liners; wrap anything longer. Sentences vary too much
         // for the fixed centring the kanji results use.
-        auto sentenceLine = [](const std::string &text) {
+        auto sentenceLine = [](const std::string &text)
+        {
             const float w = ImGui::CalcTextSize(text.c_str()).x;
             if (w <= ImGui::GetContentRegionAvail().x)
             {
@@ -6182,9 +6149,8 @@ void drawKaiwa_kotobaBattleWindow()
             // whole start-up reads as one continuous curtain.
             const ImVec2 origin = ImGui::GetWindowPos();
             const ImVec2 size = ImGui::GetWindowSize();
-            ImGui::GetWindowDrawList()->AddRectFilled(
-                origin, ImVec2(origin.x + size.x, origin.y + size.y),
-                ImGui::GetColorU32(ImVec4(0.149f, 0.180f, 0.259f, 1.0f)));
+            ImGui::GetWindowDrawList()->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y),
+                                                      ImGui::GetColorU32(ImVec4(0.149f, 0.180f, 0.259f, 1.0f)));
             drawKotobaBanner("Loading the word pool", 0.40f);
         }
         else

@@ -22,16 +22,16 @@ namespace
 std::vector<Jukugo::PoolWord> pool()
 {
     return {
-        {"大学", "だいがく", "university", "N5"}, {"学生", "がくせい", "student", "N5"},
-        {"学校", "がっこう", "school", "N5"},     {"生活", "せいかつ", "life", "N4"},
-        {"活動", "かつどう", "activity", "N3"},   {"動物", "どうぶつ", "animal", "N5"},
+        {"大学", "だいがく", "university", "N5"},  {"学生", "がくせい", "student", "N5"},
+        {"学校", "がっこう", "school", "N5"},      {"生活", "せいかつ", "life", "N4"},
+        {"活動", "かつどう", "activity", "N3"},    {"動物", "どうぶつ", "animal", "N5"},
         {"校長", "こうちょう", "principal", "N2"}, {"人生", "じんせい", "one's life", "N4"},
-        {"大人", "おとな", "adult", "N5"},        {"人物", "じんぶつ", "person", "N3"},
-        {"物語", "ものがたり", "tale", "N3"},     {"言語", "げんご", "language", "N2"},
+        {"大人", "おとな", "adult", "N5"},         {"人物", "じんぶつ", "person", "N3"},
+        {"物語", "ものがたり", "tale", "N3"},      {"言語", "げんご", "language", "N2"},
         {"学問", "がくもん", "scholarship", "N2"}, {"質問", "しつもん", "question", "N5"},
-        {"電車", "でんしゃ", "train", "N5"},      {"電気", "でんき", "electricity", "N5"},
-        {"気分", "きぶん", "mood", "N4"},         {"分野", "ぶんや", "field", "N2"},
-        {"野生", "やせい", "wild", "N3"},         {"車内", "しゃない", "inside", "N3"},
+        {"電車", "でんしゃ", "train", "N5"},       {"電気", "でんき", "electricity", "N5"},
+        {"気分", "きぶん", "mood", "N4"},          {"分野", "ぶんや", "field", "N2"},
+        {"野生", "やせい", "wild", "N3"},          {"車内", "しゃない", "inside", "N3"},
         {"内容", "ないよう", "content", "N2"},
     };
 }
@@ -39,16 +39,26 @@ std::vector<Jukugo::PoolWord> pool()
 std::map<std::string, Jukugo::KanjiReadings> readings()
 {
     return {
-        {"大", {{"ダイ", "タイ"}, {"おお"}}}, {"学", {{"ガク"}, {"まな"}}},
-        {"校", {{"コウ"}, {}}},              {"生", {{"セイ", "ショウ"}, {"い"}}},
-        {"活", {{"カツ"}, {}}},              {"動", {{"ドウ"}, {"うご"}}},
-        {"物", {{"ブツ", "モツ"}, {"もの"}}}, {"長", {{"チョウ"}, {"なが"}}},
-        {"人", {{"ジン", "ニン"}, {"ひと"}}}, {"語", {{"ゴ"}, {"かた"}}},
-        {"言", {{"ゲン"}, {"い"}}},          {"問", {{"モン"}, {"と"}}},
-        {"質", {{"シツ"}, {}}},              {"車", {{"シャ"}, {"くるま"}}},
-        {"電", {{"デン"}, {}}},              {"気", {{"キ", "ケ"}, {}}},
-        {"分", {{"ブン", "フン"}, {"わ"}}},   {"野", {{"ヤ"}, {"の"}}},
-        {"内", {{"ナイ"}, {"うち"}}},        {"容", {{"ヨウ"}, {}}},
+        {"大", {{"ダイ", "タイ"}, {"おお"}}},
+        {"学", {{"ガク"}, {"まな"}}},
+        {"校", {{"コウ"}, {}}},
+        {"生", {{"セイ", "ショウ"}, {"い"}}},
+        {"活", {{"カツ"}, {}}},
+        {"動", {{"ドウ"}, {"うご"}}},
+        {"物", {{"ブツ", "モツ"}, {"もの"}}},
+        {"長", {{"チョウ"}, {"なが"}}},
+        {"人", {{"ジン", "ニン"}, {"ひと"}}},
+        {"語", {{"ゴ"}, {"かた"}}},
+        {"言", {{"ゲン"}, {"い"}}},
+        {"問", {{"モン"}, {"と"}}},
+        {"質", {{"シツ"}, {}}},
+        {"車", {{"シャ"}, {"くるま"}}},
+        {"電", {{"デン"}, {}}},
+        {"気", {{"キ", "ケ"}, {}}},
+        {"分", {{"ブン", "フン"}, {"わ"}}},
+        {"野", {{"ヤ"}, {"の"}}},
+        {"内", {{"ナイ"}, {"うち"}}},
+        {"容", {{"ヨウ"}, {}}},
     };
 }
 
@@ -95,7 +105,7 @@ TEST(SolitairePlay, EitherFacePlaysAndTheWholeTileIsSpent)
     Rules rules = makeRules();
     std::set<std::string> discovered;
     Match m;
-    m.table = "\xE5\xAD\xA6"; // 学
+    m.table = "\xE5\xAD\xA6";                    // 学
     m.hand = {{"\xE9\x9B\xBB", "\xE7\x94\x9F"}}; // 電|生 — only 生 chains from 学
     m.deck.clear();
     m.swaps = Match::kSwaps;
@@ -151,7 +161,7 @@ TEST(SolitaireDefense, AWrongPairOpensTheSameQuizAndIsNeverChargedTwice)
     Rules rules = makeRules();
     std::set<std::string> discovered;
     Match m;
-    m.table = "\xE5\xAD\xA6"; // 学
+    m.table = "\xE5\xAD\xA6";                    // 学
     m.hand = {{"\xE8\xBB\x8A", "\xE9\x9B\xBB"}}; // 車|電 — 学車 is not a word
     m.swaps = Match::kSwaps;
 
@@ -189,7 +199,7 @@ TEST(SolitaireExchange, ASwapDrawsTowardACompoundAndAPassOnlyTicksTheClock)
 {
     Rules rules = makeRules();
     Match m;
-    m.table = "\xE5\xAD\xA6"; // 学
+    m.table = "\xE5\xAD\xA6";                    // 学
     m.hand = {{"\xE9\x9B\xBB", "\xE6\xB4\xBB"}}; // 電|活 dead vs 学
     m.deck = {{"\xE7\x94\x9F", "\xE6\xB0\x97"}}; // 生|気 — 生 unlocks 学生
     m.swaps = 1;

@@ -188,15 +188,13 @@ static void startInstallerDownload()
     g_downloadThread = std::thread(
         [info]
         {
-            const std::string dest =
-                (updateStagingDir() / ("KaiwaLensInstaller-" + info.version + ".exe")).string();
+            const std::string dest = (updateStagingDir() / ("KaiwaLensInstaller-" + info.version + ".exe")).string();
             std::string error;
             // A completed earlier download of this exact version is kept
             // and reused — declining the install ask costs nothing.
             if (!(std::filesystem::exists(dest) && Update::verifyFileSha256(dest, info.sha256)))
             {
-                error = Update::downloadFile(info.url, dest, info.sha256,
-                                             [](int p) { g_percent.store(p); });
+                error = Update::downloadFile(info.url, dest, info.sha256, [](int p) { g_percent.store(p); });
             }
             {
                 std::lock_guard<std::mutex> lock(g_updateMtx);
@@ -225,8 +223,7 @@ void launchUpdaterAndExit()
     }
 
     const std::string log = (updateStagingDir() / "install.log").string();
-    std::string cmd =
-        "\"" + setup + "\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"" + log + "\"";
+    std::string cmd = "\"" + setup + "\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"" + log + "\"";
     LOG_INFO("Launching installer: {}\n", cmd);
 
     STARTUPINFOA si = {};

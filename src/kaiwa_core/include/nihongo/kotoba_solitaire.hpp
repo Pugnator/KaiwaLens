@@ -41,15 +41,18 @@ struct Tile
 {
     std::string a;
     std::string b;
-    const std::string &face(int which) const { return which == 0 ? a : b; }
+    const std::string &face(int which) const
+    {
+        return which == 0 ? a : b;
+    }
 };
 
 /** Everything a shell needs to draw one solitaire match. */
 struct Match
 {
-    std::string table;       ///< current table kanji
-    std::vector<Tile> hand;  ///< the working set; refilled after each play
-    std::vector<Tile> deck;  ///< face-down tiles; when it dries, the hand is all there is
+    std::string table;      ///< current table kanji
+    std::vector<Tile> hand; ///< the working set; refilled after each play
+    std::vector<Tile> deck; ///< face-down tiles; when it dries, the hand is all there is
     std::vector<Jukugo::PlayedWord> chain;
 
     /// Swaps left ("air" in the design log): exchange relief, scarce on
@@ -74,7 +77,7 @@ struct Match
     bool hintSolo = false;
 
     std::optional<Jukugo::Defense> defense; ///< an open risk event blocks other moves
-    int pendingTile = -1; ///< where the attempted pair came from, while a defense is open
+    int pendingTile = -1;                   ///< where the attempted pair came from, while a defense is open
     int pendingFace = 0;
 
     std::set<std::string> triedWords;
@@ -88,9 +91,9 @@ struct Match
 
     int passes = 0; ///< consecutive wordless turns; the chain dies at kStallLimit
     bool over = false;
-    bool won = false;        ///< went out — the ONE way to win (D22: a goal you can fail)
-    std::string outcome;     ///< one line for the result banner
-    int soloPlays = 0;       ///< how much of the match rode the on-ramp
+    bool won = false;    ///< went out — the ONE way to win (D22: a goal you can fail)
+    std::string outcome; ///< one line for the result banner
+    int soloPlays = 0;   ///< how much of the match rode the on-ramp
 };
 
 /**
@@ -114,13 +117,11 @@ class Rules
     /// Play @p face (0/1) of hand tile @p tile to @p side of the table.
     /// Valid → chained, tile spent, hand refilled. Invalid → a Defense
     /// opens. A proven non-word repeat is a no-op (D5).
-    Jukugo::MoveResult play(Match &m, int tile, int face, Jukugo::Side side,
-                            std::set<std::string> &everDiscovered);
+    Jukugo::MoveResult play(Match &m, int tile, int face, Jukugo::Side side, std::set<std::string> &everDiscovered);
 
     /// Play @p face of tile @p tile ALONE — legal only when that kanji is
     /// itself a word (the on-ramp). Scores half a compound's base. [H]
-    Jukugo::MoveResult playSolo(Match &m, int tile, int face,
-                                std::set<std::string> &everDiscovered);
+    Jukugo::MoveResult playSolo(Match &m, int tile, int face, std::set<std::string> &everDiscovered);
 
     /// Resolve the open defense with one pick per column (shared card
     /// rules with versus: D19/D19a).
@@ -144,7 +145,10 @@ class Rules
     const Jukugo::KanjiReadings *readingsOf(const std::string &kanji) const;
     /// The word a face IS, when it is one — the on-ramp's legality check.
     const Jukugo::PoolWord *soloWordOf(const std::string &kanji) const;
-    const Jukugo::Graph &graph() const { return graph_; }
+    const Jukugo::Graph &graph() const
+    {
+        return graph_;
+    }
 
   private:
     bool dealOnce(Match &m);

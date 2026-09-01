@@ -34,8 +34,8 @@ namespace Notes
 /// What the card and the review queue want to know about one word.
 struct LookupStats
 {
-    int count = 0;         ///< Deliberate lookups, debounced.
-    int distinctDays = 0;  ///< Days on which it was looked up.
+    int count = 0;        ///< Deliberate lookups, debounced.
+    int distinctDays = 0; ///< Days on which it was looked up.
     std::time_t firstSeen = 0;
     std::time_t lastSeen = 0;
     std::string lastContext; ///< The OCR line of the most recent meeting.

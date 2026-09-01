@@ -29,9 +29,9 @@
  */
 struct KaiwaCoreConfig
 {
-    std::string configPath;    ///< Settings file to load instead of the default.
-    std::string corpusPath;    ///< The dictionary database file.
-    std::string userDataDir;   ///< Where userdict.db3 lives (created if needed).
+    std::string configPath;  ///< Settings file to load instead of the default.
+    std::string corpusPath;  ///< The dictionary database file.
+    std::string userDataDir; ///< Where userdict.db3 lives (created if needed).
 };
 
 /**

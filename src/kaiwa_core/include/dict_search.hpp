@@ -49,7 +49,7 @@ struct KanjiPlacedComponent
 struct KanjiRadicalAnswer
 {
     std::string element;
-    std::string kind;        ///< "general", "tradit", "nelson"
+    std::string kind;         ///< "general", "tradit", "nelson"
     std::vector<int> strokes; ///< 0-based ordinals, sorted
 };
 class TatoebaSearch;

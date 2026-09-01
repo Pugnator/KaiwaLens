@@ -152,8 +152,7 @@ int main(int argc, char *argv[])
                  "Download the UniDic archive for its MeCab tokenizer files only, without "
                  "touching the corpus");
     app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
-    app.add_option("--corpus", corpusOverride,
-                   "Use this corpus file instead of the configured one (#370)");
+    app.add_option("--corpus", corpusOverride, "Use this corpus file instead of the configured one (#370)");
     app.add_option("--fetch-game-corpus", fetchCorpusTo,
                    "Download the published game corpus to this path (the same artifact the apps use)");
     app.add_option("--make-game-corpus", gameCorpusOut,
@@ -920,8 +919,8 @@ int main(int argc, char *argv[])
             std::cout << "  " << options.protectSentences.size() << " beginner sentences will be kept whole"
                       << std::endl;
         }
-        const auto result = DictManagement::makeGameCorpus(
-            source, gameCorpusOut, options, [](const std::string &line) { std::cout << "  " << line << std::endl; });
+        const auto result = DictManagement::makeGameCorpus(source, gameCorpusOut, options, [](const std::string &line)
+                                                           { std::cout << "  " << line << std::endl; });
 
         if (!result.ok)
         {

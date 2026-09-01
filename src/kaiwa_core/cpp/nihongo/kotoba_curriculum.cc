@@ -151,8 +151,8 @@ const VocabPack &vocabN4()
 
 const GrammarPack &grammarShokyu2()
 {
-    static const GrammarPack pack = parseGrammarPack(kaiwa_CurriculumGrammarShokyu2Data,
-                                                     kaiwa_CurriculumGrammarShokyu2Size, "grammar_shokyu2.yml");
+    static const GrammarPack pack =
+        parseGrammarPack(kaiwa_CurriculumGrammarShokyu2Data, kaiwa_CurriculumGrammarShokyu2Size, "grammar_shokyu2.yml");
     return pack;
 }
 
@@ -179,8 +179,7 @@ std::string stripMarkers(const std::string &word)
     // parentheses elsewhere are part of the printed headword.
     const auto stripTrailing = [&](const std::string &open, const std::string &close)
     {
-        if (out.size() < open.size() + close.size() ||
-            out.compare(out.size() - close.size(), close.size(), close) != 0)
+        if (out.size() < open.size() + close.size() || out.compare(out.size() - close.size(), close.size(), close) != 0)
         {
             return false;
         }

@@ -72,8 +72,7 @@ uint32_t nextRand32(uint32_t &state);
 /// empty string when the graph cannot host a world. Shared by the versus
 /// game and the solitaire (D23) so both play in the same kind of
 /// neighbourhood.
-std::string growDenseWorld(const Graph &graph, uint32_t &state, int worldSize,
-                           std::set<std::string> &world);
+std::string growDenseWorld(const Graph &graph, uint32_t &state, int worldSize, std::set<std::string> &world);
 
 /** What a kanji card knows about itself: the readings the defense
  *  quizzes with (§13), and the meanings a hovered card teaches — your
@@ -125,7 +124,7 @@ struct PlayedWord
     std::string surface;
     std::string reading;
     std::string meaning;
-    int points = 0;       ///< 0 for the CPU's words: its moves teach, not score
+    int points = 0;          ///< 0 for the CPU's words: its moves teach, not score
     bool discovered = false; ///< ✨NEW at the time it was played
     bool byPlayer = false;
 };
@@ -170,8 +169,8 @@ struct Match
     static constexpr int kHandSize = 5; // [H] tools/jukugo_hand_size_sim.py
     /// The dealt world, in DISTINCT kanji. The deck built from it is a
     /// multiset — hubs get copies (kDeckCopies), as in a domino set.
-    static constexpr int kWorldSize = 36;  // [H]
-    static constexpr int kDeckCopies = 3;  // [H] most copies one kanji earns
+    static constexpr int kWorldSize = 36;      // [H]
+    static constexpr int kDeckCopies = 3;      // [H] most copies one kanji earns
     static constexpr int kPartnersPerCopy = 3; // [H] partners buying a copy
     /// Exchanges per player per match. At zero, being stuck means passing.
     static constexpr int kAir = 3; // [H]
@@ -181,11 +180,11 @@ struct Match
     static constexpr int kStallLimit = 8; // [H]
 
     // ── Tuning hypotheses (§15, §20, §32; all unplaytested) ──────────────
-    float confidence = 1.2f;    ///< score multiplier; the anti-brute-force economy
+    float confidence = 1.2f; ///< score multiplier; the anti-brute-force economy
     static constexpr float kConfidenceCap = 1.5f;
     static constexpr float kConfidenceFloor = 0.6f;
-    static constexpr float kConfidenceRecover = 0.05f; ///< per valid word
-    static constexpr float kPenaltyAccept = 0.20f;     ///< skip the defense
+    static constexpr float kConfidenceRecover = 0.05f;    ///< per valid word
+    static constexpr float kPenaltyAccept = 0.20f;        ///< skip the defense
     static constexpr float kPenaltyFailedDefense = 0.25f; ///< bet lost
 
     int score = 0;
@@ -268,13 +267,13 @@ Defense buildDefenseCard(const std::string &left, const std::string &right,
 /** Result of one player action, for the shell's reveal panel. */
 struct MoveResult
 {
-    bool valid = false;      ///< a word was formed
+    bool valid = false; ///< a word was formed
     bool defenseOpened = false;
     /// The pair was already proven not-a-word this match, so NOTHING
     /// happened — no defense, no penalty (D5). Shells and the match log
     /// must not report a no-op as an event.
     bool repeated = false;
-    PlayedWord word;         ///< filled when valid
+    PlayedWord word; ///< filled when valid
 };
 
 /**
@@ -345,8 +344,7 @@ class Rules
     /// replaces it, as a crack. One chance, consumes the turn. Refused
     /// when the corpus knows no radical strokes or no radical part for
     /// this kanji (canCut says so up front).
-    BreakResult cut(Match &m, int index, const std::vector<int> &strokes,
-                    std::set<std::string> &everDiscovered);
+    BreakResult cut(Match &m, int index, const std::vector<int> &strokes, std::set<std::string> &everDiscovered);
 
     /// Whether Cut can be offered for this kanji at all: parts known, a
     /// radical part among them, and the radical's stroke set on file.
@@ -375,10 +373,12 @@ class Rules
     /// The possibility tree from the current position, one indented line
     /// per node — the debug view of what the core prepared. Depth and
     /// line count are capped; deeper levels reuse only unplayed cards.
-    std::vector<std::string> possibilityTree(const Match &m, int maxDepth = 3,
-                                             std::size_t maxLines = 48) const;
+    std::vector<std::string> possibilityTree(const Match &m, int maxDepth = 3, std::size_t maxLines = 48) const;
 
-    const Graph &graph() const { return graph_; }
+    const Graph &graph() const
+    {
+        return graph_;
+    }
 
   private:
     bool dealOnce(Match &m);
@@ -388,8 +388,7 @@ class Rules
     int handBurden(const std::vector<std::string> &hand) const;
     std::string drawAvoiding(std::vector<std::string> &deck, const std::vector<std::string> &hand);
     int scoreWord(const Edge &edge, float confidence, bool discovered, bool halved) const;
-    Defense buildDefense(const std::string &left, const std::string &right,
-                         int cardIndex, Side side) const;
+    Defense buildDefense(const std::string &left, const std::string &right, int cardIndex, Side side) const;
 
     Graph graph_;
     std::map<std::string, KanjiReadings> readings_;

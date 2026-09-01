@@ -223,8 +223,8 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
             m.answer.kind = query.getColumn(2).getString();
             // The named radical becomes a CARD; only a kanji can be one.
             const auto u32 = UnicodeConvert::detail::utf8ToUtf32(m.answer.element);
-            const bool isKanji = u32.size() == 1 && ((u32[0] >= 0x3400 && u32[0] <= 0x9FFF) ||
-                                                     (u32[0] >= 0xF900 && u32[0] <= 0xFAFF));
+            const bool isKanji =
+                u32.size() == 1 && ((u32[0] >= 0x3400 && u32[0] <= 0x9FFF) || (u32[0] >= 0xF900 && u32[0] <= 0xFAFF));
             if (isKanji)
             {
                 marked.push_back(std::move(m));
@@ -247,10 +247,9 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
     std::vector<DictManagement::KanjiVgStrokeGroup> rows;
     try
     {
-        SQLite::Statement query(*base_->getDatabase(),
-                                std::format("SELECT strokeID, groups FROM KanjiVG_stroke_group "
-                                            "WHERE strokeID LIKE '{:05x}-s%';",
-                                            cp));
+        SQLite::Statement query(*base_->getDatabase(), std::format("SELECT strokeID, groups FROM KanjiVG_stroke_group "
+                                                                   "WHERE strokeID LIKE '{:05x}-s%';",
+                                                                   cp));
         while (query.executeStep())
         {
             rows.push_back({query.getColumn(0).getString(), query.getColumn(1).getString()});
@@ -292,7 +291,9 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
     // Classical first: the teach line names answers[0], so "general"
     // outranks "tradit" outranks "nelson" (and everything else trails).
     const auto rank = [](const std::string &kind)
-    { return kind == "general" ? 0 : kind == "tradit" ? 1 : kind == "nelson" ? 2 : 3; };
+    {
+        return kind == "general" ? 0 : kind == "tradit" ? 1 : kind == "nelson" ? 2 : 3;
+    };
 
     // ONE component, many fragments: KanjiVG draws an enclosure in two
     // runs (四's 囗 is strokes 1–2 and then the closing 5, kvg:part 1
@@ -309,13 +310,11 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
         {
             continue;
         }
-        const auto fragment =
-            std::find_if(answers.begin(), answers.end(),
-                         [&](const Search::KanjiRadicalAnswer &a) { return a.element == m.answer.element; });
+        const auto fragment = std::find_if(answers.begin(), answers.end(), [&](const Search::KanjiRadicalAnswer &a)
+                                           { return a.element == m.answer.element; });
         if (fragment != answers.end())
         {
-            fragment->strokes.insert(fragment->strokes.end(), m.answer.strokes.begin(),
-                                     m.answer.strokes.end());
+            fragment->strokes.insert(fragment->strokes.end(), m.answer.strokes.begin(), m.answer.strokes.end());
             if (rank(m.answer.kind) < rank(fragment->kind))
             {
                 fragment->kind = m.answer.kind;
@@ -329,8 +328,7 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
     for (auto &answer : answers)
     {
         std::sort(answer.strokes.begin(), answer.strokes.end());
-        answer.strokes.erase(std::unique(answer.strokes.begin(), answer.strokes.end()),
-                             answer.strokes.end());
+        answer.strokes.erase(std::unique(answer.strokes.begin(), answer.strokes.end()), answer.strokes.end());
     }
     std::stable_sort(answers.begin(), answers.end(),
                      [&](const auto &a, const auto &b) { return rank(a.kind) < rank(b.kind); });

@@ -250,8 +250,7 @@ void startInstallerDownload()
                 sha = updateSha;
                 version = updateVersion;
             }
-            const std::string dest =
-                (updateStagingDir() / ("KotobaBattleInstaller-" + version + ".exe")).string();
+            const std::string dest = (updateStagingDir() / ("KotobaBattleInstaller-" + version + ".exe")).string();
             // A completed earlier download of this exact version is kept
             // and reused — declining the install ask costs nothing.
             std::string error;
@@ -279,8 +278,7 @@ void launchInstallerAndExit()
         setup = updateInstallerPath;
     }
     const std::string log = (updateStagingDir() / "install.log").string();
-    std::string cmd = "\"" + setup + "\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"" +
-                      log + "\"";
+    std::string cmd = "\"" + setup + "\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"" + log + "\"";
     LOG_INFO("Launching installer: {}\n", cmd);
     STARTUPINFOA si = {};
     si.cb = sizeof(si);
@@ -336,9 +334,8 @@ void updateFlowTick(HWND owner)
         const int percent = updatePercent.load();
         if (percent != titledPercent)
         {
-            const std::string title =
-                percent >= 0 ? std::format("{} - downloading update {}%", kBaseTitle, percent)
-                             : std::format("{} - downloading update...", kBaseTitle);
+            const std::string title = percent >= 0 ? std::format("{} - downloading update {}%", kBaseTitle, percent)
+                                                   : std::format("{} - downloading update...", kBaseTitle);
             glfwSetWindowTitle(overlayWindow, title.c_str());
             titledPercent = percent;
         }
@@ -695,14 +692,14 @@ int main()
     {
         HINSTANCE inst = GetModuleHandleA(nullptr);
         HWND hwnd = glfwGetWin32Window(overlayWindow);
-        if (HICON big = static_cast<HICON>(
-                LoadImageA(inst, MAKEINTRESOURCEA(AppIcon), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR)))
+        if (HICON big =
+                static_cast<HICON>(LoadImageA(inst, MAKEINTRESOURCEA(AppIcon), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR)))
         {
             SendMessage(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
             SetClassLongPtrA(hwnd, GCLP_HICON, reinterpret_cast<LONG_PTR>(big));
         }
-        if (HICON small = static_cast<HICON>(
-                LoadImageA(inst, MAKEINTRESOURCEA(AppIcon), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR)))
+        if (HICON small =
+                static_cast<HICON>(LoadImageA(inst, MAKEINTRESOURCEA(AppIcon), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR)))
         {
             SendMessage(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(small));
             SetClassLongPtrA(hwnd, GCLP_HICONSM, reinterpret_cast<LONG_PTR>(small));
@@ -784,8 +781,7 @@ int main()
     // thread at once, so the by-ref capture never dangles.
     const double splashShownAt = glfwGetTime();
     double closeAskedAt = -1.0;
-    while (probeResult.load() < 0 ||
-           (closeAskedAt < 0.0 && glfwGetTime() - splashShownAt < 0.7))
+    while (probeResult.load() < 0 || (closeAskedAt < 0.0 && glfwGetTime() - splashShownAt < 0.7))
     {
         glfwPollEvents();
         if (closeAskedAt < 0.0 && glfwWindowShouldClose(overlayWindow))

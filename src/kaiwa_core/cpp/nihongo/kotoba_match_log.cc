@@ -97,7 +97,8 @@ void MatchLog::beginMatch(const Match &m, const std::string &mode, const std::st
     write(std::format("[CpuHand \"{}\"]", join(m.cpuHand)));
     write(std::format("[Yama \"{}\"]", join(m.deck)));
     // The deal's own claim about itself: what the certificate promised.
-    write(std::format("[Plan \"{}\"]", [&]
+    write(std::format("[Plan \"{}\"]",
+                      [&]
                       {
                           std::string plan;
                           for (const auto &w : m.plannedChain)
@@ -135,15 +136,14 @@ void MatchLog::exchanged(const Match &m, const std::string &card, bool byPlayer)
     write(std::format("{}{} out:{}{}", plyPrefix(), byPlayer ? "X" : "E", card, trailer(m)));
 }
 
-void MatchLog::broke(const Match &m, bool wasCut, bool correct,
-                     const std::string &from, const std::string &to, const std::string &detail)
+void MatchLog::broke(const Match &m, bool wasCut, bool correct, const std::string &from, const std::string &to,
+                     const std::string &detail)
 {
     // No lock here: write() takes mutex_ itself, like every method above.
     // Locking first self-deadlocked the UI thread on the first logged cut
     // (found by gdb on a hung playtest, of course).
     const char *verdict = !wasCut ? "" : correct ? " radical" : " missed";
-    write(std::format("{}{} {}>{}{}{}{}", plyPrefix(), wasCut ? "T" : "K", from, to,
-                      verdict, detail, trailer(m)));
+    write(std::format("{}{} {}>{}{}{}{}", plyPrefix(), wasCut ? "T" : "K", from, to, verdict, detail, trailer(m)));
 }
 
 void MatchLog::hint(const Match &m, const std::string &card)

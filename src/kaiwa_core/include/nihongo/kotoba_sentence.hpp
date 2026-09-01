@@ -64,8 +64,7 @@ inline constexpr std::size_t kMaxTiles = 12;
  * order, so a round never opens already solved.
  */
 KAIWA_API std::optional<Round> buildRound(const std::string &sentence, const std::string &translation,
-                                          const std::vector<std::string> &tokens, uint32_t tatoebaId,
-                                          uint32_t seed);
+                                          const std::vector<std::string> &tokens, uint32_t tatoebaId, uint32_t seed);
 
 /// True when @p order (indices into tiles, each used once) rebuilds the
 /// sentence. Duplicate tiles make several orders correct; all of them pass.

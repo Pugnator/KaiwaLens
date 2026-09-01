@@ -44,7 +44,7 @@ jobs:
           # sweep: externals, submodules and vendored copies are formatted by
           # their upstreams, not by us.
           mapfile -t files < <(git ls-files '*.cc' '*.cpp' '*.hpp' '*.h' \
-            | grep -vE '^externals/|^tests/googletest/|/imgui/|/glfw/|/glad/|CLI11|readerwriterqueue|picosha2')
+            | grep -vE '^externals/|^tests/googletest/|/imgui/|/imgui_test_engine/|/glfw/|/glad/|CLI11|readerwriterqueue|picosha2')
 
           echo "Checking ${#files[@]} files"
 

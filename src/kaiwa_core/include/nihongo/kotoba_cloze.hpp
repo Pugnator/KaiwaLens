@@ -97,7 +97,6 @@ KAIWA_API bool glossesOverlap(const std::string &a, const std::string &b);
  */
 KAIWA_API std::optional<Round> buildRound(const std::string &sentence, const std::string &translation,
                                           const Candidate &target, const std::vector<std::string> &tokens,
-                                          const std::vector<Candidate> &candidates, uint32_t tatoebaId,
-                                          uint32_t seed);
+                                          const std::vector<Candidate> &candidates, uint32_t tatoebaId, uint32_t seed);
 
 } // namespace Kotoba::Cloze

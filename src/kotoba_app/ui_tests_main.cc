@@ -97,9 +97,9 @@ void registerTests(ImGuiTestEngine *engine)
     {
         ctx->SetRef(kBattleWindow);
         IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
-        for (const char *mode : {"Meaning Clue", "Mini Crossword", "Kanji Duel", "Kanji Forge",
-                                 "Sentence Builder", "Pattern Hunt", "Say It In Japanese",
-                                 "Cloze Review", "Jukugo Dominoes", "Daily Challenge", "Dashboard"})
+        for (const char *mode :
+             {"Meaning Clue", "Mini Crossword", "Kanji Duel", "Kanji Forge", "Sentence Builder", "Pattern Hunt",
+              "Say It In Japanese", "Cloze Review", "Jukugo Dominoes", "Daily Challenge", "Dashboard"})
         {
             IM_CHECK_NO_RET(ctx->ItemInfo(mode, ImGuiTestOpFlags_NoError).ID != 0);
         }

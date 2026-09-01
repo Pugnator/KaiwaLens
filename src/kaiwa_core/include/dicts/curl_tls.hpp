@@ -94,10 +94,9 @@ inline void applyTlsTrust(CURL *handle, const std::string &exeDir = {})
         }
     }
 
-    for (const char *path : {"C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt",
-                             "C:/msys64/mingw64/etc/ssl/certs/ca-bundle.crt",
-                             "C:/msys64/usr/ssl/certs/ca-bundle.crt",
-                             "/etc/ssl/certs/ca-certificates.crt"})
+    for (const char *path :
+         {"C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt", "C:/msys64/mingw64/etc/ssl/certs/ca-bundle.crt",
+          "C:/msys64/usr/ssl/certs/ca-bundle.crt", "/etc/ssl/certs/ca-certificates.crt"})
     {
         if (std::filesystem::exists(path, ec))
         {

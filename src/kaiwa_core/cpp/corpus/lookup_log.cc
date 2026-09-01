@@ -96,9 +96,8 @@ LookupStats LookupLog::stats(const std::string &word) const
     }
     try
     {
-        SQLite::Statement q(*impl_->db,
-                            "SELECT COUNT(*), COUNT(DISTINCT date(at, 'unixepoch', 'localtime')), "
-                            "MIN(at), MAX(at) FROM lookup_log WHERE word=?;");
+        SQLite::Statement q(*impl_->db, "SELECT COUNT(*), COUNT(DISTINCT date(at, 'unixepoch', 'localtime')), "
+                                        "MIN(at), MAX(at) FROM lookup_log WHERE word=?;");
         q.bind(1, word);
         if (q.executeStep() && q.getColumn(0).getInt() > 0)
         {
@@ -107,8 +106,7 @@ LookupStats LookupLog::stats(const std::string &word) const
             out.firstSeen = static_cast<std::time_t>(q.getColumn(2).getInt64());
             out.lastSeen = static_cast<std::time_t>(q.getColumn(3).getInt64());
 
-            SQLite::Statement ctx(*impl_->db,
-                                  "SELECT context FROM lookup_log WHERE word=? ORDER BY at DESC LIMIT 1;");
+            SQLite::Statement ctx(*impl_->db, "SELECT context FROM lookup_log WHERE word=? ORDER BY at DESC LIMIT 1;");
             ctx.bind(1, word);
             if (ctx.executeStep())
             {

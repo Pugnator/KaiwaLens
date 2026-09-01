@@ -114,8 +114,7 @@ bool Rules::dealOnce(Match &m)
             }
             return p;
         }();
-        const int copies =
-            1 + std::min(Jukugo::Match::kDeckCopies - 1, partners / Jukugo::Match::kPartnersPerCopy);
+        const int copies = 1 + std::min(Jukugo::Match::kDeckCopies - 1, partners / Jukugo::Match::kPartnersPerCopy);
         for (int c = 0; c < copies; ++c)
         {
             cards.push_back(k);
@@ -173,8 +172,7 @@ bool Rules::dealOnce(Match &m)
                 fresh.push_back(i);
             }
         }
-        const std::size_t at = fresh.empty() ? (nextRand() % m.deck.size())
-                                             : fresh[nextRand() % fresh.size()];
+        const std::size_t at = fresh.empty() ? (nextRand() % m.deck.size()) : fresh[nextRand() % fresh.size()];
         m.hand.push_back(m.deck[at]);
         m.deck.erase(m.deck.begin() + static_cast<long long>(at));
     }
@@ -240,8 +238,7 @@ void Rules::spendTile(Match &m, int tile)
                 fresh.push_back(i);
             }
         }
-        const std::size_t at = fresh.empty() ? (nextRand() % m.deck.size())
-                                             : fresh[nextRand() % fresh.size()];
+        const std::size_t at = fresh.empty() ? (nextRand() % m.deck.size()) : fresh[nextRand() % fresh.size()];
         m.hand.push_back(m.deck[at]);
         m.deck.erase(m.deck.begin() + static_cast<long long>(at));
     }
@@ -254,22 +251,19 @@ void Rules::finish(Match &m, bool wentOut)
     const int words = static_cast<int>(m.chain.size());
     if (wentOut)
     {
-        m.outcome = "You went out - " + std::to_string(words) + " words, " +
-                    std::to_string(m.score) + " points.";
+        m.outcome = "You went out - " + std::to_string(words) + " words, " + std::to_string(m.score) + " points.";
     }
     else
     {
         // The loss must be legible as a loss (D22: a goal you can fail).
-        m.outcome = "The chain died - " + std::to_string(words) + " words, " +
-                    std::to_string(m.score) + " points.";
+        m.outcome = "The chain died - " + std::to_string(words) + " words, " + std::to_string(m.score) + " points.";
     }
 }
 
 MoveResult Rules::play(Match &m, int tile, int face, Side side, std::set<std::string> &everDiscovered)
 {
     MoveResult result;
-    if (m.over || m.defense.has_value() || tile < 0 || tile >= static_cast<int>(m.hand.size()) ||
-        face < 0 || face > 1)
+    if (m.over || m.defense.has_value() || tile < 0 || tile >= static_cast<int>(m.hand.size()) || face < 0 || face > 1)
     {
         return result;
     }
@@ -301,16 +295,15 @@ MoveResult Rules::play(Match &m, int tile, int face, Side side, std::set<std::st
 
     const bool discovered = everDiscovered.insert(edge->surface).second;
     result.valid = true;
-    result.word = PlayedWord{edge->surface, edge->reading, edge->meaning,
-                             scoreCompound(*edge, m.confidence, discovered, m.nextRewardHalved),
-                             discovered, true};
+    result.word = PlayedWord{edge->surface, edge->reading,
+                             edge->meaning, scoreCompound(*edge, m.confidence, discovered, m.nextRewardHalved),
+                             discovered,    true};
     m.nextRewardHalved = false;
     m.hintTile = -1;
     m.score += result.word.points;
     m.chain.push_back(result.word);
     m.table = card;
-    m.confidence = std::min(Jukugo::Match::kConfidenceCap,
-                            m.confidence + Jukugo::Match::kConfidenceRecover);
+    m.confidence = std::min(Jukugo::Match::kConfidenceCap, m.confidence + Jukugo::Match::kConfidenceRecover);
     m.passes = 0;
     spendTile(m, tile);
     if (m.hand.empty())
@@ -323,8 +316,7 @@ MoveResult Rules::play(Match &m, int tile, int face, Side side, std::set<std::st
 MoveResult Rules::playSolo(Match &m, int tile, int face, std::set<std::string> &everDiscovered)
 {
     MoveResult result;
-    if (m.over || m.defense.has_value() || tile < 0 || tile >= static_cast<int>(m.hand.size()) ||
-        face < 0 || face > 1)
+    if (m.over || m.defense.has_value() || tile < 0 || tile >= static_cast<int>(m.hand.size()) || face < 0 || face > 1)
     {
         return result;
     }
@@ -339,9 +331,10 @@ MoveResult Rules::playSolo(Match &m, int tile, int face, std::set<std::string> &
 
     const bool discovered = everDiscovered.insert(solo->second.surface).second;
     result.valid = true;
-    result.word = PlayedWord{solo->second.surface, solo->second.reading, solo->second.meaning,
-                             scoreSolo(solo->second, m.confidence, discovered, m.nextRewardHalved),
-                             discovered, true};
+    result.word =
+        PlayedWord{solo->second.surface, solo->second.reading,
+                   solo->second.meaning, scoreSolo(solo->second, m.confidence, discovered, m.nextRewardHalved),
+                   discovered,           true};
     m.nextRewardHalved = false;
     m.hintTile = -1;
     m.score += result.word.points;
@@ -392,8 +385,7 @@ bool Rules::defend(Match &m, int leftPick, int rightPick)
         return out.empty() ? "?" : out;
     };
     m.verdictTruth = d.left + ": " + realOf(d.left) + "   " + d.right + ": " + realOf(d.right);
-    m.confidence =
-        std::max(Jukugo::Match::kConfidenceFloor, m.confidence - Jukugo::Match::kPenaltyFailedDefense);
+    m.confidence = std::max(Jukugo::Match::kConfidenceFloor, m.confidence - Jukugo::Match::kPenaltyFailedDefense);
     return false;
 }
 
@@ -409,8 +401,7 @@ void Rules::acceptPenalty(Match &m)
     m.triedWords.insert(d.left + d.right);
     m.verdict = Jukugo::Match::DefenseVerdict::Folded;
     m.verdictTruth.clear(); // folding learns nothing on purpose
-    m.confidence =
-        std::max(Jukugo::Match::kConfidenceFloor, m.confidence - Jukugo::Match::kPenaltyAccept);
+    m.confidence = std::max(Jukugo::Match::kConfidenceFloor, m.confidence - Jukugo::Match::kPenaltyAccept);
 }
 
 void Rules::exchange(Match &m, int tile)

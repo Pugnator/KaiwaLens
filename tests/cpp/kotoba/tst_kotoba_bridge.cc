@@ -104,7 +104,7 @@ TEST_F(BridgeTest, PlaysAClozeRoundThroughTheCApiAlone)
 
 TEST_F(BridgeTest, EveryModeRoundTripsAsJson)
 {
-    static constexpr const char *kModes[] = {"Classic",      "MeaningClue", "Crossword", "KanjiDuel", "KanjiForge",
+    static constexpr const char *kModes[] = {"Classic",         "MeaningClue", "Crossword", "KanjiDuel", "KanjiForge",
                                              "SentenceBuilder", "PatternHunt", "Gairaigo",  "Cloze"};
     for (const char *mode : kModes)
     {
@@ -159,8 +159,8 @@ TEST_F(BridgeTest, SolvesACrosswordThroughEnterWord)
             const int c = clue.col + (clue.direction == "Across" ? i : 0);
             word += game.getCrosswordCell(r, c);
         }
-        const std::string command = std::string(R"({"cmd":"enterWord","clue":)") +
-                                    std::to_string(clue.index) + R"(,"text":")" + word + R"("})";
+        const std::string command =
+            std::string(R"({"cmd":"enterWord","clue":)") + std::to_string(clue.index) + R"(,"text":")" + word + R"("})";
         ASSERT_EQ(kb_command(command.c_str()), KB_OK) << kb_last_error();
     }
 
@@ -274,26 +274,23 @@ TEST_F(BridgeTest, PlaysAJukugoMatchToItsEndThroughTheCApi)
         {
             for (const char *side : {"Left", "Right"})
             {
-                const std::string cmd = std::string(R"({"cmd":"jukugoPlay","index":)") +
-                                        std::to_string(i) + R"(,"side":")" + side + R"("})";
+                const std::string cmd = std::string(R"({"cmd":"jukugoPlay","index":)") + std::to_string(i) +
+                                        R"(,"side":")" + side + R"("})";
                 ASSERT_EQ(kb_command(cmd.c_str()), KB_OK);
                 const auto *now = game.getJukugoMatch();
-                if (now == nullptr || now->defense.has_value() ||
-                    game.getState() != Kotoba::GameState::Playing)
+                if (now == nullptr || now->defense.has_value() || game.getState() != Kotoba::GameState::Playing)
                 {
                     played = true; // something advanced; reassess from the top
                     break;
                 }
-                if (!now->chain.empty() && now->chain.back().byPlayer &&
-                    now->hand.size() < match->hand.size())
+                if (!now->chain.empty() && now->chain.back().byPlayer && now->hand.size() < match->hand.size())
                 {
                     played = true;
                     break;
                 }
             }
         }
-        if (!played && game.getState() == Kotoba::GameState::Playing &&
-            !game.getJukugoMatch()->defense.has_value())
+        if (!played && game.getState() == Kotoba::GameState::Playing && !game.getJukugoMatch()->defense.has_value())
         {
             ASSERT_EQ(kb_command(R"({"cmd":"jukugoDraw"})"), KB_OK);
         }

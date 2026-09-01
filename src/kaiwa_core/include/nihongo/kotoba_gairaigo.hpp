@@ -55,7 +55,7 @@ struct Choice
 
 struct Round
 {
-    std::string prompt;        ///< The katakana word.
+    std::string prompt;          ///< The katakana word.
     std::vector<Choice> choices; ///< Shuffled; the answer appears exactly once.
     int correctIndex = -1;
     /// The shared meaning, revealed with the answer rather than given away

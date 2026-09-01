@@ -234,7 +234,6 @@ TEST_F(ConstructionsTest, CharClassGuardsRejectLookalikes)
     }
 }
 
-
 // ── Curriculum coverage (#271 x #353) ───────────────────────────────────
 
 TEST_F(ConstructionsTest, RecognizesCurriculumConstructions)
@@ -290,14 +289,14 @@ TEST_F(ConstructionsTest, CurriculumGuardsRejectLookalikes)
         const char *bannedId;
     };
     const std::vector<Case> cases = {
-        {"それは彼のです", "reason"},                      // explanatory のです
-        {"彼のでいい", "reason"},                          // possessive の + で
-        {"日本語ができました", "direction-come"},         // できる, not ～てくる
-        {"漢字を使うと思います", "volitional-intent"},    // quotative, plain form
-        {"予定がある", "plan"},                            // bare noun 予定
+        {"それは彼のです", "reason"},                            // explanatory のです
+        {"彼のでいい", "reason"},                                // possessive の + で
+        {"日本語ができました", "direction-come"},                // できる, not ～てくる
+        {"漢字を使うと思います", "volitional-intent"},           // quotative, plain form
+        {"予定がある", "plan"},                                  // bare noun 予定
         {"ということわざを知っていますか", "quotative-nominal"}, // という + ことわざ
-        {"持ってくれば", "favor-give"},                    // 来る conditional
-        {"漢字をならう", "conditional-nara"},              // 習う, not なら
+        {"持ってくれば", "favor-give"},                          // 来る conditional
+        {"漢字をならう", "conditional-nara"},                    // 習う, not なら
     };
     for (const auto &testCase : cases)
     {

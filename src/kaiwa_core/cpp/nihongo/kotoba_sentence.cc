@@ -19,9 +19,9 @@ namespace
 bool isTrailingPunct(const std::string &token)
 {
     static const std::set<std::string> kTrailing = {
-        "。", // 。
-        "！", // ！
-        "？", // ？
+        "。",                // 。
+        "！",                // ！
+        "？",                // ？
         "!",  "?", ".", "…", // …
     };
     return kTrailing.count(token) != 0;

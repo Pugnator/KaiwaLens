@@ -82,11 +82,9 @@ const char *modeName(GameMode mode)
 bool modeFromName(const std::string &name, GameMode &out)
 {
     static constexpr GameMode kAll[] = {
-        GameMode::Classic,   GameMode::MeaningClue,     GameMode::KanjiReveal, GameMode::Crossword,
-        GameMode::KanjiDuel, GameMode::KanjiForge,      GameMode::SentenceBuilder,
-        GameMode::PatternHunt, GameMode::Gairaigo,      GameMode::Cloze,
-        GameMode::JukugoDominoes,
-        GameMode::KanjiSolitaire,
+        GameMode::Classic,     GameMode::MeaningClue, GameMode::KanjiReveal,     GameMode::Crossword,
+        GameMode::KanjiDuel,   GameMode::KanjiForge,  GameMode::SentenceBuilder, GameMode::PatternHunt,
+        GameMode::Gairaigo,    GameMode::Cloze,       GameMode::JukugoDominoes,  GameMode::KanjiSolitaire,
         GameMode::ChainPuzzle,
     };
     for (const GameMode mode : kAll)
@@ -321,8 +319,7 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
                                                                          : "Folded");
             out.kv("defenseTruth", match->verdictTruth);
         }
-        writeStrings(out, "tried",
-                     std::vector<std::string>(match->triedWords.begin(), match->triedWords.end()));
+        writeStrings(out, "tried", std::vector<std::string>(match->triedWords.begin(), match->triedWords.end()));
         // A dead position must be ANNOUNCED by every shell, not waited out.
         out.kv("hasMove", game.jukugoPlayerHasMove());
         writeStrings(out, "planned", match->plannedChain);
@@ -579,11 +576,11 @@ extern "C"
             const int index = static_cast<int>((*parsed)["index"].asInt());
             // One entry point for every one-click mode: the shells send a
             // choice, the engine knows which round is live.
-            const bool accepted = game.isClozeMode()        ? game.submitClozeChoice(index)
-                                  : game.isGairaigoMode()   ? game.submitGairaigoChoice(index)
+            const bool accepted = game.isClozeMode()         ? game.submitClozeChoice(index)
+                                  : game.isGairaigoMode()    ? game.submitGairaigoChoice(index)
                                   : game.isPatternHuntMode() ? game.submitPatternHuntChoice(index)
-                                  : game.isKanjiDuelMode()  ? game.submitKanjiDuelChoice(index)
-                                                            : false;
+                                  : game.isKanjiDuelMode()   ? game.submitKanjiDuelChoice(index)
+                                                             : false;
             // A wrong answer is a legitimate outcome, not an error: only a
             // choice the engine could not accept at all is refused.
             if (!accepted && game.getState() == GameState::Playing)
@@ -613,7 +610,7 @@ extern "C"
                 order.push_back(static_cast<int>(array[i].asInt()));
             }
 
-            const bool accepted = game.isSentenceMode()  ? game.submitSentenceOrder(order)
+            const bool accepted = game.isSentenceMode()     ? game.submitSentenceOrder(order)
                                   : game.isKanjiForgeMode() ? game.submitKanjiForgeSelection(order)
                                                             : false;
             if (!accepted && game.getState() == GameState::Playing)
@@ -643,8 +640,8 @@ extern "C"
             }
             const int clueIndex = static_cast<int>((*parsed)["clue"].asInt());
             const auto clues = game.getCrosswordClues();
-            const auto found = std::find_if(clues.begin(), clues.end(),
-                                            [&](const auto &c) { return c.index == clueIndex; });
+            const auto found =
+                std::find_if(clues.begin(), clues.end(), [&](const auto &c) { return c.index == clueIndex; });
             if (found == clues.end())
             {
                 setError("No such clue");
@@ -689,8 +686,7 @@ extern "C"
                 setError("jukugoPlay needs index and side");
                 return KB_ERR_BAD_ARGUMENT;
             }
-            game.jukugoPlay(static_cast<int>((*parsed)["index"].asInt()),
-                            (*parsed)["side"].asString() == "Left");
+            game.jukugoPlay(static_cast<int>((*parsed)["index"].asInt()), (*parsed)["side"].asString() == "Left");
             return KB_OK;
         }
         if (cmd == "jukugoDefend")

@@ -59,9 +59,25 @@ bool isCombiningSmallKana(char32_t cp)
 {
     static constexpr char32_t kSmall[] = {
         // hiragana ぁぃぅぇぉ ゃゅょ ゎ
-        U'ぁ', U'ぃ', U'ぅ', U'ぇ', U'ぉ', U'ゃ', U'ゅ', U'ょ', U'ゎ',
+        U'ぁ',
+        U'ぃ',
+        U'ぅ',
+        U'ぇ',
+        U'ぉ',
+        U'ゃ',
+        U'ゅ',
+        U'ょ',
+        U'ゎ',
         // katakana ァィゥェォ ャュョ ヮ
-        U'ァ', U'ィ', U'ゥ', U'ェ', U'ォ', U'ャ', U'ュ', U'ョ', U'ヮ',
+        U'ァ',
+        U'ィ',
+        U'ゥ',
+        U'ェ',
+        U'ォ',
+        U'ャ',
+        U'ュ',
+        U'ョ',
+        U'ヮ',
     };
     return std::find(std::begin(kSmall), std::end(kSmall), cp) != std::end(kSmall);
 }

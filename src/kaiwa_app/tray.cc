@@ -65,7 +65,8 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                         glfwRestoreWindow(overlayWindow);
                         glfwFocusWindow(overlayWindow);
                         break;
-                    case 6: {
+                    case 6:
+                    {
                         LOG_DEBUG("KotobaBattle clicked\n");
                         // #360: the game is its own application. Launch it
                         // beside this executable; fall back to the in-process
@@ -77,9 +78,8 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                         const auto slash = gamePath.find_last_of("\\/");
                         gamePath = (slash == std::string::npos ? std::string() : gamePath.substr(0, slash + 1)) +
                                    "kotoba_app.exe";
-                        const auto launched =
-                            reinterpret_cast<INT_PTR>(ShellExecuteA(nullptr, "open", gamePath.c_str(), nullptr,
-                                                                    nullptr, SW_SHOWNORMAL));
+                        const auto launched = reinterpret_cast<INT_PTR>(
+                            ShellExecuteA(nullptr, "open", gamePath.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
                         if (launched <= 32)
                         {
                             LOG_DEBUG("kotoba_app.exe not launchable ({}); hosting in-process\n", launched);

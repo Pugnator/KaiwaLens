@@ -21,7 +21,7 @@ bool isTemplateMark(char32_t cp)
     switch (cp)
     {
     case U'～': // the attachment slot
-    case U'…': // the continuing clause
+    case U'…':  // the continuing clause
     case U'、':
     case U'。':
     case U'／': // alternative separator
@@ -85,9 +85,8 @@ std::string needleFor(const std::string &pattern)
     return UnicodeConvert::toUTF8(longest);
 }
 
-std::optional<Round> buildRound(const std::string &sentence, const std::string &translation,
-                                const PatternEntry &entry, const std::vector<PatternEntry> &pool,
-                                uint32_t tatoebaId, uint32_t seed)
+std::optional<Round> buildRound(const std::string &sentence, const std::string &translation, const PatternEntry &entry,
+                                const std::vector<PatternEntry> &pool, uint32_t tatoebaId, uint32_t seed)
 {
     if (entry.needle.empty() || sentence.empty())
     {

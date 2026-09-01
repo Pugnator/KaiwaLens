@@ -20,27 +20,29 @@ namespace
 std::vector<Jukugo::PoolWord> pool()
 {
     return {
-        {"大学", "だいがく", "university", "N5"}, {"学生", "がくせい", "student", "N5"},
-        {"学校", "がっこう", "school", "N5"},     {"生活", "せいかつ", "life", "N4"},
-        {"活動", "かつどう", "activity", "N3"},   {"動物", "どうぶつ", "animal", "N5"},
+        {"大学", "だいがく", "university", "N5"},  {"学生", "がくせい", "student", "N5"},
+        {"学校", "がっこう", "school", "N5"},      {"生活", "せいかつ", "life", "N4"},
+        {"活動", "かつどう", "activity", "N3"},    {"動物", "どうぶつ", "animal", "N5"},
         {"校長", "こうちょう", "principal", "N2"}, {"人生", "じんせい", "one's life", "N4"},
-        {"大人", "おとな", "adult", "N5"},        {"人物", "じんぶつ", "person", "N3"},
-        {"物語", "ものがたり", "tale", "N3"},     {"言語", "げんご", "language", "N2"},
+        {"大人", "おとな", "adult", "N5"},         {"人物", "じんぶつ", "person", "N3"},
+        {"物語", "ものがたり", "tale", "N3"},      {"言語", "げんご", "language", "N2"},
         {"学問", "がくもん", "scholarship", "N2"}, {"質問", "しつもん", "question", "N5"},
-        {"電車", "でんしゃ", "train", "N5"},      {"電気", "でんき", "electricity", "N5"},
-        {"気分", "きぶん", "mood", "N4"},         {"分野", "ぶんや", "field", "N2"},
-        {"野生", "やせい", "wild", "N3"},         {"車内", "しゃない", "inside", "N3"},
+        {"電車", "でんしゃ", "train", "N5"},       {"電気", "でんき", "electricity", "N5"},
+        {"気分", "きぶん", "mood", "N4"},          {"分野", "ぶんや", "field", "N2"},
+        {"野生", "やせい", "wild", "N3"},          {"車内", "しゃない", "inside", "N3"},
         {"内容", "ないよう", "content", "N2"},
     };
 }
 
-Rules makeRules(uint32_t seed = 7) { return Rules(Jukugo::buildGraph(pool()), seed); }
+Rules makeRules(uint32_t seed = 7)
+{
+    return Rules(Jukugo::buildGraph(pool()), seed);
+}
 
 /// Play the puzzle to the end WITH LOOKAHEAD: try a tile, and retreat
 /// when the rest cannot be finished. This is how a solver must work —
 /// greedy alone is not enough, which is the point (see the test below).
-bool solveWithBacktracking(Rules &rules, Puzzle &p, std::set<std::string> &discovered,
-                           int depth = 0)
+bool solveWithBacktracking(Rules &rules, Puzzle &p, std::set<std::string> &discovered, int depth = 0)
 {
     if (p.solved)
     {
@@ -102,8 +104,7 @@ TEST(ChainPuzzleGenerate, EveryPuzzleIsSolvableByConstruction)
         // the whole design.
         EXPECT_GE(rules.solutionCount(p), 1) << "seed " << seed << " has no solution at all";
         std::set<std::string> discovered;
-        EXPECT_TRUE(solveWithBacktracking(rules, p, discovered))
-            << "seed " << seed << " is unsolvable";
+        EXPECT_TRUE(solveWithBacktracking(rules, p, discovered)) << "seed " << seed << " is unsolvable";
         EXPECT_EQ(p.chain.size(), 4u);
     }
 }

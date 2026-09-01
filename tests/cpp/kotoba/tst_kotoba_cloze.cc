@@ -148,9 +148,9 @@ TEST(KotobaCloze, ChoicesAreDistinctAndTheAnswerAppearsOnce)
         {
             EXPECT_TRUE(distinct.insert(c.surface).second) << "duplicate at seed " << seed;
         }
-        EXPECT_EQ(std::count_if(r->choices.begin(), r->choices.end(),
-                                [](const Candidate &c) { return c.surface == "学校"; }),
-                  1)
+        EXPECT_EQ(
+            std::count_if(r->choices.begin(), r->choices.end(), [](const Candidate &c) { return c.surface == "学校"; }),
+            1)
             << "seed " << seed;
     }
 }
@@ -232,8 +232,7 @@ TEST(KotobaClozeCorpus, StartsARoundFromTheRealCorpus)
     ASSERT_GE(blank, 0);
     ASSERT_LT(blank, static_cast<int>(tokens.size()));
     EXPECT_EQ(tokens[static_cast<std::size_t>(blank)].text, choices[static_cast<std::size_t>(correct)]);
-    EXPECT_TRUE(std::any_of(tokens.begin(), tokens.end(),
-                            [&](const Kotoba::KotobaBattle::ClozeSentenceToken &t)
+    EXPECT_TRUE(std::any_of(tokens.begin(), tokens.end(), [&](const Kotoba::KotobaBattle::ClozeSentenceToken &t)
                             { return t.text != tokens[static_cast<std::size_t>(blank)].text && !t.meaning.empty(); }))
         << "no surrounding token carries hover info in: " << sentence;
 

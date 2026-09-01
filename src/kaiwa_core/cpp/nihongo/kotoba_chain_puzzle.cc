@@ -12,8 +12,7 @@ namespace Kotoba::ChainPuzzle
 
 using Jukugo::Edge;
 
-Rules::Rules(Jukugo::Graph graph, uint32_t seed)
-    : graph_(std::move(graph)), rng_(seed == 0 ? 1 : seed)
+Rules::Rules(Jukugo::Graph graph, uint32_t seed) : graph_(std::move(graph)), rng_(seed == 0 ? 1 : seed)
 {
 }
 
@@ -140,11 +139,9 @@ bool Rules::generate(Puzzle &p, int length, int decoys, int levelFloor)
             {
                 continue;
             }
-            const bool touches = std::any_of(world.begin(), world.end(),
-                                             [&](const std::string &w) {
-                                                 return graph_.find(kanji, w) != nullptr ||
-                                                        graph_.find(w, kanji) != nullptr;
-                                             });
+            const bool touches =
+                std::any_of(world.begin(), world.end(), [&](const std::string &w)
+                            { return graph_.find(kanji, w) != nullptr || graph_.find(w, kanji) != nullptr; });
             if (!touches)
             {
                 candidates.push_back(kanji);
@@ -235,8 +232,7 @@ bool Rules::undo(Puzzle &p)
     }
     // The end walks back to the tile the previous link spent — or to the
     // anchor when nothing is left.
-    p.end = p.chain.empty() ? p.start
-                            : p.tray[static_cast<std::size_t>(p.chain.back().tile)].kanji;
+    p.end = p.chain.empty() ? p.start : p.tray[static_cast<std::size_t>(p.chain.back().tile)].kanji;
     p.solved = false;
     // Undo does NOT refund the move: the puzzle remembers what it cost
     // to find the answer, which is what makes par mean anything.
@@ -282,8 +278,7 @@ int Rules::solutionCount(const Puzzle &p, int cap) const
         }
     }
     int found = 0;
-    const auto walkAll = [&](auto &&self, const std::string &cur,
-                             std::vector<std::string> &left) -> void
+    const auto walkAll = [&](auto &&self, const std::string &cur, std::vector<std::string> &left) -> void
     {
         if (found >= cap)
         {

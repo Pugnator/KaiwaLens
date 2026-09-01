@@ -246,8 +246,8 @@ bool accentDataMissing()
         // The columns can exist yet hold nothing (an import interrupted
         // between schema and data): as far as pitch accent is concerned,
         // that is still missing.
-        SQLite::Statement any(*db,
-                              "SELECT EXISTS(SELECT 1 FROM UniDic WHERE accent_type IS NOT NULL AND accent_type != '');");
+        SQLite::Statement any(
+            *db, "SELECT EXISTS(SELECT 1 FROM UniDic WHERE accent_type IS NOT NULL AND accent_type != '');");
         any.executeStep();
         return any.getColumn(0).getInt() == 0;
     }

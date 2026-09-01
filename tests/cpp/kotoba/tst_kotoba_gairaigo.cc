@@ -243,8 +243,7 @@ TEST(KotobaGairaigoCorpus, TheAnswerIsNeverItselfALoanword)
     const auto hasKatakana = [](const std::string &s)
     {
         const auto cps = UnicodeConvert::detail::utf8ToUtf32(s);
-        return std::any_of(cps.begin(), cps.end(),
-                           [](char32_t c) { return (c >= 0x30A0 && c <= 0x30FF); });
+        return std::any_of(cps.begin(), cps.end(), [](char32_t c) { return (c >= 0x30A0 && c <= 0x30FF); });
     };
 
     // Sample widely: the pool is large and the bad pairs were a minority.
@@ -259,8 +258,7 @@ TEST(KotobaGairaigoCorpus, TheAnswerIsNeverItselfALoanword)
 
         for (const auto &choice : choices)
         {
-            EXPECT_FALSE(hasKatakana(choice))
-                << "prompt " << prompt << " offers a katakana answer: " << choice;
+            EXPECT_FALSE(hasKatakana(choice)) << "prompt " << prompt << " offers a katakana answer: " << choice;
         }
         EXPECT_EQ(choices[static_cast<std::size_t>(correct)].find(prompt), std::string::npos)
             << "the prompt is inside its own answer: " << prompt << " -> "

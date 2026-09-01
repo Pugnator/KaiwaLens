@@ -35,14 +35,26 @@ namespace
 constexpr std::array kWholeTables = {
     // JMdict — the tokenizer, word pool, gairaigo pairing and cloze glosses
     // all need full coverage, so no entry filtering happens here.
-    "GLOSS", "SenseElement", "POS", "ReadElement", "KanjiElement", "MISC",
+    "GLOSS",
+    "SenseElement",
+    "POS",
+    "ReadElement",
+    "KanjiElement",
+    "MISC",
     // KANJIDIC — duel and forge prompts.
-    "KanjiDict", "KanjiDictMeaning", "KanjiDictOn", "KanjiDictKun", "KanjiDictNanori",
+    "KanjiDict",
+    "KanjiDictMeaning",
+    "KanjiDictOn",
+    "KanjiDictKun",
+    "KanjiDictNanori",
     // KanjiVG — stroke drawing and the forge's component tree.
-    "KanjiVG", "KanjiVG_group", "KanjiVG_stroke",
+    "KanjiVG",
+    "KanjiVG_group",
+    "KanjiVG_stroke",
     // JLPT levels drive every filter; GlobalEvents keeps update bookkeeping
     // so the shell does not mistake a game corpus for an empty one.
-    "JLPT", "GlobalEvents",
+    "JLPT",
+    "GlobalEvents",
 };
 
 /// Copied in part: Tatoeba, restricted to sentences that carry an English
@@ -110,8 +122,8 @@ std::uint64_t fileSize(const std::string &path)
 } // namespace
 
 GameCorpusResult makeGameCorpus(const std::string &sourcePath, const std::string &destPath,
-                               const GameCorpusOptions &options,
-                               const std::function<void(const std::string &)> &progress)
+                                const GameCorpusOptions &options,
+                                const std::function<void(const std::string &)> &progress)
 {
     GameCorpusResult result;
     const auto say = [&progress](const std::string &line)
@@ -200,8 +212,7 @@ GameCorpusResult makeGameCorpus(const std::string &sourcePath, const std::string
             std::uint64_t strokes = 0;
             while (read.executeStep())
             {
-                const auto rows =
-                    strokeGroupsFromKanjiVgSvg(base64_decode(read.getColumn(0).getString()));
+                const auto rows = strokeGroupsFromKanjiVgSvg(base64_decode(read.getColumn(0).getString()));
                 for (const auto &row : rows)
                 {
                     insert.bind(1, row.strokeID);
@@ -329,8 +340,6 @@ GameCorpusResult makeGameCorpus(const std::string &sourcePath, const std::string
     result.ok = true;
     return result;
 }
-
-
 
 /* ── Fetching the published artifact (#360/#370) ─────────────────────── */
 

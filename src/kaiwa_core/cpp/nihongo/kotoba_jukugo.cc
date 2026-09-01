@@ -97,11 +97,26 @@ int baseScore(const std::string &jlpt)
     // Hypothesis (§33): useful-but-less-obvious words outscore trivial
     // ones; unknown-level words sit between N4 and N3 rather than being
     // treated as treasures — raw rarity must not dominate (§32).
-    if (jlpt == "N5") return 10;
-    if (jlpt == "N4") return 14;
-    if (jlpt == "N3") return 18;
-    if (jlpt == "N2") return 24;
-    if (jlpt == "N1") return 30;
+    if (jlpt == "N5")
+    {
+        return 10;
+    }
+    if (jlpt == "N4")
+    {
+        return 14;
+    }
+    if (jlpt == "N3")
+    {
+        return 18;
+    }
+    if (jlpt == "N2")
+    {
+        return 24;
+    }
+    if (jlpt == "N1")
+    {
+        return 30;
+    }
     return 16;
 }
 
@@ -165,8 +180,7 @@ bool Rules::deal(Match &m)
     return true;
 }
 
-std::string growDenseWorld(const Graph &graph, uint32_t &state, int worldSize,
-                           std::set<std::string> &world)
+std::string growDenseWorld(const Graph &graph, uint32_t &state, int worldSize, std::set<std::string> &world)
 {
     std::vector<std::string> starts;
     for (const auto &[kanji, outs] : graph.rightOf)
@@ -229,11 +243,17 @@ std::string growDenseWorld(const Graph &graph, uint32_t &state, int worldSize,
             };
             if (const auto it = graph.rightOf.find(k); it != graph.rightOf.end())
             {
-                for (const auto &n : it->second) consider(n);
+                for (const auto &n : it->second)
+                {
+                    consider(n);
+                }
             }
             if (const auto it = graph.leftOf.find(k); it != graph.leftOf.end())
             {
-                for (const auto &n : it->second) consider(n);
+                for (const auto &n : it->second)
+                {
+                    consider(n);
+                }
             }
         }
         if (best.empty())
@@ -282,11 +302,10 @@ bool Rules::dealOnce(Match &m)
         int partners = 0;
         for (const auto &other : world)
         {
-            partners += other != kanji && (graph_.find(kanji, other) != nullptr ||
-                                           graph_.find(other, kanji) != nullptr);
+            partners +=
+                other != kanji && (graph_.find(kanji, other) != nullptr || graph_.find(other, kanji) != nullptr);
         }
-        const int copies =
-            1 + std::min(Match::kDeckCopies - 1, partners / Match::kPartnersPerCopy);
+        const int copies = 1 + std::min(Match::kDeckCopies - 1, partners / Match::kPartnersPerCopy);
         deck.insert(deck.end(), static_cast<std::size_t>(copies), kanji);
     }
     if (static_cast<int>(deck.size()) < Match::kHandSize * 2 + 6)
@@ -328,8 +347,7 @@ std::string Rules::drawAvoiding(std::vector<std::string> &deck, const std::vecto
             fresh.push_back(i);
         }
     }
-    const std::size_t at = fresh.empty() ? (nextRand() % deck.size())
-                                         : fresh[nextRand() % fresh.size()];
+    const std::size_t at = fresh.empty() ? (nextRand() % deck.size()) : fresh[nextRand() % fresh.size()];
     std::string card = deck[at];
     deck.erase(deck.begin() + static_cast<long long>(at));
     return card;
@@ -370,8 +388,7 @@ Defense buildDefenseCard(const std::string &left, const std::string &right,
     }
 
     const auto roll = [&state]() -> uint32_t { return nextRand32(state); };
-    const auto column = [&](const std::string &kanji, std::vector<std::string> &options,
-                            std::vector<bool> &real)
+    const auto column = [&](const std::string &kanji, std::vector<std::string> &options, std::vector<bool> &real)
     {
         // ONLY on-yomi is a compound reading (D19, field ruling: "defend
         // should naturally approve only Chinese readings"). A kanji's own
@@ -445,8 +462,7 @@ Defense buildDefenseCard(const std::string &left, const std::string &right,
     return d;
 }
 
-Defense Rules::buildDefense(const std::string &left, const std::string &right,
-                            int cardIndex, Side side) const
+Defense Rules::buildDefense(const std::string &left, const std::string &right, int cardIndex, Side side) const
 {
     // One stream for BOTH columns, derived rather than advanced: a const
     // method must leave the member state where it found it.
@@ -460,8 +476,7 @@ Defense Rules::buildDefense(const std::string &left, const std::string &right,
 MoveResult Rules::play(Match &m, int index, Side side, std::set<std::string> &everDiscovered)
 {
     MoveResult result;
-    if (m.over || m.defense.has_value() || index < 0 ||
-        index >= static_cast<int>(m.hand.size()))
+    if (m.over || m.defense.has_value() || index < 0 || index >= static_cast<int>(m.hand.size()))
     {
         return result;
     }
@@ -484,8 +499,10 @@ MoveResult Rules::play(Match &m, int index, Side side, std::set<std::string> &ev
         }
         // A risk event, not a scolding (§12). No readings to quiz with →
         // the flat penalty applies directly and play continues.
-        const bool leftKnown = readings_.contains(left) && !(readings_.at(left).on.empty() && readings_.at(left).kun.empty());
-        const bool rightKnown = readings_.contains(right) && !(readings_.at(right).on.empty() && readings_.at(right).kun.empty());
+        const bool leftKnown =
+            readings_.contains(left) && !(readings_.at(left).on.empty() && readings_.at(left).kun.empty());
+        const bool rightKnown =
+            readings_.contains(right) && !(readings_.at(right).on.empty() && readings_.at(right).kun.empty());
         if (leftKnown && rightKnown)
         {
             m.defense = buildDefense(left, right, index, side);
@@ -499,9 +516,9 @@ MoveResult Rules::play(Match &m, int index, Side side, std::set<std::string> &ev
     }
 
     const bool discovered = everDiscovered.insert(edge->surface).second;
-    PlayedWord word{edge->surface, edge->reading, edge->meaning,
-                    scoreWord(*edge, m.confidence, discovered, m.nextRewardHalved),
-                    discovered, true};
+    PlayedWord word{edge->surface, edge->reading,
+                    edge->meaning, scoreWord(*edge, m.confidence, discovered, m.nextRewardHalved),
+                    discovered,    true};
     m.nextRewardHalved = false;
     m.hintCard = -1;
     m.score += word.points;
@@ -550,9 +567,10 @@ bool Rules::defend(Match &m, int leftPick, int rightPick, std::set<std::string> 
         return false;
     }
     const Defense d = *m.defense;
-    const bool ok =
-        leftPick >= 0 && leftPick < static_cast<int>(d.leftReal.size()) && d.leftReal[static_cast<std::size_t>(leftPick)] &&
-        rightPick >= 0 && rightPick < static_cast<int>(d.rightReal.size()) && d.rightReal[static_cast<std::size_t>(rightPick)];
+    const bool ok = leftPick >= 0 && leftPick < static_cast<int>(d.leftReal.size()) &&
+                    d.leftReal[static_cast<std::size_t>(leftPick)] && rightPick >= 0 &&
+                    rightPick < static_cast<int>(d.rightReal.size()) &&
+                    d.rightReal[static_cast<std::size_t>(rightPick)];
     m.defense.reset();
     if (ok)
     {
@@ -606,8 +624,7 @@ const std::vector<KanjiReadings::Part> *Rules::partsOf(const std::string &kanji)
 Rules::BreakResult Rules::crack(Match &m, int index, std::set<std::string> &everDiscovered)
 {
     BreakResult result;
-    if (m.over || m.defense.has_value() || index < 0 ||
-        index >= static_cast<int>(m.hand.size()))
+    if (m.over || m.defense.has_value() || index < 0 || index >= static_cast<int>(m.hand.size()))
     {
         return result;
     }
@@ -644,8 +661,7 @@ Rules::BreakResult Rules::cut(Match &m, int index, const std::vector<int> &strok
                               std::set<std::string> &everDiscovered)
 {
     BreakResult result;
-    if (m.over || m.defense.has_value() || index < 0 ||
-        index >= static_cast<int>(m.hand.size()))
+    if (m.over || m.defense.has_value() || index < 0 || index >= static_cast<int>(m.hand.size()))
     {
         return result;
     }
@@ -669,11 +685,9 @@ Rules::BreakResult Rules::cut(Match &m, int index, const std::vector<int> &strok
     named.erase(std::unique(named.begin(), named.end()), named.end());
     result.namedStrokes = named;
     const auto hit = std::find_if(face.radicals.begin(), face.radicals.end(),
-                                  [&](const KanjiReadings::RadicalAnswer &answer)
-                                  { return named == answer.strokes; });
+                                  [&](const KanjiReadings::RadicalAnswer &answer) { return named == answer.strokes; });
     result.correct = hit != face.radicals.end();
-    result.gained = result.correct ? hit->element
-                                   : face.parts[nextRand() % face.parts.size()].element;
+    result.gained = result.correct ? hit->element : face.parts[nextRand() % face.parts.size()].element;
     m.hand[static_cast<std::size_t>(index)] = result.gained;
     m.verdict = Match::DefenseVerdict::None;
     m.verdictTruth.clear();
@@ -752,8 +766,7 @@ int Rules::longestChain(const std::string &table, const std::vector<std::string>
     return result.first;
 }
 
-std::vector<std::string> Rules::possibilityTree(const Match &m, int maxDepth,
-                                                std::size_t maxLines) const
+std::vector<std::string> Rules::possibilityTree(const Match &m, int maxDepth, std::size_t maxLines) const
 {
     std::vector<std::string> lines;
     const int n = static_cast<int>(m.hand.size());
@@ -972,8 +985,7 @@ void Rules::cpuTurn(Match &m, std::set<std::string> &everDiscovered)
     const Candidate &pick = legal[nextRand() % band];
 
     const bool discovered = everDiscovered.insert(pick.edge->surface).second;
-    PlayedWord word{pick.edge->surface, pick.edge->reading, pick.edge->meaning,
-                    0, discovered, false};
+    PlayedWord word{pick.edge->surface, pick.edge->reading, pick.edge->meaning, 0, discovered, false};
     m.cpuScore += scoreWord(*pick.edge, 1.0f, discovered, false);
     m.chain.push_back(word);
     m.table = m.cpuHand[pick.card];
@@ -1020,14 +1032,13 @@ void Rules::finish(Match &m, bool playerEmptied)
         m.goingOutBonus = -handBurden(m.hand);
         m.cpuScore += -m.goingOutBonus;
         m.playerWon = m.score >= m.cpuScore;
-        m.outcome = m.playerWon ? "They went out — the score was still yours."
-                                : "The opponent went out first.";
+        m.outcome = m.playerWon ? "They went out — the score was still yours." : "The opponent went out first.";
     }
     else
     {
         m.playerWon = m.score >= m.cpuScore;
-        m.outcome = m.playerWon ? "The words ran dry — you led on score."
-                                : "The words ran dry — the opponent led on score.";
+        m.outcome =
+            m.playerWon ? "The words ran dry — you led on score." : "The words ran dry — the opponent led on score.";
     }
 }
 

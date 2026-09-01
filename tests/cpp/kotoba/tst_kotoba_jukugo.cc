@@ -50,21 +50,34 @@ std::vector<PoolWord> smallPool()
 std::map<std::string, KanjiReadings> smallReadings()
 {
     return {
-        {"大", {{"ダイ", "タイ"}, {"おお"}}}, {"学", {{"ガク"}, {"まな"}}},
-        {"校", {{"コウ"}, {}}},              {"生", {{"セイ", "ショウ"}, {"い"}}},
-        {"活", {{"カツ"}, {}}},              {"動", {{"ドウ"}, {"うご"}}},
-        {"物", {{"ブツ", "モツ"}, {"もの"}}}, {"長", {{"チョウ"}, {"なが"}}},
-        {"涯", {{"ガイ"}, {}}},              {"人", {{"ジン", "ニン"}, {"ひと"}}},
-        {"語", {{"ゴ"}, {"かた"}}},          {"言", {{"ゲン"}, {"い"}}},
-        {"問", {{"モン"}, {"と"}}},          {"質", {{"シツ"}, {}}},
-        {"車", {{"シャ"}, {"くるま"}}},      {"電", {{"デン"}, {}}},
-        {"気", {{"キ", "ケ"}, {}}},          {"分", {{"ブン", "フン"}, {"わ"}}},
-        {"野", {{"ヤ"}, {"の"}}},            {"内", {{"ナイ"}, {"うち"}}},
+        {"大", {{"ダイ", "タイ"}, {"おお"}}},
+        {"学", {{"ガク"}, {"まな"}}},
+        {"校", {{"コウ"}, {}}},
+        {"生", {{"セイ", "ショウ"}, {"い"}}},
+        {"活", {{"カツ"}, {}}},
+        {"動", {{"ドウ"}, {"うご"}}},
+        {"物", {{"ブツ", "モツ"}, {"もの"}}},
+        {"長", {{"チョウ"}, {"なが"}}},
+        {"涯", {{"ガイ"}, {}}},
+        {"人", {{"ジン", "ニン"}, {"ひと"}}},
+        {"語", {{"ゴ"}, {"かた"}}},
+        {"言", {{"ゲン"}, {"い"}}},
+        {"問", {{"モン"}, {"と"}}},
+        {"質", {{"シツ"}, {}}},
+        {"車", {{"シャ"}, {"くるま"}}},
+        {"電", {{"デン"}, {}}},
+        {"気", {{"キ", "ケ"}, {}}},
+        {"分", {{"ブン", "フン"}, {"わ"}}},
+        {"野", {{"ヤ"}, {"の"}}},
+        {"内", {{"ナイ"}, {"うち"}}},
         {"容", {{"ヨウ"}, {}}},
     };
 }
 
-Rules makeRules(uint32_t seed = 7) { return Rules(buildGraph(smallPool()), smallReadings(), seed); }
+Rules makeRules(uint32_t seed = 7)
+{
+    return Rules(buildGraph(smallPool()), smallReadings(), seed);
+}
 } // namespace
 
 TEST(JukugoGraph, DirectionMattersAndDegreeCountsBothSides)
@@ -191,8 +204,7 @@ TEST(JukugoDeal, EveryDealCarriesAWalkablePlan)
             const char32_t played = cps[0] == table[0] ? cps[1] : cps[0];
             const std::string card = UnicodeConvert::detail::utf32ToUtf8(std::u32string(1, played));
             const auto held = remaining.find(card);
-            ASSERT_NE(held, remaining.end())
-                << "seed " << seed << ": plan spends " << card << " it does not hold";
+            ASSERT_NE(held, remaining.end()) << "seed " << seed << ": plan spends " << card << " it does not hold";
             remaining.erase(held);
             table = std::u32string(1, played);
         }
@@ -270,11 +282,17 @@ TEST(JukugoPlay, AnInvalidPairOpensADefendableRiskEventNotAWrongBuzzer)
     int leftPick = -1, rightPick = -1;
     for (std::size_t i = 0; i < m.defense->leftReal.size(); ++i)
     {
-        if (m.defense->leftReal[i]) leftPick = static_cast<int>(i);
+        if (m.defense->leftReal[i])
+        {
+            leftPick = static_cast<int>(i);
+        }
     }
     for (std::size_t i = 0; i < m.defense->rightReal.size(); ++i)
     {
-        if (m.defense->rightReal[i]) rightPick = static_cast<int>(i);
+        if (m.defense->rightReal[i])
+        {
+            rightPick = static_cast<int>(i);
+        }
     }
     ASSERT_GE(leftPick, 0);
     ASSERT_GE(rightPick, 0);
@@ -300,7 +318,10 @@ TEST(JukugoPlay, AFailedDefenseCostsMoreThanSkippingIt)
     int wrongLeft = -1;
     for (std::size_t i = 0; i < failed.defense->leftReal.size(); ++i)
     {
-        if (!failed.defense->leftReal[i]) wrongLeft = static_cast<int>(i);
+        if (!failed.defense->leftReal[i])
+        {
+            wrongLeft = static_cast<int>(i);
+        }
     }
     ASSERT_GE(wrongLeft, 0);
     EXPECT_FALSE(rules.defend(failed, wrongLeft, 0, discovered));
@@ -330,11 +351,17 @@ TEST(JukugoDefense, TheVerdictIsAnnouncedAndAFailureTeachesTheRealReadings)
     int wrongLeft = -1, realRight = -1;
     for (std::size_t i = 0; i < m.defense->leftReal.size(); ++i)
     {
-        if (!m.defense->leftReal[i]) wrongLeft = static_cast<int>(i);
+        if (!m.defense->leftReal[i])
+        {
+            wrongLeft = static_cast<int>(i);
+        }
     }
     for (std::size_t i = 0; i < m.defense->rightReal.size(); ++i)
     {
-        if (m.defense->rightReal[i]) realRight = static_cast<int>(i);
+        if (m.defense->rightReal[i])
+        {
+            realRight = static_cast<int>(i);
+        }
     }
     ASSERT_GE(wrongLeft, 0);
     ASSERT_GE(realRight, 0);
@@ -376,11 +403,17 @@ TEST(JukugoDefense, ASuccessIsAnnouncedAsDefended)
     int l = -1, r = -1;
     for (std::size_t i = 0; i < m.defense->leftReal.size(); ++i)
     {
-        if (m.defense->leftReal[i]) l = static_cast<int>(i);
+        if (m.defense->leftReal[i])
+        {
+            l = static_cast<int>(i);
+        }
     }
     for (std::size_t i = 0; i < m.defense->rightReal.size(); ++i)
     {
-        if (m.defense->rightReal[i]) r = static_cast<int>(i);
+        if (m.defense->rightReal[i])
+        {
+            r = static_cast<int>(i);
+        }
     }
     ASSERT_TRUE(rules.defend(m, l, r, discovered));
     EXPECT_EQ(m.verdict, Match::DefenseVerdict::Defended);
@@ -493,8 +526,8 @@ TEST(JukugoDiscovery, ANewWordIsNewOnceAcrossMatches)
  */
 TEST(JukugoMatchLog, WritesAReadableScoreSheet)
 {
-    const auto dir = std::filesystem::temp_directory_path() /
-                     ("jkg-log-test-" + std::to_string(std::random_device{}()));
+    const auto dir =
+        std::filesystem::temp_directory_path() / ("jkg-log-test-" + std::to_string(std::random_device{}()));
     {
         MatchLog log(dir.string());
         EXPECT_FALSE(log.active()) << "a session that plays nothing must leave no litter";
@@ -517,11 +550,15 @@ TEST(JukugoMatchLog, WritesAReadableScoreSheet)
         // Every ply KIND must pass through here at least once: broke()
         // shipped self-deadlocked because no test ever called it (gdb on
         // a hung playtest found what the suite should have).
-        log.broke(m, false, false, "\xE6\x99\xA9", "\xE6\x97\xA5", "");    // K 晩>日
+        log.broke(m, false, false, "\xE6\x99\xA9", "\xE6\x97\xA5", ""); // K 晩>日
         log.broke(m, true, true, "\xE8\xAA\x9E", "\xE8\xA8\x80",
-                  " picked:1,2,3 key:[" "\xE8\xA8\x80" "=1,2,3]"); // T 語>言 radical
+                  " picked:1,2,3 key:["
+                  "\xE8\xA8\x80"
+                  "=1,2,3]"); // T 語>言 radical
         log.broke(m, true, false, "\xE8\xAA\x9E", "\xE4\xBA\x94",
-                  " picked:1,2 key:[" "\xE8\xA8\x80" "=1,2,3]");   // T 語>五 missed
+                  " picked:1,2 key:["
+                  "\xE8\xA8\x80"
+                  "=1,2,3]"); // T 語>五 missed
         log.hint(m, "\xE7\x94\x9F");
         log.endMatch(m);
         EXPECT_TRUE(log.active());
@@ -824,8 +861,7 @@ TEST(JukugoDefense, OnlyOnYomiDefendsAndOwnKunIsTheTrap)
             kunAt = static_cast<int>(i);
         }
         const auto optCps = UnicodeConvert::detail::utf8ToUtf32(m.defense->rightOptions[i]);
-        EXPECT_FALSE(std::any_of(optCps.begin(), optCps.end(),
-                                 [](char32_t c) { return c >= 0x3041 && c <= 0x3096; }))
+        EXPECT_FALSE(std::any_of(optCps.begin(), optCps.end(), [](char32_t c) { return c >= 0x3041 && c <= 0x3096; }))
             << "no hiragana on the card: " << m.defense->rightOptions[i];
     }
     ASSERT_NE(kunAt, -1) << "the kun trap must be on the card";

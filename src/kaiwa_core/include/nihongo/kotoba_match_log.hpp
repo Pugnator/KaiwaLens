@@ -58,8 +58,14 @@ class MatchLog
     explicit MatchLog(std::string dir);
 
     /// True once a file exists on disk (i.e. a match was recorded).
-    bool active() const { return started_; }
-    const std::string &path() const { return path_; }
+    bool active() const
+    {
+        return started_;
+    }
+    const std::string &path() const
+    {
+        return path_;
+    }
 
     /// Open a new match: headers describing the deal.
     void beginMatch(const Match &m, const std::string &mode, const std::string &opponent);
@@ -76,8 +82,8 @@ class MatchLog
     /// @p detail carries the cut's audit trail (picked strokes + the
     /// accepted keys), because "I picked exactly 土" must be checkable
     /// from the log alone (field request).
-    void broke(const Match &m, bool wasCut, bool correct,
-               const std::string &from, const std::string &to, const std::string &detail);
+    void broke(const Match &m, bool wasCut, bool correct, const std::string &from, const std::string &to,
+               const std::string &detail);
     /// A hint was bought.
     void hint(const Match &m, const std::string &card);
     /// Close the match with its outcome and final scores.

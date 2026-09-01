@@ -50,9 +50,9 @@ extern "C"
     {
         KB_OK = 0,
         KB_ERR_NOT_INITIALIZED = 1,
-        KB_ERR_BAD_ARGUMENT = 2,  /**< malformed JSON, or an unknown command */
-        KB_ERR_NO_CORPUS = 3,     /**< the corpus file is missing or unreadable */
-        KB_ERR_REFUSED = 4        /**< a valid command the engine could not honour */
+        KB_ERR_BAD_ARGUMENT = 2, /**< malformed JSON, or an unknown command */
+        KB_ERR_NO_CORPUS = 3,    /**< the corpus file is missing or unreadable */
+        KB_ERR_REFUSED = 4       /**< a valid command the engine could not honour */
     } KbStatus;
 
     /**
