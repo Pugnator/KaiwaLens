@@ -20,11 +20,16 @@ else()
     message(FATAL_ERROR "No googletest src dir found - set GOOGLETEST_DIR to enable!")
 endif()
 
-set(GTestFiles ${GTestSrc}/src/gtest-all.cc)
+# googletest comes from the shared kaiwa_gtest library (built once by
+# cmake/googletest_shared.cmake) rather than being compiled again here.
+if(NOT TARGET kaiwa_gtest)
+  include(${CMAKE_SOURCE_DIR}/cmake/googletest_shared.cmake)
+endif()
+set(GTestFiles)
 set(GTestIncludes ${GTestSrc} ${GTestSrc}/include)
 
 if(NOT ${GMockSrc} STREQUAL "")
-    list(APPEND GTestFiles ${GMockSrc}/src/gmock-all.cc)
+    # (gmock is inside kaiwa_gtest too)
     list(APPEND GTestIncludes ${GMockSrc} ${GMockSrc}/include)
 endif()
 
@@ -244,6 +249,7 @@ add_test(NAME lua_modules
     COMMAND KAIWA_CLI --script tests/lua/test_modules.lua
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 target_link_libraries(KaiwaCPP_tests PUBLIC 
+    kaiwa_gtest
     KAIWA_CORE 
     tinyLog
     SQLiteCpp  # For AnkiConnect internal tests (ac_store)

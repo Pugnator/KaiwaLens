@@ -637,6 +637,11 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
   if(OpenCV_FOUND)
     set(GTEST_DIR ${CMAKE_SOURCE_DIR}/tests/googletest)
     set(GTEST_SRC ${GTEST_DIR}/googletest)
+    # googletest is built ONCE and linked by all three test binaries; it
+    # was compiled separately by each (~73s a clean build).
+    if(NOT TARGET kaiwa_gtest)
+      include(${CMAKE_SOURCE_DIR}/cmake/googletest_shared.cmake)
+    endif()
     set(GMOCK_SRC ${GTEST_DIR}/googlemock)
 
     set(OCR_SRC_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_app)
@@ -650,8 +655,6 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
       ${OCR_SRC_DIR}/ocr/postprocess.cc
       ${OCR_SRC_DIR}/ocr/image_utils.cc
       ${OCR_SRC_DIR}/ocr/path_utils.cc
-      ${GTEST_SRC}/src/gtest-all.cc
-      ${GMOCK_SRC}/src/gmock-all.cc
     )
 
     add_executable(ocr_smoke_tests tests/main.cc ${OCR_SMOKE_SOURCES})
@@ -673,6 +676,7 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
     )
 
     target_link_libraries(ocr_smoke_tests PRIVATE
+      kaiwa_gtest
       KAIWA_CORE tinyLog
       onnxruntime::onnxruntime
       ${OpenCV_LIBS}
@@ -703,8 +707,6 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
       ${OCR_SRC_DIR}/ocr/preprocess.cc
       ${OCR_SRC_DIR}/ocr/postprocess.cc
       ${OCR_SRC_DIR}/ocr/path_utils.cc
-      ${GTEST_SRC}/src/gtest-all.cc
-      ${GMOCK_SRC}/src/gmock-all.cc
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})
@@ -727,6 +729,7 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
     )
 
     target_link_libraries(ocr_unit_tests PRIVATE
+      kaiwa_gtest
       KAIWA_CORE tinyLog
       onnxruntime::onnxruntime
       ${OpenCV_LIBS}
