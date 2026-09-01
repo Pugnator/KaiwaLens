@@ -35,38 +35,20 @@ jobs:
             mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
             mingw-w64-ucrt-x86_64-tools-git zip
             mingw-w64-ucrt-x86_64-github-cli
+            mingw-w64-ucrt-x86_64-opencv
 
-      # OpenCV 4, pinned (#307).
+      # OpenCV comes from the repo now, not a pin (#330).
       #
-      # MSYS2's mingw-w64-ucrt-x86_64-opencv moved to 5.0.0, and OpenCV 5
-      # relocated the contour/geometry entry points the OCR code calls. So the
-      # install list above deliberately omits opencv: whatever `update: true`
-      # resolves to is 5.x, find_package(OpenCV 4 ...) fails, and OCR is built
-      # out of the run.
+      # It was pinned to 4.12.0-13 because OpenCV 5 relocated the
+      # contour/geometry entry points the OCR code calls, and nobody had
+      # checked whether 5 produced the same RESULTS. That check has now been
+      # run (opencv5_validation.yml, and the workflow is kept for re-asking):
+      # every OCR ground-truth test - recognised text, vertical text, box
+      # geometry, confidence - agrees across both majors.
       #
-      # 4.12.0 is what we develop and ship against, so CI matches the dev box
-      # rather than a version nobody has run. 4.13.0 is also still in the repo
-      # and is the fallback if 4.12.0 is pruned first — untested here, so
-      # moving to it means checking the OCR smoke tests, not just that the
-      # build survives.
-      #
-      # Holding measure, not a resolution: MSYS2 prunes old package versions,
-      # so a 404 here is the signal that porting to OpenCV 5 can no longer be
-      # deferred. Failing loudly at that point is the intent.
-      - name: Install pinned OpenCV 4
-        run: |
-          set -euo pipefail
-          PKG=mingw-w64-ucrt-x86_64-opencv-4.12.0-13-any.pkg.tar.zst
-          BASE=https://repo.msys2.org/mingw/ucrt64
-          curl -fsSLO "$BASE/$PKG"
-          curl -fsSLO "$BASE/$PKG.sig"
-          pacman -U --noconfirm "$PKG"
-          INSTALLED=$(pacman -Q mingw-w64-ucrt-x86_64-opencv)
-          echo "$INSTALLED"
-          case "$INSTALLED" in
-            *" 4."*) ;;
-            *) echo "::error::Expected OpenCV 4, got: $INSTALLED"; exit 1 ;;
-          esac
+      # So `update: true` resolving opencv to 5.x is the intended state, and
+      # the version-suffixed runtime DLLs (libopencv_core-412 vs -500, the
+      # OpenEXR/Imath chain) are globbed in CMakeLists rather than named.
 
       - name: Restore OCR model cache
         id: cache-ocr-models

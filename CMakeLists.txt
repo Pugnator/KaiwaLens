@@ -389,10 +389,41 @@ if(WIN32 AND MINGW)
 
   # OpenCV + image codec dependencies (used by PaddleOCR path)
   if(KAIWA_WITH_PADDLEOCR)
+    # These names carry versions, and the versions move: OpenCV 4.12 ships
+    # libopencv_core-412.dll where 5.0 ships -500, and the OpenEXR/Imath
+    # chain renames on nearly every minor (3_3 -> 3_4, Imath 3_1 -> 3_2).
+    # A hardcoded list is therefore a build break waiting for the next
+    # upgrade - it is exactly what failed first when OpenCV 5 landed
+    # (#330). Glob the version-suffixed families instead: only one of each
+    # is installed in the prefix, so the pattern resolves uniquely, and a
+    # package bump stops being our problem.
+    set(_versioned_dll_globs
+      libopencv_core-*.dll
+      libopencv_imgproc-*.dll
+      libopencv_imgcodecs-*.dll
+      # OpenCV 5 moved the contour/geometry entry points into their own
+      # module, so it is a real runtime dependency there and simply absent
+      # in 4 - the glob covers both without a version test.
+      libopencv_geometry-*.dll
+      libOpenEXR-*.dll
+      libOpenEXRCore-*.dll
+      libOpenEXRUtil-*.dll
+      libImath-*.dll
+      libIex-*.dll
+      libIlmThread-*.dll
+      libopenjph-*.dll
+    )
+    foreach(_glob ${_versioned_dll_globs})
+      file(GLOB _matches RELATIVE "${MINGW_BIN_DIR}" "${MINGW_BIN_DIR}/${_glob}")
+      foreach(_match ${_matches})
+        # PyImath and friends match some patterns without being ours.
+        if(NOT _match MATCHES "Py")
+          list(APPEND UCRT64_RUNTIME_DLLS "${_match}")
+        endif()
+      endforeach()
+    endforeach()
+
     list(APPEND UCRT64_RUNTIME_DLLS
-      libopencv_core-412.dll
-      libopencv_imgproc-412.dll
-      libopencv_imgcodecs-412.dll
       libjpeg-8.dll
       libpng16-16.dll
       libtiff-6.dll
@@ -405,11 +436,21 @@ if(WIN32 AND MINGW)
       libjbig-0.dll
       libLerc.dll
       libtbb12.dll
-      libOpenEXR-3_3.dll
-      libOpenEXRCore-3_3.dll
-      libImath-3_1.dll
-      libIex-3_3.dll
-      libIlmThread-3_3.dll
+      # OpenCV 5's imgcodecs adds JPEG XL, AVIF and their dependencies.
+      # Missing on an OpenCV 4 prefix, and the copy step skips what does
+      # not exist, so listing them is safe on both.
+      libjxl.dll
+      libjxl_cms.dll
+      libjxl_threads.dll
+      libavif-16.dll
+      libaom.dll
+      libdav1d-7.dll
+      libSvtAv1Enc-3.dll
+      libyuv.dll
+      libhwy.dll
+      libbrotlicommon.dll
+      libbrotlidec.dll
+      libbrotlienc.dll
     )
   endif()
 
