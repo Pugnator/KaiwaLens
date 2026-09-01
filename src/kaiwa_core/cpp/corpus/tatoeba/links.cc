@@ -38,6 +38,10 @@ bool TatoebaDictCompiler::parseJPNRUSLinks(const std::string &filename) const
 
     for (int i = 0; i < totalNodes; i++)
     {
+        if (DictManagement::cancelledDuringImport(static_cast<std::size_t>(i)))
+        {
+            return false;
+        }
         jpnID = doc.GetCell<uint32_t>(0, i);
         rusID = doc.GetCell<uint32_t>(1, i);
         try
@@ -98,6 +102,10 @@ bool TatoebaDictCompiler::parseJPNENGLinks(const std::string &filename) const
 
     for (int i = 0; i < totalNodes; i++)
     {
+        if (DictManagement::cancelledDuringImport(static_cast<std::size_t>(i)))
+        {
+            return false;
+        }
         jpnID = doc.GetCell<uint32_t>(0, i);
         engID = doc.GetCell<uint32_t>(1, i);
         try

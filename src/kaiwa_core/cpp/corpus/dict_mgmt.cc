@@ -971,6 +971,16 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
             return summary;
         }
 
+        // Asked BEFORE the result is interpreted. The import loops abort by
+        // returning false, which reaches here as ParseError - and a step the
+        // user stopped on purpose must not be reported as a dictionary that
+        // failed to install.
+        if (checkCancel(step.progressValue))
+        {
+            summary.cancelled = true;
+            return summary;
+        }
+
         switch (stepResult)
         {
         case UpdateResult::Success:

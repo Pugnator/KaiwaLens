@@ -757,6 +757,15 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
                 logProgress(state.processedEntries, totalEstimate);
                 state.inEntry = false;
                 state.entry.reset();
+
+                // Entry boundary: the only point where the parser holds no
+                // half-built row, so it is the honest place to stop.
+                if (DictManagement::cancelledDuringImport(state.processedEntries))
+                {
+                    xmlFreeTextReader(reader);
+                    std::remove(unpackedFilename.c_str());
+                    return false;
+                }
             }
 
             ret = xmlTextReaderRead(reader);

@@ -44,6 +44,10 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
 
     for (int i = 0; i < rows; i++)
     {
+        if (DictManagement::cancelledDuringImport(static_cast<std::size_t>(i)))
+        {
+            return false;
+        }
         tatoebaID = doc.GetCell<uint32_t>(0, i);
         langTag = doc.GetCell<std::string>(1, i);
         JPtext = doc.GetCell<std::string>(2, i);

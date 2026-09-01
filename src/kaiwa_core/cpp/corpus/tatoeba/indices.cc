@@ -90,6 +90,10 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
 
     for (int i = 0; i < rows; i++)
     {
+        if (DictManagement::cancelledDuringImport(static_cast<std::size_t>(i)))
+        {
+            return false;
+        }
         sentenceID = doc.GetCell<int32_t>(0, i);
         indicesTXT = doc.GetCell<std::string>(2, i);
 

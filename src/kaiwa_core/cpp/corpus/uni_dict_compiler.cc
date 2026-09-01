@@ -317,6 +317,10 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
         uint32_t lastLoggedProgress = 0;
         for (size_t i = 0; i < rows; i++)
         {
+            if (DictManagement::cancelledDuringImport(i))
+            {
+                return false;
+            }
             if (uint32_t progress = (i * 100) / rows; progress - lastLoggedProgress >= 1)
             {
                 LOG_DEBUG("Progress: {}%\n", progress);

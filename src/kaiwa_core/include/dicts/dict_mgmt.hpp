@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <memory>
 #include <vector>
@@ -102,6 +103,20 @@ KAIWA_API bool updateDatabases(const ProgressCallback &progressCallback = nullpt
 KAIWA_API UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback = nullptr);
 KAIWA_API void cancelUpdate();
 KAIWA_API bool isUpdateCancelled();
+
+/// Cancellation check cheap enough to sit inside a row loop.
+///
+/// The import loops run to millions of iterations, so the flag is read
+/// every `stride` rows rather than every row. 512 bounds the wait at a few
+/// milliseconds of work while costing one predictable branch - and the
+/// point is responsiveness, not exactness: nobody can tell 512 rows from 1.
+///
+/// Callers are parse functions returning bool, where false means "roll the
+/// transaction back", which is exactly the right thing to do on cancel.
+inline bool cancelledDuringImport(std::size_t row, std::size_t stride = 512)
+{
+    return (row % stride) == 0 && isUpdateCancelled();
+}
 KAIWA_API bool reindexDatabases();
 bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate = false);
 /// As updateDictionary(), reporting the outcome instead of collapsing

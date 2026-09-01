@@ -43,6 +43,10 @@ bool TatoebaDictCompiler::parseTranscriptions(const std::string &filename) const
 
     for (int i = 0; i < totalNodes; i++)
     {
+        if (DictManagement::cancelledDuringImport(static_cast<std::size_t>(i)))
+        {
+            return false;
+        }
         tatoebaID = doc.GetCell<uint32_t>(0, i);
         langTag = doc.GetCell<std::string>(1, i);
         scriptName = doc.GetCell<std::string>(2, i);
