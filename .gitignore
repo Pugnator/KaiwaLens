@@ -187,6 +187,11 @@ docs/books/
 
 # Android NDK build trees (#370)
 build-android*/
+# Any out-of-tree build directory. build-cv5/ (the OpenCV 5 scratch tree)
+# was committed whole by de156ff - 253 files, 29 MB - which is how a
+# build tree ends up in a source repo: an ignore list that names the
+# build dirs it has met rather than the shape of one.
+build-*/
 
 # Android app build outputs (#370)
 mobile/android/.gradle/
