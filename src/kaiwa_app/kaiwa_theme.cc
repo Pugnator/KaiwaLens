@@ -286,14 +286,29 @@ bool kaiwaSecondaryButton(const char *label, const ImVec2 &size)
     return themedButton(label, size, p.surfaceAlt, hover, p.ink, p.line);
 }
 
-bool kaiwaBeginCard(const char *id, const ImVec2 &size)
+bool kaiwaBeginCard(const char *id, const ImVec2 &size, float bodyScale)
 {
     const KaiwaPalette &p = kaiwaTheme();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, p.surface);
     ImGui::PushStyleColor(ImGuiCol_Border, p.line);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 14));
-    return ImGui::BeginChild(id, size, ImGuiChildFlags_Borders);
+
+    ImGuiChildFlags flags = ImGuiChildFlags_Borders;
+    if (size.y <= 0.0f)
+    {
+        // Fit the contents. Note this is NOT the same as passing 0 to
+        // BeginChild on its own, which means "fill the remaining region" and
+        // would swallow whatever should follow the card.
+        flags |= ImGuiChildFlags_AutoResizeY;
+    }
+
+    const bool open = ImGui::BeginChild(id, size, flags);
+    if (open)
+    {
+        ImGui::SetWindowFontScale(bodyScale);
+    }
+    return open;
 }
 
 void kaiwaEndCard()

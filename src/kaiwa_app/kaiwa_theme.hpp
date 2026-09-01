@@ -116,5 +116,15 @@ bool kaiwaSecondaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
 
 /// Begin a raised card. Pairs with kaiwaEndCard(). Returns what BeginChild
 /// returns, and must be closed either way - same contract as BeginChild.
-bool kaiwaBeginCard(const char *id, const ImVec2 &size);
+///
+/// Leave `size.y` at 0 and the card sizes itself to its contents, which is
+/// almost always what you want: a fixed height is a number that has to be
+/// re-guessed every time the text inside changes, and when it is wrong the
+/// card clips its own content behind a scrollbar. Give a height only for a
+/// deliberately scrolling list.
+///
+/// `bodyScale` is applied INSIDE the card. A card is a child window and a
+/// child window carries its own font scale, so without this the contents
+/// render at full atlas size - twice everything around them.
+bool kaiwaBeginCard(const char *id, const ImVec2 &size = ImVec2(0, 0), float bodyScale = 0.5f);
 void kaiwaEndCard();

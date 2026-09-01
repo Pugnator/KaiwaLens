@@ -340,9 +340,10 @@ void drawKaiwa_firstRunWindow()
                            "application while it works.");
         ImGui::Spacing();
 
-        // A fixed height, not ImVec2(0,0): a zero-height child takes the whole
-        // remaining region and would push Cancel off the bottom of the screen.
-        if (kaiwaBeginCard("Progress", ImVec2(0, 170)))
+        // Sizes itself to the progress text, however many lines it runs to.
+        // It was fixed at 170px, which clipped the current-step line behind a
+        // scrollbar the moment the message wrapped.
+        if (kaiwaBeginCard("Progress"))
         {
             drawDictionaryUpdateContent(false);
         }
