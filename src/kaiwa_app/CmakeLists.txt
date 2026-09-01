@@ -104,17 +104,13 @@ add_subdirectory(glfw)
 add_subdirectory(readerwriterqueue)
 include_directories(readerwriterqueue)
 
-set(IMGUI
-  imgui/imgui.cpp
-  imgui/imgui_demo.cpp
-  imgui/imgui_draw.cpp
-  imgui/imgui_tables.cpp
-  imgui/imgui_widgets.cpp
-  imgui/misc/cpp/imgui_stdlib.cpp
-  imgui/backends/imgui_impl_glfw.cpp
-  imgui/backends/imgui_impl_opengl3.cpp
-  glad/glad.c	
-)
+# Dear ImGui and glad are built ONCE, by cmake/imgui_shared.cmake, and
+# linked by both shells - they were being compiled twice, ~70s a clean
+# build (measured from ninja's log).
+if(NOT TARGET kaiwa_imgui)
+  include(${CMAKE_SOURCE_DIR}/cmake/imgui_shared.cmake)
+endif()
+set(IMGUI)
 
 set(CPPSRC
   ${IMGUI}
@@ -163,7 +159,7 @@ if(MSVC)
 else()
   set_target_properties(KAIWA_APP PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
-target_link_libraries(KAIWA_APP PUBLIC glfw opengl32 libcurl Wtsapi32 gdiplus comctl32 readerwriterqueue)
+target_link_libraries(KAIWA_APP PUBLIC kaiwa_imgui glfw opengl32 libcurl Wtsapi32 gdiplus comctl32 readerwriterqueue)
 
 # PaddleOCR: link ONNX Runtime + OpenCV
 if(KAIWA_WITH_PADDLEOCR)

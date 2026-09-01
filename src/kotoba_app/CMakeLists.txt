@@ -22,15 +22,8 @@ endif()
 set(KAIWA_APP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../kaiwa_app)
 
 set(IMGUI
-  ${KAIWA_APP_DIR}/imgui/imgui.cpp
-  ${KAIWA_APP_DIR}/imgui/imgui_demo.cpp
-  ${KAIWA_APP_DIR}/imgui/imgui_draw.cpp
-  ${KAIWA_APP_DIR}/imgui/imgui_tables.cpp
-  ${KAIWA_APP_DIR}/imgui/imgui_widgets.cpp
-  ${KAIWA_APP_DIR}/imgui/misc/cpp/imgui_stdlib.cpp
-  ${KAIWA_APP_DIR}/imgui/backends/imgui_impl_glfw.cpp
-  ${KAIWA_APP_DIR}/imgui/backends/imgui_impl_opengl3.cpp
-  ${KAIWA_APP_DIR}/glad/glad.c
+  # imgui and glad come from the shared kaiwa_imgui library (built once
+  # by cmake/imgui_shared.cmake) rather than being compiled again here.
 )
 
 add_executable(KOTOBA_APP
@@ -64,7 +57,7 @@ else()
   set_target_properties(KOTOBA_APP PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 
-target_link_libraries(KOTOBA_APP PUBLIC glfw opengl32)
+target_link_libraries(KOTOBA_APP PUBLIC kaiwa_imgui glfw opengl32)
 
 target_compile_definitions(KOTOBA_APP PRIVATE
   $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>
@@ -87,8 +80,25 @@ set(IMGUI_TEST_ENGINE
   ${KAIWA_APP_DIR}/imgui_test_engine/imgui_capture_tool.cpp
 )
 
+# This target CANNOT use the shared kaiwa_imgui library: the engine's
+# hooks are compiled into imgui itself via IMGUI_ENABLE_TEST_ENGINE, so
+# it needs its own copy with a different macro set. imgui_demo.cpp is
+# here and not in the shared library because ShowMetricsWindow lives in
+# it and imgui_te_ui.cpp calls it.
+set(IMGUI_FOR_TEST_ENGINE
+  ${KAIWA_APP_DIR}/imgui/imgui.cpp
+  ${KAIWA_APP_DIR}/imgui/imgui_demo.cpp
+  ${KAIWA_APP_DIR}/imgui/imgui_draw.cpp
+  ${KAIWA_APP_DIR}/imgui/imgui_tables.cpp
+  ${KAIWA_APP_DIR}/imgui/imgui_widgets.cpp
+  ${KAIWA_APP_DIR}/imgui/misc/cpp/imgui_stdlib.cpp
+  ${KAIWA_APP_DIR}/imgui/backends/imgui_impl_glfw.cpp
+  ${KAIWA_APP_DIR}/imgui/backends/imgui_impl_opengl3.cpp
+  ${KAIWA_APP_DIR}/glad/glad.c
+)
+
 add_executable(KOTOBA_UI_TESTS
-  ${IMGUI}
+  ${IMGUI_FOR_TEST_ENGINE}
   ${IMGUI_TEST_ENGINE}
   ui_tests_main.cc
   ${KAIWA_APP_DIR}/kotoba_battle_window.cc
