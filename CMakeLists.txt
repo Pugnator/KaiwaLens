@@ -245,7 +245,25 @@ set(CURL_DISABLE_TFTP ON)
 set(CURL_DISABLE_WEBSOCKETS ON)
 set(CURL_TARGET_WINDOWS_VERSION 0x0A00 CACHE STRING "Target Windows version for Curl")
 set(CMAKE_USE_OPENSSL ON)
-set(CURL_USE_OPENSSL ON CACHE BOOL "Enable OpenSSL for SSL/TLS" FORCE)
+# TLS through Windows' own stack (Schannel), not a bundled OpenSSL.
+#
+# Two things fall away with it. The obvious one is 6.2 MB: libcrypto and
+# libssl were the only OpenSSL consumers in the tree, pulled in by curl
+# alone. The better one is a defect class - see curl_tls.hpp and #374.
+# OpenSSL has no default trust store on Windows, so certificate
+# verification only worked where a ca-bundle.crt happened to exist, which
+# on a dev box meant MSYS2's and on a user's machine meant nowhere.
+# Schannel verifies against the Windows certificate store: always
+# present, always current, nothing to ship and nothing to find.
+#
+# Kept in mind and checked: nothing here needs TLS 1.3-only servers, and
+# the one ftp:// source (JMdict from edrdg.org) is not TLS at all.
+if(WIN32)
+  set(CURL_USE_SCHANNEL ON CACHE BOOL "Use Windows Schannel for SSL/TLS" FORCE)
+  set(CURL_USE_OPENSSL OFF CACHE BOOL "Enable OpenSSL for SSL/TLS" FORCE)
+else()
+  set(CURL_USE_OPENSSL ON CACHE BOOL "Enable OpenSSL for SSL/TLS" FORCE)
+endif()
 set(CURL_SSL_BACKENDS "openssl" CACHE STRING "SSL backends to enable" FORCE)
 add_subdirectory(externals/curl)
 set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "Disable yaml-cpp helper executables" FORCE)
@@ -381,11 +399,10 @@ if(WIN32 AND MINGW)
     libwinpthread-1.dll
   )
 
-  # OpenSSL
-  list(APPEND UCRT64_RUNTIME_DLLS
-    libssl-3-x64.dll
-    libcrypto-3-x64.dll
-  )
+  # OpenSSL is deliberately absent on Windows: curl is built against
+  # Schannel, so libssl/libcrypto (6.2 MB) have no consumer left. On
+  # other platforms curl still uses OpenSSL, but this copy step is
+  # Windows-only anyway.
 
   # Compression / archive libraries (used by kaiwa_core via libarchive)
   list(APPEND UCRT64_RUNTIME_DLLS

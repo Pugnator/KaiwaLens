@@ -1,4 +1,4 @@
-; KaiwaLens Installer – generated from kaiwa.iss.in by CMake
+﻿; KaiwaLens Installer – generated from kaiwa.iss.in by CMake
 ; Version is stamped automatically from VERSION.txt + CI build number.
 
 #define MyAppName "KaiwaLens"
@@ -53,11 +53,11 @@ Type: files; Name: "{app}\kaiwa_updater.exe"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-; The CA bundle libcurl verifies against. Without it the app can
-; download nothing on a machine that never installed MSYS2, which
-; is every user machine (#374). The Windows certificate store is
-; tried first; this is the fallback.
-Source: "..\build\bin\ca-bundle.crt"; DestDir: "{app}"; Flags: ignoreversion
+; No CA bundle is shipped: curl is built against Schannel, which
+; verifies against the Windows certificate store - always present
+; and always current (#374, and the dependency diet in 020). The
+; installers used to reference a build/bin/ca-bundle.crt that
+; nothing in the build actually produced.
 ; Executables
 Source: "..\build\bin\kaiwa_app.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; The game is its own process (#360); the tray's Word Game entry launches it.

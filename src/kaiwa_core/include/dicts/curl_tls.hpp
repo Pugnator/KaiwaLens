@@ -2,21 +2,27 @@
  * @file curl_tls.hpp
  * @brief Give libcurl something to verify certificates against (#374).
  *
- * This curl is vendored and built against OpenSSL with no compiled-in CA
- * bundle (CURL_CA_FALLBACK=OFF, CURL_CA_EMBED empty). On Windows OpenSSL
- * has no default trust store either, so unless something sets it, EVERY
- * https request fails with "SSL peer certificate or SSH remote key was
- * not OK" — dictionaries, corpus, update check, all of it.
+ * HISTORY, because it explains the shape of this file. curl used to be
+ * built here against OpenSSL with no compiled-in CA bundle
+ * (CURL_CA_FALLBACK=OFF, CURL_CA_EMBED empty), and OpenSSL has no default
+ * trust store on Windows - so unless something set one, EVERY https
+ * request failed with "SSL peer certificate or SSH remote key was not
+ * OK": dictionaries, corpus, update check, all of it. It worked on
+ * development machines for one reason only: the lookup searched MSYS2
+ * paths, which exist on a box with the toolchain installed and on no
+ * user's machine anywhere. The downloader was verified exclusively in the
+ * one environment where it could not fail.
  *
- * It worked on development machines for one reason: the old lookup only
- * searched MSYS2 paths (C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt),
- * which exist on a box with the toolchain installed and on no user's
- * machine anywhere. So the downloader was verified exclusively in the one
- * environment where it could not fail.
+ * On Windows that is now structural rather than careful: curl is built
+ * against SCHANNEL, which verifies against the Windows certificate store
+ * - always present, always current, nothing shipped and nothing to find.
+ * There is no ca-bundle.crt to lose and no MSYS2 path to accidentally
+ * depend on.
  *
- * The fix is the Windows certificate store, which is always present,
- * always current, and needs nothing shipped. The file paths remain as
- * fallbacks for systems where the native store is unavailable.
+ * What remains below still earns its place: the explicit VERIFYPEER /
+ * VERIFYHOST (never let a fix for a broken download become a silent
+ * downgrade), CURL_CA_BUNDLE for anyone pointing at their own trust, and
+ * the file fallbacks for non-Windows builds, which still use OpenSSL.
  */
 
 #pragma once
