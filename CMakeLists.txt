@@ -98,6 +98,12 @@ if(WIN32)
   set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
   set(KAIWA_WITH_PADDLEOCR ON CACHE BOOL "Build with PaddleOCR native inference (ONNX Runtime)")
+  # Build OpenCV from source instead of taking it from the MSYS2 prefix.
+  # OFF by default: the prefix build is seconds, this one is minutes, and
+  # a dev box that already has a working OpenCV should not pay that on
+  # every fresh checkout. Turn it ON for a build that owes the prefix
+  # nothing - reproducible, statically linked, no DLL set to ship (#330).
+  option(KAIWA_VENDOR_OPENCV "Build OpenCV from source (static) rather than using the MSYS2 package" OFF)
   # KAIWA_WITH_PADDLEOCR is a preference: a developer box without OpenCV 4
   # degrades to a build with OCR compiled out rather than failing. That is
   # wrong for a release, where OCR is the product — so a release asks for it
@@ -265,6 +271,13 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
   # start anywhere but a developer box (#311).
   include(cmake/vcruntime.cmake)
   kaiwa_bundle_vcruntime()
+  # OpenCV is set up HERE, before anything that consumes it: the app's own
+  # list file and the smoke-test target both look for OpenCV, and a
+  # find_package running before the vendored targets exist silently wins
+  # with the prefix copy.
+  if(KAIWA_VENDOR_OPENCV)
+    include(cmake/opencv_vendored.cmake)
+  endif()
 endif()
 
 
@@ -397,6 +410,11 @@ if(WIN32 AND MINGW)
     # (#330). Glob the version-suffixed families instead: only one of each
     # is installed in the prefix, so the pattern resolves uniquely, and a
     # package bump stops being our problem.
+    # A statically linked OpenCV has no DLLs to copy, and no codec chain
+    # behind it either - the whole list below is a package-build concern.
+    # Guarded on the OPTION rather than KAIWA_OPENCV_IS_STATIC because this
+    # runs before OpenCV is selected further down.
+    if(NOT KAIWA_VENDOR_OPENCV)
     set(_versioned_dll_globs
       libopencv_core-*.dll
       libopencv_imgproc-*.dll
@@ -452,6 +470,7 @@ if(WIN32 AND MINGW)
       libbrotlidec.dll
       libbrotlienc.dll
     )
+    endif()
   endif()
 
   set(_copy_commands)
@@ -582,7 +601,12 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
   # An explicitly-set OpenCV_DIR wins, whichever major it names — otherwise
   # asking for 4 first would quietly ignore it and use the system 4 instead,
   # which is worse than either default.
-  if(OpenCV_DIR)
+  # Vendored OpenCV is already configured above and its targets are in
+  # scope; searching again would prefer the prefix copy.
+  if(KAIWA_VENDOR_OPENCV AND OpenCV_LIBS)
+    set(OpenCV_FOUND TRUE)
+  endif()
+  if(NOT OpenCV_FOUND AND OpenCV_DIR)
     find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
   endif()
   if(NOT OpenCV_FOUND)
@@ -592,7 +616,11 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
     find_package(OpenCV 5 QUIET COMPONENTS core imgproc imgcodecs geometry)
   endif()
   # Whatever route got us to 5, the geometry module has to be linked.
-  if(OpenCV_FOUND AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
+  # NOT when vendoring: this re-search would find the PREFIX copy and
+  # overwrite OpenCV_LIBS with its shared libraries, quietly undoing the
+  # static build we just made (the vendored module list already includes
+  # geometry for 5.x).
+  if(OpenCV_FOUND AND NOT KAIWA_VENDOR_OPENCV AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
     find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs geometry)
   endif()
   if(NOT OpenCV_FOUND)

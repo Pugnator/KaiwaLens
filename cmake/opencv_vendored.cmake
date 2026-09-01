@@ -1,0 +1,141 @@
+# ─── OpenCV, built from source in ISOLATION and linked statically ────────
+#
+# WHY (#330 fallout): OpenCV was the last heavyweight dependency taken from
+# the MSYS2 prefix, and it cost more than it looked. A pinned package MSYS2
+# could prune at any time; version-suffixed DLL names (-412 vs -500)
+# hardcoded in a copy list; an OpenEXR/Imath chain that renames most
+# minors; and a `pacman -S opencv` that upgraded one package out of its
+# dependency closure and left OCR unable to load at all.
+#
+# Measured before deciding: the OCR path uses 28 cv:: symbols - roughly
+# fifteen real operations - and shipped ~22 MB of OpenCV plus ~11 MB of
+# codec chain to get them. Everything else this project needs is already a
+# submodule, so OpenCV was the odd one out rather than the rule.
+#
+# WHY A SUPERBUILD rather than FetchContent + add_subdirectory: OpenCV's
+# CMake is not written to be embedded. Adding it as a subdirectory rewrites
+# global state - the first attempt forced BUILD_SHARED_LIBS into the cache
+# and quietly turned libxml2, curl, sqlite3 and SQLiteCpp static, after
+# which kaiwa_core failed to link with no diagnostic at all. Scoping those
+# to normal variables fixed that one and curl still failed the same silent
+# way. So OpenCV gets its own CMake invocation, its own binary dir and its
+# own install prefix, and we consume the RESULT through find_package. No
+# variable of ours reaches it and none of its reaches us.
+#
+# The build is minutes, not seconds, which is why this is behind an option
+# (KAIWA_VENDOR_OPENCV). It runs once and is skipped whenever the install
+# prefix already carries a matching OpenCVConfig.cmake.
+
+set(KAIWA_OPENCV_VERSION "5.0.0" CACHE STRING "Vendored OpenCV version")
+set(KAIWA_OPENCV_SHA256 "b0528f5a1d379d59d4701cb28c36e22214cc51cf64594e5b56f2d3e6c0233095"
+    CACHE STRING "SHA256 of the vendored OpenCV source tarball")
+
+set(_ocv_root    "${CMAKE_BINARY_DIR}/vendored-opencv")
+set(_ocv_tarball "${_ocv_root}/opencv-${KAIWA_OPENCV_VERSION}.tar.gz")
+set(_ocv_src     "${_ocv_root}/src/opencv-${KAIWA_OPENCV_VERSION}")
+set(_ocv_build   "${_ocv_root}/build")
+set(_ocv_prefix  "${_ocv_root}/install")
+
+# Only what src/kaiwa_app includes. geometry is where OpenCV 5 moved
+# contourArea/minAreaRect/boundingRect/getPerspectiveTransform; on 4.x
+# they live in imgproc and the module does not exist.
+if(KAIWA_OPENCV_VERSION VERSION_GREATER_EQUAL 5.0)
+  set(_ocv_modules "core,imgproc,imgcodecs,geometry")
+else()
+  set(_ocv_modules "core,imgproc,imgcodecs")
+endif()
+
+if(NOT EXISTS "${_ocv_prefix}/OpenCVConfig.cmake"
+   AND NOT EXISTS "${_ocv_prefix}/lib/cmake/opencv5/OpenCVConfig.cmake"
+   AND NOT EXISTS "${_ocv_prefix}/lib/cmake/opencv4/OpenCVConfig.cmake"
+   AND NOT EXISTS "${_ocv_prefix}/x64/mingw/staticlib/OpenCVConfig.cmake")
+
+  file(MAKE_DIRECTORY "${_ocv_root}/src")
+
+  if(NOT EXISTS "${_ocv_src}/CMakeLists.txt")
+    message(STATUS "OpenCV: downloading ${KAIWA_OPENCV_VERSION} source")
+    file(DOWNLOAD
+      "https://github.com/opencv/opencv/archive/refs/tags/${KAIWA_OPENCV_VERSION}.tar.gz"
+      "${_ocv_tarball}"
+      EXPECTED_HASH "SHA256=${KAIWA_OPENCV_SHA256}"
+      SHOW_PROGRESS
+      STATUS _ocv_dl)
+    list(GET _ocv_dl 0 _ocv_dl_code)
+    if(NOT _ocv_dl_code EQUAL 0)
+      list(GET _ocv_dl 1 _ocv_dl_msg)
+      message(FATAL_ERROR "OpenCV source download failed: ${_ocv_dl_msg}")
+    endif()
+    file(ARCHIVE_EXTRACT INPUT "${_ocv_tarball}" DESTINATION "${_ocv_root}/src")
+  endif()
+
+  message(STATUS "OpenCV: configuring ${KAIWA_OPENCV_VERSION} (static; modules: ${_ocv_modules})")
+  # Codecs: PNG only, from OpenCV's own bundled copy. imdecode/imencode
+  # handle screenshots and the test fixtures, both PNG; every other decoder
+  # drags a library we would then have to ship and keep in step, which is
+  # the problem being solved.
+  execute_process(
+    COMMAND ${CMAKE_COMMAND}
+      -S "${_ocv_src}" -B "${_ocv_build}" -G "${CMAKE_GENERATOR}"
+      -DCMAKE_BUILD_TYPE=Release
+      -DCMAKE_INSTALL_PREFIX=${_ocv_prefix}
+      -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+      -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+      -DBUILD_LIST=${_ocv_modules}
+      -DBUILD_SHARED_LIBS=OFF
+      -DWITH_PNG=ON -DBUILD_PNG=ON -DBUILD_ZLIB=ON
+      -DWITH_JPEG=OFF -DWITH_TIFF=OFF -DWITH_WEBP=OFF -DWITH_OPENJPEG=OFF
+      -DWITH_JASPER=OFF -DWITH_OPENEXR=OFF -DWITH_AVIF=OFF -DWITH_GIF=OFF
+      -DWITH_IMGCODEC_HDR=OFF -DWITH_IMGCODEC_SUNRASTER=OFF
+      -DWITH_IMGCODEC_PXM=OFF -DWITH_IMGCODEC_PFM=OFF
+      -DWITH_TBB=OFF -DWITH_IPP=OFF -DWITH_OPENMP=OFF -DWITH_PTHREADS_PF=OFF
+      -DWITH_PROTOBUF=OFF -DWITH_ADE=OFF -DWITH_EIGEN=OFF -DWITH_LAPACK=OFF
+      -DWITH_QUIRC=OFF -DWITH_FFMPEG=OFF -DWITH_MSMF=OFF -DWITH_DSHOW=OFF
+      -DWITH_GSTREAMER=OFF -DWITH_OPENCL=OFF -DWITH_CUDA=OFF -DWITH_VULKAN=OFF
+      -DWITH_OPENGL=OFF -DWITH_WIN32UI=OFF
+      -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF
+      -DBUILD_DOCS=OFF -DBUILD_opencv_apps=OFF -DBUILD_JAVA=OFF
+      -DBUILD_opencv_python2=OFF -DBUILD_opencv_python3=OFF
+      -DBUILD_ITT=OFF -DOPENCV_ENABLE_NONFREE=OFF
+      -DINSTALL_C_EXAMPLES=OFF -DINSTALL_PYTHON_EXAMPLES=OFF
+    RESULT_VARIABLE _ocv_cfg
+    OUTPUT_QUIET)
+  if(NOT _ocv_cfg EQUAL 0)
+    message(FATAL_ERROR "OpenCV configure failed (${_ocv_cfg}); see ${_ocv_build}")
+  endif()
+
+  message(STATUS "OpenCV: building and installing (this takes a few minutes, once)")
+  execute_process(
+    COMMAND ${CMAKE_COMMAND} --build "${_ocv_build}" --target install --parallel
+    RESULT_VARIABLE _ocv_bld
+    OUTPUT_QUIET)
+  if(NOT _ocv_bld EQUAL 0)
+    message(FATAL_ERROR "OpenCV build failed (${_ocv_bld}); see ${_ocv_build}")
+  endif()
+endif()
+
+# Consume the finished install exactly like any other OpenCV: same
+# variables, same targets, so nothing downstream knows the difference.
+#
+# Point at the CONCRETE config, not the prefix root. The root
+# OpenCVConfig.cmake is a dispatcher that computes OpenCV_ARCH and
+# OpenCV_RUNTIME and forwards to the real one; on this toolchain it
+# cannot work the runtime out and answers OpenCV_FOUND=FALSE, and because
+# CMake stops at the first config it finds, the working one below it is
+# never reached. The directory holding OpenCVModules.cmake is the real
+# one, whatever layout the installer chose.
+file(GLOB_RECURSE _ocv_modules_cmake "${_ocv_prefix}/*/OpenCVModules.cmake")
+if(_ocv_modules_cmake)
+  list(GET _ocv_modules_cmake 0 _ocv_cfg_file)
+  get_filename_component(_ocv_cfg_dir "${_ocv_cfg_file}" DIRECTORY)
+else()
+  message(FATAL_ERROR "Vendored OpenCV installed but no OpenCVModules.cmake under ${_ocv_prefix}")
+endif()
+
+set(OpenCV_DIR "${_ocv_cfg_dir}" CACHE PATH "Vendored OpenCV install" FORCE)
+find_package(OpenCV REQUIRED NO_DEFAULT_PATH PATHS "${_ocv_cfg_dir}")
+
+# Static OpenCV means no OpenCV DLLs to ship, and no codec chain behind
+# them - the copy list that broke on the 4->5 move has nothing left to get
+# wrong.
+set(KAIWA_OPENCV_IS_STATIC TRUE)
+message(STATUS "OpenCV: vendored ${OpenCV_VERSION} (static) at ${_ocv_prefix}")
