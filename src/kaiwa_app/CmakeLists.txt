@@ -112,6 +112,7 @@ set(IMGUI)
 set(CPPSRC
   ${IMGUI}
   ${OCR_NATIVE_SOURCES}
+  kaiwa_theme.cc
   main.cc
   capture.cc
   window.cc

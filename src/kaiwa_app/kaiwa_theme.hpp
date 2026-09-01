@@ -1,0 +1,120 @@
+/**
+ * @file kaiwa_theme.hpp
+ * @brief One palette for the whole application, in light or dark.
+ *
+ * KaiwaLens had no style at all: every window ran Dear ImGui's built-in dark
+ * theme over a flat 0.78 grey clear colour, which is what made the welcome and
+ * download screens look unfinished next to the game.
+ *
+ * The palette is not invented here. Kotoba Battle already established the
+ * project's visual language - paper tiles (#F7F3EA) carrying ink glyphs
+ * (#1A2030), gold (#B08A2E) for emphasis, over a navy board (#262E42) - and
+ * that language is already a light/dark pair. Light is paper with ink on it;
+ * dark is the board with paper on it. Same accent either way, because a
+ * mid-tone gold is legible on both.
+ *
+ * Light is the default (field request). The game keeps its own dark board on
+ * purpose: it is the game's identity, not a theme.
+ */
+#pragma once
+
+#include "imgui.h"
+
+#include <string>
+
+enum class KaiwaThemeMode
+{
+    Light,
+    Dark
+};
+
+/// The colours a screen should paint with. Named by ROLE, not by hue, so the
+/// same call sites work in both themes - "ink" is legible on "ground" by
+/// construction, whichever way round they happen to be.
+struct KaiwaPalette
+{
+    ImVec4 ground;      ///< Window background, and the GL clear colour.
+    ImVec4 surface;     ///< A raised card sitting on the ground.
+    ImVec4 surfaceAlt;  ///< Inset fill: inputs, wells, progress troughs.
+    ImVec4 ink;         ///< Primary text.
+    ImVec4 inkSoft;     ///< Secondary text, captions, licences.
+    ImVec4 line;        ///< Borders and separators.
+    ImVec4 accent;      ///< Gold. Emphasis, and exactly one primary action.
+    ImVec4 accentHover; ///< Gold, lifted.
+    ImVec4 accentInk;   ///< Text ON accent - dark in both themes; gold is a mid-tone.
+    ImVec4 success;
+    ImVec4 warning;
+    ImVec4 danger;
+};
+
+/// The active palette. Cheap: returns a reference to a static.
+const KaiwaPalette &kaiwaTheme();
+
+KaiwaThemeMode kaiwaThemeMode();
+
+/// Choose the palette WITHOUT touching ImGuiStyle.
+///
+/// For a shell that paints its own look but shares screens with the themed
+/// app - kotoba_app draws the same dictionary-download screen over its dark
+/// board. It needs the dark palette's status colours (the light success green
+/// sits at roughly 2.5:1 on that ground) and must not have the application
+/// style imposed on the game.
+void kaiwaSetPalette(KaiwaThemeMode mode);
+
+/// Rewrite ImGuiStyle from the palette. Safe to call between frames at any
+/// time, which is what makes the settings selector apply instantly instead of
+/// asking for a restart.
+void applyKaiwaTheme(KaiwaThemeMode mode);
+
+/// Read the persisted choice and apply it. Call once at startup, before the
+/// first frame.
+void applyKaiwaThemeFromSettings();
+
+/// Re-apply the theme already chosen, without touching settings. Cheap enough
+/// to call per frame; use this rather than applyKaiwaThemeFromSettings() in a
+/// render loop, which would re-read the config sixty times a second.
+void kaiwaReapplyTheme();
+
+/// Remember ImGui's untouched style. Call once, after CreateContext and
+/// BEFORE the first applyKaiwaTheme.
+void kaiwaCaptureBaselineStyle();
+
+/// Hand ImGui back the style it had before this file touched anything.
+///
+/// Kotoba Battle is a dark board by design - that is the game's identity, not
+/// a theme preference - and it is drawn by the same process as the rest of
+/// the app. Without this, choosing Light would repaint the game's buttons and
+/// panels in paper tones and quietly ruin the one screen nobody asked to
+/// change.
+void kaiwaApplyBaselineStyle();
+
+/// Persist the choice AND apply it.
+void setKaiwaTheme(KaiwaThemeMode mode);
+
+const char *kaiwaThemeName(KaiwaThemeMode mode);
+KaiwaThemeMode kaiwaThemeFromName(const std::string &name);
+
+/// glClearColor(ground) for the current theme. Every full-window screen should
+/// call this instead of hardcoding a grey - that grey is why the app looked
+/// like two different products.
+void kaiwaClearToGround();
+
+// ── Small painters, so the styled screens do not each reinvent them ──────
+
+/// A section heading: label in ink, hairline rule beneath in `line`.
+///
+/// Drawn a little larger than body copy. `bodyScale` is what the caller's
+/// window font scale should be restored to - this project builds its atlas at
+/// 2x and treats 0.5 as normal size (see main.cc), so that is the default.
+void kaiwaSectionHeader(const char *label, float bodyScale = 0.5f);
+
+/// The one emphasised action on a screen. Gold fill, ink label.
+bool kaiwaPrimaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
+
+/// Everything else. Reads as a control without competing with the primary.
+bool kaiwaSecondaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
+
+/// Begin a raised card. Pairs with kaiwaEndCard(). Returns what BeginChild
+/// returns, and must be closed either way - same contract as BeginChild.
+bool kaiwaBeginCard(const char *id, const ImVec2 &size);
+void kaiwaEndCard();

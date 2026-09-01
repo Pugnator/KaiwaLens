@@ -27,6 +27,7 @@
 #include <fstream>
 #include "kaiwa_snippet.hpp"
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "kaiwa_runtime.hpp"
 #include <nihongo/kotoba_battle.hpp>
 
@@ -199,6 +200,13 @@ int main()
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui_ImplOpenGL3_Init("#version 330");
+
+    // Before the first frame: every window reads its colours from the style,
+    // so this has to be in place or the first frame flashes ImGui's default
+    // dark over what is now a light application. The baseline is captured
+    // first, because Kotoba Battle is handed it back below.
+    kaiwaCaptureBaselineStyle();
+    applyKaiwaThemeFromSettings();
 
     // FONTS
     ImGuiIO &io = ImGui::GetIO();
@@ -384,7 +392,15 @@ int main()
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::KotobaBattle)
         {
+            // The game is exempt from the application theme. Its dark board is
+            // an identity, not a preference - it is the look this restyle was
+            // asked to imitate - so it gets ImGui's untouched style back and
+            // paints itself exactly as it always has. Swapped HERE rather than
+            // inside the draw function, which is long and returns early in
+            // several places; here the restore cannot be skipped.
+            kaiwaApplyBaselineStyle();
             drawKaiwa_kotobaBattleWindow();
+            kaiwaReapplyTheme();
         }
 
         // Always render update prompt overlay (mode-independent)

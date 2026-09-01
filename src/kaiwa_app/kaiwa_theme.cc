@@ -1,0 +1,304 @@
+/**
+ * @file kaiwa_theme.cc
+ * @brief The palette, and its mapping onto ImGuiStyle.
+ */
+
+#include "kaiwa_theme.hpp"
+
+#include "glad/glad.h"
+#include "settings/manager.hpp"
+
+namespace
+{
+constexpr ImVec4 rgb(int hex)
+{
+    return ImVec4(static_cast<float>((hex >> 16) & 0xFF) / 255.0f, static_cast<float>((hex >> 8) & 0xFF) / 255.0f,
+                  static_cast<float>(hex & 0xFF) / 255.0f, 1.0f);
+}
+
+ImVec4 alpha(const ImVec4 &c, float a)
+{
+    return ImVec4(c.x, c.y, c.z, a);
+}
+
+/// Paper with ink on it.
+const KaiwaPalette kLight = {
+    /* ground      */ rgb(0xF7F3EA),
+    /* surface     */ rgb(0xFFFDF7),
+    /* surfaceAlt  */ rgb(0xEFE9DB),
+    /* ink         */ rgb(0x1A2030),
+    /* inkSoft     */ rgb(0x4A5063),
+    /* line        */ rgb(0xD9D2C2),
+    /* accent      */ rgb(0xB08A2E),
+    /* accentHover */ rgb(0xC99F3C),
+    /* accentInk   */ rgb(0x1A2030),
+    /* success     */ rgb(0x3A6B32),
+    /* warning     */ rgb(0x8A6A1F),
+    /* danger      */ rgb(0xA0453E),
+};
+
+/// The board with paper on it - the game's own ground, so the two products
+/// look like one when the user picks dark.
+const KaiwaPalette kDark = {
+    /* ground      */ rgb(0x1A2030),
+    /* surface     */ rgb(0x262E42),
+    /* surfaceAlt  */ rgb(0x222A3E),
+    /* ink         */ rgb(0xEDE9DE),
+    /* inkSoft     */ rgb(0xA7ACBE),
+    /* line        */ rgb(0x39415A),
+    /* accent      */ rgb(0xD4AC52),
+    /* accentHover */ rgb(0xE3C169),
+    /* accentInk   */ rgb(0x1A2030),
+    /* success     */ rgb(0x6BAF5E),
+    /* warning     */ rgb(0xD4AC52),
+    /* danger      */ rgb(0xD4756C),
+};
+
+KaiwaThemeMode g_mode = KaiwaThemeMode::Light;
+const KaiwaPalette *g_palette = &kLight;
+
+/// ImGui's own style, as it was before this file touched it. Kept whole
+/// rather than as a colour array: applyKaiwaTheme also rewrites rounding and
+/// padding, so restoring only the colours would leave the game with the
+/// application's geometry.
+ImGuiStyle g_baselineStyle;
+bool g_baselineCaptured = false;
+} // namespace
+
+const KaiwaPalette &kaiwaTheme()
+{
+    return *g_palette;
+}
+
+KaiwaThemeMode kaiwaThemeMode()
+{
+    return g_mode;
+}
+
+const char *kaiwaThemeName(KaiwaThemeMode mode)
+{
+    return mode == KaiwaThemeMode::Dark ? "dark" : "light";
+}
+
+KaiwaThemeMode kaiwaThemeFromName(const std::string &name)
+{
+    return name == "dark" ? KaiwaThemeMode::Dark : KaiwaThemeMode::Light;
+}
+
+void kaiwaSetPalette(KaiwaThemeMode mode)
+{
+    g_mode = mode;
+    g_palette = (mode == KaiwaThemeMode::Dark) ? &kDark : &kLight;
+}
+
+void applyKaiwaTheme(KaiwaThemeMode mode)
+{
+    kaiwaSetPalette(mode);
+    const KaiwaPalette &p = *g_palette;
+
+    ImGuiStyle &s = ImGui::GetStyle();
+
+    // Geometry first. The 8px radius is the game's tile radius: the tiles are
+    // the strongest shape in the product, so everything else echoes them
+    // rather than inventing a second language.
+    s.WindowRounding = 8.0f;
+    s.ChildRounding = 8.0f;
+    s.FrameRounding = 6.0f;
+    s.PopupRounding = 8.0f;
+    s.ScrollbarRounding = 8.0f;
+    s.GrabRounding = 6.0f;
+    s.TabRounding = 6.0f;
+
+    s.WindowBorderSize = 0.0f;
+    s.ChildBorderSize = 1.0f;
+    s.FrameBorderSize = 1.0f;
+    s.PopupBorderSize = 1.0f;
+
+    s.WindowPadding = ImVec2(22, 20);
+    s.FramePadding = ImVec2(12, 7);
+    s.ItemSpacing = ImVec2(10, 9);
+    s.ItemInnerSpacing = ImVec2(8, 6);
+    s.CellPadding = ImVec2(8, 6);
+    s.ScrollbarSize = 12.0f;
+    s.GrabMinSize = 12.0f;
+    s.SeparatorTextBorderSize = 1.0f;
+    s.SeparatorTextPadding = ImVec2(0, 6);
+
+    ImVec4 *c = s.Colors;
+    c[ImGuiCol_Text] = p.ink;
+    c[ImGuiCol_TextDisabled] = p.inkSoft;
+    c[ImGuiCol_WindowBg] = p.ground;
+    c[ImGuiCol_ChildBg] = p.surface;
+    c[ImGuiCol_PopupBg] = p.surface;
+    c[ImGuiCol_Border] = p.line;
+    c[ImGuiCol_BorderShadow] = ImVec4(0, 0, 0, 0);
+
+    c[ImGuiCol_FrameBg] = p.surfaceAlt;
+    c[ImGuiCol_FrameBgHovered] = alpha(p.accent, 0.18f);
+    c[ImGuiCol_FrameBgActive] = alpha(p.accent, 0.28f);
+
+    c[ImGuiCol_TitleBg] = p.surface;
+    c[ImGuiCol_TitleBgActive] = p.surface;
+    c[ImGuiCol_TitleBgCollapsed] = p.surface;
+    c[ImGuiCol_MenuBarBg] = p.surface;
+
+    c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_ScrollbarGrab] = p.line;
+    c[ImGuiCol_ScrollbarGrabHovered] = p.inkSoft;
+    c[ImGuiCol_ScrollbarGrabActive] = p.accent;
+
+    c[ImGuiCol_CheckMark] = p.accent;
+    c[ImGuiCol_SliderGrab] = p.accent;
+    c[ImGuiCol_SliderGrabActive] = p.accentHover;
+
+    // Neutral buttons on purpose. Emphasis is a scarce resource: gold belongs
+    // to kaiwaPrimaryButton and nothing else, or the eye has nowhere to land.
+    c[ImGuiCol_Button] = p.surfaceAlt;
+    c[ImGuiCol_ButtonHovered] = alpha(p.accent, 0.22f);
+    c[ImGuiCol_ButtonActive] = alpha(p.accent, 0.34f);
+
+    c[ImGuiCol_Header] = alpha(p.accent, 0.16f);
+    c[ImGuiCol_HeaderHovered] = alpha(p.accent, 0.26f);
+    c[ImGuiCol_HeaderActive] = alpha(p.accent, 0.34f);
+
+    c[ImGuiCol_Separator] = p.line;
+    c[ImGuiCol_SeparatorHovered] = p.accent;
+    c[ImGuiCol_SeparatorActive] = p.accent;
+
+    c[ImGuiCol_ResizeGrip] = alpha(p.inkSoft, 0.35f);
+    c[ImGuiCol_ResizeGripHovered] = alpha(p.accent, 0.60f);
+    c[ImGuiCol_ResizeGripActive] = p.accent;
+
+    c[ImGuiCol_Tab] = p.surfaceAlt;
+    c[ImGuiCol_TabHovered] = alpha(p.accent, 0.26f);
+    c[ImGuiCol_TabSelected] = p.surface;
+    c[ImGuiCol_TabSelectedOverline] = p.accent;
+    c[ImGuiCol_TabDimmed] = p.surfaceAlt;
+    c[ImGuiCol_TabDimmedSelected] = p.surface;
+    c[ImGuiCol_TabDimmedSelectedOverline] = p.line;
+
+    c[ImGuiCol_PlotLines] = p.accent;
+    c[ImGuiCol_PlotLinesHovered] = p.accentHover;
+    c[ImGuiCol_PlotHistogram] = p.accent;
+    c[ImGuiCol_PlotHistogramHovered] = p.accentHover;
+
+    c[ImGuiCol_TableHeaderBg] = p.surfaceAlt;
+    c[ImGuiCol_TableBorderStrong] = p.line;
+    c[ImGuiCol_TableBorderLight] = alpha(p.line, 0.6f);
+    c[ImGuiCol_TableRowBg] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_TableRowBgAlt] = alpha(p.inkSoft, 0.05f);
+
+    c[ImGuiCol_TextSelectedBg] = alpha(p.accent, 0.35f);
+    c[ImGuiCol_DragDropTarget] = p.accent;
+    c[ImGuiCol_NavCursor] = p.accent;
+    c[ImGuiCol_NavWindowingHighlight] = p.accent;
+    c[ImGuiCol_NavWindowingDimBg] = alpha(p.ink, 0.35f);
+    c[ImGuiCol_ModalWindowDimBg] = alpha(p.ink, 0.55f);
+}
+
+void applyKaiwaThemeFromSettings()
+{
+    applyKaiwaTheme(kaiwaThemeFromName(Settings::SettingsManager::get().getUiTheme()));
+}
+
+void kaiwaReapplyTheme()
+{
+    applyKaiwaTheme(g_mode);
+}
+
+void kaiwaCaptureBaselineStyle()
+{
+    if (!g_baselineCaptured)
+    {
+        g_baselineStyle = ImGui::GetStyle();
+        g_baselineCaptured = true;
+    }
+}
+
+void kaiwaApplyBaselineStyle()
+{
+    if (g_baselineCaptured)
+    {
+        ImGui::GetStyle() = g_baselineStyle;
+    }
+}
+
+void setKaiwaTheme(KaiwaThemeMode mode)
+{
+    auto &settings = Settings::SettingsManager::get();
+    settings.setUiTheme(kaiwaThemeName(mode));
+    settings.save();
+    applyKaiwaTheme(mode);
+}
+
+void kaiwaClearToGround()
+{
+    const ImVec4 &g = kaiwaTheme().ground;
+    glClearColor(g.x, g.y, g.z, 1.0f);
+}
+
+void kaiwaSectionHeader(const char *label, float bodyScale)
+{
+    const KaiwaPalette &p = kaiwaTheme();
+    ImGui::Spacing();
+    ImGui::SetWindowFontScale(bodyScale * 1.25f);
+    ImGui::PushStyleColor(ImGuiCol_Text, p.ink);
+    ImGui::TextUnformatted(label);
+    ImGui::PopStyleColor();
+    ImGui::SetWindowFontScale(bodyScale);
+
+    // A hairline the width of the content, drawn rather than Separator()'d so
+    // it sits tight under the label instead of a full item-spacing away.
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float y = ImGui::GetItemRectMax().y + 4.0f;
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(min.x, y), ImVec2(min.x + width, y), ImGui::GetColorU32(p.line), 1.0f);
+    ImGui::Dummy(ImVec2(0, 6));
+}
+
+namespace
+{
+bool themedButton(const char *label, const ImVec2 &size, const ImVec4 &bg, const ImVec4 &hover, const ImVec4 &fg,
+                  const ImVec4 &border)
+{
+    ImGui::PushStyleColor(ImGuiCol_Button, bg);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hover);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, hover);
+    ImGui::PushStyleColor(ImGuiCol_Text, fg);
+    ImGui::PushStyleColor(ImGuiCol_Border, border);
+    const bool pressed = ImGui::Button(label, size);
+    ImGui::PopStyleColor(5);
+    return pressed;
+}
+} // namespace
+
+bool kaiwaPrimaryButton(const char *label, const ImVec2 &size)
+{
+    const KaiwaPalette &p = kaiwaTheme();
+    return themedButton(label, size, p.accent, p.accentHover, p.accentInk, p.accent);
+}
+
+bool kaiwaSecondaryButton(const char *label, const ImVec2 &size)
+{
+    const KaiwaPalette &p = kaiwaTheme();
+    ImVec4 hover = p.accent;
+    hover.w = 0.20f;
+    return themedButton(label, size, p.surfaceAlt, hover, p.ink, p.line);
+}
+
+bool kaiwaBeginCard(const char *id, const ImVec2 &size)
+{
+    const KaiwaPalette &p = kaiwaTheme();
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, p.surface);
+    ImGui::PushStyleColor(ImGuiCol_Border, p.line);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 14));
+    return ImGui::BeginChild(id, size, ImGuiChildFlags_Borders);
+}
+
+void kaiwaEndCard()
+{
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(2);
+}

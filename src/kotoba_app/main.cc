@@ -35,6 +35,7 @@
 #include "update/model_updater.hpp"
 #include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
+#include "kaiwa_theme.hpp"
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
 #include <dicts/dict_mgmt.hpp>
@@ -722,6 +723,13 @@ int main()
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+
+    // The PALETTE only, and deliberately not applyKaiwaTheme: the game paints
+    // its own board and its own widgets, and having the application style
+    // imposed here is exactly the regression this avoids. What it needs from
+    // the palette is the status colours used by the shared dictionary-download
+    // screen, which have to be the dark set to be legible on this ground.
+    kaiwaSetPalette(KaiwaThemeMode::Dark);
     ImGui_ImplGlfw_InitForOpenGL(overlayWindow, true);
     ImGui_ImplOpenGL3_Init("#version 330");
     glfwSwapInterval(1);

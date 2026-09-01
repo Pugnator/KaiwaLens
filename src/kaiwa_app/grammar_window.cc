@@ -21,6 +21,7 @@
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <glfw/glfw3native.h>
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
 #include "logger/log.hpp"
 
@@ -143,7 +144,7 @@ void drawKaiwa_grammarWindow()
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
-    glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+    kaiwaClearToGround();
     ImGui::SetNextWindowSize(ImVec2(620, 480), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 

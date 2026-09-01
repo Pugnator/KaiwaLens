@@ -35,6 +35,8 @@ add_executable(KOTOBA_APP
   ${KAIWA_APP_DIR}/kanji_stroke_widget.cc
   ${KAIWA_APP_DIR}/kaiwa_snippet.cc
   ${KAIWA_APP_DIR}/update_window.cc
+  # The palette only - the game applies no application style (see main.cc).
+  ${KAIWA_APP_DIR}/kaiwa_theme.cc
   kotoba_app.rc
 )
 separate_release_and_debug(KOTOBA_APP)
@@ -105,6 +107,8 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/kanji_stroke_widget.cc
   ${KAIWA_APP_DIR}/kaiwa_snippet.cc
   ${KAIWA_APP_DIR}/update_window.cc
+  # The palette only - the game applies no application style (see main.cc).
+  ${KAIWA_APP_DIR}/kaiwa_theme.cc
 )
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC

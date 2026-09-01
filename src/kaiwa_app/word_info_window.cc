@@ -9,6 +9,7 @@
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <glfw/glfw3native.h>
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "kaiwa_snippet.hpp"
 #include "furigana_layout.hpp"
 #include "nihongo/furigana.hpp"
@@ -302,7 +303,7 @@ void drawKaiwa_wordInfoWindow()
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
-    glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+    kaiwaClearToGround();
     // Pinned to the actual framebuffer, under its own name, never saved.
     // The card used to Begin("KaiwaLens") — the SAME window name every other
     // mode uses — sized with FirstUseEver. The full-screen OCR overlay had
@@ -832,7 +833,7 @@ void drawKaiwa_wordInfoWindow()
     ImGui::End();
     ImGui::Render();
 
-    glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+    kaiwaClearToGround();
     glClear(GL_COLOR_BUFFER_BIT);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     lastSnippet = snippet;

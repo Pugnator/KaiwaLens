@@ -144,6 +144,12 @@ class KAIWA_API SettingsManager
     bool isDictionaryLicenceAccepted() const;
     void setDictionaryLicenceAccepted(bool accepted);
 
+    /// UI theme: "light" (default) or "dark". A string rather than a bool
+    /// because a third choice - following the OS - is a plausible next step,
+    /// and a persisted `false` would be a poor place to grow one from.
+    std::string getUiTheme() const;
+    void setUiTheme(const std::string &theme);
+
     // KotobaBattle settings
     KotobaBattleSettings getKotobaBattleSettings() const;
     bool setKotobaBattleSettings(const KotobaBattleSettings &settings);

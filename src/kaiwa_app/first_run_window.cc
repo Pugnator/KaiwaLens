@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "kaiwalens.hpp"
 #include "settings/manager.hpp"
 
@@ -85,6 +86,72 @@ bool corpusIsEmpty()
         g_corpusEmptyCache = DictManagement::isJmDictEmpty();
     }
     return *g_corpusEmptyCache;
+}
+
+/// The product's face, in the game's visual language: paper tiles carrying
+/// ink glyphs, with gold for the one thing that matters.
+///
+/// Kotoba Battle sets 大学生 as three tiles joined by gold arrows. KaiwaLens
+/// is 会話 - conversation - read through a lens, so the lens IS the third
+/// element: a gold ring where the game puts its last tile. Same grammar,
+/// different word, which is the point of a shared language.
+void drawKaiwaBanner()
+{
+    const KaiwaPalette &p = kaiwaTheme();
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    ImFont *font = ImGui::GetFont();
+
+    constexpr float kTile = 62.0f;
+    constexpr float kGap = 20.0f;
+    constexpr float kLens = 30.0f; // ring radius
+    const float bandW = kTile * 2 + kGap * 2 + kLens * 2;
+
+    const float cx = ImGui::GetWindowPos().x + ImGui::GetWindowSize().x * 0.5f;
+    const float top = ImGui::GetCursorScreenPos().y + 4.0f;
+
+    float x = cx - bandW * 0.5f;
+    const char *tiles[] = {"\xE4\xBC\x9A", "\xE8\xA9\xB1"}; // 会 話
+    for (int i = 0; i < 2; ++i)
+    {
+        const ImVec2 a(x, top);
+        const ImVec2 b(x + kTile, top + kTile);
+        // A soft drop, so the tile reads as an object on the ground rather
+        // than a rectangle painted onto it.
+        draw->AddRectFilled(ImVec2(a.x, a.y + 3.0f), ImVec2(b.x, b.y + 3.0f),
+                            ImGui::GetColorU32(ImVec4(0, 0, 0, 0.18f)), 8.0f);
+        draw->AddRectFilled(a, b, ImGui::GetColorU32(p.surface), 8.0f);
+        draw->AddRect(a, b, ImGui::GetColorU32(p.line), 8.0f);
+        const float glyph = kTile * 0.70f;
+        const ImVec2 sz = font->CalcTextSizeA(glyph, FLT_MAX, 0.0f, tiles[i]);
+        draw->AddText(font, glyph, ImVec2(a.x + (kTile - sz.x) * 0.5f, a.y + (kTile - sz.y) * 0.5f),
+                      ImGui::GetColorU32(p.ink), tiles[i]);
+        x += kTile + kGap;
+    }
+
+    // The lens: a gold ring with a short handle, centred on the tile band.
+    const ImVec2 lensC(x + kLens, top + kTile * 0.5f);
+    draw->AddCircleFilled(lensC, kLens - 3.0f, ImGui::GetColorU32(ImVec4(p.accent.x, p.accent.y, p.accent.z, 0.10f)),
+                          32);
+    draw->AddCircle(lensC, kLens - 3.0f, ImGui::GetColorU32(p.accent), 32, 3.0f);
+    const float d = (kLens - 3.0f) * 0.7071f;
+    draw->AddLine(ImVec2(lensC.x + d, lensC.y + d), ImVec2(lensC.x + d + 12.0f, lensC.y + d + 12.0f),
+                  ImGui::GetColorU32(p.accent), 4.0f);
+
+    const char *title = "KaiwaLens";
+    constexpr float titleSize = 34.0f;
+    const ImVec2 titleSz = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, title);
+    draw->AddText(font, titleSize, ImVec2(cx - titleSz.x * 0.5f, top + kTile + 16.0f), ImGui::GetColorU32(p.ink),
+                  title);
+
+    const char *latin = "J A P A N E S E   O N   S C R E E N";
+    constexpr float latinSize = 13.0f;
+    const ImVec2 latinSz = font->CalcTextSizeA(latinSize, FLT_MAX, 0.0f, latin);
+    draw->AddText(font, latinSize, ImVec2(cx - latinSz.x * 0.5f, top + kTile + 56.0f), ImGui::GetColorU32(p.inkSoft),
+                  latin);
+
+    // Reserve the space actually painted; the drawlist does not advance the
+    // cursor, and every widget below depends on this being right.
+    ImGui::Dummy(ImVec2(0, kTile + 82.0f));
 }
 
 /// Dictionaries the setup screen promises, and must therefore verify (#318).
@@ -148,7 +215,7 @@ void drawKaiwa_firstRunWindow()
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
     {
         glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-        centerWindowOnCursorMonitor(overlayWindow, 720, 560);
+        centerWindowOnCursorMonitor(overlayWindow, 760, 640);
         glfwRestoreWindow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
@@ -167,7 +234,7 @@ void drawKaiwa_firstRunWindow()
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
-    glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+    kaiwaClearToGround();
     ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 
@@ -176,9 +243,12 @@ void drawKaiwa_firstRunWindow()
 
     ImGui::Begin("KaiwaLens setup", nullptr, kFlags);
 
-    ImGui::TextUnformatted("Welcome to KaiwaLens");
-    ImGui::Separator();
-    ImGui::Spacing();
+    drawKaiwaBanner();
+
+    // The atlas is built at 2x and every screen scales back down (see the
+    // font rig in main.cc). This screen never did, which is most of why it
+    // read as unfinished: body copy was rendering at roughly 42px.
+    ImGui::SetWindowFontScale(0.5f);
 
     DictionaryUpdateView updateView = getDictionaryUpdateView();
 
@@ -193,17 +263,16 @@ void drawKaiwa_firstRunWindow()
         ImGui::TextWrapped("Expect a few hundred megabytes of download and roughly 800 MB on disk once built. "
                            "This runs once. You can keep using the rest of the application while it works.");
 
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-        ImGui::TextUnformatted("The data and its licences:");
-        ImGui::Spacing();
+        kaiwaSectionHeader("The data and its licences");
 
-        if (ImGui::BeginChild("Licences", ImVec2(0, 170), true))
+        if (kaiwaBeginCard("Licences", ImVec2(0, 168)))
         {
+            const KaiwaPalette &p = kaiwaTheme();
             for (const auto &source : kSources)
             {
+                ImGui::PushStyleColor(ImGuiCol_Text, p.accent);
                 ImGui::Bullet();
+                ImGui::PopStyleColor();
                 ImGui::SameLine();
                 ImGui::TextUnformatted(source.name);
                 ImGui::Indent();
@@ -211,11 +280,11 @@ void drawKaiwa_firstRunWindow()
                 ImGui::Unindent();
             }
         }
-        ImGui::EndChild();
+        kaiwaEndCard();
 
         ImGui::Spacing();
-        ImGui::TextWrapped("These terms cover the dictionary data only. KaiwaLens itself is MIT-licensed. "
-                           "Full details are in THIRD-PARTY-NOTICES.md, next to the application.");
+        ImGui::TextDisabled("These terms cover the dictionary data only. KaiwaLens itself is MIT-licensed. "
+                            "Full details are in THIRD-PARTY-NOTICES.md, next to the application.");
         ImGui::Spacing();
 
         bool accepted = g_licenceAccepted;
@@ -231,7 +300,7 @@ void drawKaiwa_firstRunWindow()
         {
             ImGui::BeginDisabled();
         }
-        if (ImGui::Button("Download dictionaries", ImVec2(200, 0)))
+        if (kaiwaPrimaryButton("Download dictionaries", ImVec2(230, 40)))
         {
             if (startDictionaryUpdate())
             {
@@ -249,7 +318,7 @@ void drawKaiwa_firstRunWindow()
         }
 
         ImGui::SameLine();
-        if (ImGui::Button("Not now", ImVec2(120, 0)))
+        if (kaiwaSecondaryButton("Not now", ImVec2(130, 40)))
         {
             // Dismiss for this session only. Nothing is marked as done, because
             // nothing was done — the next launch asks again, and Settings ->
@@ -267,9 +336,17 @@ void drawKaiwa_firstRunWindow()
     else
     {
         ImGui::TextWrapped("Downloading and building the dictionary corpus. This takes a while; "
-                           "the progress below is live.");
+                           "the progress below is live, and you can keep using the rest of the "
+                           "application while it works.");
         ImGui::Spacing();
-        drawDictionaryUpdateContent(false);
+
+        // A fixed height, not ImVec2(0,0): a zero-height child takes the whole
+        // remaining region and would push Cancel off the bottom of the screen.
+        if (kaiwaBeginCard("Progress", ImVec2(0, 170)))
+        {
+            drawDictionaryUpdateContent(false);
+        }
+        kaiwaEndCard();
 
         ImGui::Spacing();
         if (updateView.running)
@@ -278,7 +355,7 @@ void drawKaiwa_firstRunWindow()
             {
                 ImGui::TextDisabled("Cancelling...");
             }
-            else if (ImGui::Button("Cancel", ImVec2(120, 0)))
+            else if (kaiwaSecondaryButton("Cancel", ImVec2(130, 38)))
             {
                 requestDictionaryUpdateCancel();
             }
@@ -296,9 +373,11 @@ void drawKaiwa_firstRunWindow()
             const auto missing = missingDictionaries();
             if (updateView.success && updateView.complete && missing.empty())
             {
+                ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().success);
                 ImGui::TextUnformatted("Dictionaries are ready.");
+                ImGui::PopStyleColor();
                 ImGui::Spacing();
-                if (ImGui::Button("Start using KaiwaLens", ImVec2(220, 0)))
+                if (kaiwaPrimaryButton("Start using KaiwaLens", ImVec2(240, 40)))
                 {
                     g_dismissed = true;
                     kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
@@ -341,12 +420,12 @@ void drawKaiwa_firstRunWindow()
                                    "keep reporting no results until this finishes. You can retry now, or later "
                                    "from Settings -> Update dictionaries.");
                 ImGui::Spacing();
-                if (ImGui::Button("Retry", ImVec2(120, 0)))
+                if (kaiwaPrimaryButton("Retry", ImVec2(130, 38)))
                 {
                     g_downloadStarted = startDictionaryUpdate();
                 }
                 ImGui::SameLine();
-                if (ImGui::Button("Close", ImVec2(120, 0)))
+                if (kaiwaSecondaryButton("Close", ImVec2(130, 38)))
                 {
                     g_dismissed = true;
                     kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
@@ -361,6 +440,7 @@ void drawKaiwa_firstRunWindow()
         ImGui::TextWrapped("%s", g_status.c_str());
     }
 
+    ImGui::SetWindowFontScale(1.0f);
     ImGui::End();
     ImGui::Render();
 

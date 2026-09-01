@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "kaiwalens.hpp"
 #include "settings/manager.hpp"
 #include "update/model_updater.hpp"
@@ -128,7 +129,7 @@ void drawKaiwa_settingsWindow()
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
-    glClearColor(0.78f, 0.78f, 0.78f, 1.0f);
+    kaiwaClearToGround();
     ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 
@@ -141,6 +142,30 @@ void drawKaiwa_settingsWindow()
     {
         ImGui::TextUnformatted("Settings");
         ImGui::Separator();
+
+        // Headed the way this window heads its other sections (Dictionaries,
+        // OCR Engine) rather than with the new painter: a settings screen with
+        // two competing heading styles reads worse than one with a plain one.
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Appearance");
+        {
+            ImGui::SetWindowFontScale(0.5f);
+            // Applied on the spot rather than on restart: a theme you cannot
+            // see until next launch is a theme nobody picks correctly first
+            // time. applyKaiwaTheme only rewrites ImGuiStyle, which is safe
+            // between frames.
+            int current = (kaiwaThemeMode() == KaiwaThemeMode::Dark) ? 1 : 0;
+            ImGui::TextUnformatted("Theme");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(180.0f);
+            if (ImGui::Combo("##kaiwa_theme", &current, "Light\0Dark\0"))
+            {
+                setKaiwaTheme(current == 1 ? KaiwaThemeMode::Dark : KaiwaThemeMode::Light);
+            }
+            ImGui::SameLine();
+            ImGui::TextDisabled("Kotoba Battle keeps its own board colours.");
+            ImGui::SetWindowFontScale(1.0f);
+        }
 
         // Resolved once rather than per frame. getMainDatabasePath memoises
         // now, but a display string has no business asking the settings

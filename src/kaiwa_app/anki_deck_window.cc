@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "imgui_html.hpp"
 #include <nihongo/anki/ankiconnect_api.h>
 #include "logger/log.hpp"
@@ -320,7 +321,7 @@ void drawCardPreviewPopup()
     bool open = showCardPreview;
     if (ImGui::Begin("Card Preview", &open, ImGuiWindowFlags_NoCollapse))
     {
-        ImGui::TextColored(ImVec4(0.4f, 0.7f, 1.0f, 1.0f), "Deck: %s", previewDeck.c_str());
+        ImGui::TextColored(kaiwaTheme().accent, "Deck: %s", previewDeck.c_str());
         ImGui::Separator();
         ImGui::Spacing();
 
@@ -333,7 +334,7 @@ void drawCardPreviewPopup()
         // Reading
         if (previewItem->reading && previewItem->reading[0] != '\0')
         {
-            ImGui::TextColored(ImVec4(0.7f, 0.9f, 0.7f, 1.0f), "Reading:");
+            ImGui::TextColored(kaiwaTheme().success, "Reading:");
             ImGui::SameLine();
             ImHtml::renderHtml(previewItem->reading, ImVec4(0.7f, 0.9f, 0.7f, 1.0f));
         }
@@ -341,7 +342,7 @@ void drawCardPreviewPopup()
         // Meaning
         if (previewItem->meaning && previewItem->meaning[0] != '\0')
         {
-            ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.5f, 1.0f), "Meaning:");
+            ImGui::TextColored(kaiwaTheme().accent, "Meaning:");
             ImGui::SameLine();
             ImHtml::renderHtml(previewItem->meaning, ImVec4(0.9f, 0.8f, 0.5f, 1.0f));
         }
@@ -350,7 +351,7 @@ void drawCardPreviewPopup()
         if (previewItem->example_ja && previewItem->example_ja[0] != '\0')
         {
             ImGui::Spacing();
-            ImGui::TextColored(ImVec4(0.6f, 0.6f, 0.9f, 1.0f), "例文:");
+            ImGui::TextColored(kaiwaTheme().inkSoft, "例文:");
             ImHtml::renderHtml(previewItem->example_ja, ImVec4(0.6f, 0.6f, 0.9f, 1.0f));
             if (previewItem->example_en && previewItem->example_en[0] != '\0')
             {
@@ -362,14 +363,14 @@ void drawCardPreviewPopup()
         if (previewItem->tags && previewItem->tags[0] != '\0')
         {
             ImGui::Spacing();
-            ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Tags: %s", previewItem->tags);
+            ImGui::TextColored(kaiwaTheme().inkSoft, "Tags: %s", previewItem->tags);
         }
 
         // JLPT
         if (previewItem->jlpt_level && previewItem->jlpt_level[0] != '\0')
         {
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "[%s]", previewItem->jlpt_level);
+            ImGui::TextColored(kaiwaTheme().warning, "[%s]", previewItem->jlpt_level);
         }
 
         ImGui::Spacing();
@@ -430,7 +431,7 @@ void drawKaiwa_ankiDeckWindow()
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
-    glClearColor(0.15f, 0.15f, 0.18f, 1.0f);
+    kaiwaClearToGround();
     ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 
@@ -448,11 +449,11 @@ void drawKaiwa_ankiDeckWindow()
         // Connection status
         if (connectionOk)
         {
-            ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "%s", statusMsg.c_str());
+            ImGui::TextColored(kaiwaTheme().success, "%s", statusMsg.c_str());
         }
         else
         {
-            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", statusMsg.c_str());
+            ImGui::TextColored(kaiwaTheme().danger, "%s", statusMsg.c_str());
         }
 
         ImGui::Spacing();

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "kaiwalens.hpp"
 #include "logger/log.hpp"
 #include "dicts/dict_mgmt.hpp"
@@ -220,9 +221,11 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
         // Three outcomes, not two (#318). A run that skipped dictionaries did
         // not fail, but calling it "complete" is how the first-run screen came
         // to announce a corpus that was mostly absent.
-        const ImVec4 green(0.2f, 0.6f, 0.2f, 1.0f);
-        const ImVec4 amber(0.75f, 0.6f, 0.15f, 1.0f);
-        const ImVec4 red(0.8f, 0.25f, 0.25f, 1.0f);
+        // From the palette, not literals: the old green/amber/red were mixed
+        // for a dark background and lose contrast on paper.
+        const ImVec4 green = kaiwaTheme().success;
+        const ImVec4 amber = kaiwaTheme().warning;
+        const ImVec4 red = kaiwaTheme().danger;
         if (!view.success)
         {
             ImGui::TextColored(red, "Update failed.");

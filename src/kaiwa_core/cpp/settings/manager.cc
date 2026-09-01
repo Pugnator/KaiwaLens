@@ -736,6 +736,28 @@ void SettingsManager::setDictionaryLicenceAccepted(bool accepted)
     wasChanged = true;
 }
 
+std::string SettingsManager::getUiTheme() const
+{
+    std::shared_lock lock(configMutex);
+    const auto &ui = config_["ui"];
+    if (!ui || !ui["theme"])
+    {
+        return "light";
+    }
+    const auto theme = ui["theme"].as<std::string>();
+    // An unrecognised value is a config typo, not a request for something we
+    // do not have: fall back to the default rather than to whatever the
+    // caller's enum maps an unknown string onto.
+    return (theme == "dark" || theme == "light") ? theme : std::string("light");
+}
+
+void SettingsManager::setUiTheme(const std::string &theme)
+{
+    std::unique_lock lock(configMutex);
+    config_["ui"]["theme"] = theme;
+    wasChanged = true;
+}
+
 KotobaBattleSettings SettingsManager::getKotobaBattleSettings() const
 {
     std::shared_lock lock(configMutex);
