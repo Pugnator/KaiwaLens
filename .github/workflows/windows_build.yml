@@ -93,7 +93,12 @@ jobs:
 
     - name: Point ccache at the cached directory
       run: |
+        # $GITHUB_ENV only reaches LATER steps, so the same value has to be
+        # exported here as well - otherwise --max-size configures ccache's
+        # default directory and the one we actually cache keeps the 5 GiB
+        # default. (Caught by the first CI run reporting "0.0 / 5.0 GiB".)
         echo "CCACHE_DIR=$(pwd)/.ccache" >> $GITHUB_ENV
+        export CCACHE_DIR="$(pwd)/.ccache"
         ccache --max-size=800M
         ccache -z
 

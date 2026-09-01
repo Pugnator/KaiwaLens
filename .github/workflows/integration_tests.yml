@@ -63,7 +63,7 @@ jobs:
     - name: Install Build Environment
       run: |
         apt update -y
-        apt install -y cmake ninja-build libboost-system-dev libssl-dev 
+        apt install -y cmake ninja-build ccache libboost-system-dev libssl-dev 
         apt install -y zlib1g-dev libcurl4-openssl-dev libyaml-cpp-dev 
         apt install -y libbz2-dev libarchive-dev nlohmann-json3-dev python3 python3-venv
 
@@ -83,7 +83,12 @@ jobs:
 
     - name: Point ccache at the cached directory
       run: |
+        # $GITHUB_ENV only reaches LATER steps, so the same value has to be
+        # exported here as well - otherwise --max-size configures ccache's
+        # default directory and the one we actually cache keeps the 5 GiB
+        # default. (Caught by the first CI run reporting "0.0 / 5.0 GiB".)
         echo "CCACHE_DIR=$(pwd)/.ccache" >> $GITHUB_ENV
+        export CCACHE_DIR="$(pwd)/.ccache"
         ccache --max-size=800M
         ccache -z
 
@@ -91,6 +96,10 @@ jobs:
       run: |
         cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
         cmake --build build
+
+    - name: Compiler cache statistics
+      if: always()
+      run: ccache -s | head -20
 
     - name: Run integration tests
       run: |
@@ -158,6 +167,30 @@ jobs:
     # the version-suffixed runtime DLLs (libopencv_core-412 vs -500, the
     # OpenEXR/Imath chain) are globbed in CMakeLists rather than named.
 
+    # The compiler cache, carried between runs (#020 dependency diet).
+    # Measured locally: KAIWA_CORE from an empty build directory takes
+    # 341s cold and 51s warm. A CI runner is always cold without this.
+    # restore-keys means a changed source starts from the previous run's
+    # cache rather than from nothing.
+    - name: Restore compiler cache
+      uses: actions/cache@v4
+      with:
+        path: .ccache
+        key: ${{ runner.os }}-ccache-${{ github.sha }}
+        restore-keys: |
+          ${{ runner.os }}-ccache-
+
+    - name: Point ccache at the cached directory
+      run: |
+        # $GITHUB_ENV only reaches LATER steps, so the same value has to be
+        # exported here as well - otherwise --max-size configures ccache's
+        # default directory and the one we actually cache keeps the 5 GiB
+        # default. (Caught by the first CI run reporting "0.0 / 5.0 GiB".)
+        echo "CCACHE_DIR=$(pwd)/.ccache" >> $GITHUB_ENV
+        export CCACHE_DIR="$(pwd)/.ccache"
+        ccache --max-size=800M
+        ccache -z
+
     - name: CMake configure and build
       # See windows_build.yml: the PP-OCR models live in a release of this
       # private repo, so `gh` needs a token to fetch them.
@@ -166,6 +199,10 @@ jobs:
       run: |
         cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
         cmake --build build
+
+    - name: Compiler cache statistics
+      if: always()
+      run: ccache -s | head -20
 
     - name: Run integration tests
       run: |
