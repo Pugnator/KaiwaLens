@@ -62,6 +62,7 @@ jobs:
           mingw-w64-ucrt-x86_64-tools-git
           mingw-w64-ucrt-x86_64-github-cli
           mingw-w64-ucrt-x86_64-opencv
+          mingw-w64-ucrt-x86_64-ccache
 
     # OpenCV comes from the repo now, not a pin (#330).
     #
@@ -76,6 +77,26 @@ jobs:
     # the version-suffixed runtime DLLs (libopencv_core-412 vs -500, the
     # OpenEXR/Imath chain) are globbed in CMakeLists rather than named.
 
+    # The compiler cache, carried between runs (#020 dependency diet).
+    # Measured locally: KAIWA_CORE from an empty build directory takes
+    # 341s cold and 51s warm. A CI runner is always cold without this.
+    # The key rotates on the compiler and on the sources; restore-keys
+    # means a changed source still starts from the previous run's cache
+    # rather than from nothing.
+    - name: Restore compiler cache
+      uses: actions/cache@v4
+      with:
+        path: .ccache
+        key: ${{ runner.os }}-ccache-${{ github.sha }}
+        restore-keys: |
+          ${{ runner.os }}-ccache-
+
+    - name: Point ccache at the cached directory
+      run: |
+        echo "CCACHE_DIR=$(pwd)/.ccache" >> $GITHUB_ENV
+        ccache --max-size=800M
+        ccache -z
+
     - name: CMake configure and build
       # GH_TOKEN lets `gh release download` fetch the PP-OCR model assets.
       # They live in a release of this same private repo, so the anonymous
@@ -89,6 +110,10 @@ jobs:
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
         cmake --build build
     
+    - name: Compiler cache statistics
+      if: always()
+      run: ccache -s | head -20
+
     - name: Check if binary is executable
       run: |
         if [[ -x "./build/bin/kaiwa_app.exe" ]]; then
