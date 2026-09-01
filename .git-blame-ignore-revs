@@ -10,3 +10,6 @@
 
 # Reformat the tree to 4-space Allman with mandatory braces (#296)
 28180a5753a5c09855d909fdbbea63b55906db85
+
+# Bring the tree back to .clang-format; the check had never passed
+8247f554b112c80d4a830f4aae8c9b9926b63f90
