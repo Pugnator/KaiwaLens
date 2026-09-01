@@ -152,3 +152,146 @@ jobs:
         path: |
           build/models/ppocr
         key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}
+
+  Vendored-OpenCV:
+    # OpenCV built from source, static, PNG-only (cmake/opencv_vendored.cmake).
+    #
+    # Deliberately installs NO mingw-w64-ucrt-x86_64-opencv: the whole claim
+    # of the vendored path is that it needs nothing from the MSYS2 prefix,
+    # and a job with the package installed could pass while silently linking
+    # against it. If this job builds, the claim holds.
+    name: Vendored OpenCV (static)
+    runs-on: windows-2022
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+        submodules: 'recursive'
+
+    - name: Restore OCR model cache
+      id: cache-ocr-models
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          build/models/ppocr
+        key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}
+        restore-keys: |
+          ${{ runner.os }}-ppocr-models-
+
+    # Restoring the INSTALL PREFIX is the whole caching story: the
+    # superbuild skips download, configure and build outright whenever the
+    # prefix already carries an OpenCVConfig.cmake. The source tree and the
+    # OpenCV build tree are not worth carrying.
+    #
+    # Restore/save split rather than plain actions/cache, and saved only on
+    # success: a half-finished install prefix cached here would be restored
+    # by every later run and skip the build that would have repaired it.
+    - name: Restore vendored OpenCV
+      id: cache-vendored-opencv
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          build/vendored-opencv/install
+        key: ${{ runner.os }}-vendored-opencv-${{ hashFiles('cmake/opencv_vendored.cmake') }}
+
+    - uses: msys2/setup-msys2@v2
+      with:
+        release: true
+        msystem: UCRT64
+        update: true
+        install: |
+          make git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
+          mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
+          mingw-w64-ucrt-x86_64-tools-git
+          mingw-w64-ucrt-x86_64-github-cli
+          mingw-w64-ucrt-x86_64-ccache
+
+    - name: Confirm no MSYS2 OpenCV is present
+      run: |
+        if pacman -Q mingw-w64-ucrt-x86_64-opencv >/dev/null 2>&1; then
+          echo "::error title=Not an isolated test::The MSYS2 opencv package is installed, so this job cannot prove the vendored build stands alone."
+          exit 1
+        fi
+        echo "No MSYS2 OpenCV — the build must supply its own."
+
+    - name: Restore compiler cache
+      uses: actions/cache@v4
+      with:
+        path: .ccache
+        key: ${{ runner.os }}-ccache-vendored-${{ github.sha }}
+        restore-keys: |
+          ${{ runner.os }}-ccache-vendored-
+
+    - name: Point ccache at the cached directory
+      run: |
+        echo "CCACHE_DIR=$(pwd)/.ccache" >> $GITHUB_ENV
+        export CCACHE_DIR="$(pwd)/.ccache"
+        ccache --max-size=800M
+        ccache -z
+
+    - name: CMake configure and build
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        cmake -B build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DKAIWA_WITH_PADDLEOCR=ON \
+          -DKAIWA_VENDOR_OPENCV=ON \
+          -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
+        cmake --build build
+
+    - name: Compiler cache statistics
+      if: always()
+      run: ccache -s | head -20
+
+    - name: Run OCR tests against the vendored build
+      run: |
+        if [[ ! -x "./build/bin/ocr_unit_tests.exe" ]]; then
+          echo "::error title=OCR not built::ocr_unit_tests.exe is missing, so the vendored OpenCV was not found."
+          exit 1
+        fi
+        ./build/bin/ocr_unit_tests.exe
+        ./build/bin/ocr_smoke_tests.exe
+
+    - name: The point of all this — no OpenCV in the payload
+      run: |
+        # Static linkage means no OpenCV DLL and no codec chain behind it.
+        # This is the invariant worth asserting; the exact DLL count is a
+        # number that moves for unrelated reasons, so it is reported, not
+        # enforced.
+        shopt -s nullglob
+        stowaways=(build/bin/*opencv* build/bin/*avif* build/bin/*jxl* build/bin/*openexr* build/bin/*Imath*)
+        if (( ${#stowaways[@]} )); then
+          printf '::error title=OpenCV still shipped::%s\n' "${stowaways[@]}"
+          exit 1
+        fi
+
+        count=$(ls build/bin/*.dll 2>/dev/null | wc -l)
+        size=$(du -sm build/bin | cut -f1)
+        echo "### Vendored OpenCV payload" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "- DLLs shipped: **${count}**" >> $GITHUB_STEP_SUMMARY
+        echo "- \`build/bin\` total: **${size} MB**" >> $GITHUB_STEP_SUMMARY
+        echo "- OpenCV DLLs: **none** (statically linked)" >> $GITHUB_STEP_SUMMARY
+
+    - name: Save vendored OpenCV
+      if: success() && steps.cache-vendored-opencv.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          build/vendored-opencv/install
+        key: ${{ runner.os }}-vendored-opencv-${{ hashFiles('cmake/opencv_vendored.cmake') }}
+
+    - name: Save OCR model cache
+      if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          build/models/ppocr
+        key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}

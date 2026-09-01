@@ -25,6 +25,12 @@
 # The build is minutes, not seconds, which is why this is behind an option
 # (KAIWA_VENDOR_OPENCV). It runs once and is skipped whenever the install
 # prefix already carries a matching OpenCVConfig.cmake.
+#
+# CI NOTE: that skip is the whole caching story. A runner only has to
+# restore ${CMAKE_BINARY_DIR}/vendored-opencv/install - not the source,
+# not the OpenCV build tree - and everything below is skipped outright.
+# Key such a cache on KAIWA_OPENCV_VERSION and on this file, since the
+# flags below decide what the install contains.
 
 set(KAIWA_OPENCV_VERSION "5.0.0" CACHE STRING "Vendored OpenCV version")
 set(KAIWA_OPENCV_SHA256 "b0528f5a1d379d59d4701cb28c36e22214cc51cf64594e5b56f2d3e6c0233095"
@@ -80,6 +86,12 @@ if(NOT EXISTS "${_ocv_prefix}/OpenCVConfig.cmake"
       -DCMAKE_INSTALL_PREFIX=${_ocv_prefix}
       -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
       -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+      # Our compiler cache has to be handed over explicitly: this is a
+      # separate CMake invocation, so it inherits nothing from ours, and
+      # without these two the single biggest compile in the tree is the
+      # one thing ccache never sees.
+      -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
+      -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
       -DBUILD_LIST=${_ocv_modules}
       -DBUILD_SHARED_LIBS=OFF
       -DWITH_PNG=ON -DBUILD_PNG=ON -DBUILD_ZLIB=ON
