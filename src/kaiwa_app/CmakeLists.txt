@@ -45,7 +45,14 @@ if(KAIWA_WITH_PADDLEOCR)
   # An explicitly-set OpenCV_DIR wins, whichever major it names — otherwise
   # asking for 4 first would quietly ignore it and use the system 4 instead,
   # which is worse than either default.
-  if(OpenCV_DIR)
+  # The vendored build (KAIWA_VENDOR_OPENCV) is set up once in the root
+  # list file and its targets are already in this scope, so re-running
+  # find_package here would silently prefer the prefix copy over the one
+  # we just built - which is exactly what happened the first time.
+  if(KAIWA_VENDOR_OPENCV AND OpenCV_LIBS)
+    set(OpenCV_FOUND TRUE)
+  endif()
+  if(NOT OpenCV_FOUND AND OpenCV_DIR)
     find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
   endif()
   if(NOT OpenCV_FOUND)
@@ -55,7 +62,7 @@ if(KAIWA_WITH_PADDLEOCR)
     find_package(OpenCV 5 QUIET COMPONENTS core imgproc imgcodecs geometry)
   endif()
   # Whatever route got us to 5, the geometry module has to be linked.
-  if(OpenCV_FOUND AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
+  if(OpenCV_FOUND AND NOT KAIWA_VENDOR_OPENCV AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
     find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs geometry)
   endif()
   if(NOT OpenCV_FOUND)
