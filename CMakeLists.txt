@@ -127,7 +127,19 @@ if(WIN32)
   # a dev box that already has a working OpenCV should not pay that on
   # every fresh checkout. Turn it ON for a build that owes the prefix
   # nothing - reproducible, statically linked, no DLL set to ship (#330).
-  option(KAIWA_VENDOR_OPENCV "Build OpenCV from source (static) rather than using the MSYS2 package" OFF)
+  # ON since the vendored build got CI coverage. It is what ships: no
+  # OpenCV or codec DLLs in the payload, no MSYS2 prefix coupling, no
+  # version-suffixed DLL names to keep globbing, and a pinned source
+  # tarball instead of whatever the runner resolved that day.
+  #
+  # Measured: 58 DLLs / 78.9 MB becomes 26 / 36.5 MB while kaiwa_app.exe
+  # grows 7.9 -> 30.6 MB, so -19.8 MB net across both apps. The game
+  # gains most - it links no OCR, yet both installers glob build/bin for
+  # DLLs, so it has been shipping the whole codec chain for nothing.
+  #
+  # OFF still works and is covered by CI; it is the faster build for a
+  # dev box that already has the MSYS2 package.
+  option(KAIWA_VENDOR_OPENCV "Build OpenCV from source (static) rather than using the MSYS2 package" ON)
   # KAIWA_WITH_PADDLEOCR is a preference: a developer box without OpenCV 4
   # degrades to a build with OCR compiled out rather than failing. That is
   # wrong for a release, where OCR is the product — so a release asks for it

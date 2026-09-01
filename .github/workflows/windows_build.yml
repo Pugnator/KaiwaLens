@@ -109,9 +109,14 @@ jobs:
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
+        # KAIWA_VENDOR_OPENCV=OFF is deliberate and not the default: this
+        # job exists to keep the MSYS2-package path working, which is what
+        # a dev box with opencv installed builds. The shipping path is
+        # covered by the Vendored OpenCV job below.
         cmake -B build -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
           -DKAIWA_WITH_PADDLEOCR=ON \
+          -DKAIWA_VENDOR_OPENCV=OFF \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
         cmake --build build
     

@@ -58,6 +58,22 @@ jobs:
           key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}
           restore-keys: ${{ runner.os }}-ppocr-models-
 
+      # The vendored OpenCV install prefix (#020). The superbuild skips
+      # download, configure and build outright when this exists, so a
+      # release no longer compiles OpenCV from source every time.
+      #
+      # Note what is NOT cached here: ccache. A release is the one build
+      # where a general compiler cache in the path is a risk not worth
+      # taking. This prefix is a different thing - pinned source, pinned
+      # flags, and the key is the hash of the file that sets both.
+      - name: Restore vendored OpenCV
+        id: cache-vendored-opencv
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/vendored-opencv/install
+          key: ${{ runner.os }}-vendored-opencv-${{ hashFiles('cmake/opencv_vendored.cmake') }}
+
       - name: CMake configure & build (Release)
         # Without a token `gh release download` cannot reach the PP-OCR model
         # assets (private repo), the anonymous URL 404s, and the build used to
@@ -78,6 +94,18 @@ jobs:
             -DKAIWA_REQUIRE_OCR=ON \
             -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
           cmake --build build
+
+      # Populate the cache the restore above depends on. The key is shared
+      # with windows_build.yml, so a release normally rides on a cache the
+      # CI job already built - but a release must not DEPEND on another
+      # workflow having run first.
+      - name: Save vendored OpenCV
+        if: success() && steps.cache-vendored-opencv.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/vendored-opencv/install
+          key: ${{ runner.os }}-vendored-opencv-${{ hashFiles('cmake/opencv_vendored.cmake') }}
 
       - name: Run integration tests
         run: |
