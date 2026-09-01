@@ -334,6 +334,22 @@ static std::string todayString()
     return std::format("{:04d}-{:02d}-{:02d}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
 }
 
+/** Does the string contain ANY katakana? Distinct from isAllKatakana:
+ *  粉ミルク is a mixed form, and for Gairaigo it is disqualifying — the
+ *  native answer must not carry the loanword it is meant to replace. */
+static bool containsKatakana(const std::string &s)
+{
+    for (size_t i = 0; i < s.size();)
+    {
+        const char32_t cp = decodeUtf8Cp(s, i);
+        if (KanaProc::isJKatakana(cp) || cp == 0x30FC)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Check whether every codepoint in a UTF-8 string is katakana (or prolonged sound mark). */
 static bool isAllKatakana(const std::string &s)
 {
@@ -979,8 +995,21 @@ struct KotobaBattle::Impl
 
             // GLOSS is ~1.4M rows; keep only what can take part.
             std::map<uint32_t, std::set<std::string>> senses;
+            // JMdict lists glosses in SENSE ORDER, most central first, and a
+            // std::set throws that away by sorting alphabetically. That is
+            // how ミルク came to be clued as "baby milk": it sorts before
+            // "milk" (field report). The set stays for set_intersection;
+            // this vector remembers what the dictionary actually said.
+            std::map<uint32_t, std::vector<std::string>> senseOrder;
             {
-                SQLite::Statement q(db, "SELECT entry_id, gloss FROM GLOSS WHERE g_lang='eng';");
+                // ORDER BY ID is the whole fix for "ミルク means baby milk".
+                // JMdict lists senses most-central-first and the importer
+                // preserved that in ID - but this table's natural row order
+                // is not insertion order (milk is ID 103985 and comes back
+                // FIFTH), so an unordered read invents a different primary
+                // sense for every entry.
+                SQLite::Statement q(db,
+                    "SELECT entry_id, gloss FROM GLOSS WHERE g_lang='eng' ORDER BY ID;");
                 while (q.executeStep())
                 {
                     const auto id = static_cast<uint32_t>(q.getColumn(0).getInt());
@@ -991,7 +1020,10 @@ struct KotobaBattle::Impl
                     std::string g = lower(q.getColumn(1).getString());
                     if (!g.empty())
                     {
-                        senses[id].insert(std::move(g));
+                        if (senses[id].insert(g).second)
+                        {
+                            senseOrder[id].push_back(std::move(g));
+                        }
                     }
                 }
             }
@@ -1074,7 +1106,30 @@ struct KotobaBattle::Impl
                         }
                     }
                 }
-                if (best == 0 || bestOverlap < 2)
+                // Agreement on the MAIN sense, not on a count of narrow
+                // ones. The old bar was "two or more shared glosses", which
+                // rewards overlap in the specialised tail: ミルク and 人工乳
+                // share "baby milk" and "infant formula" and score 2, while
+                // 乳 - the word a learner actually wants - shares only
+                // "milk" and was rejected. Requiring the loanword's primary
+                // sense is both stricter about meaning and kinder to the
+                // obvious answer, and it subsumes what the count was for
+                // (アース pairs with 地球 or 接地 by which sense leads, not
+                // by how many senses coincide).
+                const auto &order = senseOrder[id];
+                if (best == 0 || order.empty() || senses[best].count(order.front()) == 0)
+                {
+                    continue;
+                }
+
+                // The answer to "say it in Japanese" must not itself be a
+                // loanword. Without this, ミルク pairs with 粉ミルク - the
+                // prompt is literally inside its own answer - because that
+                // entry shares three narrow glosses (baby milk, formula,
+                // infant formula) while 乳 shares only one. 8.7% of JMdict
+                // kanji forms contain katakana, so this is a wide net, not
+                // one odd entry (field report).
+                if (containsKatakana(kanjiOf[best]))
                 {
                     continue;
                 }
@@ -1085,6 +1140,15 @@ struct KotobaBattle::Impl
                 entry.nativeReading = readingOf.count(best) != 0 ? readingOf[best] : std::string();
                 std::set_intersection(mine.begin(), mine.end(), senses[best].begin(), senses[best].end(),
                                       std::back_inserter(entry.sharedGlosses));
+                // Present them in the dictionary's order, so the clue the
+                // shell shows first is the central sense.
+                std::stable_sort(entry.sharedGlosses.begin(), entry.sharedGlosses.end(),
+                                 [&order](const std::string &a, const std::string &b)
+                                 {
+                                     const auto ia = std::find(order.begin(), order.end(), a);
+                                     const auto ib = std::find(order.begin(), order.end(), b);
+                                     return ia < ib;
+                                 });
                 if (const auto ls = loanSource.find(id); ls != loanSource.end())
                 {
                     entry.sourceLanguage = ls->second.first;

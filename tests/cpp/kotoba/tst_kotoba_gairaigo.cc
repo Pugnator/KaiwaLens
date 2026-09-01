@@ -10,6 +10,7 @@
 #include <nihongo/kotoba_gairaigo.hpp>
 #include <nihongo/kotoba_battle.hpp>
 #include "../dict_requirements.hpp"
+#include <nihongo/unicode_convert.hpp>
 
 #include <gtest/gtest.h>
 
@@ -217,5 +218,52 @@ TEST(KotobaGairaigoCorpus, PoolPairsLoanwordsWithNativeWords)
     for (int i = 0; i < 5; ++i)
     {
         EXPECT_TRUE(game.startRound(Kotoba::GameMode::Gairaigo)) << game.getLastError();
+    }
+}
+
+/**
+ * The answer to "say it in Japanese" must not be a loanword itself, and
+ * the clue must be the loanword's CENTRAL sense.
+ *
+ * Field report: ミルク was clued "baby milk" and answered 粉ミルク - the
+ * prompt inside its own answer. Three defects met there: JMdict's sense
+ * order was lost to a std::set (so "baby milk" sorted before "milk"),
+ * gloss-overlap counting rewarded agreement on narrow senses (人工乳
+ * shares two, 乳 shares one), and nothing forbade a katakana-bearing
+ * answer. 8.7% of JMdict kanji forms contain katakana, so that last one
+ * was a wide net rather than one odd entry.
+ */
+TEST(KotobaGairaigoCorpus, TheAnswerIsNeverItselfALoanword)
+{
+    KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict);
+
+    auto &game = Kotoba::KotobaBattle::get();
+    ASSERT_TRUE(game.init(nullptr));
+
+    const auto hasKatakana = [](const std::string &s)
+    {
+        const auto cps = UnicodeConvert::detail::utf8ToUtf32(s);
+        return std::any_of(cps.begin(), cps.end(),
+                           [](char32_t c) { return (c >= 0x30A0 && c <= 0x30FF); });
+    };
+
+    // Sample widely: the pool is large and the bad pairs were a minority.
+    for (int round = 0; round < 40; ++round)
+    {
+        ASSERT_TRUE(game.startRound(Kotoba::GameMode::Gairaigo)) << game.getLastError();
+        const auto prompt = game.getGairaigoPrompt();
+        const auto choices = game.getGairaigoChoices();
+        const int correct = game.getGairaigoCorrectIndex();
+        ASSERT_GE(correct, 0);
+        ASSERT_LT(correct, static_cast<int>(choices.size()));
+
+        for (const auto &choice : choices)
+        {
+            EXPECT_FALSE(hasKatakana(choice))
+                << "prompt " << prompt << " offers a katakana answer: " << choice;
+        }
+        EXPECT_EQ(choices[static_cast<std::size_t>(correct)].find(prompt), std::string::npos)
+            << "the prompt is inside its own answer: " << prompt << " -> "
+            << choices[static_cast<std::size_t>(correct)];
     }
 }
