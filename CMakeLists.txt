@@ -686,16 +686,19 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
     set(GMOCK_SRC ${GTEST_DIR}/googlemock)
 
     set(OCR_SRC_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_app)
+
+    # The OCR engine itself comes from the kaiwa_ocr library rather than
+    # being compiled into each test binary. Normally the app has already
+    # defined it; this covers a tests-only build (KAIWA_LENS_WITH_APP off).
+    if(NOT TARGET kaiwa_ocr)
+      include(${CMAKE_SOURCE_DIR}/cmake/ocr_shared.cmake)
+    endif()
+
     set(OCR_SMOKE_SOURCES
       tests/cpp/ocr/tst_ppocr_smoke.cc
       tests/cpp/ocr/tst_ppocr_engine.cc
       tests/cpp/ocr/tst_image_utils.cc
       tests/cpp/ocr/tst_e2e_latency.cc
-      ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
-      ${OCR_SRC_DIR}/ocr/preprocess.cc
-      ${OCR_SRC_DIR}/ocr/postprocess.cc
-      ${OCR_SRC_DIR}/ocr/image_utils.cc
-      ${OCR_SRC_DIR}/ocr/path_utils.cc
     )
 
     add_executable(ocr_smoke_tests tests/main.cc ${OCR_SMOKE_SOURCES})
@@ -718,6 +721,7 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
 
     target_link_libraries(ocr_smoke_tests PRIVATE
       kaiwa_gtest
+      kaiwa_ocr
       KAIWA_CORE tinyLog
       onnxruntime::onnxruntime
       ${OpenCV_LIBS}
@@ -742,12 +746,6 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
     set(OCR_UNIT_SOURCES
       tests/cpp/ocr/tst_ocr_factory.cc
       tests/cpp/ocr/tst_ocr_types.cc
-      ${OCR_SRC_DIR}/ocr/ocr_engine_factory.cc
-      ${OCR_SRC_DIR}/ocr/http_ocr_engine.cc
-      ${OCR_SRC_DIR}/ocr/paddleocr_engine.cc
-      ${OCR_SRC_DIR}/ocr/preprocess.cc
-      ${OCR_SRC_DIR}/ocr/postprocess.cc
-      ${OCR_SRC_DIR}/ocr/path_utils.cc
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})
@@ -771,6 +769,7 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
 
     target_link_libraries(ocr_unit_tests PRIVATE
       kaiwa_gtest
+      kaiwa_ocr
       KAIWA_CORE tinyLog
       onnxruntime::onnxruntime
       ${OpenCV_LIBS}

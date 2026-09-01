@@ -19,18 +19,11 @@ endif()
 
 set(OpenCV_DLL_DIR "C:/Dev/opencv/build/x64/vc16/bin")
 
-# PaddleOCR native OCR sources (ONNX Runtime)
+# PaddleOCR native OCR (ONNX Runtime). The sources are no longer listed
+# here: they build once into the kaiwa_ocr library, which this app and
+# both OCR test binaries link (cmake/ocr_shared.cmake).
 if(KAIWA_WITH_PADDLEOCR)
-  set(OCR_NATIVE_SOURCES
-    ocr/paddleocr_engine.cc
-    ocr/preprocess.cc
-    ocr/postprocess.cc
-    ocr/image_utils.cc
-    ocr/path_utils.cc
-    ocr/http_ocr_engine.cc
-    ocr/ocr_engine_factory.cc
-    ocr/ocr_manager.cc
-  )
+  set(OCR_NATIVE_SOURCES "")
   # Find OpenCV (prefer MSYS2 ucrt64 install).
   #
   # Build against either major (#330). The four contour/geometry entry points
@@ -95,6 +88,10 @@ if(KAIWA_WITH_PADDLEOCR)
     set(KAIWA_WITH_PADDLEOCR OFF)
   else()
     message(STATUS "OpenCV found: ${OpenCV_VERSION} at ${OpenCV_DIR}")
+    # OpenCV is settled, so the OCR layer can be built - once, here.
+    if(NOT TARGET kaiwa_ocr)
+      include(${CMAKE_SOURCE_DIR}/cmake/ocr_shared.cmake)
+    endif()
   endif()
 else()
   set(OCR_NATIVE_SOURCES "")
@@ -163,7 +160,7 @@ target_link_libraries(KAIWA_APP PUBLIC kaiwa_imgui glfw opengl32 libcurl Wtsapi3
 
 # PaddleOCR: link ONNX Runtime + OpenCV
 if(KAIWA_WITH_PADDLEOCR)
-  target_link_libraries(KAIWA_APP PUBLIC onnxruntime::onnxruntime ${OpenCV_LIBS})
+  target_link_libraries(KAIWA_APP PUBLIC kaiwa_ocr onnxruntime::onnxruntime ${OpenCV_LIBS})
   target_compile_definitions(KAIWA_APP PRIVATE KAIWA_HAS_PADDLEOCR)
   target_include_directories(KAIWA_APP PRIVATE ${OpenCV_INCLUDE_DIRS})
   # Copy ONNX Runtime DLL to output directory
