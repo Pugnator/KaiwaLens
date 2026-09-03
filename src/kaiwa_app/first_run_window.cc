@@ -79,13 +79,54 @@ std::string g_status;
 /// (invalidateCorpusStateCache) rather than needing to be polled for.
 std::optional<bool> g_corpusEmptyCache;
 
+/// Dictionaries whose absence makes the application not work as described.
+///
+/// Only ENABLED ones count. A dictionary switched off in Settings is not
+/// missing - it was declined - and prompting for it would be a screen the
+/// user could never dismiss for good. TATOEBA_AUDIO ships disabled, so the
+/// distinction is load-bearing rather than hypothetical.
+bool enabledDictionaryMissing()
+{
+    struct Required
+    {
+        const char *settingsName;
+        bool (*isEmpty)();
+    };
+    // KanjiVG earns its place: without it the stroke widget and the game's
+    // Cut mechanic have nothing to draw, which reads as a broken feature
+    // rather than as a missing dictionary.
+    static constexpr Required kRequired[] = {
+        {"JMDICT", &DictManagement::isJmDictEmpty},
+        {"KANJIDICT", &DictManagement::isKanjiEmpty},
+        {"KANJI_VG", &DictManagement::isKanjiVGEmpty},
+        {"UNIDIC", &DictManagement::isUniDicEmpty},
+    };
+
+    const auto &settings = Settings::SettingsManager::get();
+    for (const auto &required : kRequired)
+    {
+        if (settings.getDictionarySettings(required.settingsName).enabled && required.isEmpty())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool corpusIsEmpty()
 {
     if (!g_corpusEmptyCache.has_value())
     {
-        g_corpusEmptyCache = DictManagement::isJmDictEmpty();
+        g_corpusEmptyCache = enabledDictionaryMissing();
     }
     return *g_corpusEmptyCache;
+}
+
+/// True when this is a genuine first run rather than an interrupted one.
+/// Both need the screen; they do not need the same words.
+bool nothingInstalledYet()
+{
+    return DictManagement::isJmDictEmpty();
 }
 
 /// The product's face, in the game's visual language: paper tiles carrying
@@ -254,9 +295,41 @@ void drawKaiwa_firstRunWindow()
 
     if (!g_downloadStarted && !updateView.running)
     {
-        ImGui::TextWrapped("KaiwaLens needs its Japanese dictionaries before it can look anything up. "
-                           "They are not bundled with the installer: the data is contributed by volunteers "
-                           "under licences of its own, so it is downloaded from the original sources instead.");
+        static std::optional<bool> s_freshInstall;
+        static std::vector<std::string> s_missingAtEntry;
+        if (!s_freshInstall.has_value())
+        {
+            s_freshInstall = nothingInstalledYet();
+            if (!*s_freshInstall)
+            {
+                s_missingAtEntry = missingDictionaries();
+            }
+        }
+
+        if (*s_freshInstall)
+        {
+            ImGui::TextWrapped("KaiwaLens needs its Japanese dictionaries before it can look anything up. "
+                               "They are not bundled with the installer: the data is contributed by volunteers "
+                               "under licences of its own, so it is downloaded from the original sources instead.");
+        }
+        else
+        {
+            // The interrupted case. Saying "welcome" to somebody who already
+            // downloaded most of a corpus is how a resume reads as a reset.
+            ImGui::TextWrapped("Some dictionaries are still missing - the last download did not finish. "
+                               "What is already installed is kept; only what is absent is fetched, so "
+                               "this run is shorter than the first one.");
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().warning);
+            ImGui::TextUnformatted("Still missing:");
+            ImGui::PopStyleColor();
+            for (const auto &name : s_missingAtEntry)
+            {
+                ImGui::Bullet();
+                ImGui::SameLine();
+                ImGui::TextUnformatted(name.c_str());
+            }
+        }
         ImGui::Spacing();
         // An honest number matters more than a reassuring one: this is a long
         // download and users who are surprised by it mid-way tend to kill it.

@@ -45,7 +45,12 @@ class BridgeTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict, KaiwaTest::Dict::Jlpt, KaiwaTest::Dict::Tatoeba);
+        // Kanji and KanjiVG are here because the bridge drives the Jukugo
+        // game: Forge decomposes kanji and the board draws strokes, neither
+        // of which exists without them. Omitting them turned a partial
+        // corpus into four failures instead of four skips.
+        KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict, KaiwaTest::Dict::Jlpt, KaiwaTest::Dict::Tatoeba,
+                                 KaiwaTest::Dict::Kanji, KaiwaTest::Dict::KanjiVg);
         const auto dataDir = (std::filesystem::temp_directory_path() / "kaiwa_bridge_test").string();
         std::filesystem::create_directories(dataDir);
         const auto corpus = corpusForTest();

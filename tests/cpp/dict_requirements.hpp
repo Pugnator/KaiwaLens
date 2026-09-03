@@ -30,6 +30,7 @@ namespace KaiwaTest
 enum class Dict
 {
     Kanji,
+    KanjiVg,
     JmDict,
     Jlpt,
     Tatoeba,
@@ -43,6 +44,8 @@ inline bool isPopulated(Dict dictionary)
     {
     case Dict::Kanji:
         return !DictManagement::isKanjiEmpty();
+    case Dict::KanjiVg:
+        return !DictManagement::isKanjiVGEmpty();
     case Dict::JmDict:
         return !DictManagement::isJmDictEmpty();
     case Dict::Jlpt:
@@ -63,6 +66,8 @@ inline const char *dictionaryName(Dict dictionary)
     {
     case Dict::Kanji:
         return "KANJIDICT";
+    case Dict::KanjiVg:
+        return "KANJI_VG";
     case Dict::JmDict:
         return "JMDICT";
     case Dict::Jlpt:
