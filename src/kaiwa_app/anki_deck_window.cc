@@ -336,7 +336,7 @@ void drawCardPreviewPopup()
         {
             ImGui::TextColored(kaiwaTheme().success, "Reading:");
             ImGui::SameLine();
-            ImHtml::renderHtml(previewItem->reading, ImVec4(0.7f, 0.9f, 0.7f, 1.0f));
+            ImHtml::renderHtml(previewItem->reading, kaiwaTheme().success);
         }
 
         // Meaning
@@ -344,7 +344,7 @@ void drawCardPreviewPopup()
         {
             ImGui::TextColored(kaiwaTheme().accent, "Meaning:");
             ImGui::SameLine();
-            ImHtml::renderHtml(previewItem->meaning, ImVec4(0.9f, 0.8f, 0.5f, 1.0f));
+            ImHtml::renderHtml(previewItem->meaning, kaiwaTheme().ink);
         }
 
         // Example sentences
@@ -352,10 +352,10 @@ void drawCardPreviewPopup()
         {
             ImGui::Spacing();
             ImGui::TextColored(kaiwaTheme().inkSoft, "例文:");
-            ImHtml::renderHtml(previewItem->example_ja, ImVec4(0.6f, 0.6f, 0.9f, 1.0f));
+            ImHtml::renderHtml(previewItem->example_ja, kaiwaTheme().ink);
             if (previewItem->example_en && previewItem->example_en[0] != '\0')
             {
-                ImHtml::renderHtml(previewItem->example_en, ImVec4(0.75f, 0.75f, 0.85f, 1.0f));
+                ImHtml::renderHtml(previewItem->example_en, kaiwaTheme().inkSoft);
             }
         }
 

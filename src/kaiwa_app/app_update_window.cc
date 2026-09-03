@@ -23,6 +23,7 @@
  */
 
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "update/update_checker.hpp"
 #include "update/model_updater.hpp"
 #include "settings/manager.hpp"
@@ -299,7 +300,7 @@ void drawKaiwa_appUpdatePrompt()
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
             {
-                ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "KaiwaLens is up to date (v%s)", KAIWA_VERSION);
+                ImGui::TextColored(kaiwaTheme().success, "KaiwaLens is up to date (v%s)", KAIWA_VERSION);
             }
             ImGui::End();
         }
@@ -328,7 +329,7 @@ void drawKaiwa_appUpdatePrompt()
                      ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                          ImGuiWindowFlags_NoSavedSettings))
     {
-        ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "A new version of KaiwaLens is available!");
+        ImGui::TextColored(kaiwaTheme().accent, "A new version of KaiwaLens is available!");
         ImGui::Spacing();
 
         ImGui::Text("Current version: %s", KAIWA_VERSION);
@@ -340,7 +341,7 @@ void drawKaiwa_appUpdatePrompt()
             ImGui::Separator();
             ImGui::TextWrapped("Release Notes:");
             ImGui::Spacing();
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.8f, 0.8f, 0.8f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().inkSoft);
             ImGui::TextWrapped("%s", info.releaseNotes.c_str());
             ImGui::PopStyleColor();
             ImGui::Spacing();
@@ -377,18 +378,18 @@ void drawKaiwa_appUpdatePrompt()
         }
         else if (flow == UpdateFlow::Ready)
         {
-            ImGui::TextColored(ImVec4(0.42f, 0.85f, 0.39f, 1.0f),
-                               "Downloaded and verified. KaiwaLens will close, update silently, "
-                               "and reopen by itself.");
+            ImGui::TextColored(kaiwaTheme().success, "Downloaded and verified. KaiwaLens will close, update silently, "
+                                                     "and reopen by itself.");
             ImGui::Spacing();
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.55f, 0.15f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, kaiwaTheme().accent);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kaiwaTheme().accentHover);
+            ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().accentInk);
             if (ImGui::Button("Install and restart", ImVec2(buttonWidth * 1.6f, 30)))
             {
                 g_showUpdatePrompt.store(false);
                 launchUpdaterAndExit();
             }
-            ImGui::PopStyleColor(2);
+            ImGui::PopStyleColor(3);
             ImGui::SameLine();
             if (ImGui::Button("Not now", ImVec2(buttonWidth, 30)))
             {
@@ -405,7 +406,7 @@ void drawKaiwa_appUpdatePrompt()
                 std::lock_guard<std::mutex> lock(g_updateMtx);
                 error = g_flowError;
             }
-            ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.45f, 1.0f), "The update could not be completed.");
+            ImGui::TextColored(kaiwaTheme().danger, "The update could not be completed.");
             ImGui::TextWrapped("%s", error.c_str());
             ImGui::Spacing();
             if (ImGui::Button("Try again", ImVec2(buttonWidth, 30)))
@@ -421,13 +422,14 @@ void drawKaiwa_appUpdatePrompt()
         }
         else
         {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.55f, 0.15f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, kaiwaTheme().accent);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kaiwaTheme().accentHover);
+            ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().accentInk);
             if (ImGui::Button("Download", ImVec2(buttonWidth, 30)))
             {
                 startInstallerDownload();
             }
-            ImGui::PopStyleColor(2);
+            ImGui::PopStyleColor(3);
 
             ImGui::SameLine();
 
