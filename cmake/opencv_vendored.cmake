@@ -163,6 +163,36 @@ endif()
 set(OpenCV_DIR "${_ocv_cfg_dir}" CACHE PATH "Vendored OpenCV install" FORCE)
 find_package(OpenCV REQUIRED NO_DEFAULT_PATH PATHS "${_ocv_cfg_dir}")
 
+# OpenCVConfig.cmake can hand back OpenCV_FOUND=TRUE with an EMPTY
+# OpenCV_INCLUDE_DIRS. It builds one candidate path, checks EXISTS, and on
+# failure skips it and continues - then writes that empty value into every
+# imported target's INTERFACE_INCLUDE_DIRECTORIES. So neither the variable
+# nor linking opencv_core supplies an include, and nothing complains until
+# a compile much later reports "opencv2/core.hpp: No such file", which is
+# how this presented on a from-scratch build.
+#
+# We installed the headers, so we know where they are. If the config lost
+# them, restore them; if they are genuinely absent, say so HERE rather
+# than several minutes into the build.
+if(NOT OpenCV_INCLUDE_DIRS)
+  if(EXISTS "${_ocv_prefix}/include/opencv2")
+    set(OpenCV_INCLUDE_DIRS "${_ocv_prefix}/include")
+    message(STATUS "OpenCV: config reported no include dir; using ${OpenCV_INCLUDE_DIRS}")
+    # The variable alone is not enough: consumers that only link the
+    # imported targets would still compile without an include path.
+    foreach(_ocv_target ${OpenCV_LIBS})
+      if(TARGET ${_ocv_target})
+        set_property(TARGET ${_ocv_target} APPEND PROPERTY
+                     INTERFACE_INCLUDE_DIRECTORIES "${OpenCV_INCLUDE_DIRS}")
+      endif()
+    endforeach()
+  else()
+    message(FATAL_ERROR
+      "Vendored OpenCV has no usable include directory: expected "
+      "${_ocv_prefix}/include/opencv2. Delete ${_ocv_root} and reconfigure.")
+  endif()
+endif()
+
 # Static OpenCV means no OpenCV DLLs to ship, and no codec chain behind
 # them - the copy list that broke on the 4->5 move has nothing left to get
 # wrong.
