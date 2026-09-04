@@ -107,21 +107,38 @@ if(NOT EXISTS "${_ocv_prefix}/OpenCVConfig.cmake"
       -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF
       -DBUILD_DOCS=OFF -DBUILD_opencv_apps=OFF -DBUILD_JAVA=OFF
       -DBUILD_opencv_python2=OFF -DBUILD_opencv_python3=OFF
+      # OpenCV probes for Python AND numpy even with the bindings off, and
+      # prints a ModuleNotFoundError traceback when numpy is absent. We
+      # build no bindings, so skip the detection rather than let a
+      # non-problem look like a failure.
+      -DOPENCV_PYTHON_SKIP_DETECTION=ON
+      -DBUILD_opencv_python_bindings_generator=OFF
+      -DBUILD_opencv_python_tests=OFF
       -DBUILD_ITT=OFF -DOPENCV_ENABLE_NONFREE=OFF
       -DINSTALL_C_EXAMPLES=OFF -DINSTALL_PYTHON_EXAMPLES=OFF
     RESULT_VARIABLE _ocv_cfg
-    OUTPUT_QUIET)
+    OUTPUT_VARIABLE _ocv_cfg_out
+    ERROR_VARIABLE _ocv_cfg_err)
+  # Quiet on success, but KEPT: this used to be OUTPUT_QUIET, so the one
+  # moment the output mattered was the one moment it had been discarded -
+  # while the message below pointed at a directory containing nothing.
   if(NOT _ocv_cfg EQUAL 0)
-    message(FATAL_ERROR "OpenCV configure failed (${_ocv_cfg}); see ${_ocv_build}")
+    file(WRITE "${_ocv_root}/configure.log" "${_ocv_cfg_out}\n${_ocv_cfg_err}")
+    message(FATAL_ERROR
+      "OpenCV configure failed (${_ocv_cfg}). Full output: ${_ocv_root}/configure.log")
   endif()
 
-  message(STATUS "OpenCV: building and installing (this takes a few minutes, once)")
+  message(STATUS "OpenCV: building ${KAIWA_OPENCV_VERSION} - 15-25 min the first time, "
+                 "then cached in ${_ocv_prefix}")
+  message(STATUS "OpenCV: the [n/m] lines below are this build, not ours")
+  # Deliberately NOT quiet. The generator's own progress is the only signal
+  # that a quarter of an hour of silence is work rather than a hang, and
+  # "it looked frozen" is the report this produced.
   execute_process(
     COMMAND ${CMAKE_COMMAND} --build "${_ocv_build}" --target install --parallel
-    RESULT_VARIABLE _ocv_bld
-    OUTPUT_QUIET)
+    RESULT_VARIABLE _ocv_bld)
   if(NOT _ocv_bld EQUAL 0)
-    message(FATAL_ERROR "OpenCV build failed (${_ocv_bld}); see ${_ocv_build}")
+    message(FATAL_ERROR "OpenCV build failed (${_ocv_bld}); build tree: ${_ocv_build}")
   endif()
 endif()
 
