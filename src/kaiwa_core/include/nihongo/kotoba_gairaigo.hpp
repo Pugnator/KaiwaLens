@@ -21,6 +21,7 @@
 #pragma once
 
 #include "kaiwa_api.hpp"
+#include <nihongo/word_similarity.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -45,6 +46,11 @@ struct PoolEntry
     std::string sourceLanguage;
     /// 和製英語: English-looking but coined in Japan.
     bool wasei = false;
+    /// The native word as the resemblance score sees it (spec 021 US3):
+    /// its kanji, its reading, its kind. Wrong answers that share kanji or
+    /// sound with the right one are offered first; empty features simply
+    /// rank nothing, so a pool without them behaves as before.
+    Nihongo::WordFeatures nativeFeatures;
 };
 
 struct Choice
@@ -77,6 +83,15 @@ struct Round
  * @return A 4-choice round, or nullopt when the pool cannot honestly
  *         produce one (fewer than 4 usable entries after fairness).
  */
-KAIWA_API std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t seed);
+/**
+ * Build one round. Wrong answers are fair (never a correct answer for the
+ * prompt), distinct, and - when the pool carries features - the ones that
+ * RESEMBLE the right answer (wordSimilarity >= `minScore`) come before the
+ * shuffled rest. `minScore` is the R6 easy-band floor [H]; a 0.05
+ * "lookalike" would teach a resemblance that does not exist, so nothing
+ * below the floor is ranked, and the pool fills the remaining slots as it
+ * always has.
+ */
+KAIWA_API std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t seed, float minScore = 0.20f);
 
 } // namespace Kotoba::Gairaigo

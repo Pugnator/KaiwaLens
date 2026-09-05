@@ -189,6 +189,7 @@ std::optional<Round> generateRound(const std::vector<Pair> &pool, const std::vec
         round.prompt = prompt.surface;
         round.promptReading = prompt.reading;
         round.promptEntryId = prompt.entryId;
+        round.promptGloss = glossFor(prompt, pair.sense);
         round.gloss = glossFor(answer, pair.antonymSense);
         round.choices.push_back(Choice{answer.entryId, answer.surface, answer.reading, round.gloss});
         for (const Word *w : picked)

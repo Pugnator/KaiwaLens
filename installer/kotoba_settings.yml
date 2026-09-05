@@ -7,11 +7,14 @@
 #   KANJIDICT  Duel/Forge prompts, the kanji facts
 #   KANJI_VG   stroke drawing — every kanji the games render
 #   TATOEBA    Sentence Builder / Pattern Hunt sentences
+#   WORDNET_SYN  word families - keeps a word's own synonyms out of the
+#                wrong answers, and shows "Same family" on the result
+#                screen (spec 021). 11,753 rows; a few MB.
 # Deliberately off (each is hundreds of MB the games do not need):
 #   UNIDIC       optional tokenizer upgrade + pitch accent; the max-match
 #                fallback covers the games. Flip on if you want MeCab-grade
 #                sentence tiles.
-#   TATOEBA_AUDIO, WORDNET_SYN — unused by any game mode.
+#   TATOEBA_AUDIO — no game plays sound yet.
 dictionaries:
   JMDICT:
     urls:
@@ -54,7 +57,7 @@ dictionaries:
   WORDNET_SYN:
     urls:
       - https://github.com/bond-lab/wnja/releases/download/v1.1/wnjpn-syn-database.1.0.zip
-    enabled: false
+    enabled: true
     last_update: 0
 
 # The game's own identity — NOT the OCR app's GUID.

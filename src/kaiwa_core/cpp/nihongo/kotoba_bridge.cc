@@ -212,6 +212,28 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
             // Result state only: the key and the teaching line.
             out.kv("correctIndex", game.getHomophoneCorrectIndex());
             writeStrings(out, "choiceGlosses", game.getHomophoneChoiceGlosses());
+            writeStrings(out, "family", game.getSameFamily());
+        }
+        return;
+    }
+    if (game.isAntonymMode())
+    {
+        // Spec 021 / constitution V: the word, its reading, the sense meant
+        // and the choices - nothing that identifies the right one until the
+        // round is decided. What the ANSWER means is result-only too: with
+        // it the round would be a translation quiz.
+        out.kv("prompt", game.getAntonymPrompt());
+        out.kv("promptReading", game.getAntonymPromptReading());
+        out.kv("promptGloss", game.getAntonymPromptGloss());
+        out.kv("chosenIndex", game.getAntonymChosenIndex());
+        writeStrings(out, "choices", game.getAntonymChoices());
+        writeStrings(out, "readings", game.getAntonymChoiceReadings());
+        if (game.getState() != GameState::Playing)
+        {
+            out.kv("correctIndex", game.getAntonymCorrectIndex());
+            out.kv("gloss", game.getAntonymGloss());
+            writeStrings(out, "choiceGlosses", game.getAntonymChoiceGlosses());
+            writeStrings(out, "family", game.getSameFamily());
         }
         return;
     }
@@ -619,6 +641,7 @@ extern "C"
             const bool accepted = game.isClozeMode()           ? game.submitClozeChoice(index)
                                   : game.isGairaigoMode()      ? game.submitGairaigoChoice(index)
                                   : game.isHomophoneDuelMode() ? game.submitHomophoneChoice(index)
+                                  : game.isAntonymMode()       ? game.submitAntonymChoice(index)
                                   : game.isPatternHuntMode()   ? game.submitPatternHuntChoice(index)
                                   : game.isKanjiDuelMode()     ? game.submitKanjiDuelChoice(index)
                                                                : false;

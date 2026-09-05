@@ -168,6 +168,25 @@ TEST(KotobaCloze, DeterministicUnderASeed)
     }
 }
 
+/**
+ * Spec 021 US3: preferSimilar puts the target's lookalikes first and leaves
+ * the rest in the order given. 小学校 shares two kanji with 学校 and its whole
+ * tail (0.55); 高校 one kanji and the last two mora (0.35); 机 and 風邪 share
+ * nothing and stay where they were. Fails without the function.
+ */
+TEST(KotobaCloze, PreferSimilarPutsLookalikesFirst)
+{
+    const Candidate target = cand("学校", "がっこう", "school");
+    const auto ordered = Kotoba::Cloze::preferSimilar(
+        target, {cand("机", "つくえ", "desk"), cand("高校", "こうこう", "high school"), cand("風邪", "かぜ", "cold"),
+                 cand("小学校", "しょうがっこう", "elementary school")});
+    ASSERT_EQ(ordered.size(), 4u);
+    EXPECT_EQ(ordered[0].surface, "小学校");
+    EXPECT_EQ(ordered[1].surface, "高校");
+    EXPECT_EQ(ordered[2].surface, "机");
+    EXPECT_EQ(ordered[3].surface, "風邪");
+}
+
 TEST(KotobaCloze, GlossOverlapIsPhraseExactAndCaseInsensitive)
 {
     EXPECT_TRUE(glossesOverlap("school", "school; academy"));

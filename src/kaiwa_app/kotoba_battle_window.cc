@@ -815,6 +815,13 @@ static void drawMenuScreen(KotobaBattle &game)
         startRoundAsync(game, GameMode::HomophoneDuel);
     }
 
+    // Spec 021 US2: the dictionary's recorded opposite, among same-kind
+    // lookalikes. JMdict pairs, no pool gate.
+    if (ImGui::Button("Opposites", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::Antonym);
+    }
+
     groupHeader("KANJI");
     // #350: pick the kanji among its lookalikes, drawn from strokes.
     if (ImGui::Button("Kanji Duel", ImVec2(200, 40)))
@@ -2689,6 +2696,104 @@ static void drawHomophoneScreen(KotobaBattle &game)
         if (ImGui::Button(choices[i].c_str(), ImVec2(buttonW, 56)))
         {
             game.submitHomophoneChoice(static_cast<int>(i));
+        }
+        ImGui::PopID();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    centerNextItem(140.0f + 16.0f + 140.0f);
+    if (ImGui::Button("Give Up", ImVec2(140, 40)))
+    {
+        game.skipRound();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
+/** "Same family" (spec 021, US4): WordNet's synset for the answer, on the
+ *  result screen only. Labelled "Same family" and never "Same meaning" -
+ *  a synset groups words by meaning family, and 始まる / 開始する are one
+ *  family without being swappable in a sentence. Absent, silently, when the
+ *  word has no recorded family or the corpus ships without WordNet.
+ */
+static void drawSameFamily(KotobaBattle &game)
+{
+    const auto family = game.getSameFamily();
+    if (family.empty())
+    {
+        return;
+    }
+    std::string row;
+    for (const auto &w : family)
+    {
+        row += row.empty() ? w : "   " + w;
+    }
+    ImGui::Spacing();
+    ImGui::SetWindowFontScale(0.55f);
+    centerNextItem(ImGui::CalcTextSize("Same family:").x);
+    ImGui::TextDisabled("Same family:");
+    centerNextItem(ImGui::CalcTextSize(row.c_str()).x);
+    ImGui::TextUnformatted(row.c_str());
+}
+
+/** Opposites (spec 021, US2): the word, its reading and the sense meant on
+ *  top; below, its recorded opposite among same-kind lookalikes. One click
+ *  decides. The prompt's own gloss is shown so the learner knows WHICH
+ *  sense is asked about; what the answer means is kept for the result.
+ */
+static void drawAntonymScreen(KotobaBattle &game)
+{
+    const auto choices = game.getAntonymChoices();
+    if (choices.empty())
+    {
+        ImGui::TextUnformatted("No round.");
+        return;
+    }
+
+    ImGui::SetWindowFontScale(0.55f);
+    centerNextItem(ImGui::CalcTextSize("Which word is its opposite?").x);
+    ImGui::TextDisabled("Which word is its opposite?");
+    ImGui::SetWindowFontScale(1.6f);
+    centerNextItem(ImGui::CalcTextSize(game.getAntonymPrompt().c_str()).x);
+    ImGui::TextUnformatted(game.getAntonymPrompt().c_str());
+    ImGui::SetWindowFontScale(0.7f);
+    if (!game.getAntonymPromptReading().empty())
+    {
+        centerNextItem(ImGui::CalcTextSize(game.getAntonymPromptReading().c_str()).x);
+        ImGui::TextDisabled("%s", game.getAntonymPromptReading().c_str());
+    }
+    if (!game.getAntonymPromptGloss().empty())
+    {
+        centerNextItem(ImGui::CalcTextSize(game.getAntonymPromptGloss().c_str()).x);
+        ImGui::TextUnformatted(game.getAntonymPromptGloss().c_str());
+    }
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    ImGui::SetWindowFontScale(0.9f);
+    float buttonW = 240.0f;
+    for (const auto &c : choices)
+    {
+        buttonW = (std::max)(buttonW, ImGui::CalcTextSize(c.c_str()).x + 64.0f);
+    }
+    buttonW = (std::min)(buttonW, ImGui::GetContentRegionAvail().x);
+    for (std::size_t i = 0; i < choices.size(); ++i)
+    {
+        ImGui::PushID(static_cast<int>(i));
+        centerNextItem(buttonW);
+        if (ImGui::Button(choices[i].c_str(), ImVec2(buttonW, 56)))
+        {
+            game.submitAntonymChoice(static_cast<int>(i));
         }
         ImGui::PopID();
     }
@@ -5164,6 +5269,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
                 ImGui::TextUnformatted(row.c_str());
             }
         }
+        drawSameFamily(game);
         ImGui::SetWindowFontScale(1.0f);
         ImGui::Spacing();
         ImGui::Separator();
@@ -5173,6 +5279,89 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (ImGui::Button("Next", ImVec2(140, 40)))
         {
             startRoundAsync(game, GameMode::HomophoneDuel);
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Menu", ImVec2(140, 40)))
+        {
+            game.returnToMenu();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+
+    // ── Opposites result: the pair, what the answer means, and the rivals ──
+    // The miss teaches (spec 021 FR-008): every rival is glossed, with its
+    // reading, so the learner leaves knowing what they picked instead.
+    if (game.isAntonymMode())
+    {
+        const int chosen = game.getAntonymChosenIndex();
+        const int correct = game.getAntonymCorrectIndex();
+        const bool won = chosen >= 0 && chosen == correct;
+        const auto choices = game.getAntonymChoices();
+        const auto readings = game.getAntonymChoiceReadings();
+        const auto glosses = game.getAntonymChoiceGlosses();
+
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
+        ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+
+        if (correct >= 0 && correct < static_cast<int>(choices.size()))
+        {
+            const auto ci = static_cast<std::size_t>(correct);
+            char line[256];
+            std::snprintf(line, sizeof(line), "%s  <->  %s", game.getAntonymPrompt().c_str(), choices[ci].c_str());
+            ImGui::SetWindowFontScale(1.2f);
+            centerNextItem(ImGui::CalcTextSize(line).x);
+            ImGui::TextUnformatted(line);
+            ImGui::SetWindowFontScale(0.6f);
+            std::string detail = ci < readings.size() ? readings[ci] : std::string();
+            if (!game.getAntonymGloss().empty())
+            {
+                detail += detail.empty() ? game.getAntonymGloss() : "  -  " + game.getAntonymGloss();
+            }
+            centerNextItem(ImGui::CalcTextSize(detail.c_str()).x);
+            ImGui::TextUnformatted(detail.c_str());
+        }
+
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.55f);
+        centerNextItem(ImGui::CalcTextSize("The others:").x);
+        ImGui::TextDisabled("The others:");
+        for (std::size_t i = 0; i < choices.size(); ++i)
+        {
+            if (static_cast<int>(i) == correct)
+            {
+                continue;
+            }
+            std::string row = choices[i];
+            if (i < readings.size() && !readings[i].empty())
+            {
+                row += " (" + readings[i] + ")";
+            }
+            row += "  -  " + (i < glosses.size() ? glosses[i] : std::string());
+            const bool wasPick = static_cast<int>(i) == chosen;
+            centerNextItem(ImGui::CalcTextSize(row.c_str()).x);
+            if (wasPick)
+            {
+                ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.45f, 1.0f), "%s", row.c_str());
+            }
+            else
+            {
+                ImGui::TextUnformatted(row.c_str());
+            }
+        }
+        drawSameFamily(game);
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(140.0f + 16.0f + 140.0f);
+        if (ImGui::Button("Next", ImVec2(140, 40)))
+        {
+            startRoundAsync(game, GameMode::Antonym);
         }
         ImGui::SameLine(0.0f, 16.0f);
         if (ImGui::Button("Menu", ImVec2(140, 40)))
@@ -6362,6 +6551,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isHomophoneDuelMode())
                 {
                     drawHomophoneScreen(game);
+                }
+                else if (game.isAntonymMode())
+                {
+                    drawAntonymScreen(game);
                 }
                 else if (game.isGairaigoMode())
                 {

@@ -74,7 +74,11 @@ struct Round
 {
     std::string prompt;
     std::string promptReading;
-    std::string gloss;           ///< The sense being asked about.
+    /// The PROMPT's own gloss (sense-scoped when the reference named one):
+    /// shown while playing so the learner knows which 大きい is meant,
+    /// without showing what the answer means.
+    std::string promptGloss;
+    std::string gloss;           ///< What the ANSWER means. Result screen only.
     std::vector<Choice> choices; ///< Shuffled; the antonym appears exactly once.
     int correctIndex = -1;       ///< Engine-side only. Never serialised.
     uint32_t seed = 0;

@@ -55,6 +55,12 @@ constexpr std::array kWholeTables = {
     // so the shell does not mistake a game corpus for an empty one.
     "JLPT",
     "GlobalEvents",
+    // WordNet Japanese synonyms (spec 021 US4): 11,753 rows - a rounding
+    // error against Tatoeba - and two jobs. They keep a word's own family
+    // out of the wrong answers, and they earn the "Same family" line on the
+    // result screen. Absent from a source corpus that never installed
+    // WORDNET_SYN, which the loop below skips without complaint.
+    "WordNetSynonyms",
 };
 
 /// Copied in part: Tatoeba, restricted to sentences that carry an English

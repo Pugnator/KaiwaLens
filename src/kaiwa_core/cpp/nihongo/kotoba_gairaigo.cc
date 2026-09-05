@@ -28,7 +28,7 @@ bool sensesOverlap(const PoolEntry &a, const PoolEntry &b)
 }
 } // namespace
 
-std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t seed)
+std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t seed, float minScore)
 {
     if (pool.size() < 4)
     {
@@ -55,14 +55,12 @@ std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t 
         }
         std::shuffle(order.begin(), order.end(), rng);
 
-        std::vector<Choice> distractors;
+        // The fair set, in shuffled order: distinct words that would not
+        // also be a right answer for this prompt.
+        std::vector<const PoolEntry *> fair;
         std::set<std::string> used{target.native};
         for (const std::size_t i : order)
         {
-            if (distractors.size() == 3)
-            {
-                break;
-            }
             const PoolEntry &candidate = pool[i];
             if (candidate.native.empty() || used.count(candidate.native) != 0)
             {
@@ -73,12 +71,53 @@ std::optional<Round> generateRound(const std::vector<PoolEntry> &pool, uint32_t 
                 continue; // fairness: it would also be a correct answer
             }
             used.insert(candidate.native);
-            distractors.push_back(Choice{candidate.native, candidate.nativeReading});
+            fair.push_back(&candidate);
         }
-
-        if (distractors.size() < 3)
+        if (fair.size() < 3)
         {
             continue;
+        }
+
+        // Spec 021 US3: lookalikes first. Rank the fair set by resemblance
+        // to the RIGHT answer and offer those at or above the floor before
+        // the shuffled rest. The floor keeps the ranking honest; the fill
+        // keeps the mode dealable when nothing resembles the answer, which
+        // for a loanword's native equivalent is the common case.
+        std::vector<std::pair<float, const PoolEntry *>> alike;
+        for (const PoolEntry *c : fair)
+        {
+            const float score = Nihongo::wordSimilarity(target.nativeFeatures, c->nativeFeatures);
+            if (score >= minScore)
+            {
+                alike.emplace_back(score, c);
+            }
+        }
+        std::stable_sort(alike.begin(), alike.end(),
+                         [](const std::pair<float, const PoolEntry *> &a, const std::pair<float, const PoolEntry *> &b)
+                         { return a.first > b.first; });
+
+        std::vector<Choice> distractors;
+        std::set<const PoolEntry *> taken;
+        for (const auto &[score, c] : alike)
+        {
+            if (distractors.size() == 3)
+            {
+                break;
+            }
+            taken.insert(c);
+            distractors.push_back(Choice{c->native, c->nativeReading});
+        }
+        for (const PoolEntry *c : fair)
+        {
+            if (distractors.size() == 3)
+            {
+                break;
+            }
+            if (taken.count(c) != 0)
+            {
+                continue;
+            }
+            distractors.push_back(Choice{c->native, c->nativeReading});
         }
 
         Round round;

@@ -46,6 +46,15 @@ std::vector<PoolEntry> samplePool()
         entry("ナイター", "夜間試合", "やかんじあい", {"night game"}, "", true),
     };
 }
+
+/// The native word as the resemblance ranking sees it (spec 021 US3).
+PoolEntry withFeatures(PoolEntry e)
+{
+    e.nativeFeatures.kanji = Nihongo::kanjiOf(e.native);
+    e.nativeFeatures.reading = e.nativeReading;
+    e.nativeFeatures.kinds.set(Nihongo::KindNoun);
+    return e;
+}
 } // namespace
 
 TEST(KotobaGairaigo, BuildsAFourChoiceRound)
@@ -167,6 +176,46 @@ TEST(KotobaGairaigo, DeterministicUnderSeed)
     {
         EXPECT_EQ(a->choices[i].native, b->choices[i].native);
     }
+}
+
+/**
+ * Spec 021 US3: wrong answers that RESEMBLE the right one come first. The
+ * answer for スクール is 学校; 小学校 shares two of its kanji and its whole
+ * tail, 高校 one kanji and the last two mora, while 机, 風邪, 工房 and 航空便
+ * share nothing. With features on the pool both lookalikes must be offered
+ * every time; without the ranking the shuffled pool offers them by luck,
+ * which is what this test fails on.
+ */
+TEST(KotobaGairaigo, OffersLookalikesOfTheAnswerFirst)
+{
+    const std::vector<PoolEntry> pool = {
+        withFeatures(entry("スクール", "学校", "がっこう", {"school"})),
+        withFeatures(entry("エレメンタリー", "小学校", "しょうがっこう", {"elementary school"})),
+        withFeatures(entry("ハイスクール", "高校", "こうこう", {"high school"})),
+        withFeatures(entry("デスク", "机", "つくえ", {"desk"})),
+        withFeatures(entry("インフルエンザ", "風邪", "かぜ", {"flu"})),
+        withFeatures(entry("アトリエ", "工房", "こうぼう", {"studio"})),
+        withFeatures(entry("エアメール", "航空便", "こうくうびん", {"air mail"})),
+    };
+    int seen = 0;
+    for (uint32_t seed = 0; seed < 200; ++seed)
+    {
+        const auto r = generateRound(pool, seed);
+        ASSERT_TRUE(r.has_value()) << "seed " << seed;
+        if (r->prompt != "スクール")
+        {
+            continue;
+        }
+        ++seen;
+        const auto offers = [&](const char *native)
+        {
+            return std::any_of(r->choices.begin(), r->choices.end(),
+                               [&](const Kotoba::Gairaigo::Choice &c) { return c.native == native; });
+        };
+        EXPECT_TRUE(offers("小学校")) << "seed " << seed;
+        EXPECT_TRUE(offers("高校")) << "seed " << seed;
+    }
+    EXPECT_GT(seen, 0) << "200 seeds never dealt the スクール round";
 }
 
 TEST(KotobaGairaigo, RefusesWhenThePoolCannotFillFourFairSlots)

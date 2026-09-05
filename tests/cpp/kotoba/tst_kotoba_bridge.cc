@@ -144,7 +144,8 @@ TEST_F(BridgeTest, EveryModeRoundTripsAsJson)
  */
 TEST_F(BridgeTest, NoPlayingSnapshotCarriesTheKey)
 {
-    static constexpr const char *kChoiceModes[] = {"KanjiDuel", "PatternHunt", "Gairaigo", "Cloze", "HomophoneDuel"};
+    static constexpr const char *kChoiceModes[] = {"KanjiDuel", "PatternHunt",   "Gairaigo",
+                                                   "Cloze",     "HomophoneDuel", "Antonym"};
     for (const char *mode : kChoiceModes)
     {
         const std::string command = std::string(R"({"cmd":"startRound","mode":")") + mode + R"("})";

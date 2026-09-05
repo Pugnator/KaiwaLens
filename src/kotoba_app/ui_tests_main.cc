@@ -69,11 +69,17 @@ constexpr const char *kBattleWindow = "\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\
 
 /// Yield frames until an item with @p label exists under the current ref.
 /// The menu appears only after the corpus opens and the pool builds —
-/// seconds, not frames — so every "is it there" check must be a wait.
-bool waitForItem(ImGuiTestContext *ctx, const char *label, int maxFrames = 3000)
+/// seconds, not frames — so every "is it there" check must be a wait, and
+/// the budget is in MILLISECONDS. A frame budget measures the machine: this
+/// suite renders roughly 2,700 frames a second, so what read as a generous
+/// 3,000-frame wait was 1.1 s of work time on a fast run and 3.6 s on a slow
+/// one, and tests passed or failed on that difference rather than on the
+/// code.
+bool waitForItem(ImGuiTestContext *ctx, const char *label, int maxMs = 15000)
 {
     const auto start = std::chrono::steady_clock::now();
-    for (int i = 0; i < maxFrames; ++i)
+    while (std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count() <
+           maxMs)
     {
         const ImGuiTestItemInfo info = ctx->ItemInfo(label, ImGuiTestOpFlags_NoError);
         if (info.ID != 0)
@@ -93,17 +99,61 @@ bool waitForItem(ImGuiTestContext *ctx, const char *label, int maxFrames = 3000)
         ctx->Yield();
     }
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
-    std::fprintf(stderr, "UI tests: '%s' did not appear within %lld ms (%d frames)\n", label,
-                 static_cast<long long>(ms.count()), maxFrames);
+    std::fprintf(stderr, "UI tests: '%s' did not appear within %lld ms\n", label, static_cast<long long>(ms.count()));
     return false;
 }
 
+/// Yield frames until @p ready() holds. The label waits above ask the SCREEN
+/// whether a round exists; this asks the ENGINE, which is the thing that
+/// knows. A mode whose pool builds on a worker thread reports state=Menu with
+/// no error for as long as the build runs, and a label wait cannot tell that
+/// apart from a refusal.
+template <typename Ready> bool waitForRound(ImGuiTestContext *ctx, const char *what, Ready ready, int maxMs = 30000)
+{
+    const auto start = std::chrono::steady_clock::now();
+    while (std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count() <
+           maxMs)
+    {
+        if (ready())
+        {
+            const auto ms =
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+            if (ms.count() > 1000)
+            {
+                std::fprintf(stderr, "UI tests: %s round dealt after %lld ms\n", what,
+                             static_cast<long long>(ms.count()));
+            }
+            return true;
+        }
+        ctx->Yield();
+    }
+    auto &game = Kotoba::KotobaBattle::get();
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+    std::fprintf(stderr, "UI tests: no %s round after %lld ms; state=%d mode=%d err='%s'\n", what,
+                 static_cast<long long>(ms.count()), static_cast<int>(game.getState()),
+                 static_cast<int>(game.getMode()), game.getLastError().c_str());
+    return false;
+}
+
+/// Put the app back on the menu before a test clicks a menu button. A test
+/// that failed mid-round leaves its round on screen, and without this the
+/// NEXT test clicks into a screen that has no such button and then reads an
+/// empty round - one failure impersonating three.
+void ensureMenu(ImGuiTestContext *ctx)
+{
+    auto &game = Kotoba::KotobaBattle::get();
+    if (game.getState() != Kotoba::GameState::Menu)
+    {
+        game.returnToMenu();
+        ctx->Yield(2);
+    }
+}
+
 /// First boot pays the corpus open and the full word-pool build - seconds,
-/// and on a full corpus around ten of them. The default 3000-frame wait
-/// resolves to ~9 s on this machine and was passing or failing on noise, so
-/// the boot test alone gets a budget sized for what it waits for. The
+/// and on a full corpus around ten of them. Measured across runs: 3.6 s and
+/// 7.5 s and 9.5 s, so the boot alone gets a wider budget than the rest. The
 /// elapsed time is printed above; if it drifts, that line is the evidence.
-constexpr int kBootFrames = 12000;
+constexpr int kBootMs = 45000;
 
 void registerTests(ImGuiTestEngine *engine)
 {
@@ -111,7 +161,7 @@ void registerTests(ImGuiTestEngine *engine)
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
         ctx->SetRef(kBattleWindow);
-        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana", kBootFrames));
+        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana", kBootMs));
     };
 
     test = IM_REGISTER_TEST(engine, "kotoba", "menu_offers_every_mode");
@@ -120,7 +170,7 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->SetRef(kBattleWindow);
         IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
         for (const char *mode : {"Meaning Clue", "Mini Crossword", "Kanji Duel", "Kanji Forge", "Sentence Builder",
-                                 "Pattern Hunt", "Say It In Japanese", "Cloze Review", "Sounds the Same",
+                                 "Pattern Hunt", "Say It In Japanese", "Cloze Review", "Sounds the Same", "Opposites",
                                  "Jukugo Dominoes", "Daily Challenge", "Dashboard"})
         {
             IM_CHECK_NO_RET(ctx->ItemInfo(mode, ImGuiTestOpFlags_NoError).ID != 0);
@@ -183,18 +233,14 @@ void registerTests(ImGuiTestEngine *engine)
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
         ctx->SetRef(kBattleWindow);
+        ensureMenu(ctx);
         IM_CHECK_SILENT(waitForItem(ctx, "Sounds the Same"));
         ctx->ItemClick("Sounds the Same");
-        // The pool builds on first entry; "Give Up" is the round screen's
-        // fixed landmark (the choice labels are data).
-        if (!waitForItem(ctx, "Give Up"))
-        {
-            auto &game = Kotoba::KotobaBattle::get();
-            std::fprintf(stderr, "UI tests: no homophone round; state=%d mode=%d err='%s'\n",
-                         static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
-                         game.getLastError().c_str());
-            IM_CHECK(false);
-        }
+        // The groups build from JMdict on first entry, on a worker thread:
+        // ask the engine whether the round exists rather than the screen,
+        // and give the build room. "Give Up" is then the screen's landmark.
+        IM_CHECK(waitForRound(ctx, "homophone", [] { return Kotoba::KotobaBattle::get().isHomophoneDuelMode(); }));
+        IM_CHECK_SILENT(waitForItem(ctx, "Give Up"));
         auto &game = Kotoba::KotobaBattle::get();
         const auto choices = game.getHomophoneChoices();
         IM_CHECK_GE(choices.size(), 2u);
@@ -224,10 +270,45 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_SILENT(waitForItem(ctx, "Sounds the Same"));
     };
 
+    // Spec 021 US2: Opposites deals from JMdict's recorded antonyms, one
+    // click answers, the result screen offers Next. Same shape as the
+    // homophone test, same PushID path for the choice buttons.
+    test = IM_REGISTER_TEST(engine, "kotoba", "antonym_deals_and_answers");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->SetRef(kBattleWindow);
+        ensureMenu(ctx);
+        IM_CHECK_SILENT(waitForItem(ctx, "Opposites"));
+        ctx->ItemClick("Opposites");
+        // The antonym pool resolves every level word's recorded references,
+        // which is the slowest build of the two.
+        IM_CHECK(waitForRound(ctx, "antonym", [] { return Kotoba::KotobaBattle::get().isAntonymMode(); }));
+        IM_CHECK_SILENT(waitForItem(ctx, "Give Up"));
+        auto &game = Kotoba::KotobaBattle::get();
+        const auto choices = game.getAntonymChoices();
+        IM_CHECK_GE(choices.size(), 2u);
+        IM_CHECK_LE(choices.size(), 4u);
+        IM_CHECK(!game.getAntonymPrompt().empty());
+        const std::string firstPath = "$$0/" + choices.front();
+        if (ctx->ItemInfo(firstPath.c_str(), ImGuiTestOpFlags_NoError).ID != 0)
+        {
+            ctx->ItemClick(firstPath.c_str());
+        }
+        else
+        {
+            game.submitAntonymChoice(0);
+        }
+        IM_CHECK_SILENT(waitForItem(ctx, "Next"));
+        IM_CHECK(game.getAntonymChosenIndex() == 0);
+        ctx->ItemClick("Menu");
+        IM_CHECK_SILENT(waitForItem(ctx, "Opposites"));
+    };
+
     test = IM_REGISTER_TEST(engine, "kotoba", "jukugo_deals_a_playable_match");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
         ctx->SetRef(kBattleWindow);
+        ensureMenu(ctx);
         IM_CHECK_SILENT(waitForItem(ctx, "Jukugo Dominoes"));
         ctx->ItemClick("Jukugo Dominoes");
         // The deal runs on a worker (graph build on first entry); the

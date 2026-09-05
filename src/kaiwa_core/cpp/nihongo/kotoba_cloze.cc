@@ -4,6 +4,7 @@
  */
 
 #include "nihongo/kotoba_cloze.hpp"
+#include "nihongo/word_similarity.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -66,6 +67,43 @@ bool glossesOverlap(const std::string &a, const std::string &b)
         }
     }
     return false;
+}
+
+std::vector<Candidate> preferSimilar(const Candidate &target, std::vector<Candidate> candidates, float minScore)
+{
+    const auto features = [](const Candidate &c)
+    { return Nihongo::WordFeatures{0, Nihongo::kanjiOf(c.surface), c.reading, Nihongo::WordKinds{}}; };
+    const auto t = features(target);
+
+    std::vector<std::pair<float, std::size_t>> alike;
+    for (std::size_t i = 0; i < candidates.size(); ++i)
+    {
+        const float score = Nihongo::wordSimilarity(t, features(candidates[i]));
+        if (score >= minScore)
+        {
+            alike.emplace_back(score, i);
+        }
+    }
+    std::stable_sort(alike.begin(), alike.end(),
+                     [](const std::pair<float, std::size_t> &a, const std::pair<float, std::size_t> &b)
+                     { return a.first > b.first; });
+
+    std::vector<Candidate> out;
+    out.reserve(candidates.size());
+    std::vector<bool> taken(candidates.size(), false);
+    for (const auto &[score, i] : alike)
+    {
+        out.push_back(candidates[i]);
+        taken[i] = true;
+    }
+    for (std::size_t i = 0; i < candidates.size(); ++i)
+    {
+        if (!taken[i])
+        {
+            out.push_back(candidates[i]);
+        }
+    }
+    return out;
 }
 
 std::optional<Round> buildRound(const std::string &sentence, const std::string &translation, const Candidate &target,

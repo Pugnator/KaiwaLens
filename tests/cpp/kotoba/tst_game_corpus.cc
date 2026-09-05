@@ -19,6 +19,7 @@
 #include <settings/manager.hpp>
 #include <dicts/game_corpus.hpp>
 
+#include <SQLiteCpp/SQLiteCpp.h>
 #include <gtest/gtest.h>
 
 #include <cstdlib>
@@ -57,6 +58,29 @@ TEST(GameCorpus, KeepsWhatTheGamesReadAndDropsTheRest)
     Settings::setDatabasePathOverrides("", "");
 }
 
+/**
+ * Spec 021 US4: the trimmed corpus carries WordNet's synonyms. They are the
+ * exclusion set's third input and the "Same family" line's only source, so a
+ * game corpus without them silently downgrades both. 11,753 rows - a
+ * rounding error next to Tatoeba.
+ *
+ * A source corpus built before WORDNET_SYN was enabled has no such table and
+ * the cut skips it; this test says so rather than failing, because what it
+ * guards is the CUT, not the player's download history.
+ */
+TEST(GameCorpus, CarriesSynonyms)
+{
+    SKIP_WITHOUT_GAME_CORPUS(path);
+    SQLite::Database db(path, SQLite::OPEN_READONLY);
+    if (!db.tableExists("WordNetSynonyms"))
+    {
+        GTEST_SKIP() << "this corpus was cut from a source without WORDNET_SYN installed";
+    }
+    SQLite::Statement count(db, "SELECT COUNT(*) FROM WordNetSynonyms;");
+    ASSERT_TRUE(count.executeStep());
+    EXPECT_GT(count.getColumn(0).getInt64(), 0) << "the table was carried but left empty";
+}
+
 TEST(GameCorpus, EveryModeStartsARound)
 {
     SKIP_WITHOUT_GAME_CORPUS(path);
@@ -88,6 +112,8 @@ TEST(GameCorpus, EveryModeStartsARound)
         {GameMode::JukugoDominoes, "JukugoDominoes"},
         {GameMode::KanjiSolitaire, "KanjiSolitaire"},
         {GameMode::ChainPuzzle, "ChainPuzzle"},
+        {GameMode::HomophoneDuel, "HomophoneDuel"},
+        {GameMode::Antonym, "Antonym"},
     };
 
     // Retries are part of the contract, not leniency: the sentence-sampling

@@ -81,6 +81,20 @@ struct Round
 KAIWA_API bool glossesOverlap(const std::string &a, const std::string &b);
 
 /**
+ * @brief Reorder `candidates` so the ones that RESEMBLE `target` come first.
+ *
+ * Spec 021 US3: buildRound takes wrong answers in the order given, so the
+ * caller decides what a learner is likely to see. This puts candidates with
+ * wordSimilarity(target) >= `minScore` first, highest first, and leaves the
+ * rest in their original (shuffled) order. Resemblance is computed from the
+ * surface's kanji and the reading alone - Candidate carries no kind, and the
+ * score says so by not rewarding one. Nothing is removed: fairness stays
+ * buildRound's job.
+ */
+KAIWA_API std::vector<Candidate> preferSimilar(const Candidate &target, std::vector<Candidate> candidates,
+                                               float minScore = 0.20f);
+
+/**
  * @brief Build one round from an already-found sentence.
  *
  * @param tokens The sentence's tokenization; concatenated tokens must

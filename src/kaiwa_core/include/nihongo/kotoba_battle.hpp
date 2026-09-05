@@ -15,6 +15,7 @@
 #include <nihongo/kotoba_chain_puzzle.hpp>
 #include <nihongo/word_similarity.hpp>
 #include <nihongo/kotoba_homophone_duel.hpp>
+#include <nihongo/kotoba_antonym.hpp>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -442,6 +443,47 @@ class KB_API KotobaBattle
     int getHomophoneCorrectIndex() const;
     /// Submit a choice; one shot, scores and ends the round.
     bool submitHomophoneChoice(int index);
+
+    /* ── Opposites: antonyms (spec 021, US2) ── */
+    bool isAntonymMode() const;
+    /// The word whose opposite is asked for, its reading, and the sense
+    /// meant (its own gloss) - everything a player may see while playing.
+    const std::string &getAntonymPrompt() const;
+    const std::string &getAntonymPromptReading() const;
+    const std::string &getAntonymPromptGloss() const;
+    /// What the RIGHT answer means. Result screen only; never while playing.
+    const std::string &getAntonymGloss() const;
+    /// 2–4 words, shuffled; parallel to the readings and to the glosses,
+    /// which the result screen uses to teach what each rival means.
+    std::vector<std::string> getAntonymChoices() const;
+    std::vector<std::string> getAntonymChoiceReadings() const;
+    std::vector<std::string> getAntonymChoiceGlosses() const;
+    int getAntonymChosenIndex() const;
+    int getAntonymCorrectIndex() const;
+    /// Submit a choice; one shot, scores and ends the round.
+    bool submitAntonymChoice(int index);
+
+    /* ── Word relationships shared by every choice mode (spec 021, US3) ── */
+    /// Research R7, one function: every JMdict entry that must never be a
+    /// wrong answer next to `entryId` - the entries sharing any English
+    /// gloss with it, its recorded synonyms (when the corpus carries
+    /// WordNet), and every recorded antonym. The entry itself is not in the
+    /// set; callers ban it separately.
+    std::vector<uint32_t> exclusionSetFor(uint32_t entryId) const;
+    /// WordNet's recorded family for an entry: words in the same synset, by
+    /// written form or reading, the word itself removed. Empty when the
+    /// corpus ships without WORDNET_SYN. Never an answer and never a
+    /// distractor (spec 021 US4) - a synset groups meaning families, not
+    /// interchangeable words.
+    std::vector<std::string> getSynonymsOf(uint32_t entryId) const;
+    /// The family of the round's ANSWER, for the result screen. Empty while
+    /// the round is being played, because a family names what the answer
+    /// means.
+    std::vector<std::string> getSameFamily() const;
+    /// Where the match log is written ("" before anything was recorded).
+    /// The log is what a disputed round is settled from (constitution II);
+    /// tests and shells read it from here rather than guessing the path.
+    std::string getMatchLogPath() const;
 
     /* ── Kanji stroke data, for shells that draw it (#370) ── */
     /**

@@ -17,6 +17,7 @@
 #include <nihongo/kotoba_curriculum.hpp>
 #include <nihongo/kotoba_pattern_hunt.hpp>
 #include <nihongo/kotoba_gairaigo.hpp>
+#include <nihongo/kotoba_antonym.hpp>
 #include <nihongo/kotoba_cloze.hpp>
 #include <nihongo/kotoba_match_log.hpp>
 #include <nihongo/kanji_strokes.hpp>
@@ -1062,6 +1063,322 @@ struct KotobaBattle::Impl
         return true;
     }
 
+    /* ── What must never be a wrong answer (spec 021, research R7) ── */
+
+    /** Every entry that must never be offered as a wrong answer next to
+     *  `entryId`: entries sharing any English gloss row with it (exact, the
+     *  way GLOSS stores them), its recorded synonyms (WordNet, when the
+     *  corpus carries the table), and every recorded antonym. The entry
+     *  itself is not in the set. One function, so a new mode cannot forget
+     *  one of the three - Cloze remembered glosses and forgot antonyms; the
+     *  homophone round remembered neither because its rivals are defined by
+     *  sound, and that is fine only because it is written down here.
+     */
+    std::vector<uint32_t> exclusionSetFor(uint32_t entryId)
+    {
+        std::vector<uint32_t> out;
+        if (entryId == 0 || dictSearch == nullptr || !dictSearch->jmdict)
+        {
+            return out;
+        }
+        std::unordered_set<uint32_t> seen{entryId};
+        const auto add = [&](uint32_t id)
+        {
+            if (id != 0 && seen.insert(id).second)
+            {
+                out.push_back(id);
+            }
+        };
+        const auto resolve = [&](const std::string &word)
+        {
+            auto ids = dictSearch->jmdict->id_by_kanji(word);
+            if (ids.empty())
+            {
+                ids = dictSearch->jmdict->id_by_reading(word);
+            }
+            for (const auto id : ids)
+            {
+                add(id);
+            }
+        };
+        for (const auto &gloss : dictSearch->jmdict->gloss_by_id(entryId))
+        {
+            for (const auto id : dictSearch->jmdict->id_by_glossary(gloss))
+            {
+                add(id);
+            }
+        }
+        for (const auto &ref : dictSearch->jmdict->antonyms_by_id(entryId))
+        {
+            resolve(ref.word);
+        }
+        for (const auto &syn : synonymsOf(entryId))
+        {
+            resolve(syn);
+        }
+        return out;
+    }
+
+    /** The word's recorded family: WordNet's synonyms for any of its written
+     *  forms or its reading, deduplicated, the word itself removed.
+     *
+     *  Never an answer and never a distractor - #364's assessment stands,
+     *  WordNet synsets group by meaning family rather than by
+     *  interchangeability (始まる and 開始する are one synset and are not
+     *  swappable). Two jobs only: keep the family out of the wrong answers,
+     *  and name it on the result screen under "Same family", never "Same
+     *  meaning". Empty when the corpus ships without WORDNET_SYN.
+     */
+    std::vector<std::string> synonymsOf(uint32_t entryId)
+    {
+        std::vector<std::string> out;
+        if (entryId == 0 || dictSearch == nullptr || !dictSearch->synonyms || !dictSearch->jmdict)
+        {
+            return out;
+        }
+        std::unordered_set<std::string> seen;
+        auto forms = dictSearch->jmdict->kanji_by_id(entryId);
+        const auto readings = dictSearch->jmdict->reading_by_id(entryId);
+        forms.insert(forms.end(), readings.begin(), readings.end());
+        for (const auto &form : forms)
+        {
+            seen.insert(form);
+        }
+        for (const auto &form : forms)
+        {
+            for (const auto &syn : dictSearch->synonyms->synonyms_by_word(form))
+            {
+                if (!syn.empty() && seen.insert(syn).second)
+                {
+                    out.push_back(syn);
+                }
+            }
+        }
+        return out;
+    }
+
+    /// The family of whichever answer the live round has, or empty when the
+    /// round is still being played - a family names what the answer means,
+    /// so showing it early would hand over the answer.
+    std::vector<std::string> sameFamilyOfAnswer()
+    {
+        if (state == GameState::Playing)
+        {
+            return {};
+        }
+        if (mode == GameMode::HomophoneDuel && homophoneRound && homophoneRound->correctIndex >= 0)
+        {
+            return synonymsOf(homophoneRound->choices[static_cast<std::size_t>(homophoneRound->correctIndex)].entryId);
+        }
+        if (mode == GameMode::Antonym && antonymRound && antonymRound->correctIndex >= 0)
+        {
+            return synonymsOf(antonymRound->choices[static_cast<std::size_t>(antonymRound->correctIndex)].entryId);
+        }
+        return {};
+    }
+
+    /* ── Opposites: antonyms (spec 021, US2) ── */
+    std::vector<Kotoba::Antonym::Pair> antonymPool;
+    std::vector<Kotoba::Antonym::Word> antonymCandidates;
+    std::string antonymPoolLevel; ///< jlptFilter the pool was built for.
+    std::optional<Kotoba::Antonym::Round> antonymRound;
+    int antonymChosen = -1;
+    std::string antonymBandName; ///< "normal", or the degradation path taken - logged.
+
+    /// One Antonym::Word from a JMdict entry, or entryId 0 when the entry
+    /// has no written form, no gloss or no part of speech: such a word can
+    /// neither be shown nor be judged "same kind", so it takes no part.
+    Kotoba::Antonym::Word antonymWordFor(uint32_t id, const std::string &fallbackSurface)
+    {
+        Kotoba::Antonym::Word w;
+        const auto forms = dictSearch->jmdict->kanji_by_id(id);
+        const auto readings = dictSearch->jmdict->reading_by_id(id);
+        w.surface = !forms.empty() ? forms.front() : !readings.empty() ? readings.front() : fallbackSurface;
+        w.reading = readings.empty() ? std::string() : readings.front();
+        w.glosses = dictSearch->jmdict->gloss_by_id(id);
+        w.kinds = dictSearch->jmdict->kinds_by_id(id);
+        if (w.surface.empty() || w.glosses.empty() || w.kinds.none())
+        {
+            return {};
+        }
+        w.entryId = id;
+        w.level = static_cast<int>(dictSearch->jlpt->level_by_word(w.surface));
+        w.commonness = dictSearch->jmdict->priority_score_by_id(id, forms.empty() ? std::string() : forms.front());
+        return w;
+    }
+
+    /** Build the level's antonym pairs and its candidate words (research R2).
+     *
+     *  Walk the level's JLPT words. Each becomes a candidate - a possible
+     *  wrong answer, with its kind - and each of its recorded `ant`
+     *  references is resolved to an entry (kanji form first, then reading)
+     *  and paired. The ANSWER may sit outside the level: the reference is
+     *  the dictionary's, and only 170 of 1,121 have both sides JLPT-listed;
+     *  the PROMPT never does. Pairs are keyed by (word, antonym) so a word
+     *  reached twice is paired once.
+     */
+    bool buildAntonymPool()
+    {
+        antonymPool.clear();
+        antonymCandidates.clear();
+        antonymPoolLevel = jlptFilter;
+        if (dictSearch == nullptr || !dictSearch->jmdict || !dictSearch->jlpt)
+        {
+            return false;
+        }
+        std::vector<uint32_t> levels;
+        if (jlptFilter.empty())
+        {
+            levels = {5, 4, 3, 2, 1};
+        }
+        else
+        {
+            levels = {static_cast<uint32_t>(learnerLevel())};
+        }
+
+        std::unordered_set<uint32_t> seenEntries;
+        std::unordered_set<uint64_t> seenPairs;
+        std::unordered_map<uint32_t, Kotoba::Antonym::Word> wordCache;
+        const auto wordFor = [&](uint32_t id, const std::string &fallback) -> const Kotoba::Antonym::Word &
+        {
+            auto it = wordCache.find(id);
+            if (it == wordCache.end())
+            {
+                it = wordCache.emplace(id, antonymWordFor(id, fallback)).first;
+            }
+            return it->second;
+        };
+        for (const uint32_t level : levels)
+        {
+            for (const uint32_t wid : dictSearch->jlpt->get_words(level))
+            {
+                const std::string surf = dictSearch->jlpt->get_word_by_id(wid);
+                if (surf.empty())
+                {
+                    continue;
+                }
+                auto entryIds = dictSearch->jmdict->id_by_kanji(surf);
+                if (entryIds.empty())
+                {
+                    entryIds = dictSearch->jmdict->id_by_reading(surf);
+                }
+                if (entryIds.empty() || !seenEntries.insert(entryIds.front()).second)
+                {
+                    continue;
+                }
+                const uint32_t id = entryIds.front();
+                const auto &word = wordFor(id, surf);
+                if (word.entryId == 0)
+                {
+                    continue;
+                }
+                antonymCandidates.push_back(word);
+                for (const auto &ref : dictSearch->jmdict->antonyms_by_id(id))
+                {
+                    auto antIds = dictSearch->jmdict->id_by_kanji(ref.word);
+                    if (antIds.empty())
+                    {
+                        antIds = dictSearch->jmdict->id_by_reading(ref.word);
+                    }
+                    if (antIds.empty())
+                    {
+                        continue;
+                    }
+                    const uint32_t aid = antIds.front();
+                    if (aid == id || !seenPairs.insert((static_cast<uint64_t>(id) << 32) | aid).second)
+                    {
+                        continue;
+                    }
+                    const auto &ant = wordFor(aid, ref.word);
+                    if (ant.entryId == 0)
+                    {
+                        continue;
+                    }
+                    Kotoba::Antonym::Pair pair;
+                    pair.word = word;
+                    pair.antonym = ant;
+                    // The reference's `・N` is parsed but NOT applied: GLOSS
+                    // rows carry no sense key in this corpus (measured
+                    // 2026-09-05: 大きい has 16 SenseElement rows and 11
+                    // GLOSS rows with nothing linking them), so "the Nth
+                    // gloss" would be a different thing from "the Nth
+                    // sense". Until the corpus build records the sense on
+                    // each gloss, the first gloss is shown for both sides.
+                    // Research R2 carries the note.
+                    pair.sense = std::nullopt;
+                    pair.antonymSense = std::nullopt;
+                    antonymPool.push_back(std::move(pair));
+                }
+            }
+        }
+        LOG_INFO("Antonym: pool built, {} pairs, {} candidates for level '{}'\n", antonymPool.size(),
+                 antonymCandidates.size(), jlptFilter);
+        return !antonymPool.empty();
+    }
+
+    bool startAntonymRound()
+    {
+        if ((antonymPool.empty() || antonymPoolLevel != jlptFilter) && !buildAntonymPool())
+        {
+            lastError = "No recorded opposites for this level. Is JMdict installed?";
+            state = GameState::Menu;
+            return false;
+        }
+
+        maxAttempts = 1;
+        antonymChosen = -1;
+        const uint32_t seed = static_cast<uint32_t>(rng());
+        const Kotoba::Antonym::ExclusionFn exclusion = [this](uint32_t id) { return exclusionSetFor(id); };
+
+        // R6 bands [H]: normal first, then easy, then the open floor. Rivals
+        // that RESEMBLE an opposite are thin at every level (the simulator's
+        // hard band held 12-76 pairs in 79,800), so the round degrades and
+        // SAYS SO in the log rather than refusing (research R11).
+        struct BandTry
+        {
+            const char *name;
+            float lo;
+            float hi;
+        };
+        static constexpr BandTry kBands[] = {
+            {"normal", 0.35f, 1.0f}, {"normal->easy", 0.20f, 0.55f}, {"normal->easy->open", 0.0f, 1.0f}};
+        antonymRound.reset();
+        for (const auto &band : kBands)
+        {
+            antonymBandName = band.name;
+            antonymRound =
+                Kotoba::Antonym::generateRound(antonymPool, antonymCandidates, seed, band.lo, band.hi, exclusion);
+            if (antonymRound)
+            {
+                break;
+            }
+        }
+        if (!antonymRound)
+        {
+            lastError = "Could not build a fair round from these pairs.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        const auto &answer = antonymRound->choices[static_cast<std::size_t>(antonymRound->correctIndex)];
+        targetWord = GameWord{};
+        targetWord.surface = answer.surface;
+        targetWord.reading = answer.reading;
+        targetWord.meaning = antonymRound->gloss;
+        targetWord.source = "antonym";
+        targetWord.entryId = answer.entryId;
+        targetWord.charCount = countUtf8Codepoints(targetWord.reading);
+
+        matchLog().beginMatch("Antonym", "solo",
+                              {{"Level", jlptFilter.empty() ? "all" : jlptFilter},
+                               {"Band", antonymBandName},
+                               {"Seed", std::to_string(seed)}});
+        LOG_INFO("Antonym: round started - {} -> {} ({} choices, band {})\n", antonymRound->prompt, answer.surface,
+                 antonymRound->choices.size(), antonymBandName);
+        state = GameState::Playing;
+        return true;
+    }
+
     /** Pair katakana loanwords with their native equivalents.
      *
      *  JMdict records no such link, so it is derived from the English
@@ -1300,6 +1617,13 @@ struct KotobaBattle::Impl
                 entry.katakana = reb;
                 entry.native = kanjiOf[best];
                 entry.nativeReading = readingOf.count(best) != 0 ? readingOf[best] : std::string();
+                // Spec 021 US3: what the resemblance ranking sees. Every
+                // pool word is a noun by construction (`usable`), so the
+                // kind is set here rather than queried per entry.
+                entry.nativeFeatures.entryId = best;
+                entry.nativeFeatures.kanji = Nihongo::kanjiOf(entry.native);
+                entry.nativeFeatures.reading = entry.nativeReading;
+                entry.nativeFeatures.kinds.set(Nihongo::KindNoun);
                 std::set_intersection(mine.begin(), mine.end(), senses[best].begin(), senses[best].end(),
                                       std::back_inserter(entry.sharedGlosses));
                 // Present them in the dictionary's order, so the clue the
@@ -1968,6 +2292,11 @@ struct KotobaBattle::Impl
         for (const auto &target : targets)
         {
             auto ids = dictSearch->example->examples_for_plain_form(target.cand.surface, 60);
+            // Spec 021 US3: wrong answers that resemble the target first.
+            // buildRound consumes the list in order and still rejects the
+            // unfair ones, so this changes what is offered, never what is
+            // allowed.
+            const auto lookalikesFirst = Kotoba::Cloze::preferSimilar(target.cand, distractors);
             std::shuffle(ids.begin(), ids.end(), rng);
             std::size_t tried = 0;
             for (const uint32_t id : ids)
@@ -2001,7 +2330,7 @@ struct KotobaBattle::Impl
                 {
                     texts.push_back(tok.text);
                 }
-                auto round = Kotoba::Cloze::buildRound(sentence, eng.front(), target.cand, texts, distractors, id,
+                auto round = Kotoba::Cloze::buildRound(sentence, eng.front(), target.cand, texts, lookalikesFirst, id,
                                                        static_cast<uint32_t>(rng()));
                 if (!round)
                 {
@@ -3434,15 +3763,10 @@ bool KotobaBattle::startRound(GameMode mode)
     {
         return pImpl->startHomophoneRound();
     }
-    // Opposites (spec 021, US2) is named but not yet wired. Refuse honestly:
-    // without this the request fell through to the word-pool path and dealt
-    // a Classic round labelled "Antonym", and the bridge round-trip test
-    // went green for a mode that did not exist.
+    // Opposites pairs JMdict entries by their recorded antonyms (spec 021).
     if (mode == GameMode::Antonym)
     {
-        pImpl->lastError = "Opposites is not available yet.";
-        pImpl->state = GameState::Menu;
-        return false;
+        return pImpl->startAntonymRound();
     }
 
     // Reload word pool if filters changed since last load
@@ -4797,6 +5121,140 @@ bool KotobaBattle::submitHomophoneChoice(int index)
     pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
     evaluateBadges();
     return correct;
+}
+
+/* ── Opposites: antonyms (spec 021, US2) ── */
+
+bool KotobaBattle::isAntonymMode() const
+{
+    return pImpl->mode == GameMode::Antonym && pImpl->antonymRound.has_value();
+}
+
+const std::string &KotobaBattle::getAntonymPrompt() const
+{
+    return isAntonymMode() ? pImpl->antonymRound->prompt : Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getAntonymPromptReading() const
+{
+    return isAntonymMode() ? pImpl->antonymRound->promptReading : Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getAntonymPromptGloss() const
+{
+    return isAntonymMode() ? pImpl->antonymRound->promptGloss : Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getAntonymGloss() const
+{
+    return isAntonymMode() ? pImpl->antonymRound->gloss : Impl::emptyCell;
+}
+
+std::vector<std::string> KotobaBattle::getAntonymChoices() const
+{
+    std::vector<std::string> out;
+    if (isAntonymMode())
+    {
+        for (const auto &c : pImpl->antonymRound->choices)
+        {
+            out.push_back(c.surface);
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> KotobaBattle::getAntonymChoiceReadings() const
+{
+    std::vector<std::string> out;
+    if (isAntonymMode())
+    {
+        for (const auto &c : pImpl->antonymRound->choices)
+        {
+            out.push_back(c.reading);
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> KotobaBattle::getAntonymChoiceGlosses() const
+{
+    std::vector<std::string> out;
+    if (isAntonymMode())
+    {
+        for (const auto &c : pImpl->antonymRound->choices)
+        {
+            out.push_back(c.gloss);
+        }
+    }
+    return out;
+}
+
+int KotobaBattle::getAntonymChosenIndex() const
+{
+    return isAntonymMode() ? pImpl->antonymChosen : -1;
+}
+
+int KotobaBattle::getAntonymCorrectIndex() const
+{
+    return isAntonymMode() ? pImpl->antonymRound->correctIndex : -1;
+}
+
+bool KotobaBattle::submitAntonymChoice(int index)
+{
+    if (!isAntonymMode() || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const auto &round = *pImpl->antonymRound;
+    if (index < 0 || index >= static_cast<int>(round.choices.size()))
+    {
+        return false;
+    }
+
+    pImpl->antonymChosen = index;
+    pImpl->attempt = 1;
+    const bool correct = index == round.correctIndex;
+
+    // Inputs first, then the outcome (constitution II, research R10):
+    // `A <word> offered=[...] pick=n ok|miss`. "That one is also an
+    // opposite!" is settled by reading offered= against the exclusion set.
+    std::string offered;
+    for (const auto &c : round.choices)
+    {
+        offered += offered.empty() ? c.surface : "|" + c.surface;
+    }
+    pImpl->matchLog().ply(
+        std::format("A {} offered=[{}] pick={} {}", round.prompt, offered, index, correct ? "ok" : "miss"));
+    pImpl->matchLog().closeMatch({{"Result", correct ? "ok" : "miss"},
+                                  {"Answer", round.choices[static_cast<std::size_t>(round.correctIndex)].surface}});
+
+    GuessResult guess;
+    guess.guess = round.choices[static_cast<std::size_t>(index)].surface;
+    guess.isCorrect = correct;
+    pImpl->guessHistory.push_back(std::move(guess));
+    pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
+    evaluateBadges();
+    return correct;
+}
+
+std::vector<uint32_t> KotobaBattle::exclusionSetFor(uint32_t entryId) const
+{
+    return pImpl->exclusionSetFor(entryId);
+}
+
+std::vector<std::string> KotobaBattle::getSynonymsOf(uint32_t entryId) const
+{
+    return pImpl->synonymsOf(entryId);
+}
+
+std::vector<std::string> KotobaBattle::getSameFamily() const
+{
+    return pImpl->sameFamilyOfAnswer();
+}
+
+std::string KotobaBattle::getMatchLogPath() const
+{
+    return pImpl->matchLog().path();
 }
 
 std::vector<KotobaBattle::StrokePolyline> KotobaBattle::getKanjiStrokes(std::uint32_t codepoint) const

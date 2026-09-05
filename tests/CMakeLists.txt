@@ -110,6 +110,7 @@ set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_antonym.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_word_similarity.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_jmdict_relationships.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_word_modes.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_game_corpus.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_stroke_groups.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_bridge.cc
