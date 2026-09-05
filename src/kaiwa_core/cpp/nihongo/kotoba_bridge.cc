@@ -271,9 +271,17 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
     if (game.isSentenceMode())
     {
         out.kv("prompt", game.getSentencePrompt());
-        out.kv("answer", game.getSentenceAnswer());
         out.kv("trailing", game.getSentenceTrailing());
         writeStrings(out, "tiles", game.getSentenceTiles());
+        // `answer` is the complete sentence the player is being asked to
+        // rebuild from these very tiles. It went out on every frame until
+        // 2026-09-05: harmless on the desktop, where the shell is in-process
+        // and can call the getter anyway, and a solved puzzle for any phone
+        // client that reads its own snapshot (constitution V).
+        if (game.getState() != GameState::Playing)
+        {
+            out.kv("answer", game.getSentenceAnswer());
+        }
         return;
     }
     if (game.isKanjiDuelMode())
@@ -417,7 +425,15 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         out.kv("prompt", game.getKanjiForgePrompt());
         out.kv("promptKind", game.getKanjiForgePromptKindName());
         out.kv("slotSummary", game.getKanjiForgeSlotSummary());
-        out.kv("targetLiteral", game.getKanjiForgeTargetLiteral());
+        // The target glyph is the answer in Pick and Place - and the PROMPT
+        // in Recall, where the mode shows the kanji first and asks the player
+        // to rebuild it from memory (#352). So this is not a blanket guard:
+        // Recall may have it while playing because the screen is meant to
+        // show it, and the other two variants may not.
+        if (game.getState() != GameState::Playing || game.getKanjiForgeScreenMode() == 2)
+        {
+            out.kv("targetLiteral", game.getKanjiForgeTargetLiteral());
+        }
         out.kv("answerSize", static_cast<int64_t>(game.getKanjiForgeAnswerSize()));
         out.kv("screenMode", game.getKanjiForgeScreenMode());
         out.kv("resultReadings", game.getKanjiResultReadings());
@@ -861,6 +877,10 @@ extern "C"
         out.kv("mode", modeName(game.getMode()));
         out.kv("error", tlsError);
         out.kv("bossRound", game.isBossRound());
+        // Round identity for a client that needs to notice a new deal. Every
+        // mode gets it, so no mode has to reach for its answer to tell one
+        // round from the next.
+        out.kv("roundId", static_cast<int64_t>(game.getRoundId()));
         out.kv("lastRoundPoints", game.getLastRoundPoints());
         // Points cannot carry this: a wrong answer and a reveal both score
         // zero, and the shell's banner has to tell them apart.

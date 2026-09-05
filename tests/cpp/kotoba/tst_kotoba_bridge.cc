@@ -175,6 +175,82 @@ TEST_F(BridgeTest, NoPlayingSnapshotCarriesTheKey)
 }
 
 /**
+ * The two modes whose answer is TEXT rather than an index, held to the same
+ * rule (spec 021 research R9, decided 2026-09-05).
+ *
+ * Sentence Builder's `answer` is the complete sentence the player is being
+ * asked to rebuild from the tiles beside it; Kanji Forge's `targetLiteral` is
+ * the glyph they are being asked to build. Both went out on every frame. On
+ * the desktop that was harmless - the shell is in-process and can call the
+ * getter - so nothing on this machine could ever have caught it; it is the
+ * phone client, the one consumer that reads the snapshot instead of the
+ * engine, that the rule exists for.
+ *
+ * Forge's Recall variant is the deliberate exception, asserted here rather
+ * than assumed: that screen SHOWS the kanji first and asks for it back from
+ * memory, so there the target is the prompt and withholding it would break
+ * the mode.
+ */
+TEST_F(BridgeTest, NoPlayingSnapshotCarriesTheAnswerText)
+{
+    auto &game = Kotoba::KotobaBattle::get();
+
+    int status = KB_ERR_REFUSED;
+    for (int attempt = 0; attempt < 8 && status != KB_OK; ++attempt)
+    {
+        status = kb_command(R"({"cmd":"startRound","mode":"SentenceBuilder"})");
+    }
+    if (status == KB_OK)
+    {
+        const std::string playing = kb_snapshot();
+        EXPECT_TRUE(contains(playing.c_str(), "\"state\":\"Playing\"")) << playing;
+        EXPECT_FALSE(contains(playing.c_str(), "\"answer\""))
+            << "the sentence to rebuild is in its own snapshot: " << playing;
+        // The shells need to tell one deal from the next; that identity must
+        // come from somewhere that is not the answer.
+        EXPECT_TRUE(contains(playing.c_str(), "\"roundId\"")) << playing;
+
+        game.skipRound();
+        EXPECT_TRUE(contains(kb_snapshot(), "\"answer\"")) << "the result screen must still teach the sentence";
+        kb_command(R"({"cmd":"returnToMenu"})");
+    }
+
+    // Pick (screen mode 0): the glyph is the answer and must not be sent.
+    game.setKanjiForgeScreenMode(0);
+    status = KB_ERR_REFUSED;
+    for (int attempt = 0; attempt < 8 && status != KB_OK; ++attempt)
+    {
+        status = kb_command(R"({"cmd":"startRound","mode":"KanjiForge"})");
+    }
+    if (status != KB_OK)
+    {
+        GTEST_SKIP() << "Kanji Forge cannot deal on this corpus: " << kb_last_error();
+    }
+    const std::string picking = kb_snapshot();
+    EXPECT_FALSE(contains(picking.c_str(), "\"targetLiteral\""))
+        << "the kanji to build is in its own snapshot: " << picking;
+    game.skipRound();
+    EXPECT_TRUE(contains(kb_snapshot(), "\"targetLiteral\"")) << "the result screen must still show the target";
+    kb_command(R"({"cmd":"returnToMenu"})");
+
+    // Recall (screen mode 2): the same field, deliberately present, because
+    // the screen's whole design is to show the kanji and take it away.
+    game.setKanjiForgeScreenMode(2);
+    status = KB_ERR_REFUSED;
+    for (int attempt = 0; attempt < 8 && status != KB_OK; ++attempt)
+    {
+        status = kb_command(R"({"cmd":"startRound","mode":"KanjiForge"})");
+    }
+    if (status == KB_OK)
+    {
+        EXPECT_TRUE(contains(kb_snapshot(), "\"targetLiteral\""))
+            << "Recall shows the kanji before the build; withholding it breaks the mode";
+        kb_command(R"({"cmd":"returnToMenu"})");
+    }
+    game.setKanjiForgeScreenMode(0);
+}
+
+/**
  * The crossword can be PLAYED through the C ABI: the snapshot describes
  * the grid without leaking answers, enterWord types a whole run, and
  * filling every run correctly ends the round. Solutions are read through

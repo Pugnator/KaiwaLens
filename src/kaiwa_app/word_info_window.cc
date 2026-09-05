@@ -14,6 +14,7 @@
 #include "furigana_layout.hpp"
 #include "nihongo/furigana.hpp"
 #include "word_card_model.hpp"
+#include "speech.hpp"
 #include "kanji_stroke_widget.hpp"
 #include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
@@ -647,6 +648,48 @@ void drawKaiwa_wordInfoWindow()
                                      : (n % 10 == 3)     ? "rd"
                                                          : "th";
                 ImGui::TextDisabled("%d%s lookup since %s", n, suffix, firstSeen);
+            }
+
+            // ── Hear it (spec 022, US5) ──────────────────────────────────
+            //
+            // Windows' own synthesiser, not a recording. The audio dictionary
+            // holds metadata for 6,332 of 248,888 sentences and no audio at
+            // all - about 2.5%, and sentences rather than words - so a
+            // recording is not an answer this feature could give. A voice can
+            // say any word, and it costs no download and no network.
+            //
+            // The control is ABSENT rather than disabled when no Japanese
+            // voice is installed - the common case, since a Japanese voice is
+            // a Windows language-pack component - and the reason plus the fix
+            // are one hover away.
+            {
+                // Cached: enumerating voices is a COM round trip and this
+                // runs every frame the card is open.
+                static const bool s_canSpeak = KaiwaUI::Speech::japaneseVoiceAvailable();
+                const std::string &spoken =
+                    cardModel.dictionaryForm.empty() ? cardModel.surface : cardModel.dictionaryForm;
+                ImGui::Spacing();
+                if (s_canSpeak)
+                {
+                    if (ImGui::SmallButton("Hear it") && !spoken.empty())
+                    {
+                        KaiwaUI::Speech::speakJapanese(spoken);
+                    }
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("(%s)", KaiwaUI::Speech::synthesisedLabel());
+                    if (ImGui::IsItemHovered())
+                    {
+                        ImGui::SetTooltip("Windows reads this aloud. It is a synthesiser, not a native recording.");
+                    }
+                }
+                else
+                {
+                    ImGui::TextDisabled("Hear it: unavailable");
+                    if (ImGui::IsItemHovered())
+                    {
+                        ImGui::SetTooltip("%s", KaiwaUI::Speech::noVoiceMessage().c_str());
+                    }
+                }
             }
         }
     }

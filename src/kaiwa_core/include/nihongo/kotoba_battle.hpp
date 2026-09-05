@@ -469,6 +469,14 @@ class KB_API KotobaBattle
     /// gloss with it, its recorded synonyms (when the corpus carries
     /// WordNet), and every recorded antonym. The entry itself is not in the
     /// set; callers ban it separately.
+    /// Identity of the CURRENT round: a counter, bumped every time a round
+    /// starts. Shells use it to notice a new deal and reset whatever they
+    /// hold locally. It exists so that identity does not have to be taken
+    /// from the answer - Sentence Builder used to hash the sentence it was
+    /// asking the player to rebuild, which is why the answer was in the
+    /// snapshot at all (constitution V).
+    uint64_t getRoundId() const;
+
     std::vector<uint32_t> exclusionSetFor(uint32_t entryId) const;
     /// WordNet's recorded family for an entry: words in the same synset, by
     /// written form or reading, the word itself removed. Empty when the

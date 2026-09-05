@@ -129,6 +129,7 @@ set(CPPSRC
   # Spec 022: the reading strip. The three modules below decide; the window
   # draws. They carry no ImGui, so tests/cpp/ui can compile them directly.
   reading_strip.cc
+  speech.cc
   familiarity.cc
   translation_source.cc
   watch_window.cc
@@ -162,7 +163,10 @@ if(MSVC)
 else()
   set_target_properties(KAIWA_APP PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
-target_link_libraries(KAIWA_APP PUBLIC kaiwa_imgui glfw opengl32 libcurl Wtsapi32 gdiplus comctl32 readerwriterqueue)
+# ole32 + sapi: the Windows speech synthesiser (spec 022 US5). No new
+# dependency ships with this - SAPI5 is part of Windows.
+target_link_libraries(KAIWA_APP PUBLIC kaiwa_imgui glfw opengl32 libcurl Wtsapi32 gdiplus comctl32 readerwriterqueue
+                                       ole32 sapi)
 
 # PaddleOCR: link ONNX Runtime + OpenCV
 if(KAIWA_WITH_PADDLEOCR)

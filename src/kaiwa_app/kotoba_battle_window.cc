@@ -2131,7 +2131,7 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
     }
 
     // New round -> clear the selection. The tray identity works as a stamp.
-    const std::size_t stamp = std::hash<std::string>{}(game.getKanjiForgeTargetLiteral() + game.getKanjiForgePrompt());
+    const auto stamp = static_cast<std::size_t>(game.getRoundId());
     const auto slots = game.getKanjiForgeSlots();
     const int screenMode = game.getKanjiForgeScreenMode();
     const bool placeMode = screenMode == 1;
@@ -2974,7 +2974,7 @@ static void drawSentenceScreen(KotobaBattle &game)
     }
 
     // New round -> reset the arrangement.
-    const std::size_t stamp = std::hash<std::string>{}(game.getSentenceAnswer());
+    const auto stamp = static_cast<std::size_t>(game.getRoundId());
     if (stamp != s_sentenceStamp)
     {
         s_sentenceStamp = stamp;

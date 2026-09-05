@@ -515,6 +515,8 @@ struct KotobaBattle::Impl
     AcHandle ankiCtx = nullptr;
     GameState state = GameState::Menu;
     GameMode mode = GameMode::Classic;
+    /// Bumped on every startRound. Round identity that is not the answer.
+    uint64_t roundOrdinal = 0;
     std::vector<GameWord> wordPool;
     GameWord targetWord;
     std::vector<GuessResult> guessHistory;
@@ -3712,6 +3714,9 @@ void KotobaBattle::shutdown()
 bool KotobaBattle::startRound(GameMode mode)
 {
     LOG_INFO("KotobaBattle::startRound()\n");
+    // Before anything can fail: a refused round is still a new round as far
+    // as a shell's local state is concerned.
+    ++pImpl->roundOrdinal;
     pImpl->mode = mode;
     pImpl->guessHistory.clear();
     pImpl->attempt = 0;
@@ -5235,6 +5240,11 @@ bool KotobaBattle::submitAntonymChoice(int index)
     pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
     evaluateBadges();
     return correct;
+}
+
+uint64_t KotobaBattle::getRoundId() const
+{
+    return pImpl->roundOrdinal;
 }
 
 std::vector<uint32_t> KotobaBattle::exclusionSetFor(uint32_t entryId) const

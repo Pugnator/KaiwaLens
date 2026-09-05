@@ -131,6 +131,12 @@ set(TESTCASE_UI
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_reading_strip.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_familiarity.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_translation_source.cc
+    # Spec 022 US5: which voice speaks Japanese. The COM half needs a sound
+    # card and a language pack; the CHOICE does not, and that is where a
+    # wrong answer would be silent - an English voice reading kana sounds
+    # like something.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_speech.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/reading_strip.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/familiarity.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/translation_source.cc
@@ -276,7 +282,9 @@ target_link_libraries(KaiwaCPP_tests PUBLIC
 )
 
 if(WIN32)
-    target_link_libraries(KaiwaCPP_tests PRIVATE ws2_32 mswsock)
+    # ole32 + sapi: speech.cc compiles into the UI tests. Only its pure voice
+    # choice is exercised there, but the file still needs its links.
+    target_link_libraries(KaiwaCPP_tests PRIVATE ws2_32 mswsock ole32 sapi)
 endif()
 
 if(KAIWA_WITH_MECAB)
