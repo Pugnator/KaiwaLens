@@ -11,6 +11,10 @@
 #include <set>
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "metrics/profiler.hpp"
+// The reference-cell parser is shared with the Antonym round on purpose: one
+// grammar for `word` / `word・N` cells, one place for it to be right.
+#include "nihongo/kotoba_antonym.hpp"
+#include <algorithm>
 
 namespace JMdictSearchStrategies
 {
@@ -139,15 +143,38 @@ std::vector<uint32_t> JmdictSearch::cross_refs_by_id(uint32_t origId) const
     RECORD_CALL();
     std::vector<uint32_t> result;
 
+    // The cell is TEXT: `word` or `word・N`, several joined by '\n'. The old
+    // body called getColumn("xref").getInt() on it - 0 of the 34,808 stored
+    // values are integer-castable, so this function returned nothing for its
+    // whole life (spec 021, research R3). Parse, then resolve each word.
     try
     {
-        SQLite::Statement xrefList(*base_->getDatabase(), "SELECT xref FROM SenseElement WHERE entry_id=?;");
+        SQLite::Statement xrefList(*base_->getDatabase(),
+                                   "SELECT xref FROM SenseElement WHERE entry_id=? AND xref IS NOT NULL AND xref<>'';");
         xrefList.bind(1, origId);
 
         while (xrefList.executeStep())
         {
-            uint32_t targetId = xrefList.getColumn("xref").getInt();
-            result.emplace_back(targetId);
+            const std::string cell = xrefList.getColumn("xref").getString();
+            for (const auto &ref : Kotoba::Antonym::parseReferenceCell(cell))
+            {
+                // const_cast: id_by_kanji/id_by_reading are cached lookups
+                // that were never marked const; this method's constness
+                // predates them and is worth keeping for its callers.
+                auto *self = const_cast<JmdictSearch *>(this);
+                auto ids = self->id_by_kanji(ref.word);
+                if (ids.empty())
+                {
+                    ids = self->id_by_reading(ref.word);
+                }
+                for (const auto id : ids)
+                {
+                    if (id != origId && std::find(result.begin(), result.end(), id) == result.end())
+                    {
+                        result.emplace_back(id);
+                    }
+                }
+            }
         }
     }
     catch (const SQLite::Exception &e)
@@ -157,6 +184,66 @@ std::vector<uint32_t> JmdictSearch::cross_refs_by_id(uint32_t origId) const
     }
 
     return result;
+}
+
+std::vector<uint32_t> JmdictSearch::homophones_by_reading(const std::string &reb)
+{
+    RECORD_CALL();
+    std::vector<uint32_t> result;
+    try
+    {
+        // Kanji-form entries only (research R1): without that requirement
+        // every reading is a "group" of itself plus kana-only particles.
+        static constexpr const char SQL[] = "SELECT DISTINCT r.entry_id FROM ReadElement r "
+                                            "JOIN KanjiElement k ON k.entry_id = r.entry_id WHERE r.reb = ?;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, reb);
+        while (stmt.executeStep())
+        {
+            result.emplace_back(stmt.getColumn("entry_id").getInt());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return result;
+}
+
+std::vector<AntonymRef> JmdictSearch::antonyms_by_id(uint32_t id) const
+{
+    RECORD_CALL();
+    std::vector<AntonymRef> result;
+    try
+    {
+        SQLite::Statement q(*base_->getDatabase(),
+                            "SELECT ant FROM SenseElement WHERE entry_id=? AND ant IS NOT NULL AND ant<>'';");
+        q.bind(1, id);
+        while (q.executeStep())
+        {
+            for (const auto &ref : Kotoba::Antonym::parseReferenceCell(q.getColumn("ant").getString()))
+            {
+                result.push_back(AntonymRef{ref.word, ref.sense});
+            }
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return result;
+}
+
+Nihongo::WordKinds JmdictSearch::kinds_by_id(uint32_t id)
+{
+    RECORD_CALL();
+    if (id == 0)
+    {
+        return {};
+    }
+    return Nihongo::kindsFromPos(pos_by_id(id));
 }
 
 namespace

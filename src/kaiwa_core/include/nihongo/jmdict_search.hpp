@@ -4,7 +4,10 @@
 #include "dicts/query_cache.hpp"
 #include "search_request.hpp"
 #include "nihongo.hpp"
+#include "nihongo/word_similarity.hpp"
+#include "nihongo/antonym_ref.hpp"
 #include <iterator>
+#include <optional>
 
 namespace Search
 {
@@ -22,7 +25,17 @@ class JmdictSearch
     std::vector<std::string> kanji_by_id(uint32_t id);
     uint32_t priority_score_by_id(uint32_t id, const std::string &writtenForm);
 
+    /// Entries the dictionary cross-references from `origId`. Reads the TEXT
+    /// xref cell (`word` or `word・N`, newline-joined) and resolves each word
+    /// to an entry. Before 2026-09-05 this called getInt() on that column and
+    /// returned nothing for all 34,808 values (spec 021, research R3).
     std::vector<uint32_t> cross_refs_by_id(uint32_t origId) const;
+    /// Entries sharing `reb` that have a kanji written form (research R1).
+    std::vector<uint32_t> homophones_by_reading(const std::string &reb);
+    /// Curated antonym references on any sense of `id` (research R2).
+    std::vector<AntonymRef> antonyms_by_id(uint32_t id) const;
+    /// Coarse kind of word from POS (research R4); empty when no POS row.
+    Nihongo::WordKinds kinds_by_id(uint32_t id);
     std::vector<std::string> misc_list() const;
     std::vector<std::string> dialect_list() const;
     std::vector<std::string> fields_list() const;

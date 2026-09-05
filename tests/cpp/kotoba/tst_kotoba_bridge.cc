@@ -109,8 +109,12 @@ TEST_F(BridgeTest, PlaysAClozeRoundThroughTheCApiAlone)
 
 TEST_F(BridgeTest, EveryModeRoundTripsAsJson)
 {
-    static constexpr const char *kModes[] = {"Classic",         "MeaningClue", "Crossword", "KanjiDuel", "KanjiForge",
-                                             "SentenceBuilder", "PatternHunt", "Gairaigo",  "Cloze"};
+    // Every choice-style mode, including the two from spec 021. A mode that
+    // is missing here is a mode the phone cannot start, and that is exactly
+    // how EveryModeStartsARound once omitted the newest mode for weeks.
+    static constexpr const char *kModes[] = {"Classic",    "MeaningClue",     "Crossword",   "KanjiDuel",
+                                             "KanjiForge", "SentenceBuilder", "PatternHunt", "Gairaigo",
+                                             "Cloze",      "HomophoneDuel",   "Antonym"};
     for (const char *mode : kModes)
     {
         const std::string command = std::string(R"({"cmd":"startRound","mode":")") + mode + R"("})";

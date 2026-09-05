@@ -106,6 +106,10 @@ set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_jukugo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_solitaire.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_chain_puzzle.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_homophone_duel.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_antonym.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_word_similarity.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_jmdict_relationships.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_game_corpus.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_stroke_groups.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_bridge.cc
@@ -169,6 +173,9 @@ set(KOTOBA_INTERNAL_SRCS
     ${KOTOBA_CORE_DIR}/kotoba_feedback.cc
     ${KOTOBA_CORE_DIR}/kotoba_crossword.cc
     ${KOTOBA_CORE_DIR}/kotoba_jukugo.cc
+    ${KOTOBA_CORE_DIR}/kotoba_homophone_duel.cc
+    ${KOTOBA_CORE_DIR}/kotoba_antonym.cc
+    ${KOTOBA_CORE_DIR}/word_similarity.cc
     ${KOTOBA_CORE_DIR}/kotoba_solitaire.cc
     ${KOTOBA_CORE_DIR}/kotoba_chain_puzzle.cc
     ${KOTOBA_CORE_DIR}/kotoba_match_log.cc

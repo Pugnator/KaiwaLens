@@ -7,6 +7,8 @@
 #include <cstdint>
 #include "search_request.hpp"
 #include "kaiwa_api.hpp"
+#include "nihongo/word_similarity.hpp"
+#include "nihongo/antonym_ref.hpp"
 
 namespace Nihongo
 {
@@ -115,6 +117,9 @@ class KAIWA_API DictSearch
         std::vector<std::string> kanji_by_id(uint32_t id);
         std::vector<std::string> pos_by_id(uint32_t id);
         std::vector<uint32_t> cross_refs_by_id(uint32_t origId) const;
+        std::vector<uint32_t> homophones_by_reading(const std::string &reb);
+        std::vector<Search::AntonymRef> antonyms_by_id(uint32_t id) const;
+        Nihongo::WordKinds kinds_by_id(uint32_t id);
         std::vector<std::string> all_possible_relevantInfo_values() const;
         std::vector<std::string> all_possible_dialect_values() const;
         std::vector<std::string> all_possible_fieldOfApplication_values() const;

@@ -2839,6 +2839,7 @@ struct KotobaBattle::Impl
 
         std::string reb;
         std::string glos;
+        uint32_t chosenEid = 0; // the entry the word was built from (spec 021)
         for (auto eid : entryIds)
         {
             if (hasPosFilter && !posAllowedIds.contains(eid))
@@ -2855,6 +2856,7 @@ struct KotobaBattle::Impl
             {
                 glos = glosses.front();
             }
+            chosenEid = eid;
             break;
         }
 
@@ -2871,6 +2873,11 @@ struct KotobaBattle::Impl
         gw.reading = reb.empty() ? KanaProc::katakanaToHiragana(surf) : KanaProc::katakanaToHiragana(reb);
         gw.meaning = glos;
         gw.charCount = countUtf8Codepoints(gw.reading);
+        // Identity for the relationship games (spec 021): which entry this
+        // word IS, and what kind of word it is. Both come from the entry the
+        // loop above settled on, never re-derived from the surface.
+        gw.entryId = chosenEid;
+        gw.kinds = chosenEid != 0 ? dictSearch->jmdict->kinds_by_id(chosenEid) : Nihongo::WordKinds{};
         wordPool.push_back(std::move(gw));
     }
 

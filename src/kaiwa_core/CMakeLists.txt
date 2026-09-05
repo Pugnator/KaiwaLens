@@ -197,6 +197,9 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_curriculum.cc
   ${SRCDIR}/nihongo/kotoba_pattern_hunt.cc
   ${SRCDIR}/nihongo/kotoba_gairaigo.cc
+  ${SRCDIR}/nihongo/kotoba_homophone_duel.cc
+  ${SRCDIR}/nihongo/kotoba_antonym.cc
+  ${SRCDIR}/nihongo/word_similarity.cc
   ${SRCDIR}/nihongo/kotoba_cloze.cc
   ${SRCDIR}/nihongo/kotoba_jukugo.cc
   ${SRCDIR}/nihongo/kotoba_solitaire.cc

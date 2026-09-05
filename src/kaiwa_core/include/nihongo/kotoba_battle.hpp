@@ -13,6 +13,7 @@
 #include <nihongo/kotoba_jukugo.hpp>
 #include <nihongo/kotoba_solitaire.hpp>
 #include <nihongo/kotoba_chain_puzzle.hpp>
+#include <nihongo/word_similarity.hpp>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -121,6 +122,15 @@ struct GameWord
     std::string source;    // "anki" or "jlpt"
     int64_t sourceId = 0;  // Anki note ID or JLPT word ID
     int charCount = 0;     // Number of kana characters
+    /// JMdict entry this word was built from; 0 for words with no dictionary
+    /// identity (Anki-sourced). Relationship lookups - homophones, antonyms,
+    /// synonyms, resemblance - hang off this, so a word without it can be a
+    /// TARGET where it already is, but never a wrong answer (spec 021).
+    uint32_t entryId = 0;
+    /// Coarse kind of word from POS (research R4). Empty means unknown, and an
+    /// unknown kind is never offered as a distractor: "same kind" cannot be
+    /// established for it.
+    Nihongo::WordKinds kinds;
 };
 
 struct PlayerProfile

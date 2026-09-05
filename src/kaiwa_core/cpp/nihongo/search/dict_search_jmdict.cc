@@ -110,6 +110,24 @@ std::vector<uint32_t> DictSearch::JMDICT::cross_refs_by_id(uint32_t id) const
     return jmdict_->cross_refs_by_id(id);
 }
 
+std::vector<uint32_t> DictSearch::JMDICT::homophones_by_reading(const std::string &reb)
+{
+    RECORD_CALL();
+    return jmdict_->homophones_by_reading(reb);
+}
+
+std::vector<Search::AntonymRef> DictSearch::JMDICT::antonyms_by_id(uint32_t id) const
+{
+    RECORD_CALL();
+    return jmdict_->antonyms_by_id(id);
+}
+
+Nihongo::WordKinds DictSearch::JMDICT::kinds_by_id(uint32_t id)
+{
+    RECORD_CALL();
+    return jmdict_->kinds_by_id(id);
+}
+
 std::vector<std::string> DictSearch::JMDICT::all_possible_relevantInfo_values() const
 {
     RECORD_CALL();
