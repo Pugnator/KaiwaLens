@@ -126,6 +126,11 @@ set(CPPSRC
   kanji_stroke_widget.cc
   word_card_model.cc
   popup_interaction.cc
+  # Spec 022: the reading strip. The three modules below decide; the window
+  # draws. They carry no ImGui, so tests/cpp/ui can compile them directly.
+  reading_strip.cc
+  familiarity.cc
+  translation_source.cc
   watch_window.cc
   first_run_window.cc
   word_info_window.cc

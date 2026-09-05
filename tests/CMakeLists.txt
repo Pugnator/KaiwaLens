@@ -124,6 +124,16 @@ set(TESTCASE_UI
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_popup_interaction.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_furigana_layout.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_word_card_model.cc
+    # Spec 022: the reading strip's decisions - placement, wrapping, the
+    # familiarity rule, what the translation line may claim. kaiwa_app has no
+    # GUI test harness, so these ARE the strip's tests; all three modules are
+    # deliberately renderer-free so they compile in here.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_reading_strip.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_familiarity.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_translation_source.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/reading_strip.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/familiarity.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/translation_source.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/popup_text.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/popup_interaction.cc
     # Ruby layout is deliberately renderer-free (#289 §3) — it takes a text
