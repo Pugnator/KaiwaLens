@@ -756,6 +756,21 @@ static void drawMenuScreen(KotobaBattle &game)
         ImGui::Text("Preparing round%s", dots[dotIdx]);
     }
 
+    // Thirteen modes in one column had stopped reading as a menu (field:
+    // "it's getting a lot"). Grouped by what the player is practising -
+    // the axis a learner actually chooses on - with a quiet caption above
+    // each group. Captions are not buttons: small, dimmed, and under a
+    // hairline, so the seams are visible without competing with the modes.
+    const auto groupHeader = [](const char *label)
+    {
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.45f);
+        ImGui::TextDisabled("%s", label);
+        ImGui::SetWindowFontScale(0.5f);
+        ImGui::Separator();
+    };
+
+    groupHeader("WORDS");
     beginPoolMode();
     if (ImGui::Button("Classic Kana", ImVec2(200, 40)))
     {
@@ -785,6 +800,15 @@ static void drawMenuScreen(KotobaBattle &game)
     }
     endPoolMode();
 
+    // #368: your own looked-up words, recalled back into real sentences.
+    beginPoolMode();
+    if (ImGui::Button("Cloze Review", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::Cloze);
+    }
+    endPoolMode();
+
+    groupHeader("KANJI");
     // #350: pick the kanji among its lookalikes, drawn from strokes.
     if (ImGui::Button("Kanji Duel", ImVec2(200, 40)))
     {
@@ -837,6 +861,7 @@ static void drawMenuScreen(KotobaBattle &game)
         }
     }
 
+    groupHeader("SENTENCES & GRAMMAR");
     // #351: rebuild a Tatoeba sentence from its shuffled tokens.
     if (ImGui::Button("Sentence Builder", ImVec2(200, 40)))
     {
@@ -855,14 +880,7 @@ static void drawMenuScreen(KotobaBattle &game)
         startRoundAsync(game, GameMode::Gairaigo);
     }
 
-    // #368: your own looked-up words, recalled back into real sentences.
-    beginPoolMode();
-    if (ImGui::Button("Cloze Review", ImVec2(200, 40)))
-    {
-        startRoundAsync(game, GameMode::Cloze);
-    }
-    endPoolMode();
-
+    groupHeader("COMPOUNDS");
     // Jukugo Dominoes prototype: chain two-kanji compounds against the
     // CPU. On the desktop first to answer the design's one question - is
     // the core loop fun? (docs/jukugo_dominoes_current_game_design.md §58)
