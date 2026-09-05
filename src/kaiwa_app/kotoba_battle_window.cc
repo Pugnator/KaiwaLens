@@ -808,6 +808,13 @@ static void drawMenuScreen(KotobaBattle &game)
     }
     endPoolMode();
 
+    // Spec 021: same sound, different kanji - pick the one the gloss names.
+    // Builds its groups straight from JMdict, so no pool gate, like Gairaigo.
+    if (ImGui::Button("Sounds the Same", ImVec2(200, 40)))
+    {
+        startRoundAsync(game, GameMode::HomophoneDuel);
+    }
+
     groupHeader("KANJI");
     // #350: pick the kanji among its lookalikes, drawn from strokes.
     if (ImGui::Button("Kanji Duel", ImVec2(200, 40)))
@@ -2617,6 +2624,71 @@ static void drawClozeScreen(KotobaBattle &game)
         if (ImGui::Button(choices[i].c_str(), ImVec2(buttonW, 52)))
         {
             game.submitClozeChoice(static_cast<int>(i));
+        }
+        ImGui::PopID();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetWindowFontScale(0.5f);
+    centerNextItem(140.0f + 16.0f + 140.0f);
+    if (ImGui::Button("Give Up", ImVec2(140, 40)))
+    {
+        game.skipRound();
+    }
+    ImGui::SameLine(0.0f, 16.0f);
+    if (ImGui::Button("Stop Game", ImVec2(140, 40)))
+    {
+        game.skipRound();
+        game.returnToMenu();
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
+/** Sounds the Same (spec 021, US1): a reading and a gloss on top, the words
+ *  that share that reading below. One click decides, like the duel. The
+ *  rivals are real homophones, so nothing here is a trick question - the
+ *  learner is doing exactly what a reader does when they meet きゅう.
+ */
+static void drawHomophoneScreen(KotobaBattle &game)
+{
+    const auto choices = game.getHomophoneChoices();
+    if (choices.empty())
+    {
+        ImGui::TextUnformatted("No round.");
+        return;
+    }
+
+    ImGui::SetWindowFontScale(0.55f);
+    centerNextItem(ImGui::CalcTextSize("Which word is written this way?").x);
+    ImGui::TextDisabled("Which word is written this way?");
+    ImGui::SetWindowFontScale(1.6f);
+    centerNextItem(ImGui::CalcTextSize(game.getHomophonePrompt().c_str()).x);
+    ImGui::TextUnformatted(game.getHomophonePrompt().c_str());
+    ImGui::SetWindowFontScale(0.7f);
+    centerNextItem(ImGui::CalcTextSize(game.getHomophoneGloss().c_str()).x);
+    ImGui::TextUnformatted(game.getHomophoneGloss().c_str());
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    // Wide buttons stacked, like the Gairaigo screen - word lengths vary.
+    ImGui::SetWindowFontScale(0.9f);
+    float buttonW = 240.0f;
+    for (const auto &c : choices)
+    {
+        buttonW = (std::max)(buttonW, ImGui::CalcTextSize(c.c_str()).x + 64.0f);
+    }
+    buttonW = (std::min)(buttonW, ImGui::GetContentRegionAvail().x);
+    for (std::size_t i = 0; i < choices.size(); ++i)
+    {
+        ImGui::PushID(static_cast<int>(i));
+        centerNextItem(buttonW);
+        if (ImGui::Button(choices[i].c_str(), ImVec2(buttonW, 56)))
+        {
+            game.submitHomophoneChoice(static_cast<int>(i));
         }
         ImGui::PopID();
     }
@@ -5040,6 +5112,77 @@ static void drawRoundResultScreen(KotobaBattle &game)
         return;
     }
 
+    // ── Sounds the Same result: the right word, and what every rival means ──
+    // The miss teaches (spec 021 FR-008): every homophone is glossed, so the
+    // learner leaves knowing which sound-alike they confused it with.
+    if (game.isHomophoneDuelMode())
+    {
+        const int chosen = game.getHomophoneChosenIndex();
+        const int correct = game.getHomophoneCorrectIndex();
+        const bool won = chosen >= 0 && chosen == correct;
+        const auto choices = game.getHomophoneChoices();
+        const auto glosses = game.getHomophoneChoiceGlosses();
+
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
+        ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+
+        if (correct >= 0 && correct < static_cast<int>(choices.size()))
+        {
+            char line[256];
+            std::snprintf(line, sizeof(line), "%s  =  %s", game.getHomophonePrompt().c_str(),
+                          choices[static_cast<std::size_t>(correct)].c_str());
+            ImGui::SetWindowFontScale(1.2f);
+            centerNextItem(ImGui::CalcTextSize(line).x);
+            ImGui::TextUnformatted(line);
+            ImGui::SetWindowFontScale(0.6f);
+            centerNextItem(ImGui::CalcTextSize(game.getHomophoneGloss().c_str()).x);
+            ImGui::TextUnformatted(game.getHomophoneGloss().c_str());
+        }
+
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.55f);
+        centerNextItem(ImGui::CalcTextSize("The others, same sound:").x);
+        ImGui::TextDisabled("The others, same sound:");
+        for (std::size_t i = 0; i < choices.size(); ++i)
+        {
+            if (static_cast<int>(i) == correct)
+            {
+                continue;
+            }
+            const std::string row = choices[i] + "  -  " + (i < glosses.size() ? glosses[i] : std::string());
+            const bool wasPick = static_cast<int>(i) == chosen;
+            centerNextItem(ImGui::CalcTextSize(row.c_str()).x);
+            if (wasPick)
+            {
+                ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.45f, 1.0f), "%s", row.c_str());
+            }
+            else
+            {
+                ImGui::TextUnformatted(row.c_str());
+            }
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::SetWindowFontScale(0.5f);
+        centerNextItem(140.0f + 16.0f + 140.0f);
+        if (ImGui::Button("Next", ImVec2(140, 40)))
+        {
+            startRoundAsync(game, GameMode::HomophoneDuel);
+        }
+        ImGui::SameLine(0.0f, 16.0f);
+        if (ImGui::Button("Menu", ImVec2(140, 40)))
+        {
+            game.returnToMenu();
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        return;
+    }
+
     // ── 外来語 result: the pair, its meaning, and where the word came from ──
     if (game.isGairaigoMode())
     {
@@ -6215,6 +6358,10 @@ void drawKaiwa_kotobaBattleWindow()
                 else if (game.isPatternHuntMode())
                 {
                     drawPatternHuntScreen(game);
+                }
+                else if (game.isHomophoneDuelMode())
+                {
+                    drawHomophoneScreen(game);
                 }
                 else if (game.isGairaigoMode())
                 {

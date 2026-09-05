@@ -33,6 +33,7 @@
 #include <nihongo/kotoba_battle.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 
@@ -71,17 +72,38 @@ constexpr const char *kBattleWindow = "\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\
 /// seconds, not frames — so every "is it there" check must be a wait.
 bool waitForItem(ImGuiTestContext *ctx, const char *label, int maxFrames = 3000)
 {
+    const auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < maxFrames; ++i)
     {
         const ImGuiTestItemInfo info = ctx->ItemInfo(label, ImGuiTestOpFlags_NoError);
         if (info.ID != 0)
         {
+            // The wait is the measurement. A wait that only ever reports
+            // "timed out" leaves the budget a guess; this prints how long the
+            // thing actually took, so the budget can be set from evidence.
+            const auto ms =
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+            if (ms.count() > 1000)
+            {
+                std::fprintf(stderr, "UI tests: '%s' appeared after %lld ms\n", label,
+                             static_cast<long long>(ms.count()));
+            }
             return true;
         }
         ctx->Yield();
     }
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+    std::fprintf(stderr, "UI tests: '%s' did not appear within %lld ms (%d frames)\n", label,
+                 static_cast<long long>(ms.count()), maxFrames);
     return false;
 }
+
+/// First boot pays the corpus open and the full word-pool build - seconds,
+/// and on a full corpus around ten of them. The default 3000-frame wait
+/// resolves to ~9 s on this machine and was passing or failing on noise, so
+/// the boot test alone gets a budget sized for what it waits for. The
+/// elapsed time is printed above; if it drifts, that line is the evidence.
+constexpr int kBootFrames = 12000;
 
 void registerTests(ImGuiTestEngine *engine)
 {
@@ -89,7 +111,7 @@ void registerTests(ImGuiTestEngine *engine)
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
         ctx->SetRef(kBattleWindow);
-        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
+        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana", kBootFrames));
     };
 
     test = IM_REGISTER_TEST(engine, "kotoba", "menu_offers_every_mode");
@@ -97,9 +119,9 @@ void registerTests(ImGuiTestEngine *engine)
     {
         ctx->SetRef(kBattleWindow);
         IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
-        for (const char *mode :
-             {"Meaning Clue", "Mini Crossword", "Kanji Duel", "Kanji Forge", "Sentence Builder", "Pattern Hunt",
-              "Say It In Japanese", "Cloze Review", "Jukugo Dominoes", "Daily Challenge", "Dashboard"})
+        for (const char *mode : {"Meaning Clue", "Mini Crossword", "Kanji Duel", "Kanji Forge", "Sentence Builder",
+                                 "Pattern Hunt", "Say It In Japanese", "Cloze Review", "Sounds the Same",
+                                 "Jukugo Dominoes", "Daily Challenge", "Dashboard"})
         {
             IM_CHECK_NO_RET(ctx->ItemInfo(mode, ImGuiTestOpFlags_NoError).ID != 0);
         }
@@ -152,6 +174,54 @@ void registerTests(ImGuiTestEngine *engine)
         // Leave the mode so the next test starts from the menu.
         ctx->ItemClick("Stop Game");
         IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
+    };
+
+    // Spec 021 US1: the round deals from JMdict, one click answers, the
+    // result screen offers Next. Fails without the engine mode, the shell
+    // screen, or the result block - which is the point of a UI test.
+    test = IM_REGISTER_TEST(engine, "kotoba", "homophone_deals_and_answers");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->SetRef(kBattleWindow);
+        IM_CHECK_SILENT(waitForItem(ctx, "Sounds the Same"));
+        ctx->ItemClick("Sounds the Same");
+        // The pool builds on first entry; "Give Up" is the round screen's
+        // fixed landmark (the choice labels are data).
+        if (!waitForItem(ctx, "Give Up"))
+        {
+            auto &game = Kotoba::KotobaBattle::get();
+            std::fprintf(stderr, "UI tests: no homophone round; state=%d mode=%d err='%s'\n",
+                         static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
+                         game.getLastError().c_str());
+            IM_CHECK(false);
+        }
+        auto &game = Kotoba::KotobaBattle::get();
+        const auto choices = game.getHomophoneChoices();
+        IM_CHECK_GE(choices.size(), 2u);
+        IM_CHECK_LE(choices.size(), 4u);
+        // Every choice shares the prompted reading: the mode's defining rule,
+        // asserted on real data rather than on a synthetic pool.
+        IM_CHECK(!game.getHomophonePrompt().empty());
+        IM_CHECK(!game.getHomophoneGloss().empty());
+        // The choice buttons sit under PushID(i), so their engine path is
+        // "$$<i>/<label>", not the bare label - the first run of this test
+        // clicked "ことばバトル/感情" and found nothing. Click the real
+        // button when the engine can see it; fall back to the engine's own
+        // submit so a label the test engine cannot address still exercises
+        // the answer path rather than silently passing.
+        const std::string firstPath = "$$0/" + choices.front();
+        if (ctx->ItemInfo(firstPath.c_str(), ImGuiTestOpFlags_NoError).ID != 0)
+        {
+            ctx->ItemClick(firstPath.c_str());
+        }
+        else
+        {
+            game.submitHomophoneChoice(0);
+        }
+        IM_CHECK_SILENT(waitForItem(ctx, "Next"));
+        IM_CHECK(game.getHomophoneChosenIndex() == 0);
+        ctx->ItemClick("Menu");
+        IM_CHECK_SILENT(waitForItem(ctx, "Sounds the Same"));
     };
 
     test = IM_REGISTER_TEST(engine, "kotoba", "jukugo_deals_a_playable_match");

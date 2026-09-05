@@ -470,6 +470,10 @@ static const char *gameModeName(GameMode m)
         return "KanjiSolitaire";
     case ChainPuzzle:
         return "ChainPuzzle";
+    case HomophoneDuel:
+        return "HomophoneDuel";
+    case Antonym:
+        return "Antonym";
     }
     return "Unknown";
 }
@@ -899,6 +903,164 @@ struct KotobaBattle::Impl
     std::vector<Kotoba::Gairaigo::PoolEntry> gairaigoPool;
     std::optional<Kotoba::Gairaigo::Round> gairaigoRound;
     int gairaigoChosen = -1;
+
+    /* ── Sounds the Same: homophones (spec 021, US1) ── */
+    std::vector<Kotoba::HomophoneDuel::Group> homophonePool;
+    std::string homophonePoolLevel; ///< jlptFilter the pool was built for.
+    std::optional<Kotoba::HomophoneDuel::Round> homophoneRound;
+    int homophoneChosen = -1;
+    std::string homophoneBandName; ///< "normal" or "normal→hard" (degraded) — logged.
+
+    /// The learner's JLPT number from the filter ("N4" → 4); 3 when unset,
+    /// which is the middle of the ladder and the honest default for a
+    /// band window.
+    int learnerLevel() const
+    {
+        if (jlptFilter.size() == 2 && jlptFilter[0] == 'N' && jlptFilter[1] >= '1' && jlptFilter[1] <= '5')
+        {
+            return jlptFilter[1] - '0';
+        }
+        return 3;
+    }
+
+    /** Build the homophone groups for the current level (research R1).
+     *
+     *  Walk the level's JLPT words, take each one's readings, and for every
+     *  reading shared by two or more kanji-form entries build one Group.
+     *  Groups are keyed by reading so a reading reached from two different
+     *  JLPT words is built once. Members carry glosses in sense order, their
+     *  own JLPT level and commonness - everything the round needs to rank
+     *  rivals and apply the fairness rule without touching the database.
+     */
+    bool buildHomophonePool()
+    {
+        homophonePool.clear();
+        homophonePoolLevel = jlptFilter;
+        if (dictSearch == nullptr || !dictSearch->jmdict || !dictSearch->jlpt)
+        {
+            return false;
+        }
+        std::vector<uint32_t> levels;
+        const int lvl = learnerLevel();
+        if (jlptFilter.empty())
+        {
+            levels = {5, 4, 3, 2, 1};
+        }
+        else
+        {
+            levels = {static_cast<uint32_t>(lvl)};
+        }
+
+        std::unordered_set<std::string> seenReadings;
+        for (const uint32_t level : levels)
+        {
+            for (const uint32_t wid : dictSearch->jlpt->get_words(level))
+            {
+                const std::string surf = dictSearch->jlpt->get_word_by_id(wid);
+                if (surf.empty())
+                {
+                    continue;
+                }
+                auto entryIds = dictSearch->jmdict->id_by_kanji(surf);
+                if (entryIds.empty())
+                {
+                    entryIds = dictSearch->jmdict->id_by_reading(surf);
+                }
+                if (entryIds.empty())
+                {
+                    continue;
+                }
+                for (const auto &reading : dictSearch->jmdict->reading_by_id(entryIds.front()))
+                {
+                    if (!seenReadings.insert(reading).second)
+                    {
+                        continue;
+                    }
+                    const auto members = dictSearch->jmdict->homophones_by_reading(reading);
+                    if (members.size() < 2)
+                    {
+                        continue;
+                    }
+                    Kotoba::HomophoneDuel::Group group;
+                    group.reading = reading;
+                    for (const uint32_t id : members)
+                    {
+                        const auto forms = dictSearch->jmdict->kanji_by_id(id);
+                        if (forms.empty())
+                        {
+                            continue;
+                        }
+                        Kotoba::HomophoneDuel::Member m;
+                        m.entryId = id;
+                        m.surface = forms.front();
+                        m.reading = reading;
+                        m.glosses = dictSearch->jmdict->gloss_by_id(id);
+                        m.level = static_cast<int>(dictSearch->jlpt->level_by_word(m.surface));
+                        m.commonness = dictSearch->jmdict->priority_score_by_id(id, m.surface);
+                        group.members.push_back(std::move(m));
+                    }
+                    if (group.members.size() >= 2)
+                    {
+                        homophonePool.push_back(std::move(group));
+                    }
+                }
+            }
+        }
+        LOG_INFO("HomophoneDuel: pool built, {} groups for level '{}'\n", homophonePool.size(), jlptFilter);
+        return !homophonePool.empty();
+    }
+
+    bool startHomophoneRound()
+    {
+        if ((homophonePool.empty() || homophonePoolLevel != jlptFilter) && !buildHomophonePool())
+        {
+            lastError = "No same-sound word groups for this level. Is JMdict installed?";
+            state = GameState::Menu;
+            return false;
+        }
+
+        maxAttempts = 1;
+        homophoneChosen = -1;
+        const int lvl = learnerLevel();
+        const uint32_t seed = static_cast<uint32_t>(rng());
+        // Normal band first; the simulator showed the hard band is thin, so
+        // when the window cannot form the round degrades to Hard and SAYS SO
+        // in the log rather than refusing (research R11).
+        homophoneBandName = "normal";
+        homophoneRound =
+            Kotoba::HomophoneDuel::generateRound(homophonePool, seed, Kotoba::HomophoneDuel::Band::Normal, lvl);
+        if (!homophoneRound)
+        {
+            homophoneBandName = "normal->hard";
+            homophoneRound =
+                Kotoba::HomophoneDuel::generateRound(homophonePool, seed, Kotoba::HomophoneDuel::Band::Hard, lvl);
+        }
+        if (!homophoneRound)
+        {
+            lastError = "Could not build a fair round from these groups.";
+            state = GameState::Menu;
+            return false;
+        }
+
+        const auto &answer = homophoneRound->choices[static_cast<std::size_t>(homophoneRound->correctIndex)];
+        targetWord = GameWord{};
+        targetWord.surface = answer.surface;
+        targetWord.reading = homophoneRound->reading;
+        targetWord.meaning = homophoneRound->gloss;
+        targetWord.source = "homophone";
+        targetWord.entryId = answer.entryId;
+        targetWord.charCount = countUtf8Codepoints(targetWord.reading);
+
+        // Constitution II: the inputs go in the log before the outcome does.
+        matchLog().beginMatch("HomophoneDuel", "solo",
+                              {{"Level", jlptFilter.empty() ? "all" : jlptFilter},
+                               {"Band", homophoneBandName},
+                               {"Seed", std::to_string(seed)}});
+        LOG_INFO("HomophoneDuel: round started - {} \"{}\" -> {} ({} choices, band {})\n", homophoneRound->reading,
+                 homophoneRound->gloss, answer.surface, homophoneRound->choices.size(), homophoneBandName);
+        state = GameState::Playing;
+        return true;
+    }
 
     /** Pair katakana loanwords with their native equivalents.
      *
@@ -2874,10 +3036,12 @@ struct KotobaBattle::Impl
         gw.meaning = glos;
         gw.charCount = countUtf8Codepoints(gw.reading);
         // Identity for the relationship games (spec 021): which entry this
-        // word IS, and what kind of word it is. Both come from the entry the
-        // loop above settled on, never re-derived from the surface.
+        // word IS, taken from the entry the loop above settled on, never
+        // re-derived from the surface. `kinds` is deliberately NOT filled
+        // here: one POS query per pool word pushed first boot past the UI
+        // suite's 9 s menu wait, and only the two relationship modes need it
+        // - they resolve kinds for their own candidates when they build them.
         gw.entryId = chosenEid;
-        gw.kinds = chosenEid != 0 ? dictSearch->jmdict->kinds_by_id(chosenEid) : Nihongo::WordKinds{};
         wordPool.push_back(std::move(gw));
     }
 
@@ -3264,6 +3428,21 @@ bool KotobaBattle::startRound(GameMode mode)
     if (mode == GameMode::Gairaigo)
     {
         return pImpl->startGairaigoRound();
+    }
+    // Sounds the Same builds homophone groups straight from JMdict (spec 021).
+    if (mode == GameMode::HomophoneDuel)
+    {
+        return pImpl->startHomophoneRound();
+    }
+    // Opposites (spec 021, US2) is named but not yet wired. Refuse honestly:
+    // without this the request fell through to the word-pool path and dealt
+    // a Classic round labelled "Antonym", and the bridge round-trip test
+    // went green for a mode that did not exist.
+    if (mode == GameMode::Antonym)
+    {
+        pImpl->lastError = "Opposites is not available yet.";
+        pImpl->state = GameState::Menu;
+        return false;
     }
 
     // Reload word pool if filters changed since last load
@@ -4521,6 +4700,98 @@ bool KotobaBattle::submitGairaigoChoice(int index)
     const bool correct = index == round.correctIndex;
     GuessResult guess;
     guess.guess = round.choices[static_cast<std::size_t>(index)].native;
+    guess.isCorrect = correct;
+    pImpl->guessHistory.push_back(std::move(guess));
+    pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);
+    evaluateBadges();
+    return correct;
+}
+
+/* ── Sounds the Same: homophones (spec 021, US1) ── */
+
+bool KotobaBattle::isHomophoneDuelMode() const
+{
+    return pImpl->mode == GameMode::HomophoneDuel && pImpl->homophoneRound.has_value();
+}
+
+const std::string &KotobaBattle::getHomophonePrompt() const
+{
+    return isHomophoneDuelMode() ? pImpl->homophoneRound->reading : Impl::emptyCell;
+}
+
+const std::string &KotobaBattle::getHomophoneGloss() const
+{
+    return isHomophoneDuelMode() ? pImpl->homophoneRound->gloss : Impl::emptyCell;
+}
+
+std::vector<std::string> KotobaBattle::getHomophoneChoices() const
+{
+    std::vector<std::string> out;
+    if (isHomophoneDuelMode())
+    {
+        for (const auto &c : pImpl->homophoneRound->choices)
+        {
+            out.push_back(c.surface);
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> KotobaBattle::getHomophoneChoiceGlosses() const
+{
+    std::vector<std::string> out;
+    if (isHomophoneDuelMode())
+    {
+        for (const auto &c : pImpl->homophoneRound->choices)
+        {
+            out.push_back(c.gloss);
+        }
+    }
+    return out;
+}
+
+int KotobaBattle::getHomophoneChosenIndex() const
+{
+    return isHomophoneDuelMode() ? pImpl->homophoneChosen : -1;
+}
+
+int KotobaBattle::getHomophoneCorrectIndex() const
+{
+    return isHomophoneDuelMode() ? pImpl->homophoneRound->correctIndex : -1;
+}
+
+bool KotobaBattle::submitHomophoneChoice(int index)
+{
+    if (!isHomophoneDuelMode() || pImpl->state != GameState::Playing)
+    {
+        return false;
+    }
+    const auto &round = *pImpl->homophoneRound;
+    if (index < 0 || index >= static_cast<int>(round.choices.size()))
+    {
+        return false;
+    }
+
+    pImpl->homophoneChosen = index;
+    pImpl->attempt = 1;
+    const bool correct = index == round.correctIndex;
+
+    // Inputs first, then the outcome: the prompt, every choice in the order
+    // shown, the pick. A disputed round ("that one was also right!") is
+    // settled by reading `offered=` and applying the fairness rule to it,
+    // with no app in the loop (constitution II).
+    std::string offered;
+    for (const auto &c : round.choices)
+    {
+        offered += offered.empty() ? c.surface : "|" + c.surface;
+    }
+    pImpl->matchLog().ply(std::format("H {} gloss=\"{}\" offered=[{}] pick={} {}", round.reading, round.gloss, offered,
+                                      index, correct ? "ok" : "miss"));
+    pImpl->matchLog().closeMatch({{"Result", correct ? "ok" : "miss"},
+                                  {"Answer", round.choices[static_cast<std::size_t>(round.correctIndex)].surface}});
+
+    GuessResult guess;
+    guess.guess = round.choices[static_cast<std::size_t>(index)].surface;
     guess.isCorrect = correct;
     pImpl->guessHistory.push_back(std::move(guess));
     pImpl->completeRound(correct ? RoundOutcome::Win : RoundOutcome::Loss);

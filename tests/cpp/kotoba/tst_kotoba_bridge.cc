@@ -136,6 +136,44 @@ TEST_F(BridgeTest, EveryModeRoundTripsAsJson)
 }
 
 /**
+ * Constitution V, enforced: while a round is being PLAYED, no snapshot in any
+ * one-click mode carries the answer key. Cloze, Gairaigo and PatternHunt used
+ * to serialise correctIndex from the first frame (spec 021, research R9); a
+ * phone that can read the key can show it. The key appears only once the
+ * round is decided, which the second half of this test confirms.
+ */
+TEST_F(BridgeTest, NoPlayingSnapshotCarriesTheKey)
+{
+    static constexpr const char *kChoiceModes[] = {"KanjiDuel", "PatternHunt", "Gairaigo", "Cloze", "HomophoneDuel"};
+    for (const char *mode : kChoiceModes)
+    {
+        const std::string command = std::string(R"({"cmd":"startRound","mode":")") + mode + R"("})";
+        int status = KB_ERR_REFUSED;
+        for (int attempt = 0; attempt < 8 && status != KB_OK; ++attempt)
+        {
+            status = kb_command(command.c_str());
+        }
+        if (status != KB_OK)
+        {
+            // A mode that cannot deal on this corpus is EveryModeRoundTripsAsJson's
+            // business; here we only judge the snapshots of rounds that started.
+            kb_command(R"({"cmd":"returnToMenu"})");
+            continue;
+        }
+        const std::string playing = kb_snapshot();
+        EXPECT_TRUE(contains(playing.c_str(), "\"state\":\"Playing\"")) << mode << ": " << playing;
+        EXPECT_FALSE(contains(playing.c_str(), "\"correctIndex\""))
+            << mode << " leaks the key while playing: " << playing;
+
+        // After a pick the key may - and for the result screen must - appear.
+        ASSERT_EQ(kb_command(R"({"cmd":"submitChoice","index":0})"), KB_OK) << mode << ": " << kb_last_error();
+        const std::string result = kb_snapshot();
+        EXPECT_TRUE(contains(result.c_str(), "\"correctIndex\"")) << mode << " result hides the key: " << result;
+        kb_command(R"({"cmd":"returnToMenu"})");
+    }
+}
+
+/**
  * The crossword can be PLAYED through the C ABI: the snapshot describes
  * the grid without leaking answers, enterWord types a whole run, and
  * filling every run correctly ends the round. Solutions are read through

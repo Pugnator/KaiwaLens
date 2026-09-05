@@ -14,6 +14,7 @@
 #include <nihongo/kotoba_solitaire.hpp>
 #include <nihongo/kotoba_chain_puzzle.hpp>
 #include <nihongo/word_similarity.hpp>
+#include <nihongo/kotoba_homophone_duel.hpp>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -63,7 +64,12 @@ enum class GameMode
     /// A problem you can SEE (D24): every tile face-up, arrange them
     /// all into one compound chain. Generated from a solution, so it is
     /// always solvable — and usually only one way.
-    ChainPuzzle
+    ChainPuzzle,
+    /// "Sounds the Same" (spec 021, US1): a reading and a gloss; pick the
+    /// word actually written that way among its real same-sound rivals.
+    HomophoneDuel,
+    /// "Opposites" (spec 021, US2): pick the dictionary-recorded antonym.
+    Antonym
 };
 enum class GameState
 {
@@ -420,6 +426,22 @@ class KB_API KotobaBattle
     const std::string &getGairaigoSourceLanguage() const;
     bool getGairaigoWasei() const;
     bool submitGairaigoChoice(int index);
+
+    /* ── Sounds the Same: homophones (spec 021, US1) ── */
+    bool isHomophoneDuelMode() const;
+    /// The shared reading being asked about (kana).
+    const std::string &getHomophonePrompt() const;
+    /// What the RIGHT word means — the prompt's second half.
+    const std::string &getHomophoneGloss() const;
+    /// 2–4 written forms sharing the reading, shuffled; parallel to
+    /// getHomophoneChoiceGlosses(), which the result screen uses to teach
+    /// what each rival actually means.
+    std::vector<std::string> getHomophoneChoices() const;
+    std::vector<std::string> getHomophoneChoiceGlosses() const;
+    int getHomophoneChosenIndex() const;
+    int getHomophoneCorrectIndex() const;
+    /// Submit a choice; one shot, scores and ends the round.
+    bool submitHomophoneChoice(int index);
 
     /* ── Kanji stroke data, for shells that draw it (#370) ── */
     /**

@@ -75,6 +75,10 @@ const char *modeName(GameMode mode)
         return "KanjiSolitaire";
     case ChainPuzzle:
         return "ChainPuzzle";
+    case HomophoneDuel:
+        return "HomophoneDuel";
+    case Antonym:
+        return "Antonym";
     }
     return "Unknown";
 }
@@ -82,10 +86,10 @@ const char *modeName(GameMode mode)
 bool modeFromName(const std::string &name, GameMode &out)
 {
     static constexpr GameMode kAll[] = {
-        GameMode::Classic,     GameMode::MeaningClue, GameMode::KanjiReveal,     GameMode::Crossword,
-        GameMode::KanjiDuel,   GameMode::KanjiForge,  GameMode::SentenceBuilder, GameMode::PatternHunt,
-        GameMode::Gairaigo,    GameMode::Cloze,       GameMode::JukugoDominoes,  GameMode::KanjiSolitaire,
-        GameMode::ChainPuzzle,
+        GameMode::Classic,     GameMode::MeaningClue,   GameMode::KanjiReveal,     GameMode::Crossword,
+        GameMode::KanjiDuel,   GameMode::KanjiForge,    GameMode::SentenceBuilder, GameMode::PatternHunt,
+        GameMode::Gairaigo,    GameMode::Cloze,         GameMode::JukugoDominoes,  GameMode::KanjiSolitaire,
+        GameMode::ChainPuzzle, GameMode::HomophoneDuel, GameMode::Antonym,
     };
     for (const GameMode mode : kAll)
     {
@@ -183,10 +187,32 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         out.kv("meaning", game.getClozeWordMeaning());
         out.kv("lookupCount", game.getClozeLookupCount());
         out.kv("lookupContext", game.getClozeLookupContext());
-        out.kv("correctIndex", game.getClozeCorrectIndex());
+        // Constitution V: the key crosses the bridge only once the round is
+        // decided. A phone that could read it during play could show it.
+        if (game.getState() != GameState::Playing)
+        {
+            out.kv("correctIndex", game.getClozeCorrectIndex());
+        }
         out.kv("chosenIndex", game.getClozeChosenIndex());
         writeStrings(out, "choices", game.getClozeChoices());
         writeStrings(out, "readings", game.getClozeChoiceReadings());
+        return;
+    }
+    if (game.isHomophoneDuelMode())
+    {
+        // Spec 021 / constitution V: the snapshot carries the question and
+        // the choices, and NOTHING that identifies the right one. The shell
+        // learns the outcome from the answer reply, after the pick.
+        out.kv("prompt", game.getHomophonePrompt());
+        out.kv("gloss", game.getHomophoneGloss());
+        out.kv("chosenIndex", game.getHomophoneChosenIndex());
+        writeStrings(out, "choices", game.getHomophoneChoices());
+        if (game.getState() != GameState::Playing)
+        {
+            // Result state only: the key and the teaching line.
+            out.kv("correctIndex", game.getHomophoneCorrectIndex());
+            writeStrings(out, "choiceGlosses", game.getHomophoneChoiceGlosses());
+        }
         return;
     }
     if (game.isGairaigoMode())
@@ -195,7 +221,10 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         out.kv("gloss", game.getGairaigoGloss());
         out.kv("sourceLanguage", game.getGairaigoSourceLanguage());
         out.kv("wasei", game.getGairaigoWasei());
-        out.kv("correctIndex", game.getGairaigoCorrectIndex());
+        if (game.getState() != GameState::Playing)
+        {
+            out.kv("correctIndex", game.getGairaigoCorrectIndex());
+        }
         out.kv("chosenIndex", game.getGairaigoChosenIndex());
         writeStrings(out, "choices", game.getGairaigoChoices());
         writeStrings(out, "readings", game.getGairaigoChoiceReadings());
@@ -209,7 +238,10 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         out.kv("patternName", game.getPatternHuntPatternName());
         out.kv("lesson", game.getPatternHuntLesson());
         out.kv("page", game.getPatternHuntPage());
-        out.kv("correctIndex", game.getPatternHuntCorrectIndex());
+        if (game.getState() != GameState::Playing)
+        {
+            out.kv("correctIndex", game.getPatternHuntCorrectIndex());
+        }
         out.kv("chosenIndex", game.getPatternHuntChosenIndex());
         writeStrings(out, "choices", game.getPatternHuntChoices());
         return;
@@ -226,11 +258,19 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
     {
         out.kv("prompt", game.getKanjiDuelPrompt());
         out.kv("promptKind", game.getKanjiDuelPromptKindName());
-        out.kv("targetLiteral", game.getKanjiDuelTargetLiteral());
-        out.kv("correctIndex", game.getKanjiDuelCorrectIndex());
         out.kv("chosenIndex", game.getKanjiDuelChosenIndex());
-        out.kv("resultReadings", game.getKanjiResultReadings());
-        out.kv("resultMeanings", game.getKanjiResultMeanings());
+        // Result-only fields. The duel was believed to be the mode that did
+        // NOT leak its key (spec 021 research R9 named the other three); the
+        // compliance test found it serialising the target glyph itself and
+        // correctIndex from the first frame. Constitution V: a client cannot
+        // leak what it was never sent.
+        if (game.getState() != GameState::Playing)
+        {
+            out.kv("targetLiteral", game.getKanjiDuelTargetLiteral());
+            out.kv("correctIndex", game.getKanjiDuelCorrectIndex());
+            out.kv("resultReadings", game.getKanjiResultReadings());
+            out.kv("resultMeanings", game.getKanjiResultMeanings());
+        }
         // Codepoints, not glyphs: the view draws them from the stroke data
         // the corpus carries, so the phone needs no Japanese font for these.
         const auto choices = game.getKanjiDuelChoices();
@@ -576,11 +616,12 @@ extern "C"
             const int index = static_cast<int>((*parsed)["index"].asInt());
             // One entry point for every one-click mode: the shells send a
             // choice, the engine knows which round is live.
-            const bool accepted = game.isClozeMode()         ? game.submitClozeChoice(index)
-                                  : game.isGairaigoMode()    ? game.submitGairaigoChoice(index)
-                                  : game.isPatternHuntMode() ? game.submitPatternHuntChoice(index)
-                                  : game.isKanjiDuelMode()   ? game.submitKanjiDuelChoice(index)
-                                                             : false;
+            const bool accepted = game.isClozeMode()           ? game.submitClozeChoice(index)
+                                  : game.isGairaigoMode()      ? game.submitGairaigoChoice(index)
+                                  : game.isHomophoneDuelMode() ? game.submitHomophoneChoice(index)
+                                  : game.isPatternHuntMode()   ? game.submitPatternHuntChoice(index)
+                                  : game.isKanjiDuelMode()     ? game.submitKanjiDuelChoice(index)
+                                                               : false;
             // A wrong answer is a legitimate outcome, not an error: only a
             // choice the engine could not accept at all is refused.
             if (!accepted && game.getState() == GameState::Playing)
