@@ -5,6 +5,8 @@
 
 #include "popup_text.hpp"
 
+#include <algorithm>
+
 // Only utf8ToWide/wideToUtf8 need the platform; the rest of this file is pure
 // text geometry. The non-Windows path exists so the UI-logic tests still build
 // and run on the Linux CI runner — the app itself is Windows-only, but the
@@ -278,4 +280,50 @@ std::wstring stripSeparators(const std::wstring &text, int from, int to)
     }
     return result;
 }
+int fitFontHeight(int boxW, int boxH, const MeasureAtHeight &measure, int minHeight)
+{
+    const int floorH = (std::max)(1, minHeight);
+    if (boxW <= 0 || boxH <= 0 || !measure)
+    {
+        return floorH;
+    }
+    const int ceilingH = (std::max)(floorH, boxH);
+
+    const auto fits = [&](int height)
+    {
+        const auto [w, h] = measure(height);
+        return w <= boxW && h <= boxH;
+    };
+
+    // The box's own height first: when the text fits at that size - the
+    // ordinary case for a line of CJK - nothing is shrunk at all and the
+    // overlay matches the text underneath it.
+    if (fits(ceilingH))
+    {
+        return ceilingH;
+    }
+
+    // Binary search rather than one proportional guess: a proportional guess
+    // assumes width scales linearly with font height, which is close but not
+    // exact once hinting and per-glyph advance rounding are involved, and the
+    // error lands on the side that overflows.
+    int lo = floorH;
+    int hi = ceilingH;
+    int best = floorH;
+    while (lo <= hi)
+    {
+        const int mid = lo + (hi - lo) / 2;
+        if (fits(mid))
+        {
+            best = mid;
+            lo = mid + 1;
+        }
+        else
+        {
+            hi = mid - 1;
+        }
+    }
+    return best;
+}
+
 } // namespace PopupText

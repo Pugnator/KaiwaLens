@@ -889,30 +889,51 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
         data->wtext = utf8ToWide(display);
     }
 
-    // Compute font height to fit the box
-    int nChars = utf8CharCount(text.c_str());
-    int fontH;
-    if (vertical)
+    // ── Font height: measured, not estimated (field request 2026-09-06) ──
+    //
+    // The overlay should be the size of the text underneath it, so the search
+    // starts at the box's own height - that IS the original glyph height -
+    // and shrinks only when what will actually be drawn is too wide for the
+    // box.
+    //
+    // What replaced: dividing the box width by utf8CharCount(text). The string
+    // that gets drawn is `data->wtext`, the scan-merged display, which carries
+    // a space between every token, so the old rule sized for a shorter string
+    // than it drew and overflowed to the right. It also assumed square glyphs,
+    // which is true of CJK and wrong for the dates and Latin headlines in the
+    // same screenshot.
+    const auto makeFont = [](int height)
     {
-        // Each char must fit in width, all chars stack in height
-        int byW = w * 99 / 100;
-        int byH = (nChars > 0) ? h * 99 / 100 / nChars : h;
-        fontH = (std::min)(byW, byH);
-    }
-    else
+        return CreateFontW(height, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                           CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Noto Sans JP");
+    };
+
+    int fontH = (std::max)(8, h * 99 / 100);
+    if (HDC screen = GetDC(nullptr); screen != nullptr)
     {
-        // CJK chars are roughly square, so width per char ≈ fontH
-        int byH = h * 99 / 100;
-        int byW = (nChars > 0) ? w * 99 / 100 / nChars : h;
-        fontH = (std::min)(byH, byW);
-    }
-    if (fontH < 8)
-    {
-        fontH = 8;
+        // Vertical text is one glyph per line, so it must be measured
+        // multi-line; horizontal is one line and must never wrap during
+        // measurement or the height check would pass at any width.
+        const UINT flags = DT_CALCRECT | DT_NOPREFIX | (vertical ? 0u : DT_SINGLELINE);
+        const auto measure = [&](int height) -> std::pair<int, int>
+        {
+            HFONT probe = makeFont(height);
+            if (probe == nullptr)
+            {
+                return {0, 0};
+            }
+            HGDIOBJ previous = SelectObject(screen, probe);
+            RECT rc{0, 0, 0, 0};
+            DrawTextW(screen, data->wtext.c_str(), static_cast<int>(data->wtext.size()), &rc, flags);
+            SelectObject(screen, previous);
+            DeleteObject(probe);
+            return {static_cast<int>(rc.right - rc.left), static_cast<int>(rc.bottom - rc.top)};
+        };
+        fontH = PopupText::fitFontHeight(w * 99 / 100, h * 99 / 100, measure);
+        ReleaseDC(nullptr, screen);
     }
 
-    data->hFont = CreateFontW(fontH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
-                              CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Noto Sans JP");
+    data->hFont = makeFont(fontH);
 
     data->hBgBrush = CreateSolidBrush(RGB(20, 20, 20));
     data->hEdit = nullptr;

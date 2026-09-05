@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -58,4 +59,32 @@ std::pair<int, int> findSpan(const std::wstring &text, const std::wstring &surfa
 /// Copy [from, to) of @p text with separators removed — turns a display
 /// span back into the raw surface for dictionary lookup.
 std::wstring stripSeparators(const std::wstring &text, int from, int to);
+
+/// Rendered size of the display text at a given font height, in pixels.
+/// Supplied by the caller so the arithmetic below can be tested without a
+/// device context — the same split furigana_layout uses for its measuring.
+using MeasureAtHeight = std::function<std::pair<int, int>(int fontHeight)>;
+
+/**
+ * @brief The largest font height whose rendered text still fits the box.
+ *
+ * Overlay text should be the size of the text underneath it: the recognised
+ * box's height IS the original glyph height, so that is where the search
+ * starts, and it only shrinks when what will actually be drawn is wider than
+ * the box.
+ *
+ * Estimating instead of measuring is what this replaces. The old rule divided
+ * the box width by the raw character count, but the string that gets drawn has
+ * a space inserted between every token, so it overflowed; and it assumed every
+ * glyph is square, which is true for CJK and wrong for the dates and Latin
+ * headlines that share a screen with it.
+ *
+ * @param boxW,boxH   The recognised box, in pixels.
+ * @param measure     Rendered {width, height} at a candidate font height.
+ * @param minHeight   Never return less than this: text too small to read
+ *                    helps nobody, and a box that cannot hold its own text is
+ *                    better overflowing than illegible.
+ * @return a height in [minHeight, boxH].
+ */
+int fitFontHeight(int boxW, int boxH, const MeasureAtHeight &measure, int minHeight = 8);
 } // namespace PopupText

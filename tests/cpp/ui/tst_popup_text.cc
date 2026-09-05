@@ -149,4 +149,87 @@ TEST(PopupText, StripSeparatorsClampsRange)
     EXPECT_EQ(stripSeparators(display, -5, 3), L"AB");
     EXPECT_EQ(stripSeparators(display, 3, 3), L"");
 }
+/* ── Font sizing: the overlay is the size of the text underneath it ───────
+ *
+ * Field request (2026-09-06): mimic the original text size. The box a
+ * recogniser returns IS the original glyph height, so the rule starts there
+ * and shrinks only when the drawn string is too wide for it.
+ *
+ * A synthetic measurer - width proportional to height and to the character
+ * count - because the arithmetic is what can be wrong here. What GDI reports
+ * for a particular font is not this function's business, which is exactly why
+ * the measurer is injected.
+ */
+
+/// A glyph `ratio` as wide as it is tall, on one line.
+PopupText::MeasureAtHeight squareish(int chars, double ratio = 1.0)
+{
+    return [chars, ratio](int height) -> std::pair<int, int>
+    { return {static_cast<int>(height * ratio * chars), height}; };
+}
+
+TEST(FitFontHeight, TextThatFitsKeepsTheBoxHeight)
+{
+    // Ten square glyphs in a box ten times as wide as it is tall: nothing
+    // needs shrinking, and the overlay matches the original size exactly.
+    EXPECT_EQ(PopupText::fitFontHeight(400, 40, squareish(10)), 40);
+}
+
+TEST(FitFontHeight, TooWideShrinksToFit)
+{
+    const int height = PopupText::fitFontHeight(200, 40, squareish(10));
+    EXPECT_LE(height * 10, 200);
+    EXPECT_GT(height, 8) << "shrunk further than it needed to";
+    // The LARGEST that fits: one pixel more must overflow.
+    EXPECT_GT((height + 1) * 10, 200);
+}
+
+TEST(FitFontHeight, NarrowGlyphsAreNotShrunkLikeSquareOnes)
+{
+    // The defect this replaced: the old rule divided the box width by the
+    // character count assuming square glyphs, so a date or a Latin headline -
+    // roughly half as wide per character - was sized as if it were CJK and
+    // came out far too small.
+    const int cjk = PopupText::fitFontHeight(200, 40, squareish(10, 1.0));
+    const int latin = PopupText::fitFontHeight(200, 40, squareish(10, 0.5));
+    EXPECT_GT(latin, cjk) << "narrower text should be allowed to be bigger";
+    EXPECT_EQ(latin, 40) << "text that fits at the box height should not shrink at all";
+}
+
+TEST(FitFontHeight, SeparatorsCountBecauseTheyAreDrawn)
+{
+    // The display string carries a space between tokens ("日本 では オクラ"),
+    // and the old rule sized from the raw text without them - which is how the
+    // overlay came to overflow its own box. Same box, longer string, smaller
+    // result.
+    const int without = PopupText::fitFontHeight(200, 40, squareish(10));
+    const int with = PopupText::fitFontHeight(200, 40, squareish(13));
+    EXPECT_LT(with, without);
+}
+
+TEST(FitFontHeight, NeverGoesBelowTheReadableFloor)
+{
+    // A box that cannot hold its own text is better overflowing than
+    // illegible.
+    EXPECT_EQ(PopupText::fitFontHeight(60, 40, squareish(40), 8), 8);
+}
+
+TEST(FitFontHeight, DegenerateInputsDoNotCrash)
+{
+    EXPECT_EQ(PopupText::fitFontHeight(0, 0, squareish(4)), 8);
+    EXPECT_EQ(PopupText::fitFontHeight(100, 20, nullptr), 8);
+    // An empty string measures as nothing and may have the whole box.
+    EXPECT_EQ(PopupText::fitFontHeight(100, 20, squareish(0)), 20);
+}
+
+TEST(FitFontHeight, VerticalTextIsLimitedByHeightToo)
+{
+    // Vertical text stacks one glyph per line, so the constraint is the box
+    // height against the stack rather than the width.
+    const auto stacked = [](int height) -> std::pair<int, int> { return {height, height * 8}; };
+    const int fitted = PopupText::fitFontHeight(200, 200, stacked);
+    EXPECT_LE(fitted * 8, 200);
+    EXPECT_GT((fitted + 1) * 8, 200);
+}
+
 } // anonymous namespace
