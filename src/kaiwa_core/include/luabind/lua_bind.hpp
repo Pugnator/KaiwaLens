@@ -62,4 +62,7 @@ void registerUnicode(lua_State *L);
 void registerJlptTraining(lua_State *L);
 void registerGrammar(lua_State *L);
 void registerScriptUtilities(lua_State *L);
+/// Reads Windows' two voice stores and asks Windows to change them
+/// (spec 022 US5). Policy lives in the SpeechVoice Lua module.
+void registerSpeechHost(lua_State *L);
 } // namespace LuaScripting

@@ -18,6 +18,7 @@ deinflection/main.lua
 deinflection/maybe_pos.lua
 deinflection/transforms_ja.lua
 grammar/constructions.lua
+speech/voice.lua
 lexicon/main.lua
 lexicon/word_pos.lua
 lexicon/numerals.lua

@@ -15,6 +15,7 @@
 #include "nihongo/furigana.hpp"
 #include "word_card_model.hpp"
 #include "speech.hpp"
+#include <nihongo/voice_setup.hpp>
 #include "kanji_stroke_widget.hpp"
 #include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
@@ -234,6 +235,65 @@ void drawFuriganaForSurface(const std::string &scanned, const std::string &dicti
     drawFuriganaSegments(Nihongo::distributeFuriganaForDisplay(scanned, dictionaryForm, reading));
 }
 } // namespace
+
+/* ── The Japanese-voice popup (spec 022, US5) ────────────────────────────
+ *
+ * Windows keeps voices in two stores and they hold different sets, so this
+ * has three answers rather than two: installed and reachable, installed but
+ * invisible to us, or absent. The wording and the choice of action belong to
+ * the SpeechVoice Lua module; this only draws them and reports what came
+ * back.
+ *
+ * What it deliberately does NOT do is claim success. Both actions raise a
+ * Windows administrator prompt and then run in a process this one cannot
+ * watch, so the message after pressing promises a prompt and a restart, not
+ * a finished installation.
+ */
+static Kaiwa::Speech::VoiceSetup s_voiceSetup;
+static std::string s_voiceSetupResult;
+
+static void drawVoiceSetupPopup()
+{
+    if (!ImGui::BeginPopupModal("Japanese voice", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        return;
+    }
+
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+    ImGui::TextUnformatted(s_voiceSetup.message.c_str());
+    if (!s_voiceSetupResult.empty())
+    {
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::TextUnformatted(s_voiceSetupResult.c_str());
+    }
+    ImGui::PopTextWrapPos();
+    ImGui::Spacing();
+
+    if (s_voiceSetup.actionable() && s_voiceSetupResult.empty())
+    {
+        if (ImGui::Button(s_voiceSetup.actionLabel.c_str()))
+        {
+            // Blocks while the administrator prompt is up, which is the one
+            // moment the user is not looking at this window anyway.
+            s_voiceSetupResult = Kaiwa::Speech::runJapaneseVoiceSetup();
+            s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
+        }
+        ImGui::SameLine();
+    }
+    if (ImGui::Button("Open Windows settings"))
+    {
+        // The route for someone who would rather not hand us a UAC prompt.
+        Kaiwa::Speech::openLanguageSettings();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Close"))
+    {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
 
 void drawKaiwa_wordInfoWindow()
 {
@@ -684,11 +744,17 @@ void drawKaiwa_wordInfoWindow()
                 }
                 else
                 {
-                    ImGui::TextDisabled("Hear it: unavailable");
-                    if (ImGui::IsItemHovered())
+                    // An explanation the reader cannot act on is where this
+                    // used to stop: a tooltip saying "no Japanese voice" and
+                    // nothing to press. The helper installs it (spec 022 US5,
+                    // Lua module SpeechVoice).
+                    if (ImGui::SmallButton("Hear it: set up a Japanese voice"))
                     {
-                        ImGui::SetTooltip("%s", KaiwaUI::Speech::noVoiceMessage().c_str());
+                        s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
+                        s_voiceSetupResult.clear();
+                        ImGui::OpenPopup("Japanese voice");
                     }
+                    drawVoiceSetupPopup();
                 }
             }
         }

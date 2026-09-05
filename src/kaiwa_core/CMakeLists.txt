@@ -84,6 +84,7 @@ set(LUABIND_SRCS
   ${SRCDIR}/luabind/kana_proc_wrapper.cc
   ${SRCDIR}/luabind/user_notes_wrapper.cc
   ${SRCDIR}/luabind/notes_wrapper.cc
+  ${SRCDIR}/luabind/speech_wrapper.cc
   ${SRCDIR}/luabind/settings_wrapper.cc
   ${SRCDIR}/luabind/unicode_wrapper.cc
   ${SRCDIR}/luabind/grammar_wrapper.cc
@@ -200,6 +201,7 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_homophone_duel.cc
   ${SRCDIR}/nihongo/kotoba_antonym.cc
   ${SRCDIR}/nihongo/word_similarity.cc
+  ${SRCDIR}/nihongo/voice_setup.cc
   ${SRCDIR}/nihongo/kotoba_cloze.cc
   ${SRCDIR}/nihongo/kotoba_jukugo.cc
   ${SRCDIR}/nihongo/kotoba_solitaire.cc

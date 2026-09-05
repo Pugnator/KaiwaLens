@@ -23,7 +23,7 @@ local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "
                          "MayBePosDeinflector", "JapaneseTransforms", "Constructions", "JlptTraining",
                          "TrainingTranslation", "TrainingReading", "TrainingKana", "TrainingExamples",
                          "TrainingNumeral", "TableHelpers", "Lexicon", "LexiconPOS", "LexiconNumerals",
-                         "TextNormalize"}
+                         "TextNormalize", "SpeechVoice"}
 
 -- Entry points reached from C++ via LuaTableFacade. A rename on the Lua side
 -- otherwise only surfaces as a LuaException when a user triggers the feature.
@@ -32,7 +32,9 @@ local entryPoints = {
     Deinflector = {"deinflect", "conditionNames", "describe"},
     Constructions = {"find"},
     Inflector = {"getInflectionDescription"},
-    TextNormalize = {"variants", "collapseEmphatic", "composeVoicedMarks", "narrowAlphanumerics"}
+    TextNormalize = {"variants", "collapseEmphatic", "composeVoicedMarks", "narrowAlphanumerics"},
+    -- spec 022 US5: voice_setup.cc calls every one of these.
+    SpeechVoice = {"status", "message", "actionLabel", "ensure", "openSettings", "describe"}
 }
 
 function test_EveryRegisteredModuleLoads()

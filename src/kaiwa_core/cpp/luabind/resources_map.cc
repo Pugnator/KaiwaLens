@@ -25,6 +25,7 @@ INCBIN(Deinflector, "kaiwa_core/lua/deinflection/main.luac");
 INCBIN(MayBePosDeinflector, "kaiwa_core/lua/deinflection/maybe_pos.luac");
 INCBIN(JapaneseTransforms, "kaiwa_core/lua/deinflection/transforms_ja.luac");
 INCBIN(Constructions, "kaiwa_core/lua/grammar/constructions.luac");
+INCBIN(SpeechVoice, "kaiwa_core/lua/speech/voice.luac");
 
 INCBIN(Lexicon, "kaiwa_core/lua/lexicon/main.luac");
 INCBIN(LexiconPOS, "kaiwa_core/lua/lexicon/word_pos.luac");
@@ -50,6 +51,7 @@ const std::vector<std::string> modulesToPreload = {
     "CopulaInflector",
     "AdverbInflector",
     "Constructions",
+    "SpeechVoice",
     "Vowels",
     "Lexicon",
     "LexiconPOS",
@@ -77,6 +79,7 @@ const std::map<std::string, Resource, std::less<>> resourceMap = {
     {"CopulaInflector", {reinterpret_cast<const char *>(lua_CopulaInflectorData), lua_CopulaInflectorSize}},
     {"AdverbInflector", {reinterpret_cast<const char *>(lua_AdverbInflectorData), lua_AdverbInflectorSize}},
     {"Constructions", {reinterpret_cast<const char *>(lua_ConstructionsData), lua_ConstructionsSize}},
+    {"SpeechVoice", {reinterpret_cast<const char *>(lua_SpeechVoiceData), lua_SpeechVoiceSize}},
     {"Vowels", {reinterpret_cast<const char *>(lua_VowelsData), lua_VowelsSize}},
     {"Lexicon", {reinterpret_cast<const char *>(lua_LexiconData), lua_LexiconSize}},
     {"LexiconPOS", {reinterpret_cast<const char *>(lua_LexiconPOSData), lua_LexiconPOSSize}},
