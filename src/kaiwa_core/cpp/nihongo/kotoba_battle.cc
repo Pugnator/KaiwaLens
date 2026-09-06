@@ -53,6 +53,7 @@
 #include <unordered_set>
 #include <string_view>
 #include <util/string_hash.hpp>
+#include <cstdlib>
 
 namespace Kotoba
 {
@@ -556,6 +557,28 @@ struct KotobaBattle::Impl
     std::unique_ptr<Search::DictSearch> ownedDictSearch;
     Search::DictSearch *dictSearch = nullptr; // borrowed or owned
     std::mt19937 rng{static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count())};
+
+    /** The generator the word pool is shuffled with.
+     *
+     *  Normally the shared clock-seeded `rng` — a learner should not meet the
+     *  same words in the same order every launch. KAIWA_GAME_SEED replaces it
+     *  for tests (#379): the pool order decides which word represents each
+     *  kanji pair, so without a named pool a named DEAL still cannot be
+     *  reproduced. Read on every call, so a test can ask for a pool and
+     *  reload, rather than having to win a race with the singleton. */
+    std::mt19937 &poolShuffleRng()
+    {
+        const char *fixed = std::getenv("KAIWA_GAME_SEED");
+        if (fixed == nullptr || fixed[0] == '\0')
+        {
+            return rng;
+        }
+        const auto seed = static_cast<unsigned>(std::strtoul(fixed, nullptr, 10));
+        seededRng = std::mt19937{seed};
+        LOG_INFO("KotobaBattle: word pool shuffled from fixed seed {}\n", seed);
+        return seededRng;
+    }
+    std::mt19937 seededRng{1};
 
     /* ── Kanji Duel (#350) ── */
     std::vector<Kotoba::KanjiDuel::PoolEntry> kanjiDuelPool;
@@ -1725,6 +1748,9 @@ struct KotobaBattle::Impl
     /// discoveries through the store is a decision for after the playtest.
     std::set<std::string> jukugoDiscovered;
     std::string jukugoPoolKey;
+    /// The seed the cached rules were dealt from, so a caller naming a
+    /// DIFFERENT deal gets that deal and not the cached one (#379).
+    uint32_t jukugoSeed = 0;
 
     /** Build the compound graph and the readings the defense quizzes with,
      *  then deal a match. The graph comes from the CURRENT word pool, so
@@ -1865,13 +1891,40 @@ struct KotobaBattle::Impl
 
     bool startJukugoRound()
     {
-        if (jukugoPoolKey != kanjiPoolKey() || !jukugoRules.has_value())
+        // The clock, unless something asks for a specific deal.
+        //
+        // KAIWA_JUKUGO_SEED exists for tests (#379). A match dealt from the
+        // clock cannot be reproduced, so when the bridge test that plays a
+        // match to its end failed intermittently there was nothing to re-run:
+        // the deal that defeated it was gone. A test that cannot name its
+        // input can only report that something went wrong, which is how that
+        // failure stayed unidentified for a day.
+        //
+        // Read BEFORE the cache is consulted. The rules are kept per word
+        // pool, so a caller asking for a named deal after any earlier deal
+        // had already built them would otherwise be handed the cached
+        // stranger - which is why the test passed alone and failed in the
+        // full suite, where an earlier test had dealt from the clock first.
+        std::optional<uint32_t> requestedSeed;
+        if (const char *fixed = std::getenv("KAIWA_JUKUGO_SEED"); fixed != nullptr && fixed[0] != '\0')
+        {
+            requestedSeed = static_cast<uint32_t>(std::strtoul(fixed, nullptr, 10));
+        }
+        const bool wantsAnotherDeal = requestedSeed.has_value() && *requestedSeed != jukugoSeed;
+
+        if (jukugoPoolKey != kanjiPoolKey() || !jukugoRules.has_value() || wantsAnotherDeal)
         {
             Kotoba::Jukugo::Graph graph;
             std::map<std::string, Kotoba::Jukugo::KanjiReadings> readings;
             buildCompoundData(graph, readings);
-            const auto seed = static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+            const auto seed = requestedSeed.value_or(
+                static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
+            if (requestedSeed)
+            {
+                LOG_INFO("Jukugo: dealing from fixed seed {}\n", seed);
+            }
             jukugoRules.emplace(std::move(graph), std::move(readings), seed);
+            jukugoSeed = seed;
             jukugoPoolKey = kanjiPoolKey();
             LOG_INFO("Jukugo: graph built, {} words for key '{}'\n", jukugoRules->graph().words.size(), jukugoPoolKey);
         }
@@ -3451,7 +3504,13 @@ struct KotobaBattle::Impl
             }
         }
 
-        std::shuffle(allIds.begin(), allIds.end(), rng);
+        // The pool order is not cosmetic: buildGraph keeps the FIRST pool
+        // word for a kanji pair, so this shuffle decides which words the
+        // compound games are played with. Clock-seeded, it also made every
+        // Jukugo deal irreproducible even when the deal itself was seeded —
+        // which is why naming the deal alone did not stop the bridge test
+        // from flaking (#379).
+        std::shuffle(allIds.begin(), allIds.end(), poolShuffleRng());
         LOG_INFO("KotobaBattle: {} JLPT IDs collected, loading all\n", allIds.size());
 
         for (const auto &entry : allIds)

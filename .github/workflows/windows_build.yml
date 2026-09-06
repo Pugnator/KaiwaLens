@@ -150,6 +150,38 @@ jobs:
         echo "=== OCR Smoke Tests (inference, image utils) ==="
         ./build/bin/ocr_smoke_tests.exe
 
+    - name: Run the C++ test suite
+      run: |
+        # #379: this suite existed for a long time and nothing ran it.
+        #
+        # Corpus-backed tests skip here — a CI runner has no 900 MB corpus —
+        # and that is fine, but it must not be invisible: a suite that passes
+        # by skipping everything looks exactly like a suite that passes. The
+        # skip count is printed, and a run where NOTHING executed fails.
+        if [[ ! -x "./build/bin/cpp_tests.exe" ]]; then
+          echo "::error title=Tests not built::cpp_tests.exe is missing"
+          exit 1
+        fi
+        ./build/bin/cpp_tests.exe 2>&1 | tee cpp_tests.log
+        passed=$(grep -oP 'Passed tests:\s*\K[0-9]+' cpp_tests.log | tail -1)
+        total=$(grep -oP 'Total tests:\s*\K[0-9]+' cpp_tests.log | tail -1)
+        echo "::notice title=C++ tests::${passed:-0} of ${total:-0} executed; the rest skipped for want of a corpus"
+        if [[ "${passed:-0}" -lt 100 ]]; then
+          echo "::error title=Almost everything skipped::only ${passed:-0} tests ran — a green suite that executed nothing is not evidence"
+          exit 1
+        fi
+
+    - name: Run the Lua suites
+      run: |
+        # Dictionary-free suites only: the rest need a corpus this runner does
+        # not have. test_modules is the one that matters most here — it checks
+        # that every embedded Lua module is registered, and it had been failing
+        # unnoticed precisely because nothing ran it.
+        for suite in test_modules test_stemmer test_deinflect test_text_normalize test_speech_voice; do
+          echo "=== $suite ==="
+          ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"
+        done
+
     - name: Save OCR model cache
       if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4

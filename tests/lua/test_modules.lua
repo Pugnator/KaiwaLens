@@ -20,10 +20,14 @@ local lu = require('LuaUnit')
 local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "Inflector", "IchidanInflector",
                          "GodanInflector", "IrregularInflector", "IAdjectiveInflector", "NaAdjectiveInflector",
                          "AdjectiveInflector", "CopulaInflector", "AdverbInflector", "Stemmer", "Deinflector",
-                         "MayBePosDeinflector", "JapaneseTransforms", "Constructions", "JlptTraining",
-                         "TrainingTranslation", "TrainingReading", "TrainingKana", "TrainingExamples",
-                         "TrainingNumeral", "TableHelpers", "Lexicon", "LexiconPOS", "LexiconNumerals",
+                         "MayBePosDeinflector", "JapaneseTransforms", "Constructions",
+                         "Lexicon", "LexiconPOS", "LexiconNumerals",
                          "TextNormalize", "SpeechVoice"}
+-- Removed 2026-09-06: JlptTraining and the five Training* modules. They were
+-- deleted in #298 - "nothing outside the Lua wrapper ever called it" - and
+-- this list was never updated, so the test that exists to catch registry
+-- drift had been failing on its own stale expectations ever since. That it
+-- went unnoticed is the finding: nothing in CI runs the Lua suites (#379).
 
 -- Entry points reached from C++ via LuaTableFacade. A rename on the Lua side
 -- otherwise only surfaces as a LuaException when a user triggers the feature.

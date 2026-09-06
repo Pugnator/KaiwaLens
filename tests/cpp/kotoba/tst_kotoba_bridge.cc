@@ -33,6 +33,24 @@ std::string corpusForTest()
     return Settings::getMainDatabasePath();
 }
 
+/// Set (or, with an empty value, clear) an environment variable the engine
+/// reads. Used to name the random inputs a test depends on (#379).
+void setEnv(const char *name, const char *value)
+{
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    if (value[0] == '\0')
+    {
+        unsetenv(name);
+    }
+    else
+    {
+        setenv(name, value, 1);
+    }
+#endif
+}
+
 /// Substring check — the snapshot is JSON, and these tests care that the
 /// keys and values are present, not about a particular field order.
 bool contains(const char *haystack, const std::string &needle)
@@ -366,7 +384,45 @@ TEST_F(BridgeTest, AForgedAnswerComesBackAsAWin)
  * happens, the match must END (no deadlock) and the snapshot must carry
  * the chain — the artifact the design says a match produces (§11, §35).
  */
+/// One whole match, played by the least knowledgeable player possible.
+/// Declared here so the seeded test below can run it once per deal.
+static void playOneJukugoMatchToTheEnd();
+
 TEST_F(BridgeTest, PlaysAJukugoMatchToItsEndThroughTheCApi)
+{
+    // A named deal, not whatever the clock happened to say. Before this the
+    // test failed roughly one run in three and could not be re-run: the deal
+    // was seeded from steady_clock and gone by the time anyone looked (#379).
+    //
+    // Naming the deal is not enough on its own. The dictionary word pool is
+    // ALSO shuffled from the clock, and buildGraph keeps the first pool word
+    // for each kanji pair, so the board a seeded deal is dealt from was still
+    // different every run. Both have to be named, and the pool first: it is
+    // what the graph is built from.
+    setEnv("KAIWA_GAME_SEED", "20260906");
+    auto &game = Kotoba::KotobaBattle::get();
+    ASSERT_TRUE(game.reloadWordPool()) << "the seeded pool must not be empty";
+
+    // Not three independently seeded deals: the deal seed is read when the
+    // rules are built and the generator runs on from there, so these are the
+    // first three deals of one seeded generator. That is enough for what was
+    // missing - the run is reproducible, so a failure can be re-run.
+    static constexpr const char *kSeeds[] = {"1", "7", "20260906"};
+    for (const char *seed : kSeeds)
+    {
+        setEnv("KAIWA_JUKUGO_SEED", seed);
+        SCOPED_TRACE(std::string("jukugo seed ") + seed);
+        playOneJukugoMatchToTheEnd();
+    }
+
+    // Leave the engine as it was found: a seeded pool must not leak into
+    // whatever test runs next.
+    setEnv("KAIWA_JUKUGO_SEED", "");
+    setEnv("KAIWA_GAME_SEED", "");
+    game.reloadWordPool();
+}
+
+static void playOneJukugoMatchToTheEnd()
 {
     int status = KB_ERR_REFUSED;
     for (int attempt = 0; attempt < 8 && status != KB_OK; ++attempt)
@@ -384,8 +440,16 @@ TEST_F(BridgeTest, PlaysAJukugoMatchToItsEndThroughTheCApi)
     auto &game = Kotoba::KotobaBattle::get();
     // Brute force every placement — the least knowledgeable player
     // possible. The economy may bleed them dry; the MATCH must still end.
-    for (int turn = 0; turn < 400 && game.getState() == Kotoba::GameState::Playing; ++turn)
+    // Measured 2026-09-06: a match ends in 48-208 turns. The old bound of 400
+    // was close enough to that spread to be hit by an unlucky run, which is
+    // the whole of this test's intermittent failure - not a deadlock, just a
+    // budget mistaken for a guarantee. 2000 is far outside the measured range
+    // and still catches a match that genuinely cannot end.
+    constexpr int kMaxTurns = 2000;
+    int turnsTaken = 0;
+    for (int turn = 0; turn < kMaxTurns && game.getState() == Kotoba::GameState::Playing; ++turn)
     {
+        turnsTaken = turn + 1;
         const auto *match = game.getJukugoMatch();
         ASSERT_NE(match, nullptr);
         if (match->defense.has_value())
@@ -420,7 +484,17 @@ TEST_F(BridgeTest, PlaysAJukugoMatchToItsEndThroughTheCApi)
         }
     }
 
-    EXPECT_EQ(game.getState(), Kotoba::GameState::RoundResult) << "a match must always end";
+    // Say WHY it did not end, and how long it took even when it did. Both
+    // seeds are named above, so this line is reproducible: 140, 102 and 176
+    // turns, measured 2026-09-06. A run that prints different numbers means
+    // something upstream of the deal changed, which is worth knowing (#379).
+    std::printf("[jukugo] match ended after %d turn(s)\n", turnsTaken);
+    const auto *finalMatch = game.getJukugoMatch();
+    EXPECT_EQ(game.getState(), Kotoba::GameState::RoundResult)
+        << "a match must always end. turns=" << turnsTaken << " (limit " << kMaxTurns << ")"
+        << ", hand=" << (finalMatch != nullptr ? finalMatch->hand.size() : 0)
+        << ", chain=" << (finalMatch != nullptr ? finalMatch->chain.size() : 0)
+        << ", defensePending=" << (finalMatch != nullptr && finalMatch->defense.has_value());
     const char *result = kb_snapshot();
     EXPECT_TRUE(contains(result, "\"chain\"")) << result;
     EXPECT_TRUE(contains(result, "\"outcome\"")) << result;

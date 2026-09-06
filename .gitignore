@@ -202,3 +202,7 @@ mobile/android/local.properties
 
 # Python bytecode from tools/
 __pycache__/
+
+# Profiler dumps, written next to the running binary (#380).
+metrics.txt
+metrics.csv
