@@ -13,9 +13,11 @@
 #include <mutex>
 #include <utility>
 #include <vector>
+#include "metrics/profiler.hpp"
 
 SnippetProcessor::SnippetProcessor() : shouldStop_(false), isLoading_(false), fetchExamples_(true)
 {
+    RECORD_CALL();
     const int maxSnippets = 3;
     snipQ_.reset(new BlockingReaderWriterQueue<SnippetRequest>(maxSnippets));
     resultsQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
@@ -38,6 +40,7 @@ std::atomic<bool> s_processorConstructed{false};
 
 SnippetProcessor &SnippetProcessor::get()
 {
+    RECORD_CALL();
     static SnippetProcessor instance;
     s_processorConstructed.store(true, std::memory_order_release);
     return instance;
@@ -50,6 +53,7 @@ bool SnippetProcessor::exists()
 
 void SnippetProcessor::workerThread()
 {
+    RECORD_CALL();
     LOG_DEBUG("Snippet processor thread started\n");
 
     // Initialise DictSearch on the worker thread so it doesn't block the
@@ -141,12 +145,14 @@ void SnippetProcessor::workerThread()
 
 std::shared_ptr<const SnippetInfo> SnippetProcessor::snapshot() const
 {
+    RECORD_CALL();
     std::lock_guard<std::mutex> lock(infoMutex_);
     return info_;
 }
 
 bool SnippetProcessor::addSnippet(const std::string &text, const std::string &context)
 {
+    RECORD_CALL();
     if (!snipQ_->try_enqueue(SnippetRequest{text, context}))
     {
         return false;
@@ -172,6 +178,7 @@ bool SnippetProcessor::addSnippet(const std::wstring &text, const std::string &c
 
 void SnippetProcessor::clearSnippet()
 {
+    RECORD_CALL();
     LOG_DEBUG("Clearing snippet\n");
     processedSnippet_.clear();
     {
@@ -183,6 +190,7 @@ void SnippetProcessor::clearSnippet()
 
 std::string SnippetProcessor::getNextWordSnippet()
 {
+    RECORD_CALL();
     auto *item = resultsQ_->peek();
     if (!item)
     {
@@ -203,6 +211,7 @@ SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText
 SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool includeExamples,
                                             const std::function<bool()> &abandon)
 {
+    RECORD_CALL();
     if (!search_)
     {
         LOG_DEBUG("DictSearch not available for snippet '{}'\n", snippetText);
@@ -214,6 +223,7 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
 SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snippetText, bool includeExamples,
                              const std::function<bool()> &abandon)
 {
+    RECORD_CALL();
     SnippetInfo newInfo;
     newInfo.clear();
 
@@ -503,6 +513,7 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
 
 std::string SnippetProcessor::wstring_to_utf8(const std::wstring &str)
 {
+    RECORD_CALL();
     if (str.empty())
     {
         return std::string();
@@ -513,6 +524,7 @@ std::string SnippetProcessor::wstring_to_utf8(const std::wstring &str)
 
 WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface) : surface_(std::move(surface))
 {
+    RECORD_CALL();
     id_ = id;
     // Reached only from buildInfoCore, which already holds searchMutex_.
     // lockSearch() here would deadlock on a non-recursive mutex (#328).

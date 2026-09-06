@@ -46,6 +46,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <processthreadsapi.h>
+
+#include "metrics/profiler.hpp"
 #endif
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -80,6 +82,7 @@ static std::thread g_downloadThread;
 /// declined ask, so the next launch skips the download.
 static std::filesystem::path updateStagingDir()
 {
+    RECORD_CALL();
     std::filesystem::path root = std::filesystem::path(Settings::getMainDatabasePath()).parent_path();
     if (root.has_parent_path())
     {
@@ -94,6 +97,7 @@ static std::filesystem::path updateStagingDir()
 
 static void runUpdateCheck(bool manual)
 {
+    RECORD_CALL();
     if (g_updateCheckInProgress.load())
     {
         return;
@@ -142,6 +146,7 @@ static void runUpdateCheck(bool manual)
 
 void startBackgroundUpdateCheck()
 {
+    RECORD_CALL();
     auto &sm = Settings::SettingsManager::get();
     bool enabled = sm.getBool("update.enabled", true);
     bool checkOnStartup = sm.getBool("update.check_on_startup", true);
@@ -157,6 +162,7 @@ void startBackgroundUpdateCheck()
 
 void triggerManualUpdateCheck()
 {
+    RECORD_CALL();
     std::thread([]() { runUpdateCheck(true); }).detach();
 }
 
@@ -167,6 +173,7 @@ void triggerManualUpdateCheck()
 /// Fetch the installer named by the manifest, verified, on a worker.
 static void startInstallerDownload()
 {
+    RECORD_CALL();
     Update::UpdateInfo info;
     {
         std::lock_guard<std::mutex> lock(g_updateMtx);
@@ -212,6 +219,7 @@ static void startInstallerDownload()
 /// InitializeSetup waits for our mutex to die before touching files.
 void launchUpdaterAndExit()
 {
+    RECORD_CALL();
     std::string setup;
     {
         std::lock_guard<std::mutex> lock(g_updateMtx);
@@ -250,6 +258,7 @@ void launchUpdaterAndExit()
 /// Bring the overlay window into view so the update UI is visible.
 static void ensureOverlayVisible()
 {
+    RECORD_CALL();
     if (!overlayWindow)
     {
         return;
@@ -264,6 +273,7 @@ static void ensureOverlayVisible()
 /// Return the overlay to idle when the update UI is dismissed.
 static void returnOverlayToIdle()
 {
+    RECORD_CALL();
     if (!overlayWindow)
     {
         return;
@@ -280,6 +290,7 @@ static void returnOverlayToIdle()
 
 void drawKaiwa_appUpdatePrompt()
 {
+    RECORD_CALL();
     // "Up to date" transient message (3s)
     if (g_showUpToDate.load())
     {

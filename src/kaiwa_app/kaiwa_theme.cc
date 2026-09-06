@@ -7,6 +7,7 @@
 
 #include "glad/glad.h"
 #include "settings/manager.hpp"
+#include "metrics/profiler.hpp"
 
 namespace
 {
@@ -87,12 +88,14 @@ KaiwaThemeMode kaiwaThemeFromName(const std::string &name)
 
 void kaiwaSetPalette(KaiwaThemeMode mode)
 {
+    RECORD_CALL();
     g_mode = mode;
     g_palette = (mode == KaiwaThemeMode::Dark) ? &kDark : &kLight;
 }
 
 void applyKaiwaTheme(KaiwaThemeMode mode)
 {
+    RECORD_CALL();
     kaiwaSetPalette(mode);
     const KaiwaPalette &p = *g_palette;
 
@@ -198,16 +201,19 @@ void applyKaiwaTheme(KaiwaThemeMode mode)
 
 void applyKaiwaThemeFromSettings()
 {
+    RECORD_CALL();
     applyKaiwaTheme(kaiwaThemeFromName(Settings::SettingsManager::get().getUiTheme()));
 }
 
 void kaiwaReapplyTheme()
 {
+    RECORD_CALL();
     applyKaiwaTheme(g_mode);
 }
 
 void kaiwaCaptureBaselineStyle()
 {
+    RECORD_CALL();
     if (!g_baselineCaptured)
     {
         g_baselineStyle = ImGui::GetStyle();
@@ -217,6 +223,7 @@ void kaiwaCaptureBaselineStyle()
 
 void kaiwaApplyBaselineStyle()
 {
+    RECORD_CALL();
     if (g_baselineCaptured)
     {
         ImGui::GetStyle() = g_baselineStyle;
@@ -225,6 +232,7 @@ void kaiwaApplyBaselineStyle()
 
 void setKaiwaTheme(KaiwaThemeMode mode)
 {
+    RECORD_CALL();
     auto &settings = Settings::SettingsManager::get();
     settings.setUiTheme(kaiwaThemeName(mode));
     settings.save();
@@ -233,12 +241,14 @@ void setKaiwaTheme(KaiwaThemeMode mode)
 
 void kaiwaClearToGround()
 {
+    RECORD_CALL();
     const ImVec4 &g = kaiwaTheme().ground;
     glClearColor(g.x, g.y, g.z, 1.0f);
 }
 
 void kaiwaSectionHeader(const char *label, float bodyScale)
 {
+    RECORD_CALL();
     const KaiwaPalette &p = kaiwaTheme();
     ImGui::Spacing();
     ImGui::SetWindowFontScale(bodyScale * 1.25f);
@@ -274,12 +284,14 @@ bool themedButton(const char *label, const ImVec2 &size, const ImVec4 &bg, const
 
 bool kaiwaPrimaryButton(const char *label, const ImVec2 &size)
 {
+    RECORD_CALL();
     const KaiwaPalette &p = kaiwaTheme();
     return themedButton(label, size, p.accent, p.accentHover, p.accentInk, p.accent);
 }
 
 bool kaiwaSecondaryButton(const char *label, const ImVec2 &size)
 {
+    RECORD_CALL();
     const KaiwaPalette &p = kaiwaTheme();
     ImVec4 hover = p.accent;
     hover.w = 0.20f;
@@ -288,6 +300,7 @@ bool kaiwaSecondaryButton(const char *label, const ImVec2 &size)
 
 bool kaiwaBeginCard(const char *id, const ImVec2 &size, float bodyScale)
 {
+    RECORD_CALL();
     const KaiwaPalette &p = kaiwaTheme();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, p.surface);
     ImGui::PushStyleColor(ImGuiCol_Border, p.line);
@@ -313,6 +326,7 @@ bool kaiwaBeginCard(const char *id, const ImVec2 &size, float bodyScale)
 
 void kaiwaEndCard()
 {
+    RECORD_CALL();
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(2);

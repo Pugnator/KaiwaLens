@@ -30,6 +30,7 @@
 #include "ocr/image_utils.hpp"
 #include "ocr/ocr_manager.hpp"
 #include <opencv2/core.hpp>
+#include "metrics/profiler.hpp"
 #endif
 
 namespace
@@ -70,6 +71,7 @@ bool frameChanged(const cv::Mat &frame)
 
 void setWatchRegion(double x, double y, double w, double h)
 {
+    RECORD_CALL();
     g_watch.x = x;
     g_watch.y = y;
     g_watch.w = w;
@@ -91,6 +93,7 @@ void setWatchRegion(double x, double y, double w, double h)
 
 void drawKaiwa_watchWindow()
 {
+    RECORD_CALL();
     // The overlay stays hidden while watching; the popups are the only UI.
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)

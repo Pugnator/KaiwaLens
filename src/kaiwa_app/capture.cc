@@ -5,9 +5,11 @@
 #include <string>
 #include <vector>
 #include <codecvt>
+#include "metrics/profiler.hpp"
 
 std::wstring getClipboardText()
 {
+    RECORD_CALL();
     if (!OpenClipboard(nullptr))
     {
         LOG_DEBUG("Failed to open clipboard\n");

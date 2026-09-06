@@ -52,6 +52,7 @@
 
 #define INCBIN_PREFIX font_
 #include "../kaiwa_core/cpp/incbin.h"
+#include "metrics/profiler.hpp"
 
 INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
 
@@ -82,6 +83,7 @@ void invalidateCorpusStateCache()
  */
 void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
 {
+    RECORD_CALL();
     POINT pt{};
     GetCursorPos(&pt);
 
@@ -647,6 +649,7 @@ void drawSetupFrame()
 
 int main()
 {
+    RECORD_CALL();
     // The handshake with the installer: kotoba.iss waits for this named
     // mutex to disappear before touching files. The OS frees it at
     // process death — no PID plumbing, no orphaned lock. Deliberately

@@ -8,11 +8,13 @@
 #include <iostream>
 #include "imgui.h"
 #include <GLFW/glfw3.h>
+#include "metrics/profiler.hpp"
 
 NOTIFYICONDATA nid;
 
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+    RECORD_CALL();
     switch (uMsg)
     {
     case WM_DESTROY:
@@ -149,11 +151,13 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 void MinimizeToTray(HWND hWnd)
 {
+    RECORD_CALL();
     ShowWindow(hWnd, SW_HIDE);
 }
 
 void RestoreFromTray(HWND hWnd)
 {
+    RECORD_CALL();
     // Shell_NotifyIcon(NIM_DELETE, &nid);
     ShowWindow(hWnd, SW_RESTORE);
     SetForegroundWindow(hWnd);

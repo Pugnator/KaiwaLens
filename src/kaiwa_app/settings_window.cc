@@ -22,6 +22,8 @@
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
+
+#include "metrics/profiler.hpp"
 #endif
 
 namespace
@@ -58,6 +60,7 @@ std::string formatTimestamp(time_t timestamp)
 
 void drawKaiwa_settingsWindow()
 {
+    RECORD_CALL();
     static bool initialized = false;
     static std::vector<DictionaryDisplayEntry> cachedDictionaries;
     static std::string statusMessage;

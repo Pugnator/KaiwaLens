@@ -33,6 +33,7 @@
 #include "kaiwa_theme.hpp"
 #include "kaiwalens.hpp"
 #include "settings/manager.hpp"
+#include "metrics/profiler.hpp"
 
 namespace
 {
@@ -227,6 +228,7 @@ std::vector<std::string> missingDictionaries()
 
 bool firstRunSetupNeeded()
 {
+    RECORD_CALL();
     if (g_dismissed)
     {
         return false;
@@ -236,11 +238,13 @@ bool firstRunSetupNeeded()
 
 void invalidateCorpusStateCache()
 {
+    RECORD_CALL();
     g_corpusEmptyCache.reset();
 }
 
 void drawKaiwa_firstRunWindow()
 {
+    RECORD_CALL();
     auto &settings = Settings::SettingsManager::get();
     if (!g_licenceAccepted)
     {

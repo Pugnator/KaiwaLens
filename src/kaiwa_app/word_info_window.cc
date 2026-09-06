@@ -24,6 +24,8 @@
 #include "nihongo/unicode_convert.hpp"
 #include <dict_search.hpp>
 
+#include "metrics/profiler.hpp"
+
 namespace
 {
 
@@ -254,6 +256,7 @@ static std::string s_voiceSetupResult;
 
 static void drawVoiceSetupPopup()
 {
+    RECORD_CALL();
     // Sized from the viewport it is inside, not from the font. The Lookup
     // window is 600 px wide and the first version wrapped its text at 24
     // font-heights - over 800 px with the 2x atlas - so the message and the
@@ -342,6 +345,7 @@ static void drawVoiceSetupPopup()
 
 void drawKaiwa_wordInfoWindow()
 {
+    RECORD_CALL();
     auto &snippetProcessor = SnippetProcessor::get();
     std::string snippet = snippetProcessor.getNextWordSnippet();
     bool isLoading = snippetProcessor.isLoading();

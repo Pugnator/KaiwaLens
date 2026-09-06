@@ -6,6 +6,8 @@
 #include "kaiwa_ocr.hpp"
 #include "kaiwa_snippet.hpp"
 
+#include "metrics/profiler.hpp"
+
 #ifndef KAIWA_HAS_PADDLEOCR
 std::shared_mutex ocrids_mutex;
 #endif
@@ -14,6 +16,7 @@ std::string base64_encode(char const *bytes_to_encode, size_t in_len);
 #ifndef KAIWA_HAS_PADDLEOCR
 void ocrProcessorThread()
 {
+    RECORD_CALL();
     std::string processedID = "";
     while (isAppRunning)
     {
@@ -89,6 +92,7 @@ void ocrProcessorThread()
 
 void ocrWindowSector(double x, double y)
 {
+    RECORD_CALL();
     HBITMAP bitmap = takeScreenshot(initial_x, initial_y, x - initial_x, y - initial_y);
     CLSID pngClsid = GetEncoderClsid(L"image/png");
     std::vector<BYTE> imageData = HBITMAPToByteArray(bitmap, &pngClsid);
@@ -117,12 +121,14 @@ void ocrWindowSector(double x, double y)
 #ifndef KAIWA_HAS_PADDLEOCR
 OCRProcessor &OCRProcessor::get()
 {
+    RECORD_CALL();
     static OCRProcessor instance;
     return instance;
 }
 
 void OCRProcessor::addResult(const std::string &id, const OCRRequest &request, std::vector<OCRItem> &results)
 {
+    RECORD_CALL();
     std::unique_lock lock(ocr_mutex_);
     OCRResult result;
     result.id = id;
@@ -133,6 +139,7 @@ void OCRProcessor::addResult(const std::string &id, const OCRRequest &request, s
 
 OCRResult OCRProcessor::getResult()
 {
+    RECORD_CALL();
     std::unique_lock lock(ocr_mutex_);
     if (ocrResults_.empty())
     {

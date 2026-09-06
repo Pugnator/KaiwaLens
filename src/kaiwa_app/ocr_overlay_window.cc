@@ -30,6 +30,8 @@
 
 #include "settings/manager.hpp"
 
+#include "metrics/profiler.hpp"
+
 // ── UTF-8 helpers for vertical text ─────────────────────────────────
 // Pure text geometry lives in popup_text.{hpp,cc} so it can be unit-tested
 // without a window (tests/cpp/ui/tst_popup_text.cc); these thin aliases keep
@@ -78,6 +80,7 @@ static float getResultOpacity()
 // We want RICHEDIT50W (Msftedit). Fall back to RichEdit20W (Riched20) if absent.
 static const wchar_t *loadRichEditClass()
 {
+    RECORD_CALL();
     if (LoadLibraryW(L"Msftedit.dll"))
     {
         return L"RichEdit50W";
@@ -109,6 +112,7 @@ constexpr int kNumTokenColors = static_cast<int>(std::size(kTokenColors));
 /// the overlay off the text it sits on (field report, 2026-09-06).
 static void applyTokenColors(HWND hRichEdit, const std::vector<std::pair<int, int>> &tokens)
 {
+    RECORD_CALL();
     int colorIdx = 0;
     for (const auto &[wordStart, wordEnd] : tokens)
     {
@@ -150,6 +154,7 @@ static void applyTokenColors(HWND hRichEdit, const std::vector<std::pair<int, in
 /// dictionary is not ready. UI-thread only (Lua-backed).
 static std::string scanMergedDisplay(const std::string &raw)
 {
+    RECORD_CALL();
     if (raw.empty())
     {
         return {};
@@ -221,6 +226,7 @@ static std::string scanMergedDisplay(const std::string &raw)
 
 std::string tokenizeForDisplay(const std::string &text)
 {
+    RECORD_CALL();
     // Locked before the object is touched: the previous order read
     // search->jmdict to decide readiness and only then took the lock (#328).
     auto search = SnippetProcessor::get().lockSearch();
@@ -261,6 +267,7 @@ std::string tokenizeForDisplay(const std::string &text)
 
 void drawOCR_UI()
 {
+    RECORD_CALL();
     // Clean up any leftover OCR result popups from a previous capture
     destroyOcrPopups();
 
@@ -367,6 +374,7 @@ struct OcrPopupUserData
 /// Underline the recognized grammar-construction spans (issue #271).
 static void applyConstructionUnderlines(HWND hRichEdit, const std::vector<OcrPopupUserData::ConstructionSpan> &spans)
 {
+    RECORD_CALL();
     for (const auto &span : spans)
     {
         SendMessageW(hRichEdit, EM_SETSEL, span.begin, span.end);
@@ -402,6 +410,7 @@ static int g_statusY = 0;
 
 static LRESULT CALLBACK StatusWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    RECORD_CALL();
     if (msg == WM_PAINT)
     {
         PAINTSTRUCT ps;
@@ -422,6 +431,7 @@ static LRESULT CALLBACK StatusWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM
 
 static void showStatus(const std::wstring &text, bool isError, double holdSeconds)
 {
+    RECORD_CALL();
     g_statusText = text;
     g_statusIsError = isError;
     g_statusHideAt = holdSeconds > 0.0 ? glfwGetTime() + holdSeconds : 0.0;
@@ -458,6 +468,7 @@ static void showStatus(const std::wstring &text, bool isError, double holdSecond
 
 void hideCaptureStatus()
 {
+    RECORD_CALL();
     g_awaitingResult = false;
     g_statusHideAt = 0.0;
     if (g_statusWindow)
@@ -468,6 +479,7 @@ void hideCaptureStatus()
 
 void noteCaptureSubmitted(double x, double y, bool engineReady)
 {
+    RECORD_CALL();
     g_statusX = static_cast<int>(x);
     g_statusY = static_cast<int>(y) - 40; // just above the captured region
     if (g_statusY < 0)
@@ -488,6 +500,7 @@ void noteCaptureSubmitted(double x, double y, bool engineReady)
 
 void updateCaptureStatus()
 {
+    RECORD_CALL();
     const double now = glfwGetTime();
 
     if (g_statusHideAt > 0.0 && now >= g_statusHideAt)
@@ -517,6 +530,7 @@ static std::string g_lastLegacyResultId;
 /// Character index under a client-area point, RichEdit convention.
 static int charIndexAtPoint(HWND hEdit, int mx, int my)
 {
+    RECORD_CALL();
     POINTL pl = {mx, my};
     return static_cast<int>(SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
 }
@@ -524,6 +538,7 @@ static int charIndexAtPoint(HWND hEdit, int mx, int my)
 /// Current display text of an edit control.
 static std::wstring editText(HWND hEdit)
 {
+    RECORD_CALL();
     const int length = GetWindowTextLengthW(hEdit);
     if (length <= 0)
     {
@@ -558,6 +573,7 @@ static void requestWordInfo(const std::string &word, const std::string &context 
 static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIdSubclass*/,
                                          DWORD_PTR dwRefData)
 {
+    RECORD_CALL();
     auto *data = reinterpret_cast<OcrPopupUserData *>(dwRefData);
 
     // Spans in the form the policy layer expects.
@@ -655,6 +671,7 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
 
 static LRESULT CALLBACK OcrPopupProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    RECORD_CALL();
     auto *data = reinterpret_cast<OcrPopupUserData *>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
     switch (msg)
     {
@@ -739,6 +756,7 @@ static LRESULT CALLBACK OcrPopupProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
 
 static void registerOcrPopupClass()
 {
+    RECORD_CALL();
     if (g_ocrPopupRegistered)
     {
         return;
@@ -759,6 +777,7 @@ bool hasOcrPopups()
 
 void destroyOcrPopups()
 {
+    RECORD_CALL();
     const bool had = !g_ocrPopups.empty();
     for (HWND hw : g_ocrPopups)
     {
@@ -780,6 +799,7 @@ void destroyOcrPopups()
 static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, const std::string &displayText,
                            bool vertical)
 {
+    RECORD_CALL();
     registerOcrPopupClass();
 
     auto *data = new OcrPopupUserData();
@@ -935,6 +955,7 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
 static void createPopupFromBox(float originX, float originY, float p0x, float p0y, float p1x, float p1y, float p2x,
                                float p2y, float p3x, float p3y, const std::string &text, const std::string &displayText)
 {
+    RECORD_CALL();
     float left = (std::min)({p0x, p1x, p2x, p3x}) + originX;
     float top = (std::min)({p0y, p1y, p2y, p3y}) + originY;
     float right = (std::max)({p0x, p1x, p2x, p3x}) + originX;
@@ -961,6 +982,7 @@ static void createPopupFromBox(float originX, float originY, float p0x, float p0
 
 void presentOcrResult(bool takeFocus)
 {
+    RECORD_CALL();
 #ifdef KAIWA_HAS_PADDLEOCR
     auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
     if (!ocrMgr.hasResult())
@@ -1034,6 +1056,7 @@ void presentOcrResult(bool takeFocus)
 
 void drawOCR_Results()
 {
+    RECORD_CALL();
     // Hide the overlay — native popup windows handle the display
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)

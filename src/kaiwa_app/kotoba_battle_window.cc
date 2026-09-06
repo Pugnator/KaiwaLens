@@ -36,6 +36,8 @@ using enum AcStatus;
 
 #include <settings/manager.hpp>
 
+#include "metrics/profiler.hpp"
+
 using namespace Kotoba;
 
 // File-static AnkiConnect context — created once on first render
@@ -46,6 +48,7 @@ static bool s_windowPlaced = false;
 
 void kotobaBattleWindowAlreadyPlaced()
 {
+    RECORD_CALL();
     s_windowPlaced = true;
 }
 static bool s_syncDone = false;              // true once full Anki import finished
@@ -67,6 +70,7 @@ static bool s_settingsApplied = false;
 /** Split a UTF-8 string into individual codepoint substrings. */
 static std::vector<std::string> utf8Split(const std::string &s)
 {
+    RECORD_CALL();
     std::vector<std::string> out;
     for (size_t i = 0; i < s.size();)
     {
@@ -93,6 +97,7 @@ static std::vector<std::string> utf8Split(const std::string &s)
 /** Return ImVec4 colour for a CharFeedback value. */
 static ImVec4 feedbackColor(CharFeedback fb)
 {
+    RECORD_CALL();
     switch (fb)
     {
     case CharFeedback::Correct:
@@ -109,6 +114,7 @@ static ImVec4 feedbackColor(CharFeedback fb)
 /** Draw a vertical colour legend (green / yellow / grey). */
 static void drawColourLegend()
 {
+    RECORD_CALL();
     float sz = ImGui::GetTextLineHeight();
     ImDrawList *dl = ImGui::GetWindowDrawList();
     auto drawSwatch = [&](ImVec4 col, const char *label)
@@ -132,6 +138,7 @@ static void drawColourLegend()
  */
 static std::unordered_map<std::string, CharFeedback> buildKanaFeedbackMap(const std::vector<GuessResult> &history)
 {
+    RECORD_CALL();
     std::unordered_map<std::string, CharFeedback> m;
     for (auto &g : history)
     {
@@ -226,6 +233,7 @@ static KeyboardSignal s_kbdSignal;
  */
 static bool cycleDakuten(char *buf)
 {
+    RECORD_CALL();
     // Pairs: base → dakuten → (handakuten) → base
     // Each entry is {from_utf8, to_utf8}
     struct Cycle
@@ -331,6 +339,7 @@ static bool cycleDakuten(char *buf)
  */
 static bool cycleSmallKana(char *buf)
 {
+    RECORD_CALL();
     struct Cycle
     {
         const char *from;
@@ -406,6 +415,7 @@ static bool cycleSmallKana(char *buf)
 static void drawVirtualKeyboard(char *buf, size_t bufSize,
                                 const std::unordered_map<std::string, CharFeedback> *fbMap = nullptr)
 {
+    RECORD_CALL();
     static bool s_katakanaMode = false;
 
     // Hiragana gojuuon layout  (5 cols × 12 rows)
@@ -597,6 +607,7 @@ static std::atomic<bool> s_startingRound{false};
 
 static void startRoundAsync(KotobaBattle &game, GameMode mode, bool daily = false)
 {
+    RECORD_CALL();
     if (s_startingRound.load(std::memory_order_acquire))
     {
         return; // already starting
@@ -624,6 +635,7 @@ static void startRoundAsync(KotobaBattle &game, GameMode mode, bool daily = fals
 /** T023 + T054: Menu screen — mode selection, profile stats, filter config. */
 static void drawMenuScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     // Use 0.5× window font scale for the entire menu so that content (title,
     // help text, buttons, filters) fits comfortably in the 720 px window.
     // Without this, Font::Scale 2.0 produces 42 px text that overflows the
@@ -1299,6 +1311,7 @@ static void drawMenuScreen(KotobaBattle &game)
  */
 void drawKotobaBanner(const char *status, float centerY)
 {
+    RECORD_CALL();
     ImDrawList *draw = ImGui::GetWindowDrawList();
     ImFont *font = ImGui::GetFont();
     const ImVec2 origin = ImGui::GetWindowPos();
@@ -1365,6 +1378,7 @@ void drawKotobaBanner(const char *status, float centerY)
 
 static void drawLoadingScreen()
 {
+    RECORD_CALL();
     // The banner owns the wait now: the same face as startup, on the
     // board colour, instead of bare text over whatever is behind us.
     auto &game = KotobaBattle::get();
@@ -1382,6 +1396,7 @@ static void drawPlayingScreen(KotobaBattle &game);
 /** T049: Crossword playing screen — grid + clues + virtual keyboard. */
 static void drawCrosswordScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     ImGui::TextUnformatted("Mini Crossword");
     ImGui::Separator();
     ImGui::Spacing();
@@ -1783,6 +1798,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
 /** T024 + T029: Playing screen — guess grid, input row, submit. */
 static void drawPlayingScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     int maxAttempts = game.getMaxAttempts();
     int targetLen = game.getTargetLength();
     auto &history = game.getGuessHistory();
@@ -2091,6 +2107,7 @@ static void drawPlayingScreen(KotobaBattle &game)
  */
 static void centerNextItem(float width)
 {
+    RECORD_CALL();
     const float avail = ImGui::GetContentRegionAvail().x;
     if (avail > width)
     {
@@ -2101,6 +2118,7 @@ static void centerNextItem(float width)
 /** Cell edge for an n-per-row grid: fill the window, clamped to sane bounds. */
 static float kanjiCellSize(int perRow, float gap, float minPx, float maxPx)
 {
+    RECORD_CALL();
     const float availW = ImGui::GetContentRegionAvail().x;
     const float availH = ImGui::GetContentRegionAvail().y - 140.0f; // header/buttons reserve
     float cell = (availW - gap * static_cast<float>(perRow - 1)) / static_cast<float>(perRow);
@@ -2123,6 +2141,7 @@ static bool s_recallBuilding = false; // recall (#352): flash seen, tray up
 
 static void drawKanjiForgeScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto tray = game.getKanjiForgeTray();
     if (tray.empty())
     {
@@ -2400,6 +2419,7 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
  */
 static void drawKanjiDuelScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto choices = game.getKanjiDuelChoices();
     if (choices.empty())
     {
@@ -2487,6 +2507,7 @@ static void drawKanjiDuelScreen(KotobaBattle &game)
 /// rather than a wrong guess.
 static std::string languageName(const std::string &code)
 {
+    RECORD_CALL();
     static const std::map<std::string, const char *> kNames = {
         {"eng", "English"},  {"fre", "French"},     {"ger", "German"},    {"ita", "Italian"},    {"chi", "Chinese"},
         {"lat", "Latin"},    {"por", "Portuguese"}, {"spa", "Spanish"},   {"dut", "Dutch"},      {"rus", "Russian"},
@@ -2509,6 +2530,7 @@ static std::string languageName(const std::string &code)
  */
 static void drawClozeSentenceTokens(KotobaBattle &game, bool revealBlank)
 {
+    RECORD_CALL();
     const auto tokens = game.getClozeSentenceTokens();
     const int blank = game.getClozeBlankIndex();
     if (tokens.empty())
@@ -2580,6 +2602,7 @@ static void drawClozeSentenceTokens(KotobaBattle &game, bool revealBlank)
  */
 static void drawClozeScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto choices = game.getClozeChoices();
     if (choices.empty())
     {
@@ -2660,6 +2683,7 @@ static void drawClozeScreen(KotobaBattle &game)
  */
 static void drawHomophoneScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto choices = game.getHomophoneChoices();
     if (choices.empty())
     {
@@ -2726,6 +2750,7 @@ static void drawHomophoneScreen(KotobaBattle &game)
  */
 static void drawSameFamily(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto family = game.getSameFamily();
     if (family.empty())
     {
@@ -2751,6 +2776,7 @@ static void drawSameFamily(KotobaBattle &game)
  */
 static void drawAntonymScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto choices = game.getAntonymChoices();
     if (choices.empty())
     {
@@ -2818,6 +2844,7 @@ static void drawAntonymScreen(KotobaBattle &game)
 
 static void drawGairaigoScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto choices = game.getGairaigoChoices();
     const auto readings = game.getGairaigoChoiceReadings();
     if (choices.empty())
@@ -2881,6 +2908,7 @@ static void drawGairaigoScreen(KotobaBattle &game)
  */
 static void drawPatternHuntScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto choices = game.getPatternHuntChoices();
     if (choices.empty())
     {
@@ -2966,6 +2994,7 @@ static std::size_t s_sentenceStamp = 0;
 
 static void drawSentenceScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto tiles = game.getSentenceTiles();
     if (tiles.empty())
     {
@@ -3144,6 +3173,7 @@ static void drawSentenceScreen(KotobaBattle &game)
  */
 static void drawJukugoScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto *match = game.getJukugoMatch();
     if (match == nullptr)
     {
@@ -4125,6 +4155,7 @@ static void drawJukugoScreen(KotobaBattle &game)
  */
 static void drawChainPuzzleScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto *puzzle = game.getChainPuzzle();
     if (puzzle == nullptr)
     {
@@ -4445,6 +4476,7 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
  */
 static void drawSolitaireScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     const auto *match = game.getSolitaireMatch();
     if (match == nullptr)
     {
@@ -4998,6 +5030,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
 
 static void drawRoundResultScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     // The Chain Puzzle keeps the solved board on screen (the chain IS
     // the reward) and offers the next puzzle from there; it never
     // reaches this screen.
@@ -6005,6 +6038,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
 
 static void drawDashboardScreen(KotobaBattle &game)
 {
+    RECORD_CALL();
     ImGui::TextUnformatted("Dashboard");
     ImGui::Separator();
     ImGui::Spacing();
@@ -6258,6 +6292,7 @@ static void drawDashboardScreen(KotobaBattle &game)
 /** Transition out of KotobaBattle mode — reset window attributes. */
 static void leaveKotobaBattle()
 {
+    RECORD_CALL();
     kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
     glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
@@ -6266,6 +6301,7 @@ static void leaveKotobaBattle()
 
 void drawKaiwa_kotobaBattleWindow()
 {
+    RECORD_CALL();
     // Handle OS close button (X on decorated title bar) — clear the flag
     // and transition to Idle instead of leaving the window in limbo.
     if (glfwWindowShouldClose(overlayWindow))

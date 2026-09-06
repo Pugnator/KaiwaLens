@@ -43,6 +43,7 @@
 
 #define INCBIN_PREFIX font_
 #include "../kaiwa_core/cpp/incbin.h"
+#include "metrics/profiler.hpp"
 
 INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
 
@@ -106,6 +107,7 @@ void setTrayTooltip(const std::string &text)
 
 void showTrayBalloon(const std::string &title, const std::string &text)
 {
+    RECORD_CALL();
     NOTIFYICONDATA balloon = nid;
     balloon.uFlags = NIF_INFO;
     balloon.dwInfoFlags = NIIF_WARNING;
@@ -128,6 +130,7 @@ static void glfw_error_callback(int error, const char *description)
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 int main()
 {
+    RECORD_CALL();
     // The handshake with the installer: kaiwa.iss waits for this named
     // mutex to disappear before touching files. The OS frees it at
     // process death — no PID plumbing, no orphaned lock. Deliberately

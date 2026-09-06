@@ -20,6 +20,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
 #include "ocr/image_utils.hpp"
+#include "metrics/profiler.hpp"
 #endif
 
 bool selection_started = false;
@@ -39,6 +40,7 @@ std::map<std::string, OCRRequest> ocrids;
 
 void overlayWindowFocusCb(GLFWwindow *window, int focused)
 {
+    RECORD_CALL();
 
     // else keep focus on the overlay window
     if (!focused)
@@ -53,6 +55,7 @@ void overlayWindowFocusCb(GLFWwindow *window, int focused)
 
 void captureOverlayCursorPositionCb(GLFWwindow *window, double x, double y)
 {
+    RECORD_CALL();
     if (selection_started)
     {
         current_x = x;
@@ -62,6 +65,7 @@ void captureOverlayCursorPositionCb(GLFWwindow *window, double x, double y)
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 {
+    RECORD_CALL();
     double relativeCursorX = 0.0;
     double relativeCursorY = 0.0;
     glfwGetCursorPos(window, &relativeCursorX, &relativeCursorY);
@@ -74,6 +78,7 @@ void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 
 GLFWmonitor *getMonitorAtCursor()
 {
+    RECORD_CALL();
     // Use Win32 to find which monitor contains the cursor
     POINT pt;
     GetCursorPos(&pt);
@@ -102,6 +107,7 @@ GLFWmonitor *getMonitorAtCursor()
 
 void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
 {
+    RECORD_CALL();
     GLFWmonitor *monitor = getMonitorAtCursor();
     int mx = 0, my = 0;
     glfwGetMonitorPos(monitor, &mx, &my);
@@ -114,6 +120,7 @@ void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
 
 void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int mods)
 {
+    RECORD_CALL();
     const KaiwaMode captureMode = kaiwaCurrentMode.load(std::memory_order_relaxed);
     if (captureMode != KaiwaMode::OCR && captureMode != KaiwaMode::WatchSelect)
     {
@@ -203,6 +210,7 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
 
 void captureOverlayKeystrokeCb(GLFWwindow *window, int key, int scancode, int action, int mods)
 {
+    RECORD_CALL();
     if (key == GLFW_KEY_LEFT_SHIFT && action == GLFW_PRESS)
     {
         LOG_DEBUG("Shift pressed\n");
@@ -245,6 +253,7 @@ void captureOverlayKeystrokeCb(GLFWwindow *window, int key, int scancode, int ac
 
 std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format)
 {
+    RECORD_CALL();
     std::vector<BYTE> buffer;
     Gdiplus::GdiplusStartupInput gdiplusStartupInput;
     ULONG_PTR gdiplusToken;
@@ -273,6 +282,7 @@ std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format)
 
 CLSID GetEncoderClsid(const wchar_t *format)
 {
+    RECORD_CALL();
     UINT num = 0, size = 0;
     Gdiplus::GetImageEncodersSize(&num, &size);
     if (size == 0)
@@ -296,6 +306,7 @@ CLSID GetEncoderClsid(const wchar_t *format)
 
 HBITMAP takeScreenshot(double x, double y, double width, double height)
 {
+    RECORD_CALL();
     HDC hScreenDC = GetDC(nullptr);
     HDC hMemoryDC = CreateCompatibleDC(hScreenDC);
     HBITMAP hBitmap = CreateCompatibleBitmap(hScreenDC, width, height);
@@ -310,6 +321,7 @@ HBITMAP takeScreenshot(double x, double y, double width, double height)
 
 void saveImage2File(const std::vector<BYTE> &imageData, const std::string &filename)
 {
+    RECORD_CALL();
     std::ofstream file(filename, std::ios::binary);
     if (file)
     {
@@ -325,6 +337,7 @@ void saveImage2File(const std::vector<BYTE> &imageData, const std::string &filen
 
 GLFWwindow *captureOverlayInit()
 {
+    RECORD_CALL();
     GLFWmonitor *display = getMonitorAtCursor();
     const GLFWvidmode *mode = glfwGetVideoMode(display);
 
@@ -357,6 +370,7 @@ GLFWwindow *captureOverlayInit()
 
 HWND CreateHiddenWindow()
 {
+    RECORD_CALL();
     const char *className = "HiddenTrayWindowClass";
     WNDCLASSEX wcex = {sizeof(WNDCLASSEX)};
     wcex.style = CS_HREDRAW | CS_VREDRAW;

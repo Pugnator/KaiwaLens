@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "metrics/profiler.hpp"
 
 /*
  * System-wide hotkey listener.
@@ -137,6 +138,7 @@ void recordFailure(const std::string &combo, const char *description)
 
 std::vector<std::pair<std::string, std::string>> activeHotkeys()
 {
+    RECORD_CALL();
     std::vector<std::pair<std::string, std::string>> result;
     const auto &settings = Settings::SettingsManager::get();
     for (const auto &hotkey : kHotkeys)
@@ -148,6 +150,7 @@ std::vector<std::pair<std::string, std::string>> activeHotkeys()
 
 bool takeHotkeyFailures(std::string &out)
 {
+    RECORD_CALL();
     if (!g_failuresPending.exchange(false, std::memory_order_acq_rel))
     {
         return false;
@@ -160,6 +163,7 @@ bool takeHotkeyFailures(std::string &out)
 
 void requestDismissHotkey(bool enable)
 {
+    RECORD_CALL();
     if (g_dismissWanted.exchange(enable, std::memory_order_acq_rel) == enable)
     {
         return;
@@ -174,6 +178,7 @@ void requestDismissHotkey(bool enable)
 
 void stopHotkeyListener()
 {
+    RECORD_CALL();
     const DWORD threadId = g_listenerThreadId.load(std::memory_order_acquire);
     if (threadId != 0)
     {
@@ -183,6 +188,7 @@ void stopHotkeyListener()
 
 void systemHotkeyListener()
 {
+    RECORD_CALL();
     g_listenerThreadId.store(GetCurrentThreadId(), std::memory_order_release);
 
     const auto &settings = Settings::SettingsManager::get();

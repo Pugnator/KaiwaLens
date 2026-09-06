@@ -16,6 +16,8 @@
 #include "dicts/dict_mgmt.hpp"
 #include "nihongo/tokenizer_factory.hpp"
 
+#include "metrics/profiler.hpp"
+
 namespace
 {
 struct UpdateState
@@ -106,6 +108,7 @@ void requestCancel()
 
 bool startDictionaryUpdate()
 {
+    RECORD_CALL();
     auto &s = state();
     {
         std::lock_guard<std::mutex> lock(s.mutex);
@@ -168,6 +171,7 @@ bool startDictionaryUpdate()
 
 bool isDictionaryUpdateRunning()
 {
+    RECORD_CALL();
     auto &s = state();
     std::lock_guard<std::mutex> lock(s.mutex);
     return s.running;
@@ -175,11 +179,13 @@ bool isDictionaryUpdateRunning()
 
 void requestDictionaryUpdateCancel()
 {
+    RECORD_CALL();
     requestCancel();
 }
 
 DictionaryUpdateView getDictionaryUpdateView()
 {
+    RECORD_CALL();
     auto &s = state();
     std::lock_guard<std::mutex> lock(s.mutex);
     return DictionaryUpdateView{.running = s.running,
@@ -194,6 +200,7 @@ DictionaryUpdateView getDictionaryUpdateView()
 
 bool drawDictionaryUpdateContent(bool showCloseButton)
 {
+    RECORD_CALL();
     DictionaryUpdateView view = getDictionaryUpdateView();
 
     int clampedProgress = (std::max)(0, (std::min)(view.progress, 100));
@@ -311,6 +318,7 @@ MeCabFetchState &mecabState()
 
 TokenizerEngineView getTokenizerEngineView()
 {
+    RECORD_CALL();
     auto &s = mecabState();
     std::lock_guard<std::mutex> lock(s.mutex);
 
@@ -352,6 +360,7 @@ AccentFetchState &accentState()
 
 AccentDataView getAccentDataView()
 {
+    RECORD_CALL();
     auto &s = accentState();
     std::lock_guard<std::mutex> lock(s.mutex);
 
@@ -370,6 +379,7 @@ AccentDataView getAccentDataView()
 
 bool startAccentDataRefetch()
 {
+    RECORD_CALL();
     auto &s = accentState();
     {
         std::lock_guard<std::mutex> lock(s.mutex);
@@ -409,6 +419,7 @@ bool startAccentDataRefetch()
 
 bool startMeCabDictionaryFetch()
 {
+    RECORD_CALL();
     auto &s = mecabState();
     {
         std::lock_guard<std::mutex> lock(s.mutex);

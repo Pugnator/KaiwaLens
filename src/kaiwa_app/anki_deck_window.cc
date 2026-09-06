@@ -18,6 +18,8 @@
 #include <settings/manager.hpp>
 #include <filesystem>
 
+#include "metrics/profiler.hpp"
+
 using enum AcErrorCode;
 using enum AcStatus;
 using enum AcLogLevel;
@@ -394,6 +396,7 @@ void drawCardPreviewPopup()
 
 void drawKaiwa_ankiDeckWindow()
 {
+    RECORD_CALL();
     if (!initialized)
     {
         initAnki();

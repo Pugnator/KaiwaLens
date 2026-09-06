@@ -25,6 +25,8 @@
 #include "nihongo/grammar/word_analyzer.hpp"
 #include "logger/log.hpp"
 
+#include "metrics/profiler.hpp"
+
 namespace
 {
 struct GrammarAnalysisState
@@ -72,6 +74,7 @@ Grammar::WordAnalyzer *analyzerIfReady()
 
 void drawKaiwa_grammarWindow()
 {
+    RECORD_CALL();
     if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
     {
         glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);

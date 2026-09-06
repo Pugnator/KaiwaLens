@@ -65,3 +65,25 @@ jobs:
           fi
 
           echo "All checked files are correctly formatted."
+
+  record-call:
+    name: RECORD_CALL coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # #380: the shells were entirely uninstrumented while the search layer
+      # carried 663 call sites, so a profile showed the dictionary queries and
+      # nothing above them. This fails when a new function arrives on the
+      # human-visible path without RECORD_CALL().
+      #
+      # It is a heuristic, not a parser: it skips what it cannot recognise and
+      # it exempts trivial accessors, where a ~168 ns timer would measure
+      # itself. See the script's header for what that does and does not prove.
+      - name: Every non-trivial function is instrumented
+        run: python tools/record_call.py --check

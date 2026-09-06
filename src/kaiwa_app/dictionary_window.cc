@@ -15,8 +15,11 @@
 #include "kanji_stroke_widget.hpp"
 #include "nihongo/unicode_convert.hpp"
 
+#include "metrics/profiler.hpp"
+
 void drawKaiwa_dictionaryWindow()
 {
+    RECORD_CALL();
     struct DictionarySearchState
     {
         char queryBuf[256];

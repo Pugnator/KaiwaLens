@@ -1,11 +1,13 @@
 #include <curl/curl.h>
 #include "kaiwa_app.hpp"
 #include "ocr/ocr_log.hpp"
+#include "metrics/profiler.hpp"
 
 using json = nlohmann::json;
 
 size_t write_callback(void *contents, size_t size, size_t nmemb, std::string *response)
 {
+    RECORD_CALL();
     size_t total_size = size * nmemb;
     response->append((char *)contents, total_size);
     return total_size;
@@ -13,6 +15,7 @@ size_t write_callback(void *contents, size_t size, size_t nmemb, std::string *re
 
 json http_post_image(const std::string &url, const std::vector<BYTE> &imageData)
 {
+    RECORD_CALL();
     CURL *curl = curl_easy_init();
     if (!curl)
     {
@@ -56,6 +59,7 @@ json http_post_image(const std::string &url, const std::vector<BYTE> &imageData)
 
 json http_get_json(const std::string &url)
 {
+    RECORD_CALL();
     CURL *curl = curl_easy_init();
     if (!curl)
     {

@@ -39,6 +39,7 @@
 
 #define INCBIN_PREFIX font_
 #include "../kaiwa_core/cpp/incbin.h"
+#include "metrics/profiler.hpp"
 
 INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
 
@@ -58,6 +59,7 @@ void invalidateCorpusStateCache()
 /// so the battle window's first frame does not move it either.
 void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
 {
+    RECORD_CALL();
     glfwSetWindowSize(window, winW, winH);
 }
 
@@ -334,6 +336,7 @@ void registerTests(ImGuiTestEngine *engine)
 
 int main()
 {
+    RECORD_CALL();
     kaiwaCoreInit();
     Log::get().configure(TraceType::console);
     Log::get().set_level(TraceSeverity::info);
