@@ -195,11 +195,24 @@ jobs:
         # continue-on-error until the answer is in. Then it becomes a normal
         # step, or it is deleted and docs/TESTS.md records that a runner
         # cannot provide the context and what it would cost to give it one.
-        if [[ ! -x "./build/bin/kotoba_ui_tests.exe" ]]; then
+        if [[ ! -f "./build/bin/kotoba_ui_tests.exe" ]]; then
           echo "::notice title=UI tests::not built on this runner"
           exit 0
         fi
-        ./build/bin/kotoba_ui_tests.exe
+        # First attempt (run 34047239051) exited 1 in 0.45 s with no output at
+        # all — consistent with one of main()'s three startup refusals, but
+        # "consistent with" is not evidence. Name which one.
+        set +e
+        ./build/bin/kotoba_ui_tests.exe > ui_tests.log 2>&1
+        code=$?
+        set -e
+        echo "exit code: $code"
+        echo "--- output ($(wc -c < ui_tests.log) bytes) ---"
+        cat ui_tests.log
+        if [[ "$code" -ne 0 ]]; then
+          echo "::notice title=UI tests::this runner cannot run them — exit $code, see the log above"
+        fi
+        exit $code
 
     - name: Save OCR model cache
       if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'
