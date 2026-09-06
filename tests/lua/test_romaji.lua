@@ -119,6 +119,10 @@ function test_SokuonKatakana()
     convertTwoWaysK("イッタイ", "ittai")
 end
 
+-- A second test_ChouonHiragana used to be declared further down with three
+-- of these seven lines. Lua's second declaration simply replaced this one,
+-- so おとうさん, おじいさん, どうも and ねえさん were never converted by
+-- anything - four cases that looked like coverage and were not (#379).
 function test_ChouonHiragana()
     convertTwoWaysH("おかあ", "okā")
     convertTwoWaysH("おはよう", "ohayō")
@@ -149,12 +153,6 @@ function test_YouonKatakana()
     convertTwoWaysK("キャク", "kyaku")
     convertK("ショウ", "shō")
     convertK("チュウ", "chū")
-end
-
-function test_ChouonHiragana()
-    convertTwoWaysH("おかあ", "okā")
-    convertTwoWaysH("おはよう", "ohayō")
-    convertTwoWaysH("とうきょう", "tōkyō")
 end
 
 function test_MixedKana()
