@@ -254,12 +254,26 @@ static std::string s_voiceSetupResult;
 
 static void drawVoiceSetupPopup()
 {
+    // Sized from the viewport it is inside, not from the font. The Lookup
+    // window is 600 px wide and the first version wrapped its text at 24
+    // font-heights - over 800 px with the 2x atlas - so the message and the
+    // second button ran off the right edge (field report, 2026-09-06).
+    const ImGuiViewport *viewport = ImGui::GetMainViewport();
+    const float margin = 24.0f;
+    const float maxW = (std::max)(240.0f, viewport->WorkSize.x - margin * 2.0f);
+    const float maxH = (std::max)(160.0f, viewport->WorkSize.y - margin * 2.0f);
+    ImGui::SetNextWindowPos(
+        ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, viewport->WorkPos.y + viewport->WorkSize.y * 0.5f),
+        ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSizeConstraints(ImVec2((std::min)(360.0f, maxW), 0.0f), ImVec2(maxW, maxH));
+
     if (!ImGui::BeginPopupModal("Japanese voice", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         return;
     }
 
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+    // Wrap at the popup's own edge, whatever width it ended up with.
+    ImGui::PushTextWrapPos(0.0f);
     ImGui::TextUnformatted(s_voiceSetup.message.c_str());
     if (!s_voiceSetupResult.empty())
     {
@@ -271,24 +285,55 @@ static void drawVoiceSetupPopup()
     ImGui::PopTextWrapPos();
     ImGui::Spacing();
 
-    if (s_voiceSetup.actionable() && s_voiceSetupResult.empty())
+    // The buttons share a row when they fit and stack when they do not: a
+    // narrow window must never push one of them out of reach.
+    const bool offerAction = s_voiceSetup.actionable() && s_voiceSetupResult.empty();
+    const char *labels[3] = {offerAction ? s_voiceSetup.actionLabel.c_str() : nullptr, "Open Windows settings",
+                             "Close"};
+    const ImGuiStyle &style = ImGui::GetStyle();
+    float rowWidth = 0.0f;
+    int count = 0;
+    for (const char *label : labels)
     {
-        if (ImGui::Button(s_voiceSetup.actionLabel.c_str()))
+        if (label != nullptr)
+        {
+            rowWidth += ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
+            ++count;
+        }
+    }
+    rowWidth += style.ItemSpacing.x * static_cast<float>((std::max)(0, count - 1));
+    const bool oneRow = rowWidth <= ImGui::GetContentRegionAvail().x;
+    const float stackedWidth = oneRow ? 0.0f : ImGui::GetContentRegionAvail().x;
+
+    bool first = true;
+    const auto place = [&]
+    {
+        if (oneRow && !first)
+        {
+            ImGui::SameLine();
+        }
+        first = false;
+    };
+
+    if (offerAction)
+    {
+        place();
+        if (ImGui::Button(s_voiceSetup.actionLabel.c_str(), ImVec2(stackedWidth, 0.0f)))
         {
             // Blocks while the administrator prompt is up, which is the one
             // moment the user is not looking at this window anyway.
             s_voiceSetupResult = Kaiwa::Speech::runJapaneseVoiceSetup();
             s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
         }
-        ImGui::SameLine();
     }
-    if (ImGui::Button("Open Windows settings"))
+    place();
+    if (ImGui::Button("Open Windows settings", ImVec2(stackedWidth, 0.0f)))
     {
         // The route for someone who would rather not hand us a UAC prompt.
         Kaiwa::Speech::openLanguageSettings();
     }
-    ImGui::SameLine();
-    if (ImGui::Button("Close"))
+    place();
+    if (ImGui::Button("Close", ImVec2(stackedWidth, 0.0f)))
     {
         ImGui::CloseCurrentPopup();
     }
