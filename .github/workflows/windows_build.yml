@@ -183,40 +183,19 @@ jobs:
           ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"
         done
 
-    - name: Can this runner run the UI tests?
-      continue-on-error: true
-      run: |
-        # An open question, not a gate (#379). kotoba_ui_tests drives the real
-        # ImGui game window through imgui_test_engine — 7 tests, 14.7 s on a
-        # developer machine — and it needs a GLFW window with an OpenGL 3.3
-        # core context. Whether a headless GitHub runner can give it one has
-        # never been tried, so this step ASKS rather than assumes.
-        #
-        # continue-on-error until the answer is in. Then it becomes a normal
-        # step, or it is deleted and docs/TESTS.md records that a runner
-        # cannot provide the context and what it would cost to give it one.
-        if [[ ! -f "./build/bin/kotoba_ui_tests.exe" ]]; then
-          echo "::notice title=UI tests::not built on this runner"
-          exit 0
-        fi
-        # Two attempts exited 1 with ZERO bytes of output — before even the
-        # banner main() prints, which rules out the startup refusals inside
-        # it and points at the loader instead. So look at the loader before
-        # running it again: a missing DLL beside the exe explains an exit
-        # with nothing said, and ldd will name it.
-        echo "--- imports ---"
-        ldd ./build/bin/kotoba_ui_tests.exe 2>&1 | grep -i "not found" || echo "every import resolved"
-        set +e
-        ./build/bin/kotoba_ui_tests.exe > ui_tests.log 2>&1
-        code=$?
-        set -e
-        echo "exit code: $code"
-        echo "--- output ($(wc -c < ui_tests.log) bytes) ---"
-        cat ui_tests.log
-        if [[ "$code" -ne 0 ]]; then
-          echo "::notice title=UI tests::this runner cannot run them — exit $code, see the log above"
-        fi
-        exit $code
+    # kotoba_ui_tests is NOT run here, and the reason is measured rather than
+    # assumed (#379). It drives the real ImGui game window through
+    # imgui_test_engine — 7 tests, 14.7 s, green on a developer machine — and
+    # needs a GLFW window with an OpenGL 3.3 core context. Asked directly, run
+    # 34048517356 answered:
+    #
+    #     glfwCreateWindow failed: WGL: The driver does not appear to support
+    #     OpenGL
+    #
+    # Every import resolved; the binary is fine. A GitHub Windows runner has
+    # no GPU and its opengl32 is the 1.1 software path, which cannot make a
+    # 3.3 core context. Giving it one means shipping Mesa's llvmpipe
+    # opengl32.dll beside the exe — see docs/TESTS.md before trying it.
 
     - name: Save OCR model cache
       if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'
