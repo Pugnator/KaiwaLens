@@ -90,7 +90,13 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
     curl_global_init(CURL_GLOBAL_ALL);
     CURL *curl_handle = curl_easy_init();
     curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 1L);
+    // Cancellable and bounded, like the download below. A host that accepts
+    // the connection and then says nothing would otherwise hang the whole
+    // update with no way out and no time limit.
+    curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl_handle, CURLOPT_XFERINFOFUNCTION, &abortOnCancel);
+    curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 20L);
+    curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 60L);
     curl_easy_setopt(curl_handle, CURLOPT_VERBOSE, 0L);
 
     // Set HEAD request - this is the key change

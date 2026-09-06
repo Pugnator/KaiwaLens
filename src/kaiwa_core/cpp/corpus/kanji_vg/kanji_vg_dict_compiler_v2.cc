@@ -1,5 +1,7 @@
 #include "dicts/kanji_vg_dict_compiler_v2.hpp"
 
+#include "dicts/dict_mgmt.hpp"
+
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -483,6 +485,16 @@ bool KanjiVgDictCompilerV2::parseDictionary(
                 inKanji = false;
                 ++processedEntries;
                 logProgress(processedEntries, totalEstimate);
+                // A cancel has to be noticed HERE. The download half honours it
+                // - sliced back-off sleeps, an abort callback on the transfer -
+                // but once parsing began nothing asked again, and this is the
+                // longest parse we have. Checked between entries, so the throw
+                // lands between two complete kanji and the transaction rolls
+                // the partial import back (field report, 2026-09-06).
+                if (DictManagement::cancelledDuringImport(processedEntries, 64))
+                {
+                    throw XMLerror("KanjiVG import cancelled");
+                }
             }
             if (!elementStack.empty())
             {

@@ -724,7 +724,11 @@ bool isUniDicEmpty()
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_DEBUG("Failed to check if UniDic is empty with {}\n", e.what());
+        // An absent table IS the answer: the dictionary was never
+        // installed, so it is empty. Reporting that as a failure put
+        // seven identical error lines in the log for a normal state
+        // (field report, 2026-09-06).
+        LOG_DEBUG("UniDic is not present in the corpus ({})\n", e.what());
     }
     return result;
 }
