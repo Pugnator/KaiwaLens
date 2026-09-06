@@ -379,30 +379,15 @@ class KotobaEnumTest : public ::testing::Test
 {
 };
 
-TEST_F(KotobaEnumTest, CharFeedbackValues)
-{
-    EXPECT_NE(CharFeedback::Correct, CharFeedback::WrongPosition);
-    EXPECT_NE(CharFeedback::WrongPosition, CharFeedback::NotInWord);
-    EXPECT_NE(CharFeedback::NotInWord, CharFeedback::Empty);
-}
-
-TEST_F(KotobaEnumTest, GameModeValues)
-{
-    EXPECT_NE(GameMode::Classic, GameMode::MeaningClue);
-    EXPECT_NE(GameMode::MeaningClue, GameMode::KanjiReveal);
-    EXPECT_NE(GameMode::KanjiReveal, GameMode::Crossword);
-}
-
-TEST_F(KotobaEnumTest, WordSourceValues)
-{
-    EXPECT_NE(WordSource::Anki, WordSource::Dictionary);
-}
-
-TEST_F(KotobaEnumTest, PartOfSpeechValues)
-{
-    EXPECT_NE(PartOfSpeech::All, PartOfSpeech::Nouns);
-    EXPECT_NE(PartOfSpeech::Verbs, PartOfSpeech::Adjectives);
-}
+// Four tests lived here that asserted distinct enumerators are distinct -
+// EXPECT_NE(GameMode::Classic, GameMode::MeaningClue) and three like it.
+// Nothing could have made them fail; the language guarantees what they
+// checked. Deleted by the #379 audit: a test that cannot fail is four lines
+// of run time and a false line in a coverage count.
+//
+// The default-value tests below stay. A default that quietly flips - a badge
+// arriving unlocked, a profile starting at level 0 - is a real change and
+// this is where it would show.
 
 TEST_F(KotobaEnumTest, PlayerProfile_DefaultValues)
 {

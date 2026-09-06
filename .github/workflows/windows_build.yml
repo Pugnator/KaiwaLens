@@ -177,10 +177,29 @@ jobs:
         # not have. test_modules is the one that matters most here — it checks
         # that every embedded Lua module is registered, and it had been failing
         # unnoticed precisely because nothing ran it.
-        for suite in test_modules test_stemmer test_deinflect test_text_normalize test_speech_voice; do
+        for suite in test_modules test_stemmer test_deinflect test_text_normalize \
+                     test_speech_voice test_char test_kiriji test_numerals test_romaji; do
           echo "=== $suite ==="
           ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"
         done
+
+    - name: Can this runner run the UI tests?
+      continue-on-error: true
+      run: |
+        # An open question, not a gate (#379). kotoba_ui_tests drives the real
+        # ImGui game window through imgui_test_engine — 7 tests, 14.7 s on a
+        # developer machine — and it needs a GLFW window with an OpenGL 3.3
+        # core context. Whether a headless GitHub runner can give it one has
+        # never been tried, so this step ASKS rather than assumes.
+        #
+        # continue-on-error until the answer is in. Then it becomes a normal
+        # step, or it is deleted and docs/TESTS.md records that a runner
+        # cannot provide the context and what it would cost to give it one.
+        if [[ ! -x "./build/bin/kotoba_ui_tests.exe" ]]; then
+          echo "::notice title=UI tests::not built on this runner"
+          exit 0
+        fi
+        ./build/bin/kotoba_ui_tests.exe
 
     - name: Save OCR model cache
       if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'
