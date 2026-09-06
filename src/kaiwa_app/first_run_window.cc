@@ -337,8 +337,7 @@ void drawKaiwa_firstRunWindow()
         ImGui::Spacing();
         // An honest number matters more than a reassuring one: this is a long
         // download and users who are surprised by it mid-way tend to kill it.
-        ImGui::TextWrapped("Expect a few hundred megabytes of download and roughly 800 MB on disk once built. "
-                           "This runs once. You can keep using the rest of the application while it works.");
+        ImGui::TextWrapped("About 800 MB when finished. You can keep using KaiwaLens while it downloads.");
 
         kaiwaSectionHeader("The data and its licences");
 
@@ -412,9 +411,7 @@ void drawKaiwa_firstRunWindow()
     }
     else
     {
-        ImGui::TextWrapped("Downloading and building the dictionary corpus. This takes a while; "
-                           "the progress below is live, and you can keep using the rest of the "
-                           "application while it works.");
+        ImGui::TextWrapped("Downloading dictionaries. You can keep using KaiwaLens while this runs.");
         ImGui::Spacing();
 
         // Sizes itself to the progress text, however many lines it runs to.

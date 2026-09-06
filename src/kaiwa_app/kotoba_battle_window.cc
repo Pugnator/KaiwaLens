@@ -1286,7 +1286,7 @@ static void drawMenuScreen(KotobaBattle &game)
 
         if (game.isPoolDirty())
         {
-            ImGui::Text("Pool: %d words (filters changed, will reload on start)", game.getWordPoolSize());
+            ImGui::Text("Pool: %d words (updates when you start)", game.getWordPoolSize());
         }
         else
         {

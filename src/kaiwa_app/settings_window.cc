@@ -237,11 +237,9 @@ void drawKaiwa_settingsWindow()
                 // One fetch, not two (#342): the forced re-import also
                 // retains the MeCab files, so while it is on the table the
                 // separate MeCab offer stays hidden.
-                ImGui::TextWrapped("This install predates pitch accent: the UniDic table has no accent "
-                                   "columns, and the normal update correctly reports it as current. "
-                                   "Re-import once to add them (~1 GB download, a few minutes of "
-                                   "parsing)%s.",
-                                   engineView.mecabFetchable ? " - this also restores the MeCab dictionary" : "");
+                ImGui::TextWrapped("Pitch accent marks are not installed. Adding them downloads about 1 GB "
+                                   "and takes a few minutes%s.",
+                                   engineView.mecabFetchable ? ", and also restores more accurate word splitting" : "");
                 ImGui::SetWindowFontScale(0.5f);
                 if (ImGui::Button("Re-import UniDic with pitch accent"))
                 {
@@ -251,9 +249,8 @@ void drawKaiwa_settingsWindow()
             }
             else if (engineView.mecabFetchable)
             {
-                ImGui::TextWrapped("MeCab segments Japanese more accurately than the built-in "
-                                   "max-match, but its dictionary is missing. It can be recovered "
-                                   "without rebuilding your corpus (~1 GB download, ~724 MB kept).");
+                ImGui::TextWrapped("More accurate word splitting is available. It downloads about 1 GB and "
+                                   "keeps about 724 MB.");
                 ImGui::SetWindowFontScale(0.5f);
                 if (ImGui::Button("Download MeCab dictionary"))
                 {
@@ -267,7 +264,7 @@ void drawKaiwa_settingsWindow()
             }
             if (accentView.fetching)
             {
-                ImGui::TextDisabled("Re-importing UniDic with pitch accent...");
+                ImGui::TextDisabled("Adding pitch accent marks...");
             }
             if (!engineView.message.empty())
             {

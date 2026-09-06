@@ -988,7 +988,7 @@ void drawKaiwa_wordInfoWindow()
             if (!hasExamples)
             {
                 // The examples pass runs in the background after the fast card.
-                ImGui::TextDisabled("No examples yet — they load a moment after the card.");
+                ImGui::TextDisabled("No examples yet.");
             }
             ImGui::EndTabItem();
         }

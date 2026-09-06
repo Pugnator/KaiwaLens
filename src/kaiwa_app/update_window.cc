@@ -388,7 +388,7 @@ bool startAccentDataRefetch()
             return false;
         }
         s.running = true;
-        s.message = "Re-importing UniDic with pitch accent. Full archive download and re-parse - minutes, not seconds.";
+        s.message = "Adding pitch accent marks. This takes a few minutes.";
     }
 
     auto worker = std::async(std::launch::async,
