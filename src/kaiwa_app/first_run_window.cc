@@ -463,8 +463,16 @@ void drawKaiwa_firstRunWindow()
             }
             else
             {
-                ImGui::TextWrapped("The dictionaries were not installed completely. %s",
-                                   updateView.message.empty() ? "" : updateView.message.c_str());
+                // Say what happened, once. The reasoning behind how the update
+                // behaves on failure is a design decision, not news for the
+                // person looking at the screen (field report, 2026-09-06).
+                ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().danger);
+                ImGui::TextUnformatted("Update failed.");
+                ImGui::PopStyleColor();
+                if (!updateView.message.empty())
+                {
+                    ImGui::TextWrapped("%s", updateView.message.c_str());
+                }
                 if (!missing.empty())
                 {
                     ImGui::Spacing();
@@ -482,21 +490,19 @@ void drawKaiwa_firstRunWindow()
                 // "Retry" alone would not fix it (#318).
                 if (!updateView.skipped.empty())
                 {
+                    // The reason lives in the heading rather than in a sentence
+                    // under the list: these were skipped because they are off in
+                    // Settings, and Retry alone will not change that (#318).
                     ImGui::Spacing();
-                    ImGui::TextUnformatted("Skipped during the update:");
+                    ImGui::TextUnformatted("Skipped (disabled in Settings):");
                     for (const auto &name : updateView.skipped)
                     {
                         ImGui::Bullet();
                         ImGui::SameLine();
                         ImGui::TextUnformatted(name.c_str());
                     }
-                    ImGui::TextDisabled("Dictionaries disabled in Settings are skipped deliberately.");
                 }
 
-                ImGui::Spacing();
-                ImGui::TextWrapped("Nothing was left half-applied that would look like success: lookups will "
-                                   "keep reporting no results until this finishes. You can retry now, or later "
-                                   "from Settings -> Update dictionaries.");
                 ImGui::Spacing();
                 if (kaiwaPrimaryButton("Retry", ImVec2(130, 38)))
                 {
