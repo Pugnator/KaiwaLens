@@ -768,13 +768,21 @@ void drawKaiwa_wordInfoWindow()
             // a Windows language-pack component - and the reason plus the fix
             // are one hover away.
             {
-                // Cached: enumerating voices is a COM round trip and this
-                // runs every frame the card is open.
-                static const bool s_canSpeak = KaiwaUI::Speech::japaneseVoiceAvailable();
+                // Read, never computed here. Asking SAPI costs COM apartment
+                // setup and a walk of every installed voice; doing that inside
+                // a frame froze the first card into a black window (field
+                // report, 2026-09-06). Startup primes it off the UI thread.
+                const auto voices = KaiwaUI::Speech::japaneseVoiceAvailability();
+                const bool s_canSpeak = voices == KaiwaUI::Speech::VoiceAvailability::Present;
                 const std::string &spoken =
                     cardModel.dictionaryForm.empty() ? cardModel.surface : cardModel.dictionaryForm;
                 ImGui::Spacing();
-                if (s_canSpeak)
+                if (voices == KaiwaUI::Speech::VoiceAvailability::Unknown)
+                {
+                    // Not known yet. Saying nothing beats blocking to find out,
+                    // and beats claiming an answer we do not have.
+                }
+                else if (s_canSpeak)
                 {
                     if (ImGui::SmallButton("Hear it") && !spoken.empty())
                     {

@@ -64,7 +64,26 @@ std::vector<Voice> installedVoices();
 
 /// True when a Japanese voice exists, so the caller can hide the control
 /// rather than offer a dead one.
+///
+/// BLOCKS: it initialises COM and enumerates every installed voice. Never
+/// call it from a draw path - see @ref japaneseVoiceAvailability.
 bool japaneseVoiceAvailable();
+
+/// The cached answer to @ref japaneseVoiceAvailable.
+enum class VoiceAvailability
+{
+    Unknown, ///< Not asked yet. Draw no audio control; do not block to find out.
+    Present,
+    Absent
+};
+
+/// Non-blocking read of the cached answer. Safe on the UI thread, and the
+/// only version that belongs there.
+VoiceAvailability japaneseVoiceAvailability();
+
+/// Compute and cache it. Call once at startup, OFF the UI thread: this is the
+/// COM apartment setup and voice enumeration that must not happen in a frame.
+void primeJapaneseVoiceAvailability();
 
 /**
  * @brief Speak @p utf8 with the Japanese voice, without blocking the UI.

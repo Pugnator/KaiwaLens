@@ -29,6 +29,7 @@
 #include "lookup_log.hpp"
 #include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
+#include "speech.hpp"
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
 #include "kaiwa_runtime.hpp"
@@ -298,6 +299,9 @@ int main()
                 Grammar::ConstructionFinder().find("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81\xa6"); // 食べて
                 Grammar::WordAnalyzer().analyze("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");    // 食べる
                 Notes::LookupLog().stats("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
+                // COM + SAPI enumeration, which used to happen in the card's
+                // first frame.
+                KaiwaUI::Speech::primeJapaneseVoiceAvailability();
                 const auto ms =
                     std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
                         .count();

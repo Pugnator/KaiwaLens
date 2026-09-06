@@ -9,6 +9,7 @@
 #include "speech.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 
 #ifdef _WIN32
@@ -62,6 +63,34 @@ std::string noVoiceMessage()
 {
     return "No Japanese voice is installed on this PC. Add one in Windows Settings > Time & language > Language & "
            "region > Japanese > Language options > Speech, then restart KaiwaLens.";
+}
+
+namespace
+{
+/// 0 unknown, 1 present, 2 absent. Written once by the priming thread, read
+/// every frame by the card.
+std::atomic<int> g_availability{0};
+} // namespace
+
+VoiceAvailability japaneseVoiceAvailability()
+{
+    switch (g_availability.load(std::memory_order_acquire))
+    {
+    case 1:
+        return VoiceAvailability::Present;
+    case 2:
+        return VoiceAvailability::Absent;
+    default:
+        break;
+    }
+    return VoiceAvailability::Unknown;
+}
+
+void primeJapaneseVoiceAvailability()
+{
+    // japaneseVoiceAvailable() is the blocking one; that is the whole point of
+    // calling it here rather than in a frame.
+    g_availability.store(japaneseVoiceAvailable() ? 1 : 2, std::memory_order_release);
 }
 
 const char *synthesisedLabel()
