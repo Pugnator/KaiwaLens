@@ -45,6 +45,16 @@ std::vector<Group> kyuu()
 
 TEST(HomophoneDuel, NoRivalCarriesThePromptedGloss)
 {
+    // Held by value on purpose. This used to say
+    //     const auto &members = kyuu().front().members;
+    // inside the loop, which binds a reference into a temporary vector that
+    // dies at the end of that statement - lifetime extension does not reach
+    // a member of a member. It read fine and passed on a developer machine
+    // for as long as the freed memory happened to still hold the group, and
+    // failed the first time CI ran the suite (#379).
+    const auto groups = kyuu();
+    const auto &members = groups.front().members;
+
     for (uint32_t seed = 1; seed < 40; ++seed)
     {
         const auto r = generateRound(kyuu(), seed, Band::Hard, 3);
@@ -56,8 +66,7 @@ TEST(HomophoneDuel, NoRivalCarriesThePromptedGloss)
             {
                 continue;
             }
-            // Rebuild the member to ask satisfiesPrompt about it.
-            const auto &members = kyuu().front().members;
+            // Find the member behind this choice, to ask satisfiesPrompt.
             const auto it = std::find_if(members.begin(), members.end(),
                                          [&](const Member &m) { return m.entryId == r->choices[i].entryId; });
             ASSERT_NE(it, members.end());
