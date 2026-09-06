@@ -199,9 +199,13 @@ jobs:
           echo "::notice title=UI tests::not built on this runner"
           exit 0
         fi
-        # First attempt (run 34047239051) exited 1 in 0.45 s with no output at
-        # all — consistent with one of main()'s three startup refusals, but
-        # "consistent with" is not evidence. Name which one.
+        # Two attempts exited 1 with ZERO bytes of output — before even the
+        # banner main() prints, which rules out the startup refusals inside
+        # it and points at the loader instead. So look at the loader before
+        # running it again: a missing DLL beside the exe explains an exit
+        # with nothing said, and ldd will name it.
+        echo "--- imports ---"
+        ldd ./build/bin/kotoba_ui_tests.exe 2>&1 | grep -i "not found" || echo "every import resolved"
         set +e
         ./build/bin/kotoba_ui_tests.exe > ui_tests.log 2>&1
         code=$?

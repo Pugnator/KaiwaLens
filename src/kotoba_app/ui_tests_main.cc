@@ -352,6 +352,11 @@ int main()
     overlayWindow = glfwCreateWindow(860, 720, "Kotoba UI tests", nullptr, nullptr);
     if (overlayWindow == nullptr)
     {
+        // Say so. This path used to return 1 in silence, which on a CI runner
+        // is indistinguishable from every other way of exiting 1 (#379).
+        const char *why = nullptr;
+        glfwGetError(&why);
+        std::fprintf(stderr, "glfwCreateWindow failed: %s\n", why != nullptr ? why : "no reason given");
         glfwTerminate();
         return 1;
     }
