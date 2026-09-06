@@ -26,6 +26,9 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include "kaiwa_snippet.hpp"
+#include "lookup_log.hpp"
+#include "nihongo/grammar/constructions.hpp"
+#include "nihongo/grammar/word_analyzer.hpp"
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
 #include "kaiwa_runtime.hpp"
@@ -272,6 +275,42 @@ int main()
 #endif
     // Pre-initialize SnippetProcessor so first OCR click doesn't stall.
     SnippetProcessor::get();
+
+    // ── The rest of the first-use cost, paid here (field report 2026-09-06)
+    //
+    // The word card builds a ConstructionFinder, a WordAnalyzer and a
+    // LookupLog as function-local statics inside its DRAW path, so the first
+    // hover loaded Lua modules and opened the user database on the UI thread
+    // while the window was already on screen with nothing in it. That is what
+    // made the first card slow and its window black - a blocked frame, not a
+    // rendering fault.
+    //
+    // Warming different instances still pays the expensive part exactly once:
+    // what costs is the Lua module load and the database open, both global.
+    // Detached, because nothing waits for it - a hover arriving mid-warm-up
+    // simply queues behind the same Lua lock it would have taken anyway.
+    std::thread(
+        []
+        {
+            try
+            {
+                const auto started = std::chrono::steady_clock::now();
+                Grammar::ConstructionFinder().find("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81\xa6"); // 食べて
+                Grammar::WordAnalyzer().analyze("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");    // 食べる
+                Notes::LookupLog().stats("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
+                const auto ms =
+                    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
+                        .count();
+                LOG_INFO("Warm-up: grammar and lookup log ready in {} ms\n", ms);
+            }
+            catch (const std::exception &e)
+            {
+                // A warm-up that fails must not take the app with it: the
+                // first hover then pays what it always used to.
+                LOG_INFO("Warm-up skipped: {}\n", e.what());
+            }
+        })
+        .detach();
 
     // Check for application updates in the background.
     startBackgroundUpdateCheck();

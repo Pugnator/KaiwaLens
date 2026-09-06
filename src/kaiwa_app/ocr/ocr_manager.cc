@@ -2,6 +2,11 @@
 /// @brief OCR manager singleton implementation.
 
 #include "ocr_manager.hpp"
+
+#include <chrono>
+#ifdef KAIWA_HAS_PADDLEOCR
+#include <opencv2/imgproc.hpp>
+#endif
 #include "ocr_engine_factory.hpp"
 #include "ocr/ocr_log.hpp"
 #include "settings/manager.hpp"
@@ -196,6 +201,34 @@ void OCRManager::cancel()
     cv_.notify_all();
 }
 
+namespace
+{
+/// One throwaway inference, so the user's first capture is not the one that
+/// pays for it.
+///
+/// Loading a model is not running one: ONNX Runtime allocates its arenas and
+/// completes graph setup on the first Run(), which is measurable enough that
+/// tst_e2e_latency discards a recognize() before it starts timing. The image
+/// carries drawn glyphs rather than being blank, because a blank frame gives
+/// detection nothing to find and the recognition model would never run.
+void warmUpEngine(Kaiwa::OCR::IOCREngine &engine)
+{
+#ifdef KAIWA_HAS_PADDLEOCR
+    const auto started = std::chrono::steady_clock::now();
+    cv::Mat canvas(96, 320, CV_8UC3, cv::Scalar(255, 255, 255));
+    cv::putText(canvas, "Aa12", cv::Point(8, 64), cv::FONT_HERSHEY_SIMPLEX, 2.0, cv::Scalar(0, 0, 0), 4);
+    const auto result = engine.recognize(canvas);
+    const auto ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
+    // Logged, not asserted: what matters is that the cost was paid here. An
+    // empty result is fine - the first Run() happened either way.
+    LOG_INFO("OCRManager: warm-up inference {} ms, {} region(s)\n", ms, result.items.size());
+#else
+    (void)engine;
+#endif
+}
+} // namespace
+
 void OCRManager::workerLoop()
 {
     LOG_DEBUG("OCRManager worker thread started\n");
@@ -208,6 +241,7 @@ void OCRManager::workerLoop()
         if (engine_->init())
         {
             LOG_INFO("OCRManager: engine ready ({})\n", engine_->name());
+            warmUpEngine(*engine_);
         }
         else
         {

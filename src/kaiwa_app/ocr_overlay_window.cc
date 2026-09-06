@@ -862,9 +862,17 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
         const float resultOpacity = std::clamp(getResultOpacity(), 0.2f, 1.0f);
         SetLayeredWindowAttributes(hw, 0, static_cast<BYTE>(resultOpacity * 255.0f), LWA_ALPHA);
 
-        // Create a child EDIT control filling the interior (with border padding)
-        constexpr int kBorder = 3;
-        DWORD editStyle = WS_CHILD | WS_VISIBLE | ES_READONLY | ES_CENTER;
+        // The child's inset matches the padding createPopupFromBox adds around
+        // the recognised box (kBoxPad), so the text origin lands exactly on the
+        // box's own left edge instead of a pixel inside it.
+        constexpr int kBorder = 4;
+        // ES_LEFT, not ES_CENTER: centring splits any width difference between
+        // the drawn string and the box in half and pays it as a left indent, so
+        // the overlay sits beside the text it covers rather than on it. That is
+        // what made a change REMOVING width look worse (field report,
+        // 2026-09-06). Vertical text keeps centring - there each line is one
+        // glyph and the column belongs in the middle.
+        DWORD editStyle = WS_CHILD | WS_VISIBLE | ES_READONLY | (vertical ? ES_CENTER : ES_LEFT);
         if (vertical)
         {
             editStyle |= ES_MULTILINE;
@@ -875,6 +883,9 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
         {
             data->hEdit = hEdit;
             SendMessageW(hEdit, WM_SETFONT, reinterpret_cast<WPARAM>(data->hFont), TRUE);
+            // No inset of its own: every pixel between the box edge and the
+            // first glyph is a pixel of misalignment.
+            SendMessageW(hEdit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(0, 0));
             // Dark background via RichEdit message (works even if kRichEditClass == L"EDIT").
             SendMessageW(hEdit, EM_SETBKGNDCOLOR, 0, RGB(20, 20, 20));
             // Per-token colors.
