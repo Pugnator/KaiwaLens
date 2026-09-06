@@ -51,6 +51,10 @@ set(TESTCASE_DICT_SEARCH
 set(TESTCASE_DICT_UPDATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_download_file.cc
+    # Opt-in network test (#383): proves the TLS backend can reach a
+    # TLS 1.3-only host, and that trust comes from the OS store rather
+    # than a bundle that only exists on a build machine.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_tls_reach.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update_summary.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_model_updater.cc
 )

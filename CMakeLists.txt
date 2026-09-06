@@ -299,11 +299,30 @@ set(CMAKE_USE_OPENSSL ON)
 #
 # Kept in mind and checked: nothing here needs TLS 1.3-only servers, and
 # the one ftp:// source (JMdict from edrdg.org) is not TLS at all.
+#
+# ── That last sentence expired (#383, 2026-09-06) ──────────────────────
+#
+# NINJAL, which hosts UniDic, now serves TLS 1.3 ONLY: it answers a TLS 1.2
+# hello with a protocol-version alert. Schannel on Windows 10 has no TLS 1.3
+# at all — it arrived in Windows 11 — so that download could not succeed at
+# any retry count, and the five-attempt ladder was five identical failures.
+# Measured the same day, same machine, same URL: OpenSSL gets HTTP 200;
+# Schannel cannot open the connection.
+#
+# So curl is built against OpenSSL again on Windows. The reason Schannel was
+# chosen is preserved rather than thrown away: curl_tls.hpp asks for
+# CURLSSLOPT_NATIVE_CA first, and OpenSSL 3.2+ honours it by reading the
+# Windows certificate store, so there is still no ca-bundle.crt to ship.
+#
+# The difference is that trust is now a runtime REQUEST rather than a
+# property of the backend, and the defect class described above — verifying
+# only where a bundle happened to exist — is therefore back within reach.
+# KAIWA_TLS_NATIVE_ONLY=1 disables every file fallback so that request can
+# be tested on a machine that has the MSYS2 bundle. Exercise it before a
+# release; a green download on a development box proves nothing on its own.
+set(CURL_USE_OPENSSL ON CACHE BOOL "Enable OpenSSL for SSL/TLS" FORCE)
 if(WIN32)
-  set(CURL_USE_SCHANNEL ON CACHE BOOL "Use Windows Schannel for SSL/TLS" FORCE)
-  set(CURL_USE_OPENSSL OFF CACHE BOOL "Enable OpenSSL for SSL/TLS" FORCE)
-else()
-  set(CURL_USE_OPENSSL ON CACHE BOOL "Enable OpenSSL for SSL/TLS" FORCE)
+  set(CURL_USE_SCHANNEL OFF CACHE BOOL "Use Windows Schannel for SSL/TLS" FORCE)
 endif()
 set(CURL_SSL_BACKENDS "openssl" CACHE STRING "SSL backends to enable" FORCE)
 add_subdirectory(externals/curl)
@@ -440,10 +459,13 @@ if(WIN32 AND MINGW)
     libwinpthread-1.dll
   )
 
-  # OpenSSL is deliberately absent on Windows: curl is built against
-  # Schannel, so libssl/libcrypto (6.2 MB) have no consumer left. On
-  # other platforms curl still uses OpenSSL, but this copy step is
-  # Windows-only anyway.
+  # OpenSSL is back on Windows (#383): curl is built against it again, so
+  # these two ship. They are the 6.2 MB the Schannel switch once saved —
+  # which is what TLS 1.3 costs on Windows 10.
+  list(APPEND UCRT64_RUNTIME_DLLS
+    libssl-3-x64.dll
+    libcrypto-3-x64.dll
+  )
 
   # Compression / archive libraries (used by kaiwa_core via libarchive)
   list(APPEND UCRT64_RUNTIME_DLLS
