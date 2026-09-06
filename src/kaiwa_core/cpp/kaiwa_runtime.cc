@@ -24,7 +24,18 @@ void kaiwaCoreShutdown()
     {
         return;
     }
-    Profiler::getInstance().dumpTextReport("metrics.txt");
+    // Where the report goes: KAIWA_PROFILE if set, else metrics.* beside the
+    // process. Silent when the build recorded nothing, which is every build
+    // that did not ask for profiling.
+    if (Kaiwa::Metrics::enabled())
+    {
+        const char *target = std::getenv("KAIWA_PROFILE");
+        const std::string base = (target != nullptr && *target != '\0') ? std::string(target) : std::string("metrics");
+        if (Kaiwa::Metrics::dump(base))
+        {
+            LOG_INFO("Profiler: {} site(s) written to {}.txt and {}.csv\n", Kaiwa::Metrics::siteCount(), base, base);
+        }
+    }
 }
 
 void kaiwaCoreInit(const KaiwaCoreConfig &config)

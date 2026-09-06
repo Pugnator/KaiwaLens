@@ -15,6 +15,11 @@ project(KaiwaLens)
 # without it behaves exactly as before. KAIWA_USE_CCACHE=OFF opts out -
 # useful when measuring real compile times, where a cache would lie.
 option(KAIWA_USE_CCACHE "Use ccache to speed up rebuilds when available" ON)
+# Per-call-site timing. OFF by default: it is for answering a performance
+# question, not for shipping. Nothing defined PROFILER_ENABLED before this,
+# so 663 RECORD_CALL() sites had produced no data for the life of the
+# project (#380).
+option(KAIWA_PROFILING "Record per-call-site timing (RECORD_CALL)" OFF)
 if(KAIWA_USE_CCACHE)
   find_program(KAIWA_CCACHE_PROGRAM ccache)
   if(KAIWA_CCACHE_PROGRAM)

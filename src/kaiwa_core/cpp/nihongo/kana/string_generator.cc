@@ -4,6 +4,7 @@
 #include "metrics/profiler.hpp"
 
 #include <string_view>
+#include <random>
 
 namespace KanaProc
 {

@@ -202,6 +202,7 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/kotoba_antonym.cc
   ${SRCDIR}/nihongo/word_similarity.cc
   ${SRCDIR}/nihongo/voice_setup.cc
+  ${SRCDIR}/metrics/profiler.cc
   ${SRCDIR}/nihongo/kotoba_cloze.cc
   ${SRCDIR}/nihongo/kotoba_jukugo.cc
   ${SRCDIR}/nihongo/kotoba_solitaire.cc
@@ -264,6 +265,12 @@ add_library(KAIWA_CORE SHARED ${CPPSRC})
 # consumer of the headers gets dllimport (#300). PRIVATE on purpose — the
 # define must not propagate to targets that link the DLL.
 target_compile_definitions(KAIWA_CORE PRIVATE KAIWA_CORE_BUILD)
+if(KAIWA_PROFILING)
+  # PUBLIC: the shells' own RECORD_CALL() sites must see the same setting,
+  # or half the call graph would be missing from the report (#380).
+  target_compile_definitions(KAIWA_CORE PUBLIC PROFILER_ENABLED)
+  message(STATUS "Profiling: RECORD_CALL enabled")
+endif()
 if(KAIWA_WITH_MECAB)
   target_compile_definitions(KAIWA_CORE PRIVATE KAIWA_HAS_MECAB)
   # PRIVATE: the engine is an implementation detail; MeCabTokenizer is the

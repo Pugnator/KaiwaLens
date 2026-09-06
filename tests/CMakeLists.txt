@@ -79,6 +79,9 @@ set(TESTCASE_GRAMMAR
 
 set(TESTCASE_LUABIND
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/luabind/tst_lua_facade.cc
+    # The profiler's own cost, so it cannot quietly become the bottleneck
+    # it exists to find (#380).
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/metrics/tst_profiler.cc
 )
 
 set(TESTCASE_ANKICONNECT
