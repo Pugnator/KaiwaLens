@@ -1,0 +1,133 @@
+# The one workflow that runs on the branch the work lands on.
+#
+# Everything else here is pull_request or workflow_dispatch, and the practice
+# in this repository is direct commits to develop with pull requests reserved
+# for risky changes. So before this file, a push to develop was checked by
+# clang-format and nothing else: nothing compiled it, nothing tested it (#379).
+#
+# Deliberately narrow, because the full Windows CI is about ten minutes and
+# that is too much to spend per commit. This builds two targets - the test
+# binary and the CLI the Lua suites run under - and runs the suites. No OCR
+# model download, no application or game, no installer, no packaging. Those
+# stay in windows_build.yml, on pull requests and on demand.
+name: Tests
+
+concurrency:
+  # A push while the previous one is still running cancels it. Only the tip
+  # of a branch is worth knowing about, and this is a cost decision as much
+  # as a speed one.
+  group: ${{ github.workflow }} ${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches:
+      - 'develop'
+      - 'master'
+    paths:
+      - 'src/**.cc'
+      - 'src/**.hpp'
+      - 'src/**.h'
+      - 'src/kaiwa_core/lua/**.lua'
+      - 'tests/**.cc'
+      - 'tests/**.hpp'
+      - 'tests/lua/**.lua'
+      - 'dicts/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - '.github/workflows/tests.yml'
+
+jobs:
+  suites:
+    name: C++ and Lua suites
+    runs-on: windows-2022
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+        submodules: 'recursive'
+
+    - uses: msys2/setup-msys2@v2
+      with:
+        release: true
+        msystem: UCRT64
+        update: true
+        install: |
+          make git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
+          mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
+          mingw-w64-ucrt-x86_64-opencv
+          mingw-w64-ucrt-x86_64-ccache
+
+    # Shared with windows_build.yml's cache by key prefix on purpose: whichever
+    # workflow ran last warms the other. Without this a runner is always cold,
+    # and KAIWA_CORE alone is 341s from nothing against 51s warm.
+    - name: Restore compiler cache
+      uses: actions/cache@v4
+      with:
+        path: .ccache
+        key: ${{ runner.os }}-ccache-${{ github.sha }}
+        restore-keys: |
+          ${{ runner.os }}-ccache-
+
+    - name: Point ccache at the cached directory
+      run: |
+        echo "CCACHE_DIR=$(pwd)/.ccache" >> $GITHUB_ENV
+        export CCACHE_DIR="$(pwd)/.ccache"
+        ccache --max-size=800M
+        ccache -z
+
+    - name: Build the test binary and the CLI
+      run: |
+        # Two named targets, not `cmake --build build`. PaddleOCRModels is a
+        # dependency of the OCR test targets and of kaiwa_bench, none of which
+        # are built here, so naming these two keeps the model download - and
+        # the app, the game, the installer and the packaging - out of the job.
+        cmake -B build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DKAIWA_WITH_PADDLEOCR=ON \
+          -DKAIWA_VENDOR_OPENCV=OFF \
+          -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
+        cmake --build build --target KaiwaCPP_tests KAIWA_CLI
+
+    - name: Compiler cache statistics
+      if: always()
+      run: ccache -s | head -20
+
+    - name: Run the C++ test suite
+      run: |
+        # Corpus-backed tests skip here — a runner has no 900 MB corpus — and
+        # that is fine, but it must not be invisible: a suite that passes by
+        # skipping everything looks exactly like a suite that passes. The
+        # executed count is printed, and a run where almost nothing ran fails.
+        if [[ ! -x "./build/bin/cpp_tests.exe" ]]; then
+          echo "::error title=Tests not built::cpp_tests.exe is missing"
+          exit 1
+        fi
+        ./build/bin/cpp_tests.exe 2>&1 | tee cpp_tests.log
+        passed=$(grep -oP 'Passed tests:\s*\K[0-9]+' cpp_tests.log | tail -1)
+        total=$(grep -oP 'Total tests:\s*\K[0-9]+' cpp_tests.log | tail -1)
+        echo "::notice title=C++ tests::${passed:-0} of ${total:-0} executed; the rest skipped for want of a corpus"
+        if [[ "${passed:-0}" -lt 100 ]]; then
+          echo "::error title=Almost everything skipped::only ${passed:-0} tests ran — a green suite that executed nothing is not evidence"
+          exit 1
+        fi
+
+    - name: Run the Lua suites
+      run: |
+        # Dictionary-free suites only: the rest need a corpus this runner does
+        # not have. test_modules is the one that matters most here — it checks
+        # that every embedded Lua module is registered, and it had been failing
+        # unnoticed since #298 precisely because nothing ran it.
+        for suite in test_modules test_stemmer test_deinflect test_text_normalize \
+                     test_speech_voice test_char test_kiriji test_numerals test_romaji; do
+          echo "=== $suite ==="
+          ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"
+        done

@@ -154,6 +154,11 @@ jobs:
       run: |
         # #379: this suite existed for a long time and nothing ran it.
         #
+        # The same two steps live in tests.yml, which is the PUSH path. This
+        # workflow is pull_request and workflow_dispatch, so the two never
+        # run on the same event and nothing is paid for twice. Keep them in
+        # step: a change to one belongs in the other.
+        #
         # Corpus-backed tests skip here — a CI runner has no 900 MB corpus —
         # and that is fine, but it must not be invisible: a suite that passes
         # by skipping everything looks exactly like a suite that passes. The
