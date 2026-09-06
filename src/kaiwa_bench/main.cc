@@ -1,0 +1,389 @@
+/**
+ * @file main.cc
+ * @brief kaiwa_bench — the human-visible path, timed and scored (#380).
+ *
+ * What a user waits for is not one function. It is: capture a region, read it,
+ * split it into words, and put a card on screen. This runs that sequence over
+ * a corpus of real screenshots and reports each stage's p50/p95 **and** how
+ * much of the text was actually recognised.
+ *
+ * Accuracy is here because without it the benchmark rewards the wrong thing.
+ * An engine that finds fewer regions is faster and worse; a detector tuned
+ * until it drops the small print would show up as a win. Character error rate
+ * against known text makes that trade visible in the same table as the timing.
+ *
+ * Not a gtest on purpose. This measures rather than asserts: it has no notion
+ * of pass, it prints numbers and writes JSON for a baseline to be diffed
+ * against. Turning it into a regression gate is the next step (#380), and it
+ * needs a committed baseline first.
+ *
+ *     kaiwa_bench [--cases DIR] [--iterations N] [--json PATH] [--case NAME]
+ */
+#include "ocr/paddleocr_engine.hpp"
+
+#include "dict_search.hpp"
+#include "dicts/dict_mgmt.hpp"
+#include "kaiwa_runtime.hpp"
+#include "nihongo/tokenizer.hpp"
+#include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/tokenizer_factory.hpp"
+#include "nihongo/unicode_convert.hpp"
+
+#include <opencv2/imgcodecs.hpp>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <numeric>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace
+{
+namespace fs = std::filesystem;
+
+struct Stage
+{
+    double p50 = 0.0;
+    double p95 = 0.0;
+    double mean = 0.0;
+};
+
+Stage summarise(std::vector<double> samples)
+{
+    Stage out;
+    if (samples.empty())
+    {
+        return out;
+    }
+    std::sort(samples.begin(), samples.end());
+    const auto at = [&samples](double fraction)
+    {
+        const auto index = static_cast<std::size_t>(fraction * static_cast<double>(samples.size() - 1) + 0.5);
+        return samples[std::min(index, samples.size() - 1)];
+    };
+    out.p50 = at(0.50);
+    out.p95 = at(0.95);
+    out.mean = std::accumulate(samples.begin(), samples.end(), 0.0) / static_cast<double>(samples.size());
+    return out;
+}
+
+template <typename Fn> std::vector<double> timeIterations(int iterations, Fn &&body)
+{
+    std::vector<double> samples;
+    samples.reserve(static_cast<std::size_t>(iterations));
+    for (int i = 0; i < iterations; ++i)
+    {
+        const auto started = std::chrono::steady_clock::now();
+        body();
+        const auto elapsed = std::chrono::steady_clock::now() - started;
+        samples.push_back(std::chrono::duration<double, std::milli>(elapsed).count());
+    }
+    return samples;
+}
+
+/// Everything that is layout rather than recognition: spaces, tabs, newlines.
+/// Where the engine breaks a line is its business; which characters it read is
+/// what this scores.
+std::u32string normalise(const std::string &utf8)
+{
+    std::u32string out;
+    for (const char32_t cp : UnicodeConvert::detail::utf8ToUtf32(utf8))
+    {
+        if (cp == U' ' || cp == U'\n' || cp == U'\r' || cp == U'\t' || cp == U'　')
+        {
+            continue;
+        }
+        out.push_back(cp);
+    }
+    return out;
+}
+
+/// Levenshtein distance, two rows rather than a full matrix: the dense case is
+/// 915 characters and a full matrix would be a megabyte for no reason.
+std::size_t editDistance(const std::u32string &a, const std::u32string &b)
+{
+    if (a.empty())
+    {
+        return b.size();
+    }
+    if (b.empty())
+    {
+        return a.size();
+    }
+    std::vector<std::size_t> previous(b.size() + 1);
+    std::vector<std::size_t> current(b.size() + 1);
+    std::iota(previous.begin(), previous.end(), std::size_t{0});
+
+    for (std::size_t i = 1; i <= a.size(); ++i)
+    {
+        current[0] = i;
+        for (std::size_t j = 1; j <= b.size(); ++j)
+        {
+            const std::size_t substitution = previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1);
+            current[j] = std::min({previous[j] + 1, current[j - 1] + 1, substitution});
+        }
+        previous.swap(current);
+    }
+    return previous[b.size()];
+}
+
+std::string readFile(const fs::path &path)
+{
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+    {
+        return {};
+    }
+    std::ostringstream buffer;
+    buffer << in.rdbuf();
+    return buffer.str();
+}
+
+/// Recognised text in reading order: top to bottom, then left to right. The
+/// engine returns regions in its own order, and comparing that against text a
+/// human wrote in reading order would score the sort, not the recognition.
+std::string inReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
+{
+    struct Region
+    {
+        float top;
+        float left;
+        const std::string *text;
+    };
+    std::vector<Region> regions;
+    regions.reserve(result.items.size());
+    for (const auto &item : result.items)
+    {
+        if (item.polygon.empty())
+        {
+            regions.push_back({0.0f, 0.0f, &item.text});
+            continue;
+        }
+        float top = item.polygon[0].y;
+        float left = item.polygon[0].x;
+        for (const auto &point : item.polygon)
+        {
+            top = std::min(top, point.y);
+            left = std::min(left, point.x);
+        }
+        regions.push_back({top, left, &item.text});
+    }
+    // A generous row tolerance: two regions on the same visual line rarely
+    // share an exact top edge, and sorting them by y alone would interleave a
+    // line's own fragments with the next line's.
+    constexpr float kRowTolerance = 12.0f;
+    std::stable_sort(regions.begin(), regions.end(),
+                     [](const Region &a, const Region &b)
+                     {
+                         if (std::abs(a.top - b.top) > kRowTolerance)
+                         {
+                             return a.top < b.top;
+                         }
+                         return a.left < b.left;
+                     });
+
+    std::string joined;
+    for (const auto &region : regions)
+    {
+        joined += *region.text;
+    }
+    return joined;
+}
+
+struct CaseResult
+{
+    std::string name;
+    std::size_t expectedChars = 0;
+    std::size_t recognisedChars = 0;
+    std::size_t regions = 0;
+    double characterErrorRate = 0.0;
+    Stage ocr;
+    Stage tokenize;
+    std::size_t tokens = 0;
+};
+
+void printUsage()
+{
+    std::printf("kaiwa_bench — times the human-visible path over a corpus of known screenshots\n\n"
+                "  --cases DIR       corpus directory (default: the built-in test corpus)\n"
+                "  --case NAME       run one case only\n"
+                "  --iterations N    timed repeats per stage (default 10)\n"
+                "  --json PATH       write the results as JSON\n");
+}
+} // namespace
+
+int main(int argc, char **argv)
+{
+    std::string casesDir = KAIWA_BENCH_CASES_DIR;
+    std::string only;
+    std::string jsonPath;
+    int iterations = 10;
+
+    for (int i = 1; i < argc; ++i)
+    {
+        const std::string arg = argv[i];
+        const auto next = [&]() -> std::string { return (i + 1 < argc) ? argv[++i] : std::string{}; };
+        if (arg == "--cases")
+        {
+            casesDir = next();
+        }
+        else if (arg == "--case")
+        {
+            only = next();
+        }
+        else if (arg == "--iterations")
+        {
+            iterations = std::max(1, std::atoi(next().c_str()));
+        }
+        else if (arg == "--json")
+        {
+            jsonPath = next();
+        }
+        else
+        {
+            printUsage();
+            return arg == "--help" || arg == "-h" ? 0 : 2;
+        }
+    }
+
+    kaiwaCoreInit();
+
+    if (DictManagement::isJmDictEmpty())
+    {
+        std::printf("kaiwa_bench: JMdict is empty — install the dictionaries first.\n");
+        return 1;
+    }
+
+    // ── Stage 0: model load, reported once. Off the hotkey path in the app,
+    // and off the timed path here for the same reason.
+    Kaiwa::OCR::PaddleOCRConfig config;
+    config.det_model_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/det.onnx";
+    config.rec_model_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/rec.onnx";
+    config.dict_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/japan_dict.txt";
+    config.cpu_threads = 4;
+
+    Kaiwa::OCR::PaddleOCREngine engine(config);
+    const auto load = timeIterations(1, [&] { (void)engine.init(); });
+    std::printf("[bench] model load            %8.1f ms   (once, at startup)\n", load[0]);
+
+    // The first inference allocates; the app pays this at startup now, and a
+    // benchmark that included it would report a number no user ever sees.
+    {
+        cv::Mat warm(96, 320, CV_8UC3, cv::Scalar(255, 255, 255));
+        (void)engine.recognize(warm);
+    }
+
+    auto search = Search::DictSearch::sharedInstance();
+    Tokenizer::JMDictTokenizerDict tokenizerDict(search->jmdict.get());
+    Tokenizer::Options options;
+    options.frequency_weighted = true;
+    Tokenizer::MaxMatchTokenizer tokenizer(tokenizerDict, options);
+    // The surface index builds once per process; the app builds it at startup.
+    (void)tokenizer.tokenize("\xe6\x97\xa5\xe6\x9c\xac");
+
+    std::vector<fs::path> cases;
+    std::error_code ec;
+    for (const auto &entry : fs::directory_iterator(casesDir, ec))
+    {
+        if (entry.is_directory() && fs::exists(entry.path() / "image.png"))
+        {
+            cases.push_back(entry.path());
+        }
+    }
+    std::sort(cases.begin(), cases.end());
+    if (cases.empty())
+    {
+        std::printf("kaiwa_bench: no cases in %s\n", casesDir.c_str());
+        return 1;
+    }
+
+    std::vector<CaseResult> results;
+    for (const auto &caseDir : cases)
+    {
+        const std::string name = caseDir.filename().string();
+        if (!only.empty() && name != only)
+        {
+            continue;
+        }
+
+        cv::Mat image = cv::imread((caseDir / "image.png").string(), cv::IMREAD_COLOR);
+        if (image.empty())
+        {
+            std::printf("[bench] %-16s SKIPPED (unreadable image)\n", name.c_str());
+            continue;
+        }
+        const std::u32string expected = normalise(readFile(caseDir / "expected.txt"));
+
+        Kaiwa::OCR::OCREngineResult recognised;
+        const auto ocrSamples = timeIterations(iterations, [&] { recognised = engine.recognize(image); });
+
+        const std::string joined = inReadingOrder(recognised);
+        const std::u32string actual = normalise(joined);
+
+        std::vector<Tokenizer::Token> tokens;
+        std::size_t tokenCount = 0;
+        const auto tokenizeSamples = timeIterations(iterations,
+                                                    [&]
+                                                    {
+                                                        tokenCount = 0;
+                                                        for (const auto &item : recognised.items)
+                                                        {
+                                                            tokens = tokenizer.tokenize(item.text);
+                                                            tokenCount += tokens.size();
+                                                        }
+                                                    });
+
+        CaseResult result;
+        result.name = name;
+        result.expectedChars = expected.size();
+        result.recognisedChars = actual.size();
+        result.regions = recognised.items.size();
+        result.characterErrorRate = expected.empty() ? 0.0
+                                                     : static_cast<double>(editDistance(expected, actual)) /
+                                                           static_cast<double>(expected.size());
+        result.ocr = summarise(ocrSamples);
+        result.tokenize = summarise(tokenizeSamples);
+        result.tokens = tokenCount;
+        results.push_back(result);
+    }
+
+    std::printf("\n%-16s %7s %7s %8s %9s %9s %9s %9s\n", "case", "chars", "regions", "CER", "ocr p50", "ocr p95",
+                "tok p50", "total p50");
+    for (const auto &result : results)
+    {
+        std::printf("%-16s %7zu %7zu %7.1f%% %9.1f %9.1f %9.2f %9.1f\n", result.name.c_str(), result.expectedChars,
+                    result.regions, result.characterErrorRate * 100.0, result.ocr.p50, result.ocr.p95,
+                    result.tokenize.p50, result.ocr.p50 + result.tokenize.p50);
+    }
+    std::printf("\nCER is character error rate against the case's expected text: 0%% is perfect,\n"
+                "and it rises when the engine misreads OR drops text. Read it beside the timing:\n"
+                "recognising less is always faster.\n");
+
+    if (!jsonPath.empty())
+    {
+        std::ofstream out(jsonPath);
+        if (out)
+        {
+            out << "{\n  \"iterations\": " << iterations << ",\n  \"cases\": [\n";
+            for (std::size_t i = 0; i < results.size(); ++i)
+            {
+                const auto &r = results[i];
+                out << "    {\"case\": \"" << r.name << "\", \"expected_chars\": " << r.expectedChars
+                    << ", \"recognised_chars\": " << r.recognisedChars << ", \"regions\": " << r.regions
+                    << ", \"cer\": " << r.characterErrorRate << ", \"ocr_p50_ms\": " << r.ocr.p50
+                    << ", \"ocr_p95_ms\": " << r.ocr.p95 << ", \"tokenize_p50_ms\": " << r.tokenize.p50
+                    << ", \"tokens\": " << r.tokens << "}" << (i + 1 < results.size() ? "," : "") << "\n";
+            }
+            out << "  ]\n}\n";
+            std::printf("\n[bench] results written to %s\n", jsonPath.c_str());
+        }
+    }
+
+    kaiwaCoreShutdown();
+    return 0;
+}

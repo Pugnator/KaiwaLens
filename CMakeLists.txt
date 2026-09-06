@@ -759,6 +759,48 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
 
     add_dependencies(ocr_smoke_tests PaddleOCRModels KAIWA_CORE)
 
+    # ─── kaiwa_bench: the human-visible path, timed and scored (#380) ───
+    #
+    # Not a test: it measures. It needs the same OCR stack the app uses, plus
+    # the dictionaries, so it lives beside the OCR test targets and shares
+    # their model directory.
+    add_executable(kaiwa_bench src/kaiwa_bench/main.cc)
+
+    set_target_properties(kaiwa_bench PROPERTIES
+      CXX_STANDARD 20
+      CXX_STANDARD_REQUIRED ON
+      OUTPUT_NAME "kaiwa_bench"
+    )
+
+    target_include_directories(kaiwa_bench PRIVATE
+      ${OCR_SRC_DIR}
+      src/kaiwa_core/include
+      externals/logger
+      externals
+      ${OpenCV_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(kaiwa_bench PRIVATE
+      kaiwa_ocr
+      KAIWA_CORE tinyLog
+      onnxruntime::onnxruntime
+      ${OpenCV_LIBS}
+    )
+
+    target_compile_definitions(kaiwa_bench PRIVATE
+      KAIWA_HAS_PADDLEOCR
+      KAIWA_BENCH_MODEL_DIR="${CMAKE_BINARY_DIR}/models/ppocr"
+      KAIWA_BENCH_CASES_DIR="${CMAKE_SOURCE_DIR}/tests/data/ocr"
+    )
+
+    add_custom_command(TARGET kaiwa_bench POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${ONNXRUNTIME_DLL_PATH}"
+        "$<TARGET_FILE_DIR:kaiwa_bench>/onnxruntime.dll"
+      COMMENT "Copying onnxruntime.dll for kaiwa_bench")
+
+    add_dependencies(kaiwa_bench PaddleOCRModels KAIWA_CORE)
+
     # ─── OCR Factory & Type Unit Tests ───
     set(OCR_UNIT_SOURCES
       tests/cpp/ocr/tst_ocr_factory.cc
