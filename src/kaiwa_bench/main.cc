@@ -213,6 +213,7 @@ void printUsage()
                 "  --cases DIR       corpus directory (default: the built-in test corpus)\n"
                 "  --case NAME       run one case only\n"
                 "  --iterations N    timed repeats per stage (default 10)\n"
+                "  --threads N       OCR CPU threads (default 4, the app's own default)\n"
                 "  --json PATH       write the results as JSON\n");
 }
 } // namespace
@@ -223,6 +224,9 @@ int main(int argc, char **argv)
     std::string only;
     std::string jsonPath;
     int iterations = 10;
+    // The app's default (ocr.paddleocr.cpu_threads). Overridable so the
+    // question "is 4 right on this machine?" can be answered with numbers.
+    int threads = 4;
 
     for (int i = 1; i < argc; ++i)
     {
@@ -239,6 +243,10 @@ int main(int argc, char **argv)
         else if (arg == "--iterations")
         {
             iterations = std::max(1, std::atoi(next().c_str()));
+        }
+        else if (arg == "--threads")
+        {
+            threads = std::max(1, std::atoi(next().c_str()));
         }
         else if (arg == "--json")
         {
@@ -265,11 +273,11 @@ int main(int argc, char **argv)
     config.det_model_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/det.onnx";
     config.rec_model_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/rec.onnx";
     config.dict_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/japan_dict.txt";
-    config.cpu_threads = 4;
+    config.cpu_threads = threads;
 
     Kaiwa::OCR::PaddleOCREngine engine(config);
     const auto load = timeIterations(1, [&] { (void)engine.init(); });
-    std::printf("[bench] model load            %8.1f ms   (once, at startup)\n", load[0]);
+    std::printf("[bench] model load            %8.1f ms   (once, at startup, %d thread(s))\n", load[0], threads);
 
     // The first inference allocates; the app pays this at startup now, and a
     // benchmark that included it would report a number no user ever sees.
@@ -369,7 +377,7 @@ int main(int argc, char **argv)
         std::ofstream out(jsonPath);
         if (out)
         {
-            out << "{\n  \"iterations\": " << iterations << ",\n  \"cases\": [\n";
+            out << "{\n  \"iterations\": " << iterations << ",\n  \"threads\": " << threads << ",\n  \"cases\": [\n";
             for (std::size_t i = 0; i < results.size(); ++i)
             {
                 const auto &r = results[i];

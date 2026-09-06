@@ -8,6 +8,9 @@
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "paddleocr_engine.hpp"
+
+#include <algorithm>
+#include <thread>
 #endif
 
 namespace Kaiwa::OCR
@@ -29,7 +32,22 @@ std::unique_ptr<IOCREngine> createEngine(const std::string &engineName, const Se
         cfg.rec_model_path = settings.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
         cfg.dict_path = settings.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");
         cfg.use_gpu = settings.getBool("ocr.paddleocr.use_gpu", false);
-        cfg.cpu_threads = settings.getInt("ocr.paddleocr.cpu_threads", 4);
+        // Physical cores, not logical, and not a fixed 4 (#380).
+        //
+        // Measured with kaiwa_bench on an i7-7700 (4 physical / 8 logical),
+        // OCR p50 on the subtitle case: 1 thread 169 ms, 2 threads 116 ms,
+        // 4 threads 106 ms, 6 threads 169 ms, 8 threads 263 ms. Past the
+        // physical core count it gets WORSE - 8 threads is 2.5x slower than
+        // 4 - because the inference threads fight over the same execution
+        // units. The old fixed 4 was right on this machine by luck and would
+        // oversubscribe a dual-core one just as badly.
+        //
+        // hardware_concurrency() reports logical processors, so halving it is
+        // the usual estimate for physical cores. An explicit setting still
+        // wins: this only changes what happens when nobody chose.
+        const unsigned logical = std::max(1u, std::thread::hardware_concurrency());
+        const int physicalGuess = static_cast<int>(std::max(1u, logical / 2u));
+        cfg.cpu_threads = settings.getInt("ocr.paddleocr.cpu_threads", physicalGuess);
         cfg.precision = settings.getString("ocr.paddleocr.precision", "fp32");
         cfg.det_thresh = settings.getFloat("ocr.det_threshold", 0.3f);
         cfg.rec_thresh = settings.getFloat("ocr.rec_threshold", 0.3f);
