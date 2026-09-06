@@ -104,30 +104,18 @@ constexpr int kNumTokenColors = static_cast<int>(std::size(kTokenColors));
 /// separators the display inserts (spaces between tokens, newlines in
 /// vertical popups). @return {begin, end} in wtext, or {-1, -1}.
 /// Apply alternating foreground colors to each space-delimited token in @p wtext.
-static void applyTokenColors(HWND hRichEdit, const std::wstring &wtext)
+/// Colour each token. The ranges come from the display builder rather than
+/// from scanning for spaces: the spaces are gone, because drawing them pushed
+/// the overlay off the text it sits on (field report, 2026-09-06).
+static void applyTokenColors(HWND hRichEdit, const std::vector<std::pair<int, int>> &tokens)
 {
-    const int n = static_cast<int>(wtext.size());
     int colorIdx = 0;
-    int pos = 0;
-    while (pos < n)
+    for (const auto &[wordStart, wordEnd] : tokens)
     {
-        // Skip separators.
-        while (pos < n && (wtext[pos] == L' ' || wtext[pos] == L'\n'))
+        if (wordEnd <= wordStart)
         {
-            ++pos;
+            continue;
         }
-        if (pos >= n)
-        {
-            break;
-        }
-        const int wordStart = pos;
-        // Advance to next separator.
-        while (pos < n && wtext[pos] != L' ' && wtext[pos] != L'\n')
-        {
-            ++pos;
-        }
-        const int wordEnd = pos;
-
         SendMessageW(hRichEdit, EM_SETSEL, wordStart, wordEnd);
 
         CHARFORMAT2W cf{};
@@ -357,7 +345,10 @@ struct OcrPopupUserData
     std::wstring wtext; // display text (tokenized, spaces between words)
     bool vertical;
     HFONT hFont;
-    HWND hEdit;                  // child EDIT control for selectable text
+    HWND hEdit; // child EDIT control for selectable text
+    /// [begin, end) per token over `wtext`, since the display no longer
+    /// carries space separators to recover them from.
+    std::vector<std::pair<int, int>> tokenRanges;
     HBRUSH hBgBrush;             // dark background brush
     std::string lastHoveredWord; // debounce — only trigger when the word changes
 
@@ -523,87 +514,6 @@ void updateCaptureStatus()
 static std::string g_lastLegacyResultId;
 #endif
 
-static std::string chainFromToken(const std::wstring &wfull, int left, int right);
-
-/// Return the space-delimited token under client position (@p mx, @p my) of an
-/// edit control, as UTF-8. Empty when the position is not on a token.
-static std::string wordAtEditPosition(HWND hEdit, int mx, int my)
-{
-    // RichEdit EM_CHARFROMPOS takes a POINTL* (not MAKELPARAM).
-    POINTL pl = {mx, my};
-    const int idx = static_cast<int>(SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
-
-    const int textLen = GetWindowTextLengthW(hEdit);
-    if (textLen <= 0 || idx < 0 || idx > textLen)
-    {
-        return {};
-    }
-
-    // Read the EDIT text (the spaced display version).
-    std::wstring wfull(textLen + 1, L'\0');
-    GetWindowTextW(hEdit, wfull.data(), textLen + 1);
-    wfull.resize(textLen);
-
-    // Expand to word boundaries (space-delimited tokens).
-    int left = idx;
-    while (left > 0 && wfull[left - 1] != L' ' && wfull[left - 1] != L'\n')
-    {
-        --left;
-    }
-    int right = idx;
-    while (right < textLen && wfull[right] != L' ' && wfull[right] != L'\n')
-    {
-        ++right;
-    }
-
-    if (left >= right)
-    {
-        return {};
-    }
-    // Re-assemble the verb chain when auxiliaries follow (向い|て|い|ます →
-    // 向いています) so the stemmer sees the whole conjugation.
-    return chainFromToken(wfull, left, right);
-}
-
-/// Yomitan-style scan lookup (#286): from the clicked token's start, take the
-/// raw text (display separators stripped) and let the deinflection engine find
-/// the longest prefix that is — or deinflects to — a dictionary word. This
-/// replaces heuristic chain reassembly: 向いています wins over 向い however
-/// the display tokenizer split the line, and compounds spanning token
-/// boundaries resolve whole.
-static std::string chainFromToken(const std::wstring &wfull, int left, int right)
-{
-    auto isSeparator = [](wchar_t c) { return c == L' ' || c == L'\n'; };
-
-    // Raw tail from the clicked position to end of line, separators stripped.
-    std::wstring tail;
-    tail.reserve(wfull.size() - static_cast<size_t>(left));
-    for (int i = left; i < static_cast<int>(wfull.size()); ++i)
-    {
-        if (!isSeparator(wfull[i]))
-        {
-            tail += wfull[i];
-        }
-    }
-
-    const std::string scanned = Grammar::scanLookupPrefix(wideToUtf8(tail));
-    if (!scanned.empty())
-    {
-        return scanned;
-    }
-
-    // Nothing validated (rare word, OCR noise): fall back to the clicked token.
-    std::wstring token;
-    for (int i = left; i < right; ++i)
-    {
-        if (!isSeparator(wfull[i]))
-        {
-            token += wfull[i];
-        }
-    }
-    return wideToUtf8(token);
-}
-
 /// Character index under a client-area point, RichEdit convention.
 static int charIndexAtPoint(HWND hEdit, int mx, int my)
 {
@@ -723,7 +633,8 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
     {
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
-        execute(PopupInteraction::onClick(editText(hEdit), charIndexAtPoint(hEdit, mx, my), policySpans()));
+        execute(PopupInteraction::onClick(editText(hEdit), charIndexAtPoint(hEdit, mx, my), policySpans(),
+                                          data->tokenRanges));
         // Fall through so the control still handles caret/selection.
     }
 
@@ -735,7 +646,7 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
         execute(PopupInteraction::onHover(editText(hEdit), charIndexAtPoint(hEdit, mx, my), policySpans(),
-                                          data->lastHoveredWord));
+                                          data->lastHoveredWord, data->tokenRanges));
     }
 
     // Let the EDIT handle everything else (selection, Ctrl+C, etc.)
@@ -880,14 +791,13 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
     // raw text as last resort.
     const std::string merged = scanMergedDisplay(text);
     const std::string display = !merged.empty() ? merged : (displayText.empty() ? text : displayText);
-    if (vertical)
-    {
-        data->wtext = utf8ToWide(verticalizeText(display));
-    }
-    else
-    {
-        data->wtext = utf8ToWide(display);
-    }
+    // The separators come out of the STRING and go into ranges. Drawing them
+    // made the overlay one space per boundary wider than the source, drifting
+    // further right with every token and forcing every glyph smaller to fit.
+    const auto collapsed =
+        PopupText::collapseTokenSeparators(utf8ToWide(vertical ? verticalizeText(display) : display));
+    data->wtext = collapsed.text;
+    data->tokenRanges = collapsed.tokens;
 
     // ── Font height: measured, not estimated (field request 2026-09-06) ──
     //
@@ -968,7 +878,7 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
             // Dark background via RichEdit message (works even if kRichEditClass == L"EDIT").
             SendMessageW(hEdit, EM_SETBKGNDCOLOR, 0, RGB(20, 20, 20));
             // Per-token colors.
-            applyTokenColors(hEdit, data->wtext);
+            applyTokenColors(hEdit, data->tokenRanges);
 
             // Grammar constructions (issue #271): find patterns in the raw
             // line, map their surfaces into the display text, underline them.

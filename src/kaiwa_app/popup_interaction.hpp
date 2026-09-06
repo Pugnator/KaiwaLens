@@ -17,6 +17,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace PopupInteraction
@@ -59,7 +60,8 @@ struct Decision
  * the token under the cursor becomes the start of a scan so verb chains
  * resolve whole (向い → 向いています).
  */
-Decision onClick(const std::wstring &display, int charIndex, const std::vector<Span> &spans);
+Decision onClick(const std::wstring &display, int charIndex, const std::vector<Span> &spans,
+                 const std::vector<std::pair<int, int>> &tokens = {});
 
 /**
  * @brief Same as onClick, with debouncing: returns Action::None when the
@@ -67,7 +69,7 @@ Decision onClick(const std::wstring &display, int charIndex, const std::vector<S
  * word does not re-issue lookups.
  */
 Decision onHover(const std::wstring &display, int charIndex, const std::vector<Span> &spans,
-                 const std::string &lastRequested);
+                 const std::string &lastRequested, const std::vector<std::pair<int, int>> &tokens = {});
 
 /**
  * @brief Keyboard policy. ESC dismisses in two stages (card first, then

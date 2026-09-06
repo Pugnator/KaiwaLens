@@ -326,4 +326,59 @@ int fitFontHeight(int boxW, int boxH, const MeasureAtHeight &measure, int minHei
     return best;
 }
 
+DisplayTokens collapseTokenSeparators(const std::wstring &spaced)
+{
+    DisplayTokens out;
+    out.text.reserve(spaced.size());
+
+    int tokenStart = -1;
+    const auto closeToken = [&]
+    {
+        if (tokenStart >= 0)
+        {
+            out.tokens.emplace_back(tokenStart, static_cast<int>(out.text.size()));
+            tokenStart = -1;
+        }
+    };
+
+    for (const wchar_t ch : spaced)
+    {
+        if (ch == L' ')
+        {
+            // Dropped: it is a boundary marker, not something the source has.
+            closeToken();
+            continue;
+        }
+        if (ch == L'\n')
+        {
+            // Kept: vertical text is laid out by these, so removing them would
+            // collapse the column into one line.
+            closeToken();
+            out.text.push_back(ch);
+            continue;
+        }
+        if (tokenStart < 0)
+        {
+            tokenStart = static_cast<int>(out.text.size());
+        }
+        out.text.push_back(ch);
+    }
+    closeToken();
+    return out;
+}
+
+std::pair<int, int> tokenBoundsIn(const std::vector<std::pair<int, int>> &tokens, int index)
+{
+    for (const auto &[begin, end] : tokens)
+    {
+        // Half-open, except that a click exactly at a token's end reads as
+        // that token: the caret sits there after clicking its last glyph.
+        if (index >= begin && index <= end && end > begin)
+        {
+            return {begin, end};
+        }
+    }
+    return {-1, -1};
+}
+
 } // namespace PopupText

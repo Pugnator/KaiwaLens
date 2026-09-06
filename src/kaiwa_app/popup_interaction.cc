@@ -27,7 +27,8 @@ const Span *spanAt(const std::vector<Span> &spans, int charIndex)
 }
 } // namespace
 
-Decision onClick(const std::wstring &display, int charIndex, const std::vector<Span> &spans)
+Decision onClick(const std::wstring &display, int charIndex, const std::vector<Span> &spans,
+                 const std::vector<std::pair<int, int>> &tokens)
 {
     Decision decision;
 
@@ -40,7 +41,10 @@ Decision onClick(const std::wstring &display, int charIndex, const std::vector<S
         return decision;
     }
 
-    const auto bounds = PopupText::tokenBoundsAt(display, charIndex);
+    // Ranges when the display carries them; scanning for separators only for
+    // a display built the old way (and for the tests that pin that behaviour).
+    const auto bounds =
+        tokens.empty() ? PopupText::tokenBoundsAt(display, charIndex) : PopupText::tokenBoundsIn(tokens, charIndex);
     if (bounds.first < 0)
     {
         return decision; // separator or out of range — nothing to look up
@@ -61,9 +65,9 @@ Decision onClick(const std::wstring &display, int charIndex, const std::vector<S
 }
 
 Decision onHover(const std::wstring &display, int charIndex, const std::vector<Span> &spans,
-                 const std::string &lastRequested)
+                 const std::string &lastRequested, const std::vector<std::pair<int, int>> &tokens)
 {
-    Decision decision = onClick(display, charIndex, spans);
+    Decision decision = onClick(display, charIndex, spans, tokens);
     if (decision.action == Action::None)
     {
         return decision;

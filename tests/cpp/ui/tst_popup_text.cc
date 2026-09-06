@@ -232,4 +232,85 @@ TEST(FitFontHeight, VerticalTextIsLimitedByHeightToo)
     EXPECT_GT((fitted + 1) * 8, 200);
 }
 
+/* ── The display carries token boundaries, not space separators ──────────
+ *
+ * Field report (2026-09-06): the overlay drifted further right the further
+ * along the line you looked. The display put a space between every token, so
+ * the drawn string was wider than the source by one space per boundary, and
+ * the width fit then shrank every glyph to compensate for width the source
+ * never had.
+ *
+ * The separators became explicit ranges. These pin both halves: what gets
+ * drawn, and that the boundaries survive their removal.
+ */
+
+TEST(CollapseTokenSeparators, DropsTheSpacesAndKeepsTheCharacters)
+{
+    const auto out = PopupText::collapseTokenSeparators(L"AB CD E");
+    EXPECT_EQ(out.text, L"ABCDE") << "a space the source does not have must not be drawn";
+    ASSERT_EQ(out.tokens.size(), 3u);
+    EXPECT_EQ(out.tokens[0], std::make_pair(0, 2));
+    EXPECT_EQ(out.tokens[1], std::make_pair(2, 4));
+    EXPECT_EQ(out.tokens[2], std::make_pair(4, 5));
+}
+
+TEST(CollapseTokenSeparators, RangesAddressTheirOwnToken)
+{
+    // The property that matters downstream: every range must cut its own
+    // token out of the collapsed text, or colouring and clicking land on the
+    // wrong glyphs.
+    const std::wstring spaced = L"日本 では オクラ";
+    const auto out = PopupText::collapseTokenSeparators(spaced);
+    ASSERT_EQ(out.tokens.size(), 3u);
+    const auto cut = [&](std::size_t i)
+    { return out.text.substr(out.tokens[i].first, out.tokens[i].second - out.tokens[i].first); };
+    EXPECT_EQ(cut(0), L"日本");
+    EXPECT_EQ(cut(1), L"では");
+    EXPECT_EQ(cut(2), L"オクラ");
+}
+
+TEST(CollapseTokenSeparators, KeepsNewlinesBecauseVerticalTextIsLaidOutByThem)
+{
+    // Removing these would collapse a vertical column into a single line.
+    const auto out = PopupText::collapseTokenSeparators(L"A\nB\nC");
+    EXPECT_EQ(out.text, L"A\nB\nC");
+    EXPECT_EQ(out.tokens.size(), 3u);
+}
+
+TEST(CollapseTokenSeparators, RunsOfSeparatorsDoNotMakeEmptyTokens)
+{
+    const auto out = PopupText::collapseTokenSeparators(L"  A   B  ");
+    EXPECT_EQ(out.text, L"AB");
+    ASSERT_EQ(out.tokens.size(), 2u);
+    for (const auto &[begin, end] : out.tokens)
+    {
+        EXPECT_LT(begin, end) << "an empty range selects nothing and colours nothing";
+    }
+}
+
+TEST(CollapseTokenSeparators, EmptyInputIsEmptyOutput)
+{
+    const auto out = PopupText::collapseTokenSeparators(L"");
+    EXPECT_TRUE(out.text.empty());
+    EXPECT_TRUE(out.tokens.empty());
+}
+
+TEST(TokenBoundsIn, FindsTheTokenUnderTheIndex)
+{
+    const std::vector<std::pair<int, int>> tokens{{0, 2}, {2, 4}, {4, 5}};
+    EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 0), std::make_pair(0, 2));
+    EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 1), std::make_pair(0, 2));
+    EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 3), std::make_pair(2, 4));
+    EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 4), std::make_pair(2, 4))
+        << "a click at a token's end reads as that token: the caret lands there";
+}
+
+TEST(TokenBoundsIn, OutsideEveryTokenIsNoToken)
+{
+    const std::vector<std::pair<int, int>> tokens{{0, 2}, {4, 6}};
+    EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 7), std::make_pair(-1, -1));
+    EXPECT_EQ(PopupText::tokenBoundsIn(tokens, -1), std::make_pair(-1, -1));
+    EXPECT_EQ(PopupText::tokenBoundsIn({}, 0), std::make_pair(-1, -1));
+}
+
 } // anonymous namespace

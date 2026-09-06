@@ -18,6 +18,7 @@
 #include <functional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace PopupText
 {
@@ -59,6 +60,39 @@ std::pair<int, int> findSpan(const std::wstring &text, const std::wstring &surfa
 /// Copy [from, to) of @p text with separators removed — turns a display
 /// span back into the raw surface for dictionary lookup.
 std::wstring stripSeparators(const std::wstring &text, int from, int to);
+
+/// A display string with its token boundaries carried explicitly.
+struct DisplayTokens
+{
+    /// What to draw. Space separators removed; newlines kept, because in
+    /// vertical text the newline IS the layout.
+    std::wstring text;
+    /// [begin, end) ranges over @ref text, one per token, in order.
+    std::vector<std::pair<int, int>> tokens;
+};
+
+/**
+ * @brief Remove the space separators and hand back the token ranges instead.
+ *
+ * The tokenized display inserts a space between tokens, and colouring and
+ * hit-testing both used to recover the boundaries by scanning for those
+ * spaces. That made the drawn string wider than the text it overlays - one
+ * space per boundary, accumulating left to right - so the overlay drifted off
+ * the source and had to be shrunk to fit (field report, 2026-09-06).
+ *
+ * Ranges are more accurate than scanning as well: a token that itself
+ * contains a space could never be recovered by looking for spaces.
+ */
+DisplayTokens collapseTokenSeparators(const std::wstring &spaced);
+
+/**
+ * @brief The token range containing @p index, or {-1, -1}.
+ *
+ * The range-carrying counterpart of @ref tokenBoundsAt, for a display that no
+ * longer has separators to scan for. A click between tokens (on a newline in
+ * vertical text) belongs to no token and says so.
+ */
+std::pair<int, int> tokenBoundsIn(const std::vector<std::pair<int, int>> &tokens, int index);
 
 /// Rendered size of the display text at a given font height, in pixels.
 /// Supplied by the caller so the arithmetic below can be tested without a
