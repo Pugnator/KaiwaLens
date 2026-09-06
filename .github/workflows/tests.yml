@@ -54,16 +54,25 @@ jobs:
         fetch-depth: 1
         submodules: 'recursive'
 
+    # No opencv. The whole OpenCV search sits inside
+    # `if(KAIWA_WITH_PADDLEOCR AND WIN32)`, and this job configures with
+    # PaddleOCR off — measured: cpp_tests then builds and lists the same 737
+    # tests, because the OCR test files belong to ocr_unit_tests and
+    # ocr_smoke_tests, not to this binary. Dropping it takes the largest
+    # package out of a step that was 2m44s of a 7m49s run.
+    #
+    # cache: true keeps the installation between runs, which is the rest of
+    # that step.
     - uses: msys2/setup-msys2@v2
       with:
         release: true
         msystem: UCRT64
         update: true
+        cache: true
         install: |
           make git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc
           mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
           mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
-          mingw-w64-ucrt-x86_64-opencv
           mingw-w64-ucrt-x86_64-ccache
 
     # Shared with windows_build.yml's cache by key prefix on purpose: whichever
@@ -90,9 +99,14 @@ jobs:
         # dependency of the OCR test targets and of kaiwa_bench, none of which
         # are built here, so naming these two keeps the model download - and
         # the app, the game, the installer and the packaging - out of the job.
+        #
+        # PADDLEOCR=OFF is what lets opencv leave the install list above. It
+        # costs this job nothing: verified locally that cpp_tests built this
+        # way lists the same 737 tests. The OCR engine itself is covered by
+        # ocr_unit_tests and ocr_smoke_tests in windows_build.yml.
         cmake -B build -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
-          -DKAIWA_WITH_PADDLEOCR=ON \
+          -DKAIWA_WITH_PADDLEOCR=OFF \
           -DKAIWA_VENDOR_OPENCV=OFF \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
         cmake --build build --target KaiwaCPP_tests KAIWA_CLI
