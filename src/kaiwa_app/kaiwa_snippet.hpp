@@ -192,6 +192,24 @@ struct SnippetRequest
     std::string context;
 };
 
+/**
+ * @brief Build the word card's contents for @p snippetText.
+ *
+ * A function of its inputs: it reads @p search and writes nothing. The hover
+ * pipeline calls it on its worker thread; a test calls it with its own
+ * DictSearch, which is what makes the card's entry RANKING testable - and the
+ * ranking is where the hovered word once lost to its own first character
+ * (tests/cpp/ui/tst_snippet_lookup.cc).
+ *
+ * @param includeExamples Fetch example sentences per entry. The card is
+ *        published once without them and again with them, so it opens
+ *        immediately and fills in.
+ * @param abandon Polled between entries; when it returns true the build stops
+ *        early and the partial result must not be published.
+ */
+SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snippetText, bool includeExamples,
+                             const std::function<bool()> &abandon = {});
+
 class SnippetProcessor
 {
   public:

@@ -203,20 +203,31 @@ SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText
 SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool includeExamples,
                                             const std::function<bool()> &abandon)
 {
+    if (!search_)
+    {
+        LOG_DEBUG("DictSearch not available for snippet '{}'\n", snippetText);
+        return {};
+    }
+    return buildSnippetCard(*search_, snippetText, includeExamples, abandon);
+}
+
+SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snippetText, bool includeExamples,
+                             const std::function<bool()> &abandon)
+{
     SnippetInfo newInfo;
     newInfo.clear();
 
-    if (!search_ || !search_->jmdict)
+    if (!search.jmdict)
     {
         LOG_DEBUG("DictSearch/JMDICT not available for snippet '{}'\n", snippetText);
         return newInfo;
     }
 
     // ── Step 1: tokenize the snippet so each word is looked up independently ──
-    Tokenizer::JMDictTokenizerDict tokDict(search_->jmdict.get());
+    Tokenizer::JMDictTokenizerDict tokDict(search.jmdict.get());
     Tokenizer::Options opts;
-    opts.morph_recheck = search_->unidict && !DictManagement::isUniDicEmpty();
-    Grammar::UniDicLemmatizerSource morphSrc(search_->unidict.get());
+    opts.morph_recheck = search.unidict && !DictManagement::isUniDicEmpty();
+    Grammar::UniDicLemmatizerSource morphSrc(search.unidict.get());
     // Engine chosen by the factory (#317). MeCab tokens carry the same
     // known/dict_id shape, so the stemmer-fallback flow below is unchanged.
     const auto tk = Tokenizer::makeTokenizer(tokDict, opts, opts.morph_recheck ? &morphSrc : nullptr);
@@ -239,9 +250,14 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
     // survive; and cap, so a common kana cannot cost unbounded work.
     enum class MatchRank
     {
-        DirectHit = 0, ///< The tokenizer resolved this token to this entry.
-        ExactSurface,  ///< The entry is spelled/read exactly as written.
-        StemDerived,   ///< Reached by deinflecting or stemming the token.
+        /// The WHOLE hovered span is this entry, as written or through its
+        /// own stem. Above everything found inside it: the reader pointed at
+        /// 食べて, and 食 is a different word that happens to start it.
+        WholeSpan = 0,
+        WholeSpanStem,
+        DirectHit,    ///< The tokenizer resolved this token to this entry.
+        ExactSurface, ///< The entry is spelled/read exactly as written.
+        StemDerived,  ///< Reached by deinflecting or stemming the token.
     };
 
     struct Candidate
@@ -269,10 +285,75 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
         // (#289 §3 needs the surface to draw ruby over the right characters).
         if (seenIds.insert(id).second)
         {
-            const uint32_t priority = search_->jmdict->priority_score_by_id(id, surface);
+            const uint32_t priority = search.jmdict->priority_score_by_id(id, surface);
             candidatesFound.push_back(Candidate{rank, tokenIndex, id, surface, priority});
         }
     };
+
+    // ── The whole span first (field report, 2026-09-06) ──────────────────
+    //
+    // `scanPrefix` chose this span because it IS a word - exactly, or by
+    // deinflecting to a validated one. Tokenizing it again can only take that
+    // apart: max-match reads 食べて as 食 + べ + て, all three of which are
+    // real entries, and the earliest one then led the card. Asking about the
+    // span itself costs two index lookups and one stem on the rare snippet
+    // the tokenizer split.
+    // Deliberately NOT gated on "the tokenizer split it". The first version
+    // was, and it did nothing: with UniDic present the tokenizer can return
+    // 食べて as ONE token that it has already resolved to 食, which takes the
+    // direct-hit path and never reaches the stemmer fallback either. Whether
+    // the span was split or mis-resolved, the answer is the same - ask about
+    // the span itself - and the cost is two index lookups plus one stem on a
+    // path that already runs a stemmer per token.
+    if (!snippetText.empty())
+    {
+        const auto rememberWhole = [&](MatchRank rank, const std::string &term)
+        {
+            for (const uint32_t id : search.jmdict->id_by_kanji(term))
+            {
+                remember(rank, 0, id, snippetText);
+            }
+            for (const uint32_t id : search.jmdict->id_by_reading(term))
+            {
+                remember(rank, 0, id, snippetText);
+            }
+        };
+
+        rememberWhole(MatchRank::WholeSpan, snippetText);
+
+        // Its own dictionary form, which is what the scanner validated. The
+        // stem is only asked for when the span is short enough to be a word:
+        // a whole recognised line reaches this function too (Enter looks the
+        // line up), and stemming a sentence would be a guess.
+        constexpr std::size_t kMaxSpanCodepoints = 16; // matches the scanner's window
+        if (UnicodeConvert::detail::utf8ToUtf32(snippetText).size() <= kMaxSpanCodepoints)
+        {
+            Grammar::Stemmer spanStemmer;
+            spanStemmer.setWord(snippetText);
+            // bestPlainForm() is the one that answers here, and the first
+            // version of this fix used the wrong two: measured on 食べて,
+            // getStemmed() and allPlainForms() give nothing (0 forms) while
+            // bestPlainForm() gives 食べる. It is also the same answer the
+            // scanner already validated the span with.
+            const std::string best = spanStemmer.bestPlainForm();
+            if (!best.empty() && best != snippetText)
+            {
+                rememberWhole(MatchRank::WholeSpanStem, best);
+            }
+            const std::string stemmed = spanStemmer.getStemmed();
+            if (!stemmed.empty() && stemmed != snippetText && stemmed != best)
+            {
+                rememberWhole(MatchRank::WholeSpanStem, stemmed);
+            }
+            for (const auto &alt : spanStemmer.allPlainForms())
+            {
+                if (!alt.empty() && alt != snippetText && alt != stemmed)
+                {
+                    rememberWhole(MatchRank::WholeSpanStem, alt);
+                }
+            }
+        }
+    }
 
     for (std::size_t tokenIndex = 0; tokenIndex < tokens.size(); ++tokenIndex)
     {
@@ -333,8 +414,8 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
 
         for (const auto &term : candidates)
         {
-            auto kanji_ids = search_->jmdict->id_by_kanji(term);
-            auto reading_ids = search_->jmdict->id_by_reading(term);
+            auto kanji_ids = search.jmdict->id_by_kanji(term);
+            auto reading_ids = search.jmdict->id_by_reading(term);
             if (!kanji_ids.empty() || !reading_ids.empty())
             {
                 LOG_DEBUG("  Token '{}' candidate '{}' → {} kanji, {} reading matches\n", tok.text, term,
@@ -362,7 +443,17 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
     // the tier, JMdict's own priority tags order the homographs — the
     // frequency dictionary was in the corpus all along. The tokenizer's
     // pick and the id return only as final tiebreaks for determinism.
-    const auto tierOf = [](MatchRank r) { return r == MatchRank::StemDerived ? 1 : 0; };
+    // Three tiers now. The whole span outranks its own pieces; within the
+    // per-token tier, DirectHit and ExactSurface still compare as one (the
+    // とき/斎 case below); stem-derived stays last.
+    const auto tierOf = [](MatchRank r)
+    {
+        if (r == MatchRank::WholeSpan || r == MatchRank::WholeSpanStem)
+        {
+            return 0;
+        }
+        return r == MatchRank::StemDerived ? 2 : 1;
+    };
     std::stable_sort(candidatesFound.begin(), candidatesFound.end(),
                      [&tierOf](const Candidate &a, const Candidate &b)
                      {
