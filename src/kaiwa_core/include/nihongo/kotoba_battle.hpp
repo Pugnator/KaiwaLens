@@ -16,6 +16,7 @@
 #include <nihongo/word_similarity.hpp>
 #include <nihongo/kotoba_homophone_duel.hpp>
 #include <nihongo/kotoba_antonym.hpp>
+#include <nihongo/review_scheduler.hpp>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -580,5 +581,25 @@ class KB_API KotobaBattle
     struct Impl;
     std::unique_ptr<Impl> pImpl;
 };
+
+/* ── Review classification (docs/REPETITION-DESIGN.md §5.3) ── */
+
+/**
+ * @brief Which kind of recall a mode actually demands.
+ *
+ * The judgement the whole tier system rests on, and free rather than buried
+ * in the engine for one reason: if a mode is filed under the wrong tier the
+ * intervals it earns are wrong forever, and nothing about a running game
+ * would look wrong. It is testable here.
+ */
+KAIWA_API Review::Tier reviewTierOf(GameMode mode);
+
+/**
+ * @brief Map a finished round onto SM-2's four answers.
+ *
+ * The games can observe these four honestly. A six-point self-report they
+ * cannot see would be invented precision.
+ */
+KAIWA_API Review::Grade reviewGradeOf(RoundOutcome outcome, int attemptsUsed, int hintsUsed);
 
 } // namespace Kotoba

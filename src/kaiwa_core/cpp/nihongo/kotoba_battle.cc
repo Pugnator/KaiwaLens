@@ -10,6 +10,7 @@
 #include <nihongo/kotoba_battle.hpp>
 #include "kotoba_feedback.hpp"
 #include "kotoba_store.hpp"
+#include <nihongo/review_scheduler.hpp>
 #include "kotoba_crossword.hpp"
 #include <nihongo/kotoba_kanji_duel.hpp>
 #include <nihongo/kotoba_kanji_forge.hpp>
@@ -2988,6 +2989,106 @@ struct KotobaBattle::Impl
         float newWeight = computeNewWordWeight(correct, failed);
         store->upsertWordPerformance(targetWord.reading, targetWord.surface, correct, failed,
                                      static_cast<float>(attempt), newWeight);
+
+        recordReview(outcome, round.hintsUsed);
+    }
+
+    /// Both live in the Kotoba namespace so they can be tested; see
+    /// kotoba_battle.hpp. These forwarders keep the call sites here short.
+    static Review::Tier tierOf(GameMode m)
+    {
+        return reviewTierOf(m);
+    }
+    static Review::Grade gradeOf(RoundOutcome outcome, int attemptsUsed, int hintsUsed)
+    {
+        return reviewGradeOf(outcome, attemptsUsed, hintsUsed);
+    }
+
+    /**
+     * @brief Record what this round says about the target word (§7).
+     *
+     * Two things happen, and only one of them is scheduling. The review is
+     * LOGGED whatever else follows, because the retention curve that judges
+     * the scheduler has to start accumulating before anyone trusts it. The
+     * state is then advanced so the queue exists when selection is ready to
+     * read it.
+     *
+     * A word with no entryId is skipped rather than stored under 0: an
+     * Anki-sourced word has no dictionary identity (see GameWord), and
+     * lumping all of them into one row is the exact failure review_state was
+     * keyed on the entry id to avoid.
+     */
+    void recordReview(RoundOutcome outcome, int hintsUsed)
+    {
+        if (targetWord.entryId == 0)
+        {
+            return;
+        }
+
+        const auto now = static_cast<std::int64_t>(std::time(nullptr));
+        const Review::Tier tier = tierOf(mode);
+        const Review::Grade grade = gradeOf(outcome, attempt, hintsUsed);
+
+        auto existing = store->loadReviewState(targetWord.entryId);
+        KotobaStore::ReviewRow row;
+        if (existing)
+        {
+            row = *existing;
+        }
+        else
+        {
+            // First time this word has been scheduled. Open from what the
+            // lookup log already knows about it rather than from a constant
+            // (§5.2) - the learner has usually met it while reading, and how
+            // hard it proved then beats a default of 2.5.
+            row.entryId = targetWord.entryId;
+            row.surface = targetWord.surface;
+            row.reading = targetWord.reading;
+            row.state = Review::seedFromLookups(lookupHistoryFor(targetWord.surface));
+        }
+
+        KotobaStore::ReviewEvent event;
+        event.entryId = row.entryId;
+        event.reviewedAtUnix = now;
+        event.mode = gameModeName(mode);
+        event.tier = tier;
+        event.grade = grade;
+        event.intervalDaysTested = row.state.intervalDays;
+        event.easeBefore = row.state.ease;
+        store->logReview(event);
+
+        row.state = Review::review(row.state, grade, tier);
+        row.lastReviewedUnix = now;
+        row.dueUnix = now + static_cast<std::int64_t>(row.state.intervalDays * 86400.0);
+        row.graduated = Review::isGraduated(row.state);
+        store->saveReviewState(row);
+    }
+
+    /// What the lookup log knows about a word before its first review. Empty
+    /// when the log is unavailable, which seeds the default - the same answer
+    /// a deck tool would give.
+    Review::LookupHistory lookupHistoryFor(const std::string &surface)
+    {
+        Review::LookupHistory history;
+        if (surface.empty())
+        {
+            return history;
+        }
+        try
+        {
+            if (!reviewLog)
+            {
+                reviewLog = std::make_unique<Notes::LookupLog>();
+            }
+            const auto stats = reviewLog->stats(surface);
+            history.count = stats.count;
+            history.distinctDays = stats.distinctDays;
+        }
+        catch (const std::exception &e)
+        {
+            LOG_DEBUG("KotobaBattle: lookup history unavailable for seeding: {}\n", e.what());
+        }
+        return history;
     }
 
     /* ── startRound helpers ── */
@@ -5668,6 +5769,64 @@ bool KotobaBattle::reloadWordPool()
     pImpl->poolDirty.store(false, std::memory_order_relaxed);
     pImpl->poolLoading.store(false, std::memory_order_relaxed);
     return !pImpl->wordPool.empty();
+}
+
+/* -- Review classification (docs/REPETITION-DESIGN.md 5.3) -- */
+
+/// Which kind of recall the mode actually demanded
+/// (docs/REPETITION-DESIGN.md §5.3). This is the judgement the whole tier
+/// system rests on, so it is written as one table rather than scattered
+/// through the modes: picking from four is not producing from nothing,
+/// and a mode that moves between tiers should move in one place.
+Review::Tier reviewTierOf(GameMode m)
+{
+    switch (m)
+    {
+    // Four choices on screen. The answer is present; the task is to
+    // recognise it.
+    case GameMode::KanjiDuel:
+    case GameMode::Gairaigo:
+    case GameMode::HomophoneDuel:
+    case GameMode::Antonym:
+    case GameMode::MeaningClue:
+        return Review::Tier::Recognition;
+
+    // The sentence, the grid or the chain is the cue; the word has to be
+    // recalled rather than picked, but something is holding the shape of
+    // it.
+    case GameMode::Cloze:
+    case GameMode::PatternHunt:
+    case GameMode::Crossword:
+    case GameMode::KanjiReveal:
+    case GameMode::ChainPuzzle:
+        return Review::Tier::CuedRecall;
+
+    // Produced cold: typed kana, assembled kanji, rebuilt sentence, or
+    // played from a hand with no prompt naming the answer.
+    case GameMode::Classic:
+    case GameMode::KanjiForge:
+    case GameMode::SentenceBuilder:
+    case GameMode::JukugoDominoes:
+    case GameMode::KanjiSolitaire:
+        return Review::Tier::Production;
+    }
+    return Review::Tier::Recognition;
+}
+
+/// Map a finished round onto SM-2's four answers. The games can observe
+/// these four honestly; a six-point self-report they cannot see would be
+/// invented precision.
+Review::Grade reviewGradeOf(RoundOutcome outcome, int attemptsUsed, int hintsUsed)
+{
+    if (outcome != RoundOutcome::Win)
+    {
+        return Review::Grade::Again;
+    }
+    if (hintsUsed > 0 || attemptsUsed > 2)
+    {
+        return Review::Grade::Hard;
+    }
+    return (attemptsUsed <= 1) ? Review::Grade::Easy : Review::Grade::Good;
 }
 
 } // namespace Kotoba

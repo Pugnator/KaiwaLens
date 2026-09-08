@@ -111,6 +111,7 @@ set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_gairaigo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_scheduler.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_store.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_classification.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_cloze.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_jukugo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_solitaire.cc
