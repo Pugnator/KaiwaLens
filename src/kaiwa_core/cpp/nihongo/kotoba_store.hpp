@@ -10,8 +10,11 @@
 #pragma once
 
 #include <nihongo/kotoba_battle.hpp>
+#include <nihongo/review_scheduler.hpp>
 #include <SQLiteCpp/SQLiteCpp.h>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -84,6 +87,54 @@ class KotobaStore
                                float attempts, float weightBoost) const;
     std::vector<WordPerformance> getWeightedWords(int limit) const;
     WordPerformance getWordPerformance(const std::string &reading) const;
+
+    /* ── Spaced repetition (docs/REPETITION-DESIGN.md) ── */
+
+    /// One word's place in the schedule. Keyed on the JMdict entry id rather
+    /// than the reading, because きゅう is five different words and
+    /// word_performance above cannot tell them apart.
+    struct ReviewRow
+    {
+        std::uint32_t entryId = 0;
+        std::string surface;
+        std::string reading;
+        Review::State state;
+        std::int64_t lastReviewedUnix = 0;
+        std::int64_t dueUnix = 0;
+        bool graduated = false;
+    };
+
+    /// One review as it happened. Recorded whether or not anything schedules
+    /// from it yet: §7 wants a retention baseline accumulating BEFORE the
+    /// scheduler is believed, not opinions formed afterwards.
+    struct ReviewEvent
+    {
+        std::uint32_t entryId = 0;
+        std::int64_t reviewedAtUnix = 0;
+        std::string mode; ///< the game mode that asked
+        Review::Tier tier = Review::Tier::Recognition;
+        Review::Grade grade = Review::Grade::Good;
+        double intervalDaysTested = 0.0; ///< the gap this review was testing
+        double easeBefore = 0.0;
+        bool passive = false; ///< reserved for §5.1; nothing sets it yet
+    };
+
+    /// Nullopt when the word has never been scheduled.
+    std::optional<ReviewRow> loadReviewState(std::uint32_t entryId) const;
+    bool saveReviewState(const ReviewRow &row) const;
+
+    /// Append-only. Never read by the scheduler - only by whoever asks the
+    /// retention question later.
+    bool logReview(const ReviewEvent &event) const;
+
+    /// Words due at or before `nowUnix`, most overdue first, graduates
+    /// excluded. Ordering by due date is what makes this a schedule rather
+    /// than the static priority queue word_performance offers.
+    std::vector<ReviewRow> dueForReview(std::int64_t nowUnix, int limit) const;
+
+    /// How many reviews have been recorded. The honest answer to "is there
+    /// enough data yet to judge the scheduler?".
+    int reviewLogSize() const;
 
     /* ── Badges ── */
 

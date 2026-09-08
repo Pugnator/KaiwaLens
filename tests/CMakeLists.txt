@@ -110,6 +110,7 @@ set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_pattern_hunt.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_gairaigo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_scheduler.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_store.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_cloze.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_jukugo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_solitaire.cc
@@ -204,6 +205,16 @@ set(KOTOBA_INTERNAL_SRCS
     ${KOTOBA_CORE_DIR}/kotoba_solitaire.cc
     ${KOTOBA_CORE_DIR}/kotoba_chain_puzzle.cc
     ${KOTOBA_CORE_DIR}/kotoba_match_log.cc
+    # Compiled in so the review schema can be tested against a real database.
+    # KotobaStore had no tests at all before this (docs/TESTS.md), which is
+    # part of why word_performance's reading key survived as long as it did.
+    #
+    # Only the store. review_scheduler.cc is KAIWA_API-exported and therefore
+    # comes from the DLL like any other public symbol - compiling it here as
+    # well is a multiple-definition link error, which is the same distinction
+    # the ANKI_INTERNAL_SRCS comment above draws: internal sources are built
+    # in, exported ones are linked.
+    ${KOTOBA_CORE_DIR}/kotoba_store.cc
 )
 
 # The miniapp tests were listed here, commented out, when Crow's wvalue API

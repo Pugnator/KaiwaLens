@@ -3,7 +3,8 @@
  * @brief SQLite persistence layer for ことばバトル game data.
  *
  * Extends ankiconnect.db3 with game_rounds, player_profile,
- * word_performance, and badges tables. Uses schema_version = 3
+ * word_performance, review_state, review_log and badges tables.
+ * Uses schema_version = 4.
  * (version 1-2 are owned by ac_store).
  */
 
@@ -17,7 +18,7 @@ namespace Kotoba
 {
 
 /* ── Schema version owned by this module ── */
-static constexpr int KOTOBA_SCHEMA_VERSION = 3;
+static constexpr int KOTOBA_SCHEMA_VERSION = 4;
 
 /* ═══════════════════════════ Lifecycle ══════════════════════════════════ */
 
@@ -155,7 +156,69 @@ bool KotobaStore::migrate()
             )
         )");
 
+        // ── review_state (schema 4) ──
+        //
+        // Keyed on the JMdict entry id, deliberately, because word_performance
+        // above is keyed on the READING and that conflates words which are not
+        // the same word. きゅう alone covers 急, 球, 給, 旧 and 九; answering
+        // one of them currently marks the whole family as practised, and
+        // `surface` is overwritten by whichever was seen last. The project
+        // already knows better - Homophone Duel is an entire mode built on
+        // those being distinct - and a scheduler inheriting that error would
+        // do worse than mis-count: it would stop showing words the learner has
+        // never actually seen.
+        //
+        // This table does not migrate word_performance; it supersedes it for
+        // scheduling. word_performance keeps driving the old weighted draw
+        // until selection moves over, and can be retired then.
+        db_->exec(R"(
+            CREATE TABLE IF NOT EXISTS review_state (
+                entry_id      INTEGER PRIMARY KEY,
+                surface       TEXT    NOT NULL,
+                reading       TEXT    NOT NULL,
+                reps          INTEGER DEFAULT 0,
+                lapses        INTEGER DEFAULT 0,
+                ease          REAL    DEFAULT 2.5,
+                interval_days REAL    DEFAULT 0,
+                tier          INTEGER DEFAULT 0,
+                last_reviewed INTEGER,
+                due           INTEGER,
+                graduated     INTEGER DEFAULT 0
+            )
+        )");
+
+        // ── review_log (schema 4) ──
+        //
+        // Written before anything reads it, on purpose (docs/REPETITION-DESIGN
+        // §7). A scheduler is the easiest thing in software to believe in
+        // without evidence: it emits plausible numbers whatever it does, and
+        // the loop that would contradict it is months long. Recording every
+        // review from the day the games start reporting means there is a
+        // retention baseline to judge the scheduler against when it ships,
+        // rather than an opinion formed after the fact.
+        //
+        // `passive` is reserved for §5.1 - a word met while reading and not
+        // looked up. Nothing writes 1 yet; the column exists so the baseline
+        // and the later data share one shape.
+        db_->exec(R"(
+            CREATE TABLE IF NOT EXISTS review_log (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                entry_id      INTEGER NOT NULL,
+                reviewed_at   INTEGER NOT NULL,
+                mode          TEXT    NOT NULL,
+                tier          INTEGER NOT NULL,
+                grade         INTEGER NOT NULL,
+                interval_days REAL    DEFAULT 0,
+                ease_before   REAL    DEFAULT 0,
+                passive       INTEGER DEFAULT 0
+            )
+        )");
+
         // ── Indexes ──
+        db_->exec("CREATE INDEX IF NOT EXISTS idx_review_due ON review_state(due)");
+        db_->exec("CREATE INDEX IF NOT EXISTS idx_review_graduated ON review_state(graduated)");
+        db_->exec("CREATE INDEX IF NOT EXISTS idx_review_log_entry ON review_log(entry_id)");
+        db_->exec("CREATE INDEX IF NOT EXISTS idx_review_log_at ON review_log(reviewed_at)");
         db_->exec("CREATE INDEX IF NOT EXISTS idx_game_round_mode ON game_rounds(mode)");
         db_->exec("CREATE INDEX IF NOT EXISTS idx_game_round_daily ON game_rounds(daily_date)");
         db_->exec("CREATE INDEX IF NOT EXISTS idx_game_round_outcome ON game_rounds(outcome)");
@@ -178,7 +241,7 @@ bool KotobaStore::migrate()
         )");
 
         // ── Bump schema version ──
-        db_->exec("INSERT OR REPLACE INTO sync_meta(key, value) VALUES('schema_version', '3')");
+        db_->exec("INSERT OR REPLACE INTO sync_meta(key, value) VALUES('schema_version', '4')");
 
         tx.commit();
         LOG_INFO("KotobaStore::migrate(): success\n");
@@ -522,6 +585,192 @@ WordPerformance KotobaStore::getWordPerformance(const std::string &reading) cons
         LOG_INFO("KotobaStore::getWordPerformance(): %s\n", e.what());
     }
     return wp;
+}
+
+/* ═════════════════ Spaced repetition (REPETITION-DESIGN) ════════════════ */
+
+std::optional<KotobaStore::ReviewRow> KotobaStore::loadReviewState(std::uint32_t entryId) const
+{
+    if (!db_)
+    {
+        return std::nullopt;
+    }
+    try
+    {
+        SQLite::Statement q(*db_, R"(
+            SELECT entry_id, surface, reading, reps, lapses, ease, interval_days,
+                   tier, last_reviewed, due, graduated
+            FROM review_state WHERE entry_id = ?
+        )");
+        q.bind(1, static_cast<int64_t>(entryId));
+        if (!q.executeStep())
+        {
+            return std::nullopt;
+        }
+        ReviewRow row;
+        row.entryId = static_cast<std::uint32_t>(q.getColumn(0).getInt64());
+        row.surface = q.getColumn(1).getString();
+        row.reading = q.getColumn(2).getString();
+        row.state.reps = q.getColumn(3).getInt();
+        row.state.lapses = q.getColumn(4).getInt();
+        row.state.ease = q.getColumn(5).getDouble();
+        row.state.intervalDays = q.getColumn(6).getDouble();
+        row.state.tier = static_cast<Review::Tier>(q.getColumn(7).getInt());
+        row.lastReviewedUnix = q.getColumn(8).getInt64();
+        row.dueUnix = q.getColumn(9).getInt64();
+        row.graduated = q.getColumn(10).getInt() != 0;
+        return row;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_INFO("KotobaStore::loadReviewState(): %s\n", e.what());
+        return std::nullopt;
+    }
+}
+
+bool KotobaStore::saveReviewState(const ReviewRow &row) const
+{
+    if (!db_ || row.entryId == 0)
+    {
+        return false;
+    }
+    try
+    {
+        SQLite::Statement stmt(*db_, R"(
+            INSERT INTO review_state
+                (entry_id, surface, reading, reps, lapses, ease, interval_days,
+                 tier, last_reviewed, due, graduated)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(entry_id) DO UPDATE SET
+                surface       = excluded.surface,
+                reading       = excluded.reading,
+                reps          = excluded.reps,
+                lapses        = excluded.lapses,
+                ease          = excluded.ease,
+                interval_days = excluded.interval_days,
+                tier          = excluded.tier,
+                last_reviewed = excluded.last_reviewed,
+                due           = excluded.due,
+                graduated     = excluded.graduated
+        )");
+        stmt.bind(1, static_cast<int64_t>(row.entryId));
+        stmt.bind(2, row.surface);
+        stmt.bind(3, row.reading);
+        stmt.bind(4, row.state.reps);
+        stmt.bind(5, row.state.lapses);
+        stmt.bind(6, row.state.ease);
+        stmt.bind(7, row.state.intervalDays);
+        stmt.bind(8, static_cast<int>(row.state.tier));
+        stmt.bind(9, static_cast<int64_t>(row.lastReviewedUnix));
+        stmt.bind(10, static_cast<int64_t>(row.dueUnix));
+        stmt.bind(11, row.graduated ? 1 : 0);
+        stmt.exec();
+        return true;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_INFO("KotobaStore::saveReviewState(): %s\n", e.what());
+        return false;
+    }
+}
+
+bool KotobaStore::logReview(const ReviewEvent &event) const
+{
+    if (!db_ || event.entryId == 0)
+    {
+        return false;
+    }
+    try
+    {
+        SQLite::Statement stmt(*db_, R"(
+            INSERT INTO review_log
+                (entry_id, reviewed_at, mode, tier, grade, interval_days, ease_before, passive)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        )");
+        stmt.bind(1, static_cast<int64_t>(event.entryId));
+        stmt.bind(2, static_cast<int64_t>(event.reviewedAtUnix));
+        stmt.bind(3, event.mode);
+        stmt.bind(4, static_cast<int>(event.tier));
+        stmt.bind(5, static_cast<int>(event.grade));
+        stmt.bind(6, event.intervalDaysTested);
+        stmt.bind(7, event.easeBefore);
+        stmt.bind(8, event.passive ? 1 : 0);
+        stmt.exec();
+        return true;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_INFO("KotobaStore::logReview(): %s\n", e.what());
+        return false;
+    }
+}
+
+std::vector<KotobaStore::ReviewRow> KotobaStore::dueForReview(std::int64_t nowUnix, int limit) const
+{
+    std::vector<ReviewRow> out;
+    if (!db_)
+    {
+        return out;
+    }
+    try
+    {
+        // Most overdue first, and graduates left out entirely. That ordering
+        // is the whole difference from word_performance's
+        //   ORDER BY weight_boost DESC, last_shown ASC
+        // which is a fixed priority: it cannot say "not yet" about anything.
+        SQLite::Statement q(*db_, R"(
+            SELECT entry_id, surface, reading, reps, lapses, ease, interval_days,
+                   tier, last_reviewed, due, graduated
+            FROM review_state
+            WHERE graduated = 0 AND due <= ?
+            ORDER BY due ASC
+            LIMIT ?
+        )");
+        q.bind(1, static_cast<int64_t>(nowUnix));
+        q.bind(2, limit);
+        while (q.executeStep())
+        {
+            ReviewRow row;
+            row.entryId = static_cast<std::uint32_t>(q.getColumn(0).getInt64());
+            row.surface = q.getColumn(1).getString();
+            row.reading = q.getColumn(2).getString();
+            row.state.reps = q.getColumn(3).getInt();
+            row.state.lapses = q.getColumn(4).getInt();
+            row.state.ease = q.getColumn(5).getDouble();
+            row.state.intervalDays = q.getColumn(6).getDouble();
+            row.state.tier = static_cast<Review::Tier>(q.getColumn(7).getInt());
+            row.lastReviewedUnix = q.getColumn(8).getInt64();
+            row.dueUnix = q.getColumn(9).getInt64();
+            row.graduated = q.getColumn(10).getInt() != 0;
+            out.push_back(std::move(row));
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_INFO("KotobaStore::dueForReview(): %s\n", e.what());
+    }
+    return out;
+}
+
+int KotobaStore::reviewLogSize() const
+{
+    if (!db_)
+    {
+        return 0;
+    }
+    try
+    {
+        SQLite::Statement q(*db_, "SELECT COUNT(*) FROM review_log");
+        if (q.executeStep())
+        {
+            return q.getColumn(0).getInt();
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_INFO("KotobaStore::reviewLogSize(): %s\n", e.what());
+    }
+    return 0;
 }
 
 /* ══════════════════════════ Badges (T014) ═══════════════════════════════ */

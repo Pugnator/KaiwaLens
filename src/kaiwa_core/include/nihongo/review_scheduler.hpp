@@ -100,9 +100,12 @@ KAIWA_API State seedFromLookups(const LookupHistory &history);
  * @param tier     what kind of recall was actually tested
  * @return the state after, including the next interval
  *
- * Tier is not allowed to inflate: a word answered at Recognition keeps its
- * tier, and only a success at or above the current tier promotes it. That
- * stops a run of four-choice wins from earning production-length intervals.
+ * Tier is not allowed to inflate. A success promotes exactly one step, and
+ * only when it was earned AT or ABOVE the current tier - so answering
+ * reliably where the word currently sits earns a harder test next time, and
+ * an answer from below buys nothing. A run of four-choice wins therefore
+ * settles one step up and stops, rather than walking a word to Production it
+ * has never been asked to produce.
  */
 KAIWA_API State review(const State &current, Grade grade, Tier tier);
 
