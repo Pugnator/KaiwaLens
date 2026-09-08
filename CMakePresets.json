@@ -1,0 +1,81 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "ucrt64",
+      "inherits": "base",
+      "displayName": "MSYS2 UCRT64 GCC (the shipping toolchain)",
+      "description": "What releases are built with. Requires an MSYS2 UCRT64 environment on PATH.",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "KAIWA_VENDOR_OPENCV": "ON"
+      }
+    },
+    {
+      "name": "ucrt64-tests",
+      "inherits": "ucrt64",
+      "displayName": "UCRT64, tests only (no OCR)",
+      "description": "What .github/workflows/tests.yml builds: PaddleOCR off, so no OpenCV and no model download.",
+      "binaryDir": "${sourceDir}/build-tests",
+      "cacheVariables": {
+        "KAIWA_WITH_PADDLEOCR": "OFF",
+        "KAIWA_VENDOR_OPENCV": "OFF"
+      }
+    },
+    {
+      "name": "msvc",
+      "inherits": "base",
+      "displayName": "MSVC 2022 x64 (in progress, #381)",
+      "description": "Run from a Developer PowerShell, or with the toolset otherwise on PATH. Needs VCPKG_ROOT set; see docs/MSVC-BUILD.md.",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "KAIWA_WITH_PADDLEOCR": "OFF",
+        "KAIWA_VENDOR_OPENCV": "OFF",
+        "KAIWA_WITH_MECAB": "OFF",
+        "KAIWA_LENS_WITH_APP": "OFF",
+        "KAIWA_LENS_WITH_INSTALLER": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "ucrt64",
+      "configurePreset": "ucrt64"
+    },
+    {
+      "name": "ucrt64-tests",
+      "configurePreset": "ucrt64-tests",
+      "targets": [
+        "KaiwaCPP_tests",
+        "KAIWA_CLI"
+      ]
+    },
+    {
+      "name": "msvc-core",
+      "configurePreset": "msvc",
+      "description": "The core alone. Widen to KAIWA_CLI, then the tests, as each starts building.",
+      "targets": [
+        "KAIWA_CORE"
+      ]
+    }
+  ]
+}

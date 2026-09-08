@@ -1,0 +1,29 @@
+{
+  "$comment": [
+    "Dependencies that MSYS2 supplies on the MinGW/UCRT64 build and that MSVC",
+    "has no source for (#381). Everything else the project needs is either a",
+    "submodule under externals/ (curl, libxml2, yaml-cpp, SQLiteCpp, rapidcsv,",
+    "logger) or fetched by CMake (Lua, ONNX Runtime, OpenCV, the OCR models),",
+    "so this list is deliberately short and should stay that way.",
+    "",
+    "No builtin-baseline: the vcpkg checkout is shallow, and pinning a commit",
+    "it does not have would fail at configure. Pin one here when the MSVC",
+    "build is green and reproducibility starts to matter more than setup cost."
+  ],
+  "name": "kaiwalens",
+  "version-string": "0.40",
+  "description": "Offline Japanese reading companion - MSVC dependency manifest",
+  "homepage": "https://github.com/Pugnator/KaiwaLens",
+  "dependencies": [
+    "openssl",
+    "bzip2",
+    {
+      "name": "libarchive",
+      "default-features": false,
+      "features": [
+        "bzip2"
+      ]
+    },
+    "nlohmann-json"
+  ]
+}

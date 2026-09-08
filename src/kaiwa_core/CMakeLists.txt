@@ -261,6 +261,15 @@ else()
 endif()
 
 add_library(KAIWA_CORE SHARED ${CPPSRC})
+
+# MSVC has no inline assembler, so incbin.h can only declare the embedded
+# assets there; these four sources are the ones that ask for them (#381).
+# A no-op on GCC/Clang, which keep the .incbin path.
+kaiwa_add_embedded_assets(KAIWA_CORE
+  ${CMAKE_CURRENT_SOURCE_DIR}/${SRCDIR}/settings/manager.cc
+  ${CMAKE_CURRENT_SOURCE_DIR}/${SRCDIR}/corpus/jlpt_dict_compiler.cc
+  ${CMAKE_CURRENT_SOURCE_DIR}/${SRCDIR}/nihongo/kotoba_curriculum.cc
+  ${CMAKE_CURRENT_SOURCE_DIR}/${SRCDIR}/luabind/resources_map.cc)
 # KAIWA_API reads as dllexport only while building this target; every
 # consumer of the headers gets dllimport (#300). PRIVATE on purpose — the
 # define must not propagate to targets that link the DLL.
