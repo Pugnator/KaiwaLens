@@ -179,6 +179,14 @@ if(WIN32)
   add_definitions("-D_WIN32_WINNT_WIN10=0x0A00")  
   add_definitions("-D_CRT_SECURE_NO_WARNINGS")
   add_definitions("-D_CRT_NONSTDC_NO_DEPRECATE")
+  # windows.h defines min and max as macros unless told not to, and then any
+  # std::max(a, b) in a translation unit that reached windows.h - directly or
+  # through a header - fails to compile. The codebase already writes
+  # (std::max)(a, b) in 103 places to dodge this; that is a workaround for a
+  # define we can simply set, and it only ever protected the files somebody
+  # remembered. Set once, here, for every toolchain: MinGW's headers define
+  # the macros too, so this is not an MSVC-only concern (#381).
+  add_definitions("-DNOMINMAX")
 endif()
 
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.8.tar.gz")

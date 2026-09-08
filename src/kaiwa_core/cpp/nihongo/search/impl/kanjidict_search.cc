@@ -2,6 +2,7 @@
 #include "nihongo/kanjidict_search.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include "error.hpp"
+#include "util/compiler.hpp"
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 #include <SQLiteCpp/SQLiteCpp.h>
@@ -198,7 +199,7 @@ std::vector<std::uint32_t> KanjiDictSearch::list_by_freq(uint32_t freq, uint32_t
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_CALL("SQL exception: {} at {} {}:{}\n", e.what(), __PRETTY_FUNCTION__, __FILE__, __LINE__);
+        LOG_CALL("SQL exception: {} at {} {}:{}\n", e.what(), KAIWA_PRETTY_FUNCTION, __FILE__, __LINE__);
         return std::vector<std::uint32_t>{};
     }
     return result;

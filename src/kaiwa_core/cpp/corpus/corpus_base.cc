@@ -4,6 +4,7 @@
 #include <thread>
 #include "corpus_base.hpp"
 #include "dict_mgmt.hpp"
+#include "util/compiler.hpp"
 #include "settings/manager.hpp"
 #include "base_dict_compiler.hpp"
 #include "logger/log.hpp"
@@ -34,7 +35,7 @@ CorpusAccessPoint::CorpusAccessPoint(const std::string &dictFile)
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_DEBUG("SQLite exception: {} at {} {}:{}\n", e.what(), __PRETTY_FUNCTION__, __FILE__, __LINE__);
+        LOG_DEBUG("SQLite exception: {} at {} {}:{}\n", e.what(), KAIWA_PRETTY_FUNCTION, __FILE__, __LINE__);
     }
 }
 
