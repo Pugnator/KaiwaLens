@@ -284,13 +284,30 @@ add_test(NAME lua_speech_voice
 add_test(NAME lua_modules
     COMMAND KAIWA_CLI --script tests/lua/test_modules.lua
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-target_link_libraries(KaiwaCPP_tests PUBLIC 
+target_link_libraries(KaiwaCPP_tests PUBLIC
     kaiwa_gtest
-    KAIWA_CORE 
+    KAIWA_CORE
     tinyLog
     SQLiteCpp  # For AnkiConnect internal tests (ac_store)
     Threads::Threads  # std::thread in the store and session tests
     libcurl  # Vendored libcurl for HTTP testing
+    # tst_lua_facade.cc says it "needs no lua_State access from the test
+    # binary (see #300)", and that was true of the code it was written
+    # against. It is not true of the build: LuaTableFacade::callInternal is a
+    # template in lua_facade.hpp, so it instantiates in THIS translation unit
+    # and calls lua_getfield, lua_pcallk and a dozen more directly.
+    #
+    # It linked anyway until now only because kaiwa_core.dll's import library
+    # happened to carry the whole Lua C API - the leak the comment beside
+    # KAIWA_CORE's visibility settings claims does not exist. Building Lua as
+    # a CMake target (#381) stopped that leak, which is the documented intent,
+    # and left this dependency with nowhere to resolve from.
+    #
+    # Naming it is the honest fix for now. The one that matches #300 is to
+    # move the template body behind the ABI so the facade really is the only
+    # thing a consumer needs; that is a change to the Lua boundary, not to
+    # the MSVC build.
+    liblua
 )
 
 if(WIN32)

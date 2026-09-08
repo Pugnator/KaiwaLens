@@ -34,6 +34,7 @@ endif()
 include(ExternalProject)
 include(cmake/objdump.cmake)
 include(cmake/cppcheck.cmake)
+include(cmake/embedded_assets.cmake)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
@@ -192,27 +193,23 @@ endif()
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.8.tar.gz")
 set(LUA_SOURCE_DIR ${CMAKE_BINARY_DIR}/externals/lua/src)
 
-if(MSVC)
-  set(LUA_BUILD_CMD ${CMAKE_COMMAND} -E chdir ${LUA_SOURCE_DIR} cmd /C msvcbuild.bat)
-  set(LUA_BUILD_BYPRODUCTS ${LUA_SOURCE_DIR}/lua54.lib ${LUA_SOURCE_DIR}/lua54.dll)
-  set(LUA_RUNTIME_LOCATION ${LUA_SOURCE_DIR}/lua54.dll)
-elseif(WIN32)
-  set(LUA_BUILD_CMD ${CMAKE_COMMAND} -E chdir ${LUA_SOURCE_DIR} make mingw)
-  set(LUA_BUILD_BYPRODUCTS ${LUA_SOURCE_DIR}/liblua.a)
-else()
-  set(LUA_BUILD_CMD ${CMAKE_COMMAND} -E chdir ${LUA_SOURCE_DIR} make linux MYCFLAGS=-fPIC)
-  set(LUA_BUILD_BYPRODUCTS ${LUA_SOURCE_DIR}/liblua.a)
-endif()
-
 set(LUA_INCLUDE_DIR ${LUA_SOURCE_DIR})
 set(LUA_LIB_DIR ${LUA_SOURCE_DIR})
 
+# Fetch and extract only. Lua is COMPILED by cmake/lua.cmake, as an ordinary
+# CMake target, on every toolchain (#381).
+#
+# What used to be here was a per-toolchain BUILD_COMMAND, and each arm
+# depended on something outside CMake. The MSVC one ran msvcbuild.bat, which
+# the Lua 5.4.8 tarball has not shipped for years: configure succeeded and the
+# link then failed with no lua54.lib, so it read as MSVC support while being
+# dead code. The MinGW one shelled out to `make`, which is one more thing a
+# fresh checkout can be missing for no good reason.
 ExternalProject_Add(LuaCompiler
     URL ${LUA_URL}
     SOURCE_DIR ${CMAKE_BINARY_DIR}/externals/lua
     CONFIGURE_COMMAND ""
-    BUILD_COMMAND ${LUA_BUILD_CMD}
-  BUILD_BYPRODUCTS ${LUA_BUILD_BYPRODUCTS}
+    BUILD_COMMAND ""
     BUILD_ALWAYS false
     BUILD_IN_SOURCE true
     DOWNLOAD_EXTRACT_TIMESTAMP true
@@ -220,16 +217,8 @@ ExternalProject_Add(LuaCompiler
     EXCLUDE_FROM_ALL TRUE
 )
 
-if(MSVC)
-  add_library(liblua SHARED IMPORTED)
-  set_target_properties(liblua PROPERTIES IMPORTED_LOCATION ${LUA_RUNTIME_LOCATION} IMPORTED_IMPLIB ${LUA_LIB_DIR}/lua54.lib)
-else()
-  add_library(liblua STATIC IMPORTED)
-  set_target_properties(liblua PROPERTIES IMPORTED_LOCATION ${LUA_LIB_DIR}/liblua.a)
-endif()
-add_dependencies(liblua LuaCompiler)
-ExternalProject_Get_property(LuaCompiler SOURCE_DIR)
-message("Lua will be found at '${SOURCE_DIR}/src'")
+include(cmake/lua.cmake)
+message(STATUS "Lua sources at '${LUA_SOURCE_DIR}'")
 
 # ASIO's defines used to live here, applied to every target on every
 # platform for a library only kaiwa_webapp uses — and that is gated on

@@ -4,7 +4,12 @@ project(LuaBytecode)
 
 set(LUA_SRC_DIR "${CMAKE_CURRENT_BINARY_DIR}/../../../externals/lua/src")
 set(LUA_BIN_DIR ${CMAKE_BINARY_DIR}/kaiwa_core/lua)
-set(LUA_EXECUTABLE "${LUA_SRC_DIR}/luac")
+
+# The bytecode compiler is a target we build (cmake/lua.cmake), not a binary
+# that happens to appear in the extracted tarball after `make` has run in it.
+# Naming the target rather than a path is what lets Ninja order this step
+# after luac exists instead of hoping it does (#381).
+set(LUA_EXECUTABLE $<TARGET_FILE:luac>)
 
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/lua_sources.lst LUA_FILES_LIST)
 string(REPLACE "\n" ";" LUA_FILES_LIST ${LUA_FILES_LIST})
@@ -31,10 +36,9 @@ foreach(CurrentLuaFile IN LISTS LUA_SINGLE_FILES)
         COMMENT "Compiling Lua file: ${CurrentLuaFile}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${TargetDirectory}"
         COMMAND ${LUA_EXECUTABLE} -o ${OutputFile} ${CurrentLuaFile}
-        COMMAND ${CMAKE_COMMAND} -E sleep 5
-        DEPENDS ${CurrentLuaFile}
+        DEPENDS ${CurrentLuaFile} luac
         VERBATIM
-    )    
+    )
 endforeach()
 
 set(EMBEDDED_LUA_LIST "${CMAKE_CURRENT_SOURCE_DIR}/lua_sources.lst")
@@ -45,6 +49,6 @@ set_source_files_properties(
 )
 
 add_custom_target(LuaBytecode ALL DEPENDS ${ALL_LUA_BYTECODE_FILES} ${EMBEDDED_LUA_LIST})
-add_dependencies(LuaBytecode LuaCompiler)
+add_dependencies(LuaBytecode luac)
 
 include_directories(${LUA_SRC_DIR})
