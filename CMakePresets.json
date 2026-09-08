@@ -48,6 +48,12 @@
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
         "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "KAIWA_USE_CCACHE": "OFF",
+        "CURL_BROTLI": "OFF",
+        "CURL_ZSTD": "OFF",
+        "USE_NGHTTP2": "OFF",
+        "USE_LIBIDN2": "OFF",
+        "CURL_USE_LIBSSH2": "OFF",
         "KAIWA_WITH_PADDLEOCR": "OFF",
         "KAIWA_VENDOR_OPENCV": "OFF",
         "KAIWA_WITH_MECAB": "OFF",

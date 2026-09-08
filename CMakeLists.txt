@@ -190,6 +190,28 @@ if(WIN32)
   add_definitions("-DNOMINMAX")
 endif()
 
+if(MSVC)
+  # TinyLog's LOG_EXCEPTION expands __PRETTY_FUNCTION__ at the call site
+  # (externals/logger/log.hpp:31), so every user of it fails to compile under
+  # MSVC with "undeclared identifier" pointing at OUR file rather than at the
+  # macro. KAIWA_PRETTY_FUNCTION in util/compiler.hpp covers the call sites we
+  # own; this covers the ones the submodule writes for us.
+  #
+  # A shim, not a fix: the fix is in TinyLog, alongside the console-sink bug
+  # already filed as #384. Remove this when that lands.
+  add_definitions("-D__PRETTY_FUNCTION__=__FUNCSIG__")
+
+  # The sources are UTF-8 and full of Japanese: kana tables, the pitch-accent
+  # small-kana set, the iteration marks furigana treats as kana. MSVC reads
+  # source as the system codepage unless told otherwise, so a char32_t literal
+  # like U'ぁ' arrives as three bytes and fails with
+  #   error C2015: too many characters in constant
+  # - a message that describes a valid literal as if it were malformed.
+  # /utf-8 sets both the source and execution charset. GCC has assumed UTF-8
+  # all along, which is why this never needed saying before.
+  add_compile_options("/utf-8")
+endif()
+
 set(LUA_URL "https://www.lua.org/ftp/lua-5.4.8.tar.gz")
 set(LUA_SOURCE_DIR ${CMAKE_BINARY_DIR}/externals/lua/src)
 
@@ -207,6 +229,19 @@ set(LUA_LIB_DIR ${LUA_SOURCE_DIR})
 # fresh checkout can be missing for no good reason.
 ExternalProject_Add(LuaCompiler
     URL ${LUA_URL}
+    # Pinned because the download was unverified and it showed. An MSVC build
+    # on 2026-09-08 got a 515-byte HTML error page instead of the 374332-byte
+    # tarball, kept it, and failed several steps later with "Unrecognized
+    # archive format" - which names the symptom and hides the cause. With no
+    # hash, anything a network or a mirror hands back is accepted; the failure
+    # mode above is the benign version of that.
+    #
+    # Provenance, stated because it is weaker than it looks: lua.org publishes
+    # a sha256 only for the CURRENT release (5.5.1 at the time of writing), so
+    # this is not an upstream-published checksum for 5.4.8. It is two
+    # independent downloads, hours apart, agreeing - and every later build
+    # checking against that. Replace it with an upstream figure if one appears.
+    URL_HASH SHA256=4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae
     SOURCE_DIR ${CMAKE_BINARY_DIR}/externals/lua
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""

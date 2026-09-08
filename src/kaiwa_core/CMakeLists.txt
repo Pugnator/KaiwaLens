@@ -347,7 +347,34 @@ add_dependencies(KAIWA_CORE LuaBytecode)
 
 add_dependencies(KAIWA_CORE LibXml2 SQLiteCpp sqlite3 libcurl)
 
+# nlohmann-json was never found by CMake; the GCC build only compiles because
+# MSYS2's include directory is on the compiler's default search path, so
+# <nlohmann/json.hpp> resolves without anyone asking for it. MSVC has no such
+# default and said so. Both toolchains ship a CMake config - MSYS2 in
+# share/cmake/nlohmann_json, vcpkg in share/nlohmann_json - so finding it is
+# the portable fix rather than an MSVC special case.
+#
+# Worth knowing what this dependency is for: the core's ONLY consumer is
+# src/kaiwa_core/cpp/events/event.cc, which is three lines of #include and
+# defines nothing at all - the vestige of the event system spec 009 never
+# built (include/events/events.hpp is an empty namespace). Deleting the stub
+# would remove the dependency outright; that is a decision about spec 009, not
+# about this build.
+find_package(nlohmann_json CONFIG REQUIRED)
+
+# libarchive and bzip2 were linked by bare name - `archive`, `bz2` - which
+# works only because the GCC build inherits MSYS2's library directory from the
+# compiler. MSVC has no such default and says so at the very last step:
+#   LINK : fatal error LNK1181: cannot open input file 'archive.lib'
+# Both are CMake-provided find modules, so asking for them properly works on
+# either toolchain and stops the link depending on where the compiler happens
+# to look. (externals/libarchive and externals/bzip2 do not exist despite
+# being on the include path - nothing was ever vendored.)
+find_package(LibArchive REQUIRED)
+find_package(BZip2 REQUIRED)
+
 target_link_libraries(KAIWA_CORE PUBLIC KaiwaVersion)
+target_link_libraries(KAIWA_CORE PRIVATE nlohmann_json::nlohmann_json)
 
 target_link_libraries(KAIWA_CORE PRIVATE
     liblua
@@ -356,9 +383,9 @@ target_link_libraries(KAIWA_CORE PRIVATE
     sqlite3
     libcurl
     yaml-cpp
-  tinyLog    
-    archive
-    bz2
+  tinyLog
+    LibArchive::LibArchive
+    BZip2::BZip2
   $<$<AND:$<CONFIG:Debug>,$<CXX_COMPILER_ID:GNU>>:gcov>
 )
 

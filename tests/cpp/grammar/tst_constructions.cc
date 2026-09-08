@@ -115,7 +115,18 @@ TEST_F(ConstructionsTest, RecognizesN2N1Constructions)
     for (const auto &testCase : cases)
     {
         SCOPED_TRACE(testCase.text);
-        const auto *match = findId(finder.find(testCase.text), testCase.expectedId);
+        // The vector is held by name on purpose. find() returns by value and
+        // findId() returns a pointer INTO it, so
+        //     const auto *match = findId(finder.find(text), id);
+        // leaves match dangling the moment that statement ends - the
+        // assertions below then read a destroyed vector. GCC happened to
+        // return the old bytes and the test passed; MSVC reuses the heap and
+        // name/meaning came back empty (#381).
+        //
+        // The comparison-only uses elsewhere in this file are safe: there the
+        // temporary outlives the EXPECT_* it is evaluated in.
+        const std::vector<ConstructionMatch> matches = finder.find(testCase.text);
+        const auto *match = findId(matches, testCase.expectedId);
         ASSERT_NE(match, nullptr) << "construction not found";
         EXPECT_FALSE(match->name.empty());
         EXPECT_FALSE(match->meaning.empty());
@@ -271,7 +282,18 @@ TEST_F(ConstructionsTest, RecognizesCurriculumConstructions)
     for (const auto &testCase : cases)
     {
         SCOPED_TRACE(testCase.text);
-        const auto *match = findId(finder.find(testCase.text), testCase.expectedId);
+        // The vector is held by name on purpose. find() returns by value and
+        // findId() returns a pointer INTO it, so
+        //     const auto *match = findId(finder.find(text), id);
+        // leaves match dangling the moment that statement ends - the
+        // assertions below then read a destroyed vector. GCC happened to
+        // return the old bytes and the test passed; MSVC reuses the heap and
+        // name/meaning came back empty (#381).
+        //
+        // The comparison-only uses elsewhere in this file are safe: there the
+        // temporary outlives the EXPECT_* it is evaluated in.
+        const std::vector<ConstructionMatch> matches = finder.find(testCase.text);
+        const auto *match = findId(matches, testCase.expectedId);
         ASSERT_NE(match, nullptr) << "construction not found";
         EXPECT_FALSE(match->name.empty());
         EXPECT_FALSE(match->meaning.empty());

@@ -310,7 +310,7 @@ static std::string buildRevealedKanji(const std::string &surface, int count)
             }
             else
             {
-                result += "\u{25CF}"; // U+25CF BLACK CIRCLE
+                result += "\u25CF"; // U+25CF BLACK CIRCLE
             }
         }
         else

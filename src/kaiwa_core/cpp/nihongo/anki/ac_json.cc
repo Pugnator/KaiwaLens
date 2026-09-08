@@ -516,7 +516,7 @@ class Parser
 
         if (cp >= 0xDC00 && cp <= 0xDFFF)
         {
-            result += "\u{FFFD}";
+            result += "\uFFFD";
             return true;
         }
 
@@ -528,7 +528,7 @@ class Parser
     {
         if (pos_ + 6 > data_.size() || data_[pos_] != '\\' || data_[pos_ + 1] != 'u')
         {
-            result += "\u{FFFD}";
+            result += "\uFFFD";
             return true;
         }
 
@@ -539,7 +539,7 @@ class Parser
 
         if (cp2 < 0xDC00 || cp2 > 0xDFFF)
         {
-            result += "\u{FFFD}";
+            result += "\uFFFD";
             return true;
         }
 

@@ -40,44 +40,37 @@ enum class Mode
 // #261). Include the real header instead.
 #include "dicts/dict_mgmt.hpp"
 
-namespace Notes
-{
-bool notesAddWord(const uint32_t jmid, int64_t userId);
-bool notesRmWord(const uint32_t jmid, int64_t userId);
-bool notesAddKanji(const uint32_t kanjiId, int64_t userId);
-bool notesRmKanji(const uint32_t kanjiId, int64_t userId);
-bool notesAddSentence(const uint32_t tatoebaId, int64_t userId);
-bool notesRmSentence(const uint32_t tatoebaId, int64_t userId);
-bool notesIsWordAdded(const uint32_t jmid, int64_t userId);
-bool notesIsKanjiAdded(const uint32_t kanjiId, int64_t userId);
-bool notesIsSentenceAdded(const uint32_t tatoebaId, int64_t userId);
-
-void notesWordNotesListClear(int64_t userId);
-void notesKanjiNotesListClear(int64_t userId);
-void notesSentenceNotesListClear(int64_t userId);
-
-bool notesExportWordList(int64_t userId, const std::string &filename);
-bool notesExportKanjiList(int64_t userId, const std::string &filename);
-bool notesExportSentenceList(int64_t userId, const std::string &filename);
-bool notesImportWordList(int64_t userId, const std::string &filename);
-bool notesImportKanjiList(int64_t userId, const std::string &filename);
-bool notesImportSentenceList(int64_t userId, const std::string &filename);
-std::vector<uint32_t> notesGetUserWordNotesList(int64_t userId);
-std::vector<uint32_t> notesGetUserKanjiNotesList(int64_t userId);
-std::vector<uint32_t> notesGetUserSentenceNotesList(int64_t userId);
-} // namespace Notes
+// Notes used to be re-declared here by hand, all 21 functions, without the
+// KAIWA_API export markers that user_notes.hpp gives them. Same defect class
+// as DictManagement above and as #261: two declarations of one function that
+// disagree about linkage. GCC accepts it; MSVC rejects the pair outright
+// ("redefinition; different linkage"), which is how it was found (#381).
+// Include the real header instead.
+#include "user_notes.hpp"
 
 bool runScriptFromTextFile(const char *fileName);
+// getMainDatabasePath() was declared here too, without KAIWA_API, while
+// settings/manager.hpp declares it with - the same two-declarations-one-
+// function defect as the Notes block above. The real header now supplies it.
+#include "settings/manager.hpp"
+
 namespace Settings
 {
-std::vector<std::string> getDictionaryNames();
-std::vector<std::string> getDictionaryUrls(const std::string &dictionaryName);
-bool isDictionaryEnabled(const std::string &dictionaryName);
-void setDictionaryEnabled(const std::string &dictionaryName, bool enabled);
-time_t getDictionaryLastUpdate(const std::string &dictionaryName);
-bool setDictionaryLastUpdate(const std::string &dictionaryName, time_t updateTime);
-std::string getRomanizationMode();
-std::string getMainDatabasePath();
+// These seven are declared ONLY here while being defined in
+// settings/manager.cc WITH KAIWA_API - declaration and definition disagreeing
+// about linkage, which GCC accepts and MSVC rejects outright. The markers
+// below make the pair consistent.
+//
+// They belong in settings/manager.hpp beside the rest of the settings API;
+// living in the umbrella header is how they came to disagree in the first
+// place. Moving them is a settings-API change, not an MSVC one (#381).
+KAIWA_API std::vector<std::string> getDictionaryNames();
+KAIWA_API std::vector<std::string> getDictionaryUrls(const std::string &dictionaryName);
+KAIWA_API bool isDictionaryEnabled(const std::string &dictionaryName);
+KAIWA_API void setDictionaryEnabled(const std::string &dictionaryName, bool enabled);
+KAIWA_API time_t getDictionaryLastUpdate(const std::string &dictionaryName);
+KAIWA_API bool setDictionaryLastUpdate(const std::string &dictionaryName, time_t updateTime);
+KAIWA_API std::string getRomanizationMode();
 } // namespace Settings
 
 // UnicodeConvert used to be re-declared here by hand, including a

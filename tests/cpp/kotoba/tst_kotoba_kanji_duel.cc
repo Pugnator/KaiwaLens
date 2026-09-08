@@ -12,6 +12,7 @@
 
 #include "nihongo/kotoba_kanji_duel.hpp"
 
+#include <algorithm> // std::any_of — transitive on libstdc++, not on MSVC's STL
 #include <set>
 
 namespace

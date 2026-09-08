@@ -83,6 +83,11 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--root", action="append", default=[], help="where asset paths resolve from")
     ap.add_argument("--depfile", help="write a Make-style depfile so edits to assets rebuild this")
+    ap.add_argument("--incbin-header", required=True,
+                    help="absolute path to incbin.h. Included by path rather than by -I: adding "
+                         "src/kaiwa_core/cpp to the include path puts it AHEAD of include/, and "
+                         "the deliberate tripwire headers in cpp/luabind then win over the real "
+                         "ones (src/kaiwa_core/CMakeLists.txt:309 orders them the other way).")
     ap.add_argument("sources", nargs="+")
     args = ap.parse_args()
 
@@ -109,7 +114,7 @@ def main():
         " * Definitions for the assets INCBIN embeds, for compilers with no",
         " * inline assembler. See the script for why this exists (#381).",
         " */",
-        "#include \"incbin.h\"",
+        "#include \"%s\"" % args.incbin_header.replace("\\", "/"),
         "",
     ]
 

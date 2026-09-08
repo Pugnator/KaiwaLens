@@ -41,6 +41,7 @@ function(kaiwa_add_embedded_assets target)
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/gen_embedded.py"
             --out "${_out}"
             --depfile "${_dep}"
+            --incbin-header "${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp/incbin.h"
             --root "${CMAKE_BINARY_DIR}"
             --root "${CMAKE_SOURCE_DIR}"
             ${ARGN}
@@ -51,7 +52,17 @@ function(kaiwa_add_embedded_assets target)
 
   set_source_files_properties("${_out}" PROPERTIES GENERATED TRUE)
   target_sources(${target} PRIVATE "${_out}")
-  target_include_directories(${target} PRIVATE "${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp")
+
+  # Deliberately NOT adding src/kaiwa_core/cpp to the include path for incbin.h.
+  # target_include_directories lands ahead of the directory-level
+  # include_directories(include ... ${SRCDIR}) at
+  # src/kaiwa_core/CMakeLists.txt:309, which orders include/ first on purpose:
+  # cpp/luabind holds tripwire headers whose only content is
+  #   #error "Use <luabind/lua_bind.hpp> instead of including from cpp tree"
+  # Putting cpp/ first makes those win, and the whole luabind layer stops
+  # compiling. The generator writes an absolute #include instead. (The
+  # tripwires caught this the first time it was tried, which is what they are
+  # for.)
 
   # The Lua bytecode has to exist before the generator reads it. DEPFILE keeps
   # later builds correct; this is what makes the first one correct.

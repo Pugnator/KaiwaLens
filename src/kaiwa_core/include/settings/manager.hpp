@@ -2,18 +2,23 @@
 #include <string>
 #include <vector>
 #include <shared_mutex>
-#if WIN32
-#ifndef YAML_CPP_STATIC_DEFINE
-#define YAML_CPP_STATIC_DEFINE
-#endif
-#endif
+// YAML_CPP_STATIC_DEFINE used to be defined here on Windows. It tells
+// yaml-cpp's generated export header "this library is static", so every symbol
+// is emitted into each translation unit that includes it rather than imported
+// from the DLL - and yaml-cpp is built SHARED here (yaml-cpp.dll on MSVC,
+// libyaml-cpp.dll on MinGW). The define simply described the build wrongly.
+//
+// MinGW tolerates the duplication; MSVC does not, and reported a dozen
+//   error LNK2005: ... already defined in manager.cc.obj
+// against yaml-cpp's own import library. yaml-cpp defines the macro itself
+// when it really is built static, so the right move is to say nothing (#381).
 #include "yaml-cpp/yaml.h"
 #include "kaiwa_api.hpp"
 
 namespace Settings
 {
-std::string KAIWA_API getMainDatabasePath();
-[[nodiscard]] std::string KAIWA_API getUserDatabasePath();
+KAIWA_API std::string getMainDatabasePath();
+[[nodiscard]] KAIWA_API std::string getUserDatabasePath();
 
 /**
  * @brief Point the corpus and user database at explicit paths (#370).
@@ -24,7 +29,7 @@ std::string KAIWA_API getMainDatabasePath();
  * restore the derived behaviour. Set before anything opens a database —
  * kaiwaCoreInit(KaiwaCoreConfig) is the intended caller.
  */
-void KAIWA_API setDatabasePathOverrides(const std::string &corpusPath, const std::string &userDatabaseDir);
+KAIWA_API void setDatabasePathOverrides(const std::string &corpusPath, const std::string &userDatabaseDir);
 
 struct DictionaryEntry
 {

@@ -8,6 +8,7 @@
 #include "logger/log.hpp"
 
 #include <chrono>
+#include <ctime> // std::tm, localtime_s/localtime_r, std::strftime
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -17,11 +18,30 @@ namespace Kotoba::Jukugo
 namespace
 {
 /// "20260825-143512" — sortable, and unique enough for one machine.
+///
+/// Deliberately not std::chrono::current_zone(). MSVC's standard library
+/// implements the time-zone database by loading icu.dll, which Windows only
+/// ships from 10 1903 (build 18362); on 1809 - Enterprise LTSC among them -
+/// the call throws "The specified module could not be found" and takes the
+/// whole match log with it. libstdc++ carries its own database, so the GCC
+/// build never noticed, and the failure would have reached users of an MSVC
+/// build on LTSC rather than a developer (#381).
+///
+/// localtime_s/localtime_r is what the rest of the codebase already uses for
+/// exactly this (kotoba_battle.cc), needs no external database, and is the
+/// same answer on every Windows.
 std::string stamp()
 {
-    const auto now = std::chrono::system_clock::now();
-    const auto local = std::chrono::current_zone()->to_local(now);
-    return std::format("{:%Y%m%d-%H%M%S}", std::chrono::floor<std::chrono::seconds>(local));
+    const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    char buffer[32] = {};
+    std::strftime(buffer, sizeof(buffer), "%Y%m%d-%H%M%S", &local);
+    return buffer;
 }
 
 std::string join(const std::vector<std::string> &cards)

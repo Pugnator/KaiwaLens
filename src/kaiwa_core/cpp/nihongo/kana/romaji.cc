@@ -45,20 +45,20 @@ std::u32string disambiguateNVowel(char32_t nextChar)
 {
     switch (nextChar)
     {
-    case U'\u{3042}':
-    case U'\u{30A2}':
+    case U'\u3042':
+    case U'\u30A2':
         return U"'a";
-    case U'\u{3044}':
-    case U'\u{30A4}':
+    case U'\u3044':
+    case U'\u30A4':
         return U"'i";
-    case U'\u{3046}':
-    case U'\u{30A6}':
+    case U'\u3046':
+    case U'\u30A6':
         return U"'u";
-    case U'\u{3048}':
-    case U'\u{30A8}':
+    case U'\u3048':
+    case U'\u30A8':
         return U"'e";
-    case U'\u{304A}':
-    case U'\u{30AA}':
+    case U'\u304A':
+    case U'\u30AA':
         return U"'o";
     default:
         return std::u32string();

@@ -73,7 +73,7 @@ template <typename T> std::string toUTF8(const std::basic_string<T, std::char_tr
     }
 }
 
-std::string toUTF16(const std::u32string &source);
+KAIWA_API std::string toUTF16(const std::u32string &source);
 
 template <typename T>
 void fromUTF8(const std::string &source, std::basic_string<T, std::char_traits<T>, std::allocator<T>> &result)
@@ -143,6 +143,6 @@ void fromUTF8(const std::string &source, std::basic_string<T, std::char_traits<T
     }
 }
 
-std::u32string toUTF32(const std::string &source);
-std::string fromUTF32(const std::u32string &source);
+KAIWA_API std::u32string toUTF32(const std::string &source);
+KAIWA_API std::string fromUTF32(const std::u32string &source);
 } // namespace UnicodeConvert

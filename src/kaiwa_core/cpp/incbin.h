@@ -415,7 +415,29 @@ extern "C"
  * please @see INCBIN_EXTERN.
  */
 #if defined(_MSC_VER)
-#define INCTXT(NAME, FILENAME) INCBIN_EXTERN(NAME)
+/* Local fix to the vendored copy (#381). Upstream writes
+ *     #define INCTXT(NAME, FILENAME) INCBIN_EXTERN(NAME)
+ * and INCBIN_EXTERN with ONE argument resolves to
+ * INCBIN_EXTERN_2(unsigned char, NAME) - so on MSVC an INCTXT array is
+ * declared `unsigned char` while the non-MSVC path below declares `char`.
+ * The header contradicts itself: INCTXT_EXTERN above is INCBIN_EXTERN_2(char,
+ * NAME), and INCTXT's own documentation promises "char compatible arrays".
+ *
+ * It shows up far from the cause. settings/manager.cc does
+ *     YAML::Load(settings_BasicSettingsData)
+ * which has no overload for unsigned char*, and the error names YAML rather
+ * than the macro.
+ *
+ * INCBIN_EXTERN_2 is called directly rather than INCBIN_EXTERN(char, NAME),
+ * because MSVC's traditional preprocessor expands __VA_ARGS__ as one token:
+ * INCBIN_VA_ARGC then counts two arguments as one, INCBIN_EXTERN_1 wins, and
+ * the type name lands where the symbol name belongs - leaving
+ * settings_BasicSettingsData undeclared. That is also why upstream passes a
+ * single argument here; the bug is only in which type it picked. Going
+ * straight to the two-argument form needs no /Zc:preprocessor and matches
+ * INCTXT_EXTERN above exactly.
+ */
+#define INCTXT(NAME, FILENAME) INCBIN_EXTERN_2(char, NAME)
 #else
 #define INCTXT(NAME, FILENAME) INCBIN_COMMON(char, NAME, FILENAME, INCBIN_BYTE "0\n")
 #endif

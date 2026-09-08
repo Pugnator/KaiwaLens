@@ -25,9 +25,9 @@ using enum AcErrorCode;
 using enum AcStatus;
 using enum AcLogLevel;
 
-#if _WIN32
-#define YAML_CPP_STATIC_DEFINE
-#endif
+// The YAML_CPP_STATIC_DEFINE that used to sit here is gone for the same
+// reason it left settings/manager.hpp: yaml-cpp is built shared, and claiming
+// otherwise duplicates its symbols into every translation unit (#381).
 #include "settings/manager.hpp"
 #include "update/model_updater.hpp"
 #include "dicts/game_corpus.hpp"

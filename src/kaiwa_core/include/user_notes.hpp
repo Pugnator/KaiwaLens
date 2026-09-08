@@ -43,27 +43,27 @@ class UserNotes
     std::shared_ptr<SQLite::Database> db;
 };
 
-bool KAIWA_API notesAddWord(const uint32_t jmid, int64_t userId);
-bool KAIWA_API notesRmWord(const uint32_t jmid, int64_t userId);
-bool KAIWA_API notesAddKanji(const uint32_t kanjiId, int64_t userId);
-bool KAIWA_API notesRmKanji(const uint32_t kanjiId, int64_t userId);
-bool KAIWA_API notesAddSentence(const uint32_t tatoebaId, int64_t userId);
-bool KAIWA_API notesRmSentence(const uint32_t tatoebaId, int64_t userId);
-bool KAIWA_API notesIsWordAdded(const uint32_t jmid, int64_t userId);
-bool KAIWA_API notesIsKanjiAdded(const uint32_t kanjiId, int64_t userId);
-bool KAIWA_API notesIsSentenceAdded(const uint32_t tatoebaId, int64_t userId);
+KAIWA_API bool notesAddWord(const uint32_t jmid, int64_t userId);
+KAIWA_API bool notesRmWord(const uint32_t jmid, int64_t userId);
+KAIWA_API bool notesAddKanji(const uint32_t kanjiId, int64_t userId);
+KAIWA_API bool notesRmKanji(const uint32_t kanjiId, int64_t userId);
+KAIWA_API bool notesAddSentence(const uint32_t tatoebaId, int64_t userId);
+KAIWA_API bool notesRmSentence(const uint32_t tatoebaId, int64_t userId);
+KAIWA_API bool notesIsWordAdded(const uint32_t jmid, int64_t userId);
+KAIWA_API bool notesIsKanjiAdded(const uint32_t kanjiId, int64_t userId);
+KAIWA_API bool notesIsSentenceAdded(const uint32_t tatoebaId, int64_t userId);
 
-void KAIWA_API notesWordNotesListClear(int64_t userId);
-void KAIWA_API notesKanjiNotesListClear(int64_t userId);
-void KAIWA_API notesSentenceNotesListClear(int64_t userId);
+KAIWA_API void notesWordNotesListClear(int64_t userId);
+KAIWA_API void notesKanjiNotesListClear(int64_t userId);
+KAIWA_API void notesSentenceNotesListClear(int64_t userId);
 
-bool KAIWA_API notesExportWordList(int64_t userId, const std::string &filename);
-bool KAIWA_API notesExportKanjiList(int64_t userId, const std::string &filename);
-bool KAIWA_API notesExportSentenceList(int64_t userId, const std::string &filename);
-bool KAIWA_API notesImportWordList(int64_t userId, const std::string &filename);
-bool KAIWA_API notesImportKanjiList(int64_t userId, const std::string &filename);
-bool KAIWA_API notesImportSentenceList(int64_t userId, const std::string &filename);
-std::vector<uint32_t> KAIWA_API notesGetUserWordNotesList(int64_t userId);
-std::vector<uint32_t> KAIWA_API notesGetUserKanjiNotesList(int64_t userId);
-std::vector<uint32_t> KAIWA_API notesGetUserSentenceNotesList(int64_t userId);
+KAIWA_API bool notesExportWordList(int64_t userId, const std::string &filename);
+KAIWA_API bool notesExportKanjiList(int64_t userId, const std::string &filename);
+KAIWA_API bool notesExportSentenceList(int64_t userId, const std::string &filename);
+KAIWA_API bool notesImportWordList(int64_t userId, const std::string &filename);
+KAIWA_API bool notesImportKanjiList(int64_t userId, const std::string &filename);
+KAIWA_API bool notesImportSentenceList(int64_t userId, const std::string &filename);
+KAIWA_API std::vector<uint32_t> notesGetUserWordNotesList(int64_t userId);
+KAIWA_API std::vector<uint32_t> notesGetUserKanjiNotesList(int64_t userId);
+KAIWA_API std::vector<uint32_t> notesGetUserSentenceNotesList(int64_t userId);
 } // namespace Notes

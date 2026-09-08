@@ -125,7 +125,7 @@ void fetchDeckMappings(AcContext &ctx, const std::vector<AnkiNoteInfo> &notes, s
     }
 
     auto deckMap = parseCardsInfoDeckMap(cardsRes.body);
-    ctx.worker().log(AC_LOG_INFO, std::format("cardsInfo returned {} note\u{2192}deck mappings", deckMap.size()));
+    ctx.worker().log(AC_LOG_INFO, std::format("cardsInfo returned {} note\u2192deck mappings", deckMap.size()));
     int logged = 0;
     for (const auto &[nid, dk] : deckMap)
     {
@@ -133,7 +133,7 @@ void fetchDeckMappings(AcContext &ctx, const std::vector<AnkiNoteInfo> &notes, s
         {
             break;
         }
-        ctx.worker().log(AC_LOG_INFO, std::format("  noteId={} \u{2192} deck=\"{}\"", nid, dk));
+        ctx.worker().log(AC_LOG_INFO, std::format("  noteId={} \u2192 deck=\"{}\"", nid, dk));
     }
     noteIdToDeck.insert(deckMap.begin(), deckMap.end());
 }
@@ -365,9 +365,9 @@ std::optional<StudyItemData> AcImporter::normalize(const AnkiNoteInfo &note) con
                                          {
                                              "Expression", "Front", "Word", "Vocabulary", "Vocab-Expression",
                                              "VocabExpression", "Japanese", "Kanji", "Term", "Question", "Prompt",
-                                             "\u{6F22}\u{5B57}", // 漢字
-                                             "\u{5358}\u{8A9E}", // 単語
-                                             "\u{8868}\u{73FE}"  // 表現
+                                             "\u6F22\u5B57", // 漢字
+                                             "\u5358\u8A9E", // 単語
+                                             "\u8868\u73FE"  // 表現
                                          });
 
     // Last resort: use the first field (order=0) from Anki — it's always the "front"
@@ -396,14 +396,14 @@ std::optional<StudyItemData> AcImporter::normalize(const AnkiNoteInfo &note) con
         findFieldValue(note.fields, fm.reading,
                        {
                            "Reading", "Kana", "Pronunciation", "Vocab-Kana", "VocabKana", "Hiragana", "Furigana",
-                           "\u{304B}\u{306A}", // かな
-                           "\u{8AAD}\u{307F}"  // 読み
+                           "\u304B\u306A", // かな
+                           "\u8AAD\u307F"  // 読み
                        });
     item.meaning = findFieldValue(note.fields, fm.meaning,
                                   {
                                       "Meaning", "Back", "English", "Definition", "Gloss", "Vocab-Meaning",
                                       "VocabMeaning", "Translation", "Answer",
-                                      "\u{610F}\u{5473}" // 意味
+                                      "\u610F\u5473" // 意味
                                   });
     item.exampleJa = findFieldValue(note.fields, fm.exampleJa,
                                     {"SentenceJa", "Sentence", "Example", "Context", "Vocab-Sentence-Ja",
