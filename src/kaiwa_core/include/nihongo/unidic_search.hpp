@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include "dicts/corpus_base.hpp"
 #include "dicts/query_cache.hpp"
 #include <cstdint>
@@ -252,9 +253,35 @@ class UniDicSearch
      */
     std::optional<int32_t> surface_cost(const std::string &surface);
 
+    /**
+     * @brief Whether this corpus holds a UniDic table at all.
+     *
+     * UniDic is optional and often absent, and every method here used to
+     * find that out by running its query and catching "no such table" -
+     * 655 identical exceptions in one 6,456-line field log (repo review
+     * 2026-09-14, R09). The answer is read once from sqlite_master and
+     * cached. While absent it is re-read at most every 30 seconds, so an
+     * import performed by the running application is noticed without a
+     * restart; the log gets one line per change of state, not one per call.
+     */
+    bool available();
+
+    /// Forget the cached answer so the next call re-probes. For a caller
+    /// that knows the corpus changed under it and cannot wait 30 seconds.
+    void invalidateAvailability();
+
   private:
     Nihongo::CorpusBase *base_; ///< Database connection
     Nihongo::PreparedStatementCache stmtCache_;
     Nihongo::LRUCache<std::string, UniDicEntry> lookupFirstCache_{2048};
+
+    enum class Availability : std::uint8_t
+    {
+        Unknown,
+        Present,
+        Absent
+    };
+    Availability availability_ = Availability::Unknown;
+    std::chrono::steady_clock::time_point lastProbe_{};
 };
 } // namespace Search

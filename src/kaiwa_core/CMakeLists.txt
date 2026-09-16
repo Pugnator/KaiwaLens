@@ -201,6 +201,7 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/review_scheduler.cc
   ${SRCDIR}/nihongo/kotoba_homophone_duel.cc
   ${SRCDIR}/nihongo/kotoba_antonym.cc
+  ${SRCDIR}/nihongo/sense_tags.cc
   ${SRCDIR}/nihongo/word_similarity.cc
   ${SRCDIR}/nihongo/voice_setup.cc
   ${SRCDIR}/metrics/profiler.cc

@@ -9,6 +9,10 @@
 
 #include <gtest/gtest.h>
 
+#include <deque>
+#include <set>
+#include <string>
+
 #include <algorithm>
 #include <unordered_set>
 
@@ -160,4 +164,147 @@ TEST(AntonymRound, DeterministicUnderSeed)
         EXPECT_EQ(a->choices[i].entryId, b->choices[i].entryId);
     }
     EXPECT_EQ(a->correctIndex, b->correctIndex);
+}
+
+// ── Repetition (player report: "opposites - I like it but too many
+//    repetitions") ─────────────────────────────────────────────────────────
+
+namespace
+{
+/// A pool of `n` independent pairs, so a draw has somewhere to go.
+struct BigFixture
+{
+    std::vector<Word> words;
+    std::vector<Pair> pool;
+    std::vector<Word> candidates;
+
+    explicit BigFixture(uint32_t n)
+    {
+        for (uint32_t i = 0; i < n; ++i)
+        {
+            // Distinct glosses: sharing one would make candidates unfair and
+            // is a different rule's business.
+            const std::string a = "word" + std::to_string(i * 2);
+            const std::string b = "word" + std::to_string(i * 2 + 1);
+            words.push_back(mk(i * 2 + 1, a.c_str(), a.c_str(), {a}));
+            words.push_back(mk(i * 2 + 2, b.c_str(), b.c_str(), {b}));
+        }
+        for (uint32_t i = 0; i < n; ++i)
+        {
+            pool.push_back(Pair{words[i * 2], std::nullopt, words[i * 2 + 1], std::nullopt});
+        }
+        candidates = words;
+    }
+};
+} // namespace
+
+TEST(AntonymRepetition, RecentPromptsAreAvoided)
+{
+    // The direct statement of the fix: a prompt named as recent does not come
+    // back while alternatives exist.
+    BigFixture f(12);
+    std::vector<uint32_t> recent;
+    for (const auto &p : f.pool)
+    {
+        if (recent.size() < 11)
+        {
+            recent.push_back(p.word.entryId);
+        }
+    }
+
+    // Eleven of twelve prompts are excluded; every seed must find the twelfth.
+    for (uint32_t seed = 0; seed < 40; ++seed)
+    {
+        const auto r = generateRound(f.pool, f.candidates, seed, 0.0f, 1.0f, nullptr, recent);
+        ASSERT_TRUE(r.has_value()) << "seed " << seed;
+        EXPECT_EQ(r->promptEntryId, f.pool.back().word.entryId)
+            << "seed " << seed << " reused a prompt that was listed as recent";
+    }
+}
+
+TEST(AntonymRepetition, AvoidanceYieldsRatherThanRefuseARound)
+{
+    // Every prompt is recent. A round must still be produced: for a small pool
+    // a repeat is better than a mode that will not start, which is why recent
+    // prompts are ordered last rather than removed.
+    BigFixture f(4);
+    std::vector<uint32_t> recent;
+    for (const auto &p : f.pool)
+    {
+        recent.push_back(p.word.entryId);
+    }
+    const auto r = generateRound(f.pool, f.candidates, 5, 0.0f, 1.0f, nullptr, recent);
+    EXPECT_TRUE(r.has_value()) << "exhausted avoidance must fall back, not fail";
+}
+
+TEST(AntonymRepetition, ConsecutiveRoundsStopRepeatingThemselves)
+{
+    // The measurement that matches the report. Play 30 rounds the way the
+    // engine does - feeding back what was just asked - and count repeats.
+    //
+    // Without the feedback this is an independent uniform draw over 30 pairs,
+    // where the birthday problem predicts a repeat within the first handful of
+    // rounds and many across thirty. With it, the recent window cannot be
+    // re-drawn at all.
+    BigFixture f(30);
+    const std::size_t depth = f.pool.size() / 3; // the engine's rule
+
+    std::deque<uint32_t> recentRing;
+    std::vector<uint32_t> asked;
+    for (uint32_t seed = 1; seed <= 30; ++seed)
+    {
+        const std::vector<uint32_t> recent(recentRing.begin(), recentRing.end());
+        const auto r = generateRound(f.pool, f.candidates, seed, 0.0f, 1.0f, nullptr, recent);
+        ASSERT_TRUE(r.has_value()) << "seed " << seed;
+        asked.push_back(r->promptEntryId);
+        recentRing.push_back(r->promptEntryId);
+        while (recentRing.size() > depth)
+        {
+            recentRing.pop_front();
+        }
+    }
+
+    // No prompt may recur inside the avoidance window.
+    for (std::size_t i = 0; i < asked.size(); ++i)
+    {
+        for (std::size_t j = i + 1; j < asked.size() && j <= i + depth; ++j)
+        {
+            EXPECT_NE(asked[i], asked[j]) << "prompt repeated after only " << (j - i) << " rounds";
+        }
+    }
+
+    // And the variety is real, not one word alternating with another.
+    const std::set<uint32_t> distinct(asked.begin(), asked.end());
+    EXPECT_GE(distinct.size(), 15u) << "30 rounds over 30 pairs produced only " << distinct.size() << " distinct words";
+}
+
+TEST(AntonymRepetition, ASeedStillDecidesTheRoundCompletely)
+{
+    // Determinism is what the mode's other tests rest on, and shuffling the
+    // draw order must not cost it.
+    BigFixture f(10);
+    const std::vector<uint32_t> recent{f.pool[0].word.entryId, f.pool[1].word.entryId};
+    const auto a = generateRound(f.pool, f.candidates, 1234, 0.0f, 1.0f, nullptr, recent);
+    const auto b = generateRound(f.pool, f.candidates, 1234, 0.0f, 1.0f, nullptr, recent);
+    ASSERT_TRUE(a.has_value());
+    ASSERT_TRUE(b.has_value());
+    EXPECT_EQ(a->promptEntryId, b->promptEntryId);
+    EXPECT_EQ(a->correctIndex, b->correctIndex);
+}
+
+TEST(AntonymRepetition, TheDrawReachesTheWholePoolNotJustEightOfIt)
+{
+    // The draw used to take 8 samples WITH REPLACEMENT and give up, which both
+    // wasted attempts on pairs it had already seen and biased selection toward
+    // whatever satisfied the band early. Walking a permutation should spread
+    // across the pool.
+    BigFixture f(40);
+    std::set<uint32_t> seen;
+    for (uint32_t seed = 0; seed < 120; ++seed)
+    {
+        const auto r = generateRound(f.pool, f.candidates, seed, 0.0f, 1.0f, nullptr, {});
+        ASSERT_TRUE(r.has_value()) << "seed " << seed;
+        seen.insert(r->promptEntryId);
+    }
+    EXPECT_GE(seen.size(), 25u) << "120 rounds only ever reached " << seen.size() << " of 40 pairs";
 }

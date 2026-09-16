@@ -53,11 +53,16 @@ Type: files; Name: "{app}\kaiwa_updater.exe"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-; No CA bundle is shipped: curl is built against Schannel, which
-; verifies against the Windows certificate store - always present
-; and always current (#374, and the dependency diet in 020). The
-; installers used to reference a build/bin/ca-bundle.crt that
-; nothing in the build actually produced.
+; The CA bundle ships, and has to. curl is built against OpenSSL
+; again (#383) because Schannel cannot speak TLS 1.3 and NINJAL
+; serves UniDic over TLS 1.3 only - and OpenSSL has no trust store
+; on Windows. CURLSSLOPT_NATIVE_CA does not cover it either: with
+; the OpenSSL backend, curl's Windows-store importer feeds it a
+; certificate it cannot decode and every handshake dies with
+; "asn1 encoding routines::illegal padding". This comment used to
+; say no bundle was needed; while it said so, the shipped apps
+; could not make a single https request.
+Source: "..\build\bin\ca-bundle.crt"; DestDir: "{app}"; Flags: ignoreversion
 ; Executables
 Source: "..\build\bin\kaiwa_app.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; The game is its own process (#360); the tray's Word Game entry launches it.
@@ -71,8 +76,8 @@ Source: "..\build\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\bin\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Config & data
 Source: "..\build\basic_settings.yml"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Licences — the dictionary data is CC BY-SA / CC BY and requires
 ; attribution; bundled libraries carry their own terms (#292).

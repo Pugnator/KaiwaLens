@@ -1,0 +1,38 @@
+# The Lua suites, and what each needs. One line per suite:
+#
+#     <file stem under tests/lua>   <requirement>
+#
+#     none    runs anywhere kaiwa_cli runs; pure Lua against the embedded modules
+#     corpus  needs the downloaded dictionaries (JMdict, UniDic, Tatoeba...);
+#             skipped on a CI runner, run locally and by the integration runner
+#
+# Read by tests/CMakeLists.txt (every suite becomes a CTest, labelled with its
+# requirement) and by .github/workflows/tests.yml (the `none` suites run on
+# every push). Before this file, CTest knew six suites, CI nine and the disk
+# twenty, and nothing said which was right (repo review 2026-09-14, R08).
+# A suite that is not listed here runs nowhere: add it here first.
+#
+# tests/functional/*.lua are not suites; they are driven by
+# scripts/run_integration_tests.py, which needs a populated corpus.
+
+test_modules              none
+test_stemmer              none
+test_deinflect            none
+test_text_normalize       none
+test_speech_voice         none
+test_char                 none
+test_kiriji               none
+test_numerals             none
+test_romaji               none
+
+test_adjective_i          corpus
+test_adjective_na         corpus
+test_godan                corpus
+test_ichidan              corpus
+test_english_search       corpus
+test_lemma_corpus         corpus
+test_stemmer_validation   corpus
+test_unidic_search        corpus
+test_usernotes            corpus
+test_word_info            corpus
+test_word_info_no_init    corpus

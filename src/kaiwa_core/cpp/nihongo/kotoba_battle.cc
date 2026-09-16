@@ -43,6 +43,7 @@
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <numeric>
 #include <format>
@@ -1207,6 +1208,12 @@ struct KotobaBattle::Impl
     std::vector<Kotoba::Antonym::Pair> antonymPool;
     std::vector<Kotoba::Antonym::Word> antonymCandidates;
     std::string antonymPoolLevel; ///< jlptFilter the pool was built for.
+    /// Prompts from the last few Antonym rounds, newest last. The round used
+    /// to be an independent uniform draw over the pool, which repeats at the
+    /// birthday rate - about every sqrt(N) rounds - and a player reported it
+    /// as the mode's main flaw. Cleared with the pool, since a level change
+    /// means a different set of words entirely.
+    std::deque<std::uint32_t> recentAntonymPrompts;
     std::optional<Kotoba::Antonym::Round> antonymRound;
     int antonymChosen = -1;
     std::string antonymBandName; ///< "normal", or the degradation path taken - logged.
@@ -1247,6 +1254,7 @@ struct KotobaBattle::Impl
     {
         antonymPool.clear();
         antonymCandidates.clear();
+        recentAntonymPrompts.clear();
         antonymPoolLevel = jlptFilter;
         if (dictSearch == nullptr || !dictSearch->jmdict || !dictSearch->jlpt)
         {
@@ -1320,19 +1328,48 @@ struct KotobaBattle::Impl
                     {
                         continue;
                     }
+                    // The sense that recorded this antonym. GLOSS rows now
+                    // carry sense_no, so "the Nth sense" is answerable and
+                    // the note that used to sit here is settled.
+                    //
+                    // A pair recorded on a HIDDEN sense is dropped whole. 猫
+                    // is the opposite of タチ only in its slang sense; with
+                    // that sense filtered, the round would otherwise ask for
+                    // the opposite of "cat" and accept タチ.
+                    if (ref.sourceSense > 0)
+                    {
+                        const auto hidden = dictSearch->jmdict->hiddenSenses(id);
+                        if (hidden.contains(ref.sourceSense))
+                        {
+                            continue;
+                        }
+                    }
+
                     Kotoba::Antonym::Pair pair;
                     pair.word = word;
                     pair.antonym = ant;
-                    // The reference's `・N` is parsed but NOT applied: GLOSS
-                    // rows carry no sense key in this corpus (measured
-                    // 2026-09-05: 大きい has 16 SenseElement rows and 11
-                    // GLOSS rows with nothing linking them), so "the Nth
-                    // gloss" would be a different thing from "the Nth
-                    // sense". Until the corpus build records the sense on
-                    // each gloss, the first gloss is shown for both sides.
-                    // Research R2 carries the note.
                     pair.sense = std::nullopt;
                     pair.antonymSense = std::nullopt;
+
+                    // Resolved here rather than in the round: the engine owns
+                    // the corpus, and a sense can have several glosses, so an
+                    // index into Word::glosses would be the wrong shape.
+                    if (ref.sourceSense > 0)
+                    {
+                        const auto senseGlosses = dictSearch->jmdict->gloss_by_sense(id, ref.sourceSense);
+                        if (!senseGlosses.empty())
+                        {
+                            pair.wordGloss = senseGlosses.front();
+                        }
+                    }
+                    if (ref.sense && *ref.sense > 0)
+                    {
+                        const auto senseGlosses = dictSearch->jmdict->gloss_by_sense(aid, *ref.sense);
+                        if (!senseGlosses.empty())
+                        {
+                            pair.antonymGloss = senseGlosses.front();
+                        }
+                    }
                     antonymPool.push_back(std::move(pair));
                 }
             }
@@ -1368,12 +1405,23 @@ struct KotobaBattle::Impl
         };
         static constexpr BandTry kBands[] = {
             {"normal", 0.35f, 1.0f}, {"normal->easy", 0.20f, 0.55f}, {"normal->easy->open", 0.0f, 1.0f}};
+        // How much history to avoid. A fixed number would make a small pool
+        // unplayable - hold back 20 prompts out of 25 pairs and most rounds
+        // have nothing left to offer - so it scales with what is available
+        // and never exceeds a third of the pool.
+        const std::size_t recallDepth = (std::min)(antonymPool.size() / 3, std::size_t{24});
+        while (recentAntonymPrompts.size() > recallDepth)
+        {
+            recentAntonymPrompts.pop_front();
+        }
+        const std::vector<std::uint32_t> recent(recentAntonymPrompts.begin(), recentAntonymPrompts.end());
+
         antonymRound.reset();
         for (const auto &band : kBands)
         {
             antonymBandName = band.name;
-            antonymRound =
-                Kotoba::Antonym::generateRound(antonymPool, antonymCandidates, seed, band.lo, band.hi, exclusion);
+            antonymRound = Kotoba::Antonym::generateRound(antonymPool, antonymCandidates, seed, band.lo, band.hi,
+                                                          exclusion, recent);
             if (antonymRound)
             {
                 break;
@@ -1384,6 +1432,16 @@ struct KotobaBattle::Impl
             lastError = "Could not build a fair round from these pairs.";
             state = GameState::Menu;
             return false;
+        }
+
+        // Remember what was asked, so the next rounds can steer around it.
+        if (antonymRound->promptEntryId != 0 && recallDepth > 0)
+        {
+            recentAntonymPrompts.push_back(antonymRound->promptEntryId);
+            while (recentAntonymPrompts.size() > recallDepth)
+            {
+                recentAntonymPrompts.pop_front();
+            }
         }
 
         const auto &answer = antonymRound->choices[static_cast<std::size_t>(antonymRound->correctIndex)];
@@ -2924,37 +2982,64 @@ struct KotobaBattle::Impl
         LOG_INFO("KotobaBattle: daily streak = {} (best = {})\n", profile.dailyStreak, profile.bestDailyStreak);
     }
 
-    /** T044: Compute new word weight_boost based on performance. */
+    /**
+     * @brief T044: the word's new weight_boost, evolved from its old one.
+     *
+     * Two things were wrong here and both are fixed (§3.2). The weight used to
+     * restart from 1.0 on every round, so the history it read was spent
+     * re-deriving one coarse x2 / x0.5 verdict and the value never accumulated
+     * across rounds. And it fetched the ENTIRE performance table to find a
+     * single word - which, because getWeightedWords(0) asked SQLite for
+     * LIMIT 0, actually fetched nothing at all, leaving the whole calculation
+     * dead. It now reads the one row it needs and moves that row's weight.
+     *
+     * Moving rather than recomputing means a word that keeps being failed
+     * keeps climbing instead of resting at 2.0, and a word answered correctly
+     * for months decays toward the floor instead of sitting at 0.5 forever.
+     * The clamp is what stops either end running away.
+     */
     float computeNewWordWeight(int correct, int failed) const
     {
-        float newWeight = 1.0f;
-        if (store)
+        if (!store)
         {
-            auto perfs = store->getWeightedWords(0);
-            for (const auto &wp : perfs)
-            {
-                if (wp.reading != targetWord.reading)
-                {
-                    continue;
-                }
-                int newFailed = wp.timesFailed + failed;
-                int newCorrect = wp.timesCorrect + correct;
-                if (newFailed >= 3)
-                {
-                    newWeight *= 2.0f;
-                }
-                if (newCorrect >= 3 && newFailed > 0 && newCorrect >= 3 * newFailed)
-                {
-                    newWeight *= 0.5f;
-                }
-                break;
-            }
+            return failed > 0 ? 1.5f : 1.0f;
         }
-        if (failed > 0 && newWeight < 1.5f)
+
+        const auto wp = store->getWordPerformance(targetWord.entryId, targetWord.reading);
+        // A word never seen before has no row, and a default-constructed
+        // WordPerformance carries weightBoost 1.0 - the right starting point.
+        float weight = wp.weightBoost;
+
+        const int newFailed = wp.timesFailed + failed;
+        const int newCorrect = wp.timesCorrect + correct;
+
+        if (failed > 0)
         {
-            newWeight = 1.5f;
+            weight *= 1.6f;
         }
-        return std::clamp(newWeight, 0.1f, 10.0f);
+        else if (correct > 0)
+        {
+            weight *= 0.8f;
+        }
+
+        // The two standing verdicts from the original heuristic, kept because
+        // they encode something the per-round move does not: a word that is
+        // failed repeatedly deserves a floor, and one answered right three
+        // times for every failure deserves to fall faster.
+        if (newFailed >= 3)
+        {
+            weight = (std::max)(weight, 2.0f);
+        }
+        if (newCorrect >= 3 && newFailed > 0 && newCorrect >= 3 * newFailed)
+        {
+            weight *= 0.5f;
+        }
+        if (failed > 0 && weight < 1.5f)
+        {
+            weight = 1.5f;
+        }
+
+        return std::clamp(weight, 0.1f, 10.0f);
     }
 
     /** T022+T030+T031+T032+T033: Persist round, update profile and word performance. */
@@ -2987,7 +3072,7 @@ struct KotobaBattle::Impl
         int correct = (outcome == RoundOutcome::Win) ? 1 : 0;
         int failed = (outcome == RoundOutcome::Loss) ? 1 : 0;
         float newWeight = computeNewWordWeight(correct, failed);
-        store->upsertWordPerformance(targetWord.reading, targetWord.surface, correct, failed,
+        store->upsertWordPerformance(targetWord.entryId, targetWord.reading, targetWord.surface, correct, failed,
                                      static_cast<float>(attempt), newWeight);
 
         recordReview(outcome, round.hintsUsed);
@@ -3235,15 +3320,98 @@ struct KotobaBattle::Impl
         return candidates;
     }
 
-    /** Compute adaptive weight for a single candidate word. */
-    double computeCandidateWeight(
-        const GameWord &word,
-        const std::unordered_map<std::string, WordPerformance, StringHash, std::equal_to<>> &perfMap) const
+    /**
+     * @brief The performance table indexed the way words are actually
+     *        identified: by entry id, with the reading only as a fallback.
+     *
+     * Two maps rather than one because there are genuinely two kinds of row.
+     * A row with an entry id is about one word. A row with entry id 0 is
+     * either an Anki word with no dictionary identity or a leftover from
+     * before schema 5, and for those the reading is the only handle there is.
+     * Looking up by reading alone - which is what this used to do - gave 急,
+     * 球, 給, 旧 and 九 one shared history.
+     */
+    struct PerfIndex
     {
-        double w = 1.0;
-        if (auto it = perfMap.find(word.reading); it != perfMap.end())
+        std::unordered_map<std::uint32_t, WordPerformance> byEntry;
+        std::unordered_map<std::string, WordPerformance, StringHash, std::equal_to<>> byReading;
+
+        const WordPerformance *find(const GameWord &word) const
         {
-            const auto &wp = it->second;
+            if (word.entryId != 0)
+            {
+                if (auto it = byEntry.find(word.entryId); it != byEntry.end())
+                {
+                    return &it->second;
+                }
+            }
+            if (auto it = byReading.find(word.reading); it != byReading.end())
+            {
+                return &it->second;
+            }
+            return nullptr;
+        }
+    };
+
+    /**
+     * @brief What the scheduler says about each word, ready for selection.
+     *
+     * The multiplier is the entire connection between the SM-2 state written
+     * after every round and the word the next round actually asks about.
+     * Without it the schedule is a table nobody reads.
+     *
+     * Both directions matter. A due word is pulled forward, harder the longer
+     * it has been waiting, because an overdue word is the one at real risk of
+     * being lost. A word scheduled into the future is pushed DOWN, which is
+     * the half a weighted draw could never express: word_performance can rank
+     * words by how badly they have gone, but it has no way to say "not yet",
+     * and asking a word the day after it was answered correctly is how a
+     * review system wastes the learner's time.
+     *
+     * Suppression is deliberately partial rather than a hard exclusion. The
+     * game has to stay playable when nothing is due and a filter has already
+     * cut the pool down - a round that refuses to start is worse than a round
+     * that asks slightly early.
+     */
+    struct ScheduleIndex
+    {
+        std::unordered_map<std::uint32_t, std::int64_t> dueAt; ///< non-graduated only
+        std::int64_t now = 0;
+
+        /// Multiplier for `word`, 1.0 when the scheduler has no opinion.
+        double multiplier(const GameWord &word) const
+        {
+            if (word.entryId == 0)
+            {
+                return 1.0; // no dictionary identity, so never scheduled
+            }
+            const auto it = dueAt.find(word.entryId);
+            if (it == dueAt.end())
+            {
+                return 1.0; // never reviewed, or graduated out of the queue
+            }
+
+            const double daysLate = static_cast<double>(now - it->second) / 86400.0;
+            if (daysLate < 0.0)
+            {
+                // Scheduled, not yet due. Approaching its date lifts it back
+                // toward neutral so a word does not go from invisible to
+                // urgent overnight.
+                const double daysEarly = -daysLate;
+                return std::clamp(0.9 - daysEarly * 0.05, 0.25, 0.9);
+            }
+            // Due. 3x on the day, rising to 6x about three weeks overdue.
+            return std::clamp(3.0 + daysLate * 0.15, 3.0, 6.0);
+        }
+    };
+
+    /** Compute adaptive weight for a single candidate word. */
+    double computeCandidateWeight(const GameWord &word, const PerfIndex &perfMap, const ScheduleIndex &schedule) const
+    {
+        double w = schedule.multiplier(word);
+        if (const WordPerformance *perf = perfMap.find(word))
+        {
+            const auto &wp = *perf;
             if (wp.timesFailed >= 3)
             {
                 w *= 2.0;
@@ -3298,28 +3466,61 @@ struct KotobaBattle::Impl
             return;
         }
 
-        std::unordered_map<std::string, WordPerformance, StringHash, std::equal_to<>> perfMap;
+        PerfIndex perfMap;
         if (store)
         {
+            // The whole table, deliberately: every candidate needs its row, so
+            // this is one query rather than one per candidate. It is also the
+            // call that returned nothing at all until getWeightedWords stopped
+            // asking SQLite for LIMIT 0.
             auto perfs = store->getWeightedWords(0);
             for (auto &wp : perfs)
             {
-                perfMap[wp.reading] = std::move(wp);
+                if (wp.entryId != 0)
+                {
+                    perfMap.byEntry[wp.entryId] = std::move(wp);
+                }
+                else
+                {
+                    perfMap.byReading[wp.reading] = std::move(wp);
+                }
+            }
+        }
+
+        // The schedule, both halves of it (docs/REPETITION-DESIGN.md §8 step 5).
+        // Due words are pulled forward and words scheduled into the future are
+        // held back; see ScheduleIndex for why the second half is the point.
+        ScheduleIndex schedule;
+        schedule.now = static_cast<std::int64_t>(std::time(nullptr));
+        if (store)
+        {
+            for (const auto &entry : store->reviewSchedule())
+            {
+                if (!entry.graduated)
+                {
+                    schedule.dueAt[entry.entryId] = entry.dueUnix;
+                }
             }
         }
 
         std::vector<double> weights(candidates.size());
+        int dueCount = 0;
         for (size_t i = 0; i < candidates.size(); ++i)
         {
-            weights[i] = computeCandidateWeight(*candidates[i], perfMap);
+            weights[i] = computeCandidateWeight(*candidates[i], perfMap, schedule);
+            if (const auto it = schedule.dueAt.find(candidates[i]->entryId);
+                it != schedule.dueAt.end() && it->second <= schedule.now)
+            {
+                ++dueCount;
+            }
         }
 
         std::discrete_distribution<size_t> dist(weights.begin(), weights.end());
         size_t chosenIdx = dist(rng);
         targetWord = *candidates[chosenIdx];
         LOG_INFO("KotobaBattle: weighted selection -- chose index {} (weight={:.2f}) "
-                 "from {} candidates\n",
-                 chosenIdx, weights[chosenIdx], candidates.size());
+                 "from {} candidates, {} of them due for review\n",
+                 chosenIdx, weights[chosenIdx], candidates.size(), dueCount);
     }
 
     /* ── submitGuess helpers ── */
@@ -3672,6 +3873,86 @@ struct KotobaBattle::Impl
     }
 
     /** Apply length, kana, dedup, and JLPT filters to wordPool. */
+    /**
+     * @brief Put every DUE word back in the pool, level filter or not.
+     *
+     * The pool is built from one JLPT level and then filtered, all before
+     * selection runs - so the scheduler could only ever reorder words the
+     * filter had already allowed. A word that went overdue while the learner
+     * was working at a different level simply never came up again, which is
+     * the one failure a review system exists to prevent.
+     *
+     * Only words the scheduler actually knows about are admitted, so this
+     * cannot smuggle in arbitrary vocabulary: something has to have been
+     * played once for it to be here at all. ReviewRow already carries the
+     * surface and reading, so no extra query is needed.
+     */
+    void admitDueWords()
+    {
+        if (!store)
+        {
+            return;
+        }
+        const auto now = static_cast<std::int64_t>(std::time(nullptr));
+        const auto due = store->dueForReview(now, 0);
+        if (due.empty())
+        {
+            return;
+        }
+
+        std::unordered_set<std::uint32_t> present;
+        std::unordered_set<std::string, StringHash, std::equal_to<>> presentReadings;
+        for (const auto &w : wordPool)
+        {
+            if (w.entryId != 0)
+            {
+                present.insert(w.entryId);
+            }
+            presentReadings.insert(w.reading);
+        }
+
+        int added = 0;
+        for (const auto &row : due)
+        {
+            if (row.entryId == 0 || row.reading.empty() || present.contains(row.entryId))
+            {
+                continue;
+            }
+            // The reading is the pool's own identity key (filterPool
+            // de-duplicates on it), so a clash would produce two words the
+            // rest of the engine cannot tell apart.
+            if (!presentReadings.insert(row.reading).second)
+            {
+                continue;
+            }
+            if (dictSearch != nullptr && dictSearch->jmdict && dictSearch->jmdict->allSensesHidden(row.entryId))
+            {
+                continue;
+            }
+
+            GameWord gw;
+            gw.surface = row.surface.empty() ? row.reading : row.surface;
+            gw.reading = row.reading;
+            gw.source = "due";
+            gw.entryId = row.entryId;
+            gw.charCount = countUtf8Codepoints(gw.reading);
+            if (dictSearch != nullptr && dictSearch->jmdict)
+            {
+                const auto glosses = dictSearch->jmdict->gloss_by_id(row.entryId);
+                if (!glosses.empty())
+                {
+                    gw.meaning = glosses.front();
+                }
+            }
+            wordPool.push_back(std::move(gw));
+            ++added;
+        }
+        if (added > 0)
+        {
+            LOG_INFO("KotobaBattle: {} due word(s) admitted from outside the level filter\n", added);
+        }
+    }
+
     void filterPool()
     {
         size_t preFilterCount = wordPool.size();
@@ -3700,6 +3981,25 @@ struct KotobaBattle::Impl
             wordPool.erase(std::remove_if(wordPool.begin(), wordPool.end(), [this](const GameWord &w)
                                           { return !w.jlptLevel.empty() && w.jlptLevel != jlptFilter; }),
                            wordPool.end());
+        }
+
+        // Words whose every sense the settings hide. gloss_by_id falls back
+        // to the unfiltered list rather than show a word with no meaning -
+        // right for a dictionary, wrong here, because a game can simply
+        // choose another word instead of displaying the sense that was
+        // filtered. Only entries with a dictionary identity can be judged.
+        if (dictSearch != nullptr && dictSearch->jmdict)
+        {
+            const size_t beforeSenses = wordPool.size();
+            wordPool.erase(std::remove_if(wordPool.begin(), wordPool.end(), [this](const GameWord &w)
+                                          { return w.entryId != 0 && dictSearch->jmdict->allSensesHidden(w.entryId); }),
+                           wordPool.end());
+            if (beforeSenses != wordPool.size())
+            {
+                LOG_INFO("KotobaBattle: {} word(s) dropped - every sense hidden by "
+                         "dictionary.senses.hide\n",
+                         beforeSenses - wordPool.size());
+            }
         }
 
         LOG_INFO("KotobaBattle: filter \u2014 {} \u2192 {} words\n", preFilterCount, wordPool.size());
@@ -4236,7 +4536,10 @@ WordPerformance KotobaBattle::getWordStats(const std::string &reading) const
     {
         return {};
     }
-    return pImpl->store->getWordPerformance(reading);
+    // Reading-keyed, and therefore ambiguous once homophones have separate
+    // rows (§3.1). Kept as-is because it is exported API; callers with an
+    // entry id in hand should not be going through here.
+    return pImpl->store->getWordPerformanceByReading(reading);
 }
 
 const std::string &KotobaBattle::getLastError() const
@@ -4265,8 +4568,9 @@ float KotobaBattle::getVocabCoverage() const
     {
         return 0.0f;
     }
-    auto perfs = pImpl->store->getWeightedWords(0); // 0 = no limit
-    return static_cast<float>(perfs.size()) / static_cast<float>(pImpl->wordPool.size()) * 100.0f;
+    // A COUNT, not the whole table read into memory to call size() on it.
+    const int seen = pImpl->store->wordPerformanceCount();
+    return static_cast<float>(seen) / static_cast<float>(pImpl->wordPool.size()) * 100.0f;
 }
 
 int KotobaBattle::getWordPoolSize() const
@@ -4327,10 +4631,7 @@ void KotobaBattle::evaluateBadges()
     }
 
     // vocab_100: 100+ unique words encountered
-    {
-        auto perfs = pImpl->store->getWeightedWords(0);
-        tryUnlock("vocab_100", static_cast<int>(perfs.size()) >= 100);
-    }
+    tryUnlock("vocab_100", pImpl->store->wordPerformanceCount() >= 100);
 }
 
 /* ══════════════════════ Meaning Clue Mode ═══════════════════════════════ */
@@ -5760,6 +6061,9 @@ bool KotobaBattle::reloadWordPool()
     }
 
     pImpl->filterPool();
+    // After the filter, deliberately: a due word has to survive the level
+    // filter it was never in, and it should not then be dropped by it.
+    pImpl->admitDueWords();
     pImpl->updatePoolMetadata();
 
     auto poolEnd = std::chrono::steady_clock::now();

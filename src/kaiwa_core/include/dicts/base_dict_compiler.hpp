@@ -84,7 +84,10 @@ enum class SenseElementColumn
     ls_lang,
     ls_wasei,
     ls_type,
-    dial
+    dial,
+    /// 1-based index of the <sense> this row came from. 0 when the
+    /// corpus predates the column.
+    sense_no
 };
 
 enum class POSColumn
@@ -101,14 +104,16 @@ enum class GLOSSColumn
     gloss,
     g_lang,
     g_gend,
-    g_type
+    g_type,
+    sense_no
 };
 
 enum class MISCColumn
 {
     ID,
     entry_id,
-    misc
+    misc,
+    sense_no
 };
 
 enum class KanjiDictColumn
@@ -445,6 +450,29 @@ class SQLBuilder
     /** Determine the SQL affinity for a single column variant. */
     template <typename ColT> static std::string columnAffinityFor(const ColT &col)
     {
+        // The sense ordinal is a number in every table that carries it.
+        if constexpr (std::is_same_v<ColT, SenseElementColumn>)
+        {
+            if (col == SenseElementColumn::sense_no)
+            {
+                return "INTEGER";
+            }
+        }
+        else if constexpr (std::is_same_v<ColT, GLOSSColumn>)
+        {
+            if (col == GLOSSColumn::sense_no)
+            {
+                return "INTEGER";
+            }
+        }
+        else if constexpr (std::is_same_v<ColT, MISCColumn>)
+        {
+            if (col == MISCColumn::sense_no)
+            {
+                return "INTEGER";
+            }
+        }
+
         if constexpr (std::is_same_v<ColT, KanjiDictColumn>)
         {
             switch (col)

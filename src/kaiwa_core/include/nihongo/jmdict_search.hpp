@@ -6,7 +6,9 @@
 #include "nihongo.hpp"
 #include "nihongo/word_similarity.hpp"
 #include "nihongo/antonym_ref.hpp"
+#include "nihongo/sense_tags.hpp"
 #include <iterator>
+#include <unordered_set>
 #include <optional>
 
 namespace Search
@@ -19,6 +21,26 @@ class JmdictSearch
 
     std::vector<uint32_t> search(SearchRequest::Ptr request);
     std::vector<std::string> gloss_by_id(uint32_t id);
+
+    /// The glosses of ONE sense, empty when the corpus has no sense
+    /// numbers. A sense may have several glosses, so this is not
+    /// gloss_by_id()[senseNo - 1].
+    std::vector<std::string> gloss_by_sense(uint32_t id, int senseNo);
+
+    /// True when dictionary.senses.hide covers EVERY sense of this word
+    /// that has an English gloss. gloss_by_id deliberately falls back to
+    /// the unfiltered list in that case - a dictionary entry must show
+    /// something - but a game can just choose another word, and this is
+    /// how it knows to.
+    bool allSensesHidden(uint32_t id);
+
+    /// Sense numbers hidden by dictionary.senses.hide for this entry.
+    /// Empty when the corpus has no sense numbers, which disables the
+    /// whole feature rather than guessing at it.
+    std::unordered_set<int> hiddenSenses(uint32_t id);
+
+    /// Whether this corpus records sense numbers at all.
+    bool corpusHasSenseNumbers();
     std::vector<std::string> read_by_id(uint32_t id);
     std::vector<std::string> misc_by_id(uint32_t id) const;
     std::vector<std::string> sense_info_by_id(uint32_t id) const;
@@ -60,6 +82,13 @@ class JmdictSearch
     // ── Caches ──────────────────────────────────────────────────────
     Nihongo::PreparedStatementCache stmtCache_;
     Nihongo::StringVecCache glossCache_{2048};
+
+    /// Probed lazily: a corpus older than the sense_no columns turns every
+    /// sense-aware feature off rather than guessing which sense is which.
+    bool senseColumnsChecked_{false};
+    bool senseColumnsPresent_{false};
+
+    static const Nihongo::SenseTags::Mask &senseMask();
     Nihongo::StringVecCache readCache_{2048};
     Nihongo::StringVecCache kanjiCache_{2048};
     Nihongo::StringVecCache posCache_{2048};

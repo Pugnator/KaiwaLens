@@ -16,10 +16,19 @@
  * Provides:
  *   - drawKaiwa_appUpdatePrompt()  — modal: version info, release notes,
  *                                    progress bar, install consent
- *   - startBackgroundUpdateCheck() — spawns a detached thread to call the
- *                                    update checker API
+ *   - startBackgroundUpdateCheck() — runs the update check on a worker
  *   - triggerManualUpdateCheck()   — re-runs the check on demand
- *   - launchUpdaterAndExit()       — downloads, asks, installs, exits
+ *   - launchUpdaterAndExit()       — hands off to the verified installer
+ *   - shutdownAppUpdater()         — stops and joins every worker (exit)
+ *   - appUpdateUiActive()          — the render loop asks before hiding the
+ *                                    overlay in Idle
+ *
+ * Every worker here is JOINED, never detached. A joinable std::thread that
+ * is destroyed - at static teardown, on exit - calls std::terminate(), and
+ * the download worker used to sit joinable from the end of its download
+ * until the next one started, which for "Not now" followed by closing the
+ * app was never. A detached worker is not better: it outlives glfwTerminate
+ * and then calls glfwPostEmptyEvent() on a library that no longer exists.
  */
 
 #include "kaiwa_app.hpp"
@@ -77,6 +86,24 @@ static std::atomic<int> g_percent{-1};
 static std::string g_installerPath; ///< guarded by g_updateMtx
 static std::string g_flowError;     ///< guarded by g_updateMtx
 static std::thread g_downloadThread;
+static std::thread g_checkThread;
+/// Read by the download worker between chunks; set by shutdown.
+static std::atomic<bool> g_cancelDownload{false};
+/// Once set, no worker is started and none touches GLFW again.
+static std::atomic<bool> g_shuttingDown{false};
+/// Bumped whenever a check brings a manifest whose version or checksum
+/// differs from the one before it. A download that started under an older
+/// generation is not offered when it completes: readiness is bound to the
+/// exact artifact the server advertised, never to "an installer exists"
+/// (spec 017 FR-010). Resetting the flow when the manifest changes covers
+/// A-ready -> B-advertised; this covers A-downloading -> B-advertised,
+/// where the worker cannot be told to forget what it captured.
+static std::atomic<unsigned> g_manifestGeneration{0};
+/// The overlay was raised for the update UI and not yet returned to idle.
+/// Raising it once, rather than every frame the prompt is drawn, is what
+/// stops the overlay stealing focus from whatever the user is doing thirty
+/// times a second while a notification sits on screen.
+static bool g_overlayRaised = false;
 
 /// <data root>/updates, beside db/ — a verified installer survives a
 /// declined ask, so the next launch skips the download.
@@ -95,15 +122,13 @@ static std::filesystem::path updateStagingDir()
 // Background update check
 // ═══════════════════════════════════════════════════════════════════════════
 
+/// Body of the check worker. The caller has already claimed
+/// g_updateCheckInProgress (see startCheckThread), so two triggers in quick
+/// succession cannot both start a worker and then race to join one that is
+/// still running.
 static void runUpdateCheck(bool manual)
 {
     RECORD_CALL();
-    if (g_updateCheckInProgress.load())
-    {
-        return;
-    }
-
-    g_updateCheckInProgress.store(true);
     g_updateCheckDone.store(false);
 
     auto &sm = Settings::SettingsManager::get();
@@ -115,9 +140,36 @@ static void runUpdateCheck(bool manual)
 
     auto info = Update::checkForUpdate(currentVersion, updateUrl);
 
+    if (info.error.empty())
     {
         std::lock_guard<std::mutex> lock(g_updateMtx);
+        // The staged installer, if any, belongs to the PREVIOUS manifest.
+        // Readiness is a claim about one exact file the server advertised;
+        // a different version or a different checksum retires it, and the
+        // next Download re-fetches (a same-version file on disk is reused
+        // by the worker's own hash check, so an unchanged manifest costs
+        // nothing).
+        const bool changed = g_updateInfo.version != info.version || g_updateInfo.sha256 != info.sha256;
         g_updateInfo = info;
+        if (changed)
+        {
+            g_manifestGeneration.fetch_add(1);
+            if (g_flow.load() == UpdateFlow::Ready)
+            {
+                LOG_INFO("Update manifest changed to {}; the staged installer {} is no longer offered\n", info.version,
+                         g_installerPath);
+                g_installerPath.clear();
+                g_flow.store(UpdateFlow::Idle);
+                g_percent.store(-1);
+            }
+        }
+    }
+    else
+    {
+        // A failed check says nothing about the last good manifest, so it
+        // does not replace it: a prompt already on screen keeps its version
+        // and its staged file rather than going blank.
+        LOG_DEBUG("Update check error: {}\n", info.error);
     }
 
     g_updateCheckDone.store(true);
@@ -135,13 +187,30 @@ static void runUpdateCheck(bool manual)
         g_showUpToDate.store(true);
         g_upToDateTime = std::chrono::steady_clock::now();
     }
-    else if (!info.error.empty())
-    {
-        LOG_DEBUG("Update check error: {}\n", info.error);
-    }
 
-    // Wake the GLFW render loop so the UI is refreshed immediately.
-    glfwPostEmptyEvent();
+    // Wake the GLFW render loop so the UI is refreshed immediately. Not
+    // during shutdown: the loop has already exited and GLFW may be gone.
+    if (!g_shuttingDown.load())
+    {
+        glfwPostEmptyEvent();
+    }
+}
+
+/// Start one check worker, or nothing if one is already running. The flag
+/// is claimed HERE, on the caller's thread, so the joinable-but-finished
+/// test below is never applied to a worker that is still working.
+static void startCheckThread(bool manual)
+{
+    RECORD_CALL();
+    if (g_shuttingDown.load() || g_updateCheckInProgress.exchange(true))
+    {
+        return;
+    }
+    if (g_checkThread.joinable())
+    {
+        g_checkThread.join(); // the previous check; finished, or the flag would have been set
+    }
+    g_checkThread = std::thread([manual] { runUpdateCheck(manual); });
 }
 
 void startBackgroundUpdateCheck()
@@ -157,13 +226,37 @@ void startBackgroundUpdateCheck()
         return;
     }
 
-    std::thread([]() { runUpdateCheck(false); }).detach();
+    startCheckThread(false);
 }
 
 void triggerManualUpdateCheck()
 {
     RECORD_CALL();
-    std::thread([]() { runUpdateCheck(true); }).detach();
+    startCheckThread(true);
+}
+
+bool appUpdateUiActive()
+{
+    return g_showUpdatePrompt.load() || g_showUpToDate.load();
+}
+
+void shutdownAppUpdater()
+{
+    RECORD_CALL();
+    g_shuttingDown.store(true);
+    g_cancelDownload.store(true);
+    // The download stops within one progress callback of the flag; the
+    // check has a five-second HTTP timeout and is normally long finished.
+    // Both are joined before GLFW is torn down, so neither can wake a
+    // render loop that no longer exists.
+    if (g_downloadThread.joinable())
+    {
+        g_downloadThread.join();
+    }
+    if (g_checkThread.joinable())
+    {
+        g_checkThread.join();
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -187,14 +280,24 @@ static void startInstallerDownload()
         return;
     }
 
-    g_flow.store(UpdateFlow::Downloading);
-    g_percent.store(-1);
+    if (g_shuttingDown.load())
+    {
+        return;
+    }
     if (g_downloadThread.joinable())
     {
-        g_downloadThread.detach(); // a previous, finished run
+        // The previous run. The UI only offers Download / Try again when
+        // the flow is not Downloading, so this worker has finished and the
+        // join returns at once - and the thread is never left joinable
+        // for static teardown to terminate on.
+        g_downloadThread.join();
     }
+    g_flow.store(UpdateFlow::Downloading);
+    g_percent.store(-1);
+    g_cancelDownload.store(false);
+    const unsigned generation = g_manifestGeneration.load();
     g_downloadThread = std::thread(
-        [info]
+        [info, generation]
         {
             const std::string dest = (updateStagingDir() / ("KaiwaLensInstaller-" + info.version + ".exe")).string();
             std::string error;
@@ -202,11 +305,32 @@ static void startInstallerDownload()
             // and reused — declining the install ask costs nothing.
             if (!(std::filesystem::exists(dest) && Update::verifyFileSha256(dest, info.sha256)))
             {
-                error = Update::downloadFile(info.url, dest, info.sha256, [](int p) { g_percent.store(p); });
+                error = Update::downloadFile(
+                    info.url, dest, info.sha256, [](int p) { g_percent.store(p); }, &g_cancelDownload);
+            }
+
+            if (error == Update::kDownloadCancelled || g_shuttingDown.load())
+            {
+                // Stopped by shutdown: nothing to report and nobody to
+                // report it to.
+                g_flow.store(UpdateFlow::Idle);
+                return;
+            }
+            if (g_manifestGeneration.load() != generation)
+            {
+                // The server advertised something else while this was in
+                // flight. The file is complete and verified against ITS
+                // manifest, but that is not the manifest on screen, so it
+                // is not offered (spec 017 FR-010). It stays on disk under
+                // its own version's name, harmless and reusable.
+                LOG_INFO("Installer {} finished after the manifest changed; not offering it\n", info.version);
+                g_flow.store(UpdateFlow::Idle);
+                glfwPostEmptyEvent();
+                return;
             }
             {
                 std::lock_guard<std::mutex> lock(g_updateMtx);
-                g_installerPath = dest;
+                g_installerPath = error.empty() ? dest : std::string();
                 g_flowError = error;
             }
             g_flow.store(error.empty() ? UpdateFlow::Ready : UpdateFlow::Failed);
@@ -217,7 +341,12 @@ static void startInstallerDownload()
 /// Hand off to the installer and leave. /VERYSILENT: the user already
 /// said yes — the wizard has nothing left to ask. The installer's own
 /// InitializeSetup waits for our mutex to die before touching files.
-void launchUpdaterAndExit()
+///
+/// Returns false when the installer process could not be started, with
+/// the flow set to Failed and the reason in g_flowError. The verified file
+/// stays where it is: "Try again" re-verifies it in milliseconds and offers
+/// the install again, rather than downloading it a second time.
+bool launchUpdaterAndExit()
 {
     RECORD_CALL();
     std::string setup;
@@ -228,7 +357,10 @@ void launchUpdaterAndExit()
     if (setup.empty())
     {
         LOG_INFO("Cannot install: no verified installer on disk\n");
-        return;
+        std::lock_guard<std::mutex> lock(g_updateMtx);
+        g_flowError = "No verified installer is on disk. Download it again.";
+        g_flow.store(UpdateFlow::Failed);
+        return false;
     }
 
     const std::string log = (updateStagingDir() / "install.log").string();
@@ -240,15 +372,18 @@ void launchUpdaterAndExit()
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
     {
+        const DWORD code = GetLastError();
+        LOG_INFO("CreateProcess failed for the installer (error {})\n", code);
         std::lock_guard<std::mutex> lock(g_updateMtx);
-        g_flowError = std::format("Could not start the installer (error {}).", GetLastError());
+        g_flowError = std::format("Could not start the installer (error {}).", code);
         g_flow.store(UpdateFlow::Failed);
-        return;
+        return false;
     }
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 
     isAppRunning.store(false);
+    return true;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -256,13 +391,20 @@ void launchUpdaterAndExit()
 // ═══════════════════════════════════════════════════════════════════════════
 
 /// Bring the overlay window into view so the update UI is visible.
+///
+/// Once per appearance. This used to run on every frame the prompt was
+/// drawn, and glfwFocusWindow on every frame is a focus grab thirty times a
+/// second against whatever the user was typing into. The render loop's own
+/// Idle handling used to undo the opacity in the same frame; it now asks
+/// appUpdateUiActive() first (main.cc), so a single raise holds.
 static void ensureOverlayVisible()
 {
     RECORD_CALL();
-    if (!overlayWindow)
+    if (!overlayWindow || g_overlayRaised)
     {
         return;
     }
+    g_overlayRaised = true;
 
     glfwSetWindowOpacity(overlayWindow, 1.0f);
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
@@ -274,8 +416,11 @@ static void ensureOverlayVisible()
 static void returnOverlayToIdle()
 {
     RECORD_CALL();
-    if (!overlayWindow)
+    g_overlayRaised = false;
+    if (!overlayWindow || appUpdateUiActive())
     {
+        // Something of ours is still on screen (the prompt closing while
+        // the up-to-date toast is up, or the reverse); it will do this.
         return;
     }
 
@@ -397,8 +542,15 @@ void drawKaiwa_appUpdatePrompt()
             ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().accentInk);
             if (ImGui::Button("Install and restart", ImVec2(buttonWidth * 1.6f, 30)))
             {
-                g_showUpdatePrompt.store(false);
-                launchUpdaterAndExit();
+                // Hidden only once the installer is running. Hiding first
+                // and then failing to start it left the error in a state
+                // nobody could see, with the app apparently having ignored
+                // the click; a failure now shows on this same window with
+                // Try again beside it.
+                if (launchUpdaterAndExit())
+                {
+                    g_showUpdatePrompt.store(false);
+                }
             }
             ImGui::PopStyleColor(3);
             ImGui::SameLine();

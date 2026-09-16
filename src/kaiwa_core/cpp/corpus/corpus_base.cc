@@ -296,10 +296,12 @@ void CorpusAccessPoint::ensureIndexes()
     // NOTE: columns store Japanese text in default BINARY collation so
     // indexes must NOT specify COLLATE NOCASE or the query planner will
     // refuse to use them for equality lookups (collation mismatch).
-    static constexpr std::array<const char *, 42> kIndexDDL = {
+    static constexpr std::array<const char *, 43> kIndexDDL = {
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
-        "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);",
+        // (entry_id, ID): gloss_by_id orders by ID to get sense order, and
+        // covering it removes the temp B-tree sort. See PERF-ANALYSIS.md.
+        "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id, ID);",
         "CREATE INDEX IF NOT EXISTS idx_readelement_entryid ON ReadElement(entry_id);",
         "CREATE INDEX IF NOT EXISTS idx_readelement_reb ON ReadElement(reb);",
         "CREATE INDEX IF NOT EXISTS idx_kanjielement_entryid ON KanjiElement(entry_id);",
@@ -356,6 +358,10 @@ void CorpusAccessPoint::ensureIndexes()
         "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
         "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form);",
         // ── JLPT ───────────────────────────────────────────────────────
+        // JLPT.ID is a plain INT, so it is NOT the rowid and needs a real
+        // index. get_word_by_id scanned all 8,135 rows per call, 124,066
+        // times in one profiled run - 28% of it. See PERF-ANALYSIS.md.
+        "CREATE INDEX IF NOT EXISTS idx_jlpt_id ON JLPT(ID);",
         "CREATE INDEX IF NOT EXISTS idx_jlpt_level ON JLPT(level);",
         "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word);",
     };

@@ -37,7 +37,7 @@ class ReviewStoreTest : public ::testing::Test
         path_ = std::filesystem::temp_directory_path() /
                 ("kaiwa-review-test-" + std::to_string(std::random_device{}()) + ".db3");
         store_ = std::make_unique<KotobaStore>(path_.string());
-        ASSERT_TRUE(store_->migrate()) << "migration to schema 4 failed";
+        ASSERT_TRUE(store_->migrate()) << "migration failed";
     }
 
     void TearDown() override

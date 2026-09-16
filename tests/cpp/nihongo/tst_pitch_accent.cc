@@ -165,6 +165,31 @@ TEST(PitchCategoryTest, OneMoraAccentedIsAtamadakaByConvention)
     EXPECT_EQ(getPitchCategory(1, 1), PitchCategory::Atamadaka);
 }
 
+// The card prints the shape's name and explains it on hover, so a shape that
+// has a name but nothing to say about itself would leave the reader exactly
+// where the bare "heiban" did.
+TEST(PitchCategoryTest, EveryShapeCanExplainItself)
+{
+    for (const auto category : {PitchCategory::Heiban, PitchCategory::Atamadaka, PitchCategory::Nakadaka,
+                                PitchCategory::Odaka})
+    {
+        EXPECT_STRNE(Nihongo::pitchCategoryName(category), "unknown");
+        EXPECT_STRNE(Nihongo::pitchCategoryJapanese(category), "");
+        EXPECT_STRNE(Nihongo::pitchCategoryDescription(category), "");
+    }
+}
+
+// The one distinction a learner cannot hear inside the word: 平板 and 尾高
+// are both high to the end and differ only on the particle after it, so both
+// descriptions have to mention the particle or they describe the same thing.
+TEST(PitchCategoryTest, HeibanAndOdakaAreToldApartByTheParticle)
+{
+    EXPECT_NE(std::string(Nihongo::pitchCategoryDescription(PitchCategory::Heiban)).find("particle"),
+              std::string::npos);
+    EXPECT_NE(std::string(Nihongo::pitchCategoryDescription(PitchCategory::Odaka)).find("particle"),
+              std::string::npos);
+}
+
 TEST(PitchCategoryTest, OutOfRangeHasNoCategory)
 {
     EXPECT_FALSE(getPitchCategory(4, 2).has_value());

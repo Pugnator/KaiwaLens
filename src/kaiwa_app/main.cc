@@ -458,7 +458,12 @@ int main()
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
         {
             destroyOcrPopups();
-            if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
+            // Not while the update prompt or the up-to-date notice is up:
+            // both are drawn above, mode-independent, and this reset used to
+            // make them invisible in the same frame they had raised the
+            // overlay - a startup update notification that nobody could see,
+            // requesting focus every frame.
+            if (!appUpdateUiActive() && glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
             {
                 glfwSetWindowOpacity(overlayWindow, 0.0f);
             }
@@ -476,6 +481,10 @@ int main()
     stopHotkeyListener();
     SnippetProcessor::get().stop();
     Kotoba::KotobaBattle::get().shutdown();
+    // Cancels a download in flight and joins both updater workers. Before
+    // GLFW goes: they post to its event loop, and a joinable thread left
+    // for static teardown is std::terminate.
+    shutdownAppUpdater();
 #ifdef KAIWA_HAS_PADDLEOCR
     Kaiwa::OCR::OCRManager::get().stop();
 #endif

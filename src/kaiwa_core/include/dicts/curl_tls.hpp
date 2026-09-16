@@ -13,16 +13,37 @@
  * user's machine anywhere. The downloader was verified exclusively in the
  * one environment where it could not fail.
  *
- * On Windows that is now structural rather than careful: curl is built
- * against SCHANNEL, which verifies against the Windows certificate store
- * - always present, always current, nothing shipped and nothing to find.
- * There is no ca-bundle.crt to lose and no MSYS2 path to accidentally
- * depend on.
+ * That was then fixed by moving Windows to SCHANNEL, and this file used to
+ * say so. It is no longer true. #383 moved the build BACK to OpenSSL,
+ * because NINJAL serves UniDic over TLS 1.3 only and Schannel on Windows 10
+ * cannot speak TLS 1.3 at all. The comment here was not updated, and the
+ * reasoning that depended on it quietly stopped holding: OpenSSL is once
+ * again the backend, and OpenSSL once again has no trust store on Windows.
+ *
+ * The second attempt at solving that was CURLSSLOPT_NATIVE_CA - ask curl to
+ * import the Windows certificate store. **It does not work with the OpenSSL
+ * backend on Windows.** Measured against this build (libcurl 8.15.0-DEV,
+ * OpenSSL 3.6.4), every https request dies in the handshake:
+ *
+ *     result=35 (SSL connect error)
+ *     error:068000DD:asn1 encoding routines::illegal padding
+ *
+ * for github.com and clrd.ninjal.ac.jp alike, while the SAME build with the
+ * flag off and a CA file returns 200 for both. curl's importer hands OpenSSL
+ * a certificate from the store that it cannot decode, and that poisons the
+ * whole verification. The visible symptom is every download failing -
+ * dictionaries, corpus, models, update check - with "SSL connect error".
+ *
+ * So on Windows the answer is a SHIPPED bundle, and the flag is off there.
+ * The bundle is staged into the output directory by CMakeLists.txt and
+ * installed next to the executable, which is what step 3 below looks for.
+ * NATIVE_CA is still used where it actually works (macOS SecureTransport).
  *
  * What remains below still earns its place: the explicit VERIFYPEER /
  * VERIFYHOST (never let a fix for a broken download become a silent
  * downgrade), CURL_CA_BUNDLE for anyone pointing at their own trust, and
- * the file fallbacks for non-Windows builds, which still use OpenSSL.
+ * the file fallbacks, which are now the primary path on Windows rather
+ * than a developer-machine convenience.
  */
 
 #pragma once
@@ -40,20 +61,24 @@ namespace DictManagement
  * @brief Configure certificate trust on @p handle.
  *
  * Order:
- *   1. The OS certificate store (Windows/macOS). The only source that is
- *      guaranteed present on a user's machine.
+ *   1. The OS certificate store — macOS only; see the header for why not
+ *      Windows.
  *   2. CURL_CA_BUNDLE, for anyone who needs to point at their own.
- *   3. A ca-bundle.crt shipped beside the executable.
- *   4. MSYS2 locations, i.e. development machines.
+ *   3. A ca-bundle.crt shipped beside the executable. On Windows this is
+ *      the one that matters: it is what a user actually has.
+ *   4. MSYS2 locations, i.e. development machines only.
  *
  * @param exeDir Directory of the running executable, for step 3. May be
  *        empty when the caller does not know it.
+ * @return Which source answered, for logging. "none" means the request is
+ *         about to fail and this is why - the one fact that was impossible
+ *         to establish from a user's log while this bug was being chased.
  */
-inline void applyTlsTrust(CURL *handle, const std::string &exeDir = {})
+inline std::string applyTlsTrust(CURL *handle, const std::string &exeDir = {})
 {
     if (handle == nullptr)
     {
-        return;
+        return "no-handle";
     }
 
     // Always verify. The failure mode this file exists to fix is tempting
@@ -62,36 +87,50 @@ inline void applyTlsTrust(CURL *handle, const std::string &exeDir = {})
     curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, 2L);
 
-#if defined(CURLSSLOPT_NATIVE_CA)
-    // Uses the Windows (or macOS) certificate store. Harmless where the
-    // TLS backend does not support it — curl reports an unknown option
-    // and carries on with whatever the fallbacks below provide.
+#if defined(CURLSSLOPT_NATIVE_CA) && !defined(_WIN32)
+    // The OS certificate store. Left ON for macOS, where it works.
+    //
+    // NOT on Windows: see the file header. With the OpenSSL backend this
+    // build uses, curl's Windows-store importer feeds OpenSSL a certificate
+    // it cannot parse and the handshake fails outright - so the option that
+    // was supposed to remove the need for a shipped bundle is precisely what
+    // breaks every download. Turning it off is half the fix; the other half
+    // is the ca-bundle.crt now installed beside the executable, found at
+    // step 3 below.
     curl_easy_setopt(handle, CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA));
+    return "os-store";
 #endif
-
-    // A deliberate escape hatch for testing the user's situation on a
-    // development machine, where the MSYS2 bundle would otherwise mask it.
-    const char *skipFiles = std::getenv("KAIWA_TLS_NATIVE_ONLY");
-    if (skipFiles != nullptr && skipFiles[0] == '1')
-    {
-        return;
-    }
 
     if (const char *env = std::getenv("CURL_CA_BUNDLE"); env != nullptr && env[0] != '\0')
     {
         curl_easy_setopt(handle, CURLOPT_CAINFO, env);
-        return;
+        return std::string("CURL_CA_BUNDLE=") + env;
     }
 
     std::error_code ec;
+    // Named explicitly when absent: "the shipped bundle is not where it should
+    // be" is a different fault from "no bundle anywhere", and a user's log has
+    // to be able to tell them apart. Recorded rather than returned, so a
+    // developer machine still falls through to the paths below.
+    std::string missing;
     if (!exeDir.empty())
     {
         const auto shipped = std::filesystem::path(exeDir) / "ca-bundle.crt";
         if (std::filesystem::exists(shipped, ec))
         {
             curl_easy_setopt(handle, CURLOPT_CAINFO, shipped.string().c_str());
-            return;
+            return shipped.string();
         }
+        missing = " (no bundle at " + shipped.string() + ")";
+    }
+
+    // Everything past this point exists only on a machine with a toolchain
+    // on it. KAIWA_TLS_NO_DEV_FALLBACK=1 removes them, which is how a test
+    // can ask "would this work for a user?" on a developer's box - the
+    // question the old code got wrong for a whole release.
+    if (const char *noDev = std::getenv("KAIWA_TLS_NO_DEV_FALLBACK"); noDev != nullptr && noDev[0] == '1')
+    {
+        return "none, dev fallbacks disabled" + missing;
     }
 
     for (const char *path :
@@ -101,9 +140,10 @@ inline void applyTlsTrust(CURL *handle, const std::string &exeDir = {})
         if (std::filesystem::exists(path, ec))
         {
             curl_easy_setopt(handle, CURLOPT_CAINFO, path);
-            return;
+            return std::string("dev fallback ") + path;
         }
     }
+    return "none" + missing;
 }
 
 } // namespace DictManagement

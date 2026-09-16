@@ -121,4 +121,48 @@ using MeasureAtHeight = std::function<std::pair<int, int>(int fontHeight)>;
  * @return a height in [minHeight, boxH].
  */
 int fitFontHeight(int boxW, int boxH, const MeasureAtHeight &measure, int minHeight = 8);
+
+/// Rendered width of the display text at a given average character width
+/// (GDI's lfWidth), in pixels. 0 means "the font's own aspect ratio".
+using MeasureAtWidth = std::function<int(int avgCharWidth)>;
+
+/**
+ * @brief The average character width at which the text spans the box.
+ *
+ * Sizing by height alone leaves the drawn string narrower than the box
+ * whenever it has fewer or narrower glyphs than the original - which is most
+ * of the time, since the display text collapses token separators and the
+ * recogniser's reading of a line is rarely the same width as the line. The
+ * text is then left-aligned, so the first glyph lands correctly and every
+ * glyph after it drifts, the error growing left to right. That drift is what
+ * a player sees as "the characters are offset" (field report, 2026-09-10).
+ *
+ * Stretching horizontally fixes the ends and therefore the middle: the first
+ * glyph sits on the box's left edge, the last on its right, and the ones
+ * between land near the originals they cover. It is only ever an
+ * approximation - the overlay string and the source line need not have the
+ * same number of glyphs - but it is the difference between an overlay that
+ * tracks the text and one that slides off it.
+ *
+ * @param boxW      The recognised box width, in pixels.
+ * @param natural   Rendered width at the font's own aspect (measure(0)).
+ *                  When this is 0 the font cannot be measured and the
+ *                  natural aspect is kept.
+ * @param naturalAvg The font's own average character width at this height.
+ * @param measure   Rendered width at a candidate average character width.
+ * @param minScale,maxScale  Bounds on the distortion, as a multiple of the
+ *                  natural aspect. Beyond these the glyphs stop being
+ *                  readable, and an overlay nobody can read has not aligned
+ *                  anything - so past the bound it stays legible and accepts
+ *                  the drift.
+ * @param minAvgPx  An ABSOLUTE floor, in pixels, under the same rule. A
+ *                  relative bound alone does not protect small text: 0.55x of
+ *                  a 40px headline glyph is still 22px and perfectly legible,
+ *                  while 0.55x of an 11px furigana glyph is six pixels of
+ *                  mush. Ratios do not describe legibility at the bottom of
+ *                  the range; pixels do.
+ * @return an lfWidth to pass to CreateFont, or 0 to keep the natural aspect.
+ */
+int fitFontWidth(int boxW, int natural, int naturalAvg, const MeasureAtWidth &measure, float minScale = 0.55f,
+                 float maxScale = 1.8f, int minAvgPx = 6);
 } // namespace PopupText

@@ -85,7 +85,17 @@ void drawKotobaBanner(const char *status, float centerY);
 void drawKaiwa_appUpdatePrompt();
 void startBackgroundUpdateCheck();
 void triggerManualUpdateCheck();
-void launchUpdaterAndExit();
+/// Start the verified installer and ask the app to exit. False when the
+/// process could not be created; the prompt then shows the reason and
+/// keeps the verified file for another attempt.
+bool launchUpdaterAndExit();
+/// Cancel any download and join the updater's workers. Call before GLFW is
+/// torn down: the workers post to its event loop, and a joinable thread
+/// left for static destruction is std::terminate.
+void shutdownAppUpdater();
+/// True while the update prompt or the up-to-date notice is on screen, so
+/// the render loop's Idle handling leaves the overlay visible.
+bool appUpdateUiActive();
 bool startDictionaryUpdate();
 void requestDictionaryUpdateCancel();
 bool isDictionaryUpdateRunning();
@@ -101,8 +111,13 @@ struct DictionaryUpdateView
     /// Every dictionary actually present: the only honest basis for telling
     /// a user the corpus is ready.
     bool complete;
-    /// Dictionaries skipped or failed, for reporting what is missing.
-    std::vector<std::string> skipped;
+    /// Turned off in settings and deliberately skipped.
+    std::vector<std::string> disabled;
+    /// Attempted and failed. Kept apart from `disabled`: one is a choice the
+    /// user makes in Settings and Retry will not change, the other is an error
+    /// Retry may well fix, and a failure listed as "disabled in Settings"
+    /// sends the user looking in the wrong place.
+    std::vector<std::string> failed;
     int progress;
     std::string message;
 };

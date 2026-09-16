@@ -21,9 +21,15 @@ on:
       - 'src/kaiwa_cli/**.cc'
       - 'tests/**.cc'
       - 'tests/**.hpp'
-      - 'lua/**.lua'
-      - 'CMakeLists.txt'
+      # `lua/**.lua` matched nothing: the Lua lives under src/kaiwa_core/lua
+      # and tests/lua.
+      - 'src/kaiwa_core/lua/**.lua'
+      - 'tests/lua/**'
+      - '**/CMakeLists.txt'
+      - 'CMakePresets.json'
       - 'cmake/**'
+      - 'externals/**'
+      - '.gitmodules'
 
 jobs:
   Windows-build:

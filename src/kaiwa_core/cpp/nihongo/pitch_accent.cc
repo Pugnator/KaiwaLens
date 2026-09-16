@@ -230,4 +230,39 @@ const char *pitchCategoryName(PitchCategory category)
     return "unknown";
 }
 
+const char *pitchCategoryJapanese(PitchCategory category)
+{
+    switch (category)
+    {
+    case PitchCategory::Heiban:
+        return "平板";
+    case PitchCategory::Atamadaka:
+        return "頭高";
+    case PitchCategory::Nakadaka:
+        return "中高";
+    case PitchCategory::Odaka:
+        return "尾高";
+    }
+    return "";
+}
+
+const char *pitchCategoryDescription(PitchCategory category)
+{
+    // Said in morae and particles, because that is what the reader can hear.
+    // The particle is the point for the last two: 平板 and 尾高 are identical
+    // across the word itself and differ only in what happens after it.
+    switch (category)
+    {
+    case PitchCategory::Heiban:
+        return "Flat: low on the first mora, high for the rest, and a particle after the word stays high.";
+    case PitchCategory::Atamadaka:
+        return "Head-high: the first mora is high, everything after it is low.";
+    case PitchCategory::Nakadaka:
+        return "Middle-high: it rises after the first mora and falls again inside the word.";
+    case PitchCategory::Odaka:
+        return "Tail-high: high to the end of the word, but a particle after it drops.";
+    }
+    return "";
+}
+
 } // namespace Nihongo

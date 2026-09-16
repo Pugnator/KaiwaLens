@@ -106,3 +106,30 @@ update:
   url: ""
   enabled: false
   check_on_startup: false
+
+# ── Which senses a learner is shown ──────────────────────────────────────
+#
+# A JMdict entry is a list of senses and they are not equal. 猫 is "cat" in
+# sense 1 and something else entirely in sense 6; 息子 is "son", and also
+# slang for the male anatomy. All correct lexicography, none of it what
+# somebody studying vocabulary asked to read.
+#
+# Senses carrying any group below are hidden everywhere a meaning is shown:
+# the OCR popup, the games, the web app. Delete a line to see that group.
+# Names are learner-facing, not JMdict's codes - "offensive", not "vulg".
+#
+# Needs a corpus that records sense numbers. An older one cannot say which
+# sense a tag belongs to, so this turns itself off rather than guess; rebuild
+# the dictionaries to enable it. See docs/SENSE-FILTERING.md.
+dictionary:
+  senses:
+    hide:
+      - offensive    # vulgar, derogatory, sensitive
+      - slang        # slang, Internet slang, manga slang
+      - colloquial   # colloquial, familiar
+      - obsolete     # archaic, obsolete, dated, historical
+      - rare         # rare term
+      - dialect      # Kansai-ben and the other regional forms
+      - names        # companies, products, places, people, works
+    # Also available, shown unless listed above:
+    #   honorific  formal  jocular  gendered  childish

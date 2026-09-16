@@ -33,6 +33,15 @@ struct CardSpan
     std::size_t to = 0;   ///< exclusive
     std::string label;
 
+    /// What the label is short for, for the hover explanation: the
+    /// construction's full name (～なければならない (obligation)) and its
+    /// learner-facing meaning (must do; have to do). "obligation" under a
+    /// bracket is a label, not an explanation, and the catalogue already
+    /// holds the explanation (field report, 2026-09-13). Both empty for
+    /// brackets with nothing more to say than their label.
+    std::string fullName;
+    std::string meaning;
+
     bool operator==(const CardSpan &) const = default;
 };
 

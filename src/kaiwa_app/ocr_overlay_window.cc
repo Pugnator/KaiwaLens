@@ -832,22 +832,49 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
     // than it drew and overflowed to the right. It also assumed square glyphs,
     // which is true of CJK and wrong for the dates and Latin headlines in the
     // same screenshot.
-    const auto makeFont = [](int height)
+    // lfWidth 0 means "the font's own aspect". A non-zero value stretches or
+    // condenses the glyphs, which is how the overlay is made to span the box
+    // without changing how tall the characters are.
+    const auto makeFont = [](int height, int width)
     {
-        return CreateFontW(height, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+        return CreateFontW(height, width, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
                            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Noto Sans JP");
     };
 
-    int fontH = (std::max)(8, h * 99 / 100);
+    // The child's inset matches the padding createPopupFromBox adds around the
+    // recognised box (kBoxPad), so the text origin lands exactly on the box's
+    // own left edge instead of a pixel inside it.
+    constexpr int kBorder = 4;
+
+    // Fit to the area the text is actually DRAWN in, which is the RichEdit
+    // child's client rectangle - not the window.
+    //
+    // The window is the recognised box plus kBoxPad on every side, and the
+    // child is then inset by kBorder, so the drawing area comes back to
+    // exactly the recognised box. Sizing against `w` instead measured against
+    // something kBorder*2 = 8px wider than anything could be drawn in, and
+    // the old `* 99 / 100` recovered one percent of that - a rounding fudge
+    // standing in for a fixed 8px error.
+    //
+    // 8px is nothing on a 400px headline and a fifth of a 40px furigana box,
+    // which is why this reads as "small fonts are misscaled" rather than as a
+    // general overflow. It bites harder now than it used to: text that is
+    // stretched to fill its target hits that target every time, where text
+    // that was only ever shrunk to fit usually stopped short of it.
+    const int targetW = (std::max)(1, w - kBorder * 2);
+    const int targetH = (std::max)(1, h - kBorder * 2);
+    int fontH = (std::max)(8, targetH);
+    int fontW = 0;
+
     if (HDC screen = GetDC(nullptr); screen != nullptr)
     {
         // Vertical text is one glyph per line, so it must be measured
         // multi-line; horizontal is one line and must never wrap during
         // measurement or the height check would pass at any width.
         const UINT flags = DT_CALCRECT | DT_NOPREFIX | (vertical ? 0u : DT_SINGLELINE);
-        const auto measure = [&](int height) -> std::pair<int, int>
+        const auto measureAt = [&](int height, int width) -> std::pair<int, int>
         {
-            HFONT probe = makeFont(height);
+            HFONT probe = makeFont(height, width);
             if (probe == nullptr)
             {
                 return {0, 0};
@@ -859,11 +886,58 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
             DeleteObject(probe);
             return {static_cast<int>(rc.right - rc.left), static_cast<int>(rc.bottom - rc.top)};
         };
-        fontH = PopupText::fitFontHeight(w * 99 / 100, h * 99 / 100, measure);
+        const auto measureNatural = [&](int height) { return measureAt(height, 0); };
+
+        if (vertical)
+        {
+            // A column of single glyphs: its width is one character and there
+            // is nothing to span. Size it the way it always was.
+            fontH = PopupText::fitFontHeight(targetW, targetH, measureNatural);
+        }
+        else
+        {
+            // Height comes from the BOX, not from whatever also happens to fit
+            // the width - the box's height is the original glyph height, and
+            // matching it is most of what makes the overlay look like the text
+            // it covers. Width is then stretched to span the box, so the first
+            // and last glyphs sit on its edges instead of the string being
+            // left-aligned and drifting off the source (field report,
+            // 2026-09-10).
+            constexpr int kUnbounded = 1 << 24; // height-only search
+            fontH = PopupText::fitFontHeight(kUnbounded, targetH, measureNatural);
+
+            const auto [naturalW, naturalH] = measureAt(fontH, 0);
+            (void)naturalH;
+
+            int naturalAvg = 0;
+            if (HFONT probe = makeFont(fontH, 0); probe != nullptr)
+            {
+                HGDIOBJ previous = SelectObject(screen, probe);
+                TEXTMETRICW tm{};
+                if (GetTextMetricsW(screen, &tm))
+                {
+                    naturalAvg = static_cast<int>(tm.tmAveCharWidth);
+                }
+                SelectObject(screen, previous);
+                DeleteObject(probe);
+            }
+
+            fontW = PopupText::fitFontWidth(targetW, naturalW, naturalAvg,
+                                            [&](int avg) { return measureAt(fontH, avg).first; });
+
+            // Condensing has a floor, and past it the glyphs stop being
+            // readable. When the text is still too wide there, fall back to
+            // the old behaviour and shrink it bodily - an unreadable overlay
+            // that lines up perfectly has aligned nothing.
+            if (fontW == 0 && naturalW > targetW)
+            {
+                fontH = PopupText::fitFontHeight(targetW, targetH, measureNatural);
+            }
+        }
         ReleaseDC(nullptr, screen);
     }
 
-    data->hFont = makeFont(fontH);
+    data->hFont = makeFont(fontH, fontW);
 
     data->hBgBrush = CreateSolidBrush(RGB(20, 20, 20));
     data->hEdit = nullptr;
@@ -882,10 +956,9 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
         const float resultOpacity = std::clamp(getResultOpacity(), 0.2f, 1.0f);
         SetLayeredWindowAttributes(hw, 0, static_cast<BYTE>(resultOpacity * 255.0f), LWA_ALPHA);
 
-        // The child's inset matches the padding createPopupFromBox adds around
-        // the recognised box (kBoxPad), so the text origin lands exactly on the
-        // box's own left edge instead of a pixel inside it.
-        constexpr int kBorder = 4;
+        // kBorder is declared above, beside the font sizing that has to agree
+        // with it: the two were the same number written twice, and the sizing
+        // used a different one.
         // ES_LEFT, not ES_CENTER: centring splits any width difference between
         // the drawn string and the box in half and pays it as a left indent, so
         // the overlay sits beside the text it covers rather than on it. That is

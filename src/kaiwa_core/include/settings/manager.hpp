@@ -126,6 +126,9 @@ class KAIWA_API SettingsManager
 
     // Generic value accessors (dot-notation keys, e.g. "ocr.engine")
     std::string getString(const std::string &key, const std::string &defaultValue = "") const;
+    /// A YAML sequence of scalars, empty when absent. A lone scalar counts
+    /// as a one-element list.
+    std::vector<std::string> getStringList(const std::string &key) const;
     int getInt(const std::string &key, int defaultValue = 0) const;
     bool getBool(const std::string &key, bool defaultValue = false) const;
     float getFloat(const std::string &key, float defaultValue = 0.f) const;

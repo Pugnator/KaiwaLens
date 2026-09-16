@@ -74,6 +74,30 @@ std::vector<std::string> DictSearch::JMDICT::gloss_by_id(uint32_t id)
     return jmdict_->gloss_by_id(id);
 }
 
+std::vector<std::string> DictSearch::JMDICT::gloss_by_sense(uint32_t id, int senseNo)
+{
+    RECORD_CALL();
+    return jmdict_->gloss_by_sense(id, senseNo);
+}
+
+std::unordered_set<int> DictSearch::JMDICT::hiddenSenses(uint32_t id)
+{
+    RECORD_CALL();
+    return jmdict_->hiddenSenses(id);
+}
+
+bool DictSearch::JMDICT::allSensesHidden(uint32_t id)
+{
+    RECORD_CALL();
+    return jmdict_->allSensesHidden(id);
+}
+
+bool DictSearch::JMDICT::corpusHasSenseNumbers()
+{
+    RECORD_CALL();
+    return jmdict_->corpusHasSenseNumbers();
+}
+
 std::vector<std::string> DictSearch::JMDICT::reading_by_id(uint32_t id)
 {
     RECORD_CALL();

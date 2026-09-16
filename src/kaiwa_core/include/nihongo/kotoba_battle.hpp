@@ -166,6 +166,11 @@ struct Badge
 
 struct WordPerformance
 {
+    /// JMdict entry this row is about. 0 means "no dictionary identity" -
+    /// an Anki-sourced word, or a row written before schema 5 - and those
+    /// are still told apart by their reading. See the migration note in
+    /// kotoba_store.cc for why the key moved here.
+    std::uint32_t entryId = 0;
     std::string reading;
     std::string surface;
     int timesShown = 0;

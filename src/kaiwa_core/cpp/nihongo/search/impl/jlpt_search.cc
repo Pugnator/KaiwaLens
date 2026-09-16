@@ -82,7 +82,11 @@ std::string JlptSearch::get_word_by_id(uint32_t id) const
     RECORD_CALL();
     try
     {
-        SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT word FROM JLPT WHERE ID=?;");
+        // A primary-key lookup that cost 211 us because it built a fresh
+        // statement every call - 124,066 of them in one test run. The
+        // cached path in jmdict_search does more work for 20.7 us.
+        static constexpr const char SQL[] = "SELECT word FROM JLPT WHERE ID=?;";
+        auto &entryIDs = stmtCache_.get(*base_->getDatabase(), SQL);
         entryIDs.bind(1, id);
         if (entryIDs.executeStep())
         {
@@ -102,7 +106,8 @@ uint32_t JlptSearch::level_by_word(const std::string &word) const
     RECORD_CALL();
     try
     {
-        SQLite::Statement query(*base_->getDatabase(), "SELECT level FROM JLPT WHERE word=?;");
+        static constexpr const char SQL[] = "SELECT level FROM JLPT WHERE word=?;";
+        auto &query = stmtCache_.get(*base_->getDatabase(), SQL);
         query.bind(1, word);
         if (query.executeStep())
         {

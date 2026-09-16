@@ -69,6 +69,7 @@ set(TESTCASE_UNICODE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_pitch_accent.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_kanji_strokes.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_kanji_similarity.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_sense_tags.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_stemmer.cc
 )
 
@@ -112,6 +113,7 @@ set(TESTCASE_KOTOBA
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_scheduler.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_store.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_classification.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_word_performance.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_cloze.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_jukugo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_solitaire.cc
@@ -274,29 +276,32 @@ add_test(NAME cpp_tests
 
 # Lua suites run through the embedded runtime via kaiwa_cli. They dofile()
 # sources relative to the repository root, so that is the working directory.
-# test_stemmer.lua is dictionary-free; test_lemma_corpus.lua self-skips
-# (exit 0) when JMdict is not populated.
-add_test(NAME lua_stemmer
-    COMMAND KAIWA_CLI --script tests/lua/test_stemmer.lua
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME lua_lemma_corpus
-    COMMAND KAIWA_CLI --script tests/lua/test_lemma_corpus.lua
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME lua_deinflect
-    COMMAND KAIWA_CLI --script tests/lua/test_deinflect.lua
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME lua_text_normalize
-    COMMAND KAIWA_CLI --script tests/lua/test_text_normalize.lua
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-# The Japanese-voice policy (spec 022 US5): three states from two voice
-# stores, and the words shown for each. No registry, no elevation.
-add_test(NAME lua_speech_voice
-    COMMAND KAIWA_CLI --script tests/lua/test_speech_voice.lua
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-# Registry consistency against the real embedded bytecode (issue #295).
-add_test(NAME lua_modules
-    COMMAND KAIWA_CLI --script tests/lua/test_modules.lua
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+#
+# Every suite comes from tests/lua/suites.txt, the one inventory CI reads
+# too. Six were registered here by hand, nine ran in CI and twenty existed
+# on disk (repo review 2026-09-14, R08); now a suite is either in the
+# manifest and everywhere, or nowhere and visibly so. Each test carries its
+# requirement as a CTest label, so `ctest -L none` is the dictionary-free
+# run and `ctest -L corpus` the one that needs the downloaded dictionaries
+# (those self-skip with exit 0 when the corpus is absent, as before).
+set(_kaiwa_lua_manifest ${CMAKE_CURRENT_SOURCE_DIR}/lua/suites.txt)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_kaiwa_lua_manifest})
+file(STRINGS ${_kaiwa_lua_manifest} _kaiwa_lua_suites REGEX "^[a-z0-9_]+[ \t]+(none|corpus)[ \t]*$")
+foreach(_line IN LISTS _kaiwa_lua_suites)
+    string(REGEX MATCH "^([a-z0-9_]+)[ \t]+(none|corpus)" _unused "${_line}")
+    set(_suite ${CMAKE_MATCH_1})
+    set(_needs ${CMAKE_MATCH_2})
+    if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/lua/${_suite}.lua)
+        message(FATAL_ERROR "tests/lua/suites.txt names ${_suite}, but tests/lua/${_suite}.lua does not exist")
+    endif()
+    string(REGEX REPLACE "^test_" "lua_" _name ${_suite})
+    add_test(NAME ${_name}
+        COMMAND KAIWA_CLI --script tests/lua/${_suite}.lua
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(${_name} PROPERTIES LABELS "lua;${_needs}")
+endforeach()
+list(LENGTH _kaiwa_lua_suites _kaiwa_lua_count)
+message(STATUS "Lua suites registered from tests/lua/suites.txt: ${_kaiwa_lua_count}")
 target_link_libraries(KaiwaCPP_tests PUBLIC
     kaiwa_gtest
     KAIWA_CORE

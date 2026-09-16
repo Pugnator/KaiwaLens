@@ -4,8 +4,10 @@
  * @brief Public API for checking application updates from kaiwalens.org.
  */
 
+#include <atomic>
 #include <functional>
 #include <string>
+#include <string_view>
 
 #ifdef _WIN32
 #ifdef KAIWA_CORE_EXPORTS
@@ -66,5 +68,25 @@ UPDATE_API bool isNewerVersion(const std::string &localVersion, const std::strin
  */
 UPDATE_API std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
                                     const std::function<void(int)> &progress);
+
+/// The exact reason downloadFile returns when it was stopped through the
+/// cancel flag, so a caller can tell "the user left" from "the network
+/// failed" without parsing prose.
+inline constexpr std::string_view kDownloadCancelled = "Download cancelled.";
+
+/**
+ * As above, with a cancellation flag. curl polls it from the progress
+ * callback, so a transfer stops within one callback of *cancel becoming
+ * true - a few hundred milliseconds on a live line, immediately on a stalled
+ * one - and returns kDownloadCancelled with no .part file left behind.
+ *
+ * This is what lets the application exit during a download without either
+ * blocking on the worker for the rest of the transfer or destroying a
+ * joinable std::thread, which is std::terminate.
+ *
+ * @param cancel  May be nullptr, which is the four-argument overload.
+ */
+UPDATE_API std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
+                                    const std::function<void(int)> &progress, const std::atomic<bool> *cancel);
 
 } // namespace Update

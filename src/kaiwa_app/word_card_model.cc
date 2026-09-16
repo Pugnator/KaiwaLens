@@ -114,6 +114,8 @@ WordCardModel buildWordCardModel(const std::string &scannedSurface, const std::s
             continue; // clipped away or empty — nothing to bracket
         }
         span.label = bracketLabel(match);
+        span.fullName = match.name;
+        span.meaning = match.meaning;
         model.constructions.push_back(std::move(span));
     }
 

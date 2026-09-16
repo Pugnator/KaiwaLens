@@ -314,3 +314,162 @@ TEST(TokenBoundsIn, OutsideEveryTokenIsNoToken)
 }
 
 } // anonymous namespace
+
+// ── fitFontWidth ────────────────────────────────────────────────────────
+//
+// Sizing by height alone leaves the drawn string narrower than the box
+// whenever it has fewer or narrower glyphs than the line underneath, and the
+// text is then left-aligned - so the first glyph lands right and every glyph
+// after it drifts, the error growing left to right. That is what a screenshot
+// showed as "the characters are offset" (field report, 2026-09-10).
+
+namespace
+{
+/// A font whose rendered width scales linearly with the average character
+/// width, which is what lfWidth does: `chars` glyphs at `avg` pixels each.
+/// avg 0 means the font's own aspect, here `naturalAvg`.
+PopupText::MeasureAtWidth linearWidth(int chars, int naturalAvg)
+{
+    return [chars, naturalAvg](int avg) { return (avg == 0 ? naturalAvg : avg) * chars; };
+}
+} // namespace
+
+TEST(FitFontWidth, StretchesNarrowTextToSpanTheBox)
+{
+    // 10 glyphs at 20px = 200 natural, in a 300px box. Left-aligned that
+    // leaves 100px of drift by the right-hand end; stretched, the string ends
+    // where the box does.
+    const int avg = PopupText::fitFontWidth(300, 200, 20, linearWidth(10, 20));
+    ASSERT_GT(avg, 0) << "a stretchable string should not keep its natural aspect";
+    EXPECT_EQ(avg * 10, 300) << "the drawn string should span the box";
+    EXPECT_GT(avg, 20) << "stretched, not condensed";
+}
+
+TEST(FitFontWidth, CondensesWideTextToSpanTheBox)
+{
+    // The other direction: 10 glyphs at 20px in a 150px box.
+    const int avg = PopupText::fitFontWidth(150, 200, 20, linearWidth(10, 20));
+    ASSERT_GT(avg, 0);
+    EXPECT_LE(avg * 10, 150) << "must never overflow the box";
+    EXPECT_LT(avg, 20) << "condensed, not stretched";
+}
+
+TEST(FitFontWidth, NeverOverflowsTheBox)
+{
+    // The property that matters most: whatever it returns, the text still fits.
+    for (int boxW = 40; boxW <= 400; boxW += 7)
+    {
+        const int avg = PopupText::fitFontWidth(boxW, 200, 20, linearWidth(10, 20));
+        const int drawn = (avg == 0 ? 20 : avg) * 10;
+        if (avg != 0)
+        {
+            EXPECT_LE(drawn, boxW) << "boxW " << boxW << " overflowed at avg " << avg;
+        }
+    }
+}
+
+TEST(FitFontWidth, LeavesAlreadyCorrectTextAlone)
+{
+    // Distorting a font to chase a pixel or two of rounding is worse than
+    // leaving it be, so a near-exact natural fit keeps its own aspect.
+    EXPECT_EQ(PopupText::fitFontWidth(200, 200, 20, linearWidth(10, 20)), 0);
+    EXPECT_EQ(PopupText::fitFontWidth(201, 200, 20, linearWidth(10, 20)), 0);
+    EXPECT_EQ(PopupText::fitFontWidth(199, 200, 20, linearWidth(10, 20)), 0);
+}
+
+TEST(FitFontWidth, RefusesToDistortBeyondLegibility)
+{
+    // A box a fifth of the natural width would need glyphs nobody can read.
+    // The bound holds and the caller shrinks the text instead - an overlay
+    // that lines up perfectly and cannot be read has aligned nothing.
+    EXPECT_EQ(PopupText::fitFontWidth(40, 200, 20, linearWidth(10, 20)), 0)
+        << "condensing past the floor should decline, not return unreadable glyphs";
+
+    // And the stretch direction is bounded too.
+    const int avg = PopupText::fitFontWidth(2000, 200, 20, linearWidth(10, 20));
+    EXPECT_LE(avg, static_cast<int>(20 * 1.8f + 1)) << "stretched past the ceiling";
+}
+
+TEST(FitFontWidth, DegenerateInputsKeepTheNaturalAspect)
+{
+    // Nothing measurable: say so by returning 0 rather than inventing a width.
+    EXPECT_EQ(PopupText::fitFontWidth(0, 200, 20, linearWidth(10, 20)), 0);
+    EXPECT_EQ(PopupText::fitFontWidth(300, 0, 20, linearWidth(10, 20)), 0);
+    EXPECT_EQ(PopupText::fitFontWidth(300, 200, 0, linearWidth(10, 20)), 0);
+    EXPECT_EQ(PopupText::fitFontWidth(300, 200, 20, nullptr), 0);
+}
+
+TEST(FitFontWidth, TheDriftItRemovesIsTheOneThatWasReported)
+{
+    // Stated as the symptom rather than the mechanism. Ten glyphs covering a
+    // line 1.4x wider than they naturally draw: left-aligned, the last glyph
+    // starts 80px away from the character it is supposed to sit on.
+    constexpr int kChars = 10;
+    constexpr int kNaturalAvg = 20;
+    constexpr int kBox = 280;
+
+    const int leftAlignedDrift = kBox - kNaturalAvg * kChars;
+    ASSERT_EQ(leftAlignedDrift, 80) << "fixture no longer describes the reported case";
+
+    const int avg = PopupText::fitFontWidth(kBox, kNaturalAvg * kChars, kNaturalAvg, linearWidth(kChars, kNaturalAvg));
+    ASSERT_GT(avg, 0);
+    const int stretchedDrift = kBox - avg * kChars;
+    EXPECT_LE(stretchedDrift, 9) << "still " << stretchedDrift << "px short of the box's right edge";
+}
+
+// ── Small text ──────────────────────────────────────────────────────────
+//
+// Field report, 2026-09-10: "small fonts are kind of misscaled", with a
+// screenshot of furigana-sized boxes whose glyphs had collapsed into each
+// other while the headline-sized boxes were merely a little wide.
+//
+// Two causes, and the size dependence is the fingerprint of the first.
+
+TEST(FitFontWidth, LargeTextCondensesAndSmallTextDeclines)
+{
+    // 30 glyphs of 40px in a 1000px box: 33px each, comfortably above both
+    // floors, so it condenses and the line spans its box.
+    const int headline = PopupText::fitFontWidth(1000, 1200, 40, linearWidth(30, 40));
+    EXPECT_GT(headline, 0) << "large text has room to be condensed";
+    EXPECT_GE(headline, 6) << "and lands well above the pixel floor";
+    EXPECT_LE(headline * 30, 1000);
+
+    // 10 glyphs of 11px asked into a 50px box: 5px each, under the floor.
+    // Declines, and the caller shrinks the text bodily instead.
+    EXPECT_EQ(PopupText::fitFontWidth(50, 110, 11, linearWidth(10, 11)), 0)
+        << "5px glyphs are the mush the report was about";
+
+    // The boundary is where it says it is: one pixel more of box is enough.
+    EXPECT_EQ(PopupText::fitFontWidth(60, 110, 11, linearWidth(10, 11)), 6) << "exactly at the floor is still allowed";
+}
+
+TEST(FitFontWidth, TheFloorIsPixelsNotRatio)
+{
+    // Explicit: hold the ratio constant and vary only the size. The large case
+    // condenses, the small one refuses, and only an absolute floor can tell
+    // them apart.
+    constexpr int kChars = 10;
+    const int big = PopupText::fitFontWidth(300, 400, 40, linearWidth(kChars, 40));
+    const int small = PopupText::fitFontWidth(30, 40, 4, linearWidth(kChars, 4));
+    EXPECT_GT(big, 0) << "0.75x of 40px is 30px - fine";
+    EXPECT_EQ(small, 0) << "0.75x of 4px is 3px - not fine, and the ratio is identical";
+}
+
+TEST(FitFontWidth, SmallTextThatNeedsStretchingIsStillStretched)
+{
+    // The floor is a floor, not a ban on touching small text. A short string
+    // in a wide box is the drift case, and it applies at every size.
+    const int avg = PopupText::fitFontWidth(120, 80, 8, linearWidth(10, 8));
+    ASSERT_GT(avg, 0) << "stretching small text is safe - it makes glyphs bigger";
+    EXPECT_GT(avg, 8);
+    EXPECT_LE(avg * 10, 120);
+}
+
+TEST(FitFontWidth, DecliningLeavesTheCallerToShrinkInstead)
+{
+    // What "return 0" means downstream: keep the natural aspect, and let
+    // fitFontHeight do the work. Both halves have to agree that 0 is the
+    // no-distortion answer, since the caller passes it straight to CreateFont
+    // where 0 means "the font's own aspect".
+    EXPECT_EQ(PopupText::fitFontWidth(20, 200, 20, linearWidth(10, 20)), 0);
+}

@@ -238,7 +238,11 @@ UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &
 
     // machine that never installed the toolchain (#374).
 
-    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    const std::string trust =
+        DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    LOG_DEBUG("Update check TLS trust: {}\n", trust);
+    char errbuf[CURL_ERROR_SIZE] = {0};
+    curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
     if (!curl)
     {
         info.error = "Failed to initialize libcurl";
@@ -272,7 +276,8 @@ UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &
         }
         else
         {
-            info.error = std::string("HTTP error: ") + curl_easy_strerror(res);
+            info.error = std::string("HTTP error: ") +
+                         (errbuf[0] != 0 ? std::string(errbuf) : std::string(curl_easy_strerror(res)));
         }
 
         curl_easy_cleanup(curl);
@@ -327,12 +332,28 @@ size_t writeToFile(void *data, size_t size, size_t count, void *sink)
     return std::fwrite(data, size, count, static_cast<std::FILE *>(sink));
 }
 
+/// What curl hands back to the progress callback: where to report, and the
+/// flag that ends the transfer.
+struct TransferSink
+{
+    const std::function<void(int)> *progress;
+    const std::atomic<bool> *cancel;
+};
+
 int reportPercent(void *cb, curl_off_t total, curl_off_t got, curl_off_t, curl_off_t)
 {
-    const auto *progress = static_cast<const std::function<void(int)> *>(cb);
-    if (progress != nullptr && *progress)
+    const auto *sink = static_cast<const TransferSink *>(cb);
+    if (sink == nullptr)
     {
-        (*progress)(total > 0 ? static_cast<int>((got * 100) / total) : -1);
+        return 0;
+    }
+    if (sink->cancel != nullptr && sink->cancel->load())
+    {
+        return 1; // any non-zero: curl aborts with CURLE_ABORTED_BY_CALLBACK
+    }
+    if (sink->progress != nullptr && *sink->progress)
+    {
+        (*sink->progress)(total > 0 ? static_cast<int>((got * 100) / total) : -1);
     }
     return 0;
 }
@@ -340,6 +361,12 @@ int reportPercent(void *cb, curl_off_t total, curl_off_t got, curl_off_t, curl_o
 
 std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
                          const std::function<void(int)> &progress)
+{
+    return downloadFile(url, destPath, sha256, progress, nullptr);
+}
+
+std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
+                         const std::function<void(int)> &progress, const std::atomic<bool> *cancel)
 {
     std::error_code ec;
     const std::filesystem::path dest(destPath);
@@ -363,7 +390,9 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
         std::fclose(out);
         return "Failed to initialize libcurl";
     }
-    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    const std::string trust =
+        DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    LOG_DEBUG("Update check TLS trust: {}\n", trust);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
@@ -377,7 +406,8 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, out);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, reportPercent);
-    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, const_cast<std::function<void(int)> *>(&progress));
+    TransferSink sink{&progress, cancel};
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &sink);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "KaiwaLens-Updater/1.0");
@@ -385,6 +415,11 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
     const CURLcode rc = curl_easy_perform(curl);
     curl_easy_cleanup(curl);
     std::fclose(out);
+    if (rc == CURLE_ABORTED_BY_CALLBACK)
+    {
+        std::filesystem::remove(part, ec);
+        return std::string(kDownloadCancelled);
+    }
     if (rc != CURLE_OK)
     {
         std::filesystem::remove(part, ec);

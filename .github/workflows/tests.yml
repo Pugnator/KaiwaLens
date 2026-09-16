@@ -34,9 +34,17 @@ on:
       - 'tests/**.cc'
       - 'tests/**.hpp'
       - 'tests/lua/**.lua'
+      - 'tests/lua/suites.txt'
       - 'dicts/**'
-      - 'CMakeLists.txt'
+      # Every CMakeLists.txt, not only the root one: a change to
+      # tests/CMakeLists.txt or src/kaiwa_core/CMakeLists.txt alone used to
+      # trigger nothing (repo review 2026-09-14, R08). And the submodule
+      # pointers, because a bumped externals/logger IS a build input.
+      - '**/CMakeLists.txt'
+      - 'CMakePresets.json'
       - 'cmake/**'
+      - 'externals/**'
+      - '.gitmodules'
       - '.github/workflows/tests.yml'
 
 jobs:
@@ -137,11 +145,27 @@ jobs:
     - name: Run the Lua suites
       run: |
         # Dictionary-free suites only: the rest need a corpus this runner does
-        # not have. test_modules is the one that matters most here — it checks
-        # that every embedded Lua module is registered, and it had been failing
-        # unnoticed since #298 precisely because nothing ran it.
-        for suite in test_modules test_stemmer test_deinflect test_text_normalize \
-                     test_speech_voice test_char test_kiriji test_numerals test_romaji; do
+        # not have. Which is which comes from tests/lua/suites.txt - the same
+        # manifest CTest registers from - so a suite added there runs here
+        # too, and this list can no longer drift from that one (R08).
+        # test_modules is the one that matters most here: it checks that every
+        # embedded Lua module is registered, and it had been failing unnoticed
+        # since #298 precisely because nothing ran it.
+        ran=0
+        failed=0
+        while read -r suite needs; do
+          [[ "$needs" == "none" ]] || continue
           echo "=== $suite ==="
-          ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"
-        done
+          if ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"; then
+            ran=$((ran + 1))
+          else
+            echo "::error title=Lua suite failed::$suite"
+            failed=$((failed + 1))
+          fi
+        done < <(grep -E '^[a-z0-9_]+[[:space:]]+(none|corpus)[[:space:]]*$' tests/lua/suites.txt)
+        echo "::notice title=Lua suites::$ran dictionary-free suites ran, $failed failed"
+        if [[ "$ran" -lt 5 ]]; then
+          echo "::error title=Lua manifest::only $ran suites ran; tests/lua/suites.txt is not being read"
+          exit 1
+        fi
+        exit $failed

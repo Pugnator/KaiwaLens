@@ -83,7 +83,15 @@ constexpr std::array<SubsetTable, 4> kSubsetTables = {{
 /// idx_gloss_lang_gloss (English→Japanese search, which no game performs —
 /// ~46 MB) and the two retired in corpus_base.cc.
 constexpr std::array kGameIndexes = {
-    "CREATE INDEX idx_gloss_entry ON GLOSS(entry_id);",
+    // id_by_glossary does WHERE gloss=? AND g_lang=? - equality, through
+    // the statement cache, behind a result cache - and still scanned all
+    // 442,059 rows, because this list omitted the index while the full
+    // corpus build had it. 54 ms a call, measured; under 1 ms with it.
+    "CREATE INDEX idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
+    // (entry_id, ID) rather than (entry_id): gloss_by_id reads a word's
+    // glosses in SENSE order, and ID is that order, so covering it drops
+    // the temp B-tree sort from the plan. 128,163 calls in one test run.
+    "CREATE INDEX idx_gloss_entry ON GLOSS(entry_id, ID);",
     "CREATE INDEX idx_readelement_entryid ON ReadElement(entry_id);",
     "CREATE INDEX idx_readelement_reb ON ReadElement(reb);",
     "CREATE INDEX idx_kanjielement_entryid ON KanjiElement(entry_id);",
@@ -114,6 +122,9 @@ constexpr std::array kGameIndexes = {
     "CREATE INDEX idx_tatoeba_jpnenglinks_engid ON TatoebaJPNENGLinks(ENGID);",
     "CREATE INDEX idx_tatoeba_jpnexamples_id ON TatoebaJPNExamples(ID);",
     "CREATE INDEX idx_tatoeba_engexamples_id ON TatoebaENGExamples(ID);",
+    // JLPT.ID is a plain INT, not the rowid: without this, get_word_by_id
+    // scans 8,135 rows every call.
+    "CREATE INDEX idx_jlpt_id ON JLPT(ID);",
     "CREATE INDEX idx_jlpt_level ON JLPT(level);",
     "CREATE INDEX idx_jlpt_word ON JLPT(word);",
 };
@@ -393,7 +404,10 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
         error = "curl unavailable";
         return false;
     }
-    applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    const std::string trust = applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    char errbuf[CURL_ERROR_SIZE] = {0};
+    curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
+    LOG_DEBUG("GameCorpus TLS trust: {}\n", trust);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
@@ -427,7 +441,10 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
     }
     if (rc != CURLE_OK)
     {
-        error = curl_easy_strerror(rc);
+        // errbuf, when curl filled it, names WHICH verification failed.
+        // The generic string alone cannot distinguish an untrusted CA
+        // from a certificate for the wrong hostname.
+        error = errbuf[0] != 0 ? std::string(errbuf) : std::string(curl_easy_strerror(rc));
         return false;
     }
     return true;
@@ -455,6 +472,10 @@ GameCorpusFetch fetchGameCorpus(const std::string &manifestUrl, const std::strin
     if (!httpGet(manifestUrl, nullptr, &manifestJson, nullptr, result.error))
     {
         result.error = "Could not read " + manifestUrl + ": " + result.error;
+        // Logged, not only returned. This error reached the UI and nothing
+        // else, so a user's log showed "checking" and then silence - which
+        // is what made a plain certificate failure look like a mystery.
+        LOG_INFO("GameCorpus fetch failed: {}\n", result.error);
         return result;
     }
 

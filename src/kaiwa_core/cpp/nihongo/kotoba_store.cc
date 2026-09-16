@@ -4,7 +4,7 @@
  *
  * Extends ankiconnect.db3 with game_rounds, player_profile,
  * word_performance, review_state, review_log and badges tables.
- * Uses schema_version = 4.
+ * Uses schema_version = 5.
  * (version 1-2 are owned by ac_store).
  */
 
@@ -18,7 +18,7 @@ namespace Kotoba
 {
 
 /* ── Schema version owned by this module ── */
-static constexpr int KOTOBA_SCHEMA_VERSION = 4;
+static constexpr int KOTOBA_SCHEMA_VERSION = 5;
 
 /* ═══════════════════════════ Lifecycle ══════════════════════════════════ */
 
@@ -66,6 +66,25 @@ static int readSchemaVersion(SQLite::Database &db)
         (void)e;
     }
     return 0;
+}
+
+/// Whether `table` already has `column`. The migration is written as one
+/// idempotent pass rather than a chain of numbered steps, so a step that has
+/// to run exactly once has to ask the database what shape it is in.
+static bool tableHasColumn(SQLite::Database &db, const std::string &table, const std::string &column)
+{
+    try
+    {
+        SQLite::Statement q(db, "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?");
+        q.bind(1, table);
+        q.bind(2, column);
+        return q.executeStep() && q.getColumn(0).getInt() > 0;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_INFO("KotobaStore::tableHasColumn(): %s\n", e.what());
+        return false;
+    }
 }
 
 bool KotobaStore::migrate()
@@ -131,19 +150,76 @@ bool KotobaStore::migrate()
         )");
 
         // ── word_performance ──
+        //
+        // Keyed on (entry_id, reading) since schema 5, not on the reading
+        // alone (docs/REPETITION-DESIGN.md §3.1). こうしょう covers 交渉,
+        // 高尚, 校章 and 公証; きゅう covers 急, 球, 給, 旧 and 九. Under the
+        // old key, answering 急 marked the whole family as practised and
+        // `surface` was overwritten by whichever member was seen last. The
+        // project already knows those are different words - Homophone Duel is
+        // an entire mode built on it - so the performance table was the one
+        // component disagreeing.
+        //
+        // entry_id 0 keeps its historical meaning: a word with no dictionary
+        // identity, which is every Anki-sourced word and every row written
+        // before this migration. For those the reading remains the only thing
+        // that can distinguish them, which is why it stays in the key rather
+        // than being replaced by it.
         db_->exec(R"(
             CREATE TABLE IF NOT EXISTS word_performance (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                reading       TEXT    NOT NULL UNIQUE,
+                entry_id      INTEGER NOT NULL DEFAULT 0,
+                reading       TEXT    NOT NULL,
                 surface       TEXT    NOT NULL,
                 times_shown   INTEGER DEFAULT 0,
                 times_correct INTEGER DEFAULT 0,
                 times_failed  INTEGER DEFAULT 0,
                 avg_attempts  REAL    DEFAULT 0.0,
                 last_shown    TEXT,
-                weight_boost  REAL    DEFAULT 1.0
+                weight_boost  REAL    DEFAULT 1.0,
+                UNIQUE(entry_id, reading)
             )
         )");
+
+        // Rebuild a pre-5 table in place. CREATE TABLE IF NOT EXISTS above is
+        // a no-op on an existing database, and the old UNIQUE(reading) was
+        // declared inline, which SQLite cannot drop with ALTER TABLE - so the
+        // only way to re-key is to copy through a new table.
+        //
+        // Existing rows carry entry_id 0. Their counts are preserved exactly;
+        // what cannot be recovered is which homophone earned them, because
+        // that was never recorded. They therefore stay attributed to the
+        // reading until upsertWordPerformance() adopts one (see there), which
+        // is the same guess the old code made implicitly on every write.
+        if (!tableHasColumn(*db_, "word_performance", "entry_id"))
+        {
+            LOG_INFO("KotobaStore::migrate(): re-keying word_performance on the entry id\n");
+            db_->exec(R"(
+                CREATE TABLE word_performance_v5 (
+                    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                    entry_id      INTEGER NOT NULL DEFAULT 0,
+                    reading       TEXT    NOT NULL,
+                    surface       TEXT    NOT NULL,
+                    times_shown   INTEGER DEFAULT 0,
+                    times_correct INTEGER DEFAULT 0,
+                    times_failed  INTEGER DEFAULT 0,
+                    avg_attempts  REAL    DEFAULT 0.0,
+                    last_shown    TEXT,
+                    weight_boost  REAL    DEFAULT 1.0,
+                    UNIQUE(entry_id, reading)
+                )
+            )");
+            db_->exec(R"(
+                INSERT INTO word_performance_v5
+                    (id, entry_id, reading, surface, times_shown, times_correct,
+                     times_failed, avg_attempts, last_shown, weight_boost)
+                SELECT id, 0, reading, surface, times_shown, times_correct,
+                       times_failed, avg_attempts, last_shown, weight_boost
+                FROM word_performance
+            )");
+            db_->exec("DROP TABLE word_performance");
+            db_->exec("ALTER TABLE word_performance_v5 RENAME TO word_performance");
+        }
 
         // ── badges ──
         db_->exec(R"(
@@ -241,7 +317,7 @@ bool KotobaStore::migrate()
         )");
 
         // ── Bump schema version ──
-        db_->exec("INSERT OR REPLACE INTO sync_meta(key, value) VALUES('schema_version', '4')");
+        db_->exec("INSERT OR REPLACE INTO sync_meta(key, value) VALUES('schema_version', '5')");
 
         tx.commit();
         LOG_INFO("KotobaStore::migrate(): success\n");
@@ -467,8 +543,8 @@ std::vector<std::string> KotobaStore::getDailyCompletedDates() const
 
 /* ═══════════════════ Word Performance (T013) ═══════════════════════════ */
 
-bool KotobaStore::upsertWordPerformance(const std::string &reading, const std::string &surface, int correct, int failed,
-                                        float attempts, float weightBoost) const
+bool KotobaStore::upsertWordPerformance(std::uint32_t entryId, const std::string &reading, const std::string &surface,
+                                        int correct, int failed, float attempts, float weightBoost) const
 {
     if (!db_)
     {
@@ -477,12 +553,33 @@ bool KotobaStore::upsertWordPerformance(const std::string &reading, const std::s
 
     try
     {
+        // Adopt the pre-schema-5 row for this reading, once, the first time a
+        // word arrives with a real entry id. The counts in it were earned by
+        // some member of the homophone family and nothing recorded which, so
+        // handing them to the first member that turns up is a guess - but it
+        // is exactly the guess the old reading-keyed code made on every single
+        // write, and it is made here only once, after which the two words
+        // diverge properly. The alternative, discarding the row, throws away
+        // real history to avoid an inaccuracy the user already lived with.
+        if (entryId != 0)
+        {
+            SQLite::Statement adopt(*db_, R"(
+                UPDATE OR IGNORE word_performance
+                SET entry_id = ?
+                WHERE entry_id = 0 AND reading = ?
+            )");
+            adopt.bind(1, static_cast<std::int64_t>(entryId));
+            adopt.bind(2, reading);
+            adopt.exec();
+        }
+
         SQLite::Statement stmt(*db_, R"(
             INSERT INTO word_performance
-                (reading, surface, times_shown, times_correct, times_failed,
+                (entry_id, reading, surface, times_shown, times_correct, times_failed,
                  avg_attempts, last_shown, weight_boost)
-            VALUES (?, ?, 1, ?, ?, ?, CURRENT_TIMESTAMP, ?)
-            ON CONFLICT(reading) DO UPDATE SET
+            VALUES (?, ?, ?, 1, ?, ?, ?, CURRENT_TIMESTAMP, ?)
+            ON CONFLICT(entry_id, reading) DO UPDATE SET
+                surface       = excluded.surface,
                 times_shown   = times_shown + 1,
                 times_correct = times_correct + excluded.times_correct,
                 times_failed  = times_failed + excluded.times_failed,
@@ -491,14 +588,15 @@ bool KotobaStore::upsertWordPerformance(const std::string &reading, const std::s
                 weight_boost  = excluded.weight_boost
         )");
 
-        stmt.bind(1, reading);
-        stmt.bind(2, surface);
-        stmt.bind(3, correct);
-        stmt.bind(4, failed);
-        stmt.bind(5, static_cast<double>(attempts));
+        stmt.bind(1, static_cast<std::int64_t>(entryId));
+        stmt.bind(2, reading);
+        stmt.bind(3, surface);
+        stmt.bind(4, correct);
+        stmt.bind(5, failed);
+        stmt.bind(6, static_cast<double>(attempts));
         // Clamp weight_boost to [0.1, 10.0] per data-model.md validation rules
         float clampedWeight = std::clamp(weightBoost, 0.1f, 10.0f);
-        stmt.bind(6, static_cast<double>(clampedWeight));
+        stmt.bind(7, static_cast<double>(clampedWeight));
         stmt.exec();
         return true;
     }
@@ -520,25 +618,34 @@ std::vector<WordPerformance> KotobaStore::getWeightedWords(int limit) const
     try
     {
         SQLite::Statement q(*db_, R"(
-            SELECT reading, surface, times_shown, times_correct, times_failed,
+            SELECT entry_id, reading, surface, times_shown, times_correct, times_failed,
                    avg_attempts, last_shown, weight_boost
             FROM word_performance
             ORDER BY weight_boost DESC, last_shown ASC
             LIMIT ?
         )");
-        q.bind(1, limit);
+        // Callers say 0 for "no limit"; SQLite spells that -1, and reads a
+        // literal LIMIT 0 as "return nothing". Every caller in the game passed
+        // 0, so this query returned an empty set for its whole life: the
+        // adaptive weighting in selectTargetWord never saw a single row and
+        // scored every candidate as never-seen, vocab coverage always read
+        // 0%, and the Century Club badge could not be unlocked. Nothing in
+        // the UI could show that, because "no history yet" and "history not
+        // loaded" look identical on screen.
+        q.bind(1, limit > 0 ? limit : -1);
 
         while (q.executeStep())
         {
             WordPerformance wp;
-            wp.reading = q.getColumn(0).getString();
-            wp.surface = q.getColumn(1).getString();
-            wp.timesShown = q.getColumn(2).getInt();
-            wp.timesCorrect = q.getColumn(3).getInt();
-            wp.timesFailed = q.getColumn(4).getInt();
-            wp.avgAttempts = static_cast<float>(q.getColumn(5).getDouble());
-            wp.lastShown = q.getColumn(6).getString();
-            wp.weightBoost = static_cast<float>(q.getColumn(7).getDouble());
+            wp.entryId = static_cast<std::uint32_t>(q.getColumn(0).getInt64());
+            wp.reading = q.getColumn(1).getString();
+            wp.surface = q.getColumn(2).getString();
+            wp.timesShown = q.getColumn(3).getInt();
+            wp.timesCorrect = q.getColumn(4).getInt();
+            wp.timesFailed = q.getColumn(5).getInt();
+            wp.avgAttempts = static_cast<float>(q.getColumn(6).getDouble());
+            wp.lastShown = q.getColumn(7).getString();
+            wp.weightBoost = static_cast<float>(q.getColumn(8).getDouble());
             result.push_back(std::move(wp));
         }
     }
@@ -549,7 +656,54 @@ std::vector<WordPerformance> KotobaStore::getWeightedWords(int limit) const
     return result;
 }
 
-WordPerformance KotobaStore::getWordPerformance(const std::string &reading) const
+WordPerformance KotobaStore::getWordPerformance(std::uint32_t entryId, const std::string &reading) const
+{
+    WordPerformance wp{};
+    if (!db_)
+    {
+        return wp;
+    }
+
+    try
+    {
+        // Match the entry id when there is one, and fall back to the row a
+        // pre-schema-5 database left behind for this reading. The fallback
+        // matters for exactly one round per word - the next write adopts that
+        // row (see upsertWordPerformance) and the entry id matches from then
+        // on. Ordering puts the real match first so a word never reads its
+        // homophone's history when its own is available.
+        SQLite::Statement q(*db_, R"(
+            SELECT entry_id, reading, surface, times_shown, times_correct, times_failed,
+                   avg_attempts, last_shown, weight_boost
+            FROM word_performance
+            WHERE (entry_id = ?1 AND ?1 != 0) OR (entry_id = 0 AND reading = ?2)
+            ORDER BY entry_id DESC
+            LIMIT 1
+        )");
+        q.bind(1, static_cast<std::int64_t>(entryId));
+        q.bind(2, reading);
+
+        if (q.executeStep())
+        {
+            wp.entryId = static_cast<std::uint32_t>(q.getColumn(0).getInt64());
+            wp.reading = q.getColumn(1).getString();
+            wp.surface = q.getColumn(2).getString();
+            wp.timesShown = q.getColumn(3).getInt();
+            wp.timesCorrect = q.getColumn(4).getInt();
+            wp.timesFailed = q.getColumn(5).getInt();
+            wp.avgAttempts = static_cast<float>(q.getColumn(6).getDouble());
+            wp.lastShown = q.getColumn(7).getString();
+            wp.weightBoost = static_cast<float>(q.getColumn(8).getDouble());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_INFO("KotobaStore::getWordPerformance(): %s\n", e.what());
+    }
+    return wp;
+}
+
+WordPerformance KotobaStore::getWordPerformanceByReading(const std::string &reading) const
 {
     WordPerformance wp{};
     if (!db_)
@@ -560,31 +714,55 @@ WordPerformance KotobaStore::getWordPerformance(const std::string &reading) cons
     try
     {
         SQLite::Statement q(*db_, R"(
-            SELECT reading, surface, times_shown, times_correct, times_failed,
+            SELECT entry_id, reading, surface, times_shown, times_correct, times_failed,
                    avg_attempts, last_shown, weight_boost
             FROM word_performance
             WHERE reading = ?
+            ORDER BY entry_id DESC, times_shown DESC
             LIMIT 1
         )");
         q.bind(1, reading);
 
         if (q.executeStep())
         {
-            wp.reading = q.getColumn(0).getString();
-            wp.surface = q.getColumn(1).getString();
-            wp.timesShown = q.getColumn(2).getInt();
-            wp.timesCorrect = q.getColumn(3).getInt();
-            wp.timesFailed = q.getColumn(4).getInt();
-            wp.avgAttempts = static_cast<float>(q.getColumn(5).getDouble());
-            wp.lastShown = q.getColumn(6).getString();
-            wp.weightBoost = static_cast<float>(q.getColumn(7).getDouble());
+            wp.entryId = static_cast<std::uint32_t>(q.getColumn(0).getInt64());
+            wp.reading = q.getColumn(1).getString();
+            wp.surface = q.getColumn(2).getString();
+            wp.timesShown = q.getColumn(3).getInt();
+            wp.timesCorrect = q.getColumn(4).getInt();
+            wp.timesFailed = q.getColumn(5).getInt();
+            wp.avgAttempts = static_cast<float>(q.getColumn(6).getDouble());
+            wp.lastShown = q.getColumn(7).getString();
+            wp.weightBoost = static_cast<float>(q.getColumn(8).getDouble());
         }
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::getWordPerformance(): %s\n", e.what());
+        LOG_INFO("KotobaStore::getWordPerformanceByReading(): %s\n", e.what());
     }
     return wp;
+}
+
+int KotobaStore::wordPerformanceCount() const
+{
+    if (!db_)
+    {
+        return 0;
+    }
+
+    try
+    {
+        SQLite::Statement q(*db_, "SELECT COUNT(*) FROM word_performance");
+        if (q.executeStep())
+        {
+            return q.getColumn(0).getInt();
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_INFO("KotobaStore::wordPerformanceCount(): %s\n", e.what());
+    }
+    return 0;
 }
 
 /* ═════════════════ Spaced repetition (REPETITION-DESIGN) ════════════════ */
@@ -727,7 +905,9 @@ std::vector<KotobaStore::ReviewRow> KotobaStore::dueForReview(std::int64_t nowUn
             LIMIT ?
         )");
         q.bind(1, static_cast<int64_t>(nowUnix));
-        q.bind(2, limit);
+        // Same convention as getWeightedWords, and the same trap avoided:
+        // SQLite reads a literal LIMIT 0 as "no rows", not "no limit".
+        q.bind(2, limit > 0 ? limit : -1);
         while (q.executeStep())
         {
             ReviewRow row;
@@ -748,6 +928,32 @@ std::vector<KotobaStore::ReviewRow> KotobaStore::dueForReview(std::int64_t nowUn
     catch (const SQLite::Exception &e)
     {
         LOG_INFO("KotobaStore::dueForReview(): %s\n", e.what());
+    }
+    return out;
+}
+
+std::vector<KotobaStore::ScheduleEntry> KotobaStore::reviewSchedule() const
+{
+    std::vector<ScheduleEntry> out;
+    if (!db_)
+    {
+        return out;
+    }
+    try
+    {
+        SQLite::Statement q(*db_, "SELECT entry_id, due, graduated FROM review_state");
+        while (q.executeStep())
+        {
+            ScheduleEntry e;
+            e.entryId = static_cast<std::uint32_t>(q.getColumn(0).getInt64());
+            e.dueUnix = q.getColumn(1).getInt64();
+            e.graduated = q.getColumn(2).getInt() != 0;
+            out.push_back(e);
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_INFO("KotobaStore::reviewSchedule(): %s\n", e.what());
     }
     return out;
 }

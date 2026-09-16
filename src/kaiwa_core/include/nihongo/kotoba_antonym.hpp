@@ -60,6 +60,14 @@ struct Pair
     std::optional<int> sense;
     Word antonym;
     std::optional<int> antonymSense;
+    /// The gloss of the SENSE that recorded this antonym, resolved by the
+    /// engine. An `ant` cell belongs to one sense - 猫 is the opposite of
+    /// タチ in sense 6, not as "cat" - and a sense can carry several
+    /// glosses, so this cannot be recovered from an index into Word::glosses.
+    /// Empty falls back to the first gloss, which is what a corpus without
+    /// sense numbers allows.
+    std::string wordGloss;
+    std::string antonymGloss;
 };
 
 struct Choice
@@ -100,10 +108,18 @@ using ExclusionFn = std::function<std::vector<uint32_t>(uint32_t entryId)>;
  *    not the antonym, not in `exclusion(prompt)` or `exclusion(antonym)`.
  *  - Rank by wordSimilarity to the ANTONYM within [minScore, maxScore]; take
  *    up to three. If fewer than one fair candidate survives, try another
- *    pair (8 attempts), then return nullopt rather than pad.
+ *    pair, then return nullopt rather than pad.
  *  - The gloss shown is the sense-scoped one when the reference named a
  *    sense, else the first.
+ *
+ * @param recentPrompts Prompt entry ids seen in the last few rounds, which
+ *        this draw avoids. Each round used to be an INDEPENDENT uniform draw
+ *        over the pool, so repeats arrived at the birthday-problem rate -
+ *        roughly every sqrt(N) rounds - and a player reported exactly that.
+ *        Ignored when avoiding it would leave nothing to choose from, because
+ *        a repeated word beats a round that will not start.
  */
 std::optional<Round> generateRound(const std::vector<Pair> &pool, const std::vector<Word> &candidates, uint32_t seed,
-                                   float minScore, float maxScore, const ExclusionFn &exclusion);
+                                   float minScore, float maxScore, const ExclusionFn &exclusion,
+                                   const std::vector<uint32_t> &recentPrompts = {});
 } // namespace Kotoba::Antonym

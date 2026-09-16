@@ -108,4 +108,17 @@ KAIWA_API std::optional<PitchCategory> getPitchCategory(int accentType, std::siz
 /// Dictionary-style name: "heiban", "atamadaka", "nakadaka", "odaka".
 KAIWA_API const char *pitchCategoryName(PitchCategory category);
 
+/// The same name as Japanese writes it: 平板, 頭高, 中高, 尾高.
+KAIWA_API const char *pitchCategoryJapanese(PitchCategory category);
+
+/**
+ * @brief What the shape sounds like, in one sentence.
+ *
+ * "heiban" on a card is a word in a language the reader is still learning,
+ * printed next to the thing it was supposed to explain. The name is worth
+ * keeping — it is what every other dictionary says — but it has to be able
+ * to say what it means when asked (field report, 2026-09-13).
+ */
+KAIWA_API const char *pitchCategoryDescription(PitchCategory category);
+
 } // namespace Nihongo

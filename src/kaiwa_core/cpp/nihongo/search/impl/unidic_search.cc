@@ -16,6 +16,10 @@ namespace Search
 std::vector<uint32_t> UniDicSearch::id_by_surface(const std::string &word)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
     std::vector<uint32_t> result;
 
     if (word.empty())
@@ -51,6 +55,10 @@ std::vector<uint32_t> UniDicSearch::id_by_surface(const std::string &word)
 std::string UniDicSearch::accent_type_by_surface(const std::string &word)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
     if (word.empty())
     {
         return std::string();
@@ -81,6 +89,10 @@ std::string UniDicSearch::accent_type_by_surface(const std::string &word)
 std::vector<uint32_t> UniDicSearch::id_by_lemma(const std::string &lemma)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
     std::vector<uint32_t> result;
 
     if (lemma.empty())
@@ -116,6 +128,10 @@ std::vector<uint32_t> UniDicSearch::id_by_lemma(const std::string &lemma)
 std::vector<uint32_t> UniDicSearch::lookup(const std::string &word)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
     std::vector<uint32_t> result;
 
     if (word.empty())
@@ -157,6 +173,10 @@ std::vector<uint32_t> UniDicSearch::lookup(const std::string &word)
 std::string UniDicSearch::surface_by_id(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     try
     {
@@ -180,6 +200,10 @@ std::string UniDicSearch::surface_by_id(uint32_t id)
 std::string UniDicSearch::lemma_by_id(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     try
     {
@@ -203,6 +227,10 @@ std::string UniDicSearch::lemma_by_id(uint32_t id)
 std::string UniDicSearch::lemma_reading_by_id(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     try
     {
@@ -226,6 +254,10 @@ std::string UniDicSearch::lemma_reading_by_id(uint32_t id)
 std::string UniDicSearch::pos1_by_id(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     try
     {
@@ -249,6 +281,10 @@ std::string UniDicSearch::pos1_by_id(uint32_t id)
 std::string UniDicSearch::pos2_by_id(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     try
     {
@@ -272,6 +308,10 @@ std::string UniDicSearch::pos2_by_id(uint32_t id)
 std::string UniDicSearch::pos3_by_id(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     try
     {
@@ -295,6 +335,10 @@ std::string UniDicSearch::pos3_by_id(uint32_t id)
 std::string UniDicSearch::pos4_by_id(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     try
     {
@@ -318,6 +362,10 @@ std::string UniDicSearch::pos4_by_id(uint32_t id)
 std::string UniDicSearch::conjugation_type_by_id(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     try
     {
@@ -341,6 +389,10 @@ std::string UniDicSearch::conjugation_type_by_id(uint32_t id)
 std::string UniDicSearch::conjugation_form_by_id(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     try
     {
@@ -368,6 +420,10 @@ std::string UniDicSearch::conjugation_form_by_id(uint32_t id)
 UniDicEntry UniDicSearch::get_entry(uint32_t id)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     UniDicEntry entry{};
     entry.id = id;
@@ -413,6 +469,10 @@ UniDicEntry UniDicSearch::get_entry(uint32_t id)
 UniDicEntry UniDicSearch::lookup_first(const std::string &word)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     LOG_DEBUG("UniDicSearch::lookup_first - Looking up '{}'", word);
 
@@ -474,6 +534,10 @@ UniDicEntry UniDicSearch::lookup_first(const std::string &word)
 std::vector<UniDicMorpheme> UniDicSearch::common_prefix_morphemes(const std::string &text)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     std::vector<UniDicMorpheme> result;
     if (text.empty())
@@ -545,6 +609,10 @@ std::vector<UniDicMorpheme> UniDicSearch::common_prefix_morphemes(const std::str
 std::optional<int32_t> UniDicSearch::surface_cost(const std::string &surface)
 {
     RECORD_CALL();
+    if (!available())
+    {
+        return {};
+    }
 
     if (surface.empty())
     {
@@ -569,6 +637,57 @@ std::optional<int32_t> UniDicSearch::surface_cost(const std::string &surface)
         LOG_EXCEPTION("UniDicSearch::surface_cost", e);
     }
     return std::nullopt;
+}
+
+// ========================================================================
+// Availability
+// ========================================================================
+
+bool UniDicSearch::available()
+{
+    RECORD_CALL();
+    using namespace std::chrono_literals;
+    const auto now = std::chrono::steady_clock::now();
+    if (availability_ == Availability::Present)
+    {
+        return true;
+    }
+    if (availability_ == Availability::Absent && now - lastProbe_ < 30s)
+    {
+        return false;
+    }
+
+    lastProbe_ = now;
+    bool present = false;
+    try
+    {
+        // sqlite_master, not a query against the table: the question is
+        // whether it exists, and asking it that way costs no exception.
+        SQLite::Statement probe(*base_->getDatabase(),
+                                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='UniDic';");
+        present = probe.executeStep();
+    }
+    catch (const std::exception &e)
+    {
+        LOG_EXCEPTION("UniDicSearch::available", e);
+    }
+
+    const Availability previous = availability_;
+    availability_ = present ? Availability::Present : Availability::Absent;
+    if (!present && previous != Availability::Absent)
+    {
+        LOG_INFO("UniDic is not installed in this corpus; its lookups are skipped until it is imported\n");
+    }
+    else if (present && previous == Availability::Absent)
+    {
+        LOG_INFO("UniDic is now installed; its lookups are on\n");
+    }
+    return present;
+}
+
+void UniDicSearch::invalidateAvailability()
+{
+    availability_ = Availability::Unknown;
 }
 
 } // namespace Search

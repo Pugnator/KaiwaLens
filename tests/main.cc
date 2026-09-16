@@ -2,7 +2,13 @@
 #include "kaiwa_runtime.hpp"
 #include "logger/log.hpp"
 
+#include "metrics/profiler.hpp"
+
 #include <chrono>
+#include <cstdlib>
+#include <map>
+#include <string>
+#include <vector>
 
 class LoggingEnvironment : public ::testing::Environment
 {
@@ -20,8 +26,46 @@ class LoggingEnvironment : public ::testing::Environment
 class ExpectListener : public ::testing::EmptyTestEventListener
 {
     std::vector<std::string> failed_tests;
+    /// Skips grouped by the reason the test gave. A suite that passes by
+    /// skipping everything looks exactly like a suite that passes; this is
+    /// how the difference gets printed (repo review 2026-09-14, R08).
+    std::map<std::string, int> skipReasons;
     int nFailures;
     std::chrono::high_resolution_clock::time_point start_time;
+
+    /// The reason up to its first colon or semicolon, so "Test image not
+    /// found: a.png" and "... b.png" count as one capability rather than as
+    /// many messages.
+    static std::string skipReasonOf(const ::testing::TestResult &result)
+    {
+        for (int i = 0; i < result.total_part_count(); ++i)
+        {
+            const auto &part = result.GetTestPartResult(i);
+            if (!part.skipped())
+            {
+                continue;
+            }
+            std::string why = part.message() != nullptr ? part.message() : "";
+            // "Skipped: this test rebuilds the real corpus..." - the word
+            // before the colon is not the reason, the clause after it is.
+            if (why.rfind("Skipped:", 0) == 0)
+            {
+                why.erase(0, 8);
+                why.erase(0, why.find_first_not_of(' '));
+            }
+            const auto cut = why.find_first_of(":;\n");
+            if (cut != std::string::npos)
+            {
+                why.erase(cut);
+            }
+            while (!why.empty() && (why.back() == ' ' || why.back() == '.'))
+            {
+                why.pop_back();
+            }
+            return why.empty() ? "(no reason given)" : why;
+        }
+        return "(no reason given)";
+    }
 
     // Called before a test starts.
     virtual void OnTestStart(const ::testing::TestInfo &test_info)
@@ -37,6 +81,10 @@ class ExpectListener : public ::testing::EmptyTestEventListener
         {
             failed_tests.emplace_back(std::string(test_info.test_case_name()) + "." + test_info.name());
         }
+        if (test_info.result()->Skipped())
+        {
+            ++skipReasons[skipReasonOf(*test_info.result())];
+        }
         printf("*** Test %s.%s ending with %d failures.\n", test_info.test_case_name(), test_info.name(), nFailures);
     }
 
@@ -45,8 +93,36 @@ class ExpectListener : public ::testing::EmptyTestEventListener
         start_time = std::chrono::high_resolution_clock::now();
     }
 
+    /// Write the profiler report, when one was asked for and the build
+    /// records anything. KAIWA_PROFILE_OUT names the base path; the
+    /// profiler appends .txt and .csv.
+    static void dumpProfile()
+    {
+        const char *base = std::getenv("KAIWA_PROFILE_OUT");
+        if (base == nullptr || base[0] == 0)
+        {
+            return;
+        }
+        if (!Kaiwa::Metrics::enabled())
+        {
+            printf("\nKAIWA_PROFILE_OUT is set but this build records nothing.\n"
+                   "Configure with -DKAIWA_PROFILING=ON.\n");
+            return;
+        }
+        const std::size_t sites = Kaiwa::Metrics::siteCount();
+        if (Kaiwa::Metrics::dump(base))
+        {
+            printf("\nProfiler: %zu call sites -> %s.txt / %s.csv\n", sites, base, base);
+        }
+        else
+        {
+            printf("\nProfiler: nothing written to %s (no samples, or path not writable)\n", base);
+        }
+    }
+
     virtual void OnTestProgramEnd(const ::testing::UnitTest &unit_test) override
     {
+        dumpProfile();
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time);
         int minutes = duration.count() / 60;
@@ -61,9 +137,21 @@ class ExpectListener : public ::testing::EmptyTestEventListener
             }
         }
 
+        if (!skipReasons.empty())
+        {
+            printf("\n=== Skipped, by reason ===\n");
+            for (const auto &[why, count] : skipReasons)
+            {
+                printf("%5d  %s\n", count, why.c_str());
+            }
+        }
+
+        // "Passed tests:" and "Total tests:" are read by the CI workflow
+        // (tests.yml); their wording is part of the interface.
         printf("\n=== Test Summary ===\n");
         printf("Total tests: %d\n", unit_test.total_test_count());
         printf("Passed tests: %d\n", unit_test.successful_test_count());
+        printf("Skipped tests: %d\n", unit_test.skipped_test_count());
         printf("Failed tests: %d\n", unit_test.failed_test_count());
         printf("Total time: %d minutes %d seconds\n", minutes, seconds);
     }

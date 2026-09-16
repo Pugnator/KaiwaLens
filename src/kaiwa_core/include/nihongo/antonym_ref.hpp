@@ -23,6 +23,12 @@ namespace Search
 struct AntonymRef
 {
     std::string word;
+    /// Sense of the REFERENCED word, from `word・N`. May be absent.
     std::optional<int> sense;
+    /// Sense of the SOURCE entry that recorded this antonym - which sense
+    /// of 猫 is the opposite of タチ. Without it a round has to gloss its
+    /// prompt from sense 1 and ask for the opposite of "cat". 0 when the
+    /// corpus predates sense numbers.
+    int sourceSense = 0;
 };
 } // namespace Search

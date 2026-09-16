@@ -83,10 +83,29 @@ class KotobaStore
 
     /* ── Word Performance ── */
 
-    bool upsertWordPerformance(const std::string &reading, const std::string &surface, int correct, int failed,
-                               float attempts, float weightBoost) const;
+    /// `entryId` 0 means the word has no dictionary identity (Anki-sourced),
+    /// and those are still told apart by their reading alone - see §3.1.
+    bool upsertWordPerformance(std::uint32_t entryId, const std::string &reading, const std::string &surface,
+                               int correct, int failed, float attempts, float weightBoost) const;
+
+    /// `limit` <= 0 means every row. Passing 0 once meant "return nothing",
+    /// which is the bug the whole adaptive draw was silently sitting on.
     std::vector<WordPerformance> getWeightedWords(int limit) const;
-    WordPerformance getWordPerformance(const std::string &reading) const;
+
+    /// The one row for this word, or a default-constructed value when it has
+    /// never been seen. Used instead of scanning the table for a single word.
+    WordPerformance getWordPerformance(std::uint32_t entryId, const std::string &reading) const;
+
+    /// Any row carrying this reading, preferring one that has a dictionary
+    /// identity. Inherently ambiguous - きゅう may have five rows now - and
+    /// kept only for the reading-keyed public accessor. Prefer the overload
+    /// above wherever an entry id is in hand.
+    WordPerformance getWordPerformanceByReading(const std::string &reading) const;
+
+    /// How many distinct words have ever been played. Answers the two
+    /// questions - vocabulary coverage and the Century Club badge - that
+    /// used to load the entire table to call size() on it.
+    int wordPerformanceCount() const;
 
     /* ── Spaced repetition (docs/REPETITION-DESIGN.md) ── */
 
@@ -130,11 +149,28 @@ class KotobaStore
     /// Words due at or before `nowUnix`, most overdue first, graduates
     /// excluded. Ordering by due date is what makes this a schedule rather
     /// than the static priority queue word_performance offers.
+    /// `limit` <= 0 means every due word.
     std::vector<ReviewRow> dueForReview(std::int64_t nowUnix, int limit) const;
 
     /// How many reviews have been recorded. The honest answer to "is there
     /// enough data yet to judge the scheduler?".
     int reviewLogSize() const;
+
+    /// The due date of one scheduled word. Deliberately without the strings:
+    /// selection reads this for every scheduled word on every round and needs
+    /// the dates, not the surfaces.
+    struct ScheduleEntry
+    {
+        std::uint32_t entryId = 0;
+        std::int64_t dueUnix = 0;
+        bool graduated = false;
+    };
+
+    /// Every word the scheduler knows about, due or not. dueForReview() alone
+    /// can only ever ADD urgency; holding a word back until its interval has
+    /// elapsed - the half that makes this a schedule - needs the words that
+    /// are NOT due as well.
+    std::vector<ScheduleEntry> reviewSchedule() const;
 
     /* ── Badges ── */
 

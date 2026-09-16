@@ -949,6 +949,45 @@ YAML::Node resolveOrCreateKey(const YAML::Node &root, const std::string &key)
 }
 } // namespace
 
+std::vector<std::string> SettingsManager::getStringList(const std::string &key) const
+{
+    std::shared_lock lock(configMutex);
+    std::vector<std::string> values;
+    try
+    {
+        auto node = resolveKey(config_, key);
+        if (!node.IsDefined() || node.IsNull())
+        {
+            return values;
+        }
+        // A lone scalar counts as a one-element list: someone writing a
+        // single entry by hand will write it without the dash, and
+        // refusing that would be a silent no-op rather than a setting.
+        if (node.IsScalar())
+        {
+            values.push_back(node.as<std::string>());
+            return values;
+        }
+        if (node.IsSequence())
+        {
+            for (const auto &item : node)
+            {
+                if (item.IsScalar())
+                {
+                    values.push_back(item.as<std::string>());
+                }
+            }
+        }
+    }
+    catch (const YAML::Exception &e)
+    {
+        // Absent, or not a list of scalars. An empty result, which callers
+        // read as not configured.
+        (void)e;
+    }
+    return values;
+}
+
 std::string SettingsManager::getString(const std::string &key, const std::string &defaultValue) const
 {
     std::shared_lock lock(configMutex);

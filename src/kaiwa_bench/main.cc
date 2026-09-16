@@ -195,6 +195,55 @@ std::string inReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
     return joined;
 }
 
+/// The same ordering, kept as separate regions. A concatenated string
+/// cannot show that two boxes covered the same words, which is exactly the
+/// question a duplicated overlay raises.
+std::vector<std::string> regionsInReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
+{
+    struct Region
+    {
+        float top;
+        float left;
+        const std::string *text;
+    };
+    std::vector<Region> regions;
+    regions.reserve(result.items.size());
+    for (const auto &item : result.items)
+    {
+        float top = 0.0F;
+        float left = 0.0F;
+        if (!item.polygon.empty())
+        {
+            top = item.polygon[0].y;
+            left = item.polygon[0].x;
+            for (const auto &point : item.polygon)
+            {
+                top = std::min(top, point.y);
+                left = std::min(left, point.x);
+            }
+        }
+        regions.push_back({top, left, &item.text});
+    }
+    constexpr float kRowTolerance = 12.0F;
+    std::stable_sort(regions.begin(), regions.end(),
+                     [](const Region &a, const Region &b)
+                     {
+                         if (std::abs(a.top - b.top) > kRowTolerance)
+                         {
+                             return a.top < b.top;
+                         }
+                         return a.left < b.left;
+                     });
+
+    std::vector<std::string> out;
+    out.reserve(regions.size());
+    for (const auto &region : regions)
+    {
+        out.push_back(*region.text);
+    }
+    return out;
+}
+
 struct CaseResult
 {
     std::string name;
@@ -214,7 +263,8 @@ void printUsage()
                 "  --case NAME       run one case only\n"
                 "  --iterations N    timed repeats per stage (default 10)\n"
                 "  --threads N       OCR CPU threads (default 4, the app's own default)\n"
-                "  --json PATH       write the results as JSON\n");
+                "  --json PATH       write the results as JSON\n"
+                "  --text            print each region's recognised text, in reading order\n");
 }
 } // namespace
 
@@ -227,6 +277,10 @@ int main(int argc, char **argv)
     // The app's default (ocr.paddleocr.cpu_threads). Overridable so the
     // question "is 4 right on this machine?" can be answered with numbers.
     int threads = 4;
+    // Off by default: the table is the report, and dumping every region
+    // would bury it. On when the question is what the engine read rather
+    // than how fast it read it.
+    bool showText = false;
 
     for (int i = 1; i < argc; ++i)
     {
@@ -251,6 +305,10 @@ int main(int argc, char **argv)
         else if (arg == "--json")
         {
             jsonPath = next();
+        }
+        else if (arg == "--text")
+        {
+            showText = true;
         }
         else
         {
@@ -326,12 +384,31 @@ int main(int argc, char **argv)
             continue;
         }
         const std::u32string expected = normalise(readFile(caseDir / "expected.txt"));
+        if (expected.empty())
+        {
+            // Skipped rather than scored. A case with no expected text reads
+            // as 0% accuracy, which looks exactly like a total recognition
+            // failure - so a fixture added without its expected.txt would
+            // show up as a regression in the engine.
+            std::printf("[bench] %-16s SKIPPED (no expected.txt)\n", name.c_str());
+            continue;
+        }
 
         Kaiwa::OCR::OCREngineResult recognised;
         const auto ocrSamples = timeIterations(iterations, [&] { recognised = engine.recognize(image); });
 
         const std::string joined = inReadingOrder(recognised);
         const std::u32string actual = normalise(joined);
+
+        if (showText)
+        {
+            std::printf("[text] %s: %zu region(s), in reading order\n", name.c_str(), recognised.items.size());
+            int index = 0;
+            for (const auto &region : regionsInReadingOrder(recognised))
+            {
+                std::printf("  %2d | %s\n", index++, region.c_str());
+            }
+        }
 
         std::vector<Tokenizer::Token> tokens;
         std::size_t tokenCount = 0;

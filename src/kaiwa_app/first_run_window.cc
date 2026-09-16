@@ -80,33 +80,70 @@ std::string g_status;
 /// (invalidateCorpusStateCache) rather than needing to be polled for.
 std::optional<bool> g_corpusEmptyCache;
 
-/// Dictionaries whose absence makes the application not work as described.
+/// The one readiness policy.
 ///
-/// Only ENABLED ones count. A dictionary switched off in Settings is not
+/// Startup, the missing-dictionary list on the setup screen and the
+/// completion verdict used to each carry their own idea of what the corpus
+/// needs: startup counted enabled dictionaries and included KanjiVG;
+/// completion required JMdict, KANJIDIC and UniDic unconditionally and
+/// forgot KanjiVG. Turning UniDic off in Settings therefore skipped its
+/// download and then left the screen saying "Setup is not finished" for
+/// ever (repo review 2026-09-14, R05). This table is now the only
+/// definition, and every question below is asked of it.
+///
+/// A dictionary is required when it is enabled in Settings, or when it is
+/// mandatory. Only JMdict is mandatory: without it there is nothing to look
+/// up and every screen is empty, so switching it off is not a choice the
+/// setup screen can honour. Anything else switched off in Settings is not
 /// missing - it was declined - and prompting for it would be a screen the
 /// user could never dismiss for good. TATOEBA_AUDIO ships disabled, so the
 /// distinction is load-bearing rather than hypothetical.
+struct RequiredDictionary
+{
+    const char *settingsName;
+    const char *displayName;
+    bool (*isEmpty)();
+    bool mandatory;
+};
+
+// KanjiVG earns its place: without it the stroke widget and the game's
+// Cut mechanic have nothing to draw, which reads as a broken feature
+// rather than as a missing dictionary.
+constexpr RequiredDictionary kRequiredDictionaries[] = {
+    {"JMDICT", "JMdict (words)", &DictManagement::isJmDictEmpty, true},
+    {"KANJIDICT", "KANJIDIC (kanji)", &DictManagement::isKanjiEmpty, false},
+    {"KANJI_VG", "KanjiVG (stroke order)", &DictManagement::isKanjiVGEmpty, false},
+    {"UNIDIC", "UniDic (word segmentation)", &DictManagement::isUniDicEmpty, false},
+};
+
+bool dictionaryRequired(const RequiredDictionary &dictionary)
+{
+    return dictionary.mandatory ||
+           Settings::SettingsManager::get().getDictionarySettings(dictionary.settingsName).enabled;
+}
+
+/// Display names of every required dictionary the corpus does not hold.
+/// A plain read - no cache is touched - so both callers below share it.
+std::vector<std::string> collectMissingDictionaries()
+{
+    std::vector<std::string> missing;
+    for (const auto &dictionary : kRequiredDictionaries)
+    {
+        if (dictionaryRequired(dictionary) && dictionary.isEmpty())
+        {
+            missing.emplace_back(dictionary.displayName);
+        }
+    }
+    return missing;
+}
+
+/// Dictionaries whose absence makes the application not work as described.
+/// Stops at the first, because each probe opens the corpus.
 bool enabledDictionaryMissing()
 {
-    struct Required
+    for (const auto &dictionary : kRequiredDictionaries)
     {
-        const char *settingsName;
-        bool (*isEmpty)();
-    };
-    // KanjiVG earns its place: without it the stroke widget and the game's
-    // Cut mechanic have nothing to draw, which reads as a broken feature
-    // rather than as a missing dictionary.
-    static constexpr Required kRequired[] = {
-        {"JMDICT", &DictManagement::isJmDictEmpty},
-        {"KANJIDICT", &DictManagement::isKanjiEmpty},
-        {"KANJI_VG", &DictManagement::isKanjiVGEmpty},
-        {"UNIDIC", &DictManagement::isUniDicEmpty},
-    };
-
-    const auto &settings = Settings::SettingsManager::get();
-    for (const auto &required : kRequired)
-    {
-        if (settings.getDictionarySettings(required.settingsName).enabled && required.isEmpty())
+        if (dictionaryRequired(dictionary) && dictionary.isEmpty())
         {
             return true;
         }
@@ -203,26 +240,16 @@ void drawKaiwaBanner()
 /// also returns true when a dictionary is skipped, so the result flag cannot
 /// distinguish "installed everything" from "installed one thing" — the state
 /// has to be read back per dictionary.
+///
+/// The same table as startup, so the two cannot disagree: a dictionary the
+/// user turned off is skipped by the run AND absent from this list, and the
+/// screen says "ready, with some skipped" rather than "not finished".
 std::vector<std::string> missingDictionaries()
 {
     // Called after an update run, deliberately re-reading the corpus, so this
     // is also the moment the cached answer above stops being trustworthy.
     g_corpusEmptyCache.reset();
-
-    std::vector<std::string> missing;
-    if (DictManagement::isJmDictEmpty())
-    {
-        missing.emplace_back("JMdict (words)");
-    }
-    if (DictManagement::isKanjiEmpty())
-    {
-        missing.emplace_back("KANJIDIC (kanji)");
-    }
-    if (DictManagement::isUniDicEmpty())
-    {
-        missing.emplace_back("UniDic (word segmentation)");
-    }
-    return missing;
+    return collectMissingDictionaries();
 }
 } // namespace
 
@@ -446,16 +473,53 @@ void drawKaiwa_firstRunWindow()
             // that is the whole of #312 — so the screen believes the data,
             // and uses the run's report only to explain what happened.
             const auto missing = missingDictionaries();
-            if (updateView.success && updateView.complete && missing.empty())
+            // Whether the user can get on with it is a question about the
+            // corpus, not about the run: an install with everything it needs
+            // is usable even when the run skipped a dictionary the user had
+            // turned off. Requiring `complete` here as well is what put a red
+            // "Update failed." directly under the card that had just reported
+            // a successful run with one skip (field report, 2026-09-12).
+            const bool usable = updateView.success && missing.empty();
+
+            // The card above reports what the run did. This says what the
+            // corpus is, and what to do about it — the two are different
+            // claims, and repeating the run's verdict here is what made the
+            // screen say the same sentence four times over.
+            auto dismiss = []()
             {
-                ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().success);
-                ImGui::TextUnformatted("Dictionaries are ready.");
+                g_dismissed = true;
+                kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            };
+
+            if (usable)
+            {
+                const bool skipped = !updateView.complete;
+                ImGui::PushStyleColor(ImGuiCol_Text, skipped ? kaiwaTheme().warning : kaiwaTheme().success);
+                ImGui::TextUnformatted(skipped ? "Dictionaries are ready, with some skipped."
+                                               : "Dictionaries are ready.");
                 ImGui::PopStyleColor();
+
+                // Named, because "some" is not something the user can act on.
+                // These were skipped on purpose and will keep being skipped
+                // until Settings says otherwise, so Retry is not the answer
+                // and is not offered (#318).
+                if (skipped && !updateView.disabled.empty())
+                {
+                    ImGui::Spacing();
+                    ImGui::TextUnformatted("Skipped (off in Settings):");
+                    for (const auto &name : updateView.disabled)
+                    {
+                        ImGui::Bullet();
+                        ImGui::SameLine();
+                        ImGui::TextUnformatted(name.c_str());
+                    }
+                    ImGui::TextDisabled("Turn them on in Settings and run Update dictionaries to add them.");
+                }
+
                 ImGui::Spacing();
                 if (kaiwaPrimaryButton("Start using KaiwaLens", ImVec2(240, 40)))
                 {
-                    g_dismissed = true;
-                    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+                    dismiss();
                 }
             }
             else
@@ -464,12 +528,8 @@ void drawKaiwa_firstRunWindow()
                 // behaves on failure is a design decision, not news for the
                 // person looking at the screen (field report, 2026-09-06).
                 ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().danger);
-                ImGui::TextUnformatted("Update failed.");
+                ImGui::TextUnformatted("Setup is not finished.");
                 ImGui::PopStyleColor();
-                if (!updateView.message.empty())
-                {
-                    ImGui::TextWrapped("%s", updateView.message.c_str());
-                }
                 if (!missing.empty())
                 {
                     ImGui::Spacing();
@@ -482,17 +542,28 @@ void drawKaiwa_firstRunWindow()
                     }
                 }
                 // What the run itself reported, which names causes the corpus
-                // cannot: a dictionary turned off in settings was skipped on
-                // purpose and will keep being skipped until it is enabled, so
-                // "Retry" alone would not fix it (#318).
-                if (!updateView.skipped.empty())
+                // cannot: a download that was attempted and failed is worth
+                // retrying, and is listed apart from the deliberate skips
+                // below, which Retry cannot change (#318).
+                if (!updateView.failed.empty())
+                {
+                    ImGui::Spacing();
+                    ImGui::TextUnformatted("Failed to download:");
+                    for (const auto &name : updateView.failed)
+                    {
+                        ImGui::Bullet();
+                        ImGui::SameLine();
+                        ImGui::TextUnformatted(name.c_str());
+                    }
+                }
+                if (!updateView.disabled.empty())
                 {
                     // The reason lives in the heading rather than in a sentence
                     // under the list: these were skipped because they are off in
                     // Settings, and Retry alone will not change that (#318).
                     ImGui::Spacing();
-                    ImGui::TextUnformatted("Skipped (disabled in Settings):");
-                    for (const auto &name : updateView.skipped)
+                    ImGui::TextUnformatted("Skipped (off in Settings):");
+                    for (const auto &name : updateView.disabled)
                     {
                         ImGui::Bullet();
                         ImGui::SameLine();
@@ -508,8 +579,7 @@ void drawKaiwa_firstRunWindow()
                 ImGui::SameLine();
                 if (kaiwaSecondaryButton("Close", ImVec2(130, 38)))
                 {
-                    g_dismissed = true;
-                    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+                    dismiss();
                 }
             }
         }

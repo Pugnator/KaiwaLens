@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <numeric>
 #include <random>
 #include <unordered_set>
 
@@ -109,7 +110,8 @@ std::vector<Ref> parseReferenceCell(const std::string &cell)
 }
 
 std::optional<Round> generateRound(const std::vector<Pair> &pool, const std::vector<Word> &candidates, uint32_t seed,
-                                   float minScore, float maxScore, const ExclusionFn &exclusion)
+                                   float minScore, float maxScore, const ExclusionFn &exclusion,
+                                   const std::vector<uint32_t> &recentPrompts)
 {
     if (pool.empty())
     {
@@ -117,9 +119,33 @@ std::optional<Round> generateRound(const std::vector<Pair> &pool, const std::vec
     }
     std::mt19937 rng(seed);
 
-    for (int attempt = 0; attempt < 8; ++attempt)
+    // Try pairs in a shuffled ORDER rather than by drawing 8 times with
+    // replacement. Two things were wrong with the draw:
+    //
+    //   - Nothing remembered the previous rounds, so the same pair could come
+    //     up again immediately. Over a pool of N that is the birthday problem:
+    //     a repeat about every sqrt(N) rounds, which is what a player noticed.
+    //   - Eight draws WITH replacement can inspect the same pair twice and
+    //     still give up while most of the pool is untouched, so the pairs that
+    //     happen to satisfy the band easily were over-represented. A
+    //     permutation reaches a different pair every time.
+    //
+    // Recently used prompts go last rather than being removed: a small pool,
+    // or a narrow band, must still be able to produce a round.
+    const std::unordered_set<uint32_t> recent(recentPrompts.begin(), recentPrompts.end());
+    std::vector<std::size_t> order(pool.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::shuffle(order.begin(), order.end(), rng);
+    std::stable_partition(order.begin(), order.end(),
+                          [&](std::size_t i) { return !recent.contains(pool[i].word.entryId); });
+
+    // Bounded because each attempt scans every candidate; the old limit of 8
+    // is kept as the floor but a large pool is worth a longer look.
+    const std::size_t budget = (std::min)(order.size(), std::size_t{32});
+
+    for (std::size_t attempt = 0; attempt < budget; ++attempt)
     {
-        const Pair &pair = pool[rng() % pool.size()];
+        const Pair &pair = pool[order[attempt]];
         const Word &prompt = pair.word;
         const Word &answer = pair.antonym;
         if (answer.entryId == 0 || prompt.entryId == 0)
@@ -142,7 +168,8 @@ std::optional<Round> generateRound(const std::vector<Pair> &pool, const std::vec
         // A candidate that carries the answer's shown gloss would itself be
         // right; that is the fairness rule, applied even if the exclusion
         // function forgot it.
-        const std::string shownGloss = lower(glossFor(answer, pair.antonymSense));
+        const std::string shownGloss =
+            lower(pair.antonymGloss.empty() ? glossFor(answer, pair.antonymSense) : pair.antonymGloss);
 
         std::vector<Nihongo::WordFeatures> fair;
         std::vector<const Word *> byId;
@@ -189,8 +216,10 @@ std::optional<Round> generateRound(const std::vector<Pair> &pool, const std::vec
         round.prompt = prompt.surface;
         round.promptReading = prompt.reading;
         round.promptEntryId = prompt.entryId;
-        round.promptGloss = glossFor(prompt, pair.sense);
-        round.gloss = glossFor(answer, pair.antonymSense);
+        // The sense that actually recorded the antonym, when the corpus can
+        // say; otherwise the first gloss, as before.
+        round.promptGloss = pair.wordGloss.empty() ? glossFor(prompt, pair.sense) : pair.wordGloss;
+        round.gloss = pair.antonymGloss.empty() ? glossFor(answer, pair.antonymSense) : pair.antonymGloss;
         round.choices.push_back(Choice{answer.entryId, answer.surface, answer.reading, round.gloss});
         for (const Word *w : picked)
         {

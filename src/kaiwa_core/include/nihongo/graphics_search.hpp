@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dicts/corpus_base.hpp"
+#include "dicts/query_cache.hpp"
 #include "dict_search.hpp"
 #include "search_request.hpp"
 #include <iterator>
@@ -52,6 +53,11 @@ class GraphicsSearch
 
   private:
     Nihongo::CorpusBase *base_;
+
+    /// Prepared statements, reused across calls. mutable because the query
+    /// methods are const: a cache is not part of the observable state.
+    /// Preparing a statement dominated these queries - see PERF-ANALYSIS.md.
+    mutable Nihongo::PreparedStatementCache stmtCache_;
 };
 } // namespace Search
 

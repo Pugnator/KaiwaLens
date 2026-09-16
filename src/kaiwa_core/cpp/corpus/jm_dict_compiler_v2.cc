@@ -93,6 +93,7 @@ struct EntryData
         std::string ls_wasei;
         std::string ls_type;
         std::string dial;
+        int senseNo{0};
     };
 
     struct GlossRow
@@ -101,6 +102,17 @@ struct EntryData
         std::string lang;
         std::string gender;
         std::string type;
+        int senseNo{0};
+    };
+
+    /// A <misc> tag together with the sense it qualifies. It used to be
+    /// a bare string, which made "this entry has a slang sense" the most
+    /// that could be known - never WHICH sense, so a caller wanting to
+    /// skip one had to skip the whole word.
+    struct MiscRow
+    {
+        std::string text;
+        int senseNo{0};
     };
 
     void reset()
@@ -112,6 +124,7 @@ struct EntryData
         glossRows.clear();
         posEntries.clear();
         miscEntries.clear();
+        senseOrdinal = 0;
     }
 
     uint32_t entryId{0};
@@ -120,7 +133,9 @@ struct EntryData
     std::vector<SenseRow> senseRows;
     std::vector<GlossRow> glossRows;
     std::vector<std::string> posEntries;
-    std::vector<std::string> miscEntries;
+    std::vector<MiscRow> miscEntries;
+    /// Counts <sense> elements within the current entry, 1-based.
+    int senseOrdinal{0};
 };
 
 // ── Statement bundle passed to free-function flush ─────────────────
@@ -205,6 +220,7 @@ void flushEntryData(const EntryData &entry, InsertStatements &stmts)
             bindOptional(stmts.sense, 10, row.ls_wasei);
             bindOptional(stmts.sense, 11, row.ls_type);
             bindOptional(stmts.sense, 12, row.dial);
+            stmts.sense.bind(13, row.senseNo);
             stmts.sense.exec();
             stmts.sense.reset();
         }
@@ -218,6 +234,7 @@ void flushEntryData(const EntryData &entry, InsertStatements &stmts)
             stmts.gloss.bind(3, lang);
             bindOptional(stmts.gloss, 4, row.gender);
             bindOptional(stmts.gloss, 5, row.type);
+            stmts.gloss.bind(6, row.senseNo);
             stmts.gloss.exec();
             stmts.gloss.reset();
         }
@@ -234,8 +251,9 @@ void flushEntryData(const EntryData &entry, InsertStatements &stmts)
         for (const auto &misc : entry.miscEntries)
         {
             stmts.misc.clearBindings();
-            bindOptional(stmts.misc, 1, misc);
+            bindOptional(stmts.misc, 1, misc.text);
             stmts.misc.bind(2, entry.entryId);
+            stmts.misc.bind(3, misc.senseNo);
             stmts.misc.exec();
             stmts.misc.reset();
         }
@@ -289,7 +307,7 @@ void dispatchSenseText(EntryData::SenseRow &sense, EntryData &entry, std::string
     }
     else if (element == "misc")
     {
-        entry.miscEntries.emplace_back(value);
+        entry.miscEntries.push_back(EntryData::MiscRow{std::string(value), entry.senseOrdinal});
     }
 }
 
@@ -361,11 +379,20 @@ bool processStartElement(ParserState &state, xmlTextReaderPtr reader)
     {
         state.inSense = true;
         state.currentSense = {};
+        // 1-based, counted per entry. Everything nested in this element
+        // - glosses, misc tags, the ant cell - takes the same number, so
+        // they can be matched up again on the way out.
+        ++state.entry.senseOrdinal;
+        state.currentSense.senseNo = state.entry.senseOrdinal;
     }
     else if (name == "gloss")
     {
         state.inGloss = true;
         state.currentGloss = {};
+        // The sense this gloss belongs to. Without it "the first gloss" was
+        // the only sense-like thing a caller could ask for, and 猫 answered
+        // with whichever of its six senses happened to sort first.
+        state.currentGloss.senseNo = state.entry.senseOrdinal;
         state.currentGloss.lang = Jmdict::getAttribute(reader, "xml:lang");
         state.currentGloss.gender = Jmdict::getAttribute(reader, "g_gend");
         state.currentGloss.type = Jmdict::getAttribute(reader, "g_type");
@@ -556,12 +583,13 @@ bool JmdictCompilerV2::prepareStatements()
             db, "INSERT INTO ReadElement(entry_id,reb,re_nokanji,re_restr,re_inf,re_pri) VALUES (?,?,?,?,?,?)");
         insertSenseStmt_ = std::make_unique<SQLite::Statement>(
             db,
-            "INSERT INTO SenseElement(entry_id,stagk,stagr,xref,ant,field,s_inf,lsource,ls_lang,ls_wasei,ls_type,dial) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+            "INSERT INTO SenseElement(entry_id,stagk,stagr,xref,ant,field,s_inf,lsource,ls_lang,ls_wasei,ls_type,dial,"
+            "sense_no) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
         insertGlossStmt_ = std::make_unique<SQLite::Statement>(
-            db, "INSERT INTO GLOSS(entry_id,gloss,g_lang,g_gend,g_type) VALUES (?,?,?,?,?)");
+            db, "INSERT INTO GLOSS(entry_id,gloss,g_lang,g_gend,g_type,sense_no) VALUES (?,?,?,?,?,?)");
         insertPosStmt_ = std::make_unique<SQLite::Statement>(db, "INSERT INTO POS(pos,entry_id) VALUES (?,?)");
-        insertMiscStmt_ = std::make_unique<SQLite::Statement>(db, "INSERT INTO MISC(misc,entry_id) VALUES (?,?)");
+        insertMiscStmt_ =
+            std::make_unique<SQLite::Statement>(db, "INSERT INTO MISC(misc,entry_id,sense_no) VALUES (?,?,?)");
     }
     catch (const SQLite::Exception &e)
     {

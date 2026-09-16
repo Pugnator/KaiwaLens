@@ -17,12 +17,25 @@
  * 2. **Trust that only exists on a developer's machine.** OpenSSL has no
  *    default trust store on Windows, so certificate verification once worked
  *    only where a `ca-bundle.crt` happened to exist — MSYS2's, on the two
- *    machines that build the thing. `curl_tls.hpp` now asks the Windows
- *    certificate store first, and `KAIWA_TLS_NATIVE_ONLY=1` turns off every
- *    file fallback so that request is tested rather than masked.
+ *    machines that build the thing.
  *
- * The second test below sets that variable itself: passing while quietly
- * leaning on a bundle no user has is the exact bug being guarded.
+ *    The first attempt to fix that asked curl for the Windows certificate
+ *    store (CURLSSLOPT_NATIVE_CA). It does not work with the OpenSSL backend:
+ *    curl's importer hands OpenSSL a certificate it cannot decode and the
+ *    handshake dies with "asn1 encoding routines::illegal padding" — so the
+ *    option meant to remove the need for a bundle was itself breaking every
+ *    request, on both hosts below, in a shipped build. The fix is a bundle
+ *    staged into build/bin by CMake and installed beside the executable.
+ *
+ *    `KAIWA_TLS_NO_DEV_FALLBACK=1` removes the MSYS2 paths — everything that
+ *    exists only where a toolchain is installed — while keeping the shipped
+ *    bundle. That is the difference between "works here" and "works for a
+ *    user", and the second test below sets it deliberately.
+ *
+ * NOTE ON SKIPPING: these are opt-in because they need the network, and for a
+ * year that meant nobody ran them and the release went out unable to download
+ * anything. If you are touching TLS, run them:
+ *     KAIWA_TLS_NETWORK_TEST=1 build/bin/cpp_tests.exe --gtest_filter=TlsReach.*
  */
 #include "dicts/curl_tls.hpp"
 
@@ -30,7 +43,12 @@
 #include <gtest/gtest.h>
 
 #include <cstdlib>
+#include <filesystem>
 #include <string>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace
 {
@@ -41,6 +59,26 @@ constexpr const char *kKanjiVgHost = "https://github.com/KanjiVG/kanjivg/release
 std::size_t discard(void *, std::size_t size, std::size_t nmemb, void *)
 {
     return size * nmemb;
+}
+
+/// Directory of this test binary — which is build/bin, where CMake stages the
+/// same ca-bundle.crt the installers ship. Passing it is what makes the second
+/// test exercise the shipped arrangement rather than a bare handle.
+std::string exeDirectory()
+{
+#ifdef _WIN32
+    char buf[MAX_PATH] = {0};
+    const DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH)
+    {
+        return {};
+    }
+    return std::filesystem::path(buf).parent_path().string();
+#else
+    std::error_code ec;
+    const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
+    return ec ? std::string{} : self.parent_path().string();
+#endif
 }
 
 /// HEAD the URL with the application's own trust configuration.
@@ -59,7 +97,7 @@ CURLcode reach(const char *url, char *errbuf)
     curl_easy_setopt(handle, CURLOPT_TIMEOUT, 45L);
     curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, &discard);
     curl_easy_setopt(handle, CURLOPT_ERRORBUFFER, errbuf);
-    DictManagement::applyTlsTrust(handle);
+    DictManagement::applyTlsTrust(handle, exeDirectory());
     const CURLcode code = curl_easy_perform(handle);
     curl_easy_cleanup(handle);
     return code;
@@ -91,25 +129,27 @@ TEST(TlsReach, TrustComesFromTheSystemNotFromADeveloperMachine)
     {
         GTEST_SKIP() << "set KAIWA_TLS_NETWORK_TEST=1 to run network tests";
     }
-    // Every file fallback off: only the OS certificate store may answer. On a
-    // user's machine that is the only source there is, so if this fails the
-    // shipped application fails and the development machine would never say so.
+    // Developer fallbacks off: the MSYS2 bundles that exist only where a
+    // toolchain is installed cannot answer. What remains is what a user
+    // actually has — the ca-bundle.crt shipped beside the executable. If this
+    // fails, the shipped application fails, and a development machine would
+    // never have said so.
 #ifdef _WIN32
-    _putenv_s("KAIWA_TLS_NATIVE_ONLY", "1");
+    _putenv_s("KAIWA_TLS_NO_DEV_FALLBACK", "1");
 #else
-    setenv("KAIWA_TLS_NATIVE_ONLY", "1", 1);
+    setenv("KAIWA_TLS_NO_DEV_FALLBACK", "1", 1);
 #endif
 
     char errbuf[CURL_ERROR_SIZE] = {0};
     const CURLcode code = reach(kKanjiVgHost, errbuf);
 
 #ifdef _WIN32
-    _putenv_s("KAIWA_TLS_NATIVE_ONLY", "");
+    _putenv_s("KAIWA_TLS_NO_DEV_FALLBACK", "");
 #else
-    unsetenv("KAIWA_TLS_NATIVE_ONLY");
+    unsetenv("KAIWA_TLS_NO_DEV_FALLBACK");
 #endif
 
-    EXPECT_EQ(code, CURLE_OK) << "certificate verification worked only because a ca-bundle.crt happened to be on this "
-                                 "machine; a user has none: "
+    EXPECT_EQ(code, CURLE_OK) << "no trust source survives on a user's machine: the developer fallbacks are off, so "
+                                 "this is the shipped ca-bundle.crt beside the executable, or nothing: "
                               << (errbuf[0] ? errbuf : curl_easy_strerror(code));
 }

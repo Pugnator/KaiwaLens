@@ -31,7 +31,8 @@ struct UpdateState
     /// Every dictionary present, nothing skipped (#318). Distinct from
     /// `success`, which only means nothing failed.
     bool complete = false;
-    std::vector<std::string> skipped;
+    std::vector<std::string> disabled;
+    std::vector<std::string> failed;
     int progress = 0;
     std::string message = "Ready.";
 };
@@ -66,8 +67,11 @@ void markUpdateFinished(const DictManagement::UpdateSummary &summary)
     s.hasResult = true;
     s.success = summary.ok;
     s.complete = summary.everythingInstalled();
-    s.skipped = summary.disabled;
-    s.skipped.insert(s.skipped.end(), summary.failed.begin(), summary.failed.end());
+    // Reported separately, because they mean opposite things to the person
+    // reading the screen: a disabled dictionary was skipped on purpose and
+    // stays skipped until Settings changes, a failed one is worth retrying.
+    s.disabled = summary.disabled;
+    s.failed = summary.failed;
     if (summary.ok)
     {
         s.progress = 100;
@@ -193,7 +197,8 @@ DictionaryUpdateView getDictionaryUpdateView()
                                 .hasResult = s.hasResult,
                                 .success = s.success,
                                 .complete = s.complete,
-                                .skipped = s.skipped,
+                                .disabled = s.disabled,
+                                .failed = s.failed,
                                 .progress = s.progress,
                                 .message = s.message};
 }
@@ -215,14 +220,19 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
     ImGui::ProgressBar(progressValue, ImVec2(progressWidth, 0.0f), progressLabel.c_str());
 
     ImGui::Spacing();
-    if (!view.message.empty())
+    // While the run is going, this is the current step and the only thing
+    // there is to say. Once it has finished, the coloured verdict below says
+    // the same thing in fewer words, and printing both put the outcome on
+    // screen twice in a row (field report, 2026-09-12).
+    const bool finished = view.hasResult && !view.running;
+    if (!finished && !view.message.empty())
     {
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + progressWidth);
         ImGui::TextWrapped("%s", view.message.c_str());
         ImGui::PopTextWrapPos();
     }
 
-    if (view.hasResult && !view.running)
+    if (finished)
     {
         ImGui::Spacing();
         // Three outcomes, not two (#318). A run that skipped dictionaries did
@@ -236,6 +246,10 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
         if (!view.success)
         {
             ImGui::TextColored(red, "Update failed.");
+            if (!view.failed.empty())
+            {
+                ImGui::TextDisabled("Failed: %s", joinNames(view.failed).c_str());
+            }
         }
         else if (view.complete)
         {
@@ -244,9 +258,9 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
         else
         {
             ImGui::TextColored(amber, "Update finished with dictionaries skipped.");
-            if (!view.skipped.empty())
+            if (!view.disabled.empty())
             {
-                ImGui::TextDisabled("Skipped: %s", joinNames(view.skipped).c_str());
+                ImGui::TextDisabled("Skipped (off in Settings): %s", joinNames(view.disabled).c_str());
             }
         }
     }

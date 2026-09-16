@@ -8,24 +8,44 @@
 #include "logger/log.hpp"
 #include <regex>
 #include <iostream>
+#include <unordered_set>
 #include <set>
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "metrics/profiler.hpp"
 // The reference-cell parser is shared with the Antonym round on purpose: one
 // grammar for `word` / `word・N` cells, one place for it to be right.
 #include "nihongo/kotoba_antonym.hpp"
+#include "nihongo/sense_tags.hpp"
 #include <algorithm>
 
 namespace JMdictSearchStrategies
 {
+namespace
+{
+/// Whether the query carries a wildcard, after SearchRequest has turned a
+/// typed `*` into `%` and `?` into `_`.
+///
+/// This decides the OPERATOR. `=` reaches an index and LIKE cannot, but LIKE
+/// is the only one that can answer a wildcard - and wildcards are a feature
+/// here, not an accident, so the choice has to be per query rather than once
+/// in the source.
+bool hasWildcard(std::string_view needle)
+{
+    return needle.find('%') != std::string_view::npos || needle.find('_') != std::string_view::npos;
+}
+} // namespace
 std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest &request)
 {
     RECORD_CALL();
     std::vector<uint32_t> result;
     try
     {
-        SQLite::Statement entryIDs(*db->getDatabase(),
-                                   "SELECT entry_id FROM ReadElement WHERE reb LIKE ? ORDER BY reb ASC;");
+        // Equality unless the query asks for a wildcard: LIKE cannot use
+        // idx_readelement_reb, so a plain word scanned all 265,227 rows to
+        // express an equality. Kana carry no case, so nothing else changes.
+        static constexpr const char SQL_EQ[] = "SELECT entry_id FROM ReadElement WHERE reb = ? ORDER BY reb ASC;";
+        static constexpr const char SQL_LIKE[] = "SELECT entry_id FROM ReadElement WHERE reb LIKE ? ORDER BY reb ASC;";
+        SQLite::Statement entryIDs(*db->getDatabase(), hasWildcard(request.getStringToSearch()) ? SQL_LIKE : SQL_EQ);
 
         LOG_DEBUG("Is there a reading? '{}'\n", request.getStringToSearch());
         entryIDs.bind(1, request.getStringToSearch());
@@ -51,8 +71,11 @@ std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest &request
     std::vector<uint32_t> result;
     try
     {
-        SQLite::Statement entryIDs(*db->getDatabase(),
-                                   "SELECT entry_id FROM KanjiElement WHERE keb LIKE ? ORDER BY keb ASC;");
+        // Same as the reading strategy: equality makes idx_kanjielement_keb
+        // reachable, a wildcard keeps LIKE. Kanji carry no case either.
+        static constexpr const char SQL_EQ[] = "SELECT entry_id FROM KanjiElement WHERE keb = ? ORDER BY keb ASC;";
+        static constexpr const char SQL_LIKE[] = "SELECT entry_id FROM KanjiElement WHERE keb LIKE ? ORDER BY keb ASC;";
+        SQLite::Statement entryIDs(*db->getDatabase(), hasWildcard(request.getStringToSearch()) ? SQL_LIKE : SQL_EQ);
 
         LOG_DEBUG("Is there a writing? '{}'\n", request.getStringToSearch());
         entryIDs.bind(1, request.getStringToSearch());
@@ -78,7 +101,24 @@ std::vector<uint32_t> GlossaryStrategy::search(const Search::SearchRequest &requ
     std::vector<uint32_t> result;
     try
     {
-        SQLite::Statement entryIDs(*db->getDatabase(), "SELECT entry_id FROM GLOSS WHERE gloss LIKE ? AND g_lang=?");
+        // Equality, and therefore CASE-SENSITIVE - deliberately (request,
+        // 2026-09-13). LIKE is case-insensitive for ASCII, so "polish" also
+        // matched "Polish", "march" matched "March", "may" matched "May".
+        // Those are different entries, and the `names` sense group exists
+        // because proper nouns are worth keeping apart.
+        //
+        // The cost is that a query typed "Cat" no longer finds "cat". If
+        // that matters more than the distinction, this wants COLLATE NOCASE
+        // here and an index declared the same way - a BINARY index cannot
+        // serve a NOCASE comparison.
+        //
+        // A wildcard query still goes through LIKE and so is still
+        // case-INsensitive. That inconsistency is deliberate: making the
+        // wildcard path case-sensitive means GLOB, which brings a different
+        // pattern syntax to a `*` the user already typed.
+        static constexpr const char SQL_EQ[] = "SELECT entry_id FROM GLOSS WHERE gloss = ? AND g_lang=?";
+        static constexpr const char SQL_LIKE[] = "SELECT entry_id FROM GLOSS WHERE gloss LIKE ? AND g_lang=?";
+        SQLite::Statement entryIDs(*db->getDatabase(), hasWildcard(request.getStringToSearch()) ? SQL_LIKE : SQL_EQ);
 
         LOG_DEBUG("Is there a glossary? '{}'\n", request.getStringToSearch());
         entryIDs.bind(1, request.getStringToSearch());
@@ -217,14 +257,21 @@ std::vector<AntonymRef> JmdictSearch::antonyms_by_id(uint32_t id) const
     std::vector<AntonymRef> result;
     try
     {
+        // COALESCE so an older corpus, which has no sense_no, yields 0 and
+        // the caller falls back to the behaviour it had before.
+        const bool hasSenses = const_cast<JmdictSearch *>(this)->corpusHasSenseNumbers();
         SQLite::Statement q(*base_->getDatabase(),
-                            "SELECT ant FROM SenseElement WHERE entry_id=? AND ant IS NOT NULL AND ant<>'';");
+                            hasSenses ? "SELECT ant, COALESCE(sense_no, 0) AS sense_no FROM SenseElement "
+                                        "WHERE entry_id=? AND ant IS NOT NULL AND ant<>'';"
+                                      : "SELECT ant, 0 AS sense_no FROM SenseElement "
+                                        "WHERE entry_id=? AND ant IS NOT NULL AND ant<>'';");
         q.bind(1, id);
         while (q.executeStep())
         {
+            const int sourceSense = q.getColumn("sense_no").getInt();
             for (const auto &ref : Kotoba::Antonym::parseReferenceCell(q.getColumn("ant").getString()))
             {
-                result.push_back(AntonymRef{ref.word, ref.sense});
+                result.push_back(AntonymRef{ref.word, ref.sense, sourceSense});
             }
         }
     }
@@ -332,6 +379,173 @@ uint32_t JmdictSearch::priority_score_by_id(uint32_t id, const std::string &writ
     return entryBest + formBest;
 }
 
+bool JmdictSearch::corpusHasSenseNumbers()
+{
+    // Probed once. A corpus compiled before sense_no exists cannot say
+    // which sense anything belongs to, so every sense-aware feature has to
+    // turn itself off rather than guess - and users keep a corpus for a
+    // long time, so this is the normal case until they re-download.
+    if (senseColumnsChecked_)
+    {
+        return senseColumnsPresent_;
+    }
+    senseColumnsChecked_ = true;
+    senseColumnsPresent_ = false;
+    try
+    {
+        SQLite::Statement q(*base_->getDatabase(), "SELECT (SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?) "
+                                                   "+ (SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?);");
+        q.bind(1, "GLOSS");
+        q.bind(2, "sense_no");
+        q.bind(3, "MISC");
+        q.bind(4, "sense_no");
+        senseColumnsPresent_ = q.executeStep() && q.getColumn(0).getInt() == 2;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    if (!senseColumnsPresent_)
+    {
+        LOG_INFO("JMdict: corpus has no sense numbers; sense filtering is off "
+                 "until the dictionaries are rebuilt\n");
+    }
+    return senseColumnsPresent_;
+}
+
+std::unordered_set<int> JmdictSearch::hiddenSenses(uint32_t id)
+{
+    std::unordered_set<int> hidden;
+    if (!corpusHasSenseNumbers())
+    {
+        return hidden;
+    }
+    const auto &mask = senseMask();
+    if (mask.empty())
+    {
+        return hidden;
+    }
+
+    try
+    {
+        // MISC carries the register tags.
+        static constexpr const char MISC_SQL[] =
+            "SELECT misc, COALESCE(sense_no, 0) AS sense_no FROM MISC WHERE entry_id=?;";
+        auto &miscStmt = stmtCache_.get(*base_->getDatabase(), MISC_SQL);
+        miscStmt.bind(1, id);
+        while (miscStmt.executeStep())
+        {
+            const int senseNo = miscStmt.getColumn("sense_no").getInt();
+            if (senseNo != 0 && mask.hidesMiscTag(miscStmt.getColumn("misc").getString()))
+            {
+                hidden.insert(senseNo);
+            }
+        }
+
+        // Dialect is not a MISC tag - it has its own column on the sense.
+        if (mask.has(Nihongo::SenseTags::Group::Dialect))
+        {
+            static constexpr const char DIAL_SQL[] = "SELECT COALESCE(sense_no, 0) AS sense_no FROM SenseElement "
+                                                     "WHERE entry_id=? AND dial IS NOT NULL AND dial<>'';";
+            auto &dialStmt = stmtCache_.get(*base_->getDatabase(), DIAL_SQL);
+            dialStmt.bind(1, id);
+            while (dialStmt.executeStep())
+            {
+                const int senseNo = dialStmt.getColumn("sense_no").getInt();
+                if (senseNo != 0)
+                {
+                    hidden.insert(senseNo);
+                }
+            }
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return hidden;
+}
+
+const Nihongo::SenseTags::Mask &JmdictSearch::senseMask()
+{
+    // Read once per process. Changing the setting takes a restart, which
+    // matches every other dictionary setting here.
+    static const Nihongo::SenseTags::Mask kMask = Nihongo::SenseTags::configuredMask();
+    return kMask;
+}
+
+bool JmdictSearch::allSensesHidden(uint32_t id)
+{
+    if (!corpusHasSenseNumbers())
+    {
+        return false;
+    }
+    const auto hidden = hiddenSenses(id);
+    if (hidden.empty())
+    {
+        return false;
+    }
+    try
+    {
+        // Only senses that actually carry an English gloss count: a sense
+        // with no gloss shows nothing either way, and counting it would
+        // make words look salvageable when they are not.
+        static constexpr const char SQL[] =
+            "SELECT DISTINCT sense_no FROM GLOSS WHERE entry_id=? AND g_lang=? AND sense_no>0;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, id);
+        stmt.bind(2, "eng");
+        bool any = false;
+        while (stmt.executeStep())
+        {
+            any = true;
+            if (!hidden.contains(stmt.getColumn(0).getInt()))
+            {
+                return false; // at least one sense survives
+            }
+        }
+        return any;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return false;
+    }
+}
+
+std::vector<std::string> JmdictSearch::gloss_by_sense(uint32_t id, int senseNo)
+{
+    // The glosses of ONE sense, in their own order. A sense can carry
+    // several - 猫 sense 1 is "cat (esp. the domestic cat, Felis catus)"
+    // AND "feline" - which is exactly why indexing gloss_by_id() by sense
+    // number would have been wrong.
+    std::vector<std::string> result;
+    if (senseNo <= 0 || !corpusHasSenseNumbers())
+    {
+        return result;
+    }
+    try
+    {
+        static constexpr const char SQL[] = "SELECT gloss FROM GLOSS "
+                                            "WHERE entry_id=? AND g_lang=? AND sense_no=? ORDER BY ID ASC;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, id);
+        stmt.bind(2, "eng");
+        stmt.bind(3, senseNo);
+        while (stmt.executeStep())
+        {
+            result.emplace_back(stmt.getColumn("gloss").getString());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return result;
+}
+
 std::vector<std::string> JmdictSearch::gloss_by_id(uint32_t id)
 {
     RECORD_CALL();
@@ -343,14 +557,66 @@ std::vector<std::string> JmdictSearch::gloss_by_id(uint32_t id)
     const std::string lang = "eng";
     try
     {
-        static constexpr const char SQL[] =
-            "SELECT DISTINCT gloss FROM GLOSS WHERE entry_id=? AND g_lang=? ORDER BY gloss ASC;";
-        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        // ORDER BY ID, not BY GLOSS. Rows are inserted in JMdict document
+        // order, so ID is sense order; sorting alphabetically threw that away
+        // and left "the first gloss" meaning "the one earliest in the
+        // alphabet".
+        //
+        // Callers overwhelmingly take glosses.front() as THE meaning of a
+        // word - the OCR popup, eight sites in the game, the Lua binding and
+        // the webapp all do - so this decided which sense a learner was shown
+        // for every word in the product. 猫 has seven glosses led by "cat
+        // (esp. the domestic cat, Felis catus)"; alphabetically the first is
+        // "bottom (submissive partner of a homosexual relationship)", and
+        // that is what the Antonym round put on screen (field report,
+        // 2026-09-10). 大きい read "big, decisive, extensive" instead of
+        // "big, large, great".
+        //
+        // DISTINCT is gone with it: it cannot be combined with ORDER BY ID
+        // when ID is not selected, and de-duplicating here keeps the first
+        // occurrence rather than an arbitrary one - which is the whole point.
+        // Senses the settings hide, resolved once per entry. Empty when
+        // the corpus predates sense_no, in which case nothing can be
+        // identified and nothing is hidden - the old behaviour exactly.
+        const bool hasSenses = corpusHasSenseNumbers();
+        const std::unordered_set<int> hidden = hasSenses ? hiddenSenses(id) : std::unordered_set<int>{};
+
+        // Two statements, chosen by what the corpus actually has. Naming a
+        // missing column is an error, not a null - the query fails whole,
+        // and gloss_by_id returning {} takes every meaning in the product
+        // with it.
+        static constexpr const char SQL_WITH_SENSE[] = "SELECT gloss, COALESCE(sense_no, 0) AS sense_no FROM GLOSS "
+                                                       "WHERE entry_id=? AND g_lang=? ORDER BY ID ASC;";
+        static constexpr const char SQL_PLAIN[] =
+            "SELECT gloss, 0 AS sense_no FROM GLOSS WHERE entry_id=? AND g_lang=? ORDER BY ID ASC;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), hasSenses ? SQL_WITH_SENSE : SQL_PLAIN);
         stmt.bind(1, id);
         stmt.bind(2, lang);
+        std::unordered_set<std::string> seen;
+        std::vector<std::string> unfiltered;
         while (stmt.executeStep())
         {
-            result.emplace_back(stmt.getColumn("gloss").getString());
+            std::string gloss = stmt.getColumn("gloss").getString();
+            const int senseNo = stmt.getColumn("sense_no").getInt();
+            if (!seen.insert(gloss).second)
+            {
+                continue;
+            }
+            unfiltered.push_back(gloss);
+            if (senseNo != 0 && hidden.contains(senseNo))
+            {
+                continue;
+            }
+            result.emplace_back(std::move(gloss));
+        }
+
+        // Never leave a word with no meaning at all. A word whose every
+        // sense is filtered still has to display something - an entry
+        // showing nothing is worse than one showing a sense the reader
+        // would have skipped (docs/SENSE-FILTERING.md).
+        if (result.empty())
+        {
+            result = std::move(unfiltered);
         }
     }
     catch (const SQLite::Exception &e)
@@ -665,7 +931,15 @@ std::vector<uint32_t> JmdictSearch::id_by_kanji(const std::string &word)
     std::vector<uint32_t> result;
     try
     {
-        static constexpr const char SQL[] = "SELECT entry_id FROM KanjiElement WHERE keb=?;";
+        // Ordered, not just filtered. A surface can belong to several
+        // entries and callers take the first; rowid order made that the
+        // oldest entry rather than the likeliest word. Forms flagged with
+        // a ke_inf ("rarely used kanji form", "irregular") go last, then
+        // entries with no priority marker, then by id so the result stays
+        // deterministic. 彼 -> かれ, not あれ.
+        static constexpr const char SQL[] = "SELECT entry_id FROM KanjiElement WHERE keb=?"
+                                            " ORDER BY (CASE WHEN COALESCE(ke_inf,'')='' THEN 0 ELSE 1 END),"
+                                            " (CASE WHEN COALESCE(ke_pri,'')='' THEN 1 ELSE 0 END), entry_id;";
         auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
         stmt.bind(1, word);
         while (stmt.executeStep())
@@ -720,7 +994,11 @@ std::vector<uint32_t> JmdictSearch::id_by_reading(const std::string &word)
     std::vector<uint32_t> result;
     try
     {
-        static constexpr const char SQL[] = "SELECT entry_id FROM ReadElement WHERE reb=?;";
+        // Same ranking as id_by_kanji, on the reading side: re_inf marks a
+        // reading as irregular or outdated, re_pri marks a common one.
+        static constexpr const char SQL[] = "SELECT entry_id FROM ReadElement WHERE reb=?"
+                                            " ORDER BY (CASE WHEN COALESCE(re_inf,'')='' THEN 0 ELSE 1 END),"
+                                            " (CASE WHEN COALESCE(re_pri,'')='' THEN 1 ELSE 0 END), entry_id;";
         auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
         stmt.bind(1, word);
         while (stmt.executeStep())

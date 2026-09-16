@@ -1,4 +1,6 @@
 #pragma once
+
+#include <unordered_set>
 #include <memory>
 #include <optional>
 #include <string>
@@ -105,6 +107,13 @@ class KAIWA_API DictSearch
 
         // Simple search methods
         std::vector<std::string> gloss_by_id(uint32_t id);
+
+        /// Sense-aware companions to gloss_by_id. See nihongo/jmdict_search.hpp;
+        /// all three are inert on a corpus without sense numbers.
+        std::vector<std::string> gloss_by_sense(uint32_t id, int senseNo);
+        std::unordered_set<int> hiddenSenses(uint32_t id);
+        bool allSensesHidden(uint32_t id);
+        bool corpusHasSenseNumbers();
         std::vector<std::string> reading_by_id(uint32_t id);
         /// Coarse frequency ordinal from JMdict's own ke_pri/re_pri tags
         /// (ichi/news/spec/gai tiers + nf buckets); 0 = no priority data.

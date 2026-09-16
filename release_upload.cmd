@@ -224,5 +224,5 @@ exit /b 0
 echo.
 echo FAILED. Nothing was published (uploads land as .part and are only
 echo moved into place after the transfer succeeds).
-if exist "%BUILD_DIR%elease_build.log" echo Build log: %BUILD_DIR%elease_build.log
+if exist "%BUILD_LOG%" echo Build log: %BUILD_LOG%
 exit /b 1

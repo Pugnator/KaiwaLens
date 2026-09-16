@@ -6,6 +6,7 @@
 #include "popup_text.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 // Only utf8ToWide/wideToUtf8 need the platform; the rest of this file is pure
 // text geometry. The non-Windows path exists so the UI-logic tests still build
@@ -322,6 +323,69 @@ int fitFontHeight(int boxW, int boxH, const MeasureAtHeight &measure, int minHei
         {
             hi = mid - 1;
         }
+    }
+    return best;
+}
+
+int fitFontWidth(int boxW, int natural, int naturalAvg, const MeasureAtWidth &measure, float minScale, float maxScale,
+                 int minAvgPx)
+{
+    // Nothing to measure against, or nothing to correct.
+    if (boxW <= 0 || natural <= 0 || naturalAvg <= 0 || !measure)
+    {
+        return 0;
+    }
+
+    // Within a couple of pixels the natural aspect is already right, and
+    // distorting a font to chase rounding is worse than leaving it alone.
+    if (std::abs(natural - boxW) <= 2)
+    {
+        return 0;
+    }
+
+    // Two floors, and the tighter one wins. The ratio protects big text from
+    // being distorted out of shape; the pixel floor protects small text, where
+    // the same ratio still lands below what any glyph survives. Small text is
+    // where this was reported.
+    const int relativeFloor = static_cast<int>(std::lround(naturalAvg * minScale));
+    const int lowest = (std::max)(1, (std::max)(relativeFloor, minAvgPx));
+    const int highest = (std::max)(lowest, static_cast<int>(std::lround(naturalAvg * maxScale)));
+
+    // The floor is already wider than the font draws naturally: this is small
+    // text that would have to be condensed below legibility to fit. Decline,
+    // and let the caller shrink it instead.
+    if (lowest > naturalAvg && boxW < natural)
+    {
+        return 0;
+    }
+
+    // Largest width that still fits, same shape as the height search above and
+    // for the same reason: advance widths are integers and do not scale
+    // linearly, so the proportional guess lands on the overflowing side often
+    // enough to matter.
+    int lo = lowest;
+    int hi = highest;
+    int best = 0;
+    while (lo <= hi)
+    {
+        const int mid = lo + (hi - lo) / 2;
+        if (measure(mid) <= boxW)
+        {
+            best = mid;
+            lo = mid + 1;
+        }
+        else
+        {
+            hi = mid - 1;
+        }
+    }
+
+    // Everything in range overflows: the text is far wider than the box even
+    // fully condensed. Keep the natural aspect and let the height search do
+    // the shrinking, rather than returning the narrowest possible glyphs.
+    if (best == 0)
+    {
+        return 0;
     }
     return best;
 }

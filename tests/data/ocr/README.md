@@ -36,6 +36,7 @@ and an engine that drops them is worse at Japanese, not tidier.
 |---|---|---|
 | `subtitle_line` | one headline-sized line, 20 characters | the shape Watch mode reads all day: short, large, one line |
 | `article_dense` | six wrapped lines of body text, 915 characters | the opposite end — small glyphs, many lines, and the case where per-line costs multiply |
+| `large_text` | a four-line logo lockup, the largest glyphs in the corpus | where the overlay is drawn ON the source, so misalignment is visible to the pixel; also mixed Latin and kana at the same size |
 
 ## Adding a case
 
@@ -44,5 +45,5 @@ real screen produces — subpixel antialiasing, JPEG-ish artefacts, the site's
 own font — and a synthetically rendered image quietly removes exactly the
 difficulty the benchmark exists to measure.
 
-Worth having and still missing: vertical text, light-on-dark, a dense UI with
+Worth having and still missing: vertical text, a dense UI with
 mixed Latin and Japanese, and something genuinely small.

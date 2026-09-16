@@ -68,7 +68,7 @@ string(STRIP "${KAIWA_VERSION_RAW}" KAIWA_VERSION_RAW)
 
 # VERSION.txt contains "major.minor" (e.g. "0.26").
 # CI passes -DKAIWA_BUILD_NUMBER=<run_number> to set the patch component.
-# Local builds default to 0.
+# Local builds default to 99999 - see below.
 string(REPLACE "." ";" _kaiwa_version_parts "${KAIWA_VERSION_RAW}")
 list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
 
@@ -84,7 +84,14 @@ endif()
 #   2. src/kaiwa_core/BUILD_NUMBER — committed, and only ever incremented
 #      by release_upload.cmd, so every published build has a number that
 #      is unique, ordered, and traceable to a commit.
-#   3. 0, for a working tree with neither.
+#   3. 99999, for a working tree with neither - i.e. a custom build.
+#      Deliberately ABOVE any run number CI will ever reach, so a
+#      custom build always outranks the published one. With 0 it
+#      ranked below every release, so the updater offered to
+#      "upgrade" a freshly built binary to an older official build,
+#      and 0.40.0 in a bug report was indistinguishable from the
+#      first CI build of 0.40. A number nobody can reach by counting
+#      says "not from CI" on sight.
 if(NOT DEFINED KAIWA_BUILD_NUMBER)
   set(KAIWA_BUILD_NUMBER_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/BUILD_NUMBER)
   if(EXISTS ${KAIWA_BUILD_NUMBER_FILE})
@@ -93,7 +100,7 @@ if(NOT DEFINED KAIWA_BUILD_NUMBER)
   endif()
 endif()
 if(NOT KAIWA_BUILD_NUMBER MATCHES "^[0-9]+$")
-  set(KAIWA_BUILD_NUMBER 0)
+  set(KAIWA_BUILD_NUMBER 99999)
 endif()
 message(STATUS "Build number: ${KAIWA_BUILD_NUMBER}")
 set(KAIWA_VERSION_PATCH ${KAIWA_BUILD_NUMBER})
@@ -476,6 +483,55 @@ if(KAIWA_LENS_WITH_INSTALLER)
   )
   if(KAIWA_LENS_WITH_APP)
     add_dependencies(BuildKotobaInstaller KOTOBA_APP)
+  endif()
+endif()
+
+# ─── CA bundle, because OpenSSL has no trust store on Windows ────────────────
+#
+# curl is built against OpenSSL again (#383) - Schannel cannot do TLS 1.3 and
+# NINJAL serves UniDic over TLS 1.3 only. OpenSSL brings no trust store on
+# Windows, and CURLSSLOPT_NATIVE_CA does not fill the gap: with the OpenSSL
+# backend curl's Windows-store importer hands it a certificate it cannot
+# decode and every handshake dies with
+#   error:068000DD:asn1 encoding routines::illegal padding
+# The same build with a CA FILE returns 200. So the file ships. Without this
+# block both installers produce an application that cannot make a single
+# https request - no dictionaries, no corpus, no models, no update check -
+# which is exactly what shipped.
+#
+# Sourced from the toolchain's own Mozilla bundle when present, else fetched.
+# It is a snapshot and it ages; refreshing it is a release chore.
+if(WIN32)
+  set(KAIWA_CA_BUNDLE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/ca-bundle.crt")
+  if(NOT EXISTS "${KAIWA_CA_BUNDLE}")
+    get_filename_component(_kaiwa_tc_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    set(_ca_found "")
+    foreach(_ca_candidate
+        "${_kaiwa_tc_bin}/../etc/ssl/certs/ca-bundle.crt"
+        "${_kaiwa_tc_bin}/../ssl/certs/ca-bundle.crt"
+        "C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt")
+      if(EXISTS "${_ca_candidate}")
+        set(_ca_found "${_ca_candidate}")
+        break()
+      endif()
+    endforeach()
+
+    if(_ca_found)
+      message(STATUS "CA bundle: ${_ca_found}")
+      configure_file("${_ca_found}" "${KAIWA_CA_BUNDLE}" COPYONLY)
+    else()
+      message(STATUS "CA bundle: none in the toolchain, downloading from curl.se")
+      file(DOWNLOAD "https://curl.se/ca/cacert.pem" "${KAIWA_CA_BUNDLE}" STATUS _ca_dl TLS_VERIFY ON)
+      list(GET _ca_dl 0 _ca_dl_code)
+      if(NOT _ca_dl_code EQUAL 0)
+        list(GET _ca_dl 1 _ca_dl_msg)
+        file(REMOVE "${KAIWA_CA_BUNDLE}")
+        message(FATAL_ERROR
+          "No CA bundle available (${_ca_dl_msg}). The build would produce an "
+          "application unable to make any https request; refusing to do that "
+          "silently. Place a bundle at ${KAIWA_CA_BUNDLE} and re-run.")
+      endif()
+    endif()
   endif()
 endif()
 

@@ -39,7 +39,7 @@ KaiwaLens ships as several front-ends over one shared engine:
 | Front-end | Platform | What it does |
 | --------- | -------- | ------------ |
 | **Desktop overlay** (`kaiwa_app`) | Windows | Translucent always-on overlay: screen-capture OCR, hover-to-lookup, dictionary search, grammar analysis, Anki deck browser, and settings. |
-| **Word games** (`kotoba_app`) | Windows | *Kotoba Battle* as a standalone app with its own installer: nine learning-game modes — kana Wordle, kanji lookalike duels, assemble-the-kanji, sentence rebuilding, grammar-pattern cloze, loanword→native — with XP, streaks, daily challenges, and JLPT/textbook-curriculum scoping. |
+| **Word games** (`kotoba_app`) | Windows | *Kotoba Battle* as a standalone app with its own installer: fifteen learning-game modes — kana Wordle, kanji lookalike duels, assemble-the-kanji, sentence rebuilding, grammar-pattern cloze, loanword→native, compound-chain card games, same-sound and opposite-word duels — with XP, streaks, daily challenges, and JLPT/textbook-curriculum scoping. |
 | **Command-line tool** (`kaiwa_cli`) | Windows · Linux | Scriptable access to the whole engine: tokenize/lemmatize, kana↔romaji conversion, dictionary updates, Lua automation, and Anki push. |
 | **Web mini-app** (`kaiwa_webapp`) | Linux | A [Crow](https://github.com/CrowCpp/Crow)-based HTTP server exposing the engine for browser / Telegram mini-app front-ends. |
 
@@ -57,7 +57,7 @@ KaiwaLens ships as several front-ends over one shared engine:
 - **Kana tools** — hiragana ↔ katakana ↔ romaji ↔ Cyrillic (kiriji) conversion.
 - **Anki integration** — add and sync cards through [AnkiConnect](https://foosoft.net/projects/anki-connect/).
 - **Lua scripting** — automate the engine and drive regression tests.
-- **Learning games** — *Kotoba Battle*: nine modes built on the corpus and
+- **Learning games** — *Kotoba Battle*: fifteen modes built on the corpus and
   the grammar engine, from kanji-lookalike duels (distractors chosen by a
   component-similarity model) to rebuilding tokenized Tatoeba sentences.
   Every mode enforces one design rule: a wrong answer is never defensibly
@@ -128,7 +128,10 @@ the target for the CLI and server. macOS is not currently targeted.
 ### Prerequisites
 
 - CMake **3.21** or newer.
-- A C++20-capable toolchain (MSYS2 `ucrt64` GCC 12+/Clang 14+, or MSVC 2022).
+- A current C++ toolchain. MSYS2 `ucrt64` GCC is the shipping toolchain and
+  builds everything. MSVC 2022 builds the engine, the CLI and the test suite;
+  the ImGui shells, OCR and the installers have not been attempted there —
+  see [docs/MSVC-BUILD.md](docs/MSVC-BUILD.md).
 - Ninja or another generator supported by CMake.
 - Git, Python 3.8+ (for scripts), and curl/wget if building behind a proxy.
 
@@ -204,11 +207,10 @@ KaiwaLens would not exist without the open-source ecosystem. The project bundles
 - [protobuf](https://github.com/protocolbuffers/protobuf) – BSD 3-Clause License (downloaded at build time, required by Paddle2ONNX).
 - [OpenCV](https://opencv.org/) – Apache License 2.0 (system dependency, image processing).
 
-### Bot & Server (Linux)
+### Web server (Linux)
 
 - [Crow / CrowCpp](https://github.com/CrowCpp/Crow) – BSD 3-Clause License (mini-app web server).
-- [tgbot-cpp](https://github.com/reo7sp/tgbot-cpp) – MIT License (Telegram Bot API).
-- [llama.cpp](https://github.com/ggerganov/llama.cpp) – MIT License (LLM inference for bot).
+- [llama.cpp](https://github.com/ggerganov/llama.cpp) – MIT License (submodule; the local-LLM experiment in `src/llm` is not built by any target).
 
 ### CLI & Testing
 

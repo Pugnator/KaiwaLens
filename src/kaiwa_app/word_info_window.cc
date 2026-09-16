@@ -112,6 +112,60 @@ static void ensureKanjiRows(const std::string &snippet, const SnippetInfo &info)
     }
 }
 
+/** The hover explanation for the pitch line (field report, 2026-09-13).
+ *
+ *  "[0] heiban" is two pieces of notation and a Japanese word, sitting next
+ *  to a line and a tick that are themselves notation. None of it says what
+ *  it means, and a learner who does not already know cannot look it up from
+ *  here. This says it — about this word, not in general: which mora the
+ *  pitch falls after, what the shape is called, and what a particle after
+ *  the word does, which is the part that is audible and the part that
+ *  separates 平板 from 尾高.
+ */
+static void drawPitchTooltip(const std::vector<int> &accents, std::size_t moraCount)
+{
+    const int accent = accents.front();
+
+    ImGui::BeginTooltip();
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 18.0f);
+    ImGui::TextUnformatted("Pitch accent");
+    ImGui::Separator();
+
+    if (const auto cat = Nihongo::getPitchCategory(accent, moraCount))
+    {
+        ImGui::Text("%s %s", Nihongo::pitchCategoryJapanese(*cat), Nihongo::pitchCategoryName(*cat));
+        ImGui::TextWrapped("%s", Nihongo::pitchCategoryDescription(*cat));
+        ImGui::Spacing();
+    }
+
+    if (accent == 0)
+    {
+        ImGui::TextWrapped("[0] means there is no downstep: the pitch never falls inside the word.");
+    }
+    else
+    {
+        ImGui::TextWrapped("[%d] means the pitch falls after mora %d.", accent, accent);
+    }
+    ImGui::TextWrapped("The line runs over the high morae, and the tick is where the pitch drops.");
+    ImGui::TextWrapped("%s", Nihongo::isFollowingParticleHigh(accent, moraCount)
+                                 ? "A particle after the word (が, は) stays high."
+                                 : "A particle after the word (が, は) is low.");
+
+    // One entry in six carries several accepted accents (pitch_accent.hpp).
+    // The card draws the first; saying so is better than leaving the reader
+    // to wonder why the other numbers have no line.
+    if (accents.size() > 1)
+    {
+        ImGui::Spacing();
+        ImGui::TextWrapped("UniDic accepts more than one accent for this word. The contour drawn is the first.");
+    }
+
+    ImGui::Spacing();
+    ImGui::TextDisabled("Accent data from UniDic. A mora is a beat: きょ is one, きよ is two.");
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+}
+
 /** Draw @p kana with the Tokyo pitch contour for the first accent in
  *  @p accents: an overline above the high morae and a drop tick where the
  *  pitch falls (#341). After it, the accent number(s) and the shape name.
@@ -127,6 +181,11 @@ static void drawPitchReading(const std::string &kana, const std::vector<int> &ac
     {
         return;
     }
+
+    // Grouped so the hover covers the whole notation — the kana under the
+    // contour, the number and the shape name are one thing being explained,
+    // and hunting for the three pixels of the drop tick is not an interface.
+    ImGui::BeginGroup();
 
     ImDrawList *draw = ImGui::GetWindowDrawList();
     const ImVec2 pos = ImGui::GetCursorScreenPos();
@@ -171,6 +230,12 @@ static void drawPitchReading(const std::string &kana, const std::vector<int> &ac
     }
     ImGui::SameLine();
     ImGui::TextDisabled("%s", label.c_str());
+    ImGui::EndGroup();
+
+    if (ImGui::IsItemHovered())
+    {
+        drawPitchTooltip(accents, morae.size());
+    }
 }
 
 /// Draw one word as ruby over its base text (#289 §3).
@@ -607,6 +672,14 @@ void drawKaiwa_wordInfoWindow()
             return headPos.x + ImGui::CalcTextSize(prefix.c_str()).x;
         };
 
+        // Which bracket the mouse is on. Resolved here, where the geometry
+        // is, and drawn further down once the header font scale is back to
+        // normal: a bracket and its one-word label are annotations like the
+        // pitch mark, and were the only ones on the card that could not say
+        // what they meant (field report, 2026-09-13).
+        bool stemHovered = false;
+        const KaiwaUI::CardSpan *hoveredSpan = nullptr;
+
         // Over-bracket on the stem.
         if (hasStem)
         {
@@ -616,6 +689,7 @@ void drawKaiwa_wordInfoWindow()
             draw->AddLine(ImVec2(x1, y), ImVec2(x2, y), bracketColour, 1.5f);
             draw->AddLine(ImVec2(x1, y), ImVec2(x1, y + 5.0f), bracketColour, 1.5f);
             draw->AddLine(ImVec2(x2, y), ImVec2(x2, y + 5.0f), bracketColour, 1.5f);
+            stemHovered = ImGui::IsMouseHoveringRect(ImVec2(x1, y - 4.0f), ImVec2(x2, y + 6.0f), false);
         }
 
         // Under-brackets with the construction name beneath.
@@ -628,19 +702,30 @@ void drawKaiwa_wordInfoWindow()
             draw->AddLine(ImVec2(x1, y), ImVec2(x2, y), bracketColour, 1.5f);
             draw->AddLine(ImVec2(x1, y), ImVec2(x1, y - 5.0f), bracketColour, 1.5f);
             draw->AddLine(ImVec2(x2, y), ImVec2(x2, y - 5.0f), bracketColour, 1.5f);
+            float spanBottom = y;
             if (!span.label.empty())
             {
                 const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(labelSize, FLT_MAX, 0.0f, span.label.c_str());
                 draw->AddText(nullptr, labelSize, ImVec2((x1 + x2 - textSize.x) * 0.5f, y + 2.0f), labelColour,
                               span.label.c_str());
-                labelBottom = (std::max)(labelBottom, y + 2.0f + textSize.y);
+                spanBottom = y + 2.0f + textSize.y;
+                labelBottom = (std::max)(labelBottom, spanBottom);
+            }
+            // The bracket and the label under it are one target: the label is
+            // what the reader is reading, the bracket is what it points at.
+            if (ImGui::IsMouseHoveringRect(ImVec2(x1, y - 6.0f), ImVec2(x2, spanBottom), false))
+            {
+                hoveredSpan = &span;
             }
         }
         // Which headline kanji the mouse is on — resolved while the header
         // metrics are still active, so the codepoint boundaries match the
         // pixels just drawn (#338: hover a kanji for its readings).
         uint32_t hoveredKanjiCp = 0;
-        if (headHovered && hasWordInfo)
+        // A bracket wins over the character behind it: the stem's over-bracket
+        // sits on top of the glyphs, and two tooltips in one frame stack on
+        // top of each other.
+        if (headHovered && hasWordInfo && !stemHovered && hoveredSpan == nullptr)
         {
             const float mouseX = ImGui::GetMousePos().x;
             const auto surface32 = UnicodeConvert::detail::utf8ToUtf32(cardModel.surface);
@@ -662,11 +747,59 @@ void drawKaiwa_wordInfoWindow()
             ImGui::Dummy(ImVec2(0.0f, labelBottom - headBottom + 2.0f));
         }
 
+        // What the brackets mean, for whoever did not already know.
+        if (stemHovered || hoveredSpan != nullptr)
+        {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 18.0f);
+            if (stemHovered)
+            {
+                ImGui::TextUnformatted("Stem");
+                ImGui::TextWrapped("The part of the word that survives conjugation — the bracket marks how much of "
+                                   "what is on screen is the word itself.");
+                if (!cardModel.dictionaryForm.empty())
+                {
+                    ImGui::TextWrapped("Dictionary form: %s", cardModel.dictionaryForm.c_str());
+                }
+            }
+            else
+            {
+                ImGui::TextUnformatted(hoveredSpan->label.c_str());
+                ImGui::Separator();
+                if (!hoveredSpan->fullName.empty())
+                {
+                    ImGui::TextWrapped("%s", hoveredSpan->fullName.c_str());
+                }
+                if (!hoveredSpan->meaning.empty())
+                {
+                    ImGui::TextWrapped("%s", hoveredSpan->meaning.c_str());
+                }
+                // The plain inflections carry no catalogue entry — they are
+                // the deinflection engine's answer, not a construction — so
+                // what they have to say is which form this is and what it
+                // came from.
+                if (hoveredSpan->fullName.empty() && hoveredSpan->meaning.empty())
+                {
+                    ImGui::TextWrapped("The ending the word carries here.");
+                    if (!cardModel.dictionaryForm.empty())
+                    {
+                        ImGui::TextWrapped("Dictionary form: %s", cardModel.dictionaryForm.c_str());
+                    }
+                }
+            }
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+
         // Reading of the inflected form, on its own line BELOW the word —
         // beside it, a long word pushed the kana off the card (#338 review).
         if (!cardModel.inflectedReading.empty() && cardModel.inflectedReading != cardModel.surface)
         {
             ImGui::TextDisabled("%s", cardModel.inflectedReading.c_str());
+            // Two kana lines can be identical (災害 → さいがい twice, once
+            // here and once under the pitch contour). Saying which is which
+            // is the difference between a duplicate and two facts.
+            ImGui::SetItemTooltip("How the form on screen is read.");
         }
 
         // The hover card: the character with its KANJIDIC basics.
@@ -724,6 +857,7 @@ void drawKaiwa_wordInfoWindow()
                 ImGui::SetWindowFontScale(1.2f);
                 ImGui::TextUnformatted(cardModel.dictionaryForm.c_str());
                 ImGui::SetWindowFontScale(1.0f);
+                ImGui::SetItemTooltip("Dictionary form: how the word is listed, before the ending it has on screen.");
             }
             // Pitch accent on the dictionary reading (#338 Q2/#341): the
             // contour belongs to the lexeme, so it renders here and not on
@@ -757,6 +891,9 @@ void drawKaiwa_wordInfoWindow()
                                      : (n % 10 == 3)     ? "rd"
                                                          : "th";
                 ImGui::TextDisabled("%d%s lookup since %s", n, suffix, firstSeen);
+                ImGui::SetItemTooltip("How many times you have looked this word up, counting this one. It first "
+                                      "appeared on %s. A word you keep meeting is a word worth learning.",
+                                      firstSeen);
             }
 
             // ── Hear it (spec 022, US5) ──────────────────────────────────
@@ -919,13 +1056,20 @@ void drawKaiwa_wordInfoWindow()
                         ImGui::SameLine();
                     }
                     ImGui::BeginGroup();
+                    // Two kana lines, one plain and one grey, and nothing on
+                    // the card ever said which was which.
                     if (!row.kun.empty())
                     {
                         ImGui::TextUnformatted(row.kun.c_str());
+                        ImGui::SetItemTooltip(
+                            "Kun reading: the native Japanese word written with this character, used when it "
+                            "stands alone or with kana endings.");
                     }
                     if (!row.on.empty())
                     {
                         ImGui::TextDisabled("%s", row.on.c_str());
+                        ImGui::SetItemTooltip("On reading: the reading borrowed from Chinese, used mostly in "
+                                              "compounds of two or more kanji.");
                     }
                     if (!row.meanings.empty())
                     {
@@ -936,6 +1080,7 @@ void drawKaiwa_wordInfoWindow()
                     if (row.strokes > 0)
                     {
                         ImGui::TextDisabled("%u strokes", row.strokes);
+                        ImGui::SetItemTooltip("Strokes in the character, in the order the diagram animates them.");
                     }
                     ImGui::EndGroup();
                     anyDrawn = true;

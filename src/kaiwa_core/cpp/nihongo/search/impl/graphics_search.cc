@@ -51,6 +51,17 @@ std::vector<uint32_t> CompositeStrategy::search(const Search::SearchRequest &req
 }
 } // namespace GraphicsSearchStrategies
 
+namespace
+{
+/// KanjiVG keys a codepoint as five lowercase hex digits ("0732b"). Built
+/// once per call and bound, rather than pasted into the SQL: a statement
+/// whose text changes every call can never be cached.
+std::string kvgKey(uint32_t cp)
+{
+    return std::format("{:05x}", cp);
+}
+} // namespace
+
 namespace Search
 {
 std::string GraphicsSearch::svg_by_cp(uint32_t cp) const
@@ -59,9 +70,10 @@ std::string GraphicsSearch::svg_by_cp(uint32_t cp) const
     LOG_DEBUG("Searchig for SVG image for codepoint {:05x}\n", cp);
     try
     {
-        if (SQLite::Statement query(*base_->getDatabase(),
-                                    std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
-            query.executeStep())
+        static constexpr const char SQL[] = "SELECT SVG FROM KanjiVG WHERE KVG=?;";
+        auto &query = stmtCache_.get(*base_->getDatabase(), SQL);
+        query.bind(1, kvgKey(cp));
+        if (query.executeStep())
         {
             return query.getColumn("SVG").getString();
         }
@@ -83,10 +95,15 @@ Search::KanjiStrokePaths GraphicsSearch::stroke_paths_by_cp(uint32_t cp) const
         // strokeID is "<kvg>-s<N>". N is decimal without padding, so string
         // order would put s10 before s2 — and stroke ORDER is the payload
         // here, not an implementation detail. Sort on the numeric suffix.
-        SQLite::Statement query(*base_->getDatabase(),
-                                std::format("SELECT d, type FROM KanjiVG_stroke WHERE strokeID LIKE '{:05x}-s%' "
-                                            "ORDER BY CAST(substr(strokeID, 8) AS INTEGER);",
-                                            cp));
+        // A RANGE, not a prefix LIKE. SQLite cannot use an index for LIKE,
+        // so the LIKE form scanned all 79,865 rows; the half-open range is
+        // the same set of keys and uses idx_kanjivg_stroke_strokeId.
+        static constexpr const char SQL[] = "SELECT d, type FROM KanjiVG_stroke "
+                                            "WHERE strokeID >= ? AND strokeID < ? "
+                                            "ORDER BY CAST(substr(strokeID, 8) AS INTEGER);";
+        auto &query = stmtCache_.get(*base_->getDatabase(), SQL);
+        query.bind(1, kvgKey(cp) + "-s");
+        query.bind(2, kvgKey(cp) + "-t");
         while (query.executeStep())
         {
             result.d.push_back(query.getColumn(0).getString());
@@ -106,10 +123,10 @@ std::vector<std::string> GraphicsSearch::components_by_cp(uint32_t cp) const
     std::vector<std::string> parts;
     try
     {
-        SQLite::Statement query(*base_->getDatabase(),
-                                std::format("SELECT element FROM KanjiVG_group WHERE groupID='{:05x}' "
-                                            "AND element != '';",
-                                            cp));
+        static constexpr const char SQL[] = "SELECT element FROM KanjiVG_group WHERE groupID=? "
+                                            "AND element != '';";
+        auto &query = stmtCache_.get(*base_->getDatabase(), SQL);
+        query.bind(1, kvgKey(cp));
         while (query.executeStep())
         {
             parts.push_back(query.getColumn(0).getString());
@@ -144,10 +161,10 @@ std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_c
         // its presence is the flag — free with the split, and the answer
         // key the Victory Seal needs. Measured on the shipped game corpus:
         // 5096 kanji carry exactly one flagged part, 93% of decomposable.
-        SQLite::Statement query(*base_->getDatabase(),
-                                std::format("SELECT DISTINCT element, position, radical FROM KanjiVG_group "
-                                            "WHERE groupID='{:05x}' AND element != '' AND position != '';",
-                                            cp));
+        static constexpr const char SQL[] = "SELECT DISTINCT element, position, radical FROM KanjiVG_group "
+                                            "WHERE groupID=? AND element != '' AND position != '';";
+        auto &query = stmtCache_.get(*base_->getDatabase(), SQL);
+        query.bind(1, kvgKey(cp));
         while (query.executeStep())
         {
             Search::KanjiPlacedComponent component;
@@ -210,11 +227,11 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
     std::vector<Marked> marked;
     try
     {
-        SQLite::Statement query(*base_->getDatabase(),
-                                std::format("SELECT groupNUM, element, radical FROM KanjiVG_group "
-                                            "WHERE groupID='{:05x}' AND radical IS NOT NULL "
-                                            "AND radical != '' AND element != '';",
-                                            cp));
+        static constexpr const char SQL[] = "SELECT groupNUM, element, radical FROM KanjiVG_group "
+                                            "WHERE groupID=? AND radical IS NOT NULL "
+                                            "AND radical != '' AND element != '';";
+        auto &query = stmtCache_.get(*base_->getDatabase(), SQL);
+        query.bind(1, kvgKey(cp));
         while (query.executeStep())
         {
             Marked m;
@@ -247,9 +264,13 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
     std::vector<DictManagement::KanjiVgStrokeGroup> rows;
     try
     {
-        SQLite::Statement query(*base_->getDatabase(), std::format("SELECT strokeID, groups FROM KanjiVG_stroke_group "
-                                                                   "WHERE strokeID LIKE '{:05x}-s%';",
-                                                                   cp));
+        // Range rather than prefix LIKE - see stroke_paths_by_cp. This one
+        // is inside radical_stroke_answers_by_cp, 37% of the profiled run.
+        static constexpr const char SQL[] = "SELECT strokeID, groups FROM KanjiVG_stroke_group "
+                                            "WHERE strokeID >= ? AND strokeID < ?;";
+        auto &query = stmtCache_.get(*base_->getDatabase(), SQL);
+        query.bind(1, kvgKey(cp) + "-s");
+        query.bind(2, kvgKey(cp) + "-t");
         while (query.executeStep())
         {
             rows.push_back({query.getColumn(0).getString(), query.getColumn(1).getString()});
@@ -341,7 +362,9 @@ std::vector<std::string> GraphicsSearch::radicals_by_cp(uint32_t cp) const
     LOG_DEBUG("Searchig for radicals for codepoint {:x}", cp);
     try
     {
-        SQLite::Statement query(*base_->getDatabase(), std::format("SELECT SVG FROM KanjiVG WHERE KVG='{:05x}';", cp));
+        static constexpr const char SQL[] = "SELECT SVG FROM KanjiVG WHERE KVG=?;";
+        auto &query = stmtCache_.get(*base_->getDatabase(), SQL);
+        query.bind(1, kvgKey(cp));
         while (query.executeStep())
         {
             // Radical SVG results collected when returned by KanjiVG query
