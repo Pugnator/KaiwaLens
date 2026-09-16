@@ -2,6 +2,35 @@ cmake_minimum_required(VERSION 3.21)
 
 project(KaiwaLens)
 
+# ─── Where the MinGW toolchain keeps its libraries ──────────────────────
+#
+# A GCC build gets its headers and import libraries from the compiler's own
+# prefix - C:/msys64/ucrt64 for the UCRT64 toolchain. CMake does NOT work
+# that out on its own when the cmake binary is the Windows one rather than
+# MSYS2's, and that combination is how this project is built locally: the
+# only cmake installed is C:/Program Files/CMake.
+#
+# The failure is quiet and confusing, because config-mode packages still
+# work - nlohmann_json is found at C:/msys64/ucrt64/share/cmake - while
+# module-mode ones do not. Asked to trace itself, CMake listed every
+# directory it considered for archive.h; C:/msys64/ucrt64/bin was on the
+# list because it is on PATH, and C:/msys64/ucrt64/include was never
+# looked at once. So `find_package(LibArchive REQUIRED)` failed with
+# libarchive sitting installed two directories away.
+#
+# Deriving the prefix from the compiler rather than hard-coding a path
+# means this follows whichever toolchain is actually in use, and costs
+# nothing when CMake would have found things anyway - the entry is only
+# ever appended, never a replacement for a real search.
+if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  get_filename_component(KAIWA_TOOLCHAIN_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  get_filename_component(KAIWA_TOOLCHAIN_PREFIX "${KAIWA_TOOLCHAIN_BIN}" DIRECTORY)
+  if(EXISTS "${KAIWA_TOOLCHAIN_PREFIX}/include")
+    list(APPEND CMAKE_PREFIX_PATH "${KAIWA_TOOLCHAIN_PREFIX}")
+    message(STATUS "Toolchain prefix on the search path: ${KAIWA_TOOLCHAIN_PREFIX}")
+  endif()
+endif()
+
 # ─── ccache, when the machine has one ───────────────────────────────────
 #
 # Compilation is ~58% our own code and the tree rebuilds it constantly:
