@@ -175,8 +175,15 @@ struct Match
     /// Exchanges per player per match. At zero, being stuck means passing.
     static constexpr int kAir = 3; // [H]
     /// Consecutive wordless turns (both sides exchanging) before the
-    /// match ends on score — the recycling pool never runs dry, so the
-    /// old empty-deck pass rule cannot end anything.
+    /// match ends on score.
+    ///
+    /// This used to say "the recycling pool never runs dry, so the old
+    /// empty-deck pass rule cannot end anything". Only the first half is
+    /// true of EXCHANGE, which swaps and keeps the pool's size. Playing a
+    /// word draws without returning, so the pool drains at one card per
+    /// word: measured 69 -> 0 by turn 200 of a real match. Ending is
+    /// therefore this limit's job in practice, and going out is rare -
+    /// T013's simulation put it at 0% of matches.
     static constexpr int kStallLimit = 8; // [H]
 
     // ── Tuning hypotheses (§15, §20, §32; all unplaytested) ──────────────

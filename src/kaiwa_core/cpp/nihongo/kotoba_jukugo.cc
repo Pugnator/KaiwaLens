@@ -831,14 +831,25 @@ bool Rules::hint(Match &m)
 
 void Rules::exchange(Match &m, int index, std::set<std::string> &everDiscovered)
 {
-    if (m.over || m.defense.has_value() || m.hand.empty() || m.deck.empty())
+    if (m.over || m.defense.has_value() || m.hand.empty())
     {
         return;
     }
-    if (m.air <= 0)
+    if (m.air <= 0 || m.deck.empty())
     {
-        // Out of air: being stuck now costs the turn with no relief. That
-        // scarcity IS the tension the first prototype lacked (D16).
+        // Out of air, or out of pool: being stuck now costs the turn with no
+        // relief. That scarcity IS the tension the first prototype lacked
+        // (D16).
+        //
+        // The empty pool used to return above, with the other impossible
+        // states. It is not one of them: a player who cannot move and cannot
+        // swap is STUCK, which is a turn, and returning early spent no turn,
+        // gave the CPU no reply and left `passes` where it was. A match that
+        // reached that state could not end by any route - going out needs an
+        // empty hand and the stall limit needs turns to count. Measured on
+        // seed 1 of KAIWA_GAME_SEED=20260906: frozen at deck=0, passes=6,
+        // hand=4, chain=70, unchanged for 1800 turns until the test's bound
+        // stopped it.
         ++m.passes;
         if (m.passes >= Match::kStallLimit)
         {

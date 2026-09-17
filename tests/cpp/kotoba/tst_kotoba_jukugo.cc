@@ -161,6 +161,36 @@ TEST(JukugoExchange, AStalledMatchEndsOnScore)
     EXPECT_TRUE(m.playerWon) << "score decides a dried-up board";
 }
 
+/// The companion case, and the one that was missing: the pool itself has run
+/// dry. AStalledMatchEndsOnScore above leaves cards in the deck, so it takes
+/// the swap path; with deck empty there is nothing to swap with, and the
+/// turn used to evaporate instead of counting.
+///
+/// Without the fix in `exchange` this loops forever in the engine and this
+/// test hangs at `!m.over` — which is exactly what the bridge test saw,
+/// 1800 identical turns until its bound stopped it.
+TEST(JukugoExchange, AnExhaustedPoolStillCostsTheTurn)
+{
+    Rules rules = makeRules();
+    std::set<std::string> discovered;
+    Match m;
+    m.table = "涯";  // nothing continues from 涯 in this pool
+    m.hand = {"車"}; // and 車 does not rescue it
+    m.cpuHand = {"質"};
+    m.deck = {};         // the pool has been played out
+    m.air = Match::kAir; // air remains: there is simply nothing to spend it on
+    m.score = 5;
+    m.cpuScore = 3;
+    for (int i = 0; i < Match::kStallLimit * 4 && !m.over; ++i)
+    {
+        rules.exchange(m, 0, discovered);
+    }
+    EXPECT_TRUE(m.over) << "a player who cannot move and cannot swap is stuck, "
+                           "and being stuck must still spend the turn";
+    EXPECT_TRUE(m.playerWon) << "score decides, as it does for any dried-up board";
+    EXPECT_EQ(m.air, Match::kAir) << "no air is spent on a swap that cannot happen";
+}
+
 TEST(JukugoDeal, TheChainOracleFindsTheFullPlayout)
 {
     Rules rules = makeRules();
