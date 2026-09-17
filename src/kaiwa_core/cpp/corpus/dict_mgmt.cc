@@ -559,196 +559,113 @@ bool corpusFilePresent()
     std::error_code ec;
     return std::filesystem::exists(Settings::getMainDatabasePath(), ec);
 }
+
+/**
+ * @brief Do this dictionary's tables hold anything?
+ *
+ * Distinguishes two answers the old code could not tell apart. "no such
+ * table" means the dictionary is genuinely not installed, and true is
+ * correct. Any other SQLite failure - the corpus locked, busy, corrupt,
+ * unreadable - means the question could not be ASKED, and answering "empty"
+ * to that makes updateDictionaryDetailed() re-import a dictionary that is
+ * sitting right there. That is the re-download reported in #383: invisible,
+ * because the only trace was a DEBUG line.
+ *
+ * On an unanswerable question we say "present" and let `last_update` decide,
+ * which is what dictionaryDataPresent() documents as the authority.
+ */
+bool corpusTablesEmpty(const char *dictName, const char *sql)
+{
+    if (!corpusFilePresent())
+    {
+        return true;
+    }
+    try
+    {
+        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
+        SQLite::Statement query(*db, sql);
+        query.executeStep();
+        return query.getColumn(0).getInt() == 0;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        const std::string reason = e.what() != nullptr ? e.what() : "";
+        if (reason.find("no such table") != std::string::npos)
+        {
+            // Not installed. Normal, and the caller should import it.
+            LOG_DEBUG("{} is not in the corpus ({})\n", dictName, reason);
+            return true;
+        }
+        LOG_INFO("Could not check whether {} is in the corpus: {}. Treating it as present so the "
+                 "update date decides - answering \"empty\" here would re-download it.\n",
+                 dictName, reason);
+        return false;
+    }
+}
 } // namespace
 
 bool isKanjiEmpty()
 {
     RECORD_CALL();
-    bool result = true;
-    try
-    {
-        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT"
-                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDict)) + "
-                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDictMeaning)) +"
-                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDictNanori)) +"
-                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDictOn)) +"
-                                     "(SELECT EXISTS(SELECT 1 FROM KanjiDictKun))");
-        query.executeStep();
-        result = query.getColumn(0).getInt() == 0;
-    }
-    catch (const SQLite::Exception &e)
-    {
-        LOG_DEBUG("Failed to check if KanjiDict is empty with {}\n", e.what());
-    }
-    return result;
+    return corpusTablesEmpty("KanjiDict", "SELECT"
+                                          "(SELECT EXISTS(SELECT 1 FROM KanjiDict)) + "
+                                          "(SELECT EXISTS(SELECT 1 FROM KanjiDictMeaning)) +"
+                                          "(SELECT EXISTS(SELECT 1 FROM KanjiDictNanori)) +"
+                                          "(SELECT EXISTS(SELECT 1 FROM KanjiDictOn)) +"
+                                          "(SELECT EXISTS(SELECT 1 FROM KanjiDictKun))");
 }
 
 bool isKanjiVGEmpty()
 {
     RECORD_CALL();
-    if (!corpusFilePresent())
-    {
-        return true;
-    }
-    bool result = true;
-    try
-    {
-        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT"
-                                     "(SELECT EXISTS(SELECT 1 FROM KanjiVG)) +"
-                                     "(SELECT EXISTS(SELECT 1 FROM KanjiVG_group)) +"
-                                     "(SELECT EXISTS(SELECT 1 FROM KanjiVG_stroke))");
-        query.executeStep();
-        result = query.getColumn(0).getInt() == 0;
-    }
-    catch (const SQLite::Exception &e)
-    {
-        LOG_DEBUG("Failed to check if KanjiVG is empty with {0}\n", e.what());
-    }
-    return result;
+    return corpusTablesEmpty("KanjiVG", "SELECT"
+                                        "(SELECT EXISTS(SELECT 1 FROM KanjiVG)) +"
+                                        "(SELECT EXISTS(SELECT 1 FROM KanjiVG_group)) +"
+                                        "(SELECT EXISTS(SELECT 1 FROM KanjiVG_stroke))");
 }
 
 bool isJmDictEmpty()
 {
     RECORD_CALL();
-    if (!corpusFilePresent())
-    {
-        return true;
-    }
-    bool result = true;
-    try
-    {
-        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT"
-                                     "(SELECT EXISTS(SELECT 1 FROM KanjiElement)) + "
-                                     "(SELECT EXISTS(SELECT 1 FROM ReadElement)) +"
-                                     "(SELECT EXISTS(SELECT 1 FROM SenseElement)) +"
-                                     "(SELECT EXISTS(SELECT 1 FROM POS)) +"
-                                     "(SELECT EXISTS(SELECT 1 FROM GLOSS)) +"
-                                     "(SELECT EXISTS(SELECT 1 FROM MISC))");
-        query.executeStep();
-        result = query.getColumn(0).getInt() == 0;
-    }
-    catch (const SQLite::Exception &e)
-    {
-        LOG_DEBUG("Failed to check if JM dict is empty with {0}\n", e.what());
-    }
-    return result;
+    return corpusTablesEmpty("JMdict", "SELECT"
+                                       "(SELECT EXISTS(SELECT 1 FROM KanjiElement)) + "
+                                       "(SELECT EXISTS(SELECT 1 FROM ReadElement)) +"
+                                       "(SELECT EXISTS(SELECT 1 FROM SenseElement)) +"
+                                       "(SELECT EXISTS(SELECT 1 FROM POS)) +"
+                                       "(SELECT EXISTS(SELECT 1 FROM GLOSS)) +"
+                                       "(SELECT EXISTS(SELECT 1 FROM MISC))");
 }
 
 bool isTatoebaDictEmpty()
 {
     RECORD_CALL();
-    if (!corpusFilePresent())
-    {
-        return true;
-    }
-    bool result = true;
-    try
-    {
-        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT"
-                                     "(SELECT EXISTS(SELECT 1 FROM TatoebaJPNExamples)) + "
-                                     "(SELECT EXISTS(SELECT 1 FROM TatoebaIndices))");
-        query.executeStep();
-        result = query.getColumn(0).getInt() == 0;
-    }
-    catch (const SQLite::Exception &e)
-    {
-        LOG_DEBUG("Failed to check if Tatoeba dict is empty with {0}\n", e.what());
-    }
-    return result;
+    return corpusTablesEmpty("Tatoeba", "SELECT"
+                                        "(SELECT EXISTS(SELECT 1 FROM TatoebaJPNExamples)) + "
+                                        "(SELECT EXISTS(SELECT 1 FROM TatoebaIndices))");
 }
 
 bool isTatoebaAudioEmpty()
 {
     RECORD_CALL();
-    if (!corpusFilePresent())
-    {
-        return true;
-    }
-    bool result = true;
-    LOG_DEBUG("Checking if Tatoeba audio is empty\n");
-    try
-    {
-        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT EXISTS(SELECT 1 FROM TatoebaAudio)");
-        query.executeStep();
-        result = query.getColumn(0).getInt() == 0;
-        LOG_DEBUG("TatoebaAudio present: {}\n", !result);
-    }
-    catch (const SQLite::Exception &e)
-    {
-        LOG_DEBUG("Failed to check if Tatoeba audio is empty with {0}\n", e.what());
-    }
-    return result;
+    return corpusTablesEmpty("Tatoeba audio", "SELECT EXISTS(SELECT 1 FROM TatoebaAudio)");
 }
 
 bool isJLPTdictEmpty()
 {
     RECORD_CALL();
-    if (!corpusFilePresent())
-    {
-        return true;
-    }
-    bool result = true;
-    try
-    {
-        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT EXISTS(SELECT 1 FROM JLPT)");
-        query.executeStep();
-        result = query.getColumn(0).getInt() == 0;
-    }
-    catch (const SQLite::Exception &e)
-    {
-        LOG_DEBUG("Failed to check if JLPT dict is empty with {0}\n", e.what());
-    }
-    return result;
+    return corpusTablesEmpty("JLPT", "SELECT EXISTS(SELECT 1 FROM JLPT)");
 }
 
 bool isUniDicEmpty()
 {
     RECORD_CALL();
-    if (!corpusFilePresent())
-    {
-        return true;
-    }
-    bool result = true;
-    try
-    {
-        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT EXISTS(SELECT 1 FROM UniDic)");
-        query.executeStep();
-        result = query.getColumn(0).getInt() == 0;
-    }
-    catch (const SQLite::Exception &e)
-    {
-        // An absent table IS the answer: the dictionary was never
-        // installed, so it is empty. Reporting that as a failure put
-        // seven identical error lines in the log for a normal state
-        // (field report, 2026-09-06).
-        LOG_DEBUG("UniDic is not present in the corpus ({})\n", e.what());
-    }
-    return result;
+    return corpusTablesEmpty("UniDic", "SELECT EXISTS(SELECT 1 FROM UniDic)");
 }
 
 bool isWordNetSynonymsEmpty()
 {
     RECORD_CALL();
-    bool result = true;
-    try
-    {
-        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
-        SQLite::Statement query(*db, "SELECT EXISTS(SELECT 1 FROM WordNetSynonyms)");
-        query.executeStep();
-        result = query.getColumn(0).getInt() == 0;
-    }
-    catch (const SQLite::Exception &e)
-    {
-        LOG_DEBUG("Failed to check if WordNet synonyms is empty with {}\n", e.what());
-    }
-    return result;
+    return corpusTablesEmpty("WordNet synonyms", "SELECT EXISTS(SELECT 1 FROM WordNetSynonyms)");
 }
 
 bool reindexDatabases()

@@ -44,7 +44,17 @@ else()
     execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 5)
   else()
     add_definitions(-DKAIWA_RELEASE)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Ofast")
+    # -Ofast used to be appended here and did nothing. CMAKE_CXX_FLAGS comes
+    # BEFORE CMAKE_CXX_FLAGS_RELEASE on the command line, so the real line
+    # read "-Ofast ... -O3 -DNDEBUG" and the later -O3 reset the optimisation
+    # level AND the fast-math options -Ofast implies. Verified rather than
+    # assumed: `g++ -Ofast -O3` leaves __FAST_MATH__ undefined, while
+    # `g++ -O3 -Ofast` and `-Ofast` alone both define it.
+    #
+    # Removed because it was one flag reorder away from silently switching
+    # the engine's floating point to non-IEEE semantics, while
+    # docs/perf/baseline-2026-09-06.md records the build as plain -O3. The
+    # optimisation level is unchanged: -O3 was always what applied.
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--build-id")
     message("**********************************************************")
     message("Release optimisation is on. Pausing for 5 seconds...")
