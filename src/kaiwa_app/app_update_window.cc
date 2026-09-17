@@ -70,6 +70,13 @@ static std::atomic<bool> g_updateCheckInProgress{false};
 static std::atomic<bool> g_showUpdatePrompt{false};
 static std::atomic<bool> g_showUpToDate{false};
 static std::chrono::steady_clock::time_point g_upToDateTime;
+/// A MANUAL check that could not reach the server. The startup check stays
+/// silent on failure by design (FR-001) - nobody asked it to run, and an
+/// error box on every launch behind a captive portal is noise. A check the
+/// user pressed a button for is the opposite case: saying nothing is
+/// indistinguishable from a dead button.
+static std::atomic<bool> g_showCheckFailed{false};
+static std::chrono::steady_clock::time_point g_checkFailedTime;
 
 /// Where the download lives and how far along it is. The same shape the
 /// game uses: nothing installs until the file is complete AND verified,
@@ -187,6 +194,14 @@ static void runUpdateCheck(bool manual)
         g_showUpToDate.store(true);
         g_upToDateTime = std::chrono::steady_clock::now();
     }
+    else if (manual)
+    {
+        // The reason goes to the log, not to the screen: the reader cannot
+        // act on a curl code, and the action is the same whatever it was.
+        LOG_INFO("Manual update check failed: {}\n", info.error);
+        g_showCheckFailed.store(true);
+        g_checkFailedTime = std::chrono::steady_clock::now();
+    }
 
     // Wake the GLFW render loop so the UI is refreshed immediately. Not
     // during shutdown: the loop has already exited and GLFW may be gone.
@@ -237,7 +252,7 @@ void triggerManualUpdateCheck()
 
 bool appUpdateUiActive()
 {
-    return g_showUpdatePrompt.load() || g_showUpToDate.load();
+    return g_showUpdatePrompt.load() || g_showUpToDate.load() || g_showCheckFailed.load();
 }
 
 void shutdownAppUpdater()
@@ -457,6 +472,35 @@ void drawKaiwa_appUpdatePrompt()
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
             {
                 ImGui::TextColored(kaiwaTheme().success, "KaiwaLens is up to date (v%s)", KAIWA_VERSION);
+            }
+            ImGui::End();
+        }
+    }
+
+    // The same shape for a manual check that could not reach the server.
+    // One line: what happened, and the only thing worth doing about it
+    // (docs/UI-WRITING.md). No curl code, no URL, no explanation of the
+    // retry schedule.
+    if (g_showCheckFailed.load())
+    {
+        ensureOverlayVisible();
+
+        if (std::chrono::steady_clock::now() - g_checkFailedTime > std::chrono::seconds(4))
+        {
+            g_showCheckFailed.store(false);
+            returnOverlayToIdle();
+        }
+        else
+        {
+            ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
+                                    ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+            ImGui::SetNextWindowSize(ImVec2(350, 0));
+            if (ImGui::Begin("##UpdateCheckFailed", nullptr,
+                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                 ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+            {
+                ImGui::TextColored(kaiwaTheme().warning, "Couldn't check for updates.");
+                ImGui::TextUnformatted("Check your internet connection and try again.");
             }
             ImGui::End();
         }

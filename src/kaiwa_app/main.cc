@@ -97,9 +97,34 @@ TraceSeverity logSeverityFromName(const std::string &name)
     return TraceSeverity::info;
 }
 
-void setTrayTooltip(const std::string &text)
+/// What the tray icon says on hover: the name and the running version, then
+/// whatever the app is currently doing.
+///
+/// The version belongs here because this is the only place it is visible
+/// without opening a window. "Which build am I running?" is the first
+/// question any bug report has to answer, and before this the tooltip said
+/// "KaiwaLens" and nothing else.
+std::string trayTooltip(const std::string &status)
 {
-    strncpy(nid.szTip, text.c_str(), sizeof(nid.szTip) - 1);
+    std::string tip = "KaiwaLens " KAIWA_VERSION;
+    if (!status.empty())
+    {
+        tip += "\n" + status;
+    }
+    // szTip is a fixed 128-char buffer. Truncating the STATUS rather than the
+    // whole string keeps the version readable on a narrow tooltip.
+    constexpr std::size_t kMax = sizeof(nid.szTip) - 1;
+    if (tip.size() > kMax)
+    {
+        tip.resize(kMax);
+    }
+    return tip;
+}
+
+void setTrayTooltip(const std::string &status)
+{
+    const std::string tip = trayTooltip(status);
+    strncpy(nid.szTip, tip.c_str(), sizeof(nid.szTip) - 1);
     nid.szTip[sizeof(nid.szTip) - 1] = '\0';
     Shell_NotifyIcon(NIM_MODIFY, &nid);
 }
@@ -195,7 +220,14 @@ int main()
     nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     nid.uCallbackMessage = WM_TRAYICON;
     nid.hIcon = hIcon;
-    strcpy(nid.szTip, "KaiwaLens");
+    {
+        // Registered WITH the version already in it: the icon exists for a
+        // while before OCR reports in, and hovering during that window used
+        // to show a bare name.
+        const std::string tip = trayTooltip("");
+        strncpy(nid.szTip, tip.c_str(), sizeof(nid.szTip) - 1);
+        nid.szTip[sizeof(nid.szTip) - 1] = '\0';
+    }
     Shell_NotifyIcon(NIM_ADD, &nid);
 
     if (!gladLoadGL())
@@ -271,7 +303,7 @@ int main()
 
         // The worker thread loads the models; the main loop refreshes this tooltip
         // once the engine reports ready.
-        setTrayTooltip("KaiwaLens - OCR: " + ocrMgr.engineName() + " loading...");
+        setTrayTooltip("OCR: " + ocrMgr.engineName() + " loading...");
     }
 #else
     std::thread poller(ocrProcessorThread);
@@ -339,7 +371,7 @@ int main()
             auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
             if (ocrMgr.isReady())
             {
-                setTrayTooltip("KaiwaLens - OCR: " + ocrMgr.engineName() + " ready");
+                setTrayTooltip("OCR: " + ocrMgr.engineName() + " ready");
                 ocrStatusPublished = true;
             }
         }
