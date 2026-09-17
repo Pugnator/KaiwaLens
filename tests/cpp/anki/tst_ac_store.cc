@@ -8,6 +8,7 @@
 
 #include <gtest/gtest.h>
 #include "nihongo/anki/ac_store.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <chrono>
 #include <string>
@@ -264,4 +265,30 @@ TEST_F(AcStoreTest, SyncMetaOverwrite)
     store_->writeSyncMeta("count", "10");
     store_->writeSyncMeta("count", "20");
     EXPECT_EQ(store_->readSyncMeta("count"), "20");
+}
+
+// ── The deck list, offline ──────────────────────────────────────────────
+//
+// The Deck dropdown used to be filled by an AnkiConnect call, so with Anki
+// closed it offered "All decks" and nothing else — while the cache held
+// cards from five decks and the word pool was already being built from
+// them. These names are what makes that dropdown work offline.
+
+TEST_F(AcStoreTest, DistinctDeckNamesComeBackFromTheCache)
+{
+    store_->insertOrReplaceStudyItem(makeStudyItem(1, "a", "N4 studying"));
+    store_->insertOrReplaceStudyItem(makeStudyItem(2, "b", "N4 studying"));
+    store_->insertOrReplaceStudyItem(makeStudyItem(3, "c", "Bakuon!"));
+
+    auto decks = store_->getDistinctDeckNames();
+    ASSERT_EQ(decks.size(), 2u) << "two decks, three cards — the list is of decks";
+    EXPECT_NE(std::find(decks.begin(), decks.end(), "N4 studying"), decks.end());
+    EXPECT_NE(std::find(decks.begin(), decks.end(), "Bakuon!"), decks.end());
+}
+
+TEST_F(AcStoreTest, AnEmptyCacheNamesNoDecks)
+{
+    // The honest empty case: nothing imported yet, so nothing to offer —
+    // the caller falls back to asking Anki rather than showing a lie.
+    EXPECT_TRUE(store_->getDistinctDeckNames().empty());
 }

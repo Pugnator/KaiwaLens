@@ -214,6 +214,34 @@ int AcContext::getDeckNames(char ***names) const
     return stringVecToCharArray(vec, names);
 }
 
+int AcContext::getCachedDeckNames(char ***names)
+{
+    // The same answer as getDeckNames(), from the cards already imported,
+    // without asking Anki. Every deck the local DB holds cards for is a deck
+    // the player can filter by, whether or not Anki happens to be running —
+    // and the filter reads that same DB, so an offline pool is real.
+    return stringVecToCharArray(store_->getDistinctDeckNames(), names);
+}
+
+int64_t AcContext::secondsSinceLastImport()
+{
+    const std::string stamp = store_->readSyncMeta("last_import_timestamp");
+    if (stamp.empty())
+    {
+        return -1; // never imported
+    }
+    try
+    {
+        const auto then = static_cast<int64_t>(std::stoll(stamp));
+        const auto now = static_cast<int64_t>(std::time(nullptr));
+        return now >= then ? now - then : -1; // a clock that went backwards is not freshness
+    }
+    catch (const std::exception &)
+    {
+        return -1; // unreadable stamp: treat as never, and re-import
+    }
+}
+
 bool AcContext::createDeck(const std::string &deckName) const
 {
     std::string req = buildCreateDeckRequest(deckName);

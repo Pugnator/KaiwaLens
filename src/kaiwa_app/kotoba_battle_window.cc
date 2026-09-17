@@ -1115,8 +1115,22 @@ static void drawMenuScreen(KotobaBattle &game)
             // Deck selector — pre-cached from init; guarded against sync-in-progress
             if (!s_decksLoaded && s_ankiCtx && !s_syncing)
             {
+                // Cache first, and on the UI thread that matters: asking
+                // Anki here is an HTTP call with a timeout, so when Anki is
+                // closed this froze a frame to learn nothing. The local
+                // answer is exact for filtering, because the pool is built
+                // from the same table.
                 char **names = nullptr;
-                int n = ac_get_deck_names(s_ankiCtx, &names);
+                int n = ac_get_cached_deck_names(s_ankiCtx, &names);
+                if (n <= 0)
+                {
+                    if (names)
+                    {
+                        ac_free_strings(names, n > 0 ? n : 0);
+                        names = nullptr;
+                    }
+                    n = ac_get_deck_names(s_ankiCtx, &names);
+                }
                 if (n > 0 && names)
                 {
                     s_deckNames.clear();
@@ -6358,16 +6372,59 @@ void drawKaiwa_kotobaBattleWindow()
                     LOG_INFO("KotobaBattle: pre-fetched {} deck names\n", n);
                 }
 
-                // Full sync: import ALL cards from ALL decks into local DB
-                LOG_INFO("KotobaBattle: connected — starting full Anki sync\n");
-                AcErrorCode err = ac_import_due(s_ankiCtx, "card:1", 0);
-                if (err == AC_OK)
+                // Full sync, but only when the cache has gone stale.
+                //
+                // This used to run on every launch: all cards, all decks,
+                // every time, while the local DB already held exactly the
+                // same set. The importer stamped last_import_timestamp and
+                // nothing read it. anki.sync.max_age_minutes is that stamp
+                // finally being used; 0 restores the old always-sync.
+                const int64_t maxAgeSeconds =
+                    static_cast<int64_t>(Settings::SettingsManager::get().getInt("anki.sync.max_age_minutes", 60)) * 60;
+                const int64_t age = ac_seconds_since_last_import(s_ankiCtx);
+                if (ac_should_resync(s_ankiCtx, maxAgeSeconds) == 0)
                 {
-                    s_syncing = true;
+                    LOG_INFO("KotobaBattle: Anki cache is {} min old, under the {} min limit — skipping sync\n",
+                             age / 60, maxAgeSeconds / 60);
+                    s_syncing = false;
                 }
                 else
                 {
-                    LOG_INFO("KotobaBattle: ac_import_due failed (err={})\n", static_cast<int>(err));
+                    LOG_INFO("KotobaBattle: connected — starting full Anki sync\n");
+                    AcErrorCode err = ac_import_due(s_ankiCtx, "card:1", 0);
+                    if (err == AC_OK)
+                    {
+                        s_syncing = true;
+                    }
+                    else
+                    {
+                        LOG_INFO("KotobaBattle: ac_import_due failed (err={})\n", static_cast<int>(err));
+                    }
+                }
+            }
+
+            // Anki unreachable, or reachable but we skipped the sync: either
+            // way the deck list can come from the cards already imported.
+            // The pool is built from that same table, so a deck chosen here
+            // gives a real pool with Anki closed.
+            if (!s_decksLoaded)
+            {
+                char **cached = nullptr;
+                const int n = ac_get_cached_deck_names(s_ankiCtx, &cached);
+                if (n > 0 && cached)
+                {
+                    s_deckNames.clear();
+                    s_deckNames.push_back("All decks");
+                    for (int i = 0; i < n; ++i)
+                    {
+                        if (cached[i])
+                        {
+                            s_deckNames.push_back(cached[i]);
+                        }
+                    }
+                    ac_free_strings(cached, n);
+                    s_decksLoaded = true;
+                    LOG_INFO("KotobaBattle: {} deck names from the local cache\n", n);
                 }
             }
         }

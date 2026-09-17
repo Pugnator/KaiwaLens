@@ -67,6 +67,12 @@ class AcContext
     }
 
     int getDeckNames(char ***names) const;
+    /// Deck names from the LOCAL cache — no Anki, no network. Not const:
+    /// the store is queried through a mutable connection.
+    int getCachedDeckNames(char ***names);
+    /// Seconds since the last completed import, or -1 if there has never
+    /// been one (or the stamp cannot be read).
+    int64_t secondsSinceLastImport();
     bool createDeck(const std::string &deckName) const;
     int getModelNames(char ***names) const;
     int getModelFields(const std::string &model, char ***fields) const;

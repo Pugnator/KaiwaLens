@@ -125,6 +125,15 @@ anki:
   host: "127.0.0.1"
   port: 8765
   timeout_ms: 5000
+  sync:
+    # How stale the local card cache may get before the game re-imports
+    # everything from Anki on startup. Every launch used to re-import every
+    # card while the cache already held the same set.
+    # 0 = always sync, the old behaviour. [H] 60 is a guess, not a
+    # measurement: short enough that cards added in a study session show up
+    # the next time the game opens, long enough that opening it twice in an
+    # evening costs one sync. Adjust if it proves wrong in use.
+    max_age_minutes: 60
   deck: "Japanese"
   model: "KaiwaLens Vocab"
   tag_prefix: "kaiwalens"

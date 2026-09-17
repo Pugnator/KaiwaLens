@@ -480,4 +480,17 @@ FieldMapping autoMapFields(const std::vector<std::string> &ankiFields)
     return m;
 }
 
+bool shouldResync(int64_t secondsSinceLastImport, int64_t maxAgeSeconds)
+{
+    if (maxAgeSeconds <= 0)
+    {
+        return true; // skipping disabled: always sync
+    }
+    if (secondsSinceLastImport < 0)
+    {
+        return true; // never imported, or the stamp is unreadable
+    }
+    return secondsSinceLastImport >= maxAgeSeconds;
+}
+
 } // namespace Anki

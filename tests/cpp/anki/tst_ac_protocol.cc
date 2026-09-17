@@ -441,3 +441,34 @@ TEST_F(AcAutoMapTest, CaseInsensitiveLookup)
     // The important contract: mapping returns valid FieldMapping
     EXPECT_FALSE(mapping.surface.empty());
 }
+
+// ── Sync policy: is a full re-import worth its seconds? ─────────────────
+//
+// The rule that was missing. The importer stamped last_import_timestamp
+// from the beginning and nothing read it, so the game re-imported every
+// card on every launch while the cache held the identical set.
+
+TEST(AcSyncPolicy, NeverImportedAlwaysSyncs)
+{
+    EXPECT_TRUE(shouldResync(-1, 3600)) << "no stamp means no cache to trust";
+}
+
+TEST(AcSyncPolicy, AFreshCacheIsLeftAlone)
+{
+    EXPECT_FALSE(shouldResync(0, 3600)) << "imported a moment ago";
+    EXPECT_FALSE(shouldResync(3599, 3600)) << "one second inside the window";
+}
+
+TEST(AcSyncPolicy, AStaleCacheSyncs)
+{
+    EXPECT_TRUE(shouldResync(3600, 3600)) << "the limit itself is due, not fresh";
+    EXPECT_TRUE(shouldResync(86400, 3600)) << "a day old";
+}
+
+TEST(AcSyncPolicy, ZeroOrNegativeWindowRestoresAlwaysSync)
+{
+    // The escape hatch: whatever the cache says, sync. Checked with a fresh
+    // cache, because that is the case the window would otherwise skip.
+    EXPECT_TRUE(shouldResync(0, 0));
+    EXPECT_TRUE(shouldResync(5, -1));
+}

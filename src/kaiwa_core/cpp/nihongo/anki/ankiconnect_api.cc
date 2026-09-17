@@ -128,6 +128,33 @@ extern "C"
         return impl(ctx)->getDeckNames(names);
     }
 
+    int ac_get_cached_deck_names(AcHandle ctx, char ***names)
+    {
+        if (!ctx || !names)
+        {
+            return -1;
+        }
+        return impl(ctx)->getCachedDeckNames(names);
+    }
+
+    int64_t ac_seconds_since_last_import(AcHandle ctx)
+    {
+        if (!ctx)
+        {
+            return -1;
+        }
+        return impl(ctx)->secondsSinceLastImport();
+    }
+
+    int ac_should_resync(AcHandle ctx, int64_t max_age_seconds)
+    {
+        if (!ctx)
+        {
+            return 1; // no handle, no cache to trust
+        }
+        return Anki::shouldResync(impl(ctx)->secondsSinceLastImport(), max_age_seconds) ? 1 : 0;
+    }
+
     int ac_get_model_names(AcHandle ctx, char ***names)
     {
         if (!ctx || !names)

@@ -330,6 +330,15 @@ int main(int argc, char *argv[])
         {
             char **names = nullptr;
             int count = ac_get_deck_names(anki, &names);
+            bool fromCache = false;
+            if (count < 0)
+            {
+                // Anki is not answering. The imported cards still name their
+                // decks, and that is what the game filters on, so report
+                // those rather than nothing.
+                count = ac_get_cached_deck_names(anki, &names);
+                fromCache = count > 0;
+            }
             if (count < 0)
             {
                 std::cerr << "Error: Could not fetch deck names. Is Anki running?" << std::endl;
@@ -341,7 +350,8 @@ int main(int argc, char *argv[])
             }
             else
             {
-                std::cout << "Decks (" << count << "):" << std::endl;
+                std::cout << "Decks (" << count << ")"
+                          << (fromCache ? ", from the local cache — Anki not reachable" : "") << ":" << std::endl;
                 for (int i = 0; i < count; ++i)
                 {
                     std::cout << "  " << (i + 1) << ". " << names[i] << std::endl;

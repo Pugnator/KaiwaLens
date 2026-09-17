@@ -143,6 +143,45 @@ extern "C"
     AC_API int ac_get_deck_names(AcHandle ctx, char ***names);
 
     /**
+     * @brief Deck names from the LOCAL cache — never contacts Anki.
+     *
+     * Every deck the imported cards belong to. Use when Anki is not running:
+     * the word pool is built from the same local table, so filtering by a
+     * cached deck name gives a real pool offline.
+     *
+     * @param ctx    Valid handle.
+     * @param names  Output: pointer to array of strings. Caller frees via
+     *               ac_free_strings().
+     * @return       Number of decks, or -1 on error.
+     */
+    AC_API int ac_get_cached_deck_names(AcHandle ctx, char ***names);
+
+    /**
+     * @brief Seconds since the last completed import.
+     *
+     * Lets a caller decide whether a full re-sync is worth its seconds. The
+     * importer has always written this stamp; nothing read it, so every
+     * launch re-imported every card.
+     *
+     * @param ctx  Valid handle.
+     * @return     Seconds, or -1 if no import has ever completed.
+     */
+    AC_API int64_t ac_seconds_since_last_import(AcHandle ctx);
+
+    /**
+     * @brief Is a full re-import due?
+     *
+     * Applies the cache-age rule to this handle's stored timestamp, so the
+     * decision lives in one tested place instead of at each call site.
+     *
+     * @param ctx              Valid handle.
+     * @param max_age_seconds  Staleness allowed before a sync is due.
+     *                         Zero or negative always syncs.
+     * @return                 1 to sync, 0 to keep the cache.
+     */
+    AC_API int ac_should_resync(AcHandle ctx, int64_t max_age_seconds);
+
+    /**
      * @brief Get available model/note type names from Anki (synchronous).
      *
      * @param ctx    Valid handle.

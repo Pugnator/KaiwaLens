@@ -142,6 +142,24 @@ std::unordered_map<int64_t, std::string> parseCardsInfoDeckMap(const std::string
  */
 FieldMapping autoMapFields(const std::vector<std::string> &ankiFields);
 
+/**
+ * Is a full re-import worth running?
+ *
+ * The importer has always stamped `last_import_timestamp` and nothing ever
+ * read it, so every launch re-imported every card — 2112 of them on the
+ * machine this was found on, with the cache sitting right there holding the
+ * same 2112. This is that missing decision, kept pure so it can be tested
+ * without Anki, a network or a clock.
+ *
+ * @param secondsSinceLastImport  From ac_seconds_since_last_import(); a
+ *                                negative value means "never imported".
+ * @param maxAgeSeconds           How stale the cache may be before a sync is
+ *                                due. Zero or negative disables skipping —
+ *                                always sync, the old behaviour.
+ * @return                        True when the import should run.
+ */
+bool shouldResync(int64_t secondsSinceLastImport, int64_t maxAgeSeconds);
+
 } // namespace Anki
 
 #endif // AC_PROTOCOL_HPP
