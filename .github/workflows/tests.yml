@@ -29,6 +29,7 @@ on:
     paths:
       - 'src/**.cc'
       - 'tools/check_contrast.py'
+      - 'tools/check_imgui_frames.py'
       - 'src/**.hpp'
       - 'src/**.h'
       - 'src/kaiwa_core/lua/**.lua'
@@ -132,6 +133,14 @@ jobs:
     # palettes out of kaiwa_theme.cc, so editing a colour is what triggers it.
     - name: Check theme contrast (UI-COLOR-001)
       run: python tools/check_contrast.py
+
+    # The class of bug that closed the application twice in one day. This
+    # shell gives each window its own ImGui frame, and a window that calls
+    # Begin without opening one crashes with an access violation - which is
+    # invisible until that window is first shown. A lint, not a test: the
+    # real one needs an OpenGL 3.3 context and a runner has none.
+    - name: Check ImGui frame contract
+      run: python tools/check_imgui_frames.py
 
     - name: Run the C++ test suite
       run: |
