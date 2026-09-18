@@ -179,6 +179,23 @@ REM  already point at the fresh files, so nothing a client can be reading
 REM  is removed. Only the currently published installer and corpus stay;
 REM  stale .part leftovers from failed runs go too. A cleanup hiccup must
 REM  not fail a release that has already been published.
+REM  Compatibility path for copies already in the field.
+REM
+REM  basic_settings.yml shipped update.url as /update/latest.json from the
+REM  commit that added it, and that path never existed - so the update check
+REM  404'd on every install and no released version was ever discoverable.
+REM  Fixed in the client, but an installed copy runs the OLD binary: it reads
+REM  the dead URL with old code and so can never reach the release carrying
+REM  its own fix. Serving the manifest there too is the only way to break
+REM  that circle.
+REM
+REM  A symlink, not a copy, so it cannot go stale against the real manifest.
+REM  Removable once the field has rolled over onto builds >= 0.40.24, which
+REM  read /downloads/kaiwa_latest.json directly.
+echo ==^> Publishing the legacy /update/latest.json alias
+ssh %DEPLOY_HOST% "set -e; mkdir -p /var/www/kaiwalens.org/update; ln -sfn %DOWNLOAD_ROOT%/kaiwa_latest.json /var/www/kaiwalens.org/update/latest.json; chown -h www-data:www-data /var/www/kaiwalens.org/update/latest.json"
+if errorlevel 1 echo     WARNING: legacy update alias not published - installs older than 0.40.24 will not see this release.
+
 echo ==^> Removing outdated artifacts
 REM  -not, never "!": with EnableDelayedExpansion cmd EATS a lone ! in
 REM  the command line, which turned "delete everything EXCEPT the new
