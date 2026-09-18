@@ -19,14 +19,6 @@
 [submodule "externals/rapidcsv"]
 	path = externals/rapidcsv
 	url = https://github.com/d99kris/rapidcsv.git
-# asio was vendored for Crow and nothing else. The web server is gone and no
-# first-party file includes asio, so this submodule is dead weight and should
-# be removed - `git submodule deinit externals/asio && git rm externals/asio`.
-# Left registered rather than half-removed: dropping the entry while the
-# gitlink and working tree remain produces a submodule git cannot resolve.
-[submodule "externals/asio"]
-	path = externals/asio
-	url = https://github.com/chriskohlhoff/asio.git
 [submodule "src/wakadll/lua/luaunit"]
 	path = src/kaiwa_core/lua/luaunit
 	url = https://github.com/bluebird75/luaunit.git
