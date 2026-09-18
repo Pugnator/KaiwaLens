@@ -54,6 +54,21 @@ constexpr ImVec4 kGameNew{1.0f, 0.85f, 0.35f, 1.0f};
 constexpr ImVec4 kGameNewAlt{1.0f, 0.85f, 0.4f, 1.0f};
 /// the near-black behind a raised card
 constexpr ImVec4 kGameShadow{0.08f, 0.08f, 0.10f, 1.0f};
+/// The letter-feedback palette, Wordle's own values. Named as a set because
+/// they only mean anything against each other.
+constexpr ImVec4 kFeedbackCorrect{0.42f, 0.67f, 0.39f, 1.0f};       // #6aaa64
+constexpr ImVec4 kFeedbackWrongPosition{0.79f, 0.71f, 0.35f, 1.0f}; // #c9b458
+constexpr ImVec4 kFeedbackNotInWord{0.47f, 0.49f, 0.49f, 1.0f};     // #787c7e
+
+/// A card the player has picked up.
+constexpr ImVec4 kGameCardSelected{0.30f, 0.45f, 0.75f, 1.0f};
+/// A card the hint pointed at.
+constexpr ImVec4 kGameCardHinted{0.55f, 0.45f, 0.15f, 1.0f};
+/// Tried both ways round and refused both times.
+constexpr ImVec4 kGameCardExhausted{0.72f, 0.45f, 0.12f, 1.0f};
+/// A reading the engine is not sure of.
+constexpr ImVec4 kGameLowConfidence{1.0f, 0.55f, 0.35f, 1.0f};
+
 // NOTE kGameNew and kGameNewAlt differ only in the blue channel, 0.35 vs
 // 0.4, and mean the same thing. Two values for one role is how a palette
 // drifts. Collapsing them would change pixels on a screen whose look is
@@ -144,11 +159,11 @@ static ImVec4 feedbackColor(CharFeedback fb)
     switch (fb)
     {
     case CharFeedback::Correct:
-        return ImVec4(0.42f, 0.67f, 0.39f, 1.0f); // #6aaa64
+        return kFeedbackCorrect; // #6aaa64
     case CharFeedback::WrongPosition:
-        return ImVec4(0.79f, 0.71f, 0.35f, 1.0f); // #c9b458
+        return kFeedbackWrongPosition; // #c9b458
     case CharFeedback::NotInWord:
-        return ImVec4(0.47f, 0.49f, 0.49f, 1.0f); // #787c7e
+        return kFeedbackNotInWord; // #787c7e
     default:
         return ImVec4(0.22f, 0.22f, 0.24f, 1.0f); // empty
     }
@@ -1736,7 +1751,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
                 }
                 else if (userIn == cell)
                 {
-                    bg = ImVec4(0.42f, 0.67f, 0.39f, 1.0f); // correct (green)
+                    bg = kFeedbackCorrect; // correct (green)
                 }
                 else
                 {
@@ -3450,7 +3465,7 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::Text("You %d : %d CPU", match->score, match->cpuScore);
     ImGui::SameLine(0.0f, 40.0f);
     const bool lowConf = match->confidence < 0.95f;
-    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f) : kGameCorrectSoft);
+    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? kGameLowConfidence : kGameCorrectSoft);
     ImGui::Text("Confidence x%.2f", match->confidence);
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, 40.0f);
@@ -3931,18 +3946,17 @@ static void drawJukugoScreen(KotobaBattle &game)
         // still be a word.
         const bool leftTried = match->tried(match->hand[i], match->table);
         const bool rightTried = match->tried(match->table, match->hand[i]);
-        const ImVec4 orange(0.72f, 0.45f, 0.12f, 1.0f);
         if (isSel)
         {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.45f, 0.75f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, kGameCardSelected);
         }
         else if (leftTried && rightTried)
         {
-            ImGui::PushStyleColor(ImGuiCol_Button, orange);
+            ImGui::PushStyleColor(ImGuiCol_Button, kGameCardExhausted);
         }
         else if (isHint)
         {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.45f, 0.15f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, kGameCardHinted);
         }
         const bool active = cardActive(static_cast<int>(i));
         ImGui::BeginDisabled(!active);
@@ -3963,7 +3977,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         {
             const ImVec2 mn = ImGui::GetItemRectMin();
             const ImVec2 mx = ImGui::GetItemRectMax();
-            ImGui::GetWindowDrawList()->AddRect(mn, mx, ImGui::GetColorU32(orange), 4.0f, 0, 2.5f);
+            ImGui::GetWindowDrawList()->AddRect(mn, mx, ImGui::GetColorU32(kGameCardExhausted), 4.0f, 0, 2.5f);
         }
         // A breakable card wears an amber inner frame (field request):
         // Crack and Cut are only offers on SOME cards, and which ones must
@@ -4142,10 +4156,9 @@ static void drawJukugoScreen(KotobaBattle &game)
             const bool dead = match->tried(l, r);
             if (dead)
             {
-                const ImVec4 orange(0.72f, 0.45f, 0.12f, 1.0f);
-                ImGui::PushStyleColor(ImGuiCol_Button, orange);
-                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, orange);
-                ImGui::PushStyleColor(ImGuiCol_ButtonActive, orange);
+                ImGui::PushStyleColor(ImGuiCol_Button, kGameCardExhausted);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kGameCardExhausted);
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, kGameCardExhausted);
             }
             if (ImGui::Button(label.c_str(), ImVec2(170, 46)) && !dead)
             {
@@ -4438,8 +4451,7 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
             }
             ImGui::SameLine(0.0f, 6.0f);
             const bool isLast = i + 1 == puzzle->chain.size();
-            ImGui::PushStyleColor(ImGuiCol_Button,
-                                  isLast ? ImVec4(0.30f, 0.45f, 0.75f, 1.0f) : ImVec4(0.24f, 0.45f, 0.22f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, isLast ? kGameCardSelected : ImVec4(0.24f, 0.45f, 0.22f, 1.0f));
             ImGui::PushID(static_cast<int>(i) + 700);
             const std::string &kanji = puzzle->tray[static_cast<std::size_t>(link.tile)].kanji;
             if (ImGui::Button(kanji.c_str(), ImVec2(62, 62)) && isLast)
@@ -4505,7 +4517,7 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
         }
         else if (isHint)
         {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.45f, 0.15f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, kGameCardHinted);
         }
         if (ImGui::Button(tile.kanji.c_str(), ImVec2(64, 64)) && !dead && !puzzle->solved)
         {
@@ -4672,7 +4684,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
     ImGui::Text("Score %d", match->score);
     ImGui::SameLine(0.0f, 40.0f);
     const bool lowConf = match->confidence < 0.95f;
-    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f) : kGameCorrectSoft);
+    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? kGameLowConfidence : kGameCorrectSoft);
     ImGui::Text("Confidence x%.2f", match->confidence);
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, 40.0f);
@@ -4983,11 +4995,11 @@ static void drawSolitaireScreen(KotobaBattle &game)
             }
             if (isSel)
             {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.45f, 0.75f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Button, kGameCardSelected);
             }
             else if (isHint)
             {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.45f, 0.15f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Button, kGameCardHinted);
             }
             ImGui::PushID(face);
             if (ImGui::Button(k.c_str(), ImVec2(64, 52)))
@@ -5083,10 +5095,9 @@ static void drawSolitaireScreen(KotobaBattle &game)
             const bool dead = match->tried(l, r);
             if (dead)
             {
-                const ImVec4 orange(0.72f, 0.45f, 0.12f, 1.0f);
-                ImGui::PushStyleColor(ImGuiCol_Button, orange);
-                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, orange);
-                ImGui::PushStyleColor(ImGuiCol_ButtonActive, orange);
+                ImGui::PushStyleColor(ImGuiCol_Button, kGameCardExhausted);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kGameCardExhausted);
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, kGameCardExhausted);
             }
             if (ImGui::Button(label.c_str(), ImVec2(170, 46)) && !dead)
             {
@@ -6031,7 +6042,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
                     }
                     else if (userIn == cell)
                     {
-                        bg = ImVec4(0.42f, 0.67f, 0.39f, 1.0f); // correct (green)
+                        bg = kFeedbackCorrect; // correct (green)
                     }
                     else if (!userIn.empty())
                     {
