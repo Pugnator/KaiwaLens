@@ -43,3 +43,7 @@
 [submodule "src/kaiwa_webapp/Crow"]
 	path = src/kaiwa_webapp/Crow
 	url = https://github.com/CrowCpp/Crow.git
+[submodule "docs/ui/oracle"]
+	path = docs/ui/oracle
+	url = git@github.com:Pugnator/llm-ui-design-oracle.git
+	branch = main
