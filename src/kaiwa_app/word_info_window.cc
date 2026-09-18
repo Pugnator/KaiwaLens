@@ -11,6 +11,9 @@
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
 #include "kaiwa_snippet.hpp"
+#ifdef KAIWA_HAS_PADDLEOCR
+#include "ocr/ocr_manager.hpp"
+#endif
 #include "furigana_layout.hpp"
 #include "nihongo/furigana.hpp"
 #include "word_card_model.hpp"
@@ -408,6 +411,41 @@ static void drawVoiceSetupPopup()
     ImGui::EndPopup();
 }
 
+namespace
+{
+/// Where the card first appears: beside the captured region, never over it.
+///
+/// UI-OCR-005 - a lookup SHOULD NOT hide the line it came from. When the OCR
+/// region is known, the card goes on whichever side of the screen has more
+/// room next to it; otherwise it sits right-of-centre, which is out of the
+/// way of a subtitle strip without pretending to know where one is.
+///
+/// Only the FIRST position. After that the window remembers where the user
+/// put it (UI-ARCH-002), which is the better answer anyway.
+ImVec2 wordCardDefaultPos(const ImGuiViewport *vp, float cardWidth)
+{
+    const float margin = 24.0f;
+    float left = vp->WorkPos.x + vp->WorkSize.x - cardWidth - margin;
+    float top = vp->WorkPos.y + margin;
+
+#ifdef KAIWA_HAS_PADDLEOCR
+    const auto region = Kaiwa::OCR::OCRManager::get().lastCaptureRegion();
+    if (region.w > 0.0 && region.h > 0.0)
+    {
+        const float regionLeft = static_cast<float>(region.x);
+        const float regionRight = static_cast<float>(region.x + region.w);
+        const float roomLeft = regionLeft - vp->WorkPos.x;
+        const float roomRight = (vp->WorkPos.x + vp->WorkSize.x) - regionRight;
+        left = (roomLeft > roomRight) ? (regionLeft - cardWidth - margin) : (regionRight + margin);
+        left =
+            (std::max)(vp->WorkPos.x + margin, (std::min)(left, vp->WorkPos.x + vp->WorkSize.x - cardWidth - margin));
+        top = (std::max)(vp->WorkPos.y + margin, static_cast<float>(region.y));
+    }
+#endif
+    return ImVec2(left, top);
+}
+} // namespace
+
 void drawKaiwa_wordInfoWindow()
 {
     RECORD_CALL();
@@ -476,23 +514,42 @@ void drawKaiwa_wordInfoWindow()
     }
 
     kaiwaClearToGround();
-    // Pinned to the actual framebuffer, under its own name, never saved.
-    // The card used to Begin("KaiwaLens") — the SAME window name every other
-    // mode uses — sized with FirstUseEver. The full-screen OCR overlay had
-    // persisted Size=2560,1415 into imgui.ini under that shared name, so the
-    // card ran as a 1415px-tall ImGui window inside a 399px OS window:
-    // content shorter than the phantom height had scrollMaxY == 0, the
-    // framebuffer clipped it at 399px, and the wheel arrived with nothing to
-    // move. Cards taller than the phantom height scrolled fine, which is
-    // what made the bug look intermittent.
-    ImGui::SetNextWindowSize(ImVec2(static_cast<float>(fbW), static_cast<float>(fbH)), ImGuiCond_Always);
-    ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 
-    const ImGuiWindowFlags kInnerFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
-                                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                                         ImGuiWindowFlags_NoSavedSettings;
+    // A TRANSIENT card, which is not a judgement call: UI-ARCH-001 is a MUST
+    // and names this surface - "Lookup, capture and settings surfaces MUST
+    // behave as transient". This was the entire viewport, which is sovereign
+    // behaviour, and that single fact caused both complaints in #385. It
+    // could not be moved because it WAS the screen, and it covered the line
+    // it was opened from, which UI-OCR-005 names exactly.
+    //
+    // The posture was recorded as an open question on the grounds that
+    // making it movable and resizable pulls it toward sovereign. It does
+    // not. Cooper's transient posture is about coming and going and being
+    // generously labelled; nothing in it says a window must be nailed down,
+    // and transient utilities are movable as a matter of course.
+    //
+    // Saved settings are ON again, and the incident in the old comment here
+    // is the reason to keep the ### id: the card once shared the window name
+    // "KaiwaLens" with the full-screen overlay and inherited its persisted
+    // 2560x1415. It has its own id now, and the constraints below clamp
+    // anything a stale imgui.ini could restore, so neither half of that bug
+    // can recur.
+    const ImGuiViewport *cardViewport = ImGui::GetMainViewport();
+    const float cardMaxW = (std::min)(780.0f, (std::max)(360.0f, cardViewport->WorkSize.x - 32.0f));
+    const float cardMaxH = (std::max)(240.0f, cardViewport->WorkSize.y - 32.0f);
 
-    ImGui::Begin("KaiwaLensWordInfo", nullptr, kInnerFlags);
+    // UI-LAY-004: a floor and a ceiling, both stated.
+    ImGui::SetNextWindowSizeConstraints(ImVec2(360.0f, 240.0f), ImVec2(cardMaxW, cardMaxH));
+    ImGui::SetNextWindowSize(ImVec2((std::min)(560.0f, cardMaxW), (std::min)(560.0f, cardMaxH)),
+                             ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(wordCardDefaultPos(cardViewport, (std::min)(560.0f, cardMaxW)), ImGuiCond_FirstUseEver);
+
+    // A title bar, because the drag handle IS the affordance that says this
+    // can be moved (UI-GLOBAL-006 wants something perceivable, not hover).
+    // The ### keeps the settings key stable whatever the title says.
+    const ImGuiWindowFlags kInnerFlags = ImGuiWindowFlags_NoCollapse;
+
+    ImGui::Begin("Word lookup###KaiwaLensWordInfo", nullptr, kInnerFlags);
 
     // 食べる
     // What to display:
@@ -501,6 +558,15 @@ void drawKaiwa_wordInfoWindow()
     const auto infoPtr = snippetProcessor.snapshot(); // shared_ptr copy, no deep copy
     const SnippetInfo &info = *infoPtr;
     const bool hasWordInfo = info.ok && !info.getWords().empty();
+
+    // The header goes in a child that auto-sizes but never takes more than
+    // 55% of the card, so the tab strip below it is always on screen. The
+    // tabs existed before #385 and gave no sign of it: they sat past the
+    // bottom of a full-screen window, and UI-MOUSE-003 and AP-13 both say
+    // scroll-to-discover is not discovery. A long header now scrolls inside
+    // its own region instead of pushing the tabs out of the world.
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(FLT_MAX, ImGui::GetContentRegionAvail().y * 0.55f));
+    ImGui::BeginChild("##card_header", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
 
     auto computeSingleLineWidth = [](const std::string &text)
     {
@@ -950,6 +1016,8 @@ void drawKaiwa_wordInfoWindow()
             }
         }
     }
+
+    ImGui::EndChild(); // ##card_header
 
     ImGui::Spacing();
 
