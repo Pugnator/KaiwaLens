@@ -33,6 +33,10 @@ const KaiwaPalette kLight = {
     /* accent      */ rgb(0xB08A2E),
     /* accentHover */ rgb(0xC99F3C),
     /* accentInk   */ rgb(0x1A2030),
+    // Same hue and saturation as accent, value 0.690 -> 0.507. The fill gold
+    // reaches only 2.91:1 on ground as text; this is 4.97:1. Measured, not
+    // eyeballed - tools/check_contrast.py.
+    /* accentText  */ rgb(0x816522),
     /* success     */ rgb(0x3A6B32),
     /* warning     */ rgb(0x8A6A1F),
     /* danger      */ rgb(0xA0453E),
@@ -50,9 +54,18 @@ const KaiwaPalette kDark = {
     /* accent      */ rgb(0xD4AC52),
     /* accentHover */ rgb(0xE3C169),
     /* accentInk   */ rgb(0x1A2030),
+    // Unchanged from accent: on the dark grounds the fill gold is already
+    // 7.60:1 / 6.33:1 / 6.69:1 as text. Only the light theme needed a
+    // separate value, but the role exists in both so call sites do not
+    // branch on the theme.
+    /* accentText  */ rgb(0xD4AC52),
     /* success     */ rgb(0x6BAF5E),
     /* warning     */ rgb(0xD4AC52),
-    /* danger      */ rgb(0xD4756C),
+    // Was #D4756C: 4.23:1 on surface, under the 4.5:1 floor, and `danger` is
+    // the colour error messages are drawn in - the text that most needs to
+    // be readable. Value 0.831 -> 0.861, hue and saturation untouched, which
+    // takes it to 4.52:1 there and 5.42:1 on ground.
+    /* danger      */ rgb(0xDC7970),
 };
 
 KaiwaThemeMode g_mode = KaiwaThemeMode::Light;

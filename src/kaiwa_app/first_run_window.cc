@@ -373,7 +373,7 @@ void drawKaiwa_firstRunWindow()
             const KaiwaPalette &p = kaiwaTheme();
             for (const auto &source : kSources)
             {
-                ImGui::PushStyleColor(ImGuiCol_Text, p.accent);
+                ImGui::PushStyleColor(ImGuiCol_Text, p.accentText);
                 ImGui::Bullet();
                 ImGui::PopStyleColor();
                 ImGui::SameLine();

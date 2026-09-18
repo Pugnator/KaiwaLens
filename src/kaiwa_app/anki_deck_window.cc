@@ -323,7 +323,7 @@ void drawCardPreviewPopup()
     bool open = showCardPreview;
     if (ImGui::Begin("Card Preview", &open, ImGuiWindowFlags_NoCollapse))
     {
-        ImGui::TextColored(kaiwaTheme().accent, "Deck: %s", previewDeck.c_str());
+        ImGui::TextColored(kaiwaTheme().accentText, "Deck: %s", previewDeck.c_str());
         ImGui::Separator();
         ImGui::Spacing();
 
@@ -344,7 +344,7 @@ void drawCardPreviewPopup()
         // Meaning
         if (previewItem->meaning && previewItem->meaning[0] != '\0')
         {
-            ImGui::TextColored(kaiwaTheme().accent, "Meaning:");
+            ImGui::TextColored(kaiwaTheme().accentText, "Meaning:");
             ImGui::SameLine();
             ImHtml::renderHtml(previewItem->meaning, kaiwaTheme().ink);
         }

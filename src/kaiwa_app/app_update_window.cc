@@ -529,7 +529,7 @@ void drawKaiwa_appUpdatePrompt()
                      ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                          ImGuiWindowFlags_NoSavedSettings))
     {
-        ImGui::TextColored(kaiwaTheme().accent, "A new version of KaiwaLens is available!");
+        ImGui::TextColored(kaiwaTheme().accentText, "A new version of KaiwaLens is available!");
         ImGui::Spacing();
 
         ImGui::Text("Current version: %s", KAIWA_VERSION);

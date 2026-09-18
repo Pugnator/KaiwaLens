@@ -42,6 +42,18 @@ struct KaiwaPalette
     ImVec4 accent;      ///< Gold. Emphasis, and exactly one primary action.
     ImVec4 accentHover; ///< Gold, lifted.
     ImVec4 accentInk;   ///< Text ON accent - dark in both themes; gold is a mid-tone.
+    /// Gold used AS TEXT, on ground/surface/surfaceAlt.
+    ///
+    /// Not the same colour as `accent`, and the difference is measured. A
+    /// mid-tone gold reads well as a FILL on paper but only reaches 2.91:1
+    /// against it as text, against the 4.5:1 floor `UI-COLOR-001` sets — so
+    /// the light theme needs a darker gold for text than for buttons. In
+    /// dark the fill gold already clears the floor comfortably (7.60:1 on
+    /// ground) and this is the same value.
+    ///
+    /// Use this for `TextColored`/`ImGuiCol_Text`; use `accent` for fills,
+    /// borders and bars. `tools/check_contrast.py` measures both.
+    ImVec4 accentText;
     ImVec4 success;
     ImVec4 warning;
     ImVec4 danger;
