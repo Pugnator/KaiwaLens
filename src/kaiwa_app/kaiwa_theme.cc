@@ -9,6 +9,9 @@
 #include "settings/manager.hpp"
 #include "metrics/profiler.hpp"
 
+#include <cstdarg>
+#include <cstdio>
+
 namespace
 {
 constexpr ImVec4 rgb(int hex)
@@ -60,7 +63,17 @@ const KaiwaPalette kDark = {
     // branch on the theme.
     /* accentText  */ rgb(0xD4AC52),
     /* success     */ rgb(0x6BAF5E),
-    /* warning     */ rgb(0xD4AC52),
+    // Was #D4AC52 - byte-identical to accent, so the palette named two roles
+    // and painted one, and a warning was indistinguishable from the colour
+    // that marks interactive elements (UI-COLOR-004). This is a true amber at
+    // hue 32 deg: 9.5 deg off the gold, 27 deg off danger's red, and 9.10:1
+    // on ground.
+    //
+    // It is NOT distinguishable from accent in greyscale (1.20:1), and no
+    // colour would be: on a dark ground an amber warning and a gold accent
+    // both have to be bright. That is why status also carries a glyph - see
+    // statusGlyph() in kaiwa_theme.hpp.
+    /* warning     */ rgb(0xFFB259),
     // Was #D4756C: 4.23:1 on surface, under the 4.5:1 floor, and `danger` is
     // the colour error messages are drawn in - the text that most needs to
     // be readable. Value 0.831 -> 0.861, hue and saturation untouched, which
@@ -82,6 +95,61 @@ bool g_baselineCaptured = false;
 const KaiwaPalette &kaiwaTheme()
 {
     return *g_palette;
+}
+
+// ── Status: colour AND a glyph, because colour alone is not enough ───────
+
+const char *kaiwaStatusGlyph(KaiwaStatus status)
+{
+    switch (status)
+    {
+    case KaiwaStatus::Success:
+        return "\xE2\x9C\x93"; // U+2713 CHECK MARK
+    case KaiwaStatus::Warning:
+        return "\xE2\x9A\xA0"; // U+26A0 WARNING SIGN
+    case KaiwaStatus::Danger:
+        return "\xC3\x97"; // U+00D7 MULTIPLICATION SIGN
+    }
+    return "";
+}
+
+const ImVec4 &kaiwaStatusColour(KaiwaStatus status)
+{
+    const KaiwaPalette &p = *g_palette;
+    switch (status)
+    {
+    case KaiwaStatus::Success:
+        return p.success;
+    case KaiwaStatus::Warning:
+        return p.warning;
+    case KaiwaStatus::Danger:
+        return p.danger;
+    }
+    return p.ink;
+}
+
+void kaiwaStatusText(KaiwaStatus status, const char *fmt, ...)
+{
+    // Formatted here rather than handed to ImGui::TextColored with the
+    // caller's arguments, because the glyph has to be prepended to the
+    // RESULT - putting "%s " in front of the caller's format string would
+    // break any call whose own arguments are positional.
+    char body[1024];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(body, sizeof(body), fmt, args);
+    va_end(args);
+
+    ImGui::TextColored(kaiwaStatusColour(status), "%s %s", kaiwaStatusGlyph(status), body);
+}
+
+void kaiwaAddStatusGlyphRanges(ImFontGlyphRangesBuilder &builder)
+{
+    // U+00D7 is Latin-1 and already inside ImGui's Japanese range; these two
+    // are not, and an absent glyph draws nothing at all - which would leave
+    // the status colour-only again without any visible sign that it had.
+    builder.AddChar(0x2713); // CHECK MARK
+    builder.AddChar(0x26A0); // WARNING SIGN
 }
 
 KaiwaThemeMode kaiwaThemeMode()

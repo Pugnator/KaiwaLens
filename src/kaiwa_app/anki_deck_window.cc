@@ -452,11 +452,11 @@ void drawKaiwa_ankiDeckWindow()
         // Connection status
         if (connectionOk)
         {
-            ImGui::TextColored(kaiwaTheme().success, "%s", statusMsg.c_str());
+            kaiwaStatusText(KaiwaStatus::Success, "%s", statusMsg.c_str());
         }
         else
         {
-            ImGui::TextColored(kaiwaTheme().danger, "%s", statusMsg.c_str());
+            kaiwaStatusText(KaiwaStatus::Danger, "%s", statusMsg.c_str());
         }
 
         ImGui::Spacing();

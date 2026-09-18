@@ -351,9 +351,7 @@ void drawKaiwa_firstRunWindow()
                                "What is already installed is kept; only what is absent is fetched, so "
                                "this run is shorter than the first one.");
             ImGui::Spacing();
-            ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().warning);
-            ImGui::TextUnformatted("Still missing:");
-            ImGui::PopStyleColor();
+            kaiwaStatusText(KaiwaStatus::Warning, "Still missing:");
             for (const auto &name : s_missingAtEntry)
             {
                 ImGui::Bullet();
@@ -527,9 +525,7 @@ void drawKaiwa_firstRunWindow()
                 // Say what happened, once. The reasoning behind how the update
                 // behaves on failure is a design decision, not news for the
                 // person looking at the screen (field report, 2026-09-06).
-                ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().danger);
-                ImGui::TextUnformatted("Setup is not finished.");
-                ImGui::PopStyleColor();
+                kaiwaStatusText(KaiwaStatus::Danger, "Setup is not finished.");
                 if (!missing.empty())
                 {
                     ImGui::Spacing();

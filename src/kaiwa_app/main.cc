@@ -248,6 +248,9 @@ int main()
     ImVector<ImWchar> ranges;
     ImFontGlyphRangesBuilder builder;
     builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
+    // The status tick and warning sign sit outside that range, and a
+    // glyph the atlas lacks draws nothing at all (UI-COLOR-003).
+    kaiwaAddStatusGlyphRanges(builder);
     builder.BuildRanges(&ranges);
     std::vector<BYTE> fontData(font_FontNotoSansSize);
     std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());

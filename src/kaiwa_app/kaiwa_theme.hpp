@@ -59,6 +59,47 @@ struct KaiwaPalette
     ImVec4 danger;
 };
 
+/// What a status message means. Named rather than coloured at the call site,
+/// so the colour and the glyph cannot disagree.
+enum class KaiwaStatus
+{
+    Success,
+    Warning,
+    Danger
+};
+
+/// The mark that carries the state when colour cannot.
+///
+/// `UI-COLOR-003` requires state to survive greyscale, and the status
+/// colours do not: measured, success against danger is 1.03:1 in light and
+/// 1.13:1 in dark — the same shade of grey. Red-green colour deficiency is
+/// the common kind, so "imported" and "failed" were indistinguishable for
+/// those readers and in any greyscale screenshot.
+///
+/// No palette fixes that, because the rule is precisely that colour must not
+/// be the only channel. These glyphs are the second one.
+///
+/// All three are verified present in NotoSansJP-Regular.ttf. The tick and
+/// the warning sign sit outside ImGui's Japanese glyph range, so both shells
+/// add them to the atlas explicitly; the multiplication sign is Latin-1 and
+/// already loaded. A missing glyph renders as nothing, which would quietly
+/// undo the whole point.
+const char *kaiwaStatusGlyph(KaiwaStatus status);
+
+/// The palette colour for a status.
+const ImVec4 &kaiwaStatusColour(KaiwaStatus status);
+
+/// Draw a status line: glyph, then the text, in the matching colour.
+///
+/// Use this rather than `TextColored(kaiwaTheme().danger, ...)` — going
+/// through one function is what stops a new call site shipping colour-only
+/// state again.
+void kaiwaStatusText(KaiwaStatus status, const char *fmt, ...);
+
+/// The two characters the atlas must carry for the glyphs above. Call from
+/// a shell's font setup: `builder.AddChar(c)` for each.
+void kaiwaAddStatusGlyphRanges(struct ImFontGlyphRangesBuilder &builder);
+
 /// The active palette. Cheap: returns a reference to a static.
 const KaiwaPalette &kaiwaTheme();
 

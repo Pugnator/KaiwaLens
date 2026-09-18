@@ -534,7 +534,7 @@ void drawKaiwa_appUpdatePrompt()
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
             {
-                ImGui::TextColored(kaiwaTheme().success, "KaiwaLens is up to date (v%s)", KAIWA_VERSION);
+                kaiwaStatusText(KaiwaStatus::Success, "KaiwaLens is up to date (v%s)", KAIWA_VERSION);
             }
             ImGui::End();
         }
@@ -562,7 +562,7 @@ void drawKaiwa_appUpdatePrompt()
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
             {
-                ImGui::TextColored(kaiwaTheme().warning, "Couldn't check for updates.");
+                kaiwaStatusText(KaiwaStatus::Warning, "Couldn't check for updates.");
                 ImGui::TextUnformatted("Check your internet connection and try again.");
             }
             ImGui::End();
@@ -641,8 +641,8 @@ void drawKaiwa_appUpdatePrompt()
         }
         else if (flow == UpdateFlow::Ready)
         {
-            ImGui::TextColored(kaiwaTheme().success, "Downloaded and verified. KaiwaLens will close, update silently, "
-                                                     "and reopen by itself.");
+            kaiwaStatusText(KaiwaStatus::Success, "Downloaded and verified. KaiwaLens will close, update silently, "
+                                                  "and reopen by itself.");
             ImGui::Spacing();
             ImGui::PushStyleColor(ImGuiCol_Button, kaiwaTheme().accent);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kaiwaTheme().accentHover);
@@ -676,7 +676,7 @@ void drawKaiwa_appUpdatePrompt()
                 std::lock_guard<std::mutex> lock(g_updateMtx);
                 error = g_flowError;
             }
-            ImGui::TextColored(kaiwaTheme().danger, "The update could not be completed.");
+            kaiwaStatusText(KaiwaStatus::Danger, "The update could not be completed.");
             ImGui::TextWrapped("%s", error.c_str());
             ImGui::Spacing();
             if (ImGui::Button("Try again", ImVec2(buttonWidth, 30)))
