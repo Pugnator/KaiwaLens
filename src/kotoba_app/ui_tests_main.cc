@@ -27,6 +27,7 @@
 #include "imgui_test_engine/imgui_te_ui.h"
 
 #include "kaiwa_app.hpp"
+#include "speech.hpp"
 #include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
 #include "logger/log.hpp"
@@ -46,6 +47,33 @@ INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
 /* ── The app globals the shared battle window expects (same contract as
  * kotoba_app's main.cc; the runner is a second shell over the same view). */
 std::atomic<KaiwaMode> kaiwaCurrentMode{KaiwaMode::KotobaBattle};
+
+// Stubs for the two bits of kaiwa_app the word card reaches for and this
+// host has no business providing. Speech is deliberately inert: a UI test
+// that talks is a UI test nobody runs twice, and the card's layout - which
+// is what #385 was about and what these tests watch - does not depend on a
+// voice existing. getGlobalMousePosX lives in window.cc, which would drag
+// the whole tray and capture stack in behind it.
+namespace KaiwaUI::Speech
+{
+VoiceAvailability japaneseVoiceAvailability()
+{
+    return VoiceAvailability::Absent;
+}
+const char *synthesisedLabel()
+{
+    return "synthesised";
+}
+bool speakJapanese(const std::string &)
+{
+    return false;
+}
+} // namespace KaiwaUI::Speech
+
+void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
+{
+    glfwGetCursorPos(window, x, y);
+}
 std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
 std::atomic<bool> isAppRunning{true};
 GLFWwindow *overlayWindow = nullptr;
@@ -156,6 +184,17 @@ void ensureMenu(ImGuiTestContext *ctx)
 /// 7.5 s and 9.5 s, so the boot alone gets a wider budget than the rest. The
 /// elapsed time is printed above; if it drifts, that line is the evidence.
 constexpr int kBootMs = 45000;
+
+void showWordCardForTest(const char *utf8Word)
+{
+    SnippetProcessor::get().addSnippet(std::string(utf8Word));
+    kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
+}
+
+void hideWordCardForTest()
+{
+    kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+}
 
 void registerTests(ImGuiTestEngine *engine)
 {
@@ -381,6 +420,56 @@ void registerTests(ImGuiTestEngine *engine)
     // "Later" must dismiss it. A prompt that cannot be closed is worse
     // than no prompt, and this is the only button a user in a hurry
     // presses.
+    // ── The word card (#385) ──────────────────────────────────────────
+    //
+    // What these can and cannot see, stated plainly. They check the
+    // STRUCTURAL properties #385 asked for - that the card is no longer the
+    // whole viewport, and that it can be moved. They do NOT check its
+    // contents, because this host cannot produce any: addSnippet enqueues
+    // fine but no word info ever arrives, even after 60 seconds, and the
+    // reason was not found. So the empty-card regression that shipped
+    // during this work would still get past them.
+    //
+    // Recorded rather than papered over. A content test needs the snippet
+    // pipeline working here first.
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_is_not_the_whole_screen");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        showWordCardForTest("ä¸ç"); // 世界
+        ctx->Yield(8);
+        ctx->SetRef("###KaiwaLensWordInfo");
+        ImGuiWindow *card = ctx->GetWindowByRef("");
+        IM_CHECK(card != nullptr);
+        // The complaint: it WAS the viewport, which is why it could not be
+        // moved and why it covered the line it came from (UI-OCR-005).
+        const ImGuiViewport *vp = ImGui::GetMainViewport();
+        IM_CHECK_LT(card->Size.x, vp->WorkSize.x);
+        IM_CHECK_LT(card->Size.y, vp->WorkSize.y);
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_can_be_moved");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        showWordCardForTest("ä¸ç"); // 世界
+        ctx->Yield(8);
+        ctx->SetRef("###KaiwaLensWordInfo");
+        ImGuiWindow *card = ctx->GetWindowByRef("");
+        IM_CHECK(card != nullptr);
+        // NoMove was the flag that made this impossible.
+        IM_CHECK((card->Flags & ImGuiWindowFlags_NoMove) == 0);
+        IM_CHECK((card->Flags & ImGuiWindowFlags_NoResize) == 0);
+        IM_CHECK((card->Flags & ImGuiWindowFlags_NoTitleBar) == 0);
+        const ImVec2 before = card->Pos;
+        ctx->WindowMove("", ImVec2(before.x + 40.0f, before.y + 30.0f));
+        ctx->Yield(2);
+        IM_CHECK(card->Pos.x != before.x || card->Pos.y != before.y);
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_update", "later_dismisses_the_prompt");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
@@ -478,8 +567,15 @@ int main()
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        drawKaiwa_kotobaBattleWindow();
-        // Mode-independent in the real shell too; drawn after the game so
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+        {
+            drawKaiwa_wordInfoWindow();
+        }
+        else
+        {
+            drawKaiwa_kotobaBattleWindow();
+        }
+        // Mode-independent in the real shell too; drawn after the rest so
         // the prompt sits over it exactly as it does in kaiwa_app.
         drawKaiwa_appUpdatePrompt();
 
@@ -499,8 +595,12 @@ int main()
             break;
         }
         // A test leaving the mode would exit the real game; the runner
-        // pins the mode so the window keeps rendering.
-        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        // pins the mode so the window keeps rendering. Lookup is exempt:
+        // the word-card tests set it deliberately and put it back.
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup)
+        {
+            kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        }
     }
 
     int tested = 0;

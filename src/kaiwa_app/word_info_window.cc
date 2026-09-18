@@ -565,8 +565,20 @@ void drawKaiwa_wordInfoWindow()
     // bottom of a full-screen window, and UI-MOUSE-003 and AP-13 both say
     // scroll-to-discover is not discovery. A long header now scrolls inside
     // its own region instead of pushing the tabs out of the world.
-    ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(FLT_MAX, ImGui::GetContentRegionAvail().y * 0.55f));
-    ImGui::BeginChild("##card_header", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
+    // An EXPLICIT height, not ImGuiChildFlags_AutoResizeY.
+    //
+    // AutoResizeY with a zero minimum is a trap, and it shipped one: imgui.h
+    // says "it won't update its auto-size while clipped", so a child allowed
+    // to measure to zero becomes fully clipped, stops measuring, and stays
+    // at zero. The card rendered as an empty box - window and child painting
+    // near-identical creams, no content, no way out of the state.
+    //
+    // A fixed split cannot do that. The header takes 58% and scrolls if it
+    // needs to; the rest belongs to the tab strip and whichever tab is open.
+    // The card is resizable and remembers its size, so a reader who wants
+    // more of either just drags it.
+    const float headerHeight = (std::max)(72.0f, ImGui::GetContentRegionAvail().y * 0.58f);
+    ImGui::BeginChild("##card_header", ImVec2(0.0f, headerHeight));
 
     auto computeSingleLineWidth = [](const std::string &text)
     {

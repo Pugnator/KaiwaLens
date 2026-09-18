@@ -116,6 +116,13 @@ add_executable(KOTOBA_UI_TESTS
   # opened its own frame; now that the loop owns the frame, it is four
   # lines of CMake.
   ${KAIWA_APP_DIR}/app_update_window.cc
+  # Same reasoning: the word card is a kaiwa_app surface, and #385 rebuilt
+  # it with nothing able to watch. SnippetProcessor::addSnippet gives the
+  # harness a way to put a real word in it.
+  ${KAIWA_APP_DIR}/word_info_window.cc
+  ${KAIWA_APP_DIR}/furigana_layout.cc
+  ${KAIWA_APP_DIR}/word_card_model.cc
+  ${KAIWA_APP_DIR}/popup_text.cc
 )
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC
