@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Verify every DLL the shipped binaries need is actually in build/bin.
+
+Why this exists. The installers package `build\\bin\\*.dll`, and that
+directory is filled from a HARDCODED list in the root CMakeLists.txt. A
+developer machine has MSYS2's bin directory on PATH, so a dependency missing
+from that list still resolves locally and the app starts — then fails on a
+user's machine with "The code execution cannot proceed because X.dll was not
+found". That is exactly how 0.40.24 shipped without libbrotlidec.dll, which
+libcurl.dll imports.
+
+So this walks the import graph of everything in build/bin transitively,
+resolving each name against build/bin itself and a list of DLLs Windows
+always provides, and reports anything left over. It deliberately does NOT
+consult PATH — searching PATH is what hides the bug.
+
+Usage:  python tools/check_shipped_dlls.py [build_dir]
+Exit 1 if anything is missing, so it can gate a release.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+# DLLs shipped by Windows itself. Anything matching these is fine to import
+# without packaging it. The api-ms-win-* and ext-ms-* families are the UCRT
+# and API-set stubs; the rest are core OS libraries this code touches.
+SYSTEM_PATTERNS = [
+    re.compile(r"^api-ms-win-", re.I),
+    re.compile(r"^ext-ms-", re.I),
+    re.compile(
+        r"^(kernel32|user32|gdi32|gdiplus|advapi32|shell32|shlwapi|ole32|oleaut32|"
+        r"comdlg32|comctl32|version|ws2_32|wsock32|winmm|winspool|imm32|"
+        r"setupapi|cfgmgr32|crypt32|secur32|bcrypt|ncrypt|wintrust|"
+        r"dwmapi|uxtheme|opengl32|glu32|dbghelp|psapi|userenv|netapi32|"
+        r"iphlpapi|dnsapi|rpcrt4|msvcrt|ntdll|powrprof|propsys|"
+        r"wtsapi32|sapi|msimg32|mpr|d3d9|d3d11|dxgi|mf|mfplat|mfreadwrite|"
+        r"mfuuid|avicap32|avifil32|msvfw32|oleacc|windowscodecs|urlmon|"
+        r"wininet|winhttp|cryptui|authz|sspicli|combase|coredll)\.dll$",
+        re.I,
+    ),
+    # Visual C++ redistributable — shipped beside the app by the ONNX Runtime
+    # step, and present on essentially every Windows machine besides.
+    re.compile(r"^(msvcp140|vcruntime140|vcruntime140_1|concrt140)\.dll$", re.I),
+]
+
+
+def is_system(name: str) -> bool:
+    return any(p.search(name) for p in SYSTEM_PATTERNS)
+
+
+def imports_of(path: Path) -> list[str]:
+    """DLL names imported by a PE file, via objdump."""
+    try:
+        out = subprocess.run(
+            ["objdump", "-p", str(path)],
+            capture_output=True, text=True, check=False, timeout=120,
+        ).stdout
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"  ! could not read {path.name}: {exc}", file=sys.stderr)
+        return []
+    return [m.group(1) for m in re.finditer(r"DLL Name:\s*(\S+)", out)]
+
+
+def main() -> int:
+    build = Path(sys.argv[1] if len(sys.argv) > 1 else "build")
+    bindir = build / "bin"
+    if not bindir.is_dir():
+        print(f"no such directory: {bindir}", file=sys.stderr)
+        return 2
+
+    present = {p.name.lower(): p for p in bindir.glob("*.dll")}
+    roots = sorted(bindir.glob("*.exe")) + sorted(bindir.glob("*.dll"))
+    if not roots:
+        print(f"nothing to check in {bindir}", file=sys.stderr)
+        return 2
+
+    seen: set[str] = set()
+    missing: dict[str, set[str]] = {}
+    queue = list(roots)
+
+    while queue:
+        current = queue.pop()
+        key = current.name.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        for dep in imports_of(current):
+            low = dep.lower()
+            if is_system(dep):
+                continue
+            if low in present:
+                if low not in seen:
+                    queue.append(present[low])
+            else:
+                missing.setdefault(dep, set()).add(current.name)
+
+    print(f"Checked {len(seen)} binaries in {bindir}")
+    if not missing:
+        print("All non-system imports are present. Safe to package.")
+        return 0
+
+    print(f"\nMISSING from {bindir} — these would ship broken:\n")
+    for dep in sorted(missing):
+        importers = ", ".join(sorted(missing[dep]))
+        print(f"  {dep}\n      imported by: {importers}")
+    print(
+        "\nAdd them to UCRT64_RUNTIME_DLLS in CMakeLists.txt. They resolve on a\n"
+        "developer machine only because MSYS2's bin is on PATH; a user has no\n"
+        "such directory and the application will not start."
+    )
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -106,6 +106,17 @@ if errorlevel 1 (
     goto :fail
 )
 
+REM  Same DLL check the release script gates on. A local installer that
+REM  is missing a runtime DLL behaves exactly like the released one did:
+REM  fine here, dead on any machine without MSYS2 on PATH.
+echo ==^> Checking the shipped DLL set
+python "%ROOT%tools\check_shipped_dlls.py" "%BUILD_DIR%"
+if errorlevel 1 (
+    echo.
+    echo The installers would ship an application that cannot start.
+    goto :fail
+)
+
 REM  Named explicitly rather than globbed. A stale installer from an earlier
 REM  version sitting in bin\ would otherwise pass for this one's output.
 if not exist "%BUILD_DIR%\bin\!SETUP!" (

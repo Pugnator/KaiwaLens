@@ -599,6 +599,30 @@ if(WIN32 AND MINGW)
     libiconv-2.dll
   )
 
+  # libcurl's own dependency chain. Absent from this list until 0.40.25,
+  # which is how that release shipped a game that would not start: libcurl
+  # imports libbrotlidec, and Windows reported the first missing name it
+  # hit. There were four.
+  #
+  # Nothing caught it because a developer machine has MSYS2's bin on PATH,
+  # so every one of these resolves locally and the app launches fine — the
+  # smoke test passed on a build that was already broken for users. The
+  # guard against a repeat is tools/check_shipped_dlls.py, which walks the
+  # import graph against build/bin ALONE and refuses to consult PATH.
+  #
+  # Second-level dependencies are here too, and they are why a partial fix
+  # would have failed again on the next name: brotlidec needs brotlicommon,
+  # and idn2 needs intl and unistring (iconv is already above).
+  list(APPEND UCRT64_RUNTIME_DLLS
+    libbrotlidec.dll
+    libbrotlicommon.dll
+    libidn2-0.dll
+    libintl-8.dll
+    libunistring-5.dll
+    libnghttp2-14.dll
+    libssh2-1.dll
+  )
+
   # OpenCV + image codec dependencies (used by PaddleOCR path)
   if(KAIWA_WITH_PADDLEOCR)
     # These names carry versions, and the versions move: OpenCV 4.12 ships
@@ -689,9 +713,16 @@ if(WIN32 AND MINGW)
     COMMENT "Copying UCRT64 runtime DLLs to ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
   )
 
-  if(TARGET BuildInstaller)
-    add_dependencies(BuildInstaller CopyRuntimeDeps)
-  endif()
+  # BOTH installers, not just one. BuildKotobaInstaller was missing this,
+  # and it packages the same build/bin/*.dll wildcard — so with `-j 12` it
+  # could be zipped while CopyRuntimeDeps was still running, producing a
+  # game installer missing whichever DLLs had not landed yet. A race that
+  # only shows up under parallelism is the worst kind to ship blind.
+  foreach(_installer BuildInstaller BuildKotobaInstaller)
+    if(TARGET ${_installer})
+      add_dependencies(${_installer} CopyRuntimeDeps)
+    endif()
+  endforeach()
 endif()
 
 add_custom_target(BasicSettings ALL DEPENDS ${BasicSettingsFile})

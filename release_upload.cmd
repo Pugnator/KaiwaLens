@@ -88,6 +88,27 @@ if not exist "%BUILD_DIR%\bin\%APPSETUP%" (
     exit /b 1
 )
 
+REM  Refuse to publish a build whose DLLs are not all in build\bin.
+REM
+REM  0.40.24 shipped a game that would not start: libcurl imports
+REM  libbrotlidec and three more, none of which were being copied. It got
+REM  through every check because this machine has MSYS2 on PATH, so the
+REM  binaries resolved locally and even a launch test passed. The installers
+REM  package build\bin\*.dll, so what is missing there is missing for the
+REM  user and the application does not start at all.
+REM
+REM  The checker walks the import graph against build\bin alone and never
+REM  consults PATH, which is the only way to see this from a dev machine.
+echo ==^> Checking the shipped DLL set
+python "%~dp0tools\check_shipped_dlls.py" "%BUILD_DIR%"
+if errorlevel 1 (
+    echo.
+    echo Refusing to publish: the list above is missing from build\bin and
+    echo the installers would ship an application that cannot start.
+    echo Add them to UCRT64_RUNTIME_DLLS in CMakeLists.txt.
+    goto :fail
+)
+
 echo ==^> Checksumming the installers
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^
