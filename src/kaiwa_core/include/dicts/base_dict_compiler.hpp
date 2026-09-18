@@ -391,9 +391,18 @@ class SQLBuilder
     static const std::map<TableName, std::map<ColumnKey, std::string>> tableColumnNames;
 
   public:
-    static std::string CreateTableQuery(TableName table)
+    /// @param ifNotExists  emit CREATE TABLE IF NOT EXISTS.
+    ///
+    /// Off by default, because the compilers build a corpus from nothing and
+    /// a table that already exists there means the previous build left
+    /// something behind — worth failing on. On for the one caller that runs
+    /// against an EXISTING corpus on every connection, which was throwing
+    /// and catching an exception per connection for a table that is
+    /// obviously already there.
+    static std::string CreateTableQuery(TableName table, bool ifNotExists = false)
     {
-        std::string query = "CREATE TABLE " + TableNameToString(table) + " (";
+        std::string query =
+            std::string("CREATE TABLE ") + (ifNotExists ? "IF NOT EXISTS " : "") + TableNameToString(table) + " (";
 
         bool isFirstColumn = true;
         for (const auto &[columnID, columnNameStr] : tableColumnNames.at(table))

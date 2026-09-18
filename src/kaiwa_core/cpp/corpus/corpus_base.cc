@@ -30,8 +30,12 @@ CorpusAccessPoint::CorpusAccessPoint(const std::string &dictFile)
                                                 DATABASE_BUSY_TIMEOUT);
         db->exec(SQL_OPTIONS);
 
-        std::string query = SQLBuilder::CreateTableQuery(TableName::GlobalEvents);
-        db->exec(query);
+        // IF NOT EXISTS: this runs on EVERY connection, against a corpus
+        // that already has the table, so it threw and was caught every
+        // time. Cheap in itself, but it put a "SQLite exception" line in
+        // the log per connection per launch — and a log that cries wolf is
+        // where a real exception goes unnoticed.
+        db->exec(SQLBuilder::CreateTableQuery(TableName::GlobalEvents, /*ifNotExists=*/true));
     }
     catch (const SQLite::Exception &e)
     {
