@@ -41,7 +41,6 @@ KaiwaLens ships as several front-ends over one shared engine:
 | **Desktop overlay** (`kaiwa_app`) | Windows | Translucent always-on overlay: screen-capture OCR, hover-to-lookup, dictionary search, grammar analysis, Anki deck browser, and settings. |
 | **Word games** (`kotoba_app`) | Windows | *Kotoba Battle* as a standalone app with its own installer: fifteen learning-game modes — kana Wordle, kanji lookalike duels, assemble-the-kanji, sentence rebuilding, grammar-pattern cloze, loanword→native, compound-chain card games, same-sound and opposite-word duels — with XP, streaks, daily challenges, and JLPT/textbook-curriculum scoping. |
 | **Command-line tool** (`kaiwa_cli`) | Windows · Linux | Scriptable access to the whole engine: tokenize/lemmatize, kana↔romaji conversion, dictionary updates, Lua automation, and Anki push. |
-| **Web mini-app** (`kaiwa_webapp`) | Linux | A [Crow](https://github.com/CrowCpp/Crow)-based HTTP server exposing the engine for browser / Telegram mini-app front-ends. |
 
 ## Feature highlights
 
@@ -115,10 +114,9 @@ the target for the CLI and server. macOS is not currently targeted.
 - `src/kaiwa_app/` – Windows GUI overlay, PaddleOCR integration, and auxiliary tools.
 - `src/kotoba_app/` – the standalone word-game app (shares the battle window sources with `kaiwa_app`; no OCR dependencies).
 - `src/kaiwa_cli/` – command line client built on [CLI11](https://github.com/CLIUtils/CLI11).
-- `src/kaiwa_webapp/` – Crow-based mini-app web server.
 - `src/llm/` – llama.cpp wrapper, parked and not built; see `src/llm/README.md`.
 - `src/kaiwa_ocr/` – OCR abstraction layer.
-- `src/kaiwa_updater/` – self-update helper (Windows).
+- `src/kaiwa_updater/` – retired ZIP self-update helper; built by nothing, superseded by the in-app installer hand-off.
 - `dicts/` – build recipes and documentation for dictionary sources.
 - `fonts/` – bundled UI fonts (Noto Sans JP).
 - `tests/` – GoogleTest C++ suites plus Lua regression harnesses.

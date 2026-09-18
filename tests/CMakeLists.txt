@@ -224,15 +224,6 @@ set(KOTOBA_INTERNAL_SRCS
     ${KOTOBA_CORE_DIR}/kotoba_store.cc
 )
 
-# The miniapp tests were listed here, commented out, when Crow's wvalue API
-# diverged on Linux — along with the include paths and link entry they
-# needed. Removed rather than left looking like a to-do (#293).
-#
-# Their sources are still on disk (tests/cpp/miniapp, four files, ~54KB) and
-# are compiled by NOTHING: the webapp's own miniapp_test target builds
-# miniapp_test.cc, not these. They are dead test code, and whether to revive
-# or delete them is a decision about the webapp, not about this binary.
-
 set(ALL_TESTS
     ${TESTCASE_KANA_MANIP}
     ${TESTCASE_USER_NOTES}

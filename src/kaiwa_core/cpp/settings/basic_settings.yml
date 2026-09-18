@@ -1,12 +1,12 @@
 dictionaries:
   JMDICT:
     urls:
-      - ftp://ftp.edrdg.org/pub/Nihongo/JMdict.gz
+      - https://www.edrdg.org/pub/Nihongo/JMdict.gz
     enabled: true
     last_update: 0
   KANJIDICT:
     urls:
-      - http://www.edrdg.org/kanjidic/kanjidic2.xml.gz
+      - https://www.edrdg.org/kanjidic/kanjidic2.xml.gz
     enabled: true
     last_update: 0
   TATOEBA:

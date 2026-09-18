@@ -73,16 +73,17 @@ bool fetchToString(const std::string &url, std::string &out)
     }
 
     CURL *curl = curl_easy_init();
-
-    // Certificate trust: without this every https request fails on a
-
-    // machine that never installed the toolchain (#374).
-
-    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
     if (curl == nullptr)
     {
         return false;
     }
+
+    // Certificate trust: without this every https request fails on a
+    // machine that never installed the toolchain (#374).
+    //
+    // After the null check, not before it: this used to hand a possibly
+    // null handle to applyTlsTrust and only then test it (#F13).
+    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
@@ -110,16 +111,17 @@ bool downloadToFile(const std::string &url, const fs::path &target)
     }
 
     CURL *curl = curl_easy_init();
-
-    // Certificate trust: without this every https request fails on a
-
-    // machine that never installed the toolchain (#374).
-
-    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
     if (curl == nullptr)
     {
         return false;
     }
+
+    // Certificate trust: without this every https request fails on a
+    // machine that never installed the toolchain (#374).
+    //
+    // After the null check, not before it: this used to hand a possibly
+    // null handle to applyTlsTrust and only then test it (#F13).
+    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 600L);

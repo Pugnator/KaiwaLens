@@ -445,6 +445,8 @@ int main()
     }
 
     ImGuiTestEngine_Stop(engine);
+    // Before shutdown(), not after: it frees what they are still using.
+    joinKotobaBackgroundWork();
     Kotoba::KotobaBattle::get().shutdown();
     if (SnippetProcessor::exists())
     {

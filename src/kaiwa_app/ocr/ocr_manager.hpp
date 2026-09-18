@@ -11,6 +11,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include <opencv2/core.hpp>
@@ -135,7 +136,15 @@ class OCRManager
     // Engine. shared_ptr so an abandoned (timed-out) inference thread keeps
     // the engine alive until it finishes — stop()/reload must not free it
     // out from under that thread (#279).
-    std::shared_ptr<IOCREngine> engine_;
+    //
+    // atomic because the pointer itself is shared across threads, not just
+    // the pointee: the UI thread reads it for the status indicator and the
+    // tuning setters, start()/stop() write it, and the worker replaces it on
+    // a model reload. Concurrent load and store of a plain shared_ptr is a
+    // data race — the control-block refcount is atomic, the pointer object
+    // is not (#F03). Always load() into a local and use that, so the engine
+    // cannot be swapped out between the null check and the call.
+    std::atomic<std::shared_ptr<IOCREngine>> engine_;
 
     // Worker thread
     std::thread worker_;
@@ -158,6 +167,42 @@ class OCRManager
     OCREngineResult result_;
     CaptureRegion result_region_;
     std::atomic<bool> has_result_{false};
+
+    // Inference threads abandoned after a timeout (#279). The worker stops
+    // *waiting* on one, but the process still owns it: it is still running
+    // inference against the engine. Previously they were detached, so stop()
+    // could return — and the engine and ONNX Runtime could be torn down —
+    // while one was mid-Run(), and repeated timeouts could pile up
+    // unboundedly with nothing tracking them (#F03).
+    //
+    // Now each is kept here, finished ones are reaped on the way past, and
+    // stop() joins whatever is left.
+    //
+    // Each carries its own `done` flag, set by the task as its last act, so
+    // the worker can tell a finished thread from a running one and join only
+    // the former — reaping must never block the worker, which is the whole
+    // reason the inference was abandoned in the first place.
+    struct AbandonedInference
+    {
+        std::thread thread;
+        std::shared_ptr<std::atomic<bool>> done;
+    };
+    std::mutex abandoned_mutex_;
+    std::vector<AbandonedInference> abandoned_;
+
+    /// Inferences started but not yet finished. Used to refuse a new one
+    /// while too many are still running, so a persistently slow engine
+    /// degrades to "no result" rather than to an ever-growing thread count.
+    std::atomic<int> inflight_{0};
+
+    /// How many abandoned inferences may be outstanding before the worker
+    /// stops starting new ones. Small: each holds an ONNX Runtime session's
+    /// worth of working memory, and if this many have timed out in a row the
+    /// engine is not going to answer the next one either.
+    static constexpr int kMaxInflightInferences = 3;
+
+    /// Join finished abandoned threads. Cheap, called from the worker.
+    void reapAbandoned();
 
     CompletionCallback on_complete_;
     ResultPostProcessor post_process_;

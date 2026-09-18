@@ -78,6 +78,13 @@ void drawKaiwa_kotobaBattleWindow();
 /// splash here, game there — read as a glitch (field feedback). The OCR
 /// app never calls this and keeps the first-frame centring it needs.
 void kotobaBattleWindowAlreadyPlaced();
+/// Wait for the battle window's background workers — round start, lazy
+/// init, word-pool reload — to finish.
+///
+/// Call this before KotobaBattle::shutdown(). shutdown() drops the store,
+/// the dictionary connection and the word pool, and those workers are the
+/// threads still using them (#F04).
+void joinKotobaBackgroundWork();
 /// The game's banner - tile chain, name, status line - drawn into the
 /// CURRENT window at @p centerY (0..1). Shared by the standalone shell's
 /// startup splash and the in-game loading screen.

@@ -6,11 +6,6 @@
 #include <iostream>
 #include <csignal>
 
-#ifdef _WIN32_WINNT
-#undef _WIN32_WINNT
-#endif
-#define _WIN32_WINNT 0x0600
-
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
@@ -512,6 +507,8 @@ int main()
     // Stop background threads FIRST so they don't touch torn-down resources.
     stopHotkeyListener();
     SnippetProcessor::get().stop();
+    // Before shutdown(), not after: it frees what they are still using.
+    joinKotobaBackgroundWork();
     Kotoba::KotobaBattle::get().shutdown();
     // Cancels a download in flight and joins both updater workers. Before
     // GLFW goes: they post to its event loop, and a joinable thread left

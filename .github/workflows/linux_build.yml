@@ -9,8 +9,9 @@ concurrency:
 #
 # Windows is the platform KaiwaLens ships on and the only one whose failures
 # block a release, so it keeps its push/PR triggers. Linux duplicates most of
-# that coverage at extra cost, and the parts it does NOT duplicate (the
-# UNIX-only kaiwa_webapp/Crow target) are not shipped anywhere.
+# that coverage at extra cost. It used to have one thing Windows did not - the
+# UNIX-only kaiwa_webapp/Crow target - and that was deleted on 2026-09-18, so
+# what remains here is kaiwa_core and kaiwa_cli on a second platform.
 #
 # Run it by hand from the Actions tab, or `gh workflow run linux_build.yml`,
 # before anything that could plausibly break the POSIX build — touching

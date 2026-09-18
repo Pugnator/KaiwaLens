@@ -31,7 +31,11 @@ using enum AcStatus;
 #include <cstring>
 #include <filesystem>
 #include <string>
+#include <functional>
+#include <memory>
+#include <mutex>
 #include <thread>
+#include <vector>
 #include <unordered_map>
 
 #include <settings/manager.hpp>
@@ -601,6 +605,114 @@ static void drawVirtualKeyboard(char *buf, size_t bufSize,
 
 /* ══════════════════════ Screen renderers ════════════════════════════════ */
 
+/* ─────────────────── Owned background work (#F04) ──────────────────────
+ *
+ * Three things in this file run off the render thread: starting a round,
+ * the heavy lazy init, and reloading the word pool. All three reach into
+ * the KotobaBattle singleton, and KotobaBattle::shutdown() clears its
+ * store, its dictionary connection and its collections without asking
+ * whether anyone is still using them.
+ *
+ * While these were detached there was nobody to ask. Closing the app — or
+ * leaving the game — during init or a reload could free the store under a
+ * thread still writing through it, which is a use-after-free that only
+ * shows up as an occasional crash on exit.
+ *
+ * So the threads are owned here instead. joinKotobaBackgroundWork() waits
+ * for them and the shells call it immediately before shutdown(). Finished
+ * threads are reaped whenever a new one starts, so this tracks work that is
+ * live rather than everything the session ever ran.
+ */
+namespace
+{
+class BackgroundWork
+{
+  public:
+    void run(std::function<void()> fn)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        reapLocked();
+        auto done = std::make_shared<std::atomic<bool>>(false);
+        workers_.push_back({std::thread(
+                                [fn = std::move(fn), done]
+                                {
+                                    // Flagged from a destructor so an
+                                    // escaping exception still marks the
+                                    // worker finished rather than leaving
+                                    // joinAll() to wait on a corpse.
+                                    struct MarkDone
+                                    {
+                                        std::shared_ptr<std::atomic<bool>> flag;
+                                        ~MarkDone()
+                                        {
+                                            flag->store(true, std::memory_order_release);
+                                        }
+                                    } marker{done};
+                                    fn();
+                                }),
+                            done});
+    }
+
+    void joinAll()
+    {
+        std::vector<Worker> pending;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            pending.swap(workers_);
+        }
+        if (!pending.empty())
+        {
+            LOG_INFO("KotobaBattle: waiting for {} background worker(s)\n", pending.size());
+        }
+        for (auto &w : pending)
+        {
+            if (w.thread.joinable())
+            {
+                w.thread.join();
+            }
+        }
+    }
+
+  private:
+    struct Worker
+    {
+        std::thread thread;
+        std::shared_ptr<std::atomic<bool>> done;
+    };
+
+    void reapLocked()
+    {
+        std::erase_if(workers_,
+                      [](Worker &w)
+                      {
+                          if (!w.done->load(std::memory_order_acquire))
+                          {
+                              return false; // still running — joining would stall the caller
+                          }
+                          if (w.thread.joinable())
+                          {
+                              w.thread.join();
+                          }
+                          return true;
+                      });
+    }
+
+    std::mutex mutex_;
+    std::vector<Worker> workers_;
+};
+
+BackgroundWork &backgroundWork()
+{
+    static BackgroundWork work;
+    return work;
+}
+} // namespace
+
+void joinKotobaBackgroundWork()
+{
+    backgroundWork().joinAll();
+}
+
 // Async startRound: run pool reload + round init in a background thread
 // so the UI stays responsive when filters change.
 static std::atomic<bool> s_startingRound{false};
@@ -616,7 +728,7 @@ static void startRoundAsync(KotobaBattle &game, GameMode mode, bool daily = fals
     // Whatever the last round left unconsumed dies here, so a dakuten
     // pressed in a crossword can never arrive in a duel (#363).
     s_kbdSignal.clear();
-    std::thread(
+    backgroundWork().run(
         [&game, mode, daily]()
         {
             if (daily)
@@ -628,8 +740,7 @@ static void startRoundAsync(KotobaBattle &game, GameMode mode, bool daily = fals
                 game.startRound(mode);
             }
             s_startingRound.store(false, std::memory_order_release);
-        })
-        .detach();
+        });
 }
 
 /** T023 + T054: Menu screen — mode selection, profile stats, filter config. */
@@ -6440,7 +6551,7 @@ void drawKaiwa_kotobaBattleWindow()
         // path it already had. SQLite is happy with several; sharing the
         // caches was the problem, and locking instead would make a word game
         // and hover lookups block each other.
-        std::thread(
+        backgroundWork().run(
             [ankiCtx]()
             {
                 try
@@ -6477,8 +6588,7 @@ void drawKaiwa_kotobaBattleWindow()
                 }
                 s_initialized.store(true, std::memory_order_release);
                 s_initInProgress.store(false, std::memory_order_release);
-            })
-            .detach();
+            });
         s_lastPoolReload = std::chrono::steady_clock::now();
     }
 
@@ -6510,7 +6620,7 @@ void drawKaiwa_kotobaBattleWindow()
         {
             s_lastPoolReload = now;
             LOG_INFO("KotobaBattle: pool empty, retrying reload\n");
-            std::thread([&game]() { game.reloadWordPool(); }).detach();
+            backgroundWork().run([&game]() { game.reloadWordPool(); });
         }
     }
 

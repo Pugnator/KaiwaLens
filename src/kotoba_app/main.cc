@@ -931,6 +931,8 @@ int main()
     {
         SnippetProcessor::get().stop();
     }
+    // Before shutdown(), not after: it frees what they are still using.
+    joinKotobaBackgroundWork();
     Kotoba::KotobaBattle::get().shutdown();
 
     ImGui_ImplOpenGL3_Shutdown();

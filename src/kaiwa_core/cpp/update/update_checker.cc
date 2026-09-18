@@ -233,21 +233,23 @@ UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &
     UpdateInfo info;
 
     CURL *curl = curl_easy_init();
-
-    // Certificate trust: without this every https request fails on a
-
-    // machine that never installed the toolchain (#374).
-
-    const std::string trust =
-        DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
-    LOG_DEBUG("Update check TLS trust: {}\n", trust);
-    char errbuf[CURL_ERROR_SIZE] = {0};
-    curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
     if (!curl)
     {
         info.error = "Failed to initialize libcurl";
         return info;
     }
+
+    // Certificate trust: without this every https request fails on a
+    // machine that never installed the toolchain (#374).
+    //
+    // After the null check, not before it: this used to call applyTlsTrust
+    // and curl_easy_setopt on a possibly null handle and test it only
+    // afterwards (#F13).
+    const std::string trust =
+        DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    LOG_DEBUG("Update check TLS trust: {}\n", trust);
+    char errbuf[CURL_ERROR_SIZE] = {0};
+    curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
 
     std::string responseBody;
 

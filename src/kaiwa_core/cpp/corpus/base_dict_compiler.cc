@@ -89,6 +89,15 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
     RECORD_CALL();
     curl_global_init(CURL_GLOBAL_ALL);
     CURL *curl_handle = curl_easy_init();
+    if (curl_handle == nullptr)
+    {
+        // Rare - it means libcurl could not allocate - but every
+        // curl_easy_setopt below would then be a null dereference, turning
+        // resource exhaustion into a crash (#F13).
+        LOG_DEBUG("curl_easy_init failed; cannot check the timestamp of {}\n", url);
+        curl_global_cleanup();
+        return 0;
+    }
     curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
     // Cancellable and bounded, like the download below. A host that accepts
     // the connection and then says nothing would otherwise hang the whole
@@ -150,6 +159,11 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     }
 
     CURL *curl_handle = curl_easy_init();
+    if (curl_handle == nullptr)
+    {
+        LOG_DEBUG("curl_easy_init failed; cannot download {}\n", url);
+        return std::string();
+    }
     curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl_handle, CURLOPT_VERBOSE, 0L);
     // Progress reporting stays off; the callback exists purely so a cancel

@@ -65,30 +65,56 @@ class PaddleOCREngine : public IOCREngine
         return last_inference_ms_;
     }
 
-    /// Read-only access to the current configuration.
+    /// Read-only access to the load-time configuration: model paths, thread
+    /// count, precision. Everything here is fixed once init() has run.
+    ///
+    /// The three live-tunable values are deliberately NOT read from here.
+    /// They are settings-window sliders, so the UI thread writes them while
+    /// the OCR worker's inference thread reads them, and plain struct fields
+    /// made that a data race. Use detThreshold()/recThreshold()/maxSide().
     const PaddleOCRConfig &config() const
     {
         return config_;
     }
 
-    /// Update thresholds without reloading models (takes effect on next inference).
+    /// Update thresholds without reloading models (takes effect on the next
+    /// inference — one already in flight keeps the values it started with).
     void setDetThreshold(float t)
     {
-        config_.det_thresh = t;
+        det_thresh_.store(t, std::memory_order_relaxed);
     }
     void setRecThreshold(float t)
     {
-        config_.rec_thresh = t;
+        rec_thresh_.store(t, std::memory_order_relaxed);
     }
     void setMaxSide(int s)
     {
-        config_.max_side = s;
+        max_side_.store(s, std::memory_order_relaxed);
+    }
+    float detThreshold() const
+    {
+        return det_thresh_.load(std::memory_order_relaxed);
+    }
+    float recThreshold() const
+    {
+        return rec_thresh_.load(std::memory_order_relaxed);
+    }
+    int maxSide() const
+    {
+        return max_side_.load(std::memory_order_relaxed);
     }
 
   private:
     bool loadModels();
 
     PaddleOCRConfig config_;
+    /// The live-tunable subset of config_, held separately because the
+    /// settings window writes them from the UI thread while an inference
+    /// reads them on another (#F03). Seeded from config_ by the constructor
+    /// and by reinitialize().
+    std::atomic<float> det_thresh_{0.3f};
+    std::atomic<float> rec_thresh_{0.3f};
+    std::atomic<int> max_side_{960};
     /// Read from the UI thread (status indicator, tray tooltip) while the
     /// OCR worker thread performs the load.
     std::atomic<bool> ready_{false};

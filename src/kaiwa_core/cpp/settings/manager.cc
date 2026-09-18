@@ -1,6 +1,7 @@
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
 #include "kaiwa_api.hpp"
+#include <chrono>
 #include <filesystem>
 #include <mutex>
 #include <array>
@@ -35,6 +36,65 @@ YAML::Node loadDefaultSettingsTemplate()
 {
     return YAML::Load(settings_BasicSettingsData);
 }
+
+/// Write @p node to @p path without ever leaving the file half-written.
+///
+/// Opening the real file with the default truncating mode destroys the old
+/// contents before a byte of the new ones is written, so a crash, a full
+/// disk or a killed process between those two moments leaves an empty or
+/// partial config — and the next launch, finding unparseable YAML, replaces
+/// it with defaults. That is how a settings file is silently lost (#F06).
+///
+/// Writing a sibling temporary and renaming it over the original closes the
+/// window: rename is atomic on both platforms we build for, so the file on
+/// disk is either entirely the old settings or entirely the new ones.
+bool writeConfigAtomically(const std::string &path, const YAML::Node &node)
+{
+    namespace fs = std::filesystem;
+    const fs::path target = fs::path(path);
+    fs::path temp = target;
+    temp += ".tmp";
+
+    try
+    {
+        {
+            std::ofstream fout(temp, std::ios::binary | std::ios::trunc);
+            if (!fout.is_open())
+            {
+                LOG_DEBUG("Failed to open {} for writing.\n", temp.string());
+                return false;
+            }
+            fout << node;
+            fout.flush();
+            if (!fout)
+            {
+                LOG_DEBUG("Failed while writing {}.\n", temp.string());
+                fout.close();
+                std::error_code ignored;
+                fs::remove(temp, ignored);
+                return false;
+            }
+        } // closed here: the rename must not race the stream's own flush
+
+        std::error_code ec;
+        fs::rename(temp, target, ec);
+        if (ec)
+        {
+            LOG_DEBUG("Failed to replace {}: {}\n", target.string(), ec.message());
+            std::error_code ignored;
+            fs::remove(temp, ignored);
+            return false;
+        }
+        return true;
+    }
+    catch (const std::exception &e)
+    {
+        LOG_DEBUG("An error occurred while saving settings: {}\n", e.what());
+        std::error_code ignored;
+        fs::remove(temp, ignored);
+        return false;
+    }
+}
 } // namespace
 
 SettingsManager::SettingsManager()
@@ -57,36 +117,32 @@ bool SettingsManager::save()
         return true;
     }
 
-    try
+    LOG_DEBUG("Saving settings\n");
+    if (!writeConfigAtomically(configPath_, config_))
     {
-        LOG_DEBUG("Saving settings\n");
-        std::ofstream fout(configPath_);
-        if (!fout.is_open())
-        {
-            LOG_DEBUG("Failed to open settings file for writing.\n");
-            return false;
-        }
-        fout << config_;
-        return true;
-    }
-    catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
-    {
-        LOG_DEBUG("An error occurred while saving settings: {}", e.what());
+        return false;
     }
 
-    return false;
+    // Only now: leaving this set after a successful save made every
+    // subsequent save() rewrite the file whether anything had changed or
+    // not, and made wasChanged useless as the "is there unsaved work"
+    // signal it is named for (#F06).
+    wasChanged = false;
+    return true;
 }
 
-DictionaryEntry SettingsManager::getDictionarySettings(const std::string &dictionaryName) const
+namespace
+{
+/// Read one dictionary entry. The caller must already hold configMutex.
+DictionaryEntry readDictionaryEntry(const YAML::Node &config, const std::string &dictionaryName)
 {
     DictionaryEntry entry;
-    std::shared_lock lock(configMutex);
-    if (!config_["dictionaries"][dictionaryName])
+    if (!config["dictionaries"][dictionaryName])
     {
         return entry;
     }
 
-    const YAML::Node &node = config_["dictionaries"][dictionaryName];
+    const YAML::Node &node = config["dictionaries"][dictionaryName];
     entry.name = dictionaryName;
     entry.enabled = node["enabled"].as<bool>();
     entry.last_update = node["last_update"].as<time_t>();
@@ -95,6 +151,13 @@ DictionaryEntry SettingsManager::getDictionarySettings(const std::string &dictio
         entry.urls.push_back(it.as<std::string>());
     }
     return entry;
+}
+} // namespace
+
+DictionaryEntry SettingsManager::getDictionarySettings(const std::string &dictionaryName) const
+{
+    std::shared_lock lock(configMutex);
+    return readDictionaryEntry(config_, dictionaryName);
 }
 
 bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, const DictionaryEntry &entry)
@@ -130,8 +193,13 @@ std::vector<DictionaryEntry> SettingsManager::getDictionaries() const
     const YAML::Node &node = config_["dictionaries"];
     for (const auto &dictIt : node)
     {
-        auto dict = getDictionarySettings(dictIt.first.as<std::string>());
-        dictionaries.push_back(dict);
+        // readDictionaryEntry, not getDictionarySettings: the latter takes
+        // configMutex, and we already hold it. Recursively acquiring a
+        // std::shared_mutex in shared mode is undefined behaviour, and
+        // deadlocks for real as soon as a writer is queued between the two
+        // acquisitions — most implementations block new readers to stop
+        // writers starving. Found while fixing #F06, not part of it.
+        dictionaries.push_back(readDictionaryEntry(config_, dictIt.first.as<std::string>()));
     }
     return dictionaries;
 }
@@ -862,19 +930,42 @@ bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfM
 
         loadedConfig = loadDefaultSettingsTemplate();
         LOG_DEBUG("Error loading {}: {}, recreating\n", path, e.what());
-        try
+
+        // Keep whatever was there before replacing it with defaults.
+        //
+        // This branch also runs when the file simply does not exist yet, so
+        // it is not necessarily a disaster — but when it IS a disaster, the
+        // user's entire configuration is about to be overwritten because we
+        // could not parse it. A single mistyped line in a hand-edited file
+        // used to mean the rest was gone with no way back (#F06). The copy
+        // is timestamped so a second bad launch cannot clobber the first
+        // one's evidence.
         {
-            std::ofstream fout(path);
-            if (!fout.is_open())
+            namespace fs = std::filesystem;
+            std::error_code ec;
+            if (fs::exists(fs::path(path), ec) && !ec)
             {
-                LOG_DEBUG("Failed to open settings file {} for writing.\n", path);
-                return false;
+                const auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
+                                       std::chrono::system_clock::now().time_since_epoch())
+                                       .count();
+                fs::path damaged = fs::path(path);
+                damaged += ".damaged-" + std::to_string(stamp);
+                std::error_code renameError;
+                fs::rename(fs::path(path), damaged, renameError);
+                if (renameError)
+                {
+                    LOG_DEBUG("Could not preserve the unreadable settings file: {}\n", renameError.message());
+                }
+                else
+                {
+                    LOG_INFO("Settings at {} could not be read; the previous file is kept as {}\n", path,
+                             damaged.string());
+                }
             }
-            fout << loadedConfig << std::flush;
         }
-        catch (const std::runtime_error &writeError)
+
+        if (!writeConfigAtomically(path, loadedConfig))
         {
-            LOG_DEBUG("An error occurred while saving settings: {}", writeError.what());
             return false;
         }
     }

@@ -205,10 +205,6 @@ else()
   set(KAIWA_WITH_MECAB OFF CACHE BOOL "Build the vendored MeCab engine and MeCabTokenizer")
 endif()
 
-if(UNIX)
-  set(KAIWA_LENS_WITH_SERVER ON CACHE BOOL "Build the server for kaiwa_core")
-endif()
-
 if(WIN32)
   add_definitions("-D_WIN32_WINNT_VISTA=0x0600")
   add_definitions("-D_WIN32_WINNT_WIN7=0x0601")
@@ -291,14 +287,20 @@ ExternalProject_Add(LuaCompiler
 include(cmake/lua.cmake)
 message(STATUS "Lua sources at '${LUA_SOURCE_DIR}'")
 
-# ASIO's defines used to live here, applied to every target on every
-# platform for a library only kaiwa_webapp uses — and that is gated on
-# KAIWA_LENS_WITH_SERVER, which is set under if(UNIX) alone, so on the
-# primary platform nothing ever compiled a line of asio with them (#293).
-# They are now on the two targets that actually include it.
-add_definitions(-DBOOST_ALL_NO_LIB)
-add_definitions(-D_WIN32_WINNT=0x0501)
-add_definitions(-D_WINSOCK_DEPRECATED_NO_WARNINGS)
+# The Windows API level every target compiles against.
+#
+# This was -D_WIN32_WINNT=0x0501 - Windows XP - which contradicted both the
+# documented runtime (x64 Windows 10+) and the code: src/kaiwa_app/main.cc
+# used to #undef and redefine it to 0x0600 before including Windows.h,
+# precisely because the global was too low. Declaring XP also hides
+# everything newer, so any modern API had to be reached for by hand.
+# 0x0A00 is Windows 10, which is what we actually ship to.
+#
+# BOOST_ALL_NO_LIB and _WINSOCK_DEPRECATED_NO_WARNINGS were removed with the
+# web server: they existed for asio/Crow, no first-party code uses Boost or
+# winsock, and asio's remaining defines are already on the targets that
+# include it (#293).
+add_definitions(-D_WIN32_WINNT=0x0A00)
 
 set(LIBXML2_WITH_LZMA OFF)
 set(LIBXML2_WITH_ZLIB OFF)
@@ -724,12 +726,6 @@ if (KAIWA_LENS_WITH_KAIWALIB)
   target_include_directories(KAIWA_CORE PUBLIC externals/yaml-cpp/include)
   target_include_directories(KAIWA_CORE PUBLIC externals/rapidcsv/src)
   target_include_directories(KAIWA_CORE PUBLIC ${CMAKE_BINARY_DIR}/externals/libxml2)
-endif()
-
-# KaiwaLens Web Application (Mini App Server)
-if (KAIWA_LENS_WITH_SERVER)
-  add_subdirectory(src/kaiwa_webapp)
-  add_dependencies(KAIWA_WEBAPP KAIWA_CORE)
 endif()
 
 if (KAIWA_LENS_WITH_APP)

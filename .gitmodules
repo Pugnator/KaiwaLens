@@ -19,6 +19,11 @@
 [submodule "externals/rapidcsv"]
 	path = externals/rapidcsv
 	url = https://github.com/d99kris/rapidcsv.git
+# asio was vendored for Crow and nothing else. The web server is gone and no
+# first-party file includes asio, so this submodule is dead weight and should
+# be removed - `git submodule deinit externals/asio && git rm externals/asio`.
+# Left registered rather than half-removed: dropping the entry while the
+# gitlink and working tree remain produces a submodule git cannot resolve.
 [submodule "externals/asio"]
 	path = externals/asio
 	url = https://github.com/chriskohlhoff/asio.git
@@ -40,9 +45,6 @@
 [submodule "externals/llama.cpp"]
 	path = externals/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp.git
-[submodule "src/kaiwa_webapp/Crow"]
-	path = src/kaiwa_webapp/Crow
-	url = https://github.com/CrowCpp/Crow.git
 [submodule "docs/ui/oracle"]
 	path = docs/ui/oracle
 	url = git@github.com:Pugnator/llm-ui-design-oracle.git

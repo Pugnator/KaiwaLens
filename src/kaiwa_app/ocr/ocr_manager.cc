@@ -37,18 +37,21 @@ void OCRManager::start(const Settings::SettingsManager &settings)
         return;
     }
 
-    engine_ = createEngine(settings);
-    if (!engine_)
+    // Named type, not auto: createEngine hands back a unique_ptr and the
+    // conversion to shared_ptr has to happen here, before the store().
+    std::shared_ptr<IOCREngine> engine = createEngine(settings);
+    if (!engine)
     {
         LOG_INFO("OCR engine is disabled\n");
         return;
     }
+    engine_.store(engine);
 
     timeout_ms_.store(settings.getInt("ocr.timeout_ms", 5000), std::memory_order_relaxed);
 
     running_.store(true);
     worker_ = std::thread(&OCRManager::workerLoop, this);
-    LOG_INFO("OCRManager started with engine: {}\n", engine_->name());
+    LOG_INFO("OCRManager started with engine: {}\n", engine->name());
 }
 
 void OCRManager::stop()
@@ -71,14 +74,60 @@ void OCRManager::stop()
         worker_.join();
     }
 
-    engine_.reset();
+    // Join any inference the worker abandoned after a timeout. One of these
+    // may still be inside ONNX Runtime with the engine held alive by its own
+    // shared_ptr copy; returning from stop() while that is true means the
+    // process can start tearing down runtime state underneath it. Waiting is
+    // the only correct answer, and by construction there are at most
+    // kMaxInflightInferences of them.
+    {
+        std::vector<AbandonedInference> pending;
+        {
+            std::lock_guard<std::mutex> lock(abandoned_mutex_);
+            pending.swap(abandoned_);
+        }
+        if (!pending.empty())
+        {
+            LOG_INFO("OCRManager: waiting for {} abandoned inference(s) to finish\n", pending.size());
+        }
+        for (auto &a : pending)
+        {
+            if (a.thread.joinable())
+            {
+                a.thread.join();
+            }
+        }
+    }
+
+    engine_.store(nullptr);
     LOG_INFO("OCRManager stopped\n");
+}
+
+void OCRManager::reapAbandoned()
+{
+    std::lock_guard<std::mutex> lock(abandoned_mutex_);
+    std::erase_if(abandoned_,
+                  [](AbandonedInference &a)
+                  {
+                      // Only join what has already finished: join() on a
+                      // still-running inference would block the worker,
+                      // which is exactly what abandoning it avoided.
+                      if (!a.done->load(std::memory_order_acquire))
+                      {
+                          return false;
+                      }
+                      if (a.thread.joinable())
+                      {
+                          a.thread.join();
+                      }
+                      return true;
+                  });
 }
 
 #ifdef KAIWA_HAS_PADDLEOCR
 void OCRManager::submitCapture(cv::Mat image, double x, double y, double w, double h)
 {
-    if (!engine_ || !running_.load())
+    if (!engine_.load() || !running_.load())
     {
         LOG_WARN("OCRManager: cannot submit — not running\n");
         return;
@@ -111,19 +160,28 @@ OCRManager::CaptureRegion OCRManager::lastCaptureRegion() const
 
 std::string OCRManager::engineName() const
 {
-    return engine_ ? engine_->name() : "none";
+    auto engine = engine_.load();
+    return engine ? engine->name() : "none";
 }
 
 bool OCRManager::isReady() const
 {
-    return engine_ && engine_->isReady();
+    auto engine = engine_.load();
+    return engine && engine->isReady();
 }
 
 // ── Runtime OCR parameter forwarding ──────────────────────────
+//
+// Every one of these loads the shared_ptr into a local first. Holding that
+// copy is what keeps the engine alive for the duration of the call: a reload
+// on the worker thread can swap engine_ at any moment, and `engine_.load()`
+// used inline would leave the returned raw pointer dangling the instant the
+// last other reference went away.
 void OCRManager::setDetThreshold(float t)
 {
 #ifdef KAIWA_HAS_PADDLEOCR
-    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+    auto engine = engine_.load();
+    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine.get()))
     {
         p->setDetThreshold(t);
     }
@@ -134,7 +192,8 @@ void OCRManager::setDetThreshold(float t)
 void OCRManager::setRecThreshold(float t)
 {
 #ifdef KAIWA_HAS_PADDLEOCR
-    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+    auto engine = engine_.load();
+    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine.get()))
     {
         p->setRecThreshold(t);
     }
@@ -145,7 +204,8 @@ void OCRManager::setRecThreshold(float t)
 void OCRManager::setMaxSide(int s)
 {
 #ifdef KAIWA_HAS_PADDLEOCR
-    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+    auto engine = engine_.load();
+    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine.get()))
     {
         p->setMaxSide(s);
     }
@@ -156,9 +216,10 @@ void OCRManager::setMaxSide(int s)
 float OCRManager::detThreshold() const
 {
 #ifdef KAIWA_HAS_PADDLEOCR
-    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+    auto engine = engine_.load();
+    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine.get()))
     {
-        return p->config().det_thresh;
+        return p->detThreshold();
     }
 #endif
     return 0.3f;
@@ -166,9 +227,10 @@ float OCRManager::detThreshold() const
 float OCRManager::recThreshold() const
 {
 #ifdef KAIWA_HAS_PADDLEOCR
-    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+    auto engine = engine_.load();
+    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine.get()))
     {
-        return p->config().rec_thresh;
+        return p->recThreshold();
     }
 #endif
     return 0.3f;
@@ -176,9 +238,10 @@ float OCRManager::recThreshold() const
 int OCRManager::maxSide() const
 {
 #ifdef KAIWA_HAS_PADDLEOCR
-    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine_.get()))
+    auto engine = engine_.load();
+    if (auto *p = dynamic_cast<PaddleOCREngine *>(engine.get()))
     {
-        return p->config().max_side;
+        return p->maxSide();
     }
 #endif
     return 960;
@@ -236,12 +299,12 @@ void OCRManager::workerLoop()
     // Load models before serving requests: doing it lazily inside the first
     // recognize() charges the load to that capture's inference timeout, so a
     // cold first capture could time out and silently produce nothing.
-    if (engine_)
+    if (auto engine = engine_.load())
     {
-        if (engine_->init())
+        if (engine->init())
         {
-            LOG_INFO("OCRManager: engine ready ({})\n", engine_->name());
-            warmUpEngine(*engine_);
+            LOG_INFO("OCRManager: engine ready ({})\n", engine->name());
+            warmUpEngine(*engine);
         }
         else
         {
@@ -273,14 +336,21 @@ void OCRManager::workerLoop()
             {
                 lock.unlock();
                 LOG_INFO("OCRManager: reloading engine after model update\n");
-                engine_ = createEngine(Settings::SettingsManager::get());
-                if (engine_ && engine_->init())
+                // Build and initialise the replacement before publishing it.
+                // Storing first and initialising through engine_ would let
+                // the UI thread observe a half-loaded engine, and isReady()
+                // would answer for the new one while the old one was still
+                // the last thing that worked.
+                std::shared_ptr<IOCREngine> engine = createEngine(Settings::SettingsManager::get());
+                if (engine && engine->init())
                 {
-                    LOG_INFO("OCRManager: engine ready ({})\n", engine_->name());
+                    LOG_INFO("OCRManager: engine ready ({})\n", engine->name());
+                    engine_.store(engine);
                 }
                 else
                 {
                     LOG_WARN("OCRManager: engine reload failed — OCR unavailable\n");
+                    engine_.store(nullptr);
                 }
                 continue;
             }
@@ -302,23 +372,47 @@ void OCRManager::workerLoop()
 
 #ifdef KAIWA_HAS_PADDLEOCR
         OCREngineResult ocr_result;
-        if (engine_)
+        reapAbandoned();
+        auto engine = engine_.load();
+        if (engine && inflight_.load(std::memory_order_acquire) >= kMaxInflightInferences)
         {
-            // Run inference on a detached thread via packaged_task (not
+            // Every slot is occupied by an inference that already blew its
+            // deadline. Starting another would add a thread and an ONNX
+            // Runtime working set to a pile that is evidently not draining.
+            LOG_WARN("OCRManager: {} inference(s) still running past their deadline — skipping this capture\n",
+                     inflight_.load(std::memory_order_acquire));
+            engine.reset();
+        }
+        if (engine)
+        {
+            // Run inference on a separate thread via packaged_task (not
             // std::async, whose future blocks in its destructor) and own
             // the image + engine inside the task. On timeout the worker
             // abandons it and stays responsive for the next capture; the
             // orphan finishes on its own and its result is discarded
             // (#279).
-            auto engine = engine_;
+            //
+            // The thread is kept rather than detached, so stop() can wait
+            // for it: the task holds a shared_ptr to the engine, and the
+            // process must not tear ONNX Runtime down around a live Run()
+            // (#F03).
+            auto done = std::make_shared<std::atomic<bool>>(false);
+            inflight_.fetch_add(1, std::memory_order_acq_rel);
             auto task = std::make_shared<std::packaged_task<OCREngineResult()>>(
                 [engine, img = std::move(image)]() mutable { return engine->recognize(img); });
             auto future = task->get_future();
-            std::thread([task] { (*task)(); }).detach();
+            std::thread runner(
+                [this, task, done]
+                {
+                    (*task)();
+                    inflight_.fetch_sub(1, std::memory_order_acq_rel);
+                    done->store(true, std::memory_order_release);
+                });
 
             auto deadline = std::chrono::milliseconds(timeout_ms_.load());
             if (future.wait_for(deadline) == std::future_status::ready)
             {
+                runner.join();
                 if (!cancelled_.load(std::memory_order_acquire))
                 {
                     ocr_result = future.get();
@@ -331,6 +425,8 @@ void OCRManager::workerLoop()
             else
             {
                 LOG_WARN("OCRManager: inference timed out after {} ms — abandoning it\n", timeout_ms_.load());
+                std::lock_guard<std::mutex> lock(abandoned_mutex_);
+                abandoned_.push_back({std::move(runner), std::move(done)});
             }
         }
 #else

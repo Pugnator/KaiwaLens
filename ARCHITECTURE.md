@@ -7,14 +7,14 @@ document has a bug.
 
 ## The shape
 
-One C++20 engine, four shells:
+One C++20 engine, three shells:
 
 ```
-┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌──────────────┐
-│  kaiwa_app  │ │ kotoba_app  │ │  kaiwa_cli  │ │ kaiwa_webapp │
-│ OCR overlay │ │  word games │ │  batch/CLI  │ │ HTTP (Linux) │
-└──────┬──────┘ └──────┬──────┘ └──────┬──────┘ └──────┬───────┘
-       └───────────────┴───────┬───────┴───────────────┘
+┌─────────────┐ ┌─────────────┐ ┌─────────────┐
+│  kaiwa_app  │ │ kotoba_app  │ │  kaiwa_cli  │
+│ OCR overlay │ │  word games │ │  batch/CLI  │
+└──────┬──────┘ └──────┬──────┘ └──────┬──────┘
+       └───────────────┴───────┬───────┘
                         ┌──────┴───────┐
                         │  kaiwa_core  │  one shared library
                         └──────┬───────┘
@@ -33,7 +33,6 @@ One C++20 engine, four shells:
   is also the dependency surface a mobile port needs (#360).
 - **`kaiwa_cli`** — scriptable access to everything, plus the batch tools
   (corpus generators, sentence search) that deliberately bypass the facade.
-- **`kaiwa_webapp`** — a Crow HTTP server exposing the engine (Linux).
 
 ## Layers inside the core
 

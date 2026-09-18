@@ -19,6 +19,9 @@ namespace fs = std::filesystem;
 
 PaddleOCREngine::PaddleOCREngine(const PaddleOCRConfig &config) : config_(config)
 {
+    det_thresh_.store(config.det_thresh, std::memory_order_relaxed);
+    rec_thresh_.store(config.rec_thresh, std::memory_order_relaxed);
+    max_side_.store(config.max_side, std::memory_order_relaxed);
 }
 
 PaddleOCREngine::~PaddleOCREngine() = default;
@@ -31,6 +34,9 @@ bool PaddleOCREngine::init()
 bool PaddleOCREngine::reinitialize(const PaddleOCRConfig &config)
 {
     config_ = config;
+    det_thresh_.store(config.det_thresh, std::memory_order_relaxed);
+    rec_thresh_.store(config.rec_thresh, std::memory_order_relaxed);
+    max_side_.store(config.max_side, std::memory_order_relaxed);
     ready_ = false;
     init_attempted_ = false;
     det_session_.reset();
@@ -180,12 +186,20 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
 
     auto t_start = std::chrono::high_resolution_clock::now();
 
+    // Snapshot the live-tunable values once, so this inference runs against a
+    // consistent set even if the settings window moves a slider halfway
+    // through it. Reading the atomics at each use site would be race-free but
+    // could still detect at one threshold and recognise at another.
+    const int max_side = maxSide();
+    const float det_thresh = detThreshold();
+    const float rec_thresh = recThreshold();
+
     try
     {
         // ----- DETECTION -----
         auto t_det_start = std::chrono::high_resolution_clock::now();
 
-        auto det_pre = detPreprocess(image, config_.max_side);
+        auto det_pre = detPreprocess(image, max_side);
         if (det_pre.tensor.empty())
         {
             LOG_WARN("Detection preprocessing produced empty tensor\n");
@@ -215,7 +229,7 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
         int out_h = static_cast<int>(det_dims.size() > 2 ? det_dims[2] : det_pre.height);
         int out_w = static_cast<int>(det_dims.size() > 3 ? det_dims[3] : det_pre.width);
 
-        auto boxes = detPostprocess(det_data, out_h, out_w, det_pre.ratio_h, det_pre.ratio_w, config_.det_thresh);
+        auto boxes = detPostprocess(det_data, out_h, out_w, det_pre.ratio_h, det_pre.ratio_w, det_thresh);
 
         auto t_det_end = std::chrono::high_resolution_clock::now();
         double det_ms = std::chrono::duration<double, std::milli>(t_det_end - t_det_start).count();
@@ -310,10 +324,10 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
             auto rec_result = recPostprocess(rec_data, seq_len, num_chars, dictionary_);
 
             LOG_DEBUG("PaddleOCR rec region: {}x{} (cropped) → text=\"{}\" conf={:.3f} thresh={:.3f}{}\n", cropped.cols,
-                      cropped.rows, rec_result.text, rec_result.confidence, config_.rec_thresh,
+                      cropped.rows, rec_result.text, rec_result.confidence, rec_thresh,
                       verticalRotated ? " [vertical]" : "");
 
-            if (!rec_result.text.empty() && rec_result.confidence >= config_.rec_thresh)
+            if (!rec_result.text.empty() && rec_result.confidence >= rec_thresh)
             {
                 OCRTextResult item;
                 item.text = std::move(rec_result.text);
