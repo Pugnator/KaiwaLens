@@ -244,3 +244,72 @@ TEST(KaiwaCliConfigOption, MissingConfigFails)
     EXPECT_NE(WEXITSTATUS(exitCode), 0);
 #endif
 }
+
+/// The retired update URL is rewritten when an old config is loaded.
+///
+/// `update.url` shipped as https://kaiwalens.org/update/latest.json from the
+/// commit that introduced it. That address returns 404, and because the key
+/// was present in every generated config it shadowed the correct default in
+/// app_update_window.cc — so the update check could not succeed on any
+/// install. Fixing the template only helps new installs; nothing rewrites an
+/// existing config.yml on upgrade, so the value is repaired on load.
+///
+/// Without the repair in loadConfigFromPath this fails: the dead URL is read
+/// straight back out.
+TEST(SettingsManagerConfig, RetiredUpdateUrlIsRewrittenOnLoad)
+{
+    auto &manager = Settings::SettingsManager::get();
+    const auto originalPath = manager.getConfigPath();
+    ASSERT_FALSE(originalPath.empty());
+
+    auto stale = generateUniqueTempPath("stale-update-url", ".yml");
+    {
+        std::ofstream out(stale);
+        ASSERT_TRUE(out.is_open());
+        out << "version: 2\n"
+               "update:\n"
+               "  url: \"https://kaiwalens.org/update/latest.json\"\n"
+               "  enabled: true\n"
+               "  check_on_startup: true\n";
+    }
+
+    ASSERT_TRUE(manager.reloadFromFile(stale.string(), false));
+    EXPECT_EQ(manager.getString("update.url", ""), "https://kaiwalens.org/downloads/kaiwa_latest.json")
+        << "the retired address should have been replaced in memory";
+
+    // And on disk, so the correction survives even if this process never
+    // saves settings for any other reason.
+    std::ifstream back(stale);
+    const std::string onDisk((std::istreambuf_iterator<char>(back)), std::istreambuf_iterator<char>());
+    EXPECT_EQ(onDisk.find("update/latest.json"), std::string::npos) << "the dead URL is still in the file";
+    EXPECT_NE(onDisk.find("downloads/kaiwa_latest.json"), std::string::npos);
+
+    ASSERT_TRUE(manager.reloadFromFile(originalPath, true));
+    std::error_code ec;
+    std::filesystem::remove(stale, ec);
+}
+
+/// A URL the user chose themselves is left alone: the repair above matches
+/// the one retired address exactly rather than overwriting the key.
+TEST(SettingsManagerConfig, ADeliberateUpdateUrlSurvivesLoad)
+{
+    auto &manager = Settings::SettingsManager::get();
+    const auto originalPath = manager.getConfigPath();
+
+    auto custom = generateUniqueTempPath("custom-update-url", ".yml");
+    {
+        std::ofstream out(custom);
+        ASSERT_TRUE(out.is_open());
+        out << "version: 2\n"
+               "update:\n"
+               "  url: \"https://example.invalid/my/own/manifest.json\"\n"
+               "  enabled: true\n";
+    }
+
+    ASSERT_TRUE(manager.reloadFromFile(custom.string(), false));
+    EXPECT_EQ(manager.getString("update.url", ""), "https://example.invalid/my/own/manifest.json");
+
+    ASSERT_TRUE(manager.reloadFromFile(originalPath, true));
+    std::error_code ec;
+    std::filesystem::remove(custom, ec);
+}

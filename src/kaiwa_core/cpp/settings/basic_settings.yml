@@ -154,7 +154,7 @@ anki:
 version: 2
 
 update:
-  url: "https://kaiwalens.org/update/latest.json"
+  url: "https://kaiwalens.org/downloads/kaiwa_latest.json"
   enabled: true
   check_on_startup: true
 

@@ -982,6 +982,34 @@ bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfM
                 LOG_DEBUG("Settings file has to be updated\n");
             }
         }
+
+        // Repair a settings key that has pointed at a dead URL since it was
+        // introduced.
+        //
+        // `update.url` shipped as https://kaiwalens.org/update/latest.json,
+        // which returns 404 and always has; the correct manifest is at
+        // /downloads/kaiwa_latest.json. Because the value was present in
+        // every generated config, it shadowed the correct default in
+        // app_update_window.cc and the application's update check could
+        // never succeed on any install.
+        //
+        // Fixing the template alone only helps new installs — an existing
+        // config.yml keeps the dead value forever, since nothing rewrites
+        // settings on upgrade. So the stale value is replaced here, matched
+        // exactly so that a URL the user chose deliberately is left alone.
+        if (loadedConfig["update"] && loadedConfig["update"]["url"])
+        {
+            constexpr const char *kDeadUpdateUrl = "https://kaiwalens.org/update/latest.json";
+            if (loadedConfig["update"]["url"].as<std::string>() == kDeadUpdateUrl)
+            {
+                const auto fixed = defaultConfig["update"] && defaultConfig["update"]["url"]
+                                       ? defaultConfig["update"]["url"].as<std::string>()
+                                       : std::string("https://kaiwalens.org/downloads/kaiwa_latest.json");
+                loadedConfig["update"]["url"] = fixed;
+                LOG_INFO("Settings: update.url pointed at a retired address; corrected to {}\n", fixed);
+                writeConfigAtomically(path, loadedConfig);
+            }
+        }
     }
     catch (const YAML::Exception &versionError)
     {
