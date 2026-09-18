@@ -353,6 +353,14 @@ GLFWwindow *captureOverlayInit()
 
     glfwSetWindowAttrib(win, GLFW_FLOATING, GLFW_TRUE);
     glfwSetWindowAttrib(win, GLFW_RESIZABLE, GLFW_TRUE);
+    // A floor on the resizable overlay (UI-LAY-004, NC-2). Every ImGui
+    // window in this shell but one is positioned at 0,0 with NoResize and
+    // sized to the viewport, so THIS is the size the user can actually
+    // drag - and nothing stopped them dragging it to nothing. 640x480
+    // clears the widest fixed content in the tree (620px) with room for
+    // padding; below that the layout has never been looked at, which is
+    // exactly what the non-conformance said.
+    glfwSetWindowSizeLimits(win, 640, 480, GLFW_DONT_CARE, GLFW_DONT_CARE);
     glfwSetWindowAttrib(win, GLFW_DECORATED, GLFW_FALSE);
     glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
     // glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);

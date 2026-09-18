@@ -418,6 +418,28 @@ int main()
             kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         }
 
+        // ─── One frame per iteration, owned here ──────────────────────
+        //
+        // Each draw*Window used to open and close its own ImGui frame. That
+        // made every one of them responsible for a three-call prologue and a
+        // three-call epilogue, and a window that forgot did not assert - it
+        // dereferenced a window that was never begun and the application
+        // closed with no message. drawKaiwa_appUpdatePrompt forgot, from the
+        // day it was written, and nobody could see it until the update URL
+        // was fixed and the prompt became reachable.
+        //
+        // The loop owns the frame now and the windows only draw, which is
+        // also what makes them testable: imgui_test_engine drives a host
+        // loop exactly like this one.
+        //
+        // Transparent by default because that is the overlay's resting
+        // state; a window that wants a ground paints one during its draw
+        // (kaiwaClearToGround), and the glClear below picks it up.
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplGlfw_NewFrame();
+        ImGui::NewFrame();
+
         {
             const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
             if (mode == KaiwaMode::OCR || mode == KaiwaMode::WatchSelect)
@@ -498,6 +520,13 @@ int main()
                 glfwSetWindowOpacity(overlayWindow, 0.0f);
             }
         }
+
+        // Closed unconditionally: a frame opened and never rendered
+        // strands ImGui mid-frame, and the next NewFrame walks a half-built
+        // draw list. There is no path out of the loop body between the two.
+        ImGui::Render();
+        glClear(GL_COLOR_BUFFER_BIT);
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         glfwSwapBuffers(overlayWindow);
     }

@@ -475,9 +475,6 @@ void drawKaiwa_wordInfoWindow()
         }
     }
 
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
     kaiwaClearToGround();
     // Pinned to the actual framebuffer, under its own name, never saved.
     // The card used to Begin("KaiwaLens") — the SAME window name every other
@@ -1142,10 +1139,7 @@ void drawKaiwa_wordInfoWindow()
     }
 
     ImGui::End();
-    ImGui::Render();
 
     kaiwaClearToGround();
-    glClear(GL_COLOR_BUFFER_BIT);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     lastSnippet = snippet;
 }

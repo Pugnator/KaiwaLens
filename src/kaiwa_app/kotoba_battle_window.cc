@@ -6698,10 +6698,6 @@ void drawKaiwa_kotobaBattleWindow()
         }
     }
 
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
-
     glClearColor(0.12f, 0.12f, 0.14f, 1.0f);
 
     // Fill the GLFW viewport; user can resize the OS window freely
@@ -6823,8 +6819,4 @@ void drawKaiwa_kotobaBattleWindow()
     }
     ImGui::End();
     ImGui::PopStyleColor();
-
-    ImGui::Render();
-    glClear(GL_COLOR_BUFFER_BIT);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }

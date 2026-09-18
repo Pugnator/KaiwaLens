@@ -124,9 +124,6 @@ void drawKaiwa_dictionaryWindow()
         }
     }
 
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
     kaiwaClearToGround();
     ImGui::SetNextWindowSize(ImVec2(600, 400), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
@@ -347,8 +344,4 @@ void drawKaiwa_dictionaryWindow()
     ImGui::EndChild(); // FillContent
 
     ImGui::End();
-    ImGui::Render();
-
-    glClear(GL_COLOR_BUFFER_BIT);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }

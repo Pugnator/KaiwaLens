@@ -465,54 +465,20 @@ void drawKaiwa_appUpdatePrompt()
         return;
     }
 
-    // This function draws its OWN ImGui frame, the same as every other
-    // window in this shell — drawKaiwa_dictionaryWindow and the rest each
-    // call NewFrame ... Render themselves rather than sharing one frame
-    // opened by the loop.
+    // The render loop owns the frame; this only draws into it.
     //
-    // It never did, and calling ImGui::Begin outside a frame dereferences a
-    // window that was never begun: an access violation, not an assertion.
-    // Nothing caught it because none of the three messages below could be
-    // reached — the update check pointed at a URL that 404'd, so a manual
-    // check crashed and an automatic one silently did nothing. Fixing the
-    // URL is what turned a dormant bug into "checking for updates closes
-    // the application".
+    // It used to call ImGui::Begin without opening one at all, which is an
+    // access violation rather than an assertion — the application simply
+    // closed. That was invisible for as long as the update check pointed at
+    // a URL that 404'd and none of these three messages could be reached.
     //
-    // The clear is conditional. In Idle nothing else has drawn into this
-    // back buffer, so it must be cleared or the prompt appears over a stale
-    // frame. In any other mode that mode's window has already cleared and
-    // rendered, and clearing again would erase it and leave the prompt
-    // floating on an empty overlay.
-    const KaiwaMode modeAtEntry = kaiwaCurrentMode.load(std::memory_order_relaxed);
-    const bool ownsTheFrame = (modeAtEntry == KaiwaMode::Idle);
-
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
-    if (ownsTheFrame)
+    // In Idle no mode window has set a clear colour this frame, so this
+    // does; in any other mode that window has already chosen one and this
+    // must not override it.
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {
         kaiwaClearToGround();
     }
-
-    // Closed from a destructor rather than by a line at the bottom, because
-    // the body below returns early when there is no prompt to draw. A frame
-    // opened and never rendered leaves ImGui mid-frame for good: the next
-    // call to NewFrame asserts, and in a release build walks off the end of
-    // a half-built draw list. One escaping return is all it would take, and
-    // there is already one.
-    struct FrameCloser
-    {
-        bool clear;
-        ~FrameCloser()
-        {
-            ImGui::Render();
-            if (clear)
-            {
-                glClear(GL_COLOR_BUFFER_BIT);
-            }
-            ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        }
-    } frameCloser{ownsTheFrame};
 
     // "Up to date" transient message (3s)
     if (g_showUpToDate.load())

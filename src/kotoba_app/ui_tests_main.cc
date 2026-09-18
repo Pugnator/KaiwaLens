@@ -409,7 +409,20 @@ int main()
     while (!glfwWindowShouldClose(overlayWindow))
     {
         glfwPollEvents();
+
+        // The host owns the frame, the window only draws. This is the
+        // arrangement imgui_test_engine expects and the reason a window can
+        // be driven by a test at all.
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplGlfw_NewFrame();
+        ImGui::NewFrame();
+
         drawKaiwa_kotobaBattleWindow();
+
+        ImGui::Render();
+        glClear(GL_COLOR_BUFFER_BIT);
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
         glfwSwapBuffers(overlayWindow);
         ImGuiTestEngine_PostSwap(engine);
         if (ImGuiTestEngine_IsTestQueueEmpty(engine))

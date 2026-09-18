@@ -1,29 +1,30 @@
 #!/usr/bin/env python3
-"""Every kaiwa_app window that calls ImGui::Begin must open its own frame.
+"""The render loop owns the ImGui frame. Windows only draw.
 
-This shell does not open one frame per loop iteration. Each draw*Window
-function calls ImGui_ImplOpenGL3_NewFrame / ImGui_ImplGlfw_NewFrame /
-ImGui::NewFrame itself and calls ImGui::Render at the end. A function that
-calls ImGui::Begin without doing that dereferences a window that was never
-begun — an access violation, not an assertion, so a release build simply
-closes.
+Each draw*Window used to open and close its own frame: three backend calls
+in, three out, in every one of nine files. A window that forgot did not
+assert — it dereferenced a window that was never begun, and the application
+closed with no message. drawKaiwa_appUpdatePrompt forgot from the day it was
+written, invisibly, because the update check pointed at a URL that 404'd and
+none of its messages could be reached. The day the URL was fixed, checking
+for updates closed the app.
 
-That is not hypothetical. drawKaiwa_appUpdatePrompt did exactly this from
-the day it was written and nobody could see it, because the update check
-pointed at a URL that 404'd and none of its three messages was reachable.
-The moment the URL was fixed, checking for updates closed the application.
+That is now structural rather than a thing to remember. `main()` opens one
+frame per iteration and closes it before the swap; the windows draw into it.
+kotoba_app and the UI-test host do the same. It is also what makes the
+windows testable at all — imgui_test_engine drives a host loop shaped
+exactly like this one, which is how kotoba_ui_tests works.
 
-This is a LINT, not a behavioural test, and it is here because the real test
-cannot run: imgui_test_engine needs an OpenGL 3.3 context and CI runners
-have none. It catches the specific mistake that shipped; it does not prove
-any window actually draws.
+This check enforces the arrangement in both directions:
 
-The honest fix is structural — let the render loop own one frame and reduce
-the windows to drawing — at which point this check should be replaced by the
-inverse one. See docs/ui/UI_PROFILE.md.
+  * a window source must NOT open a frame — that is the loop's job, and two
+    frames in one iteration is the mirror-image crash;
+  * a host must open AND close one — a frame opened and never rendered
+    strands ImGui mid-frame, and the next NewFrame walks a half-built draw
+    list.
 
-Usage:  python tools/check_imgui_frames.py [src/kaiwa_app]
-Exit 1 if any file calls Begin without opening a frame.
+Usage:  python tools/check_imgui_frames.py
+Exit 1 on violation.
 """
 
 from __future__ import annotations
@@ -32,76 +33,82 @@ import re
 import sys
 from pathlib import Path
 
-DEFAULT_DIR = Path("src/kaiwa_app")
-
-# Files that legitimately draw inside a frame someone else opened. Each needs
-# a reason, because an entry here is a promise that some caller owns the
-# frame — the exact assumption that failed before.
-EXEMPT: dict[str, str] = {
-    # none today; every window in this shell opens its own frame.
+# Loops that legitimately own a frame. Everything else that draws must not.
+HOSTS = {
+    Path("src/kaiwa_app/main.cc"),
+    Path("src/kotoba_app/main.cc"),
+    Path("src/kotoba_app/ui_tests_main.cc"),
 }
 
-BEGIN = re.compile(r"\bImGui::Begin(?:Child)?\s*\(")
+WINDOW_DIRS = [Path("src/kaiwa_app"), Path("src/kotoba_app")]
+
 NEWFRAME = re.compile(r"\bImGui::NewFrame\s*\(\s*\)")
 RENDER = re.compile(r"\bImGui::Render\s*\(\s*\)")
-BACKEND_NEWFRAME = re.compile(r"\bImGui_Impl(?:OpenGL3|Glfw)_NewFrame\s*\(\s*\)")
+BACKEND_GL = re.compile(r"\bImGui_ImplOpenGL3_NewFrame\s*\(\s*\)")
+BACKEND_GLFW = re.compile(r"\bImGui_ImplGlfw_NewFrame\s*\(\s*\)")
+DRAWDATA = re.compile(r"\bImGui_ImplOpenGL3_RenderDrawData\s*\(")
+BEGIN = re.compile(r"\bImGui::Begin\s*\(")
 
 
 def strip_comments(text: str) -> str:
-    """So a Begin( inside a comment does not count as a call."""
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     return re.sub(r"//[^\n]*", "", text)
 
 
 def main() -> int:
-    root = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_DIR
-    if not root.is_dir():
-        print(f"no such directory: {root}", file=sys.stderr)
-        return 2
-
     problems: list[str] = []
-    checked = 0
+    windows = 0
+    hosts_seen = 0
 
-    for path in sorted(root.glob("*.cc")):
-        source = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+    for directory in WINDOW_DIRS:
+        if not directory.is_dir():
+            print(f"no such directory: {directory}", file=sys.stderr)
+            return 2
+        for path in sorted(directory.glob("*.cc")):
+            source = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+            opens = bool(NEWFRAME.search(source))
+            key = Path(*path.parts)  # normalise for comparison
 
-        # Begin, not BeginChild: a child is drawn inside a parent window and
-        # says nothing about who owns the frame.
-        top_level_begin = len(re.findall(r"\bImGui::Begin\s*\(", source))
-        if top_level_begin == 0:
-            continue
+            if key in HOSTS:
+                hosts_seen += 1
+                if not opens:
+                    problems.append(
+                        f"{path}: is a render host but never calls ImGui::NewFrame.\n"
+                        f"    The windows it drives no longer open frames themselves."
+                    )
+                    continue
+                missing = [
+                    name
+                    for name, rx in (
+                        ("ImGui_ImplOpenGL3_NewFrame", BACKEND_GL),
+                        ("ImGui_ImplGlfw_NewFrame", BACKEND_GLFW),
+                        ("ImGui::Render", RENDER),
+                        ("ImGui_ImplOpenGL3_RenderDrawData", DRAWDATA),
+                    )
+                    if not rx.search(source)
+                ]
+                if missing:
+                    problems.append(
+                        f"{path}: opens a frame but is missing {', '.join(missing)}.\n"
+                        f"    A frame opened and never rendered strands ImGui mid-frame."
+                    )
+                continue
 
-        checked += 1
-        if path.name in EXEMPT:
-            continue
+            if not BEGIN.search(source):
+                continue
+            windows += 1
+            if opens:
+                problems.append(
+                    f"{path}: opens its own ImGui frame, but the render loop already did.\n"
+                    f"    Two NewFrames in one iteration is the mirror image of the crash\n"
+                    f"    this arrangement exists to prevent. Draw only; let the loop in\n"
+                    f"    main() own the frame. If this file really is a host, add it to\n"
+                    f"    HOSTS in this script and say which loop it runs."
+                )
 
-        has_frame = bool(NEWFRAME.search(source))
-        has_render = bool(RENDER.search(source))
-        has_backend = bool(BACKEND_NEWFRAME.search(source))
-
-        if not has_frame:
-            problems.append(
-                f"{path}: calls ImGui::Begin {top_level_begin}x but never ImGui::NewFrame.\n"
-                f"    Begin outside a frame is an access violation. Either open a frame here\n"
-                f"    (see dictionary_window.cc for the pattern) or add an EXEMPT entry saying\n"
-                f"    which caller owns the frame."
-            )
-        elif not has_render:
-            problems.append(
-                f"{path}: opens a frame with ImGui::NewFrame but never calls ImGui::Render.\n"
-                f"    A frame opened and never rendered strands ImGui mid-frame; the next\n"
-                f"    NewFrame asserts, or in release walks a half-built draw list."
-            )
-        elif not has_backend:
-            problems.append(
-                f"{path}: calls ImGui::NewFrame without the backend NewFrame calls.\n"
-                f"    ImGui_ImplOpenGL3_NewFrame and ImGui_ImplGlfw_NewFrame must precede it,\n"
-                f"    or DisplaySize and input are whatever the previous frame left behind."
-            )
-
-    print(f"Checked {checked} window source(s) in {root}")
+    print(f"Checked {windows} window source(s) and {hosts_seen} render host(s)")
     if not problems:
-        print("Every window that calls ImGui::Begin opens and closes its own frame.")
+        print("The render loops own the frames; the windows only draw.")
         return 0
 
     print(f"\n{len(problems)} problem(s):\n")

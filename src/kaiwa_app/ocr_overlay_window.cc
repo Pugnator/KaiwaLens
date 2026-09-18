@@ -292,10 +292,6 @@ void drawOCR_UI()
     glfwSetWindowSize(overlayWindow, mode->width - 1, mode->height - 1);
     glfwSetWindowOpacity(overlayWindow, getSelectionOpacity());
 
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
-
     if (selection_started)
     {
         auto *draw_list = ImGui::GetForegroundDrawList();
@@ -330,11 +326,7 @@ void drawOCR_UI()
     }
 #endif
 
-    ImGui::Render();
-
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
 
 // Cached OCR result for persistent overlay rendering

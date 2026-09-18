@@ -129,9 +129,6 @@ void drawKaiwa_settingsWindow()
         }
     }
 
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
     kaiwaClearToGround();
     ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
@@ -538,8 +535,4 @@ void drawKaiwa_settingsWindow()
     ImGui::EndChild();
 
     ImGui::End();
-    ImGui::Render();
-
-    glClear(GL_COLOR_BUFFER_BIT);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }

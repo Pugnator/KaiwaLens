@@ -547,10 +547,7 @@ void drawSplashFrame(const char *status)
  */
 void drawSetupFrame()
 {
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
-
+    // Draws into the frame the main loop opened, like the battle window.
     glClearColor(0.12f, 0.12f, 0.14f, 1.0f);
     ImGuiIO &io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
@@ -639,10 +636,6 @@ void drawSetupFrame()
     }
     ImGui::End();
     ImGui::PopStyleColor();
-
-    ImGui::Render();
-    glClear(GL_COLOR_BUFFER_BIT);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
 
 } // namespace
@@ -684,6 +677,12 @@ int main()
         return 1;
     }
     glfwMakeContextCurrent(overlayWindow);
+    // The board is laid out for 860x720 and smaller has never been tested
+    // (UI-LAY-004, NC-2). The floor is the design size rather than a guess
+    // at how far it could shrink: it can grow freely, and the untested
+    // region is simply unreachable. Lower it when someone has looked at
+    // what the grid does there.
+    glfwSetWindowSizeLimits(overlayWindow, 860, 720, GLFW_DONT_CARE, GLFW_DONT_CARE);
     centerWindowOnCursorMonitor(overlayWindow, 860, 720);
     kotobaBattleWindowAlreadyPlaced();
 
@@ -835,6 +834,14 @@ int main()
     {
         glfwPollEvents();
 
+        // One frame per iteration, owned here rather than by whichever
+        // screen happens to draw. The battle window and the setup screen
+        // are alternatives, and while each opened its own frame the choice
+        // between them was also a choice about who managed ImGui state.
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplGlfw_NewFrame();
+        ImGui::NewFrame();
+
         if (setupNeeded && glfwWindowShouldClose(overlayWindow))
         {
             // During setup the battle window's own close handling is not
@@ -905,6 +912,10 @@ int main()
             maybePromptForUpdate(glfwGetWin32Window(overlayWindow));
             updateFlowTick(glfwGetWin32Window(overlayWindow));
         }
+
+        ImGui::Render();
+        glClear(GL_COLOR_BUFFER_BIT);
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         glfwSwapBuffers(overlayWindow);
     }
