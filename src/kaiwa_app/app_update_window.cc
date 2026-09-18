@@ -255,6 +255,29 @@ void triggerManualUpdateCheck()
     startCheckThread(true);
 }
 
+#ifdef KAIWA_UI_TESTS
+void appUpdateSetStateForTests(AppUpdateTestState state, const char *version)
+{
+    // Drives the same flags the check worker sets, so the UI under test is
+    // the production UI and not a stand-in. Deliberately does not touch the
+    // network: the point is to reach states that in production need a real
+    // manifest to say something specific.
+    {
+        std::lock_guard<std::mutex> lock(g_updateMtx);
+        g_updateInfo = Update::UpdateInfo{};
+        g_updateInfo.version = version != nullptr ? version : "0.0.0";
+        g_updateInfo.url = "https://example.invalid/not-downloaded.exe";
+    }
+    g_flow.store(UpdateFlow::Idle);
+    g_percent.store(-1);
+    g_showUpdatePrompt.store(state == AppUpdateTestState::UpdateAvailable);
+    g_showUpToDate.store(state == AppUpdateTestState::UpToDate);
+    g_showCheckFailed.store(state == AppUpdateTestState::CheckFailed);
+    g_upToDateTime = std::chrono::steady_clock::now();
+    g_checkFailedTime = std::chrono::steady_clock::now();
+}
+#endif
+
 bool appUpdateUiActive()
 {
     return g_showUpdatePrompt.load() || g_showUpToDate.load() || g_showCheckFailed.load();

@@ -109,6 +109,13 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/update_window.cc
   # The palette only - the game applies no application style (see main.cc).
   ${KAIWA_APP_DIR}/kaiwa_theme.cc
+  # Not a game window. It is hosted here because this is the only loop in
+  # the tree with a GL context and the test engine attached, and because
+  # its three messages each crashed the application until 2026-09-18 with
+  # nothing able to catch it. Hosting it was impossible while every window
+  # opened its own frame; now that the loop owns the frame, it is four
+  # lines of CMake.
+  ${KAIWA_APP_DIR}/app_update_window.cc
 )
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC
@@ -127,6 +134,9 @@ target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
   IMGUI_ENABLE_TEST_ENGINE
   IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=1
   IMGUI_TEST_ENGINE_ENABLE_CAPTURE=0
+  # Compiles appUpdateSetStateForTests, which reaches the update UI's three
+  # states without a network call. Not defined for any shipping target.
+  KAIWA_UI_TESTS
   $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>
   $<$<NOT:$<CONFIG:Debug>>:KAIWA_APP_RELEASE>)
 

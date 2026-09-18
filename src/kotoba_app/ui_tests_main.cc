@@ -330,6 +330,67 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->ItemClick("Hint (x0.5 next word)");
         IM_CHECK(ctx->ItemInfo("Exchange", ImGuiTestOpFlags_NoError).ID != 0);
     };
+
+    // ── kaiwa_app's update UI ─────────────────────────────────────────
+    //
+    // Not a game screen, hosted here because this is the only loop in the
+    // tree with a GL context and the test engine attached. Each of these
+    // three states closed the application with an access violation until
+    // 2026-09-18 - ImGui::Begin was called with no frame open - and each
+    // was unreachable in the field because the update check pointed at a
+    // URL that 404'd. Nothing could have caught it. These are the tests
+    // that would have.
+    //
+    // They assert the window is THERE, which is the whole point: a crash
+    // takes the process with it, so a test that gets as far as reading
+    // back a window id has already proved the thing that mattered.
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_update", "prompt_draws_when_an_update_is_offered");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
+        ctx->Yield(3);
+        IM_CHECK(appUpdateUiActive());
+        ctx->SetRef("Update Available##AppUpdate");
+        IM_CHECK(ctx->ItemInfo("Download", ImGuiTestOpFlags_NoError).ID != 0);
+        IM_CHECK(ctx->ItemInfo("Later", ImGuiTestOpFlags_NoError).ID != 0);
+        appUpdateSetStateForTests(AppUpdateTestState::None, "");
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_update", "up_to_date_notice_draws");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        appUpdateSetStateForTests(AppUpdateTestState::UpToDate, "");
+        ctx->Yield(3);
+        IM_CHECK(appUpdateUiActive());
+        appUpdateSetStateForTests(AppUpdateTestState::None, "");
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_update", "check_failed_notice_draws");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        appUpdateSetStateForTests(AppUpdateTestState::CheckFailed, "");
+        ctx->Yield(3);
+        IM_CHECK(appUpdateUiActive());
+        appUpdateSetStateForTests(AppUpdateTestState::None, "");
+        ctx->Yield(2);
+    };
+
+    // "Later" must dismiss it. A prompt that cannot be closed is worse
+    // than no prompt, and this is the only button a user in a hurry
+    // presses.
+    test = IM_REGISTER_TEST(engine, "kaiwa_update", "later_dismisses_the_prompt");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
+        ctx->Yield(3);
+        ctx->SetRef("Update Available##AppUpdate");
+        ctx->ItemClick("Later");
+        ctx->Yield(2);
+        IM_CHECK(!appUpdateUiActive());
+    };
 }
 
 } // namespace
@@ -418,6 +479,9 @@ int main()
         ImGui::NewFrame();
 
         drawKaiwa_kotobaBattleWindow();
+        // Mode-independent in the real shell too; drawn after the game so
+        // the prompt sits over it exactly as it does in kaiwa_app.
+        drawKaiwa_appUpdatePrompt();
 
         ImGui::Render();
         glClear(GL_COLOR_BUFFER_BIT);

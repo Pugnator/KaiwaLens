@@ -103,6 +103,23 @@ void shutdownAppUpdater();
 /// True while the update prompt or the up-to-date notice is on screen, so
 /// the render loop's Idle handling leaves the overlay visible.
 bool appUpdateUiActive();
+
+#ifdef KAIWA_UI_TESTS
+/// Put the update UI into one of its three states without a network call.
+///
+/// Only compiled for the UI-test host. Those three messages are reachable
+/// in production only when a real manifest says so, which is precisely why
+/// a crash in all three of them shipped unnoticed: the update check pointed
+/// at a URL that 404'd for as long as the code existed.
+enum class AppUpdateTestState
+{
+    None,
+    UpdateAvailable,
+    UpToDate,
+    CheckFailed
+};
+void appUpdateSetStateForTests(AppUpdateTestState state, const char *version);
+#endif
 bool startDictionaryUpdate();
 void requestDictionaryUpdateCancel();
 bool isDictionaryUpdateRunning();
