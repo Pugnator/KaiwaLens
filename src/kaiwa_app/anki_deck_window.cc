@@ -336,7 +336,7 @@ void drawCardPreviewPopup()
         // Reading
         if (previewItem->reading && previewItem->reading[0] != '\0')
         {
-            ImGui::TextColored(kaiwaTheme().success, "Reading:");
+            ImGui::TextColored(kaiwaTheme().accentText, "Reading:");
             ImGui::SameLine();
             ImHtml::renderHtml(previewItem->reading, kaiwaTheme().success);
         }
@@ -372,7 +372,7 @@ void drawCardPreviewPopup()
         if (previewItem->jlpt_level && previewItem->jlpt_level[0] != '\0')
         {
             ImGui::SameLine();
-            ImGui::TextColored(kaiwaTheme().warning, "[%s]", previewItem->jlpt_level);
+            ImGui::TextColored(kaiwaTheme().inkSoft, "[%s]", previewItem->jlpt_level);
         }
 
         ImGui::Spacing();

@@ -22,6 +22,45 @@
 #include <nihongo/anki/ankiconnect_api.h>
 #include "logger/log.hpp"
 
+// ── The game's own colours, named ──────────────────────────────────
+//
+// Kotoba Battle keeps its dark board rather than the application palette:
+// that board is the product's identity, not a theme preference, and
+// kaiwaApplyBaselineStyle() hands ImGui back its untouched style before
+// this window draws. So these are the game's roles, not KaiwaPalette's.
+//
+// The VALUES are exactly what was written inline before (UI-COLOR-005,
+// NC-8). Nothing here changes a pixel; it gives the colours names so the
+// next person can see that two call sites mean the same thing.
+//
+// Not all 151 literals - these eight are the recurring ones and cover 72
+// uses. The rest are one-offs, and five more use these hues at a varying
+// alpha and so cannot take a plain constant.
+namespace
+{
+/// a right answer, a won match, a placed tile
+constexpr ImVec4 kGameCorrect{0.42f, 0.85f, 0.39f, 1.0f};
+/// the same verdict, stated more quietly
+constexpr ImVec4 kGameCorrectSoft{0.55f, 0.85f, 0.55f, 1.0f};
+/// a wrong answer, a lost match
+constexpr ImVec4 kGameWrong{1.0f, 0.4f, 0.4f, 1.0f};
+/// one card left, the last chance
+constexpr ImVec4 kGameUrgent{1.0f, 0.45f, 0.40f, 1.0f};
+/// running low - two cards, a thin pool
+constexpr ImVec4 kGameCaution{0.90f, 0.72f, 0.35f, 1.0f};
+/// a word met for the first time
+constexpr ImVec4 kGameNew{1.0f, 0.85f, 0.35f, 1.0f};
+/// as kGameNew, one step bluer - see the note
+constexpr ImVec4 kGameNewAlt{1.0f, 0.85f, 0.4f, 1.0f};
+/// the near-black behind a raised card
+constexpr ImVec4 kGameShadow{0.08f, 0.08f, 0.10f, 1.0f};
+// NOTE kGameNew and kGameNewAlt differ only in the blue channel, 0.35 vs
+// 0.4, and mean the same thing. Two values for one role is how a palette
+// drifts. Collapsing them would change pixels on a screen whose look is
+// signed off, so they are named separately and the duplication is written
+// down rather than silently fixed.
+} // namespace
+
 using enum AcErrorCode;
 using enum AcStatus;
 
@@ -763,7 +802,7 @@ static void drawMenuScreen(KotobaBattle &game)
     auto &err = game.getLastError();
     if (!err.empty())
     {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, kGameWrong);
         ImGui::TextWrapped("%s", err.c_str());
         ImGui::PopStyleColor();
         ImGui::Spacing();
@@ -773,14 +812,14 @@ static void drawMenuScreen(KotobaBattle &game)
     auto &src = game.getWordPoolSource();
     if (src == "jlpt")
     {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.85f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, kGameNewAlt);
         ImGui::TextWrapped("Using JLPT fallback words (AnkiConnect unavailable).");
         ImGui::PopStyleColor();
         ImGui::Spacing();
     }
     else if (src == "mixed")
     {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.85f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, kGameNewAlt);
         ImGui::TextWrapped("Pool supplemented with JLPT words (Anki deck too small).");
         ImGui::PopStyleColor();
         ImGui::Spacing();
@@ -1672,9 +1711,9 @@ static void drawCrosswordScreen(KotobaBattle &game)
             if (cell.empty())
             {
                 // Blocked cell — dark
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.08f, 0.08f, 0.10f, 1.0f));
-                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.08f, 0.08f, 0.10f, 1.0f));
-                ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.08f, 0.08f, 0.10f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Button, kGameShadow);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kGameShadow);
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, kGameShadow);
                 ImGui::Button(" ", ImVec2(cellSize, cellSize));
                 ImGui::PopStyleColor(3);
             }
@@ -1960,7 +1999,7 @@ static void drawPlayingScreen(KotobaBattle &game)
         auto revealed = game.getRevealedKanji();
         if (!revealed.empty())
         {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.85f, 0.4f, 1.0f)); // warm yellow
+            ImGui::PushStyleColor(ImGuiCol_Text, kGameNewAlt); // warm yellow
             ImGui::Text("Kanji: %s", revealed.c_str());
             ImGui::PopStyleColor();
             ImGui::Spacing();
@@ -2393,10 +2432,9 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
             {
                 ImGui::Dummy(ImVec2(kSlot, kSlot));
             }
-            draw->AddRect(
-                corner, ImVec2(corner.x + kSlot, corner.y + kSlot),
-                ImGui::GetColorU32(placed >= 0 ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(0.5f, 0.5f, 0.55f, 1.0f)),
-                0.0f, 0, 2.0f);
+            draw->AddRect(corner, ImVec2(corner.x + kSlot, corner.y + kSlot),
+                          ImGui::GetColorU32(placed >= 0 ? kGameCorrect : ImVec4(0.5f, 0.5f, 0.55f, 1.0f)), 0.0f, 0,
+                          2.0f);
             if (ImGui::IsItemHovered() && placed >= 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
             {
                 s_forgePlacement[s] = -1;
@@ -2443,8 +2481,8 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
         const bool hovered = ImGui::IsItemHovered();
         if (selected)
         {
-            draw->AddRect(corner, ImVec2(corner.x + kCell, corner.y + kCell),
-                          ImGui::GetColorU32(ImVec4(0.42f, 0.85f, 0.39f, 1.0f)), 0.0f, 0, 3.0f);
+            draw->AddRect(corner, ImVec2(corner.x + kCell, corner.y + kCell), ImGui::GetColorU32(kGameCorrect), 0.0f, 0,
+                          3.0f);
         }
         else if (hovered)
         {
@@ -3386,8 +3424,8 @@ static void drawJukugoScreen(KotobaBattle &game)
         // stroke weight of everything you still hold. Amber at two,
         // burning at one.
         const int cpuCards = static_cast<int>(match->cpuHand.size());
-        const ImVec4 fuse = cpuCards <= 1   ? ImVec4(1.0f, 0.45f, 0.40f, 1.0f)
-                            : cpuCards == 2 ? ImVec4(0.90f, 0.72f, 0.35f, 1.0f)
+        const ImVec4 fuse = cpuCards <= 1   ? kGameUrgent
+                            : cpuCards == 2 ? kGameCaution
                                             : ImGui::GetStyleColorVec4(ImGuiCol_Text);
         ImGui::PushStyleColor(ImGuiCol_Text, fuse);
         ImGui::Text(cpuCards == 1 ? "Tanuki: LAST CARD" : "Tanuki holds %d cards", cpuCards);
@@ -3399,8 +3437,8 @@ static void drawJukugoScreen(KotobaBattle &game)
         ImGui::SameLine(0.0f, 16.0f);
         // The yama is the match clock: when it dries, the score decides.
         const int pool = static_cast<int>(match->deck.size());
-        ImGui::PushStyleColor(ImGuiCol_Text, pool < 10 ? ImVec4(0.90f, 0.72f, 0.35f, 1.0f)
-                                                       : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::PushStyleColor(ImGuiCol_Text,
+                              pool < 10 ? kGameCaution : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
         ImGui::Text("\xC2\xB7   pool %d", pool);
         ImGui::PopStyleColor();
         if (pool < 10 && ImGui::IsItemHovered())
@@ -3412,8 +3450,7 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::Text("You %d : %d CPU", match->score, match->cpuScore);
     ImGui::SameLine(0.0f, 40.0f);
     const bool lowConf = match->confidence < 0.95f;
-    ImGui::PushStyleColor(ImGuiCol_Text,
-                          lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f) : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f) : kGameCorrectSoft);
     ImGui::Text("Confidence x%.2f", match->confidence);
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, 40.0f);
@@ -3458,25 +3495,25 @@ static void drawJukugoScreen(KotobaBattle &game)
         {
             fact = "Your move";
             why = "A word is possible - pick a card, then a side.";
-            tone = ImVec4(0.55f, 0.85f, 0.55f, 1.0f);
+            tone = kGameCorrectSoft;
         }
         else if (match->air > 0)
         {
             fact = "Dead hand";
             why = "No pair makes a word. Exchange a card (uses 1 swap), or crack / cut one into its parts.";
-            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            tone = kGameCaution;
         }
         else if (anyBreakable)
         {
             fact = "Dead hand - no swaps";
             why = "No pair and no swaps left. Crack or cut a card - one of its parts becomes a new card.";
-            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            tone = kGameCaution;
         }
         else
         {
             fact = "Dead hand - pass";
             why = "No pair, no swaps, nothing splits. Pass the turn below.";
-            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            tone = kGameCaution;
         }
         ImGui::SameLine();
         const ImVec2 textSize = ImGui::CalcTextSize(fact);
@@ -3698,8 +3735,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(), s_last.word.reading.c_str(),
                       s_last.word.meaning.c_str(), s_last.word.points, s_last.word.discovered ? "  NEW!" : "");
         centerNextItem(ImGui::CalcTextSize(line).x);
-        ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
-                                                                    : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? kGameNew : kGameCorrectSoft);
         ImGui::TextUnformatted(line);
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale(1.0f);
@@ -3715,15 +3751,15 @@ static void drawJukugoScreen(KotobaBattle &game)
         {
         case Verdict::Defended:
             line = "DEFENDED - plausible reading, no penalty";
-            tint = ImVec4(0.42f, 0.85f, 0.39f, 1.0f);
+            tint = kGameCorrect;
             break;
         case Verdict::Failed:
             line = "NOT HOW THOSE READ - confidence -0.25";
-            tint = ImVec4(1.0f, 0.45f, 0.40f, 1.0f);
+            tint = kGameUrgent;
             break;
         default:
             line = "Penalty taken - confidence -0.20";
-            tint = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            tint = kGameCaution;
             break;
         }
         ImGui::SetWindowFontScale(0.7f);
@@ -3835,7 +3871,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         {
             std::snprintf(headline, sizeof(headline), "You cut true - that IS the radical of %s.",
                           s_break.broken.c_str());
-            tint = ImVec4(0.55f, 0.85f, 0.55f, 1.0f);
+            tint = kGameCorrectSoft;
         }
         else
         {
@@ -3843,7 +3879,7 @@ static void drawJukugoScreen(KotobaBattle &game)
             // real radical is named, so the loss buys knowledge.
             std::snprintf(headline, sizeof(headline), "Not the radical - the radical of %s is %s.",
                           s_break.broken.c_str(), s_break.radicalElement.c_str());
-            tint = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            tint = kGameCaution;
         }
         ImGui::SetWindowFontScale(0.6f);
         ImGui::PushStyleColor(ImGuiCol_Text, tint);
@@ -4249,7 +4285,7 @@ static void drawJukugoScreen(KotobaBattle &game)
                 }
                 plan += match->plannedChain[i];
             }
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, kGameCorrectSoft);
             ImGui::TextWrapped("%s", plan.c_str());
             ImGui::PopStyleColor();
             ImGui::Separator();
@@ -4313,8 +4349,7 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
     ImGui::Text("%d of %d placed", static_cast<int>(puzzle->chain.size()), puzzle->required);
     ImGui::SameLine(0.0f, 40.0f);
     const bool overPar = puzzle->moves > puzzle->required;
-    ImGui::PushStyleColor(ImGuiCol_Text,
-                          overPar ? ImVec4(0.90f, 0.72f, 0.35f, 1.0f) : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, overPar ? kGameCaution : kGameCorrectSoft);
     ImGui::Text("moves %d   (par %d)", puzzle->moves, puzzle->required);
     ImGui::PopStyleColor();
     if (ImGui::IsItemHovered())
@@ -4334,9 +4369,7 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
                            : ways == 0    ? "Stuck - undo and try another order"
                            : ways == 1    ? "One way home"
                                           : "Several ways home";
-        const ImVec4 tone = puzzle->solved ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f)
-                            : ways == 0    ? ImVec4(1.0f, 0.45f, 0.40f, 1.0f)
-                                           : ImVec4(0.72f, 0.76f, 0.86f, 1.0f);
+        const ImVec4 tone = puzzle->solved ? kGameCorrect : ways == 0 ? kGameUrgent : ImVec4(0.72f, 0.76f, 0.86f, 1.0f);
         ImGui::SameLine();
         const ImVec2 textSize = ImGui::CalcTextSize(fact);
         const float rightEdge = ImGui::GetWindowWidth() - textSize.x - 34.0f;
@@ -4399,7 +4432,7 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
                 ImGui::PopTextWrapPos();
                 if (link.discovered)
                 {
-                    ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.35f, 1.0f), "NEW");
+                    ImGui::TextColored(kGameNew, "NEW");
                 }
                 ImGui::EndTooltip();
             }
@@ -4433,8 +4466,7 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
         std::snprintf(line, sizeof(line), "%s  %s  %s%s", s_last.link.surface.c_str(), s_last.link.reading.c_str(),
                       s_last.link.meaning.c_str(), s_last.link.discovered ? "   NEW!" : "");
         centerNextItem(ImGui::CalcTextSize(line).x);
-        ImGui::PushStyleColor(ImGuiCol_Text, s_last.link.discovered ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
-                                                                    : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, s_last.link.discovered ? kGameNew : kGameCorrectSoft);
         ImGui::TextUnformatted(line);
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale(1.0f);
@@ -4640,8 +4672,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
     ImGui::Text("Score %d", match->score);
     ImGui::SameLine(0.0f, 40.0f);
     const bool lowConf = match->confidence < 0.95f;
-    ImGui::PushStyleColor(ImGuiCol_Text,
-                          lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f) : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? ImVec4(1.0f, 0.55f, 0.35f, 1.0f) : kGameCorrectSoft);
     ImGui::Text("Confidence x%.2f", match->confidence);
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, 40.0f);
@@ -4662,8 +4693,8 @@ static void drawSolitaireScreen(KotobaBattle &game)
         // The clock, stated as what it is: wordless turns until the
         // chain dies (D22 - the loss must be visible coming).
         const int leftTicks = Kotoba::Solitaire::Match::kStallLimit - match->passes;
-        ImGui::PushStyleColor(ImGuiCol_Text, leftTicks <= 3 ? ImVec4(1.0f, 0.45f, 0.40f, 1.0f)
-                                                            : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::PushStyleColor(ImGuiCol_Text,
+                              leftTicks <= 3 ? kGameUrgent : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
         ImGui::Text("chain dies in %d", leftTicks);
         ImGui::PopStyleColor();
         if (ImGui::IsItemHovered())
@@ -4695,25 +4726,25 @@ static void drawSolitaireScreen(KotobaBattle &game)
         {
             fact = "Your move";
             why = "A compound is possible - pick a tile half, then a side.";
-            tone = ImVec4(0.55f, 0.85f, 0.55f, 1.0f);
+            tone = kGameCorrectSoft;
         }
         else if (hasAnyPlay)
         {
             fact = "Solo words only";
             why = "No compound fits, but a kanji that IS a word can be played alone - for less.";
-            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            tone = kGameCaution;
         }
         else if (match->swaps > 0)
         {
             fact = "Dead hand";
             why = "Nothing plays. Swap a tile (uses 1 swap) before the clock runs down.";
-            tone = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            tone = kGameCaution;
         }
         else
         {
             fact = "Dead hand - no swaps";
             why = "Nothing plays and nothing is left to spend. Pass, and hope the clock is kind.";
-            tone = ImVec4(1.0f, 0.45f, 0.40f, 1.0f);
+            tone = kGameUrgent;
         }
         ImGui::SameLine();
         const ImVec2 textSize = ImGui::CalcTextSize(fact);
@@ -4788,8 +4819,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
         std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(), s_last.word.reading.c_str(),
                       s_last.word.meaning.c_str(), s_last.word.points, s_last.word.discovered ? "  NEW!" : "");
         centerNextItem(ImGui::CalcTextSize(line).x);
-        ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
-                                                                    : ImVec4(0.55f, 0.85f, 0.55f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? kGameNew : kGameCorrectSoft);
         ImGui::TextUnformatted(line);
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale(1.0f);
@@ -4803,15 +4833,15 @@ static void drawSolitaireScreen(KotobaBattle &game)
         {
         case Verdict::Defended:
             line = "DEFENDED - plausible reading, no penalty";
-            tint = ImVec4(0.42f, 0.85f, 0.39f, 1.0f);
+            tint = kGameCorrect;
             break;
         case Verdict::Failed:
             line = "NOT HOW THOSE READ - confidence -0.25";
-            tint = ImVec4(1.0f, 0.45f, 0.40f, 1.0f);
+            tint = kGameUrgent;
             break;
         default:
             line = "Penalty taken - confidence -0.20";
-            tint = ImVec4(0.90f, 0.72f, 0.35f, 1.0f);
+            tint = kGameCaution;
             break;
         }
         ImGui::SetWindowFontScale(0.7f);
@@ -5020,8 +5050,8 @@ static void drawSolitaireScreen(KotobaBattle &game)
                     }
                     if (solo != nullptr)
                     {
-                        ImGui::TextColored(ImVec4(0.42f, 0.85f, 0.39f, 1.0f), "a word by itself: %s (%s)",
-                                           solo->surface.c_str(), solo->reading.c_str());
+                        ImGui::TextColored(kGameCorrect, "a word by itself: %s (%s)", solo->surface.c_str(),
+                                           solo->reading.c_str());
                     }
                     ImGui::EndTooltip();
                 }
@@ -5172,8 +5202,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         const auto *match = game.getSolitaireMatch();
         if (match != nullptr)
         {
-            ImGui::PushStyleColor(ImGuiCol_Text,
-                                  match->won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, match->won ? kGameCorrect : kGameWrong);
             centerNextItem(ImGui::CalcTextSize(match->outcome.c_str()).x);
             ImGui::TextUnformatted(match->outcome.c_str());
             ImGui::PopStyleColor();
@@ -5227,8 +5256,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         const auto *match = game.getJukugoMatch();
         if (match != nullptr)
         {
-            ImGui::PushStyleColor(ImGuiCol_Text, match->playerWon ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f)
-                                                                  : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, match->playerWon ? kGameCorrect : kGameWrong);
             centerNextItem(ImGui::CalcTextSize(match->outcome.c_str()).x);
             ImGui::TextUnformatted(match->outcome.c_str());
             ImGui::PopStyleColor();
@@ -5254,7 +5282,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
                     ImGui::TableNextColumn();
                     if (word.discovered)
                     {
-                        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.85f, 0.35f, 1.0f));
+                        ImGui::PushStyleColor(ImGuiCol_Text, kGameNew);
                         ImGui::TextUnformatted("NEW");
                         ImGui::PopStyleColor();
                         ImGui::SameLine();
@@ -5290,7 +5318,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         const auto choices = game.getClozeChoices();
         const auto readings = game.getClozeChoiceReadings();
 
-        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? kGameCorrect : kGameWrong);
         centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
         ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
         ImGui::PopStyleColor();
@@ -5386,7 +5414,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         const auto choices = game.getHomophoneChoices();
         const auto glosses = game.getHomophoneChoiceGlosses();
 
-        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? kGameCorrect : kGameWrong);
         centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
         ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
         ImGui::PopStyleColor();
@@ -5459,7 +5487,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         const auto readings = game.getAntonymChoiceReadings();
         const auto glosses = game.getAntonymChoiceGlosses();
 
-        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? kGameCorrect : kGameWrong);
         centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
         ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
         ImGui::PopStyleColor();
@@ -5539,7 +5567,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         const auto choices = game.getGairaigoChoices();
         const auto readings = game.getGairaigoChoiceReadings();
 
-        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? kGameCorrect : kGameWrong);
         centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
         ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
         ImGui::PopStyleColor();
@@ -5615,7 +5643,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
     {
         const int chosen = game.getPatternHuntChosenIndex();
         const bool won = chosen >= 0 && chosen == game.getPatternHuntCorrectIndex();
-        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? kGameCorrect : kGameWrong);
         centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT QUITE").x);
         ImGui::TextUnformatted(won ? "CORRECT!" : "NOT QUITE");
         ImGui::PopStyleColor();
@@ -5688,7 +5716,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
     {
         auto &history = game.getGuessHistory();
         const bool won = !history.empty() && history.back().isCorrect;
-        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? kGameCorrect : kGameWrong);
         centerNextItem(ImGui::CalcTextSize(won ? "PERFECT!" : "NOT QUITE").x);
         ImGui::TextUnformatted(won ? "PERFECT!" : "NOT QUITE");
         ImGui::PopStyleColor();
@@ -5761,7 +5789,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
     {
         auto &history = game.getGuessHistory();
         const bool won = !history.empty() && history.back().isCorrect;
-        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? kGameCorrect : kGameWrong);
         centerNextItem(ImGui::CalcTextSize(won ? "FORGED!" : "NOT QUITE").x);
         ImGui::TextUnformatted(won ? "FORGED!" : "NOT QUITE");
         ImGui::PopStyleColor();
@@ -5860,7 +5888,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         const int chosen = game.getKanjiDuelChosenIndex();
         const int correct = game.getKanjiDuelCorrectIndex();
         const bool won = chosen >= 0 && chosen == correct;
-        ImGui::PushStyleColor(ImGuiCol_Text, won ? ImVec4(0.42f, 0.85f, 0.39f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, won ? kGameCorrect : kGameWrong);
         centerNextItem(ImGui::CalcTextSize(won ? "CORRECT!" : "NOT THIS ONE").x);
         ImGui::TextUnformatted(won ? "CORRECT!" : "NOT THIS ONE");
         ImGui::PopStyleColor();
@@ -5929,13 +5957,13 @@ static void drawRoundResultScreen(KotobaBattle &game)
 
         if (won)
         {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.42f, 0.85f, 0.39f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, kGameCorrect);
             ImGui::TextUnformatted("CROSSWORD COMPLETE!");
             ImGui::PopStyleColor();
         }
         else
         {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, kGameWrong);
             ImGui::TextUnformatted("CROSSWORD — ANSWERS");
             ImGui::PopStyleColor();
         }
@@ -5987,9 +6015,9 @@ static void drawRoundResultScreen(KotobaBattle &game)
                 if (cell.empty())
                 {
                     // Blocked cell
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.08f, 0.08f, 0.10f, 1.0f));
-                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.08f, 0.08f, 0.10f, 1.0f));
-                    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.08f, 0.08f, 0.10f, 1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_Button, kGameShadow);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kGameShadow);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonActive, kGameShadow);
                     ImGui::Button(" ", ImVec2(cellSize, cellSize));
                     ImGui::PopStyleColor(3);
                 }
@@ -6096,7 +6124,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
     // Win / Loss banner
     if (won)
     {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.42f, 0.85f, 0.39f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, kGameCorrect);
         ImGui::TextUnformatted("YOU WIN!");
         ImGui::PopStyleColor();
 
@@ -6105,7 +6133,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
     }
     else
     {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, kGameWrong);
         ImGui::TextUnformatted("GAME OVER");
         ImGui::PopStyleColor();
         ImGui::Text("Used all %d attempts.", game.getMaxAttempts());
