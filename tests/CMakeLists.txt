@@ -157,6 +157,9 @@ set(TESTCASE_UI
     # window — so the card's RANKING compiles in here and can be checked
     # against the real dictionary.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_snippet_ranking.cc
+    # The card-game prototype lab (GAME_RESEARCH/): a smoke test only -
+    # these are experiments, so what is guarded is that they still run.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_proto_lab.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/reading_strip.cc

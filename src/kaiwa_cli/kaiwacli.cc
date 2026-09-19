@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <ranges>
 #include "dict_search.hpp"
+#include "proto_cli.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
 #include "nihongo/tokenizer_factory.hpp"
@@ -232,6 +233,26 @@ int main(int argc, char *argv[])
     auto *ankiCreateDeck = ankiCmd->add_subcommand("create-deck", "Create a new deck in Anki");
     ankiCreateDeck->add_option("name", ankiNewDeckName, "Deck name (use :: for nesting)")->required();
 
+    // ── proto: the card-game prototype lab (GAME_RESEARCH/) ─────────────
+    // Headless on purpose. These are experiments that exist to answer the
+    // questions in GAME_RESEARCH/FINALISTS.md before any of them costs a UI.
+    std::string protoGame = "scopa";
+    int protoSeed = 1;
+    int protoPlayers = 2;
+    int protoWorld = 48;
+    int protoFreq = 800;
+    int protoAuto = 0;
+    int protoDegree = 8;
+    auto *protoCmd = app.add_subcommand("proto", "Play a card-game prototype (GAME_RESEARCH)");
+    protoCmd->add_option("game", protoGame, "scopa | gofish | trick | claim | blind");
+    protoCmd->add_option("--seed", protoSeed, "Deal seed (same seed = same deal)");
+    protoCmd->add_option("--players,-p", protoPlayers, "Seats, including you");
+    protoCmd->add_option("--world", protoWorld, "Kanji in the world (deck size)");
+    protoCmd->add_option("--freq", protoFreq, "Keep kanji at or under this frequency rank (0 = all)");
+    protoCmd->add_option("--degree", protoDegree,
+                         "Thin the world to this average compound degree (0 = leave it dense)");
+    protoCmd->add_option("--auto", protoAuto, "Bot self-play this many games and print statistics");
+
     CLI11_PARSE(app, argc, argv);
 
     if (!configOverride.empty())
@@ -262,6 +283,13 @@ int main(int argc, char *argv[])
             return 1;
         }
         Settings::setDatabasePathOverrides(corpusOverride, "");
+    }
+
+    // ──────── Prototype lab ────────
+    if (protoCmd->parsed())
+    {
+        return runProtoLab(protoGame, static_cast<uint32_t>(protoSeed), protoPlayers, protoWorld, protoFreq,
+                           protoAuto, protoDegree);
     }
 
     // ──────── Anki subcommand handlers ────────

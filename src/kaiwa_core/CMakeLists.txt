@@ -217,6 +217,15 @@ set(KOTOBA_SRCS
   ${SRCDIR}/metrics/profiler.cc
   ${SRCDIR}/nihongo/kotoba_cloze.cc
   ${SRCDIR}/nihongo/kotoba_jukugo.cc
+  # The card-game prototype lab (GAME_RESEARCH/). Headless experiments, not
+  # modes; they exist to answer FINALISTS.md's questions before any of them
+  # costs an ImGui screen.
+  ${SRCDIR}/nihongo/proto_lab.cc
+  ${SRCDIR}/nihongo/proto_scopa.cc
+  ${SRCDIR}/nihongo/proto_gofish.cc
+  ${SRCDIR}/nihongo/proto_trick.cc
+  ${SRCDIR}/nihongo/proto_claim.cc
+  ${SRCDIR}/nihongo/proto_blind.cc
   ${SRCDIR}/nihongo/kotoba_solitaire.cc
   ${SRCDIR}/nihongo/kotoba_chain_puzzle.cc
   ${SRCDIR}/nihongo/kotoba_match_log.cc

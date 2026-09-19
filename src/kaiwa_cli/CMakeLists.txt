@@ -22,6 +22,7 @@ endif()
 
 set(CPPSRC
   kaiwacli.cc  
+  proto_cli.cc
   kaiwacli.rc
 )
 
