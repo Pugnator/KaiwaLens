@@ -888,9 +888,24 @@ void drawKaiwa_wordInfoWindow()
             }
         }
         ImGui::SetWindowFontScale(1.0f);
-        ImGui::NewLine();
 
-        // Space the under-bracket labels consumed, so the next line clears them.
+        // No NewLine() here, and that is the point. TextUnformatted has
+        // already ended the line; a NewLine() after it bought a whole blank
+        // line of the UNSCALED font plus its spacing, on every card. At a
+        // 42px font it put 50px between the word and its reading where 4px
+        // is the spacing between any two lines - it read as a gap someone
+        // had chosen, and it was reported as one.
+        //
+        // Nothing under the headline needed it. A plain noun has no stem
+        // bracket and no construction label, and a conjugated one reserves
+        // its own space below: with the NewLine gone, 食べた's reading still
+        // clears its construction label by 9.5px, because that clearance
+        // comes from the Dummy and never came from here.
+        //
+        // What DOES need clearing is the draw list's work. The brackets and
+        // their labels are painted straight onto the window, so layout knows
+        // nothing about them and the next widget would sit on top. That is
+        // reserved below, and only when something was actually drawn.
         if (labelBottom > headBottom)
         {
             ImGui::Dummy(ImVec2(0.0f, labelBottom - headBottom + 2.0f));
