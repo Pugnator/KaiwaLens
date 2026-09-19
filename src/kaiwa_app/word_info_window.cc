@@ -413,20 +413,41 @@ static void drawVoiceSetupPopup()
 
 namespace
 {
-/// Where the card first appears: beside the captured region, never over it.
+/// The card's host window, in the only units it has: screen pixels.
+constexpr int kCardHostW = 600;
+constexpr int kCardHostH = 399;
+
+/// Where the card appears: beside the captured region, never over it.
 ///
 /// UI-OCR-005 - a lookup SHOULD NOT hide the line it came from. When the OCR
-/// region is known, the card goes on whichever side of the screen has more
-/// room next to it; otherwise it sits right-of-centre, which is out of the
-/// way of a subtitle strip without pretending to know where one is.
+/// region is known, the card goes on whichever side of it has more room;
+/// otherwise it opens at the cursor, which is where the reader is looking.
 ///
-/// Only the FIRST position. After that the window remembers where the user
-/// put it (UI-ARCH-002), which is the better answer anyway.
-ImVec2 wordCardDefaultPos(const ImGuiViewport *vp, float cardWidth)
+/// SCREEN coordinates, and that is the whole point. This decision used to be
+/// made about the ImGui window INSIDE the host, against the host's own
+/// 600x399 client area - while `region` is, and has to be, a position on the
+/// display: ocr_overlay_window.cc adds it to each box and hands the sum
+/// straight to CreateWindow. Comparing the two spaces put a capture 300px
+/// down the display 300px down a 399px-tall window, so the card drew its
+/// title bar at the bottom edge and everything under it off the end. The
+/// clamps hid how wrong it was without making it right: with a 560px card in
+/// a 600px window they collapse to "the left edge", which is why the card
+/// looked stuck as well as low.
+///
+/// Placing the host is also the only version of this that can honour
+/// UI-OCR-005 at all. The host is the card's presence on the display; the
+/// ImGui window inside it cannot move out of its way.
+ImVec2 wordCardHostPos(int cardW, int cardH)
 {
     const float margin = 24.0f;
-    float left = vp->WorkPos.x + vp->WorkSize.x - cardWidth - margin;
-    float top = vp->WorkPos.y + margin;
+
+    int workX = 0, workY = 0, workW = 0, workH = 0;
+    glfwGetMonitorWorkarea(getMonitorAtCursor(), &workX, &workY, &workW, &workH);
+
+    double cursorX = 0.0, cursorY = 0.0;
+    getGlobalMousePosX(overlayWindow, &cursorX, &cursorY);
+    float left = static_cast<float>(cursorX);
+    float top = static_cast<float>(cursorY);
 
 #ifdef KAIWA_HAS_PADDLEOCR
     const auto region = Kaiwa::OCR::OCRManager::get().lastCaptureRegion();
@@ -434,15 +455,52 @@ ImVec2 wordCardDefaultPos(const ImGuiViewport *vp, float cardWidth)
     {
         const float regionLeft = static_cast<float>(region.x);
         const float regionRight = static_cast<float>(region.x + region.w);
-        const float roomLeft = regionLeft - vp->WorkPos.x;
-        const float roomRight = (vp->WorkPos.x + vp->WorkSize.x) - regionRight;
-        left = (roomLeft > roomRight) ? (regionLeft - cardWidth - margin) : (regionRight + margin);
-        left =
-            (std::max)(vp->WorkPos.x + margin, (std::min)(left, vp->WorkPos.x + vp->WorkSize.x - cardWidth - margin));
-        top = (std::max)(vp->WorkPos.y + margin, static_cast<float>(region.y));
+        const float roomLeft = regionLeft - static_cast<float>(workX);
+        const float roomRight = static_cast<float>(workX + workW) - regionRight;
+        left = (roomLeft > roomRight) ? (regionLeft - static_cast<float>(cardW) - margin) : (regionRight + margin);
+        top = static_cast<float>(region.y);
     }
 #endif
+
+    // The work area has the last word, so the card never opens half off the
+    // display or under the taskbar - which the cursor path could do on its
+    // own, from a click near any edge.
+    left = (std::max)(static_cast<float>(workX), (std::min)(left, static_cast<float>(workX + workW - cardW)));
+    top = (std::max)(static_cast<float>(workY), (std::min)(top, static_cast<float>(workY + workH - cardH)));
     return ImVec2(left, top);
+}
+
+/// Where the card sits inside its host: centred, in VIEWPORT coordinates.
+///
+/// The host is already the size of the card plus a little, and it has
+/// already been put where the reader needs it, so there is nothing left for
+/// this to decide. Centring is what is left over, and it is the one answer
+/// that cannot put an edge of the card past an edge of the window.
+ImVec2 wordCardViewportPos(const ImGuiViewport *vp, ImVec2 hostSize, ImVec2 cardSize)
+{
+    const float left = vp->WorkPos.x + (std::max)(0.0f, (hostSize.x - cardSize.x) * 0.5f);
+    const float top = vp->WorkPos.y + (std::max)(0.0f, (hostSize.y - cardSize.y) * 0.5f);
+    return ImVec2(left, top);
+}
+
+/// How big the host actually is this frame, which is not always what ImGui
+/// has been told.
+///
+/// overlayWindow is shared: it is the full-screen capture overlay before it
+/// is the card's host. glfwSetWindowSize has just shrunk it to 600x399, but
+/// on the frame the card first appears ImGui's display size can still be the
+/// screen's - and that is the one frame ImGuiCond_Appearing acts on. Centring
+/// a 560px card in a stale 2048px viewport asks for x=744, which ImGui then
+/// clamps to the far corner to keep a sliver of title bar visible. That is
+/// how the card came back at Pos=581,380 inside a 600x399 window even after
+/// the coordinate-space fix, and imgui.ini is where it was caught.
+///
+/// The smaller of the two is right both ways round: a stale size is always
+/// the larger one, and a display genuinely narrower than the card still wins.
+ImVec2 wordCardHostSize(const ImGuiViewport *vp)
+{
+    return ImVec2((std::min)(static_cast<float>(kCardHostW), vp->WorkSize.x),
+                  (std::min)(static_cast<float>(kCardHostH), vp->WorkSize.y));
 }
 } // namespace
 
@@ -491,14 +549,13 @@ void drawKaiwa_wordInfoWindow()
 
     if ((lastWindowX == 0 && lastWindowY == 0) || lastSnippet != snippet)
     {
-        double x = 0, y = 0;
-        getGlobalMousePosX(overlayWindow, &x, &y);
-        glfwSetWindowPos(overlayWindow, x, y);
-        lastWindowX = x;
-        lastWindowY = y;
+        const ImVec2 pos = wordCardHostPos(kCardHostW, kCardHostH);
+        glfwSetWindowPos(overlayWindow, static_cast<int>(pos.x), static_cast<int>(pos.y));
+        lastWindowX = pos.x;
+        lastWindowY = pos.y;
     }
 
-    glfwSetWindowSize(overlayWindow, 600, 399);
+    glfwSetWindowSize(overlayWindow, kCardHostW, kCardHostH);
     glfwSetWindowOpacity(overlayWindow, 1.0f);
 
     // Skip frame if framebuffer is in a transient invalid state
@@ -528,21 +585,38 @@ void drawKaiwa_wordInfoWindow()
     // generously labelled; nothing in it says a window must be nailed down,
     // and transient utilities are movable as a matter of course.
     //
-    // Saved settings are ON again, and the incident in the old comment here
-    // is the reason to keep the ### id: the card once shared the window name
+    // Keeping out of the way of the captured line, though, is the HOST
+    // window's job and not this one's - see wordCardHostPos. What #385 left
+    // behind was an ImGui window positioned on the display's terms inside a
+    // host that is 600x399, which is how the card ended up drawn off its own
+    // bottom edge.
+    //
+    // Saved settings are ON, and the incident in the old comment here is the
+    // reason to keep the ### id: the card once shared the window name
     // "KaiwaLens" with the full-screen overlay and inherited its persisted
-    // 2560x1415. It has its own id now, and the constraints below clamp
-    // anything a stale imgui.ini could restore, so neither half of that bug
-    // can recur.
+    // 2560x1415. It has its own id now, the constraints below clamp anything
+    // a stale imgui.ini could restore, and the position is re-stated every
+    // time the card appears rather than read back from settings.
     const ImGuiViewport *cardViewport = ImGui::GetMainViewport();
-    const float cardMaxW = (std::min)(780.0f, (std::max)(360.0f, cardViewport->WorkSize.x - 32.0f));
-    const float cardMaxH = (std::max)(240.0f, cardViewport->WorkSize.y - 32.0f);
+    const ImVec2 hostSize = wordCardHostSize(cardViewport);
+    const float cardMaxW = (std::min)(780.0f, (std::max)(360.0f, hostSize.x - 32.0f));
+    const float cardMaxH = (std::max)(240.0f, hostSize.y - 32.0f);
+    const ImVec2 cardSize((std::min)(560.0f, cardMaxW), (std::min)(560.0f, cardMaxH));
 
     // UI-LAY-004: a floor and a ceiling, both stated.
     ImGui::SetNextWindowSizeConstraints(ImVec2(360.0f, 240.0f), ImVec2(cardMaxW, cardMaxH));
-    ImGui::SetNextWindowSize(ImVec2((std::min)(560.0f, cardMaxW), (std::min)(560.0f, cardMaxH)),
-                             ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowPos(wordCardDefaultPos(cardViewport, (std::min)(560.0f, cardMaxW)), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(cardSize, ImGuiCond_FirstUseEver);
+
+    // Appearing, not FirstUseEver. The card is transient - it comes back on
+    // every lookup - so "where it opens" is a question with a fresh answer
+    // each time, and the answer is centred on the host that wordCardHostPos
+    // has just placed beside the captured line. It stays draggable within
+    // the session it is open.
+    //
+    // FirstUseEver would also mean a stale imgui.ini outlives the fix: the
+    // position this replaces was written to settings by every run that had
+    // the bug, and would be restored over a corrected default forever.
+    ImGui::SetNextWindowPos(wordCardViewportPos(cardViewport, hostSize, cardSize), ImGuiCond_Appearing);
 
     // A title bar, because the drag handle IS the affordance that says this
     // can be moved (UI-GLOBAL-006 wants something perceivable, not hover).
@@ -575,8 +649,8 @@ void drawKaiwa_wordInfoWindow()
     //
     // A fixed split cannot do that. The header takes 58% and scrolls if it
     // needs to; the rest belongs to the tab strip and whichever tab is open.
-    // The card is resizable and remembers its size, so a reader who wants
-    // more of either just drags it.
+    // The split is a proportion rather than a pixel count, so it still holds
+    // if the host window's size ever stops being 600x399.
     const float headerHeight = (std::max)(72.0f, ImGui::GetContentRegionAvail().y * 0.58f);
     ImGui::BeginChild("##card_header", ImVec2(0.0f, headerHeight));
 

@@ -74,6 +74,14 @@ void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 {
     glfwGetCursorPos(window, x, y);
 }
+
+/// The card asks which monitor to keep itself on. One answer is as good as
+/// another here - the tests watch where the card sits inside its host, not
+/// where the host sits on a desk.
+GLFWmonitor *getMonitorAtCursor()
+{
+    return glfwGetPrimaryMonitor();
+}
 std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
 std::atomic<bool> isAppRunning{true};
 GLFWwindow *overlayWindow = nullptr;
@@ -446,6 +454,41 @@ void registerTests(ImGuiTestEngine *engine)
         const ImGuiViewport *vp = ImGui::GetMainViewport();
         IM_CHECK_LT(card->Size.x, vp->WorkSize.x);
         IM_CHECK_LT(card->Size.y, vp->WorkSize.y);
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    // The card was drawn with its title bar at the bottom edge of the host
+    // window and everything below it off the end - reported with a
+    // screenshot showing "Word lookup" and one clipped line of the word.
+    //
+    // The cause was two coordinate spaces read as one: the card's opening
+    // position came from the OCR capture region, which is a place on the
+    // DISPLAY, applied inside a host window whose client area is 600x399. A
+    // capture 300px down the screen opened the card 300px down the host.
+    //
+    // Be clear about what this test is and is not. The invariant is real and
+    // was missing - the two tests around it check the card's SIZE and never
+    // that it fits - and it holds on every path this host compiles. But this
+    // host is built without KAIWA_HAS_PADDLEOCR, so the branch that read the
+    // capture region is #ifdef'd out of it, and this test would have passed
+    // against the bug that prompted it. Catching that one needs the OCR
+    // manager here, or a seam to feed a region without it.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_opens_fully_inside_its_window");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        showWordCardForTest("\xe4\xb8\x96\xe7\x95\x8c"); // 世界
+        ctx->Yield(8);
+        ctx->SetRef("###KaiwaLensWordInfo");
+        ImGuiWindow *card = ctx->GetWindowByRef("");
+        IM_CHECK(card != nullptr);
+
+        const ImGuiViewport *vp = ImGui::GetMainViewport();
+        IM_CHECK_GE(card->Pos.x, vp->WorkPos.x);
+        IM_CHECK_GE(card->Pos.y, vp->WorkPos.y);
+        IM_CHECK_LE(card->Pos.x + card->Size.x, vp->WorkPos.x + vp->WorkSize.x);
+        IM_CHECK_LE(card->Pos.y + card->Size.y, vp->WorkPos.y + vp->WorkSize.y);
+
         hideWordCardForTest();
         ctx->Yield(2);
     };
