@@ -1,9 +1,10 @@
 /// @file learn_run.cc
-/// @brief Dealing a day's new words, and judging a guess at one.
+/// @brief Dealing a day's new words in clusters, and judging a guess at one.
 
 #include "nihongo/learn_run.hpp"
 
 #include "dict_search.hpp"
+#include "nihongo/kotoba_curriculum.hpp"
 #include "nihongo/kotoba_jukugo.hpp"
 #include "nihongo/unicode_convert.hpp"
 
@@ -12,6 +13,7 @@
 #include <fstream>
 #include <map>
 #include <sstream>
+#include <unordered_map>
 
 namespace Kotoba::Learn
 {
@@ -19,17 +21,24 @@ namespace Kotoba::Learn
 namespace
 {
 
-constexpr int kGlossLimit = 4;
+constexpr int kGlossLimit = 3;
 constexpr int kMeaningLimit = 3;
-constexpr int kKnownInLimit = 3;
-constexpr std::size_t kSentenceCandidates = 6;
-/// A kanji may anchor at most this many words of one batch. Without the cap
-/// the greedy step hands out 日本, 日曜日, 毎日, 今日, 日記 … and the day is
-/// one kanji wearing thirty hats.
-constexpr int kPerKanjiCap = 3;
-/// Every Nth slot ignores overlap, so kana-only words and kanji nobody
-/// holds yet are dealt at all.
-constexpr int kFreeSlotEvery = 4;
+/// Words per cluster. Johnson ch. 7: working memory holds four plus or minus
+/// one. A cluster is one chunk, so it must fit in one.
+constexpr int kClusterSize = 4;
+constexpr int kClusterMin = 2;
+/// The loose deal is sized to the pool: if a quarter of what is left to
+/// learn is written in kana, a quarter of the day is dealt loose. A fixed
+/// share starved them - fifteen kana words in twelve simulated days against
+/// five hundred waiting.
+constexpr int kLooseMin = 1;
+/// Once a kanji is held in this many words the example list stops (Norman:
+/// knowledge in the world is a reminder, and reminders are outgrown).
+constexpr int kFadeAfter = 4;
+constexpr int kHeldInShown = 2;
+constexpr std::size_t kSentenceCandidates = 8;
+/// Anchors outside the textbooks rank after every anchor inside them.
+constexpr int kNotInBooks = 100000;
 
 bool isKanji(char32_t cp)
 {
@@ -72,6 +81,45 @@ bool isMalformed(const std::string &word)
     return false;
 }
 
+/// "(electric) light" -> "light"; "4th day of the month" untouched. JMdict
+/// parentheticals are for lexicographers; at the reveal they are noise
+/// (Norman: too much feedback is worse than too little).
+std::string dropParenthetical(const std::string &gloss)
+{
+    std::string out;
+    int depth = 0;
+    for (const char c : gloss)
+    {
+        if (c == '(')
+        {
+            ++depth;
+        }
+        else if (c == ')')
+        {
+            depth = std::max(0, depth - 1);
+        }
+        else if (depth == 0)
+        {
+            out.push_back(c);
+        }
+    }
+    // collapse the doubled spaces the removal leaves
+    std::string tidy;
+    for (const char c : out)
+    {
+        if (c == ' ' && (tidy.empty() || tidy.back() == ' '))
+        {
+            continue;
+        }
+        tidy.push_back(c);
+    }
+    while (!tidy.empty() && tidy.back() == ' ')
+    {
+        tidy.pop_back();
+    }
+    return tidy;
+}
+
 /// Resolve a JLPT spelling to a JMdict entry, preferring the entry that is
 /// common under this exact spelling. False when JMdict has no such word.
 bool resolve(Search::DictSearch &search, Card &card)
@@ -98,28 +146,62 @@ bool resolve(Search::DictSearch &search, Card &card)
     }
     const auto readings = search.jmdict->reading_by_id(best);
     card.reading = readings.empty() ? card.word : readings.front();
-    const auto gloss = search.jmdict->gloss_by_id(best);
-    card.gloss.assign(gloss.begin(), gloss.begin() + std::min<std::size_t>(gloss.size(), kGlossLimit));
+    // Tatoeba indexes a word under its dictionary spelling. A JLPT row
+    // written in kana - ちょっと, あびる - is filed as 一寸, 浴びる; without
+    // the entry's kanji forms 92 of the 168 kana-only N5 words looked
+    // sentence-less while holding a dozen each.
+    card.forms.clear();
+    card.forms.push_back(card.word);
+    for (const std::string &k : search.jmdict->kanji_by_id(best))
+    {
+        if (std::find(card.forms.begin(), card.forms.end(), k) == card.forms.end())
+        {
+            card.forms.push_back(k);
+        }
+    }
+    // Every sense is kept: a guess is judged against all of them. Only the
+    // reveal is capped - "bathe" for 浴びる is right even though JMdict
+    // lists it fifth.
+    card.gloss.clear();
+    for (const std::string &g : search.jmdict->gloss_by_id(best))
+    {
+        const std::string tidy = dropParenthetical(g);
+        if (!tidy.empty())
+        {
+            card.gloss.push_back(tidy);
+        }
+    }
     return !card.gloss.empty();
 }
 
-/// The shortest example that has an English side; failing that, the
-/// shortest at all. Short because the learner is meeting the word, not
-/// reading a paragraph around it.
-void attachSentence(Search::DictSearch &search, Card &card)
+/// The shortest example that has an English side and is not @p avoid;
+/// failing that, the shortest at all. Short because the learner is meeting
+/// the word, not reading a paragraph around it.
+bool pickSentence(Search::DictSearch &search, Card &card, const std::string &avoid)
 {
     if (!search.example)
     {
-        return;
+        return false;
     }
-    const auto ids = search.example->examples_for_plain_form(card.word, kSentenceCandidates);
+    std::vector<uint32_t> ids;
+    for (const std::string &form : card.forms.empty() ? std::vector<std::string>{card.word} : card.forms)
+    {
+        for (const uint32_t id : search.example->examples_for_plain_form(form, kSentenceCandidates))
+        {
+            ids.push_back(id);
+        }
+        if (ids.size() >= kSentenceCandidates)
+        {
+            break;
+        }
+    }
     std::string bestAny;
     std::string bestTranslated;
     std::string bestEn;
     for (const uint32_t id : ids)
     {
         const std::string jp = search.example->tatoeba_example(id);
-        if (jp.empty())
+        if (jp.empty() || jp == avoid)
         {
             continue;
         }
@@ -138,48 +220,91 @@ void attachSentence(Search::DictSearch &search, Card &card)
     {
         card.sentence = bestTranslated;
         card.sentenceEn = bestEn;
+        return true;
     }
-    else
+    if (!bestAny.empty())
     {
         card.sentence = bestAny;
+        card.sentenceEn.clear();
+        return true;
     }
+    return false;
 }
 
-void attachParts(Search::DictSearch &search, Card &card, const std::map<std::string, std::vector<std::string>> &heldIn)
+std::vector<std::string> kanjiMeanings(Search::DictSearch &search, const std::string &k)
+{
+    std::vector<std::string> out;
+    if (!search.kanjidict)
+    {
+        return out;
+    }
+    const uint32_t id = search.kanjidict->id_by_literal(k);
+    if (!id)
+    {
+        return out;
+    }
+    for (const std::string &m : search.kanjidict->meaning_by_id(id))
+    {
+        // KANJIDIC's "one radical (no.1)" is a note for lexicographers.
+        if (m.find("radical") != std::string::npos)
+        {
+            continue;
+        }
+        const std::string tidy = dropParenthetical(m);
+        if (!tidy.empty())
+        {
+            out.push_back(tidy);
+        }
+        if (static_cast<int>(out.size()) >= kMeaningLimit)
+        {
+            break;
+        }
+    }
+    return out;
+}
+
+void attachParts(Search::DictSearch &search, Card &card)
 {
     card.parts.clear();
     for (const std::string &k : kanjiOf(card.word))
     {
         Part p;
         p.kanji = k;
-        if (search.kanjidict)
-        {
-            const uint32_t id = search.kanjidict->id_by_literal(k);
-            if (id)
-            {
-                const auto m = search.kanjidict->meaning_by_id(id);
-                p.meanings.assign(m.begin(), m.begin() + std::min<std::size_t>(m.size(), kMeaningLimit));
-            }
-        }
-        if (const auto it = heldIn.find(k); it != heldIn.end())
-        {
-            const auto &ws = it->second;
-            p.knownIn.assign(ws.begin(), ws.begin() + std::min<std::size_t>(ws.size(), kKnownInLimit));
-        }
+        p.meanings = kanjiMeanings(search, k);
         card.parts.push_back(std::move(p));
     }
 }
 
-void hold(std::map<std::string, std::vector<std::string>> &heldIn, const std::string &word)
+/// Where the learner's textbooks put a kanji: N5 seq, then N4 after all of
+/// N5, then everything else. Lesson and level come along for the offer line.
+struct BookPlace
 {
-    for (const std::string &k : kanjiOf(word))
+    int rank = kNotInBooks;
+    int lesson = 0;
+    std::string level;
+};
+
+const std::unordered_map<std::string, BookPlace> &bookPlaces()
+{
+    static const std::unordered_map<std::string, BookPlace> places = []
     {
-        auto &ws = heldIn[k];
-        if (std::find(ws.begin(), ws.end(), word) == ws.end())
+        std::unordered_map<std::string, BookPlace> m;
+        const auto &n5 = Curriculum::kanjiN5();
+        for (const auto &e : n5.items)
         {
-            ws.push_back(word);
+            m[e.literal] = {e.seq, e.lesson, "N5"};
         }
-    }
+        const int after = static_cast<int>(n5.items.size());
+        for (const auto &e : Curriculum::kanjiN4().items)
+        {
+            if (!m.count(e.literal))
+            {
+                m[e.literal] = {after + e.seq, e.lesson, "N4"};
+            }
+        }
+        return m;
+    }();
+    return places;
 }
 
 std::string lower(std::string s)
@@ -236,14 +361,14 @@ bool related(const std::string &a, const std::string &b)
     return b.size() >= 4 && a.find(b) != std::string::npos;
 }
 
-std::string joinMeanings(const std::vector<std::string> &m)
+std::string join(const std::vector<std::string> &m, const char *sep = ", ")
 {
     std::string s;
     for (const auto &x : m)
     {
         if (!s.empty())
         {
-            s += ", ";
+            s += sep;
         }
         s += x;
     }
@@ -252,18 +377,18 @@ std::string joinMeanings(const std::vector<std::string> &m)
 
 } // namespace
 
-int Card::knownParts() const
+bool dealDay(Search::DictSearch &search, const std::vector<int> &levels, const std::set<std::string> &met, int count,
+             uint32_t seed, Day &out, std::string &err)
 {
-    return static_cast<int>(std::count_if(parts.begin(), parts.end(), [](const Part &p) { return p.known(); }));
-}
-
-bool dealBatch(Search::DictSearch &search, const std::vector<int> &levels, const std::set<std::string> &met,
-               int count, uint32_t seed, std::vector<Card> &out, std::string &err)
-{
-    out.clear();
+    out = Day{};
     if (!search.jmdict || !search.jlpt)
     {
         err = "no JMdict or JLPT data";
+        return false;
+    }
+    if (count <= 0)
+    {
+        err = "count must be positive";
         return false;
     }
 
@@ -304,73 +429,224 @@ bool dealBatch(Search::DictSearch &search, const std::vector<int> &levels, const
         return false;
     }
 
-    std::map<std::string, std::vector<std::string>> heldIn;
+    // kanji -> pool indices, and what the learner holds (met plus the day
+    // so far), for preferring words whose OTHER kanji are already held.
+    std::map<std::string, std::vector<std::size_t>> byKanji;
+    for (std::size_t i = 0; i < pool.size(); ++i)
+    {
+        for (const auto &k : pool[i].kanji)
+        {
+            byKanji[k].push_back(i);
+        }
+    }
+    std::set<std::string> held;
     for (const std::string &w : met)
     {
-        hold(heldIn, w);
-    }
-    std::map<std::string, int> usedInBatch;
-    std::vector<bool> taken(pool.size(), false);
-
-    while (static_cast<int>(out.size()) < count)
-    {
-        const bool freeSlot = (out.size() % kFreeSlotEvery) == kFreeSlotEvery - 1;
-        std::size_t pick = pool.size();
-        int bestScore = 0;
-        for (std::size_t i = 0; i < pool.size(); ++i)
+        for (const auto &k : kanjiOf(w))
         {
-            if (taken[i])
+            held.insert(k);
+        }
+    }
+
+    // Anchors: every kanji that could make a cluster, in textbook order,
+    // then by how many words it would unlock.
+    struct AnchorRank
+    {
+        std::string kanji;
+        int book;
+        int unlocks;
+    };
+    std::vector<AnchorRank> anchors;
+    const auto &places = bookPlaces();
+    for (const auto &[k, idx] : byKanji)
+    {
+        if (static_cast<int>(idx.size()) < kClusterMin)
+        {
+            continue;
+        }
+        const auto it = places.find(k);
+        anchors.push_back({k, it == places.end() ? kNotInBooks : it->second.rank, static_cast<int>(idx.size())});
+    }
+    std::sort(anchors.begin(), anchors.end(),
+              [](const AnchorRank &a, const AnchorRank &b)
+              {
+                  if (a.book != b.book)
+                  {
+                      return a.book < b.book;
+                  }
+                  if (a.unlocks != b.unlocks)
+                  {
+                      return a.unlocks > b.unlocks;
+                  }
+                  return a.kanji < b.kanji;
+              });
+
+    const int kanaOnly = static_cast<int>(std::count_if(pool.begin(), pool.end(),
+                                                        [](const Candidate &c) { return c.kanji.empty(); }));
+    const int looseWanted =
+        std::max(kLooseMin, static_cast<int>((static_cast<double>(count) * kanaOnly / pool.size()) + 0.5));
+    const int clusteredWanted = std::max(0, count - looseWanted);
+    std::vector<bool> taken(pool.size(), false);
+    int clustered = 0;
+
+    for (const AnchorRank &a : anchors)
+    {
+        if (clustered >= clusteredWanted)
+        {
+            break;
+        }
+        // Candidates for this anchor, best-connected first: a word whose
+        // other kanji are held arrives with more of itself already known.
+        std::vector<std::size_t> cands;
+        for (const std::size_t i : byKanji[a.kanji])
+        {
+            if (!taken[i])
             {
-                continue;
+                cands.push_back(i);
             }
-            const auto &c = pool[i];
-            const bool capped = std::any_of(c.kanji.begin(), c.kanji.end(), [&](const std::string &k)
-                                            { return usedInBatch[k] >= kPerKanjiCap; });
-            if (capped)
+        }
+        if (static_cast<int>(cands.size()) < kClusterMin)
+        {
+            continue;
+        }
+        const auto connection = [&](std::size_t i)
+        {
+            int n = 0;
+            for (const auto &k : pool[i].kanji)
             {
-                continue;
+                if (k != a.kanji && held.count(k))
+                {
+                    ++n;
+                }
             }
-            if (freeSlot)
+            return n;
+        };
+        std::stable_sort(cands.begin(), cands.end(),
+                         [&](std::size_t x, std::size_t y) { return connection(x) > connection(y); });
+
+        Cluster cluster;
+        cluster.anchor = a.kanji;
+        cluster.anchorMeanings = kanjiMeanings(search, a.kanji);
+        if (const auto it = places.find(a.kanji); it != places.end())
+        {
+            cluster.lesson = it->second.lesson;
+            cluster.textbook = it->second.level;
+        }
+        const int room = std::min(kClusterSize, clusteredWanted - clustered);
+        std::vector<std::size_t> used;
+        for (const std::size_t i : cands)
+        {
+            if (static_cast<int>(cluster.cards.size()) >= room)
             {
-                pick = i;
                 break;
             }
-            const int score = static_cast<int>(
-                std::count_if(c.kanji.begin(), c.kanji.end(), [&](const std::string &k) { return heldIn.count(k); }));
-            if (pick == pool.size() || score > bestScore)
+            Card card;
+            card.word = pool[i].word;
+            card.level = pool[i].level;
+            if (!resolve(search, card))
             {
-                pick = i;
-                bestScore = score;
+                taken[i] = true; // in the JLPT list, not in JMdict: never dealable
+                continue;
+            }
+            pickSentence(search, card, "");
+            attachParts(search, card);
+            cluster.cards.push_back(std::move(card));
+            used.push_back(i);
+        }
+        if (static_cast<int>(cluster.cards.size()) < kClusterMin)
+        {
+            continue; // leave the words for another anchor or the loose deal
+        }
+        for (const std::size_t i : used)
+        {
+            taken[i] = true;
+            for (const auto &k : pool[i].kanji)
+            {
+                held.insert(k);
             }
         }
-        if (pick == pool.size())
-        {
-            break; // every remaining word is capped out; the batch is short
-        }
-        taken[pick] = true;
-        Card card;
-        card.word = pool[pick].word;
-        card.level = pool[pick].level;
-        if (!resolve(search, card))
-        {
-            continue; // in the JLPT list, not in JMdict: nothing to teach
-        }
-        attachSentence(search, card);
-        attachParts(search, card, heldIn);
-        for (const auto &k : pool[pick].kanji)
-        {
-            ++usedInBatch[k];
-        }
-        hold(heldIn, card.word);
-        out.push_back(std::move(card));
+        clustered += static_cast<int>(cluster.cards.size());
+        out.clusters.push_back(std::move(cluster));
     }
 
-    if (out.empty())
+    // The loose deal: whatever the day still needs. Kana-only words first -
+    // no cluster will ever take them - then whatever else is left, in pool
+    // order.
+    const int remaining = count - out.size();
+    std::vector<std::size_t> looseOrder;
+    for (std::size_t i = 0; i < pool.size(); ++i)
+    {
+        if (!taken[i] && pool[i].kanji.empty())
+        {
+            looseOrder.push_back(i);
+        }
+    }
+    for (std::size_t i = 0; i < pool.size(); ++i)
+    {
+        if (!taken[i] && !pool[i].kanji.empty())
+        {
+            looseOrder.push_back(i);
+        }
+    }
+    for (const std::size_t i : looseOrder)
+    {
+        if (static_cast<int>(out.loose.size()) >= remaining)
+        {
+            break;
+        }
+        taken[i] = true;
+        Card card;
+        card.word = pool[i].word;
+        card.level = pool[i].level;
+        if (!resolve(search, card))
+        {
+            continue;
+        }
+        pickSentence(search, card, "");
+        attachParts(search, card);
+        out.loose.push_back(std::move(card));
+    }
+
+    if (out.size() == 0)
     {
         err = "no dealable words at those levels";
         return false;
     }
     return true;
+}
+
+void annotate(Card &card, const std::set<std::string> &met)
+{
+    for (Part &p : card.parts)
+    {
+        p.heldCount = 0;
+        p.heldIn.clear();
+        for (const std::string &w : met)
+        {
+            if (w != card.word && w.find(p.kanji) != std::string::npos)
+            {
+                ++p.heldCount;
+                if (static_cast<int>(p.heldIn.size()) < kHeldInShown)
+                {
+                    p.heldIn.push_back(w);
+                }
+            }
+        }
+        if (p.heldCount >= kFadeAfter)
+        {
+            p.heldIn.clear();
+        }
+    }
+}
+
+bool otherSentence(Search::DictSearch &search, Card &card)
+{
+    const std::string before = card.sentence;
+    if (before.empty())
+    {
+        return pickSentence(search, card, "");
+    }
+    return pickSentence(search, card, before) && card.sentence != before;
 }
 
 bool guessMatches(const std::string &guess, const std::vector<std::string> &gloss)
@@ -401,6 +677,18 @@ bool guessMatches(const std::string &guess, const std::vector<std::string> &glos
     return false;
 }
 
+std::string renderAnchor(const Cluster &cluster)
+{
+    std::ostringstream os;
+    os << cluster.anchor << "  " << join(cluster.anchorMeanings);
+    if (cluster.lesson > 0)
+    {
+        os << "   (textbook " << cluster.textbook << ", lesson " << cluster.lesson << ")";
+    }
+    os << "   " << cluster.cards.size() << " words";
+    return os.str();
+}
+
 std::string renderEncounter(const Card &card)
 {
     std::ostringstream os;
@@ -417,13 +705,17 @@ std::string renderEncounter(const Card &card)
     for (const Part &p : card.parts)
     {
         os << "      " << p.kanji << "  ";
-        if (p.known())
+        if (!p.held())
         {
-            os << "you hold it from " << joinMeanings(p.knownIn);
+            os << "new";
+        }
+        else if (!p.heldIn.empty())
+        {
+            os << "you hold it from " << join(p.heldIn);
         }
         else
         {
-            os << "new";
+            os << "held (" << p.heldCount << " words)";
         }
         os << "\n";
     }
@@ -433,16 +725,18 @@ std::string renderEncounter(const Card &card)
 std::string renderReveal(const Card &card)
 {
     std::ostringstream os;
-    os << "      " << card.word << "  " << card.reading << "  = " << joinMeanings(card.gloss) << "\n";
+    std::vector<std::string> shown(card.gloss.begin(),
+                                   card.gloss.begin() + std::min<std::size_t>(card.gloss.size(), kGlossLimit));
+    os << "      " << card.word << "  " << card.reading << "  = " << join(shown) << "\n";
     if (!card.sentenceEn.empty())
     {
         os << "      \"" << card.sentenceEn << "\"\n";
     }
     for (const Part &p : card.parts)
     {
-        if (!p.known() && !p.meanings.empty())
+        if (!p.held() && !p.meanings.empty())
         {
-            os << "      " << p.kanji << " was new: " << joinMeanings(p.meanings) << "\n";
+            os << "      " << p.kanji << " was new: " << join(p.meanings) << "\n";
         }
     }
     return os.str();
@@ -497,31 +791,48 @@ std::vector<DayStats> simulateDays(Search::DictSearch &search, const std::vector
     std::set<std::string> met;
     for (int day = 1; day <= days; ++day)
     {
-        std::vector<Card> batch;
-        if (!dealBatch(search, levels, met, perDay, seed + static_cast<uint32_t>(day), batch, err))
+        Day d;
+        if (!dealDay(search, levels, met, perDay, seed + static_cast<uint32_t>(day), d, err))
         {
             break;
         }
-        DayStats d;
-        d.day = day;
-        d.cards = static_cast<int>(batch.size());
-        for (const Card &c : batch)
+        DayStats s;
+        s.day = day;
+        s.clusters = static_cast<int>(d.clusters.size());
+        const auto meetCard = [&](Card &c)
         {
+            annotate(c, met);
+            ++s.cards;
             if (c.parts.empty())
             {
-                ++d.kanaOnly;
+                ++s.kanaOnly;
             }
-            else if (c.knownParts() > 0)
+            else if (c.heldParts() > 0)
             {
-                ++d.withKnownPart;
+                ++s.withHeldPart;
             }
             if (!c.sentence.empty())
             {
-                ++d.withSentence;
+                ++s.withSentence;
             }
             met.insert(c.word);
+        };
+        for (auto &cl : d.clusters)
+        {
+            if (cl.lesson > 0)
+            {
+                ++s.textbookAnchors;
+            }
+            for (auto &c : cl.cards)
+            {
+                meetCard(c);
+            }
         }
-        stats.push_back(d);
+        for (auto &c : d.loose)
+        {
+            meetCard(c);
+        }
+        stats.push_back(s);
     }
     return stats;
 }
