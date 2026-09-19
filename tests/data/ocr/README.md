@@ -37,6 +37,7 @@ and an engine that drops them is worse at Japanese, not tidier.
 | `subtitle_line` | one headline-sized line, 20 characters | the shape Watch mode reads all day: short, large, one line |
 | `article_dense` | six wrapped lines of body text, 915 characters | the opposite end — small glyphs, many lines, and the case where per-line costs multiply |
 | `large_text` | a four-line logo lockup, the largest glyphs in the corpus | where the overlay is drawn ON the source, so misalignment is visible to the pixel; also mixed Latin and kana at the same size |
+| `large_text2` | one word at flash-card size, 250px tall, over a small `N5` badge | past the size DB was trained on: the probability map goes hollow and the headline shatters into stroke specks unless detection re-runs at a coarser scale (#386). The badge is in the expected text because it is on the screen — it is also what proves the rescue did not cost the small print |
 
 ## Adding a case
 
@@ -47,3 +48,7 @@ difficulty the benchmark exists to measure.
 
 Worth having and still missing: vertical text, a dense UI with
 mixed Latin and Japanese, and something genuinely small.
+
+A case whose expected text leaves out something the screen plainly shows
+scores a correct read as an error, so every legible character goes in —
+including the badges and furniture around the text the case is named for.

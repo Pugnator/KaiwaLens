@@ -971,6 +971,7 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
     set(OCR_UNIT_SOURCES
       tests/cpp/ocr/tst_ocr_factory.cc
       tests/cpp/ocr/tst_ocr_types.cc
+      tests/cpp/ocr/tst_det_rescale.cc
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})

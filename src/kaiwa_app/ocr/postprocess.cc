@@ -216,9 +216,17 @@ std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_
         // Get 4-point quad
         auto quad = getMinAreaQuad(expanded);
 
+        // Record the size the detector saw before mapping out of its
+        // coordinate space, where that size can no longer be recovered:
+        // ratio_w and ratio_h differ, so a rotated box's edge length does
+        // not scale back by either one.
+        const float top = std::hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y);
+        const float side = std::hypot(quad[3].x - quad[0].x, quad[3].y - quad[0].y);
+
         // Map back to original image coordinates
         DetectedBox box;
         box.score = score;
+        box.detector_long_side = (std::max)(top, side);
         box.polygon.reserve(4);
         for (auto &pt : quad)
         {
@@ -232,6 +240,136 @@ std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_
               [](const DetectedBox &a, const DetectedBox &b) { return a.polygon[0].y < b.polygon[0].y; });
 
     return results;
+}
+
+// ---------------------------------------------------------------------------
+// Multi-scale detection merge (issue #386)
+// ---------------------------------------------------------------------------
+
+namespace
+{
+
+/// Axis-aligned bounds of a box's quad.
+cv::Rect2f boundsOf(const DetectedBox &box)
+{
+    if (box.polygon.empty())
+    {
+        return {};
+    }
+    float x0 = box.polygon[0].x;
+    float y0 = box.polygon[0].y;
+    float x1 = x0;
+    float y1 = y0;
+    for (const auto &p : box.polygon)
+    {
+        x0 = (std::min)(x0, p.x);
+        y0 = (std::min)(y0, p.y);
+        x1 = (std::max)(x1, p.x);
+        y1 = (std::max)(y1, p.y);
+    }
+    return {x0, y0, x1 - x0, y1 - y0};
+}
+
+/// Whether `inner`'s centre falls within `outer`'s bounds.
+bool centreInside(const DetectedBox &outer, const DetectedBox &inner)
+{
+    if (inner.polygon.empty())
+    {
+        return false;
+    }
+    cv::Point2f centre{0.f, 0.f};
+    for (const auto &p : inner.polygon)
+    {
+        centre += p;
+    }
+    centre /= static_cast<float>(inner.polygon.size());
+    return boundsOf(outer).contains(centre);
+}
+
+/// How much of `inner` lies inside `outer`, as a fraction of `inner`'s area.
+float overlapFraction(const DetectedBox &inner, const DetectedBox &outer)
+{
+    const cv::Rect2f a = boundsOf(inner);
+    const cv::Rect2f b = boundsOf(outer);
+    const float area = a.area();
+    if (area <= 0.f)
+    {
+        return 0.f;
+    }
+    return (a & b).area() / area;
+}
+
+/// A rescued box supersedes a fine box this much of which lies under it.
+constexpr float kSupersededOverlap = 0.5f;
+
+bool isFragment(const DetectedBox &box)
+{
+    return box.detector_long_side < kFragmentLongSide;
+}
+
+} // namespace
+
+std::size_t countFragments(const std::vector<DetectedBox> &boxes)
+{
+    return static_cast<std::size_t>(std::count_if(boxes.begin(), boxes.end(), isFragment));
+}
+
+std::vector<DetectedBox> mergeRescaledBoxes(const std::vector<DetectedBox> &fine,
+                                            const std::vector<DetectedBox> &coarse)
+{
+    std::vector<const DetectedBox *> fragments;
+    for (const auto &box : fine)
+    {
+        if (isFragment(box))
+        {
+            fragments.push_back(&box);
+        }
+    }
+
+    std::vector<DetectedBox> rescued;
+    for (const auto &candidate : coarse)
+    {
+        if (isFragment(candidate))
+        {
+            continue;
+        }
+        std::size_t covered = 0;
+        for (const auto *fragment : fragments)
+        {
+            covered += centreInside(candidate, *fragment) ? 1u : 0u;
+        }
+        if (covered >= kFragmentsPerRescue)
+        {
+            rescued.push_back(candidate);
+        }
+    }
+
+    if (rescued.empty())
+    {
+        return fine;
+    }
+
+    std::vector<DetectedBox> merged;
+    merged.reserve(fine.size() + rescued.size());
+    for (const auto &box : fine)
+    {
+        // A fragment goes only if a rescue accounts for it; a larger box —
+        // half of a shattered glyph, say — goes when it is mostly covered.
+        // Anything else is text the coarse pass had nothing to say about.
+        const bool superseded =
+            std::any_of(rescued.begin(), rescued.end(),
+                        [&box](const DetectedBox &r)
+                        { return isFragment(box) ? centreInside(r, box) : overlapFraction(box, r) >= kSupersededOverlap; });
+        if (!superseded)
+        {
+            merged.push_back(box);
+        }
+    }
+    merged.insert(merged.end(), rescued.begin(), rescued.end());
+
+    std::sort(merged.begin(), merged.end(),
+              [](const DetectedBox &a, const DetectedBox &b) { return a.polygon[0].y < b.polygon[0].y; });
+    return merged;
 }
 
 // ---------------------------------------------------------------------------

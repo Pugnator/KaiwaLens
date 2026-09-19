@@ -168,6 +168,71 @@ bool PaddleOCREngine::loadModels()
     return ready_;
 }
 
+std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const cv::Mat &image, int max_side, float det_thresh)
+{
+    auto det_pre = detPreprocess(image, max_side);
+    if (det_pre.tensor.empty())
+    {
+        LOG_WARN("Detection preprocessing produced empty tensor\n");
+        return {};
+    }
+
+    // Create input tensor [1, 3, H, W]
+    std::array<int64_t, 4> det_shape = {1, 3, det_pre.height, det_pre.width};
+    Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    Ort::Value det_input = Ort::Value::CreateTensor<float>(mem_info, det_pre.tensor.data(), det_pre.tensor.size(),
+                                                           det_shape.data(), det_shape.size());
+
+    // Get input/output names
+    Ort::AllocatorWithDefaultOptions allocator;
+    auto det_input_name = det_session_->GetInputNameAllocated(0, allocator);
+    auto det_output_name = det_session_->GetOutputNameAllocated(0, allocator);
+    const char *det_in_names[] = {det_input_name.get()};
+    const char *det_out_names[] = {det_output_name.get()};
+
+    // Run detection
+    auto det_outputs = det_session_->Run(Ort::RunOptions{nullptr}, det_in_names, &det_input, 1, det_out_names, 1);
+
+    // Parse detection output [1, 1, H, W]
+    const float *det_data = det_outputs[0].GetTensorData<float>();
+    auto det_info = det_outputs[0].GetTensorTypeAndShapeInfo();
+    auto det_dims = det_info.GetShape();
+    int out_h = static_cast<int>(det_dims.size() > 2 ? det_dims[2] : det_pre.height);
+    int out_w = static_cast<int>(det_dims.size() > 3 ? det_dims[3] : det_pre.width);
+
+    return detPostprocess(det_data, out_h, out_w, det_pre.ratio_h, det_pre.ratio_w, det_thresh);
+}
+
+std::vector<DetectedBox> PaddleOCREngine::detectText(const cv::Mat &image, int max_side, float det_thresh)
+{
+    // Many fragments is the signature of glyphs too large for the detector:
+    // one headline shatters into dozens of stroke specks. A handful of them
+    // is ordinary noise in any screenshot, so the bar is set well clear of it.
+    constexpr std::size_t kShatteredFragments = 8;
+    // Halving twice covers glyphs up to roughly four times the size the
+    // detector handles; below this the image is too coarse to read at all.
+    constexpr int kMinDetectSide = 320;
+    constexpr int kMaxRescales = 2;
+
+    auto boxes = detectAtScale(image, max_side, det_thresh);
+    if (countFragments(boxes) < kShatteredFragments)
+    {
+        return boxes;
+    }
+
+    int side = max_side;
+    for (int pass = 0; pass < kMaxRescales && countFragments(boxes) >= kShatteredFragments && side / 2 >= kMinDetectSide;
+         ++pass)
+    {
+        side /= 2;
+        LOG_DEBUG("PaddleOCR detection: {} fragments of {} boxes — re-detecting at max_side {}\n",
+                  countFragments(boxes), boxes.size(), side);
+        boxes = mergeRescaledBoxes(boxes, detectAtScale(image, side, det_thresh));
+    }
+
+    return boxes;
+}
+
 OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
 {
     OCREngineResult result;
@@ -199,37 +264,7 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
         // ----- DETECTION -----
         auto t_det_start = std::chrono::high_resolution_clock::now();
 
-        auto det_pre = detPreprocess(image, max_side);
-        if (det_pre.tensor.empty())
-        {
-            LOG_WARN("Detection preprocessing produced empty tensor\n");
-            return result;
-        }
-
-        // Create input tensor [1, 3, H, W]
-        std::array<int64_t, 4> det_shape = {1, 3, det_pre.height, det_pre.width};
-        Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-        Ort::Value det_input = Ort::Value::CreateTensor<float>(mem_info, det_pre.tensor.data(), det_pre.tensor.size(),
-                                                               det_shape.data(), det_shape.size());
-
-        // Get input/output names
-        Ort::AllocatorWithDefaultOptions allocator;
-        auto det_input_name = det_session_->GetInputNameAllocated(0, allocator);
-        auto det_output_name = det_session_->GetOutputNameAllocated(0, allocator);
-        const char *det_in_names[] = {det_input_name.get()};
-        const char *det_out_names[] = {det_output_name.get()};
-
-        // Run detection
-        auto det_outputs = det_session_->Run(Ort::RunOptions{nullptr}, det_in_names, &det_input, 1, det_out_names, 1);
-
-        // Parse detection output [1, 1, H, W]
-        const float *det_data = det_outputs[0].GetTensorData<float>();
-        auto det_info = det_outputs[0].GetTensorTypeAndShapeInfo();
-        auto det_dims = det_info.GetShape();
-        int out_h = static_cast<int>(det_dims.size() > 2 ? det_dims[2] : det_pre.height);
-        int out_w = static_cast<int>(det_dims.size() > 3 ? det_dims[3] : det_pre.width);
-
-        auto boxes = detPostprocess(det_data, out_h, out_w, det_pre.ratio_h, det_pre.ratio_w, det_thresh);
+        auto boxes = detectText(image, max_side, det_thresh);
 
         auto t_det_end = std::chrono::high_resolution_clock::now();
         double det_ms = std::chrono::duration<double, std::milli>(t_det_end - t_det_start).count();
@@ -246,6 +281,9 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
 
         // ----- RECOGNITION (per detected region) -----
         auto t_rec_start = std::chrono::high_resolution_clock::now();
+
+        Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+        Ort::AllocatorWithDefaultOptions allocator;
 
         for (auto &box : boxes)
         {

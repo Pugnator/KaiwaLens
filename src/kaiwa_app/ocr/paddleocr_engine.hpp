@@ -5,6 +5,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include "ocr_engine.hpp"
+#include "postprocess.hpp"
 #include <atomic>
 #include <memory>
 #include <string>
@@ -106,6 +107,14 @@ class PaddleOCREngine : public IOCREngine
 
   private:
     bool loadModels();
+
+    /// Run detection once, at one scale. Returns boxes in source-image
+    /// coordinates. Throws Ort::Exception on an inference failure.
+    std::vector<DetectedBox> detectAtScale(const cv::Mat &image, int max_side, float det_thresh);
+
+    /// Run detection, re-running it at a coarser scale if the first pass
+    /// came back as stroke debris rather than text (issue #386).
+    std::vector<DetectedBox> detectText(const cv::Mat &image, int max_side, float det_thresh);
 
     PaddleOCRConfig config_;
     /// The live-tunable subset of config_, held separately because the
