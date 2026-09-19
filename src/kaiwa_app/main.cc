@@ -31,6 +31,7 @@
 #include <nihongo/kotoba_battle.hpp>
 
 #include "settings/manager.hpp"
+#include <filesystem>
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
@@ -242,8 +243,34 @@ int main()
     kaiwaCaptureBaselineStyle();
     applyKaiwaThemeFromSettings();
 
-    // FONTS
     ImGuiIO &io = ImGui::GetIO();
+
+    // UI-IMGUI-002: keyboard navigation is off in Dear ImGui until this flag
+    // is set, and nothing else in the app set it. Without it there is no
+    // tabbing between fields, no arrow keys through items and no Space/Enter
+    // to activate - the whole keyboard contract UI-KBD-001 assumes. Nothing
+    // here sets NoNavInputs or NoNav on a surface the user has to reach, so
+    // the flag is the entire fix.
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+
+    // UI-IMGUI-015: io.IniFilename defaults to "imgui.ini" RELATIVE TO THE
+    // WORKING DIRECTORY, which is a window layout that remembers itself only
+    // if you always launch from the same place. It does not: running the
+    // build out of build/bin wrote one there while the installed copy had
+    // another beside the executable, so the same app had two layouts and
+    // neither was wrong.
+    //
+    // getAppDir() is the running executable's directory - the per-user
+    // {userappdata} install, a portable copy, or the build tree - which is
+    // where userdict.db3 already goes. Same anchor rather than a second
+    // convention, and it does not move when the shell's directory does.
+    //
+    // Static because ImGui stores the pointer and never copies the string.
+    static const std::string kIniPath =
+        (std::filesystem::path(Settings::SettingsManager::get().getAppDir()) / "imgui.ini").string();
+    io.IniFilename = kIniPath.c_str();
+
+    // FONTS
     io.Fonts->Clear();
     ImVector<ImWchar> ranges;
     ImFontGlyphRangesBuilder builder;

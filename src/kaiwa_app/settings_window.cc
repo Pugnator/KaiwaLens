@@ -136,7 +136,13 @@ void drawKaiwa_settingsWindow()
     const ImGuiWindowFlags kInnerFlags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
 
-    ImGui::Begin("KaiwaLens", nullptr, kInnerFlags);
+    // UI-IMGUI-005: its own id. Settings, the dictionary and the Anki deck
+    // browser were all Begin("KaiwaLens"), so ImGui saw one window and gave
+    // the three of them one set of per-window state - scroll position, and
+    // one "[Window][KaiwaLens]" entry in the settings file. The title bar is
+    // hidden here, so the ### suffix changes nothing on screen; it only stops
+    // three unrelated screens sharing a slot. Same idiom the word card uses.
+    ImGui::Begin("KaiwaLens###KaiwaLensSettings", nullptr, kInnerFlags);
 
     if (ImGui::BeginChild("SettingsContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
     {

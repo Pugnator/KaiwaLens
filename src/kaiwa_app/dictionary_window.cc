@@ -131,7 +131,9 @@ void drawKaiwa_dictionaryWindow()
     const ImGuiWindowFlags kInnerFlags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
 
-    ImGui::Begin("KaiwaLens", nullptr, kInnerFlags);
+    // UI-IMGUI-005: its own id — see settings_window.cc for what the three
+    // screens sharing Begin("KaiwaLens") were sharing.
+    ImGui::Begin("KaiwaLens###KaiwaLensDictionary", nullptr, kInnerFlags);
 
     if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
     {
