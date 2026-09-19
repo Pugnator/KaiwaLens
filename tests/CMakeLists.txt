@@ -152,6 +152,12 @@ set(TESTCASE_UI
     # wrong answer would be silent - an English voice reading kana sounds
     # like something.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_speech.cc
+    # Which entries a lookup answers with, and in what order. kaiwa_snippet.cc
+    # is renderer-free — it reaches the corpus and the tokenizer, not a
+    # window — so the card's RANKING compiles in here and can be checked
+    # against the real dictionary.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_snippet_ranking.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/reading_strip.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/familiarity.cc
@@ -257,6 +263,7 @@ target_include_directories(KaiwaCPP_tests PUBLIC
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp  # Internal source headers (ac_store.hpp, etc.)
     ${CMAKE_SOURCE_DIR}/externals/picosha2  # SHA256 for model updater tests
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app  # popup_text.hpp (UI logic tests)
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/readerwriterqueue  # kaiwa_snippet.hpp's queue
 )
 
 # Find threads for Crow

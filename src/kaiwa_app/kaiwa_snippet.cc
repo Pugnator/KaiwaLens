@@ -1,5 +1,6 @@
 #include "kaiwa_snippet.hpp"
 #include "lookup_log.hpp"
+#include "kana_proc.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
@@ -220,6 +221,34 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
     return buildSnippetCard(*search_, snippetText, includeExamples, abandon);
 }
 
+bool isKanaOnly(const std::string &utf8)
+{
+    RECORD_CALL();
+    const auto cps = UnicodeConvert::detail::utf8ToUtf32(utf8);
+    if (cps.empty())
+    {
+        return false;
+    }
+    // isJKatakana covers 0x30a0-0x30ff, which is where ー and ヽヾ live;
+    // isJHiragana covers 0x3040-0x309f and so takes ゝゞ. Between them there
+    // is nothing else a kana-written word can contain.
+    return std::all_of(cps.begin(), cps.end(), [](const char32_t cp)
+                       { return KanaProc::isJHiragana(cp) || KanaProc::isJKatakana(cp); });
+}
+
+bool isKanaWritten(const std::vector<std::string> &kanjiForms, const std::vector<std::string> &miscTags)
+{
+    RECORD_CALL();
+    if (kanjiForms.empty())
+    {
+        return true;
+    }
+    // JMdict's own words, as the corpus stores them - the MISC table holds
+    // the expanded description rather than the "uk" abbreviation.
+    static constexpr const char kUsuallyKana[] = "word usually written using kana alone";
+    return std::find(miscTags.begin(), miscTags.end(), kUsuallyKana) != miscTags.end();
+}
+
 SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snippetText, bool includeExamples,
                              const std::function<bool()> &abandon)
 {
@@ -279,7 +308,15 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         /// JMdict priority score for (entry, surface-as-written); the
         /// frequency signal that orders homographs (#337 follow-up).
         uint32_t priority = 0;
+        /// The dictionary writes this entry in kana. Only ever asked when
+        /// the looked-up word is itself kana, because that is the only time
+        /// it changes anything and it costs two queries per candidate.
+        bool kanaWritten = false;
     };
+
+    // The reader is looking at kana, so the words WRITTEN in kana are the
+    // ones they are likely to mean. Decided once, for the whole card.
+    const bool queryIsKana = isKanaOnly(snippetText);
 
     // A hovered word has a handful of real senses; 238 was never a display
     // anyone could read. This is generous enough that the cap is invisible on
@@ -296,7 +333,11 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         if (seenIds.insert(id).second)
         {
             const uint32_t priority = search.jmdict->priority_score_by_id(id, surface);
-            candidatesFound.push_back(Candidate{rank, tokenIndex, id, surface, priority});
+            // relevantInfo_by_id is the public name for JMdict's MISC rows,
+            // which is where the usually-kana tag lives.
+            const bool kanaWritten =
+                queryIsKana && isKanaWritten(search.jmdict->kanji_by_id(id), search.jmdict->relevantInfo_by_id(id));
+            candidatesFound.push_back(Candidate{rank, tokenIndex, id, surface, priority, kanaWritten});
         }
     };
 
@@ -319,13 +360,28 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
     {
         const auto rememberWhole = [&](MatchRank rank, const std::string &term)
         {
+            // Kana query: ask the reading index first, because for a kana
+            // word that is the index the word is actually written in. The
+            // kanji index still answers - JMdict keeps kana in a few keb
+            // cells - but it is the secondary question, and first writer
+            // wins in remember().
+            if (queryIsKana)
+            {
+                for (const uint32_t id : search.jmdict->id_by_reading(term))
+                {
+                    remember(rank, 0, id, snippetText);
+                }
+            }
             for (const uint32_t id : search.jmdict->id_by_kanji(term))
             {
                 remember(rank, 0, id, snippetText);
             }
-            for (const uint32_t id : search.jmdict->id_by_reading(term))
+            if (!queryIsKana)
             {
-                remember(rank, 0, id, snippetText);
+                for (const uint32_t id : search.jmdict->id_by_reading(term))
+                {
+                    remember(rank, 0, id, snippetText);
+                }
             }
         };
 
@@ -435,11 +491,14 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
             // reached by stemming: 高く -> 高い is a guess about grammar,
             // 高く -> 高く is not.
             const MatchRank rank = (term == tok.text) ? MatchRank::ExactSurface : MatchRank::StemDerived;
-            for (uint32_t id : kanji_ids)
+            // Readings first for a kana query, same reason as rememberWhole.
+            const auto &first = queryIsKana ? reading_ids : kanji_ids;
+            const auto &second = queryIsKana ? kanji_ids : reading_ids;
+            for (uint32_t id : first)
             {
                 remember(rank, tokenIndex, id, tok.text);
             }
-            for (uint32_t id : reading_ids)
+            for (uint32_t id : second)
             {
                 remember(rank, tokenIndex, id, tok.text);
             }
@@ -464,8 +523,14 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         }
         return r == MatchRank::StemDerived ? 2 : 1;
     };
+    // Frequency, with the kana-written entries favoured when the reader is
+    // looking at kana. Added to the frequency rather than compared ahead of
+    // it: see kKanaWritingBonus for why "kana first" as an absolute rule
+    // answers 鴇 for とき.
+    const auto scoreOf = [](const Candidate &c)
+    { return c.priority + (c.kanaWritten ? kKanaWritingBonus : 0); };
     std::stable_sort(candidatesFound.begin(), candidatesFound.end(),
-                     [&tierOf](const Candidate &a, const Candidate &b)
+                     [&tierOf, &scoreOf](const Candidate &a, const Candidate &b)
                      {
                          if (tierOf(a.rank) != tierOf(b.rank))
                          {
@@ -475,9 +540,13 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
                          {
                              return a.tokenIndex < b.tokenIndex;
                          }
-                         if (a.priority != b.priority)
+                         if (scoreOf(a) != scoreOf(b))
                          {
-                             return a.priority > b.priority;
+                             return scoreOf(a) > scoreOf(b);
+                         }
+                         if (a.kanaWritten != b.kanaWritten)
+                         {
+                             return a.kanaWritten;
                          }
                          if (a.rank != b.rank)
                          {

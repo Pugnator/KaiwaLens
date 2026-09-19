@@ -192,6 +192,40 @@ struct SnippetRequest
     std::string context;
 };
 
+/// Whether @p utf8 is written entirely in kana — hiragana, katakana, the
+/// long mark and the iteration marks. Empty is false: nothing is not kana.
+///
+/// The question the card asks of the word the reader is looking at. When the
+/// answer is yes, the reader is looking at kana, and what they want is the
+/// word that is WRITTEN that way.
+bool isKanaOnly(const std::string &utf8);
+
+/// Whether the dictionary writes this entry in kana rather than in kanji:
+/// either it has no kanji form at all, or JMdict tags it "word usually
+/// written using kana alone".
+///
+/// The tag is the signal that matters and the plain absence of kanji is not
+/// enough on its own. こと is the case: 事 HAS a kanji form and is still the
+/// entry a reader who typed こと means, because JMdict says that word is
+/// usually written in kana. Without the tag it loses to 琴, the zither.
+bool isKanaWritten(const std::vector<std::string> &kanjiForms, const std::vector<std::string> &miscTags);
+
+/// How much a kana-written entry is favoured when the looked-up word is
+/// itself kana, in the units priority_score_by_id returns (frequency tier
+/// 0/50/100 plus an nf bucket of 1..48).
+///
+/// A weight and deliberately not an override. "Kana writings first" read
+/// literally puts 鴇 — the crested ibis, which is genuinely usually written
+/// トキ — above 時 for とき, and 嘴 above 橋 for はし. Both are correct
+/// about the writing and useless to a reader.
+///
+/// Measured against the common kana words in tst_snippet_ranking.cc: the
+/// bonus has to reach 4 to lift 事 over 琴 for こと, and must stay under 25
+/// or だれ starts answering 垂れ instead of 誰. Anywhere in [4, 24] gives
+/// the same two corrections and no regressions, so the exact number is not
+/// load-bearing; 12 sits in the middle of that window.
+inline constexpr uint32_t kKanaWritingBonus = 12;
+
 /**
  * @brief Build the word card's contents for @p snippetText.
  *
@@ -199,7 +233,8 @@ struct SnippetRequest
  * pipeline calls it on its worker thread; a test calls it with its own
  * DictSearch, which is what makes the card's entry RANKING testable - and the
  * ranking is where the hovered word once lost to its own first character
- * (tests/cpp/ui/tst_snippet_lookup.cc).
+ * (tests/cpp/ui/tst_snippet_ranking.cc; this said tst_snippet_lookup.cc, a
+ * file that has never existed in the tree).
  *
  * @param includeExamples Fetch example sentences per entry. The card is
  *        published once without them and again with them, so it opens
