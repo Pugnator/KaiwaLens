@@ -26,6 +26,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Search
@@ -47,6 +48,11 @@ enum class Game
 };
 
 KAIWA_API const char *gameName(Game g);
+
+/// Split a two-kanji compound into its halves; {} when @p s is not exactly two
+/// code points. Players type the WORD, not its parts, so every prototype that
+/// takes a compound needs this.
+KAIWA_API std::pair<std::string, std::string> splitCompound(const std::string &s);
 KAIWA_API bool gameFromName(const std::string &name, Game &out);
 
 /**

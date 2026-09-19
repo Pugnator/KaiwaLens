@@ -45,6 +45,23 @@ bool gameFromName(const std::string &name, Game &out)
     return false;
 }
 
+std::pair<std::string, std::string> splitCompound(const std::string &s)
+{
+    std::vector<std::string> cps;
+    for (std::size_t i = 0; i < s.size();)
+    {
+        const auto c = static_cast<unsigned char>(s[i]);
+        const std::size_t n = c < 0x80 ? 1 : (c < 0xE0 ? 2 : (c < 0xF0 ? 3 : 4));
+        cps.push_back(s.substr(i, n));
+        i += n;
+    }
+    if (cps.size() != 2)
+    {
+        return {};
+    }
+    return {cps[0], cps[1]};
+}
+
 Match::~Match() = default;
 
 const Jukugo::Edge *World::word(const std::string &left, const std::string &right) const

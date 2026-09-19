@@ -85,6 +85,66 @@ TEST_F(ProtoLab, TheViewNeverListsLegalMoves)
     EXPECT_EQ(view.find("you can play"), std::string::npos);
 }
 
+TEST_F(ProtoLab, ScopaTakesTheWordAndHonoursItsDirection)
+{
+    // The first thing a player typed was the WORD - "play 山家" - and the
+    // engine answered "you do not hold 山家". Naming the compound is also the
+    // stronger claim, so the order named is the order scored.
+    //
+    // The direction check had a bug worth a regression test: the claim was
+    // rebuilt from the halves AFTER they were swapped into (my card, layout
+    // card) order, which reversed it whenever the player's own kanji was the
+    // second one, and scored a correct 海流 as the non-word 流海.
+    auto m = makeMatch(Game::Scopa, world, 4, 2, 0);
+    ASSERT_TRUE(m);
+
+    // Find a capture that exists in this deal, then name it both ways.
+    std::string err;
+    std::string mine, table, word;
+    for (const auto &k : world.kanji)
+    {
+        for (const auto &j : world.kanji)
+        {
+            if (k != j && world.word(k, j) != nullptr)
+            {
+                // Only the rendered hand/layout can be played, so probe the
+                // engine rather than guessing at the deal.
+                std::string out;
+                auto probe = makeMatch(Game::Scopa, world, 4, 2, 0);
+                if (probe->command("play " + k + j, out) && out.rfind("captured", 0) == 0)
+                {
+                    mine = k;
+                    table = j;
+                    word = k + j;
+                    break;
+                }
+            }
+        }
+        if (!word.empty())
+        {
+            break;
+        }
+    }
+    ASSERT_FALSE(word.empty()) << "no capture available in this deal to test with";
+
+    std::string out;
+    auto right = makeMatch(Game::Scopa, world, 4, 2, 0);
+    EXPECT_TRUE(right->command("play " + word, out));
+    EXPECT_EQ(out.rfind("captured", 0), 0u) << out;
+
+    // The reverse is a different claim, and a wrong one.
+    const auto parts = splitCompound(word);
+    const std::string reversed = parts.second + parts.first;
+    if (world.word(parts.second, parts.first) == nullptr)
+    {
+        auto wrong = makeMatch(Game::Scopa, world, 4, 2, 0);
+        std::string out2;
+        EXPECT_TRUE(wrong->command("play " + reversed, out2));
+        EXPECT_EQ(out2.find("captured"), std::string::npos) << out2;
+        EXPECT_NE(out2.find("is not a word"), std::string::npos) << out2;
+    }
+}
+
 TEST_F(ProtoLab, AWrongWordIsRefusedWithTheTruth)
 {
     // The cognitive-conflict branch (L4): a refusal that teaches nothing spends

@@ -105,7 +105,7 @@ class GoFishMatch final : public Match
             out = "no such seat to ask";
             return false;
         }
-        const auto parts = two(word);
+        const auto parts = splitCompound(word);
         if (parts.first.empty())
         {
             out = "name a two-kanji word";
@@ -218,23 +218,6 @@ class GoFishMatch final : public Match
     }
 
   private:
-    static std::pair<std::string, std::string> two(const std::string &s)
-    {
-        // Two CJK code points, UTF-8. Anything else is not a compound.
-        std::vector<std::string> cps;
-        for (std::size_t i = 0; i < s.size();)
-        {
-            const auto c = static_cast<unsigned char>(s[i]);
-            const std::size_t n = c < 0x80 ? 1 : (c < 0xE0 ? 2 : (c < 0xF0 ? 3 : 4));
-            cps.push_back(s.substr(i, n));
-            i += n;
-        }
-        if (cps.size() != 2)
-        {
-            return {};
-        }
-        return {cps[0], cps[1]};
-    }
     static bool has(const std::vector<std::string> &v, const std::string &s)
     {
         return std::find(v.begin(), v.end(), s) != v.end();
