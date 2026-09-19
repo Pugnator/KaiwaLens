@@ -85,6 +85,41 @@ TEST_F(ProtoLab, TheViewNeverListsLegalMoves)
     EXPECT_EQ(view.find("you can play"), std::string::npos);
 }
 
+TEST_F(ProtoLab, ScopaKeepsEverySeatInTheGame)
+{
+    // A human found this in one game and 300 bot games had missed it: with
+    // "refill only on trail", capturing spent a card with no replacement while
+    // trailing topped the hand back up, so the seat that captured ran out and
+    // was skipped while the other played on. Capturing removed you from the
+    // game. Hand sizes must stay within one card of each other.
+    auto m = makeMatch(Game::Scopa, world, 11, 2, -1);
+    ASSERT_TRUE(m);
+    int guard = 0;
+    while (!m->over() && guard++ < 500)
+    {
+        const int seat = m->seatToAct();
+        const std::string cmd = m->botCommand(seat);
+        ASSERT_FALSE(cmd.empty());
+        std::string out;
+        ASSERT_TRUE(m->command(cmd, out)) << out;
+
+        // render() prints "hand:" for every seat in a bot-only match.
+        const std::string view = m->render();
+        std::vector<std::size_t> sizes;
+        for (std::size_t pos = view.find("hand:"); pos != std::string::npos; pos = view.find("hand:", pos + 1))
+        {
+            const std::size_t eol = view.find('\n', pos);
+            const std::string tail = view.substr(pos + 5, eol - pos - 5);
+            // Count kanji by counting the spaces that separate them.
+            sizes.push_back(static_cast<std::size_t>(std::count(tail.begin(), tail.end(), ' ')));
+        }
+        ASSERT_EQ(sizes.size(), 2u) << view;
+        const auto lo = *std::min_element(sizes.begin(), sizes.end());
+        const auto hi = *std::max_element(sizes.begin(), sizes.end());
+        EXPECT_LE(hi - lo, 1u) << "hands drifted apart:\n" << view;
+    }
+}
+
 TEST_F(ProtoLab, ScopaTakesTheWordAndHonoursItsDirection)
 {
     // The first thing a player typed was the WORD - "play 山家" - and the

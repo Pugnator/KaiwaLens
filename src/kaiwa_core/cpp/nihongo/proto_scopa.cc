@@ -62,7 +62,8 @@ class ScopaMatch final : public Match
                "  play <mine> <layout>   the same move as two cards; either order may be\n"
                "                         the word, so this asks less of you\n"
                "  trail <kanji>          give a card to the layout\n"
-               "A wrong word trails your card anyway. You refill only when you trail.\n"
+               "A wrong word trails your card anyway. Everyone spends one card per turn;\n"
+               "when all hands are empty the stock deals again.\n"
                "Most captured cards wins.";
     }
 
@@ -226,7 +227,6 @@ class ScopaMatch final : public Match
         {
             out += "  (" + hit->reading + (hit->meaning.empty() ? "" : ", " + hit->meaning) + ")";
         }
-        // No refill on capture: a good turn costs you options.
         advance();
         return true;
     }
@@ -295,18 +295,9 @@ class ScopaMatch final : public Match
 
     /// Captured cards, one point each.
     ///
-    /// UNRESOLVED, and the prototype's biggest open problem. Self-play finds a
-    /// systematic turn-order advantage: at two seats s0 takes 4694 points to
-    /// s1's 3306 over 200 games and wins 188 of them, and at three seats the
-    /// LAST seat is the loser. The layout is picked over in turn order, so
-    /// whoever acts first each round meets the richest table.
-    ///
-    /// Two remedies were tried and neither worked. Alternating the lead on
-    /// each redeal left it unchanged; awarding the leftover layout to the last
-    /// capturer (authentic Scopa) made it WORSE, because the seat capturing
-    /// most is usually also the one capturing last. Both were reverted rather
-    /// than kept as decoration. A third option - simultaneous capture
-    /// declaration - is a different game and belongs in a different prototype.
+    /// RESOLVED, by a human playing one game. The turn-order advantage this
+    /// used to carry (s0 272-1 at two seats) was not turn order at all - it
+    /// was the refill rule in doTrail. See the note there.
     std::vector<int> scores() const override
     {
         std::vector<int> v;
@@ -327,12 +318,24 @@ class ScopaMatch final : public Match
         }
     }
 
+    /// Put a card on the layout. No refill - see the note in doTrail's body.
+    ///
+    /// This used to refill the hand, and only on a trail ("a good turn costs
+    /// you options"). A human found what that actually does within one game:
+    /// capturing spends a card with no replacement while trailing tops you
+    /// back up, so the player who captures runs out of cards and is SKIPPED
+    /// while the player who trails keeps playing. In the reported game the CPU
+    /// sat at zero cards for the rest of the match. Capturing - the point of
+    /// the game - was the move that took you out of it, and it is very
+    /// probably what the 272-to-1 self-play result was measuring.
     void doTrail(int handIdx)
     {
         auto &hand = hands_[static_cast<std::size_t>(turn_)];
         layout_.push_back(hand[static_cast<std::size_t>(handIdx)]);
         hand.erase(hand.begin() + handIdx);
-        draw(hand); // refill ONLY on a trail
+        // No mid-hand refill. Everyone spends exactly one card per turn and
+        // the hands empty together, which is how the fishing family keeps
+        // seats symmetrical; the stock comes back as a redeal in advance().
     }
 
     void advance()
