@@ -160,6 +160,8 @@ set(TESTCASE_UI
     # The card-game prototype lab (GAME_RESEARCH/): a smoke test only -
     # these are experiments, so what is guarded is that they still run.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_proto_lab.cc
+    # The daily run: deals unmet words, ordered next to held kanji.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_learn_run.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/reading_strip.cc

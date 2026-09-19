@@ -226,6 +226,9 @@ set(KOTOBA_SRCS
   ${SRCDIR}/nihongo/proto_trick.cc
   ${SRCDIR}/nihongo/proto_claim.cc
   ${SRCDIR}/nihongo/proto_blind.cc
+  # The daily run of new words: the acquisition step none of the modes
+  # has. Headless; driven by kaiwa_cli learn.
+  ${SRCDIR}/nihongo/learn_run.cc
   ${SRCDIR}/nihongo/kotoba_solitaire.cc
   ${SRCDIR}/nihongo/kotoba_chain_puzzle.cc
   ${SRCDIR}/nihongo/kotoba_match_log.cc

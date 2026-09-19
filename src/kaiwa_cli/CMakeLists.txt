@@ -23,6 +23,7 @@ endif()
 set(CPPSRC
   kaiwacli.cc  
   proto_cli.cc
+  learn_cli.cc
   kaiwacli.rc
 )
 

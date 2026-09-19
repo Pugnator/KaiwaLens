@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <ranges>
 #include "dict_search.hpp"
+#include "learn_cli.hpp"
 #include "proto_cli.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
@@ -253,6 +254,22 @@ int main(int argc, char *argv[])
                          "Thin the world to this average compound degree (0 = leave it dense)");
     protoCmd->add_option("--auto", protoAuto, "Bot self-play this many games and print statistics");
 
+    // ── learn: a day's run of new words (acquisition, not review) ────────
+    // Headless for the same reason as proto: the question is whether meeting
+    // a word next to a kanji you hold, inside a sentence, and guessing it
+    // before the reveal, is worth a screen. The terminal answers that.
+    std::string learnLevels = "N5";
+    int learnCount = 30;
+    int learnSeed = 0;
+    std::string learnProgress = "learn_progress.txt";
+    int learnAuto = 0;
+    auto *learnCmd = app.add_subcommand("learn", "Meet a day's batch of new JLPT words");
+    learnCmd->add_option("--level,-l", learnLevels, "N5 | 5,4,3 (tried in that order)");
+    learnCmd->add_option("--count,-n", learnCount, "Words per day");
+    learnCmd->add_option("--seed", learnSeed, "Deal seed (0 = derived from progress)");
+    learnCmd->add_option("--progress", learnProgress, "File of words met so far");
+    learnCmd->add_option("--auto", learnAuto, "Simulate this many days and print how the ordering did");
+
     CLI11_PARSE(app, argc, argv);
 
     if (!configOverride.empty())
@@ -283,6 +300,12 @@ int main(int argc, char *argv[])
             return 1;
         }
         Settings::setDatabasePathOverrides(corpusOverride, "");
+    }
+
+    // ──────── Daily run ────────
+    if (learnCmd->parsed())
+    {
+        return runLearn(learnLevels, learnCount, static_cast<uint32_t>(learnSeed), learnProgress, learnAuto);
     }
 
     // ──────── Prototype lab ────────
