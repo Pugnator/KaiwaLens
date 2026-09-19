@@ -105,6 +105,16 @@ namespace
 /// The battle window's host ImGui window — SetRef target for every test.
 constexpr const char *kBattleWindow = "\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\x83\x90\xe3\x83\x88\xe3\x83\xab";
 
+/// 世界 — the word the card tests look up. A common noun with kanji, a
+/// reading and several senses, so a card built from it has something in
+/// every tab.
+///
+/// Escapes rather than the characters, and not as decoration: the version
+/// of this that was written as a literal reached the dictionary
+/// double-encoded and found nothing, which is indistinguishable on screen
+/// from a card that failed to build. Bytes cannot be re-encoded by a save.
+constexpr const char *kWorld = "\xe4\xb8\x96\xe7\x95\x8c";
+
 /// Yield frames until an item with @p label exists under the current ref.
 /// The menu appears only after the corpus opens and the pool builds —
 /// seconds, not frames — so every "is it there" check must be a wait, and
@@ -170,6 +180,85 @@ template <typename Ready> bool waitForRound(ImGuiTestContext *ctx, const char *w
     std::fprintf(stderr, "UI tests: no %s round after %lld ms; state=%d mode=%d err='%s'\n", what,
                  static_cast<long long>(ms.count()), static_cast<int>(game.getState()),
                  static_cast<int>(game.getMode()), game.getLastError().c_str());
+    return false;
+}
+
+/// Whether @p inner is drawn entirely inside @p outer, naming the edge it
+/// crosses when it is not.
+///
+/// This is the shape of every complaint this suite exists for. A window or a
+/// widget put past the edge of the space it was given is not squeezed back
+/// into view - the part outside is simply not drawn, and what the user sees
+/// is a card with its title at the bottom of the frame and its contents
+/// nowhere, or a tab strip that is not there at all. Both were reported as
+/// "not aligned", and both are this predicate returning false.
+bool rectFitsInside(const char *what, const ImRect &inner, const ImRect &outer)
+{
+    bool ok = true;
+    const auto past = [&](const char *edge, float got, float limit)
+    {
+        std::fprintf(stderr, "UI tests: %s is past the %s edge of its host (%.0f vs %.0f)\n", what, edge, got, limit);
+        ok = false;
+    };
+    if (inner.Min.x < outer.Min.x)
+    {
+        past("left", inner.Min.x, outer.Min.x);
+    }
+    if (inner.Min.y < outer.Min.y)
+    {
+        past("top", inner.Min.y, outer.Min.y);
+    }
+    if (inner.Max.x > outer.Max.x)
+    {
+        past("right", inner.Max.x, outer.Max.x);
+    }
+    if (inner.Max.y > outer.Max.y)
+    {
+        past("bottom", inner.Max.y, outer.Max.y);
+    }
+    return ok;
+}
+
+/// The rectangle an ImGui window occupies.
+ImRect windowRect(const ImGuiWindow *window)
+{
+    return ImRect(window->Pos, ImVec2(window->Pos.x + window->Size.x, window->Pos.y + window->Size.y));
+}
+
+/// The rectangle the host gives its windows to live in.
+ImRect hostRect(const ImGuiViewport *vp)
+{
+    return ImRect(vp->WorkPos, ImVec2(vp->WorkPos.x + vp->WorkSize.x, vp->WorkPos.y + vp->WorkSize.y));
+}
+
+/// Yield until the lookup behind the card has actually landed.
+///
+/// The card opens before its contents arrive - that is deliberate, the fast
+/// pass publishes readings and meanings and examples follow - so a test that
+/// wants a FULL card has to wait on the pipeline rather than on the window.
+/// Asking the engine, not the screen, for the same reason waitForRound does.
+bool waitForCardContent(ImGuiTestContext *ctx, int maxMs = 30000)
+{
+    const auto start = std::chrono::steady_clock::now();
+    const auto elapsedMs = [&start]
+    {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+    };
+    while (elapsedMs() < maxMs)
+    {
+        const auto info = SnippetProcessor::get().snapshot();
+        if (info && info->ok && !info->getWords().empty())
+        {
+            if (elapsedMs() > 1000)
+            {
+                std::fprintf(stderr, "UI tests: word info arrived after %lld ms\n",
+                             static_cast<long long>(elapsedMs()));
+            }
+            return true;
+        }
+        ctx->Yield();
+    }
+    std::fprintf(stderr, "UI tests: no word info after %lld ms\n", static_cast<long long>(elapsedMs()));
     return false;
 }
 
@@ -432,19 +521,29 @@ void registerTests(ImGuiTestEngine *engine)
     //
     // What these can and cannot see, stated plainly. They check the
     // STRUCTURAL properties #385 asked for - that the card is no longer the
-    // whole viewport, and that it can be moved. They do NOT check its
-    // contents, because this host cannot produce any: addSnippet enqueues
-    // fine but no word info ever arrives, even after 60 seconds, and the
-    // reason was not found. So the empty-card regression that shipped
-    // during this work would still get past them.
+    // whole viewport, and that it can be moved.
     //
-    // Recorded rather than papered over. A content test needs the snippet
-    // pipeline working here first.
+    // They used to say they could not check the card's CONTENTS, because
+    // "no word info ever arrives, even after 60 seconds, and the reason was
+    // not found". The reason was the word. The literal read
+    //
+    //     c3 a4 c2 b8 c2 96 c3 a7 c2 95 c2 8c
+    //
+    // which is 世界's own UTF-8 (e4 b8 96 e7 95 8c) put through UTF-8 a
+    // second time - each byte re-encoded as the code point of the same
+    // number. The comment beside it was correct, so the file was never the
+    // problem; only the string was. The pipeline was working the whole time
+    // and answering, correctly, that this eleven-byte sequence is not a word
+    // in JMdict. No wait could have helped.
+    //
+    // Written as escapes now, in all of them. A Japanese literal that has
+    // been through one bad save looks exactly like a lookup that found
+    // nothing, and the escapes cannot be re-encoded by an editor.
 
     test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_is_not_the_whole_screen");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
-        showWordCardForTest("ä¸ç"); // 世界
+        showWordCardForTest(kWorld); // 世界
         ctx->Yield(8);
         ctx->SetRef("###KaiwaLensWordInfo");
         ImGuiWindow *card = ctx->GetWindowByRef("");
@@ -467,36 +566,76 @@ void registerTests(ImGuiTestEngine *engine)
     // DISPLAY, applied inside a host window whose client area is 600x399. A
     // capture 300px down the screen opened the card 300px down the host.
     //
-    // Be clear about what this test is and is not. The invariant is real and
-    // was missing - the two tests around it check the card's SIZE and never
-    // that it fits - and it holds on every path this host compiles. But this
-    // host is built without KAIWA_HAS_PADDLEOCR, so the branch that read the
-    // capture region is #ifdef'd out of it, and this test would have passed
-    // against the bug that prompted it. Catching that one needs the OCR
-    // manager here, or a seam to feed a region without it.
-    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_opens_fully_inside_its_window");
+    // What it can and cannot catch, stated. The invariant is real and was
+    // missing - the tests around it check the card's SIZE and never that it
+    // fits - and it holds on every path this host compiles. But this host is
+    // built without KAIWA_HAS_PADDLEOCR, so the branch that read the capture
+    // region is #ifdef'd out of it, and this test would have PASSED against
+    // the first of the two bugs. It catches the second, which needed no OCR:
+    // the card centred itself in a viewport that was still the full-screen
+    // capture overlay's size on the frame it opened, and landed clamped in
+    // the corner at Pos=581,380 inside a 600x399 window.
+    //
+    // One test, because the windows fail the same way and the check is the
+    // same check. It runs end to end - the word goes in as a snippet, the
+    // pipeline looks it up, and the card is measured with real content in
+    // it, which is the only state in which it can overflow.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "windows_open_aligned_to_their_host");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
-        showWordCardForTest("\xe4\xb8\x96\xe7\x95\x8c"); // 世界
-        ctx->Yield(8);
+        const ImGuiViewport *vp = ImGui::GetMainViewport();
+
+        // ── The word card, with its lookup actually finished ───────────
+        showWordCardForTest(kWorld); // 世界
+        IM_CHECK(waitForCardContent(ctx));
+        ctx->Yield(4);
+
         ctx->SetRef("###KaiwaLensWordInfo");
         ImGuiWindow *card = ctx->GetWindowByRef("");
         IM_CHECK(card != nullptr);
+        IM_CHECK(rectFitsInside("the word card", windowRect(card), hostRect(vp)));
 
-        const ImGuiViewport *vp = ImGui::GetMainViewport();
-        IM_CHECK_GE(card->Pos.x, vp->WorkPos.x);
-        IM_CHECK_GE(card->Pos.y, vp->WorkPos.y);
-        IM_CHECK_LE(card->Pos.x + card->Size.x, vp->WorkPos.x + vp->WorkSize.x);
-        IM_CHECK_LE(card->Pos.y + card->Size.y, vp->WorkPos.y + vp->WorkSize.y);
+        // The tab strip is the part that went missing in #385: it was drawn
+        // past the bottom of a card that was the whole screen, so it existed
+        // and could not be reached. Its rectangle has to be inside the
+        // card's, not merely somewhere.
+        // Addressed through the tab bar, which is the tab's ID-stack parent
+        // rather than the window: a tab item's id is seeded from the bar.
+        IM_CHECK(waitForItem(ctx, "##card_tabs/Word"));
+        const ImGuiTestItemInfo tabs = ctx->ItemInfo("##card_tabs/Word");
+        IM_CHECK(tabs.ID != 0);
+        IM_CHECK(rectFitsInside("the card's tab strip", tabs.RectFull, windowRect(card)));
+
+        // Drawn, and drawn WHERE it was measured. An item clipped away by
+        // its window reports a full rectangle and an empty clipped one, so
+        // the geometry above can hold for something nobody can see.
+        IM_CHECK_GT(tabs.RectClipped.GetWidth(), 0.0f);
+        IM_CHECK_GT(tabs.RectClipped.GetHeight(), 0.0f);
 
         hideWordCardForTest();
+        ctx->Yield(3);
+        IM_CHECK(!card->WasActive);
+
+        // ── The update prompt, the other surface this shell draws ──────
+        appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
+        ctx->Yield(3);
+        ctx->SetRef("Update Available##AppUpdate");
+        ImGuiWindow *prompt = ctx->GetWindowByRef("");
+        IM_CHECK(prompt != nullptr);
+        IM_CHECK(rectFitsInside("the update prompt", windowRect(prompt), hostRect(vp)));
+
+        const ImGuiTestItemInfo later = ctx->ItemInfo("Later");
+        IM_CHECK(later.ID != 0);
+        IM_CHECK(rectFitsInside("the update prompt's Later button", later.RectFull, windowRect(prompt)));
+
+        appUpdateSetStateForTests(AppUpdateTestState::None, "");
         ctx->Yield(2);
     };
 
     test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_can_be_moved");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
-        showWordCardForTest("ä¸ç"); // 世界
+        showWordCardForTest(kWorld); // 世界
         ctx->Yield(8);
         ctx->SetRef("###KaiwaLensWordInfo");
         ImGuiWindow *card = ctx->GetWindowByRef("");
