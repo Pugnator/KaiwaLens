@@ -30,13 +30,17 @@
 #include "speech.hpp"
 #include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
+#include "learn_screen.hpp"
 #include "logger/log.hpp"
 #include <nihongo/kotoba_battle.hpp>
+#include <nihongo/learn_run.hpp>
 
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <set>
 
 #define INCBIN_PREFIX font_
 #include "../kaiwa_core/cpp/incbin.h"
@@ -313,6 +317,48 @@ void registerTests(ImGuiTestEngine *engine)
         {
             IM_CHECK_NO_RET(ctx->ItemInfo(mode, ImGuiTestOpFlags_NoError).ID != 0);
         }
+    };
+
+    // The daily run: the menu offers it, a day deals on a worker, a
+    // cluster can be taken, a card can be answered and revealed, and Menu
+    // leaves. Progress is pointed at a scratch file first so a harness run
+    // never writes into the learner's real met list.
+    test = IM_REGISTER_TEST(engine, "kotoba", "learn_run_deals_and_reveals");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->SetRef(kBattleWindow);
+        ensureMenu(ctx);
+        const auto scratch = (std::filesystem::temp_directory_path() / "kotoba_ui_learn_progress.txt").string();
+        std::filesystem::remove(scratch);
+        KaiwaUI::Learn::setProgressPath(scratch);
+        IM_CHECK_SILENT(waitForItem(ctx, "Learn New Words"));
+        ctx->ItemClick("Learn New Words");
+        IM_CHECK_SILENT(waitForItem(ctx, "Start today's run"));
+        ctx->ItemClick("Start today's run");
+        // Thirty words against JMdict and Tatoeba on a cold corpus: ask the
+        // screen, and give it the same room a round gets.
+        IM_CHECK(waitForRound(ctx, "learn", [] { return KaiwaUI::Learn::phase() == KaiwaUI::Learn::Phase::Offer; }));
+        IM_CHECK_SILENT(waitForItem(ctx, "$$0/Take"));
+        ctx->ItemClick("$$0/Take");
+        IM_CHECK_SILENT(waitForItem(ctx, "No idea"));
+        IM_CHECK(KaiwaUI::Learn::phase() == KaiwaUI::Learn::Phase::Encounter);
+        const std::string word = KaiwaUI::Learn::currentWord();
+        IM_CHECK(!word.empty());
+        ctx->ItemClick("No idea");
+        IM_CHECK_SILENT(waitForItem(ctx, "Next"));
+        IM_CHECK(KaiwaUI::Learn::phase() == KaiwaUI::Learn::Phase::Reveal);
+        IM_CHECK(KaiwaUI::Learn::currentWord() == word);
+        ctx->ItemClick("Next");
+        IM_CHECK(KaiwaUI::Learn::phase() == KaiwaUI::Learn::Phase::Encounter ||
+                 KaiwaUI::Learn::phase() == KaiwaUI::Learn::Phase::Offer);
+        ctx->ItemClick("Menu");
+        IM_CHECK(!KaiwaUI::Learn::active());
+        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
+        // The word met mid-run was kept.
+        std::set<std::string> met;
+        IM_CHECK(Kotoba::Learn::loadMet(scratch, met));
+        IM_CHECK(met.count(word) == 1);
+        std::filesystem::remove(scratch);
     };
 
     test = IM_REGISTER_TEST(engine, "kotoba", "chain_puzzle_generates_and_places");

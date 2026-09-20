@@ -143,6 +143,7 @@ set(CPPSRC
   kaiwa_snippet.cc
   anki_deck_window.cc
   kotoba_battle_window.cc
+  learn_screen.cc
   app_update_window.cc
 )
 

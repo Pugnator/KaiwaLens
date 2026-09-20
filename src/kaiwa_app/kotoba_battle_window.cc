@@ -16,6 +16,7 @@
 
 #include "kaiwa_app.hpp"
 #include "kanji_stroke_widget.hpp"
+#include "learn_screen.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include "kaiwa_snippet.hpp"
 #include <nihongo/kotoba_battle.hpp>
@@ -765,6 +766,7 @@ BackgroundWork &backgroundWork()
 void joinKotobaBackgroundWork()
 {
     backgroundWork().joinAll();
+    KaiwaUI::Learn::shutdown();
 }
 
 // Async startRound: run pool reload + round init in a background thread
@@ -948,6 +950,12 @@ static void drawMenuScreen(KotobaBattle &game)
     };
 
     groupHeader("WORDS");
+    // The step before every other mode: meeting the word. Deals from the
+    // JLPT lists and the textbooks, so no pool gate.
+    if (ImGui::Button("Learn New Words", ImVec2(200, 40)))
+    {
+        KaiwaUI::Learn::open();
+    }
     beginPoolMode();
     if (ImGui::Button("Classic Kana", ImVec2(200, 40)))
     {
@@ -6756,6 +6764,14 @@ void drawKaiwa_kotobaBattleWindow()
                 if (s_showDashboard)
                 {
                     drawDashboardScreen(game);
+                }
+                else if (KaiwaUI::Learn::active())
+                {
+                    // Menu-hosted like the dashboard: the run is a screen,
+                    // not a round, and the engine never hears of it.
+                    ImGui::SetWindowFontScale(0.5f);
+                    KaiwaUI::Learn::draw();
+                    ImGui::SetWindowFontScale(1.0f);
                 }
                 else
                 {

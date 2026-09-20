@@ -32,6 +32,7 @@ add_executable(KOTOBA_APP
   # Shared with kaiwa_app, compiled as-is: the game window is a pure view
   # over the engine, and these four have no OCR dependencies.
   ${KAIWA_APP_DIR}/kotoba_battle_window.cc
+  ${KAIWA_APP_DIR}/learn_screen.cc
   ${KAIWA_APP_DIR}/kanji_stroke_widget.cc
   ${KAIWA_APP_DIR}/kaiwa_snippet.cc
   ${KAIWA_APP_DIR}/update_window.cc
@@ -104,6 +105,7 @@ add_executable(KOTOBA_UI_TESTS
   ${IMGUI_TEST_ENGINE}
   ui_tests_main.cc
   ${KAIWA_APP_DIR}/kotoba_battle_window.cc
+  ${KAIWA_APP_DIR}/learn_screen.cc
   ${KAIWA_APP_DIR}/kanji_stroke_widget.cc
   ${KAIWA_APP_DIR}/kaiwa_snippet.cc
   ${KAIWA_APP_DIR}/update_window.cc
