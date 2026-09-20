@@ -1080,25 +1080,12 @@ static void drawMenuScreen(KotobaBattle &game)
     }
 
     groupHeader("COMPOUNDS");
-    // Jukugo Dominoes prototype: chain two-kanji compounds against the
-    // CPU. On the desktop first to answer the design's one question - is
-    // the core loop fun? (docs/jukugo_dominoes_current_game_design.md §58)
-    beginPoolMode();
-    if (ImGui::Button("Jukugo Dominoes", ImVec2(200, 40)))
-    {
-        startRoundAsync(game, GameMode::JukugoDominoes);
-    }
-    endPoolMode();
-
-    // Kanji Solitaire (D21+D22): two-sided tiles, solo-word plays, no
-    // opponent — empty your hand before the chain dies. The proof-of-
-    // game: ~35% winnable in simulation, Klondike's own territory.
-    beginPoolMode();
-    if (ImGui::Button("Kanji Solitaire", ImVec2(200, 40)))
-    {
-        startRoundAsync(game, GameMode::KanjiSolitaire);
-    }
-    endPoolMode();
+    // Jukugo Dominoes and Kanji Solitaire are retired from the menu
+    // (docs/GAME-VIABILITY-REVIEW.md): the D22 audit found the first had
+    // "the inside of a game but not the shape of one", and the field
+    // verdict on the second - "there is no Klondike design" - is what
+    // produced the Chain Puzzle. The engines, screens and rules papers
+    // stay as the record of how the puzzle was reached.
 
     // The Chain Puzzle (D24): every tile face-up, one chain to find.
     // The field's verdict on the solitaire was that a game needs a

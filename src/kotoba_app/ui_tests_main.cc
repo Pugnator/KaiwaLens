@@ -313,7 +313,7 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
         for (const char *mode : {"Meaning Clue", "Mini Crossword", "Kanji Duel", "Kanji Forge", "Sentence Builder",
                                  "Pattern Hunt", "Say It In Japanese", "Cloze Review", "Sounds the Same", "Opposites",
-                                 "Jukugo Dominoes", "Daily Challenge", "Dashboard"})
+                                 "Chain Puzzle", "Daily Challenge", "Dashboard"})
         {
             IM_CHECK_NO_RET(ctx->ItemInfo(mode, ImGuiTestOpFlags_NoError).ID != 0);
         }
@@ -387,28 +387,9 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
     };
 
-    test = IM_REGISTER_TEST(engine, "kotoba", "solitaire_deals_a_playable_match");
-    test->TestFunc = [](ImGuiTestContext *ctx)
-    {
-        ctx->SetRef(kBattleWindow);
-        IM_CHECK_SILENT(waitForItem(ctx, "Kanji Solitaire"));
-        ctx->ItemClick("Kanji Solitaire");
-        // The Stop button is the solitaire screen's fixed landmark; the
-        // Swap/Pass button's label is state-dependent.
-        if (!waitForItem(ctx, "Stop Game"))
-        {
-            auto &game = Kotoba::KotobaBattle::get();
-            std::fprintf(stderr, "UI tests: no solitaire screen; state=%d mode=%d err='%s'\n",
-                         static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
-                         game.getLastError().c_str());
-            IM_CHECK(false);
-        }
-        ctx->ItemClick("Hint (x0.5 next word)");
-        IM_CHECK(ctx->ItemInfo("Stop Game", ImGuiTestOpFlags_NoError).ID != 0);
-        // Leave the mode so the next test starts from the menu.
-        ctx->ItemClick("Stop Game");
-        IM_CHECK_SILENT(waitForItem(ctx, "Classic Kana"));
-    };
+    // Kanji Solitaire and Jukugo Dominoes left the menu on 2026-09-20
+    // (docs/GAME-VIABILITY-REVIEW.md); their UI tests went with them. The
+    // engines are still covered by the C++ suite.
 
     // Spec 021 US1: the round deals from JMdict, one click answers, the
     // result screen offers Next. Fails without the engine mode, the shell
@@ -486,31 +467,6 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(game.getAntonymChosenIndex() == 0);
         ctx->ItemClick("Menu");
         IM_CHECK_SILENT(waitForItem(ctx, "Opposites"));
-    };
-
-    test = IM_REGISTER_TEST(engine, "kotoba", "jukugo_deals_a_playable_match");
-    test->TestFunc = [](ImGuiTestContext *ctx)
-    {
-        ctx->SetRef(kBattleWindow);
-        ensureMenu(ctx);
-        IM_CHECK_SILENT(waitForItem(ctx, "Jukugo Dominoes"));
-        ctx->ItemClick("Jukugo Dominoes");
-        // The deal runs on a worker (graph build on first entry); the
-        // Exchange button is the match screen's fixed landmark.
-        if (!waitForItem(ctx, "Exchange"))
-        {
-            // Say WHERE it is stuck, not just that it is (a bare
-            // timeout sent us hunting three times).
-            auto &game = Kotoba::KotobaBattle::get();
-            std::fprintf(stderr, "UI tests: no Exchange; state=%d mode=%d err='%s'\n",
-                         static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
-                         game.getLastError().c_str());
-            IM_CHECK(false);
-        }
-        // The hint reveals a legal move; a fresh deal guarantees one, so
-        // the button must be enabled and clicking it must not end play.
-        ctx->ItemClick("Hint (x0.5 next word)");
-        IM_CHECK(ctx->ItemInfo("Exchange", ImGuiTestOpFlags_NoError).ID != 0);
     };
 
     // ── kaiwa_app's update UI ─────────────────────────────────────────
