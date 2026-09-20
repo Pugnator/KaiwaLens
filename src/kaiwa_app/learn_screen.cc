@@ -43,6 +43,14 @@ constexpr int kCountMin = 10;
 constexpr int kCountMax = 40;
 constexpr int kCountDefault = 30;
 constexpr std::size_t kOffered = 3;
+/// Text size as a percentage of the game's own. Sentences are the thing
+/// being read here, and the board's size was chosen for buttons.
+constexpr int kTextMin = 100;
+constexpr int kTextMax = 200;
+constexpr int kTextDefault = 100;
+constexpr const char *kKeyText = "learn.text_percent";
+constexpr const char *kKeyLevel = "learn.level";
+constexpr const char *kKeyCount = "learn.count";
 
 /// What a guess came to. Kept per card so the summary can count them.
 enum class Verdict
@@ -60,6 +68,7 @@ struct Run
     Phase phase = Phase::Start;
     int level = 5;
     int count = kCountDefault;
+    int textPercent = kTextDefault;
     std::string progressPath;
     std::set<std::string> met;
     bool firstDay = true;
@@ -102,6 +111,21 @@ Run &run()
 {
     static Run r;
     return r;
+}
+
+/// Every text size in the run, times the learner's setting.
+void scaleText(float base)
+{
+    ImGui::SetWindowFontScale(base * static_cast<float>(run().textPercent) / 100.0f);
+}
+
+void saveSettings(const Run &r)
+{
+    auto &sm = Settings::SettingsManager::get();
+    sm.setInt(kKeyText, r.textPercent);
+    sm.setInt(kKeyLevel, r.level);
+    sm.setInt(kKeyCount, r.count);
+    sm.save();
 }
 
 bool s_active = false;
@@ -402,9 +426,9 @@ void answer(Run &r, bool blank)
 
 void drawStart(Run &r)
 {
-    ImGui::SetWindowFontScale(0.55f);
+    scaleText(0.55f);
     centeredText("Learn new words");
-    ImGui::SetWindowFontScale(0.5f);
+    scaleText(0.5f);
     ImGui::Spacing();
     if (r.met.empty())
     {
@@ -434,12 +458,18 @@ void drawStart(Run &r)
     ImGui::RadioButton("N3", &r.level, 3);
     ImGui::SetNextItemWidth(200.0f);
     ImGui::SliderInt("Words today", &r.count, kCountMin, kCountMax);
+    ImGui::SetNextItemWidth(200.0f);
+    if (ImGui::SliderInt("Text size", &r.textPercent, kTextMin, kTextMax, "%d%%"))
+    {
+        saveSettings(r);
+    }
     ImGui::EndGroup();
     ImGui::Spacing();
     centerNext(200.0f);
     if (ImGui::Button("Start today's run", ImVec2(200, 40)))
     {
         r.err.clear();
+        saveSettings(r);
         startDeal(r);
     }
     ImGui::Spacing();
@@ -448,14 +478,14 @@ void drawStart(Run &r)
     {
         close();
     }
-    ImGui::SetWindowFontScale(1.0f);
+    scaleText(1.0f);
 }
 
 void drawOffer(Run &r)
 {
-    ImGui::SetWindowFontScale(0.55f);
+    scaleText(0.55f);
     centeredText(std::to_string(r.pending.size()) + (r.pending.size() == 1 ? " cluster left" : " clusters left"));
-    ImGui::SetWindowFontScale(0.5f);
+    scaleText(0.5f);
     ImGui::Spacing();
     const std::size_t offered = std::min(kOffered, r.pending.size());
     std::size_t taken = offered; // none
@@ -464,12 +494,12 @@ void drawOffer(Run &r)
         const Cluster &c = r.pending[i];
         ImGui::PushID(static_cast<int>(i));
         ImGui::BeginGroup();
-        ImGui::SetWindowFontScale(1.0f);
+        scaleText(1.0f);
         ImGui::PushStyleColor(ImGuiCol_Text, kNew);
         ImGui::TextUnformatted(c.anchor.c_str());
         ImGui::PopStyleColor();
         ImGui::SameLine(0.0f, 24.0f);
-        ImGui::SetWindowFontScale(0.5f);
+        scaleText(0.5f);
         ImGui::BeginGroup();
         ImGui::TextUnformatted(join(c.anchorMeanings).c_str());
         std::string where = std::to_string(c.cards.size()) + " words";
@@ -502,20 +532,20 @@ void drawOffer(Run &r)
     {
         close();
     }
-    ImGui::SetWindowFontScale(1.0f);
+    scaleText(1.0f);
 }
 
 void drawCard(Run &r)
 {
     const Card &card = r.queue[r.at];
-    ImGui::SetWindowFontScale(0.5f);
+    scaleText(0.5f);
     const std::string head = r.queueTitle + "   " + std::to_string(r.at + 1) + " / " + std::to_string(r.queue.size());
     ImGui::TextDisabled("%s", head.c_str());
     ImGui::Spacing();
 
-    ImGui::SetWindowFontScale(0.85f);
+    scaleText(0.85f);
     drawSentence(card);
-    ImGui::SetWindowFontScale(0.5f);
+    scaleText(0.5f);
     ImGui::Spacing();
     drawParts(card);
     ImGui::Spacing();
@@ -561,9 +591,9 @@ void drawCard(Run &r)
         default:
             break;
         }
-        ImGui::SetWindowFontScale(0.7f);
+        scaleText(0.7f);
         centeredText(card.word + "  " + card.reading, kNew);
-        ImGui::SetWindowFontScale(0.55f);
+        scaleText(0.55f);
         std::vector<std::string> shown(card.gloss.begin(),
                                        card.gloss.begin() + std::min<std::size_t>(card.gloss.size(), 3));
         centeredText(join(shown));
@@ -573,7 +603,7 @@ void drawCard(Run &r)
             ImGui::TextWrapped("%s", card.sentenceEn.c_str());
             ImGui::PopStyleColor();
         }
-        ImGui::SetWindowFontScale(0.5f);
+        scaleText(0.5f);
         for (const auto &p : card.parts)
         {
             if (!p.held() && !p.meanings.empty())
@@ -592,20 +622,20 @@ void drawCard(Run &r)
 
     ImGui::Spacing();
     ImGui::Separator();
-    ImGui::SetWindowFontScale(0.5f);
+    scaleText(0.5f);
     centerNext(150.0f);
     if (ImGui::Button("Menu", ImVec2(150, 35)))
     {
         close();
     }
-    ImGui::SetWindowFontScale(1.0f);
+    scaleText(1.0f);
 }
 
 void drawSummary(Run &r)
 {
-    ImGui::SetWindowFontScale(0.55f);
+    scaleText(0.55f);
     centeredText("Done for today");
-    ImGui::SetWindowFontScale(0.5f);
+    scaleText(0.5f);
     ImGui::Spacing();
     centeredText(std::to_string(r.shown) + " words met");
     centeredText(std::to_string(r.right) + " guessed before the reveal", kRight);
@@ -625,9 +655,9 @@ void drawSummary(Run &r)
     if (!r.tomorrow.empty())
     {
         centeredText("Tomorrow leans on");
-        ImGui::SetWindowFontScale(1.0f);
+        scaleText(1.0f);
         centeredText(join(r.tomorrow, "   "), kNew);
-        ImGui::SetWindowFontScale(0.5f);
+        scaleText(0.5f);
     }
     ImGui::Spacing();
     centerNext(150.0f);
@@ -635,7 +665,7 @@ void drawSummary(Run &r)
     {
         close();
     }
-    ImGui::SetWindowFontScale(1.0f);
+    scaleText(1.0f);
 }
 
 } // namespace
@@ -652,6 +682,12 @@ void open()
     if (r.progressPath.empty())
     {
         r.progressPath = defaultProgressPath();
+    }
+    {
+        const auto &sm = Settings::SettingsManager::get();
+        r.textPercent = std::clamp(sm.getInt(kKeyText, kTextDefault), kTextMin, kTextMax);
+        r.level = std::clamp(sm.getInt(kKeyLevel, 5), 3, 5);
+        r.count = std::clamp(sm.getInt(kKeyCount, kCountDefault), kCountMin, kCountMax);
     }
     r.met.clear();
     Kotoba::Learn::loadMet(r.progressPath, r.met);
@@ -720,9 +756,9 @@ void draw()
         }
         else
         {
-            ImGui::SetWindowFontScale(0.55f);
+            scaleText(0.55f);
             centeredText("Dealing today's words");
-            ImGui::SetWindowFontScale(1.0f);
+            scaleText(1.0f);
             return;
         }
     }
