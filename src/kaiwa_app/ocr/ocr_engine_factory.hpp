@@ -19,7 +19,7 @@ namespace Kaiwa::OCR
 ///
 /// Returns:
 ///   - PaddleOCREngine when engine="paddleocr" and KAIWA_HAS_PADDLEOCR is defined
-///   - HttpOCREngine   when engine="http" or as fallback
+///   - nullptr         for engine="none", and for anything else
 ///   - nullptr          when engine="none"
 std::unique_ptr<IOCREngine> createEngine(const Settings::SettingsManager &settings);
 

@@ -38,7 +38,8 @@ struct OCREngineResult
 };
 
 /// Abstract OCR engine interface.
-/// Implementations: PaddleOCREngine (ONNX Runtime), HttpOCREngine (legacy HTTP).
+/// Implementations: PaddleOCREngine (ONNX Runtime). An HttpOCREngine also
+/// existed and was removed: it posted an image and returned nothing.
 class IOCREngine
 {
   public:

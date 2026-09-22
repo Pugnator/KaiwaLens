@@ -467,7 +467,7 @@ void drawKaiwa_settingsWindow()
             }
         }
 #else
-        ImGui::TextUnformatted("Engine: HTTP OCR (legacy)");
+        ImGui::TextUnformatted("Text recognition is not available in this build.");
         ImGui::TextUnformatted("Status: Active (server required)");
 #endif
 

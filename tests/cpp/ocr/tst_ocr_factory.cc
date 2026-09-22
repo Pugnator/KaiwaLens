@@ -8,7 +8,6 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/paddleocr_engine.hpp"
 #endif
-#include "ocr/http_ocr_engine.hpp"
 
 using namespace Kaiwa::OCR;
 
@@ -34,14 +33,14 @@ TEST(OCRFactory, PaddleOCRWhenAvailable)
 #endif
 
 // ──────────────────────────────────────────────────────────────────────
-// engine="http" → HttpOCREngine
+// engine="http" → nullptr. The engine was removed; asking for it by name
+// must fail loudly rather than quietly hand back something that recognises
+// nothing, which is what it did for its whole life.
 // ──────────────────────────────────────────────────────────────────────
-TEST(OCRFactory, HttpEngineSelected)
+TEST(OCRFactory, HttpEngineIsGoneAndSaysSo)
 {
     auto engine = createEngine("http", sm());
-    ASSERT_NE(engine, nullptr) << "http should return a valid engine";
-    EXPECT_EQ(engine->name(), "HTTP OCR (legacy)");
-    EXPECT_TRUE(engine->isReady()) << "HTTP engine is always ready (server availability is runtime)";
+    EXPECT_EQ(engine, nullptr) << "the HTTP engine was removed; it never returned text";
 }
 
 // ──────────────────────────────────────────────────────────────────────

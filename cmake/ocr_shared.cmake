@@ -31,7 +31,6 @@ add_library(kaiwa_ocr STATIC
   "${_ocr_dir}/raster.cc"
   "${_ocr_dir}/image_utils.cc"
   "${_ocr_dir}/path_utils.cc"
-  "${_ocr_dir}/http_ocr_engine.cc"
   "${_ocr_dir}/ocr_engine_factory.cc"
   "${_ocr_dir}/ocr_manager.cc"
 )

@@ -2,7 +2,6 @@
 /// @brief OCR engine factory implementation.
 
 #include "ocr_engine_factory.hpp"
-#include "http_ocr_engine.hpp"
 #include "settings/manager.hpp"
 #include "ocr/ocr_log.hpp"
 
@@ -57,21 +56,21 @@ std::unique_ptr<IOCREngine> createEngine(const std::string &engineName, const Se
         LOG_INFO("Created PaddleOCR engine (ONNX Runtime)\n");
         return engine;
 #else
-        LOG_WARN("PaddleOCR requested but KAIWA_HAS_PADDLEOCR not defined; falling back to HTTP\n");
-        // Fall through to HTTP
+        // There used to be a fall-through to an HTTP engine here. It was
+        // removed because it could not return text: its result path was an
+        // unimplemented TODO from the day it was written, so every capture
+        // came back empty. Saying OCR is unavailable is the same outcome
+        // stated honestly.
+        LOG_WARN("PaddleOCR requested but this build has no OCR engine; OCR is unavailable\n");
+        return nullptr;
 #endif
     }
 
-    if (engineName == "http" || engineName == "paddleocr")
+    if (engineName == "http")
     {
-        HttpOCRConfig http_cfg;
-        http_cfg.post_url = settings.getString("ocr.http.post_url", "http://localhost:8080/v1/chat/completions");
-        http_cfg.poll_url = settings.getString("ocr.http.poll_url", "http://localhost:6868/ocr");
-        http_cfg.timeout_ms = 30000;
-
-        auto engine = std::make_unique<HttpOCREngine>(http_cfg);
-        LOG_INFO("Created HTTP OCR engine (legacy fallback)\n");
-        return engine;
+        LOG_ERROR("ocr.engine is 'http', and the HTTP engine was removed - it never returned any text. "
+                  "Set ocr.engine to 'paddleocr'\n");
+        return nullptr;
     }
 
     LOG_ERROR("Unknown OCR engine: '{}' — disabling OCR\n", engineName);

@@ -116,9 +116,6 @@ ocr:
     use_gpu: false
     cpu_threads: 4
     precision: "fp32"
-  http:
-    post_url: "http://localhost:8080/v1/chat/completions"
-    poll_url: "http://localhost:6868/ocr"
   overlay:
     opacity_selection: 0.3
     opacity_results: 0.7
