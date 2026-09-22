@@ -162,6 +162,11 @@ set(TESTCASE_UI
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_proto_lab.cc
     # The daily run: deals unmet words, ordered next to held kanji.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_learn_run.cc
+    # What the application greets you with after an install or an update.
+    # Renderer-free like the rest of cpp/ui: the version arithmetic and the
+    # changelog parser are where this feature can actually be wrong.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_release_notes.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/release_notes.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/reading_strip.cc

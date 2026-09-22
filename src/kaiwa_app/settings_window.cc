@@ -16,6 +16,7 @@
 
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
+#include "welcome_window.hpp"
 #include "kaiwalens.hpp"
 #include "settings/manager.hpp"
 #include "update/model_updater.hpp"
@@ -479,6 +480,26 @@ void drawKaiwa_settingsWindow()
                 ImGui::Text("%-14s %s", combo.c_str(), description.c_str());
             }
             ImGui::TextDisabled("Rebind under `hotkeys:` in config.yml (restart to apply).");
+        }
+
+        // ── Getting started ──────────────────────────────────────────────
+        // Both screens are shown once and then never again by design, which
+        // makes them impossible to reread and impossible to check. This is
+        // the way back to them.
+        ImGui::Spacing();
+        if (ImGui::CollapsingHeader("Getting started"))
+        {
+            if (ImGui::Button("Show me around"))
+            {
+                KaiwaUI::Welcome::showTour();
+                kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("What's new"))
+            {
+                KaiwaUI::Welcome::showWhatsNew();
+                kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
+            }
         }
 
         // ── Licences & acknowledgements (#292) ───────────────────────────

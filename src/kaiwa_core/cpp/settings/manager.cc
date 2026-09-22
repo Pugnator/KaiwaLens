@@ -1215,5 +1215,37 @@ void SettingsManager::setInt(const std::string &key, int value)
     }
 }
 
+void SettingsManager::setString(const std::string &key, const std::string &value)
+{
+    std::unique_lock lock(configMutex);
+    try
+    {
+        auto node = resolveOrCreateKey(config_, key);
+        node = value;
+        wasChanged = true;
+    }
+    catch (const YAML::Exception &e)
+    {
+        (void)e;
+    }
+}
+
+void SettingsManager::setBool(const std::string &key, bool value)
+{
+    std::unique_lock lock(configMutex);
+    try
+    {
+        auto node = resolveOrCreateKey(config_, key);
+        // Written as a YAML bool, not as 0/1: getBool round-trips either,
+        // but a config file a person opens should read `true`.
+        node = value;
+        wasChanged = true;
+    }
+    catch (const YAML::Exception &e)
+    {
+        (void)e;
+    }
+}
+
 } // namespace Settings
 // Path: kaiwa_core/include/settings/manager.hpp

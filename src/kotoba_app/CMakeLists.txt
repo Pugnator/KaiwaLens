@@ -134,6 +134,11 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/reading_strip.cc
   ${KAIWA_APP_DIR}/familiarity.cc
   ${KAIWA_APP_DIR}/translation_source.cc
+  # The tour and the what's-new panel. Hosted for the same reason as the
+  # rest: they are shown once, on a machine nobody is watching, and a
+  # greeting that draws nothing is indistinguishable from no greeting.
+  ${KAIWA_APP_DIR}/welcome_window.cc
+  ${KAIWA_APP_DIR}/release_notes.cc
 )
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC

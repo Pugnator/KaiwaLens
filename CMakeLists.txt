@@ -87,6 +87,13 @@ set(CMAKE_USE_RELATIVE_PATHS ON)
 
 set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/cpp/settings/basic_settings.yml)
 
+# The changelog is shown in the application after an update, so it is
+# compiled into the binary. `.incbin` resolves from the build root on the
+# GCC build (cmake/embedded_assets.cmake explains why), so put a copy there.
+# COPYONLY, and through configure_file so that editing the notes re-runs
+# CMake rather than silently shipping yesterday's text.
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/RELEASE-NOTES.md ${CMAKE_BINARY_DIR}/RELEASE-NOTES.md COPYONLY)
+
 set(KAIWA_VERSION_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/VERSION.txt)
 if(NOT EXISTS ${KAIWA_VERSION_FILE})
   message(FATAL_ERROR "Kaiwa version file not found: ${KAIWA_VERSION_FILE}")

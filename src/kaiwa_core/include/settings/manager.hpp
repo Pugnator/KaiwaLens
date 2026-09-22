@@ -136,6 +136,12 @@ class KAIWA_API SettingsManager
     // Generic value setters (dot-notation keys, e.g. "ocr.det_threshold")
     void setFloat(const std::string &key, float value);
     void setInt(const std::string &key, int value);
+    /// The two that were missing. getString and getBool have been here since
+    /// the generic accessors were added; anything that wanted to WRITE a
+    /// string or a flag had to grow a typed accessor of its own, which is
+    /// how a settings API ends up with forty methods.
+    void setString(const std::string &key, const std::string &value);
+    void setBool(const std::string &key, bool value);
 
     // Anki settings
     AnkiSettings getAnkiSettings() const;

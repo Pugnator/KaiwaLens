@@ -30,7 +30,8 @@ enum class KaiwaMode
     KotobaBattle,
     WatchSelect, ///< Selecting the region for watch mode (rubber-band UI).
     Watch,       ///< Watch mode armed: region is re-captured and re-OCR'd on change.
-    FirstRun     ///< No corpus yet: licence acceptance + dictionary download (#311).
+    FirstRun,    ///< No corpus yet: licence acceptance + dictionary download (#311).
+    Welcome      ///< The tour on a new install, or what changed after an update.
 };
 
 extern std::atomic<KaiwaMode> kaiwaCurrentMode;

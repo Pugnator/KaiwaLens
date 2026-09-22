@@ -27,6 +27,7 @@
 #include "speech.hpp"
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
+#include "welcome_window.hpp"
 #include "kaiwa_runtime.hpp"
 #include <nihongo/kotoba_battle.hpp>
 
@@ -379,6 +380,11 @@ int main()
     // Check for application updates in the background.
     startBackgroundUpdateCheck();
 
+    // What this launch has earned: the tour on a copy nobody has used, the
+    // release notes after an update, nothing at all the rest of the time.
+    // Decided once, here, after the settings are loaded.
+    KaiwaUI::Welcome::armAtStartup();
+
     std::signal(SIGTERM, SignalHandler);
     std::signal(SIGINT, SignalHandler);
     MinimizeToTray(glfwGetWin32Window(overlayWindow));
@@ -427,12 +433,23 @@ int main()
 
         glfwPollEvents();
 
+        // The tour asks the user to press a real shortcut, and while they
+        // are doing it the tour is not the window being drawn. This is how
+        // it learns the step was completed.
+        KaiwaUI::Welcome::noteMode(kaiwaCurrentMode.load(std::memory_order_relaxed));
+
         // First run: no usable corpus yet. Raise setup from Idle rather than
         // letting the user meet an overlay that silently finds nothing (#311).
         // Only from Idle, so it never steals a capture or a lookup in progress.
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle && firstRunSetupNeeded())
         {
             kaiwaCurrentMode.store(KaiwaMode::FirstRun, std::memory_order_relaxed);
+        }
+        // And only once there IS a corpus: a tour of a product that cannot
+        // look anything up yet would teach a shortcut that finds nothing.
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle && KaiwaUI::Welcome::active())
+        {
+            kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
         }
 
         // Handle OS close request (X button on decorated window, Alt+F4, etc.)
@@ -503,6 +520,11 @@ int main()
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::FirstRun)
         {
             drawKaiwa_firstRunWindow();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Welcome)
+        {
+            KaiwaUI::Welcome::draw();
         }
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::GrammarAnalysis)

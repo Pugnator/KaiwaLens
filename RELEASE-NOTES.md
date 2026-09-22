@@ -1,0 +1,55 @@
+# What's new in KaiwaLens
+
+This file is the changelog and it is also what the application shows you
+after an update. There is one copy so the two cannot disagree.
+
+**Format, because a parser reads it too.** `## <version>` starts a release and
+everything after the version on that line is its headline. Lines starting
+`- ` are the changes. Anything else here is for people, and is ignored.
+
+Releases are listed newest first. An entry above the version you are running
+is not shown to you — the notes travel with the source and can be ahead of an
+installed build, and promising a feature that is not in your copy would be a
+lie.
+
+Write for the person reading it: what they can now do, in their words. The
+rules in `docs/UI-WRITING.md` apply to every line, because these lines end up
+on screen.
+
+---
+
+## 0.40.32 — Follow along with video
+
+- Watch mode can show one line under the video instead of boxes over it: the
+  sentence word by word, with the reading above each word.
+- Words on that line are coloured by how often you have looked them up, so
+  the ones you keep forgetting stand out.
+- The old boxes are still there. Turn the line off in settings to get them
+  back, and you can switch while you are watching.
+
+## 0.40.31 — Learn new words, and fewer games that were not working
+
+- "Learn New Words" on the games menu. It deals you a day's words you have
+  not met, a few at a time around one kanji, inside a real sentence. You
+  guess the meaning before it is shown.
+- Words you miss come back once, later the same day, in a different sentence.
+- Text size on that screen is yours to set, and it is remembered.
+- Jukugo Dominoes and Kanji Solitaire are gone from the menu. Both were
+  experiments and the Chain Puzzle is what they were experiments towards.
+
+## 0.40.29 — The word game prototypes, and a card game lab
+
+- Five card-game prototypes you can play from the command line, to try
+  designs before they cost a screen.
+- A word you name in Jukugo Dominoes is now accepted in the order you wrote
+  it, and capturing no longer costs you your next draw.
+
+## 0.40.28 — The word card lands where you are looking
+
+- The word card opens beside the text you captured instead of at the bottom
+  of the screen, and it can be moved and resized.
+- Very large text is read correctly. Headlines and flash cards used to come
+  back as nothing at all.
+- Looking up a word written in kana answers with the words actually written
+  that way, rather than burying them.
+- The keyboard reaches every window.

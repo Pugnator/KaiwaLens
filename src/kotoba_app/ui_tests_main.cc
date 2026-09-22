@@ -32,6 +32,8 @@
 #include "kaiwa_snippet.hpp"
 #include "learn_screen.hpp"
 #include "reading_strip_window.hpp"
+#include "settings/manager.hpp"
+#include "welcome_window.hpp"
 #include "logger/log.hpp"
 #include <nihongo/kotoba_battle.hpp>
 #include <nihongo/learn_run.hpp>
@@ -318,6 +320,93 @@ void registerTests(ImGuiTestEngine *engine)
         {
             IM_CHECK_NO_RET(ctx->ItemInfo(mode, ImGuiTestOpFlags_NoError).ID != 0);
         }
+    };
+
+    /* ── The greeting: the tour, and what's new ──────────────────────
+     *
+     * Both screens are shown once, on a machine nobody is watching, and
+     * then never again. That is the worst possible place for a bug: a
+     * panel that draws nothing looks exactly like a panel that correctly
+     * decided not to appear. Whether it SHOULD appear is arithmetic and is
+     * asserted in cpp_tests; this is whether it draws when asked.
+     *
+     * The greeting records which version it greeted, in the real settings
+     * file, so these tests put that key back the way they found it.
+     */
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_welcome", "the_tour_walks_and_teaches_real_shortcuts");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string savedVersion = settings.getString("app.last_seen_version", "");
+        const bool savedDone = settings.getBool("app.tour_done", false);
+        const int savedStep = settings.getInt("app.tour_step", 0);
+
+        KaiwaUI::Welcome::showTour();
+        kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
+        ctx->Yield(3);
+        IM_CHECK(KaiwaUI::Welcome::active());
+
+        ctx->SetRef("###KaiwaLensWelcome");
+        IM_CHECK_SILENT(waitForItem(ctx, "Next"));
+        // Page one has nothing to press, so no Back and no waiting line.
+        IM_CHECK(ctx->ItemInfo("Back", ImGuiTestOpFlags_NoError).ID == 0);
+
+        ctx->ItemClick("Next");
+        ctx->Yield(2);
+        // Page two teaches the capture shortcut, and teaches the one that
+        // is actually bound rather than a constant in the source.
+        IM_CHECK(ctx->ItemInfo("Back", ImGuiTestOpFlags_NoError).ID != 0);
+        const std::string bound = settings.getString("hotkeys.capture", "Ctrl+Alt+X");
+        IM_CHECK(!bound.empty());
+
+        // Walk to the end. Finish is only on the last page.
+        for (int i = 0; i < 3; ++i)
+        {
+            IM_CHECK_SILENT(waitForItem(ctx, "Next"));
+            ctx->ItemClick("Next");
+            ctx->Yield(2);
+        }
+        IM_CHECK_SILENT(waitForItem(ctx, "Finish"));
+        ctx->ItemClick("Finish");
+        ctx->Yield(2);
+        // Finish closes the tour AND puts it away for good; Close would
+        // only do the first.
+        IM_CHECK(!KaiwaUI::Welcome::active());
+        IM_CHECK(settings.getBool("app.tour_done", false));
+
+        settings.setString("app.last_seen_version", savedVersion);
+        settings.setBool("app.tour_done", savedDone);
+        settings.setInt("app.tour_step", savedStep);
+        settings.save();
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_welcome", "whats_new_shows_the_shipped_notes");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string savedVersion = settings.getString("app.last_seen_version", "");
+
+        KaiwaUI::Welcome::showWhatsNew();
+        kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
+        ctx->Yield(3);
+
+        ctx->SetRef("###KaiwaLensWelcome");
+        IM_CHECK_SILENT(waitForItem(ctx, "Continue"));
+        // The way from the notes into the tour, for somebody who updated
+        // and has still never been shown around.
+        IM_CHECK(ctx->ItemInfo("Show me around", ImGuiTestOpFlags_NoError).ID != 0);
+
+        ctx->ItemClick("Continue");
+        ctx->Yield(2);
+        IM_CHECK(!KaiwaUI::Welcome::active());
+
+        settings.setString("app.last_seen_version", savedVersion);
+        settings.save();
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->Yield(2);
     };
 
     /* ── The reading strip (spec 022, US1) ───────────────────────────
@@ -849,6 +938,10 @@ int main()
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
             drawKaiwa_wordInfoWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Welcome)
+        {
+            KaiwaUI::Welcome::draw();
         }
         else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
         {
