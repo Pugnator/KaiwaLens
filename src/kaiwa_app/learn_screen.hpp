@@ -24,12 +24,12 @@ namespace KaiwaUI::Learn
 /// wait on a label that may be state-dependent.
 enum class Phase
 {
-    Start,      ///< Level and count chosen, nothing dealt.
-    Dealing,    ///< The worker is resolving the day.
-    Offer,      ///< Up to three clusters on the table, one to take.
-    Encounter,  ///< A card is up, the guess box is open.
-    Reveal,     ///< The card is answered; reading and meaning shown.
-    Summary     ///< The day is met and saved.
+    Start,     ///< Level and count chosen, nothing dealt.
+    Dealing,   ///< The worker is resolving the day.
+    Offer,     ///< Up to three clusters on the table, one to take.
+    Encounter, ///< A card is up, the guess box is open.
+    Reveal,    ///< The card is answered; reading and meaning shown.
+    Summary    ///< The day is met and saved.
 };
 
 /// Show the run in place of the menu. Loads what was met so far.

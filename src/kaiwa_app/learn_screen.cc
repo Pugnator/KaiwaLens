@@ -329,8 +329,8 @@ void finishDay(Run &r)
     {
         Day next;
         std::string err;
-        if (Kotoba::Learn::dealDay(*r.search, {r.level}, r.met, r.count, static_cast<uint32_t>(r.met.size()) + 1,
-                                   next, err))
+        if (Kotoba::Learn::dealDay(*r.search, {r.level}, r.met, r.count, static_cast<uint32_t>(r.met.size()) + 1, next,
+                                   err))
         {
             for (std::size_t i = 0; i < std::min(kOffered, next.clusters.size()); ++i)
             {

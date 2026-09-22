@@ -321,8 +321,8 @@ std::vector<std::string> contentWords(const std::string &text)
     // Short on purpose. The transparency measurement in the research phase
     // once stop-listed "above" and dropped two-letter words, and scored 上
     // (above, up) as meaningless. Function words only.
-    static const std::set<std::string> kStop = {"a",  "an", "the", "to", "of", "in", "on", "at", "and",
-                                                "or", "is", "be",  "as", "by", "for"};
+    static const std::set<std::string> kStop = {"a",   "an", "the", "to", "of", "in", "on", "at",
+                                                "and", "or", "is",  "be", "as", "by", "for"};
     std::vector<std::string> out;
     std::string cur;
     const auto flush = [&]
@@ -481,8 +481,8 @@ bool dealDay(Search::DictSearch &search, const std::vector<int> &levels, const s
                   return a.kanji < b.kanji;
               });
 
-    const int kanaOnly = static_cast<int>(std::count_if(pool.begin(), pool.end(),
-                                                        [](const Candidate &c) { return c.kanji.empty(); }));
+    const int kanaOnly =
+        static_cast<int>(std::count_if(pool.begin(), pool.end(), [](const Candidate &c) { return c.kanji.empty(); }));
     const int looseWanted =
         std::max(kLooseMin, static_cast<int>((static_cast<double>(count) * kanaOnly / pool.size()) + 0.5));
     const int clusteredWanted = std::max(0, count - looseWanted);

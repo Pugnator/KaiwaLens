@@ -135,7 +135,7 @@ TEST_F(LearnRun, AnchorsFollowTheTextbook)
 TEST(LearnAnnotate, TheReminderNamesMetWordsThenFades)
 {
     Card card;
-    card.word = "\xe5\xad\xa6\xe6\xa0\xa1"; // 学校
+    card.word = "\xe5\xad\xa6\xe6\xa0\xa1";                    // 学校
     card.parts = {{"\xe5\xad\xa6", {}}, {"\xe6\xa0\xa1", {}}}; // 学 校
 
     annotate(card, {"\xe5\xad\xa6\xe7\x94\x9f"}); // 学生

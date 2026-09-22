@@ -73,14 +73,14 @@ struct Part
 /// A word as it is dealt: everything the encounter screen needs.
 struct Card
 {
-    std::string word;    ///< As the JLPT list spells it.
-    std::string reading; ///< JMdict, first reading.
+    std::string word;               ///< As the JLPT list spells it.
+    std::string reading;            ///< JMdict, first reading.
     std::vector<std::string> forms; ///< Spellings Tatoeba may file it under: the word, then the entry's kanji forms.
     std::vector<std::string> gloss; ///< Every JMdict sense, parentheticals dropped; the reveal shows the first few.
-    std::string sentence;   ///< Tatoeba JPN, or empty when none.
-    std::string sentenceEn; ///< Its English, or empty.
-    std::vector<Part> parts; ///< The kanji in the word, in order.
-    int level = 0;           ///< 5..3.
+    std::string sentence;           ///< Tatoeba JPN, or empty when none.
+    std::string sentenceEn;         ///< Its English, or empty.
+    std::vector<Part> parts;        ///< The kanji in the word, in order.
+    int level = 0;                  ///< 5..3.
 
     int heldParts() const
     {
@@ -98,8 +98,8 @@ struct Cluster
 {
     std::string anchor;
     std::vector<std::string> anchorMeanings;
-    int lesson = 0;        ///< Textbook lesson, 0 when the anchor is not in the books.
-    std::string textbook;  ///< "N5" or "N4" when it is.
+    int lesson = 0;       ///< Textbook lesson, 0 when the anchor is not in the books.
+    std::string textbook; ///< "N5" or "N4" when it is.
     std::vector<Card> cards;
 };
 
@@ -170,7 +170,7 @@ struct DayStats
     int clusters = 0;
     int textbookAnchors = 0;
 };
-KAIWA_API std::vector<DayStats> simulateDays(Search::DictSearch &search, const std::vector<int> &levels,
-                                             int perDay, int days, uint32_t seed, std::string &err);
+KAIWA_API std::vector<DayStats> simulateDays(Search::DictSearch &search, const std::vector<int> &levels, int perDay,
+                                             int days, uint32_t seed, std::string &err);
 
 } // namespace Kotoba::Learn

@@ -172,8 +172,8 @@ int runLearn(const std::string &levelText, int count, uint32_t seed, const std::
         return 1;
     }
 
-    std::cout << "you have met " << met.size() << " words; " << day.size() << " new ones today (" << levelText << ") in "
-              << day.clusters.size() << " clusters\n";
+    std::cout << "you have met " << met.size() << " words; " << day.size() << " new ones today (" << levelText
+              << ") in " << day.clusters.size() << " clusters\n";
     if (firstDay)
     {
         // Cooper: beginners do not stay beginners. The instructions are for
@@ -246,8 +246,8 @@ int runLearn(const std::string &levelText, int count, uint32_t seed, const std::
         for (auto &card : cluster.cards)
         {
             const int before = right;
-            meetAndRecord(card, "  " + std::to_string(clusterShown + 1) + "/" + std::to_string(cluster.cards.size()) +
-                                    "  ");
+            meetAndRecord(card,
+                          "  " + std::to_string(clusterShown + 1) + "/" + std::to_string(cluster.cards.size()) + "  ");
             if (quit)
             {
                 break;
