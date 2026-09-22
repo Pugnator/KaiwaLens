@@ -46,6 +46,105 @@ void drawEdge(Mask &mask, Geom::Point a, Geom::Point b, uint8_t value)
 
 } // namespace
 
+Image toThreeChannel(const ImageView &src)
+{
+    if (src.empty())
+    {
+        return Image{};
+    }
+    Image out(src.width, src.height, 3);
+    for (int y = 0; y < src.height; ++y)
+    {
+        const uint8_t *in = src.row(y);
+        uint8_t *dst = out.row(y);
+        for (int x = 0; x < src.width; ++x)
+        {
+            const uint8_t *p = in + static_cast<std::size_t>(x) * src.channels;
+            if (src.channels == 1)
+            {
+                dst[0] = p[0];
+                dst[1] = p[0];
+                dst[2] = p[0];
+            }
+            else
+            {
+                // 3 or 4 channels: take the first three in order. The
+                // fourth is alpha and the models never see it.
+                dst[0] = p[0];
+                dst[1] = p[1];
+                dst[2] = p[2];
+            }
+            dst += 3;
+        }
+    }
+    return out;
+}
+
+Image resizeBilinear(const ImageView &src, int width, int height)
+{
+    if (src.empty() || width <= 0 || height <= 0)
+    {
+        return Image{};
+    }
+    Image out(width, height, src.channels);
+    const double sx = static_cast<double>(src.width) / width;
+    const double sy = static_cast<double>(src.height) / height;
+    const int ch = src.channels;
+
+    for (int y = 0; y < height; ++y)
+    {
+        // OpenCV's convention, not `y * sy`. Half a source pixel of shift
+        // over the image, which the detector's ratio mapping would carry
+        // straight back into the box coordinates.
+        double fy = (y + 0.5) * sy - 0.5;
+        if (fy < 0.0)
+        {
+            fy = 0.0;
+        }
+        int y0 = static_cast<int>(fy);
+        if (y0 > src.height - 1)
+        {
+            y0 = src.height - 1;
+        }
+        const int y1 = std::min(y0 + 1, src.height - 1);
+        const double wy = fy - y0;
+
+        const uint8_t *r0 = src.row(y0);
+        const uint8_t *r1 = src.row(y1);
+        uint8_t *dst = out.row(y);
+
+        for (int x = 0; x < width; ++x)
+        {
+            double fx = (x + 0.5) * sx - 0.5;
+            if (fx < 0.0)
+            {
+                fx = 0.0;
+            }
+            int x0 = static_cast<int>(fx);
+            if (x0 > src.width - 1)
+            {
+                x0 = src.width - 1;
+            }
+            const int x1 = std::min(x0 + 1, src.width - 1);
+            const double wx = fx - x0;
+
+            for (int c = 0; c < ch; ++c)
+            {
+                const double v00 = r0[static_cast<std::size_t>(x0) * ch + c];
+                const double v01 = r0[static_cast<std::size_t>(x1) * ch + c];
+                const double v10 = r1[static_cast<std::size_t>(x0) * ch + c];
+                const double v11 = r1[static_cast<std::size_t>(x1) * ch + c];
+                const double top = v00 + (v01 - v00) * wx;
+                const double bottom = v10 + (v11 - v10) * wx;
+                const double v = top + (bottom - top) * wy;
+                dst[static_cast<std::size_t>(x) * ch + c] =
+                    static_cast<uint8_t>(std::min(255.0, std::max(0.0, std::lround(v) * 1.0)));
+            }
+        }
+    }
+    return out;
+}
+
 void fillPolygon(Mask &mask, const std::vector<Geom::Point> &polygon, uint8_t value)
 {
     if (polygon.size() < 3 || mask.width <= 0 || mask.height <= 0)

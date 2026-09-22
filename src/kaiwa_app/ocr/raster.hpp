@@ -1,14 +1,13 @@
 /**
  * @file raster.hpp
- * @brief The pixel operations the detector's post-processing needs
- *        (spec 019, step 3).
+ * @brief The pixel operations the OCR path needs (spec 019, step 3).
  *
- * `geometry.hpp` covers polygons. This covers buffers: filling a polygon
- * into a mask, growing that mask, and averaging under it. Together they are
- * everything `postprocess.cc` asks OpenCV for except the perspective warp and
- * the PNG codec.
+ * `geometry.hpp` covers polygons. This covers buffers: converting a capture
+ * to three channels, resizing it, filling a polygon into a mask, growing
+ * that mask, and averaging under it. Together they are everything the OCR
+ * path asks OpenCV for except the perspective warp and the PNG codec.
  *
- * Three operations, written for this use and no other. A general-purpose
+ * Five operations, written for this use and no other. A general-purpose
  * image library is an explicit non-goal of the spec, and the reason OpenCV
  * is being removed is that this tree needs about fifteen operations and pays
  * for several thousand.
@@ -28,6 +27,88 @@
 
 namespace Kaiwa::OCR::Raster
 {
+
+/// A read-only view of an interleaved 8-bit image. Non-owning, so reading
+/// from whatever the caller already has costs nothing.
+struct ImageView
+{
+    const uint8_t *data = nullptr;
+    int width = 0;
+    int height = 0;
+    int channels = 0;
+    int stride = 0; ///< Bytes per row.
+
+    const uint8_t *row(int y) const
+    {
+        return data + static_cast<std::size_t>(y) * static_cast<std::size_t>(stride);
+    }
+    bool empty() const
+    {
+        return data == nullptr || width <= 0 || height <= 0 || channels <= 0;
+    }
+};
+
+/// An interleaved 8-bit image this module owns.
+struct Image
+{
+    std::vector<uint8_t> px;
+    int width = 0;
+    int height = 0;
+    int channels = 0;
+
+    Image() = default;
+    Image(int w, int h, int c)
+        : px(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * static_cast<std::size_t>(c), 0), width(w),
+          height(h), channels(c)
+    {
+    }
+
+    uint8_t *row(int y)
+    {
+        return px.data() +
+               static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * static_cast<std::size_t>(channels);
+    }
+    const uint8_t *row(int y) const
+    {
+        return px.data() +
+               static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * static_cast<std::size_t>(channels);
+    }
+    ImageView view() const
+    {
+        return ImageView{px.data(), width, height, channels, width * channels};
+    }
+    bool empty() const
+    {
+        return px.empty();
+    }
+};
+
+/**
+ * @brief Convert to three interleaved channels.
+ *
+ * Four channels in: the fourth is dropped. One channel in: it is copied
+ * across all three. Three channels in: a straight copy, which the caller
+ * could skip but which keeps one return type.
+ *
+ * Deliberately NOT a colour-space conversion. The captures here are BGRA or
+ * grey, the models want three channels in the same order, and
+ * `cv::COLOR_BGRA2BGR` is a channel drop rather than any arithmetic. Naming
+ * it for what it does stops somebody later assuming a matrix that is not
+ * there.
+ */
+Image toThreeChannel(const ImageView &src);
+
+/**
+ * @brief Bilinear resize.
+ *
+ * Samples at `(dst + 0.5) * scale - 0.5`, which is OpenCV's convention and
+ * not the naive `dst * scale`. The difference is half a source pixel of
+ * shift over the whole image — invisible in a thumbnail and not invisible to
+ * a detector whose output is mapped back through the same ratio.
+ *
+ * Edge coordinates are clamped, matching OpenCV's replicated border.
+ */
+Image resizeBilinear(const ImageView &src, int width, int height);
 
 /// An 8-bit single-channel image this module owns and writes into.
 struct Mask

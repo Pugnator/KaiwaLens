@@ -19,6 +19,7 @@
 
 #include <opencv2/imgproc.hpp>
 
+#include <utility>
 #include <vector>
 
 using namespace Kaiwa::OCR;
@@ -211,5 +212,110 @@ TEST(RasterVsOpenCV, PolygonFillAgreesWithinAPixelOfEdge)
         const int area = cv::countNonZero(theirs);
         EXPECT_LE(differ, std::max(4, area / 10))
             << "shape " << i << ": " << differ << " pixels differ out of " << area;
+    }
+}
+
+/* ── Colour conversion and resize (step 3c) ───────────────────────── */
+
+TEST(RasterConvert, DropsAlphaAndSpreadsGrey)
+{
+    // BGRA in, BGR out, alpha gone.
+    const std::vector<uint8_t> bgra = {1, 2, 3, 200, 4, 5, 6, 201};
+    const Raster::Image three = Raster::toThreeChannel(Raster::ImageView{bgra.data(), 2, 1, 4, 8});
+    ASSERT_EQ(three.channels, 3);
+    ASSERT_EQ(three.width, 2);
+    EXPECT_EQ(three.px[0], 1);
+    EXPECT_EQ(three.px[2], 3);
+    EXPECT_EQ(three.px[3], 4) << "the alpha byte must not have been carried through";
+    EXPECT_EQ(three.px[5], 6);
+
+    // Grey in, the same value across all three out.
+    const std::vector<uint8_t> grey = {77, 88};
+    const Raster::Image spread = Raster::toThreeChannel(Raster::ImageView{grey.data(), 2, 1, 1, 2});
+    EXPECT_EQ(spread.px[0], 77);
+    EXPECT_EQ(spread.px[1], 77);
+    EXPECT_EQ(spread.px[2], 77);
+    EXPECT_EQ(spread.px[3], 88);
+
+    EXPECT_TRUE(Raster::toThreeChannel(Raster::ImageView{}).empty());
+}
+
+TEST(RasterResize, KnownAnswersAndDegenerateInput)
+{
+    // Same size in and out: every pixel survives unchanged. This is the
+    // case that catches a wrong sampling convention, because any offset
+    // shows up immediately as a smeared copy.
+    std::vector<uint8_t> src(16);
+    for (int i = 0; i < 16; ++i)
+    {
+        src[i] = static_cast<uint8_t>(i * 16);
+    }
+    const Raster::Image same = Raster::resizeBilinear(Raster::ImageView{src.data(), 4, 4, 1, 4}, 4, 4);
+    for (int i = 0; i < 16; ++i)
+    {
+        EXPECT_EQ(same.px[i], src[i]) << "identity resize must not move anything, at " << i;
+    }
+
+    EXPECT_TRUE(Raster::resizeBilinear(Raster::ImageView{}, 4, 4).empty());
+    EXPECT_TRUE(Raster::resizeBilinear(Raster::ImageView{src.data(), 4, 4, 1, 4}, 0, 4).empty());
+}
+
+TEST(RasterVsOpenCV, ResizeAgreesCloselyEnoughForADetector)
+{
+    // The shapes the detector actually asks for: a capture scaled down to
+    // a multiple of 32, and a crop scaled to a fixed recogniser height.
+    const std::vector<std::pair<cv::Size, cv::Size>> cases = {
+        {{200, 150}, {96, 64}}, {{64, 48}, {192, 144}}, {{300, 40}, {320, 48}}, {{120, 90}, {120, 90}}};
+
+    for (std::size_t i = 0; i < cases.size(); ++i)
+    {
+        const cv::Size from = cases[i].first;
+        const cv::Size to = cases[i].second;
+
+        cv::Mat src(from.height, from.width, CV_8UC3);
+        uint32_t s = static_cast<uint32_t>(i) + 1;
+        for (int y = 0; y < from.height; ++y)
+        {
+            for (int x = 0; x < from.width; ++x)
+            {
+                // Structure rather than noise: an image of pure noise
+                // resizes to mush and would hide a real disagreement.
+                const uint8_t v = static_cast<uint8_t>((x * 3 + y * 5) % 256);
+                src.at<cv::Vec3b>(y, x) = cv::Vec3b(v, static_cast<uint8_t>(255 - v), static_cast<uint8_t>(v / 2));
+            }
+        }
+        (void)s;
+
+        cv::Mat theirs;
+        cv::resize(src, theirs, to, 0, 0, cv::INTER_LINEAR);
+
+        const Raster::Image mine = Raster::resizeBilinear(
+            Raster::ImageView{src.data, from.width, from.height, 3, static_cast<int>(src.step)}, to.width, to.height);
+        ASSERT_EQ(mine.width, to.width);
+        ASSERT_EQ(mine.height, to.height);
+
+        // Not bit-identical: OpenCV's INTER_LINEAR is a fixed-point
+        // implementation and this is floating point, so the two round
+        // differently in the last bit. What matters is that no pixel is
+        // meaningfully different - the result feeds a network whose input
+        // is then divided by 255 and normalised.
+        int worst = 0;
+        double total = 0.0;
+        for (int y = 0; y < to.height; ++y)
+        {
+            for (int x = 0; x < to.width; ++x)
+            {
+                for (int c = 0; c < 3; ++c)
+                {
+                    const int a = mine.px[(static_cast<std::size_t>(y) * to.width + x) * 3 + c];
+                    const int b = theirs.at<cv::Vec3b>(y, x)[c];
+                    worst = std::max(worst, std::abs(a - b));
+                    total += std::abs(a - b);
+                }
+            }
+        }
+        const double mean = total / (static_cast<double>(to.width) * to.height * 3);
+        EXPECT_LE(worst, 2) << "case " << i << ": a pixel differs by " << worst << " levels";
+        EXPECT_LT(mean, 0.5) << "case " << i << ": mean difference " << mean << " levels";
     }
 }

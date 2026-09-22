@@ -4,6 +4,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include "preprocess.hpp"
+#include "ocr/raster.hpp"
 #include <algorithm>
 #include <cmath>
 #include <opencv2/imgproc.hpp>
@@ -26,17 +27,17 @@ static constexpr float kDetStd[3] = {0.229f, 0.224f, 0.225f};
 static constexpr float kRecMean[3] = {0.5f, 0.5f, 0.5f};
 static constexpr float kRecStd[3] = {0.5f, 0.5f, 0.5f};
 
-/// Convert a BGR CV_8UC3 Mat to CHW float32 with given mean/std normalisation.
-static std::vector<float> normalizeAndTranspose(const cv::Mat &img, const float mean[3], const float std[3])
+/// Take a three-channel image to CHW float32 with the given normalisation.
+static std::vector<float> normalizeAndTranspose(const Raster::Image &img, const float mean[3], const float std[3])
 {
     const int c = 3;
-    const int h = img.rows;
-    const int w = img.cols;
-    std::vector<float> out(c * h * w);
+    const int h = img.height;
+    const int w = img.width;
+    std::vector<float> out(static_cast<std::size_t>(c) * h * w);
 
     for (int y = 0; y < h; ++y)
     {
-        const uint8_t *row = img.ptr<uint8_t>(y);
+        const uint8_t *row = img.row(y);
         for (int x = 0; x < w; ++x)
         {
             // OpenCV stores BGR
@@ -52,6 +53,14 @@ static std::vector<float> normalizeAndTranspose(const cv::Mat &img, const float 
     return out;
 }
 
+/// Spec 019: read a cv::Mat without copying it. The Mat is still the
+/// capture type - replacing THAT is the last step of this work - but no
+/// OpenCV algorithm runs on it here any more.
+static Raster::ImageView viewOf(const cv::Mat &m)
+{
+    return Raster::ImageView{m.data, m.cols, m.rows, m.channels(), static_cast<int>(m.step)};
+}
+
 DetPreResult detPreprocess(const cv::Mat &src, int max_side)
 {
     DetPreResult res;
@@ -60,22 +69,14 @@ DetPreResult detPreprocess(const cv::Mat &src, int max_side)
         return res;
     }
 
-    cv::Mat img;
-    if (src.channels() == 4)
+    const Raster::Image img = Raster::toThreeChannel(viewOf(src));
+    if (img.empty())
     {
-        cv::cvtColor(src, img, cv::COLOR_BGRA2BGR);
-    }
-    else if (src.channels() == 1)
-    {
-        cv::cvtColor(src, img, cv::COLOR_GRAY2BGR);
-    }
-    else
-    {
-        img = src;
+        return res;
     }
 
-    int h = img.rows;
-    int w = img.cols;
+    int h = img.height;
+    int w = img.width;
 
     // Scale so the longest side <= max_side
     float ratio = 1.f;
@@ -91,8 +92,7 @@ DetPreResult detPreprocess(const cv::Mat &src, int max_side)
     new_h = (std::max)(32, ((new_h + 31) / 32) * 32);
     new_w = (std::max)(32, ((new_w + 31) / 32) * 32);
 
-    cv::Mat resized;
-    cv::resize(img, resized, cv::Size(new_w, new_h), 0, 0, cv::INTER_LINEAR);
+    const Raster::Image resized = Raster::resizeBilinear(img.view(), new_w, new_h);
 
     res.tensor = normalizeAndTranspose(resized, kDetMean, kDetStd);
     res.height = new_h;
@@ -110,29 +110,20 @@ RecPreResult recPreprocess(const cv::Mat &src, int rec_height, int max_width)
         return res;
     }
 
-    cv::Mat img;
-    if (src.channels() == 4)
+    const Raster::Image img = Raster::toThreeChannel(viewOf(src));
+    if (img.empty())
     {
-        cv::cvtColor(src, img, cv::COLOR_BGRA2BGR);
-    }
-    else if (src.channels() == 1)
-    {
-        cv::cvtColor(src, img, cv::COLOR_GRAY2BGR);
-    }
-    else
-    {
-        img = src;
+        return res;
     }
 
     // Resize to rec_height keeping aspect ratio.
     // PP-OCR rec model accepts dynamic width via DynamicDimension axes,
     // so we allow widths up to max_width without squashing the text.
-    float aspect = static_cast<float>(img.cols) / static_cast<float>(img.rows);
+    float aspect = static_cast<float>(img.width) / static_cast<float>(img.height);
     int new_w = static_cast<int>(std::ceil(rec_height * aspect));
     new_w = (std::max)(1, (std::min)(new_w, max_width));
 
-    cv::Mat resized;
-    cv::resize(img, resized, cv::Size(new_w, rec_height), 0, 0, cv::INTER_LINEAR);
+    const Raster::Image resized = Raster::resizeBilinear(img.view(), new_w, rec_height);
 
     // Use actual width (no padding) — the ONNX rec model supports dynamic width
     // via its DynamicDimension axes, and padding with black pixels degrades accuracy.
