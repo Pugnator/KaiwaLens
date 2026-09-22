@@ -16,7 +16,9 @@ namespace Kaiwa::OCR
 cv::Mat hbitmapToMat(HBITMAP hBitmap);
 
 /// Decode PNG byte array to cv::Mat (BGR, CV_8UC3).
-cv::Mat byteArrayToMat(const std::vector<BYTE> &pngData);
+// byteArrayToMat was removed in spec 019: nothing in the application
+// called it, and it was the only PNG decode. If a byte array ever needs
+// decoding again, that is the moment to choose a codec - not before.
 
 /// RAII wrapper for HBITMAP that calls DeleteObject on destruction.
 class ScopedBitmap

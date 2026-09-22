@@ -91,10 +91,25 @@ bool frameChanged(const cv::Mat &frame)
         return true;
     }
 
-    cv::Mat diff;
-    cv::absdiff(frame, g_watch.prevFrame, diff);
-    const cv::Scalar mean = cv::mean(diff);
-    const double score = (mean[0] + mean[1] + mean[2]) / 3.0;
+    // Spec 019: absdiff followed by mean, written out. One pass instead
+    // of two and no temporary the size of the frame, which on a subtitle
+    // strip re-read every 400 ms is the difference between allocating
+    // nothing and allocating constantly.
+    const int channels = frame.channels();
+    double total = 0.0;
+    std::size_t count = 0;
+    for (int y = 0; y < frame.rows; ++y)
+    {
+        const uint8_t *a = frame.ptr<uint8_t>(y);
+        const uint8_t *b = g_watch.prevFrame.ptr<uint8_t>(y);
+        const int n = frame.cols * channels;
+        for (int i = 0; i < n; ++i)
+        {
+            total += std::abs(static_cast<int>(a[i]) - static_cast<int>(b[i]));
+        }
+        count += static_cast<std::size_t>(n);
+    }
+    const double score = count != 0 ? total / static_cast<double>(count) : 0.0;
     return score > g_watch.diffThreshold;
 }
 

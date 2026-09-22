@@ -4,9 +4,10 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include "image_utils.hpp"
-#include <opencv2/imgcodecs.hpp>
-#include <opencv2/imgproc.hpp>
 #include "ocr/ocr_log.hpp"
+#include "ocr/raster.hpp"
+
+#include <cstring>
 
 namespace Kaiwa::OCR
 {
@@ -53,27 +54,30 @@ cv::Mat hbitmapToMat(HBITMAP hBitmap)
         return {};
     }
 
-    cv::Mat bgr;
-    cv::cvtColor(bgra, bgr, cv::COLOR_BGRA2BGR);
-    return bgr;
-}
-
-cv::Mat byteArrayToMat(const std::vector<BYTE> &pngData)
-{
-    if (pngData.empty())
+    // Spec 019: a channel drop, not a colour conversion. The capture is
+    // BGRA because that is what GetDIBits was asked for; the models want
+    // three channels in the same order.
+    const Raster::Image three =
+        Raster::toThreeChannel(Raster::ImageView{bgra.data, bgra.cols, bgra.rows, 4, static_cast<int>(bgra.step)});
+    if (three.empty())
     {
-        LOG_ERROR("byteArrayToMat: empty input\n");
         return {};
     }
 
-    cv::Mat buf(1, static_cast<int>(pngData.size()), CV_8UC1, const_cast<BYTE *>(pngData.data()));
-    cv::Mat img = cv::imdecode(buf, cv::IMREAD_COLOR);
-    if (img.empty())
+    cv::Mat bgr(three.height, three.width, CV_8UC3);
+    for (int y = 0; y < three.height; ++y)
     {
-        LOG_ERROR("byteArrayToMat: cv::imdecode failed\n");
+        std::memcpy(bgr.ptr<uint8_t>(y), three.row(y), static_cast<std::size_t>(three.width) * 3);
     }
-    return img;
+    return bgr;
 }
+
+// byteArrayToMat is gone (spec 019). It decoded a PNG into a Mat and had
+// no caller in the application - only a round-trip test that existed to
+// exercise it, which went with it. It was the only cv::imdecode in the
+// project, so removing it also removes most of what made "which PNG
+// library do we adopt?" a question. The remaining half is one cv::imencode
+// in the HTTP engine; see the spec.
 
 } // namespace Kaiwa::OCR
 

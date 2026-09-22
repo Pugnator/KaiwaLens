@@ -92,31 +92,9 @@ TEST(ImageUtils, HBitmapToMatBluePixels)
     EXPECT_EQ(pixel[2], 0) << "Red channel should be 0 for blue";
 }
 
-// ──────────────────────────────────────────────────────────────────────
-// Test: PNG byte-array round-trip: encode → byteArrayToMat → pixel check.
-// ──────────────────────────────────────────────────────────────────────
-TEST(ImageUtils, PngRoundTrip)
-{
-    // Create a known cv::Mat (green image)
-    cv::Mat original(10, 10, CV_8UC3, cv::Scalar(0, 255, 0));
-
-    // Encode to PNG
-    std::vector<BYTE> pngData;
-    cv::imencode(".png", original, pngData);
-    ASSERT_FALSE(pngData.empty());
-
-    // Decode back
-    cv::Mat decoded = byteArrayToMat(pngData);
-    ASSERT_FALSE(decoded.empty());
-    EXPECT_EQ(decoded.cols, 10);
-    EXPECT_EQ(decoded.rows, 10);
-
-    // Check pixel
-    cv::Vec3b pixel = decoded.at<cv::Vec3b>(5, 5);
-    EXPECT_EQ(pixel[0], 0) << "Blue should be 0 (green image)";
-    EXPECT_EQ(pixel[1], 255) << "Green should be 255 (green image)";
-    EXPECT_EQ(pixel[2], 0) << "Red should be 0 (green image)";
-}
+// The PNG round-trip test went with byteArrayToMat in spec 019. It was the
+// only caller of that function, and a test whose subject has no callers is
+// testing that the test still compiles.
 
 // ──────────────────────────────────────────────────────────────────────
 // Test: ScopedBitmap RAII - release() transfers ownership.

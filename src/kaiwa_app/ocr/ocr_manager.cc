@@ -278,8 +278,27 @@ void warmUpEngine(Kaiwa::OCR::IOCREngine &engine)
 {
 #ifdef KAIWA_HAS_PADDLEOCR
     const auto started = std::chrono::steady_clock::now();
+    // Bars rather than letters (spec 019). This canvas exists to make the
+    // engine allocate its tensors and touch its weights once, before a
+    // user is waiting; what is drawn on it is never read back. cv::putText
+    // was the last thing in the tree pulling in a font renderer for four
+    // characters nobody sees.
     cv::Mat canvas(96, 320, CV_8UC3, cv::Scalar(255, 255, 255));
-    cv::putText(canvas, "Aa12", cv::Point(8, 64), cv::FONT_HERSHEY_SIMPLEX, 2.0, cv::Scalar(0, 0, 0), 4);
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 16 + i * 72;
+        for (int y = 20; y < 76; ++y)
+        {
+            uint8_t *row = canvas.ptr<uint8_t>(y);
+            for (int w = 0; w < 24; ++w)
+            {
+                const int px = x + w;
+                row[px * 3 + 0] = 0;
+                row[px * 3 + 1] = 0;
+                row[px * 3 + 2] = 0;
+            }
+        }
+    }
     const auto result = engine.recognize(canvas);
     const auto ms =
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
