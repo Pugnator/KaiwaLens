@@ -7,7 +7,7 @@
  * that mask, and averaging under it. Together they are everything the OCR
  * path asks OpenCV for except the perspective warp and the PNG codec.
  *
- * Five operations, written for this use and no other. A general-purpose
+ * Six operations, written for this use and no other. A general-purpose
  * image library is an explicit non-goal of the spec, and the reason OpenCV
  * is being removed is that this tree needs about fifteen operations and pays
  * for several thousand.
@@ -109,6 +109,52 @@ Image toThreeChannel(const ImageView &src);
  * Edge coordinates are clamped, matching OpenCV's replicated border.
  */
 Image resizeBilinear(const ImageView &src, int width, int height);
+
+/**
+ * @brief A projective map, as its eight free coefficients.
+ *
+ * `x' = (m0 x + m1 y + m2) / (m6 x + m7 y + 1)`
+ * `y' = (m3 x + m4 y + m5) / (m6 x + m7 y + 1)`
+ *
+ * The ninth coefficient is fixed at 1, which is what makes eight point
+ * coordinates enough to determine it.
+ */
+struct Perspective
+{
+    double m[8] = {1, 0, 0, 0, 1, 0, 0, 0};
+};
+
+/**
+ * @brief Solve the projective map taking @p from onto @p to.
+ *
+ * Four point pairs give eight equations in the eight unknowns; solved by
+ * Gaussian elimination with partial pivoting.
+ *
+ * @return false when the points are degenerate — three collinear, or two
+ * coincident — which leaves the system singular. The caller gets a clear
+ * answer rather than a matrix full of infinities.
+ */
+bool solvePerspective(const Geom::PointF from[4], const Geom::PointF to[4], Perspective &out);
+
+/**
+ * @brief Sample @p src through @p dstToSrc into a @p width by @p height image.
+ *
+ * Note the direction: the map given here goes from DESTINATION coordinates
+ * back to source ones, because that is the direction a resampler walks.
+ * `cv::warpPerspective` takes the forward map and inverts it internally;
+ * solving the reverse map directly is the same thing with one fewer step
+ * that can lose precision.
+ *
+ * Destination pixels are sampled at integer coordinates, matching OpenCV
+ * here — unlike `resizeBilinear`, which has a half-pixel offset. The two
+ * conventions are OpenCV's, not a choice, and they genuinely differ.
+ *
+ * Out-of-range source coordinates are clamped to the edge, which is
+ * `BORDER_REPLICATE`: a text crop that runs a pixel off the capture should
+ * repeat the edge rather than fade to black, because black reads as a
+ * stroke.
+ */
+Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int width, int height);
 
 /// An 8-bit single-channel image this module owns and writes into.
 struct Mask

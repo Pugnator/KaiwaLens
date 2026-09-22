@@ -145,6 +145,140 @@ Image resizeBilinear(const ImageView &src, int width, int height)
     return out;
 }
 
+bool solvePerspective(const Geom::PointF from[4], const Geom::PointF to[4], Perspective &out)
+{
+    // Eight equations, one pair per point:
+    //   a x + b y + c - g x u - h y u = u
+    //   d x + e y + f - g x v - h y v = v
+    double a[8][9] = {};
+    for (int i = 0; i < 4; ++i)
+    {
+        const double x = from[i].x;
+        const double y = from[i].y;
+        const double u = to[i].x;
+        const double v = to[i].y;
+
+        double *ru = a[i];
+        ru[0] = x;
+        ru[1] = y;
+        ru[2] = 1.0;
+        ru[6] = -x * u;
+        ru[7] = -y * u;
+        ru[8] = u;
+
+        double *rv = a[i + 4];
+        rv[3] = x;
+        rv[4] = y;
+        rv[5] = 1.0;
+        rv[6] = -x * v;
+        rv[7] = -y * v;
+        rv[8] = v;
+    }
+
+    // Gaussian elimination, partial pivoting.
+    for (int col = 0; col < 8; ++col)
+    {
+        int pivot = col;
+        for (int r = col + 1; r < 8; ++r)
+        {
+            if (std::abs(a[r][col]) > std::abs(a[pivot][col]))
+            {
+                pivot = r;
+            }
+        }
+        if (std::abs(a[pivot][col]) < 1e-12)
+        {
+            // Singular: three of the points are collinear, or two are the
+            // same. Say so rather than returning infinities.
+            return false;
+        }
+        if (pivot != col)
+        {
+            for (int c = col; c < 9; ++c)
+            {
+                std::swap(a[pivot][c], a[col][c]);
+            }
+        }
+        const double inv = 1.0 / a[col][col];
+        for (int c = col; c < 9; ++c)
+        {
+            a[col][c] *= inv;
+        }
+        for (int r = 0; r < 8; ++r)
+        {
+            if (r == col || std::abs(a[r][col]) < 1e-18)
+            {
+                continue;
+            }
+            const double factor = a[r][col];
+            for (int c = col; c < 9; ++c)
+            {
+                a[r][c] -= factor * a[col][c];
+            }
+        }
+    }
+
+    for (int i = 0; i < 8; ++i)
+    {
+        out.m[i] = a[i][8];
+    }
+    return true;
+}
+
+Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int width, int height)
+{
+    if (src.empty() || width <= 0 || height <= 0)
+    {
+        return Image{};
+    }
+    Image out(width, height, src.channels);
+    const int ch = src.channels;
+    const double *m = dstToSrc.m;
+
+    for (int y = 0; y < height; ++y)
+    {
+        uint8_t *dst = out.row(y);
+        for (int x = 0; x < width; ++x)
+        {
+            // Integer destination coordinates, which is warpPerspective's
+            // convention. resizeBilinear's half-pixel offset does NOT
+            // apply here, and using it would shift every crop.
+            const double w = m[6] * x + m[7] * y + 1.0;
+            const double inv = std::abs(w) > 1e-12 ? 1.0 / w : 0.0;
+            const double fx = (m[0] * x + m[1] * y + m[2]) * inv;
+            const double fy = (m[3] * x + m[4] * y + m[5]) * inv;
+
+            // BORDER_REPLICATE: clamp rather than fade to black, because
+            // black reads as a stroke to the recogniser.
+            double cx = std::min(std::max(fx, 0.0), static_cast<double>(src.width - 1));
+            double cy = std::min(std::max(fy, 0.0), static_cast<double>(src.height - 1));
+
+            const int x0 = static_cast<int>(cx);
+            const int y0 = static_cast<int>(cy);
+            const int x1 = std::min(x0 + 1, src.width - 1);
+            const int y1 = std::min(y0 + 1, src.height - 1);
+            const double wx = cx - x0;
+            const double wy = cy - y0;
+
+            const uint8_t *r0 = src.row(y0);
+            const uint8_t *r1 = src.row(y1);
+            for (int c = 0; c < ch; ++c)
+            {
+                const double v00 = r0[static_cast<std::size_t>(x0) * ch + c];
+                const double v01 = r0[static_cast<std::size_t>(x1) * ch + c];
+                const double v10 = r1[static_cast<std::size_t>(x0) * ch + c];
+                const double v11 = r1[static_cast<std::size_t>(x1) * ch + c];
+                const double top = v00 + (v01 - v00) * wx;
+                const double bottom = v10 + (v11 - v10) * wx;
+                const double value = top + (bottom - top) * wy;
+                dst[static_cast<std::size_t>(x) * ch + c] =
+                    static_cast<uint8_t>(std::min(255L, std::max(0L, std::lround(value))));
+            }
+        }
+    }
+    return out;
+}
+
 void fillPolygon(Mask &mask, const std::vector<Geom::Point> &polygon, uint8_t value)
 {
     if (polygon.size() < 3 || mask.width <= 0 || mask.height <= 0)

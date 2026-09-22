@@ -5,6 +5,7 @@
 
 #include "preprocess.hpp"
 #include "ocr/raster.hpp"
+#include <cstring>
 #include <algorithm>
 #include <cmath>
 #include <opencv2/imgproc.hpp>
@@ -160,15 +161,40 @@ cv::Mat cropTextRegion(const cv::Mat &src, const std::vector<cv::Point2f> &polyg
         return {};
     }
 
-    std::vector<cv::Point2f> dst_pts = {{0.f, 0.f},
-                                        {static_cast<float>(dst_w - 1), 0.f},
-                                        {static_cast<float>(dst_w - 1), static_cast<float>(dst_h - 1)},
-                                        {0.f, static_cast<float>(dst_h - 1)}};
+    // Spec 019 step 4. Solved DESTINATION to SOURCE, which is the
+    // direction the resampler walks; cv::warpPerspective takes the forward
+    // map and inverts it internally, so this is the same map with one
+    // fewer step that can lose precision.
+    const Geom::PointF dstPts[4] = {{0.f, 0.f},
+                                    {static_cast<float>(dst_w - 1), 0.f},
+                                    {static_cast<float>(dst_w - 1), static_cast<float>(dst_h - 1)},
+                                    {0.f, static_cast<float>(dst_h - 1)}};
+    const Geom::PointF srcPts[4] = {{tl.x, tl.y}, {tr.x, tr.y}, {br.x, br.y}, {bl.x, bl.y}};
 
-    cv::Mat M = cv::getPerspectiveTransform(polygon, dst_pts);
-    cv::Mat cropped;
-    cv::warpPerspective(src, cropped, M, cv::Size(dst_w, dst_h), cv::INTER_LINEAR, cv::BORDER_REPLICATE);
-    return cropped;
+    Raster::Perspective toSrc;
+    if (!Raster::solvePerspective(dstPts, srcPts, toSrc))
+    {
+        // Three of the four corners are collinear. A detector can produce
+        // that on a one-pixel-tall box, and it is not a crash, it is a box
+        // with nothing in it.
+        return {};
+    }
+
+    const Raster::Image cropped = Raster::warpPerspective(viewOf(src), toSrc, dst_w, dst_h);
+    if (cropped.empty())
+    {
+        return {};
+    }
+
+    // Back into a Mat, because the Mat is still the type this function
+    // returns. That is the last thing to go and it goes all at once.
+    cv::Mat out(dst_h, dst_w, CV_MAKETYPE(CV_8U, cropped.channels));
+    for (int y = 0; y < dst_h; ++y)
+    {
+        std::memcpy(out.ptr<uint8_t>(y), cropped.row(y),
+                    static_cast<std::size_t>(dst_w) * static_cast<std::size_t>(cropped.channels));
+    }
+    return out;
 }
 
 } // namespace Kaiwa::OCR

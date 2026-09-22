@@ -18,7 +18,12 @@
 #include "ocr/raster.hpp"
 
 #include <opencv2/imgproc.hpp>
+#if __has_include(<opencv2/geometry.hpp>)
+// OpenCV 5 moved getPerspectiveTransform out of imgproc (#330).
+#include <opencv2/geometry.hpp>
+#endif
 
+#include <array>
 #include <utility>
 #include <vector>
 
@@ -317,5 +322,131 @@ TEST(RasterVsOpenCV, ResizeAgreesCloselyEnoughForADetector)
         const double mean = total / (static_cast<double>(to.width) * to.height * 3);
         EXPECT_LE(worst, 2) << "case " << i << ": a pixel differs by " << worst << " levels";
         EXPECT_LT(mean, 0.5) << "case " << i << ": mean difference " << mean << " levels";
+    }
+}
+
+/* ── The perspective warp (step 4) ────────────────────────────────── */
+
+TEST(RasterWarp, AnUprightCropIsTheRegionItself)
+{
+    // The commonest case by far: a detected box that is not rotated. The
+    // warp must then be a plain copy of that rectangle, and any sampling
+    // offset shows up here as a one-pixel shift.
+    Raster::Image src(20, 12, 1);
+    for (int y = 0; y < 12; ++y)
+    {
+        for (int x = 0; x < 20; ++x)
+        {
+            src.row(y)[x] = static_cast<uint8_t>(x * 10 + y);
+        }
+    }
+
+    const Geom::PointF quad[4] = {{4.f, 2.f}, {13.f, 2.f}, {13.f, 8.f}, {4.f, 8.f}};
+    const Geom::PointF dst[4] = {{0.f, 0.f}, {9.f, 0.f}, {9.f, 6.f}, {0.f, 6.f}};
+
+    Raster::Perspective toSrc;
+    ASSERT_TRUE(Raster::solvePerspective(dst, quad, toSrc)) << "destination back to source";
+
+    const Raster::Image out = Raster::warpPerspective(src.view(), toSrc, 10, 7);
+    ASSERT_EQ(out.width, 10);
+    ASSERT_EQ(out.height, 7);
+    for (int y = 0; y < 7; ++y)
+    {
+        for (int x = 0; x < 10; ++x)
+        {
+            EXPECT_EQ(out.row(y)[x], src.row(y + 2)[x + 4]) << "at " << x << "," << y;
+        }
+    }
+}
+
+TEST(RasterWarp, DegenerateQuadsAreRefusedNotGuessed)
+{
+    Raster::Perspective m;
+    // Three points on a line: the system is singular.
+    const Geom::PointF line[4] = {{0.f, 0.f}, {5.f, 0.f}, {10.f, 0.f}, {3.f, 4.f}};
+    const Geom::PointF box[4] = {{0.f, 0.f}, {9.f, 0.f}, {9.f, 9.f}, {0.f, 9.f}};
+    EXPECT_FALSE(Raster::solvePerspective(line, box, m));
+
+    // Two coincident points, same reason.
+    const Geom::PointF dup[4] = {{1.f, 1.f}, {1.f, 1.f}, {9.f, 9.f}, {1.f, 9.f}};
+    EXPECT_FALSE(Raster::solvePerspective(dup, box, m));
+
+    Raster::Perspective identity;
+    EXPECT_TRUE(Raster::warpPerspective(Raster::ImageView{}, identity, 4, 4).empty());
+}
+
+TEST(RasterVsOpenCV, WarpAgreesOnRotatedTextBoxes)
+{
+    // The shapes cropTextRegion is handed: upright, rotated a little, and
+    // a genuine trapezoid from a photographed page.
+    const std::vector<std::array<cv::Point2f, 4>> quads = {
+        {cv::Point2f{10, 10}, cv::Point2f{70, 10}, cv::Point2f{70, 30}, cv::Point2f{10, 30}},
+        {cv::Point2f{12, 14}, cv::Point2f{71, 8}, cv::Point2f{74, 28}, cv::Point2f{15, 34}},
+        {cv::Point2f{8, 20}, cv::Point2f{72, 6}, cv::Point2f{78, 26}, cv::Point2f{11, 38}},
+    };
+
+    cv::Mat src(60, 100, CV_8UC3);
+    for (int y = 0; y < src.rows; ++y)
+    {
+        for (int x = 0; x < src.cols; ++x)
+        {
+            const uint8_t v = static_cast<uint8_t>((x * 7 + y * 11) % 256);
+            src.at<cv::Vec3b>(y, x) = cv::Vec3b(v, static_cast<uint8_t>(255 - v), static_cast<uint8_t>((x + y) % 256));
+        }
+    }
+
+    for (std::size_t i = 0; i < quads.size(); ++i)
+    {
+        const auto &q = quads[i];
+        const int w = 48;
+        const int h = 20;
+        const std::vector<cv::Point2f> from(q.begin(), q.end());
+        const std::vector<cv::Point2f> to = {{0.f, 0.f},
+                                             {static_cast<float>(w - 1), 0.f},
+                                             {static_cast<float>(w - 1), static_cast<float>(h - 1)},
+                                             {0.f, static_cast<float>(h - 1)}};
+
+        cv::Mat theirs;
+        cv::warpPerspective(src, theirs, cv::getPerspectiveTransform(from, to), cv::Size(w, h), cv::INTER_LINEAR,
+                            cv::BORDER_REPLICATE);
+
+        // Ours solves the reverse map directly rather than inverting the
+        // forward one, which is the same map with one fewer step.
+        Geom::PointF gFrom[4];
+        Geom::PointF gTo[4];
+        for (int k = 0; k < 4; ++k)
+        {
+            gFrom[k] = Geom::PointF{q[k].x, q[k].y};
+            gTo[k] = Geom::PointF{to[k].x, to[k].y};
+        }
+        Raster::Perspective toSrc;
+        ASSERT_TRUE(Raster::solvePerspective(gTo, gFrom, toSrc)) << "quad " << i;
+
+        const Raster::Image mine = Raster::warpPerspective(
+            Raster::ImageView{src.data, src.cols, src.rows, 3, static_cast<int>(src.step)}, toSrc, w, h);
+
+        int worst = 0;
+        double total = 0.0;
+        for (int y = 0; y < h; ++y)
+        {
+            for (int x = 0; x < w; ++x)
+            {
+                for (int c = 0; c < 3; ++c)
+                {
+                    const int a = mine.row(y)[static_cast<std::size_t>(x) * 3 + c];
+                    const int b = theirs.at<cv::Vec3b>(y, x)[c];
+                    worst = std::max(worst, std::abs(a - b));
+                    total += std::abs(a - b);
+                }
+            }
+        }
+        const double mean = total / (static_cast<double>(w) * h * 3);
+        // Same reasoning as the resize: OpenCV's INTER_LINEAR is
+        // fixed-point and this is not, so they round apart in the last
+        // bit. The bound is what matters, and this image has a hard
+        // gradient in every direction so a real disagreement would be
+        // large rather than marginal.
+        EXPECT_LE(worst, 2) << "quad " << i << ": a pixel differs by " << worst << " levels";
+        EXPECT_LT(mean, 0.5) << "quad " << i << ": mean difference " << mean;
     }
 }
