@@ -17,10 +17,80 @@
 // findContours, dilate, cvtColor and the rest.
 #include <opencv2/geometry.hpp>
 #endif
+#include "ocr/geometry.hpp"
 #include "ocr/ocr_log.hpp"
 
 namespace Kaiwa::OCR
 {
+
+/* ── Spec 019: the geometry is ours now ─────────────────────────────────
+ *
+ * findContours, contourArea, boundingRect and minAreaRect come from
+ * ocr/geometry.cc rather than from OpenCV. They are the four operations
+ * this file is built on and the reason OpenCV is in the tree at all.
+ *
+ * They were validated in isolation first — twelve tests in
+ * tst_geometry.cc, four of them differential against OpenCV — but
+ * synthetic images are not detector bitmaps, and the spec is explicit
+ * that a slightly wrong box is a slightly wrong read. THIS is the change
+ * that puts them in front of the real fixtures, and `ocr_smoke_tests` is
+ * what says whether they belong there.
+ *
+ * Everything else here is still OpenCV: fillPoly, dilate, mean, the Mat
+ * itself. Those are spec 019 step 3 and each is a few dozen lines.
+ */
+namespace
+{
+
+/// A read-only view of a CV_8UC1 Mat, for the geometry functions.
+Geom::BinaryImage viewOf(const cv::Mat &m)
+{
+    return Geom::BinaryImage{m.data, m.cols, m.rows, static_cast<int>(m.step)};
+}
+
+/// Contours as cv::Point, so the rest of this file is unchanged. The
+/// conversion is a copy of a few hundred points per frame and does not
+/// show up beside the inference it follows.
+std::vector<std::vector<cv::Point>> findContoursIn(const cv::Mat &bitmap, Geom::Retrieval mode)
+{
+    std::vector<std::vector<cv::Point>> out;
+    for (const auto &contour : Geom::findContours(viewOf(bitmap), mode))
+    {
+        std::vector<cv::Point> converted;
+        converted.reserve(contour.size());
+        for (const Geom::Point &pt : contour)
+        {
+            converted.emplace_back(pt.x, pt.y);
+        }
+        out.push_back(std::move(converted));
+    }
+    return out;
+}
+
+double areaOf(const std::vector<cv::Point> &poly)
+{
+    std::vector<Geom::Point> pts;
+    pts.reserve(poly.size());
+    for (const cv::Point &p : poly)
+    {
+        pts.push_back(Geom::Point{p.x, p.y});
+    }
+    return Geom::contourArea(pts);
+}
+
+cv::Rect boundsOf(const std::vector<cv::Point> &poly)
+{
+    std::vector<Geom::Point> pts;
+    pts.reserve(poly.size());
+    for (const cv::Point &p : poly)
+    {
+        pts.push_back(Geom::Point{p.x, p.y});
+    }
+    const Geom::Rect r = Geom::boundingRect(pts);
+    return cv::Rect(r.x, r.y, r.width, r.height);
+}
+
+} // namespace
 
 // ---------------------------------------------------------------------------
 // Polygon expansion using Vatti clipping (simplified Clipper-like approach
@@ -44,7 +114,7 @@ static double polygonPerimeter(const std::vector<cv::Point> &poly)
 /// Uses the Minkowski sum approach: offset = area * ratio / perimeter.
 static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, float ratio)
 {
-    double area = std::abs(cv::contourArea(poly));
+    double area = std::abs(areaOf(poly));
     double peri = polygonPerimeter(poly);
     if (peri < 1e-6)
     {
@@ -54,7 +124,7 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
     double offset = area * ratio / peri;
 
     // Use OpenCV's offset approach: dilate the filled polygon
-    cv::Rect bbox = cv::boundingRect(poly);
+    cv::Rect bbox = boundsOf(poly);
     int pad = static_cast<int>(std::ceil(offset)) + 2;
     int w = bbox.width + 2 * pad;
     int h = bbox.height + 2 * pad;
@@ -83,17 +153,15 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
     cv::dilate(mask, mask, kernel);
 
     // Find the expanded contour
-    std::vector<std::vector<cv::Point>> expanded_contours;
-    cv::findContours(mask, expanded_contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+    std::vector<std::vector<cv::Point>> expanded_contours = findContoursIn(mask, Geom::Retrieval::External);
     if (expanded_contours.empty())
     {
         return poly;
     }
 
     // Take the largest contour
-    auto &biggest =
-        *std::max_element(expanded_contours.begin(), expanded_contours.end(),
-                          [](const auto &a, const auto &b) { return cv::contourArea(a) < cv::contourArea(b); });
+    auto &biggest = *std::max_element(expanded_contours.begin(), expanded_contours.end(),
+                                      [](const auto &a, const auto &b) { return areaOf(a) < areaOf(b); });
 
     // Shift back
     std::vector<cv::Point> result;
@@ -108,12 +176,21 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
 /// Get a 4-point bounding polygon (minimum area rect) from an arbitrary contour.
 static std::vector<cv::Point2f> getMinAreaQuad(const std::vector<cv::Point> &contour)
 {
-    cv::RotatedRect rrect = cv::minAreaRect(contour);
-    cv::Point2f pts[4];
-    rrect.points(pts);
+    std::vector<Geom::Point> pts32;
+    pts32.reserve(contour.size());
+    for (const cv::Point &p : contour)
+    {
+        pts32.push_back(Geom::Point{p.x, p.y});
+    }
+    const Geom::Quad quad = Geom::minAreaRect(pts32);
 
     // Order points: top-left, top-right, bottom-right, bottom-left
-    std::vector<cv::Point2f> ordered(pts, pts + 4);
+    std::vector<cv::Point2f> ordered;
+    ordered.reserve(4);
+    for (const Geom::PointF &c : quad.corner)
+    {
+        ordered.emplace_back(c.x, c.y);
+    }
     // Sort by y first
     std::sort(ordered.begin(), ordered.end(), [](const cv::Point2f &a, const cv::Point2f &b) { return a.y < b.y; });
     // Top two points: left has smaller x
@@ -157,9 +234,9 @@ std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_
         }
     }
 
-    // Find contours
-    std::vector<std::vector<cv::Point>> contours;
-    cv::findContours(bitmap, contours, cv::RETR_LIST, cv::CHAIN_APPROX_SIMPLE);
+    // Find contours. RETR_LIST: a hole is a candidate too, because a
+    // ring-shaped glyph's inside is text as often as it is background.
+    std::vector<std::vector<cv::Point>> contours = findContoursIn(bitmap, Geom::Retrieval::List);
 
     // Process each contour
     constexpr int kMaxCandidates = 1000;
@@ -176,14 +253,14 @@ std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_
             continue;
         }
 
-        float area = static_cast<float>(std::abs(cv::contourArea(contour)));
+        float area = static_cast<float>(std::abs(areaOf(contour)));
         if (area < kMinArea)
         {
             continue;
         }
 
         // Compute average score inside the contour
-        cv::Rect bbox = cv::boundingRect(contour);
+        cv::Rect bbox = boundsOf(contour);
         bbox &= cv::Rect(0, 0, out_w, out_h); // Clamp to image
         if (bbox.width <= 0 || bbox.height <= 0)
         {
@@ -356,10 +433,9 @@ std::vector<DetectedBox> mergeRescaledBoxes(const std::vector<DetectedBox> &fine
         // A fragment goes only if a rescue accounts for it; a larger box —
         // half of a shattered glyph, say — goes when it is mostly covered.
         // Anything else is text the coarse pass had nothing to say about.
-        const bool superseded =
-            std::any_of(rescued.begin(), rescued.end(),
-                        [&box](const DetectedBox &r)
-                        { return isFragment(box) ? centreInside(r, box) : overlapFraction(box, r) >= kSupersededOverlap; });
+        const bool superseded = std::any_of(
+            rescued.begin(), rescued.end(), [&box](const DetectedBox &r)
+            { return isFragment(box) ? centreInside(r, box) : overlapFraction(box, r) >= kSupersededOverlap; });
         if (!superseded)
         {
             merged.push_back(box);
