@@ -3,239 +3,149 @@
 
 # KaiwaLens
 
-**Read Japanese from anywhere on your screen — and actually understand it.**
+**Read the Japanese on your screen.**
 
-KaiwaLens is an offline Japanese reading companion. Point it at any region of
-your screen — a game, a manga page, a PDF, a video subtitle, a website that
-blocks text selection — and it OCRs the Japanese, splits it into real words,
-and shows readings, meanings, and example sentences on the spot. Under the hood
-sits a C++20 engine with a multi-dictionary corpus, a UniDic-powered
-morphological analyzer, Lua automation, and Anki integration.
+Point KaiwaLens at any part of your screen and it reads the Japanese there,
+splits it into words, and shows you the reading and meaning of each one. It
+works on anything you can see: a game, a manga page, a PDF, a video, a website
+that will not let you select text.
 
-How the pieces fit together — the layering, the game architecture, the
-grammar stack, and the rules that keep the core UI-free — is documented in
+It runs on your computer. No account, no subscription, nothing sent anywhere.
+
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-blue) ![Offline](https://img.shields.io/badge/works-offline-brightgreen) ![MIT](https://img.shields.io/badge/licence-MIT-lightgrey)
+
+---
+
+## Install
+
+1. Download the installer from [kaiwalens.org](https://kaiwalens.org/downloads/)
+   or from [Releases](https://github.com/Pugnator/KaiwaLens/releases).
+2. Run it.
+3. On first launch KaiwaLens downloads its dictionaries. That takes a few
+   minutes and only happens once.
+
+KaiwaLens then sits in your system tray and waits for a shortcut. It checks for
+its own updates and installs them when you say yes.
+
+**Windows 10 and 11.** There is no macOS version. On Linux you get the
+command-line tool, not the screen reader.
+
+## First time
+
+A short tour opens by itself and walks you through the four things below. You
+can reopen it any time from **Settings → Getting started**.
+
+## What you can do
+
+### Read anything on screen
+
+Press **Ctrl + Alt + X**, then drag a box around some Japanese.
+
+The words appear on top of what you captured. Point at one to see its reading,
+its meaning, example sentences, and how it is written stroke by stroke.
+
+### Follow along with a video
+
+Press **Ctrl + Alt + W** and drag a box around the subtitles.
+
+KaiwaLens rereads that box whenever it changes and shows one line underneath:
+the sentence word by word, with the reading above each word. Words are coloured
+by how often you have looked them up, so the ones you keep forgetting stand
+out. Your video keeps playing and keeps focus.
+
+### Look a word up
+
+Press **Ctrl + Alt + S** to search the dictionary by word, reading or meaning.
+
+Press **Ctrl + Alt + G** to take a sentence apart and see what each piece is
+doing.
+
+### Keep the words you meet
+
+Every word you look up is remembered. That history is what colours the words on
+the subtitle line, and you can send any of them to Anki.
+
+## Shortcuts
+
+| Press | And you get |
+| ----- | ----------- |
+| `Ctrl + Alt + X` | Read a part of the screen |
+| `Ctrl + Alt + W` | Watch a part of the screen and follow it |
+| `Ctrl + Alt + S` | Search the dictionary |
+| `Ctrl + Alt + G` | Take a sentence apart |
+| `Esc` | Close what is on screen |
+
+You can change these in Settings.
+
+## Anki
+
+KaiwaLens can send words to Anki and read your decks back. It needs the
+[AnkiConnect](https://foosoft.net/projects/anki-connect/) add-on and Anki
+running.
+
+## Your data stays yours
+
+Everything runs on your computer: the dictionaries, the text recognition, the
+word history. Nothing is uploaded, there is no account, and there is no
+tracking of any kind.
+
+What KaiwaLens stores is a settings file and a record of the words you have
+looked up, both on your own disk. You can delete either.
+
+## If something is wrong
+
+- **The card says nothing was found.** The dictionaries may still be
+  downloading. Check Settings.
+- **Nothing happens when I press the shortcut.** Another program may already
+  use it. Change it in Settings.
+- **The text came back wrong.** Try a tighter box around just the Japanese, or
+  a larger region if the text is very small.
+
+Anything else, please [open an issue](https://github.com/Pugnator/KaiwaLens/issues).
+
+## What's new
+
+See [RELEASE-NOTES.md](./RELEASE-NOTES.md). KaiwaLens also shows you the same
+list after it updates itself.
+
+---
+
+## Also included: Kotoba Battle
+
+A word-game app installs alongside KaiwaLens, under **Word games** in the tray
+menu. It is a side project rather than the main event, and it is where new
+ideas get tried before they earn a place in the reader.
+
+It has twelve games built from the same dictionary, a daily challenge, and a
+daily set of new words to learn at the level you pick. It can draw its words
+from your Anki decks.
+
+You can ignore it entirely. Nothing in KaiwaLens depends on it.
+
+---
+
+## Thanks
+
+KaiwaLens is free and open source, and it is built on dictionaries that other
+people spend their time maintaining:
+
+- **JMdict / JMnedict** and **KANJIDIC** — the
+  [Electronic Dictionary Research and Development Group](https://www.edrdg.org/),
+  used under CC BY-SA 4.0.
+- **KanjiVG** — Ulrich Apel, CC BY-SA 3.0.
+- **Tatoeba** example sentences — CC BY 2.0 FR.
+- **UniDic** — the National Institute for Japanese Language and Linguistics.
+- **Noto Sans JP** — Google, SIL Open Font License 1.1.
+
+Full terms are in [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md), and in
+the application under **Settings → Licences**.
+
+## Licence
+
+MIT. Copyright © 2023-2026 Lavrentii Ivanov. See [LICENSE](./LICENSE).
+
+---
+
+**Building it yourself?** Everything a developer needs is in
+[docs/BUILDING.md](./docs/BUILDING.md), and how the code is put together is in
 [ARCHITECTURE.md](./ARCHITECTURE.md).
-
-## Why KaiwaLens?
-
-- **Reads pixels, not just text.** Screen-capture OCR (PaddleOCR) means you can
-  look up words in anything on screen, including apps that don't expose
-  selectable text.
-- **Grammar-aware, not just dictionary matching.** A UniDic morphological
-  analyzer segments inflected verb chains correctly — `勉強しています` →
-  `勉強 / し / て / い / ます` — and recovers dictionary forms
-  (`食べました` → `食べる`) with part-of-speech and conjugation type. Naive
-  longest-match dictionary lookups can't do this.
-- **Hover to learn.** Recognised text is tokenized and color-coded; hold **Alt**
-  and hover any word to pop its dictionary card automatically.
-- **Fully offline after setup.** Local dictionaries, local OCR, and an optional
-  local LLM. No accounts, no telemetry.
-- **Open source, MIT-licensed.**
-
-## Applications
-
-KaiwaLens ships as several front-ends over one shared engine:
-
-| Front-end | Platform | What it does |
-| --------- | -------- | ------------ |
-| **Desktop overlay** (`kaiwa_app`) | Windows | Translucent always-on overlay: screen-capture OCR, hover-to-lookup, dictionary search, grammar analysis, Anki deck browser, and settings. |
-| **Word games** (`kotoba_app`) | Windows | *Kotoba Battle* as a standalone app with its own installer: fifteen learning-game modes — kana Wordle, kanji lookalike duels, assemble-the-kanji, sentence rebuilding, grammar-pattern cloze, loanword→native, compound-chain card games, same-sound and opposite-word duels — with XP, streaks, daily challenges, and JLPT/textbook-curriculum scoping. |
-| **Command-line tool** (`kaiwa_cli`) | Windows · Linux | Scriptable access to the whole engine: tokenize/lemmatize, kana↔romaji conversion, dictionary updates, Lua automation, and Anki push. |
-
-## Feature highlights
-
-- **Screen OCR → instant lookup** (Windows) via PaddleOCR native inference (ONNX Runtime).
-- **Grammar-aware tokenization** — maximum-matching segmentation refined by a
-  UniDic minimum-cost lattice, so conjugated forms and verb chains split the way
-  a reader expects.
-- **Dictionary-form recovery (lemmatization)** — surface → citation form with POS
-  and conjugation type, straight from UniDic.
-- **Multi-corpus dictionaries** — JMdict, KANJIDIC, JLPT frequency lists,
-  UniDic (600k+ morphemes), Tatoeba example sentences, and WordNet synonyms,
-  all in a single SQLite corpus.
-- **Kana tools** — hiragana ↔ katakana ↔ romaji ↔ Cyrillic (kiriji) conversion.
-- **Anki integration** — add and sync cards through [AnkiConnect](https://foosoft.net/projects/anki-connect/).
-- **Lua scripting** — automate the engine and drive regression tests.
-- **Learning games** — *Kotoba Battle*: fifteen modes built on the corpus and
-  the grammar engine, from kanji-lookalike duels (distractors chosen by a
-  component-similarity model) to rebuilding tokenized Tatoeba sentences.
-  Every mode enforces one design rule: a wrong answer is never defensibly
-  correct.
-
-## Desktop hotkeys
-
-| Shortcut | Action |
-| -------- | ------ |
-| `Ctrl+Alt+X` | Screen-capture OCR |
-| `Ctrl+Alt+S` | Dictionary search |
-| `Ctrl+Alt+G` | Grammar analysis |
-
-## CLI quick tour
-
-```shell
-# Segment a sentence into words (grammar-aware)
-kaiwa_cli --tokenize="日本語を勉強しています"
-
-# Morphological analysis: surface → dictionary form + POS + conjugation
-kaiwa_cli --morph="食べました"
-kaiwa_cli --lemma="行った"
-
-# Kana / romaji conversion
-kaiwa_cli --string="こんにちは" --romaji
-
-# Build or refresh a dictionary
-kaiwa_cli --update --dict=JMDICT --force
-
-# Push a card to Anki (AnkiConnect must be running)
-kaiwa_cli anki add 勉強 --reading べんきょう --meaning "study"
-```
-
-> Morphological features (`--morph`, `--lemma`, and the tokenizer's grammar
-> refinement) require the UniDic dictionary:
-> `kaiwa_cli --update --dict=UNIDIC --force`.
-
-## Platform support
-
-| Capability | Windows | Linux |
-| ---------- | :-----: | :---: |
-| Core engine + dictionary corpus | ✅ | ✅ |
-| `kaiwa_cli` command-line tool | ✅ | ✅ |
-| Desktop overlay app (Dear ImGui) | ✅ | — |
-| Screen-capture OCR (PaddleOCR) | ✅ | — |
-| Installer + background auto-update | ✅ | — |
-| Web mini-app server (Crow) | — | ✅ |
-
-Windows is the primary desktop target (built with MSYS2 UCRT64 / GCC). Linux is
-the target for the CLI and server. macOS is not currently targeted.
-
-## Repository layout
-
-- `src/kaiwa_core/` – core engine (dictionaries, morphology, Unicode helpers, Lua bindings).
-- `src/kaiwa_app/` – Windows GUI overlay, PaddleOCR integration, and auxiliary tools.
-- `src/kotoba_app/` – the standalone word-game app (shares the battle window sources with `kaiwa_app`; no OCR dependencies).
-- `src/kaiwa_cli/` – command line client built on [CLI11](https://github.com/CLIUtils/CLI11).
-- `src/llm/` – llama.cpp wrapper, parked and not built; see `src/llm/README.md`.
-- `src/kaiwa_ocr/` – OCR abstraction layer.
-- `src/kaiwa_updater/` – retired ZIP self-update helper; built by nothing, superseded by the in-app installer hand-off.
-- `dicts/` – build recipes and documentation for dictionary sources.
-- `fonts/` – bundled UI fonts (Noto Sans JP).
-- `tests/` – GoogleTest C++ suites plus Lua regression harnesses.
-
-## Building KaiwaLens
-
-### Prerequisites
-
-- CMake **3.21** or newer.
-- A current C++ toolchain. MSYS2 `ucrt64` GCC is the shipping toolchain and
-  builds everything. MSVC 2022 builds the engine, the CLI and the test suite;
-  the ImGui shells, OCR and the installers have not been attempted there —
-  see [docs/MSVC-BUILD.md](docs/MSVC-BUILD.md).
-- Ninja or another generator supported by CMake.
-- Git, Python 3.8+ (for scripts), and curl/wget if building behind a proxy.
-
-On Windows the repository expects MSYS2 runtime DLLs on `PATH`. Linux builds
-require development packages for OpenSSL, zlib, and OpenGL/GLX.
-
-### Configure and build
-
-```shell
-cmake -B build -G Ninja
-cmake --build build --config Debug
-```
-
-Useful CMake options (all cache variables):
-
-| Option | Default | Description |
-| ------ | ------- | ----------- |
-| `KAIWA_LENS_WITH_APP` | `ON` (Windows) | Build the ImGui desktop app. |
-| `KAIWA_LENS_WITH_CMDTOOL` | `ON` | Build the CLI front-end. |
-| `KAIWA_LENS_WITH_TESTS` | `ON` | Enable GoogleTest targets. |
-| `KAIWA_LENS_WITH_SERVER` | `ON` (Linux) | Build the Crow-based mini-app web server. |
-| `KAIWA_WITH_PADDLEOCR` | `ON` (Windows) | Build with PaddleOCR native inference via ONNX Runtime. |
-
-When `KAIWA_WITH_PADDLEOCR=ON`, the build downloads ONNX Runtime, Paddle2ONNX (+ protobuf), and PP-OCRv3 model checkpoints. Downloads occur once per build directory. Disable the flag for offline environments and stage the assets manually instead.
-
-### Running tests
-
-The convenience script orchestrates both Lua and C++ suites:
-
-```shell
-python scripts/run_integration_tests.py
-```
-
-Handy arguments:
-
-- `--skip-lua` / `--skip-cpp` – restrict the run to one side of the house.
-- `--lua-test <pattern>` – execute a subset of Lua specs.
-- `--build-dir <dir>` / `--config <cfg>` – reuse an existing build tree.
-- `--fresh-dict` (or `KAIWA_FORCE_DICT_RESET=1`) – rebuild JMdict before testing.
-
-The first Lua run downloads JMdict and rebuilds the corpus, so budget a few extra minutes for the initial pass.
-
-## Third-party libraries & assets
-
-KaiwaLens would not exist without the open-source ecosystem. The project bundles or links against the following notable components:
-
-### Core & Networking
-
-- [Lua 5.4.8](https://www.lua.org/) – MIT License (downloaded at build time).
-- [Asio (standalone)](https://think-async.com/Asio) – Boost Software License 1.0.
-- [libcurl](https://curl.se/libcurl/) – curl License (MIT-like).
-- [OpenSSL](https://www.openssl.org/) – Apache License 2.0 / OpenSSL License (system dependency).
-- [libxml2](http://xmlsoft.org/) – MIT License.
-- [SQLite3](https://www.sqlite.org/) (Public Domain) via [SQLiteCpp](https://github.com/SRombauts/SQLiteCpp) – MIT License.
-- [yaml-cpp](https://github.com/jbeder/yaml-cpp) – MIT License.
-- [rapidcsv](https://github.com/d99kris/rapidcsv) – BSD 3-Clause License.
-- [libarchive](https://www.libarchive.org/) – BSD 2-Clause License (system dependency).
-- [picosha2](https://github.com/okdshin/PicoSHA2) – MIT License (single-header SHA-256, used by updater).
-- [TinyLog](https://github.com/Pugnator/TinyLog) – MIT License (logging, same author).
-
-### GUI & Desktop
-
-- [Dear ImGui](https://github.com/ocornut/imgui) – MIT License.
-- [GLFW](https://www.glfw.org/) – zlib/libpng License.
-- [glad](https://github.com/Dav1dde/glad) – Public Domain / MIT (generated loader).
-- [readerwriterqueue](https://github.com/cameron314/readerwriterqueue) – Simplified BSD License.
-
-### OCR pipeline (optional, Windows)
-
-- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) – Apache License 2.0 (model weights).
-- [ONNX Runtime](https://github.com/microsoft/onnxruntime) – MIT License (downloaded at build time).
-- [Paddle2ONNX](https://github.com/PaddlePaddle/Paddle2ONNX) – Apache License 2.0 (downloaded at build time).
-- [protobuf](https://github.com/protocolbuffers/protobuf) – BSD 3-Clause License (downloaded at build time, required by Paddle2ONNX).
-- [OpenCV](https://opencv.org/) – Apache License 2.0 (system dependency, image processing).
-
-### Web server (Linux)
-
-- [Crow / CrowCpp](https://github.com/CrowCpp/Crow) – BSD 3-Clause License (mini-app web server).
-- [llama.cpp](https://github.com/ggerganov/llama.cpp) – MIT License (submodule; the local-LLM experiment in `src/llm` is not built by any target).
-
-### CLI & Testing
-
-- [CLI11](https://github.com/CLIUtils/CLI11) – BSD 3-Clause License (CLI client).
-- [GoogleTest](https://github.com/google/googletest) – BSD 3-Clause License (test harnesses).
-- [LuaUnit](https://github.com/bluebird75/luaunit) – BSD 2-Clause License (Lua test framework).
-
-### Fonts
-
-- [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) – SIL Open Font License 1.1.
-
-Each library retains its own license; consult the `externals/` subdirectories and submodule roots for full texts. Build-time downloads (Lua, ONNX Runtime, Paddle2ONNX, protobuf) carry their own license terms—see the respective upstream repositories. PaddleOCR model downloads are redistributed directly from the official CDN and remain under PaddlePaddle's licensing terms.
-
-## Data sources
-
-The dictionary pipeline relies on publicly available datasets, including JMdict, KANJIDIC, and JLPT frequency lists. Those corpora are copyright the Electronic Dictionary Research and Development Group (EDRDG) and other respective owners, and are used under their published licenses. See `dicts/docs/` for details.
-
-## Contributing
-
-Bug reports and pull requests are welcome. Please ensure new code keeps the formatter-friendly style (4 spaces, clang-format aware) and comes with regression coverage where possible.
-
-## License
-
-KaiwaLens is released under the MIT License. See [LICENSE](./LICENSE) for details.
-
-```
-Copyright (c) 2023-2026 Lavrentii Ivanov
-```
-
-If you redistribute binaries, remember to include the appropriate third-party notices for the libraries and datasets listed above.

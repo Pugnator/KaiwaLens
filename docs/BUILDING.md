@@ -1,0 +1,197 @@
+# Building KaiwaLens
+
+Everything a developer needs. The [README](../README.md) is for people who want
+to use KaiwaLens; this is for people who want to build it.
+
+How the code is arranged, and the rules that keep the core free of UI, is in
+[ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## What gets built
+
+| Target | Platform | What it is |
+| --- | --- | --- |
+| `kaiwa_app` | Windows | **The product.** Translucent overlay: screen-capture OCR, hover-to-lookup, the reading strip, dictionary search, grammar analysis, Anki deck browser, settings. |
+| `kaiwa_cli` | Windows, Linux | Scriptable access to the engine: tokenize, lemmatize, kana/romaji, dictionary updates, Lua automation, Anki push. |
+| `kaiwa_core` | Windows, Linux | The shared engine. Dictionaries, morphology, Unicode, Lua bindings. No UI. |
+| `kotoba_app` | Windows | The word-game app, shipped alongside with its own installer. A side project. |
+| `kaiwa_bench` | Windows | Times the OCR path over a corpus of known screenshots and reports accuracy beside it. |
+
+## Prerequisites
+
+- CMake **3.21** or newer.
+- A current C++ toolchain. MSYS2 `ucrt64` GCC is the shipping toolchain and
+  builds everything. MSVC 2022 builds the engine, the CLI and the test suite;
+  the ImGui shells, OCR and the installers have not been attempted there. See
+  [MSVC-BUILD.md](MSVC-BUILD.md).
+- Ninja, or another generator CMake supports.
+- Git, Python 3.8+, and curl or wget if you are behind a proxy.
+
+On Windows the repository expects the MSYS2 runtime DLLs on `PATH`. Linux
+builds need development packages for OpenSSL, zlib and OpenGL/GLX.
+
+## Configure and build
+
+```shell
+cmake -B build -G Ninja
+cmake --build build --config Debug
+```
+
+### Options
+
+All cache variables.
+
+| Option | Default | Description |
+| ------ | ------- | ----------- |
+| `KAIWA_LENS_WITH_APP` | `ON` (Windows) | Build the ImGui desktop app. |
+| `KAIWA_LENS_WITH_CMDTOOL` | `ON` | Build the CLI front-end. |
+| `KAIWA_LENS_WITH_TESTS` | `ON` | Enable the GoogleTest targets. |
+| `KAIWA_LENS_WITH_SERVER` | `ON` (Linux) | Build the Crow mini-app web server. |
+| `KAIWA_WITH_PADDLEOCR` | `ON` (Windows) | Native OCR inference through ONNX Runtime. |
+
+With `KAIWA_WITH_PADDLEOCR=ON` the build downloads ONNX Runtime, Paddle2ONNX
+with protobuf, and the PP-OCR model checkpoints. Once per build directory. Turn
+the flag off for offline environments and stage the assets by hand.
+
+## Tests
+
+```shell
+python scripts/run_integration_tests.py
+```
+
+Useful arguments:
+
+- `--skip-lua` / `--skip-cpp` — one side of the house only.
+- `--lua-test <pattern>` — a subset of the Lua specs.
+- `--build-dir <dir>` / `--config <cfg>` — reuse an existing tree.
+- `--fresh-dict`, or `KAIWA_FORCE_DICT_RESET=1` — rebuild JMdict first.
+
+The first Lua run downloads JMdict and rebuilds the corpus, so budget a few
+minutes for it.
+
+### The suites, and which of them CI runs
+
+| Suite | Binary | In CI |
+| --- | --- | :---: |
+| C++ unit and corpus tests | `cpp_tests` | yes |
+| OCR unit tests | `ocr_unit_tests` | yes |
+| OCR smoke tests (needs the models) | `ocr_smoke_tests` | yes |
+| Lua regression specs | `scripts/run_integration_tests.py` | yes |
+| **ImGui UI tests** | `kotoba_ui_tests` | **no** |
+
+`kotoba_ui_tests` drives real ImGui windows and needs an OpenGL 3.3 core
+context, which the GitHub runners do not have. Run it locally before anything
+that touches a window. It covers the word card, the reading strip, the daily
+word run, the update prompt and the welcome screens, and none of that is
+guarded on push.
+
+### Gates that run on every push
+
+- `tools/check_contrast.py` — every text/background pair in both themes against
+  the 4.5:1 floor.
+- `tools/check_imgui_frames.py` — a window must not open an ImGui frame, a host
+  must open and close one.
+- `tools/check_shipped_dlls.py` — packaging.
+- `clang-format`, pinned to **21.1.0**. Match that version locally; the output
+  differs between majors. Bump it here and in
+  [CODE-STYLE.md](CODE-STYLE.md) together.
+
+## Releasing
+
+`release_upload.cmd` does the whole thing in one command: bump the build number
+and commit it, build both installers at that version, cut and compress a fresh
+game corpus, and upload the installers, the corpus and all three manifests.
+
+Before you run it, run the readiness check:
+
+```shell
+python tools/release_check.py
+```
+
+It answers one question — is this tree shippable — and says why not when the
+answer is no. See [RELEASING.md](RELEASING.md).
+
+## Repository layout
+
+- `src/kaiwa_core/` — the engine. Dictionaries, morphology, Unicode helpers,
+  Lua bindings. No UI, ever.
+- `src/kaiwa_app/` — the Windows overlay, the OCR pipeline, the word card, the
+  reading strip.
+- `src/kotoba_app/` — the standalone game app. Shares the battle window sources
+  with `kaiwa_app`; no OCR dependencies. Also hosts the ImGui UI tests, because
+  it is the only target in the tree with a GL context and the test engine.
+- `src/kaiwa_cli/` — the command-line client, on
+  [CLI11](https://github.com/CLIUtils/CLI11).
+- `src/kaiwa_bench/` — the OCR benchmark.
+- `src/llm/` — a llama.cpp wrapper. Parked, built by nothing.
+- `src/kaiwa_updater/` — retired ZIP self-update helper, superseded by the
+  in-app installer hand-off. Built by nothing.
+- `dicts/` — build recipes and documentation for the dictionary sources.
+- `fonts/` — the bundled UI font.
+- `tests/` — GoogleTest suites and the Lua regression harnesses.
+- `tools/` — the gates above, plus corpus measurement scripts.
+- `specs/` — one directory per feature, each with its own spec and task list.
+
+## Platform support
+
+| Capability | Windows | Linux |
+| ---------- | :-----: | :---: |
+| Core engine and corpus | yes | yes |
+| `kaiwa_cli` | yes | yes |
+| Desktop overlay | yes | — |
+| Screen-capture OCR | yes | — |
+| Installer and auto-update | yes | — |
+| Mini-app web server | — | yes |
+
+Windows is the primary target, built with MSYS2 UCRT64 GCC. Linux is the target
+for the CLI and the server. macOS is not targeted.
+
+## Third-party libraries
+
+Each retains its own licence. Full texts are under `externals/` and in the
+submodule roots; the user-facing acknowledgements are in
+[THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
+
+**Core and networking** — [Lua 5.4.8](https://www.lua.org/) (MIT, downloaded at
+build time), [Asio](https://think-async.com/Asio) (BSL-1.0),
+[libcurl](https://curl.se/libcurl/) (curl licence),
+[OpenSSL](https://www.openssl.org/) (Apache-2.0),
+[libxml2](http://xmlsoft.org/) (MIT), [SQLite3](https://www.sqlite.org/)
+(public domain) via [SQLiteCpp](https://github.com/SRombauts/SQLiteCpp) (MIT),
+[yaml-cpp](https://github.com/jbeder/yaml-cpp) (MIT),
+[rapidcsv](https://github.com/d99kris/rapidcsv) (BSD-3),
+[libarchive](https://www.libarchive.org/) (BSD-2),
+[picosha2](https://github.com/okdshin/PicoSHA2) (MIT),
+[TinyLog](https://github.com/Pugnator/TinyLog) (MIT).
+
+**GUI** — [Dear ImGui](https://github.com/ocornut/imgui) (MIT),
+[GLFW](https://www.glfw.org/) (zlib),
+[glad](https://github.com/Dav1dde/glad) (public domain / MIT),
+[readerwriterqueue](https://github.com/cameron314/readerwriterqueue) (BSD-2).
+
+**OCR** — [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0,
+model weights), [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT),
+[Paddle2ONNX](https://github.com/PaddlePaddle/Paddle2ONNX) (Apache-2.0),
+[protobuf](https://github.com/protocolbuffers/protobuf) (BSD-3),
+[OpenCV](https://opencv.org/) (Apache-2.0). The OpenCV dependency is the
+largest in the tree and
+[spec 019](../specs/019-opencv-free-ocr/spec.md) is the plan to remove it.
+
+**Server** — [Crow](https://github.com/CrowCpp/Crow) (BSD-3),
+[llama.cpp](https://github.com/ggerganov/llama.cpp) (MIT, submodule, not built).
+
+**CLI and testing** — [CLI11](https://github.com/CLIUtils/CLI11) (BSD-3),
+[GoogleTest](https://github.com/google/googletest) (BSD-3),
+[LuaUnit](https://github.com/bluebird75/luaunit) (BSD-2).
+
+**Fonts** — [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)
+(SIL OFL 1.1).
+
+Build-time downloads carry their own terms. PaddleOCR models are redistributed
+from the official CDN under PaddlePaddle's licensing.
+
+## Contributing
+
+Bug reports and pull requests are welcome. Keep the formatter-friendly style
+(four spaces, Allman braces, clang-format aware) and bring regression coverage
+with new code. If a decision is not obvious from the code, say why in a comment
+rather than in a commit nobody will read again.
