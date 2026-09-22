@@ -20,6 +20,11 @@ on screen.
 
 ## 0.40.32 — Follow along with video
 
+- The word card now opens in its own window. You can move it, resize it, and
+  it remembers the size you chose.
+- **Installing now asks for administrator.** That is new: it lets KaiwaLens
+  save a crash report if it ever stops working, which it could not do before.
+  The application itself still installs into your own user folder.
 - Watch mode can show one line under the video instead of boxes over it: the
   sentence word by word, with the reading above each word.
 - Words on that line are coloured by how often you have looked them up, so
