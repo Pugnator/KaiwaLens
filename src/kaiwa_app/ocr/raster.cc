@@ -1,0 +1,238 @@
+/// @file raster.cc
+/// @brief Polygon fill, elliptical dilation, masked mean. No OpenCV.
+
+#include "raster.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace Kaiwa::OCR::Raster
+{
+
+namespace
+{
+
+/// Bresenham, clipped. Used to lay the polygon's own outline into the mask.
+void drawEdge(Mask &mask, Geom::Point a, Geom::Point b, uint8_t value)
+{
+    int dx = std::abs(b.x - a.x);
+    int dy = -std::abs(b.y - a.y);
+    const int sx = a.x < b.x ? 1 : -1;
+    const int sy = a.y < b.y ? 1 : -1;
+    int err = dx + dy;
+    while (true)
+    {
+        if (a.x >= 0 && a.y >= 0 && a.x < mask.width && a.y < mask.height)
+        {
+            mask.at(a.x, a.y) = value;
+        }
+        if (a.x == b.x && a.y == b.y)
+        {
+            break;
+        }
+        const int e2 = 2 * err;
+        if (e2 >= dy)
+        {
+            err += dy;
+            a.x += sx;
+        }
+        if (e2 <= dx)
+        {
+            err += dx;
+            a.y += sy;
+        }
+    }
+}
+
+} // namespace
+
+void fillPolygon(Mask &mask, const std::vector<Geom::Point> &polygon, uint8_t value)
+{
+    if (polygon.size() < 3 || mask.width <= 0 || mask.height <= 0)
+    {
+        return;
+    }
+
+    int minY = polygon[0].y;
+    int maxY = polygon[0].y;
+    for (const Geom::Point &p : polygon)
+    {
+        minY = std::min(minY, p.y);
+        maxY = std::max(maxY, p.y);
+    }
+    minY = std::max(minY, 0);
+    maxY = std::min(maxY, mask.height - 1);
+
+    std::vector<float> crossings;
+    const std::size_t n = polygon.size();
+
+    for (int y = minY; y <= maxY; ++y)
+    {
+        crossings.clear();
+        // Sample at the pixel's centre. Sampling at its top-left edge puts
+        // every horizontal boundary exactly on a vertex, which is the case
+        // the even-odd rule handles worst.
+        const float sy = static_cast<float>(y) + 0.5f;
+
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const Geom::Point &a = polygon[i];
+            const Geom::Point &b = polygon[(i + 1) % n];
+            const float ay = static_cast<float>(a.y);
+            const float by = static_cast<float>(b.y);
+            // Half-open in y: a vertex on the scanline belongs to the edge
+            // below it and not the one above, so it is counted once.
+            if ((ay <= sy && by > sy) || (by <= sy && ay > sy))
+            {
+                const float t = (sy - ay) / (by - ay);
+                crossings.push_back(static_cast<float>(a.x) + t * static_cast<float>(b.x - a.x));
+            }
+        }
+        if (crossings.size() < 2)
+        {
+            continue;
+        }
+        std::sort(crossings.begin(), crossings.end());
+
+        for (std::size_t i = 0; i + 1 < crossings.size(); i += 2)
+        {
+            int x0 = static_cast<int>(std::ceil(crossings[i] - 0.5f));
+            int x1 = static_cast<int>(std::floor(crossings[i + 1] - 0.5f));
+            x0 = std::max(x0, 0);
+            x1 = std::min(x1, mask.width - 1);
+            for (int x = x0; x <= x1; ++x)
+            {
+                mask.at(x, y) = value;
+            }
+        }
+    }
+
+    // The outline, on top of the interior.
+    //
+    // A scanline fill samples at pixel centres, so it covers the pixels
+    // strictly inside the shape and leaves the boundary ones out: a
+    // polygon whose corners are (4,4) and (13,13) came back 9x9 where
+    // cv::fillPoly gives 10x10. OpenCV treats the vertices as pixels that
+    // are part of the shape, and so does the code that tuned against it,
+    // so the edges are drawn rather than the convention argued with.
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        drawEdge(mask, polygon[i], polygon[(i + 1) % n], value);
+    }
+}
+
+std::vector<uint8_t> ellipseKernel(int size)
+{
+    if (size < 1)
+    {
+        size = 1;
+    }
+    std::vector<uint8_t> kernel(static_cast<std::size_t>(size) * static_cast<std::size_t>(size), 0);
+
+    // cv::getStructuringElement(MORPH_ELLIPSE), transcribed. The shape is
+    // not a definition of an ellipse, it is OpenCV's rasterisation of one,
+    // and the detector's unclip ratio was tuned against that footprint -
+    // so this reproduces it cell for cell rather than improving on it.
+    const int r = size / 2;
+    const int c = size / 2;
+    const double invR2 = r != 0 ? 1.0 / (static_cast<double>(r) * r) : 0.0;
+
+    for (int i = 0; i < size; ++i)
+    {
+        int j1 = 0;
+        int j2 = 0;
+        const int dy = i - r;
+        if (std::abs(dy) <= r)
+        {
+            // std::lround, not a cast. OpenCV writes saturate_cast<int>
+            // here and saturate_cast ROUNDS a double - it does not
+            // truncate. Truncating drops the outermost column on every
+            // other row, which at size 5 is four missing cells and at the
+            // sizes the unclip step actually uses is a visibly thinner
+            // ellipse.
+            const int dx = static_cast<int>(
+                std::lround(c * std::sqrt((static_cast<double>(r) * r - static_cast<double>(dy) * dy) * invR2)));
+            j1 = std::max(c - dx, 0);
+            j2 = std::min(c + dx + 1, size);
+        }
+        for (int j = j1; j < j2; ++j)
+        {
+            kernel[static_cast<std::size_t>(i) * size + j] = 1;
+        }
+    }
+    return kernel;
+}
+
+void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int size)
+{
+    if (size < 1 || mask.width <= 0 || mask.height <= 0 ||
+        kernel.size() < static_cast<std::size_t>(size) * static_cast<std::size_t>(size))
+    {
+        return;
+    }
+
+    const int anchor = size / 2;
+    Mask out(mask.width, mask.height);
+
+    for (int y = 0; y < mask.height; ++y)
+    {
+        for (int x = 0; x < mask.width; ++x)
+        {
+            uint8_t best = 0;
+            for (int ky = 0; ky < size && best != 255; ++ky)
+            {
+                const int sy = y + ky - anchor;
+                if (sy < 0 || sy >= mask.height)
+                {
+                    continue; // outside is 0 for an unsigned dilation
+                }
+                for (int kx = 0; kx < size; ++kx)
+                {
+                    if (kernel[static_cast<std::size_t>(ky) * size + kx] == 0)
+                    {
+                        continue;
+                    }
+                    const int sx = x + kx - anchor;
+                    if (sx < 0 || sx >= mask.width)
+                    {
+                        continue;
+                    }
+                    best = std::max(best, mask.at(sx, sy));
+                    if (best == 255)
+                    {
+                        break;
+                    }
+                }
+            }
+            out.at(x, y) = best;
+        }
+    }
+    mask.px.swap(out.px);
+}
+
+float maskedMean(const float *values, int width, int height, int stride, const Mask &mask)
+{
+    if (values == nullptr || width <= 0 || height <= 0)
+    {
+        return 0.0f;
+    }
+    double sum = 0.0;
+    std::size_t count = 0;
+    const int w = std::min(width, mask.width);
+    const int h = std::min(height, mask.height);
+    for (int y = 0; y < h; ++y)
+    {
+        for (int x = 0; x < w; ++x)
+        {
+            if (mask.at(x, y) != 0)
+            {
+                sum += values[static_cast<std::size_t>(y) * static_cast<std::size_t>(stride) +
+                              static_cast<std::size_t>(x)];
+                ++count;
+            }
+        }
+    }
+    return count != 0 ? static_cast<float>(sum / static_cast<double>(count)) : 0.0f;
+}
+
+} // namespace Kaiwa::OCR::Raster

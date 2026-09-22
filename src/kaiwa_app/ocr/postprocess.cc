@@ -18,6 +18,7 @@
 #include <opencv2/geometry.hpp>
 #endif
 #include "ocr/geometry.hpp"
+#include "ocr/raster.hpp"
 #include "ocr/ocr_log.hpp"
 
 namespace Kaiwa::OCR
@@ -65,6 +66,33 @@ std::vector<std::vector<cv::Point>> findContoursIn(const cv::Mat &bitmap, Geom::
         out.push_back(std::move(converted));
     }
     return out;
+}
+
+std::vector<std::vector<cv::Point>> findContoursIn(const Raster::Mask &mask, Geom::Retrieval mode)
+{
+    std::vector<std::vector<cv::Point>> out;
+    for (const auto &contour : Geom::findContours(mask.view(), mode))
+    {
+        std::vector<cv::Point> converted;
+        converted.reserve(contour.size());
+        for (const Geom::Point &pt : contour)
+        {
+            converted.emplace_back(pt.x, pt.y);
+        }
+        out.push_back(std::move(converted));
+    }
+    return out;
+}
+
+std::vector<Geom::Point> toGeom(const std::vector<cv::Point> &poly)
+{
+    std::vector<Geom::Point> pts;
+    pts.reserve(poly.size());
+    for (const cv::Point &p : poly)
+    {
+        pts.push_back(Geom::Point{p.x, p.y});
+    }
+    return pts;
 }
 
 double areaOf(const std::vector<cv::Point> &poly)
@@ -129,15 +157,14 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
     int w = bbox.width + 2 * pad;
     int h = bbox.height + 2 * pad;
 
-    cv::Mat mask = cv::Mat::zeros(h, w, CV_8UC1);
-    std::vector<cv::Point> shifted;
+    Raster::Mask mask(w, h);
+    std::vector<Geom::Point> shifted;
     shifted.reserve(poly.size());
     for (auto &p : poly)
     {
-        shifted.emplace_back(p.x - bbox.x + pad, p.y - bbox.y + pad);
+        shifted.push_back(Geom::Point{p.x - bbox.x + pad, p.y - bbox.y + pad});
     }
-    std::vector<std::vector<cv::Point>> contours = {shifted};
-    cv::fillPoly(mask, contours, 255);
+    Raster::fillPolygon(mask, shifted, 255);
 
     // Dilate
     int ksize = static_cast<int>(std::ceil(offset * 2));
@@ -149,8 +176,7 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
     {
         ksize += 1;
     }
-    cv::Mat kernel = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(ksize, ksize));
-    cv::dilate(mask, mask, kernel);
+    Raster::dilate(mask, Raster::ellipseKernel(ksize), ksize);
 
     // Find the expanded contour
     std::vector<std::vector<cv::Point>> expanded_contours = findContoursIn(mask, Geom::Retrieval::External);
@@ -221,16 +247,15 @@ std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_
 
     // Threshold the probability map to get binary mask
     constexpr float kBinThresh = 0.3f;
-    cv::Mat bitmap(out_h, out_w, CV_8UC1);
-    cv::Mat scoremap(out_h, out_w, CV_32FC1);
-
+    // The score map was a second copy of `output` and is gone: `output`
+    // is already a contiguous float array in exactly this layout, so the
+    // averaging below reads it directly.
+    Raster::Mask bitmap(out_w, out_h);
     for (int y = 0; y < out_h; ++y)
     {
         for (int x = 0; x < out_w; ++x)
         {
-            float val = output[y * out_w + x];
-            scoremap.at<float>(y, x) = val;
-            bitmap.at<uint8_t>(y, x) = (val > kBinThresh) ? 255 : 0;
+            bitmap.at(x, y) = (output[y * out_w + x] > kBinThresh) ? 255 : 0;
         }
     }
 
@@ -267,17 +292,17 @@ std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_
             continue;
         }
 
-        cv::Mat mask = cv::Mat::zeros(bbox.height, bbox.width, CV_8UC1);
-        std::vector<cv::Point> shifted;
+        Raster::Mask mask(bbox.width, bbox.height);
+        std::vector<Geom::Point> shifted;
+        shifted.reserve(contour.size());
         for (auto &p : contour)
         {
-            shifted.emplace_back(p.x - bbox.x, p.y - bbox.y);
+            shifted.push_back(Geom::Point{p.x - bbox.x, p.y - bbox.y});
         }
-        std::vector<std::vector<cv::Point>> sc = {shifted};
-        cv::fillPoly(mask, sc, 255);
+        Raster::fillPolygon(mask, shifted, 255);
 
-        cv::Mat roi = scoremap(bbox);
-        float score = static_cast<float>(cv::mean(roi, mask)[0]);
+        const float score = Raster::maskedMean(output + static_cast<std::size_t>(bbox.y) * out_w + bbox.x, bbox.width,
+                                               bbox.height, out_w, mask);
         if (score < box_thresh)
         {
             continue;

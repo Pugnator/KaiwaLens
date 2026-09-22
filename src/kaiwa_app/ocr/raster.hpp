@@ -1,0 +1,109 @@
+/**
+ * @file raster.hpp
+ * @brief The pixel operations the detector's post-processing needs
+ *        (spec 019, step 3).
+ *
+ * `geometry.hpp` covers polygons. This covers buffers: filling a polygon
+ * into a mask, growing that mask, and averaging under it. Together they are
+ * everything `postprocess.cc` asks OpenCV for except the perspective warp and
+ * the PNG codec.
+ *
+ * Three operations, written for this use and no other. A general-purpose
+ * image library is an explicit non-goal of the spec, and the reason OpenCV
+ * is being removed is that this tree needs about fifteen operations and pays
+ * for several thousand.
+ *
+ * Where OpenCV's behaviour is a choice rather than a definition — the shape
+ * of an elliptical kernel, what lies outside the image during a dilation —
+ * this file reproduces OpenCV's choice deliberately, and says so at the
+ * point where it does. Those are the places a silent difference would show
+ * up as a slightly wrong box, which is spec 019's named risk.
+ */
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "geometry.hpp"
+
+namespace Kaiwa::OCR::Raster
+{
+
+/// An 8-bit single-channel image this module owns and writes into.
+struct Mask
+{
+    std::vector<uint8_t> px;
+    int width = 0;
+    int height = 0;
+
+    Mask() = default;
+    Mask(int w, int h) : px(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), 0), width(w), height(h)
+    {
+    }
+
+    uint8_t &at(int x, int y)
+    {
+        return px[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
+    }
+    uint8_t at(int x, int y) const
+    {
+        return px[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
+    }
+
+    Geom::BinaryImage view() const
+    {
+        return Geom::BinaryImage{px.data(), width, height, width};
+    }
+};
+
+/**
+ * @brief Fill a polygon into @p mask with @p value.
+ *
+ * Scanline fill, sampling each row at its pixel centre, with the even-odd
+ * rule. Edges are treated as half-open in y — a vertex exactly on a scanline
+ * is counted once, not twice — which is what stops a horizontal edge
+ * painting a double-width stripe.
+ *
+ * Fewer than three points fills nothing. Points outside the mask are clipped
+ * rather than rejected: the caller shifts polygons into a local frame and
+ * rounding can put a vertex a pixel outside it.
+ */
+void fillPolygon(Mask &mask, const std::vector<Geom::Point> &polygon, uint8_t value = 255);
+
+/**
+ * @brief An elliptical structuring element, @p size by @p size.
+ *
+ * Reproduces `cv::getStructuringElement(MORPH_ELLIPSE, ...)` exactly,
+ * including its integer truncation. The shape is not a definition of an
+ * ellipse, it is OpenCV's rasterisation of one, and the detector's unclip
+ * step was tuned against that shape — so "a better ellipse" here would be a
+ * behaviour change wearing an improvement's clothes.
+ */
+std::vector<uint8_t> ellipseKernel(int size);
+
+/**
+ * @brief Grow @p mask by @p kernel, in place.
+ *
+ * Grey dilation: each output pixel is the maximum over the kernel's
+ * footprint, anchored at its centre. Outside the image counts as 0, which is
+ * what `cv::dilate` does at a BORDER_CONSTANT edge for an unsigned image.
+ *
+ * An even @p size has no true centre; the anchor goes to `size / 2`, matching
+ * OpenCV. Callers here always pass an odd size.
+ */
+void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int size);
+
+/**
+ * @brief Mean of @p values where @p mask is non-zero.
+ *
+ * @param values  Row-major, @p width by @p height.
+ * @param stride  Elements per row of @p values, for a view into a larger
+ *                buffer.
+ *
+ * Zero when nothing is masked in — `cv::mean` returns zero there too, and
+ * the caller compares the result against a threshold, so a NaN would be a
+ * box that neither passes nor fails.
+ */
+float maskedMean(const float *values, int width, int height, int stride, const Mask &mask);
+
+} // namespace Kaiwa::OCR::Raster

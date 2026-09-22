@@ -28,6 +28,7 @@ add_library(kaiwa_ocr STATIC
   # written out so OpenCV can eventually leave. Not wired into
   # postprocess.cc yet - the decision gate is tst_geometry.cc.
   "${_ocr_dir}/geometry.cc"
+  "${_ocr_dir}/raster.cc"
   "${_ocr_dir}/image_utils.cc"
   "${_ocr_dir}/path_utils.cc"
   "${_ocr_dir}/http_ocr_engine.cc"
