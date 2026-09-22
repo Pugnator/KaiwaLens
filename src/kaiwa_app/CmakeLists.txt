@@ -129,6 +129,7 @@ set(CPPSRC
   # Spec 022: the reading strip. The three modules below decide; the window
   # draws. They carry no ImGui, so tests/cpp/ui can compile them directly.
   reading_strip.cc
+  reading_strip_window.cc
   speech.cc
   familiarity.cc
   translation_source.cc

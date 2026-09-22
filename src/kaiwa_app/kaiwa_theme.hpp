@@ -57,6 +57,22 @@ struct KaiwaPalette
     ImVec4 success;
     ImVec4 warning;
     ImVec4 danger;
+
+    // How well the learner knows a word, painted on the word itself
+    // (spec 022, FR-013). Three roles rather than three literals because
+    // the reading strip colours every token, and a literal there would be
+    // a colour nobody could find again.
+    //
+    // The convention is the reference UX's own (languagereactor.com):
+    // blue for a word not met before, amber for one in progress, and for
+    // a known word the ordinary secondary-text tone - known words are
+    // UNMARKED, which is the point. That also gives the set a non-colour
+    // channel: marked against unmarked survives greyscale even where blue
+    // against amber does not (UI-COLOR-003, and the same limit NC-7
+    // records for the status colours).
+    ImVec4 wordNew;
+    ImVec4 wordLearning;
+    ImVec4 wordKnown;
 };
 
 /// What a status message means. Named rather than coloured at the call site,

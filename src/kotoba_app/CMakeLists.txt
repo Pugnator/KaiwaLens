@@ -125,6 +125,15 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/furigana_layout.cc
   ${KAIWA_APP_DIR}/word_card_model.cc
   ${KAIWA_APP_DIR}/popup_text.cc
+  # The reading strip's drawing half (spec 022, T016). Hosted for the same
+  # reason the word card is: kaiwa_app has no GUI harness, and everything
+  # this file does that could break needs a live font to break against.
+  # The three modules under it are the decisions it draws, already covered
+  # renderer-free by cpp_tests; they are here because it links to them.
+  ${KAIWA_APP_DIR}/reading_strip_window.cc
+  ${KAIWA_APP_DIR}/reading_strip.cc
+  ${KAIWA_APP_DIR}/familiarity.cc
+  ${KAIWA_APP_DIR}/translation_source.cc
 )
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC

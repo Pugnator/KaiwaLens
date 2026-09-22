@@ -537,6 +537,9 @@ int main()
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
         {
             destroyOcrPopups();
+            // Watch may have left the overlay one line tall (spec 022).
+            // Idle is the one place every exit from Watch passes through.
+            releaseWatchStrip();
             // Not while the update prompt or the up-to-date notice is up:
             // both are drawn above, mode-independent, and this reset used to
             // make them invisible in the same frame they had raised the

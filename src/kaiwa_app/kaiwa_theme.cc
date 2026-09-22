@@ -43,6 +43,14 @@ const KaiwaPalette kLight = {
     /* success     */ rgb(0x3A6B32),
     /* warning     */ rgb(0x8A6A1F),
     /* danger      */ rgb(0xA0453E),
+    // Spec 022 FR-013. Measured on all three grounds by
+    // tools/check_contrast.py, like every other text role.
+    /* wordNew      */ rgb(0x1B4FA8),
+    /* wordLearning */ rgb(0x8A5A12),
+    // Deliberately the inkSoft tone: a known word is not marked, it just
+    // reads. Kept as its own role so the strip never hard-codes "use the
+    // secondary colour here" and the decision stays visible.
+    /* wordKnown    */ rgb(0x4A5063),
 };
 
 /// The board with paper on it - the game's own ground, so the two products
@@ -79,6 +87,11 @@ const KaiwaPalette kDark = {
     // be readable. Value 0.831 -> 0.861, hue and saturation untouched, which
     // takes it to 4.52:1 there and 5.42:1 on ground.
     /* danger      */ rgb(0xDC7970),
+    // Spec 022 FR-013, dark. Same roles, same reasoning as the light
+    // theme above; wordKnown is this theme's inkSoft.
+    /* wordNew      */ rgb(0x8CBEFF),
+    /* wordLearning */ rgb(0xE9BE6A),
+    /* wordKnown    */ rgb(0xA7ACBE),
 };
 
 KaiwaThemeMode g_mode = KaiwaThemeMode::Light;

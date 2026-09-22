@@ -1,0 +1,249 @@
+/// @file reading_strip_window.cc
+/// @brief Measuring and blitting the reading strip (spec 022, T016 + T026).
+
+#include "reading_strip_window.hpp"
+
+#include "furigana_layout.hpp"
+#include "kaiwa_theme.hpp"
+
+#include "imgui.h"
+#include "nihongo/furigana.hpp"
+
+#include <algorithm>
+#include <vector>
+
+namespace KaiwaUI::Strip
+{
+
+namespace
+{
+
+/// Ruby at half the base size, the same ratio the word card uses. Shared so
+/// the two surfaces do not drift into two conventions for the same thing.
+constexpr float kRubyScale = 0.5f;
+constexpr float kLineGap = 1.0f;
+/// Space between one word and the next. Wider than an ordinary space
+/// because each word is a two-line ruby run, and runs that touch read as
+/// one long word.
+constexpr float kTokenGap = 10.0f;
+/// Breathing room inside the host window.
+constexpr float kPadX = 12.0f;
+constexpr float kPadY = 8.0f;
+/// Between the word rows and the translation beneath them.
+constexpr float kTranslationGap = 4.0f;
+
+Line g_line;
+bool g_hasLine = false;
+
+float measureAt(const std::string &text, float scale)
+{
+    return ImGui::CalcTextSize(text.c_str()).x * scale;
+}
+
+/// The ruby run for one token: the form on screen, aligned against the
+/// dictionary form so an inflected word's reading sits over the right
+/// characters. Decided in core; this only asks.
+std::vector<Nihongo::FuriganaSegment> segmentsFor(const Token &token)
+{
+    if (token.reading.empty())
+    {
+        // No reading: kana already, or the dictionary does not know it.
+        // One segment, no ruby - never a blank line where a reading would be.
+        return {Nihongo::FuriganaSegment{token.surface, ""}};
+    }
+    if (!token.dictionaryForm.empty() && token.dictionaryForm != token.surface)
+    {
+        return Nihongo::distributeFuriganaForDisplay(token.surface, token.dictionaryForm, token.reading);
+    }
+    return Nihongo::distributeFurigana(token.surface, token.reading);
+}
+
+RubyLayout layoutFor(const Token &token, float baseHeight)
+{
+    return layoutFurigana(segmentsFor(token), measureAt, kRubyScale, kLineGap, baseHeight);
+}
+
+/// Which palette role paints this word. The only place familiarity becomes
+/// a colour; the rule that produced the familiarity is elsewhere and has
+/// its own tests.
+ImVec4 colourOf(Familiarity f)
+{
+    const KaiwaPalette &p = kaiwaTheme();
+    switch (f)
+    {
+    case Familiarity::New:
+        return p.wordNew;
+    case Familiarity::Learning:
+        return p.wordLearning;
+    case Familiarity::Known:
+        return p.wordKnown;
+    }
+    return p.wordKnown;
+}
+
+/// The translation beneath the words, or the honest absence of one. Never
+/// text without a named source - that invariant is translation_source.cc's
+/// whole reason to exist, and this is the only place it is drawn.
+std::string translationText(const Line &line)
+{
+    if (line.translation.source == TranslationSourceKind::None || line.translation.text.empty())
+    {
+        return noTranslationMessage();
+    }
+    return line.translation.text + "   — " + line.translation.sourceName;
+}
+
+struct Measured
+{
+    std::vector<RubyLayout> layouts;
+    std::vector<Row> rows;
+    float rowHeight = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+};
+
+Measured measureLine(const Line &line, float maxWidth)
+{
+    Measured m;
+    const float baseHeight = ImGui::GetTextLineHeight();
+    const float inner = std::max(1.0f, maxWidth - 2.0f * kPadX);
+
+    if (line.noWordsRecognised || line.tokens.empty())
+    {
+        // The menu, the logo, the line of Latin text. Show what was read.
+        m.rowHeight = baseHeight;
+        m.width = std::min(inner, ImGui::CalcTextSize(line.text.c_str()).x) + 2.0f * kPadX;
+        m.height = baseHeight + kTranslationGap + baseHeight * kRubyScale + 2.0f * kPadY;
+        return m;
+    }
+
+    m.layouts.reserve(line.tokens.size());
+    std::vector<float> widths;
+    widths.reserve(line.tokens.size());
+    for (const Token &token : line.tokens)
+    {
+        RubyLayout layout = layoutFor(token, baseHeight);
+        m.rowHeight = std::max(m.rowHeight, layout.height);
+        widths.push_back(layout.width + kTokenGap);
+        m.layouts.push_back(std::move(layout));
+    }
+    if (m.rowHeight <= 0.0f)
+    {
+        m.rowHeight = baseHeight;
+    }
+
+    m.rows = wrapTokens(widths, inner);
+    float widest = 0.0f;
+    for (const Row &row : m.rows)
+    {
+        widest = std::max(widest, row.width);
+    }
+    // The trailing gap of the last token on a row is not ink.
+    widest = std::max(0.0f, widest - kTokenGap);
+
+    const float translationHeight = ImGui::CalcTextSize("A").y;
+    m.width = std::min(inner, widest) + 2.0f * kPadX;
+    m.height = m.rowHeight * static_cast<float>(std::max<std::size_t>(1, m.rows.size())) + kTranslationGap +
+               translationHeight + 2.0f * kPadY;
+    return m;
+}
+
+} // namespace
+
+void setLine(Line line)
+{
+    g_line = std::move(line);
+    g_hasLine = true;
+}
+
+void clearLine()
+{
+    g_line = Line{};
+    g_hasLine = false;
+}
+
+bool hasLine()
+{
+    return g_hasLine;
+}
+
+const Line &currentLine()
+{
+    return g_line;
+}
+
+Rect desiredSize(float maxWidth)
+{
+    if (!g_hasLine)
+    {
+        return Rect{};
+    }
+    const Measured m = measureLine(g_line, maxWidth);
+    Rect out;
+    out.w = m.width;
+    out.h = m.height;
+    return out;
+}
+
+void draw()
+{
+    if (!g_hasLine)
+    {
+        return;
+    }
+
+    const KaiwaPalette &palette = kaiwaTheme();
+    const float avail = ImGui::GetContentRegionAvail().x + 2.0f * kPadX;
+    const Measured m = measureLine(g_line, avail);
+
+    ImDrawList *drawList = ImGui::GetWindowDrawList();
+    ImFont *font = ImGui::GetFont();
+    const float fontSize = ImGui::GetFontSize();
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImU32 rubyColour = ImGui::GetColorU32(palette.inkSoft);
+
+    float y = origin.y + kPadY;
+
+    if (g_line.noWordsRecognised || g_line.tokens.empty())
+    {
+        // Say what was on screen, and say that none of it was a word. A
+        // strip that renders blank here looks like a strip that is broken.
+        drawList->AddText(font, fontSize, ImVec2(origin.x + kPadX, y), ImGui::GetColorU32(palette.ink),
+                          g_line.text.c_str());
+        y += ImGui::GetTextLineHeight() + kTranslationGap;
+        drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), rubyColour, "no words recognised");
+        ImGui::Dummy(ImVec2(m.width, m.height));
+        return;
+    }
+
+    for (const Row &row : m.rows)
+    {
+        float x = origin.x + kPadX;
+        for (std::size_t i = row.firstToken; i < row.endToken && i < m.layouts.size(); ++i)
+        {
+            const RubyLayout &layout = m.layouts[i];
+            const ImU32 baseColour = ImGui::GetColorU32(colourOf(g_line.tokens[i].familiarity));
+            const float rubyY = y;
+            const float baseY = y + ImGui::GetTextLineHeight() * kRubyScale + kLineGap;
+            for (const RubySegment &segment : layout.segments)
+            {
+                if (!segment.ruby.empty())
+                {
+                    drawList->AddText(font, fontSize * kRubyScale, ImVec2(x + segment.rubyX, rubyY), rubyColour,
+                                      segment.ruby.c_str());
+                }
+                drawList->AddText(font, fontSize, ImVec2(x + segment.baseX, baseY), baseColour, segment.base.c_str());
+            }
+            x += layout.width + kTokenGap;
+        }
+        y += m.rowHeight;
+    }
+
+    y += kTranslationGap;
+    const std::string translation = translationText(g_line);
+    drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), rubyColour, translation.c_str());
+
+    ImGui::Dummy(ImVec2(m.width, m.height));
+}
+
+} // namespace KaiwaUI::Strip

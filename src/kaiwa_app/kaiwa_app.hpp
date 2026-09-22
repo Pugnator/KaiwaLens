@@ -214,6 +214,16 @@ void presentOcrResult(bool takeFocus);
 void setWatchRegion(double x, double y, double w, double h);
 void drawKaiwa_watchWindow();
 
+/// Give the overlay back after Watch ends (spec 022, T017).
+///
+/// The reading strip resizes the shared overlay window down to one line and
+/// lowers its size floor to get there. Every other surface in this shell
+/// expects a monitor-sized viewport, so the way out has to put it back —
+/// and it has to be callable from the idle path, because Watch's own draw
+/// stops being called the moment the mode changes. Does nothing when the
+/// strip never took the window.
+void releaseWatchStrip();
+
 /// Tokenize @p text and join the tokens with spaces for display in OCR popups.
 /// Dictionary-backed and therefore too slow for the render thread — call it
 /// from the OCR worker (see OCRManager::setResultPostProcessor).

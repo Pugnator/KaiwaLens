@@ -31,6 +31,7 @@
 #include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
 #include "learn_screen.hpp"
+#include "reading_strip_window.hpp"
 #include "logger/log.hpp"
 #include <nihongo/kotoba_battle.hpp>
 #include <nihongo/learn_run.hpp>
@@ -317,6 +318,100 @@ void registerTests(ImGuiTestEngine *engine)
         {
             IM_CHECK_NO_RET(ctx->ItemInfo(mode, ImGuiTestOpFlags_NoError).ID != 0);
         }
+    };
+
+    /* ── The reading strip (spec 022, US1) ───────────────────────────
+     *
+     * Not a game screen. Hosted here for the reason the word card is: the
+     * strip's DECISIONS are renderer-free and covered by cpp_tests, but
+     * the half that measures and blits needs a live font, and kaiwa_app
+     * has no harness that can give it one. What these assert is that a
+     * real Line survives the round trip through ImGui - the ruby layout,
+     * the palette lookup and the wrap - because every one of those is a
+     * call that returns nothing visible when it goes wrong.
+     */
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_strip", "a_line_measures_and_draws");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+
+        // 世界 (known), 平和 (learning), 願い (new) - one token per state,
+        // so a palette role that was never wired shows up as a crash or as
+        // a zero-width run rather than as a colour nobody checked.
+        Strip::Token world;
+        world.surface = "\xe4\xb8\x96\xe7\x95\x8c";
+        world.reading = "\xe3\x81\x9b\xe3\x81\x8b\xe3\x81\x84";
+        world.entryId = 1;
+        world.familiarity = Familiarity::Known;
+        world.distinctDays = 9;
+
+        Strip::Token peace;
+        peace.surface = "\xe5\xb9\xb3\xe5\x92\x8c";
+        peace.reading = "\xe3\x81\xb8\xe3\x81\x84\xe3\x82\x8f";
+        peace.entryId = 2;
+        peace.familiarity = Familiarity::Learning;
+        peace.distinctDays = 3;
+
+        // No reading and no entry: the word the dictionary does not know.
+        // It must still get a row rather than vanishing.
+        Strip::Token unknown;
+        unknown.surface = "\xe3\x82\xad\xe3\x83\xa9\xe3\x82\xad\xe3\x83\xa9";
+        unknown.familiarity = Familiarity::New;
+
+        Strip::Line line;
+        line.text = world.surface + peace.surface + unknown.surface;
+        line.tokens = {world, peace, unknown};
+        Strip::setLine(line);
+        kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+        ctx->Yield(3);
+
+        ctx->SetRef("##KaiwaReadingStrip");
+        IM_CHECK(ctx->ItemInfo("", ImGuiTestOpFlags_NoError).ID != 0 ||
+                 ImGui::FindWindowByName("##KaiwaReadingStrip") != nullptr);
+
+        // Measured, not assumed: a strip with three ruby runs in it is
+        // wider than one word and taller than one line.
+        const Strip::Rect size = Strip::desiredSize(900.0f);
+        IM_CHECK_GT(size.w, 60.0f);
+        IM_CHECK_GT(size.h, ImGui::GetTextLineHeight());
+        IM_CHECK_LE(size.w, 900.0f);
+
+        // The line survives the round trip: the window draws what it was
+        // handed and never edits it.
+        IM_CHECK(Strip::hasLine());
+        IM_CHECK_EQ(Strip::currentLine().tokens.size(), 3u);
+
+        Strip::clearLine();
+        IM_CHECK(!Strip::hasLine());
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_strip", "a_line_with_no_words_still_says_something");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        // The menu, the logo, the line of Latin text. buildLine sets
+        // noWordsRecognised; the window must show the raw text rather than
+        // render an empty box over the video.
+        Strip::Line line = Strip::buildLine(
+            "NEWS WEB EASY", {}, FamiliarityRule{}, [](const std::string &) { return 0; },
+            [](const std::string &) { return false; }, TranslationLine{});
+        IM_CHECK(line.noWordsRecognised);
+        IM_CHECK_EQ(line.text, std::string("NEWS WEB EASY"));
+
+        Strip::setLine(line);
+        kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+        ctx->Yield(3);
+
+        const Strip::Rect size = Strip::desiredSize(900.0f);
+        IM_CHECK_GT(size.w, 0.0f);
+        IM_CHECK_GT(size.h, 0.0f);
+
+        Strip::clearLine();
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->Yield(2);
     };
 
     // The daily run: the menu offers it, a day deals on a worker, a
@@ -754,6 +849,22 @@ int main()
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
             drawKaiwa_wordInfoWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
+        {
+            // The strip, in a host the size the real one would be. Watch's
+            // own draw is not called here: it captures a screen region and
+            // drives the OCR engine, and neither belongs in a UI test. What
+            // is under test is the half that needs a font.
+            ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImVec2(900, 120), ImGuiCond_Always);
+            if (ImGui::Begin("##KaiwaReadingStrip", nullptr,
+                             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
+                                 ImGuiWindowFlags_NoMove))
+            {
+                KaiwaUI::Strip::draw();
+            }
+            ImGui::End();
         }
         else
         {

@@ -82,6 +82,12 @@ def pairs(roles: dict[str, int]) -> list[tuple[str, str, str]]:
     # clear the floor on paper, which is why the two roles are separate.
     for bg in grounds:
         out.append(("accentText", bg, "gold emphasis text"))
+    # Spec 022: the reading strip paints every word in one of these three.
+    # They are body text on the strip's own ground, so they answer to the
+    # same 4.5:1 floor as any other text role.
+    for word in ("wordNew", "wordLearning", "wordKnown"):
+        for bg in grounds:
+            out.append((word, bg, "word familiarity"))
     return [(f, b, w) for f, b, w in out if f in roles and b in roles]
 
 

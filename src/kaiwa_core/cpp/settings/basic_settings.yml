@@ -87,6 +87,24 @@ hotkeys:
   grammar: "Ctrl+Alt+G"
   watch: "Ctrl+Alt+W"
 
+# The reading strip (spec 022): Watch mode's one-line presentation.
+strip:
+  # false puts Watch back on the popup presentation it used before the
+  # strip existed. Both are built; this chooses which one Watch draws.
+  enabled: true
+  familiarity:
+    # Distinct DAYS a word was looked up, not raw lookups: five lookups in
+    # one minute say less than one lookup on each of five days.
+    # Both are [H] - see docs/READING-STRIP-NUMBERS.md.
+    learning_days: 2
+    known_days: 5
+  translator:
+    # Empty means no translator is configured, and an unconfigured
+    # translator is never contacted (FR-009). The strip then says it has
+    # no translation rather than inventing one.
+    name: ""
+    endpoint: ""
+
 ocr:
   engine: "paddleocr"
   confidence_threshold: 0.5

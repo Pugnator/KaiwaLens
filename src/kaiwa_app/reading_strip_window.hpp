@@ -1,0 +1,52 @@
+/**
+ * @file reading_strip_window.hpp
+ * @brief The reading strip, drawn (spec 022, US1 — task T016).
+ *
+ * Everything the strip DECIDES is in `reading_strip.hpp` and is unit-tested
+ * without a renderer. This is the other half: measure with the live font, and
+ * blit. It computes no geometry beyond text measurement — where the strip
+ * goes is `placeStrip`, how it wraps is `wrapTokens`, what a word's colour
+ * means is `familiarityOf`, and none of those is re-decided here.
+ *
+ * Two calls, in this order, inside one ImGui frame:
+ *
+ *   desiredSize(maxWidth)   what the line wants, measured
+ *   draw()                  the line, into the current ImGui window
+ *
+ * Measured twice rather than cached because the caller needs the size BEFORE
+ * it sizes the host window and the contents AFTER — and a subtitle is a
+ * handful of tokens, so the second pass is not worth a cache that could go
+ * stale against a font change.
+ */
+#pragma once
+
+#include "reading_strip.hpp"
+
+namespace KaiwaUI::Strip
+{
+
+/// Hand the window the line to show. Called once per OCR result, never per
+/// frame (research R7).
+void setLine(Line line);
+
+/// Forget it: Watch ended, or the strip was switched off.
+void clearLine();
+
+/// Whether there is anything to draw.
+bool hasLine();
+
+/// The line currently on the strip. For the log line and for tests.
+const Line &currentLine();
+
+/**
+ * @brief What the strip wants, measured with the live font.
+ *
+ * Wraps at @p maxWidth using `wrapTokens`, so the returned height already
+ * accounts for a second row. Must be called inside an ImGui frame.
+ */
+Rect desiredSize(float maxWidth);
+
+/// Draw the line into the current ImGui window, filling it.
+void draw();
+
+} // namespace KaiwaUI::Strip

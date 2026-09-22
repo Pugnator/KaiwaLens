@@ -1,7 +1,8 @@
 /**
  * @file watch_window.cc
  * @brief Watch zone (issue #273): continuously re-capture a selected screen
- *        region and re-OCR it when its content changes.
+ *        region and re-OCR it when its content changes, then show the result
+ *        as the reading strip (spec 022, US1).
  *
  * Flow: Ctrl+Alt+W → KaiwaMode::WatchSelect (rubber-band selection, same UI as
  * one-shot OCR) → mouse-up stores the region via setWatchRegion() and enters
@@ -11,6 +12,21 @@
  * actually changed — an unchanged subtitle costs one small BitBlt and one
  * absdiff, no inference. Results are presented without taking focus so the
  * video keeps playing undisturbed. Ctrl+Alt+W again exits.
+ *
+ * ── Two presentations, and why both are still here ──────────────────────
+ *
+ * `strip.enabled` chooses between them, and BOTH are built:
+ *
+ *   true  the reading strip — one line beneath the region, each word with
+ *         its reading above it and coloured by how well it is known.
+ *   false the Win32 popups Watch used before the strip existed, drawn over
+ *         the source text exactly as they always were.
+ *
+ * The spec's plan was for the strip to replace the popups outright. It is a
+ * setting instead because the owner playtested the popup presentation on
+ * 2026-09-05 and endorsed its shape, and a feature that removes something
+ * somebody likes should at least leave the door open. The one-shot capture
+ * path is untouched either way: it never used this file.
  */
 
 #include "kaiwa_app.hpp"
@@ -27,10 +43,25 @@
 #include <glfw/glfw3native.h>
 
 #ifdef KAIWA_HAS_PADDLEOCR
+#include "kaiwa_snippet.hpp"
+#include "kaiwa_theme.hpp"
+#include "reading_strip.hpp"
+#include "reading_strip_window.hpp"
+
+#include "imgui.h"
+#include "lookup_log.hpp"
+#include "nihongo/tokenizer.hpp"
+#include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/tokenizer_factory.hpp"
+
 #include "ocr/image_utils.hpp"
 #include "ocr/ocr_manager.hpp"
 #include <opencv2/core.hpp>
 #include "metrics/profiler.hpp"
+
+#include <algorithm>
+#include <string>
+#include <vector>
 #endif
 
 namespace
@@ -66,6 +97,198 @@ bool frameChanged(const cv::Mat &frame)
     const double score = (mean[0] + mean[1] + mean[2]) / 3.0;
     return score > g_watch.diffThreshold;
 }
+
+/* ── The strip ──────────────────────────────────────────────────────── */
+
+/// The overlay's own size floor, from captureOverlayInit (NC-2).
+constexpr int kOverlayMinW = 640;
+constexpr int kOverlayMinH = 480;
+
+struct StripState
+{
+    bool enabled = true;
+    KaiwaUI::FamiliarityRule rule;
+    /// True while the strip owns the overlay's geometry, so the restore on
+    /// the way out happens exactly once and only if it is owed.
+    bool ownsHost = false;
+    /// The overlay's size floor, saved before the strip lowers it. The
+    /// overlay is normally a monitor-sized surface with a 640x480 minimum
+    /// (NC-2); a subtitle strip is a fraction of that in both directions,
+    /// and without this the window simply refuses to be the size the
+    /// placement asked for.
+    int savedMinW = 640;
+    int savedMinH = 480;
+    /// The text last turned into a line. Watch re-OCRs whenever pixel noise
+    /// trips the change gate, and rebuilding an identical line would throw
+    /// away the measurement and flicker for nothing.
+    std::string lastText;
+    /// A line was built and has not been logged yet. The log wants the
+    /// placement too, and the placement is only known once the strip has
+    /// been measured - which happens a few statements later, in the draw.
+    bool pendingLog = false;
+};
+
+StripState g_strip;
+
+/// Distinct days this word was looked up. One log, opened once.
+int distinctDaysOf(const std::string &surface)
+{
+    static Notes::LookupLog log;
+    try
+    {
+        return log.stats(surface).distinctDays;
+    }
+    catch (const std::exception &e)
+    {
+        LOG_DEBUG("Strip: lookup stats for '{}' failed: {}\n", surface, e.what());
+        return 0;
+    }
+}
+
+/// The OCR result's items as one line, in the order the engine returned
+/// them, low-confidence boxes dropped exactly as the popup path drops them.
+std::string joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
+{
+    std::string text;
+    for (const auto &item : result.items)
+    {
+        if (item.confidence < 0.3f || item.text.empty())
+        {
+            continue;
+        }
+        if (!text.empty())
+        {
+            text += ' ';
+        }
+        text += item.text;
+    }
+    return text;
+}
+
+/// Tokenize the line and give each word what the strip needs to draw it.
+///
+/// The dictionary work is per OCR result, not per frame (research R7), and
+/// under `lockSearch()` because DictSearch is not internally synchronized
+/// (#328). Held across the tokenize and the per-token queries, then dropped
+/// before anything is drawn.
+std::vector<KaiwaUI::Strip::Token> tokenizeForStrip(const std::string &text)
+{
+    std::vector<KaiwaUI::Strip::Token> out;
+    auto search = SnippetProcessor::get().lockSearch();
+    if (!search || !search->jmdict)
+    {
+        return out;
+    }
+
+    Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
+    Tokenizer::Options opts;
+    const auto tokenizer = Tokenizer::makeTokenizer(dict, opts, nullptr);
+    if (!tokenizer)
+    {
+        return out;
+    }
+
+    for (const Tokenizer::Token &token : tokenizer->tokenize(text))
+    {
+        if (token.text.empty())
+        {
+            continue;
+        }
+        KaiwaUI::Strip::Token st;
+        st.surface = token.text;
+        st.beginCp = token.start;
+        st.endCp = token.end;
+        if (token.dict_id.has_value())
+        {
+            st.entryId = *token.dict_id;
+            const auto readings = search->jmdict->reading_by_id(st.entryId);
+            if (!readings.empty())
+            {
+                st.reading = readings.front();
+            }
+            const auto kanji = search->jmdict->kanji_by_id(st.entryId);
+            st.dictionaryForm = kanji.empty() ? st.reading : kanji.front();
+            // A word already written in kana needs no reading above it.
+            if (st.reading == st.surface)
+            {
+                st.reading.clear();
+            }
+        }
+        out.push_back(std::move(st));
+    }
+    return out;
+}
+
+/// The monitor the watched region sits on, as a rectangle in the same
+/// virtual-desktop coordinates the region uses.
+KaiwaUI::Strip::Rect screenAround(const KaiwaUI::Strip::Rect &region)
+{
+    int count = 0;
+    GLFWmonitor **monitors = glfwGetMonitors(&count);
+    const float cx = region.x + region.w * 0.5f;
+    const float cy = region.y + region.h * 0.5f;
+    for (int i = 0; i < count; ++i)
+    {
+        const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
+        int mx = 0, my = 0;
+        glfwGetMonitorPos(monitors[i], &mx, &my);
+        if (mode == nullptr)
+        {
+            continue;
+        }
+        const float x = static_cast<float>(mx);
+        const float y = static_cast<float>(my);
+        const float w = static_cast<float>(mode->width);
+        const float h = static_cast<float>(mode->height);
+        if (cx >= x && cx < x + w && cy >= y && cy < y + h)
+        {
+            return KaiwaUI::Strip::Rect{x, y, w, h};
+        }
+    }
+    // The region's centre is on no monitor (it was dragged off the desk, or
+    // a display was unplugged mid-watch). The primary is a defensible
+    // answer and placeStrip clamps into whatever it is given.
+    GLFWmonitor *primary = glfwGetPrimaryMonitor();
+    const GLFWvidmode *mode = primary ? glfwGetVideoMode(primary) : nullptr;
+    if (mode == nullptr)
+    {
+        return KaiwaUI::Strip::Rect{0.0f, 0.0f, 1920.0f, 1080.0f};
+    }
+    int mx = 0, my = 0;
+    glfwGetMonitorPos(primary, &mx, &my);
+    return KaiwaUI::Strip::Rect{static_cast<float>(mx), static_cast<float>(my), static_cast<float>(mode->width),
+                                static_cast<float>(mode->height)};
+}
+
+/// Take the overlay over for the strip: no activation, click-through, and a
+/// size floor low enough for one line of text.
+void seizeHost()
+{
+    if (g_strip.ownsHost)
+    {
+        return;
+    }
+    // GLFW exposes no getter for the limits it is holding, so the restore
+    // value is the one captureOverlayInit sets rather than one read back.
+    // If that constant moves, this one has to move with it - which is why
+    // it is named here instead of being written as a bare 640 below.
+    g_strip.savedMinW = kOverlayMinW;
+    g_strip.savedMinH = kOverlayMinH;
+    glfwSetWindowSizeLimits(overlayWindow, 1, 1, GLFW_DONT_CARE, GLFW_DONT_CARE);
+
+    // FR-002: the video keeps focus. WS_EX_NOACTIVATE is the only thing
+    // that makes a window that MOVES every few hundred milliseconds stop
+    // stealing activation, and it has to be on the HWND - GLFW has no
+    // attribute for it (research R2).
+    HWND hwnd = glfwGetWin32Window(overlayWindow);
+    if (hwnd != nullptr)
+    {
+        const LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE);
+    }
+    g_strip.ownsHost = true;
+}
+
 #endif
 } // namespace
 
@@ -87,27 +310,101 @@ void setWatchRegion(double x, double y, double w, double h)
     g_watch.intervalSec = settings.getInt("ocr.watch.interval_ms", 400) / 1000.0;
     g_watch.diffThreshold = settings.getFloat("ocr.watch.diff_threshold", 2.0f);
 
+#ifdef KAIWA_HAS_PADDLEOCR
+    // Seeded here and re-read on every capture tick, so it can be changed
+    // while Watch is running (FR-003).
+    g_strip.enabled = settings.getBool("strip.enabled", true);
+    g_strip.rule.learningDays = settings.getInt("strip.familiarity.learning_days", 2);
+    g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
+    g_strip.lastText.clear();
+    KaiwaUI::Strip::clearLine();
+    LOG_INFO("Watch presentation: {}\n", g_strip.enabled ? "reading strip" : "popups (strip.enabled=false)");
+#endif
+
     LOG_INFO("Watch zone armed: ({:.0f},{:.0f}) {:.0f}x{:.0f}, interval {:.0f}ms, threshold {:.1f}\n", x, y, w, h,
              g_watch.intervalSec * 1000.0, g_watch.diffThreshold);
+}
+
+void releaseWatchStrip()
+{
+#ifdef KAIWA_HAS_PADDLEOCR
+    if (!g_strip.ownsHost)
+    {
+        return;
+    }
+    RECORD_CALL();
+    HWND hwnd = glfwGetWin32Window(overlayWindow);
+    if (hwnd != nullptr)
+    {
+        const LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex & ~static_cast<LONG_PTR>(WS_EX_NOACTIVATE));
+    }
+    glfwSetWindowSizeLimits(overlayWindow, g_strip.savedMinW, g_strip.savedMinH, GLFW_DONT_CARE, GLFW_DONT_CARE);
+
+    // Back to the monitor-sized surface every other mode in this shell
+    // expects. Leaving it strip-sized would hand the next window a 40px
+    // tall viewport, which is how a fixed layout becomes an empty screen.
+    GLFWmonitor *monitor = getMonitorAtCursor();
+    const GLFWvidmode *mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+    if (mode != nullptr)
+    {
+        int mx = 0, my = 0;
+        glfwGetMonitorPos(monitor, &mx, &my);
+        glfwSetWindowPos(overlayWindow, mx, my);
+        glfwSetWindowSize(overlayWindow, mode->width - 1, mode->height - 1);
+    }
+    glfwSetWindowOpacity(overlayWindow, 0.0f);
+    KaiwaUI::Strip::clearLine();
+    g_strip.lastText.clear();
+    g_strip.ownsHost = false;
+    LOG_DEBUG("Watch strip released; overlay restored to monitor size\n");
+#endif
 }
 
 void drawKaiwa_watchWindow()
 {
     RECORD_CALL();
-    // The overlay stays hidden while watching; the popups are the only UI.
-    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
-    if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
-    {
-        glfwSetWindowOpacity(overlayWindow, 0.0f);
-    }
 
 #ifdef KAIWA_HAS_PADDLEOCR
     auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+
+    if (!g_strip.enabled)
+    {
+        // The popup presentation, unchanged: the overlay stays hidden and
+        // the Win32 popups are the only UI.
+        glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+        if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
+        {
+            glfwSetWindowOpacity(overlayWindow, 0.0f);
+        }
+    }
 
     const double now = glfwGetTime();
     if (now - g_watch.lastCaptureTime >= g_watch.intervalSec && g_watch.w >= 1.0 && g_watch.h >= 1.0)
     {
         g_watch.lastCaptureTime = now;
+
+        // Dismiss and recall, mid-watch (FR-003). Toggling strip.enabled in
+        // settings takes effect on the next tick; leaving Watch to change
+        // how Watch looks would be a poor way to compare the two.
+        const bool wanted = Settings::SettingsManager::get().getBool("strip.enabled", true);
+        if (wanted != g_strip.enabled)
+        {
+            g_strip.enabled = wanted;
+            LOG_INFO("Watch presentation switched to {}\n", wanted ? "the reading strip" : "popups");
+            if (!wanted)
+            {
+                // Hand the overlay back before the popups need the screen.
+                releaseWatchStrip();
+            }
+            else
+            {
+                // The popups were the presentation a moment ago; they must
+                // not stay on screen underneath the strip.
+                destroyOcrPopups();
+                g_strip.lastText.clear();
+            }
+        }
 
         HBITMAP bitmap = takeScreenshot(g_watch.x, g_watch.y, g_watch.w, g_watch.h);
         if (bitmap)
@@ -125,8 +422,103 @@ void drawKaiwa_watchWindow()
         }
     }
 
-    // Refresh popups when a result lands; never take focus away from the video.
-    presentOcrResult(/*takeFocus=*/false);
+    if (!g_strip.enabled)
+    {
+        // Refresh popups when a result lands; never take focus from the video.
+        presentOcrResult(/*takeFocus=*/false);
+        return;
+    }
+
+    /* ── The strip ───────────────────────────────────────────────────── */
+
+    // A result lands: build the line ONCE, here, on the result path.
+    if (ocrMgr.hasResult())
+    {
+        auto result = ocrMgr.popResult();
+        const std::string text = joinRecognised(result);
+        if (text != g_strip.lastText)
+        {
+            g_strip.lastText = text;
+            KaiwaUI::Strip::Line line = KaiwaUI::Strip::buildLine(
+                text, tokenizeForStrip(text), g_strip.rule, distinctDaysOf,
+                // US3 owns "saved to flashcards"; until then the
+                // colour comes from the lookup log alone, which is
+                // the signal the rule was written against.
+                [](const std::string &) { return false; },
+                // US4 owns the translation. An empty line is not a
+                // blank: buildTranslationLine's None case is what
+                // makes the strip SAY it has no translation.
+                KaiwaUI::TranslationLine{});
+            KaiwaUI::Strip::setLine(std::move(line));
+            g_strip.pendingLog = true;
+        }
+    }
+
+    if (!KaiwaUI::Strip::hasLine())
+    {
+        // Nothing read yet. Stay out of the way rather than showing an
+        // empty box over the video.
+        if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
+        {
+            glfwSetWindowOpacity(overlayWindow, 0.0f);
+        }
+        return;
+    }
+
+    seizeHost();
+
+    const KaiwaUI::Strip::Rect region{static_cast<float>(g_watch.x), static_cast<float>(g_watch.y),
+                                      static_cast<float>(g_watch.w), static_cast<float>(g_watch.h)};
+    const KaiwaUI::Strip::Rect screen = screenAround(region);
+
+    // Measure, place, then size the host to the answer. placeStrip owns
+    // every rule about where it may go; nothing here re-decides one.
+    KaiwaUI::Strip::Rect desired = KaiwaUI::Strip::desiredSize(screen.w * 0.9f);
+    desired.w = std::max(desired.w, 320.0f);
+    const KaiwaUI::Strip::Placement placement = KaiwaUI::Strip::placeStrip(region, screen, desired);
+
+    const HWND before = GetForegroundWindow();
+
+    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+    glfwSetWindowPos(overlayWindow, static_cast<int>(placement.rect.x), static_cast<int>(placement.rect.y));
+    glfwSetWindowSize(overlayWindow, std::max(1, static_cast<int>(placement.rect.w)),
+                      std::max(1, static_cast<int>(placement.rect.h)));
+    glfwSetWindowOpacity(overlayWindow, 0.96f);
+
+    if (g_strip.pendingLog)
+    {
+        // FR-012 / SC-003: once per built line, never per frame. Logged
+        // here rather than at build time because the placement is half of
+        // what the log records.
+        LOG_INFO("{}\n", KaiwaUI::Strip::renderLogLine(KaiwaUI::Strip::currentLine(), placement));
+        g_strip.pendingLog = false;
+    }
+
+    const KaiwaPalette &palette = kaiwaTheme();
+    ImGuiIO &io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, palette.ground);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                                   ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoScrollbar;
+    if (ImGui::Begin("##KaiwaReadingStrip", nullptr, flags))
+    {
+        KaiwaUI::Strip::draw();
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+
+    // The assertion FR-002 needs, in the only place it can be made: if the
+    // strip moved and the foreground window changed with it, the video just
+    // lost focus and WS_EX_NOACTIVATE is not doing its job.
+    const HWND after = GetForegroundWindow();
+    if (before != after && after == glfwGetWin32Window(overlayWindow))
+    {
+        LOG_WARN("Watch strip took focus from the video — WS_EX_NOACTIVATE is not holding\n");
+    }
 #else
     // Watch mode needs the native OCR engine.
     LOG_WARN("Watch mode unavailable: built without PaddleOCR\n");
