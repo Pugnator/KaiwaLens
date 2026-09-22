@@ -24,6 +24,10 @@ add_library(kaiwa_ocr STATIC
   "${_ocr_dir}/paddleocr_engine.cc"
   "${_ocr_dir}/preprocess.cc"
   "${_ocr_dir}/postprocess.cc"
+  # Spec 019: the contour geometry the post-processing is built on,
+  # written out so OpenCV can eventually leave. Not wired into
+  # postprocess.cc yet - the decision gate is tst_geometry.cc.
+  "${_ocr_dir}/geometry.cc"
   "${_ocr_dir}/image_utils.cc"
   "${_ocr_dir}/path_utils.cc"
   "${_ocr_dir}/http_ocr_engine.cc"

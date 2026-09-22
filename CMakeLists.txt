@@ -979,6 +979,9 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
       tests/cpp/ocr/tst_ocr_factory.cc
       tests/cpp/ocr/tst_ocr_types.cc
       tests/cpp/ocr/tst_det_rescale.cc
+      # Spec 019's decision gate: hand-written contour geometry against
+      # known answers, and against OpenCV while OpenCV is still here.
+      tests/cpp/ocr/tst_geometry.cc
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})
