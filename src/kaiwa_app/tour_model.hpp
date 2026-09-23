@@ -79,8 +79,10 @@ struct Step
 {
     /// `chapter.name`. Stable: the record and the saved progress store it.
     std::string id;
+    /// title, caption and waiting are phrase keys (spec 024): the words are
+    /// looked up in the learner's language when the step is shown.
     std::string title;
-    /// May contain `{key:hotkeys.capture}`, replaced when shown (FR-007).
+    /// Its phrase may contain `{key:hotkeys.capture}`, replaced when shown (FR-007).
     std::string caption;
     /// Anchor board name to light; empty for a caption-only step.
     std::string anchor;
@@ -101,7 +103,7 @@ struct Step
 struct Chapter
 {
     ChapterId id;
-    std::string title;
+    std::string title; ///< a phrase key
     /// Only the reading chapter: the tour counts as done when it is.
     bool required = false;
     std::vector<Step> steps;

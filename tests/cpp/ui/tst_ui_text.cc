@@ -86,10 +86,21 @@ bool offered(std::string_view code)
 }
 } // namespace
 
+/// Every test here swaps the languages; the next test file must find the
+/// real ones again.
+class UiText : public ::testing::Test
+{
+  protected:
+    void TearDown() override
+    {
+        Text::resetForTests();
+    }
+};
+
 // ──────────────────────────────────────────────────────────────────────
 // The files actually compiled in obey the rules the build check enforces.
 // ──────────────────────────────────────────────────────────────────────
-TEST(UiText, TheShippedFilesParseCleanAndEnglishIsReleased)
+TEST_F(UiText, TheShippedFilesParseCleanAndEnglishIsReleased)
 {
     std::vector<Lang::EmbeddedLanguageFile> shipped(Lang::kEmbeddedLanguageFiles,
                                                     Lang::kEmbeddedLanguageFiles + Lang::kEmbeddedLanguageFileCount);
@@ -129,7 +140,7 @@ TEST(UiText, TheShippedFilesParseCleanAndEnglishIsReleased)
 // ──────────────────────────────────────────────────────────────────────
 // Lookup, labels and the fallback chain.
 // ──────────────────────────────────────────────────────────────────────
-TEST(UiText, LabelsKeepTheirIdentityWhateverTheText)
+TEST_F(UiText, LabelsKeepTheirIdentityWhateverTheText)
 {
     useReleasedRussian();
     EXPECT_STREQ(Text::label("common.save"), "Save###common.save");
@@ -138,7 +149,7 @@ TEST(UiText, LabelsKeepTheirIdentityWhateverTheText)
     EXPECT_EQ(std::string(Text::label("common.save")), kSohranit + "###common.save");
 }
 
-TEST(UiText, AMissingPhraseShowsEnglishThenTheKey)
+TEST_F(UiText, AMissingPhraseShowsEnglishThenTheKey)
 {
     useDraftRussian(true);
     ASSERT_TRUE(Text::setLanguage("ru"));
@@ -146,7 +157,7 @@ TEST(UiText, AMissingPhraseShowsEnglishThenTheKey)
     EXPECT_STREQ(Text::tr("common.no_such_key"), "common.no_such_key");
 }
 
-TEST(UiText, SwitchingBumpsTheGenerationAndRefreshesLabels)
+TEST_F(UiText, SwitchingBumpsTheGenerationAndRefreshesLabels)
 {
     useReleasedRussian();
     const std::string before = Text::label("common.save");
@@ -158,7 +169,7 @@ TEST(UiText, SwitchingBumpsTheGenerationAndRefreshesLabels)
     EXPECT_EQ(Text::currentCode(), "ru");
 }
 
-TEST(UiText, PluralPicksTheFormByTheLanguagesOwnRule)
+TEST_F(UiText, PluralPicksTheFormByTheLanguagesOwnRule)
 {
     useReleasedRussian("ru");
     ASSERT_EQ(Text::currentCode(), "ru");
@@ -173,7 +184,7 @@ TEST(UiText, PluralPicksTheFormByTheLanguagesOwnRule)
     EXPECT_EQ(Text::plural("common.lookups", 2, {{"date", "D"}}), "Looked up 2 times since D.");
 }
 
-TEST(UiText, FillNeverReadsATranslationAsAFormat)
+TEST_F(UiText, FillNeverReadsATranslationAsAFormat)
 {
     Text::useFilesForTests({file("en", "_language", kEnHeaders),
                             file("en", "common", std::string("common.odd = 100% {unknown} {name} %s %n\n"))});
@@ -184,7 +195,7 @@ TEST(UiText, FillNeverReadsATranslationAsAFormat)
 // ──────────────────────────────────────────────────────────────────────
 // Numbers, lists and dates follow the interface language.
 // ──────────────────────────────────────────────────────────────────────
-TEST(UiText, NumbersFollowTheLanguage)
+TEST_F(UiText, NumbersFollowTheLanguage)
 {
     useReleasedRussian();
     EXPECT_EQ(Text::number(1234567), "1,234,567");
@@ -195,14 +206,14 @@ TEST(UiText, NumbersFollowTheLanguage)
     EXPECT_EQ(Text::number(12), "12");
 }
 
-TEST(UiText, ListsUseTheSeparatorPhrase)
+TEST_F(UiText, ListsUseTheSeparatorPhrase)
 {
     useReleasedRussian();
     EXPECT_EQ(Text::list({"JMdict", "Tatoeba", "KANJIDIC"}), "JMdict, Tatoeba, KANJIDIC");
     EXPECT_EQ(Text::list({}), "");
 }
 
-TEST(UiText, DatesFollowTheLanguage)
+TEST_F(UiText, DatesFollowTheLanguage)
 {
     useReleasedRussian();
     const std::time_t when = 1790157600; // 2026-09-23
@@ -214,7 +225,7 @@ TEST(UiText, DatesFollowTheLanguage)
     EXPECT_NE(ru.find('\xD1'), std::string::npos) << "no Cyrillic in the Russian date: " << ru;
 }
 
-TEST(UiText, WideRoundTripsCyrillicAndJapanese)
+TEST_F(UiText, WideRoundTripsCyrillicAndJapanese)
 {
     const std::wstring w = Text::wide(kRusskiy + " \xE3\x81\x82"); // Русский あ
     ASSERT_EQ(w.size(), 9u);
@@ -226,7 +237,7 @@ TEST(UiText, WideRoundTripsCyrillicAndJapanese)
 // The gate (FR-027): a draft is never offered unless drafts are shown, and
 // never chosen from Windows even when they are.
 // ──────────────────────────────────────────────────────────────────────
-TEST(UiText, ADraftIsHiddenAndNeverChosenFromWindows)
+TEST_F(UiText, ADraftIsHiddenAndNeverChosenFromWindows)
 {
     useDraftRussian(false);
     EXPECT_FALSE(offered("ru"));
@@ -238,7 +249,7 @@ TEST(UiText, ADraftIsHiddenAndNeverChosenFromWindows)
     EXPECT_EQ(Text::currentCode(), "en") << "a hidden draft named in the setting must not be used";
 }
 
-TEST(UiText, AShownDraftCanBeChosenButNotFromWindows)
+TEST_F(UiText, AShownDraftCanBeChosenButNotFromWindows)
 {
     useDraftRussian(true);
     EXPECT_TRUE(offered("ru"));
@@ -254,7 +265,7 @@ TEST(UiText, AShownDraftCanBeChosenButNotFromWindows)
     EXPECT_TRUE(marked) << "a draft must be listed as a draft, with the reason";
 }
 
-TEST(UiText, AReleasedLanguageFollowsWindowsAndTheSettingWins)
+TEST_F(UiText, AReleasedLanguageFollowsWindowsAndTheSettingWins)
 {
     useReleasedRussian("", {"ru-RU", "en-US"});
     EXPECT_EQ(Text::currentCode(), "ru");
@@ -264,7 +275,7 @@ TEST(UiText, AReleasedLanguageFollowsWindowsAndTheSettingWins)
     EXPECT_EQ(Text::currentCode(), "ru");
 }
 
-TEST(UiText, ThePseudoLanguageIsGeneratedFromEnglish)
+TEST_F(UiText, ThePseudoLanguageIsGeneratedFromEnglish)
 {
     useDraftRussian(true);
     ASSERT_TRUE(Text::setLanguage("pseudo"));

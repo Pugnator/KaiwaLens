@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include "tour_script.hpp"
+#include "ui_text.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -29,10 +30,20 @@ std::string lower(std::string text)
     return text;
 }
 
-/// Every piece of text a step can put on screen.
+/// Every piece of text a step can put on screen, in English: the step
+/// holds phrase keys (spec 024), and these checks are about the words.
 std::vector<std::string> textsOf(const Step &step)
 {
-    return {step.title, step.caption, step.waiting, step.autoSkipReason};
+    std::vector<std::string> texts;
+    for (const std::string *key : {&step.title, &step.caption, &step.waiting})
+    {
+        if (!key->empty())
+        {
+            texts.emplace_back(KaiwaUI::Text::tr(*key));
+        }
+    }
+    texts.push_back(step.autoSkipReason);
+    return texts;
 }
 
 /// Does @p text contain @p word as a whole word (so "tokens" and
@@ -53,6 +64,28 @@ bool containsWord(const std::string &text, const std::string &word)
     return false;
 }
 } // namespace
+
+// ──────────────────────────────────────────────────────────────────────
+// Every word the tour shows is a phrase English has (spec 024): a key
+// with no phrase would put the key itself on the learner's screen.
+// ──────────────────────────────────────────────────────────────────────
+TEST(TourScript, EveryTextIsAPhraseEnglishHas)
+{
+    for (const auto &chapter : script())
+    {
+        EXPECT_TRUE(KaiwaUI::Text::has(chapter.title)) << chapter.title;
+        for (const auto &step : chapter.steps)
+        {
+            for (const std::string *key : {&step.title, &step.caption, &step.waiting})
+            {
+                if (!key->empty())
+                {
+                    EXPECT_TRUE(KaiwaUI::Text::has(*key)) << step.id << ": no English phrase " << *key;
+                }
+            }
+        }
+    }
+}
 
 // ──────────────────────────────────────────────────────────────────────
 // The codebase's words never reach the screen (FR-021).

@@ -5,12 +5,13 @@
 #include "kaiwa_app.hpp"
 #include "logger/log.hpp"
 #include "kaiwa_snippet.hpp"
+#include "ui_text.hpp"
 #include <iostream>
 #include "imgui.h"
 #include <GLFW/glfw3.h>
 #include "metrics/profiler.hpp"
 
-NOTIFYICONDATA nid;
+NOTIFYICONDATAW nid;
 
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -18,7 +19,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     switch (uMsg)
     {
     case WM_DESTROY:
-        Shell_NotifyIcon(NIM_DELETE, &nid);
+        Shell_NotifyIconW(NIM_DELETE, &nid);
         PostQuitMessage(0);
         break;
     case WM_TRAYICON:
@@ -39,12 +40,20 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                 HMENU hMenu = CreatePopupMenu();
                 if (hMenu)
                 {
-                    InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 2, "Settings");
-                    InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 5, "Anki Deck Browser");
-                    InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 6, "Word games");
-                    InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 7, "Check for Updates");
-                    InsertMenu(hMenu, -1, MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
-                    InsertMenu(hMenu, -1, MF_BYPOSITION | MF_STRING, 4, "Exit");
+                    // Built on every right-click, so it is always in the
+                    // current language; wide, so any language survives the
+                    // system code page (spec 024, FR-012).
+                    const auto item = [hMenu](UINT id, const char *key)
+                    {
+                        InsertMenuW(hMenu, static_cast<UINT>(-1), MF_BYPOSITION | MF_STRING, id,
+                                    KaiwaUI::Text::wide(KaiwaUI::Text::tr(key)).c_str());
+                    };
+                    item(2, KaiwaUI::Text::key("tray.settings"));
+                    item(5, KaiwaUI::Text::key("tray.anki"));
+                    item(6, KaiwaUI::Text::key("tray.word_games"));
+                    item(7, KaiwaUI::Text::key("tray.check_updates"));
+                    InsertMenuW(hMenu, static_cast<UINT>(-1), MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
+                    item(4, KaiwaUI::Text::key("tray.exit"));
                     UINT clicked =
                         TrackPopupMenu(hMenu, TPM_RETURNCMD | TPM_NONOTIFY, curPoint.x, curPoint.y, 0, hWnd, nullptr);
                     switch (clicked)
@@ -114,7 +123,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         case SC_MINIMIZE:
             break;
         case SC_CLOSE:
-            Shell_NotifyIcon(NIM_DELETE, &nid);
+            Shell_NotifyIconW(NIM_DELETE, &nid);
             DestroyWindow(hWnd);
             break;
         default:
@@ -158,7 +167,7 @@ void MinimizeToTray(HWND hWnd)
 void RestoreFromTray(HWND hWnd)
 {
     RECORD_CALL();
-    // Shell_NotifyIcon(NIM_DELETE, &nid);
+    // Shell_NotifyIconW(NIM_DELETE, &nid);
     ShowWindow(hWnd, SW_RESTORE);
     SetForegroundWindow(hWnd);
 }

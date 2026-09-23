@@ -8,6 +8,7 @@
 #include "kaiwa_app.hpp"
 #include "kaiwa_ocr.hpp"
 #include "kaiwa_snippet.hpp"
+#include "ui_text.hpp"
 #include "nihongo/tokenizer.hpp"
 #include "nihongo/tokenizer_factory.hpp"
 #include "nihongo/tokenizer_dicts.hpp"
@@ -312,12 +313,12 @@ void drawOCR_UI()
 
         if (ocrMgr.isProcessing())
         {
-            statusText = "Recognizing...";
+            statusText = KaiwaUI::Text::tr("capture.status.recognizing");
             statusColor = IM_COL32(255, 255, 100, 220);
         }
         else if (!ocrMgr.isReady())
         {
-            statusText = "OCR unavailable";
+            statusText = KaiwaUI::Text::tr("capture.status.unavailable");
             statusColor = IM_COL32(255, 100, 100, 220);
         }
 
@@ -528,7 +529,10 @@ static void showStatus(const std::wstring &text, bool isError, double holdSecond
         g_statusClassRegistered = true;
     }
 
-    constexpr int kW = 260;
+    // At least 260 wide, and as wide as the text needs: the messages come
+    // from the lookup now, and a translation is often longer than the
+    // English this width was chosen for (spec 024, FR-009).
+    int kW = 260;
     constexpr int kH = 34;
     if (!g_statusWindow)
     {
@@ -542,6 +546,14 @@ static void showStatus(const std::wstring &text, bool isError, double holdSecond
     }
     if (g_statusWindow)
     {
+        // Measured with the window's own DC, so with the font WM_PAINT draws in.
+        if (HDC dc = GetDC(g_statusWindow))
+        {
+            RECT need{0, 0, 0, 0};
+            DrawTextW(dc, g_statusText.c_str(), -1, &need, DT_CALCRECT | DT_SINGLELINE);
+            ReleaseDC(g_statusWindow, dc);
+            kW = (std::max)(kW, static_cast<int>(need.right - need.left) + 24);
+        }
         SetWindowPos(g_statusWindow, HWND_TOPMOST, g_statusX, g_statusY, kW, kH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         InvalidateRect(g_statusWindow, nullptr, TRUE);
     }
@@ -571,12 +583,12 @@ void noteCaptureSubmitted(double x, double y, bool engineReady)
     if (!engineReady)
     {
         g_awaitingResult = false;
-        showStatus(L"OCR unavailable — models failed to load", true, 4.0);
+        showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr("capture.status.models_failed")), true, 4.0);
         return;
     }
     g_awaitingResult = true;
     g_statusStartedAt = glfwGetTime();
-    showStatus(L"Recognizing…", false, 0.0);
+    showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr("capture.status.recognizing")), false, 0.0);
 }
 
 void updateCaptureStatus()
@@ -599,7 +611,7 @@ void updateCaptureStatus()
         if (now - g_statusStartedAt > budget)
         {
             g_awaitingResult = false;
-            showStatus(L"OCR timed out", true, 3.0);
+            showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr("capture.status.timed_out")), true, 3.0);
         }
     }
 #endif
@@ -1223,7 +1235,7 @@ void presentOcrResult(bool takeFocus)
     else
     {
         g_awaitingResult = false;
-        showStatus(L"No text recognized", true, 2.5);
+        showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr("capture.status.no_text")), true, 2.5);
         FocusTour::noteNoJapanese();
     }
     (void)takeFocus;

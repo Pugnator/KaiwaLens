@@ -47,10 +47,14 @@
 #include "kaiwa_theme.hpp"
 #include "kaiwalens.hpp"
 #include "settings/manager.hpp"
+#include "ui_text.hpp"
 #include "metrics/profiler.hpp"
+
+namespace ui = KaiwaUI::Text;
 
 namespace
 {
+/// Phrase keys, both: the names and licences read in every language.
 struct DataSource
 {
     const char *name;
@@ -61,13 +65,13 @@ struct DataSource
 // EDRDG asks that applications using JMdict and KANJIDIC acknowledge them
 // visibly; this is the point at which the user actually agrees to the terms.
 constexpr DataSource kSources[] = {
-    {"JMdict / JMnedict", "CC BY-SA 4.0 - Electronic Dictionary Research and Development Group"},
-    {"KANJIDIC2", "CC BY-SA 4.0 - EDRDG"},
-    {"KanjiVG", "CC BY-SA 3.0 - Ulrich Apel"},
-    {"Tatoeba example sentences", "CC BY 2.0 FR - Tatoeba contributors"},
+    {ui::key("setup.source.jmdict"), ui::key("setup.licence.jmdict")},
+    {ui::key("setup.source.kanjidic"), ui::key("setup.licence.kanjidic")},
+    {ui::key("setup.source.kanjivg"), ui::key("setup.licence.kanjivg")},
+    {ui::key("setup.source.tatoeba"), ui::key("setup.licence.tatoeba")},
     // BSD-3-Clause arm (#292): the data is read, no UniDic code is linked.
-    {"UniDic", "BSD-3-Clause - NINJAL"},
-    {"Japanese WordNet", "see upstream licence"},
+    {ui::key("setup.source.unidic"), ui::key("setup.licence.unidic")},
+    {ui::key("setup.source.wordnet"), ui::key("setup.licence.wordnet")},
 };
 
 bool g_licenceAccepted = false;
@@ -78,7 +82,8 @@ bool g_downloadStarted = false;
 /// flag showed the download's progress card above the source build's.
 bool g_sourceBuildStarted = false;
 bool g_dismissed = false;
-std::string g_status;
+/// A phrase key for the line under the actions; empty for none.
+std::string g_statusKey;
 
 /// True when the corpus has no usable content yet.
 ///
@@ -120,7 +125,7 @@ std::optional<bool> g_corpusEmptyCache;
 struct RequiredDictionary
 {
     const char *settingsName;
-    const char *displayName;
+    const char *displayName; ///< a phrase key
     bool (*isEmpty)();
     bool mandatory;
 };
@@ -129,10 +134,10 @@ struct RequiredDictionary
 // Cut mechanic have nothing to draw, which reads as a broken feature
 // rather than as a missing dictionary.
 constexpr RequiredDictionary kRequiredDictionaries[] = {
-    {"JMDICT", "JMdict (words)", &DictManagement::isJmDictEmpty, true},
-    {"KANJIDICT", "KANJIDIC (kanji)", &DictManagement::isKanjiEmpty, false},
-    {"KANJI_VG", "KanjiVG (stroke order)", &DictManagement::isKanjiVGEmpty, false},
-    {"UNIDIC", "UniDic (word segmentation)", &DictManagement::isUniDicEmpty, false},
+    {"JMDICT", ui::key("setup.dict.jmdict"), &DictManagement::isJmDictEmpty, true},
+    {"KANJIDICT", ui::key("setup.dict.kanjidic"), &DictManagement::isKanjiEmpty, false},
+    {"KANJI_VG", ui::key("setup.dict.kanjivg"), &DictManagement::isKanjiVGEmpty, false},
+    {"UNIDIC", ui::key("setup.dict.unidic"), &DictManagement::isUniDicEmpty, false},
 };
 
 bool dictionaryRequired(const RequiredDictionary &dictionary)
@@ -141,7 +146,7 @@ bool dictionaryRequired(const RequiredDictionary &dictionary)
            Settings::SettingsManager::get().getDictionarySettings(dictionary.settingsName).enabled;
 }
 
-/// Display names of every required dictionary the corpus does not hold.
+/// Phrase keys of every required dictionary the corpus does not hold.
 /// A plain read - no cache is touched - so both callers below share it.
 std::vector<std::string> collectMissingDictionaries()
 {
@@ -241,7 +246,7 @@ void drawKaiwaBanner()
     draw->AddText(font, titleSize, ImVec2(cx - titleSz.x * 0.5f, top + kTile + 16.0f), ImGui::GetColorU32(p.ink),
                   title);
 
-    const char *latin = "J A P A N E S E   O N   S C R E E N";
+    const char *latin = ui::tr("setup.tagline");
     constexpr float latinSize = 13.0f;
     const ImVec2 latinSz = font->CalcTextSizeA(latinSize, FLT_MAX, 0.0f, latin);
     draw->AddText(font, latinSize, ImVec2(cx - latinSz.x * 0.5f, top + kTile + 56.0f), ImGui::GetColorU32(p.inkSoft),
@@ -334,7 +339,7 @@ void drawKaiwa_firstRunWindow()
     const ImGuiWindowFlags kFlags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
 
-    ImGui::Begin("KaiwaLens setup", nullptr, kFlags);
+    ImGui::Begin(ui::label("setup.title", "KaiwaLensSetup"), nullptr, kFlags);
 
     drawKaiwaBanner();
 
@@ -391,9 +396,7 @@ void drawKaiwa_firstRunWindow()
 
         if (*s_freshInstall)
         {
-            ImGui::TextWrapped("KaiwaLens needs its Japanese dictionaries before it can look anything up. "
-                               "They are not bundled with the installer: the data is contributed by volunteers "
-                               "under licences of its own, so it is published separately and downloaded here.");
+            ImGui::TextWrapped("%s", ui::tr("setup.intro"));
         }
         else
         {
@@ -405,20 +408,15 @@ void drawKaiwa_firstRunWindow()
             // is one complete file that replaces whatever is there. Telling
             // somebody their half-built corpus will be kept and then
             // replacing it is a small lie the next screen would expose.
-            ImGui::TextWrapped(corpusBuildFromSourceEnabled()
-                                   ? "Some dictionaries are still missing - the last run did not finish. "
-                                     "Downloading the ready-made corpus replaces what is here with a complete "
-                                     "one; building from the sources keeps it and fetches only what is absent."
-                                   : "Some dictionaries are still missing - the last run did not finish. "
-                                     "Downloading the ready-made corpus replaces what is here with a complete "
-                                     "one, so this run does not depend on how far the last one got.");
+            ImGui::TextWrapped("%s", corpusBuildFromSourceEnabled() ? ui::tr("setup.resume_with_sources")
+                                                                    : ui::tr("setup.resume"));
             ImGui::Spacing();
-            kaiwaStatusText(KaiwaStatus::Warning, "Still missing:");
+            kaiwaStatusText(KaiwaStatus::Warning, std::string_view(ui::tr("setup.still_missing")));
             for (const auto &name : s_missingAtEntry)
             {
                 ImGui::Bullet();
                 ImGui::SameLine();
-                ImGui::TextUnformatted(name.c_str());
+                ImGui::TextUnformatted(ui::tr(name));
             }
         }
         ImGui::Spacing();
@@ -426,10 +424,9 @@ void drawKaiwa_firstRunWindow()
         // download and users who are surprised by it mid-way tend to kill it.
         // Both numbers, because they are different questions - what crosses
         // the connection, and what stays on the disk afterwards.
-        ImGui::TextWrapped("About 280 MB to download, and about 900 MB once installed. "
-                           "You can keep using KaiwaLens while it runs.");
+        ImGui::TextWrapped("%s", ui::tr("setup.size"));
 
-        kaiwaSectionHeader("The data and its licences");
+        kaiwaSectionHeader(ui::tr("setup.licences_heading"));
 
         // No fixed height: at 168px this card scrolled internally and hid
         // JMdict, KANJIDIC and KanjiVG - the three the user is most likely
@@ -445,17 +442,16 @@ void drawKaiwa_firstRunWindow()
                 ImGui::Bullet();
                 ImGui::PopStyleColor();
                 ImGui::SameLine();
-                ImGui::TextUnformatted(source.name);
+                ImGui::TextUnformatted(ui::tr(source.name));
                 ImGui::Indent();
-                ImGui::TextDisabled("%s", source.licence);
+                ImGui::TextDisabled("%s", ui::tr(source.licence));
                 ImGui::Unindent();
             }
         }
         kaiwaEndCard();
 
         ImGui::Spacing();
-        ImGui::TextDisabled("These terms cover the dictionary data only. KaiwaLens itself is MIT-licensed. "
-                            "Full details are in THIRD-PARTY-NOTICES.md, next to the application.");
+        ImGui::TextDisabled("%s", ui::tr("setup.terms_note"));
         ImGui::EndChild();
 
         ImGui::Separator();
@@ -466,7 +462,7 @@ void drawKaiwa_firstRunWindow()
         // the reader has to scroll back to find is a gate they will report
         // as a disabled button with no explanation.
         bool accepted = g_licenceAccepted;
-        if (ImGui::Checkbox("I accept the licences of the dictionary data", &accepted))
+        if (ImGui::Checkbox(ui::label("setup.accept"), &accepted))
         {
             g_licenceAccepted = accepted;
             settings.setDictionaryLicenceAccepted(accepted);
@@ -478,16 +474,16 @@ void drawKaiwa_firstRunWindow()
         {
             ImGui::BeginDisabled();
         }
-        if (kaiwaPrimaryButton("Download dictionaries", ImVec2(230, 40)))
+        if (kaiwaPrimaryButton(ui::label("setup.download"), ImVec2(230, 40)))
         {
             if (startPublishedCorpusFetch())
             {
                 g_downloadStarted = true;
-                g_status.clear();
+                g_statusKey.clear();
             }
             else
             {
-                g_status = "Could not start the download. Check the log for details.";
+                g_statusKey = ui::key("setup.status.download_not_started");
             }
         }
 
@@ -498,16 +494,16 @@ void drawKaiwa_firstRunWindow()
         if (corpusBuildFromSourceEnabled())
         {
             ImGui::SameLine();
-            if (kaiwaSecondaryButton("Build from sources", ImVec2(190, 40)))
+            if (kaiwaSecondaryButton(ui::label("setup.build_from_sources"), ImVec2(190, 40)))
             {
                 if (startDictionaryUpdate())
                 {
                     g_sourceBuildStarted = true;
-                    g_status.clear();
+                    g_statusKey.clear();
                 }
                 else
                 {
-                    g_status = "Could not start the build. Check the log for details.";
+                    g_statusKey = ui::key("setup.status.build_not_started");
                 }
             }
         }
@@ -517,7 +513,7 @@ void drawKaiwa_firstRunWindow()
         }
 
         ImGui::SameLine();
-        if (kaiwaSecondaryButton("Not now", ImVec2(130, 40)))
+        if (kaiwaSecondaryButton(ui::label("setup.not_now"), ImVec2(130, 40)))
         {
             // Dismiss for this session only. Nothing is marked as done, because
             // nothing was done — the next launch asks again, and Settings ->
@@ -529,7 +525,7 @@ void drawKaiwa_firstRunWindow()
         if (!g_licenceAccepted)
         {
             ImGui::Spacing();
-            ImGui::TextDisabled("Accept the licences above to enable the download.");
+            ImGui::TextDisabled("%s", ui::tr("setup.accept_hint"));
         }
     }
     else if (downloading)
@@ -538,28 +534,11 @@ void drawKaiwa_firstRunWindow()
         // report. Naming the step is what keeps a bar that stops moving at
         // 100% from looking like a hang: verifying a 277 MB archive and
         // unpacking it to 871 MB both take a while with nothing to count.
-        const char *what = "Getting the dictionaries ready.";
-        if (corpusView.stage == "checking")
-        {
-            what = "Asking which corpus is current.";
-        }
-        else if (corpusView.stage == "downloading")
-        {
-            what = "Downloading the corpus. You can keep using KaiwaLens while this runs.";
-        }
-        else if (corpusView.stage == "verifying")
-        {
-            what = "Checking the download against the checksum the site published.";
-        }
-        else if (corpusView.stage == "unpacking")
-        {
-            what = "Unpacking the corpus. It expands to about 900 MB.";
-        }
-        else if (corpusView.stage == "staging")
-        {
-            what = "Checking the unpacked corpus.";
-        }
-        ImGui::TextWrapped("%s", what);
+        // The stage is a token the download reports (research R17 F11);
+        // each has its sentence in update.corpus.*.
+        const std::string stageKey = ui::keyFor("update.corpus.", corpusView.stage);
+        ImGui::TextWrapped("%s", !corpusView.stage.empty() && ui::has(stageKey) ? ui::tr(stageKey)
+                                                                                : ui::tr("setup.stage.default"));
         ImGui::Spacing();
 
         if (kaiwaBeginCard("Progress"))
@@ -572,13 +551,12 @@ void drawKaiwa_firstRunWindow()
             {
                 // An indeterminate step. A full bar would claim it is done
                 // and an empty one that nothing is happening; neither is true.
-                ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(-FLT_MIN, 0), "working");
+                ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(-FLT_MIN, 0),
+                                   ui::tr("setup.working"));
             }
-            if (!corpusView.stage.empty())
-            {
-                ImGui::Spacing();
-                ImGui::TextDisabled("%s", corpusView.stage.c_str());
-            }
+            // The stage used to be echoed here as its internal token
+            // ("downloading"); the sentence above already names it, in the
+            // learner's language (spec 024).
         }
         kaiwaEndCard();
 
@@ -593,9 +571,9 @@ void drawKaiwa_firstRunWindow()
         {
             if (corpusView.cancelRequested)
             {
-                ImGui::TextDisabled("Cancelling...");
+                ImGui::TextDisabled("%s", ui::tr("setup.cancelling"));
             }
-            else if (kaiwaSecondaryButton("Cancel", ImVec2(130, 38)))
+            else if (kaiwaSecondaryButton(ui::label("setup.cancel"), ImVec2(130, 38)))
             {
                 requestPublishedCorpusCancel();
             }
@@ -607,26 +585,24 @@ void drawKaiwa_firstRunWindow()
             // nothing is installed until the restart, by design. Asking it
             // anyway is how the screen came to report a failure directly
             // under a bar reading 100% (2026-09-23).
-            kaiwaStatusText(KaiwaStatus::Success, "Downloaded and checked.");
+            kaiwaStatusText(KaiwaStatus::Success, std::string_view(ui::tr("setup.downloaded")));
             ImGui::Spacing();
-            ImGui::TextWrapped("KaiwaLens restarts to put the dictionaries in place. It takes a few seconds, "
-                               "and the window opens again by itself.");
+            ImGui::TextWrapped("%s", ui::tr("setup.restart_explained"));
             ImGui::Spacing();
-            if (kaiwaPrimaryButton("Restart now", ImVec2(200, 40)))
+            if (kaiwaPrimaryButton(ui::label("setup.restart_now"), ImVec2(200, 40)))
             {
                 if (!restartKaiwaLens())
                 {
-                    g_status = "Could not restart by itself. Quit KaiwaLens from the tray and open it again "
-                               "- the dictionaries are installed as it starts.";
+                    g_statusKey = ui::key("setup.status.restart_failed");
                 }
             }
             ImGui::SameLine();
-            if (kaiwaSecondaryButton("Later", ImVec2(130, 40)))
+            if (kaiwaSecondaryButton(ui::label("setup.later"), ImVec2(130, 40)))
             {
                 dismiss();
             }
             ImGui::Spacing();
-            ImGui::TextDisabled("Later is fine: the download is kept, and goes in the next time KaiwaLens starts.");
+            ImGui::TextDisabled("%s", ui::tr("setup.later_explained"));
         }
         else if (corpusView.hasResult)
         {
@@ -639,16 +615,16 @@ void drawKaiwa_firstRunWindow()
 
             if (usable)
             {
-                kaiwaStatusText(KaiwaStatus::Success, "Dictionaries are ready.");
+                kaiwaStatusText(KaiwaStatus::Success, std::string_view(ui::tr("setup.ready")));
                 ImGui::Spacing();
-                if (kaiwaPrimaryButton("Start using KaiwaLens", ImVec2(240, 40)))
+                if (kaiwaPrimaryButton(ui::label("setup.start"), ImVec2(240, 40)))
                 {
                     dismiss();
                 }
             }
             else
             {
-                kaiwaStatusText(KaiwaStatus::Danger, "The dictionaries were not installed.");
+                kaiwaStatusText(KaiwaStatus::Danger, std::string_view(ui::tr("setup.not_installed")));
                 if (!corpusView.error.empty())
                 {
                     ImGui::Spacing();
@@ -657,17 +633,17 @@ void drawKaiwa_firstRunWindow()
                 else if (!missing.empty())
                 {
                     ImGui::Spacing();
-                    ImGui::TextUnformatted("Still missing:");
+                    ImGui::TextUnformatted(ui::tr("setup.still_missing"));
                     for (const auto &name : missing)
                     {
                         ImGui::Bullet();
                         ImGui::SameLine();
-                        ImGui::TextUnformatted(name.c_str());
+                        ImGui::TextUnformatted(ui::tr(name));
                     }
                 }
 
                 ImGui::Spacing();
-                if (kaiwaPrimaryButton("Retry", ImVec2(130, 38)))
+                if (kaiwaPrimaryButton(ui::label("setup.retry"), ImVec2(130, 38)))
                 {
                     g_downloadStarted = startPublishedCorpusFetch();
                 }
@@ -678,7 +654,7 @@ void drawKaiwa_firstRunWindow()
                 if (corpusBuildFromSourceEnabled())
                 {
                     ImGui::SameLine();
-                    if (kaiwaSecondaryButton("Build from sources", ImVec2(190, 38)))
+                    if (kaiwaSecondaryButton(ui::label("setup.build_from_sources"), ImVec2(190, 38)))
                     {
                         if (startDictionaryUpdate())
                         {
@@ -688,7 +664,7 @@ void drawKaiwa_firstRunWindow()
                     }
                 }
                 ImGui::SameLine();
-                if (kaiwaSecondaryButton("Close", ImVec2(130, 38)))
+                if (kaiwaSecondaryButton(ui::label("setup.close"), ImVec2(130, 38)))
                 {
                     dismiss();
                 }
@@ -697,8 +673,7 @@ void drawKaiwa_firstRunWindow()
     }
     else
     {
-        ImGui::TextWrapped("Building the dictionaries from their original sources. "
-                           "You can keep using KaiwaLens while this runs.");
+        ImGui::TextWrapped("%s", ui::tr("setup.building"));
         ImGui::Spacing();
 
         // Sizes itself to the progress text, however many lines it runs to.
@@ -715,9 +690,9 @@ void drawKaiwa_firstRunWindow()
         {
             if (updateView.cancelRequested)
             {
-                ImGui::TextDisabled("Cancelling...");
+                ImGui::TextDisabled("%s", ui::tr("setup.cancelling"));
             }
-            else if (kaiwaSecondaryButton("Cancel", ImVec2(130, 38)))
+            else if (kaiwaSecondaryButton(ui::label("setup.cancel"), ImVec2(130, 38)))
             {
                 requestDictionaryUpdateCancel();
             }
@@ -755,8 +730,7 @@ void drawKaiwa_firstRunWindow()
             {
                 const bool skipped = !updateView.complete;
                 ImGui::PushStyleColor(ImGuiCol_Text, skipped ? kaiwaTheme().warning : kaiwaTheme().success);
-                ImGui::TextUnformatted(skipped ? "Dictionaries are ready, with some skipped."
-                                               : "Dictionaries are ready.");
+                ImGui::TextUnformatted(skipped ? ui::tr("setup.ready_with_skips") : ui::tr("setup.ready"));
                 ImGui::PopStyleColor();
 
                 // Named, because "some" is not something the user can act on.
@@ -766,18 +740,18 @@ void drawKaiwa_firstRunWindow()
                 if (skipped && !updateView.disabled.empty())
                 {
                     ImGui::Spacing();
-                    ImGui::TextUnformatted("Skipped (off in Settings):");
+                    ImGui::TextUnformatted(ui::tr("setup.skipped_list"));
                     for (const auto &name : updateView.disabled)
                     {
                         ImGui::Bullet();
                         ImGui::SameLine();
                         ImGui::TextUnformatted(name.c_str());
                     }
-                    ImGui::TextDisabled("Turn them on in Settings and run Update dictionaries to add them.");
+                    ImGui::TextDisabled("%s", ui::tr("setup.skipped_hint"));
                 }
 
                 ImGui::Spacing();
-                if (kaiwaPrimaryButton("Start using KaiwaLens", ImVec2(240, 40)))
+                if (kaiwaPrimaryButton(ui::label("setup.start"), ImVec2(240, 40)))
                 {
                     dismiss();
                 }
@@ -787,16 +761,16 @@ void drawKaiwa_firstRunWindow()
                 // Say what happened, once. The reasoning behind how the update
                 // behaves on failure is a design decision, not news for the
                 // person looking at the screen (field report, 2026-09-06).
-                kaiwaStatusText(KaiwaStatus::Danger, "Setup is not finished.");
+                kaiwaStatusText(KaiwaStatus::Danger, std::string_view(ui::tr("setup.not_finished")));
                 if (!missing.empty())
                 {
                     ImGui::Spacing();
-                    ImGui::TextUnformatted("Still missing:");
+                    ImGui::TextUnformatted(ui::tr("setup.still_missing"));
                     for (const auto &name : missing)
                     {
                         ImGui::Bullet();
                         ImGui::SameLine();
-                        ImGui::TextUnformatted(name.c_str());
+                        ImGui::TextUnformatted(ui::tr(name));
                     }
                 }
                 // What the run itself reported, which names causes the corpus
@@ -806,7 +780,7 @@ void drawKaiwa_firstRunWindow()
                 if (!updateView.failed.empty())
                 {
                     ImGui::Spacing();
-                    ImGui::TextUnformatted("Failed to download:");
+                    ImGui::TextUnformatted(ui::tr("setup.failed_list"));
                     for (const auto &name : updateView.failed)
                     {
                         ImGui::Bullet();
@@ -820,7 +794,7 @@ void drawKaiwa_firstRunWindow()
                     // under the list: these were skipped because they are off in
                     // Settings, and Retry alone will not change that (#318).
                     ImGui::Spacing();
-                    ImGui::TextUnformatted("Skipped (off in Settings):");
+                    ImGui::TextUnformatted(ui::tr("setup.skipped_list"));
                     for (const auto &name : updateView.disabled)
                     {
                         ImGui::Bullet();
@@ -830,12 +804,12 @@ void drawKaiwa_firstRunWindow()
                 }
 
                 ImGui::Spacing();
-                if (kaiwaPrimaryButton("Retry", ImVec2(130, 38)))
+                if (kaiwaPrimaryButton(ui::label("setup.retry"), ImVec2(130, 38)))
                 {
                     g_sourceBuildStarted = startDictionaryUpdate();
                 }
                 ImGui::SameLine();
-                if (kaiwaSecondaryButton("Close", ImVec2(130, 38)))
+                if (kaiwaSecondaryButton(ui::label("setup.close"), ImVec2(130, 38)))
                 {
                     dismiss();
                 }
@@ -843,10 +817,10 @@ void drawKaiwa_firstRunWindow()
         }
     }
 
-    if (!g_status.empty())
+    if (!g_statusKey.empty())
     {
         ImGui::Spacing();
-        ImGui::TextWrapped("%s", g_status.c_str());
+        ImGui::TextWrapped("%s", ui::tr(g_statusKey));
     }
 
     ImGui::SetWindowFontScale(1.0f);

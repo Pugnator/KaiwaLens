@@ -649,8 +649,10 @@ def check_languages(languages: dict[str, Language], cmaps: list[set[int]], allow
                 if JAPANESE_RE.search(value) and (key,) not in allow and (key, "japanese") not in allow:
                     findings.append(Finding("no-japanese", where, f"{key} contains Japanese, which is content and "
                                                                    "is never looked up (FR-021)"))
+                # Placeholders are names the code fills, not words anyone reads.
+                readable = PLACEHOLDER_RE.sub(" ", value)
                 for term in lang.never:
-                    if re.search(rf"(?<!\w){re.escape(term)}(?!\w)", value, re.IGNORECASE) and (key, term) not in allow:
+                    if re.search(rf"(?<!\w){re.escape(term)}(?!\w)", readable, re.IGNORECASE) and (key, term) not in allow:
                         findings.append(Finding("terms", where, f"{key} uses '{term}', which {lang.code}'s terms "
                                                                 "table rules out"))
             if lang is english:
@@ -864,6 +866,9 @@ def self_test() -> int:
     termed2 = one("a", "a.b = Bocra\n")
     termed2.never = ["ocr"]
     expect("terms whole word", not check_languages({"en": termed2}, [], set()))
+    termed3 = one("a", "a.b = Step {index} of {count}\n")
+    termed3.never = ["index"]
+    expect("terms skip placeholders", not check_languages({"en": termed3}, [], set()))
     expect("no-japanese", "no-japanese" in {f.check for f in check_languages({"en": one("a", "a.b = \u3042\n")},
                                                                               [], set())})
 

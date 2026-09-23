@@ -346,6 +346,20 @@ void useFilesForTests(const std::vector<Lang::EmbeddedLanguageFile> &files)
     s.loaded = false;
 }
 
+void resetForTests()
+{
+    State &s = state();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    s.testFiles.clear();
+    s.useTestFiles = false;
+    s.pseudoAllowed = kPseudoBuild;
+    s.showDrafts = false;
+    s.loaded = false;
+    s.textCache.clear();
+    s.labelCache.clear();
+    ++s.generation;
+}
+
 void initFrom(std::string_view setting, const std::vector<std::string> &windowsDisplay, bool showDrafts)
 {
     State &s = state();

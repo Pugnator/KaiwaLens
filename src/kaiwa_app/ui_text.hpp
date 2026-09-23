@@ -51,6 +51,10 @@ void initFrom(std::string_view setting, const std::vector<std::string> &windowsD
 /// pseudo-language. Call initFrom() afterwards.
 void useFilesForTests(const std::vector<Lang::EmbeddedLanguageFile> &files);
 
+/// Back to the compiled-in files and English, as before any test changed
+/// them: other tests read the real phrases.
+void resetForTests();
+
 /// A phrase key held for later - in a variable, a table, a status - rather
 /// than looked up on the spot. It returns its argument; what it adds is
 /// that tools/check_lang.py sees the key and fails the build if English

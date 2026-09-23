@@ -105,16 +105,18 @@ TraceSeverity logSeverityFromName(const std::string &name)
 /// without opening a window. "Which build am I running?" is the first
 /// question any bug report has to answer, and before this the tooltip said
 /// "KaiwaLens" and nothing else.
-std::string trayTooltip(const std::string &status)
+std::wstring trayTooltip(const std::string &status)
 {
-    std::string tip = "KaiwaLens " KAIWA_VERSION;
+    std::wstring tip = KaiwaUI::Text::wide(KaiwaUI::Text::fill("tray.tip.title", {{"version", KAIWA_VERSION}}));
     if (!status.empty())
     {
-        tip += "\n" + status;
+        tip += L'\n';
+        tip += KaiwaUI::Text::wide(status);
     }
-    // szTip is a fixed 128-char buffer. Truncating the STATUS rather than the
-    // whole string keeps the version readable on a narrow tooltip.
-    constexpr std::size_t kMax = sizeof(nid.szTip) - 1;
+    // szTip is a fixed 128-unit buffer. Truncating the STATUS rather than the
+    // whole string keeps the version readable on a narrow tooltip. Counted
+    // in UTF-16 units now, which is what the buffer holds.
+    constexpr std::size_t kMax = sizeof(nid.szTip) / sizeof(nid.szTip[0]) - 1;
     if (tip.size() > kMax)
     {
         tip.resize(kMax);
@@ -124,24 +126,24 @@ std::string trayTooltip(const std::string &status)
 
 void setTrayTooltip(const std::string &status)
 {
-    const std::string tip = trayTooltip(status);
-    strncpy(nid.szTip, tip.c_str(), sizeof(nid.szTip) - 1);
-    nid.szTip[sizeof(nid.szTip) - 1] = '\0';
-    Shell_NotifyIcon(NIM_MODIFY, &nid);
+    const std::wstring tip = trayTooltip(status);
+    wcsncpy(nid.szTip, tip.c_str(), std::size(nid.szTip) - 1);
+    nid.szTip[std::size(nid.szTip) - 1] = L'\0';
+    Shell_NotifyIconW(NIM_MODIFY, &nid);
 }
 } // namespace
 
 void showTrayBalloon(const std::string &title, const std::string &text)
 {
     RECORD_CALL();
-    NOTIFYICONDATA balloon = nid;
+    NOTIFYICONDATAW balloon = nid;
     balloon.uFlags = NIF_INFO;
     balloon.dwInfoFlags = NIIF_WARNING;
-    strncpy(balloon.szInfoTitle, title.c_str(), sizeof(balloon.szInfoTitle) - 1);
-    balloon.szInfoTitle[sizeof(balloon.szInfoTitle) - 1] = '\0';
-    strncpy(balloon.szInfo, text.c_str(), sizeof(balloon.szInfo) - 1);
-    balloon.szInfo[sizeof(balloon.szInfo) - 1] = '\0';
-    Shell_NotifyIcon(NIM_MODIFY, &balloon);
+    wcsncpy(balloon.szInfoTitle, KaiwaUI::Text::wide(title).c_str(), std::size(balloon.szInfoTitle) - 1);
+    balloon.szInfoTitle[std::size(balloon.szInfoTitle) - 1] = L'\0';
+    wcsncpy(balloon.szInfo, KaiwaUI::Text::wide(text).c_str(), std::size(balloon.szInfo) - 1);
+    balloon.szInfo[std::size(balloon.szInfo) - 1] = L'\0';
+    Shell_NotifyIconW(NIM_MODIFY, &balloon);
 }
 
 namespace
@@ -233,7 +235,7 @@ int main()
 
     HICON hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(AppIcon));
     SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
-    nid.cbSize = sizeof(NOTIFYICONDATA);
+    nid.cbSize = sizeof(NOTIFYICONDATAW);
     nid.hWnd = mainHhiddenWindow;
     nid.uID = 1;
     nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
@@ -243,11 +245,11 @@ int main()
         // Registered WITH the version already in it: the icon exists for a
         // while before OCR reports in, and hovering during that window used
         // to show a bare name.
-        const std::string tip = trayTooltip("");
-        strncpy(nid.szTip, tip.c_str(), sizeof(nid.szTip) - 1);
-        nid.szTip[sizeof(nid.szTip) - 1] = '\0';
+        const std::wstring tip = trayTooltip("");
+        wcsncpy(nid.szTip, tip.c_str(), std::size(nid.szTip) - 1);
+        nid.szTip[std::size(nid.szTip) - 1] = L'\0';
     }
-    Shell_NotifyIcon(NIM_ADD, &nid);
+    Shell_NotifyIconW(NIM_ADD, &nid);
 
     if (!gladLoadGL())
     {
@@ -349,7 +351,7 @@ int main()
 
         // The worker thread loads the models; the main loop refreshes this tooltip
         // once the engine reports ready.
-        setTrayTooltip("OCR: " + ocrMgr.engineName() + " loading...");
+        setTrayTooltip(KaiwaUI::Text::fill("tray.tip.loading", {{"engine", ocrMgr.engineName()}}));
     }
 #else
     std::thread poller(ocrProcessorThread);
@@ -422,7 +424,7 @@ int main()
             auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
             if (ocrMgr.isReady())
             {
-                setTrayTooltip("OCR: " + ocrMgr.engineName() + " ready");
+                setTrayTooltip(KaiwaUI::Text::fill("tray.tip.ready", {{"engine", ocrMgr.engineName()}}));
                 ocrStatusPublished = true;
             }
         }
@@ -430,9 +432,18 @@ int main()
 
         // Hotkey registration failures are raised here so the balloon comes from
         // the thread that owns the tray icon (#283).
-        if (std::string hotkeyFailures; takeHotkeyFailures(hotkeyFailures))
+        if (std::vector<std::pair<std::string, std::string>> hotkeyFailures; takeHotkeyFailures(hotkeyFailures))
         {
-            showTrayBalloon("KaiwaLens: hotkey unavailable", "Already used by another application:\n" + hotkeyFailures);
+            // Worded here, when shown: one whole line per shortcut, each a
+            // phrase with its values in it (spec 024, research R17 F7).
+            std::string body = KaiwaUI::Text::tr("tray.hotkey_unavailable.body");
+            for (const auto &[combo, what] : hotkeyFailures)
+            {
+                body += '\n';
+                body += KaiwaUI::Text::fill("tray.hotkey_unavailable.item",
+                                            {{"shortcut", combo}, {"action", KaiwaUI::Text::tr(what)}});
+            }
+            showTrayBalloon(KaiwaUI::Text::tr("tray.hotkey_unavailable.title"), body);
         }
 
         MSG msg;
@@ -649,7 +660,7 @@ int main()
     glfwDestroyWindow(overlayWindow);
     glfwTerminate();
     Gdiplus::GdiplusShutdown(gdiplusToken);
-    Shell_NotifyIcon(NIM_DELETE, &nid);
+    Shell_NotifyIconW(NIM_DELETE, &nid);
     LOG_DEBUG("Exiting...\n");
     return 0;
 }

@@ -1,3 +1,38 @@
 # The focus tour's captions and buttons.
 # Keys in this file begin with "tour.".
 
+
+# == The reading chapter ==
+# Shortcuts are never written here: {key:hotkeys.capture} is replaced with
+# the shortcut the learner actually has.
+tour.chapter.reading = Reading on screen
+tour.reading.welcome.title = Welcome to KaiwaLens
+tour.reading.welcome.body = KaiwaLens reads the Japanese on your screen - a web page, a game, a video - and tells you what it says. This tour shows you how, on a practice page.\n\nWhile the tour is on, only the lit part of the screen responds.
+tour.reading.practice.title = Your practice page
+tour.reading.practice.body = Somewhere to try everything without having to find Japanese first. Close it whenever you like once the tour is over.
+tour.reading.practice.waiting = Opening your practice page…
+tour.reading.shortcut.title = Start reading
+tour.reading.shortcut.body = Press {key:hotkeys.capture}.\n\nThat shortcut works from anywhere: whatever you are reading, it starts KaiwaLens reading the screen.
+tour.reading.draw.title = Draw a box
+tour.reading.draw.body = Drag a box around the Japanese on the practice page. KaiwaLens reads whatever is inside it.
+tour.reading.draw.waiting = Press {key:hotkeys.capture}, then drag a box around the Japanese on the practice page.
+tour.reading.words.title = The words it found
+tour.reading.words.body = These are the words KaiwaLens found, laid over the text itself. Point at one.
+tour.reading.words.waiting = The words appear over the text. If they have gone, press {key:hotkeys.capture} and draw the box again.
+tour.reading.card.title = The word's card
+tour.reading.card.body = Its reading, what it means, and more. Point at another word to see its card instead; press Esc to close it.
+tour.reading.card.waiting = The card opens a moment after you point at a word.
+tour.reading.done.title = That is the heart of it
+tour.reading.done.body = Press {key:hotkeys.capture}, draw a box, point at a word - on anything you are reading.\n\nThere is more whenever you want it: the card in detail, following a video, and the rest. Open it again from Show me around in Settings.
+
+# == The caption's frame ==
+# Shown above the waiting line when the box the learner drew had no Japanese.
+tour.no_japanese = That box had no Japanese in it.
+tour.step_of = Step {index} of {count}
+tour.next = Next
+tour.finish = Finish
+# {shortcut} is the keyboard shortcut for the button, as Windows writes it.
+tour.skip = Skip  {shortcut}
+tour.leave = Leave tour  {shortcut}
+# The caption window's title; Windows may show it to assistive tools.
+tour.window_title = KaiwaLens tour

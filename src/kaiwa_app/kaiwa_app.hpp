@@ -40,7 +40,9 @@ extern std::atomic<KaiwaMode> kaiwaCurrentMode;
 /// word info was opened from a watch-mode popup (so watching resumes).
 extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 
-extern NOTIFYICONDATA nid;
+/// Wide, so the tooltip and balloons survive any system code page
+/// (spec 024, FR-012).
+extern NOTIFYICONDATAW nid;
 
 #define WM_TRAYICON (WM_USER + 1)
 #define ID_TRAYICON 1
@@ -295,11 +297,13 @@ void ocrWindowSector(double x, double y);
 void systemHotkeyListener();
 /// Ask the hotkey listener thread to exit (posts WM_QUIT to it).
 void stopHotkeyListener();
-/// Active combinations as {combo, description} for display in settings.
+/// Active combinations as {combo, phrase key of what it does} for display
+/// in settings.
 std::vector<std::pair<std::string, std::string>> activeHotkeys();
-/// Move any pending registration failures into @p out. @return true when
-/// there were any — the main thread raises a tray balloon for them (#283).
-bool takeHotkeyFailures(std::string &out);
+/// Move any pending registration failures into @p out, as {combo, phrase
+/// key of what it does}. @return true when there were any - the main
+/// thread raises a tray balloon for them (#283), worded when it is shown.
+bool takeHotkeyFailures(std::vector<std::pair<std::string, std::string>> &out);
 /// Show a tray notification balloon.
 void showTrayBalloon(const std::string &title, const std::string &text);
 /// Enable/disable a global ESC hotkey. Lets result popups be dismissed

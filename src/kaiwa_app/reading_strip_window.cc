@@ -91,7 +91,8 @@ std::string translationText(const Line &line)
     {
         return noTranslationMessage();
     }
-    return line.translation.text + "   — " + line.translation.sourceName;
+    return KaiwaUI::Text::fill("watch.translation_from",
+                               {{"text", line.translation.text}, {"source", line.translation.sourceName}});
 }
 
 struct Measured

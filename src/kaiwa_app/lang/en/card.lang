@@ -1,3 +1,19 @@
 # The word card: a word's reading, meanings, kanji, examples and pitch.
 # Keys in this file begin with "card.".
 
+
+# == Familiarity legend ==
+# {count} is a number of different days.
+card.familiarity.new = new - you have not looked this up yet
+card.familiarity.learning[one] = learning - looked up on {count} day, or saved to your flashcards
+card.familiarity.learning[other] = learning - looked up on {count} different days, or saved to your flashcards
+card.familiarity.known[one] = known - looked up on {count} day
+card.familiarity.known[other] = known - looked up on {count} different days
+card.familiarity.note = Different days, not repeats: five lookups in a minute say less than one on each of five days.
+
+# == Hearing a word ==
+# Names the Windows menus on the way to installing a voice, as Windows
+# labels them in this language.
+card.voice.missing = No Japanese voice is installed on this PC. Add one in Windows Settings > Time & language > Language & region > Japanese > Language options > Speech, then restart KaiwaLens.
+# Shown beside the play button: a synthesiser, not a recording.
+card.voice.computer = computer voice

@@ -1,3 +1,10 @@
 # Names of the keyboard shortcuts, as they appear in messages.
 # Keys in this file begin with "hotkeys.".
 
+
+# What each keyboard shortcut does, as the "shortcut unavailable" balloon
+# and Settings name it.
+hotkeys.does.capture = read text on screen
+hotkeys.does.dictionary = dictionary search
+hotkeys.does.grammar = grammar analysis
+hotkeys.does.watch = watch zone on or off

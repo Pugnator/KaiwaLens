@@ -562,7 +562,7 @@ void drawKaiwa_settingsWindow()
         {
             for (const auto &[combo, description] : activeHotkeys())
             {
-                ImGui::Text("%-14s %s", combo.c_str(), description.c_str());
+                ImGui::Text("%-14s %s", combo.c_str(), KaiwaUI::Text::tr(description));
             }
             ImGui::TextDisabled("Rebind under `hotkeys:` in config.yml (restart to apply).");
         }

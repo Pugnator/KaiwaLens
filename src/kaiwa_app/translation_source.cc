@@ -4,6 +4,8 @@
  */
 #include "translation_source.hpp"
 
+#include "ui_text.hpp"
+
 namespace KaiwaUI
 {
 
@@ -17,7 +19,7 @@ TranslationLine buildTranslationLine(const std::string &corpusText, const std::s
     if (!corpusText.empty())
     {
         line.source = TranslationSourceKind::Corpus;
-        line.sourceName = "example sentence corpus";
+        line.sourceName = KaiwaUI::Text::tr("watch.source.examples");
         line.text = corpusText;
         line.at = now;
         return line;
@@ -42,14 +44,18 @@ TranslationLine buildTranslationLine(const std::string &corpusText, const std::s
     // A configured translator that produced nothing. Say which one and why,
     // and do NOT substitute another source: a silent fall back would show one
     // source's text under another source's name.
-    line.failure = translatorName + (translatorError.empty() ? " was unreachable" : " failed: " + translatorError);
+    // Whole sentences with the values in them; the error is the
+    // translator's own, shown as it came (spec 024, research R17 F11).
+    line.failure =
+        translatorError.empty()
+            ? KaiwaUI::Text::fill("watch.translator.unreachable", {{"name", translatorName}})
+            : KaiwaUI::Text::fill("watch.translator.failed", {{"name", translatorName}, {"detail", translatorError}});
     return line;
 }
 
 std::string noTranslationMessage()
 {
-    return "No translation available for this line. Sentences from the example corpus are translated; for anything "
-           "else, set a translator in Settings.";
+    return KaiwaUI::Text::tr("watch.no_translation");
 }
 
 std::string describeTranslation(const TranslationLine &line)

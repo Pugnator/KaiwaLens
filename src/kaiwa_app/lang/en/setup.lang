@@ -1,3 +1,66 @@
 # First-run setup: the licences and the download of the dictionaries.
 # Keys in this file begin with "setup.".
 
+
+setup.title = KaiwaLens setup
+# Under the KaiwaLens name in the setup banner, letter-spaced on purpose:
+# one space between letters, three between words.
+setup.tagline = J A P A N E S E   O N   S C R E E N
+setup.intro = KaiwaLens needs its Japanese dictionaries before it can look anything up. They are not bundled with the installer: the data is contributed by volunteers under licences of its own, so it is published separately and downloaded here.
+setup.resume = Some dictionaries are still missing: the last run did not finish. Downloading the ready-made dictionaries replaces what is here with a complete set, so this run does not depend on how far the last one got.
+setup.resume_with_sources = Some dictionaries are still missing: the last run did not finish. Downloading the ready-made dictionaries replaces what is here with a complete set; building from the sources keeps it and fetches only what is absent.
+setup.still_missing = Still missing:
+setup.size = About 280 MB to download, and about 900 MB once installed. You can keep using KaiwaLens while it runs.
+setup.licences_heading = The data and its licences
+setup.terms_note = These terms cover the dictionary data only. KaiwaLens itself is MIT-licensed. Full details are in THIRD-PARTY-NOTICES.md, next to the application.
+setup.accept = I accept the licences of the dictionary data
+setup.accept_hint = Accept the licences above to enable the download.
+setup.download = Download dictionaries
+setup.build_from_sources = Build from sources
+setup.not_now = Not now
+setup.stage.default = Getting the dictionaries ready.
+# The progress bar's text while a step has nothing to count.
+setup.working = working
+setup.cancel = Cancel
+setup.cancelling = Cancelling…
+setup.downloaded = Downloaded and checked.
+setup.restart_explained = KaiwaLens restarts to put the dictionaries in place. It takes a few seconds, and the window opens again by itself.
+setup.restart_now = Restart now
+setup.later = Later
+setup.later_explained = Later is fine: the download is kept, and goes in the next time KaiwaLens starts.
+setup.ready = Dictionaries are ready.
+setup.ready_with_skips = Dictionaries are ready, with some skipped.
+setup.start = Start using KaiwaLens
+setup.not_installed = The dictionaries were not installed.
+setup.not_finished = Setup is not finished.
+setup.retry = Retry
+setup.close = Close
+setup.building = Building the dictionaries from their original sources. You can keep using KaiwaLens while this runs.
+setup.skipped_list = Skipped (off in Settings):
+setup.skipped_hint = Turn them on in Settings and run Update dictionaries to add them.
+setup.failed_list = Failed to download:
+setup.status.download_not_started = Could not start the download. Check the log for details.
+setup.status.build_not_started = Could not start the build. Check the log for details.
+setup.status.restart_failed = Could not restart by itself. Quit KaiwaLens from the tray and open it again: the dictionaries are installed as it starts.
+
+# == The dictionaries, as the setup screen names them ==
+setup.dict.jmdict = JMdict (words)
+setup.dict.kanjidic = KANJIDIC (kanji)
+setup.dict.kanjivg = KanjiVG (stroke order)
+setup.dict.unidic = Word splitting and pitch accent data
+
+# == The data sources and their licences ==
+# Names and licence identifiers are proper names: copy them as they are,
+# and translate only the descriptive words ("example sentences").
+setup.source.jmdict = JMdict / JMnedict
+setup.licence.jmdict = CC BY-SA 4.0 - Electronic Dictionary Research and Development Group
+setup.source.kanjidic = KANJIDIC2
+setup.licence.kanjidic = CC BY-SA 4.0 - EDRDG
+setup.source.kanjivg = KanjiVG
+setup.licence.kanjivg = CC BY-SA 3.0 - Ulrich Apel
+setup.source.tatoeba = Tatoeba example sentences
+setup.licence.tatoeba = CC BY 2.0 FR - Tatoeba contributors
+setup.source.unidic = UniDic
+setup.licence.unidic = BSD-3-Clause - NINJAL
+setup.source.wordnet = Japanese WordNet
+setup.licence.wordnet = see upstream licence

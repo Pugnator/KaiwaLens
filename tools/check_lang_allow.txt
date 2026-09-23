@@ -15,3 +15,12 @@ reading_strip_window.cc	A	# measures the height of a line of text; never shown
 anki_deck_window.cc	deck:\"	# an AnkiConnect search query, not interface text
 anki_deck_window.cc	\"deck:	# an AnkiConnect search query, not interface text
 anki_deck_window.cc	\" card:1	# an AnkiConnect search query, not interface text
+app_update_window.cc	\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"	# the installer's command line, not interface text
+setup.source.unidic	unidic	# the licence list must name the data source it acknowledges
+ocr_overlay_window.cc	Noto Sans JP	# a font face name, not text
+translation_source.cc	from 	# describeTranslation: a debug description for the log, not interface text
+translation_source.cc	no source	# describeTranslation: a debug description for the log, not interface text
+ui_text.cc	generated from English	# the draft summary the log reads; the Settings list words its own (spec 024 T051)
+focus_tour.cc	tour.	# the prefix of the tour's settings keys, not interface text
+practice_page.cc	Segoe UI	# a font face name, not text
+practice_page.cc	Yu Gothic UI	# a font face name, not text

@@ -996,9 +996,9 @@ void registerTests(ImGuiTestEngine *engine)
         appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
         ctx->Yield(3);
         IM_CHECK(appUpdateUiActive());
-        ctx->SetRef("Update Available##AppUpdate");
-        IM_CHECK(ctx->ItemInfo("Download", ImGuiTestOpFlags_NoError).ID != 0);
-        IM_CHECK(ctx->ItemInfo("Later", ImGuiTestOpFlags_NoError).ID != 0);
+        ctx->SetRef("###KaiwaLensAppUpdate");
+        IM_CHECK(ctx->ItemInfo("###update.prompt.download", ImGuiTestOpFlags_NoError).ID != 0);
+        IM_CHECK(ctx->ItemInfo("###update.prompt.later", ImGuiTestOpFlags_NoError).ID != 0);
         appUpdateSetStateForTests(AppUpdateTestState::None, "");
         ctx->Yield(2);
     };
@@ -1124,12 +1124,12 @@ void registerTests(ImGuiTestEngine *engine)
         // ── The update prompt, the other surface this shell draws ──────
         appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
         ctx->Yield(3);
-        ctx->SetRef("Update Available##AppUpdate");
+        ctx->SetRef("###KaiwaLensAppUpdate");
         ImGuiWindow *prompt = ctx->GetWindowByRef("");
         IM_CHECK(prompt != nullptr);
         IM_CHECK(rectFitsInside("the update prompt", windowRect(prompt), hostRect(vp)));
 
-        const ImGuiTestItemInfo later = ctx->ItemInfo("Later");
+        const ImGuiTestItemInfo later = ctx->ItemInfo("###update.prompt.later");
         IM_CHECK(later.ID != 0);
         IM_CHECK(rectFitsInside("the update prompt's Later button", later.RectFull, windowRect(prompt)));
 
@@ -1163,8 +1163,8 @@ void registerTests(ImGuiTestEngine *engine)
     {
         appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
         ctx->Yield(3);
-        ctx->SetRef("Update Available##AppUpdate");
-        ctx->ItemClick("Later");
+        ctx->SetRef("###KaiwaLensAppUpdate");
+        ctx->ItemClick("###update.prompt.later");
         ctx->Yield(2);
         IM_CHECK(!appUpdateUiActive());
     };
