@@ -1105,8 +1105,8 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(rectFitsInside("the word card", windowRect(card), hostRect(vp)));
 
         // The right-side section rail stays inside the card and visible.
-        IM_CHECK(waitForItem(ctx, "##card_tabs/Word"));
-        const ImGuiTestItemInfo tabs = ctx->ItemInfo("##card_tabs/Word");
+        IM_CHECK(waitForItem(ctx, "##card_tabs/###card.tab.word"));
+        const ImGuiTestItemInfo tabs = ctx->ItemInfo("##card_tabs/###card.tab.word");
         IM_CHECK(tabs.ID != 0);
         IM_CHECK(rectFitsInside("the card's tab strip", tabs.RectFull, windowRect(card)));
         IM_CHECK_GT(tabs.RectFull.Min.x, card->Pos.x + card->Size.x * 0.5f);

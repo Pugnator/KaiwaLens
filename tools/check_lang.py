@@ -463,7 +463,7 @@ INTERFACE_CALL_RE = re.compile(
     r"Button|SmallButton|Checkbox|RadioButton|Selectable|MenuItem|BeginMenu|BeginTabItem|CollapsingHeader|"
     r"TreeNode|TreeNodeEx|Combo|BeginCombo|SliderInt|SliderFloat|InputText|InputInt|SetTooltip|OpenPopup|"
     r"BeginPopupModal|Begin|TableSetupColumn|SetItemTooltip|ProgressBar|CalcTextSize|TextLink|TextLinkOpenURL)"
-    r"|\bkaiwa\w*(?:Button|StatusText|LabelValue|SectionHeader)"
+    r"|\bkaiwa\w*(?:Button|StatusText|LabelValue|SectionHeader|Hint)"
     r"|(?:->|\.)AddText|\bDrawTextW|\bInsertMenu\w*|\bAppendMenu\w*|\bMessageBox\w*|\bshowStatus|"
     r"\bshowTrayBalloon|\bsetTrayTooltip|\bSetWindowText\w*)\s*\(")
 

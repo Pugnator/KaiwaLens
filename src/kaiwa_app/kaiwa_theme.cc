@@ -146,21 +146,6 @@ const ImVec4 &kaiwaStatusColour(KaiwaStatus status)
     return p.ink;
 }
 
-void kaiwaStatusText(KaiwaStatus status, const char *fmt, ...)
-{
-    // Formatted here rather than handed to ImGui::TextColored with the
-    // caller's arguments, because the glyph has to be prepended to the
-    // RESULT - putting "%s " in front of the caller's format string would
-    // break any call whose own arguments are positional.
-    char body[1024];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(body, sizeof(body), fmt, args);
-    va_end(args);
-
-    ImGui::TextColored(kaiwaStatusColour(status), "%s %s", kaiwaStatusGlyph(status), body);
-}
-
 void kaiwaStatusText(KaiwaStatus status, std::string_view text)
 {
     std::string line = kaiwaStatusGlyph(status);
@@ -168,6 +153,15 @@ void kaiwaStatusText(KaiwaStatus status, std::string_view text)
     line += text;
     ImGui::PushStyleColor(ImGuiCol_Text, kaiwaStatusColour(status));
     ImGui::TextUnformatted(line.c_str());
+    ImGui::PopStyleColor();
+}
+
+void kaiwaHint(std::string_view text)
+{
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextUnformatted(text.data(), text.data() + text.size());
+    ImGui::PopTextWrapPos();
     ImGui::PopStyleColor();
 }
 

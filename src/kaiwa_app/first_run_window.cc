@@ -451,7 +451,7 @@ void drawKaiwa_firstRunWindow()
         kaiwaEndCard();
 
         ImGui::Spacing();
-        ImGui::TextDisabled("%s", ui::tr("setup.terms_note"));
+        kaiwaHint(ui::tr("setup.terms_note"));
         ImGui::EndChild();
 
         ImGui::Separator();
@@ -525,7 +525,7 @@ void drawKaiwa_firstRunWindow()
         if (!g_licenceAccepted)
         {
             ImGui::Spacing();
-            ImGui::TextDisabled("%s", ui::tr("setup.accept_hint"));
+            kaiwaHint(ui::tr("setup.accept_hint"));
         }
     }
     else if (downloading)
@@ -602,7 +602,7 @@ void drawKaiwa_firstRunWindow()
                 dismiss();
             }
             ImGui::Spacing();
-            ImGui::TextDisabled("%s", ui::tr("setup.later_explained"));
+            kaiwaHint(ui::tr("setup.later_explained"));
         }
         else if (corpusView.hasResult)
         {
@@ -747,7 +747,7 @@ void drawKaiwa_firstRunWindow()
                         ImGui::SameLine();
                         ImGui::TextUnformatted(name.c_str());
                     }
-                    ImGui::TextDisabled("%s", ui::tr("setup.skipped_hint"));
+                    kaiwaHint(ui::tr("setup.skipped_hint"));
                 }
 
                 ImGui::Spacing();

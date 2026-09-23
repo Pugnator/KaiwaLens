@@ -1,3 +1,102 @@
 # The Settings window.
 # Keys in this file begin with "settings.".
 
+
+settings.title = KaiwaLens
+settings.heading = Settings
+settings.appearance = Appearance
+settings.theme = Theme
+settings.theme.light = Light
+settings.theme.dark = Dark
+settings.theme.kotoba_note = Kotoba Battle keeps its own board colours.
+settings.database_path = Database path
+settings.romanization = Romanization
+settings.reload = Reload settings
+settings.download_dictionaries = Download the current dictionaries
+settings.update_dictionaries = Update dictionaries
+settings.build_from_source = Build the dictionaries from their original sources
+settings.build_from_source.hint = Off: one 280 MB download of the finished dictionaries. On: about 800 MB of source archives, processed here - slower, and the only way to data newer than the last published dictionaries.
+settings.cancelling = Cancelling…
+settings.cancel_download = Cancel the download
+settings.downloaded = Dictionaries downloaded and checked. Restart KaiwaLens to start using them.
+settings.restart_now = Restart now
+settings.installed = Dictionaries installed. They are in use from the next lookup.
+# {detail} is the download's own error, in English.
+settings.download_failed = The dictionary download failed: {detail}
+
+# The status line under the buttons. {name} is a dictionary's name.
+settings.status.ready = Ready.
+settings.status.reloaded = Settings reloaded.
+settings.status.downloading = Downloading the dictionaries…
+settings.status.job_running = A dictionary job is already running.
+settings.status.updating = Updating dictionaries…
+settings.status.source_build_on = Building from the sources is available again. It downloads about 800 MB and takes considerably longer than the finished dictionaries.
+settings.status.source_build_off = New installs will download the finished dictionaries.
+settings.status.restart_failed = Could not restart by itself. Quit from the tray and open KaiwaLens again.
+settings.status.dictionary_on = {name} enabled.
+settings.status.dictionary_off = {name} disabled.
+
+# == Word splitting and pitch accent ==
+# {engine} is one of the settings.engine.* phrases below.
+settings.engine = Word splitting: {engine}
+settings.engine.maxmatch = basic
+settings.engine.mecab = more accurate
+settings.accent.missing = Pitch accent marks are not installed. Adding them downloads about 1 GB and takes a few minutes.
+settings.accent.missing_with_splitting = Pitch accent marks are not installed. Adding them downloads about 1 GB and takes a few minutes, and also restores more accurate word splitting.
+settings.accent.add = Add pitch accent marks
+settings.accent.adding = Adding pitch accent marks…
+settings.splitting.available = More accurate word splitting is available. It downloads about 1 GB and keeps about 724 MB.
+settings.splitting.download = Download more accurate word splitting
+settings.splitting.downloading = Downloading the word-splitting dictionary…
+
+# == The dictionaries table ==
+settings.dictionaries = Dictionaries
+settings.dictionaries.name = Name
+settings.dictionaries.enabled = Enabled
+settings.dictionaries.sources = Sources
+settings.dictionaries.last_update = Last update
+settings.dictionaries.never = Never
+settings.dictionaries.unknown = Unknown
+settings.dictionaries.none = No dictionaries found in the settings.
+
+# == Text recognition ==
+settings.recognition = Text recognition
+settings.recognition.engine = Engine
+settings.recognition.status = Status
+settings.recognition.ready = Ready
+settings.recognition.unavailable = Not available
+settings.recognition.tuning = Detection and recognition
+settings.recognition.det_threshold = Detection threshold
+settings.recognition.det_threshold.tip = How sure it must be that a box holds text.\nLower: more boxes, some of them noise.\nHigher: fewer boxes, each more certain.
+settings.recognition.rec_threshold = Recognition threshold
+settings.recognition.rec_threshold.tip = How sure it must be of what the text says.\nLower: accepts less certain readings.\nHigher: only confident ones.
+settings.recognition.max_side = Largest side (px)
+settings.recognition.max_side.tip = The largest image size it works on.\nHigher: better for small text, but slower.\nLower: faster, but may miss tiny text.
+settings.recognition.timeout = Time limit (ms)
+settings.recognition.timeout.tip = How long to wait for one recognition.\nRaise it if large boxes run out of time.
+settings.recognition.models = Model files
+settings.recognition.det_model = Detection model
+settings.recognition.rec_model = Recognition model
+settings.recognition.char_list = Character list
+# {version} is the model set's version, or settings.recognition.unversioned.
+settings.recognition.bundle = Model set: {version}
+settings.recognition.unversioned = (unversioned)
+settings.recognition.models_fixed = Fixed at build time. Install a newer build to change models.
+settings.recognition.checking_models = Checking for model updates…
+settings.recognition.check_models = Check for model updates
+settings.recognition.not_built = Text recognition is not available in this build.
+
+# == Shortcuts, getting started, licences ==
+settings.hotkeys = Keyboard shortcuts
+settings.hotkeys.rebind = Change them under `hotkeys:` in config.yml, then restart KaiwaLens.
+settings.getting_started = Getting started
+settings.show_tour = Show me around
+settings.whats_new = What's new
+settings.licences = Licences & acknowledgements
+settings.licences.intro = KaiwaLens is MIT-licensed. Its dictionary data is contributed by volunteers and carries its own terms:
+settings.source.models = PP-OCRv5 models
+settings.licence.models = Apache-2.0 - PaddlePaddle
+settings.source.font = Noto Sans JP
+settings.licence.font = SIL Open Font License 1.1 - Google
+settings.licences.libraries = Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua and others) are listed with their licences in THIRD-PARTY-NOTICES.md, shipped alongside the application.
+settings.close = Close

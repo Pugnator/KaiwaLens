@@ -110,12 +110,11 @@ const ImVec4 &kaiwaStatusColour(KaiwaStatus status);
 /// Use this rather than `TextColored(kaiwaTheme().danger, ...)` — going
 /// through one function is what stops a new call site shipping colour-only
 /// state again.
-void kaiwaStatusText(KaiwaStatus status, const char *fmt, ...);
-
-/// The same for finished text. The only form a translated message may take
-/// (spec 024, research R17 F12): nothing in `text` is read as a format, so a
-/// '%' a translator wrote stays a '%'. The variadic form above goes once
-/// every caller has moved here.
+///
+/// Finished text only: nothing in `text` is read as a format, so a '%' a
+/// translator wrote stays a '%'. The printf-style form this replaced is
+/// gone (spec 024, research R17 F12); a value goes in through
+/// KaiwaUI::Text::fill.
 void kaiwaStatusText(KaiwaStatus status, std::string_view text);
 
 /// One row of a two-column label/value table, inside the caller's
@@ -123,6 +122,11 @@ void kaiwaStatusText(KaiwaStatus status, std::string_view text);
 /// ("New version:     %s"), which only lines up in English and in a
 /// fixed-width font (spec 024, research R17 F2, F14).
 void kaiwaLabelValue(const char *label, std::string_view value);
+
+/// A dimmed explanatory line that wraps at the window's edge. TextDisabled
+/// does not wrap, so a long hint ran off the right of Settings in English
+/// already - and a translation is longer (spec 024, FR-009).
+void kaiwaHint(std::string_view text);
 
 /// The active palette. Cheap: returns a reference to a static.
 const KaiwaPalette &kaiwaTheme();

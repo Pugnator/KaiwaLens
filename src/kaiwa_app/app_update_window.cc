@@ -640,7 +640,7 @@ void drawKaiwa_appUpdatePrompt()
             const std::string overlay = percent >= 0 ? ui::fill("common.percent", {{"value", ui::number(percent)}})
                                                      : std::string(ui::tr("update.app.starting"));
             ImGui::ProgressBar(fraction, ImVec2(-FLT_MIN, 22.0f), overlay.c_str());
-            ImGui::TextDisabled("%s", ui::tr("update.app.downloading"));
+            kaiwaHint(ui::tr("update.app.downloading"));
         }
         else if (flow == UpdateFlow::Ready)
         {

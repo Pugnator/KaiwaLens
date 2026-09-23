@@ -24,3 +24,7 @@ ui_text.cc	generated from English	# the draft summary the log reads; the Setting
 focus_tour.cc	tour.	# the prefix of the tour's settings keys, not interface text
 practice_page.cc	Segoe UI	# a font face name, not text
 practice_page.cc	Yu Gothic UI	# a font face name, not text
+card.pitch.particle_high	# names the particles が and は: Japanese the learner is being taught
+card.pitch.particle_low	# names the particles が and は: Japanese the learner is being taught
+card.pitch.source	# きょ and きよ show what a mora is: Japanese the learner is being taught
+card.pitch.source	unidic	# the accent data's attribution names its source

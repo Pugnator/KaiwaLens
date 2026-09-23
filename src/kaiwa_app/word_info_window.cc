@@ -29,8 +29,11 @@
 #include "nihongo/unicode_convert.hpp"
 #include <dict_search.hpp>
 #include "settings/manager.hpp"
+#include "ui_text.hpp"
 
 #include "metrics/profiler.hpp"
+
+namespace ui = KaiwaUI::Text;
 
 namespace
 {
@@ -247,7 +250,7 @@ static void drawPitchTooltip(const std::vector<std::string> &morae, const std::v
 
     ImGui::BeginTooltip();
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * 18.0f);
-    ImGui::TextUnformatted("Pitch accent");
+    ImGui::TextUnformatted(ui::tr("card.pitch.heading"));
     ImGui::Separator();
 
     // The picture first. What follows names what it shows, which is a
@@ -258,26 +261,29 @@ static void drawPitchTooltip(const std::vector<std::string> &morae, const std::v
 
     if (const auto cat = Nihongo::getPitchCategory(accent, moraCount))
     {
-        ImGui::Text("%s %s", Nihongo::pitchCategoryJapanese(*cat), Nihongo::pitchCategoryName(*cat));
-        ImGui::TextWrapped("%s", Nihongo::pitchCategoryDescription(*cat));
+        // The category arrives as a token ("heiban"); its name and what it
+        // sounds like are phrases, so the learner reads them in their own
+        // language (spec 024, research R17 F11). The Japanese stays.
+        ImGui::Text("%s %s", Nihongo::pitchCategoryJapanese(*cat),
+                    ui::term("card.pitch.name.", Nihongo::pitchCategoryName(*cat)).c_str());
+        ImGui::TextWrapped("%s", ui::tr(ui::keyFor("card.pitch.desc.", Nihongo::pitchCategoryName(*cat))));
         ImGui::Spacing();
     }
 
     if (accent == 0)
     {
-        ImGui::TextWrapped("[0] means there is no downstep: the pitch never falls inside the word.");
+        ImGui::TextWrapped("%s", ui::tr("card.pitch.flat"));
     }
     else
     {
-        ImGui::TextWrapped("[%d] means the pitch falls after mora %d.", accent, accent);
+        ImGui::TextWrapped("%s", ui::fill("card.pitch.falls_after", {{"mora", ui::number(accent)}}).c_str());
     }
     // Which line: the diagram above has one and so does the card. The
     // sentence explained the card's notation and read, with a picture now
     // in view, as if it were explaining the picture.
-    ImGui::TextWrapped("On the card, the line runs over the high morae and the tick is where the pitch drops.");
-    ImGui::TextWrapped("%s", Nihongo::isFollowingParticleHigh(accent, moraCount)
-                                 ? "A particle after the word (が, は) stays high."
-                                 : "A particle after the word (が, は) is low.");
+    ImGui::TextWrapped("%s", ui::tr("card.pitch.notation"));
+    ImGui::TextWrapped("%s", Nihongo::isFollowingParticleHigh(accent, moraCount) ? ui::tr("card.pitch.particle_high")
+                                                                                 : ui::tr("card.pitch.particle_low"));
 
     // One entry in six carries several accepted accents (pitch_accent.hpp).
     // The card draws the first; saying so is better than leaving the reader
@@ -285,11 +291,11 @@ static void drawPitchTooltip(const std::vector<std::string> &morae, const std::v
     if (accents.size() > 1)
     {
         ImGui::Spacing();
-        ImGui::TextWrapped("UniDic accepts more than one accent for this word. The contour drawn is the first.");
+        ImGui::TextWrapped("%s", ui::tr("card.pitch.several"));
     }
 
     ImGui::Spacing();
-    ImGui::TextDisabled("Accent data from UniDic. A mora is a beat: きょ is one, きよ is two.");
+    ImGui::TextDisabled("%s", ui::tr("card.pitch.source"));
     ImGui::PopTextWrapPos();
     ImGui::EndTooltip();
 }
@@ -354,7 +360,7 @@ static void drawPitchReading(const std::string &kana, const std::vector<int> &ac
     if (const auto cat = Nihongo::getPitchCategory(accents.front(), morae.size()))
     {
         label += "  ";
-        label += Nihongo::pitchCategoryName(*cat);
+        label += ui::term("card.pitch.name.", Nihongo::pitchCategoryName(*cat));
     }
     ImGui::SameLine();
     ImGui::TextDisabled("%s", label.c_str());
@@ -445,7 +451,59 @@ void drawFuriganaForSurface(const std::string &scanned, const std::string &dicti
  * a finished installation.
  */
 static Kaiwa::Speech::VoiceSetup s_voiceSetup;
+/// What the last setup run did, as the token runJapaneseVoiceSetup()
+/// returns; empty until one has run.
 static std::string s_voiceSetupResult;
+
+/// The state and the outcome arrive as tokens; these are their words
+/// (spec 024, research R17 F11). Written out, not built from the token,
+/// so the build check can see every key.
+static const char *voiceStatusKey(const std::string &status)
+{
+    if (status == "ready")
+    {
+        return ui::key("card.voice.status.ready");
+    }
+    if (status == "hidden")
+    {
+        return ui::key("card.voice.status.hidden");
+    }
+    if (status == "unknown")
+    {
+        return ui::key("card.voice.status.unknown");
+    }
+    return ui::key("card.voice.status.missing");
+}
+
+static const char *voiceActionLabel(const std::string &status)
+{
+    return status == "hidden" ? ui::label("card.voice.action.hidden") : ui::label("card.voice.action.missing");
+}
+
+static const char *voiceOutcomeKey(const std::string &outcome)
+{
+    if (outcome == "ready")
+    {
+        return ui::key("card.voice.outcome.ready");
+    }
+    if (outcome == "unsupported")
+    {
+        return ui::key("card.voice.outcome.unsupported");
+    }
+    if (outcome == "refused")
+    {
+        return ui::key("card.voice.outcome.refused");
+    }
+    if (outcome == "pending_hidden")
+    {
+        return ui::key("card.voice.outcome.pending_hidden");
+    }
+    if (outcome == "pending_missing")
+    {
+        return ui::key("card.voice.outcome.pending_missing");
+    }
+    return ui::key("card.voice.outcome.failed");
+}
 
 static void drawVoiceSetupPopup()
 {
@@ -463,20 +521,20 @@ static void drawVoiceSetupPopup()
         ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSizeConstraints(ImVec2((std::min)(360.0f, maxW), 0.0f), ImVec2(maxW, maxH));
 
-    if (!ImGui::BeginPopupModal("Japanese voice", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (!ImGui::BeginPopupModal(ui::label("card.voice.title"), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         return;
     }
 
     // Wrap at the popup's own edge, whatever width it ended up with.
     ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextUnformatted(s_voiceSetup.message.c_str());
+    ImGui::TextUnformatted(ui::tr(voiceStatusKey(s_voiceSetup.status)));
     if (!s_voiceSetupResult.empty())
     {
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
-        ImGui::TextUnformatted(s_voiceSetupResult.c_str());
+        ImGui::TextUnformatted(ui::tr(voiceOutcomeKey(s_voiceSetupResult)));
     }
     ImGui::PopTextWrapPos();
     ImGui::Spacing();
@@ -484,8 +542,8 @@ static void drawVoiceSetupPopup()
     // The buttons share a row when they fit and stack when they do not: a
     // narrow window must never push one of them out of reach.
     const bool offerAction = s_voiceSetup.actionable() && s_voiceSetupResult.empty();
-    const char *labels[3] = {offerAction ? s_voiceSetup.actionLabel.c_str() : nullptr, "Open Windows settings",
-                             "Close"};
+    const char *labels[3] = {offerAction ? voiceActionLabel(s_voiceSetup.status) : nullptr,
+                             ui::label("card.voice.open_settings"), ui::label("card.voice.close")};
     const ImGuiStyle &style = ImGui::GetStyle();
     float rowWidth = 0.0f;
     int count = 0;
@@ -493,7 +551,7 @@ static void drawVoiceSetupPopup()
     {
         if (label != nullptr)
         {
-            rowWidth += ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
+            rowWidth += ImGui::CalcTextSize(label, nullptr, true).x + style.FramePadding.x * 2.0f;
             ++count;
         }
     }
@@ -514,7 +572,7 @@ static void drawVoiceSetupPopup()
     if (offerAction)
     {
         place();
-        if (ImGui::Button(s_voiceSetup.actionLabel.c_str(), ImVec2(stackedWidth, 0.0f)))
+        if (ImGui::Button(voiceActionLabel(s_voiceSetup.status), ImVec2(stackedWidth, 0.0f)))
         {
             // Blocks while the administrator prompt is up, which is the one
             // moment the user is not looking at this window anyway.
@@ -523,13 +581,13 @@ static void drawVoiceSetupPopup()
         }
     }
     place();
-    if (ImGui::Button("Open Windows settings", ImVec2(stackedWidth, 0.0f)))
+    if (ImGui::Button(ui::label("card.voice.open_settings"), ImVec2(stackedWidth, 0.0f)))
     {
         // The route for someone who would rather not hand us a UAC prompt.
         Kaiwa::Speech::openLanguageSettings();
     }
     place();
-    if (ImGui::Button("Close", ImVec2(stackedWidth, 0.0f)))
+    if (ImGui::Button(ui::label("card.voice.close"), ImVec2(stackedWidth, 0.0f)))
     {
         ImGui::CloseCurrentPopup();
     }
@@ -635,7 +693,7 @@ void drawKaiwa_wordInfoWindow()
     }
     glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_TRUE);
     glfwSetWindowSizeLimits(overlayWindow, kCardHostMinW, kCardHostMinH, GLFW_DONT_CARE, GLFW_DONT_CARE);
-    glfwSetWindowTitle(overlayWindow, "Word lookup - KaiwaLens");
+    glfwSetWindowTitle(overlayWindow, ui::tr("card.window_title"));
 
     // The word info window must always accept mouse input so users can
     // interact with the dictionary search. Previous code only cleared the
@@ -727,7 +785,7 @@ void drawKaiwa_wordInfoWindow()
     const ImGuiWindowFlags kInnerFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                          ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings;
 
-    ImGui::Begin("Word lookup###KaiwaLensWordInfo", nullptr, kInnerFlags);
+    ImGui::Begin(ui::label("card.title", "KaiwaLensWordInfo"), nullptr, kInnerFlags);
 
     // 食べる
     // What to display:
@@ -802,21 +860,32 @@ void drawKaiwa_wordInfoWindow()
                     if (analysis.conjugation)
                     {
                         const auto &c = *analysis.conjugation;
+                        // A key for the combination, not English words
+                        // joined with spaces: "polite negative past" is one
+                        // phrase, ordered as each language orders it
+                        // (spec 024, research R17 F9).
+                        std::string combination;
+                        const auto add = [&combination](const char *part)
+                        { combination += (combination.empty() ? "" : "_") + std::string(part); };
                         if (c.formality == "polite")
                         {
-                            inflectionLabel += "polite";
+                            add("polite");
                         }
                         if (c.polarity == "negative")
                         {
-                            inflectionLabel += inflectionLabel.empty() ? "negative" : " negative";
+                            add("negative");
                         }
                         if (c.tense == "past")
                         {
-                            inflectionLabel += inflectionLabel.empty() ? "past" : " past";
+                            add("past");
                         }
-                        if (inflectionLabel.empty() && !c.form_type.empty() && c.form_type != "plain")
+                        if (!combination.empty())
                         {
-                            inflectionLabel = c.form_type;
+                            inflectionLabel = ui::term("card.inflection.", combination);
+                        }
+                        else if (!c.form_type.empty() && c.form_type != "plain")
+                        {
+                            inflectionLabel = ui::term("grammar.term.", c.form_type);
                         }
                     }
                 }
@@ -989,12 +1058,12 @@ void drawKaiwa_wordInfoWindow()
             ImGui::PushTextWrapPos(ImGui::GetFontSize() * 18.0f);
             if (stemHovered)
             {
-                ImGui::TextUnformatted("Stem");
-                ImGui::TextWrapped("The part of the word that survives conjugation — the bracket marks how much of "
-                                   "what is on screen is the word itself.");
+                ImGui::TextUnformatted(ui::tr("card.stem"));
+                ImGui::TextWrapped("%s", ui::tr("card.stem.explained"));
                 if (!cardModel.dictionaryForm.empty())
                 {
-                    ImGui::TextWrapped("Dictionary form: %s", cardModel.dictionaryForm.c_str());
+                    ImGui::TextWrapped("%s",
+                                       ui::fill("card.dictionary_form", {{"form", cardModel.dictionaryForm}}).c_str());
                 }
             }
             else
@@ -1015,10 +1084,11 @@ void drawKaiwa_wordInfoWindow()
                 // came from.
                 if (hoveredSpan->fullName.empty() && hoveredSpan->meaning.empty())
                 {
-                    ImGui::TextWrapped("The ending the word carries here.");
+                    ImGui::TextWrapped("%s", ui::tr("card.ending.explained"));
                     if (!cardModel.dictionaryForm.empty())
                     {
-                        ImGui::TextWrapped("Dictionary form: %s", cardModel.dictionaryForm.c_str());
+                        ImGui::TextWrapped(
+                            "%s", ui::fill("card.dictionary_form", {{"form", cardModel.dictionaryForm}}).c_str());
                     }
                 }
             }
@@ -1034,7 +1104,7 @@ void drawKaiwa_wordInfoWindow()
             // Two kana lines can be identical (災害 → さいがい twice, once
             // here and once under the pitch contour). Saying which is which
             // is the difference between a duplicate and two facts.
-            ImGui::SetItemTooltip("How the form on screen is read.");
+            ImGui::SetItemTooltip("%s", ui::tr("card.inflected_reading.tip"));
         }
 
         // The hover card: the character with its KANJIDIC basics.
@@ -1063,11 +1133,12 @@ void drawKaiwa_wordInfoWindow()
                 }
                 if (row.strokes > 0)
                 {
-                    ImGui::TextDisabled("%u strokes", row.strokes);
+                    ImGui::TextDisabled("%s",
+                                        ui::plural("card.kanji.strokes", static_cast<long long>(row.strokes)).c_str());
                 }
                 if (row.kun.empty() && row.on.empty() && row.meanings.empty())
                 {
-                    ImGui::TextDisabled("No KANJIDIC entry.");
+                    ImGui::TextDisabled("%s", ui::tr("card.kanji.no_entry"));
                 }
                 ImGui::PopTextWrapPos();
                 ImGui::EndTooltip();
@@ -1077,11 +1148,11 @@ void drawKaiwa_wordInfoWindow()
 
         if (isLoading)
         {
-            ImGui::TextDisabled("Looking up...");
+            ImGui::TextDisabled("%s", ui::tr("card.looking_up"));
         }
         else if (!hasWordInfo)
         {
-            ImGui::TextDisabled("No dictionary entry found.");
+            ImGui::TextDisabled("%s", ui::tr("card.no_entry"));
         }
         else
         {
@@ -1092,7 +1163,7 @@ void drawKaiwa_wordInfoWindow()
                 ImGui::SetWindowFontScale(1.2f);
                 ImGui::TextUnformatted(cardModel.dictionaryForm.c_str());
                 ImGui::SetWindowFontScale(1.0f);
-                ImGui::SetItemTooltip("Dictionary form: how the word is listed, before the ending it has on screen.");
+                ImGui::SetItemTooltip("%s", ui::tr("card.dictionary_form.tip"));
             }
             // Pitch accent on the dictionary reading (#338 Q2/#341): the
             // contour belongs to the lexeme, so it renders here and not on
@@ -1111,24 +1182,13 @@ void drawKaiwa_wordInfoWindow()
             // meeting; a counter of 1 would just be noise.
             if (s_lookupStats.count > 1)
             {
-                char firstSeen[32] = "";
-                std::tm tmv{};
-#ifdef _WIN32
-                localtime_s(&tmv, &s_lookupStats.firstSeen);
-#else
-                localtime_r(&s_lookupStats.firstSeen, &tmv);
-#endif
-                std::strftime(firstSeen, sizeof(firstSeen), "%b %d", &tmv);
-                const int n = s_lookupStats.count;
-                const char *suffix = (n % 100 / 10 == 1) ? "th"
-                                     : (n % 10 == 1)     ? "st"
-                                     : (n % 10 == 2)     ? "nd"
-                                     : (n % 10 == 3)     ? "rd"
-                                                         : "th";
-                ImGui::TextDisabled("%d%s lookup since %s", n, suffix, firstSeen);
-                ImGui::SetItemTooltip("How many times you have looked this word up, counting this one. It first "
-                                      "appeared on %s. A word you keep meeting is a word worth learning.",
-                                      firstSeen);
+                // A count, not an ordinal made in code ("5th"), and the date
+                // from Windows in the interface language, not strftime's
+                // English month (spec 024, research R10, R11).
+                const std::string firstSeen = ui::shortDate(s_lookupStats.firstSeen);
+                const long long n = s_lookupStats.count;
+                ImGui::TextDisabled("%s", ui::plural("card.lookups", n, {{"date", firstSeen}}).c_str());
+                ImGui::SetItemTooltip("%s", ui::fill("card.lookups.tip", {{"date", firstSeen}}).c_str());
             }
 
             // ── Hear it (spec 022, US5) ──────────────────────────────────
@@ -1160,15 +1220,17 @@ void drawKaiwa_wordInfoWindow()
                 }
                 else if (s_canSpeak)
                 {
-                    if (ImGui::SmallButton("Hear it") && !spoken.empty())
+                    if (ImGui::SmallButton(ui::label("card.hear_it")) && !spoken.empty())
                     {
                         KaiwaUI::Speech::speakJapanese(spoken);
                     }
                     ImGui::SameLine();
-                    ImGui::TextDisabled("(%s)", KaiwaUI::Speech::synthesisedLabel());
+                    ImGui::TextDisabled(
+                        "%s",
+                        ui::fill("card.voice.computer_note", {{"voice", KaiwaUI::Speech::synthesisedLabel()}}).c_str());
                     if (ImGui::IsItemHovered())
                     {
-                        ImGui::SetTooltip("Windows reads this aloud. It is a synthesiser, not a native recording.");
+                        ImGui::SetTooltip("%s", ui::tr("card.hear_it.tip"));
                     }
                 }
                 else
@@ -1177,11 +1239,11 @@ void drawKaiwa_wordInfoWindow()
                     // used to stop: a tooltip saying "no Japanese voice" and
                     // nothing to press. The helper installs it (spec 022 US5,
                     // Lua module SpeechVoice).
-                    if (ImGui::SmallButton("Hear it: set up a Japanese voice"))
+                    if (ImGui::SmallButton(ui::label("card.hear_it.setup")))
                     {
                         s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
                         s_voiceSetupResult.clear();
-                        ImGui::OpenPopup("Japanese voice");
+                        ImGui::OpenPopup(ui::label("card.voice.title"));
                     }
                     drawVoiceSetupPopup();
                 }
@@ -1209,24 +1271,27 @@ void drawKaiwa_wordInfoWindow()
         const ImVec2 pageOrigin = ImGui::GetCursorPos();
         const ImVec2 pageAvail = ImGui::GetContentRegionAvail();
         const float railGap = ImGui::GetStyle().ItemSpacing.x;
-        const float tabWidth =
-            (std::max)(104.0f, ImGui::CalcTextSize("Examples").x + ImGui::GetStyle().FramePadding.x * 2.0f);
+        const float tabWidth = (std::max)(104.0f, ImGui::GetStyle().FramePadding.x * 2.0f +
+                                                      (std::max)({ImGui::CalcTextSize(ui::tr("card.tab.word")).x,
+                                                                  ImGui::CalcTextSize(ui::tr("card.tab.kanji")).x,
+                                                                  ImGui::CalcTextSize(ui::tr("card.tab.examples")).x}));
         const float contentWidth = (std::max)(1.0f, pageAvail.x - tabWidth - railGap);
 
         ImGui::SetCursorPos(ImVec2(pageOrigin.x + contentWidth + railGap, pageOrigin.y));
         ImGui::BeginGroup();
         ImGui::PushID("##card_tabs");
-        if (ImGui::Selectable("Word", activePage == CardPage::Word, ImGuiSelectableFlags_None, ImVec2(tabWidth, 0.0f)))
+        if (ImGui::Selectable(ui::label("card.tab.word"), activePage == CardPage::Word, ImGuiSelectableFlags_None,
+                              ImVec2(tabWidth, 0.0f)))
         {
             activePage = CardPage::Word;
         }
-        if (ImGui::Selectable("Kanji", activePage == CardPage::Kanji, ImGuiSelectableFlags_None,
+        if (ImGui::Selectable(ui::label("card.tab.kanji"), activePage == CardPage::Kanji, ImGuiSelectableFlags_None,
                               ImVec2(tabWidth, 0.0f)))
         {
             activePage = CardPage::Kanji;
         }
-        if (ImGui::Selectable("Examples", activePage == CardPage::Examples, ImGuiSelectableFlags_None,
-                              ImVec2(tabWidth, 0.0f)))
+        if (ImGui::Selectable(ui::label("card.tab.examples"), activePage == CardPage::Examples,
+                              ImGuiSelectableFlags_None, ImVec2(tabWidth, 0.0f)))
         {
             activePage = CardPage::Examples;
         }
@@ -1260,7 +1325,10 @@ void drawKaiwa_wordInfoWindow()
                     s_entryPage = (s_entryPage + entryCount - 1) % entryCount;
                 }
                 ImGui::SameLine();
-                ImGui::Text("Entry %d of %d", s_entryPage + 1, entryCount);
+                ImGui::TextUnformatted(
+                    ui::fill("card.entry_of", {{"index", ui::number(static_cast<long long>(s_entryPage) + 1)},
+                                               {"count", ui::number(static_cast<long long>(entryCount))}})
+                        .c_str());
                 ImGui::SameLine();
                 if (ImGui::ArrowButton("##next_entry", ImGuiDir_Right))
                 {
@@ -1307,11 +1375,14 @@ void drawKaiwa_wordInfoWindow()
                 }
                 hasMeaning = true;
                 ++meaningIndex;
-                ImGui::TextWrapped("%zu. %s", meaningIndex, meaning.c_str());
+                ImGui::TextWrapped(
+                    "%s", ui::fill("card.numbered",
+                                   {{"index", ui::number(static_cast<long long>(meaningIndex))}, {"text", meaning}})
+                              .c_str());
             }
             if (!hasMeaning)
             {
-                ImGui::TextDisabled("No meaning entries available.");
+                ImGui::TextDisabled("%s", ui::tr("card.no_meanings"));
             }
         }
 
@@ -1341,15 +1412,12 @@ void drawKaiwa_wordInfoWindow()
                     if (!row.kun.empty())
                     {
                         ImGui::TextUnformatted(row.kun.c_str());
-                        ImGui::SetItemTooltip(
-                            "Kun reading: the native Japanese word written with this character, used when it "
-                            "stands alone or with kana endings.");
+                        ImGui::SetItemTooltip("%s", ui::tr("card.kanji.kun.tip"));
                     }
                     if (!row.on.empty())
                     {
                         ImGui::TextDisabled("%s", row.on.c_str());
-                        ImGui::SetItemTooltip("On reading: the reading borrowed from Chinese, used mostly in "
-                                              "compounds of two or more kanji.");
+                        ImGui::SetItemTooltip("%s", ui::tr("card.kanji.on.tip"));
                     }
                     if (!row.meanings.empty())
                     {
@@ -1359,8 +1427,9 @@ void drawKaiwa_wordInfoWindow()
                     }
                     if (row.strokes > 0)
                     {
-                        ImGui::TextDisabled("%u strokes", row.strokes);
-                        ImGui::SetItemTooltip("Strokes in the character, in the order the diagram animates them.");
+                        ImGui::TextDisabled(
+                            "%s", ui::plural("card.kanji.strokes", static_cast<long long>(row.strokes)).c_str());
+                        ImGui::SetItemTooltip("%s", ui::tr("card.kanji.strokes.tip"));
                     }
                     ImGui::EndGroup();
                     anyDrawn = true;
@@ -1370,7 +1439,7 @@ void drawKaiwa_wordInfoWindow()
             }
             if (!anyDrawn)
             {
-                ImGui::TextDisabled("No stroke data for this word.");
+                ImGui::TextDisabled("%s", ui::tr("card.kanji.no_strokes"));
             }
         }
 
@@ -1392,7 +1461,7 @@ void drawKaiwa_wordInfoWindow()
                     {
                         ImGui::Separator();
                     }
-                    ImGui::Text("Entry %u", wordInfo.getId());
+                    ImGui::TextUnformatted(ui::fill("card.entry", {{"id", std::to_string(wordInfo.getId())}}).c_str());
                     needsSeparator = true;
                 }
                 ImGui::PushID(static_cast<int>(wordInfo.getId()));
@@ -1400,7 +1469,10 @@ void drawKaiwa_wordInfoWindow()
                 for (const auto &example : examples)
                 {
                     ++exampleIndex;
-                    ImGui::TextWrapped("%zu. %s", exampleIndex, example.c_str());
+                    ImGui::TextWrapped(
+                        "%s", ui::fill("card.numbered",
+                                       {{"index", ui::number(static_cast<long long>(exampleIndex))}, {"text", example}})
+                                  .c_str());
                     if (exampleIndex < examples.size())
                     {
                         ImGui::Separator();
@@ -1411,7 +1483,7 @@ void drawKaiwa_wordInfoWindow()
             if (!hasExamples)
             {
                 // The examples pass runs in the background after the fast card.
-                ImGui::TextDisabled("No examples yet.");
+                ImGui::TextDisabled("%s", ui::tr("card.no_examples"));
             }
         }
 

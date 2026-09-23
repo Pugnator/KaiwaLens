@@ -38,7 +38,7 @@ VoiceSetup japaneseVoiceSetup()
         // A broken helper must not take the card down with it. Report the
         // state honestly instead: no voice, and no offer we cannot honour.
         LOG_INFO("Speech: voice setup query failed: {}\n", e.what());
-        out.status = "missing";
+        out.status = "unknown";
         out.message = "Could not check this PC for a Japanese voice.";
         out.actionLabel.clear();
     }
@@ -50,12 +50,15 @@ std::string runJapaneseVoiceSetup()
     try
     {
         LOG_INFO("Speech: voice setup requested; {}\n", describeVoices());
-        return facade().callFunction<std::string>("ensure");
+        const std::string outcome = facade().callFunction<std::string>("ensureOutcome");
+        LOG_INFO("Speech: voice setup: {} ({})\n", outcome,
+                 facade().callFunction<std::string>("outcomeMessage", outcome));
+        return outcome;
     }
     catch (const std::exception &e)
     {
         LOG_INFO("Speech: voice setup failed: {}\n", e.what());
-        return "Could not start the Windows voice installer.";
+        return "failed";
     }
 }
 
