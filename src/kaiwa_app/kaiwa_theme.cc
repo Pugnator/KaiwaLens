@@ -156,13 +156,25 @@ void kaiwaStatusText(KaiwaStatus status, const char *fmt, ...)
     ImGui::TextColored(kaiwaStatusColour(status), "%s %s", kaiwaStatusGlyph(status), body);
 }
 
-void kaiwaAddStatusGlyphRanges(ImFontGlyphRangesBuilder &builder)
+void kaiwaStatusText(KaiwaStatus status, std::string_view text)
 {
-    // U+00D7 is Latin-1 and already inside ImGui's Japanese range; these two
-    // are not, and an absent glyph draws nothing at all - which would leave
-    // the status colour-only again without any visible sign that it had.
-    builder.AddChar(0x2713); // CHECK MARK
-    builder.AddChar(0x26A0); // WARNING SIGN
+    std::string line = kaiwaStatusGlyph(status);
+    line += ' ';
+    line += text;
+    ImGui::PushStyleColor(ImGuiCol_Text, kaiwaStatusColour(status));
+    ImGui::TextUnformatted(line.c_str());
+    ImGui::PopStyleColor();
+}
+
+void kaiwaLabelValue(const char *label, std::string_view value)
+{
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().inkSoft);
+    ImGui::TextUnformatted(label);
+    ImGui::PopStyleColor();
+    ImGui::TableSetColumnIndex(1);
+    ImGui::TextUnformatted(value.data(), value.data() + value.size());
 }
 
 KaiwaThemeMode kaiwaThemeMode()

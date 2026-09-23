@@ -1,0 +1,401 @@
+# Interface text not yet converted to the lookup (spec 024, US1). Each conversion deletes its
+# lines; check_lang.py fails on a new entry AND on an entry that is no longer found, so this
+# list only shrinks. US1 ends by deleting the file. Format: check<TAB>file<TAB>literal
+bypass	anki_deck_window.cc	%d deck(s) selected
+bypass	anki_deck_window.cc	Anki Deck Browser
+bypass	anki_deck_window.cc	Card Preview
+bypass	anki_deck_window.cc	Close
+bypass	anki_deck_window.cc	Close##CardPreview
+bypass	anki_deck_window.cc	Deck Name
+bypass	anki_deck_window.cc	Deck: %s
+bypass	anki_deck_window.cc	Disconnected — is Anki running with AnkiConnect?
+bypass	anki_deck_window.cc	Failed to create AnkiConnect context.
+bypass	anki_deck_window.cc	Failed to fetch decks. Is Anki running?
+bypass	anki_deck_window.cc	KaiwaLens###KaiwaLensAnkiDecks
+bypass	anki_deck_window.cc	Meaning:
+bypass	anki_deck_window.cc	No decks available.
+bypass	anki_deck_window.cc	No decks found in Anki.
+bypass	anki_deck_window.cc	Preview Card
+bypass	anki_deck_window.cc	Reading:
+bypass	anki_deck_window.cc	Refresh
+bypass	anki_deck_window.cc	Tags: %s
+bypass	app_update_window.cc	A new version of KaiwaLens is available!
+bypass	app_update_window.cc	Check your internet connection and try again.
+bypass	app_update_window.cc	Close
+bypass	app_update_window.cc	Couldn't check for updates.
+bypass	app_update_window.cc	Current version: %s
+bypass	app_update_window.cc	Download
+bypass	app_update_window.cc	Downloaded and verified. KaiwaLens will close, update silently, 
+bypass	app_update_window.cc	Downloading the installer. Nothing is installed until you say so.
+bypass	app_update_window.cc	Install and restart
+bypass	app_update_window.cc	KaiwaLens is up to date (v%s)
+bypass	app_update_window.cc	Later
+bypass	app_update_window.cc	New version:     %s
+bypass	app_update_window.cc	No verified installer is on disk. Download it again.
+bypass	app_update_window.cc	Not now
+bypass	app_update_window.cc	Release Notes:
+bypass	app_update_window.cc	The update could not be completed.
+bypass	app_update_window.cc	The update manifest carries no download or checksum.
+bypass	app_update_window.cc	Try again
+bypass	app_update_window.cc	Update Available##AppUpdate
+bypass	app_update_window.cc	and reopen by itself.
+bypass	dictionary_window.cc	Dictionary search engine is unavailable.
+bypass	dictionary_window.cc	Empty
+bypass	dictionary_window.cc	Enter a query to begin.
+bypass	dictionary_window.cc	Enter query:
+bypass	dictionary_window.cc	Entry %u
+bypass	dictionary_window.cc	Example sentences
+bypass	dictionary_window.cc	KaiwaLens###KaiwaLensDictionary
+bypass	dictionary_window.cc	Meanings
+bypass	dictionary_window.cc	Please enter a search term.
+bypass	dictionary_window.cc	Readings
+bypass	dictionary_window.cc	Results
+bypass	dictionary_window.cc	Search
+bypass	familiarity.cc	 day, or saved to your flashcards\n
+bypass	familiarity.cc	 day\n
+bypass	familiarity.cc	 different days, or saved to your flashcards\n
+bypass	familiarity.cc	 different days\n
+bypass	first_run_window.cc	- the dictionaries are installed as it starts.
+bypass	first_run_window.cc	About 280 MB to download, and about 900 MB once installed. 
+bypass	first_run_window.cc	Accept the licences above to enable the download.
+bypass	first_run_window.cc	Asking which corpus is current.
+bypass	first_run_window.cc	BSD-3-Clause - NINJAL
+bypass	first_run_window.cc	Build from sources
+bypass	first_run_window.cc	Building the dictionaries from their original sources. 
+bypass	first_run_window.cc	CC BY 2.0 FR - Tatoeba contributors
+bypass	first_run_window.cc	CC BY-SA 3.0 - Ulrich Apel
+bypass	first_run_window.cc	CC BY-SA 4.0 - EDRDG
+bypass	first_run_window.cc	CC BY-SA 4.0 - Electronic Dictionary Research and Development Group
+bypass	first_run_window.cc	Cancel
+bypass	first_run_window.cc	Cancelling...
+bypass	first_run_window.cc	Checking the download against the checksum the site published.
+bypass	first_run_window.cc	Checking the unpacked corpus.
+bypass	first_run_window.cc	Close
+bypass	first_run_window.cc	Could not restart by itself. Quit KaiwaLens from the tray and open it again 
+bypass	first_run_window.cc	Could not start the build. Check the log for details.
+bypass	first_run_window.cc	Could not start the download. Check the log for details.
+bypass	first_run_window.cc	Dictionaries are ready, with some skipped.
+bypass	first_run_window.cc	Dictionaries are ready.
+bypass	first_run_window.cc	Download dictionaries
+bypass	first_run_window.cc	Downloaded and checked.
+bypass	first_run_window.cc	Downloading the corpus. You can keep using KaiwaLens while this runs.
+bypass	first_run_window.cc	Downloading the ready-made corpus replaces what is here with a complete 
+bypass	first_run_window.cc	Failed to download:
+bypass	first_run_window.cc	Full details are in THIRD-PARTY-NOTICES.md, next to the application.
+bypass	first_run_window.cc	Getting the dictionaries ready.
+bypass	first_run_window.cc	I accept the licences of the dictionary data
+bypass	first_run_window.cc	JMdict (words)
+bypass	first_run_window.cc	JMdict / JMnedict
+bypass	first_run_window.cc	Japanese WordNet
+bypass	first_run_window.cc	KANJIDIC (kanji)
+bypass	first_run_window.cc	KaiwaLens needs its Japanese dictionaries before it can look anything up. 
+bypass	first_run_window.cc	KaiwaLens restarts to put the dictionaries in place. It takes a few seconds, 
+bypass	first_run_window.cc	KaiwaLens setup
+bypass	first_run_window.cc	KanjiVG (stroke order)
+bypass	first_run_window.cc	Later
+bypass	first_run_window.cc	Later is fine: the download is kept, and goes in the next time KaiwaLens starts.
+bypass	first_run_window.cc	Not now
+bypass	first_run_window.cc	Restart now
+bypass	first_run_window.cc	Retry
+bypass	first_run_window.cc	Setup is not finished.
+bypass	first_run_window.cc	Skipped (off in Settings):
+bypass	first_run_window.cc	Some dictionaries are still missing - the last run did not finish. 
+bypass	first_run_window.cc	Start using KaiwaLens
+bypass	first_run_window.cc	Still missing:
+bypass	first_run_window.cc	Tatoeba example sentences
+bypass	first_run_window.cc	The data and its licences
+bypass	first_run_window.cc	The dictionaries were not installed.
+bypass	first_run_window.cc	These terms cover the dictionary data only. KaiwaLens itself is MIT-licensed. 
+bypass	first_run_window.cc	They are not bundled with the installer: the data is contributed by volunteers 
+bypass	first_run_window.cc	Turn them on in Settings and run Update dictionaries to add them.
+bypass	first_run_window.cc	UniDic (word segmentation)
+bypass	first_run_window.cc	Unpacking the corpus. It expands to about 900 MB.
+bypass	first_run_window.cc	You can keep using KaiwaLens while it runs.
+bypass	first_run_window.cc	You can keep using KaiwaLens while this runs.
+bypass	first_run_window.cc	and the window opens again by itself.
+bypass	first_run_window.cc	one, so this run does not depend on how far the last one got.
+bypass	first_run_window.cc	one; building from the sources keeps it and fetches only what is absent.
+bypass	first_run_window.cc	see upstream licence
+bypass	first_run_window.cc	under licences of its own, so it is published separately and downloaded here.
+bypass	focus_layer.cc	KaiwaLens tour
+bypass	focus_tour.cc	tour.
+bypass	grammar_window.cc	Analyze
+bypass	grammar_window.cc	Confidence:
+bypass	grammar_window.cc	Conjugation Details
+bypass	grammar_window.cc	Conjugation Table
+bypass	grammar_window.cc	Conjugations for: %s (%s)
+bypass	grammar_window.cc	Dictionary Form:
+bypass	grammar_window.cc	Enter Japanese word:
+bypass	grammar_window.cc	Enter a Japanese word to analyze.
+bypass	grammar_window.cc	Form Type:
+bypass	grammar_window.cc	Formality:
+bypass	grammar_window.cc	Full conjugation reference table
+bypass	grammar_window.cc	Input:
+bypass	grammar_window.cc	KaiwaLens - Grammar
+bypass	grammar_window.cc	Loading dictionary...
+bypass	grammar_window.cc	No conjugation table available for \"%s\" (%s).
+bypass	grammar_window.cc	Note:
+bypass	grammar_window.cc	Part of Speech:
+bypass	grammar_window.cc	Please enter a word.
+bypass	grammar_window.cc	Polarity:
+bypass	grammar_window.cc	Run an analysis first to see conjugation table.
+bypass	grammar_window.cc	Tense:
+bypass	hotkeys.cc	dictionary search
+bypass	hotkeys.cc	grammar analysis
+bypass	hotkeys.cc	screen capture OCR
+bypass	hotkeys.cc	watch zone toggle
+bypass	main.cc	KaiwaLens 
+bypass	main.cc	KaiwaLens: hotkey unavailable
+bypass	ocr_overlay_window.cc	No text recognized
+bypass	ocr_overlay_window.cc	Noto Sans JP
+bypass	ocr_overlay_window.cc	OCR timed out
+bypass	ocr_overlay_window.cc	OCR unavailable
+bypass	ocr_overlay_window.cc	OCR unavailable — models failed to load
+bypass	ocr_overlay_window.cc	Recognizing…
+bypass	practice_page.cc	KaiwaLens practice page
+bypass	practice_page.cc	Practise here as often as you like. Closing this page does not end the tour.
+bypass	practice_page.cc	Segoe UI
+bypass	practice_page.cc	Yu Gothic UI
+bypass	reading_strip_window.cc	no words recognised
+bypass	settings_window.cc	(unversioned)
+bypass	settings_window.cc	, and also restores more accurate word splitting
+bypass	settings_window.cc	A dictionary job is already running.
+bypass	settings_window.cc	Adding pitch accent marks...
+bypass	settings_window.cc	Apache-2.0 — PaddlePaddle
+bypass	settings_window.cc	Appearance
+bypass	settings_window.cc	BSD-3-Clause — NINJAL
+bypass	settings_window.cc	Build the dictionaries from their original sources
+bypass	settings_window.cc	Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, 
+bypass	settings_window.cc	CC BY 2.0 FR — Tatoeba contributors
+bypass	settings_window.cc	CC BY-SA 3.0 — Ulrich Apel
+bypass	settings_window.cc	CC BY-SA 4.0 — EDRDG
+bypass	settings_window.cc	CC BY-SA 4.0 — Electronic Dictionary Research and Development Group
+bypass	settings_window.cc	Cancel the corpus download
+bypass	settings_window.cc	Cancelling...
+bypass	settings_window.cc	Check for model updates
+bypass	settings_window.cc	Checking for model updates...
+bypass	settings_window.cc	Close
+bypass	settings_window.cc	Corpus download failed: %s
+bypass	settings_window.cc	Corpus downloaded and checked. Restart KaiwaLens to start using it.
+bypass	settings_window.cc	Corpus installed. It is in use from the next lookup.
+bypass	settings_window.cc	Corpus: %s
+bypass	settings_window.cc	Could not restart by itself. Quit from the tray and open KaiwaLens again.
+bypass	settings_window.cc	Database path: %s
+bypass	settings_window.cc	Det model: %s
+bypass	settings_window.cc	Det threshold
+bypass	settings_window.cc	Detection & Recognition
+bypass	settings_window.cc	Dictionaries
+bypass	settings_window.cc	Dictionary: %s
+bypass	settings_window.cc	Download MeCab dictionary
+bypass	settings_window.cc	Download the current corpus
+bypass	settings_window.cc	Downloading the published corpus...
+bypass	settings_window.cc	Engine: %s
+bypass	settings_window.cc	Fetching MeCab dictionary...
+bypass	settings_window.cc	Fixed at build time. Install a newer build to change models.
+bypass	settings_window.cc	Getting started
+bypass	settings_window.cc	Higher = better for small text but slower.\n
+bypass	settings_window.cc	Higher = fewer, more confident detections.
+bypass	settings_window.cc	Higher = only high-confidence text.
+bypass	settings_window.cc	Hotkeys
+bypass	settings_window.cc	Increase if OCR times out on large captures.
+bypass	settings_window.cc	JMdict / JMnedict
+bypass	settings_window.cc	Japanese WordNet
+bypass	settings_window.cc	KaiwaLens is MIT-licensed. Its dictionary data is contributed by 
+bypass	settings_window.cc	KaiwaLens###KaiwaLensSettings
+bypass	settings_window.cc	Kotoba Battle keeps its own board colours.
+bypass	settings_window.cc	Last update
+bypass	settings_window.cc	Licences & acknowledgements
+bypass	settings_window.cc	Light\0Dark\0
+bypass	settings_window.cc	Lower = accept more uncertain results.\n
+bypass	settings_window.cc	Lower = faster but may miss tiny text.
+bypass	settings_window.cc	Lower = more detections (may include noise).\n
+bypass	settings_window.cc	Max side (px)
+bypass	settings_window.cc	Maximum resolution for detection input.\n
+bypass	settings_window.cc	Maximum time to wait for a single OCR inference.\n
+bypass	settings_window.cc	Minimum confidence for recognized text.\n
+bypass	settings_window.cc	Minimum confidence for text detection boxes.\n
+bypass	settings_window.cc	Model bundle: %s
+bypass	settings_window.cc	Model paths
+bypass	settings_window.cc	More accurate word splitting is available. It downloads about 1 GB and 
+bypass	settings_window.cc	New installs will download the published corpus.
+bypass	settings_window.cc	No dictionaries found in configuration.
+bypass	settings_window.cc	Not Available
+bypass	settings_window.cc	Noto Sans JP
+bypass	settings_window.cc	OCR Engine
+bypass	settings_window.cc	ONNX Runtime, OpenCV, Lua and others) are listed with their licences 
+bypass	settings_window.cc	Off: one 280 MB download of the finished corpus. On: about 800 MB of 
+bypass	settings_window.cc	PP-OCRv5 models
+bypass	settings_window.cc	Pitch accent marks are not installed. Adding them downloads about 1 GB 
+bypass	settings_window.cc	Re-import UniDic with pitch accent
+bypass	settings_window.cc	Ready.
+bypass	settings_window.cc	Rebind under `hotkeys:` in config.yml (restart to apply).
+bypass	settings_window.cc	Rec model: %s
+bypass	settings_window.cc	Rec threshold
+bypass	settings_window.cc	Reload settings
+bypass	settings_window.cc	Restart now
+bypass	settings_window.cc	Romanization mode: %s
+bypass	settings_window.cc	SIL Open Font License 1.1 — Google
+bypass	settings_window.cc	Settings
+bypass	settings_window.cc	Settings reloaded.
+bypass	settings_window.cc	Show me around
+bypass	settings_window.cc	Status: %s
+bypass	settings_window.cc	Status: Active (server required)
+bypass	settings_window.cc	Text recognition is not available in this build.
+bypass	settings_window.cc	The source build is available again. It downloads about 800 MB 
+bypass	settings_window.cc	Theme
+bypass	settings_window.cc	Timeout (ms)
+bypass	settings_window.cc	Tokenizer engine: %s
+bypass	settings_window.cc	Update dictionaries
+bypass	settings_window.cc	Updating dictionaries...
+bypass	settings_window.cc	What's new
+bypass	settings_window.cc	and takes a few minutes%s.
+bypass	settings_window.cc	and takes considerably longer than the published corpus.
+bypass	settings_window.cc	in THIRD-PARTY-NOTICES.md, shipped alongside the application.
+bypass	settings_window.cc	keeps about 724 MB.
+bypass	settings_window.cc	see upstream licence
+bypass	settings_window.cc	source archives, parsed here - slower, and the only way to data newer 
+bypass	settings_window.cc	than the last published corpus.
+bypass	settings_window.cc	volunteers and carries its own terms:
+bypass	speech.cc	No Japanese voice is installed on this PC. Add one in Windows Settings > Time & language > Language & 
+bypass	speech.cc	computer voice
+bypass	speech.cc	region > Japanese > Language options > Speech, then restart KaiwaLens.
+bypass	tour_script.cc	Drag a box around the Japanese on the practice page. KaiwaLens reads whatever is inside it.
+bypass	tour_script.cc	Draw a box
+bypass	tour_script.cc	Esc to close it.
+bypass	tour_script.cc	Its reading, what it means, and more. Point at another word to see its card instead; press 
+bypass	tour_script.cc	KaiwaLens reads the Japanese on your screen - a web page, a game, a video - and tells you 
+bypass	tour_script.cc	Open it again from Show me around in Settings.
+bypass	tour_script.cc	Opening your practice page...
+bypass	tour_script.cc	Press {key:hotkeys.capture}, draw a box, point at a word - on anything you are reading.\n\n
+bypass	tour_script.cc	Press {key:hotkeys.capture}, then drag a box around the Japanese on the practice page.
+bypass	tour_script.cc	Press {key:hotkeys.capture}.\n\nThat shortcut works from anywhere: whatever you are 
+bypass	tour_script.cc	Reading on screen
+bypass	tour_script.cc	Somewhere to try everything without having to find Japanese first. Close it whenever you 
+bypass	tour_script.cc	Start reading
+bypass	tour_script.cc	That is the heart of it
+bypass	tour_script.cc	The card opens a moment after you point at a word.
+bypass	tour_script.cc	The word's card
+bypass	tour_script.cc	The words appear over the text. If they have gone, press {key:hotkeys.capture} and draw the 
+bypass	tour_script.cc	The words it found
+bypass	tour_script.cc	There is more whenever you want it: the card in detail, following a video, and the rest. 
+bypass	tour_script.cc	These are the words KaiwaLens found, laid over the text itself. Point at one.
+bypass	tour_script.cc	Welcome to KaiwaLens
+bypass	tour_script.cc	While the tour is on, only the lit part of the screen responds.
+bypass	tour_script.cc	Your practice page
+bypass	tour_script.cc	box again.
+bypass	tour_script.cc	like once the tour is over.
+bypass	tour_script.cc	reading, it starts KaiwaLens reading the screen.
+bypass	tour_script.cc	what it says. This tour shows you how, on a practice page.\n\n
+bypass	translation_source.cc	 was unreachable
+bypass	translation_source.cc	No translation available for this line. Sentences from the example corpus are translated; for anything 
+bypass	translation_source.cc	else, set a translator in Settings.
+bypass	translation_source.cc	example sentence corpus
+bypass	translation_source.cc	no source
+bypass	tray.cc	Anki Deck Browser
+bypass	tray.cc	Check for Updates
+bypass	tray.cc	Exit
+bypass	tray.cc	Settings
+bypass	tray.cc	Word games
+bypass	ui_text.cc	generated from English
+bypass	update_window.cc	Adding pitch accent marks. This takes a few minutes.
+bypass	update_window.cc	Cancel
+bypass	update_window.cc	Cancelling update...
+bypass	update_window.cc	Cancelling...
+bypass	update_window.cc	Close
+bypass	update_window.cc	Could not fetch the MeCab dictionary. Segmentation is unchanged.
+bypass	update_window.cc	Dictionaries updated successfully.
+bypass	update_window.cc	Dictionary update failed.
+bypass	update_window.cc	Dictionary update status
+bypass	update_window.cc	Downloading the UniDic archive. Your dictionaries are not modified.
+bypass	update_window.cc	Failed: %s
+bypass	update_window.cc	MeCab dictionary installed. It is used from the next lookup.
+bypass	update_window.cc	Pitch accent data installed.
+bypass	update_window.cc	Preparing dictionary update...
+bypass	update_window.cc	Ready.
+bypass	update_window.cc	Skipped (off in Settings): %s
+bypass	update_window.cc	UniDic re-import failed. The existing dictionary is unchanged.
+bypass	update_window.cc	Update complete.
+bypass	update_window.cc	Update failed.
+bypass	update_window.cc	Update finished with dictionaries skipped.
+bypass	update_window.cc	Update finished, but some dictionaries were skipped.
+bypass	update_window.cc	Updating dictionaries
+bypass	welcome_window.cc	Continue
+bypass	welcome_window.cc	Show me around
+bypass	welcome_window.cc	This build has no release notes. Everything that changed is in RELEASE-NOTES.md 
+bypass	welcome_window.cc	What's new in KaiwaLens %s
+bypass	welcome_window.cc	What's new###KaiwaLensWelcome
+bypass	welcome_window.cc	alongside the application.
+bypass	window.cc	Error
+bypass	window.cc	Window registration failed.
+bypass	word_info_window.cc	 negative
+bypass	word_info_window.cc	 past
+bypass	word_info_window.cc	%d%s lookup since %s
+bypass	word_info_window.cc	%u strokes
+bypass	word_info_window.cc	A particle after the word (が, は) is low.
+bypass	word_info_window.cc	A particle after the word (が, は) stays high.
+bypass	word_info_window.cc	Accent data from UniDic. A mora is a beat: きょ is one, きよ is two.
+bypass	word_info_window.cc	Close
+bypass	word_info_window.cc	Dictionary form: %s
+bypass	word_info_window.cc	Dictionary form: how the word is listed, before the ending it has on screen.
+bypass	word_info_window.cc	Entry %d of %d
+bypass	word_info_window.cc	Entry %u
+bypass	word_info_window.cc	Examples
+bypass	word_info_window.cc	Hear it
+bypass	word_info_window.cc	Hear it: set up a Japanese voice
+bypass	word_info_window.cc	How many times you have looked this word up, counting this one. It first 
+bypass	word_info_window.cc	How the form on screen is read.
+bypass	word_info_window.cc	Japanese voice
+bypass	word_info_window.cc	Kanji
+bypass	word_info_window.cc	Kun reading: the native Japanese word written with this character, used when it 
+bypass	word_info_window.cc	Looking up...
+bypass	word_info_window.cc	No KANJIDIC entry.
+bypass	word_info_window.cc	No dictionary entry found.
+bypass	word_info_window.cc	No examples yet.
+bypass	word_info_window.cc	No meaning entries available.
+bypass	word_info_window.cc	No stroke data for this word.
+bypass	word_info_window.cc	On reading: the reading borrowed from Chinese, used mostly in 
+bypass	word_info_window.cc	On the card, the line runs over the high morae and the tick is where the pitch drops.
+bypass	word_info_window.cc	Open Windows settings
+bypass	word_info_window.cc	Pitch accent
+bypass	word_info_window.cc	Stem
+bypass	word_info_window.cc	Strokes in the character, in the order the diagram animates them.
+bypass	word_info_window.cc	The ending the word carries here.
+bypass	word_info_window.cc	The part of the word that survives conjugation — the bracket marks how much of 
+bypass	word_info_window.cc	UniDic accepts more than one accent for this word. The contour drawn is the first.
+bypass	word_info_window.cc	Windows reads this aloud. It is a synthesiser, not a native recording.
+bypass	word_info_window.cc	Word
+bypass	word_info_window.cc	Word lookup - KaiwaLens
+bypass	word_info_window.cc	Word lookup###KaiwaLensWordInfo
+bypass	word_info_window.cc	[%d] means the pitch falls after mora %d.
+bypass	word_info_window.cc	[0] means there is no downstep: the pitch never falls inside the word.
+bypass	word_info_window.cc	appeared on %s. A word you keep meeting is a word worth learning.
+bypass	word_info_window.cc	compounds of two or more kanji.
+bypass	word_info_window.cc	stands alone or with kana endings.
+bypass	word_info_window.cc	what is on screen is the word itself.
+formatting	anki_deck_window.cc	 deck(s) loaded.
+formatting	anki_deck_window.cc	Connected (AnkiConnect v
+formatting	anki_deck_window.cc	No cards found in \"
+formatting	anki_deck_window.cc	\" card:1
+formatting	anki_deck_window.cc	\"deck:
+formatting	anki_deck_window.cc	deck:\"
+formatting	app_update_window.cc	Could not start the installer (error {}).
+formatting	app_update_window.cc	\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"
+formatting	dictionary_window.cc	 result(s).
+formatting	dictionary_window.cc	Entry 
+formatting	dictionary_window.cc	No results found for '
+formatting	familiarity.cc	Different days, not repeats: five lookups in a minute say less than one on each of five days.
+formatting	familiarity.cc	known - looked up on 
+formatting	familiarity.cc	learning - looked up on 
+formatting	familiarity.cc	new - you have not looked this up yet\n
+formatting	focus_tour.cc	Leave tour  {}
+formatting	focus_tour.cc	Skip  {}
+formatting	focus_tour.cc	Step {} of {}
+formatting	focus_tour.cc	That box had no Japanese in it. 
+formatting	main.cc	 loading...
+formatting	main.cc	 ready
+formatting	main.cc	Already used by another application:\n
+formatting	main.cc	OCR: 
+formatting	settings_window.cc	 disabled.
+formatting	settings_window.cc	 enabled.
+formatting	translation_source.cc	 failed: 
+formatting	translation_source.cc	from 

@@ -1,0 +1,115 @@
+/// @file ui_text.hpp
+/// @brief The one lookup every piece of interface text goes through
+///        (spec 024, FR-001).
+///
+/// Screens ask for a phrase by key and get it in the current language, with
+/// English and then the key itself as fallbacks. Which calls to use where -
+/// and which never to use - is the table in
+/// specs/024-ui-localization/contracts/ui-text-api.md, and
+/// tools/check_lang.py enforces it. In short:
+///
+///   ImGui::TextUnformatted(tr("settings.saved"));          plain text
+///   ImGui::Button(label("settings.save"));                 anything with an identity
+///   fill("dictionary.no_results", {{"query", q}})          a value in a sentence
+///   plural("card.lookups", n, {{"date", shortDate(t)}})    a count
+///
+/// Translated text is never a format string, and two phrases are never
+/// joined into one sentence (research R17).
+///
+/// Until init() runs, everything answers in English: the game, which shares
+/// some screens and is not translated, never calls it.
+
+#pragma once
+
+#include "lang_table.hpp"
+
+#include <cstdint>
+#include <ctime>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace KaiwaUI::Lang
+{
+struct EmbeddedLanguageFile;
+}
+
+namespace KaiwaUI::Text
+{
+
+/// Reads ui.language, ui.show_draft_languages and Windows' display
+/// languages, chooses, and logs the choice, why, and every draft's state
+/// (FR-017, FR-018, FR-020). Call once, after the settings load and before
+/// the first frame.
+void init();
+
+/// init() with its outside inputs passed in, so tests do not depend on this
+/// machine's Windows or settings file.
+void initFrom(std::string_view setting, const std::vector<std::string> &windowsDisplay, bool showDrafts);
+
+/// Replaces the compiled-in language files, for tests. Also allows the
+/// pseudo-language. Call initFrom() afterwards.
+void useFilesForTests(const std::vector<Lang::EmbeddedLanguageFile> &files);
+
+/// The phrase in the current language. The pointer stays valid until the
+/// language changes: use it within the frame, never store it.
+const char *tr(std::string_view key);
+
+/// "<phrase>###<key>": the label for anything ImGui identifies by its label,
+/// so its identity does not change with the language (FR-007).
+const char *label(std::string_view key);
+
+/// "<phrase>###<id>": for windows that already have a stable ID, which is
+/// kept so imgui.ini still recognises them.
+const char *label(std::string_view key, std::string_view id);
+
+/// The phrase with its {placeholders} filled.
+std::string fill(std::string_view key, Lang::Args args);
+
+/// The form for n under the phrase's own language's rule, with {count} set
+/// to number(n) and the other placeholders filled (FR-006).
+std::string plural(std::string_view key, long long n, Lang::Args args = {});
+
+/// Numbers as the interface language writes them: grouping and decimal
+/// mark (research R17, F6).
+std::string number(long long n);
+std::string number(double value, int decimals);
+
+/// Items joined with the language's list separator (F7).
+std::string list(const std::vector<std::string> &items);
+
+/// UTF-8 to UTF-16, for the wide Windows calls native text goes through
+/// (FR-012).
+std::wstring wide(std::string_view utf8);
+
+/// Day and month, as the interface language writes them, from Windows
+/// (research R11).
+std::string shortDate(std::time_t when);
+
+struct LanguageInfo
+{
+    std::string code;
+    std::string name;          ///< in itself: "Русский"
+    bool draft = false;        ///< offered only because drafts are shown (FR-027)
+    std::string statusSummary; ///< "released", or what keeps it a draft
+};
+
+/// The languages that may be chosen now: English, released languages, and
+/// drafts only when drafts are shown. The pseudo-language comes last in
+/// development and test builds.
+std::vector<LanguageInfo> available();
+
+/// Every compiled-in language's state, offered or not.
+std::vector<LanguageInfo> allLanguages();
+
+std::string_view currentCode();
+
+/// Switches at once (FR-019). Refuses codes that are not offered. Saving the
+/// choice to ui.language is the caller's job.
+bool setLanguage(std::string_view code);
+
+/// Goes up on every change of language. Anything that caches text compares
+/// it with the value it last drew with.
+std::uint32_t generation();
+
+} // namespace KaiwaUI::Text

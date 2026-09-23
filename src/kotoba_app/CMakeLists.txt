@@ -38,8 +38,14 @@ add_executable(KOTOBA_APP
   ${KAIWA_APP_DIR}/update_window.cc
   # The palette only - the game applies no application style (see main.cc).
   ${KAIWA_APP_DIR}/kaiwa_theme.cc
+  # The shared screens look their text up (spec 024). The game itself is
+  # not translated and never calls KaiwaUI::Text::init(), so they answer
+  # in English here.
+  ${KAIWA_APP_DIR}/lang_table.cc
+  ${KAIWA_APP_DIR}/ui_text.cc
   kotoba_app.rc
 )
+kaiwa_embed_languages(KOTOBA_APP)
 separate_release_and_debug(KOTOBA_APP)
 
 target_include_directories(KOTOBA_APP PUBLIC
@@ -150,7 +156,12 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/tour_model.cc
   ${KAIWA_APP_DIR}/tour_layout.cc
   ${KAIWA_APP_DIR}/tour_script.cc
+  # Spec 024: the interface text lookup, so every hosted screen can run in
+  # any language, the pseudo-language included (--language).
+  ${KAIWA_APP_DIR}/lang_table.cc
+  ${KAIWA_APP_DIR}/ui_text.cc
 )
+kaiwa_embed_languages(KOTOBA_UI_TESTS)
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC
   ${KAIWA_APP_DIR}/imgui

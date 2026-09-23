@@ -1,0 +1,13 @@
+# Deliberate exceptions to tools/check_lang.py (spec 024). Each line needs a reason.
+#
+#   file<TAB>literal<TAB># why      a literal in an interface call or a concatenation that is not
+#                                   interface text (a query, a protocol string, a file name)
+#   key<TAB>term<TAB># why          a phrase allowed to use a term its language's terms table rules out
+#   key<TAB># why                   a phrase allowed to contain Japanese (it names a Japanese term)
+#
+# The literal is written as it appears in the source, escapes included.
+focus_layer.cc	Segoe UI	# a font face name, not text
+main.cc	#version 330	# the GLSL version string for the OpenGL backend
+window.cc	Hidden Window	# the title of the hidden message window; no learner sees it (research R16)
+ui_text.cc	chosen in Settings	# the reason for the choice, written only to the log
+ui_text.cc	Windows' display language	# the reason for the choice, written only to the log

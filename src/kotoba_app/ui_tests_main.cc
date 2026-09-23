@@ -38,6 +38,7 @@
 #include "focus_tour.hpp"
 #include "practice_page.hpp"
 #include "tour_anchors.hpp"
+#include "ui_text.hpp"
 #include "logger/log.hpp"
 #include <nihongo/kotoba_battle.hpp>
 #include <nihongo/learn_run.hpp>
@@ -48,6 +49,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <set>
+#include <string_view>
 
 #define INCBIN_PREFIX font_
 #include "../kaiwa_core/cpp/incbin.h"
@@ -412,6 +414,44 @@ void registerTests(ImGuiTestEngine *engine)
         settings.save();
         kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         ctx->Yield(2);
+    };
+
+    /* ── Interface languages (spec 024) ─────────────────────────────
+     *
+     * The font draws what the translations and the pseudo-language need.
+     * A glyph the atlas cannot produce draws nothing at all, so this is
+     * checked where the atlas lives, not assumed from the font file: the
+     * glyph-range list this application used to pass is exactly what kept
+     * Cyrillic out while the font itself had every Russian letter.
+     */
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "the_font_draws_cyrillic_and_status_glyphs");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->Yield(1);
+        ImFontBaked *baked = ImGui::GetFontBaked();
+        IM_CHECK_SILENT(baked != nullptr);
+        // Zhe and ya (Russian), the status tick and warning sign
+        // (UI-COLOR-003), and hiragana a.
+        for (ImWchar c : {ImWchar(0x0416), ImWchar(0x044F), ImWchar(0x2713), ImWchar(0x26A0), ImWchar(0x3042)})
+        {
+            IM_CHECK_NO_RET(baked->FindGlyphNoFallback(c) != nullptr);
+            if (baked->FindGlyphNoFallback(c) == nullptr)
+            {
+                ctx->LogError("no glyph for U+%04X", static_cast<unsigned>(c));
+            }
+        }
+        // Every letter the pseudo-language writes.
+        const std::string pseudo = KaiwaUI::Lang::pseudo("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        for (const char *p = pseudo.c_str(); *p != '\0';)
+        {
+            unsigned int c = 0;
+            p += ImTextCharFromUtf8(&c, p, nullptr);
+            if (c > 0x7F && baked->FindGlyphNoFallback(static_cast<ImWchar>(c)) == nullptr)
+            {
+                ctx->LogError("the pseudo-language writes U+%04X, which the font cannot draw", c);
+                IM_CHECK_NO_RET(false);
+            }
+        }
     };
 
     test = IM_REGISTER_TEST(engine, "kaiwa_welcome", "whats_new_shows_the_shipped_notes");
@@ -880,13 +920,32 @@ void registerTests(ImGuiTestEngine *engine)
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
     RECORD_CALL();
     kaiwaCoreInit();
     Log::get().configure(TraceType::console);
     Log::get().set_level(TraceSeverity::info);
     LOG_INFO("=== Kotoba Battle UI tests (#376) ===\n");
+
+    // Spec 024: the hosted KaiwaLens screens run in any compiled-in language,
+    // the pseudo-language included (--language pseudo). Drafts are offered:
+    // this is where an unfinished translation gets looked at.
+    std::string language = "en";
+    for (int i = 1; i + 1 < argc; ++i)
+    {
+        if (std::string_view(argv[i]) == "--language")
+        {
+            language = argv[i + 1];
+        }
+    }
+    KaiwaUI::Text::initFrom("", {}, true);
+    if (!KaiwaUI::Text::setLanguage(language))
+    {
+        std::fprintf(stderr, "No interface language '%s' is compiled in\n", language.c_str());
+        return 2;
+    }
+    LOG_INFO("Interface language for this run: {}\n", language);
 
     if (!glfwInit())
     {
@@ -923,17 +982,13 @@ int main()
         ImGuiIO &io = ImGui::GetIO();
         io.IniFilename = nullptr;
         io.Fonts->Clear();
-        static ImVector<ImWchar> ranges;
-        ImFontGlyphRangesBuilder builder;
-        builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
-        builder.BuildRanges(&ranges);
+        // No glyph-range list, as in kaiwa_app (spec 024, research R12).
         static std::vector<unsigned char> fontData(font_FontNotoSansSize);
         std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
         ImFontConfig fontCfg;
         fontCfg.FontDataOwnedByAtlas = false;
         io.Fonts
-            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg,
-                                   ranges.Data)
+            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg)
             ->Scale = 2.0f;
     }
 

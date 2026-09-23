@@ -21,6 +21,7 @@
 #include "imgui.h"
 
 #include <string>
+#include <string_view>
 
 enum class KaiwaThemeMode
 {
@@ -95,11 +96,9 @@ enum class KaiwaStatus
 /// No palette fixes that, because the rule is precisely that colour must not
 /// be the only channel. These glyphs are the second one.
 ///
-/// All three are verified present in NotoSansJP-Regular.ttf. The tick and
-/// the warning sign sit outside ImGui's Japanese glyph range, so both shells
-/// add them to the atlas explicitly; the multiplication sign is Latin-1 and
-/// already loaded. A missing glyph renders as nothing, which would quietly
-/// undo the whole point.
+/// All three are verified present in NotoSansJP-Regular.ttf, and the UI
+/// host's kaiwa_l10n test checks the live atlas draws them. A missing glyph
+/// renders as nothing, which would quietly undo the whole point.
 const char *kaiwaStatusGlyph(KaiwaStatus status);
 
 /// The palette colour for a status.
@@ -112,9 +111,17 @@ const ImVec4 &kaiwaStatusColour(KaiwaStatus status);
 /// state again.
 void kaiwaStatusText(KaiwaStatus status, const char *fmt, ...);
 
-/// The two characters the atlas must carry for the glyphs above. Call from
-/// a shell's font setup: `builder.AddChar(c)` for each.
-void kaiwaAddStatusGlyphRanges(struct ImFontGlyphRangesBuilder &builder);
+/// The same for finished text. The only form a translated message may take
+/// (spec 024, research R17 F12): nothing in `text` is read as a format, so a
+/// '%' a translator wrote stays a '%'. The variadic form above goes once
+/// every caller has moved here.
+void kaiwaStatusText(KaiwaStatus status, std::string_view text);
+
+/// One row of a two-column label/value table, inside the caller's
+/// BeginTable(id, 2). Aligned pairs were spaces in a format string
+/// ("New version:     %s"), which only lines up in English and in a
+/// fixed-width font (spec 024, research R17 F2, F14).
+void kaiwaLabelValue(const char *label, std::string_view value);
 
 /// The active palette. Cheap: returns a reference to a static.
 const KaiwaPalette &kaiwaTheme();

@@ -36,6 +36,7 @@
 #include "dicts/game_corpus.hpp"
 #include "focus_tour.hpp"
 #include "tour_anchors.hpp"
+#include "ui_text.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
@@ -176,6 +177,11 @@ int main()
         Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
     }
 
+    // The interface language (spec 024): the learner's choice, else Windows'
+    // display language if KaiwaLens has it released, else English. Logged
+    // with the reason, so a report of wrong text can be read against it.
+    KaiwaUI::Text::init();
+
     // A corpus downloaded last session waits beside the live one; this is
     // the only moment nothing has the live one open, so it goes in now.
     // Before the snippet processor, the grammar warm-up, the tokenizer -
@@ -289,20 +295,18 @@ int main()
 
     // FONTS
     io.Fonts->Clear();
-    ImVector<ImWchar> ranges;
-    ImFontGlyphRangesBuilder builder;
-    builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
-    // The status tick and warning sign sit outside that range, and a
-    // glyph the atlas lacks draws nothing at all (UI-COLOR-003).
-    kaiwaAddStatusGlyphRanges(builder);
-    builder.BuildRanges(&ranges);
+    // No glyph-range list. With a backend that creates textures on demand
+    // (the OpenGL3 one sets ImGuiBackendFlags_RendererHasTextures), ImGui
+    // 1.92 loads every glyph the font has as it is first drawn; the list
+    // was read only by the legacy preload path, which never ran here
+    // (imgui_draw.cpp, ImFontAtlasBuildLegacyPreloadAllGlyphRanges). The
+    // UI host's kaiwa_l10n test checks Cyrillic, the status glyphs and
+    // kana against the live atlas (spec 024, research R12).
     std::vector<BYTE> fontData(font_FontNotoSansSize);
     std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
     ImFontConfig fontCfg;
     fontCfg.FontDataOwnedByAtlas = false; // vector is the sole owner; ImGui must not free this pointer
-    io.Fonts
-        ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg,
-                               ranges.Data)
+    io.Fonts->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg)
         ->Scale = 2.0f;
 
     // OPENGLFW

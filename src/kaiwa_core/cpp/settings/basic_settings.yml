@@ -118,6 +118,14 @@ hotkeys:
   tour_leave: "Ctrl+Alt+Q"
 
 ui:
+  # The interface language (spec 024): "" follows Windows' display
+  # language when KaiwaLens has it released, English otherwise; a code
+  # ("en", "ru") is the learner's choice and wins from then on.
+  language: ""
+  # true also offers translations that are not finished or not yet
+  # reviewed, marked as drafts - for a reviewer reading one in context.
+  # Never shown in Settings; development builds always show drafts.
+  show_draft_languages: false
   word_lookup:
     width: 680
     height: 560

@@ -1,0 +1,5 @@
+# Phrases shared by several screens.
+# Keys in this file begin with "common.".
+
+# The separator between items of a list inside a sentence.
+common.list_separator = ,\s
