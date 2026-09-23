@@ -513,6 +513,9 @@ void registerTests(ImGuiTestEngine *engine)
             std::function<void()> show;
             std::function<void()> hide;
             int frames;
+            /// The card draws its tabs and buttons only once its lookup has
+            /// answered; the pass waits for that, as the card tests do.
+            bool waitForCard = false;
         };
         const auto back = [setMode] { setMode(KaiwaMode::KotobaBattle); };
         const std::vector<Screen> screens = {
@@ -521,7 +524,7 @@ void registerTests(ImGuiTestEngine *engine)
             {"grammar", [setMode] { setMode(KaiwaMode::GrammarAnalysis); }, back, 4},
             {"anki", [setMode] { setMode(KaiwaMode::AnkiDeckBrowser); }, back, 4},
             {"setup", [setMode] { setMode(KaiwaMode::FirstRun); }, back, 4},
-            {"card", [] { showWordCardForTest(kWorld); }, [] { hideWordCardForTest(); }, 10},
+            {"card", [] { showWordCardForTest(kWorld); }, [] { hideWordCardForTest(); }, 4, true},
             {"welcome",
              [setMode]
              {
@@ -544,39 +547,70 @@ void registerTests(ImGuiTestEngine *engine)
         {
             screen.show();
             ctx->Yield(screen.frames);
-
-            ImGuiContext &g = *ImGui::GetCurrentContext();
-            std::string shownWindows;
-            for (ImGuiWindow *window : g.Windows)
+            if (screen.waitForCard)
             {
-                if (window->Active && !window->Hidden && window->RootWindow == window)
-                {
-                    shownWindows += std::string(shownWindows.empty() ? "" : ", ") + window->Name;
-                }
+                IM_CHECK_NO_RET(waitForCardContent(ctx));
+                ctx->Yield(4);
             }
-            ctx->LogInfo("%s: mode %d, windows: %s", screen.name,
-                         static_cast<int>(kaiwaCurrentMode.load(std::memory_order_relaxed)), shownWindows.c_str());
-            for (ImGuiWindow *window : g.Windows)
+
+            // The windows first, gathered after: GatherItems runs frames, and
+            // ImGui may grow g.Windows under a loop that is still reading it.
+            // Every live window, child windows included - GatherItems on a
+            // root does not reach into its children, and the card draws its
+            // tabs and buttons in children. WasActive, because the test runs
+            // mid-frame, before this frame's children have begun. Kotoba
+            // Battle stays English (spec 024 scope): the update notices draw
+            // over it, and its labels are not the pass's.
+            struct Shown
             {
-                if (!window->Active || window->Hidden || window->RootWindow != window ||
-                    std::string_view(window->Name).rfind("Dear ImGui", 0) == 0)
+                ImGuiID id;
+                std::string name;
+            };
+            std::vector<Shown> windows;
+            std::string rootNames;
+            for (ImGuiWindow *window : ImGui::GetCurrentContext()->Windows)
+            {
+                if (!(window->Active || window->WasActive) || window->Hidden || window->RootWindow == nullptr)
                 {
                     continue;
                 }
+                const std::string_view root(window->RootWindow->Name);
+                if (root.rfind("Dear ImGui", 0) == 0 || root == kBattleWindow || root.rfind("Debug##", 0) == 0)
+                {
+                    continue;
+                }
+                windows.push_back({window->ID, window->Name});
+                if (window->RootWindow == window)
+                {
+                    rootNames += std::string(rootNames.empty() ? "" : ", ") + window->Name;
+                }
+            }
+            ctx->LogInfo("%s: mode %d, windows: %s", screen.name,
+                         static_cast<int>(kaiwaCurrentMode.load(std::memory_order_relaxed)), rootNames.c_str());
+
+            std::set<ImGuiID> seen;
+            for (const Shown &window : windows)
+            {
                 ImGuiTestItemList items;
-                ctx->GatherItems(&items, window->ID, -1);
+                ctx->GatherItems(&items, window.id, -1);
                 for (const ImGuiTestItemInfo &item : items)
                 {
+                    if (!seen.insert(item.ID).second)
+                    {
+                        continue;
+                    }
                     const std::string shown = visibleLabel(item.DebugLabel);
                     const bool hasLetters = std::any_of(shown.begin(), shown.end(), [](unsigned char c)
                                                         { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); });
                     if (pseudo && hasLetters && shown.front() != '[')
                     {
                         ++unbracketed;
-                        ctx->LogError("%s: \"%s\" in %s bypasses the lookup", screen.name, shown.c_str(), window->Name);
+                        ctx->LogError("%s: \"%s\" in %s bypasses the lookup", screen.name, shown.c_str(),
+                                      window.name.c_str());
                     }
                 }
             }
+            ctx->LogInfo("%s: %d labelled items examined", screen.name, static_cast<int>(seen.size()));
             for (const auto &c : kaiwaTakeClippedLabels())
             {
                 ++clipped;
@@ -683,12 +717,12 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(3);
 
         ctx->SetRef("###KaiwaLensWelcome");
-        IM_CHECK_SILENT(waitForItem(ctx, "Continue"));
+        IM_CHECK_SILENT(waitForItem(ctx, "###welcome.continue"));
         // The way from the notes into the tour, for somebody who updated
         // and has still never been shown around.
-        IM_CHECK(ctx->ItemInfo("Show me around", ImGuiTestOpFlags_NoError).ID != 0);
+        IM_CHECK(ctx->ItemInfo("###welcome.show_tour", ImGuiTestOpFlags_NoError).ID != 0);
 
-        ctx->ItemClick("Continue");
+        ctx->ItemClick("###welcome.continue");
         ctx->Yield(2);
         IM_CHECK(!KaiwaUI::Welcome::active());
 

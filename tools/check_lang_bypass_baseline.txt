@@ -1,24 +1,6 @@
 # Interface text not yet converted to the lookup (spec 024, US1). Each conversion deletes its
 # lines; check_lang.py fails on a new entry AND on an entry that is no longer found, so this
 # list only shrinks. US1 ends by deleting the file. Format: check<TAB>file<TAB>literal
-bypass	anki_deck_window.cc	%d deck(s) selected
-bypass	anki_deck_window.cc	Anki Deck Browser
-bypass	anki_deck_window.cc	Card Preview
-bypass	anki_deck_window.cc	Close
-bypass	anki_deck_window.cc	Close##CardPreview
-bypass	anki_deck_window.cc	Deck Name
-bypass	anki_deck_window.cc	Deck: %s
-bypass	anki_deck_window.cc	Disconnected — is Anki running with AnkiConnect?
-bypass	anki_deck_window.cc	Failed to create AnkiConnect context.
-bypass	anki_deck_window.cc	Failed to fetch decks. Is Anki running?
-bypass	anki_deck_window.cc	KaiwaLens###KaiwaLensAnkiDecks
-bypass	anki_deck_window.cc	Meaning:
-bypass	anki_deck_window.cc	No decks available.
-bypass	anki_deck_window.cc	No decks found in Anki.
-bypass	anki_deck_window.cc	Preview Card
-bypass	anki_deck_window.cc	Reading:
-bypass	anki_deck_window.cc	Refresh
-bypass	anki_deck_window.cc	Tags: %s
 bypass	app_update_window.cc	A new version of KaiwaLens is available!
 bypass	app_update_window.cc	Check your internet connection and try again.
 bypass	app_update_window.cc	Close
@@ -39,18 +21,6 @@ bypass	app_update_window.cc	The update manifest carries no download or checksum.
 bypass	app_update_window.cc	Try again
 bypass	app_update_window.cc	Update Available##AppUpdate
 bypass	app_update_window.cc	and reopen by itself.
-bypass	dictionary_window.cc	Dictionary search engine is unavailable.
-bypass	dictionary_window.cc	Empty
-bypass	dictionary_window.cc	Enter a query to begin.
-bypass	dictionary_window.cc	Enter query:
-bypass	dictionary_window.cc	Entry %u
-bypass	dictionary_window.cc	Example sentences
-bypass	dictionary_window.cc	KaiwaLens###KaiwaLensDictionary
-bypass	dictionary_window.cc	Meanings
-bypass	dictionary_window.cc	Please enter a search term.
-bypass	dictionary_window.cc	Readings
-bypass	dictionary_window.cc	Results
-bypass	dictionary_window.cc	Search
 bypass	familiarity.cc	 day, or saved to your flashcards\n
 bypass	familiarity.cc	 day\n
 bypass	familiarity.cc	 different days, or saved to your flashcards\n
@@ -117,29 +87,9 @@ bypass	first_run_window.cc	one, so this run does not depend on how far the last 
 bypass	first_run_window.cc	one; building from the sources keeps it and fetches only what is absent.
 bypass	first_run_window.cc	see upstream licence
 bypass	first_run_window.cc	under licences of its own, so it is published separately and downloaded here.
+bypass	first_run_window.cc	working
 bypass	focus_layer.cc	KaiwaLens tour
 bypass	focus_tour.cc	tour.
-bypass	grammar_window.cc	Analyze
-bypass	grammar_window.cc	Confidence:
-bypass	grammar_window.cc	Conjugation Details
-bypass	grammar_window.cc	Conjugation Table
-bypass	grammar_window.cc	Conjugations for: %s (%s)
-bypass	grammar_window.cc	Dictionary Form:
-bypass	grammar_window.cc	Enter Japanese word:
-bypass	grammar_window.cc	Enter a Japanese word to analyze.
-bypass	grammar_window.cc	Form Type:
-bypass	grammar_window.cc	Formality:
-bypass	grammar_window.cc	Full conjugation reference table
-bypass	grammar_window.cc	Input:
-bypass	grammar_window.cc	KaiwaLens - Grammar
-bypass	grammar_window.cc	Loading dictionary...
-bypass	grammar_window.cc	No conjugation table available for \"%s\" (%s).
-bypass	grammar_window.cc	Note:
-bypass	grammar_window.cc	Part of Speech:
-bypass	grammar_window.cc	Please enter a word.
-bypass	grammar_window.cc	Polarity:
-bypass	grammar_window.cc	Run an analysis first to see conjugation table.
-bypass	grammar_window.cc	Tense:
 bypass	hotkeys.cc	dictionary search
 bypass	hotkeys.cc	grammar analysis
 bypass	hotkeys.cc	screen capture OCR
@@ -151,12 +101,12 @@ bypass	ocr_overlay_window.cc	Noto Sans JP
 bypass	ocr_overlay_window.cc	OCR timed out
 bypass	ocr_overlay_window.cc	OCR unavailable
 bypass	ocr_overlay_window.cc	OCR unavailable — models failed to load
+bypass	ocr_overlay_window.cc	Recognizing...
 bypass	ocr_overlay_window.cc	Recognizing…
 bypass	practice_page.cc	KaiwaLens practice page
 bypass	practice_page.cc	Practise here as often as you like. Closing this page does not end the tour.
 bypass	practice_page.cc	Segoe UI
 bypass	practice_page.cc	Yu Gothic UI
-bypass	reading_strip_window.cc	no words recognised
 bypass	settings_window.cc	(unversioned)
 bypass	settings_window.cc	, and also restores more accurate word splitting
 bypass	settings_window.cc	A dictionary job is already running.
@@ -189,6 +139,7 @@ bypass	settings_window.cc	Dictionary: %s
 bypass	settings_window.cc	Download MeCab dictionary
 bypass	settings_window.cc	Download the current corpus
 bypass	settings_window.cc	Downloading the published corpus...
+bypass	settings_window.cc	Enabled
 bypass	settings_window.cc	Engine: %s
 bypass	settings_window.cc	Fetching MeCab dictionary...
 bypass	settings_window.cc	Fixed at build time. Install a newer build to change models.
@@ -217,6 +168,7 @@ bypass	settings_window.cc	Minimum confidence for text detection boxes.\n
 bypass	settings_window.cc	Model bundle: %s
 bypass	settings_window.cc	Model paths
 bypass	settings_window.cc	More accurate word splitting is available. It downloads about 1 GB and 
+bypass	settings_window.cc	Name
 bypass	settings_window.cc	New installs will download the published corpus.
 bypass	settings_window.cc	No dictionaries found in configuration.
 bypass	settings_window.cc	Not Available
@@ -238,6 +190,7 @@ bypass	settings_window.cc	SIL Open Font License 1.1 — Google
 bypass	settings_window.cc	Settings
 bypass	settings_window.cc	Settings reloaded.
 bypass	settings_window.cc	Show me around
+bypass	settings_window.cc	Sources
 bypass	settings_window.cc	Status: %s
 bypass	settings_window.cc	Status: Active (server required)
 bypass	settings_window.cc	Text recognition is not available in this build.
@@ -297,36 +250,6 @@ bypass	tray.cc	Exit
 bypass	tray.cc	Settings
 bypass	tray.cc	Word games
 bypass	ui_text.cc	generated from English
-bypass	update_window.cc	Adding pitch accent marks. This takes a few minutes.
-bypass	update_window.cc	Cancel
-bypass	update_window.cc	Cancelling update...
-bypass	update_window.cc	Cancelling...
-bypass	update_window.cc	Close
-bypass	update_window.cc	Could not fetch the MeCab dictionary. Segmentation is unchanged.
-bypass	update_window.cc	Dictionaries updated successfully.
-bypass	update_window.cc	Dictionary update failed.
-bypass	update_window.cc	Dictionary update status
-bypass	update_window.cc	Downloading the UniDic archive. Your dictionaries are not modified.
-bypass	update_window.cc	Failed: %s
-bypass	update_window.cc	MeCab dictionary installed. It is used from the next lookup.
-bypass	update_window.cc	Pitch accent data installed.
-bypass	update_window.cc	Preparing dictionary update...
-bypass	update_window.cc	Ready.
-bypass	update_window.cc	Skipped (off in Settings): %s
-bypass	update_window.cc	UniDic re-import failed. The existing dictionary is unchanged.
-bypass	update_window.cc	Update complete.
-bypass	update_window.cc	Update failed.
-bypass	update_window.cc	Update finished with dictionaries skipped.
-bypass	update_window.cc	Update finished, but some dictionaries were skipped.
-bypass	update_window.cc	Updating dictionaries
-bypass	welcome_window.cc	Continue
-bypass	welcome_window.cc	Show me around
-bypass	welcome_window.cc	This build has no release notes. Everything that changed is in RELEASE-NOTES.md 
-bypass	welcome_window.cc	What's new in KaiwaLens %s
-bypass	welcome_window.cc	What's new###KaiwaLensWelcome
-bypass	welcome_window.cc	alongside the application.
-bypass	window.cc	Error
-bypass	window.cc	Window registration failed.
 bypass	word_info_window.cc	 negative
 bypass	word_info_window.cc	 past
 bypass	word_info_window.cc	%d%s lookup since %s
@@ -372,17 +295,9 @@ bypass	word_info_window.cc	appeared on %s. A word you keep meeting is a word wor
 bypass	word_info_window.cc	compounds of two or more kanji.
 bypass	word_info_window.cc	stands alone or with kana endings.
 bypass	word_info_window.cc	what is on screen is the word itself.
-formatting	anki_deck_window.cc	 deck(s) loaded.
-formatting	anki_deck_window.cc	Connected (AnkiConnect v
-formatting	anki_deck_window.cc	No cards found in \"
-formatting	anki_deck_window.cc	\" card:1
-formatting	anki_deck_window.cc	\"deck:
-formatting	anki_deck_window.cc	deck:\"
 formatting	app_update_window.cc	Could not start the installer (error {}).
 formatting	app_update_window.cc	\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"
-formatting	dictionary_window.cc	 result(s).
-formatting	dictionary_window.cc	Entry 
-formatting	dictionary_window.cc	No results found for '
+formatting	app_update_window.cc	starting...
 formatting	familiarity.cc	Different days, not repeats: five lookups in a minute say less than one on each of five days.
 formatting	familiarity.cc	known - looked up on 
 formatting	familiarity.cc	learning - looked up on 

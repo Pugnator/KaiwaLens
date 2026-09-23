@@ -449,7 +449,7 @@ def has_letters(literal: str) -> bool:
 
 # Punctuation counts only where a sentence has it: before a space or at the
 # end. "ui.language" and "deck.name" are keys, "Ready." is a sentence.
-WORDS_RE = re.compile(r"[A-Za-z]{2,}(?:[.,:;!?](?=\s|$)|\s)|\s[A-Za-z]{2,}")
+WORDS_RE = re.compile(r"[A-Za-z]{2,}(?:[.,:;!?\u2026]+(?=\s|$)|\s)|\s[A-Za-z]{2,}")
 
 
 def has_words(literal: str) -> bool:
@@ -462,17 +462,20 @@ INTERFACE_CALL_RE = re.compile(
     r"(?:\bImGui::(?:Text|TextUnformatted|TextWrapped|TextDisabled|TextColored|BulletText|LabelText|SeparatorText|"
     r"Button|SmallButton|Checkbox|RadioButton|Selectable|MenuItem|BeginMenu|BeginTabItem|CollapsingHeader|"
     r"TreeNode|TreeNodeEx|Combo|BeginCombo|SliderInt|SliderFloat|InputText|InputInt|SetTooltip|OpenPopup|"
-    r"BeginPopupModal|Begin)"
+    r"BeginPopupModal|Begin|TableSetupColumn|SetItemTooltip|ProgressBar|CalcTextSize|TextLink|TextLinkOpenURL)"
     r"|\bkaiwa\w*(?:Button|StatusText|LabelValue|SectionHeader)"
     r"|(?:->|\.)AddText|\bDrawTextW|\bInsertMenu\w*|\bAppendMenu\w*|\bMessageBox\w*|\bshowStatus|"
     r"\bshowTrayBalloon|\bsetTrayTooltip|\bSetWindowText\w*)\s*\(")
 
-LOOKUP = r"(?:(?:KaiwaUI::)?Text::)?(?:tr|fill|plural)\("
+# Any namespace prefix: KaiwaUI::Text::tr, the ui::tr alias the screens use, or none.
+LOOKUP = r"(?:\w+::)*(?:tr|fill|plural)\("
 FORMAT_FIRST_RE = re.compile(r"\bImGui::(?:Text|TextWrapped|TextDisabled|BulletText|SetTooltip)\(\s*" + LOOKUP)
 FORMAT_SECOND_RE = re.compile(r"\bImGui::(?:TextColored|LabelText)\(\s*[^,()]*(?:\([^()]*\))?[^,()]*,\s*" + LOOKUP)
 FORMATTING_CALL_RE = re.compile(r"\b(?:std::format|s?n?printf|swprintf|std::vformat)\s*\(")
-KEY_USE_RE = re.compile(r"(?<![\w.])(?:(?:KaiwaUI::)?Text::)?(tr|label|fill|plural)\(\s*\"([^\"]+)\"")
-KEY_PREFIX_USE_RE = re.compile(r"(?<![\w.])(?:(?:KaiwaUI::)?Text::)?(?:tr|label|fill|plural)\(\s*\"([a-z0-9_.]+\.)\"\s*\+")
+KEY_USE_RE = re.compile(r"(?<![\w.:])(?:\w+::)*(tr|label|fill|plural|has|key)\(\s*\"([^\"]+)\"")
+# ui::term("grammar.term.", english): a key prefix; the keys under it are used.
+TERM_PREFIX_RE = re.compile(r"(?<![\w.:])(?:\w+::)*(?:term|keyFor)\(\s*\"([a-z0-9_.]+\.)\"")
+KEY_PREFIX_USE_RE = re.compile(r"(?<![\w.:])(?:\w+::)*(?:tr|label|fill|plural)\(\s*\"([a-z0-9_.]+\.)\"\s*\+")
 
 
 @dataclass
@@ -484,7 +487,7 @@ class Finding:
     file: str = ""
 
 
-LOOKUP_CALL_RE = re.compile(r"(?<![\w.])(?:(?:KaiwaUI::)?Text::)?(?:tr|label|fill|plural)\(")
+LOOKUP_CALL_RE = re.compile(r"(?<![\w.:])(?:\w+::)*(?:tr|label|fill|plural|has|term|key|keyFor)\(")
 
 
 def blank_lookup_literals(text: str) -> str:
@@ -565,6 +568,8 @@ def used_keys(sources: dict[str, str]) -> tuple[list[tuple[str, str, int]], set[
             if KEY_RE.match(key):
                 uses.append((key, name, line_of(text, m.start())))
         for m in KEY_PREFIX_USE_RE.finditer(text):
+            prefixes.add(m.group(1))
+        for m in TERM_PREFIX_RE.finditer(text):
             prefixes.add(m.group(1))
         if name == "tour_script.cc":
             for lit in STRING_RE.finditer(text):
@@ -873,6 +878,10 @@ def self_test() -> int:
     expect("not bypass: hidden id", kinds_in('ImGui::BeginChild("##card_tabs");ImGui::Button("##x");') == [])
     expect("not bypass: escapes", kinds_in('ImGui::TextUnformatted("\\xE6\\x97\\xA5");') == [])
     expect("not bypass: lookup", kinds_in('ImGui::Button(label("settings.save"));') == [])
+    expect("not bypass: ui alias", kinds_in('ImGui::Button(ui::label("settings.save", "Win"));') == [])
+    expect("not bypass: term prefix", kinds_in('x = ui::term("grammar.term.", r.pos);') == [])
+    expect("not bypass: stored key", kinds_in('s.statusKey = ui::key("grammar.status.ready");') == [])
+    expect("format through alias", kinds_in('ImGui::TextWrapped(ui::tr("a.b"));') == ["format"])
     expect("not bypass: log", kinds_in('LOG_INFO("Saved {}\\n", x);') == [])
     expect("not bypass: comment", kinds_in('// ImGui::Button("Save");\n') == [])
     expect("bypass AddText", kinds_in('draw->AddText(font, s, p, c, "no words recognised");') == ["bypass"])
@@ -891,6 +900,9 @@ def self_test() -> int:
     expect("not bypass: settings key", kinds_in('x = settings.getString("ui.language", "");') == [])
     expect("not bypass: token", kinds_in('s.stage = "checking";') == [])
     expect("bypass: one-word sentence", kinds_in('s.message = "Ready.";') == ["bypass"])
+    expect("bypass: ellipsis", kinds_in('s.message = "Analyzing...";') == ["bypass"])
+    expect("bypass: column header", kinds_in('ImGui::TableSetupColumn("Form", 0, 0.4f);') == ["bypass"])
+    expect("bypass: measured label", kinds_in('ImVec2 s = ImGui::CalcTextSize("Analyze");') == ["bypass"])
     expect("not bypass: dotted key", kinds_in('report("card.pitch.diagram");') == [])
     expect("one finding per literal", kinds_in('ImGui::Text("Save the file");') == ["bypass"])
 

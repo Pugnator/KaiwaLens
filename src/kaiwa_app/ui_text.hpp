@@ -51,6 +51,20 @@ void initFrom(std::string_view setting, const std::vector<std::string> &windowsD
 /// pseudo-language. Call initFrom() afterwards.
 void useFilesForTests(const std::vector<Lang::EmbeddedLanguageFile> &files);
 
+/// A phrase key held for later - in a variable, a table, a status - rather
+/// than looked up on the spot. It returns its argument; what it adds is
+/// that tools/check_lang.py sees the key and fails the build if English
+/// has no such phrase. Every stored key is written through it.
+constexpr const char *key(const char *phraseKey)
+{
+    return phraseKey;
+}
+
+/// The key for a token the shared core reports: prefix + token
+/// ("update.progress." + "dict.jmdict"). tools/check_lang.py knows the
+/// core's tokens and fails the build if any has no phrase under its prefix.
+std::string keyFor(std::string_view prefix, std::string_view token);
+
 /// The phrase in the current language. The pointer stays valid until the
 /// language changes: use it within the frame, never store it.
 const char *tr(std::string_view key);
@@ -74,6 +88,20 @@ std::string plural(std::string_view key, long long n, Lang::Args args = {});
 /// mark (research R17, F6).
 std::string number(long long n);
 std::string number(double value, int decimals);
+
+/// Whether English (the source) has a phrase for this key.
+bool has(std::string_view key);
+
+/// "Te-Form" -> "te_form": lowercase, every run of other characters one
+/// '_'. How a term the core reports in English becomes part of a key.
+std::string slug(std::string_view english);
+
+/// A term the shared core reports in English - a grammar form, a part of
+/// speech - shown through the phrase `prefix + slug(english)` when there is
+/// one (research R17 F11). Without one it is shown as the core gave it:
+/// a value from the dictionary, or a term nobody has written a phrase for
+/// yet, which is logged once so it can be.
+std::string term(std::string_view prefix, std::string_view english);
 
 /// Items joined with the language's list separator (F7).
 std::string list(const std::vector<std::string> &items);

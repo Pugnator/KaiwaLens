@@ -1,3 +1,10 @@
 # What's New, shown after an update.
 # Keys in this file begin with "welcome.".
 
+
+welcome.title = What's new
+welcome.heading = What's new in KaiwaLens {version}
+# Shown when an update brought no notes for the versions in between.
+welcome.no_notes = This build has no release notes. Everything that changed is in RELEASE-NOTES.md alongside the application.
+welcome.continue = Continue
+welcome.show_tour = Show me around

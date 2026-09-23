@@ -20,6 +20,7 @@
 #include "kaiwalens.hpp"
 #include "settings/manager.hpp"
 #include "kaiwa_snippet.hpp"
+#include "ui_text.hpp"
 #include "update/model_updater.hpp"
 #include "metrics/profiler.hpp"
 
@@ -100,7 +101,7 @@ void drawKaiwa_settingsWindow()
     else if (!lastUpdateResultApplied && !updateView.running)
     {
         refreshDictionaries();
-        statusMessage = updateView.message;
+        statusMessage = KaiwaUI::Text::tr(updateView.messageKey);
         lastUpdateResultApplied = true;
     }
 
@@ -297,9 +298,9 @@ void drawKaiwa_settingsWindow()
         }
 
         ImGui::Spacing();
-        if (updateView.running && !updateView.message.empty())
+        if (updateView.running && !updateView.messageKey.empty())
         {
-            ImGui::TextWrapped("%s", updateView.message.c_str());
+            ImGui::TextWrapped("%s", KaiwaUI::Text::tr(updateView.messageKey));
         }
         else if (!statusMessage.empty())
         {
@@ -354,13 +355,13 @@ void drawKaiwa_settingsWindow()
             {
                 ImGui::TextDisabled("Adding pitch accent marks...");
             }
-            if (!engineView.message.empty())
+            if (!engineView.messageKey.empty())
             {
-                ImGui::TextWrapped("%s", engineView.message.c_str());
+                ImGui::TextWrapped("%s", KaiwaUI::Text::tr(engineView.messageKey));
             }
-            if (!accentView.message.empty())
+            if (!accentView.messageKey.empty())
             {
-                ImGui::TextWrapped("%s", accentView.message.c_str());
+                ImGui::TextWrapped("%s", KaiwaUI::Text::tr(accentView.messageKey));
             }
         }
 

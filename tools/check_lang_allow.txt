@@ -11,3 +11,7 @@ main.cc	#version 330	# the GLSL version string for the OpenGL backend
 window.cc	Hidden Window	# the title of the hidden message window; no learner sees it (research R16)
 ui_text.cc	chosen in Settings	# the reason for the choice, written only to the log
 ui_text.cc	Windows' display language	# the reason for the choice, written only to the log
+reading_strip_window.cc	A	# measures the height of a line of text; never shown
+anki_deck_window.cc	deck:\"	# an AnkiConnect search query, not interface text
+anki_deck_window.cc	\"deck:	# an AnkiConnect search query, not interface text
+anki_deck_window.cc	\" card:1	# an AnkiConnect search query, not interface text

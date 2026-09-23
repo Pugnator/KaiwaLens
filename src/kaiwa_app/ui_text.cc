@@ -497,6 +497,61 @@ std::string number(double value, int decimals)
     return formatNumber(localeFor(currentCode()), digits, decimals);
 }
 
+std::string keyFor(std::string_view prefix, std::string_view token)
+{
+    std::string out(prefix);
+    out += token;
+    return out;
+}
+
+bool has(std::string_view key)
+{
+    State &s = state();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    ensureLoaded(s);
+    return english(s).phrases.count(std::string(key)) > 0;
+}
+
+std::string slug(std::string_view english)
+{
+    std::string out;
+    bool gap = false;
+    for (const char c : english)
+    {
+        const auto u = static_cast<unsigned char>(c);
+        if ((u >= 'a' && u <= 'z') || (u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z'))
+        {
+            if (gap && !out.empty())
+            {
+                out += '_';
+            }
+            out += static_cast<char>(u >= 'A' && u <= 'Z' ? u - 'A' + 'a' : u);
+            gap = false;
+        }
+        else
+        {
+            gap = true;
+        }
+    }
+    return out;
+}
+
+std::string term(std::string_view prefix, std::string_view english)
+{
+    const std::string key = std::string(prefix) + slug(english);
+    if (!english.empty() && has(key))
+    {
+        return tr(key);
+    }
+    State &s = state();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    if (!english.empty() && s.reportedMissing.insert(key).second)
+    {
+        LOG_INFO("Interface text: no phrase {} for the term \"{}\"; shown as given\n", key, english);
+    }
+    return std::string(english);
+}
+
 std::string list(const std::vector<std::string> &items)
 {
     const std::string separator = tr("common.list_separator");

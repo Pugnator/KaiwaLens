@@ -1,4 +1,5 @@
 #include "kaiwa_app.hpp"
+#include "ui_text.hpp"
 
 #include <algorithm>
 #include <fstream>
@@ -409,7 +410,9 @@ HWND CreateHiddenWindow()
 
     if (!RegisterClassEx(&wcex))
     {
-        MessageBox(nullptr, "Window registration failed.", "Error", MB_OK | MB_ICONERROR);
+        // Wide, so the text survives any system code page (spec 024, FR-012).
+        MessageBoxW(nullptr, KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.window_failed")).c_str(),
+                    KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.error")).c_str(), MB_OK | MB_ICONERROR);
         return nullptr;
     }
 

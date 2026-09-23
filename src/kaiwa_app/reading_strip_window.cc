@@ -5,6 +5,7 @@
 
 #include "furigana_layout.hpp"
 #include "kaiwa_theme.hpp"
+#include "ui_text.hpp"
 
 #include "imgui.h"
 #include "nihongo/furigana.hpp"
@@ -111,8 +112,13 @@ Measured measureLine(const Line &line, float maxWidth)
     if (line.noWordsRecognised || line.tokens.empty())
     {
         // The menu, the logo, the line of Latin text. Show what was read.
+        // As wide as the wider of the text and the notice under it: sized
+        // by the text alone, a short text (a two-letter logo) left the
+        // notice running out of the strip - and a translated notice is
+        // longer still (spec 024).
+        const float notice = ImGui::CalcTextSize(KaiwaUI::Text::tr("watch.no_words")).x * kRubyScale;
         m.rowHeight = baseHeight;
-        m.width = std::min(inner, ImGui::CalcTextSize(line.text.c_str()).x) + 2.0f * kPadX;
+        m.width = std::min(inner, std::max(ImGui::CalcTextSize(line.text.c_str()).x, notice)) + 2.0f * kPadX;
         m.height = baseHeight + kTranslationGap + baseHeight * kRubyScale + 2.0f * kPadY;
         return m;
     }
@@ -211,7 +217,8 @@ void draw()
         drawList->AddText(font, fontSize, ImVec2(origin.x + kPadX, y), ImGui::GetColorU32(palette.ink),
                           g_line.text.c_str());
         y += ImGui::GetTextLineHeight() + kTranslationGap;
-        drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), rubyColour, "no words recognised");
+        drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), rubyColour,
+                          KaiwaUI::Text::tr("watch.no_words"));
         ImGui::Dummy(ImVec2(m.width, m.height));
         return;
     }

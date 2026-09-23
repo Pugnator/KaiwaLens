@@ -1,3 +1,31 @@
 # The Anki deck browser.
 # Keys in this file begin with "anki.".
 
+
+anki.title = KaiwaLens
+anki.heading = Anki Deck Browser
+anki.status.loaded[one] = {count} deck loaded.
+anki.status.loaded[other] = {count} decks loaded.
+anki.status.no_decks = No decks found in Anki.
+anki.status.fetch_failed = Could not get the decks. Is Anki running?
+anki.status.no_context = Could not start the connection to Anki.
+# {version} is AnkiConnect's version number.
+anki.status.connected = Connected (AnkiConnect {version})
+anki.status.disconnected = Not connected. Is Anki running with AnkiConnect?
+anki.status.no_cards = No cards found in “{deck}”.
+anki.refresh = Refresh
+anki.preview_card = Preview Card
+anki.no_decks = No decks available.
+anki.column.deck = Deck Name
+anki.selected[one] = {count} deck selected
+anki.selected[other] = {count} decks selected
+anki.close = Close
+anki.preview.title = Card Preview
+anki.preview.deck = Deck: {deck}
+anki.preview.reading = Reading:
+anki.preview.meaning = Meaning:
+anki.preview.examples = Example sentences:
+anki.preview.tags = Tags: {tags}
+# {level} is the card's JLPT level as Anki holds it, such as N3.
+anki.preview.jlpt = [{level}]
+anki.preview.close = Close

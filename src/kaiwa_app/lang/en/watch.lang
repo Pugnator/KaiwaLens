@@ -1,3 +1,6 @@
 # Watch mode and its reading strip.
 # Keys in this file begin with "watch.".
 
+
+# The reading strip's small line under text that has no Japanese word in it.
+watch.no_words = no words recognised

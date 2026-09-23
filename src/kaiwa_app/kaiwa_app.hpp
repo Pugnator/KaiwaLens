@@ -203,7 +203,8 @@ struct DictionaryUpdateView
     /// sends the user looking in the wrong place.
     std::vector<std::string> failed;
     int progress;
-    std::string message;
+    /// A phrase key (spec 024): the screen looks it up when it draws. Empty: nothing to say.
+    std::string messageKey;
 };
 
 DictionaryUpdateView getDictionaryUpdateView();
@@ -219,7 +220,8 @@ struct TokenizerEngineView
     /// corpus. False on a fresh install, whose first update retains it anyway.
     bool mecabFetchable = false;
     bool fetching = false;
-    std::string message;
+    /// A phrase key (spec 024): the screen looks it up when it draws. Empty: nothing to say.
+    std::string messageKey;
 };
 
 TokenizerEngineView getTokenizerEngineView();
@@ -236,7 +238,8 @@ struct AccentDataView
     /// Accent data is missing and no re-import is running — offer the button.
     bool refetchable = false;
     bool fetching = false;
-    std::string message;
+    /// A phrase key (spec 024): the screen looks it up when it draws. Empty: nothing to say.
+    std::string messageKey;
 };
 
 AccentDataView getAccentDataView();

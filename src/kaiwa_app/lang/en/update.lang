@@ -28,3 +28,29 @@ update.corpus.staging = Checking the unpacked dictionaries.
 update.corpus.installing = Installing the dictionaries.
 update.corpus.installing_retry = Installing the dictionaries. Waiting for a file that is still in use.
 update.corpus.ready = The dictionaries are ready.
+
+# == Dictionary update ==
+update.dict.ready = Ready.
+update.dict.preparing = Preparing the dictionary update…
+update.dict.success = Dictionaries updated.
+update.dict.skipped = Update finished, but some dictionaries were skipped.
+update.dict.failed = Dictionary update failed.
+update.dict.heading = Dictionary update status
+update.dict.heading_running = Updating dictionaries
+update.dict.result_failed = Update failed.
+update.dict.result_complete = Update complete.
+update.dict.result_skipped = Update finished with dictionaries skipped.
+# {names} is a list of dictionary names.
+update.dict.failed_list = Failed: {names}
+update.dict.skipped_list = Skipped (off in Settings): {names}
+update.dict.cancel = Cancel
+update.dict.cancelling = Cancelling…
+update.dict.close = Close
+
+# == Word splitting and pitch accent downloads ==
+update.engine.downloading = Downloading the word-splitting dictionary. Your other dictionaries are not changed.
+update.engine.installed = More accurate word splitting is installed. It is used from the next lookup.
+update.engine.failed = Could not download it. Word splitting is unchanged.
+update.accent.adding = Adding pitch accent marks. This takes a few minutes.
+update.accent.installed = Pitch accent marks installed.
+update.accent.failed = Could not add the pitch accent marks. The dictionary is unchanged.
