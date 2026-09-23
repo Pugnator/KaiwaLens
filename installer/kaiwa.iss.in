@@ -23,11 +23,10 @@ DefaultDirName={userappdata}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 
-; Per-user install into {userappdata}, so no elevation is needed. Inno's
-; default is PrivilegesRequired=admin, which put a UAC prompt in front of an
-; install that never writes outside the user's own profile — and blocked
-; anyone without local admin from installing at all.
-PrivilegesRequired=lowest
+; WER LocalDumps is supported only under HKLM, so setup must be elevated to
+; register crash capture for kaiwa_app.exe. The application itself remains in
+; the user's application-data directory.
+PrivilegesRequired=admin
 
 ; 64-bit only. Without this the installer runs happily on 32-bit Windows and
 ; produces an install that cannot start.
@@ -87,6 +86,18 @@ Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 [Dirs]
 Name: "{app}\db"; Flags: uninsneveruninstall
 Name: "{app}\Docs"
+; WER requires the configured destination to exist and be writable by the
+; crashing process. {app} is user-owned even though setup is elevated.
+Name: "{app}\Dump"
+
+[Registry]
+; Per-executable Windows Error Reporting capture. LocalDumps is intentionally
+; written to the 64-bit HKLM view: kaiwa_app.exe is x64, and Microsoft does
+; not support these values in HKCU. DumpType=2 is a full user-mode dump;
+; DumpCount=3 makes WER replace the oldest dump after the third file.
+Root: HKLM64; Subkey: "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\{#MyAppExeName}"; ValueType: expandsz; ValueName: "DumpFolder"; ValueData: "{app}\Dump"; Flags: uninsdeletekey
+Root: HKLM64; Subkey: "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\{#MyAppExeName}"; ValueType: dword; ValueName: "DumpCount"; ValueData: "3"
+Root: HKLM64; Subkey: "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\{#MyAppExeName}"; ValueType: dword; ValueName: "DumpType"; ValueData: "2"
 
 [Messages]
 BeveledLabel=Pugnator

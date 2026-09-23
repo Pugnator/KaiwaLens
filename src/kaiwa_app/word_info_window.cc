@@ -26,6 +26,7 @@
 #include "lookup_log.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include <dict_search.hpp>
+#include "settings/manager.hpp"
 
 #include "metrics/profiler.hpp"
 
@@ -413,9 +414,16 @@ static void drawVoiceSetupPopup()
 
 namespace
 {
-/// The card's host window, in the only units it has: screen pixels.
-constexpr int kCardHostW = 600;
-constexpr int kCardHostH = 399;
+/// Default and minimum CLIENT sizes for the native lookup window.
+///
+/// The old 600x399 host was both fixed and shorter than the card it hosted.
+/// That is why the resize grip in the screenshot belonged to an ImGui panel
+/// which could only move inside the real window.  The native host owns size
+/// now; these are only its first-use dimensions and its usable floor.
+constexpr int kCardHostDefaultW = 680;
+constexpr int kCardHostDefaultH = 560;
+constexpr int kCardHostMinW = 520;
+constexpr int kCardHostMinH = 360;
 
 /// Where the card appears: beside the captured region, never over it.
 ///
@@ -470,38 +478,6 @@ ImVec2 wordCardHostPos(int cardW, int cardH)
     return ImVec2(left, top);
 }
 
-/// Where the card sits inside its host: centred, in VIEWPORT coordinates.
-///
-/// The host is already the size of the card plus a little, and it has
-/// already been put where the reader needs it, so there is nothing left for
-/// this to decide. Centring is what is left over, and it is the one answer
-/// that cannot put an edge of the card past an edge of the window.
-ImVec2 wordCardViewportPos(const ImGuiViewport *vp, ImVec2 hostSize, ImVec2 cardSize)
-{
-    const float left = vp->WorkPos.x + (std::max)(0.0f, (hostSize.x - cardSize.x) * 0.5f);
-    const float top = vp->WorkPos.y + (std::max)(0.0f, (hostSize.y - cardSize.y) * 0.5f);
-    return ImVec2(left, top);
-}
-
-/// How big the host actually is this frame, which is not always what ImGui
-/// has been told.
-///
-/// overlayWindow is shared: it is the full-screen capture overlay before it
-/// is the card's host. glfwSetWindowSize has just shrunk it to 600x399, but
-/// on the frame the card first appears ImGui's display size can still be the
-/// screen's - and that is the one frame ImGuiCond_Appearing acts on. Centring
-/// a 560px card in a stale 2048px viewport asks for x=744, which ImGui then
-/// clamps to the far corner to keep a sliver of title bar visible. That is
-/// how the card came back at Pos=581,380 inside a 600x399 window even after
-/// the coordinate-space fix, and imgui.ini is where it was caught.
-///
-/// The smaller of the two is right both ways round: a stale size is always
-/// the larger one, and a display genuinely narrower than the card still wins.
-ImVec2 wordCardHostSize(const ImGuiViewport *vp)
-{
-    return ImVec2((std::min)(static_cast<float>(kCardHostW), vp->WorkSize.x),
-                  (std::min)(static_cast<float>(kCardHostH), vp->WorkSize.y));
-}
 } // namespace
 
 void drawKaiwa_wordInfoWindow()
@@ -515,15 +491,25 @@ void drawKaiwa_wordInfoWindow()
         return;
     }
 
-    static std::string lastSnippet = snippet;
-    static double lastWindowX = 0;
-    static double lastWindowY = 0;
+    // drawKaiwa_wordInfoWindow is called only in Lookup mode.  A gap in frame
+    // numbers therefore means the shared overlay has just entered this mode,
+    // even when the user looks up the same spelling twice in a row.
+    static int lastLookupFrame = -2;
+    const int thisFrame = ImGui::GetFrameCount();
+    const bool enteringLookup = thisFrame != lastLookupFrame + 1;
+    lastLookupFrame = thisFrame;
 
-    if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_TRUE)
+    // Moving and resizing belong to the native window, not to a second
+    // draggable window drawn inside it.  Apart from fixing the misleading
+    // double-window behaviour, this gives the user the normal Windows frame,
+    // resize borders, snap support and accessibility semantics.
+    if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
     {
-        glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
+        glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
     }
-    glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_FALSE);
+    glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_TRUE);
+    glfwSetWindowSizeLimits(overlayWindow, kCardHostMinW, kCardHostMinH, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    glfwSetWindowTitle(overlayWindow, "Word lookup - KaiwaLens");
 
     // The word info window must always accept mouse input so users can
     // interact with the dictionary search. Previous code only cleared the
@@ -547,16 +533,50 @@ void drawKaiwa_wordInfoWindow()
         SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
-    if ((lastWindowX == 0 && lastWindowY == 0) || lastSnippet != snippet)
+    static int observedWidth = 0;
+    static int observedHeight = 0;
+    static bool sizeSavePending = false;
+    if (enteringLookup)
     {
-        const ImVec2 pos = wordCardHostPos(kCardHostW, kCardHostH);
+        auto &settings = Settings::SettingsManager::get();
+        int workX = 0, workY = 0, workW = 0, workH = 0;
+        glfwGetMonitorWorkarea(getMonitorAtCursor(), &workX, &workY, &workW, &workH);
+        const int width =
+            (std::max)(kCardHostMinW, (std::min)(settings.getInt("ui.word_lookup.width", kCardHostDefaultW), workW));
+        const int height =
+            (std::max)(kCardHostMinH, (std::min)(settings.getInt("ui.word_lookup.height", kCardHostDefaultH), workH));
+        glfwSetWindowSize(overlayWindow, width, height);
+        const ImVec2 pos = wordCardHostPos(width, height);
         glfwSetWindowPos(overlayWindow, static_cast<int>(pos.x), static_cast<int>(pos.y));
-        lastWindowX = pos.x;
-        lastWindowY = pos.y;
+        observedWidth = width;
+        observedHeight = height;
+        sizeSavePending = false;
     }
 
-    glfwSetWindowSize(overlayWindow, kCardHostW, kCardHostH);
     glfwSetWindowOpacity(overlayWindow, 1.0f);
+
+    // Remember the user's native-window resize.  Windows normally pauses the
+    // render loop during a non-client drag, so this runs once on release.  The
+    // mouse check also coalesces platforms which continue rendering while the
+    // border is being dragged, avoiding a settings-file write for every pixel.
+    int liveWidth = 0, liveHeight = 0;
+    glfwGetWindowSize(overlayWindow, &liveWidth, &liveHeight);
+    if (liveWidth != observedWidth || liveHeight != observedHeight)
+    {
+        observedWidth = liveWidth;
+        observedHeight = liveHeight;
+        auto &settings = Settings::SettingsManager::get();
+        settings.setInt("ui.word_lookup.width", liveWidth);
+        settings.setInt("ui.word_lookup.height", liveHeight);
+        sizeSavePending = true;
+    }
+#ifndef KAIWA_UI_TESTS
+    if (sizeSavePending && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0)
+    {
+        Settings::SettingsManager::get().save();
+        sizeSavePending = false;
+    }
+#endif
 
     // Skip frame if framebuffer is in a transient invalid state
     int fbW = 0, fbH = 0;
@@ -572,56 +592,14 @@ void drawKaiwa_wordInfoWindow()
 
     kaiwaClearToGround();
 
-    // A TRANSIENT card, which is not a judgement call: UI-ARCH-001 is a MUST
-    // and names this surface - "Lookup, capture and settings surfaces MUST
-    // behave as transient". This was the entire viewport, which is sovereign
-    // behaviour, and that single fact caused both complaints in #385. It
-    // could not be moved because it WAS the screen, and it covered the line
-    // it was opened from, which UI-OCR-005 names exactly.
-    //
-    // The posture was recorded as an open question on the grounds that
-    // making it movable and resizable pulls it toward sovereign. It does
-    // not. Cooper's transient posture is about coming and going and being
-    // generously labelled; nothing in it says a window must be nailed down,
-    // and transient utilities are movable as a matter of course.
-    //
-    // Keeping out of the way of the captured line, though, is the HOST
-    // window's job and not this one's - see wordCardHostPos. What #385 left
-    // behind was an ImGui window positioned on the display's terms inside a
-    // host that is 600x399, which is how the card ended up drawn off its own
-    // bottom edge.
-    //
-    // Saved settings are ON, and the incident in the old comment here is the
-    // reason to keep the ### id: the card once shared the window name
-    // "KaiwaLens" with the full-screen overlay and inherited its persisted
-    // 2560x1415. It has its own id now, the constraints below clamp anything
-    // a stale imgui.ini could restore, and the position is re-stated every
-    // time the card appears rather than read back from settings.
+    // The ImGui surface is content, not a second window.  Pinning it to the
+    // viewport prevents it from being dragged partly outside the host (the
+    // second screenshot) and makes every native resize available to layout.
     const ImGuiViewport *cardViewport = ImGui::GetMainViewport();
-    const ImVec2 hostSize = wordCardHostSize(cardViewport);
-    const float cardMaxW = (std::min)(780.0f, (std::max)(360.0f, hostSize.x - 32.0f));
-    const float cardMaxH = (std::max)(240.0f, hostSize.y - 32.0f);
-    const ImVec2 cardSize((std::min)(560.0f, cardMaxW), (std::min)(560.0f, cardMaxH));
-
-    // UI-LAY-004: a floor and a ceiling, both stated.
-    ImGui::SetNextWindowSizeConstraints(ImVec2(360.0f, 240.0f), ImVec2(cardMaxW, cardMaxH));
-    ImGui::SetNextWindowSize(cardSize, ImGuiCond_FirstUseEver);
-
-    // Appearing, not FirstUseEver. The card is transient - it comes back on
-    // every lookup - so "where it opens" is a question with a fresh answer
-    // each time, and the answer is centred on the host that wordCardHostPos
-    // has just placed beside the captured line. It stays draggable within
-    // the session it is open.
-    //
-    // FirstUseEver would also mean a stale imgui.ini outlives the fix: the
-    // position this replaces was written to settings by every run that had
-    // the bug, and would be restored over a corrected default forever.
-    ImGui::SetNextWindowPos(wordCardViewportPos(cardViewport, hostSize, cardSize), ImGuiCond_Appearing);
-
-    // A title bar, because the drag handle IS the affordance that says this
-    // can be moved (UI-GLOBAL-006 wants something perceivable, not hover).
-    // The ### keeps the settings key stable whatever the title says.
-    const ImGuiWindowFlags kInnerFlags = ImGuiWindowFlags_NoCollapse;
+    ImGui::SetNextWindowPos(cardViewport->WorkPos, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(cardViewport->WorkSize, ImGuiCond_Always);
+    const ImGuiWindowFlags kInnerFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings;
 
     ImGui::Begin("Word lookup###KaiwaLensWordInfo", nullptr, kInnerFlags);
 
@@ -633,59 +611,16 @@ void drawKaiwa_wordInfoWindow()
     const SnippetInfo &info = *infoPtr;
     const bool hasWordInfo = info.ok && !info.getWords().empty();
 
-    // The header goes in a child that auto-sizes but never takes more than
-    // 55% of the card, so the tab strip below it is always on screen. The
-    // tabs existed before #385 and gave no sign of it: they sat past the
-    // bottom of a full-screen window, and UI-MOUSE-003 and AP-13 both say
-    // scroll-to-discover is not discovery. A long header now scrolls inside
-    // its own region instead of pushing the tabs out of the world.
-    // An EXPLICIT height, not ImGuiChildFlags_AutoResizeY.
-    //
-    // AutoResizeY with a zero minimum is a trap, and it shipped one: imgui.h
-    // says "it won't update its auto-size while clipped", so a child allowed
-    // to measure to zero becomes fully clipped, stops measuring, and stays
-    // at zero. The card rendered as an empty box - window and child painting
-    // near-identical creams, no content, no way out of the state.
-    //
-    // A fixed split cannot do that. The header takes 58% and scrolls if it
-    // needs to; the rest belongs to the tab strip and whichever tab is open.
-    // The split is a proportion rather than a pixel count, so it still holds
-    // if the host window's size ever stops being 600x399.
-    const float headerHeight = (std::max)(72.0f, ImGui::GetContentRegionAvail().y * 0.58f);
+    // Measure the header's actual content and reuse that height on the next
+    // frame.  A fixed 58% split left a conspicuous empty slab beneath short
+    // words and stole most of a small window from the meanings.  The floor
+    // avoids the clipped-auto-size trap; the ceiling leaves a useful content
+    // pane and gives unusually long headers their own scrollbar.
+    static float measuredHeaderHeight = 150.0f;
+    const float availableHeight = ImGui::GetContentRegionAvail().y;
+    const float headerCeiling = (std::max)(96.0f, availableHeight - 128.0f);
+    const float headerHeight = (std::max)(96.0f, (std::min)(measuredHeaderHeight, headerCeiling));
     ImGui::BeginChild("##card_header", ImVec2(0.0f, headerHeight));
-
-    auto computeSingleLineWidth = [](const std::string &text)
-    {
-        const ImGuiStyle &style = ImGui::GetStyle();
-        ImVec2 textSize = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size());
-        float width = textSize.x + style.FramePadding.x * 2.0f;
-        float avail = ImGui::GetContentRegionAvail().x;
-        if (avail > 0.0f)
-        {
-            width = (std::min)(width, avail);
-        }
-        float minWidth = ImGui::GetFrameHeight() + style.FramePadding.x * 2.0f;
-        width = (std::max)(width, minWidth);
-        return width;
-    };
-
-    auto computeMultilineSize = [](const std::string &text)
-    {
-        const ImGuiStyle &style = ImGui::GetStyle();
-        ImVec2 textSize = ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size(), false, -1.0f);
-        float avail = ImGui::GetContentRegionAvail().x;
-        float width = textSize.x + style.FramePadding.x * 2.0f;
-        if (avail > 0.0f)
-        {
-            width = (std::min)(width, avail);
-        }
-        float minWidth = ImGui::GetFrameHeight() * 3.0f;
-        width = (std::max)(width, minWidth);
-        float height = textSize.y + style.FramePadding.y * 2.0f;
-        float minHeight = ImGui::GetTextLineHeightWithSpacing() * 2.0f;
-        height = (std::max)(height, minHeight);
-        return ImVec2(width, height);
-    };
 
     // Card-wide state the tabs share: the Word tab's entry pager (#338 Q3
     // — one entry at a time, not 32 stacked) and the dictionary form's
@@ -795,6 +730,15 @@ void drawKaiwa_wordInfoWindow()
         }
 
         constexpr float kHeaderScale = 2.0f;
+        // Keep the full word visible at the minimum window width.  Resizing
+        // wider restores the intended 2x headline; resizing narrower scales
+        // only the headline, never the meanings or navigation.
+        const float unscaledHeadlineWidth = ImGui::CalcTextSize(cardModel.surface.c_str()).x;
+        const float headlineRoom = ImGui::GetContentRegionAvail().x - 4.0f;
+        const float headlineScale =
+            unscaledHeadlineWidth > 0.0f
+                ? (std::max)(0.35f, (std::min)(kHeaderScale, headlineRoom / unscaledHeadlineWidth))
+                : kHeaderScale;
         const float labelSize = ImGui::GetFontSize() * 0.75f;
         ImDrawList *draw = ImGui::GetWindowDrawList();
         const ImU32 bracketColour = ImGui::GetColorU32(ImGuiCol_Text);
@@ -807,7 +751,7 @@ void drawKaiwa_wordInfoWindow()
             ImGui::Dummy(ImVec2(0.0f, 6.0f));
         }
 
-        ImGui::SetWindowFontScale(kHeaderScale);
+        ImGui::SetWindowFontScale(headlineScale);
         const ImVec2 headPos = ImGui::GetCursorScreenPos();
         ImGui::TextUnformatted(cardModel.surface.c_str());
         const float headBottom = ImGui::GetItemRectMax().y;
@@ -1118,13 +1062,60 @@ void drawKaiwa_wordInfoWindow()
         }
     }
 
+    measuredHeaderHeight = (std::max)(96.0f, ImGui::GetCursorPosY() + ImGui::GetStyle().WindowPadding.y);
     ImGui::EndChild(); // ##card_header
 
     ImGui::Spacing();
 
-    if (hasWordInfo && ImGui::BeginTabBar("##card_tabs"))
+    enum class CardPage
     {
-        if (ImGui::BeginTabItem("Word"))
+        Word,
+        Kanji,
+        Examples
+    };
+    static CardPage activePage = CardPage::Word;
+
+    // The navigation is a fixed right-hand rail.  It does not consume a row
+    // of the short window and remains visible while the content pane scrolls.
+    if (hasWordInfo)
+    {
+        const ImVec2 pageOrigin = ImGui::GetCursorPos();
+        const ImVec2 pageAvail = ImGui::GetContentRegionAvail();
+        const float railGap = ImGui::GetStyle().ItemSpacing.x;
+        const float tabWidth =
+            (std::max)(104.0f, ImGui::CalcTextSize("Examples").x + ImGui::GetStyle().FramePadding.x * 2.0f);
+        const float contentWidth = (std::max)(1.0f, pageAvail.x - tabWidth - railGap);
+
+        ImGui::SetCursorPos(ImVec2(pageOrigin.x + contentWidth + railGap, pageOrigin.y));
+        ImGui::BeginGroup();
+        ImGui::PushID("##card_tabs");
+        if (ImGui::Selectable("Word", activePage == CardPage::Word, ImGuiSelectableFlags_None, ImVec2(tabWidth, 0.0f)))
+        {
+            activePage = CardPage::Word;
+        }
+        if (ImGui::Selectable("Kanji", activePage == CardPage::Kanji, ImGuiSelectableFlags_None,
+                              ImVec2(tabWidth, 0.0f)))
+        {
+            activePage = CardPage::Kanji;
+        }
+        if (ImGui::Selectable("Examples", activePage == CardPage::Examples, ImGuiSelectableFlags_None,
+                              ImVec2(tabWidth, 0.0f)))
+        {
+            activePage = CardPage::Examples;
+        }
+        ImGui::PopID();
+        ImGui::EndGroup();
+
+        const ImVec2 windowPos = ImGui::GetWindowPos();
+        const ImVec2 separatorTop(windowPos.x + pageOrigin.x + contentWidth + railGap * 0.5f,
+                                  windowPos.y + pageOrigin.y);
+        ImGui::GetWindowDrawList()->AddLine(separatorTop, ImVec2(separatorTop.x, separatorTop.y + pageAvail.y),
+                                            ImGui::GetColorU32(ImGuiCol_Separator));
+
+        ImGui::SetCursorPos(pageOrigin);
+        ImGui::BeginChild("##card_page_content", ImVec2(contentWidth, pageAvail.y), ImGuiChildFlags_None);
+
+        if (activePage == CardPage::Word)
         {
             // ONE entry at a time (#338 Q3): ranked direct-hit first (#337),
             // so page 1 is the entry the header summarised; the し-style
@@ -1188,20 +1179,16 @@ void drawKaiwa_wordInfoWindow()
                     continue;
                 }
                 hasMeaning = true;
-                ImGui::PushID(static_cast<int>(meaningIndex++));
-                ImVec2 size = computeMultilineSize(meaning);
-                ImGui::InputTextMultiline("##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
-                                          ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
-                ImGui::PopID();
+                ++meaningIndex;
+                ImGui::TextWrapped("%zu. %s", meaningIndex, meaning.c_str());
             }
             if (!hasMeaning)
             {
                 ImGui::TextDisabled("No meaning entries available.");
             }
-            ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Kanji"))
+        if (activePage == CardPage::Kanji)
         {
             // Stroke-order diagrams (#194) plus each character's KANJIDIC
             // facts (#338), from the shared per-word cache — the same rows
@@ -1258,10 +1245,9 @@ void drawKaiwa_wordInfoWindow()
             {
                 ImGui::TextDisabled("No stroke data for this word.");
             }
-            ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Examples"))
+        if (activePage == CardPage::Examples)
         {
             bool hasExamples = false;
             bool needsSeparator = false;
@@ -1286,13 +1272,12 @@ void drawKaiwa_wordInfoWindow()
                 size_t exampleIndex = 0;
                 for (const auto &example : examples)
                 {
-                    ImGui::PushID(static_cast<int>(exampleIndex++));
-                    ImVec2 size = computeMultilineSize(example);
-                    ImGui::InputTextMultiline("##Example", const_cast<char *>(example.c_str()), example.size() + 1,
-                                              ImVec2(size.x, ImGui::GetTextLineHeightWithSpacing() * 4.0f),
-                                              ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
-                    ImGui::Spacing();
-                    ImGui::PopID();
+                    ++exampleIndex;
+                    ImGui::TextWrapped("%zu. %s", exampleIndex, example.c_str());
+                    if (exampleIndex < examples.size())
+                    {
+                        ImGui::Separator();
+                    }
                 }
                 ImGui::PopID();
             }
@@ -1301,14 +1286,12 @@ void drawKaiwa_wordInfoWindow()
                 // The examples pass runs in the background after the fast card.
                 ImGui::TextDisabled("No examples yet.");
             }
-            ImGui::EndTabItem();
         }
 
-        ImGui::EndTabBar();
+        ImGui::EndChild();
     }
 
     ImGui::End();
 
     kaiwaClearToGround();
-    lastSnippet = snippet;
 }

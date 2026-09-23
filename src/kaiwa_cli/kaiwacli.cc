@@ -134,7 +134,9 @@ int main(int argc, char *argv[])
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
     bool listDictionaries = false;
     std::string gameCorpusOut;
+    std::string readerCorpusOut;
     int gameCorpusSentences = 12;
+    std::string corpusManifestUrl;
     std::string corpusOverride;
     std::string fetchCorpusTo;
     bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
@@ -155,10 +157,14 @@ int main(int argc, char *argv[])
                  "touching the corpus");
     app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
     app.add_option("--corpus", corpusOverride, "Use this corpus file instead of the configured one (#370)");
-    app.add_option("--fetch-game-corpus", fetchCorpusTo,
-                   "Download the published game corpus to this path (the same artifact the apps use)");
+    app.add_option("--fetch-corpus,--fetch-game-corpus", fetchCorpusTo,
+                   "Download a published corpus to this path (the same artifact the apps use)");
+    app.add_option("--corpus-manifest", corpusManifestUrl,
+                   "Which corpus --fetch-corpus downloads (default: the game corpus manifest)");
     app.add_option("--make-game-corpus", gameCorpusOut,
                    "Write a trimmed, game-only copy of the corpus to this path (#360)");
+    app.add_option("--make-reader-corpus", readerCorpusOut,
+                   "Write the reader's published corpus - everything, verified - to this path");
     app.add_option("--game-corpus-sentences", gameCorpusSentences,
                    "Sentences kept per word when making a game corpus (0 = all, default 12)");
     app.add_option("--config", configOverride, "Override configuration file path");
@@ -311,8 +317,8 @@ int main(int argc, char *argv[])
     // ──────── Prototype lab ────────
     if (protoCmd->parsed())
     {
-        return runProtoLab(protoGame, static_cast<uint32_t>(protoSeed), protoPlayers, protoWorld, protoFreq,
-                           protoAuto, protoDegree);
+        return runProtoLab(protoGame, static_cast<uint32_t>(protoSeed), protoPlayers, protoWorld, protoFreq, protoAuto,
+                           protoDegree);
     }
 
     // ──────── Anki subcommand handlers ────────
@@ -899,8 +905,10 @@ int main(int argc, char *argv[])
 
     if (!fetchCorpusTo.empty())
     {
-        const auto result = DictManagement::fetchGameCorpus(
-            "https://kaiwalens.org/corpus/corpus_manifest.json", fetchCorpusTo,
+        const std::string manifest =
+            corpusManifestUrl.empty() ? "https://kaiwalens.org/corpus/corpus_manifest.json" : corpusManifestUrl;
+        const auto result = DictManagement::fetchPublishedCorpus(
+            manifest, fetchCorpusTo,
             [](const std::string &stage, int percent)
             {
                 static std::string last;
@@ -917,6 +925,27 @@ int main(int argc, char *argv[])
             return 1;
         }
         std::cout << "Installed corpus " << result.version << " at " << result.path << std::endl;
+        return 0;
+    }
+
+    if (!readerCorpusOut.empty())
+    {
+        // What KaiwaLens downloads instead of compiling dictionaries. No
+        // trimming happens here: the reader queries everything the game
+        // trimmer removes, so the artifact is a snapshot of this machine's
+        // corpus, checked first for the dictionaries the reader needs.
+        const std::string source = Settings::getMainDatabasePath();
+        std::cout << "Building the reader corpus from " << source << std::endl;
+
+        const auto result = DictManagement::makeReaderCorpus(source, readerCorpusOut, [](const std::string &line)
+                                                             { std::cout << "  " << line << std::endl; });
+        if (!result.ok)
+        {
+            std::cerr << result.error << std::endl;
+            return 1;
+        }
+        std::cout << "Wrote " << readerCorpusOut << " (" << (result.outputBytes / (1024 * 1024)) << " MB from "
+                  << (result.sourceBytes / (1024 * 1024)) << " MB)" << std::endl;
         return 0;
     }
 

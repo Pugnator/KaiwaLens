@@ -14,7 +14,12 @@
 #include "kaiwalens.hpp"
 #include "logger/log.hpp"
 #include "dicts/dict_mgmt.hpp"
+#include "dicts/game_corpus.hpp"
 #include "nihongo/tokenizer_factory.hpp"
+#include "settings/manager.hpp"
+
+#include <atomic>
+#include <thread>
 
 #include "metrics/profiler.hpp"
 
@@ -429,6 +434,158 @@ bool startAccentDataRefetch()
         s.worker = std::move(worker);
     }
     return true;
+}
+
+/* ── The published corpus ─────────────────────────────────────────────
+ *
+ * The same fetch the game and the phone use (DictManagement::
+ * fetchPublishedCorpus); only the manifest differs, and it is a setting so
+ * a mirror needs no rebuild. It must be http(s): the vendored libcurl is
+ * built without the file protocol, so a file:// manifest fails with
+ * `Protocol "file" not supported`. Serving the fixture from a local HTTP
+ * server is how this path is exercised offline.
+ *
+ * A thread rather than std::async: this one is cancellable, and the cancel
+ * flag has to outlive the call that set it. std::async's future would also
+ * block in its destructor, which on a 277 MB download means the window
+ * closing hangs the application.
+ */
+namespace
+{
+struct CorpusFetchState
+{
+    std::mutex mutex;
+    std::thread worker;
+    std::atomic<bool> running{false};
+    std::atomic<bool> cancel{false};
+    std::atomic<int> percent{-1};
+    bool cancelRequested = false;
+    bool hasResult = false;
+    bool success = false;
+    std::string stage;
+    std::string error;
+};
+
+CorpusFetchState &corpusState()
+{
+    static CorpusFetchState s;
+    return s;
+}
+
+std::string corpusManifestUrl()
+{
+    return Settings::SettingsManager::get().getString("corpus.manifest_url",
+                                                      "https://kaiwalens.org/corpus/kaiwa_corpus_manifest.json");
+}
+} // namespace
+
+bool corpusBuildFromSourceEnabled()
+{
+    RECORD_CALL();
+    return Settings::SettingsManager::get().getBool("corpus.build_from_source", false);
+}
+
+bool startPublishedCorpusFetch()
+{
+    RECORD_CALL();
+    auto &s = corpusState();
+    if (s.running.exchange(true))
+    {
+        return false;
+    }
+    s.cancel.store(false);
+    s.percent.store(-1);
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        s.cancelRequested = false;
+        s.hasResult = false;
+        s.success = false;
+        s.stage = "checking";
+        s.error.clear();
+    }
+    // The previous run's thread is finished - `running` was false - but not
+    // yet joined. Joining here rather than in the worker keeps the join off
+    // the thread that is exiting.
+    if (s.worker.joinable())
+    {
+        s.worker.join();
+    }
+
+    s.worker = std::thread(
+        []()
+        {
+            auto &st = corpusState();
+            const auto result = DictManagement::fetchPublishedCorpus(
+                corpusManifestUrl(), Settings::getMainDatabasePath(),
+                [](const std::string &stage, int percent)
+                {
+                    auto &inner = corpusState();
+                    inner.percent.store(percent);
+                    std::lock_guard<std::mutex> lock(inner.mutex);
+                    inner.stage = stage;
+                },
+                []() { return corpusState().cancel.load(); });
+            {
+                std::lock_guard<std::mutex> lock(st.mutex);
+                st.hasResult = true;
+                st.success = result.ok;
+                st.stage = result.ok ? "ready" : "failed";
+                st.error = result.error;
+            }
+            if (result.ok)
+            {
+                // A corpus arrived under the application; every cached
+                // answer about what it holds is now wrong.
+                invalidateCorpusStateCache();
+            }
+            st.running.store(false);
+        });
+    return true;
+}
+
+void shutdownPublishedCorpusFetch()
+{
+    RECORD_CALL();
+    auto &s = corpusState();
+    // Cancel first, then join. The transfer stops within one progress
+    // callback of the flag; an unpack or an install already under way has
+    // no cancellation point and is waited out, which is right - abandoning
+    // a half-written corpus is how the next launch finds a database that
+    // exists and answers nothing.
+    s.cancel.store(true);
+    if (s.worker.joinable())
+    {
+        s.worker.join();
+    }
+}
+
+void requestPublishedCorpusCancel()
+{
+    RECORD_CALL();
+    auto &s = corpusState();
+    if (!s.running.load())
+    {
+        return;
+    }
+    s.cancel.store(true);
+    std::lock_guard<std::mutex> lock(s.mutex);
+    s.cancelRequested = true;
+}
+
+PublishedCorpusView getPublishedCorpusView()
+{
+    RECORD_CALL();
+    auto &s = corpusState();
+    PublishedCorpusView view;
+    view.running = s.running.load();
+    view.percent = s.percent.load();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    view.cancelRequested = s.cancelRequested;
+    view.hasResult = s.hasResult;
+    view.success = s.success;
+    view.stage = s.stage;
+    view.error = s.error;
+    return view;
 }
 
 bool startMeCabDictionaryFetch()

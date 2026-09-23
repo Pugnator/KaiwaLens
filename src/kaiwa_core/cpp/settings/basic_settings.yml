@@ -65,6 +65,31 @@ dictionaries:
 app_key: "7C4A4BA2-380B-4DA3-A600-31F195D8753F"
 dict_dir: ./db/
 dict_file: corpus.db3
+
+# ── Where the dictionary data comes from ─────────────────────────────────
+#
+# A first run downloads the corpus already built, rather than fetching the
+# six source archives above and compiling them. Both roads end at the same
+# 871 MB database; one is a 277 MB download and a few minutes, the other is
+# roughly 800 MB of archives and a parse measured in tens of minutes.
+#
+# The licences the sources carry apply to the downloaded corpus exactly as
+# they do to a locally built one - it is the same data - which is why the
+# first-run screen still asks. The corpus is published separately from the
+# application, under CC BY-SA 4.0 with attribution; see
+# THIRD-PARTY-NOTICES.md.
+corpus:
+  # The manifest naming the current corpus: version, URL, SHA-256. Settable
+  # so a mirror needs no rebuild. http(s) only - the bundled libcurl has no
+  # file:// protocol, so point testing at a local HTTP server instead.
+  manifest_url: "https://kaiwalens.org/corpus/kaiwa_corpus_manifest.json"
+  # Build from the original sources instead of downloading the finished
+  # corpus. Off by default, and this is the only thing about the older
+  # mechanism that changed: it is unaltered, still correct, and still the
+  # answer when the published corpus is too old (JMdict changes daily) or
+  # kaiwalens.org cannot be reached. Turning this on puts it back on the
+  # first-run screen beside the download.
+  build_from_source: false
 tokenizer:
   # Which segmentation engine the lookup pipeline uses (#317).
   #   auto     - MeCab when its dictionary is on disk, max-match otherwise
@@ -86,6 +111,11 @@ hotkeys:
   dictionary: "Ctrl+Alt+S"
   grammar: "Ctrl+Alt+G"
   watch: "Ctrl+Alt+W"
+
+ui:
+  word_lookup:
+    width: 680
+    height: 560
 
 # The reading strip (spec 022): Watch mode's one-line presentation.
 strip:

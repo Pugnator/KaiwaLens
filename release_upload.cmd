@@ -6,18 +6,32 @@ REM  One command, everything a release consists of:
 REM    - bump the build number and COMMIT it, so the version on the server
 REM      always corresponds to a commit and can never be reused
 REM    - build BOTH installers at that version (the game and the OCR app)
-REM    - cut a fresh game corpus, compress and checksum it
-REM    - upload both installers, the corpus and all three manifests
+REM    - cut both corpora - the game's trim and the reader's whole
+REM      corpus - compress and checksum each
+REM    - upload both installers, both corpora and their manifests
 REM
 REM  The clients read the manifests: each app checks its own on startup
 REM  (kotoba_latest.json / kaiwa_latest.json), downloads the installer it
 REM  names, verifies the sha256 and hands off to a silent install; the
-REM  game and the phone read corpus_manifest.json to decide whether the
-REM  corpus they hold is current.
+REM  game and the phone read corpus_manifest.json, and KaiwaLens reads
+REM  kaiwa_corpus_manifest.json, to get a corpus without compiling one.
 REM
-REM  Usage:  release_upload.cmd              -> bump, build, publish all
-REM          release_upload.cmd 7            -> force build number 7
-REM          release_upload.cmd 7 nocorpus   -> skip the corpus (installers only)
+REM  The two corpora are different artifacts on purpose. The game's is
+REM  trimmed to what the games read (~195 MB); the reader queries what
+REM  that trim removes, so its corpus is the whole thing (871 MB, 277 MB
+REM  compressed). Both are published separately from the application under
+REM  CC BY-SA 4.0 with attribution - see THIRD-PARTY-NOTICES.md, which is
+REM  what makes offering them at all permissible.
+REM
+REM  Usage:  release_upload.cmd                    -> bump, build, publish all
+REM          release_upload.cmd 7                  -> force build number 7
+REM          release_upload.cmd 7 nocorpus         -> skip both corpora
+REM          release_upload.cmd 7 noreadercorpus   -> skip the 277 MB one
+REM
+REM  noreadercorpus is the routine case: the reader's corpus changes only
+REM  when the dictionaries are rebuilt, and re-uploading 277 MB with every
+REM  installer fix is a quarter of an hour spent publishing a file that is
+REM  already there.
 REM ---------------------------------------------------------------------
 setlocal EnableDelayedExpansion
 
@@ -27,7 +41,10 @@ set "CORPUS_ROOT=/var/www/kaiwalens.org/corpus"
 set "BUILD_DIR=%~dp0build"
 set "CLI=%BUILD_DIR%\bin\kaiwa_cli.exe"
 set "WITH_CORPUS=1"
+set "WITH_READER_CORPUS=1"
 if /I "%~2"=="nocorpus" set "WITH_CORPUS=0"
+if /I "%~2"=="nocorpus" set "WITH_READER_CORPUS=0"
+if /I "%~2"=="noreadercorpus" set "WITH_READER_CORPUS=0"
 
 REM  Bump first, and commit. A release that fails later has still burned a
 REM  number, which is the right trade: numbers are cheap, and a version
@@ -163,6 +180,49 @@ if "%WITH_CORPUS%"=="1" (
     if errorlevel 1 goto :fail
 )
 
+set "READER_ARTIFACT="
+if "%WITH_READER_CORPUS%"=="1" (
+    if not exist "%CLI%" (
+        echo ERROR: %CLI% not found - cannot cut a corpus.
+        exit /b 1
+    )
+    echo.
+    echo ==^> Generating the reader corpus
+    REM  No trimming: the reader queries every table the game trimmer cuts,
+    REM  so this is a verified snapshot of this machine's corpus. It refuses
+    REM  rather than publishing when a dictionary is missing here - that is
+    REM  the whole point of the step, since a corpus published short of
+    REM  UniDic silently degrades every install that downloads it.
+    "%CLI%" --make-reader-corpus "%BUILD_DIR%\kaiwa_corpus.db3"
+    if errorlevel 1 (
+        echo Reader corpus generation failed - see the message above.
+        goto :fail
+    )
+
+    for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd"') do set "READER_VERSION=%%d"
+    set "READER_ARTIFACT=kaiwa_corpus_!READER_VERSION!.db3.gz"
+
+    echo ==^> Compressing and checksumming the reader corpus ^(this takes a minute^)
+    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+      "$ErrorActionPreference='Stop';" ^
+      "$src='%BUILD_DIR%\kaiwa_corpus.db3'; $gz='%BUILD_DIR%\!READER_ARTIFACT!';" ^
+      "$in=[IO.File]::OpenRead($src); $out=[IO.File]::Create($gz);" ^
+      "$z=New-Object IO.Compression.GZipStream($out,[IO.Compression.CompressionLevel]::Optimal);" ^
+      "$in.CopyTo($z); $z.Close(); $out.Close(); $in.Close();" ^
+      "$h=(Get-FileHash $gz -Algorithm SHA256).Hash.ToLower();" ^
+      "$plain=(Get-Item $src).Length; $comp=(Get-Item $gz).Length;" ^
+      "$m=[ordered]@{version='!READER_VERSION!'; file='!READER_ARTIFACT!';" ^
+      "  url='https://kaiwalens.org/corpus/!READER_ARTIFACT!';" ^
+      "  sha256=$h; compressed_bytes=$comp; uncompressed_bytes=$plain;" ^
+      "  licence='CC BY-SA 4.0 - see LICENSE.txt beside this manifest';" ^
+      "  built=(Get-Date -Format s)};" ^
+      "$enc=New-Object Text.UTF8Encoding($false);" ^
+      "[IO.File]::WriteAllText('%BUILD_DIR%\kaiwa_corpus_manifest.json',($m|ConvertTo-Json),$enc);" ^
+      "'    {0:N1} MB -> {1:N1} MB compressed' -f ($plain/1MB), ($comp/1MB) | Write-Host;" ^
+      "Write-Host ('    reader corpus sha256 ' + $h)"
+    if errorlevel 1 goto :fail
+)
+
 echo.
 echo ==^> Uploading to %DEPLOY_HOST%
 ssh %DEPLOY_HOST% "mkdir -p %DOWNLOAD_ROOT% %CORPUS_ROOT%"
@@ -186,6 +246,19 @@ if "%WITH_CORPUS%"=="1" (
     if errorlevel 1 goto :fail
 )
 
+if "%WITH_READER_CORPUS%"=="1" (
+    scp "%BUILD_DIR%\!READER_ARTIFACT!" %DEPLOY_HOST%:%CORPUS_ROOT%/!READER_ARTIFACT!.part
+    if errorlevel 1 goto :fail
+    scp "%BUILD_DIR%\kaiwa_corpus_manifest.json" %DEPLOY_HOST%:%CORPUS_ROOT%/kaiwa_corpus_manifest.json.part
+    if errorlevel 1 goto :fail
+)
+
+REM  The attribution the corpora are published under. Uploaded with them
+REM  rather than assumed: CC BY-SA requires the licence to travel WITH the
+REM  work, and a notice that lives only in the source tree does not.
+scp "%~dp0installer\CORPUS-LICENSE.txt" %DEPLOY_HOST%:%CORPUS_ROOT%/LICENSE.txt.part
+if errorlevel 1 goto :fail
+
 echo ==^> Verifying and publishing
 ssh %DEPLOY_HOST% "set -e; cd %DOWNLOAD_ROOT%; echo -n '    game remote sha256: '; sha256sum %SETUP%.part | cut -d' ' -f1; echo -n '    app  remote sha256: '; sha256sum %APPSETUP%.part | cut -d' ' -f1; mv %SETUP%.part %SETUP%; mv %APPSETUP%.part %APPSETUP%; mv kotoba_latest.json.part kotoba_latest.json; mv kaiwa_latest.json.part kaiwa_latest.json; chown www-data:www-data %SETUP% %APPSETUP% kotoba_latest.json kaiwa_latest.json; chmod 644 %SETUP% %APPSETUP% kotoba_latest.json kaiwa_latest.json"
 if errorlevel 1 goto :fail
@@ -194,6 +267,14 @@ if "%WITH_CORPUS%"=="1" (
     ssh %DEPLOY_HOST% "set -e; cd %CORPUS_ROOT%; echo -n '    corpus remote sha256: '; sha256sum !ARTIFACT!.part | cut -d' ' -f1; mv !ARTIFACT!.part !ARTIFACT!; mv corpus_manifest.json.part corpus_manifest.json; chown www-data:www-data !ARTIFACT! corpus_manifest.json; chmod 644 !ARTIFACT! corpus_manifest.json"
     if errorlevel 1 goto :fail
 )
+
+if "%WITH_READER_CORPUS%"=="1" (
+    ssh %DEPLOY_HOST% "set -e; cd %CORPUS_ROOT%; echo -n '    reader corpus remote sha256: '; sha256sum !READER_ARTIFACT!.part | cut -d' ' -f1; mv !READER_ARTIFACT!.part !READER_ARTIFACT!; mv kaiwa_corpus_manifest.json.part kaiwa_corpus_manifest.json; chown www-data:www-data !READER_ARTIFACT! kaiwa_corpus_manifest.json; chmod 644 !READER_ARTIFACT! kaiwa_corpus_manifest.json"
+    if errorlevel 1 goto :fail
+)
+
+ssh %DEPLOY_HOST% "set -e; cd %CORPUS_ROOT%; mv LICENSE.txt.part LICENSE.txt; chown www-data:www-data LICENSE.txt; chmod 644 LICENSE.txt"
+if errorlevel 1 goto :fail
 
 REM  Outdated artifacts go AFTER the new ones are live: the manifests
 REM  already point at the fresh files, so nothing a client can be reading
@@ -232,6 +313,10 @@ if "%WITH_CORPUS%"=="1" (
     ssh %DEPLOY_HOST% "cd %CORPUS_ROOT% && find . -maxdepth 1 -name 'kotoba_corpus_*.db3.gz' -not -name '!ARTIFACT!' -delete; rm -f kotoba_corpus_*.db3.gz.part"
     if errorlevel 1 echo     WARNING: server corpus cleanup failed - old files remain.
 )
+if "%WITH_READER_CORPUS%"=="1" (
+    ssh %DEPLOY_HOST% "cd %CORPUS_ROOT% && find . -maxdepth 1 -name 'kaiwa_corpus_*.db3.gz' -not -name '!READER_ARTIFACT!' -delete; rm -f kaiwa_corpus_*.db3.gz.part"
+    if errorlevel 1 echo     WARNING: server reader-corpus cleanup failed - old files remain.
+)
 for %%f in ("%BUILD_DIR%\bin\KotobaBattleInstaller-*.exe") do (
     if /I not "%%~nxf"=="%SETUP%" del "%%f"
 )
@@ -243,6 +328,14 @@ if "%WITH_CORPUS%"=="1" (
         if /I not "%%~nxf"=="!ARTIFACT!" del "%%f"
     )
 )
+if "%WITH_READER_CORPUS%"=="1" (
+    for %%f in ("%BUILD_DIR%\kaiwa_corpus_*.db3.gz") do (
+        if /I not "%%~nxf"=="!READER_ARTIFACT!" del "%%f"
+    )
+    REM  The uncompressed 871 MB snapshot has done its job once the archive
+    REM  exists; the corpus it was copied from is still where it was.
+    del "%BUILD_DIR%\kaiwa_corpus.db3"
+)
 
 echo.
 echo Published !VERSION!:
@@ -253,6 +346,10 @@ echo   https://kaiwalens.org/downloads/kaiwa_latest.json
 if "%WITH_CORPUS%"=="1" (
     echo   https://kaiwalens.org/corpus/!ARTIFACT!
     echo   https://kaiwalens.org/corpus/corpus_manifest.json
+)
+if "%WITH_READER_CORPUS%"=="1" (
+    echo   https://kaiwalens.org/corpus/!READER_ARTIFACT!
+    echo   https://kaiwalens.org/corpus/kaiwa_corpus_manifest.json
 )
 echo.
 echo Compare each local sha256 with the remote one printed above.

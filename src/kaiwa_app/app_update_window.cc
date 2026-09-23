@@ -602,11 +602,11 @@ void drawKaiwa_appUpdatePrompt()
         ImGui::Separator();
         ImGui::Spacing();
 
-        float buttonWidth = 130.0f;
-        float spacing = ImGui::GetStyle().ItemSpacing.x;
-        float totalWidth = buttonWidth * 2 + spacing;
-        float windowWidth = ImGui::GetContentRegionAvail().x;
-        ImGui::SetCursorPosX((windowWidth - totalWidth) * 0.5f + ImGui::GetCursorPosX());
+        const float buttonWidth = 130.0f;
+        const float spacing = ImGui::GetStyle().ItemSpacing.x;
+        const float totalWidth = buttonWidth * 2.0f + spacing;
+        const float availableWidth = ImGui::GetContentRegionAvail().x;
+        ImGui::SetCursorPosX((availableWidth - totalWidth) * 0.5f);
 
         // What the buttons mean depends on where the download is. The
         // window stays open through the whole flow, so the progress is

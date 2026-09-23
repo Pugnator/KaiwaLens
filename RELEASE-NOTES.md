@@ -18,6 +18,18 @@ on screen.
 
 ---
 
+## 0.40.33 — Setting up takes minutes, not an evening
+
+- The first launch now downloads the dictionaries already built: about 280 MB
+  instead of roughly 800 MB, and minutes instead of tens of minutes. You end
+  up with exactly the same dictionaries.
+- You still see the licences and still accept them before anything downloads.
+  The data is contributed by volunteers on their terms, and that is true
+  however it reaches you.
+- Building the dictionaries from their original sources is still there, in
+  Settings. Turn it on when you want data newer than the last published
+  corpus, or when the download cannot reach us.
+
 ## 0.40.32 — Follow along with video
 
 - The word card now opens in its own window. You can move it, resize it, and

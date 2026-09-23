@@ -61,6 +61,9 @@ set(TESTCASE_DICT_UPDATE
     # ask — the repeated download in #383. Needs no corpus: it writes both
     # an empty database and an unreadable one itself.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_dict_presence.cc
+    # The published corpus refuses to be published incomplete. Writes every
+    # database it checks, so it needs no corpus of its own.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_reader_corpus.cc
 )
 
 set(TESTCASE_VERB_CONJ

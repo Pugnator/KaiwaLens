@@ -705,9 +705,9 @@ void registerTests(ImGuiTestEngine *engine)
     // presses.
     // ── The word card (#385) ──────────────────────────────────────────
     //
-    // What these can and cannot see, stated plainly. They check the
-    // STRUCTURAL properties #385 asked for - that the card is no longer the
-    // whole viewport, and that it can be moved.
+    // What these can and cannot see, stated plainly.  The native GLFW window
+    // now owns moving and resizing; the ImGui card must fill that host and
+    // must not be independently draggable inside it.
     //
     // They used to say they could not check the card's CONTENTS, because
     // "no word info ever arrives, even after 60 seconds, and the reason was
@@ -726,7 +726,7 @@ void registerTests(ImGuiTestEngine *engine)
     // been through one bad save looks exactly like a lookup that found
     // nothing, and the escapes cannot be re-encoded by an editor.
 
-    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_is_not_the_whole_screen");
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_fills_its_native_host");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
         showWordCardForTest(kWorld); // 世界
@@ -734,11 +734,11 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->SetRef("###KaiwaLensWordInfo");
         ImGuiWindow *card = ctx->GetWindowByRef("");
         IM_CHECK(card != nullptr);
-        // The complaint: it WAS the viewport, which is why it could not be
-        // moved and why it covered the line it came from (UI-OCR-005).
         const ImGuiViewport *vp = ImGui::GetMainViewport();
-        IM_CHECK_LT(card->Size.x, vp->WorkSize.x);
-        IM_CHECK_LT(card->Size.y, vp->WorkSize.y);
+        IM_CHECK_EQ(card->Pos.x, vp->WorkPos.x);
+        IM_CHECK_EQ(card->Pos.y, vp->WorkPos.y);
+        IM_CHECK_EQ(card->Size.x, vp->WorkSize.x);
+        IM_CHECK_EQ(card->Size.y, vp->WorkSize.y);
         hideWordCardForTest();
         ctx->Yield(2);
     };
@@ -781,16 +781,12 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(card != nullptr);
         IM_CHECK(rectFitsInside("the word card", windowRect(card), hostRect(vp)));
 
-        // The tab strip is the part that went missing in #385: it was drawn
-        // past the bottom of a card that was the whole screen, so it existed
-        // and could not be reached. Its rectangle has to be inside the
-        // card's, not merely somewhere.
-        // Addressed through the tab bar, which is the tab's ID-stack parent
-        // rather than the window: a tab item's id is seeded from the bar.
+        // The right-side section rail stays inside the card and visible.
         IM_CHECK(waitForItem(ctx, "##card_tabs/Word"));
         const ImGuiTestItemInfo tabs = ctx->ItemInfo("##card_tabs/Word");
         IM_CHECK(tabs.ID != 0);
         IM_CHECK(rectFitsInside("the card's tab strip", tabs.RectFull, windowRect(card)));
+        IM_CHECK_GT(tabs.RectFull.Min.x, card->Pos.x + card->Size.x * 0.5f);
 
         // Drawn, and drawn WHERE it was measured. An item clipped away by
         // its window reports a full rectangle and an empty clipped one, so
@@ -818,7 +814,7 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
-    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_can_be_moved");
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_native_window_owns_move_and_resize");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
         showWordCardForTest(kWorld); // 世界
@@ -826,14 +822,15 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->SetRef("###KaiwaLensWordInfo");
         ImGuiWindow *card = ctx->GetWindowByRef("");
         IM_CHECK(card != nullptr);
-        // NoMove was the flag that made this impossible.
-        IM_CHECK((card->Flags & ImGuiWindowFlags_NoMove) == 0);
-        IM_CHECK((card->Flags & ImGuiWindowFlags_NoResize) == 0);
-        IM_CHECK((card->Flags & ImGuiWindowFlags_NoTitleBar) == 0);
-        const ImVec2 before = card->Pos;
-        ctx->WindowMove("", ImVec2(before.x + 40.0f, before.y + 30.0f));
-        ctx->Yield(2);
-        IM_CHECK(card->Pos.x != before.x || card->Pos.y != before.y);
+        IM_CHECK((card->Flags & ImGuiWindowFlags_NoMove) != 0);
+        IM_CHECK((card->Flags & ImGuiWindowFlags_NoResize) != 0);
+        IM_CHECK((card->Flags & ImGuiWindowFlags_NoTitleBar) != 0);
+        IM_CHECK(glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_TRUE);
+        IM_CHECK(glfwGetWindowAttrib(overlayWindow, GLFW_RESIZABLE) == GLFW_TRUE);
+
+        const LONG_PTR nativeStyle = GetWindowLongPtr(glfwGetWin32Window(overlayWindow), GWL_STYLE);
+        IM_CHECK((nativeStyle & WS_CAPTION) != 0);
+        IM_CHECK((nativeStyle & WS_THICKFRAME) != 0);
         hideWordCardForTest();
         ctx->Yield(2);
     };
@@ -985,7 +982,9 @@ int main()
         // A test leaving the mode would exit the real game; the runner
         // pins the mode so the window keeps rendering. Lookup is exempt:
         // the word-card tests set it deliberately and put it back.
-        if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup)
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup &&
+            kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Watch &&
+            kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Welcome)
         {
             kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         }

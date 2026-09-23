@@ -21,8 +21,8 @@ It runs on your computer. No account, no subscription, nothing sent anywhere.
 1. Download the installer from [kaiwalens.org](https://kaiwalens.org/downloads/)
    or from [Releases](https://github.com/Pugnator/KaiwaLens/releases).
 2. Run it.
-3. On first launch KaiwaLens downloads its dictionaries. That takes a few
-   minutes and only happens once.
+3. On first launch KaiwaLens downloads its dictionaries: about 280 MB, a few
+   minutes, once. They take about 900 MB on disk when unpacked.
 
 KaiwaLens then sits in your system tray and waits for a shortcut. It checks for
 its own updates and installs them when you say yes.

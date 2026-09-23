@@ -227,6 +227,63 @@ TEST(SettingsManagerConfig, ReloadCreatesDefaultWhenAllowed)
     std::filesystem::remove(tempConfig, cleanupEc);
 }
 
+TEST(SettingsManagerConfig, DottedSettersPreserveTheRestOfTheDocument)
+{
+    auto &manager = Settings::SettingsManager::get();
+    const auto originalPath = manager.getConfigPath();
+    const auto originalDictDir = manager.getDictDir();
+    auto tempConfig = makeTemporaryConfigCopy(originalPath);
+
+    ASSERT_TRUE(manager.reloadFromFile(tempConfig.string(), true));
+    manager.setInt("ui.word_lookup.width", 777);
+    manager.setInt("ui.word_lookup.height", 555);
+    ASSERT_TRUE(manager.save());
+
+    ASSERT_TRUE(manager.reloadFromFile(tempConfig.string(), false));
+    EXPECT_EQ(manager.getInt("ui.word_lookup.width", 0), 777);
+    EXPECT_EQ(manager.getInt("ui.word_lookup.height", 0), 555);
+    EXPECT_EQ(manager.getDictDir(), originalDictDir)
+        << "walking a dotted key must not replace the YAML root";
+
+    std::ifstream savedFile(tempConfig);
+    const std::string saved((std::istreambuf_iterator<char>(savedFile)), std::istreambuf_iterator<char>());
+    EXPECT_NE(saved.find("dictionaries:"), std::string::npos);
+    EXPECT_NE(saved.find("width: 777"), std::string::npos);
+    EXPECT_NE(saved.find("height: 555"), std::string::npos);
+
+    ASSERT_TRUE(manager.reloadFromFile(originalPath, true));
+    std::error_code ec;
+    std::filesystem::remove(tempConfig, ec);
+}
+
+TEST(SettingsManagerConfig, ValidButIncompleteConfigReceivesMissingDefaults)
+{
+    auto &manager = Settings::SettingsManager::get();
+    const auto originalPath = manager.getConfigPath();
+    auto incomplete = generateUniqueTempPath("incomplete-config", ".yml");
+    {
+        std::ofstream out(incomplete);
+        ASSERT_TRUE(out.is_open());
+        out << "word_lookup: 560\n";
+    }
+
+    ASSERT_TRUE(manager.reloadFromFile(incomplete.string(), false));
+    EXPECT_EQ(manager.getDictDir(), "./db/");
+    EXPECT_EQ(manager.getInt("ui.word_lookup.width", 0), 680);
+    EXPECT_EQ(manager.getInt("ui.word_lookup.height", 0), 560);
+    EXPECT_EQ(manager.getInt("word_lookup", 0), 560)
+        << "unknown user keys should survive default merging";
+
+    std::ifstream repairedFile(incomplete);
+    const std::string repaired((std::istreambuf_iterator<char>(repairedFile)), std::istreambuf_iterator<char>());
+    EXPECT_NE(repaired.find("dictionaries:"), std::string::npos);
+    EXPECT_NE(repaired.find("dict_dir:"), std::string::npos);
+
+    ASSERT_TRUE(manager.reloadFromFile(originalPath, true));
+    std::error_code ec;
+    std::filesystem::remove(incomplete, ec);
+}
+
 TEST(KaiwaCliConfigOption, MissingConfigFails)
 {
     const auto cliPath = findCliExecutable();

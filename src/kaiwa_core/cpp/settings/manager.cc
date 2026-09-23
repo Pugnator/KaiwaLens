@@ -37,6 +37,52 @@ YAML::Node loadDefaultSettingsTemplate()
     return YAML::Load(settings_BasicSettingsData);
 }
 
+/// Add missing defaults and replace structurally incompatible values.
+///
+/// A syntactically valid but incomplete YAML file must not be allowed to
+/// reach the older strongly-typed accessors (getDictDir(), getDictFile(),
+/// etc.): those accessors predate the generic fallback-aware API and throw
+/// when a required key is absent.  Merging instead of replacing preserves
+/// every valid user choice and also makes newly introduced settings appear
+/// in existing installations.
+bool mergeMissingDefaults(YAML::Node target, const YAML::Node &defaults)
+{
+    bool changed = false;
+    for (const auto &entry : defaults)
+    {
+        const std::string key = entry.first.as<std::string>();
+        const YAML::Node defaultValue = entry.second;
+        YAML::Node currentValue = target[key];
+
+        if (!currentValue || currentValue.IsNull())
+        {
+            target[key] = YAML::Clone(defaultValue);
+            changed = true;
+            continue;
+        }
+
+        if (defaultValue.IsMap())
+        {
+            if (!currentValue.IsMap())
+            {
+                target[key] = YAML::Clone(defaultValue);
+                changed = true;
+            }
+            else
+            {
+                changed = mergeMissingDefaults(currentValue, defaultValue) || changed;
+            }
+        }
+        else if ((defaultValue.IsSequence() && !currentValue.IsSequence()) ||
+                 (defaultValue.IsScalar() && !currentValue.IsScalar()))
+        {
+            target[key] = YAML::Clone(defaultValue);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 /// Write @p node to @p path without ever leaving the file half-written.
 ///
 /// Opening the real file with the default truncating mode destroys the old
@@ -973,6 +1019,17 @@ bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfM
     try
     {
         const auto defaultConfig = loadDefaultSettingsTemplate();
+        bool repaired = false;
+        if (!loadedConfig.IsMap())
+        {
+            loadedConfig = YAML::Clone(defaultConfig);
+            repaired = true;
+        }
+        else
+        {
+            repaired = mergeMissingDefaults(loadedConfig, defaultConfig);
+        }
+
         if (loadedConfig["version"] && defaultConfig["version"])
         {
             const auto currentVersion = loadedConfig["version"].as<int>();
@@ -1006,8 +1063,17 @@ bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfM
                                        ? defaultConfig["update"]["url"].as<std::string>()
                                        : std::string("https://kaiwalens.org/downloads/kaiwa_latest.json");
                 loadedConfig["update"]["url"] = fixed;
+                repaired = true;
                 LOG_INFO("Settings: update.url pointed at a retired address; corrected to {}\n", fixed);
-                writeConfigAtomically(path, loadedConfig);
+            }
+        }
+
+        if (repaired)
+        {
+            LOG_INFO("Settings at {} were incomplete; restored missing defaults\n", path);
+            if (!writeConfigAtomically(path, loadedConfig))
+            {
+                return false;
             }
         }
     }
@@ -1058,11 +1124,19 @@ YAML::Node resolveOrCreateKey(const YAML::Node &root, const std::string &key)
     std::string part;
     while (std::getline(stream, part, '.'))
     {
+        if (!node.IsMap())
+        {
+            node = YAML::Node(YAML::NodeType::Map);
+        }
         if (!node[part])
         {
             node[part] = YAML::Node(YAML::NodeType::Map);
         }
-        node = node[part];
+        // YAML::Node::operator= mutates the node that the handle refers to;
+        // it does not rebind the handle.  Using it here used to replace the
+        // root config with each child while walking a dotted key.  reset()
+        // is yaml-cpp's explicit handle-rebinding operation.
+        node.reset(node[part]);
     }
     return node;
 }

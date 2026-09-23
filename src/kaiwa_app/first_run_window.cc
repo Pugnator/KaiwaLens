@@ -4,8 +4,22 @@
  *
  * The corpus is downloaded, not shipped. That is deliberate: JMdict, KANJIDIC2,
  * KanjiVG, Tatoeba and UniDic carry CC BY-SA / CC BY / GPL-family terms that the
- * application's own MIT licence does not cover, and a prebuilt corpus.db3 is
- * very likely a derivative work (see THIRD-PARTY-NOTICES.md and #292).
+ * application's own MIT licence does not cover, and a built corpus.db3 is very
+ * likely a derivative work (see THIRD-PARTY-NOTICES.md and #292). So the corpus
+ * is published separately from the installer, under CC BY-SA 4.0 with
+ * attribution, which is the condition that section sets for offering one at all.
+ *
+ * What arrives is now the finished database rather than six source archives and
+ * a parse: 277 MB against roughly 800 MB, minutes against tens of minutes, and
+ * the same 871 MB corpus at the end either way. The source build is unchanged
+ * and still reachable (corpus.build_from_source) - it is the only way to a
+ * corpus fresher than the published one, and the only way to one at all when
+ * kaiwalens.org cannot be reached. It is simply not what a first run does by
+ * itself any more.
+ *
+ * The licence panel below stays exactly as it was. The data carries the same
+ * terms whichever way it arrives; downloading it already assembled changes the
+ * transport, not the licence.
  *
  * Before this existed, a fresh install opened a working overlay on top of an
  * empty database: every lookup threw internally, was swallowed, and returned
@@ -57,7 +71,12 @@ constexpr DataSource kSources[] = {
 };
 
 bool g_licenceAccepted = false;
+/// The published-corpus download, which is what the primary button starts.
 bool g_downloadStarted = false;
+/// The source build. A separate flag, deliberately: the two jobs report
+/// differently, can both have run in one sitting, and a single "started"
+/// flag showed the download's progress card above the source build's.
+bool g_sourceBuildStarted = false;
 bool g_dismissed = false;
 std::string g_status;
 
@@ -319,9 +338,12 @@ void drawKaiwa_firstRunWindow()
     // read as unfinished: body copy was rendering at roughly 42px.
     ImGui::SetWindowFontScale(0.5f);
 
-    DictionaryUpdateView updateView = getDictionaryUpdateView();
+    const DictionaryUpdateView updateView = getDictionaryUpdateView();
+    const PublishedCorpusView corpusView = getPublishedCorpusView();
+    const bool downloading = g_downloadStarted || corpusView.running;
+    const bool building = g_sourceBuildStarted || updateView.running;
 
-    if (!g_downloadStarted && !updateView.running)
+    if (!downloading && !building)
     {
         static std::optional<bool> s_freshInstall;
         static std::vector<std::string> s_missingAtEntry;
@@ -338,15 +360,25 @@ void drawKaiwa_firstRunWindow()
         {
             ImGui::TextWrapped("KaiwaLens needs its Japanese dictionaries before it can look anything up. "
                                "They are not bundled with the installer: the data is contributed by volunteers "
-                               "under licences of its own, so it is downloaded from the original sources instead.");
+                               "under licences of its own, so it is published separately and downloaded here.");
         }
         else
         {
             // The interrupted case. Saying "welcome" to somebody who already
             // downloaded most of a corpus is how a resume reads as a reset.
-            ImGui::TextWrapped("Some dictionaries are still missing - the last download did not finish. "
-                               "What is already installed is kept; only what is absent is fetched, so "
-                               "this run is shorter than the first one.");
+            //
+            // The promise differs by road, so the sentence does too. The
+            // source build resumes and keeps what is installed; the download
+            // is one complete file that replaces whatever is there. Telling
+            // somebody their half-built corpus will be kept and then
+            // replacing it is a small lie the next screen would expose.
+            ImGui::TextWrapped(corpusBuildFromSourceEnabled()
+                                   ? "Some dictionaries are still missing - the last run did not finish. "
+                                     "Downloading the ready-made corpus replaces what is here with a complete "
+                                     "one; building from the sources keeps it and fetches only what is absent."
+                                   : "Some dictionaries are still missing - the last run did not finish. "
+                                     "Downloading the ready-made corpus replaces what is here with a complete "
+                                     "one, so this run does not depend on how far the last one got.");
             ImGui::Spacing();
             kaiwaStatusText(KaiwaStatus::Warning, "Still missing:");
             for (const auto &name : s_missingAtEntry)
@@ -359,7 +391,10 @@ void drawKaiwa_firstRunWindow()
         ImGui::Spacing();
         // An honest number matters more than a reassuring one: this is a long
         // download and users who are surprised by it mid-way tend to kill it.
-        ImGui::TextWrapped("About 800 MB when finished. You can keep using KaiwaLens while it downloads.");
+        // Both numbers, because they are different questions - what crosses
+        // the connection, and what stays on the disk afterwards.
+        ImGui::TextWrapped("About 280 MB to download, and about 900 MB once installed. "
+                           "You can keep using KaiwaLens while it runs.");
 
         kaiwaSectionHeader("The data and its licences");
 
@@ -400,7 +435,7 @@ void drawKaiwa_firstRunWindow()
         }
         if (kaiwaPrimaryButton("Download dictionaries", ImVec2(230, 40)))
         {
-            if (startDictionaryUpdate())
+            if (startPublishedCorpusFetch())
             {
                 g_downloadStarted = true;
                 g_status.clear();
@@ -408,6 +443,27 @@ void drawKaiwa_firstRunWindow()
             else
             {
                 g_status = "Could not start the download. Check the log for details.";
+            }
+        }
+
+        // The older road, shown only when it has been asked for. It ends at
+        // the same corpus; it costs roughly 800 MB and a parse to get there,
+        // and is worth it when the published corpus is too old or its host
+        // is unreachable.
+        if (corpusBuildFromSourceEnabled())
+        {
+            ImGui::SameLine();
+            if (kaiwaSecondaryButton("Build from sources", ImVec2(190, 40)))
+            {
+                if (startDictionaryUpdate())
+                {
+                    g_sourceBuildStarted = true;
+                    g_status.clear();
+                }
+                else
+                {
+                    g_status = "Could not start the build. Check the log for details.";
+                }
             }
         }
         if (!g_licenceAccepted)
@@ -420,7 +476,7 @@ void drawKaiwa_firstRunWindow()
         {
             // Dismiss for this session only. Nothing is marked as done, because
             // nothing was done — the next launch asks again, and Settings ->
-            // Update dictionaries remains available in the meantime.
+            // Download the current corpus remains available in the meantime.
             g_dismissed = true;
             kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         }
@@ -431,9 +487,145 @@ void drawKaiwa_firstRunWindow()
             ImGui::TextDisabled("Accept the licences above to enable the download.");
         }
     }
+    else if (downloading)
+    {
+        // One file, four steps, and only the first of them has a size to
+        // report. Naming the step is what keeps a bar that stops moving at
+        // 100% from looking like a hang: verifying a 277 MB archive and
+        // unpacking it to 871 MB both take a while with nothing to count.
+        const char *what = "Getting the dictionaries ready.";
+        if (corpusView.stage == "checking")
+        {
+            what = "Asking which corpus is current.";
+        }
+        else if (corpusView.stage == "downloading")
+        {
+            what = "Downloading the corpus. You can keep using KaiwaLens while this runs.";
+        }
+        else if (corpusView.stage == "verifying")
+        {
+            what = "Checking the download against the checksum the site published.";
+        }
+        else if (corpusView.stage == "unpacking")
+        {
+            what = "Unpacking the corpus. It expands to about 900 MB.";
+        }
+        else if (corpusView.stage.rfind("installing", 0) == 0)
+        {
+            what = "Putting the corpus in place.";
+        }
+        ImGui::TextWrapped("%s", what);
+        ImGui::Spacing();
+
+        if (kaiwaBeginCard("Progress"))
+        {
+            if (corpusView.percent >= 0)
+            {
+                ImGui::ProgressBar(static_cast<float>(corpusView.percent) / 100.0f, ImVec2(-FLT_MIN, 0));
+            }
+            else
+            {
+                // An indeterminate step. A full bar would claim it is done
+                // and an empty one that nothing is happening; neither is true.
+                ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(-FLT_MIN, 0), "working");
+            }
+            if (!corpusView.stage.empty())
+            {
+                ImGui::Spacing();
+                ImGui::TextDisabled("%s", corpusView.stage.c_str());
+            }
+        }
+        kaiwaEndCard();
+
+        ImGui::Spacing();
+        auto dismiss = []()
+        {
+            g_dismissed = true;
+            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        };
+
+        if (corpusView.running)
+        {
+            if (corpusView.cancelRequested)
+            {
+                ImGui::TextDisabled("Cancelling...");
+            }
+            else if (kaiwaSecondaryButton("Cancel", ImVec2(130, 38)))
+            {
+                requestPublishedCorpusCancel();
+            }
+        }
+        else if (corpusView.hasResult)
+        {
+            // Same rule as the source build below: the run's own verdict
+            // explains what happened, the corpus decides whether the user
+            // can get on with it. A download can report success and still
+            // leave a database that answers nothing.
+            const auto missing = missingDictionaries();
+            const bool usable = corpusView.success && missing.empty();
+
+            if (usable)
+            {
+                kaiwaStatusText(KaiwaStatus::Success, "Dictionaries are ready.");
+                ImGui::Spacing();
+                if (kaiwaPrimaryButton("Start using KaiwaLens", ImVec2(240, 40)))
+                {
+                    dismiss();
+                }
+            }
+            else
+            {
+                kaiwaStatusText(KaiwaStatus::Danger, "The dictionaries were not installed.");
+                if (!corpusView.error.empty())
+                {
+                    ImGui::Spacing();
+                    ImGui::TextWrapped("%s", corpusView.error.c_str());
+                }
+                else if (!missing.empty())
+                {
+                    ImGui::Spacing();
+                    ImGui::TextUnformatted("Still missing:");
+                    for (const auto &name : missing)
+                    {
+                        ImGui::Bullet();
+                        ImGui::SameLine();
+                        ImGui::TextUnformatted(name.c_str());
+                    }
+                }
+
+                ImGui::Spacing();
+                if (kaiwaPrimaryButton("Retry", ImVec2(130, 38)))
+                {
+                    g_downloadStarted = startPublishedCorpusFetch();
+                }
+                // The fallback that is actually different, rather than the
+                // same request again: a download that cannot reach the host
+                // will not succeed on the third press either, and the source
+                // archives live on six other sites.
+                if (corpusBuildFromSourceEnabled())
+                {
+                    ImGui::SameLine();
+                    if (kaiwaSecondaryButton("Build from sources", ImVec2(190, 38)))
+                    {
+                        if (startDictionaryUpdate())
+                        {
+                            g_downloadStarted = false;
+                            g_sourceBuildStarted = true;
+                        }
+                    }
+                }
+                ImGui::SameLine();
+                if (kaiwaSecondaryButton("Close", ImVec2(130, 38)))
+                {
+                    dismiss();
+                }
+            }
+        }
+    }
     else
     {
-        ImGui::TextWrapped("Downloading dictionaries. You can keep using KaiwaLens while this runs.");
+        ImGui::TextWrapped("Building the dictionaries from their original sources. "
+                           "You can keep using KaiwaLens while this runs.");
         ImGui::Spacing();
 
         // Sizes itself to the progress text, however many lines it runs to.
@@ -567,7 +759,7 @@ void drawKaiwa_firstRunWindow()
                 ImGui::Spacing();
                 if (kaiwaPrimaryButton("Retry", ImVec2(130, 38)))
                 {
-                    g_downloadStarted = startDictionaryUpdate();
+                    g_sourceBuildStarted = startDictionaryUpdate();
                 }
                 ImGui::SameLine();
                 if (kaiwaSecondaryButton("Close", ImVec2(130, 38)))

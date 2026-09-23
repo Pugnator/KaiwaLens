@@ -1,6 +1,6 @@
 /**
  * @file game_corpus.cc
- * @brief Trimmed-corpus builder (#360). See game_corpus.hpp.
+ * @brief The published corpora: both builders and the fetch. See the header.
  */
 
 #include "dicts/game_corpus.hpp"
@@ -358,6 +358,176 @@ GameCorpusResult makeGameCorpus(const std::string &sourcePath, const std::string
     return result;
 }
 
+/* ── The reader's corpus ─────────────────────────────────────────────── */
+
+namespace
+{
+/// What KaiwaLens cannot work without, and the name to report when it is
+/// absent. Each is a table that must exist AND hold at least one row: an
+/// interrupted import leaves the schema behind without the data, and a
+/// corpus that is empty in that particular way passes every "does the file
+/// exist" check ever written.
+struct ReaderContent
+{
+    const char *table;
+    const char *displayName;
+};
+constexpr std::array kReaderContent = {
+    ReaderContent{"KanjiElement", "JMdict (words)"},
+    ReaderContent{"ReadElement", "JMdict readings"},
+    ReaderContent{"GLOSS", "JMdict meanings"},
+    ReaderContent{"KanjiDict", "KANJIDIC (kanji)"},
+    ReaderContent{"KanjiVG", "KanjiVG (stroke order)"},
+    ReaderContent{"KanjiVG_stroke", "KanjiVG strokes"},
+    ReaderContent{"TatoebaJPNExamples", "Tatoeba sentences"},
+    ReaderContent{"TatoebaJPNENGLinks", "Tatoeba translations"},
+    ReaderContent{"TatoebaIndices", "Tatoeba word index"},
+    ReaderContent{"UniDic", "UniDic (word segmentation)"},
+    ReaderContent{"JLPT", "JLPT levels"},
+    ReaderContent{"WordNetSynonyms", "Japanese WordNet"},
+};
+
+/// True when @p table exists in @p db and holds at least one row.
+bool tableHasRows(SQLite::Database &db, const char *table)
+{
+    try
+    {
+        SQLite::Statement present(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?;");
+        present.bind(1, table);
+        present.executeStep();
+        if (present.getColumn(0).getInt() == 0)
+        {
+            return false;
+        }
+        // EXISTS, not COUNT(*): on a table of two million rows the count
+        // reads every page, and the question is only whether there is one.
+        SQLite::Statement any(db, std::format("SELECT EXISTS(SELECT 1 FROM \"{}\");", table));
+        any.executeStep();
+        return any.getColumn(0).getInt() != 0;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_DEBUG("ReaderCorpus: {} unreadable: {}\n", table, e.what());
+        return false;
+    }
+}
+
+/// Pitch accent lives in UniDic columns added later (#341), so a corpus
+/// built by an older version has the table and not the marks. Checked
+/// separately because the fix differs: the dictionary is there, it is the
+/// re-import that is owed.
+bool accentMarksPresent(SQLite::Database &db)
+{
+    try
+    {
+        SQLite::Statement cols(db, "SELECT COUNT(*) FROM pragma_table_info('UniDic') WHERE name='accent_type';");
+        cols.executeStep();
+        if (cols.getColumn(0).getInt() == 0)
+        {
+            return false;
+        }
+        SQLite::Statement any(db, "SELECT EXISTS(SELECT 1 FROM UniDic WHERE accent_type IS NOT NULL "
+                                  "AND accent_type != '');");
+        any.executeStep();
+        return any.getColumn(0).getInt() != 0;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_DEBUG("ReaderCorpus: accent columns unreadable: {}\n", e.what());
+        return false;
+    }
+}
+} // namespace
+
+ReaderCorpusResult makeReaderCorpus(const std::string &sourcePath, const std::string &destPath,
+                                    const std::function<void(const std::string &)> &progress)
+{
+    ReaderCorpusResult result;
+    const auto say = [&progress](const std::string &line)
+    {
+        LOG_INFO("ReaderCorpus: {}\n", line);
+        if (progress)
+        {
+            progress(line);
+        }
+    };
+
+    std::error_code ec;
+    if (!std::filesystem::exists(sourcePath, ec))
+    {
+        result.error = "Source corpus not found: " + sourcePath;
+        return result;
+    }
+    result.sourceBytes = fileSize(sourcePath);
+
+    try
+    {
+        SQLite::Database src(sourcePath, SQLite::OPEN_READONLY);
+
+        say("checking what the corpus holds");
+        for (const auto &content : kReaderContent)
+        {
+            if (!tableHasRows(src, content.table))
+            {
+                result.missing.emplace_back(content.displayName);
+            }
+        }
+        if (!accentMarksPresent(src))
+        {
+            result.missing.emplace_back("UniDic pitch accent");
+        }
+        if (!result.missing.empty())
+        {
+            std::string names;
+            for (const auto &name : result.missing)
+            {
+                names += (names.empty() ? "" : ", ") + name;
+            }
+            result.error = "This corpus is missing " + names +
+                           " - it cannot be published. Turn those dictionaries on and rebuild first.";
+            return result;
+        }
+
+        // quick_check, not integrity_check: it skips the per-index content
+        // verification, which on a corpus this size is minutes rather than
+        // seconds, and still catches the structural damage that would make
+        // a download useless.
+        say("verifying the database structure");
+        {
+            SQLite::Statement check(src, "PRAGMA quick_check(1);");
+            check.executeStep();
+            if (const std::string verdict = check.getColumn(0).getString(); verdict != "ok")
+            {
+                result.error = "The source corpus failed SQLite's own check: " + verdict;
+                return result;
+            }
+        }
+
+        say("writing the artifact");
+        std::filesystem::remove(destPath, ec);
+        // VACUUM INTO rather than a file copy: the source may be open in
+        // another process, and this writes a consistent snapshot with no
+        // WAL beside it. It reclaims free pages too, though on the corpus
+        // this was measured against there were none - 871.3 MB in, 871.3
+        // MB out. The consistency is the reason; the compaction is not.
+        {
+            SQLite::Statement vacuum(src, "VACUUM INTO ?;");
+            vacuum.bind(1, destPath);
+            vacuum.exec();
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        result.error = std::string("SQLite error: ") + e.what();
+        LOG_EXCEPTION("ReaderCorpus", e);
+        return result;
+    }
+
+    result.outputBytes = fileSize(destPath);
+    result.ok = true;
+    return result;
+}
+
 /* ── Fetching the published artifact (#360/#370) ─────────────────────── */
 
 namespace
@@ -407,7 +577,7 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
     const std::string trust = applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
     char errbuf[CURL_ERROR_SIZE] = {0};
     curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
-    LOG_DEBUG("GameCorpus TLS trust: {}\n", trust);
+    LOG_DEBUG("Corpus fetch TLS trust: {}\n", trust);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
@@ -452,14 +622,14 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
 
 } // namespace
 
-GameCorpusFetch fetchGameCorpus(const std::string &manifestUrl, const std::string &destPath,
-                                const std::function<void(const std::string &, int)> &progress,
-                                const std::function<bool()> &cancelled)
+CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::string &destPath,
+                                 const std::function<void(const std::string &, int)> &progress,
+                                 const std::function<bool()> &cancelled)
 {
-    GameCorpusFetch result;
+    CorpusFetch result;
     const auto say = [&progress](const std::string &stage, int percent)
     {
-        LOG_INFO("GameCorpus fetch: {} ({}%)\n", stage, percent);
+        LOG_INFO("Corpus fetch: {} ({}%)\n", stage, percent);
         if (progress)
         {
             progress(stage, percent);
@@ -475,7 +645,7 @@ GameCorpusFetch fetchGameCorpus(const std::string &manifestUrl, const std::strin
         // Logged, not only returned. This error reached the UI and nothing
         // else, so a user's log showed "checking" and then silence - which
         // is what made a plain certificate failure look like a mystery.
-        LOG_INFO("GameCorpus fetch failed: {}\n", result.error);
+        LOG_INFO("Corpus fetch failed: {}\n", result.error);
         return result;
     }
 
@@ -490,7 +660,7 @@ GameCorpusFetch fetchGameCorpus(const std::string &manifestUrl, const std::strin
     result.version = manifest->has("version") ? (*manifest)["version"].asString() : std::string();
 
     std::error_code ec;
-    const auto archive = std::filesystem::path(destPath).parent_path() / "game_corpus.download";
+    const auto archive = std::filesystem::path(destPath).parent_path() / "corpus.download";
     std::filesystem::create_directories(archive.parent_path(), ec);
 
     {
@@ -596,13 +766,13 @@ GameCorpusFetch fetchGameCorpus(const std::string &manifestUrl, const std::strin
     if (!installed)
     {
         result.error = "Downloaded and checked, but the corpus file could not be replaced - "
-                       "something else on this machine has it open. Close Kotoba Battle's other "
-                       "windows and press Download again.";
+                       "something else on this machine has it open. Close the application's "
+                       "other windows and press Download again.";
         if (!lastFailure.empty() && lastFailure.find("successfully") == std::string::npos)
         {
             result.error += "\n(" + lastFailure + ")";
         }
-        LOG_INFO("GameCorpus: install failed, staged file kept at {}\n", staged);
+        LOG_INFO("Corpus fetch: install failed, staged file kept at {}\n", staged);
         return result; // the .part stays: the next attempt can reuse it
     }
 

@@ -121,6 +121,51 @@ enum class AppUpdateTestState
 };
 void appUpdateSetStateForTests(AppUpdateTestState state, const char *version);
 #endif
+/* ── Getting a corpus: two ways, one of them the default ──────────────
+ *
+ * Downloading the ready-made corpus is what a fresh install does. Building
+ * it from the original sources is the older mechanism: ~800 MB of archives
+ * from six sites, then a long parse, ending at the same 871 MB database.
+ * It is still here, and still correct, because it is the only way to get a
+ * corpus newer than the published one - JMdict changes daily - and the only
+ * way to get one at all if kaiwalens.org is unreachable. It is simply no
+ * longer what a first run does by itself.
+ */
+
+/// Start downloading the published corpus on a worker thread (277 MB).
+/// False when one is already running.
+bool startPublishedCorpusFetch();
+void requestPublishedCorpusCancel();
+
+/// Cancel a download in flight and join the worker (exit).
+///
+/// Not optional. The thread stays joinable after it finishes, so leaving it
+/// to static teardown is std::terminate whether or not a download is still
+/// running - the same hazard shutdownAppUpdater exists for.
+void shutdownPublishedCorpusFetch();
+
+struct PublishedCorpusView
+{
+    bool running = false;
+    bool cancelRequested = false;
+    bool hasResult = false;
+    bool success = false;
+    /// -1 while the size is unknown (the manifest read, the unpack, the
+    /// install): those steps have no total to divide by, and a progress bar
+    /// that sits at 0 says something false about what is happening.
+    int percent = -1;
+    /// "downloading", "verifying", "unpacking", "installing", "ready".
+    std::string stage;
+    std::string error;
+};
+
+PublishedCorpusView getPublishedCorpusView();
+
+/// Whether the source-build mechanism is offered at all (corpus.build_from_source).
+/// Off by default: it is the slow path to the same database, and a first run
+/// that takes it spends an hour arriving where a download arrives in minutes.
+bool corpusBuildFromSourceEnabled();
+
 bool startDictionaryUpdate();
 void requestDictionaryUpdateCancel();
 bool isDictionaryUpdateRunning();

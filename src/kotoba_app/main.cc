@@ -404,7 +404,9 @@ std::thread corpusThread;
 
 std::string corpusManifestUrl()
 {
-    // Overridable so a mirror, or a local file:// copy, needs no rebuild.
+    // Overridable so a mirror needs no rebuild. http(s) only: the
+    // vendored libcurl is built without the file protocol, and a file://
+    // URL here fails with `Protocol "file" not supported`.
     return Settings::SettingsManager::get().getString("corpus.manifest_url",
                                                       "https://kaiwalens.org/corpus/corpus_manifest.json");
 }
@@ -429,7 +431,7 @@ void startCorpusFetch()
     corpusThread = std::thread(
         []
         {
-            const auto result = DictManagement::fetchGameCorpus(
+            const auto result = DictManagement::fetchPublishedCorpus(
                 corpusManifestUrl(), Settings::getMainDatabasePath(),
                 [](const std::string &stage, int percent)
                 {

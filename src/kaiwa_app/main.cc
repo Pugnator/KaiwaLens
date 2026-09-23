@@ -598,6 +598,9 @@ int main()
     // GLFW goes: they post to its event loop, and a joinable thread left
     // for static teardown is std::terminate.
     shutdownAppUpdater();
+    // Same hazard, same reason: the corpus download's worker outlives its
+    // own completion until somebody joins it.
+    shutdownPublishedCorpusFetch();
 #ifdef KAIWA_HAS_PADDLEOCR
     Kaiwa::OCR::OCRManager::get().stop();
 #endif

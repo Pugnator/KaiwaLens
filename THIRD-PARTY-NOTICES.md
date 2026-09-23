@@ -101,21 +101,40 @@ file BSD)."*
 > vendored libcurl/OpenSSL, which negotiates successfully where the system
 > stack does not).
 
-### Decision — `corpus.db3` is not redistributed
+### Decision — `corpus.db3` is published separately, under CC BY-SA 4.0
 
 Because JMdict, KANJIDIC2 and KanjiVG are share-alike (CC BY-SA), a built
 `corpus.db3` containing them is a derivative of that data, and offering it for
-download would require distributing it under BY-SA terms.
+download requires distributing it under BY-SA terms.
 
-**KaiwaLens does not ship it.** The installer and the release ZIP contain no
-corpus; the first-run screen downloads the data from its original sources and
-builds the database on the user's own machine. This is a deliberate licensing
-choice, not only a size one, and the packaging is what enforces it.
+**The installer still contains no corpus.** That has not changed and is not
+only a size decision: an MIT-licensed installer carrying BY-SA data inside it
+is the arrangement the licences do not permit, and keeping the corpus out of
+the package is what enforces the separation.
 
-If a prebuilt corpus is ever offered, it must be published **separately** from
-the application, under CC BY-SA 4.0, with attribution to EDRDG, Tatoeba and
-Ulrich Apel — and that does not affect the MIT licence on KaiwaLens's own
-source code, which is a separate work.
+**The corpus is offered as its own artifact**, on the terms the earlier
+version of this section set out for exactly that case:
+
+- published **separately** from the application, at
+  `https://kaiwalens.org/corpus/`, never inside a release;
+- under **CC BY-SA 4.0**, stated in each manifest and in `LICENSE.txt`
+  beside the files, which is uploaded with them — a licence that stays in
+  the source tree has not travelled with the work;
+- with **attribution** to EDRDG, Tatoeba contributors, Ulrich Apel, NINJAL
+  and NICT, in that same file (`installer/CORPUS-LICENSE.txt` in this
+  repository);
+- **after acceptance**: the first-run screen shows the licences and the
+  download is disabled until the user accepts them, whichever road they
+  then take.
+
+Two corpora are published: the complete one KaiwaLens reads, and a trimmed
+copy for the games and the phone. Both are derivatives of the same data and
+carry the same terms.
+
+None of this affects the MIT licence on KaiwaLens's own source code, which
+is a separate work. Nor does it remove the other road: the application can
+still compile a corpus from the original sources on the user's own machine
+(`corpus.build_from_source`), and that path is unchanged.
 
 ### JLPT vocabulary lists — first-party
 

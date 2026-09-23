@@ -1,6 +1,16 @@
 /**
  * @file game_corpus.hpp
- * @brief Build a trimmed corpus containing only what the games read (#360).
+ * @brief The published corpora: how each is built, and how one is fetched.
+ *
+ * Two artifacts are published, from the same source corpus on a desktop:
+ *
+ *   makeGameCorpus   - trimmed to what the games read (~195 MB), for the
+ *                      standalone game and the phone.
+ *   makeReaderCorpus - the whole thing (871 MB, 277 MB compressed), for
+ *                      KaiwaLens, which reads every table the trimmer cuts.
+ *
+ * fetchPublishedCorpus downloads either one: it is the manifest URL that
+ * decides which, and both shells provision through it.
  *
  * The full corpus is ~720 MB because it serves an OCR reading tool: every
  * JMdict gloss language, every Tatoeba sentence and its Russian
@@ -75,7 +85,59 @@ KAIWA_API GameCorpusResult makeGameCorpus(const std::string &sourcePath, const s
                                           const GameCorpusOptions &options = {},
                                           const std::function<void(const std::string &)> &progress = {});
 
-struct GameCorpusFetch
+/**
+ * @brief The reader's corpus: everything, verified, as one file.
+ *
+ * Deliberately NOT a trim. The OCR reader queries what the game trimmer
+ * removes - raw KanjiVG SVG for the stroke widget, UniDic for segmentation
+ * and pitch accent, Russian Tatoeba translations - so the one shape that
+ * is provably right is the shape the application builds for itself. The
+ * artifact is a snapshot of a corpus this machine compiled, not a
+ * derivation of it, and there is nothing to keep in step with the
+ * reader's queries as they change.
+ *
+ * Measured on the corpus this was developed against: 871.3 MB, unchanged
+ * by VACUUM (no free pages to reclaim), 277.4 MB gzipped. The cuts the
+ * trimmer would allow here are real but small - unlinked Tatoeba English
+ * and Russian sentences, ~126 MB of payload, which is roughly 40 MB of
+ * download - and each one is a new way for a published corpus to be
+ * missing something a future query needs.
+ */
+struct ReaderCorpusResult
+{
+    bool ok = false;
+    std::string error;
+    std::uint64_t sourceBytes = 0;
+    std::uint64_t outputBytes = 0;
+    /**
+     * @brief Dictionaries the source corpus does not hold.
+     *
+     * Non-empty means nothing was written. A corpus published with a
+     * dictionary missing is worse than no corpus at all: every install
+     * that downloads it is silently degraded, in a way that looks like an
+     * application bug rather than a packaging mistake, and the fix is
+     * another 277 MB download for everyone who already has it.
+     */
+    std::vector<std::string> missing;
+};
+
+/**
+ * @brief Write a verified, publishable copy of @p sourcePath to @p destPath.
+ *
+ * Refuses rather than publishes when the source is incomplete: see
+ * ReaderCorpusResult::missing. Otherwise VACUUM INTO, which yields a clean
+ * single file with no WAL to lose and a consistent snapshot even though
+ * the source may be open elsewhere.
+ *
+ * user_version is deliberately left alone. The game corpus marks itself
+ * curated (1000+) so the reader's index self-healing cannot undo its
+ * trimming; this corpus IS the untrimmed shape, so healing is exactly
+ * what should happen when a later version adds an index.
+ */
+KAIWA_API ReaderCorpusResult makeReaderCorpus(const std::string &sourcePath, const std::string &destPath,
+                                              const std::function<void(const std::string &)> &progress = {});
+
+struct CorpusFetch
 {
     bool ok = false;
     std::string error;
@@ -84,12 +146,12 @@ struct GameCorpusFetch
 };
 
 /**
- * @brief Download the published game corpus and install it at @p destPath.
+ * @brief Download the corpus @p manifestUrl names and install it at @p destPath.
  *
- * The counterpart to makeGameCorpus: that one builds the artifact on a
- * desktop, this one fetches it. The standalone game and the phone then
- * provision identically — neither compiles a dictionary, both read the
- * same manifest from the same host.
+ * The counterpart to the builders above: those cut an artifact on a
+ * desktop, this one fetches it. Every shell provisions through here - the
+ * game, the phone and the reader - and none of them compiles a dictionary;
+ * only the manifest URL differs.
  *
  * Verifies the SHA-256 the manifest declares BEFORE decompressing: a
  * truncated SQLite file does not announce itself, it fails strangely
@@ -100,8 +162,8 @@ struct GameCorpusFetch
  *
  * Blocking — network and disk. Call from a worker thread.
  */
-KAIWA_API GameCorpusFetch fetchGameCorpus(const std::string &manifestUrl, const std::string &destPath,
-                                          const std::function<void(const std::string &, int)> &progress = {},
-                                          const std::function<bool()> &cancelled = {});
+KAIWA_API CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::string &destPath,
+                                           const std::function<void(const std::string &, int)> &progress = {},
+                                           const std::function<bool()> &cancelled = {});
 
 } // namespace DictManagement

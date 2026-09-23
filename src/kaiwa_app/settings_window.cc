@@ -186,6 +186,8 @@ void drawKaiwa_settingsWindow()
         ImGui::Text("Romanization mode: %s", Settings::getRomanizationMode().c_str());
 
         ImGui::Spacing();
+        const PublishedCorpusView corpusView = getPublishedCorpusView();
+        const bool anyJobRunning = updateView.running || corpusView.running;
         ImGui::SetWindowFontScale(0.5f);
         if (ImGui::Button("Reload settings"))
         {
@@ -193,24 +195,90 @@ void drawKaiwa_settingsWindow()
             statusMessage = "Settings reloaded.";
         }
         ImGui::SameLine();
-        if (updateView.running)
+        if (anyJobRunning)
         {
             ImGui::BeginDisabled();
         }
-        if (ImGui::Button("Update dictionaries"))
+        // The ordinary way to get, or refresh, the dictionaries: one
+        // published file. What "Update dictionaries" used to mean is now
+        // the button beside it, and only when it has been asked for.
+        if (ImGui::Button("Download the current corpus"))
         {
-            bool launched = startDictionaryUpdate();
-            statusMessage = "Updating dictionaries...";
-            if (launched)
+            statusMessage = startPublishedCorpusFetch() ? "Downloading the published corpus..."
+                                                        : "A dictionary job is already running.";
+        }
+        if (corpusBuildFromSourceEnabled())
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Update dictionaries"))
             {
-                lastUpdateResultApplied = false;
+                bool launched = startDictionaryUpdate();
+                statusMessage = "Updating dictionaries...";
+                if (launched)
+                {
+                    lastUpdateResultApplied = false;
+                }
             }
         }
-        if (updateView.running)
+        if (anyJobRunning)
         {
             ImGui::EndDisabled();
         }
         ImGui::SetWindowFontScale(1.0f);
+
+        // Where the corpus comes from. A checkbox rather than a YAML edit
+        // because the case for the source build is one a user discovers at
+        // a bad moment - the published corpus is a week behind the JMdict
+        // entry they are looking at, or the host is down - and "edit this
+        // file by hand" is not an answer at that moment.
+        {
+            auto &settings = Settings::SettingsManager::get();
+            bool fromSource = corpusBuildFromSourceEnabled();
+            if (ImGui::Checkbox("Build the dictionaries from their original sources", &fromSource))
+            {
+                settings.setBool("corpus.build_from_source", fromSource);
+                settings.save();
+                statusMessage = fromSource ? "The source build is available again. It downloads about 800 MB "
+                                             "and takes considerably longer than the published corpus."
+                                           : "New installs will download the published corpus.";
+            }
+            ImGui::TextDisabled("Off: one 280 MB download of the finished corpus. On: about 800 MB of "
+                                "source archives, parsed here - slower, and the only way to data newer "
+                                "than the last published corpus.");
+        }
+
+        // The download reports here, the same way the source build reports
+        // through drawDictionaryUpdateContent below.
+        if (corpusView.running || corpusView.hasResult)
+        {
+            ImGui::Spacing();
+            if (corpusView.running)
+            {
+                if (corpusView.percent >= 0)
+                {
+                    ImGui::ProgressBar(static_cast<float>(corpusView.percent) / 100.0f, ImVec2(-FLT_MIN, 0));
+                }
+                ImGui::Text("Corpus: %s", corpusView.stage.c_str());
+                ImGui::SetWindowFontScale(0.5f);
+                if (corpusView.cancelRequested)
+                {
+                    ImGui::TextDisabled("Cancelling...");
+                }
+                else if (ImGui::Button("Cancel the corpus download"))
+                {
+                    requestPublishedCorpusCancel();
+                }
+                ImGui::SetWindowFontScale(1.0f);
+            }
+            else if (corpusView.success)
+            {
+                ImGui::TextUnformatted("Corpus installed. It is in use from the next lookup.");
+            }
+            else if (!corpusView.error.empty())
+            {
+                ImGui::TextWrapped("Corpus download failed: %s", corpusView.error.c_str());
+            }
+        }
 
         ImGui::Spacing();
         if (updateView.running && !updateView.message.empty())
