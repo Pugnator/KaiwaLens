@@ -5,10 +5,15 @@
 
 #include "kaiwa_theme.hpp"
 
+#ifdef KAIWA_UI_TESTS
+#include "imgui_internal.h" // the window a clipped button sat in
+#endif
+
 #include "glad/glad.h"
 #include "settings/manager.hpp"
 #include "metrics/profiler.hpp"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 
@@ -374,6 +379,44 @@ void kaiwaSectionHeader(const char *label, float bodyScale)
 
 namespace
 {
+#ifdef KAIWA_UI_TESTS
+std::vector<KaiwaClippedLabel> g_clipped;
+#endif
+
+/// The label's own width plus the frame padding either side.
+float labelWidth(const char *label)
+{
+    return ImGui::CalcTextSize(label, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+}
+
+/// `size` with its width treated as a minimum (spec 024, FR-009).
+ImVec2 fitted(const char *label, const ImVec2 &size)
+{
+    ImVec2 out = size;
+    if (size.x > 0.0f)
+    {
+        out.x = (std::max)(size.x, labelWidth(label));
+    }
+    return out;
+}
+
+/// Records the button just drawn if its label did not fit it.
+void noteFit(const char *label)
+{
+#ifdef KAIWA_UI_TESTS
+    const float needed = labelWidth(label);
+    const float width = ImGui::GetItemRectSize().x;
+    if (width + 0.5f < needed)
+    {
+        const std::string_view full(label);
+        g_clipped.push_back(
+            {ImGui::GetCurrentWindow()->Name, std::string(full.substr(0, full.find("##"))), needed, width});
+    }
+#else
+    (void)label;
+#endif
+}
+
 bool themedButton(const char *label, const ImVec2 &size, const ImVec4 &bg, const ImVec4 &hover, const ImVec4 &fg,
                   const ImVec4 &border)
 {
@@ -382,7 +425,8 @@ bool themedButton(const char *label, const ImVec2 &size, const ImVec4 &bg, const
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, hover);
     ImGui::PushStyleColor(ImGuiCol_Text, fg);
     ImGui::PushStyleColor(ImGuiCol_Border, border);
-    const bool pressed = ImGui::Button(label, size);
+    const bool pressed = ImGui::Button(label, fitted(label, size));
+    noteFit(label);
     ImGui::PopStyleColor(5);
     return pressed;
 }
@@ -394,6 +438,23 @@ bool kaiwaPrimaryButton(const char *label, const ImVec2 &size)
     const KaiwaPalette &p = kaiwaTheme();
     return themedButton(label, size, p.accent, p.accentHover, p.accentInk, p.accent);
 }
+
+bool kaiwaButton(const char *label, const ImVec2 &size)
+{
+    RECORD_CALL();
+    const bool pressed = ImGui::Button(label, fitted(label, size));
+    noteFit(label);
+    return pressed;
+}
+
+#ifdef KAIWA_UI_TESTS
+std::vector<KaiwaClippedLabel> kaiwaTakeClippedLabels()
+{
+    std::vector<KaiwaClippedLabel> out;
+    out.swap(g_clipped);
+    return out;
+}
+#endif
 
 bool kaiwaSecondaryButton(const char *label, const ImVec2 &size)
 {

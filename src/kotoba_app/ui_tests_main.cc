@@ -27,6 +27,7 @@
 #include "imgui_test_engine/imgui_te_ui.h"
 
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "speech.hpp"
 #include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
@@ -49,6 +50,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <set>
+#include <algorithm>
+#include <functional>
 #include <string_view>
 
 #define INCBIN_PREFIX font_
@@ -100,19 +103,9 @@ std::atomic<bool> isAppRunning{true};
 GLFWwindow *overlayWindow = nullptr;
 HWND mainHhiddenWindow = nullptr;
 
-void invalidateCorpusStateCache()
-{
-}
-
-// The tour's global keys belong to the real shell's hotkey listener, which
-// this host does not run. The tests press the caption's buttons instead.
-void requestTourHotkeys(bool)
-{
-}
-TourHotkey takeTourHotkey()
-{
-    return TourHotkey::None;
-}
+// The tour's global keys come from the real hotkeys.cc now (linked for
+// Settings), but its listener thread is never started here, so none is
+// ever pressed: the tests press the caption's buttons instead.
 
 /// The tests do not care where the window sits; placement is marked done
 /// so the battle window's first frame does not move it either.
@@ -314,6 +307,82 @@ void hideWordCardForTest()
     kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
 }
 
+/// Captures of the host's own rendering, for a person to look at (spec 024:
+/// what a translated screen looks like). A test asks for one by name; the
+/// loop takes it right after rendering the frame, from this window's own
+/// back buffer. Nothing outside this window can end up in it, which is the
+/// point of the constitution's capture rule (Automation safety). PrintWindow,
+/// which that rule names, returns an all-white bitmap for this OpenGL window
+/// (measured 2026-09-23 on all ten screens), so reading our own framebuffer
+/// is the narrower way to the same guarantee. Written as a BMP: no encoder.
+std::string g_captureLanguage;
+std::string g_captureName;  ///< requested, not yet taken
+std::string g_capturedPath; ///< the last one taken, "" if it failed
+
+void takeRequestedCapture()
+{
+    if (g_captureName.empty())
+    {
+        return;
+    }
+    int w = 0;
+    int h = 0;
+    glfwGetFramebufferSize(overlayWindow, &w, &h);
+    g_capturedPath.clear();
+    if (w > 0 && h > 0)
+    {
+        std::vector<unsigned char> pixels(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
+        glReadBuffer(GL_BACK);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        // BGRA, bottom row first: exactly the layout a 32-bit BMP stores.
+        glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_BYTE, pixels.data());
+
+        const std::filesystem::path dir = std::filesystem::path("l10n-captures") / g_captureLanguage;
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        const std::filesystem::path file = dir / (g_captureName + ".bmp");
+        BITMAPINFOHEADER info{};
+        info.biSize = sizeof(info);
+        info.biWidth = w;
+        info.biHeight = h;
+        info.biPlanes = 1;
+        info.biBitCount = 32;
+        info.biCompression = BI_RGB;
+        BITMAPFILEHEADER header{};
+        header.bfType = 0x4D42; // "BM"
+        header.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
+        header.bfSize = header.bfOffBits + static_cast<DWORD>(pixels.size());
+        if (std::FILE *out = std::fopen(file.string().c_str(), "wb"))
+        {
+            std::fwrite(&header, sizeof(header), 1, out);
+            std::fwrite(&info, sizeof(info), 1, out);
+            std::fwrite(pixels.data(), 1, pixels.size(), out);
+            std::fclose(out);
+            g_capturedPath = file.string();
+        }
+    }
+    g_captureName.clear();
+}
+
+/// Asks the loop for a capture of the current screen and waits for it.
+std::string captureHostWindow(ImGuiTestContext *ctx, const std::string &language, const std::string &name)
+{
+    g_captureLanguage = language;
+    g_captureName = name;
+    for (int i = 0; i < 4 && !g_captureName.empty(); ++i)
+    {
+        ctx->Yield(1);
+    }
+    return g_capturedPath;
+}
+
+/// What a widget's label shows: the part before "##", which ImGui hides.
+std::string visibleLabel(const char *label)
+{
+    const std::string_view full(label);
+    return std::string(full.substr(0, full.find("##")));
+}
+
 void registerTests(ImGuiTestEngine *engine)
 {
     ImGuiTest *test = IM_REGISTER_TEST(engine, "kotoba", "boot_reaches_menu");
@@ -416,6 +485,122 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    /* ── The pseudo-language pass (spec 024, FR-015) ─────────────────
+     *
+     * Every kaiwa_app screen the host can show, put up in turn. Under the
+     * pseudo-language every label that went through the lookup reads
+     * "[...]"; a label with letters that does not was written into the code
+     * and bypasses it. A button the house helpers drew narrower than its
+     * label is reported too. Each screen is captured for a person to look
+     * at, in whatever language the run uses - under English these captures
+     * are the before-and-after for the conversion.
+     *
+     * Widgets only: ImGui gives plain text no identity, so this cannot see
+     * a stray TextUnformatted. tools/check_lang.py sees those statically.
+     */
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "pseudo_pass");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const std::string language(KaiwaUI::Text::currentCode());
+        const bool pseudo = language == "pseudo";
+        const auto setMode = [](KaiwaMode mode) { kaiwaCurrentMode.store(mode, std::memory_order_relaxed); };
+        auto &settings = Settings::SettingsManager::get();
+        const std::string savedVersion = settings.getString("app.last_seen_version", "");
+
+        struct Screen
+        {
+            const char *name;
+            std::function<void()> show;
+            std::function<void()> hide;
+            int frames;
+        };
+        const auto back = [setMode] { setMode(KaiwaMode::KotobaBattle); };
+        const std::vector<Screen> screens = {
+            {"settings", [setMode] { setMode(KaiwaMode::Settings); }, back, 4},
+            {"dictionary", [setMode] { setMode(KaiwaMode::Dictionary); }, back, 4},
+            {"grammar", [setMode] { setMode(KaiwaMode::GrammarAnalysis); }, back, 4},
+            {"anki", [setMode] { setMode(KaiwaMode::AnkiDeckBrowser); }, back, 4},
+            {"setup", [setMode] { setMode(KaiwaMode::FirstRun); }, back, 4},
+            {"card", [] { showWordCardForTest(kWorld); }, [] { hideWordCardForTest(); }, 10},
+            {"welcome",
+             [setMode]
+             {
+                 KaiwaUI::Welcome::showWhatsNew();
+                 setMode(KaiwaMode::Welcome);
+             },
+             back, 4},
+            {"update_offer", [] { appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9"); },
+             [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
+            {"update_current", [] { appUpdateSetStateForTests(AppUpdateTestState::UpToDate, ""); },
+             [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
+            {"update_failed", [] { appUpdateSetStateForTests(AppUpdateTestState::CheckFailed, ""); },
+             [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
+        };
+
+        int unbracketed = 0;
+        int clipped = 0;
+        (void)kaiwaTakeClippedLabels(); // whatever earlier tests drew is theirs
+        for (const Screen &screen : screens)
+        {
+            screen.show();
+            ctx->Yield(screen.frames);
+
+            ImGuiContext &g = *ImGui::GetCurrentContext();
+            std::string shownWindows;
+            for (ImGuiWindow *window : g.Windows)
+            {
+                if (window->Active && !window->Hidden && window->RootWindow == window)
+                {
+                    shownWindows += std::string(shownWindows.empty() ? "" : ", ") + window->Name;
+                }
+            }
+            ctx->LogInfo("%s: mode %d, windows: %s", screen.name,
+                         static_cast<int>(kaiwaCurrentMode.load(std::memory_order_relaxed)), shownWindows.c_str());
+            for (ImGuiWindow *window : g.Windows)
+            {
+                if (!window->Active || window->Hidden || window->RootWindow != window ||
+                    std::string_view(window->Name).rfind("Dear ImGui", 0) == 0)
+                {
+                    continue;
+                }
+                ImGuiTestItemList items;
+                ctx->GatherItems(&items, window->ID, -1);
+                for (const ImGuiTestItemInfo &item : items)
+                {
+                    const std::string shown = visibleLabel(item.DebugLabel);
+                    const bool hasLetters = std::any_of(shown.begin(), shown.end(), [](unsigned char c)
+                                                        { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); });
+                    if (pseudo && hasLetters && shown.front() != '[')
+                    {
+                        ++unbracketed;
+                        ctx->LogError("%s: \"%s\" in %s bypasses the lookup", screen.name, shown.c_str(), window->Name);
+                    }
+                }
+            }
+            for (const auto &c : kaiwaTakeClippedLabels())
+            {
+                ++clipped;
+                ctx->LogError("%s: \"%s\" is %.0f px wide in a %.0f px button", screen.name, c.label.c_str(),
+                              c.labelWidth, c.width);
+            }
+            const std::string file = captureHostWindow(ctx, language, screen.name);
+            ctx->LogInfo("%s: captured %s", screen.name, file.empty() ? "(capture failed)" : file.c_str());
+
+            screen.hide();
+            ctx->Yield(2);
+        }
+        settings.setString("app.last_seen_version", savedVersion);
+        settings.save();
+
+        ctx->LogInfo("pseudo pass (%s): %d unbracketed labels, %d clipped labels", language.c_str(), unbracketed,
+                     clipped);
+        IM_CHECK_EQ(clipped, 0);
+        if (pseudo)
+        {
+            IM_CHECK_EQ(unbracketed, 0);
+        }
+    };
+
     /* ── Interface languages (spec 024) ─────────────────────────────
      *
      * The font draws what the translations and the pseudo-language need.
@@ -424,6 +609,39 @@ void registerTests(ImGuiTestEngine *engine)
      * glyph-range list this application used to pass is exactly what kept
      * Cyrillic out while the font itself had every Russian letter.
      */
+    // Buttons grow to their label (FR-009): a width chosen for English is a
+    // minimum, never a clip. The one way left to clip - a fill width in too
+    // small a space - is what the pseudo pass's clipped count reports.
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "buttons_grow_to_their_label");
+    test->GuiFunc = [](ImGuiTestContext *)
+    {
+        ImGui::SetNextWindowSize(ImVec2(700, 300), ImGuiCond_Always);
+        ImGui::Begin("L10nButtons", nullptr, ImGuiWindowFlags_NoSavedSettings);
+        kaiwaPrimaryButton("A label far longer than the eighty pixels it was given###long", ImVec2(80, 0));
+        kaiwaSecondaryButton("OK###short", ImVec2(80, 0));
+        kaiwaButton("Another label much longer than its width###plain", ImVec2(60, 0));
+        ImGui::BeginChild("narrow", ImVec2(50, 40));
+        kaiwaSecondaryButton("Too long to fill fifty pixels###fill", ImVec2(-FLT_MIN, 0));
+        ImGui::EndChild();
+        ImGui::End();
+    };
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        (void)kaiwaTakeClippedLabels();
+        ctx->Yield(2);
+        ctx->SetRef("L10nButtons");
+        const float pad = ImGui::GetStyle().FramePadding.x * 2.0f;
+        const ImGuiTestItemInfo longOne = ctx->ItemInfo("###long");
+        IM_CHECK_GE(longOne.RectFull.GetWidth() + 0.5f,
+                    ImGui::CalcTextSize("A label far longer than the eighty pixels it was given").x + pad);
+        IM_CHECK_EQ(ctx->ItemInfo("###short").RectFull.GetWidth(), 80.0f);
+        IM_CHECK_GE(ctx->ItemInfo("###plain").RectFull.GetWidth() + 0.5f,
+                    ImGui::CalcTextSize("Another label much longer than its width").x + pad);
+        const auto clipped = kaiwaTakeClippedLabels();
+        IM_CHECK(!clipped.empty());
+        IM_CHECK(!clipped.empty() && clipped.back().label == "Too long to fill fifty pixels");
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "the_font_draws_cyrillic_and_status_glyphs");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
@@ -1043,6 +1261,26 @@ int main(int argc, char **argv)
             }
             ImGui::End();
         }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Settings)
+        {
+            drawKaiwa_settingsWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Dictionary)
+        {
+            drawKaiwa_dictionaryWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::GrammarAnalysis)
+        {
+            drawKaiwa_grammarWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::AnkiDeckBrowser)
+        {
+            drawKaiwa_ankiDeckWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::FirstRun)
+        {
+            drawKaiwa_firstRunWindow();
+        }
         else
         {
             drawKaiwa_kotobaBattleWindow();
@@ -1055,6 +1293,7 @@ int main(int argc, char **argv)
         ImGui::Render();
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        takeRequestedCapture(); // before the swap: the back buffer is this frame
 
         glfwSwapBuffers(overlayWindow);
         ImGuiTestEngine_PostSwap(engine);
@@ -1068,11 +1307,13 @@ int main(int argc, char **argv)
             break;
         }
         // A test leaving the mode would exit the real game; the runner
-        // pins the mode so the window keeps rendering. Lookup is exempt:
-        // the word-card tests set it deliberately and put it back.
-        if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup &&
-            kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Watch &&
-            kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Welcome)
+        // pins the mode so the window keeps rendering. The kaiwa_app
+        // screens are exempt: their tests set them deliberately and put
+        // the game back. Idle - what a screen's Close sets - is not.
+        const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+        if (mode != KaiwaMode::Lookup && mode != KaiwaMode::Watch && mode != KaiwaMode::Welcome &&
+            mode != KaiwaMode::Settings && mode != KaiwaMode::Dictionary && mode != KaiwaMode::GrammarAnalysis &&
+            mode != KaiwaMode::AnkiDeckBrowser && mode != KaiwaMode::FirstRun)
         {
             kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         }

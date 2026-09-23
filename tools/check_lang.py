@@ -55,6 +55,7 @@ LOADED_FONTS = [ROOT / "fonts" / "NotoSansJP-Regular.ttf"]
 ALLOW_FILE = ROOT / "tools" / "check_lang_allow.txt"
 BASELINE_FILE = ROOT / "tools" / "check_lang_bypass_baseline.txt"
 DICT_MGMT = ROOT / "src" / "kaiwa_core" / "cpp" / "corpus" / "dict_mgmt.cc"
+GAME_CORPUS = ROOT / "src" / "kaiwa_core" / "cpp" / "corpus" / "game_corpus.cc"
 
 # Kotoba Battle is out of scope (spec 024): its screens stay English.
 EXCLUDED_SOURCES = {"kotoba_battle_window.cc", "learn_screen.cc"}
@@ -572,16 +573,22 @@ def used_keys(sources: dict[str, str]) -> tuple[list[tuple[str, str, int]], set[
     return uses, prefixes
 
 
-def core_tokens() -> list[str]:
-    """Progress tokens the core reports (research R17 F11). A sentence in the
-    step table is not a token and is left to the bypass of the screen that
-    shows it."""
-    if not DICT_MGMT.exists():
-        return []
-    tokens = []
-    for m in re.finditer(r"\{\s*\d+\s*,\s*\"([a-z_.]+)\"", DICT_MGMT.read_text(encoding="utf-8", errors="replace")):
-        tokens.append(m.group(1))
-    return tokens
+def core_token_keys() -> list[tuple[str, str]]:
+    """The phrases the core's progress tokens need (research R17 F11), each
+    with where the token comes from. A screen shows update.progress.<token>
+    for the dictionary update and update.corpus.<stage> for the corpus
+    download; a token with no phrase would reach the screen as its key."""
+    keys = []
+    if DICT_MGMT.exists():
+        text = DICT_MGMT.read_text(encoding="utf-8", errors="replace")
+        table = re.search(r"kProgressTexts\[\]\s*=\s*\{(.*?)\};", text, re.DOTALL)
+        for m in re.finditer(r'\{\s*"([a-z_.]+)"\s*,\s*"[^"]*"\s*\}', table.group(1) if table else ""):
+            keys.append((f"update.progress.{m.group(1)}", "src/kaiwa_core/cpp/corpus/dict_mgmt.cc"))
+    if GAME_CORPUS.exists():
+        text = GAME_CORPUS.read_text(encoding="utf-8", errors="replace")
+        for stage in sorted(set(re.findall(r'(?:\bsay|\(\*s->progress\))\(\s*"([a-z_]+)"\s*,', text))):
+            keys.append((f"update.corpus.{stage}", "src/kaiwa_core/cpp/corpus/game_corpus.cc"))
+    return keys
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -670,14 +677,13 @@ def check_sources(languages: dict[str, Language], sources: dict[str, str]) -> tu
     for key, name, line in uses:
         if key not in english.phrases:
             findings.append(Finding("keys-exist", f"src/kaiwa_app/{name}:{line}", f"{key} (no English phrase)"))
-    for token in core_tokens():
-        key = f"update.progress.{token}"
+    token_keys = core_token_keys()
+    for key, where in token_keys:
         if key not in english.phrases:
-            findings.append(Finding("keys-exist", "src/kaiwa_core/cpp/corpus/dict_mgmt.cc",
-                                    f"{key} (the core reports '{token}')"))
+            findings.append(Finding("keys-exist", where, f"{key} (the core reports '{key.rsplit('.', 1)[1]}')"))
     for name, src in sources.items():
         findings += scan_source(name, src)
-    used = {k for k, _, _ in uses} | {f"update.progress.{t}" for t in core_tokens()}
+    used = {k for k, _, _ in uses} | {k for k, _ in token_keys}
     unused = sorted(k for k in english.phrases
                     if k not in used and not any(k.startswith(p) for p in prefixes))
     return findings, unused

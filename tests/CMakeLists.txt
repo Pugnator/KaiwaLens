@@ -56,6 +56,7 @@ set(TESTCASE_DICT_UPDATE
     # than a bundle that only exists on a build machine.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_tls_reach.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update_summary.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_progress_tokens.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_model_updater.cc
     # "Is it installed?" must not answer "no" to a question it could not
     # ask — the repeated download in #383. Needs no corpus: it writes both

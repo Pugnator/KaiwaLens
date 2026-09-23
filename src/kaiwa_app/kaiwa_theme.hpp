@@ -22,6 +22,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 enum class KaiwaThemeMode
 {
@@ -185,10 +186,36 @@ void kaiwaClearToGround();
 void kaiwaSectionHeader(const char *label, float bodyScale = 0.5f);
 
 /// The one emphasised action on a screen. Gold fill, ink label.
+///
+/// For all three buttons `size.x` is a MINIMUM: a label longer than it
+/// widens the button instead of being cut off (spec 024, FR-009). The
+/// widths in this codebase were chosen for English, and a translation is
+/// routinely a third longer. 0 still means "fit the label"; a negative
+/// width still means "fill the space", and is the one case that can clip.
 bool kaiwaPrimaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
 
 /// Everything else. Reads as a control without competing with the primary.
 bool kaiwaSecondaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
+
+/// A plain ImGui button with the same minimum-width rule, for the places
+/// that used ImGui::Button with a fixed size.
+bool kaiwaButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
+
+#ifdef KAIWA_UI_TESTS
+/// A button one of the three above drew narrower than its label - only
+/// possible with a negative (fill) width in too small a space. The UI
+/// test host's pseudo-language pass reads these (spec 024, FR-015).
+struct KaiwaClippedLabel
+{
+    std::string window;
+    std::string label;
+    float labelWidth = 0.0f;
+    float width = 0.0f;
+};
+
+/// The clipped buttons since the last call, and forgets them.
+std::vector<KaiwaClippedLabel> kaiwaTakeClippedLabels();
+#endif
 
 /// Begin a raised card. Pairs with kaiwaEndCard(). Returns what BeginChild
 /// returns, and must be closed either way - same contract as BeginChild.

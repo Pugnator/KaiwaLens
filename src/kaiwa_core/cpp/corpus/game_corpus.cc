@@ -901,7 +901,7 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
         if (attempt > 0)
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
-            say("installing (file busy, retrying)", -1);
+            say("installing_retry", -1);
         }
         std::error_code step;
         std::filesystem::remove(destPath, step);

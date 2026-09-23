@@ -160,6 +160,19 @@ add_executable(KOTOBA_UI_TESTS
   # any language, the pseudo-language included (--language).
   ${KAIWA_APP_DIR}/lang_table.cc
   ${KAIWA_APP_DIR}/ui_text.cc
+  # ...and the rest of kaiwa_app's screens, so the pseudo-language pass
+  # (spec 024, FR-015) sees every one of them, not only those an earlier
+  # feature happened to host. KAIWA_HAS_PADDLEOCR is not defined here,
+  # so Settings compiles without its OCR section, as kaiwa_app does in a
+  # build without OpenCV.
+  ${KAIWA_APP_DIR}/settings_window.cc
+  ${KAIWA_APP_DIR}/first_run_window.cc
+  ${KAIWA_APP_DIR}/dictionary_window.cc
+  ${KAIWA_APP_DIR}/grammar_window.cc
+  ${KAIWA_APP_DIR}/anki_deck_window.cc
+  # Settings lists the bound shortcuts. The listener thread itself is
+  # never started here; the file is linked for what Settings reads.
+  ${KAIWA_APP_DIR}/hotkeys.cc
 )
 kaiwa_embed_languages(KOTOBA_UI_TESTS)
 

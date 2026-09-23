@@ -21,11 +21,10 @@
 #include "settings/manager.hpp"
 #include "kaiwa_snippet.hpp"
 #include "update/model_updater.hpp"
+#include "metrics/profiler.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
-
-#include "metrics/profiler.hpp"
 #endif
 
 namespace
