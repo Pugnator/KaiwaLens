@@ -23,6 +23,8 @@ on screen.
 - The first launch now downloads the dictionaries already built: about 280 MB
   instead of roughly 800 MB, and minutes instead of tens of minutes. You end
   up with exactly the same dictionaries.
+- When the download finishes, KaiwaLens restarts once to put them in place.
+  It takes a few seconds and the window comes back by itself.
 - You still see the licences and still accept them before anything downloads.
   The data is contributed by volunteers on their terms, and that is true
   however it reaches you.

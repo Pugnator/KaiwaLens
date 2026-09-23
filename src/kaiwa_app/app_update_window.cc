@@ -236,6 +236,10 @@ static void startCheckThread(bool manual)
 void startBackgroundUpdateCheck()
 {
     RECORD_CALL();
+    // Before the enabled check: turning update checks off is not a reason
+    // to keep the installers a previous update left behind.
+    Update::pruneInstallerStaging(updateStagingDir().string(), "KaiwaLensInstaller-", KAIWA_VERSION);
+
     auto &sm = Settings::SettingsManager::get();
     bool enabled = sm.getBool("update.enabled", true);
     bool checkOnStartup = sm.getBool("update.check_on_startup", true);

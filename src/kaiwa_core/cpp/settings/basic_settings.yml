@@ -111,6 +111,11 @@ hotkeys:
   dictionary: "Ctrl+Alt+S"
   grammar: "Ctrl+Alt+G"
   watch: "Ctrl+Alt+W"
+  # Registered only while a focus-tour step is on screen (spec 023), so
+  # they cost nothing the rest of the time. Not Escape: that already
+  # dismisses the popups the tour is pointing at.
+  tour_skip: "Ctrl+Alt+N"
+  tour_leave: "Ctrl+Alt+Q"
 
 ui:
   word_lookup:
@@ -229,3 +234,16 @@ dictionary:
       - names        # companies, products, places, people, works
     # Also available, shown unless listed above:
     #   honorific  formal  jocular  gendered  childish
+
+# The focus tour (spec 023): where each chapter got to. `in_progress:N`
+# resumes at step N; `done` and `skipped` keep a chapter out of the way
+# until the learner replays it. The reading chapter starts by itself only
+# for someone who has never started it and never finished the old tour.
+tour:
+  reading: not_started
+  card: not_started
+  watch: not_started
+  everything: not_started
+  # Set once What's New has offered the new tour to someone who finished
+  # the old one: offered once, never forced.
+  offered: false

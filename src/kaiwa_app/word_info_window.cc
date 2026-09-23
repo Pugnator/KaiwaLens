@@ -23,6 +23,8 @@
 #include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
 #include "nihongo/pitch_accent.hpp"
+#include "tour_anchors.hpp"
+#include "tour_script.hpp"
 #include "lookup_log.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include <dict_search.hpp>
@@ -116,6 +118,117 @@ static void ensureKanjiRows(const std::string &snippet, const SnippetInfo &info)
     }
 }
 
+/** The pitch pattern as a picture: the dictionary diagram.
+ *
+ *  The hover already said what the contour means, in four careful
+ *  sentences. But a sentence describing a line is not the line, and the
+ *  reader who cannot yet read the notation on the card is exactly the
+ *  reader hovering it — so the explanation was made of the same material
+ *  as the thing it was explaining.
+ *
+ *  This is the shape every Japanese dictionary and OJAD draws: one dot per
+ *  mora, placed on a high row or a low row, joined left to right. The
+ *  picture carries the fall; the sentences below it name what the picture
+ *  shows, which is the right way round.
+ *
+ *  The last dot is a following particle, drawn hollow because it is not
+ *  part of the word. It has to be here: 平板 and 尾高 are identical across
+ *  every mora of the word itself and differ only in what happens to が, so
+ *  a diagram that stops at the word edge cannot tell them apart — which is
+ *  the one distinction this whole feature exists to make (#341).
+ *
+ *  Geometry inline, like drawPitchReading below it and for the same
+ *  reason: every column is measured with the live font, and the part that
+ *  could be WRONG — which mora is high, whether the particle stays up — is
+ *  getMoraPitches and isFollowingParticleHigh, which have their own tests.
+ */
+static void drawPitchDiagram(const std::vector<std::string> &morae, const std::vector<Nihongo::MoraPitch> &pitches,
+                             bool particleHigh)
+{
+    if (morae.empty() || pitches.size() != morae.size())
+    {
+        return;
+    }
+
+    const float font = ImGui::GetFontSize();
+    const float radius = std::max(2.5f, font * 0.13f);
+    const float rowGap = font * 0.80f; // high row to low row
+    const float colGap = font * 0.30f;
+
+    // A particle, so the word's last mora has something to fall onto. が
+    // because it is the one the sentences below name.
+    static const char *kParticle = "\xE3\x81\x8C"; // が
+
+    // Column widths from the live font: the dots must sit over their kana,
+    // and kana are not all one width (ん against きょ).
+    std::vector<float> width;
+    width.reserve(morae.size() + 1);
+    for (const auto &mora : morae)
+    {
+        width.push_back(std::max(ImGui::CalcTextSize(mora.c_str()).x, radius * 2.0f) + colGap);
+    }
+    width.push_back(std::max(ImGui::CalcTextSize(kParticle).x, radius * 2.0f) + colGap);
+
+    float total = 0.0f;
+    for (const float w : width)
+    {
+        total += w;
+    }
+
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float yHigh = origin.y + radius + 1.0f;
+    const float yLow = yHigh + rowGap;
+    const float yLabel = yLow + radius + font * 0.25f;
+
+    // Every centre before anything is drawn: the joining line is one run
+    // through them, and it cannot be drawn a segment at a time without
+    // knowing where the next dot lands.
+    std::vector<ImVec2> centre;
+    centre.reserve(width.size());
+    float x = origin.x;
+    for (std::size_t i = 0; i < morae.size(); ++i)
+    {
+        centre.emplace_back(x + width[i] * 0.5f, pitches[i] == Nihongo::MoraPitch::High ? yHigh : yLow);
+        x += width[i];
+    }
+    centre.emplace_back(x + width.back() * 0.5f, particleHigh ? yHigh : yLow);
+
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    // The same colour the card's overline uses, because it is the same
+    // notation said a second way; two colours would read as two facts.
+    const ImU32 colour = ImGui::GetColorU32(ImGuiCol_PlotHistogram);
+
+    for (std::size_t i = 1; i < centre.size(); ++i)
+    {
+        draw->AddLine(centre[i - 1], centre[i], colour, 1.5f);
+    }
+    for (std::size_t i = 0; i < morae.size(); ++i)
+    {
+        draw->AddCircleFilled(centre[i], radius, colour, 12);
+    }
+    // Hollow, over the popup's own background rather than a hole in the
+    // line: filled would make the particle look like part of the word.
+    draw->AddCircleFilled(centre.back(), radius, ImGui::GetColorU32(ImGuiCol_PopupBg), 12);
+    draw->AddCircle(centre.back(), radius, colour, 12, 1.5f);
+
+    const ImU32 ink = ImGui::GetColorU32(ImGuiCol_Text);
+    const ImU32 inkSoft = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    x = origin.x;
+    for (std::size_t i = 0; i < morae.size(); ++i)
+    {
+        const float w = ImGui::CalcTextSize(morae[i].c_str()).x;
+        draw->AddText(ImVec2(x + (width[i] - w) * 0.5f, yLabel), ink, morae[i].c_str());
+        x += width[i];
+    }
+    // Dimmer than the word: it is context, not the entry.
+    const float particleWidth = ImGui::CalcTextSize(kParticle).x;
+    draw->AddText(ImVec2(x + (width.back() - particleWidth) * 0.5f, yLabel), inkSoft, kParticle);
+
+    // Reserve what was painted. A draw list does not move the cursor, and
+    // every line of the tooltip below depends on this being right.
+    ImGui::Dummy(ImVec2(total, (yLabel - origin.y) + ImGui::GetTextLineHeight()));
+}
+
 /** The hover explanation for the pitch line (field report, 2026-09-13).
  *
  *  "[0] heiban" is two pieces of notation and a Japanese word, sitting next
@@ -126,14 +239,22 @@ static void ensureKanjiRows(const std::string &snippet, const SnippetInfo &info)
  *  the word does, which is the part that is audible and the part that
  *  separates 平板 from 尾高.
  */
-static void drawPitchTooltip(const std::vector<int> &accents, std::size_t moraCount)
+static void drawPitchTooltip(const std::vector<std::string> &morae, const std::vector<Nihongo::MoraPitch> &pitches,
+                             const std::vector<int> &accents)
 {
     const int accent = accents.front();
+    const std::size_t moraCount = morae.size();
 
     ImGui::BeginTooltip();
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * 18.0f);
     ImGui::TextUnformatted("Pitch accent");
     ImGui::Separator();
+
+    // The picture first. What follows names what it shows, which is a
+    // caption; the other order is a definition of a thing not yet seen.
+    ImGui::Spacing();
+    drawPitchDiagram(morae, pitches, Nihongo::isFollowingParticleHigh(accent, moraCount));
+    ImGui::Spacing();
 
     if (const auto cat = Nihongo::getPitchCategory(accent, moraCount))
     {
@@ -150,7 +271,10 @@ static void drawPitchTooltip(const std::vector<int> &accents, std::size_t moraCo
     {
         ImGui::TextWrapped("[%d] means the pitch falls after mora %d.", accent, accent);
     }
-    ImGui::TextWrapped("The line runs over the high morae, and the tick is where the pitch drops.");
+    // Which line: the diagram above has one and so does the card. The
+    // sentence explained the card's notation and read, with a picture now
+    // in view, as if it were explaining the picture.
+    ImGui::TextWrapped("On the card, the line runs over the high morae and the tick is where the pitch drops.");
     ImGui::TextWrapped("%s", Nihongo::isFollowingParticleHigh(accent, moraCount)
                                  ? "A particle after the word (が, は) stays high."
                                  : "A particle after the word (が, は) is low.");
@@ -238,7 +362,7 @@ static void drawPitchReading(const std::string &kana, const std::vector<int> &ac
 
     if (ImGui::IsItemHovered())
     {
-        drawPitchTooltip(accents, morae.size());
+        drawPitchTooltip(morae, pitches, accents);
     }
 }
 
@@ -490,6 +614,8 @@ void drawKaiwa_wordInfoWindow()
     {
         return;
     }
+    // Spec 023: the focus tour lights the card by where its window is.
+    TourAnchors::reportHostWindow(Tour::Anchor::CardWindow);
 
     // drawKaiwa_wordInfoWindow is called only in Lookup mode.  A gap in frame
     // numbers therefore means the shared overlay has just entered this mode,
@@ -711,7 +837,8 @@ void drawKaiwa_wordInfoWindow()
                 auto search = SnippetProcessor::get().lockSearch();
                 if (search && search->unidict)
                 {
-                    s_cardAccents = Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(dictForm));
+                    s_cardAccents =
+                        Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(dictForm, dictReading));
                 }
             }
             // The forget counter (#368): how many times this word has been

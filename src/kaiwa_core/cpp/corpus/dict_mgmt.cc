@@ -23,6 +23,8 @@
 #include "libxml/xmlmemory.h"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "utils.hpp"
+#include "update/scratch.hpp"
+#include "dicts/game_corpus.hpp"
 #include <array>
 #include <atomic>
 #include <vector>
@@ -162,9 +164,27 @@ bool executeUpdateStep(const DictUpdateStep &step, const ProgressCallback &progr
 }
 } // namespace
 
+namespace
+{
+/// The source build writes into the live corpus. A published corpus staged
+/// earlier would then be installed OVER that work at the next start -
+/// 913 MB of debris that is also a silent rollback. Whichever road the user
+/// took last wins, so building from the sources retires the download.
+void retireStagedCorpus()
+{
+    const std::string pending = pendingCorpusPath(Settings::getMainDatabasePath());
+    std::error_code ec;
+    if (std::filesystem::remove(pending, ec))
+    {
+        LOG_INFO("Building from the sources: discarded the staged corpus at {}\n", pending);
+    }
+}
+} // namespace
+
 bool updateOneDictionary(const std::string &dictName, bool force)
 {
     RECORD_CALL();
+    retireStagedCorpus();
     const auto *entry = resolveDictionaryEntry(dictName);
     if (entry == nullptr)
     {
@@ -216,6 +236,8 @@ bool meCabDictionaryFetchable()
 bool fetchMeCabDictionary()
 {
     RECORD_CALL();
+    // The ~1 GB UniDic archive this downloads is scratch like any other.
+    const Scratch::Job job("mecab");
     auto compiler = UniDictCompiler::UniDictCompilerPtr();
     if (!compiler)
     {
@@ -394,6 +416,12 @@ bool dictionaryDataPresent(const std::string &dictName)
 UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpdate)
 {
     RECORD_CALL();
+    // Every archive this dictionary downloads lands in this job's folder
+    // (getTempFileName asks Scratch), and the folder goes when the
+    // dictionary is done - imported, skipped, failed or thrown. The one
+    // place every dictionary import passes through, so the rule cannot be
+    // forgotten by a new entry point.
+    const Scratch::Job job("dictionary");
 
     auto result = compiler->compile(forceUpdate);
     if (result == UpdateResult::NoUpdateRequired && !forceUpdate && !dictionaryDataPresent(compiler->getSelfName()))
@@ -821,6 +849,7 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
 {
     RECORD_CALL();
     LOG_DEBUG("Starting dictionary update\n");
+    retireStagedCorpus();
     cancelledLastRun.store(false, std::memory_order_relaxed);
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
 

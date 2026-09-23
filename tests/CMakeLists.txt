@@ -64,6 +64,12 @@ set(TESTCASE_DICT_UPDATE
     # The published corpus refuses to be published incomplete. Writes every
     # database it checks, so it needs no corpus of its own.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_reader_corpus.cc
+    # A staged corpus is installed at startup and never beside the old
+    # database's WAL - the field failure of 2026-09-23. Writes its own files.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_pending_corpus.cc
+    # Download debris: removed by its job, at exit, or by the next start
+    # after a crash - never out from under a live process.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_scratch.cc
 )
 
 set(TESTCASE_VERB_CONJ
@@ -74,6 +80,9 @@ set(TESTCASE_UNICODE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_unicode_convert.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_furigana.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_pitch_accent.cc
+    # Spec 023: the practice page's words do what they are there for, checked
+    # against the dictionaries. Found the card's wrong-reading accent bug.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_practice_words.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_kanji_strokes.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_kanji_similarity.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_sense_tags.cc
@@ -169,6 +178,15 @@ set(TESTCASE_UI
     # Renderer-free like the rest of cpp/ui: the version arithmetic and the
     # changelog parser are where this feature can actually be wrong.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_release_notes.cc
+    # Spec 023, the focus tour: which step is current, what moves it on,
+    # what the record says - and where the caption goes so that it never
+    # covers what it points at. Both modules are window-free.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_model.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_layout.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_script.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_model.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_layout.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_script.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/release_notes.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc

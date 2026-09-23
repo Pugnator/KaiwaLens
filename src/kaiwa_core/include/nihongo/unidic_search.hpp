@@ -225,10 +225,22 @@ class UniDicSearch
      * This is the recommended method for simple word lookups.
      */
     UniDicEntry lookup_first(const std::string &word);
-    /// UniDic aType of the first entry for @p word that has one, "" when
-    /// none — including on a pre-#341 schema without the column (#342), so
-    /// callers need no schema awareness.
-    std::string accent_type_by_surface(const std::string &word);
+    /**
+     * @brief UniDic aType for @p word as read @p reading; "" when none.
+     *
+     * @p reading, when given (hiragana or katakana), restricts the answer to
+     * entries with that reading. Without it the answer can belong to a
+     * different word that shares the writing: 橋 is also a suffix read キョウ,
+     * and the first 橋 row by ID is that suffix - so the card, which shows
+     * はし, drew no pitch line for 橋 at all (spec 023, T015). Among matching
+     * entries the likeliest wins, by UniDic's own cost, so the common noun
+     * 橋 (2) is chosen over the surname 橋 (1). `*` is UniDic's "no data"
+     * and is never an answer.
+     *
+     * "" also on a pre-#341 schema without the column (#342), so callers
+     * need no schema awareness.
+     */
+    std::string accent_type_by_surface(const std::string &word, const std::string &reading = {});
 
     /**
      * @brief All morphemes whose surface is a codepoint-prefix of @p text.

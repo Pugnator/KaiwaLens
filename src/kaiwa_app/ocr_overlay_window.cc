@@ -16,11 +16,15 @@
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "popup_text.hpp"
 #include "popup_interaction.hpp"
+#include "focus_tour.hpp"
+#include "tour_anchors.hpp"
+#include "tour_script.hpp"
 #include "logger/log.hpp"
 
 #include <algorithm>
 #include <mutex>
 #include <thread>
+#include <unordered_set>
 #include <commctrl.h>
 #include <richedit.h>
 
@@ -380,6 +384,91 @@ static void applyConstructionUnderlines(HWND hRichEdit, const std::vector<OcrPop
 }
 
 static std::vector<HWND> g_ocrPopups;
+
+/**
+ * @brief What a hover or click on these popups would look up, without
+ *        asking the grammar scanner.
+ *
+ * A construction's surface, exactly as onClick sends it. And every token
+ * as itself, which is what the scan resolves to for most of them: the
+ * scan runs from the token to the end of the line and keeps the longest
+ * dictionary word, and for a noun, a particle or a kanji compound that is
+ * the token. A verb with auxiliaries scans wider - 食べなかった, not
+ * 食べ - so its hover misses the pool and is built as it always was.
+ *
+ * The scan itself cannot be run here to close that gap: it goes through a
+ * Lua state with no locking whose contract is the UI/grammar thread
+ * (stemmer_base.hpp), and the prefetch runs on the snippet worker.
+ * Resolving every token on the UI thread instead would put hundreds of
+ * scans between the capture and its popups - slowing exactly what this
+ * exists to speed up.
+ *
+ * In reading order, deduplicated, and capped: a dense page has thousands
+ * of tokens and the user will point at a handful, so the first lines are
+ * the best guess and the rest is wasted work. [H] 160 - one screenful of
+ * subtitles or a paragraph; not measured.
+ */
+/// Where the recognised words are, for the focus tour (spec 023): every
+/// visible popup, as one rectangle. Asked for when a step lights them.
+static std::optional<Tour::Rect> popupsArea()
+{
+    Tour::Rect area;
+    for (HWND popup : g_ocrPopups)
+    {
+        RECT r{};
+        if (IsWindowVisible(popup) && GetWindowRect(popup, &r))
+        {
+            area = Tour::unite(area, Tour::Rect{r.left, r.top, r.right, r.bottom});
+        }
+    }
+    return area.empty() ? std::nullopt : std::optional<Tour::Rect>(area);
+}
+
+/// Whether @p utf8 holds any Japanese: kana, or a kanji from the unified
+/// block or its extension A. A capture of English, or of noise, is not a
+/// capture the reading step can go on from (US1 acceptance 5).
+static bool hasJapanese(const std::string &utf8)
+{
+    for (const wchar_t ch : PopupText::utf8ToWide(utf8))
+    {
+        if ((ch >= 0x3040 && ch <= 0x30FF) || (ch >= 0x3400 && ch <= 0x4DBF) || (ch >= 0x4E00 && ch <= 0x9FFF))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static std::vector<std::string> prefetchLookups()
+{
+    constexpr std::size_t kMaxPrefetch = 160;
+    std::vector<std::string> lookups;
+    std::unordered_set<std::string> seen;
+    const auto add = [&](std::string lookup)
+    {
+        if (!lookup.empty() && lookups.size() < kMaxPrefetch && seen.insert(lookup).second)
+        {
+            lookups.push_back(std::move(lookup));
+        }
+    };
+    for (HWND popup : g_ocrPopups)
+    {
+        const auto *data = reinterpret_cast<const OcrPopupUserData *>(GetWindowLongPtrW(popup, GWLP_USERDATA));
+        if (data == nullptr)
+        {
+            continue;
+        }
+        for (const auto &span : data->constructions)
+        {
+            add(span.surface);
+        }
+        for (const auto &[begin, end] : data->tokenRanges)
+        {
+            add(PopupText::wideToUtf8(PopupText::stripSeparators(data->wtext, begin, end)));
+        }
+    }
+    return lookups;
+}
 static const wchar_t *OCR_POPUP_CLASSW = L"KaiwaOcrPopup";
 static bool g_ocrPopupRegistered = false;
 // Identical consecutive results must not rebuild the windows (no flicker).
@@ -553,6 +642,9 @@ static void requestWordInfo(const std::string &word, const std::string &context 
         return;
     }
     SnippetProcessor::get().addSnippet(word, context);
+    // Hover and click both arrive here, so this is the one place a real
+    // look-up can be seen by the tour, whichever way it was made.
+    FocusTour::note(Tour::Event::WordLookedUp);
     // Remember where to return on ESC: back to watching when the lookup was
     // opened from a watch-mode popup, otherwise to the static result view.
     const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
@@ -1107,11 +1199,32 @@ void presentOcrResult(bool takeFocus)
     {
         hideCaptureStatus();
         requestDismissHotkey(true);
+        // The popups are up; the user is about to point at a word in one.
+        // Start building those cards now, so the hover finds them ready.
+        SnippetProcessor::get().prefetch(prefetchLookups());
+
+        // The focus tour: where the words are, and whether this capture
+        // found any Japanese to go on with.
+        TourAnchors::provide(std::string(Tour::Anchor::OcrPopups), popupsArea);
+        bool japanese = false;
+        for (const auto &item : cachedOcrResult.items)
+        {
+            japanese = japanese || hasJapanese(item.text);
+        }
+        if (japanese)
+        {
+            FocusTour::note(Tour::Event::WordsRecognised);
+        }
+        else
+        {
+            FocusTour::noteNoJapanese();
+        }
     }
     else
     {
         g_awaitingResult = false;
         showStatus(L"No text recognized", true, 2.5);
+        FocusTour::noteNoJapanese();
     }
     (void)takeFocus;
 #else

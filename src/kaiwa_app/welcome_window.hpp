@@ -1,18 +1,12 @@
 /**
  * @file welcome_window.hpp
- * @brief The first thing a new install shows, and the first thing an update
- *        shows. Two screens, one module, because they share a trigger.
+ * @brief What an update shows, and the door into the focus tour.
  *
- * Which of them appears is `Release::decideGreeting`, and that is a total
- * function with its own tests. This file is the window: it draws the answer
- * and records that the answer was given.
- *
- * The tour is interactive in the one way that is worth anything — it asks
- * the learner to press the real shortcut and waits until they do. It does
- * not simulate the capture, and it does not show a picture of a capture. A
- * step is complete when the application actually entered that mode, which
- * is why `noteMode` exists: the tour is not on screen while the thing it
- * asked for is happening.
+ * Which greeting a launch has earned is `Release::decideGreeting`, a total
+ * function with its own tests. For an update it is What's New, drawn here.
+ * For a first run it is the focus tour (spec 023), which lives in
+ * focus_tour and starts itself once the dictionaries are in; the five-page
+ * tour this file used to draw is gone (FR-019).
  */
 #pragma once
 
@@ -29,17 +23,10 @@ void armAtStartup();
 /// never interrupt a capture.
 bool active();
 
-/// Open on demand, from Settings. The tour is worth rereading and the notes
-/// are worth finding again, so neither is once-only.
+/// Open on demand, from Settings or What's New. `showTour` starts the focus
+/// tour's reading chapter - resuming it if the learner left part-way.
 void showTour();
 void showWhatsNew();
-
-/// Record the mode the application is in, once per frame.
-///
-/// The tour asks the learner to press a real hotkey, and the moment they do,
-/// the tour is no longer the thing being drawn. This is how it finds out
-/// that the step was completed while it was not looking.
-void noteMode(KaiwaMode mode);
 
 /// One frame. Call only while active().
 void draw();

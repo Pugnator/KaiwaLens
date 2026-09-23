@@ -32,6 +32,8 @@ std::string g_failureText;
 std::atomic<bool> g_failuresPending{false};
 std::atomic<DWORD> g_listenerThreadId{0};
 std::atomic<bool> g_dismissWanted{false};
+std::atomic<bool> g_tourWanted{false};
+std::atomic<int> g_tourPressed{0};
 
 struct HotkeyDef
 {
@@ -176,6 +178,25 @@ void requestDismissHotkey(bool enable)
     }
 }
 
+void requestTourHotkeys(bool enable)
+{
+    RECORD_CALL();
+    if (g_tourWanted.exchange(enable, std::memory_order_acq_rel) == enable)
+    {
+        return;
+    }
+    const DWORD threadId = g_listenerThreadId.load(std::memory_order_acquire);
+    if (threadId != 0)
+    {
+        PostThreadMessageW(threadId, WM_KAIWA_SYNC_TOUR, 0, 0);
+    }
+}
+
+TourHotkey takeTourHotkey()
+{
+    return static_cast<TourHotkey>(g_tourPressed.exchange(0, std::memory_order_acq_rel));
+}
+
 void stopHotkeyListener()
 {
     RECORD_CALL();
@@ -244,6 +265,46 @@ void systemHotkeyListener()
         }
     };
 
+    // The tour's two keys, the same way: on only while a step is shown.
+    // Read from settings at each switch-on rather than once at start, so a
+    // shortcut rebound during the tour is the one the next step names and
+    // the one that works (FR-007).
+    bool tourRegistered = false;
+    auto syncTourHotkeys = [&tourRegistered]()
+    {
+        const bool wanted = g_tourWanted.load(std::memory_order_acquire);
+        if (wanted == tourRegistered)
+        {
+            return;
+        }
+        if (!wanted)
+        {
+            UnregisterHotKey(nullptr, HOTKEY_TOUR_SKIP);
+            UnregisterHotKey(nullptr, HOTKEY_TOUR_LEAVE);
+            tourRegistered = false;
+            return;
+        }
+        const auto &live = Settings::SettingsManager::get();
+        const std::pair<int, std::string> keys[] = {
+            {HOTKEY_TOUR_SKIP, live.getString("hotkeys.tour_skip", "Ctrl+Alt+N")},
+            {HOTKEY_TOUR_LEAVE, live.getString("hotkeys.tour_leave", "Ctrl+Alt+Q")},
+        };
+        for (const auto &[id, combo] : keys)
+        {
+            UINT modifiers = 0;
+            UINT key = 0;
+            if (!parseCombo(combo, modifiers, key) || !RegisterHotKey(nullptr, id, modifiers, key))
+            {
+                // Not fatal: the caption's own buttons still skip and leave.
+                LOG_INFO("Focus tour: could not register '{}' - use the buttons on the tour instead\n", combo);
+            }
+        }
+        tourRegistered = true;
+    };
+    // A tour that asked before this thread existed posted its wake-up to
+    // nobody; honour the request now rather than waiting for the next one.
+    syncTourHotkeys();
+
     while (!quit && isAppRunning)
     {
         MsgWaitForMultipleObjects(0, nullptr, FALSE, INFINITE, QS_ALLINPUT);
@@ -258,6 +319,11 @@ void systemHotkeyListener()
             if (msg.message == WM_KAIWA_SYNC_DISMISS)
             {
                 syncDismissHotkey();
+                continue;
+            }
+            if (msg.message == WM_KAIWA_SYNC_TOUR)
+            {
+                syncTourHotkeys();
                 continue;
             }
 
@@ -293,6 +359,12 @@ void systemHotkeyListener()
                     }
                     break;
                 }
+                case HOTKEY_TOUR_SKIP:
+                    g_tourPressed.store(static_cast<int>(TourHotkey::Skip), std::memory_order_release);
+                    break;
+                case HOTKEY_TOUR_LEAVE:
+                    g_tourPressed.store(static_cast<int>(TourHotkey::Leave), std::memory_order_release);
+                    break;
                 case HOTKEY_WATCH:
                 {
                     // Toggle: exit watch mode from anywhere in its flow (the only exit
@@ -316,6 +388,11 @@ void systemHotkeyListener()
     if (dismissRegistered)
     {
         UnregisterHotKey(nullptr, HOTKEY_DISMISS);
+    }
+    if (tourRegistered)
+    {
+        UnregisterHotKey(nullptr, HOTKEY_TOUR_SKIP);
+        UnregisterHotKey(nullptr, HOTKEY_TOUR_LEAVE);
     }
     for (int id : registered)
     {

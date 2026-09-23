@@ -109,13 +109,32 @@ void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
 {
     RECORD_CALL();
     GLFWmonitor *monitor = getMonitorAtCursor();
-    int mx = 0, my = 0;
-    glfwGetMonitorPos(monitor, &mx, &my);
-    const GLFWvidmode *mode = glfwGetVideoMode(monitor);
-    int posX = mx + (mode->width - winW) / 2;
-    int posY = my + (mode->height - winH) / 2;
-    glfwSetWindowPos(window, posX, posY);
-    glfwSetWindowSize(window, winW, winH);
+
+    // The WORK area, not the video mode: the mode includes the space the
+    // taskbar occupies, so a window sized near the screen height was
+    // centred with its bottom edge underneath it. Whatever sits there is
+    // unreachable, and on the setup screen that was the Download button.
+    //
+    // A requested size larger than the work area is clamped rather than
+    // honoured. Every caller's number is a preference chosen on somebody's
+    // desktop, and a 1366x768 laptop has less room than any of them assume.
+    int wax = 0, way = 0, waw = 0, wah = 0;
+    glfwGetMonitorWorkarea(monitor, &wax, &way, &waw, &wah);
+    if (waw <= 0 || wah <= 0)
+    {
+        // No work area reported (some drivers, and headless CI). The video
+        // mode is a worse answer than the real thing but a better one than
+        // a zero-sized window.
+        const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+        glfwGetMonitorPos(monitor, &wax, &way);
+        waw = mode->width;
+        wah = mode->height;
+    }
+
+    const int w = (std::min)(winW, waw);
+    const int h = (std::min)(winH, wah);
+    glfwSetWindowPos(window, wax + (waw - w) / 2, way + (wah - h) / 2);
+    glfwSetWindowSize(window, w, h);
 }
 
 void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int mods)

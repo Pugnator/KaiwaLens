@@ -324,9 +324,9 @@ class KAIWA_API DictSearch
 
         Search::UniDicEntry get_entry(uint32_t id);
         Search::UniDicEntry lookup_first(const std::string &word);
-        /// aType of @p word's first accented entry; "" when absent — also on
-        /// a pre-accent schema (#342), so callers need no schema awareness.
-        std::string accent_type_by_surface(const std::string &word);
+        /// aType of @p word as read @p reading (see UniDicSearch); "" when
+        /// absent - also on a pre-accent schema (#342).
+        std::string accent_type_by_surface(const std::string &word, const std::string &reading = {});
         std::vector<Search::UniDicMorpheme> common_prefix_morphemes(const std::string &text);
         /// Lowest emission cost for an exact surface — a frequency proxy,
         /// lower being more likely. Empty when UniDic does not know it (#322).

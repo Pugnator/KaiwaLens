@@ -78,17 +78,33 @@ void SnippetProcessor::workerThread()
     SnippetRequest request;
     while (!shouldStop_)
     {
-        // Blocking dequeue: wakes immediately on enqueue; the timeout only
-        // exists so shouldStop_ is observed promptly.
-        if (!snipQ_->wait_dequeue_timed(request, std::chrono::milliseconds(200)))
+        // A real lookup first, always. Only when none is waiting does the
+        // worker spend its time on the prefetch; only when there is no
+        // prefetch either does it block. The blocking wait wakes at once
+        // on a lookup, and the timeout bounds how long a fresh prefetch
+        // can wait to start.
+        if (!snipQ_->try_dequeue(request))
         {
-            continue;
+            if (runOnePrefetch())
+            {
+                continue;
+            }
+            if (!snipQ_->wait_dequeue_timed(request, std::chrono::milliseconds(100)))
+            {
+                continue;
+            }
         }
         const std::string &snippetText = request.text;
 
         LOG_DEBUG("Processing user snippet '{}'\n", snippetText);
+        const auto started = std::chrono::steady_clock::now();
+        const auto elapsedMs = [&started]
+        {
+            return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
+                .count();
+        };
 
-        auto publish = [this, &snippetText](SnippetInfo &&computedInfo)
+        auto publish = [this, &snippetText](std::shared_ptr<const SnippetInfo> computed)
         {
             std::string dropped;
             while (resultsQ_->try_dequeue(dropped))
@@ -97,17 +113,34 @@ void SnippetProcessor::workerThread()
             resultsQ_->try_enqueue(snippetText);
             {
                 std::lock_guard<std::mutex> lock(infoMutex_);
-                info_ = std::make_shared<const SnippetInfo>(std::move(computedInfo));
+                info_ = std::move(computed);
             }
             isLoading_.store(false, std::memory_order_release);
         };
 
+        // ── From the pool: built ahead of the hover, or on an earlier one.
+        // The whole card at once, examples included - there is no second
+        // pass to wait for. ──
+        if (auto pooled = poolFind(snippetText, shouldFetchExamples()))
+        {
+            publish(std::move(pooled));
+            LOG_INFO("Card '{}': from the pool, {} ms\n", snippetText, elapsedMs());
+            if (lookupLog_ && snipQ_->peek() == nullptr && !shouldStop_)
+            {
+                lookupLog_->record(snippetText, request.context);
+            }
+            continue;
+        }
+
         // ── Fast pass: readings + meanings only. The card must open in
         // milliseconds; example sentences are fetched afterwards. ──
+        std::shared_ptr<const SnippetInfo> fast;
         {
             std::lock_guard<std::mutex> lock(searchMutex_);
-            publish(buildInfoCore(snippetText, false));
+            fast = std::make_shared<const SnippetInfo>(buildInfoCore(snippetText, false));
         }
+        publish(fast);
+        LOG_INFO("Card '{}': built, {} ms to first view\n", snippetText, elapsedMs());
 
         // A meeting counts only when the user actually stayed on the card:
         // hover-triggered lookups include drive-by words the cursor crossed,
@@ -131,13 +164,25 @@ void SnippetProcessor::workerThread()
         // non-null until we take it: the check cannot flap, and the existing
         // post-check below then correctly refuses to publish a partial build.
         const auto superseded = [this] { return shouldStop_ || snipQ_->peek() != nullptr; };
-        if (shouldFetchExamples() && !superseded())
+        if (!shouldFetchExamples())
         {
-            std::lock_guard<std::mutex> lock(searchMutex_);
-            SnippetInfo withExamples = buildInfoCore(snippetText, true, superseded);
+            // Complete as it stands: examples are switched off.
+            poolStore(snippetText, fast, false);
+        }
+        else if (!superseded())
+        {
+            std::shared_ptr<const SnippetInfo> full;
+            {
+                std::lock_guard<std::mutex> lock(searchMutex_);
+                full = std::make_shared<const SnippetInfo>(buildInfoCore(snippetText, true, superseded));
+            }
             if (!superseded())
             {
-                publish(std::move(withExamples));
+                publish(full);
+                // Only a card that ran to the end: an abandoned build is
+                // missing entries, and pooling it would serve that gap to
+                // every later hover.
+                poolStore(snippetText, std::move(full), true);
             }
         }
     }
@@ -175,6 +220,114 @@ bool SnippetProcessor::addSnippet(const std::string &text, const std::string &co
 bool SnippetProcessor::addSnippet(const std::wstring &text, const std::string &context)
 {
     return addSnippet(wstring_to_utf8(text), context);
+}
+
+std::shared_ptr<const SnippetInfo> SnippetProcessor::poolFind(const std::string &lookup, bool needExamples)
+{
+    std::lock_guard<std::mutex> lock(poolMutex_);
+    const auto hit = pool_.find(lookup);
+    if (hit == pool_.end())
+    {
+        return nullptr;
+    }
+    if (needExamples && !hit->second.first.withExamples)
+    {
+        return nullptr;
+    }
+    poolOrder_.splice(poolOrder_.begin(), poolOrder_, hit->second.second);
+    return hit->second.first.info;
+}
+
+void SnippetProcessor::poolStore(const std::string &lookup, std::shared_ptr<const SnippetInfo> info, bool withExamples)
+{
+    std::lock_guard<std::mutex> lock(poolMutex_);
+    if (const auto existing = pool_.find(lookup); existing != pool_.end())
+    {
+        existing->second.first = PooledCard{std::move(info), withExamples};
+        poolOrder_.splice(poolOrder_.begin(), poolOrder_, existing->second.second);
+        return;
+    }
+    poolOrder_.push_front(lookup);
+    pool_.emplace(lookup, std::make_pair(PooledCard{std::move(info), withExamples}, poolOrder_.begin()));
+    while (pool_.size() > kPoolCapacity)
+    {
+        pool_.erase(poolOrder_.back());
+        poolOrder_.pop_back();
+    }
+}
+
+void SnippetProcessor::clearPool()
+{
+    RECORD_CALL();
+    std::lock_guard<std::mutex> lock(poolMutex_);
+    pool_.clear();
+    poolOrder_.clear();
+}
+
+void SnippetProcessor::prefetch(std::vector<std::string> lookups)
+{
+    RECORD_CALL();
+    std::lock_guard<std::mutex> lock(prefetchMutex_);
+    prefetch_.assign(std::make_move_iterator(lookups.begin()), std::make_move_iterator(lookups.end()));
+    LOG_DEBUG("Prefetch: {} lookup(s) queued\n", prefetch_.size());
+}
+
+bool SnippetProcessor::runOnePrefetch()
+{
+    std::string lookup;
+    {
+        std::lock_guard<std::mutex> lock(prefetchMutex_);
+        if (prefetch_.empty())
+        {
+            return false;
+        }
+        lookup = std::move(prefetch_.front());
+        prefetch_.pop_front();
+    }
+    if (!search_)
+    {
+        return false; // the corpus is not open yet; nothing to build against
+    }
+
+    const bool withExamples = shouldFetchExamples();
+    if (poolFind(lookup, withExamples))
+    {
+        return true; // built already - hovered, or in an earlier capture
+    }
+
+    // Step aside for a real lookup, and for anybody else who wants the
+    // search - the render thread must not wait on a guess.
+    const auto yield = [this]
+    { return shouldStop_ || snipQ_->peek() != nullptr || searchWaiters_.load(std::memory_order_acquire) > 0; };
+    const auto requeue = [this, &lookup]
+    {
+        std::lock_guard<std::mutex> lock(prefetchMutex_);
+        prefetch_.push_front(std::move(lookup));
+    };
+    if (yield())
+    {
+        requeue();
+        return false;
+    }
+
+    const auto started = std::chrono::steady_clock::now();
+    std::shared_ptr<const SnippetInfo> card;
+    {
+        std::lock_guard<std::mutex> lock(searchMutex_);
+        card = std::make_shared<const SnippetInfo>(buildInfoCore(lookup, withExamples, yield));
+    }
+    if (yield())
+    {
+        // Interrupted part-way, so the card may be short of entries. Put
+        // the word back rather than pool half an answer.
+        requeue();
+        return false;
+    }
+    poolStore(lookup, std::move(card), withExamples);
+    LOG_DEBUG(
+        "Prefetch: '{}' ready in {} ms\n", lookup,
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
+    return true;
 }
 
 void SnippetProcessor::clearSnippet()
@@ -232,8 +385,8 @@ bool isKanaOnly(const std::string &utf8)
     // isJKatakana covers 0x30a0-0x30ff, which is where ー and ヽヾ live;
     // isJHiragana covers 0x3040-0x309f and so takes ゝゞ. Between them there
     // is nothing else a kana-written word can contain.
-    return std::all_of(cps.begin(), cps.end(), [](const char32_t cp)
-                       { return KanaProc::isJHiragana(cp) || KanaProc::isJKatakana(cp); });
+    return std::all_of(cps.begin(), cps.end(),
+                       [](const char32_t cp) { return KanaProc::isJHiragana(cp) || KanaProc::isJKatakana(cp); });
 }
 
 bool isKanaWritten(const std::vector<std::string> &kanjiForms, const std::vector<std::string> &miscTags)
@@ -527,8 +680,7 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
     // looking at kana. Added to the frequency rather than compared ahead of
     // it: see kKanaWritingBonus for why "kana first" as an absolute rule
     // answers 鴇 for とき.
-    const auto scoreOf = [](const Candidate &c)
-    { return c.priority + (c.kanaWritten ? kKanaWritingBonus : 0); };
+    const auto scoreOf = [](const Candidate &c) { return c.priority + (c.kanaWritten ? kKanaWritingBonus : 0); };
     std::stable_sort(candidatesFound.begin(), candidatesFound.end(),
                      [&tierOf, &scoreOf](const Candidate &a, const Candidate &b)
                      {

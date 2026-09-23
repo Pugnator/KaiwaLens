@@ -10,6 +10,10 @@
 #include <thread>
 #include <mutex>
 #include <functional>
+#include <deque>
+#include <list>
+#include <unordered_map>
+#include <vector>
 #include <readerwriterqueue.h>
 
 using namespace moodycamel;
@@ -326,7 +330,14 @@ class SnippetProcessor
 
     [[nodiscard]] SearchHandle lockSearch()
     {
-        return SearchHandle(search_.get(), searchMutex_);
+        // Counted while waiting, so a background prefetch holding the lock
+        // can see somebody wants it and step aside at its next entry. The
+        // render thread takes this lock (the card's kanji rows, the reading
+        // strip's tokenizer); a prefetch must never make it wait long.
+        searchWaiters_.fetch_add(1, std::memory_order_acq_rel);
+        SearchHandle handle(search_.get(), searchMutex_);
+        searchWaiters_.fetch_sub(1, std::memory_order_acq_rel);
+        return handle;
     }
 
     /// The search object WITHOUT taking the lock. Only for code already
@@ -344,6 +355,30 @@ class SnippetProcessor
         return searchMutex_;
     }
     void clearSnippet();
+
+    /**
+     * @brief Build these cards in the background, ahead of any hover.
+     *
+     * Called when OCR popups appear, with the lookups a hover or click on
+     * them would send. The worker builds them while nobody is asking for
+     * anything, and a hover whose lookup is already built is answered from
+     * the pool at once, examples included, instead of starting two passes
+     * from nothing.
+     *
+     * Replaces whatever was still waiting: a new capture makes the old
+     * one's unbuilt words the least likely to be pointed at. Cards already
+     * built stay in the pool.
+     *
+     * Never in the way. The worker serves a real lookup first, and a
+     * prefetch in progress steps aside at its next entry when one arrives
+     * or when anything else wants the search lock.
+     */
+    void prefetch(std::vector<std::string> lookups);
+
+    /// Forget every pooled card. For when what a card shows can change
+    /// under it - the settings were reloaded.
+    void clearPool();
+
     void stop()
     {
         shouldStop_ = true;
@@ -395,6 +430,37 @@ class SnippetProcessor
 
     std::unique_ptr<Search::DictSearch> search_;
     std::mutex searchMutex_;
+    /// Threads blocked in lockSearch() right now. See lockSearch.
+    std::atomic<int> searchWaiters_{0};
+
+    // ── The card pool ──────────────────────────────────────────────
+    //
+    // Finished cards by the exact string a lookup sends, most recently
+    // used first. Every completed card goes in, prefetched or not, so a
+    // word hovered twice is built once.
+    struct PooledCard
+    {
+        std::shared_ptr<const SnippetInfo> info;
+        /// Built with example sentences. A card without them is no answer
+        /// while examples are switched on.
+        bool withExamples = false;
+    };
+    /// Enough for every word of a dense capture plus the last several;
+    /// a card is a few kilobytes. [H] - not measured against real pages.
+    static constexpr std::size_t kPoolCapacity = 256;
+    std::mutex poolMutex_;
+    std::list<std::string> poolOrder_;
+    std::unordered_map<std::string, std::pair<PooledCard, std::list<std::string>::iterator>> pool_;
+
+    std::shared_ptr<const SnippetInfo> poolFind(const std::string &lookup, bool needExamples);
+    void poolStore(const std::string &lookup, std::shared_ptr<const SnippetInfo> info, bool withExamples);
+
+    /// Lookups waiting to be prefetched, in reading order.
+    std::mutex prefetchMutex_;
+    std::deque<std::string> prefetch_;
+    /// Build the next waiting card, if any. False when there was nothing
+    /// to do, so the worker can go back to blocking.
+    bool runOnePrefetch();
 
     std::string processedSnippet_;
     /// The user's lookup history (#368). Constructed on the worker thread

@@ -49,7 +49,10 @@ extern NOTIFYICONDATA nid;
 #define HOTKEY_GRAMMAR 4
 #define HOTKEY_WATCH 5
 #define HOTKEY_DISMISS 6
+#define HOTKEY_TOUR_SKIP 7
+#define HOTKEY_TOUR_LEAVE 8
 #define WM_KAIWA_SYNC_DISMISS (WM_APP + 1)
+#define WM_KAIWA_SYNC_TOUR (WM_APP + 2)
 
 extern std::atomic<bool> isAppRunning;
 extern HWND mainHhiddenWindow;
@@ -154,12 +157,23 @@ struct PublishedCorpusView
     /// install): those steps have no total to divide by, and a progress bar
     /// that sits at 0 says something false about what is happening.
     int percent = -1;
-    /// "downloading", "verifying", "unpacking", "installing", "ready".
+    /// "downloading", "verifying", "unpacking", "staging", "ready".
     std::string stage;
     std::string error;
+    /// Downloaded and verified, waiting beside the corpus: it is put in
+    /// place at the next start (DictManagement::CorpusInstall). True
+    /// whenever `success` is, today - kept separate so the screens say
+    /// "restart" because the fetch said so, not because they assume it.
+    bool restartNeeded = false;
 };
 
 PublishedCorpusView getPublishedCorpusView();
+
+/// Start a fresh KaiwaLens and let this one exit through the normal
+/// shutdown, the same hand-off the app updater uses. The new process puts
+/// a staged corpus in place before it opens anything. False when the new
+/// process could not be started; this one then keeps running.
+bool restartKaiwaLens();
 
 /// Whether the source-build mechanism is offered at all (corpus.build_from_source).
 /// Off by default: it is the slow path to the same database, and a first run
@@ -288,6 +302,22 @@ void showTrayBalloon(const std::string &title, const std::string &text);
 /// Enable/disable a global ESC hotkey. Lets result popups be dismissed
 /// without ever taking foreground focus from the video being read (#278).
 void requestDismissHotkey(bool enable);
+
+/// The focus tour's skip and leave keys (spec 023, research R6), registered
+/// only while a tour step is on screen so they cost nothing otherwise.
+/// Global, so they work without the tour ever taking focus (FR-004, FR-008).
+/// Re-reads `hotkeys.tour_skip` / `hotkeys.tour_leave` each time it turns
+/// on, so a rebinding made during the tour applies to the next step.
+void requestTourHotkeys(bool enable);
+
+enum class TourHotkey
+{
+    None,
+    Skip,
+    Leave,
+};
+/// The tour key pressed since the last call, if any.
+TourHotkey takeTourHotkey();
 
 /// Capture status toast (#278): shown from submit until popups appear, and
 /// used to surface failures that would otherwise be silent.

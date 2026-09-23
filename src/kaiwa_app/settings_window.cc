@@ -19,6 +19,7 @@
 #include "welcome_window.hpp"
 #include "kaiwalens.hpp"
 #include "settings/manager.hpp"
+#include "kaiwa_snippet.hpp"
 #include "update/model_updater.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
@@ -191,6 +192,9 @@ void drawKaiwa_settingsWindow()
         ImGui::SetWindowFontScale(0.5f);
         if (ImGui::Button("Reload settings"))
         {
+            // A pooled card was built under the old settings - which senses
+            // to hide, for one - and would keep showing them.
+            SnippetProcessor::get().clearPool();
             refreshDictionaries();
             statusMessage = "Settings reloaded.";
         }
@@ -267,6 +271,19 @@ void drawKaiwa_settingsWindow()
                 else if (ImGui::Button("Cancel the corpus download"))
                 {
                     requestPublishedCorpusCancel();
+                }
+                ImGui::SetWindowFontScale(1.0f);
+            }
+            else if (corpusView.success && corpusView.restartNeeded)
+            {
+                // Not "installed": it is staged, and goes in at the next
+                // start. Saying it is in use from the next lookup would be
+                // exactly the kind of claim this download used to make.
+                ImGui::TextWrapped("Corpus downloaded and checked. Restart KaiwaLens to start using it.");
+                ImGui::SetWindowFontScale(0.5f);
+                if (ImGui::Button("Restart now") && !restartKaiwaLens())
+                {
+                    statusMessage = "Could not restart by itself. Quit from the tray and open KaiwaLens again.";
                 }
                 ImGui::SetWindowFontScale(1.0f);
             }

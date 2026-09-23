@@ -5,6 +5,7 @@
  */
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -51,6 +52,30 @@ UPDATE_API UpdateInfo checkForUpdate(const std::string &currentVersion, const st
  * @return true if remoteVersion is strictly newer than localVersion.
  */
 UPDATE_API bool isNewerVersion(const std::string &localVersion, const std::string &remoteVersion);
+
+/**
+ * Remove what an installer staging folder no longer needs.
+ *
+ * A verified installer is kept in <data root>/updates on purpose: an update
+ * the user declines stays on disk, and the next launch asks again without
+ * downloading it twice. Nothing ever removed one, though, so every version
+ * the app was offered stayed for good, ~42 MB apiece.
+ *
+ * The rule: an installer for a version NEWER than @p runningVersion is
+ * still on offer and stays. One for this version or older has been
+ * installed or superseded - it is debris. Unfinished downloads (`*.part`)
+ * go whatever their version. install.log stays: it is small, and it is the
+ * only account of what the last update did.
+ *
+ * Only files named `<installerPrefix><version>.exe` or ending in `.part`
+ * are ever touched; anything else in the folder is left alone. A file that
+ * is still in use (the installer can outlive the app it relaunches) is
+ * skipped and retried at the next start.
+ *
+ * @return Bytes removed.
+ */
+UPDATE_API std::uint64_t pruneInstallerStaging(const std::string &stagingDir, const std::string &installerPrefix,
+                                               const std::string &runningVersion);
 
 /**
  * Download @p url into @p destPath, verified.

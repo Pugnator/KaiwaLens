@@ -27,6 +27,7 @@
 
 #include "kaiwa_api.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -143,7 +144,78 @@ struct CorpusFetch
     std::string error;
     std::string path;    ///< The installed corpus, when ok.
     std::string version; ///< Manifest version that was installed.
+    /// Staged, not installed: ok, verified, and waiting beside the corpus
+    /// for settleCorpusFiles at the next start. See CorpusInstall.
+    bool pending = false;
 };
+
+/**
+ * @brief When a fetched corpus replaces the one on disk.
+ *
+ * `Now` renames it into place at once - right for a caller that has not
+ * opened the corpus yet: the command line, a shell provisioning before its
+ * first query.
+ *
+ * `AtNextStart` never touches the live file. It leaves the verified corpus
+ * beside it as `<corpus>.pending`, and settleCorpusFiles puts it in
+ * place when the application next starts, before anything opens it.
+ *
+ * That second mode exists because the first cannot work under a running
+ * reader. Measured 2026-09-23: with KaiwaLens holding its corpus open, the
+ * replace was refused thirty times, the copy fallback then wrote every one
+ * of the 913,539,072 bytes - and every reader still found an empty corpus,
+ * because the old database's -wal and -shm were held open by other
+ * connections and SQLite applied them on top of the new file. Right bytes,
+ * unreadable corpus. Closing one connection did not help; there is more
+ * than one, and the next feature adds another.
+ */
+enum class CorpusInstall
+{
+    Now,
+    AtNextStart,
+};
+
+/// Where a staged corpus waits: @p destPath + ".pending".
+KAIWA_API std::string pendingCorpusPath(const std::string &destPath);
+
+struct PendingCorpusInstall
+{
+    /// A staged corpus was there to install.
+    bool attempted = false;
+    bool ok = false;
+    std::string error;
+};
+
+/**
+ * @brief Settle the files beside the corpus. Call before ANYTHING opens it.
+ *
+ * Two jobs, both of which need the corpus closed, which only a starting
+ * process can guarantee:
+ *
+ * An unfinished unpack, `<corpus>.part`, is removed. It is written beside
+ * the corpus rather than in the download scratch because it becomes the
+ * staged corpus by a rename, and a rename across volumes is a 913 MB copy
+ * - but that puts it outside the scratch's own cleanup, so a download that
+ * died mid-unpack left it there for good. Every exit path of the fetch
+ * removes it now; this is for the exits that never ran.
+ *
+ * A staged corpus, `<corpus>.pending`, is put in place. The old corpus
+ * goes AND its -wal and -shm - the half that actually
+ * broke the in-place install - and refuses to proceed while any of the
+ * three survives, because a new corpus beside an old WAL is the unreadable
+ * state this whole mechanism exists to avoid. Retries for several seconds
+ * first: "Restart now" starts this process while the previous one is still
+ * letting go of its files.
+ *
+ * On failure the staged file is kept, so the next start tries again. Does
+ * nothing, and says so via `attempted`, when nothing is staged.
+ *
+ * @param patience How long to keep retrying while the old files are held.
+ *        Ten seconds covers a previous process finishing its shutdown;
+ *        tests pass less so a deliberate refusal does not cost them ten.
+ */
+KAIWA_API PendingCorpusInstall settleCorpusFiles(const std::string &destPath,
+                                                 std::chrono::milliseconds patience = std::chrono::milliseconds(10000));
 
 /**
  * @brief Download the corpus @p manifestUrl names and install it at @p destPath.
@@ -164,6 +236,7 @@ struct CorpusFetch
  */
 KAIWA_API CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::string &destPath,
                                            const std::function<void(const std::string &, int)> &progress = {},
-                                           const std::function<bool()> &cancelled = {});
+                                           const std::function<bool()> &cancelled = {},
+                                           CorpusInstall install = CorpusInstall::Now);
 
 } // namespace DictManagement

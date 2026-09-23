@@ -103,10 +103,10 @@ UniDicEntry DictSearch::UNIDICT::lookup_first(const std::string &word)
     return unidict_->lookup_first(word);
 }
 
-std::string DictSearch::UNIDICT::accent_type_by_surface(const std::string &word)
+std::string DictSearch::UNIDICT::accent_type_by_surface(const std::string &word, const std::string &reading)
 {
     RECORD_CALL();
-    return unidict_->accent_type_by_surface(word);
+    return unidict_->accent_type_by_surface(word, reading);
 }
 
 std::vector<UniDicMorpheme> DictSearch::UNIDICT::common_prefix_morphemes(const std::string &text)

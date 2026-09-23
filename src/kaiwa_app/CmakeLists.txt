@@ -130,6 +130,15 @@ set(CPPSRC
   # draws. They carry no ImGui, so tests/cpp/ui can compile them directly.
   release_notes.cc
   welcome_window.cc
+  # Spec 023: the focus tour. tour_model and tour_layout decide and carry no
+  # window, so tests/cpp/ui compiles them directly; the rest draws.
+  tour_model.cc
+  tour_layout.cc
+  tour_script.cc
+  tour_anchors.cc
+  focus_layer.cc
+  practice_page.cc
+  focus_tour.cc
   reading_strip.cc
   reading_strip_window.cc
   speech.cc
@@ -169,8 +178,10 @@ else()
 endif()
 # ole32 + sapi: the Windows speech synthesiser (spec 022 US5). No new
 # dependency ships with this - SAPI5 is part of Windows.
+# shcore: GetDpiForMonitor, for the focus tour's caption and practice page
+# (spec 023) - sized for the monitor they are on.
 target_link_libraries(KAIWA_APP PUBLIC kaiwa_imgui glfw opengl32 libcurl Wtsapi32 gdiplus comctl32 readerwriterqueue
-                                       ole32 sapi)
+                                       ole32 sapi shcore)
 
 # PaddleOCR: link ONNX Runtime + OpenCV
 if(KAIWA_WITH_PADDLEOCR)

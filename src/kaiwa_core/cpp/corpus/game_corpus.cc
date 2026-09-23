@@ -4,6 +4,7 @@
  */
 
 #include "dicts/game_corpus.hpp"
+#include "update/scratch.hpp"
 #include "dicts/kanji_vg_stroke_groups.hpp"
 #include "base64.hpp"
 #include "logger/log.hpp"
@@ -622,9 +623,99 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
 
 } // namespace
 
+std::string pendingCorpusPath(const std::string &destPath)
+{
+    return destPath + ".pending";
+}
+
+PendingCorpusInstall settleCorpusFiles(const std::string &destPath, std::chrono::milliseconds patience)
+{
+    PendingCorpusInstall result;
+    std::error_code ec;
+
+    // An unpack that never finished: the process died between extracting
+    // and renaming. Nothing ever resumes one, so it is only debris - up to
+    // 913 MB of it.
+    {
+        const std::string unpack = destPath + ".part";
+        const auto bytes = std::filesystem::file_size(unpack, ec);
+        if (!ec && std::filesystem::remove(unpack, ec))
+        {
+            LOG_INFO("Corpus: removed an unfinished unpack, {:.1f} MB\n",
+                     static_cast<double>(bytes) / (1024.0 * 1024.0));
+        }
+        ec.clear();
+    }
+
+    const std::string pending = pendingCorpusPath(destPath);
+    if (!std::filesystem::exists(pending, ec))
+    {
+        return result;
+    }
+    result.attempted = true;
+    LOG_INFO("Corpus install: a staged corpus is waiting at {}\n", pending);
+
+    // The old corpus and BOTH of its journals. The journals are the part
+    // that matters: a new corpus beside the old database's WAL is read
+    // through that WAL, and comes out empty (2026-09-23).
+    const std::string doomed[] = {destPath + "-wal", destPath + "-shm", destPath};
+
+    // Retried for `patience`. "Restart now" launches this process first
+    // and lets the old one exit second, so for a moment the old one can
+    // still be holding these files. Nothing else should be: at this point
+    // in startup nothing in THIS process has opened the corpus.
+    constexpr auto kStep = std::chrono::milliseconds(250);
+    const auto deadline = std::chrono::steady_clock::now() + patience;
+    std::string holding;
+    for (bool first = true;; first = false)
+    {
+        if (!first)
+        {
+            if (std::chrono::steady_clock::now() >= deadline)
+            {
+                break;
+            }
+            std::this_thread::sleep_for(kStep);
+        }
+        holding.clear();
+        for (const auto &path : doomed)
+        {
+            std::error_code step;
+            std::filesystem::remove(path, step);
+            if (std::filesystem::exists(path, step))
+            {
+                holding = path;
+            }
+        }
+        if (holding.empty())
+        {
+            break;
+        }
+    }
+    if (!holding.empty())
+    {
+        result.error = "Could not replace the old corpus: " + holding +
+                       " is still in use. The download is kept and is installed at the next start.";
+        LOG_INFO("Corpus install: {}\n", result.error);
+        return result;
+    }
+
+    std::filesystem::rename(pending, destPath, ec);
+    if (ec || !std::filesystem::exists(destPath, ec))
+    {
+        result.error = "Could not move the downloaded corpus into place" + (ec ? ": " + ec.message() : std::string());
+        LOG_INFO("Corpus install: {}\n", result.error);
+        return result;
+    }
+
+    LOG_INFO("Corpus install: the staged corpus is now {}\n", destPath);
+    result.ok = true;
+    return result;
+}
+
 CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::string &destPath,
                                  const std::function<void(const std::string &, int)> &progress,
-                                 const std::function<bool()> &cancelled)
+                                 const std::function<bool()> &cancelled, CorpusInstall install)
 {
     CorpusFetch result;
     const auto say = [&progress](const std::string &stage, int percent)
@@ -657,10 +748,23 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
     }
     const std::string url = (*manifest)["url"].asString();
     const std::string sha = (*manifest)["sha256"].asString();
+    // What the finished corpus should weigh. Published since the first
+    // manifest; 0 when an older one omits it, and then the size check
+    // below falls back to "is it plausibly a database at all".
+    const std::uint64_t expectedBytes = manifest->has("uncompressed_bytes")
+                                            ? static_cast<std::uint64_t>((*manifest)["uncompressed_bytes"].asInt(0))
+                                            : 0;
     result.version = manifest->has("version") ? (*manifest)["version"].asString() : std::string();
 
     std::error_code ec;
-    const auto archive = std::filesystem::path(destPath).parent_path() / "corpus.download";
+    // The compressed download is pure scratch: needed only until it is
+    // unpacked. The Job removes it on every way out of this function, and
+    // the startup sweep if this process never gets to the way out. When
+    // the platform has no scratch root it falls back to beside the corpus,
+    // where it always used to live.
+    const Scratch::Job job("corpus");
+    const auto archive =
+        (job.path().empty() ? std::filesystem::path(destPath).parent_path() : job.path()) / "corpus.download";
     std::filesystem::create_directories(archive.parent_path(), ec);
 
     {
@@ -697,6 +801,19 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
 
     say("unpacking", -1);
     const auto staged = std::filesystem::path(destPath).string() + ".part";
+    // Whatever happens below, the unpack does not outlive this call. On
+    // success it has been renamed away and there is nothing to remove; on
+    // any failure - early return or exception - it goes. It used to be
+    // kept "for the next attempt", which never looked at it.
+    struct RemoveOnExit
+    {
+        std::string path;
+        ~RemoveOnExit()
+        {
+            std::error_code ignored;
+            std::filesystem::remove(path, ignored);
+        }
+    } unpackGuard{staged};
     {
         ArchiveExtractor extractor(ArchiveFormat::GZ, archive.string());
         if (!extractor.extract(staged))
@@ -706,6 +823,58 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
             result.error = "Could not unpack the downloaded corpus.";
             return result;
         }
+    }
+
+    // What the corpus should weigh, and whether this file does. Used on the
+    // staged file below and on the installed one at the end: an install
+    // that "succeeds" is not evidence, the file is.
+    const auto plausible = [expectedBytes](const std::string &path, std::uint64_t &actual) -> bool
+    {
+        std::error_code sizeEc;
+        actual = static_cast<std::uint64_t>(std::filesystem::file_size(path, sizeEc));
+        if (sizeEc)
+        {
+            return false;
+        }
+        // 8192 bytes of empty database is not a corpus whatever the
+        // manifest says, and an old manifest may say nothing.
+        if (actual < 1024ull * 1024ull)
+        {
+            return false;
+        }
+        return expectedBytes == 0 || actual == expectedBytes;
+    };
+
+    if (install == CorpusInstall::AtNextStart)
+    {
+        // Never touch the live corpus. Stage beside it; the next start puts
+        // it in place before anything has it open. See CorpusInstall.
+        say("staging", -1);
+        std::uint64_t actual = 0;
+        if (!plausible(staged, actual))
+        {
+            std::filesystem::remove(staged, ec);
+            std::filesystem::remove(archive, ec);
+            result.error = "The downloaded corpus unpacked to the wrong size. Try again.";
+            LOG_INFO("Corpus fetch: staged file is {} bytes, expected {}\n", actual, expectedBytes);
+            return result;
+        }
+        const std::string pending = pendingCorpusPath(destPath);
+        std::filesystem::remove(pending, ec);
+        std::filesystem::rename(staged, pending, ec);
+        if (ec || !std::filesystem::exists(pending, ec))
+        {
+            result.error = "The corpus was downloaded but could not be saved for installing.";
+            LOG_INFO("Corpus fetch: staging rename failed: {}\n", ec.message());
+            return result;
+        }
+        std::filesystem::remove(archive, ec);
+        LOG_INFO("Corpus fetch: staged at {}; installed at the next start\n", pending);
+        say("ready", 100);
+        result.ok = true;
+        result.pending = true;
+        result.path = pending;
+        return result;
     }
 
     // Only a complete, verified corpus ever takes the real name.
@@ -772,8 +941,34 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
         {
             result.error += "\n(" + lastFailure + ")";
         }
-        LOG_INFO("Corpus fetch: install failed, staged file kept at {}\n", staged);
-        return result; // the .part stays: the next attempt can reuse it
+        LOG_INFO("Corpus fetch: install failed ({})\n", lastFailure);
+        return result;
+    }
+
+    // ── Did the bytes actually land? ──────────────────────────────────
+    //
+    // Everything above succeeded by its own report: the rename returned no
+    // error, or the copy did. Neither is evidence. With the application
+    // holding this database open, the replace above has been observed to
+    // report success and leave the previous file exactly where it was -
+    // 8192 bytes of empty corpus, under a progress bar reading 100%. The
+    // screen then told the user every dictionary was still missing, which
+    // is true, unexplained, and looks like the download lying.
+    //
+    // So the last word goes to the file. The staged copy is kept when this
+    // fails: it is downloaded and verified, and the next attempt - after a
+    // restart, with nothing holding the corpus - can use it.
+    {
+        std::uint64_t actual = 0;
+        if (!plausible(destPath, actual))
+        {
+            result.error = "The corpus was downloaded and checked, but it could not be put in place - "
+                           "something on this machine still has the old one open. Restart KaiwaLens "
+                           "and try again.";
+            LOG_INFO("Corpus fetch: install reported success but {} is {} bytes, expected {}\n", destPath, actual,
+                     expectedBytes);
+            return result;
+        }
     }
 
     std::filesystem::remove(archive, ec);

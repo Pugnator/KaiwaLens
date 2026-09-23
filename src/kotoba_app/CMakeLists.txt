@@ -139,6 +139,17 @@ add_executable(KOTOBA_UI_TESTS
   # greeting that draws nothing is indistinguishable from no greeting.
   ${KAIWA_APP_DIR}/welcome_window.cc
   ${KAIWA_APP_DIR}/release_notes.cc
+  # The focus tour (spec 023). Its decisions are covered renderer-free in
+  # cpp_tests; what only a real desktop can show - the dim's hole, the
+  # caption beside and never on the lit thing, the windows never taking
+  # focus - is checked here, on the real windows.
+  ${KAIWA_APP_DIR}/focus_tour.cc
+  ${KAIWA_APP_DIR}/focus_layer.cc
+  ${KAIWA_APP_DIR}/practice_page.cc
+  ${KAIWA_APP_DIR}/tour_anchors.cc
+  ${KAIWA_APP_DIR}/tour_model.cc
+  ${KAIWA_APP_DIR}/tour_layout.cc
+  ${KAIWA_APP_DIR}/tour_script.cc
 )
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC
@@ -152,7 +163,7 @@ add_dependencies(KOTOBA_UI_TESTS Fonts)
 set_target_properties(KOTOBA_UI_TESTS PROPERTIES OUTPUT_NAME "kotoba_ui_tests")
 
 # Console subsystem on purpose: the results ARE the output.
-target_link_libraries(KOTOBA_UI_TESTS PUBLIC glfw opengl32)
+target_link_libraries(KOTOBA_UI_TESTS PUBLIC glfw opengl32 shcore)
 target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
   IMGUI_ENABLE_TEST_ENGINE
   IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=1

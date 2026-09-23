@@ -8,6 +8,7 @@
 #include <fstream>
 #include <zlib.h>
 #include <cstdint>
+#include "update/scratch.hpp"
 #ifdef _WIN32
 #include <windows.h> // NOSONAR — MinGW SDK uses lowercase header names
 #endif
@@ -72,31 +73,16 @@ uint32_t calcCRC(const std::string &filename)
     return calculate_crc32(fileContent);
 }
 
-#ifndef _WIN32
+/// A fresh, empty temp file for a dictionary download.
+///
+/// In the download scratch (update/scratch.hpp), inside whichever Job is
+/// running on this thread - updateDictionaryDetailed holds one per
+/// dictionary. It used to be GetTempFileNameA straight into %TEMP%, which
+/// keeps only the first three letters of its prefix: the files were named
+/// `kai7F9C.tmp`, nothing could tell them from anyone else's, and a build
+/// that died left 587 MB of them behind (2026-09-19) with no way to find
+/// them again.
 std::string getTempFileName()
 {
-    std::mt19937 rng(std::random_device{}());
-    std::uniform_int_distribution<std::mt19937::result_type> dist(100000, 999999);
-    auto now = std::chrono::system_clock::now();
-    auto timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
-    std::stringstream ss;
-    ss << "temp_" << timestamp << "_" << dist(rng) << ".tmp";
-    std::filesystem::path tempPath = std::filesystem::temp_directory_path() / ss.str();
-    std::ofstream tempFile(tempPath);
-    tempFile.close();
-    return tempPath.string();
+    return Scratch::newFile("dict");
 }
-#else
-std::string getTempFileName()
-{
-    std::array<char, MAX_PATH> tempPath{};
-    GetTempPath(MAX_PATH, tempPath.data());
-
-    std::array<char, MAX_PATH> tempFileName{};
-    if (UINT uniqueNum = GetTempFileNameA(tempPath.data(), "kaiwalens", 0, tempFileName.data()); uniqueNum == 0)
-    {
-        return std::string();
-    }
-    return std::string(tempFileName.data());
-}
-#endif

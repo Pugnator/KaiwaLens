@@ -34,6 +34,10 @@
 #include "reading_strip_window.hpp"
 #include "settings/manager.hpp"
 #include "welcome_window.hpp"
+#include "focus_layer.hpp"
+#include "focus_tour.hpp"
+#include "practice_page.hpp"
+#include "tour_anchors.hpp"
 #include "logger/log.hpp"
 #include <nihongo/kotoba_battle.hpp>
 #include <nihongo/learn_run.hpp>
@@ -96,6 +100,16 @@ HWND mainHhiddenWindow = nullptr;
 
 void invalidateCorpusStateCache()
 {
+}
+
+// The tour's global keys belong to the real shell's hotkey listener, which
+// this host does not run. The tests press the caption's buttons instead.
+void requestTourHotkeys(bool)
+{
+}
+TourHotkey takeTourHotkey()
+{
+    return TourHotkey::None;
 }
 
 /// The tests do not care where the window sits; placement is marked done
@@ -248,9 +262,7 @@ bool waitForCardContent(ImGuiTestContext *ctx, int maxMs = 30000)
 {
     const auto start = std::chrono::steady_clock::now();
     const auto elapsedMs = [&start]
-    {
-        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-    };
+    { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count(); };
     while (elapsedMs() < maxMs)
     {
         const auto info = SnippetProcessor::get().snapshot();
@@ -334,50 +346,69 @@ void registerTests(ImGuiTestEngine *engine)
      * file, so these tests put that key back the way they found it.
      */
 
-    test = IM_REGISTER_TEST(engine, "kaiwa_welcome", "the_tour_walks_and_teaches_real_shortcuts");
+    // The focus tour (spec 023), on the real windows. The step machine,
+    // the caption placement and the script are covered renderer-free in
+    // cpp_tests; what only a desktop can show is checked here: the dim has
+    // a HOLE where the lit thing is (so input reaches it, FR-002), the
+    // caption is beside the lit thing and never on it (FR-001), neither
+    // window ever becomes the foreground (FR-004), and leaving removes
+    // both at once and keeps the place (FR-005, FR-015).
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_focus_tour_lights_the_practice_page");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
         auto &settings = Settings::SettingsManager::get();
-        const std::string savedVersion = settings.getString("app.last_seen_version", "");
-        const bool savedDone = settings.getBool("app.tour_done", false);
-        const int savedStep = settings.getInt("app.tour_step", 0);
+        const std::string savedReading = settings.getString("tour.reading", "not_started");
+        settings.setString("tour.reading", "not_started");
 
-        KaiwaUI::Welcome::showTour();
-        kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
-        ctx->Yield(3);
-        IM_CHECK(KaiwaUI::Welcome::active());
+        KaiwaUI::Welcome::showTour(); // what every "Show me around" does
+        ctx->Yield(4);
+        IM_CHECK(FocusTour::running());
 
-        ctx->SetRef("###KaiwaLensWelcome");
-        IM_CHECK_SILENT(waitForItem(ctx, "Next"));
-        // Page one has nothing to press, so no Back and no waiting line.
-        IM_CHECK(ctx->ItemInfo("Back", ImGuiTestOpFlags_NoError).ID == 0);
+        HWND caption = FindWindowW(L"KaiwaTourCaption", nullptr);
+        HWND practice = FindWindowW(L"KaiwaPracticePage", nullptr);
+        IM_CHECK(caption != nullptr && IsWindowVisible(caption));
+        IM_CHECK(practice != nullptr && IsWindowVisible(practice));
+        IM_CHECK(GetForegroundWindow() != caption);
 
-        ctx->ItemClick("Next");
-        ctx->Yield(2);
-        // Page two teaches the capture shortcut, and teaches the one that
-        // is actually bound rather than a constant in the source.
-        IM_CHECK(ctx->ItemInfo("Back", ImGuiTestOpFlags_NoError).ID != 0);
-        const std::string bound = settings.getString("hotkeys.capture", "Ctrl+Alt+X");
-        IM_CHECK(!bound.empty());
+        // Step 1 welcomes: nothing lit, so nothing dimmed - a dim with no
+        // hole would leave nothing on screen that responds.
+        HWND dim = FindWindowW(L"KaiwaTourDim", nullptr);
+        IM_CHECK(dim == nullptr || !IsWindowVisible(dim));
 
-        // Walk to the end. Finish is only on the last page.
-        for (int i = 0; i < 3; ++i)
-        {
-            IM_CHECK_SILENT(waitForItem(ctx, "Next"));
-            ctx->ItemClick("Next");
-            ctx->Yield(2);
-        }
-        IM_CHECK_SILENT(waitForItem(ctx, "Finish"));
-        ctx->ItemClick("Finish");
-        ctx->Yield(2);
-        // Finish closes the tour AND puts it away for good; Close would
-        // only do the first.
-        IM_CHECK(!KaiwaUI::Welcome::active());
-        IM_CHECK(settings.getBool("app.tour_done", false));
+        FocusTour::pressForTests(static_cast<int>(FocusLayer::Action::Next));
+        ctx->Yield(4);
 
-        settings.setString("app.last_seen_version", savedVersion);
-        settings.setBool("app.tour_done", savedDone);
-        settings.setInt("app.tour_step", savedStep);
+        // Step 2 lights the practice page.
+        dim = FindWindowW(L"KaiwaTourDim", nullptr);
+        IM_CHECK(dim != nullptr && IsWindowVisible(dim));
+        IM_CHECK(GetForegroundWindow() != dim);
+        RECT page{};
+        RECT cap{};
+        RECT dimRect{};
+        GetWindowRect(practice, &page);
+        GetWindowRect(caption, &cap);
+        GetWindowRect(dim, &dimRect);
+        RECT overlap{};
+        IM_CHECK(!IntersectRect(&overlap, &page, &cap)); // beside it, never on it
+
+        HRGN region = CreateRectRgn(0, 0, 0, 0);
+        IM_CHECK(GetWindowRgn(dim, region) != ERROR);
+        const int pageX = (page.left + page.right) / 2 - dimRect.left;
+        const int pageY = (page.top + page.bottom) / 2 - dimRect.top;
+        IM_CHECK(!PtInRegion(region, pageX, pageY)); // the hole: input reaches the page
+        IM_CHECK(PtInRegion(region, 1, 1));          // the corner: dimmed, inert
+        DeleteObject(region);
+
+        FocusTour::pressForTests(static_cast<int>(FocusLayer::Action::Leave));
+        ctx->Yield(4);
+        IM_CHECK(!FocusTour::running());
+        IM_CHECK(!IsWindowVisible(caption));
+        IM_CHECK(!IsWindowVisible(dim));
+        // Left at the second step: that is where it resumes.
+        IM_CHECK(settings.getString("tour.reading", "") == "in_progress:1");
+
+        PracticePage::close();
+        settings.setString("tour.reading", savedReading);
         settings.save();
         kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         ctx->Yield(2);
@@ -931,6 +962,7 @@ int main()
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+        TourAnchors::beginFrame(); // as kaiwa_app's loop does
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
@@ -963,6 +995,7 @@ int main()
         // Mode-independent in the real shell too; drawn after the rest so
         // the prompt sits over it exactly as it does in kaiwa_app.
         drawKaiwa_appUpdatePrompt();
+        FocusTour::tick(); // after the draws, as in kaiwa_app
 
         ImGui::Render();
         glClear(GL_COLOR_BUFFER_BIT);

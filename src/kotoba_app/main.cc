@@ -659,6 +659,13 @@ int main()
     }
     LOG_INFO("=== Kotoba Battle (standalone, #360) ===\n");
 
+    // Download debris from a previous run: an unpack that died beside the
+    // corpus, installers this version has made redundant. The scratch
+    // folder itself is swept by kaiwaCoreInit; these two live elsewhere
+    // for reasons of their own (update/scratch.hpp).
+    DictManagement::settleCorpusFiles(Settings::getMainDatabasePath());
+    Update::pruneInstallerStaging(updateStagingDir().string(), "KotobaBattleInstaller-", KAIWA_VERSION);
+
     glfwSetErrorCallback(glfwErrorCallback);
     if (!glfwInit())
     {

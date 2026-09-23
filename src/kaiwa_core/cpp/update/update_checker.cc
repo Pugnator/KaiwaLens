@@ -199,6 +199,54 @@ std::vector<int> parseVersion(const std::string &ver)
 
 // ═══════════════════════════════════════════════════════════════════════
 
+std::uint64_t pruneInstallerStaging(const std::string &stagingDir, const std::string &installerPrefix,
+                                    const std::string &runningVersion)
+{
+    namespace fs = std::filesystem;
+    std::uint64_t freed = 0;
+    std::error_code ec;
+    if (stagingDir.empty() || !fs::is_directory(stagingDir, ec))
+    {
+        return freed;
+    }
+
+    for (fs::directory_iterator it(stagingDir, ec), end; !ec && it != end; it.increment(ec))
+    {
+        std::error_code entryEc;
+        if (!it->is_regular_file(entryEc))
+        {
+            continue;
+        }
+        const std::string name = it->path().filename().string();
+
+        bool debris = false;
+        if (name.ends_with(".part"))
+        {
+            // A download that never finished. downloadFile renames only a
+            // verified file, so a .part is never something to resume.
+            debris = true;
+        }
+        else if (name.starts_with(installerPrefix) && name.ends_with(".exe"))
+        {
+            const std::string version = name.substr(installerPrefix.size(), name.size() - installerPrefix.size() - 4);
+            // Kept only while it is still an update to THIS installation.
+            debris = !version.empty() && !isNewerVersion(runningVersion, version);
+        }
+        if (!debris)
+        {
+            continue;
+        }
+
+        const auto bytes = it->file_size(entryEc);
+        if (fs::remove(it->path(), entryEc))
+        {
+            freed += entryEc ? 0 : static_cast<std::uint64_t>(bytes);
+            LOG_INFO("Update staging: removed {}\n", name);
+        }
+    }
+    return freed;
+}
+
 bool isNewerVersion(const std::string &localVersion, const std::string &remoteVersion)
 {
     auto local = parseVersion(localVersion);

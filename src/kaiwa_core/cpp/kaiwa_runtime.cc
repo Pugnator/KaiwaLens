@@ -7,6 +7,7 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 #include "settings/manager.hpp"
+#include "update/scratch.hpp"
 
 #include <atomic>
 #include <cstdlib>
@@ -24,6 +25,10 @@ void kaiwaCoreShutdown()
     {
         return;
     }
+    // This process's download scratch, whatever no Job already removed.
+    // A process that never gets here - a crash, a kill - is what the sweep
+    // in kaiwaCoreInit is for.
+    Scratch::releaseMine();
     // Where the report goes: KAIWA_PROFILE if set, else metrics.* beside the
     // process. Silent when the build recorded nothing, which is every build
     // that did not ask for profiling.
@@ -114,6 +119,19 @@ void kaiwaCoreInit()
     {
         // Unconfigured logging is a degraded log, not a dead application.
         Log::get().set_level(TraceSeverity::info);
+    }
+
+    // What crashed processes left in the download scratch. After logging
+    // is configured, so what it removes is on record; before any shell
+    // starts a download of its own. See update/scratch.hpp.
+    try
+    {
+        Scratch::sweep();
+    }
+    catch (const std::exception &e)
+    {
+        // Cleanup is never worth refusing to start over.
+        LOG_INFO("Scratch: startup sweep failed: {}\n", e.what());
     }
 
     // Safety net for hosts that exit normally; hosts that hard-exit

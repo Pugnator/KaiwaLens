@@ -250,6 +250,7 @@ endif()
 set(UPDATE_SRCS
   ${SRCDIR}/update/update_checker.cc
   ${SRCDIR}/update/model_updater.cc
+  ${SRCDIR}/update/scratch.cc
 )
 
 # Settings Block

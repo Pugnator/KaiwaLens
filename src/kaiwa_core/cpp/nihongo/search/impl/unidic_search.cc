@@ -1,5 +1,6 @@
 #include "nihongo/unidic_search.hpp"
 #include "nihongo/unicode_convert.hpp"
+#include "kana_proc.hpp"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
@@ -52,7 +53,7 @@ std::vector<uint32_t> UniDicSearch::id_by_surface(const std::string &word)
     return result;
 }
 
-std::string UniDicSearch::accent_type_by_surface(const std::string &word)
+std::string UniDicSearch::accent_type_by_surface(const std::string &word, const std::string &reading)
 {
     RECORD_CALL();
     if (!available())
@@ -69,10 +70,18 @@ std::string UniDicSearch::accent_type_by_surface(const std::string &word)
         // the PREPARE itself throws (no accent_type column), which is an
         // expected state (#342) answered with "" — not an error to log per
         // call, and not a statement worth caching a failure for.
+        // cost is stored as TEXT: ordered as text, 10000 sorts before 2453.
+        const std::string byReading = reading.empty() ? std::string() : std::string(" AND lemma_reading = ?");
         SQLite::Statement stmt(*base_->getDatabase(),
                                "SELECT accent_type FROM UniDic WHERE surface = ? AND accent_type IS NOT NULL "
-                               "AND accent_type != '' ORDER BY ID ASC LIMIT 1;");
+                               "AND accent_type != '' AND accent_type != '*'" +
+                                   byReading + " ORDER BY CAST(cost AS INTEGER) ASC, ID ASC LIMIT 1;");
         stmt.bind(1, word);
+        if (!reading.empty())
+        {
+            // UniDic spells its readings in katakana; the card's is hiragana.
+            stmt.bind(2, KanaProc::hiraganaToKatakana(reading));
+        }
         if (stmt.executeStep())
         {
             return stmt.getColumn(0).getString();

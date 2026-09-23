@@ -306,7 +306,12 @@ void drawKaiwa_firstRunWindow()
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
     {
         glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-        centerWindowOnCursorMonitor(overlayWindow, 760, 640);
+        // 640 was too short for this screen the moment the licence list
+        // grew, and the thing that fell off the bottom was the only button
+        // that does anything. The layout below no longer depends on this
+        // number being right - the actions are pinned - but the default
+        // should still show the whole page without scrolling.
+        centerWindowOnCursorMonitor(overlayWindow, 780, 760);
         glfwRestoreWindow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
@@ -345,6 +350,34 @@ void drawKaiwa_firstRunWindow()
 
     if (!downloading && !building)
     {
+        // Everything above the actions scrolls; the actions themselves are
+        // pinned below. Enlarging the window was the immediate fix for the
+        // Download button falling off the bottom, but it only moves the
+        // cliff: this window is user-resizable, and the next small laptop
+        // puts the button back out of reach. A pinned action row cannot be
+        // pushed off by content at any size.
+        //
+        // The footer is measured, not guessed. The buttons are a fixed 40px
+        // (they are given an explicit size), and the checkbox and its hint
+        // scale with the font.
+        const ImGuiStyle &style = ImGui::GetStyle();
+        float footerHeight = 40.0f                                // the action row
+                             + ImGui::GetFrameHeightWithSpacing() // I accept ...
+                             + style.ItemSpacing.y * 3.0f + 8.0f; // separator, breathing
+        if (!g_licenceAccepted)
+        {
+            // "Accept the licences above to enable the download." only
+            // appears while it is true, so the room for it is only
+            // reserved while it is there.
+            footerHeight += ImGui::GetTextLineHeightWithSpacing();
+        }
+
+        ImGui::BeginChild("##setupBody", ImVec2(0, -footerHeight));
+        // A child window carries its own font scale, so without this the
+        // body renders at full atlas size - twice everything around it.
+        // Same reason kaiwaBeginCard takes a bodyScale.
+        ImGui::SetWindowFontScale(0.5f);
+
         static std::optional<bool> s_freshInstall;
         static std::vector<std::string> s_missingAtEntry;
         if (!s_freshInstall.has_value())
@@ -398,7 +431,12 @@ void drawKaiwa_firstRunWindow()
 
         kaiwaSectionHeader("The data and its licences");
 
-        if (kaiwaBeginCard("Licences", ImVec2(0, 168)))
+        // No fixed height: at 168px this card scrolled internally and hid
+        // JMdict, KANJIDIC and KanjiVG - the three the user is most likely
+        // to want to read, and EDRDG asks that they be shown. A card that
+        // sizes to its contents cannot hide any of them, and the page
+        // around it scrolls instead.
+        if (kaiwaBeginCard("Licences"))
         {
             const KaiwaPalette &p = kaiwaTheme();
             for (const auto &source : kSources)
@@ -418,8 +456,15 @@ void drawKaiwa_firstRunWindow()
         ImGui::Spacing();
         ImGui::TextDisabled("These terms cover the dictionary data only. KaiwaLens itself is MIT-licensed. "
                             "Full details are in THIRD-PARTY-NOTICES.md, next to the application.");
+        ImGui::EndChild();
+
+        ImGui::Separator();
         ImGui::Spacing();
 
+        // The acceptance travels with the buttons rather than with the
+        // licences it refers to: it is the gate on the action, and a gate
+        // the reader has to scroll back to find is a gate they will report
+        // as a disabled button with no explanation.
         bool accepted = g_licenceAccepted;
         if (ImGui::Checkbox("I accept the licences of the dictionary data", &accepted))
         {
@@ -510,9 +555,9 @@ void drawKaiwa_firstRunWindow()
         {
             what = "Unpacking the corpus. It expands to about 900 MB.";
         }
-        else if (corpusView.stage.rfind("installing", 0) == 0)
+        else if (corpusView.stage == "staging")
         {
-            what = "Putting the corpus in place.";
+            what = "Checking the unpacked corpus.";
         }
         ImGui::TextWrapped("%s", what);
         ImGui::Spacing();
@@ -554,6 +599,34 @@ void drawKaiwa_firstRunWindow()
             {
                 requestPublishedCorpusCancel();
             }
+        }
+        else if (corpusView.hasResult && corpusView.success && corpusView.restartNeeded)
+        {
+            // Downloaded, verified, and waiting beside the old corpus. The
+            // readiness check below would say "missing" here and be right:
+            // nothing is installed until the restart, by design. Asking it
+            // anyway is how the screen came to report a failure directly
+            // under a bar reading 100% (2026-09-23).
+            kaiwaStatusText(KaiwaStatus::Success, "Downloaded and checked.");
+            ImGui::Spacing();
+            ImGui::TextWrapped("KaiwaLens restarts to put the dictionaries in place. It takes a few seconds, "
+                               "and the window opens again by itself.");
+            ImGui::Spacing();
+            if (kaiwaPrimaryButton("Restart now", ImVec2(200, 40)))
+            {
+                if (!restartKaiwaLens())
+                {
+                    g_status = "Could not restart by itself. Quit KaiwaLens from the tray and open it again "
+                               "- the dictionaries are installed as it starts.";
+                }
+            }
+            ImGui::SameLine();
+            if (kaiwaSecondaryButton("Later", ImVec2(130, 40)))
+            {
+                dismiss();
+            }
+            ImGui::Spacing();
+            ImGui::TextDisabled("Later is fine: the download is kept, and goes in the next time KaiwaLens starts.");
         }
         else if (corpusView.hasResult)
         {

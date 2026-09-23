@@ -33,6 +33,9 @@
 
 #include "settings/manager.hpp"
 #include <filesystem>
+#include "dicts/game_corpus.hpp"
+#include "focus_tour.hpp"
+#include "tour_anchors.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
@@ -171,6 +174,19 @@ int main()
         const auto &settings = Settings::SettingsManager::get();
         Log::get().configure(logTypeFromName(settings.getString("log_type", "file")));
         Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
+    }
+
+    // A corpus downloaded last session waits beside the live one; this is
+    // the only moment nothing has the live one open, so it goes in now.
+    // Before the snippet processor, the grammar warm-up, the tokenizer -
+    // all of which open it. See DictManagement::CorpusInstall for why the
+    // download does not simply replace the file while running.
+    {
+        const auto installed = DictManagement::settleCorpusFiles(Settings::getMainDatabasePath());
+        if (installed.attempted && !installed.ok)
+        {
+            LOG_INFO("Staged corpus not installed this start: {}\n", installed.error);
+        }
     }
 
     HWND mainHhiddenWindow = CreateHiddenWindow();
@@ -436,7 +452,7 @@ int main()
         // The tour asks the user to press a real shortcut, and while they
         // are doing it the tour is not the window being drawn. This is how
         // it learns the step was completed.
-        KaiwaUI::Welcome::noteMode(kaiwaCurrentMode.load(std::memory_order_relaxed));
+        FocusTour::noteMode(kaiwaCurrentMode.load(std::memory_order_relaxed));
 
         // First run: no usable corpus yet. Raise setup from Idle rather than
         // letting the user meet an overlay that silently finds nothing (#311).
@@ -450,6 +466,13 @@ int main()
         else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle && KaiwaUI::Welcome::active())
         {
             kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
+        }
+        // The dictionaries are in and nothing else wants the screen: a
+        // newcomer's focus tour starts here (FR-017). Decided once per
+        // session inside, so this costs a flag test every other frame.
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle && !FocusTour::running())
+        {
+            FocusTour::maybeAutoStart();
         }
 
         // Handle OS close request (X button on decorated window, Alt+F4, etc.)
@@ -483,6 +506,9 @@ int main()
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+        // What ImGui items reported last frame is forgotten: this frame's
+        // draws say where the focus tour's anchors are now.
+        TourAnchors::beginFrame();
 
         {
             const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
@@ -556,6 +582,11 @@ int main()
         // Capture status toast lifetime (#278)
         updateCaptureStatus();
 
+        // After every window has drawn - and so reported where it is - the
+        // focus tour decides what to light (spec 023). Native windows only;
+        // it draws nothing into this ImGui frame.
+        FocusTour::tick();
+
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
         {
             destroyOcrPopups();
@@ -601,6 +632,9 @@ int main()
     // Same hazard, same reason: the corpus download's worker outlives its
     // own completion until somebody joins it.
     shutdownPublishedCorpusFetch();
+    // The tour's windows, and its last record lines and progress, before
+    // the window system goes.
+    FocusTour::shutdown();
 #ifdef KAIWA_HAS_PADDLEOCR
     Kaiwa::OCR::OCRManager::get().stop();
 #endif

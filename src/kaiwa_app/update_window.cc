@@ -19,6 +19,7 @@
 #include "settings/manager.hpp"
 
 #include <atomic>
+#include <filesystem>
 #include <thread>
 
 #include "metrics/profiler.hpp"
@@ -462,6 +463,7 @@ struct CorpusFetchState
     bool cancelRequested = false;
     bool hasResult = false;
     bool success = false;
+    bool restartNeeded = false;
     std::string stage;
     std::string error;
 };
@@ -500,6 +502,7 @@ bool startPublishedCorpusFetch()
         s.cancelRequested = false;
         s.hasResult = false;
         s.success = false;
+        s.restartNeeded = false;
         s.stage = "checking";
         s.error.clear();
     }
@@ -515,6 +518,11 @@ bool startPublishedCorpusFetch()
         []()
         {
             auto &st = corpusState();
+            // Staged, never swapped in live. This process has the corpus
+            // open on more connections than can be closed from here, and
+            // replacing a SQLite file under them left a corpus that read
+            // as empty even with every byte correct (field log, 2026-09-23
+            // 11:14). The next start installs it before anything opens it.
             const auto result = DictManagement::fetchPublishedCorpus(
                 corpusManifestUrl(), Settings::getMainDatabasePath(),
                 [](const std::string &stage, int percent)
@@ -524,19 +532,14 @@ bool startPublishedCorpusFetch()
                     std::lock_guard<std::mutex> lock(inner.mutex);
                     inner.stage = stage;
                 },
-                []() { return corpusState().cancel.load(); });
+                []() { return corpusState().cancel.load(); }, DictManagement::CorpusInstall::AtNextStart);
             {
                 std::lock_guard<std::mutex> lock(st.mutex);
                 st.hasResult = true;
                 st.success = result.ok;
+                st.restartNeeded = result.ok && result.pending;
                 st.stage = result.ok ? "ready" : "failed";
                 st.error = result.error;
-            }
-            if (result.ok)
-            {
-                // A corpus arrived under the application; every cached
-                // answer about what it holds is now wrong.
-                invalidateCorpusStateCache();
             }
             st.running.store(false);
         });
@@ -583,9 +586,43 @@ PublishedCorpusView getPublishedCorpusView()
     view.cancelRequested = s.cancelRequested;
     view.hasResult = s.hasResult;
     view.success = s.success;
+    view.restartNeeded = s.restartNeeded;
     view.stage = s.stage;
     view.error = s.error;
     return view;
+}
+
+bool restartKaiwaLens()
+{
+    RECORD_CALL();
+    char self[MAX_PATH] = {0};
+    const DWORD length = GetModuleFileNameA(nullptr, self, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH)
+    {
+        LOG_INFO("Restart: could not read this executable's path (error {})\n", GetLastError());
+        return false;
+    }
+    const std::string exe(self, length);
+    const std::string dir = std::filesystem::path(exe).parent_path().string();
+    std::string cmd = "\"" + exe + "\"";
+
+    STARTUPINFOA si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi = {};
+    // The new process starts FIRST and this one exits second, so the new
+    // one can briefly find the corpus still held. settleCorpusFiles
+    // waits that out; the alternative - exit, then somehow start - has no
+    // process left to do the starting.
+    if (!CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi))
+    {
+        LOG_INFO("Restart: CreateProcess failed (error {})\n", GetLastError());
+        return false;
+    }
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    LOG_INFO("Restart: started a new KaiwaLens to install the staged corpus; exiting\n");
+    isAppRunning.store(false);
+    return true;
 }
 
 bool startMeCabDictionaryFetch()
