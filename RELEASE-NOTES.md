@@ -19,6 +19,21 @@ on screen.
 
 ---
 
+## 0.40.37 — Save a word to Anki from its card
+
+- The word card has a row of buttons: Save to Anki, Grammar, and Related
+  words - words that sound the same, the opposite, and words of the same
+  family. Choose the Anki deck and note type in Settings > Flashcards.
+- A word you saved to Anki is shown as one you are learning on the
+  reading strip.
+- On the reading strip, rest the pointer on a word to open its card, or
+  on the coloured squares to see what the colours mean. Settings >
+  Reading strip sets how many days make a word learning or known.
+- The reading strip shows a line's translation when the line is one of
+  the example sentences, says so when there is none, and can use a
+  translator you set in Settings > Reading strip.
+- Kanji that showed no stroke order now show it.
+
 ## 0.40.36 — Space goes to the word it marks
 
 - Space and Shift+Space open the card for the word they mark, one word
