@@ -27,9 +27,11 @@
 namespace
 {
 
-bool contains(const std::vector<std::string> &list, const std::string &word)
+/// The entry for @p word on @p list, or nullptr.
+const KaiwaUI::RelatedWord *find(const std::vector<KaiwaUI::RelatedWord> &list, const std::string &word)
 {
-    return std::find(list.begin(), list.end(), word) != list.end();
+    const auto it = std::find_if(list.begin(), list.end(), [&word](const auto &r) { return r.word == word; });
+    return it == list.end() ? nullptr : &*it;
 }
 
 class WordRelationships : public ::testing::Test
@@ -57,8 +59,10 @@ TEST_F(WordRelationships, SoundsLikeComesFromTheSearchLayer)
     ASSERT_NE(id, 0u);
 
     const auto relations = KaiwaUI::gatherRelationships(*search, id, kana, kyuu);
-    EXPECT_TRUE(contains(relations.soundsLike, "\xE4\xB9\x9D")) << "nine sounds like hurry";
-    EXPECT_FALSE(contains(relations.soundsLike, kyuu)) << "a word is not its own homophone";
+    const auto *nine = find(relations.soundsLike, "\xE4\xB9\x9D");
+    ASSERT_NE(nine, nullptr) << "nine sounds like hurry";
+    EXPECT_NE(nine->meaning.find("nine"), std::string::npos) << "and says it means nine: " << nine->meaning;
+    EXPECT_EQ(find(relations.soundsLike, kyuu), nullptr) << "a word is not its own homophone";
     EXPECT_LE(relations.soundsLike.size(), 8u);
 }
 
@@ -69,7 +73,9 @@ TEST_F(WordRelationships, TheRecordedOpposite)
     ASSERT_NE(id, 0u);
     const auto relations =
         KaiwaUI::gatherRelationships(*search, id, "\xE3\x81\x82\xE3\x82\x93\xE3\x81\x9C\xE3\x82\x93", anzen);
-    EXPECT_TRUE(contains(relations.opposite, "\xE5\x8D\xB1\xE9\x99\xBA")); // 危険
+    const auto *danger = find(relations.opposite, "\xE5\x8D\xB1\xE9\x99\xBA"); // 危険
+    ASSERT_NE(danger, nullptr);
+    EXPECT_FALSE(danger->meaning.empty()) << "the opposite comes with its meaning too";
 }
 
 TEST_F(WordRelationships, AnUnknownWordHasNothingAndTheCardSaysSo)

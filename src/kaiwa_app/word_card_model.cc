@@ -185,7 +185,7 @@ std::vector<CardAction> cardActions(const CardActionInputs &in)
 RelationshipsView relationshipsView(const WordRelationships &relations, std::size_t perSection)
 {
     RelationshipsView view;
-    const auto add = [&](const char *labelKey, const std::vector<std::string> &words)
+    const auto add = [&](const char *labelKey, const std::vector<RelatedWord> &words)
     {
         RelationshipSection section{labelKey, {}};
         for (const auto &word : words)
@@ -194,7 +194,8 @@ RelationshipsView relationshipsView(const WordRelationships &relations, std::siz
             {
                 break;
             }
-            if (!word.empty() && std::find(section.words.begin(), section.words.end(), word) == section.words.end())
+            const auto sameSpelling = [&word](const RelatedWord &seen) { return seen.word == word.word; };
+            if (!word.word.empty() && std::none_of(section.words.begin(), section.words.end(), sameSpelling))
             {
                 section.words.push_back(word);
             }

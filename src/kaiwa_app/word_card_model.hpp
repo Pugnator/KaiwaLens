@@ -142,20 +142,31 @@ struct CardActionInputs
 /// not a reason to hide the question.
 std::vector<CardAction> cardActions(const CardActionInputs &in);
 
-/// What the search layer knows the word is related to (FR-007), as
-/// spellings. Filled by gatherRelationships (word_relationships.hpp).
+/// One related word and what it means. The meaning is what makes a list
+/// of homophones useful: 九 and 急 sound alike, and the learner needs to
+/// see which is "nine". Empty when the dictionary has no gloss for it.
+struct RelatedWord
+{
+    std::string word;
+    std::string meaning;
+
+    bool operator==(const RelatedWord &) const = default;
+};
+
+/// What the search layer knows the word is related to (FR-007). Filled
+/// by gatherRelationships (word_relationships.hpp).
 struct WordRelationships
 {
-    std::vector<std::string> soundsLike;
-    std::vector<std::string> opposite;
-    std::vector<std::string> family;
+    std::vector<RelatedWord> soundsLike;
+    std::vector<RelatedWord> opposite;
+    std::vector<RelatedWord> family;
 };
 
 /// One labelled line of the relationships panel.
 struct RelationshipSection
 {
     std::string labelKey; ///< card.relations.sounds_like / .opposite / .family
-    std::vector<std::string> words;
+    std::vector<RelatedWord> words;
 };
 
 /// The relationships panel: the non-empty sections in a fixed order, or,
@@ -166,8 +177,8 @@ struct RelationshipsView
     std::string statementKey; ///< card.relations.none when sections is empty
 };
 
-/// Builds the panel: each list de-duplicated in order and cut to
-/// @p perSection words.
+/// Builds the panel: each list de-duplicated by spelling, in order, and
+/// cut to @p perSection words.
 RelationshipsView relationshipsView(const WordRelationships &relations, std::size_t perSection = 8);
 
 /// Codepoint count of a UTF-8 string — the unit every span here uses.

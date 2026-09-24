@@ -197,7 +197,7 @@ TEST(CardAction, NoRelationshipsIsStatedNotAnEmptyList)
     EXPECT_EQ(none.statementKey, "card.relations.none");
 
     // An entry whose lists hold only blanks has nothing either.
-    const auto blanks = KaiwaUI::relationshipsView({{""}, {}, {""}});
+    const auto blanks = KaiwaUI::relationshipsView({{{"", "a meaning"}}, {}, {{"", ""}}});
     EXPECT_TRUE(blanks.sections.empty());
     EXPECT_FALSE(blanks.statementKey.empty());
 }
@@ -208,12 +208,17 @@ TEST(CardAction, RelationshipSectionsAreLabelledOrderedAndCut)
     const std::string kyuu2 = "\xE6\x97\xA7"; // 旧
     const std::string kiken = "\xE5\x8D\xB1\xE9\x99\xBA";
     // No opposite recorded: its section is left out, not shown empty.
-    const auto view = KaiwaUI::relationshipsView({{kyuu, kyuu2, kyuu}, {}, {kiken, "a", "b", "c"}}, 2);
+    const KaiwaUI::RelatedWord nine{kyuu, "nine"};
+    const KaiwaUI::RelatedWord old{kyuu2, "old"};
+    const KaiwaUI::RelatedWord danger{kiken, "danger"};
+    const KaiwaUI::RelatedWord a{"a", ""};
+    const auto view =
+        KaiwaUI::relationshipsView({{nine, old, {kyuu, "a second nine"}}, {}, {danger, a, {"b", ""}, {"c", ""}}}, 2);
     ASSERT_EQ(view.sections.size(), 2u);
     EXPECT_TRUE(view.statementKey.empty());
     EXPECT_EQ(view.sections[0].labelKey, "card.relations.sounds_like");
-    EXPECT_EQ(view.sections[0].words, (std::vector<std::string>{kyuu, kyuu2}));
+    EXPECT_EQ(view.sections[0].words, (std::vector<KaiwaUI::RelatedWord>{nine, old})) << "first spelling wins";
     EXPECT_EQ(view.sections[1].labelKey, "card.relations.family");
-    EXPECT_EQ(view.sections[1].words, (std::vector<std::string>{kiken, "a"}));
+    EXPECT_EQ(view.sections[1].words, (std::vector<KaiwaUI::RelatedWord>{danger, a}));
 }
 } // anonymous namespace

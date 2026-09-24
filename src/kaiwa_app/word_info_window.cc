@@ -1394,16 +1394,22 @@ void drawKaiwa_wordInfoWindow()
                 {
                     ImGui::TextDisabled("%s", ui::tr(s_relations.statementKey));
                 }
+                // Each word with its meaning: a list of homophones is only
+                // useful if it says which one is "nine".
                 for (const auto &section : s_relations.sections)
                 {
-                    std::string words;
-                    for (const auto &w : section.words)
-                    {
-                        words += (words.empty() ? "" : "\xE3\x80\x81") + w; // 、
-                    }
                     ImGui::TextDisabled("%s", ui::tr(section.labelKey));
-                    ImGui::SameLine();
-                    ImGui::TextWrapped("%s", words.c_str());
+                    ImGui::Indent();
+                    for (const auto &related : section.words)
+                    {
+                        ImGui::TextUnformatted(related.word.c_str());
+                        if (!related.meaning.empty())
+                        {
+                            ImGui::SameLine();
+                            ImGui::TextDisabled("%s", related.meaning.c_str());
+                        }
+                    }
+                    ImGui::Unindent();
                 }
             }
         }
