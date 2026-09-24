@@ -24,6 +24,19 @@ using namespace PopupText;
 const std::string kMuku = "\xe5\x90\x91";            // 向
 const std::string kNekoWaGairaishu = "\xe7\x8c\xab"; // 猫
 
+TEST(PopupText, OnlyTextWithJapaneseIsJapanese)
+{
+    EXPECT_FALSE(hasJapanese(""));
+    EXPECT_FALSE(hasJapanese("Press START to continue"));
+    EXPECT_FALSE(hasJapanese("HP 120/120  Lv.5"));
+    EXPECT_FALSE(hasJapanese("\xE3\x80\x82\xE3\x80\x81!?")) << "Japanese punctuation alone is not Japanese text";
+    EXPECT_TRUE(hasJapanese("\xE3\x81\x82")) << "hiragana";
+    EXPECT_TRUE(hasJapanese("\xE3\x82\xA2")) << "katakana";
+    EXPECT_TRUE(hasJapanese("\xE9\xA3\x9F")) << "a kanji";
+    EXPECT_TRUE(hasJapanese("\xEF\xBD\xB1")) << "half-width katakana";
+    EXPECT_TRUE(hasJapanese("Lv.5 \xE3\x83\xAC\xE3\x83\x99\xE3\x83\xAB")) << "a box mixing both is kept whole";
+}
+
 TEST(PopupText, Utf8CharCountHandlesAllLengths)
 {
     EXPECT_EQ(utf8CharCount(""), 0);

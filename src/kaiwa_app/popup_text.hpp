@@ -33,6 +33,11 @@ std::string verticalize(const std::string &text);
 std::wstring utf8ToWide(const std::string &text);
 std::string wideToUtf8(const std::wstring &text);
 
+/// Whether @p utf8 holds any Japanese: kana, a kanji, or the iteration mark.
+/// A recognised box without any is not what KaiwaLens reads: English UI
+/// text, a score, noise. It is not shown at all.
+bool hasJapanese(const std::string &utf8);
+
 /// True for the separators the display inserts between tokens: the spaces
 /// from tokenization and the newlines from verticalization.
 bool isSeparator(wchar_t ch);

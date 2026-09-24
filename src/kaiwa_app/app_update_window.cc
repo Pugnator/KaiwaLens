@@ -39,13 +39,16 @@
 #include "settings/manager.hpp"
 #include "logger/log.hpp"
 #include "imgui/imgui.h"
+#include "imgui/imgui_internal.h" // a window's unclamped size, for fitting the Idle window
 // This window opens and closes its own ImGui frame, so it needs the two
 // backends and a GL header for the clear, exactly as the other windows do.
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <filesystem>
 #include <format>
 #include <mutex>
@@ -123,6 +126,10 @@ static std::atomic<unsigned> g_manifestGeneration{0};
 /// stops the overlay stealing focus from whatever the user is doing thirty
 /// times a second while a notification sits on screen.
 static bool g_overlayRaised = false;
+/// This frame's update windows as one size, and the size KaiwaLens's
+/// window was last fitted to in Idle (0 when it was not).
+static ImVec2 g_idleContent{0.0f, 0.0f};
+static ImVec2 g_idleHost{0.0f, 0.0f};
 
 /// <data root>/updates, beside db/ — a verified installer survives a
 /// declined ask, so the next launch skips the download.
@@ -465,7 +472,12 @@ static void ensureOverlayVisible()
     }
     g_overlayRaised = true;
 
-    glfwSetWindowOpacity(overlayWindow, 1.0f);
+    // In Idle the window is the full-screen overlay: it is shown once it
+    // has been fitted to the prompt (fitIdleHost), not before.
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Idle)
+    {
+        glfwSetWindowOpacity(overlayWindow, 1.0f);
+    }
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
     glfwRestoreWindow(overlayWindow);
     glfwFocusWindow(overlayWindow);
@@ -490,6 +502,77 @@ static void returnOverlayToIdle()
         glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
         glfwSetWindowOpacity(overlayWindow, 0.0f);
     }
+    // The window was fitted to the prompt; the next mode sizes it as it
+    // needs (a capture covers the monitor again), within the usual floor.
+    if (g_idleHost.x > 0.0f)
+    {
+        glfwSetWindowSizeLimits(overlayWindow, 640, 480, GLFW_DONT_CARE, GLFW_DONT_CARE);
+        g_idleHost = ImVec2(0.0f, 0.0f);
+    }
+}
+
+/// Where an update window goes: the window's corner in Idle, where the
+/// window is then fitted to it; the middle of whatever screen is up
+/// otherwise.
+static void placeUpdateWindow(ImGuiCond cond)
+{
+    RECORD_CALL();
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
+    {
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
+        return;
+    }
+    ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f), cond,
+                            ImVec2(0.5f, 0.5f));
+}
+
+/// Inside Begin: count this window into the size the Idle window takes.
+///
+/// What the window WANTS, not the size it got: ImGui caps an auto-sized
+/// window at the viewport, and in Idle the viewport is the window being
+/// fitted - measured by its own size, the prompt shrank to its title bar
+/// and stayed there (seen: 477x50). Its content as last laid out, plus
+/// padding and title bar, is not capped. @p minWidth is the width
+/// constraint the window was given.
+static void noteUpdateWindow(float minWidth)
+{
+    RECORD_CALL();
+    const ImGuiWindow *window = ImGui::GetCurrentWindow();
+    if (window->ContentSizeIdeal.x <= 0.0f)
+    {
+        return; // its first frame: nothing laid out to measure yet
+    }
+    const float w =
+        window->ContentSizeIdeal.x + window->WindowPadding.x * 2.0f + window->DecoOuterSizeX1 + window->DecoOuterSizeX2;
+    const float h =
+        window->ContentSizeIdeal.y + window->WindowPadding.y * 2.0f + window->DecoOuterSizeY1 + window->DecoOuterSizeY2;
+    g_idleContent.x = (std::max)(g_idleContent.x, (std::max)(w, minWidth));
+    g_idleContent.y = (std::max)(g_idleContent.y, h);
+}
+
+/// After this frame's update windows: in Idle, fit KaiwaLens's window to
+/// them, centred on the monitor under the pointer, and show it once its
+/// size has settled. Idle, the window is the full-screen overlay, and the
+/// prompt used to paint the screen's whole width and height behind
+/// itself (field report, 2026-09-24).
+static void fitIdleHost()
+{
+    RECORD_CALL();
+    if (!overlayWindow || kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Idle ||
+        g_idleContent.x <= 0.0f)
+    {
+        return;
+    }
+    const int w = static_cast<int>(std::ceil(g_idleContent.x));
+    const int h = static_cast<int>(std::ceil(g_idleContent.y));
+    if (w != static_cast<int>(g_idleHost.x) || h != static_cast<int>(g_idleHost.y))
+    {
+        glfwSetWindowSizeLimits(overlayWindow, 1, 1, GLFW_DONT_CARE, GLFW_DONT_CARE);
+        centerWindowOnCursorMonitor(overlayWindow, w, h);
+        g_idleHost = ImVec2(static_cast<float>(w), static_cast<float>(h));
+        return; // shown next frame, drawn at the size it now has
+    }
+    glfwSetWindowOpacity(overlayWindow, 1.0f);
 }
 
 void drawKaiwa_appUpdatePrompt()
@@ -519,6 +602,8 @@ void drawKaiwa_appUpdatePrompt()
         kaiwaClearToGround();
     }
 
+    g_idleContent = ImVec2(0.0f, 0.0f);
+
     // "Up to date" transient message (3s)
     if (g_showUpToDate.load())
     {
@@ -532,14 +617,14 @@ void drawKaiwa_appUpdatePrompt()
         }
         else
         {
-            ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
-                                    ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+            placeUpdateWindow(ImGuiCond_Always);
             // A width to start from, not a limit: the line decides (spec 024).
             ImGui::SetNextWindowSizeConstraints(ImVec2(350, 0), ImVec2(FLT_MAX, FLT_MAX));
             if (ImGui::Begin("##UpToDate", nullptr,
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
             {
+                noteUpdateWindow(350.0f);
                 kaiwaStatusText(KaiwaStatus::Success, ui::fill("update.app.up_to_date", {{"version", KAIWA_VERSION}}));
             }
             ImGui::End();
@@ -561,14 +646,14 @@ void drawKaiwa_appUpdatePrompt()
         }
         else
         {
-            ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
-                                    ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+            placeUpdateWindow(ImGuiCond_Always);
             // A width to start from, not a limit: the line decides (spec 024).
             ImGui::SetNextWindowSizeConstraints(ImVec2(350, 0), ImVec2(FLT_MAX, FLT_MAX));
             if (ImGui::Begin("##UpdateCheckFailed", nullptr,
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
             {
+                noteUpdateWindow(350.0f);
                 kaiwaStatusText(KaiwaStatus::Warning, std::string_view(ui::tr("update.app.check_failed")));
                 ImGui::TextUnformatted(ui::tr("update.app.check_failed_hint"));
             }
@@ -579,6 +664,7 @@ void drawKaiwa_appUpdatePrompt()
     // Update prompt
     if (!g_showUpdatePrompt.load())
     {
+        fitIdleHost();
         return;
     }
 
@@ -590,19 +676,22 @@ void drawKaiwa_appUpdatePrompt()
         info = g_updateInfo;
     }
 
-    ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
-                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    const bool idle = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle;
+    placeUpdateWindow(ImGuiCond_Appearing);
     // At least 450 px, and as wide as its headline and buttons need: a
     // fixed 450 cut the headline off in English already, and a
     // translation is longer (spec 024, FR-009). The release notes wrap
-    // at whatever width that gives.
-    ImGui::SetNextWindowSizeConstraints(ImVec2(450, 0), ImVec2(ImGui::GetIO().DisplaySize.x * 0.9f, FLT_MAX));
+    // at whatever width that gives. In Idle the window follows the
+    // prompt, so the screen it is on is not a limit to measure against.
+    ImGui::SetNextWindowSizeConstraints(ImVec2(450, 0),
+                                        ImVec2(idle ? FLT_MAX : ImGui::GetIO().DisplaySize.x * 0.9f, FLT_MAX));
 
     bool open = true;
     if (ImGui::Begin(ui::label("update.prompt.title", "KaiwaLensAppUpdate"), &open,
                      ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
-                         ImGuiWindowFlags_NoSavedSettings))
+                         ImGuiWindowFlags_NoSavedSettings | (idle ? ImGuiWindowFlags_NoMove : 0)))
     {
+        noteUpdateWindow(450.0f);
         ImGui::TextColored(kaiwaTheme().accentText, "%s", ui::tr("update.app.available"));
         ImGui::Spacing();
 
@@ -725,6 +814,7 @@ void drawKaiwa_appUpdatePrompt()
         }
     }
     ImGui::End();
+    fitIdleHost();
 
     if (!open)
     {

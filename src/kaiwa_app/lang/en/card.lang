@@ -58,7 +58,7 @@ card.inflection.polite_negative_past = polite negative past
 
 # == Kanji ==
 card.kanji.no_entry = No kanji dictionary entry.
-card.kanji.no_strokes = No stroke data for this word.
+card.kanji.no_strokes = This word is written without kanji.
 card.kanji.strokes[one] = {count} stroke
 card.kanji.strokes[other] = {count} strokes
 card.kanji.strokes.tip = Strokes in the character, in the order the diagram animates them.

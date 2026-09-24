@@ -124,4 +124,23 @@ TEST(CardText, PrefixAndCountAreCodepointBased)
     EXPECT_EQ(cardUtf8Prefix("食べません", 99), "食べません");
     EXPECT_EQ(cardUtf8Prefix("", 3), "");
 }
+
+TEST(WordCardModel, KanjiTabListsTheKanjiOfWhatIsShown)
+{
+    const uint32_t hagi = 0x8429;  // 萩
+    const uint32_t shoku = 0x98DF; // 食
+    // Looked up in kana: the kanji of the spelling the card shows, お萩,
+    // and not 御 from the other spelling 御萩, which is never passed.
+    EXPECT_EQ(KaiwaUI::cardKanji("\xE3\x81\x8A\xE3\x81\xAF\xE3\x81\x8E", "\xE3\x81\x8A\xE8\x90\xA9"),
+              (std::vector<uint32_t>{hagi}));
+    // Looked up with kanji: those, and the shown spelling adds nothing.
+    EXPECT_EQ(KaiwaUI::cardKanji("\xE9\xA3\x9F\xE3\x81\xB9\xE3\x82\x8B", "\xE8\x90\xA9"),
+              (std::vector<uint32_t>{shoku}));
+    // A word with no kanji anywhere: nothing to list.
+    EXPECT_TRUE(KaiwaUI::cardKanji("\xE3\x81\x93\xE3\x82\x8C", "").empty());
+    // Full-width punctuation and half-width katakana are not kanji.
+    EXPECT_TRUE(KaiwaUI::cardKanji("\xEF\xBC\x81\xEF\xBD\xB1", "").empty());
+    // Each kanji once, in order.
+    EXPECT_EQ(KaiwaUI::cardKanji("\xE9\xA3\x9F\xE8\x90\xA9\xE9\xA3\x9F", ""), (std::vector<uint32_t>{shoku, hagi}));
+}
 } // anonymous namespace

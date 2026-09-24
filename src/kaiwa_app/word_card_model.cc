@@ -29,6 +29,35 @@ std::string bracketLabel(const Grammar::ConstructionMatch &match)
 }
 } // namespace
 
+std::vector<uint32_t> cardKanji(const std::string &lookedUp, const std::string &shownSpelling)
+{
+    // Kanji only: the unified block, extension A, the compatibility block
+    // and the planes above. "Anything from U+4E00 up" also took in
+    // full-width punctuation and half-width katakana.
+    const auto isKanji = [](char32_t cp)
+    {
+        return (cp >= 0x4E00 && cp <= 0x9FFF) || (cp >= 0x3400 && cp <= 0x4DBF) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+               (cp >= 0x20000 && cp <= 0x3FFFF);
+    };
+    std::vector<uint32_t> out;
+    const auto collect = [&](const std::string &text)
+    {
+        for (const char32_t cp : UnicodeConvert::detail::utf8ToUtf32(text))
+        {
+            if (isKanji(cp) && std::find(out.begin(), out.end(), static_cast<uint32_t>(cp)) == out.end())
+            {
+                out.push_back(static_cast<uint32_t>(cp));
+            }
+        }
+    };
+    collect(lookedUp);
+    if (out.empty())
+    {
+        collect(shownSpelling);
+    }
+    return out;
+}
+
 std::size_t cardCodepointCount(const std::string &utf8)
 {
     return UnicodeConvert::detail::utf8ToUtf32(utf8).size();

@@ -19,6 +19,7 @@
 #include "nihongo/grammar/constructions.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -94,6 +95,13 @@ WordCardModel buildWordCardModel(const std::string &scannedSurface, const std::s
                                  const std::string &dictionaryReading, const std::string &gloss,
                                  const std::vector<Grammar::ConstructionMatch> &matches,
                                  const std::string &inflectionLabel = {});
+
+/// The kanji the card's Kanji tab lists, in order, each once: those of
+/// what was looked up; for a word looked up in kana, those of
+/// @p shownSpelling - the one spelling the card shows under it - and no
+/// other. Not every spelling of every entry: おはぎ listed 御 from 御萩,
+/// a spelling the card never shows (field report, 2026-09-24).
+std::vector<uint32_t> cardKanji(const std::string &lookedUp, const std::string &shownSpelling);
 
 /// Codepoint count of a UTF-8 string — the unit every span here uses.
 std::size_t cardCodepointCount(const std::string &utf8);

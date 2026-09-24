@@ -59,6 +59,8 @@
 #include <opencv2/core.hpp>
 #include "metrics/profiler.hpp"
 
+#include "popup_text.hpp"
+
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -161,13 +163,14 @@ int distinctDaysOf(const std::string &surface)
 }
 
 /// The OCR result's items as one line, in the order the engine returned
-/// them, low-confidence boxes dropped exactly as the popup path drops them.
+/// them, low-confidence boxes and boxes without Japanese dropped exactly
+/// as the popup path drops them.
 std::string joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
 {
     std::string text;
     for (const auto &item : result.items)
     {
-        if (item.confidence < 0.3f || item.text.empty())
+        if (item.confidence < 0.3f || !PopupText::hasJapanese(item.text))
         {
             continue;
         }

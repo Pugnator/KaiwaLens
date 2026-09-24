@@ -12,3 +12,6 @@ capture.status.models_failed = Распознавание текста недо�
 capture.status.timed_out = Распознавание текста заняло слишком много времени.
 # en: No text recognized
 capture.status.no_text = Текст не распознан
+
+# en: No Japanese text found
+capture.status.no_japanese = Японский текст не найден

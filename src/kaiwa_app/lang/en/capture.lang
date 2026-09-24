@@ -7,3 +7,5 @@ capture.status.unavailable = Text recognition is unavailable
 capture.status.models_failed = Text recognition is unavailable: its models did not load.
 capture.status.timed_out = Text recognition took too long.
 capture.status.no_text = No text recognized
+# Text was read, but none of it was Japanese; it is not shown.
+capture.status.no_japanese = No Japanese text found

@@ -84,8 +84,8 @@ card.inflection.negative_past = отрицательная, прошедшее �
 card.inflection.polite_negative_past = вежливая отрицательная, прошедшее время
 # en: No kanji dictionary entry.
 card.kanji.no_entry = Этого иероглифа нет в словаре.
-# en: No stroke data for this word.
-card.kanji.no_strokes = Для этого слова нет данных о чертах.
+# en: This word is written without kanji.
+card.kanji.no_strokes = Это слово пишется без иероглифов.
 # en: {count} stroke | {count} strokes
 card.kanji.strokes[one] = {count} черта
 card.kanji.strokes[few] = {count} черты

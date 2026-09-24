@@ -426,22 +426,6 @@ static std::optional<Tour::Rect> popupsArea()
     return area.empty() ? std::nullopt : std::optional<Tour::Rect>(area);
 }
 
-/// Whether @p utf8 holds any Japanese: kana, or a kanji from the unified
-/// block or its extension A. A capture of English, or of noise, is not a
-/// capture the reading step can go on from (US1 acceptance 5).
-static bool hasJapanese(const std::string &utf8)
-{
-    RECORD_CALL();
-    for (const wchar_t ch : PopupText::utf8ToWide(utf8))
-    {
-        if ((ch >= 0x3040 && ch <= 0x30FF) || (ch >= 0x3400 && ch <= 0x4DBF) || (ch >= 0x4E00 && ch <= 0x9FFF))
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 static std::vector<std::string> prefetchLookups()
 {
     RECORD_CALL();
@@ -1365,6 +1349,13 @@ void presentOcrResult(bool takeFocus)
         {
             continue;
         }
+        // Only Japanese is read: a box of English UI text, a score or
+        // noise is not shown at all (field report, 2026-09-24).
+        if (!PopupText::hasJapanese(item.text))
+        {
+            LOG_DEBUG("[OCR] Box[{}] skipped, no Japanese: {}\n", i, item.text);
+            continue;
+        }
 
         LOG_INFO("[OCR] Box[{}] text: {}\n", i, item.text);
 
@@ -1383,27 +1374,21 @@ void presentOcrResult(bool takeFocus)
         // Start building those cards now, so the hover finds them ready.
         SnippetProcessor::get().prefetch(prefetchLookups());
 
-        // The focus tour: where the words are, and whether this capture
-        // found any Japanese to go on with.
+        // The focus tour: where the words are. Every popup holds Japanese
+        // now, so there is something to go on with.
         TourAnchors::provide(std::string(Tour::Anchor::OcrPopups), popupsArea);
-        bool japanese = false;
-        for (const auto &item : cachedOcrResult.items)
-        {
-            japanese = japanese || hasJapanese(item.text);
-        }
-        if (japanese)
-        {
-            FocusTour::note(Tour::Event::WordsRecognised);
-        }
-        else
-        {
-            FocusTour::noteNoJapanese();
-        }
+        FocusTour::note(Tour::Event::WordsRecognised);
     }
     else
     {
+        // Say which: nothing read at all, or only text that is not Japanese.
+        const bool readSomething =
+            std::any_of(cachedOcrResult.items.begin(), cachedOcrResult.items.end(),
+                        [](const auto &item) { return item.confidence >= 0.3f && !item.text.empty(); });
         g_awaitingResult = false;
-        showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr("capture.status.no_text")), true, 2.5);
+        showStatus(KaiwaUI::Text::wide(
+                       KaiwaUI::Text::tr(readSomething ? "capture.status.no_japanese" : "capture.status.no_text")),
+                   true, 2.5);
         FocusTour::noteNoJapanese();
     }
     (void)takeFocus;

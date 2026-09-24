@@ -53,10 +53,11 @@ struct KanjiCardRow
 static std::string s_kanjiRowsFor;
 static std::vector<KanjiCardRow> s_kanjiRows;
 
-/// Rebuild s_kanjiRows for @p snippet if stale: every distinct kanji of the
-/// scanned surface and of the matched entries' spellings, with its KANJIDIC
-/// facts. Callers gate on hasWordInfo so a mid-lookup frame cannot pin an
-/// empty cache under the final key.
+/// Rebuild s_kanjiRows for @p snippet if stale: the kanji of what was
+/// looked up or, for a word looked up in kana, of the one spelling the
+/// card shows under it, each with its KANJIDIC facts. Callers gate on
+/// hasWordInfo so a mid-lookup frame cannot pin an empty cache under the
+/// final key.
 static void ensureKanjiRows(const std::string &snippet, const SnippetInfo &info)
 {
     if (s_kanjiRowsFor == snippet)
@@ -66,27 +67,11 @@ static void ensureKanjiRows(const std::string &snippet, const SnippetInfo &info)
     s_kanjiRowsFor = snippet;
     s_kanjiRows.clear();
 
-    std::unordered_set<uint32_t> seenCp;
-    std::vector<uint32_t> orderedCps;
-    const auto collect = [&](const std::string &text)
-    {
-        for (const char32_t cp32 : UnicodeConvert::detail::utf8ToUtf32(text))
-        {
-            const auto cp = static_cast<uint32_t>(cp32);
-            if (cp >= 0x4E00 && seenCp.insert(cp).second)
-            {
-                orderedCps.push_back(cp);
-            }
-        }
-    };
-    collect(snippet); // the headline itself first — tooltip order follows it
-    for (const auto &wordInfo : info.getWords())
-    {
-        for (const auto &kanjiForm : wordInfo.getKanji())
-        {
-            collect(kanjiForm);
-        }
-    }
+    // The spelling the card shows under the word: the top entry's first.
+    const std::string shownSpelling = !info.getWords().empty() && !info.getWords().front().getKanji().empty()
+                                          ? info.getWords().front().getKanji().front()
+                                          : std::string();
+    const std::vector<uint32_t> orderedCps = KaiwaUI::cardKanji(snippet, shownSpelling);
 
     auto search = SnippetProcessor::get().lockSearch();
     for (const uint32_t cp : orderedCps)
@@ -1414,7 +1399,32 @@ void drawKaiwa_wordInfoWindow()
             for (const auto &row : s_kanjiRows)
             {
                 ImGui::PushID(static_cast<int>(row.cp));
-                const bool drawn = KaiwaUI::drawKanjiStrokes(row.cp, 110.0f);
+                bool drawn = KaiwaUI::drawKanjiStrokes(row.cp, 110.0f);
+                if (!drawn)
+                {
+                    // No stroke order for it: the character itself, large, so
+                    // the readings and meaning beside it say what they are of.
+                    // Without it the row was readings of nothing visible.
+                    std::string glyph;
+                    const uint32_t cp = row.cp;
+                    if (cp < 0x10000)
+                    {
+                        glyph += static_cast<char>(0xE0 | (cp >> 12));
+                        glyph += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+                        glyph += static_cast<char>(0x80 | (cp & 0x3F));
+                    }
+                    else
+                    {
+                        glyph += static_cast<char>(0xF0 | (cp >> 18));
+                        glyph += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+                        glyph += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+                        glyph += static_cast<char>(0x80 | (cp & 0x3F));
+                    }
+                    ImGui::PushFont(nullptr, 64.0f);
+                    ImGui::TextUnformatted(glyph.c_str());
+                    ImGui::PopFont();
+                    drawn = true;
+                }
                 anyDrawn |= drawn;
                 const bool hasFacts = !row.kun.empty() || !row.on.empty() || !row.meanings.empty();
                 if (hasFacts)
