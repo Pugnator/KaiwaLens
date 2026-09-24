@@ -138,6 +138,60 @@ TEST_F(UiText, TheShippedFilesParseCleanAndEnglishIsReleased)
 }
 
 // ──────────────────────────────────────────────────────────────────────
+// The shipped Russian (spec 024 US2): its counts, and the gate.
+// ──────────────────────────────────────────────────────────────────────
+TEST_F(UiText, TheShippedRussianCountsTheRussianWay)
+{
+    Text::initFrom("ru", {}, true);
+    ASSERT_EQ(Text::currentCode(), "ru");
+    const std::string raz = "\xD1\x80\xD0\xB0\xD0\xB7 ";   // "раз "
+    const std::string raza = "\xD1\x80\xD0\xB0\xD0\xB7\xD0\xB0 "; // "раза "
+    const auto lookups = [](int n) { return Text::plural("card.lookups", n, {{"date", "D"}}); };
+    for (int n : {1, 21})
+    {
+        EXPECT_NE(lookups(n).find(std::to_string(n) + " " + raz), std::string::npos) << lookups(n);
+    }
+    for (int n : {3, 22})
+    {
+        EXPECT_NE(lookups(n).find(std::to_string(n) + " " + raza), std::string::npos) << lookups(n);
+    }
+    for (int n : {5, 11, 12})
+    {
+        EXPECT_NE(lookups(n).find(std::to_string(n) + " " + raz), std::string::npos) << lookups(n);
+    }
+    // A second noun, a second set of endings: черта, черты, черт.
+    EXPECT_EQ(Text::plural("card.kanji.strokes", 1), "1 \xD1\x87\xD0\xB5\xD1\x80\xD1\x82\xD0\xB0");
+    EXPECT_EQ(Text::plural("card.kanji.strokes", 22), "22 \xD1\x87\xD0\xB5\xD1\x80\xD1\x82\xD1\x8B");
+    EXPECT_EQ(Text::plural("card.kanji.strokes", 11), "11 \xD1\x87\xD0\xB5\xD1\x80\xD1\x82");
+    EXPECT_NE(std::string(Text::tr("common.error")), "Error") << "Russian fell back to English";
+}
+
+TEST_F(UiText, TheShippedRussianIsOfferedOnlyOnceReviewed)
+{
+    Text::initFrom("", {"ru-RU"}, true);
+    const Text::LanguageInfo *ru = nullptr;
+    const auto listed = Text::available();
+    for (const auto &info : listed)
+    {
+        ru = info.code == "ru" ? &info : ru;
+    }
+    ASSERT_NE(ru, nullptr) << "Russian is not compiled in";
+    if (!ru->draft)
+    {
+        // Reviewed and complete: released, so Windows' language picks it.
+        Text::initFrom("", {"ru-RU"}, false);
+        EXPECT_EQ(Text::currentCode(), "ru");
+        return;
+    }
+    EXPECT_EQ(Text::currentCode(), "en") << "a draft is never chosen from Windows' language";
+    Text::initFrom("", {"ru-RU"}, false);
+    EXPECT_FALSE(offered("ru")) << "a draft is offered while drafts are hidden";
+    EXPECT_EQ(Text::currentCode(), "en");
+    Text::initFrom("ru", {"ru-RU"}, false);
+    EXPECT_EQ(Text::currentCode(), "en") << "a hidden draft named in the setting was used";
+}
+
+// ──────────────────────────────────────────────────────────────────────
 // Lookup, labels and the fallback chain.
 // ──────────────────────────────────────────────────────────────────────
 TEST_F(UiText, LabelsKeepTheirIdentityWhateverTheText)

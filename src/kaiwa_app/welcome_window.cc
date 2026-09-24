@@ -112,6 +112,13 @@ void drawWhatsNew()
     ImGui::TextColored(palette.accentText, "%s", ui::fill("welcome.heading", {{"version", KAIWA_VERSION}}).c_str());
     ImGui::SetWindowFontScale(0.5f);
     ImGui::Spacing();
+    // The notes are English whatever the interface language (FR-024):
+    // say so, rather than let them read as a translation that failed.
+    if (!g_state.notes.empty() && ui::currentCode() != "en")
+    {
+        kaiwaHint(ui::tr("welcome.notes_in_english"));
+        ImGui::Spacing();
+    }
 
     const float buttonRow = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().WindowPadding.y;
     ImGui::BeginChild("##notes", ImVec2(0, ImGui::GetWindowHeight() - ImGui::GetCursorPosY() - buttonRow), false);

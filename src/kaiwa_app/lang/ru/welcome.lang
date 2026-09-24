@@ -1,0 +1,17 @@
+# welcome: translated from lang/en/welcome.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: What's new
+welcome.title = Что нового
+# en: What's new in KaiwaLens {version}
+welcome.heading = Что нового в KaiwaLens {version}
+# en: This build has no release notes. Everything that changed is in RELEASE-NOTES.md alongside the application.
+welcome.no_notes = В этой сборке нет описания изменений. Все изменения перечислены в файле RELEASE-NOTES.md рядом с программой.
+# en: Continue
+welcome.continue = Продолжить
+# en: Show me around
+welcome.show_tour = Пройти экскурсию
+
+# en: Release notes are written in English.
+welcome.notes_in_english = Описание изменений написано на английском языке.

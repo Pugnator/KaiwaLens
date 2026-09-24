@@ -1,0 +1,41 @@
+# KaiwaLens interface text: Russian (spec 024).
+#
+# Translated from lang/en. Each screen area has its own file beside this one,
+# and every phrase sits under the English it translates ("# en:" lines,
+# written by tools/check_lang.py --sync ru). The format is described in
+# specs/024-ui-localization/contracts/lang-file.md.
+#
+# Russian stays a draft, offered only in debug builds or with
+# ui.show_draft_languages, until a fluent speaker has read each area file
+# and added "reviewed = <name>, <date>" to it (FR-023). Machine-translated
+# or unread text is never marked reviewed.
+#
+# House style, as in docs/UI-WRITING.md:
+# - address the learner as "вы", lower case; buttons are verbs in the
+#   infinitive ("Скачать словари"), as Windows writes them;
+# - quotes are «ёлочки»; a dash between words is the em dash, " — ";
+#   a percentage has a no-break space before the sign;
+# - Windows' own names are written as Russian Windows shows them.
+
+language = Русский
+plural = ru
+
+# == Terms ==
+# One term per concept, and the words that never reach a learner's screen.
+# The build check fails any phrase that uses a word from the "never" column.
+#
+# concept | use | never
+# рамки со словами, показанные поверх игры или страницы | рамки слов | OCR, попап, всплывашка, сниппет
+# карточка с чтением и значениями слова | карточка слова | попап, всплывашка
+# чтение текста с экрана | прочитать текст, распознать текст | OCR, парсинг, парсить
+# словари и примеры предложений, которые знает KaiwaLens | словари, примеры предложений | корпус, индекс, UniDic, MeCab
+# разбиение предложения на слова | разбивка на слова | токен, токены, токенизатор, токенизация
+# карточки для повторения в Anki | карточки Anki, колода | флешкарты, флэшкарты
+# зона экрана, за которой следит KaiwaLens | зона наблюдения | вотч, watch zone
+# значки у часов на панели задач | область уведомлений | трей, системный трей
+# сочетание клавиш | сочетание клавиш | хоткей, хоткеи, горячие клавиши
+# первая загрузка словарей | установка словарей | сетап, инсталляция
+# высота тона в японском слове | тональное ударение, мора | питч, питч-акцент
+# чтение иероглифа | он-чтение, кун-чтение | онъёми, кунъёми
+# знакомство с программой по шагам | экскурсия | тур, туториал, онбординг
+# == End terms ==

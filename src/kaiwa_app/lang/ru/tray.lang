@@ -1,0 +1,26 @@
+# tray: translated from lang/en/tray.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: Settings
+tray.settings = Настройки
+# en: Anki Deck Browser
+tray.anki = Колоды Anki
+# en: Word games
+tray.word_games = Игры со словами
+# en: Check for Updates
+tray.check_updates = Проверить обновления
+# en: Exit
+tray.exit = Выход
+# en: KaiwaLens {version}
+tray.tip.title = KaiwaLens {version}
+# en: Text recognition ({engine}): loading…
+tray.tip.loading = Распознавание текста ({engine}): загрузка…
+# en: Text recognition ({engine}): ready
+tray.tip.ready = Распознавание текста ({engine}): готово
+# en: KaiwaLens: a keyboard shortcut is unavailable
+tray.hotkey_unavailable.title = KaiwaLens: сочетание клавиш недоступно
+# en: Already used by another application:
+tray.hotkey_unavailable.body = Уже занято другим приложением:
+# en: {shortcut} ({action})
+tray.hotkey_unavailable.item = {shortcut} ({action})

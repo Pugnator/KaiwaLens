@@ -1,0 +1,174 @@
+# settings: translated from lang/en/settings.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: KaiwaLens
+settings.title = KaiwaLens
+# en: Settings
+settings.heading = Настройки
+# en: Appearance
+settings.appearance = Оформление
+# en: Theme
+settings.theme = Тема
+# en: Light
+settings.theme.light = Светлая
+# en: Dark
+settings.theme.dark = Тёмная
+# en: Kotoba Battle keeps its own board colours.
+settings.theme.kotoba_note = У Kotoba Battle свои цвета доски.
+# en: Database path
+settings.database_path = Путь к базе данных
+# en: Romanization
+settings.romanization = Запись латиницей
+# en: Reload settings
+settings.reload = Перечитать настройки
+# en: Download the current dictionaries
+settings.download_dictionaries = Скачать актуальные словари
+# en: Update dictionaries
+settings.update_dictionaries = Обновить словари
+# en: Build the dictionaries from their original sources
+settings.build_from_source = Собирать словари из первоисточников
+# en: Off: one 280 MB download of the finished dictionaries. On: about 800 MB of source archives, processed here - slower, and the only way to data newer than the last published dictionaries.
+settings.build_from_source.hint = Выключено: одна загрузка готовых словарей, 280 МБ. Включено: около 800 МБ исходных архивов, которые обрабатываются на этом компьютере. Это дольше, зато только так можно получить данные новее последних опубликованных словарей.
+# en: Cancelling…
+settings.cancelling = Отмена…
+# en: Cancel the download
+settings.cancel_download = Отменить загрузку
+# en: Dictionaries downloaded and checked. Restart KaiwaLens to start using them.
+settings.downloaded = Словари скачаны и проверены. Перезапустите KaiwaLens, чтобы начать ими пользоваться.
+# en: Restart now
+settings.restart_now = Перезапустить
+# en: Dictionaries installed. They are in use from the next lookup.
+settings.installed = Словари установлены. Они используются со следующего поиска.
+# en: The dictionary download failed: {detail}
+settings.download_failed = Не удалось скачать словари: {detail}
+# en: Ready.
+settings.status.ready = Готово.
+# en: Settings reloaded.
+settings.status.reloaded = Настройки перечитаны.
+# en: Downloading the dictionaries…
+settings.status.downloading = Скачиваются словари…
+# en: A dictionary job is already running.
+settings.status.job_running = Работа со словарями уже идёт.
+# en: Updating dictionaries…
+settings.status.updating = Словари обновляются…
+# en: Building from the sources is available again. It downloads about 800 MB and takes considerably longer than the finished dictionaries.
+settings.status.source_build_on = Сборка из первоисточников снова доступна. Она скачивает около 800 МБ и занимает заметно больше времени, чем готовые словари.
+# en: New installs will download the finished dictionaries.
+settings.status.source_build_off = При новой установке будут скачиваться готовые словари.
+# en: Could not restart by itself. Quit from the tray and open KaiwaLens again.
+settings.status.restart_failed = Не удалось перезапуститься автоматически. Закройте KaiwaLens через значок в области уведомлений и откройте снова.
+# en: {name} enabled.
+settings.status.dictionary_on = Словарь {name} включён.
+# en: {name} disabled.
+settings.status.dictionary_off = Словарь {name} выключен.
+# en: Word splitting: {engine}
+settings.engine = Разбивка на слова: {engine}
+# en: basic
+settings.engine.maxmatch = простая
+# en: more accurate
+settings.engine.mecab = более точная
+# en: Pitch accent marks are not installed. Adding them downloads about 1 GB and takes a few minutes.
+settings.accent.missing = Отметки тонального ударения не установлены. Для этого нужно скачать около 1 ГБ; это займёт несколько минут.
+# en: Pitch accent marks are not installed. Adding them downloads about 1 GB and takes a few minutes, and also restores more accurate word splitting.
+settings.accent.missing_with_splitting = Отметки тонального ударения не установлены. Для этого нужно скачать около 1 ГБ; это займёт несколько минут и заодно вернёт более точную разбивку на слова.
+# en: Add pitch accent marks
+settings.accent.add = Добавить отметки ударения
+# en: Adding pitch accent marks…
+settings.accent.adding = Добавляются отметки ударения…
+# en: More accurate word splitting is available. It downloads about 1 GB and keeps about 724 MB.
+settings.splitting.available = Доступна более точная разбивка на слова. Скачать нужно около 1 ГБ, на диске останется около 724 МБ.
+# en: Download more accurate word splitting
+settings.splitting.download = Скачать более точную разбивку на слова
+# en: Downloading the word-splitting dictionary…
+settings.splitting.downloading = Скачивается словарь для разбивки на слова…
+# en: Dictionaries
+settings.dictionaries = Словари
+# en: Name
+settings.dictionaries.name = Название
+# en: Enabled
+settings.dictionaries.enabled = Включён
+# en: Sources
+settings.dictionaries.sources = Источники
+# en: Last update
+settings.dictionaries.last_update = Обновлён
+# en: Never
+settings.dictionaries.never = Никогда
+# en: Unknown
+settings.dictionaries.unknown = Неизвестно
+# en: No dictionaries found in the settings.
+settings.dictionaries.none = В настройках нет ни одного словаря.
+# en: Text recognition
+settings.recognition = Распознавание текста
+# en: Engine
+settings.recognition.engine = Модуль
+# en: Status
+settings.recognition.status = Состояние
+# en: Ready
+settings.recognition.ready = Готово
+# en: Not available
+settings.recognition.unavailable = Недоступно
+# en: Detection and recognition
+settings.recognition.tuning = Поиск и распознавание текста
+# en: Detection threshold
+settings.recognition.det_threshold = Порог обнаружения
+# en: How sure it must be that a box holds text.\nLower: more boxes, some of them noise.\nHigher: fewer boxes, each more certain.
+settings.recognition.det_threshold.tip = Насколько уверенно рамка должна содержать текст.\nНиже: больше рамок, часть из них — шум.\nВыше: меньше рамок, но каждая надёжнее.
+# en: Recognition threshold
+settings.recognition.rec_threshold = Порог распознавания
+# en: How sure it must be of what the text says.\nLower: accepts less certain readings.\nHigher: only confident ones.
+settings.recognition.rec_threshold.tip = Насколько уверенно должен быть прочитан текст.\nНиже: принимаются менее уверенные варианты.\nВыше: только уверенные.
+# en: Largest side (px)
+settings.recognition.max_side = Наибольшая сторона (пикс.)
+# en: The largest image size it works on.\nHigher: better for small text, but slower.\nLower: faster, but may miss tiny text.
+settings.recognition.max_side.tip = Наибольший размер изображения, с которым идёт работа.\nБольше: лучше для мелкого текста, но медленнее.\nМеньше: быстрее, но мелкий текст можно пропустить.
+# en: Time limit (ms)
+settings.recognition.timeout = Лимит времени (мс)
+# en: How long to wait for one recognition.\nRaise it if large boxes run out of time.
+settings.recognition.timeout.tip = Сколько ждать одного распознавания.\nУвеличьте, если на больших рамках не хватает времени.
+# en: Model files
+settings.recognition.models = Файлы моделей
+# en: Detection model
+settings.recognition.det_model = Модель обнаружения
+# en: Recognition model
+settings.recognition.rec_model = Модель распознавания
+# en: Character list
+settings.recognition.char_list = Список символов
+# en: Model set: {version}
+settings.recognition.bundle = Набор моделей: {version}
+# en: (unversioned)
+settings.recognition.unversioned = (без версии)
+# en: Fixed at build time. Install a newer build to change models.
+settings.recognition.models_fixed = Задаются при сборке программы. Чтобы сменить модели, установите более новую версию.
+# en: Checking for model updates…
+settings.recognition.checking_models = Проверка обновлений моделей…
+# en: Check for model updates
+settings.recognition.check_models = Проверить обновления моделей
+# en: Text recognition is not available in this build.
+settings.recognition.not_built = В этой сборке нет распознавания текста.
+# en: Keyboard shortcuts
+settings.hotkeys = Сочетания клавиш
+# en: Change them under `hotkeys:` in config.yml, then restart KaiwaLens.
+settings.hotkeys.rebind = Их можно изменить в разделе `hotkeys:` файла config.yml, затем перезапустите KaiwaLens.
+# en: Getting started
+settings.getting_started = Первые шаги
+# en: Show me around
+settings.show_tour = Пройти экскурсию
+# en: What's new
+settings.whats_new = Что нового
+# en: Licences & acknowledgements
+settings.licences = Лицензии и благодарности
+# en: KaiwaLens is MIT-licensed. Its dictionary data is contributed by volunteers and carries its own terms:
+settings.licences.intro = KaiwaLens распространяется по лицензии MIT. Данные словарей собраны добровольцами и распространяются на собственных условиях:
+# en: PP-OCRv5 models
+settings.source.models = Модели PP-OCRv5
+# en: Apache-2.0 - PaddlePaddle
+settings.licence.models = Apache-2.0 — PaddlePaddle
+# en: Noto Sans JP
+settings.source.font = Noto Sans JP
+# en: SIL Open Font License 1.1 - Google
+settings.licence.font = SIL Open Font License 1.1 — Google
+# en: Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua and others) are listed with their licences in THIRD-PARTY-NOTICES.md, shipped alongside the application.
+settings.licences.libraries = Встроенные библиотеки (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua и другие) перечислены вместе с их лицензиями в файле THIRD-PARTY-NOTICES.md, который поставляется вместе с программой.
+# en: Close
+settings.close = Закрыть

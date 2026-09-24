@@ -1,0 +1,132 @@
+# grammar: translated from lang/en/grammar.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: KaiwaLens - Grammar
+grammar.title = KaiwaLens — Грамматика
+# en: Analyze
+grammar.tab.analyze = Разбор
+# en: Conjugation Table
+grammar.tab.table = Таблица спряжения
+# en: Full conjugation reference table
+grammar.tab.table_tip = Полная справочная таблица спряжения
+# en: Enter Japanese word:
+grammar.enter_word = Японское слово:
+# en: Analyze
+grammar.analyze = Разобрать
+# en: Enter a Japanese word to analyze.
+grammar.status.ready = Введите японское слово для разбора.
+# en: Loading the dictionary…
+grammar.status.loading = Загрузка словаря…
+# en: Please enter a word.
+grammar.status.empty = Введите слово.
+# en: Analyzing…
+grammar.status.analyzing = Разбор…
+# en: Input:
+grammar.field.input = Ввод:
+# en: Part of Speech:
+grammar.field.pos = Часть речи:
+# en: Dictionary Form:
+grammar.field.dictionary_form = Словарная форма:
+# en: Note:
+grammar.field.note = Примечание:
+# en: Confidence:
+grammar.field.confidence = Уверенность:
+# en: Conjugation Details
+grammar.details = Подробности спряжения
+# en: Tense:
+grammar.field.tense = Время:
+# en: Polarity:
+grammar.field.polarity = Утверждение или отрицание:
+# en: Formality:
+grammar.field.formality = Вежливость:
+# en: Form Type:
+grammar.field.form_type = Тип формы:
+# en: Run an analysis first to see the conjugation table.
+grammar.table.none = Сначала выполните разбор, чтобы увидеть таблицу спряжения.
+# en: No conjugation table for “{word}” ({pos}).
+grammar.table.unavailable = Для «{word}» ({pos}) нет таблицы спряжения.
+# en: Conjugations for {word} ({pos})
+grammar.table.heading = Спряжение: {word} ({pos})
+# en: Form
+grammar.table.form = Форма
+# en: Conjugation
+grammar.table.conjugation = Спряжение
+# en: Unknown
+grammar.term.unknown = Неизвестно
+# en: verb
+grammar.term.verb = глагол
+# en: noun
+grammar.term.noun = существительное
+# en: particle
+grammar.term.particle = частица
+# en: adverb
+grammar.term.adverb = наречие
+# en: adverbial
+grammar.term.adverbial = наречное
+# en: adjective
+grammar.term.adjective = прилагательное
+# en: i-adjective
+grammar.term.i_adjective = и-прилагательное
+# en: na-adjective
+grammar.term.na_adjective = на-прилагательное
+# en: quasi-adjective
+grammar.term.quasi_adjective = квазиприлагательное
+# en: adjectival nouns
+grammar.term.adjectival_nouns = именные прилагательные
+# en: counter
+grammar.term.counter = счётное слово
+# en: Godan
+grammar.term.godan = годан
+# en: Ichidan
+grammar.term.ichidan = итидан
+# en: Irregular
+grammar.term.irregular = неправильный
+# en: Irregular verb
+grammar.term.irregular_verb = неправильный глагол
+# en: irregular nu verb
+grammar.term.irregular_nu_verb = неправильный глагол на -ну
+# en: suru verb
+grammar.term.suru_verb = глагол суру
+# en: kuru verb
+grammar.term.kuru_verb = глагол куру
+# en: present
+grammar.term.present = настоящее
+# en: past
+grammar.term.past = прошедшее
+# en: positive
+grammar.term.positive = утвердительная
+# en: negative
+grammar.term.negative = отрицательная
+# en: plain
+grammar.term.plain = простая
+# en: polite
+grammar.term.polite = вежливая
+# en: dictionary form
+grammar.term.dictionary_form = словарная форма
+# en: te-form
+grammar.term.te_form = тэ-форма
+# en: potential
+grammar.term.potential = потенциальная форма
+# en: passive
+grammar.term.passive = страдательная форма
+# en: causative
+grammar.term.causative = побудительная форма
+# en: imperative
+grammar.term.imperative = повелительная форма
+# en: plain negative
+grammar.term.plain_negative = простая отрицательная
+# en: plain past
+grammar.term.plain_past = простая прошедшая
+# en: plain past negative
+grammar.term.plain_past_negative = простая прошедшая отрицательная
+# en: past negative
+grammar.term.past_negative = прошедшая отрицательная
+# en: polite present
+grammar.term.polite_present = вежливая настоящая
+# en: polite negative
+grammar.term.polite_negative = вежливая отрицательная
+# en: polite past
+grammar.term.polite_past = вежливая прошедшая
+# en: polite past negative
+grammar.term.polite_past_negative = вежливая прошедшая отрицательная

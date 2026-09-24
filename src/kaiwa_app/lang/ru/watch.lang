@@ -1,0 +1,16 @@
+# watch: translated from lang/en/watch.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: no words recognised
+watch.no_words = слова не распознаны
+# en: example sentences
+watch.source.examples = примеры предложений
+# en: {text}   — {source}
+watch.translation_from = {text}   — {source}
+# en: No translation for this line. Example sentences come translated; for anything else, set a translator in Settings.
+watch.no_translation = Для этой строки нет перевода. Примеры предложений переведены заранее; для остального выберите переводчик в настройках.
+# en: {name} was unreachable
+watch.translator.unreachable = {name} недоступен
+# en: {name} failed: {detail}
+watch.translator.failed = Ошибка {name}: {detail}

@@ -1,0 +1,12 @@
+# hotkeys: translated from lang/en/hotkeys.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: read text on screen
+hotkeys.does.capture = прочитать текст на экране
+# en: dictionary search
+hotkeys.does.dictionary = поиск в словаре
+# en: grammar analysis
+hotkeys.does.grammar = грамматический разбор
+# en: watch zone on or off
+hotkeys.does.watch = включить или выключить зону наблюдения
