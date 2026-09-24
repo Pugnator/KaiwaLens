@@ -19,6 +19,17 @@ on screen.
 
 ---
 
+## 0.40.35 — Only Japanese, and an update window of its own size
+
+- When an update is available, its window opens at its own size in the
+  middle of the screen, instead of covering the whole screen.
+- Text that is not Japanese is left alone when you capture or watch:
+  English menus, scores and the like get no word boxes. A capture that
+  found only such text says so.
+- For a word written in kana, the Kanji tab shows the kanji of the
+  spelling on the card and no others. A kanji without stroke order is
+  shown as the character itself.
+
 ## 0.40.34 — A card that stays on its word, and ready for other languages
 
 - Click a word and its card stays on it: pointing at other words no longer
