@@ -56,6 +56,7 @@ set(TESTCASE_DICT_UPDATE
     # than a bundle that only exists on a build machine.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_tls_reach.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update_summary.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_progress_tokens.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_model_updater.cc
     # "Is it installed?" must not answer "no" to a question it could not
     # ask — the repeated download in #383. Needs no corpus: it writes both
@@ -94,6 +95,7 @@ set(TESTCASE_SETTINGS
 )
 set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_analyzer.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_grammar_terms.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lemmatizer.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_constructions.cc
 )
@@ -184,6 +186,13 @@ set(TESTCASE_UI
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_model.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_layout.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_script.cc
+    # Spec 024, interface languages: the file format, plural rules, the
+    # gate, and the lookup itself, against small languages built in the
+    # tests and against the files actually compiled in.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_lang_table.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_ui_text.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/lang_table.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/ui_text.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_model.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_layout.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_script.cc
@@ -284,6 +293,8 @@ set_target_properties(ac_c_contract PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED
 target_include_directories(ac_c_contract PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include)
 
 add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${KOTOBA_INTERNAL_SRCS} ${GTestFiles})
+kaiwa_embed_languages(KaiwaCPP_tests)
+kaiwa_embed_release_notes(KaiwaCPP_tests)
 add_dependencies(KaiwaCPP_tests ac_c_contract)
 
 target_include_directories(KaiwaCPP_tests PUBLIC 

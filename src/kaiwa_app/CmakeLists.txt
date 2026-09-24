@@ -113,6 +113,10 @@ set(CPPSRC
   ${IMGUI}
   ${OCR_NATIVE_SOURCES}
   kaiwa_theme.cc
+  # Spec 024: the interface text lookup. lang_table decides and carries no
+  # window, so tests/cpp/ui compiles it directly; ui_text owns the state.
+  lang_table.cc
+  ui_text.cc
   main.cc
   capture.cc
   window.cc
@@ -160,6 +164,8 @@ set(CPPSRC
 )
 
 add_executable(KAIWA_APP ${CPPSRC})
+kaiwa_embed_languages(KAIWA_APP)
+kaiwa_embed_release_notes(KAIWA_APP)
 separate_release_and_debug(KAIWA_APP)
 target_include_directories(KAIWA_APP PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS}
   ${CMAKE_CURRENT_SOURCE_DIR})

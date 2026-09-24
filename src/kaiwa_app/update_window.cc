@@ -11,6 +11,7 @@
 
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
+#include "ui_text.hpp"
 #include "kaiwalens.hpp"
 #include "logger/log.hpp"
 #include "dicts/dict_mgmt.hpp"
@@ -23,6 +24,8 @@
 #include <thread>
 
 #include "metrics/profiler.hpp"
+
+namespace ui = KaiwaUI::Text;
 
 namespace
 {
@@ -40,7 +43,7 @@ struct UpdateState
     std::vector<std::string> disabled;
     std::vector<std::string> failed;
     int progress = 0;
-    std::string message = "Ready.";
+    std::string messageKey = ui::key("update.dict.ready");
 };
 
 UpdateState &state()
@@ -56,7 +59,9 @@ void updateProgressFromCallback(int pct, const char *msg)
     s.progress = (std::max)(0, (std::min)(pct, 100));
     if (msg != nullptr)
     {
-        s.message = msg;
+        // The core reports a token (DictManagement::describeProgress); the
+        // phrase for it is looked up when the screen draws.
+        s.messageKey = ui::keyFor("update.progress.", msg);
     }
 }
 
@@ -83,23 +88,12 @@ void markUpdateFinished(const DictManagement::UpdateSummary &summary)
         s.progress = 100;
         // "Nothing failed" is not "everything is here" (#318): a dictionary
         // disabled in settings is skipped and still reports success.
-        s.message =
-            s.complete ? "Dictionaries updated successfully." : "Update finished, but some dictionaries were skipped.";
+        s.messageKey = s.complete ? ui::key("update.dict.success") : ui::key("update.dict.skipped");
     }
     else
     {
-        s.message = "Dictionary update failed.";
+        s.messageKey = ui::key("update.dict.failed");
     }
-}
-
-std::string joinNames(const std::vector<std::string> &names)
-{
-    std::string joined;
-    for (const auto &name : names)
-    {
-        joined += joined.empty() ? name : ", " + name;
-    }
-    return joined;
 }
 
 void requestCancel()
@@ -112,7 +106,7 @@ void requestCancel()
     }
     s.cancelRequested = true;
     DictManagement::cancelUpdate();
-    s.message = "Cancelling update...";
+    s.messageKey = ui::key("update.progress.cancelling");
 }
 } // namespace
 
@@ -132,7 +126,7 @@ bool startDictionaryUpdate()
         s.hasResult = false;
         s.success = false;
         s.progress = 0;
-        s.message = "Preparing dictionary update...";
+        s.messageKey = ui::key("update.dict.preparing");
     }
 
     // markUpdateFinished is what clears `running` and moves the bar to 100.
@@ -206,7 +200,7 @@ DictionaryUpdateView getDictionaryUpdateView()
                                 .disabled = s.disabled,
                                 .failed = s.failed,
                                 .progress = s.progress,
-                                .message = s.message};
+                                .messageKey = s.messageKey};
 }
 
 bool drawDictionaryUpdateContent(bool showCloseButton)
@@ -219,10 +213,10 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
     ImVec2 avail = ImGui::GetContentRegionAvail();
     float progressWidth = avail.x > 0.0f ? avail.x : 320.0f;
 
-    ImGui::TextUnformatted(view.running ? "Updating dictionaries" : "Dictionary update status");
+    ImGui::TextUnformatted(view.running ? ui::tr("update.dict.heading_running") : ui::tr("update.dict.heading"));
     ImGui::Spacing();
 
-    std::string progressLabel = std::to_string(clampedProgress) + "%";
+    const std::string progressLabel = ui::fill("common.percent", {{"value", ui::number(clampedProgress)}});
     ImGui::ProgressBar(progressValue, ImVec2(progressWidth, 0.0f), progressLabel.c_str());
 
     ImGui::Spacing();
@@ -231,10 +225,10 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
     // the same thing in fewer words, and printing both put the outcome on
     // screen twice in a row (field report, 2026-09-12).
     const bool finished = view.hasResult && !view.running;
-    if (!finished && !view.message.empty())
+    if (!finished && !view.messageKey.empty())
     {
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + progressWidth);
-        ImGui::TextWrapped("%s", view.message.c_str());
+        ImGui::TextWrapped("%s", ui::tr(view.messageKey));
         ImGui::PopTextWrapPos();
     }
 
@@ -251,22 +245,24 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
         const ImVec4 red = kaiwaTheme().danger;
         if (!view.success)
         {
-            ImGui::TextColored(red, "Update failed.");
+            ImGui::TextColored(red, "%s", ui::tr("update.dict.result_failed"));
             if (!view.failed.empty())
             {
-                ImGui::TextDisabled("Failed: %s", joinNames(view.failed).c_str());
+                ImGui::TextDisabled("%s",
+                                    ui::fill("update.dict.failed_list", {{"names", ui::list(view.failed)}}).c_str());
             }
         }
         else if (view.complete)
         {
-            ImGui::TextColored(green, "Update complete.");
+            ImGui::TextColored(green, "%s", ui::tr("update.dict.result_complete"));
         }
         else
         {
-            ImGui::TextColored(amber, "Update finished with dictionaries skipped.");
+            ImGui::TextColored(amber, "%s", ui::tr("update.dict.result_skipped"));
             if (!view.disabled.empty())
             {
-                ImGui::TextDisabled("Skipped (off in Settings): %s", joinNames(view.disabled).c_str());
+                ImGui::TextDisabled("%s",
+                                    ui::fill("update.dict.skipped_list", {{"names", ui::list(view.disabled)}}).c_str());
             }
         }
     }
@@ -277,7 +273,9 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
         ImGui::Spacing();
         ImGui::SetWindowFontScale(0.5f);
         ImGui::BeginDisabled(!view.running);
-        if (ImGui::Button(view.cancelRequested ? "Cancelling..." : "Cancel", ImVec2(120.0f, 0.0f)))
+        if (kaiwaButton(view.cancelRequested ? ui::label("update.dict.cancelling", "update.dict.cancel")
+                                             : ui::label("update.dict.cancel"),
+                        ImVec2(120.0f, 0.0f)))
         {
             if (!view.cancelRequested)
             {
@@ -287,7 +285,7 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
         ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::BeginDisabled(view.running);
-        if (ImGui::Button("Close", ImVec2(120.0f, 0.0f)))
+        if (kaiwaButton(ui::label("update.dict.close"), ImVec2(120.0f, 0.0f)))
         {
             requestClose = true;
         }
@@ -316,7 +314,7 @@ struct MeCabFetchState
 {
     std::mutex mutex;
     bool running = false;
-    std::string message;
+    std::string messageKey;
     std::future<bool> worker;
     // Probing the filesystem every frame for a button that is almost always
     // hidden would be wasteful; refreshed on demand instead. That has to cover
@@ -353,7 +351,7 @@ TokenizerEngineView getTokenizerEngineView()
     view.engine = s.engineCached;
     view.mecabFetchable = s.fetchableCached && !s.running;
     view.fetching = s.running;
-    view.message = s.message;
+    view.messageKey = s.messageKey;
     return view;
 }
 
@@ -365,7 +363,7 @@ struct AccentFetchState
 {
     std::mutex mutex;
     bool running = false;
-    std::string message;
+    std::string messageKey;
     std::future<bool> worker;
     bool missingCached = false;
     bool missingKnown = false;
@@ -393,7 +391,7 @@ AccentDataView getAccentDataView()
     AccentDataView view;
     view.refetchable = s.missingCached && !s.running;
     view.fetching = s.running;
-    view.message = s.message;
+    view.messageKey = s.messageKey;
     return view;
 }
 
@@ -408,7 +406,7 @@ bool startAccentDataRefetch()
             return false;
         }
         s.running = true;
-        s.message = "Adding pitch accent marks. This takes a few minutes.";
+        s.messageKey = ui::key("update.accent.adding");
     }
 
     auto worker = std::async(std::launch::async,
@@ -425,8 +423,8 @@ bool startAccentDataRefetch()
                                  // Re-probe rather than assume: a failed run leaves
                                  // the old table, and the offer should return.
                                  st.missingKnown = false;
-                                 st.message = ok ? "Pitch accent data installed."
-                                                 : "UniDic re-import failed. The existing dictionary is unchanged.";
+                                 st.messageKey =
+                                     ok ? ui::key("update.accent.installed") : ui::key("update.accent.failed");
                                  return ok;
                              });
 
@@ -636,7 +634,7 @@ bool startMeCabDictionaryFetch()
             return false;
         }
         s.running = true;
-        s.message = "Downloading the UniDic archive. Your dictionaries are not modified.";
+        s.messageKey = ui::key("update.engine.downloading");
     }
 
     auto worker = std::async(std::launch::async,
@@ -649,8 +647,8 @@ bool startMeCabDictionaryFetch()
                                  // Re-probe rather than assuming: a partial
                                  // extraction is cleaned up and leaves nothing.
                                  st.fetchableKnown = false;
-                                 st.message = ok ? "MeCab dictionary installed. It is used from the next lookup."
-                                                 : "Could not fetch the MeCab dictionary. Segmentation is unchanged.";
+                                 st.messageKey =
+                                     ok ? ui::key("update.engine.installed") : ui::key("update.engine.failed");
                                  return ok;
                              });
 

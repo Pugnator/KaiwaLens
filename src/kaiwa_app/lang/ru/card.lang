@@ -1,0 +1,168 @@
+# card: translated from lang/en/card.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: new - you have not looked this up yet
+card.familiarity.new = новое — вы ещё не искали это слово
+# en: learning - looked up on {count} day, or saved to your flashcards | learning - looked up on {count} different days, or saved to your flashcards
+card.familiarity.learning[one] = изучаемое — вы искали его в {count} день или сохранили в карточки
+card.familiarity.learning[few] = изучаемое — вы искали его в {count} разных дня или сохранили в карточки
+card.familiarity.learning[many] = изучаемое — вы искали его в {count} разных дней или сохранили в карточки
+# en: known - looked up on {count} day | known - looked up on {count} different days
+card.familiarity.known[one] = знакомое — вы искали его в {count} день
+card.familiarity.known[few] = знакомое — вы искали его в {count} разных дня
+card.familiarity.known[many] = знакомое — вы искали его в {count} разных дней
+# en: Different days, not repeats: five lookups in a minute say less than one on each of five days.
+card.familiarity.note = Считаются разные дни, а не повторы: пять поисков за минуту значат меньше, чем по одному в каждый из пяти дней.
+# The menu path as Russian Windows 11 labels it. Microsoft's Russian pages
+# (support.microsoft.com/ru-ru, "Управление языковыми параметрами и
+# параметрами раскладки клавиатуры/ввода в Windows" and "Скачивание языков
+# и голосов для иммерсивного средства чтения") confirm "Параметры",
+# "Время и язык" and "Параметры языка", but print the rest half
+# machine-translated ("Время & язык", "Language & регион"). "Язык и регион"
+# and "Речь" are as the Russian Windows 11 Settings app shows them:
+# REVIEWER, please check both on a Russian Windows.
+# en: No Japanese voice is installed on this PC. Add one in Windows Settings > Time & language > Language & region > Japanese > Language options > Speech, then restart KaiwaLens.
+card.voice.missing = На этом компьютере не установлен японский голос. Добавьте его в разделе Параметры > Время и язык > Язык и регион > Японский > Параметры языка > Речь, затем перезапустите KaiwaLens.
+# en: computer voice
+card.voice.computer = синтезированный голос
+# en: Word lookup
+card.title = Поиск слова
+# en: Word lookup - KaiwaLens
+card.window_title = Поиск слова — KaiwaLens
+# en: Looking up…
+card.looking_up = Поиск…
+# en: No dictionary entry found.
+card.no_entry = Словарная статья не найдена.
+# en: Word
+card.tab.word = Слово
+# en: Kanji
+card.tab.kanji = Иероглифы
+# en: Examples
+card.tab.examples = Примеры
+# en: Entry {index} of {count}
+card.entry_of = Статья {index} из {count}
+# en: Entry {id}
+card.entry = Статья {id}
+# en: {index}. {text}
+card.numbered = {index}. {text}
+# en: No meaning entries available.
+card.no_meanings = Значений нет.
+# en: No examples yet.
+card.no_examples = Примеров пока нет.
+# en: Stem
+card.stem = Основа
+# en: The part of the word that survives conjugation - the bracket marks how much of what is on screen is the word itself.
+card.stem.explained = Часть слова, которая не меняется при спряжении: скобка показывает, какая часть того, что на экране, — само слово.
+# en: The ending the word carries here.
+card.ending.explained = Окончание, с которым слово стоит здесь.
+# en: Dictionary form: {form}
+card.dictionary_form = Словарная форма: {form}
+# en: Dictionary form: how the word is listed, before the ending it has on screen.
+card.dictionary_form.tip = Словарная форма: как слово записано в словаре, без окончания, которое у него на экране.
+# en: How the form on screen is read.
+card.inflected_reading.tip = Как читается форма на экране.
+# en: Looked up once, since {date}. | Looked up {count} times since {date}.
+card.lookups[one] = Вы искали это слово {count} раз с {date}.
+card.lookups[few] = Вы искали это слово {count} раза с {date}.
+card.lookups[many] = Вы искали это слово {count} раз с {date}.
+# en: How many times you have looked this word up, counting this one. It first appeared on {date}. A word you keep meeting is a word worth learning.
+card.lookups.tip = Сколько раз вы искали это слово, включая этот раз. Впервые оно встретилось {date}. Слово, которое попадается снова и снова, стоит выучить.
+# en: polite
+card.inflection.polite = вежливая
+# en: negative
+card.inflection.negative = отрицательная
+# en: past
+card.inflection.past = прошедшее время
+# en: polite negative
+card.inflection.polite_negative = вежливая отрицательная
+# en: polite past
+card.inflection.polite_past = вежливая, прошедшее время
+# en: negative past
+card.inflection.negative_past = отрицательная, прошедшее время
+# en: polite negative past
+card.inflection.polite_negative_past = вежливая отрицательная, прошедшее время
+# en: No kanji dictionary entry.
+card.kanji.no_entry = Этого иероглифа нет в словаре.
+# en: No stroke data for this word.
+card.kanji.no_strokes = Для этого слова нет данных о чертах.
+# en: {count} stroke | {count} strokes
+card.kanji.strokes[one] = {count} черта
+card.kanji.strokes[few] = {count} черты
+card.kanji.strokes[many] = {count} черт
+# en: Strokes in the character, in the order the diagram animates them.
+card.kanji.strokes.tip = Черты иероглифа в том порядке, в каком их показывает анимация.
+# en: Kun reading: the native Japanese word written with this character, used when it stands alone or with kana endings.
+card.kanji.kun.tip = Кун-чтение: исконно японское слово, которое записывается этим иероглифом. Используется, когда иероглиф стоит отдельно или с окончаниями каной.
+# en: On reading: the reading borrowed from Chinese, used mostly in compounds of two or more kanji.
+card.kanji.on.tip = Он-чтение: чтение, заимствованное из китайского. Используется в основном в сочетаниях из двух и более иероглифов.
+# en: Pitch accent
+card.pitch.heading = Тональное ударение
+# en: [0] means there is no downstep: the pitch never falls inside the word.
+card.pitch.flat = [0] означает, что понижения нет: тон внутри слова не падает.
+# en: [{mora}] means the pitch falls after mora {mora}.
+card.pitch.falls_after = [{mora}] означает, что тон падает после моры номер {mora}.
+# en: On the card, the line runs over the high morae and the tick is where the pitch drops.
+card.pitch.notation = На карточке линия идёт над высокими морами, а засечка отмечает место, где тон падает.
+# en: A particle after the word (が, は) stays high.
+card.pitch.particle_high = Частица после слова (が, は) остаётся высокой.
+# en: A particle after the word (が, は) is low.
+card.pitch.particle_low = Частица после слова (が, は) произносится низко.
+# en: The dictionary accepts more than one accent for this word. The contour drawn is the first.
+card.pitch.several = Словарь допускает для этого слова несколько вариантов ударения. Нарисован первый.
+# en: Accent data from UniDic. A mora is a beat: きょ is one, きよ is two.
+card.pitch.source = Данные об ударении — из UniDic. Мора — это такт: きょ — одна мора, きよ — две.
+# en: heiban
+card.pitch.name.heiban = хэйбан
+# en: atamadaka
+card.pitch.name.atamadaka = атамадака
+# en: nakadaka
+card.pitch.name.nakadaka = накадака
+# en: odaka
+card.pitch.name.odaka = одака
+# en: Flat: low on the first mora, high for the rest, and a particle after the word stays high.
+card.pitch.desc.heiban = Ровный: первая мора низкая, остальные высокие, и частица после слова тоже остаётся высокой.
+# en: Head-high: the first mora is high, everything after it is low.
+card.pitch.desc.atamadaka = Высокое начало: первая мора высокая, всё после неё низкое.
+# en: Middle-high: it rises after the first mora and falls again inside the word.
+card.pitch.desc.nakadaka = Высокая середина: тон поднимается после первой моры и снова падает внутри слова.
+# en: Tail-high: high to the end of the word, but a particle after it drops.
+card.pitch.desc.odaka = Высокий конец: тон высокий до конца слова, но частица после него понижается.
+# en: Hear it
+card.hear_it = Послушать
+# en: Windows reads this aloud. It is a synthesiser, not a native recording.
+card.hear_it.tip = Windows прочитает слово вслух. Это синтезатор речи, а не запись носителя языка.
+# en: Hear it: set up a Japanese voice
+card.hear_it.setup = Послушать: установить японский голос
+# en: ({voice})
+card.voice.computer_note = ({voice})
+# en: Japanese voice
+card.voice.title = Японский голос
+# en: Open Windows settings
+card.voice.open_settings = Открыть параметры Windows
+# en: Close
+card.voice.close = Закрыть
+# en: A Japanese voice is installed. "Hear it" reads words aloud with it.
+card.voice.status.ready = Японский голос установлен. Кнопка «Послушать» читает слова вслух.
+# en: Windows has a Japanese voice, but only in its newer voice store, where KaiwaLens cannot reach it. Making it visible is one registry change and needs administrator rights.
+card.voice.status.hidden = В Windows есть японский голос, но только в новом хранилище голосов, к которому у KaiwaLens нет доступа. Чтобы сделать его видимым, нужно одно изменение в реестре и права администратора.
+# en: Windows has no Japanese voice on this PC, so words cannot be read aloud yet. It is a free Windows component: installing it needs administrator rights and an internet connection, and takes a few minutes.
+card.voice.status.missing = На этом компьютере нет японского голоса, поэтому слова пока нельзя прочитать вслух. Это бесплатный компонент Windows: для установки нужны права администратора и подключение к интернету, займёт она несколько минут.
+# en: Could not check this PC for a Japanese voice.
+card.voice.status.unknown = Не удалось проверить, есть ли на этом компьютере японский голос.
+# en: Make it visible
+card.voice.action.hidden = Сделать видимым
+# en: Install the Japanese voice
+card.voice.action.missing = Установить японский голос
+# en: A Japanese voice is installed. "Hear it" reads words aloud with it.
+card.voice.outcome.ready = Японский голос установлен. Кнопка «Послушать» читает слова вслух.
+# en: Voice installation is only available on Windows.
+card.voice.outcome.unsupported = Установка голоса доступна только в Windows.
+# en: Nothing was changed. Installing a Windows voice needs administrator rights; you can also do it in Settings > Time & language > Language & region.
+card.voice.outcome.refused = Ничего не изменилось. Для установки голоса Windows нужны права администратора; это можно сделать и самостоятельно в разделе Параметры > Время и язык > Язык и регион.
+# en: Windows is asking for permission. Once the change is made, restart KaiwaLens and the voice will appear.
+card.voice.outcome.pending_hidden = Windows запрашивает разрешение. Когда изменение будет внесено, перезапустите KaiwaLens, и голос появится.
+# en: Windows is asking for permission, then it downloads the voice. When it has finished, restart KaiwaLens.
+card.voice.outcome.pending_missing = Windows запрашивает разрешение, а затем скачает голос. Когда загрузка закончится, перезапустите KaiwaLens.
+# en: Could not start the Windows voice installer.
+card.voice.outcome.failed = Не удалось запустить установщик голоса Windows.

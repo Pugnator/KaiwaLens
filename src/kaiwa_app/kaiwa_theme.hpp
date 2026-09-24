@@ -21,6 +21,8 @@
 #include "imgui.h"
 
 #include <string>
+#include <string_view>
+#include <vector>
 
 enum class KaiwaThemeMode
 {
@@ -95,11 +97,9 @@ enum class KaiwaStatus
 /// No palette fixes that, because the rule is precisely that colour must not
 /// be the only channel. These glyphs are the second one.
 ///
-/// All three are verified present in NotoSansJP-Regular.ttf. The tick and
-/// the warning sign sit outside ImGui's Japanese glyph range, so both shells
-/// add them to the atlas explicitly; the multiplication sign is Latin-1 and
-/// already loaded. A missing glyph renders as nothing, which would quietly
-/// undo the whole point.
+/// All three are verified present in NotoSansJP-Regular.ttf, and the UI
+/// host's kaiwa_l10n test checks the live atlas draws them. A missing glyph
+/// renders as nothing, which would quietly undo the whole point.
 const char *kaiwaStatusGlyph(KaiwaStatus status);
 
 /// The palette colour for a status.
@@ -110,11 +110,23 @@ const ImVec4 &kaiwaStatusColour(KaiwaStatus status);
 /// Use this rather than `TextColored(kaiwaTheme().danger, ...)` — going
 /// through one function is what stops a new call site shipping colour-only
 /// state again.
-void kaiwaStatusText(KaiwaStatus status, const char *fmt, ...);
+///
+/// Finished text only: nothing in `text` is read as a format, so a '%' a
+/// translator wrote stays a '%'. The printf-style form this replaced is
+/// gone (spec 024, research R17 F12); a value goes in through
+/// KaiwaUI::Text::fill.
+void kaiwaStatusText(KaiwaStatus status, std::string_view text);
 
-/// The two characters the atlas must carry for the glyphs above. Call from
-/// a shell's font setup: `builder.AddChar(c)` for each.
-void kaiwaAddStatusGlyphRanges(struct ImFontGlyphRangesBuilder &builder);
+/// One row of a two-column label/value table, inside the caller's
+/// BeginTable(id, 2). Aligned pairs were spaces in a format string
+/// ("New version:     %s"), which only lines up in English and in a
+/// fixed-width font (spec 024, research R17 F2, F14).
+void kaiwaLabelValue(const char *label, std::string_view value);
+
+/// A dimmed explanatory line that wraps at the window's edge. TextDisabled
+/// does not wrap, so a long hint ran off the right of Settings in English
+/// already - and a translation is longer (spec 024, FR-009).
+void kaiwaHint(std::string_view text);
 
 /// The active palette. Cheap: returns a reference to a static.
 const KaiwaPalette &kaiwaTheme();
@@ -178,10 +190,36 @@ void kaiwaClearToGround();
 void kaiwaSectionHeader(const char *label, float bodyScale = 0.5f);
 
 /// The one emphasised action on a screen. Gold fill, ink label.
+///
+/// For all three buttons `size.x` is a MINIMUM: a label longer than it
+/// widens the button instead of being cut off (spec 024, FR-009). The
+/// widths in this codebase were chosen for English, and a translation is
+/// routinely a third longer. 0 still means "fit the label"; a negative
+/// width still means "fill the space", and is the one case that can clip.
 bool kaiwaPrimaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
 
 /// Everything else. Reads as a control without competing with the primary.
 bool kaiwaSecondaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
+
+/// A plain ImGui button with the same minimum-width rule, for the places
+/// that used ImGui::Button with a fixed size.
+bool kaiwaButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
+
+#ifdef KAIWA_UI_TESTS
+/// A button one of the three above drew narrower than its label - only
+/// possible with a negative (fill) width in too small a space. The UI
+/// test host's pseudo-language pass reads these (spec 024, FR-015).
+struct KaiwaClippedLabel
+{
+    std::string window;
+    std::string label;
+    float labelWidth = 0.0f;
+    float width = 0.0f;
+};
+
+/// The clipped buttons since the last call, and forgets them.
+std::vector<KaiwaClippedLabel> kaiwaTakeClippedLabels();
+#endif
 
 /// Begin a raised card. Pairs with kaiwaEndCard(). Returns what BeginChild
 /// returns, and must be closed either way - same contract as BeginChild.

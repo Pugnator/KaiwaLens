@@ -38,8 +38,14 @@ add_executable(KOTOBA_APP
   ${KAIWA_APP_DIR}/update_window.cc
   # The palette only - the game applies no application style (see main.cc).
   ${KAIWA_APP_DIR}/kaiwa_theme.cc
+  # The shared screens look their text up (spec 024). The game itself is
+  # not translated and never calls KaiwaUI::Text::init(), so they answer
+  # in English here.
+  ${KAIWA_APP_DIR}/lang_table.cc
+  ${KAIWA_APP_DIR}/ui_text.cc
   kotoba_app.rc
 )
+kaiwa_embed_languages(KOTOBA_APP)
 separate_release_and_debug(KOTOBA_APP)
 
 target_include_directories(KOTOBA_APP PUBLIC
@@ -150,7 +156,26 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/tour_model.cc
   ${KAIWA_APP_DIR}/tour_layout.cc
   ${KAIWA_APP_DIR}/tour_script.cc
+  # Spec 024: the interface text lookup, so every hosted screen can run in
+  # any language, the pseudo-language included (--language).
+  ${KAIWA_APP_DIR}/lang_table.cc
+  ${KAIWA_APP_DIR}/ui_text.cc
+  # ...and the rest of kaiwa_app's screens, so the pseudo-language pass
+  # (spec 024, FR-015) sees every one of them, not only those an earlier
+  # feature happened to host. KAIWA_HAS_PADDLEOCR is not defined here,
+  # so Settings compiles without its OCR section, as kaiwa_app does in a
+  # build without OpenCV.
+  ${KAIWA_APP_DIR}/settings_window.cc
+  ${KAIWA_APP_DIR}/first_run_window.cc
+  ${KAIWA_APP_DIR}/dictionary_window.cc
+  ${KAIWA_APP_DIR}/grammar_window.cc
+  ${KAIWA_APP_DIR}/anki_deck_window.cc
+  # Settings lists the bound shortcuts. The listener thread itself is
+  # never started here; the file is linked for what Settings reads.
+  ${KAIWA_APP_DIR}/hotkeys.cc
 )
+kaiwa_embed_languages(KOTOBA_UI_TESTS)
+kaiwa_embed_release_notes(KOTOBA_UI_TESTS)
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC
   ${KAIWA_APP_DIR}/imgui

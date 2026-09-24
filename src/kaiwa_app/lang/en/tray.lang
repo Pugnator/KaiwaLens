@@ -1,0 +1,19 @@
+# The notification-area icon: its menu, tooltip and balloons.
+# Keys in this file begin with "tray.".
+
+
+tray.settings = Settings
+tray.anki = Anki Deck Browser
+# Opens Kotoba Battle, whose own screens are not translated.
+tray.word_games = Word games
+tray.check_updates = Check for Updates
+tray.exit = Exit
+# The notification-area tooltip: the name and version on the first line,
+# then what the text recognition is doing. {engine} is its engine's name.
+tray.tip.title = KaiwaLens {version}
+tray.tip.loading = Text recognition ({engine}): loading…
+tray.tip.ready = Text recognition ({engine}): ready
+tray.hotkey_unavailable.title = KaiwaLens: a keyboard shortcut is unavailable
+tray.hotkey_unavailable.body = Already used by another application:
+# One line per shortcut: {shortcut} as Windows writes it, {action} what it does.
+tray.hotkey_unavailable.item = {shortcut} ({action})

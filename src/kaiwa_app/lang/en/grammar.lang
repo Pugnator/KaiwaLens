@@ -1,0 +1,73 @@
+# The grammar window: conjugation tables.
+# Keys in this file begin with "grammar.".
+
+
+grammar.title = KaiwaLens - Grammar
+grammar.tab.analyze = Analyze
+grammar.tab.table = Conjugation Table
+grammar.tab.table_tip = Full conjugation reference table
+grammar.enter_word = Enter Japanese word:
+grammar.analyze = Analyze
+grammar.status.ready = Enter a Japanese word to analyze.
+grammar.status.loading = Loading the dictionary…
+grammar.status.empty = Please enter a word.
+grammar.status.analyzing = Analyzing…
+grammar.field.input = Input:
+grammar.field.pos = Part of Speech:
+grammar.field.dictionary_form = Dictionary Form:
+grammar.field.note = Note:
+grammar.field.confidence = Confidence:
+grammar.details = Conjugation Details
+grammar.field.tense = Tense:
+grammar.field.polarity = Polarity:
+grammar.field.formality = Formality:
+grammar.field.form_type = Form Type:
+grammar.table.none = Run an analysis first to see the conjugation table.
+grammar.table.unavailable = No conjugation table for “{word}” ({pos}).
+grammar.table.heading = Conjugations for {word} ({pos})
+grammar.table.form = Form
+grammar.table.conjugation = Conjugation
+
+# == Grammar terms ==
+# The analyzer reports these in English; each is shown through its phrase
+# here (ui::term). The key is the term lowercased, other characters as '_'.
+# A term with no phrase is shown as the analyzer gave it, and logged once.
+grammar.term.unknown = Unknown
+grammar.term.verb = verb
+grammar.term.noun = noun
+grammar.term.particle = particle
+grammar.term.adverb = adverb
+grammar.term.adverbial = adverbial
+grammar.term.adjective = adjective
+grammar.term.i_adjective = i-adjective
+grammar.term.na_adjective = na-adjective
+grammar.term.quasi_adjective = quasi-adjective
+grammar.term.adjectival_nouns = adjectival nouns
+grammar.term.counter = counter
+grammar.term.godan = Godan
+grammar.term.ichidan = Ichidan
+grammar.term.irregular = Irregular
+grammar.term.irregular_verb = Irregular verb
+grammar.term.irregular_nu_verb = irregular nu verb
+grammar.term.suru_verb = suru verb
+grammar.term.kuru_verb = kuru verb
+grammar.term.present = present
+grammar.term.past = past
+grammar.term.positive = positive
+grammar.term.negative = negative
+grammar.term.plain = plain
+grammar.term.polite = polite
+grammar.term.dictionary_form = dictionary form
+grammar.term.te_form = te-form
+grammar.term.potential = potential
+grammar.term.passive = passive
+grammar.term.causative = causative
+grammar.term.imperative = imperative
+grammar.term.plain_negative = plain negative
+grammar.term.plain_past = plain past
+grammar.term.plain_past_negative = plain past negative
+grammar.term.past_negative = past negative
+grammar.term.polite_present = polite present
+grammar.term.polite_negative = polite negative
+grammar.term.polite_past = polite past
+grammar.term.polite_past_negative = polite past negative

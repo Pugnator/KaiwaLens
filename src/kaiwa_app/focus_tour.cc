@@ -12,6 +12,7 @@
 #include "tour_anchors.hpp"
 #include "tour_layout.hpp"
 #include "tour_script.hpp"
+#include "ui_text.hpp"
 
 #include <filesystem>
 #include <format>
@@ -364,36 +365,40 @@ void tick()
     // Which words: while the capture view is up it IS the focus, and the
     // caption says what to do in it (research R7). Otherwise the caption
     // when the lit element is there, the waiting line when it is not yet.
-    std::string body = step->caption;
+    std::string body = KaiwaUI::Text::tr(step->caption);
     if (!capture && !step->anchor.empty() && !litOnScreen && !step->waiting.empty())
     {
-        body = step->waiting;
+        body = KaiwaUI::Text::tr(step->waiting);
     }
     if (step->capture && !capture && !step->waiting.empty())
     {
-        body = step->waiting;
+        body = KaiwaUI::Text::tr(step->waiting);
     }
     if (s_noJapaneseShown)
     {
-        body = "That box had no Japanese in it. " + step->waiting;
+        // Two paragraphs, each a whole phrase: never one sentence stitched
+        // from two (spec 024, research R17 F9).
+        body = std::string(KaiwaUI::Text::tr("tour.no_japanese")) + "\n\n" + KaiwaUI::Text::tr(step->waiting);
     }
 
     FocusLayer::CaptionView view;
-    view.title = wide(step->title);
+    view.title = wide(KaiwaUI::Text::tr(step->title));
     view.body = wide(Tour::substituteKeys(body, keyLookup));
-    view.position = std::format(L"Step {} of {}", m.stepIndex() + 1, m.stepCount());
+    view.position = KaiwaUI::Text::wide(KaiwaUI::Text::fill(
+        "tour.step_of", {{"index", KaiwaUI::Text::number(static_cast<long long>(m.stepIndex()) + 1)},
+                         {"count", KaiwaUI::Text::number(static_cast<long long>(m.stepCount()))}}));
     const bool last = m.stepIndex() + 1 >= m.stepCount();
-    const std::wstring skipKey = wide(keyLookup("hotkeys.tour_skip"));
-    const std::wstring leaveKey = wide(keyLookup("hotkeys.tour_leave"));
+    const std::string skipKey = keyLookup("hotkeys.tour_skip");
+    const std::string leaveKey = keyLookup("hotkeys.tour_leave");
     if (!step->completes)
     {
-        view.nextLabel = last ? L"Finish" : L"Next";
+        view.nextLabel = KaiwaUI::Text::wide(last ? KaiwaUI::Text::tr("tour.finish") : KaiwaUI::Text::tr("tour.next"));
     }
     else
     {
-        view.skipLabel = std::format(L"Skip  {}", skipKey);
+        view.skipLabel = KaiwaUI::Text::wide(KaiwaUI::Text::fill("tour.skip", {{"shortcut", skipKey}}));
     }
-    view.leaveLabel = std::format(L"Leave tour  {}", leaveKey);
+    view.leaveLabel = KaiwaUI::Text::wide(KaiwaUI::Text::fill("tour.leave", {{"shortcut", leaveKey}}));
 
     const MonitorView screen = monitorFor(lit);
     const int width = MulDiv(430, static_cast<int>(screen.dpi), 96);

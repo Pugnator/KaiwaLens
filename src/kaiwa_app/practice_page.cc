@@ -10,6 +10,7 @@
 #include "logger/log.hpp"
 #include "tour_anchors.hpp"
 #include "tour_script.hpp"
+#include "ui_text.hpp"
 
 #include <algorithm>
 #include <array>
@@ -47,7 +48,6 @@ constexpr std::array<const wchar_t *, 3> kLines = {
 
 /// Kept apart from the Japanese at the foot of the page, so a box drawn
 /// around the Japanese does not catch English with it.
-constexpr const wchar_t *kFootnote = L"Practise here as often as you like. Closing this page does not end the tour.";
 
 HWND g_window = nullptr;
 bool g_providerRegistered = false;
@@ -126,8 +126,14 @@ void paint(HWND hwnd)
                     CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
     SelectObject(dc, small);
     SetTextColor(dc, colour(p.inkSoft));
-    RECT foot{margin, client.bottom - margin, client.right - margin, client.bottom - scaled(12, dpi)};
-    DrawTextW(dc, kFootnote, -1, &foot, DT_SINGLELINE | DT_BOTTOM | DT_NOPREFIX);
+    // Wrapped and anchored to the bottom: one line in English, possibly two
+    // in a longer language (spec 024, FR-009).
+    const std::wstring footnote = KaiwaUI::Text::wide(KaiwaUI::Text::tr("practice.footnote"));
+    RECT foot{margin, 0, client.right - margin, 0};
+    DrawTextW(dc, footnote.c_str(), -1, &foot, DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT);
+    const int footBottom = client.bottom - scaled(12, dpi);
+    foot = RECT{margin, footBottom - (foot.bottom - foot.top), client.right - margin, footBottom};
+    DrawTextW(dc, footnote.c_str(), -1, &foot, DT_WORDBREAK | DT_NOPREFIX);
 
     SelectObject(dc, old);
     DeleteObject(big);
@@ -186,7 +192,7 @@ void open()
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
         wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
         RegisterClassExW(&wc);
-        g_window = CreateWindowExW(0, kClass, L"KaiwaLens practice page",
+        g_window = CreateWindowExW(0, kClass, KaiwaUI::Text::wide(KaiwaUI::Text::tr("practice.title")).c_str(),
                                    WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, CW_USEDEFAULT,
                                    CW_USEDEFAULT, 1, 1, nullptr, nullptr, instance, nullptr);
         if (g_window == nullptr)
@@ -241,6 +247,15 @@ void close()
     if (g_window != nullptr)
     {
         ShowWindow(g_window, SW_HIDE);
+    }
+}
+
+void refreshText()
+{
+    if (g_window != nullptr)
+    {
+        SetWindowTextW(g_window, KaiwaUI::Text::wide(KaiwaUI::Text::tr("practice.title")).c_str());
+        InvalidateRect(g_window, nullptr, FALSE); // the footnote is looked up when painted
     }
 }
 

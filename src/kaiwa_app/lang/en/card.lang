@@ -1,0 +1,108 @@
+# The word card: a word's reading, meanings, kanji, examples and pitch.
+# Keys in this file begin with "card.".
+
+
+# == Familiarity legend ==
+# {count} is a number of different days.
+card.familiarity.new = new - you have not looked this up yet
+card.familiarity.learning[one] = learning - looked up on {count} day, or saved to your flashcards
+card.familiarity.learning[other] = learning - looked up on {count} different days, or saved to your flashcards
+card.familiarity.known[one] = known - looked up on {count} day
+card.familiarity.known[other] = known - looked up on {count} different days
+card.familiarity.note = Different days, not repeats: five lookups in a minute say less than one on each of five days.
+
+# == Hearing a word ==
+# Names the Windows menus on the way to installing a voice, as Windows
+# labels them in this language.
+card.voice.missing = No Japanese voice is installed on this PC. Add one in Windows Settings > Time & language > Language & region > Japanese > Language options > Speech, then restart KaiwaLens.
+# Shown beside the play button: a synthesiser, not a recording.
+card.voice.computer = computer voice
+
+# == The card ==
+card.title = Word lookup
+# The card's window title, as Windows shows it in the taskbar.
+card.window_title = Word lookup - KaiwaLens
+card.looking_up = Looking up…
+card.no_entry = No dictionary entry found.
+card.tab.word = Word
+card.tab.kanji = Kanji
+card.tab.examples = Examples
+# {index} and {count} are numbers.
+card.entry_of = Entry {index} of {count}
+# A dictionary entry with nothing else to name it by; {id} is its number.
+card.entry = Entry {id}
+# One numbered line in a list: {index} is the number, {text} the line.
+card.numbered = {index}. {text}
+card.no_meanings = No meaning entries available.
+card.no_examples = No examples yet.
+card.stem = Stem
+card.stem.explained = The part of the word that survives conjugation - the bracket marks how much of what is on screen is the word itself.
+card.ending.explained = The ending the word carries here.
+# {form} is the word as the dictionary lists it, in Japanese.
+card.dictionary_form = Dictionary form: {form}
+card.dictionary_form.tip = Dictionary form: how the word is listed, before the ending it has on screen.
+card.inflected_reading.tip = How the form on screen is read.
+# How many times the learner has looked the word up; {date} is when first.
+card.lookups[one] = Looked up once, since {date}.
+card.lookups[other] = Looked up {count} times since {date}.
+card.lookups.tip = How many times you have looked this word up, counting this one. It first appeared on {date}. A word you keep meeting is a word worth learning.
+
+# == The inflection under the bracket ==
+card.inflection.polite = polite
+card.inflection.negative = negative
+card.inflection.past = past
+card.inflection.polite_negative = polite negative
+card.inflection.polite_past = polite past
+card.inflection.negative_past = negative past
+card.inflection.polite_negative_past = polite negative past
+
+# == Kanji ==
+card.kanji.no_entry = No kanji dictionary entry.
+card.kanji.no_strokes = No stroke data for this word.
+card.kanji.strokes[one] = {count} stroke
+card.kanji.strokes[other] = {count} strokes
+card.kanji.strokes.tip = Strokes in the character, in the order the diagram animates them.
+card.kanji.kun.tip = Kun reading: the native Japanese word written with this character, used when it stands alone or with kana endings.
+card.kanji.on.tip = On reading: the reading borrowed from Chinese, used mostly in compounds of two or more kanji.
+
+# == Pitch accent ==
+card.pitch.heading = Pitch accent
+card.pitch.flat = [0] means there is no downstep: the pitch never falls inside the word.
+# {mora} is the number in the brackets, such as [2].
+card.pitch.falls_after = [{mora}] means the pitch falls after mora {mora}.
+card.pitch.notation = On the card, the line runs over the high morae and the tick is where the pitch drops.
+card.pitch.particle_high = A particle after the word (が, は) stays high.
+card.pitch.particle_low = A particle after the word (が, は) is low.
+card.pitch.several = The dictionary accepts more than one accent for this word. The contour drawn is the first.
+card.pitch.source = Accent data from UniDic. A mora is a beat: きょ is one, きよ is two.
+# The four accent shapes: their names, romanised Japanese terms, and what each sounds like.
+card.pitch.name.heiban = heiban
+card.pitch.name.atamadaka = atamadaka
+card.pitch.name.nakadaka = nakadaka
+card.pitch.name.odaka = odaka
+card.pitch.desc.heiban = Flat: low on the first mora, high for the rest, and a particle after the word stays high.
+card.pitch.desc.atamadaka = Head-high: the first mora is high, everything after it is low.
+card.pitch.desc.nakadaka = Middle-high: it rises after the first mora and falls again inside the word.
+card.pitch.desc.odaka = Tail-high: high to the end of the word, but a particle after it drops.
+
+# == Hearing a word ==
+card.hear_it = Hear it
+card.hear_it.tip = Windows reads this aloud. It is a synthesiser, not a native recording.
+card.hear_it.setup = Hear it: set up a Japanese voice
+# {voice} is card.voice.computer.
+card.voice.computer_note = ({voice})
+card.voice.title = Japanese voice
+card.voice.open_settings = Open Windows settings
+card.voice.close = Close
+card.voice.status.ready = A Japanese voice is installed. "Hear it" reads words aloud with it.
+card.voice.status.hidden = Windows has a Japanese voice, but only in its newer voice store, where KaiwaLens cannot reach it. Making it visible is one registry change and needs administrator rights.
+card.voice.status.missing = Windows has no Japanese voice on this PC, so words cannot be read aloud yet. It is a free Windows component: installing it needs administrator rights and an internet connection, and takes a few minutes.
+card.voice.status.unknown = Could not check this PC for a Japanese voice.
+card.voice.action.hidden = Make it visible
+card.voice.action.missing = Install the Japanese voice
+card.voice.outcome.ready = A Japanese voice is installed. "Hear it" reads words aloud with it.
+card.voice.outcome.unsupported = Voice installation is only available on Windows.
+card.voice.outcome.refused = Nothing was changed. Installing a Windows voice needs administrator rights; you can also do it in Settings > Time & language > Language & region.
+card.voice.outcome.pending_hidden = Windows is asking for permission. Once the change is made, restart KaiwaLens and the voice will appear.
+card.voice.outcome.pending_missing = Windows is asking for permission, then it downloads the voice. When it has finished, restart KaiwaLens.
+card.voice.outcome.failed = Could not start the Windows voice installer.

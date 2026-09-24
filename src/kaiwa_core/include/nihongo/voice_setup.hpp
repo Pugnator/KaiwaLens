@@ -23,11 +23,13 @@ namespace Kaiwa::Speech
 /// What this PC can do, and what to say about it.
 struct VoiceSetup
 {
-    /// "ready" | "hidden" | "missing" — see the Lua module.
+    /// "ready" | "hidden" | "missing" — see the Lua module — or "unknown"
+    /// when the system could not be asked. The screen words each state
+    /// in the learner's language (spec 024).
     std::string status;
-    /// The sentence to show the user, in their words.
+    /// The Lua module's sentence for the state, in English: for the log.
     std::string message;
-    /// The button that acts on it; empty when there is nothing to do.
+    /// Its English button label; empty when there is nothing to do.
     std::string actionLabel;
 
     bool ready() const
@@ -46,9 +48,11 @@ KAIWA_API VoiceSetup japaneseVoiceSetup();
 /// Do whatever this PC needs: install the voice, or make an installed one
 /// visible. Both raise a Windows administrator prompt the user may refuse.
 ///
-/// @return the sentence to show. The work happens in another process that
-///         this one cannot watch, so the wording promises a prompt and a
-///         restart, never a finished installation.
+/// @return what happened, as a token: "ready", "unsupported", "refused",
+///         "pending_hidden", "pending_missing", or "failed" when the helper
+///         itself broke. The screen words it (spec 024). The work happens in
+///         another process this one cannot watch, so no token claims a
+///         finished installation.
 KAIWA_API std::string runJapaneseVoiceSetup();
 
 /// Open the Windows language settings page. No elevation, no promises.

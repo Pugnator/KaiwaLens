@@ -1,0 +1,12 @@
+# Phrases shared by several screens.
+# Keys in this file begin with "common.".
+
+# The separator between items of a list inside a sentence.
+common.list_separator = ,\s
+
+# A message box, if Windows refuses the hidden window KaiwaLens runs from.
+common.window_failed = KaiwaLens could not create its window and has to close.
+common.error = Error
+
+# A percentage: {value} is a number already written the language's way.
+common.percent = {value}%

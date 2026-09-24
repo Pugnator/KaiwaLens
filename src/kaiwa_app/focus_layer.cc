@@ -8,6 +8,7 @@
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
 #include "logger/log.hpp"
+#include "ui_text.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -403,8 +404,9 @@ bool ensureWindows()
     }
     if (g_caption == nullptr)
     {
-        g_caption = CreateWindowExW(kExStyle, kCaptionClass, L"KaiwaLens tour", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
-                                    instance, nullptr);
+        g_caption = CreateWindowExW(kExStyle, kCaptionClass,
+                                    KaiwaUI::Text::wide(KaiwaUI::Text::tr("tour.window_title")).c_str(), WS_POPUP, 0, 0,
+                                    1, 1, nullptr, nullptr, instance, nullptr);
     }
     if (g_dim == nullptr || g_caption == nullptr)
     {
@@ -485,6 +487,14 @@ void show(const Tour::Rect &monitor, const std::optional<Tour::Rect> &hole, cons
     {
         g_hover = -1;
         InvalidateRect(g_caption, nullptr, FALSE);
+    }
+}
+
+void refreshText()
+{
+    if (g_caption != nullptr)
+    {
+        SetWindowTextW(g_caption, KaiwaUI::Text::wide(KaiwaUI::Text::tr("tour.window_title")).c_str());
     }
 }
 

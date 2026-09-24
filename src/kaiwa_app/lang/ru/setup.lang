@@ -1,0 +1,110 @@
+# setup: translated from lang/en/setup.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: KaiwaLens setup
+setup.title = Установка KaiwaLens
+# en: J A P A N E S E   O N   S C R E E N
+setup.tagline = Я П О Н С К И Й   Н А   Э К Р А Н Е
+# en: KaiwaLens needs its Japanese dictionaries before it can look anything up. They are not bundled with the installer: the data is contributed by volunteers under licences of its own, so it is published separately and downloaded here.
+setup.intro = Прежде чем что-то искать, KaiwaLens нужны японские словари. Они не входят в установщик: данные собирают добровольцы и распространяют под собственными лицензиями, поэтому словари публикуются отдельно и скачиваются здесь.
+# en: Some dictionaries are still missing: the last run did not finish. Downloading the ready-made dictionaries replaces what is here with a complete set, so this run does not depend on how far the last one got.
+setup.resume = Некоторых словарей ещё нет: прошлый запуск не завершился. Готовые словари заменят всё, что уже есть, полным набором, так что этот запуск не зависит от того, докуда дошёл прошлый.
+# en: Some dictionaries are still missing: the last run did not finish. Downloading the ready-made dictionaries replaces what is here with a complete set; building from the sources keeps it and fetches only what is absent.
+setup.resume_with_sources = Некоторых словарей ещё нет: прошлый запуск не завершился. Готовые словари заменят всё, что уже есть, полным набором; сборка из первоисточников сохранит уже скачанное и загрузит только недостающее.
+# en: Still missing:
+setup.still_missing = Ещё не хватает:
+# en: About 280 MB to download, and about 900 MB once installed. You can keep using KaiwaLens while it runs.
+setup.size = Скачать нужно около 280 МБ, после установки словари займут около 900 МБ. Пока идёт загрузка, KaiwaLens можно пользоваться.
+# en: The data and its licences
+setup.licences_heading = Данные и их лицензии
+# en: These terms cover the dictionary data only. KaiwaLens itself is MIT-licensed. Full details are in THIRD-PARTY-NOTICES.md, next to the application.
+setup.terms_note = Эти условия относятся только к данным словарей. Сама KaiwaLens распространяется по лицензии MIT. Подробности — в файле THIRD-PARTY-NOTICES.md рядом с программой.
+# en: I accept the licences of the dictionary data
+setup.accept = Я принимаю лицензии на данные словарей
+# en: Accept the licences above to enable the download.
+setup.accept_hint = Чтобы начать загрузку, примите лицензии выше.
+# en: Download dictionaries
+setup.download = Скачать словари
+# en: Build from sources
+setup.build_from_sources = Собрать из первоисточников
+# en: Not now
+setup.not_now = Не сейчас
+# en: Getting the dictionaries ready.
+setup.stage.default = Подготовка словарей.
+# en: working
+setup.working = идёт работа
+# en: Cancel
+setup.cancel = Отмена
+# en: Cancelling…
+setup.cancelling = Отмена…
+# en: Downloaded and checked.
+setup.downloaded = Скачано и проверено.
+# en: KaiwaLens restarts to put the dictionaries in place. It takes a few seconds, and the window opens again by itself.
+setup.restart_explained = Чтобы подключить словари, KaiwaLens перезапустится. Это займёт несколько секунд, окно откроется само.
+# en: Restart now
+setup.restart_now = Перезапустить
+# en: Later
+setup.later = Позже
+# en: Later is fine: the download is kept, and goes in the next time KaiwaLens starts.
+setup.later_explained = Можно и позже: скачанное сохранится и установится при следующем запуске KaiwaLens.
+# en: Dictionaries are ready.
+setup.ready = Словари готовы.
+# en: Dictionaries are ready, with some skipped.
+setup.ready_with_skips = Словари готовы, но некоторые пропущены.
+# en: Start using KaiwaLens
+setup.start = Начать работу
+# en: The dictionaries were not installed.
+setup.not_installed = Словари не установлены.
+# en: Setup is not finished.
+setup.not_finished = Установка не завершена.
+# en: Retry
+setup.retry = Повторить
+# en: Close
+setup.close = Закрыть
+# en: Building the dictionaries from their original sources. You can keep using KaiwaLens while this runs.
+setup.building = Словари собираются из первоисточников. Пока идёт сборка, KaiwaLens можно пользоваться.
+# en: Skipped (off in Settings):
+setup.skipped_list = Пропущены (отключены в настройках):
+# en: Turn them on in Settings and run Update dictionaries to add them.
+setup.skipped_hint = Чтобы добавить их, включите их в настройках и нажмите «Обновить словари».
+# en: Failed to download:
+setup.failed_list = Не удалось скачать:
+# en: Could not start the download. Check the log for details.
+setup.status.download_not_started = Не удалось начать загрузку. Подробности — в журнале.
+# en: Could not start the build. Check the log for details.
+setup.status.build_not_started = Не удалось начать сборку. Подробности — в журнале.
+# en: Could not restart by itself. Quit KaiwaLens from the tray and open it again: the dictionaries are installed as it starts.
+setup.status.restart_failed = Не удалось перезапуститься автоматически. Закройте KaiwaLens через значок в области уведомлений и откройте снова: словари установятся при запуске.
+# en: JMdict (words)
+setup.dict.jmdict = JMdict (слова)
+# en: KANJIDIC (kanji)
+setup.dict.kanjidic = KANJIDIC (иероглифы)
+# en: KanjiVG (stroke order)
+setup.dict.kanjivg = KanjiVG (порядок черт)
+# en: Word splitting and pitch accent data
+setup.dict.unidic = Данные для разбивки на слова и тонального ударения
+# en: JMdict / JMnedict
+setup.source.jmdict = JMdict / JMnedict
+# en: CC BY-SA 4.0 - Electronic Dictionary Research and Development Group
+setup.licence.jmdict = CC BY-SA 4.0 — Electronic Dictionary Research and Development Group
+# en: KANJIDIC2
+setup.source.kanjidic = KANJIDIC2
+# en: CC BY-SA 4.0 - EDRDG
+setup.licence.kanjidic = CC BY-SA 4.0 — EDRDG
+# en: KanjiVG
+setup.source.kanjivg = KanjiVG
+# en: CC BY-SA 3.0 - Ulrich Apel
+setup.licence.kanjivg = CC BY-SA 3.0 — Ulrich Apel
+# en: Tatoeba example sentences
+setup.source.tatoeba = Примеры предложений Tatoeba
+# en: CC BY 2.0 FR - Tatoeba contributors
+setup.licence.tatoeba = CC BY 2.0 FR — участники Tatoeba
+# en: UniDic
+setup.source.unidic = UniDic
+# en: BSD-3-Clause - NINJAL
+setup.licence.unidic = BSD-3-Clause — NINJAL
+# en: Japanese WordNet
+setup.source.wordnet = Japanese WordNet
+# en: see upstream licence
+setup.licence.wordnet = см. лицензию первоисточника

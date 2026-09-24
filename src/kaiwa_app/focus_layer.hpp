@@ -75,6 +75,10 @@ void raise();
 /// What the learner pressed on the caption since the last call.
 Action takeAction();
 
+/// Word the caption window's title again, after a language switch. Its
+/// text follows by itself: the tour builds it afresh every tick.
+void refreshText();
+
 /// Destroy both windows. At exit.
 void shutdown();
 

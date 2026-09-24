@@ -27,6 +27,7 @@
 #include "imgui_test_engine/imgui_te_ui.h"
 
 #include "kaiwa_app.hpp"
+#include "kaiwa_theme.hpp"
 #include "speech.hpp"
 #include "kaiwa_runtime.hpp"
 #include "kaiwa_snippet.hpp"
@@ -38,6 +39,7 @@
 #include "focus_tour.hpp"
 #include "practice_page.hpp"
 #include "tour_anchors.hpp"
+#include "ui_text.hpp"
 #include "logger/log.hpp"
 #include <nihongo/kotoba_battle.hpp>
 #include <nihongo/learn_run.hpp>
@@ -48,6 +50,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <set>
+#include <algorithm>
+#include <functional>
+#include <string_view>
 
 #define INCBIN_PREFIX font_
 #include "../kaiwa_core/cpp/incbin.h"
@@ -83,6 +88,7 @@ bool speakJapanese(const std::string &)
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 {
+    RECORD_CALL();
     glfwGetCursorPos(window, x, y);
 }
 
@@ -98,19 +104,9 @@ std::atomic<bool> isAppRunning{true};
 GLFWwindow *overlayWindow = nullptr;
 HWND mainHhiddenWindow = nullptr;
 
-void invalidateCorpusStateCache()
-{
-}
-
-// The tour's global keys belong to the real shell's hotkey listener, which
-// this host does not run. The tests press the caption's buttons instead.
-void requestTourHotkeys(bool)
-{
-}
-TourHotkey takeTourHotkey()
-{
-    return TourHotkey::None;
-}
+// The tour's global keys come from the real hotkeys.cc now (linked for
+// Settings), but its listener thread is never started here, so none is
+// ever pressed: the tests press the caption's buttons instead.
 
 /// The tests do not care where the window sits; placement is marked done
 /// so the battle window's first frame does not move it either.
@@ -312,6 +308,82 @@ void hideWordCardForTest()
     kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
 }
 
+/// Captures of the host's own rendering, for a person to look at (spec 024:
+/// what a translated screen looks like). A test asks for one by name; the
+/// loop takes it right after rendering the frame, from this window's own
+/// back buffer. Nothing outside this window can end up in it, which is the
+/// point of the constitution's capture rule (Automation safety). PrintWindow,
+/// which that rule names, returns an all-white bitmap for this OpenGL window
+/// (measured 2026-09-23 on all ten screens), so reading our own framebuffer
+/// is the narrower way to the same guarantee. Written as a BMP: no encoder.
+std::string g_captureLanguage;
+std::string g_captureName;  ///< requested, not yet taken
+std::string g_capturedPath; ///< the last one taken, "" if it failed
+
+void takeRequestedCapture()
+{
+    if (g_captureName.empty())
+    {
+        return;
+    }
+    int w = 0;
+    int h = 0;
+    glfwGetFramebufferSize(overlayWindow, &w, &h);
+    g_capturedPath.clear();
+    if (w > 0 && h > 0)
+    {
+        std::vector<unsigned char> pixels(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
+        glReadBuffer(GL_BACK);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        // BGRA, bottom row first: exactly the layout a 32-bit BMP stores.
+        glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_BYTE, pixels.data());
+
+        const std::filesystem::path dir = std::filesystem::path("l10n-captures") / g_captureLanguage;
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        const std::filesystem::path file = dir / (g_captureName + ".bmp");
+        BITMAPINFOHEADER info{};
+        info.biSize = sizeof(info);
+        info.biWidth = w;
+        info.biHeight = h;
+        info.biPlanes = 1;
+        info.biBitCount = 32;
+        info.biCompression = BI_RGB;
+        BITMAPFILEHEADER header{};
+        header.bfType = 0x4D42; // "BM"
+        header.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
+        header.bfSize = header.bfOffBits + static_cast<DWORD>(pixels.size());
+        if (std::FILE *out = std::fopen(file.string().c_str(), "wb"))
+        {
+            std::fwrite(&header, sizeof(header), 1, out);
+            std::fwrite(&info, sizeof(info), 1, out);
+            std::fwrite(pixels.data(), 1, pixels.size(), out);
+            std::fclose(out);
+            g_capturedPath = file.string();
+        }
+    }
+    g_captureName.clear();
+}
+
+/// Asks the loop for a capture of the current screen and waits for it.
+std::string captureHostWindow(ImGuiTestContext *ctx, const std::string &language, const std::string &name)
+{
+    g_captureLanguage = language;
+    g_captureName = name;
+    for (int i = 0; i < 4 && !g_captureName.empty(); ++i)
+    {
+        ctx->Yield(1);
+    }
+    return g_capturedPath;
+}
+
+/// What a widget's label shows: the part before "##", which ImGui hides.
+std::string visibleLabel(const char *label)
+{
+    const std::string_view full(label);
+    return std::string(full.substr(0, full.find("##")));
+}
+
 void registerTests(ImGuiTestEngine *engine)
 {
     ImGuiTest *test = IM_REGISTER_TEST(engine, "kotoba", "boot_reaches_menu");
@@ -414,6 +486,317 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    /* ── The pseudo-language pass (spec 024, FR-015) ─────────────────
+     *
+     * Every kaiwa_app screen the host can show, put up in turn. Under the
+     * pseudo-language every label that went through the lookup reads
+     * "[...]"; a label with letters that does not was written into the code
+     * and bypasses it. A button the house helpers drew narrower than its
+     * label is reported too. Each screen is captured for a person to look
+     * at, in whatever language the run uses - under English these captures
+     * are the before-and-after for the conversion.
+     *
+     * Widgets only: ImGui gives plain text no identity, so this cannot see
+     * a stray TextUnformatted. tools/check_lang.py sees those statically.
+     */
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "pseudo_pass");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const std::string language(KaiwaUI::Text::currentCode());
+        const bool pseudo = language == "pseudo";
+        const auto setMode = [](KaiwaMode mode) { kaiwaCurrentMode.store(mode, std::memory_order_relaxed); };
+        auto &settings = Settings::SettingsManager::get();
+        const std::string savedVersion = settings.getString("app.last_seen_version", "");
+
+        struct Screen
+        {
+            const char *name;
+            std::function<void()> show;
+            std::function<void()> hide;
+            int frames;
+            /// The card draws its tabs and buttons only once its lookup has
+            /// answered; the pass waits for that, as the card tests do.
+            bool waitForCard = false;
+        };
+        const auto back = [setMode] { setMode(KaiwaMode::KotobaBattle); };
+        const std::vector<Screen> screens = {
+            {"settings", [setMode] { setMode(KaiwaMode::Settings); }, back, 4},
+            {"dictionary", [setMode] { setMode(KaiwaMode::Dictionary); }, back, 4},
+            {"grammar", [setMode] { setMode(KaiwaMode::GrammarAnalysis); }, back, 4},
+            {"anki", [setMode] { setMode(KaiwaMode::AnkiDeckBrowser); }, back, 4},
+            {"setup", [setMode] { setMode(KaiwaMode::FirstRun); }, back, 4},
+            {"card", [] { showWordCardForTest(kWorld); }, [] { hideWordCardForTest(); }, 4, true},
+            {"welcome",
+             [setMode]
+             {
+                 KaiwaUI::Welcome::showWhatsNew();
+                 setMode(KaiwaMode::Welcome);
+             },
+             back, 4},
+            {"update_offer", [] { appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9"); },
+             [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
+            {"update_current", [] { appUpdateSetStateForTests(AppUpdateTestState::UpToDate, ""); },
+             [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
+            {"update_failed", [] { appUpdateSetStateForTests(AppUpdateTestState::CheckFailed, ""); },
+             [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
+        };
+
+        int unbracketed = 0;
+        int clipped = 0;
+        (void)kaiwaTakeClippedLabels(); // whatever earlier tests drew is theirs
+        for (const Screen &screen : screens)
+        {
+            screen.show();
+            ctx->Yield(screen.frames);
+            if (screen.waitForCard)
+            {
+                IM_CHECK_NO_RET(waitForCardContent(ctx));
+                ctx->Yield(4);
+            }
+
+            // The windows first, gathered after: GatherItems runs frames, and
+            // ImGui may grow g.Windows under a loop that is still reading it.
+            // Every live window, child windows included - GatherItems on a
+            // root does not reach into its children, and the card draws its
+            // tabs and buttons in children. WasActive, because the test runs
+            // mid-frame, before this frame's children have begun. Kotoba
+            // Battle stays English (spec 024 scope): the update notices draw
+            // over it, and its labels are not the pass's.
+            struct Shown
+            {
+                ImGuiID id;
+                std::string name;
+            };
+            std::vector<Shown> windows;
+            std::string rootNames;
+            for (ImGuiWindow *window : ImGui::GetCurrentContext()->Windows)
+            {
+                if (!(window->Active || window->WasActive) || window->Hidden || window->RootWindow == nullptr)
+                {
+                    continue;
+                }
+                const std::string_view root(window->RootWindow->Name);
+                if (root.rfind("Dear ImGui", 0) == 0 || root == kBattleWindow || root.rfind("Debug##", 0) == 0)
+                {
+                    continue;
+                }
+                windows.push_back({window->ID, window->Name});
+                if (window->RootWindow == window)
+                {
+                    rootNames += std::string(rootNames.empty() ? "" : ", ") + window->Name;
+                }
+            }
+            ctx->LogInfo("%s: mode %d, windows: %s", screen.name,
+                         static_cast<int>(kaiwaCurrentMode.load(std::memory_order_relaxed)), rootNames.c_str());
+
+            std::set<ImGuiID> seen;
+            for (const Shown &window : windows)
+            {
+                ImGuiTestItemList items;
+                ctx->GatherItems(&items, window.id, -1);
+                for (const ImGuiTestItemInfo &item : items)
+                {
+                    if (!seen.insert(item.ID).second)
+                    {
+                        continue;
+                    }
+                    const std::string shown = visibleLabel(item.DebugLabel);
+                    const bool hasLetters = std::any_of(shown.begin(), shown.end(), [](unsigned char c)
+                                                        { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); });
+                    if (pseudo && hasLetters && shown.front() != '[')
+                    {
+                        ++unbracketed;
+                        ctx->LogError("%s: \"%s\" in %s bypasses the lookup", screen.name, shown.c_str(),
+                                      window.name.c_str());
+                    }
+                }
+            }
+            ctx->LogInfo("%s: %d labelled items examined", screen.name, static_cast<int>(seen.size()));
+            for (const auto &c : kaiwaTakeClippedLabels())
+            {
+                ++clipped;
+                ctx->LogError("%s: \"%s\" is %.0f px wide in a %.0f px button", screen.name, c.label.c_str(),
+                              c.labelWidth, c.width);
+            }
+            const std::string file = captureHostWindow(ctx, language, screen.name);
+            ctx->LogInfo("%s: captured %s", screen.name, file.empty() ? "(capture failed)" : file.c_str());
+
+            screen.hide();
+            ctx->Yield(2);
+        }
+        settings.setString("app.last_seen_version", savedVersion);
+        settings.save();
+
+        ctx->LogInfo("pseudo pass (%s): %d unbracketed labels, %d clipped labels", language.c_str(), unbracketed,
+                     clipped);
+        IM_CHECK_EQ(clipped, 0);
+        if (pseudo)
+        {
+            IM_CHECK_EQ(unbracketed, 0);
+        }
+    };
+
+    /* ── Interface languages (spec 024) ─────────────────────────────
+     *
+     * The font draws what the translations and the pseudo-language need.
+     * A glyph the atlas cannot produce draws nothing at all, so this is
+     * checked where the atlas lives, not assumed from the font file: the
+     * glyph-range list this application used to pass is exactly what kept
+     * Cyrillic out while the font itself had every Russian letter.
+     */
+    // Buttons grow to their label (FR-009): a width chosen for English is a
+    // minimum, never a clip. The one way left to clip - a fill width in too
+    // small a space - is what the pseudo pass's clipped count reports.
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "buttons_grow_to_their_label");
+    test->GuiFunc = [](ImGuiTestContext *)
+    {
+        ImGui::SetNextWindowSize(ImVec2(700, 300), ImGuiCond_Always);
+        ImGui::Begin("L10nButtons", nullptr, ImGuiWindowFlags_NoSavedSettings);
+        kaiwaPrimaryButton("A label far longer than the eighty pixels it was given###long", ImVec2(80, 0));
+        kaiwaSecondaryButton("OK###short", ImVec2(80, 0));
+        kaiwaButton("Another label much longer than its width###plain", ImVec2(60, 0));
+        ImGui::BeginChild("narrow", ImVec2(50, 40));
+        kaiwaSecondaryButton("Too long to fill fifty pixels###fill", ImVec2(-FLT_MIN, 0));
+        ImGui::EndChild();
+        ImGui::End();
+    };
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        (void)kaiwaTakeClippedLabels();
+        ctx->Yield(2);
+        ctx->SetRef("L10nButtons");
+        const float pad = ImGui::GetStyle().FramePadding.x * 2.0f;
+        const ImGuiTestItemInfo longOne = ctx->ItemInfo("###long");
+        IM_CHECK_GE(longOne.RectFull.GetWidth() + 0.5f,
+                    ImGui::CalcTextSize("A label far longer than the eighty pixels it was given").x + pad);
+        IM_CHECK_EQ(ctx->ItemInfo("###short").RectFull.GetWidth(), 80.0f);
+        IM_CHECK_GE(ctx->ItemInfo("###plain").RectFull.GetWidth() + 0.5f,
+                    ImGui::CalcTextSize("Another label much longer than its width").x + pad);
+        const auto clipped = kaiwaTakeClippedLabels();
+        IM_CHECK(!clipped.empty());
+        IM_CHECK(!clipped.empty() && clipped.back().label == "Too long to fill fifty pixels");
+    };
+
+    // ── A switch changes the words and nothing else (spec 024 T049) ─────
+    // FR-019: the open card changes language on the next frame, and keeps
+    // its place and size - its widgets' identities do not depend on text.
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "switching_keeps_windows");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const std::string before(KaiwaUI::Text::currentCode());
+        const std::string other = before == "ru" ? "en" : "ru";
+        showWordCardForTest(kWorld); // 世界
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->Yield(4);
+        ctx->SetRef("###KaiwaLensWordInfo");
+        ImGuiWindow *card = ctx->GetWindowByRef("");
+        IM_CHECK_NO_RET(card != nullptr);
+        IM_CHECK_NO_RET(waitForItem(ctx, "##card_tabs/###card.tab.word"));
+        if (card != nullptr)
+        {
+            const ImVec2 pos = card->Pos;
+            const ImVec2 size = card->Size;
+            const std::string label = ctx->ItemInfo("##card_tabs/###card.tab.word").DebugLabel;
+            const std::uint32_t generation = KaiwaUI::Text::generation();
+
+            IM_CHECK_NO_RET(KaiwaUI::Text::setLanguage(other));
+            ctx->Yield(1);
+            const std::string switched = ctx->ItemInfo("##card_tabs/###card.tab.word").DebugLabel;
+            ctx->LogInfo("the Word tab: '%s' -> '%s'", label.c_str(), switched.c_str());
+            IM_CHECK_NO_RET(switched != label);
+            IM_CHECK_EQ_NO_RET(card->Pos.x, pos.x);
+            IM_CHECK_EQ_NO_RET(card->Pos.y, pos.y);
+            IM_CHECK_EQ_NO_RET(card->Size.x, size.x);
+            IM_CHECK_EQ_NO_RET(card->Size.y, size.y);
+            IM_CHECK_NO_RET(KaiwaUI::Text::generation() > generation);
+        }
+        KaiwaUI::Text::setLanguage(before);
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    // ── The language list in Settings (spec 024 T051, FR-014, FR-016) ────
+    // Choosing applies at once and is saved; a restart reads it back; the
+    // automatic entry saves "" and follows Windows.
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "the_language_list_applies_and_remembers");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string before(KaiwaUI::Text::currentCode());
+        const std::string savedBefore = settings.getString("ui.language", "");
+        const std::string target = before == "ru" ? "en" : "ru";
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(4);
+        // The combo sits in a child window, whose items are not reached by a
+        // path through its parent: WindowInfo resolves the child, and the
+        // clicks are ComboClick's two, by hand, from there.
+        ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
+        IM_CHECK_NO_RET(content != nullptr);
+        const auto pick = [ctx, content](const std::string &id)
+        {
+            if (content == nullptr)
+            {
+                return;
+            }
+            ctx->SetRef(content);
+            ctx->ItemClick("##kaiwa_language");
+            ImGuiWindow *popup = ctx->GetWindowByRef("//$FOCUSED");
+            IM_CHECK_NO_RET(popup != nullptr);
+            if (popup != nullptr)
+            {
+                ctx->ItemClick(("//" + std::string(popup->Name) + "/**/" + id).c_str());
+            }
+            ctx->Yield(2);
+        };
+
+        pick("###lang_" + target);
+        IM_CHECK_STR_EQ_NO_RET(std::string(KaiwaUI::Text::currentCode()).c_str(), target.c_str());
+        IM_CHECK_STR_EQ_NO_RET(settings.getString("ui.language", "").c_str(), target.c_str());
+        // What a restart does: read the setting and choose again.
+        KaiwaUI::Text::init();
+        IM_CHECK_STR_EQ_NO_RET(std::string(KaiwaUI::Text::currentCode()).c_str(), target.c_str());
+
+        pick("###lang_auto");
+        IM_CHECK_STR_EQ_NO_RET(settings.getString("ui.language", "unset").c_str(), "");
+        ctx->LogInfo("automatic chose '%s'", std::string(KaiwaUI::Text::currentCode()).c_str());
+
+        settings.setString("ui.language", savedBefore);
+        settings.save();
+        KaiwaUI::Text::setLanguage(before);
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "the_font_draws_cyrillic_and_status_glyphs");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->Yield(1);
+        ImFontBaked *baked = ImGui::GetFontBaked();
+        IM_CHECK_SILENT(baked != nullptr);
+        // Zhe and ya (Russian), the status tick and warning sign
+        // (UI-COLOR-003), and hiragana a.
+        for (ImWchar c : {ImWchar(0x0416), ImWchar(0x044F), ImWchar(0x2713), ImWchar(0x26A0), ImWchar(0x3042)})
+        {
+            IM_CHECK_NO_RET(baked->FindGlyphNoFallback(c) != nullptr);
+            if (baked->FindGlyphNoFallback(c) == nullptr)
+            {
+                ctx->LogError("no glyph for U+%04X", static_cast<unsigned>(c));
+            }
+        }
+        // Every letter the pseudo-language writes.
+        const std::string pseudo = KaiwaUI::Lang::pseudo("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        for (const char *p = pseudo.c_str(); *p != '\0';)
+        {
+            unsigned int c = 0;
+            p += ImTextCharFromUtf8(&c, p, nullptr);
+            if (c > 0x7F && baked->FindGlyphNoFallback(static_cast<ImWchar>(c)) == nullptr)
+            {
+                ctx->LogError("the pseudo-language writes U+%04X, which the font cannot draw", c);
+                IM_CHECK_NO_RET(false);
+            }
+        }
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_welcome", "whats_new_shows_the_shipped_notes");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
@@ -425,12 +808,12 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(3);
 
         ctx->SetRef("###KaiwaLensWelcome");
-        IM_CHECK_SILENT(waitForItem(ctx, "Continue"));
+        IM_CHECK_SILENT(waitForItem(ctx, "###welcome.continue"));
         // The way from the notes into the tour, for somebody who updated
         // and has still never been shown around.
-        IM_CHECK(ctx->ItemInfo("Show me around", ImGuiTestOpFlags_NoError).ID != 0);
+        IM_CHECK(ctx->ItemInfo("###welcome.show_tour", ImGuiTestOpFlags_NoError).ID != 0);
 
-        ctx->ItemClick("Continue");
+        ctx->ItemClick("###welcome.continue");
         ctx->Yield(2);
         IM_CHECK(!KaiwaUI::Welcome::active());
 
@@ -704,9 +1087,9 @@ void registerTests(ImGuiTestEngine *engine)
         appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
         ctx->Yield(3);
         IM_CHECK(appUpdateUiActive());
-        ctx->SetRef("Update Available##AppUpdate");
-        IM_CHECK(ctx->ItemInfo("Download", ImGuiTestOpFlags_NoError).ID != 0);
-        IM_CHECK(ctx->ItemInfo("Later", ImGuiTestOpFlags_NoError).ID != 0);
+        ctx->SetRef("###KaiwaLensAppUpdate");
+        IM_CHECK(ctx->ItemInfo("###update.prompt.download", ImGuiTestOpFlags_NoError).ID != 0);
+        IM_CHECK(ctx->ItemInfo("###update.prompt.later", ImGuiTestOpFlags_NoError).ID != 0);
         appUpdateSetStateForTests(AppUpdateTestState::None, "");
         ctx->Yield(2);
     };
@@ -813,8 +1196,8 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(rectFitsInside("the word card", windowRect(card), hostRect(vp)));
 
         // The right-side section rail stays inside the card and visible.
-        IM_CHECK(waitForItem(ctx, "##card_tabs/Word"));
-        const ImGuiTestItemInfo tabs = ctx->ItemInfo("##card_tabs/Word");
+        IM_CHECK(waitForItem(ctx, "##card_tabs/###card.tab.word"));
+        const ImGuiTestItemInfo tabs = ctx->ItemInfo("##card_tabs/###card.tab.word");
         IM_CHECK(tabs.ID != 0);
         IM_CHECK(rectFitsInside("the card's tab strip", tabs.RectFull, windowRect(card)));
         IM_CHECK_GT(tabs.RectFull.Min.x, card->Pos.x + card->Size.x * 0.5f);
@@ -832,12 +1215,12 @@ void registerTests(ImGuiTestEngine *engine)
         // ── The update prompt, the other surface this shell draws ──────
         appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
         ctx->Yield(3);
-        ctx->SetRef("Update Available##AppUpdate");
+        ctx->SetRef("###KaiwaLensAppUpdate");
         ImGuiWindow *prompt = ctx->GetWindowByRef("");
         IM_CHECK(prompt != nullptr);
         IM_CHECK(rectFitsInside("the update prompt", windowRect(prompt), hostRect(vp)));
 
-        const ImGuiTestItemInfo later = ctx->ItemInfo("Later");
+        const ImGuiTestItemInfo later = ctx->ItemInfo("###update.prompt.later");
         IM_CHECK(later.ID != 0);
         IM_CHECK(rectFitsInside("the update prompt's Later button", later.RectFull, windowRect(prompt)));
 
@@ -871,8 +1254,8 @@ void registerTests(ImGuiTestEngine *engine)
     {
         appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
         ctx->Yield(3);
-        ctx->SetRef("Update Available##AppUpdate");
-        ctx->ItemClick("Later");
+        ctx->SetRef("###KaiwaLensAppUpdate");
+        ctx->ItemClick("###update.prompt.later");
         ctx->Yield(2);
         IM_CHECK(!appUpdateUiActive());
     };
@@ -880,13 +1263,32 @@ void registerTests(ImGuiTestEngine *engine)
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
     RECORD_CALL();
     kaiwaCoreInit();
     Log::get().configure(TraceType::console);
     Log::get().set_level(TraceSeverity::info);
     LOG_INFO("=== Kotoba Battle UI tests (#376) ===\n");
+
+    // Spec 024: the hosted KaiwaLens screens run in any compiled-in language,
+    // the pseudo-language included (--language pseudo). Drafts are offered:
+    // this is where an unfinished translation gets looked at.
+    std::string language = "en";
+    for (int i = 1; i + 1 < argc; ++i)
+    {
+        if (std::string_view(argv[i]) == "--language")
+        {
+            language = argv[i + 1];
+        }
+    }
+    KaiwaUI::Text::initFrom("", {}, true);
+    if (!KaiwaUI::Text::setLanguage(language))
+    {
+        std::fprintf(stderr, "No interface language '%s' is compiled in\n", language.c_str());
+        return 2;
+    }
+    LOG_INFO("Interface language for this run: {}\n", language);
 
     if (!glfwInit())
     {
@@ -923,17 +1325,13 @@ int main()
         ImGuiIO &io = ImGui::GetIO();
         io.IniFilename = nullptr;
         io.Fonts->Clear();
-        static ImVector<ImWchar> ranges;
-        ImFontGlyphRangesBuilder builder;
-        builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
-        builder.BuildRanges(&ranges);
+        // No glyph-range list, as in kaiwa_app (spec 024, research R12).
         static std::vector<unsigned char> fontData(font_FontNotoSansSize);
         std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
         ImFontConfig fontCfg;
         fontCfg.FontDataOwnedByAtlas = false;
         io.Fonts
-            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg,
-                                   ranges.Data)
+            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg)
             ->Scale = 2.0f;
     }
 
@@ -988,6 +1386,26 @@ int main()
             }
             ImGui::End();
         }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Settings)
+        {
+            drawKaiwa_settingsWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Dictionary)
+        {
+            drawKaiwa_dictionaryWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::GrammarAnalysis)
+        {
+            drawKaiwa_grammarWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::AnkiDeckBrowser)
+        {
+            drawKaiwa_ankiDeckWindow();
+        }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::FirstRun)
+        {
+            drawKaiwa_firstRunWindow();
+        }
         else
         {
             drawKaiwa_kotobaBattleWindow();
@@ -1000,6 +1418,7 @@ int main()
         ImGui::Render();
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        takeRequestedCapture(); // before the swap: the back buffer is this frame
 
         glfwSwapBuffers(overlayWindow);
         ImGuiTestEngine_PostSwap(engine);
@@ -1013,11 +1432,13 @@ int main()
             break;
         }
         // A test leaving the mode would exit the real game; the runner
-        // pins the mode so the window keeps rendering. Lookup is exempt:
-        // the word-card tests set it deliberately and put it back.
-        if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup &&
-            kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Watch &&
-            kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Welcome)
+        // pins the mode so the window keeps rendering. The kaiwa_app
+        // screens are exempt: their tests set them deliberately and put
+        // the game back. Idle - what a screen's Close sets - is not.
+        const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+        if (mode != KaiwaMode::Lookup && mode != KaiwaMode::Watch && mode != KaiwaMode::Welcome &&
+            mode != KaiwaMode::Settings && mode != KaiwaMode::Dictionary && mode != KaiwaMode::GrammarAnalysis &&
+            mode != KaiwaMode::AnkiDeckBrowser && mode != KaiwaMode::FirstRun)
         {
             kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         }

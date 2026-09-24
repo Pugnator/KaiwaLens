@@ -1,0 +1,16 @@
+# Watch mode and its reading strip.
+# Keys in this file begin with "watch.".
+
+
+# The reading strip's small line under text that has no Japanese word in it.
+watch.no_words = no words recognised
+
+# == The strip's translation line ==
+# Named under a translation that comes from the example sentences.
+watch.source.examples = example sentences
+# {text} is the translation, {source} where it came from.
+watch.translation_from = {text}   — {source}
+watch.no_translation = No translation for this line. Example sentences come translated; for anything else, set a translator in Settings.
+# {name} is the translator's name, such as DeepL; {detail} its own error, in English.
+watch.translator.unreachable = {name} was unreachable
+watch.translator.failed = {name} failed: {detail}

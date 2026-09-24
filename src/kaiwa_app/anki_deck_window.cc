@@ -12,6 +12,7 @@
 
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
+#include "ui_text.hpp"
 #include "imgui_html.hpp"
 #include <nihongo/anki/ankiconnect_api.h>
 #include "logger/log.hpp"
@@ -31,7 +32,20 @@ static bool initialized = false;
 static AcHandle ankiCtx = nullptr;
 static std::vector<std::string> deckNames;
 static std::vector<bool> deckSelected;
-static std::string statusMsg;
+/// The status line as a phrase key and its values, put together when drawn
+/// so it follows a change of language (spec 024). Empty key: no line.
+static std::string statusKey;
+static long long statusCount = 0;
+static std::string statusValue; ///< the version, or the deck's name
+
+namespace ui = KaiwaUI::Text;
+
+std::string statusLine()
+{
+    // plural() fills a plain phrase too: one call for every status.
+    return statusKey.empty() ? std::string()
+                             : ui::plural(statusKey, statusCount, {{"version", statusValue}, {"deck", statusValue}});
+}
 static bool connectionOk = false;
 
 // Card preview state
@@ -56,7 +70,7 @@ void cleanup()
     initialized = false;
     showCardPreview = false;
     connectionOk = false;
-    statusMsg.clear();
+    statusKey.clear();
 }
 
 void refreshDecks()
@@ -83,16 +97,17 @@ void refreshDecks()
             LOG_DEBUG("[AnkiDeck]   deck[{}]: \"{}\"\n", i, names[i]);
         }
         ac_free_strings(names, count);
-        statusMsg = std::to_string(count) + " deck(s) loaded.";
+        statusKey = ui::key("anki.status.loaded");
+        statusCount = count;
     }
     else if (count == 0)
     {
-        statusMsg = "No decks found in Anki.";
+        statusKey = ui::key("anki.status.no_decks");
     }
     else
     {
         LOG_DEBUG("[AnkiDeck] refreshDecks: FAILED (count={})\n", count);
-        statusMsg = "Failed to fetch decks. Is Anki running?";
+        statusKey = ui::key("anki.status.fetch_failed");
     }
 }
 
@@ -133,7 +148,7 @@ void initAnki()
     if (!ankiCtx)
     {
         LOG_DEBUG("[AnkiDeck] initAnki: ac_create FAILED\n");
-        statusMsg = "Failed to create AnkiConnect context.";
+        statusKey = ui::key("anki.status.no_context");
         return;
     }
 
@@ -148,14 +163,15 @@ void initAnki()
         connectionOk = true;
         int ver = ac_get_version(ankiCtx);
         LOG_DEBUG("[AnkiDeck] initAnki: connected, version={}\n", ver);
-        statusMsg = "Connected (AnkiConnect v" + std::to_string(ver) + ")";
+        statusKey = ui::key("anki.status.connected");
+        statusValue = std::to_string(ver);
         refreshDecks();
     }
     else
     {
         connectionOk = false;
         LOG_DEBUG("[AnkiDeck] initAnki: NOT connected\n");
-        statusMsg = "Disconnected — is Anki running with AnkiConnect?";
+        statusKey = ui::key("anki.status.disconnected");
     }
 }
 
@@ -307,7 +323,8 @@ void loadPreviewCard(const std::string &deckName)
     {
         LOG_DEBUG("[AnkiDeck] NO CARDS FOUND for deck \"{}\" — outCount={}, items={}\n", deckName, outCount,
                   (items ? "non-null" : "null"));
-        statusMsg = "No cards found in \"" + deckName + "\".";
+        statusKey = ui::key("anki.status.no_cards");
+        statusValue = deckName;
         showCardPreview = false;
     }
 }
@@ -321,9 +338,10 @@ void drawCardPreviewPopup()
 
     ImGui::SetNextWindowSize(ImVec2(480, 320), ImGuiCond_FirstUseEver);
     bool open = showCardPreview;
-    if (ImGui::Begin("Card Preview", &open, ImGuiWindowFlags_NoCollapse))
+    if (ImGui::Begin(ui::label("anki.preview.title", "KaiwaLensCardPreview"), &open, ImGuiWindowFlags_NoCollapse))
     {
-        ImGui::TextColored(kaiwaTheme().accentText, "Deck: %s", previewDeck.c_str());
+        ImGui::TextColored(kaiwaTheme().accentText, "%s",
+                           ui::fill("anki.preview.deck", {{"deck", previewDeck}}).c_str());
         ImGui::Separator();
         ImGui::Spacing();
 
@@ -336,7 +354,7 @@ void drawCardPreviewPopup()
         // Reading
         if (previewItem->reading && previewItem->reading[0] != '\0')
         {
-            ImGui::TextColored(kaiwaTheme().accentText, "Reading:");
+            ImGui::TextColored(kaiwaTheme().accentText, "%s", ui::tr("anki.preview.reading"));
             ImGui::SameLine();
             ImHtml::renderHtml(previewItem->reading, kaiwaTheme().success);
         }
@@ -344,7 +362,7 @@ void drawCardPreviewPopup()
         // Meaning
         if (previewItem->meaning && previewItem->meaning[0] != '\0')
         {
-            ImGui::TextColored(kaiwaTheme().accentText, "Meaning:");
+            ImGui::TextColored(kaiwaTheme().accentText, "%s", ui::tr("anki.preview.meaning"));
             ImGui::SameLine();
             ImHtml::renderHtml(previewItem->meaning, kaiwaTheme().ink);
         }
@@ -353,7 +371,7 @@ void drawCardPreviewPopup()
         if (previewItem->example_ja && previewItem->example_ja[0] != '\0')
         {
             ImGui::Spacing();
-            ImGui::TextColored(kaiwaTheme().inkSoft, "例文:");
+            ImGui::TextColored(kaiwaTheme().inkSoft, "%s", ui::tr("anki.preview.examples"));
             ImHtml::renderHtml(previewItem->example_ja, kaiwaTheme().ink);
             if (previewItem->example_en && previewItem->example_en[0] != '\0')
             {
@@ -365,20 +383,22 @@ void drawCardPreviewPopup()
         if (previewItem->tags && previewItem->tags[0] != '\0')
         {
             ImGui::Spacing();
-            ImGui::TextColored(kaiwaTheme().inkSoft, "Tags: %s", previewItem->tags);
+            ImGui::TextColored(kaiwaTheme().inkSoft, "%s",
+                               ui::fill("anki.preview.tags", {{"tags", previewItem->tags}}).c_str());
         }
 
         // JLPT
         if (previewItem->jlpt_level && previewItem->jlpt_level[0] != '\0')
         {
             ImGui::SameLine();
-            ImGui::TextColored(kaiwaTheme().inkSoft, "[%s]", previewItem->jlpt_level);
+            ImGui::TextColored(kaiwaTheme().inkSoft, "%s",
+                               ui::fill("anki.preview.jlpt", {{"level", previewItem->jlpt_level}}).c_str());
         }
 
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::SetWindowFontScale(0.5f);
-        if (ImGui::Button("Close##CardPreview", ImVec2(100, 0)))
+        if (kaiwaButton(ui::label("anki.preview.close"), ImVec2(100, 0)))
         {
             showCardPreview = false;
         }
@@ -440,29 +460,29 @@ void drawKaiwa_ankiDeckWindow()
 
     // UI-IMGUI-005: its own id — see settings_window.cc for what the three
     // screens sharing Begin("KaiwaLens") were sharing.
-    ImGui::Begin("KaiwaLens###KaiwaLensAnkiDecks", nullptr, kInnerFlags);
+    ImGui::Begin(ui::label("anki.title", "KaiwaLensAnkiDecks"), nullptr, kInnerFlags);
 
     if (ImGui::BeginChild("AnkiDeckBrowserContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
     {
-        ImGui::TextUnformatted("Anki Deck Browser");
+        ImGui::TextUnformatted(ui::tr("anki.heading"));
         ImGui::Separator();
         ImGui::Spacing();
 
         // Connection status
         if (connectionOk)
         {
-            kaiwaStatusText(KaiwaStatus::Success, "%s", statusMsg.c_str());
+            kaiwaStatusText(KaiwaStatus::Success, statusLine());
         }
         else
         {
-            kaiwaStatusText(KaiwaStatus::Danger, "%s", statusMsg.c_str());
+            kaiwaStatusText(KaiwaStatus::Danger, statusLine());
         }
 
         ImGui::Spacing();
 
         // Toolbar
         ImGui::SetWindowFontScale(0.5f);
-        if (ImGui::Button("Refresh"))
+        if (ImGui::Button(ui::label("anki.refresh")))
         {
             if (connectionOk)
             {
@@ -495,7 +515,7 @@ void drawKaiwa_ankiDeckWindow()
         {
             ImGui::BeginDisabled();
         }
-        if (ImGui::Button("Preview Card"))
+        if (ImGui::Button(ui::label("anki.preview_card")))
         {
             if (lastSelected >= 0)
             {
@@ -515,7 +535,7 @@ void drawKaiwa_ankiDeckWindow()
         // Deck list with checkboxes
         if (deckNames.empty() && connectionOk)
         {
-            ImGui::TextUnformatted("No decks available.");
+            ImGui::TextUnformatted(ui::tr("anki.no_decks"));
         }
         else if (!deckNames.empty())
         {
@@ -524,7 +544,7 @@ void drawKaiwa_ankiDeckWindow()
                                   ImVec2(0, ImGui::GetContentRegionAvail().y - 40)))
             {
                 ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 40.0f);
-                ImGui::TableSetupColumn("Deck Name");
+                ImGui::TableSetupColumn(ui::tr("anki.column.deck"));
                 ImGui::TableHeadersRow();
 
                 for (size_t i = 0; i < deckNames.size(); ++i)
@@ -550,11 +570,11 @@ void drawKaiwa_ankiDeckWindow()
         ImGui::Spacing();
         if (selectedCount > 0)
         {
-            ImGui::Text("%d deck(s) selected", selectedCount);
+            ImGui::TextUnformatted(ui::plural("anki.selected", selectedCount).c_str());
             ImGui::SameLine();
         }
         ImGui::SetWindowFontScale(0.5f);
-        if (ImGui::Button("Close"))
+        if (ImGui::Button(ui::label("anki.close")))
         {
             cleanup();
             kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);

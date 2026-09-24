@@ -11,6 +11,8 @@
 
 #include "tour_script.hpp"
 
+#include "ui_text.hpp"
+
 namespace Tour
 {
 
@@ -27,59 +29,51 @@ Step step(std::string id, std::string title, std::string caption)
 
 Chapter reading()
 {
-    Chapter chapter{ChapterId::Reading, "Reading on screen", true, {}};
+    // Every string is a phrase key; the words are in lang/<code>/tour.lang
+    // (spec 024), and tst_tour_script.cc holds each language's words to the
+    // writing rules above.
+    namespace ui = KaiwaUI::Text;
+    Chapter chapter{ChapterId::Reading, ui::key("tour.chapter.reading"), true, {}};
     auto &steps = chapter.steps;
 
-    steps.push_back(step("reading.welcome", "Welcome to KaiwaLens",
-                         "KaiwaLens reads the Japanese on your screen - a web page, a game, a video - and tells you "
-                         "what it says. This tour shows you how, on a practice page.\n\n"
-                         "While the tour is on, only the lit part of the screen responds."));
+    steps.push_back(
+        step("reading.welcome", ui::key("tour.reading.welcome.title"), ui::key("tour.reading.welcome.body")));
 
-    Step practice = step("reading.practice", "Your practice page",
-                         "Somewhere to try everything without having to find Japanese first. Close it whenever you "
-                         "like once the tour is over.");
+    Step practice =
+        step("reading.practice", ui::key("tour.reading.practice.title"), ui::key("tour.reading.practice.body"));
     practice.anchor = Anchor::PracticePage;
-    practice.waiting = "Opening your practice page...";
+    practice.waiting = ui::key("tour.reading.practice.waiting");
     steps.push_back(practice);
 
-    Step shortcut = step("reading.shortcut", "Start reading",
-                         "Press {key:hotkeys.capture}.\n\nThat shortcut works from anywhere: whatever you are "
-                         "reading, it starts KaiwaLens reading the screen.");
+    Step shortcut =
+        step("reading.shortcut", ui::key("tour.reading.shortcut.title"), ui::key("tour.reading.shortcut.body"));
     shortcut.anchor = Anchor::PracticePage;
-    shortcut.waiting = "Opening your practice page...";
+    shortcut.waiting = ui::key("tour.reading.practice.waiting");
     shortcut.completes = Event::CaptureStarted;
     steps.push_back(shortcut);
 
     // The capture view is the focus here (research R7): its caption is
     // shown alone while the view is up, and the waiting caption says how
     // to bring it back if the learner closed it.
-    Step draw = step("reading.draw", "Draw a box",
-                     "Drag a box around the Japanese on the practice page. KaiwaLens reads whatever is inside it.");
+    Step draw = step("reading.draw", ui::key("tour.reading.draw.title"), ui::key("tour.reading.draw.body"));
     draw.anchor = Anchor::PracticePage;
-    draw.waiting = "Press {key:hotkeys.capture}, then drag a box around the Japanese on the practice page.";
+    draw.waiting = ui::key("tour.reading.draw.waiting");
     draw.completes = Event::WordsRecognised;
     draw.capture = true;
     steps.push_back(draw);
 
-    Step words = step("reading.words", "The words it found",
-                      "These are the words KaiwaLens found, laid over the text itself. Point at one.");
+    Step words = step("reading.words", ui::key("tour.reading.words.title"), ui::key("tour.reading.words.body"));
     words.anchor = Anchor::OcrPopups;
-    words.waiting = "The words appear over the text. If they have gone, press {key:hotkeys.capture} and draw the "
-                    "box again.";
+    words.waiting = ui::key("tour.reading.words.waiting");
     words.completes = Event::WordLookedUp;
     steps.push_back(words);
 
-    Step card = step("reading.card", "The word's card",
-                     "Its reading, what it means, and more. Point at another word to see its card instead; press "
-                     "Esc to close it.");
+    Step card = step("reading.card", ui::key("tour.reading.card.title"), ui::key("tour.reading.card.body"));
     card.anchor = Anchor::CardWindow;
-    card.waiting = "The card opens a moment after you point at a word.";
+    card.waiting = ui::key("tour.reading.card.waiting");
     steps.push_back(card);
 
-    steps.push_back(step("reading.done", "That is the heart of it",
-                         "Press {key:hotkeys.capture}, draw a box, point at a word - on anything you are reading.\n\n"
-                         "There is more whenever you want it: the card in detail, following a video, and the rest. "
-                         "Open it again from Show me around in Settings."));
+    steps.push_back(step("reading.done", ui::key("tour.reading.done.title"), ui::key("tour.reading.done.body")));
     return chapter;
 }
 } // namespace

@@ -7,6 +7,7 @@
  * 2.5% of sentences the audio dictionary happens to cover.
  */
 #include "speech.hpp"
+#include "ui_text.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -61,8 +62,7 @@ std::optional<Voice> pickJapaneseVoice(const std::vector<Voice> &installed)
 
 std::string noVoiceMessage()
 {
-    return "No Japanese voice is installed on this PC. Add one in Windows Settings > Time & language > Language & "
-           "region > Japanese > Language options > Speech, then restart KaiwaLens.";
+    return KaiwaUI::Text::tr("card.voice.missing");
 }
 
 namespace
@@ -97,7 +97,7 @@ const char *synthesisedLabel()
 {
     // Not "pronunciation": this is a synthesiser, and saying otherwise would
     // present a computer's guess as a native speaker's.
-    return "computer voice";
+    return KaiwaUI::Text::tr("card.voice.computer");
 }
 
 #ifdef _WIN32

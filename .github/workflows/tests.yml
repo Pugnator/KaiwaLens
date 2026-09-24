@@ -30,6 +30,10 @@ on:
       - 'src/**.cc'
       - 'tools/check_contrast.py'
       - 'tools/check_imgui_frames.py'
+      # Interface languages (spec 024): the phrase files are build inputs,
+      # and the check that guards them is part of this workflow.
+      - 'src/kaiwa_app/lang/**'
+      - 'tools/check_lang*'
       - 'src/**.hpp'
       - 'src/**.h'
       - 'src/kaiwa_core/lua/**.lua'
@@ -83,6 +87,7 @@ jobs:
           make git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc
           mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
           mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
+          mingw-w64-ucrt-x86_64-python-fonttools
           mingw-w64-ucrt-x86_64-ccache
 
     # Shared with windows_build.yml's cache by key prefix on purpose: whichever
@@ -141,6 +146,17 @@ jobs:
     # real one needs an OpenGL 3.3 context and a runner has none.
     - name: Check ImGui frame contract
       run: python tools/check_imgui_frames.py
+
+    # Interface languages (spec 024). The self-test first: a check that has
+    # quietly stopped finding things must fail here, not pass everything.
+    # Then the files and the sources: broken phrases, text that bypasses
+    # the lookup, sentences built by formatting, characters no loaded font
+    # can draw. Unfinished translations do not fail; they are drafts, and
+    # the status line says what each one still needs.
+    - name: Check interface languages
+      run: |
+        python tools/check_lang.py --self-test
+        python tools/check_lang.py
 
     - name: Run the C++ test suite
       run: |

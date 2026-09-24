@@ -1,4 +1,5 @@
 #include "kaiwa_app.hpp"
+#include "ui_text.hpp"
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
 
@@ -28,7 +29,7 @@
 namespace
 {
 std::mutex g_failureMutex;
-std::string g_failureText;
+std::vector<std::pair<std::string, std::string>> g_failures; ///< {combo, phrase key}
 std::atomic<bool> g_failuresPending{false};
 std::atomic<DWORD> g_listenerThreadId{0};
 std::atomic<bool> g_dismissWanted{false};
@@ -40,14 +41,16 @@ struct HotkeyDef
     int id;
     const char *settingsKey;
     const char *defaultCombo;
+    /// A phrase key: what the shortcut does, as the learner reads it. The
+    /// log names the key, in English, whatever the interface language.
     const char *description;
 };
 
 const HotkeyDef kHotkeys[] = {
-    {HOTKEY_CAPTURE_SCREEN, "hotkeys.capture", "Ctrl+Alt+X", "screen capture OCR"},
-    {HOTKEY_DICTIONARY, "hotkeys.dictionary", "Ctrl+Alt+S", "dictionary search"},
-    {HOTKEY_GRAMMAR, "hotkeys.grammar", "Ctrl+Alt+G", "grammar analysis"},
-    {HOTKEY_WATCH, "hotkeys.watch", "Ctrl+Alt+W", "watch zone toggle"},
+    {HOTKEY_CAPTURE_SCREEN, "hotkeys.capture", "Ctrl+Alt+X", KaiwaUI::Text::key("hotkeys.does.capture")},
+    {HOTKEY_DICTIONARY, "hotkeys.dictionary", "Ctrl+Alt+S", KaiwaUI::Text::key("hotkeys.does.dictionary")},
+    {HOTKEY_GRAMMAR, "hotkeys.grammar", "Ctrl+Alt+G", KaiwaUI::Text::key("hotkeys.does.grammar")},
+    {HOTKEY_WATCH, "hotkeys.watch", "Ctrl+Alt+W", KaiwaUI::Text::key("hotkeys.does.watch")},
 };
 
 /// Parse "Ctrl+Alt+X" / "Shift+F5" into RegisterHotKey arguments.
@@ -125,14 +128,7 @@ void recordFailure(const std::string &combo, const char *description)
                    combo, description);
     {
         std::lock_guard<std::mutex> lock(g_failureMutex);
-        if (!g_failureText.empty())
-        {
-            g_failureText += "\n";
-        }
-        g_failureText += combo;
-        g_failureText += " (";
-        g_failureText += description;
-        g_failureText += ")";
+        g_failures.emplace_back(combo, description);
     }
     g_failuresPending.store(true, std::memory_order_release);
 }
@@ -150,7 +146,7 @@ std::vector<std::pair<std::string, std::string>> activeHotkeys()
     return result;
 }
 
-bool takeHotkeyFailures(std::string &out)
+bool takeHotkeyFailures(std::vector<std::pair<std::string, std::string>> &out)
 {
     RECORD_CALL();
     if (!g_failuresPending.exchange(false, std::memory_order_acq_rel))
@@ -158,8 +154,8 @@ bool takeHotkeyFailures(std::string &out)
         return false;
     }
     std::lock_guard<std::mutex> lock(g_failureMutex);
-    out = g_failureText;
-    g_failureText.clear();
+    out = std::move(g_failures);
+    g_failures.clear();
     return !out.empty();
 }
 

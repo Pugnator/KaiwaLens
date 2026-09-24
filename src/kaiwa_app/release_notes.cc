@@ -113,6 +113,10 @@ std::vector<Entry> parseNotes(const std::string &markdown)
     std::vector<Entry> out;
     std::istringstream in(markdown);
     std::string line;
+    // Whether the last line was a change, so that an indented line under
+    // it continues it. The notes wrap at 80 columns; reading only the
+    // "- " line showed every longer change cut off mid-sentence.
+    bool inItem = false;
     while (std::getline(in, line))
     {
         if (!line.empty() && line.back() == '\r')
@@ -120,6 +124,14 @@ std::vector<Entry> parseNotes(const std::string &markdown)
             line.pop_back();
         }
         const std::string text = trim(line);
+
+        const bool indented = !line.empty() && (line.front() == ' ' || line.front() == '\t');
+        if (inItem && indented && !text.empty() && text.rfind("- ", 0) != 0)
+        {
+            out.back().items.back() += ' ' + text;
+            continue;
+        }
+        inItem = false;
 
         if (text.rfind("## ", 0) == 0)
         {
@@ -151,6 +163,7 @@ std::vector<Entry> parseNotes(const std::string &markdown)
             if (!item.empty())
             {
                 out.back().items.push_back(item);
+                inItem = true;
             }
         }
     }

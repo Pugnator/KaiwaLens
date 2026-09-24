@@ -97,6 +97,16 @@ struct UpdateSummary
     }
 };
 
+/// What updateDatabases() reports through its ProgressCallback is a TOKEN -
+/// "dict.jmdict", "settings", "done" - never a sentence. The screen that
+/// shows progress turns the token into a phrase in the learner's language
+/// (spec 024, research R17 F11); a sentence made here could only ever be
+/// English. describeProgress() is that English, for logs and the CLI.
+KAIWA_API const char *describeProgress(const char *token);
+
+/// Every token updateDatabases() can report, in the order it reports them.
+KAIWA_API std::vector<std::string> progressTokens();
+
 KAIWA_API bool updateDatabases(const ProgressCallback &progressCallback = nullptr);
 
 /// As updateDatabases(), reporting what each dictionary actually did (#318).

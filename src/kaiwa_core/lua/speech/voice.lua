@@ -149,16 +149,17 @@ function SpeechVoice.describe()
     return string.format("SAPI5: %d (%s); OneCore: %d", #sapi, table.concat(names, ", "), #oneCore)
 end
 
---- Do whatever this PC needs, and say what happened.
----
---- Returns ONE string: the sentence to show. The caller re-reads status()
---- afterwards to decide whether to keep offering the button - which it will,
---- until a restart, because an elevated installer runs in a process this one
---- cannot watch and the status genuinely has not changed yet.
-function SpeechVoice.ensure()
+--- Do whatever this PC needs, and say what happened, as a token the
+--- screen words in the learner's language (spec 024): "ready",
+--- "unsupported", "refused", "pending_hidden" or "pending_missing". The
+--- caller re-reads status() afterwards to decide whether to keep offering
+--- the button - which it will, until a restart, because an elevated
+--- installer runs in a process this one cannot watch and the status
+--- genuinely has not changed yet.
+function SpeechVoice.ensureOutcome()
     local status = SpeechVoice.status()
     if status == "ready" then
-        return SpeechVoice.message(status)
+        return "ready"
     end
 
     -- Both actions need administrator rights, so both are a UAC prompt the
@@ -171,12 +172,32 @@ function SpeechVoice.ensure()
     end
 
     if launched == nil then
-        return "Voice installation is only available on Windows."
+        return "unsupported"
     end
     if launched ~= true then
-        return SpeechVoice.refusedMessage()
+        return "refused"
     end
-    return SpeechVoice.pendingMessage(status)
+    return "pending_" .. status
+end
+
+--- The English for an outcome: what the log records, and what ensure()
+--- returns for callers that want a sentence.
+function SpeechVoice.outcomeMessage(outcome)
+    if outcome == "ready" then
+        return SpeechVoice.message("ready")
+    elseif outcome == "unsupported" then
+        return "Voice installation is only available on Windows."
+    elseif outcome == "refused" then
+        return SpeechVoice.refusedMessage()
+    elseif outcome == "pending_hidden" then
+        return SpeechVoice.pendingMessage("hidden")
+    end
+    return SpeechVoice.pendingMessage("missing")
+end
+
+--- Do whatever this PC needs, and say what happened, in English.
+function SpeechVoice.ensure()
+    return SpeechVoice.outcomeMessage(SpeechVoice.ensureOutcome())
 end
 
 --- The manual route, for a user who would rather not hand us a UAC prompt.

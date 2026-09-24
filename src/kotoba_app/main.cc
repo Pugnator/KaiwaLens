@@ -751,20 +751,15 @@ int main()
         ImGuiIO &io = ImGui::GetIO();
         io.IniFilename = nullptr; // single fullscreen host window; nothing worth persisting
         io.Fonts->Clear();
-        static ImVector<ImWchar> ranges;
-        ImFontGlyphRangesBuilder builder;
-        builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
-        // The status tick and warning sign sit outside that range, and a
-        // glyph the atlas lacks draws nothing at all (UI-COLOR-003).
-        kaiwaAddStatusGlyphRanges(builder);
-        builder.BuildRanges(&ranges);
+        // No glyph-range list: ImGui 1.92 loads glyphs on demand with this
+        // backend, and the list was only ever read by the legacy preload
+        // path (spec 024, research R12).
         static std::vector<unsigned char> fontData(font_FontNotoSansSize);
         std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
         ImFontConfig fontCfg;
         fontCfg.FontDataOwnedByAtlas = false;
         io.Fonts
-            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg,
-                                   ranges.Data)
+            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg)
             ->Scale = 2.0f;
     }
 

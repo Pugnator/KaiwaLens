@@ -1,0 +1,56 @@
+# tour: translated from lang/en/tour.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: Reading on screen
+tour.chapter.reading = Чтение с экрана
+# en: Welcome to KaiwaLens
+tour.reading.welcome.title = Добро пожаловать в KaiwaLens
+# en: KaiwaLens reads the Japanese on your screen - a web page, a game, a video - and tells you what it says. This tour shows you how, on a practice page.\n\nWhile the tour is on, only the lit part of the screen responds.
+tour.reading.welcome.body = KaiwaLens читает японский текст на экране — на веб-странице, в игре, в видео — и объясняет, что там написано. Эта экскурсия покажет, как это работает, на учебной странице.\n\nПока идёт экскурсия, откликается только подсвеченная часть экрана.
+# en: Your practice page
+tour.reading.practice.title = Ваша учебная страница
+# en: Somewhere to try everything without having to find Japanese first. Close it whenever you like once the tour is over.
+tour.reading.practice.body = Здесь можно всё попробовать, не разыскивая японский текст. После экскурсии её можно закрыть в любой момент.
+# en: Opening your practice page…
+tour.reading.practice.waiting = Открывается учебная страница…
+# en: Start reading
+tour.reading.shortcut.title = Начните чтение
+# en: Press {key:hotkeys.capture}.\n\nThat shortcut works from anywhere: whatever you are reading, it starts KaiwaLens reading the screen.
+tour.reading.shortcut.body = Нажмите {key:hotkeys.capture}.\n\nЭто сочетание клавиш работает где угодно: что бы вы ни читали, KaiwaLens начнёт читать экран.
+# en: Draw a box
+tour.reading.draw.title = Нарисуйте рамку
+# en: Drag a box around the Japanese on the practice page. KaiwaLens reads whatever is inside it.
+tour.reading.draw.body = Протяните рамку вокруг японского текста на учебной странице. KaiwaLens прочитает всё, что окажется внутри.
+# en: Press {key:hotkeys.capture}, then drag a box around the Japanese on the practice page.
+tour.reading.draw.waiting = Нажмите {key:hotkeys.capture}, затем протяните рамку вокруг японского текста на учебной странице.
+# en: The words it found
+tour.reading.words.title = Найденные слова
+# en: These are the words KaiwaLens found, laid over the text itself. Point at one.
+tour.reading.words.body = Это слова, которые нашла KaiwaLens, прямо поверх текста. Наведите указатель на одно из них.
+# en: The words appear over the text. If they have gone, press {key:hotkeys.capture} and draw the box again.
+tour.reading.words.waiting = Слова появляются поверх текста. Если они исчезли, нажмите {key:hotkeys.capture} и нарисуйте рамку снова.
+# en: The word's card
+tour.reading.card.title = Карточка слова
+# en: Its reading, what it means, and more. Point at another word to see its card instead; press Esc to close it.
+tour.reading.card.body = Чтение, значение и многое другое. Наведите указатель на другое слово, чтобы увидеть его карточку; нажмите Esc, чтобы закрыть её.
+# en: The card opens a moment after you point at a word.
+tour.reading.card.waiting = Карточка откроется через мгновение после того, как вы наведёте указатель на слово.
+# en: That is the heart of it
+tour.reading.done.title = Вот и всё главное
+# en: Press {key:hotkeys.capture}, draw a box, point at a word - on anything you are reading.\n\nThere is more whenever you want it: the card in detail, following a video, and the rest. Open it again from Show me around in Settings.
+tour.reading.done.body = Нажмите {key:hotkeys.capture}, нарисуйте рамку, наведите указатель на слово — что бы вы ни читали.\n\nЕсть и многое другое: карточка во всех подробностях, чтение субтитров в видео и остальное. Экскурсию можно открыть снова кнопкой «Пройти экскурсию» в настройках.
+# en: That box had no Japanese in it.
+tour.no_japanese = В этой рамке не было японского текста.
+# en: Step {index} of {count}
+tour.step_of = Шаг {index} из {count}
+# en: Next
+tour.next = Далее
+# en: Finish
+tour.finish = Готово
+# en: Skip  {shortcut}
+tour.skip = Пропустить  {shortcut}
+# en: Leave tour  {shortcut}
+tour.leave = Выйти из экскурсии  {shortcut}
+# en: KaiwaLens tour
+tour.window_title = Экскурсия по KaiwaLens

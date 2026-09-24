@@ -1,0 +1,36 @@
+# dictionary: translated from lang/en/dictionary.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: KaiwaLens
+dictionary.title = KaiwaLens
+# en: Search
+dictionary.tab.search = Поиск
+# en: Empty
+dictionary.tab.empty = Пусто
+# en: Enter query:
+dictionary.enter_query = Запрос:
+# en: Search
+dictionary.search = Найти
+# en: Enter a query to begin.
+dictionary.status.ready = Введите запрос, чтобы начать.
+# en: Please enter a search term.
+dictionary.status.empty = Введите слово для поиска.
+# en: The dictionary is not available.
+dictionary.status.unavailable = Словарь недоступен.
+# en: No results for “{query}”.
+dictionary.status.no_results = По запросу «{query}» ничего не найдено.
+# en: {count} result. | {count} results.
+dictionary.status.results[one] = Найден {count} результат.
+dictionary.status.results[few] = Найдено {count} результата.
+dictionary.status.results[many] = Найдено {count} результатов.
+# en: Results
+dictionary.results = Результаты
+# en: Entry {id}
+dictionary.entry = Статья {id}
+# en: Readings
+dictionary.readings = Чтения
+# en: Meanings
+dictionary.meanings = Значения
+# en: Example sentences
+dictionary.examples = Примеры предложений

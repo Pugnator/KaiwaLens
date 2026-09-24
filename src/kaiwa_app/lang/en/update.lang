@@ -1,0 +1,83 @@
+# Updating KaiwaLens and its dictionaries.
+# Keys in this file begin with "update.".
+
+# == Dictionary update progress ==
+# One phrase per token the dictionary update reports (dict_mgmt.cc,
+# kProgressTexts). tools/check_lang.py fails the build if a token has none.
+update.progress.dict.jlpt = Updating the JLPT word lists…
+update.progress.dict.jmdict = Updating the dictionary…
+update.progress.dict.tatoeba = Updating the example sentences…
+update.progress.dict.tatoeba_audio = Updating the example sentence recordings…
+update.progress.dict.kanjidic = Updating the kanji dictionary…
+update.progress.dict.kanjivg = Updating the kanji stroke orders…
+update.progress.dict.wordnet = Updating the synonyms…
+update.progress.dict.unidic = Updating readings and pitch accents…
+update.progress.settings = Finishing the update…
+update.progress.done = Update finished.
+update.progress.cancelling = Stopping the update…
+update.progress.cancelled = Update stopped.
+
+# == Dictionary download stages ==
+# One phrase per stage the download reports (game_corpus.cc,
+# fetchPublishedCorpus).
+update.corpus.checking = Asking which dictionaries are current.
+update.corpus.downloading = Downloading the dictionaries. You can keep using KaiwaLens while this runs.
+update.corpus.verifying = Checking the download.
+update.corpus.unpacking = Unpacking the dictionaries. They take about 900 MB.
+update.corpus.staging = Checking the unpacked dictionaries.
+update.corpus.installing = Installing the dictionaries.
+update.corpus.installing_retry = Installing the dictionaries. Waiting for a file that is still in use.
+update.corpus.ready = The dictionaries are ready.
+
+# == Dictionary update ==
+update.dict.ready = Ready.
+update.dict.preparing = Preparing the dictionary update…
+update.dict.success = Dictionaries updated.
+update.dict.skipped = Update finished, but some dictionaries were skipped.
+update.dict.failed = Dictionary update failed.
+update.dict.heading = Dictionary update status
+update.dict.heading_running = Updating dictionaries
+update.dict.result_failed = Update failed.
+update.dict.result_complete = Update complete.
+update.dict.result_skipped = Update finished with dictionaries skipped.
+# {names} is a list of dictionary names.
+update.dict.failed_list = Failed: {names}
+update.dict.skipped_list = Skipped (off in Settings): {names}
+update.dict.cancel = Cancel
+update.dict.cancelling = Cancelling…
+update.dict.close = Close
+
+# == Word splitting and pitch accent downloads ==
+update.engine.downloading = Downloading the word-splitting dictionary. Your other dictionaries are not changed.
+update.engine.installed = More accurate word splitting is installed. It is used from the next lookup.
+update.engine.failed = Could not download it. Word splitting is unchanged.
+update.accent.adding = Adding pitch accent marks. This takes a few minutes.
+update.accent.installed = Pitch accent marks installed.
+update.accent.failed = Could not add the pitch accent marks. The dictionary is unchanged.
+
+# == KaiwaLens update ==
+update.prompt.title = Update Available
+update.app.available = A new version of KaiwaLens is available!
+update.app.current_version = Current version:
+update.app.new_version = New version:
+update.app.release_notes = Release Notes:
+update.app.starting = starting…
+update.app.downloading = Downloading the installer. Nothing is installed until you say so.
+update.app.ready = Downloaded and verified. KaiwaLens will close, update silently, and reopen by itself.
+update.app.failed = The update could not be completed.
+# {version} is the version number, such as 0.40.34.
+update.app.up_to_date = KaiwaLens is up to date (v{version})
+update.app.check_failed = Couldn't check for updates.
+update.app.check_failed_hint = Check your internet connection and try again.
+update.app.error.manifest = The update information has no download in it.
+# {detail} is the download's own error, in English, as the network library gave it.
+update.app.error.download = The download failed: {detail}
+update.app.error.no_installer = No verified installer is on disk. Download it again.
+# {detail} is a Windows error number.
+update.app.error.start_installer = Could not start the installer (error {detail}).
+update.prompt.download = Download
+update.prompt.later = Later
+update.prompt.install = Install and restart
+update.prompt.not_now = Not now
+update.prompt.try_again = Try again
+update.prompt.close = Close

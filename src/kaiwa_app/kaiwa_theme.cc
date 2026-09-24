@@ -5,10 +5,13 @@
 
 #include "kaiwa_theme.hpp"
 
+#include "imgui_internal.h" // the current window: its flags, and where a clipped button sat
+
 #include "glad/glad.h"
 #include "settings/manager.hpp"
 #include "metrics/profiler.hpp"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 
@@ -114,6 +117,7 @@ const KaiwaPalette &kaiwaTheme()
 
 const char *kaiwaStatusGlyph(KaiwaStatus status)
 {
+    RECORD_CALL();
     switch (status)
     {
     case KaiwaStatus::Success:
@@ -128,6 +132,7 @@ const char *kaiwaStatusGlyph(KaiwaStatus status)
 
 const ImVec4 &kaiwaStatusColour(KaiwaStatus status)
 {
+    RECORD_CALL();
     const KaiwaPalette &p = *g_palette;
     switch (status)
     {
@@ -141,28 +146,50 @@ const ImVec4 &kaiwaStatusColour(KaiwaStatus status)
     return p.ink;
 }
 
-void kaiwaStatusText(KaiwaStatus status, const char *fmt, ...)
+void kaiwaStatusText(KaiwaStatus status, std::string_view text)
 {
-    // Formatted here rather than handed to ImGui::TextColored with the
-    // caller's arguments, because the glyph has to be prepended to the
-    // RESULT - putting "%s " in front of the caller's format string would
-    // break any call whose own arguments are positional.
-    char body[1024];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(body, sizeof(body), fmt, args);
-    va_end(args);
-
-    ImGui::TextColored(kaiwaStatusColour(status), "%s %s", kaiwaStatusGlyph(status), body);
+    RECORD_CALL();
+    std::string line = kaiwaStatusGlyph(status);
+    line += ' ';
+    line += text;
+    // Wrapped at the window's edge: a status is a sentence, and the Anki
+    // browser's ran off the right in English already (spec 024, FR-009).
+    // Not in a window that sizes itself to its content - there the
+    // window grows to the line instead.
+    const bool wrap = (ImGui::GetCurrentWindow()->Flags & ImGuiWindowFlags_AlwaysAutoResize) == 0;
+    ImGui::PushStyleColor(ImGuiCol_Text, kaiwaStatusColour(status));
+    if (wrap)
+    {
+        ImGui::PushTextWrapPos(0.0f);
+    }
+    ImGui::TextUnformatted(line.c_str());
+    if (wrap)
+    {
+        ImGui::PopTextWrapPos();
+    }
+    ImGui::PopStyleColor();
 }
 
-void kaiwaAddStatusGlyphRanges(ImFontGlyphRangesBuilder &builder)
+void kaiwaHint(std::string_view text)
 {
-    // U+00D7 is Latin-1 and already inside ImGui's Japanese range; these two
-    // are not, and an absent glyph draws nothing at all - which would leave
-    // the status colour-only again without any visible sign that it had.
-    builder.AddChar(0x2713); // CHECK MARK
-    builder.AddChar(0x26A0); // WARNING SIGN
+    RECORD_CALL();
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextUnformatted(text.data(), text.data() + text.size());
+    ImGui::PopTextWrapPos();
+    ImGui::PopStyleColor();
+}
+
+void kaiwaLabelValue(const char *label, std::string_view value)
+{
+    RECORD_CALL();
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().inkSoft);
+    ImGui::TextUnformatted(label);
+    ImGui::PopStyleColor();
+    ImGui::TableSetColumnIndex(1);
+    ImGui::TextUnformatted(value.data(), value.data() + value.size());
 }
 
 KaiwaThemeMode kaiwaThemeMode()
@@ -362,6 +389,50 @@ void kaiwaSectionHeader(const char *label, float bodyScale)
 
 namespace
 {
+#ifdef KAIWA_UI_TESTS
+std::vector<KaiwaClippedLabel> g_clipped;
+#endif
+
+/// The label's own width plus the frame padding either side.
+float labelWidth(const char *label)
+{
+    return ImGui::CalcTextSize(label, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+}
+
+/// `size` with its width treated as a minimum (spec 024, FR-009).
+ImVec2 fitted(const char *label, const ImVec2 &size)
+{
+    ImVec2 out = size;
+    if (size.x > 0.0f)
+    {
+        out.x = (std::max)(size.x, labelWidth(label));
+    }
+    // A height is a minimum too: 30 px held a label at the size it was
+    // tried at, and cut it in half in a window drawn at full font size.
+    if (size.y > 0.0f)
+    {
+        out.y = (std::max)(size.y, ImGui::GetFrameHeight());
+    }
+    return out;
+}
+
+/// Records the button just drawn if its label did not fit it.
+void noteFit(const char *label)
+{
+#ifdef KAIWA_UI_TESTS
+    const float needed = labelWidth(label);
+    const float width = ImGui::GetItemRectSize().x;
+    if (width + 0.5f < needed || ImGui::GetItemRectSize().y + 0.5f < ImGui::GetFontSize())
+    {
+        const std::string_view full(label);
+        g_clipped.push_back(
+            {ImGui::GetCurrentWindow()->Name, std::string(full.substr(0, full.find("##"))), needed, width});
+    }
+#else
+    (void)label;
+#endif
+}
+
 bool themedButton(const char *label, const ImVec2 &size, const ImVec4 &bg, const ImVec4 &hover, const ImVec4 &fg,
                   const ImVec4 &border)
 {
@@ -370,7 +441,8 @@ bool themedButton(const char *label, const ImVec2 &size, const ImVec4 &bg, const
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, hover);
     ImGui::PushStyleColor(ImGuiCol_Text, fg);
     ImGui::PushStyleColor(ImGuiCol_Border, border);
-    const bool pressed = ImGui::Button(label, size);
+    const bool pressed = ImGui::Button(label, fitted(label, size));
+    noteFit(label);
     ImGui::PopStyleColor(5);
     return pressed;
 }
@@ -382,6 +454,24 @@ bool kaiwaPrimaryButton(const char *label, const ImVec2 &size)
     const KaiwaPalette &p = kaiwaTheme();
     return themedButton(label, size, p.accent, p.accentHover, p.accentInk, p.accent);
 }
+
+bool kaiwaButton(const char *label, const ImVec2 &size)
+{
+    RECORD_CALL();
+    const bool pressed = ImGui::Button(label, fitted(label, size));
+    noteFit(label);
+    return pressed;
+}
+
+#ifdef KAIWA_UI_TESTS
+std::vector<KaiwaClippedLabel> kaiwaTakeClippedLabels()
+{
+    RECORD_CALL();
+    std::vector<KaiwaClippedLabel> out;
+    out.swap(g_clipped);
+    return out;
+}
+#endif
 
 bool kaiwaSecondaryButton(const char *label, const ImVec2 &size)
 {

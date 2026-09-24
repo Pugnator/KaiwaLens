@@ -13,9 +13,12 @@
 #include "kaiwa_theme.hpp"
 #include "kaiwa_snippet.hpp"
 #include "kanji_stroke_widget.hpp"
+#include "ui_text.hpp"
 #include "nihongo/unicode_convert.hpp"
 
 #include "metrics/profiler.hpp"
+
+namespace ui = KaiwaUI::Text;
 
 void drawKaiwa_dictionaryWindow()
 {
@@ -25,22 +28,27 @@ void drawKaiwa_dictionaryWindow()
         char queryBuf[256];
         std::vector<WordInfo> results;
         int selectedIndex;
-        std::string statusMessage;
+        /// The status line, kept as a phrase key and its values and put
+        /// together when drawn, so it follows a change of language
+        /// (spec 024). Empty key: no status line.
+        std::string statusKey;
+        std::string statusQuery;
+        long long statusCount = 0;
     };
 
-    static DictionarySearchState state = {{0}, {}, -1, "Enter a query to begin."};
+    static DictionarySearchState state = {{0}, {}, -1, ui::key("dictionary.status.ready"), {}, 0};
 
     auto performSearch = [](DictionarySearchState &state, const std::string &queryText)
     {
         std::string query = queryText;
         state.results.clear();
         state.selectedIndex = -1;
-        state.statusMessage.clear();
+        state.statusKey.clear();
 
         auto trimPos = query.find_first_not_of(" \t\n\r");
         if (trimPos == std::string::npos)
         {
-            state.statusMessage = "Please enter a search term.";
+            state.statusKey = ui::key("dictionary.status.empty");
             return;
         }
         auto trimEnd = query.find_last_not_of(" \t\n\r");
@@ -52,7 +60,7 @@ void drawKaiwa_dictionaryWindow()
         auto search = SnippetProcessor::get().lockSearch();
         if (!search || !search->jmdict)
         {
-            state.statusMessage = "Dictionary search engine is unavailable.";
+            state.statusKey = ui::key("dictionary.status.unavailable");
             return;
         }
 
@@ -65,7 +73,8 @@ void drawKaiwa_dictionaryWindow()
         std::set<uint32_t> uniqueIds(ids.begin(), ids.end());
         if (uniqueIds.empty())
         {
-            state.statusMessage = "No results found for '" + query + "'.";
+            state.statusKey = ui::key("dictionary.status.no_results");
+            state.statusQuery = query;
             return;
         }
 
@@ -82,7 +91,8 @@ void drawKaiwa_dictionaryWindow()
         }
 
         state.selectedIndex = state.results.empty() ? -1 : 0;
-        state.statusMessage = std::to_string(state.results.size()) + " result(s).";
+        state.statusKey = ui::key("dictionary.status.results");
+        state.statusCount = static_cast<long long>(state.results.size());
     };
 
     if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
@@ -133,13 +143,13 @@ void drawKaiwa_dictionaryWindow()
 
     // UI-IMGUI-005: its own id — see settings_window.cc for what the three
     // screens sharing Begin("KaiwaLens") were sharing.
-    ImGui::Begin("KaiwaLens###KaiwaLensDictionary", nullptr, kInnerFlags);
+    ImGui::Begin(ui::label("dictionary.title", "KaiwaLensDictionary"), nullptr, kInnerFlags);
 
     if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
     {
         if (ImGui::BeginTabBar("MainTabs"))
         {
-            if (ImGui::BeginTabItem("Search"))
+            if (ImGui::BeginTabItem(ui::label("dictionary.tab.search")))
             {
                 auto computeSingleLineWidth = [](const std::string &text)
                 {
@@ -187,7 +197,7 @@ void drawKaiwa_dictionaryWindow()
                     }
                     else
                     {
-                        summary = "Entry " + std::to_string(word.getId());
+                        summary = ui::fill("dictionary.entry", {{"id", std::to_string(word.getId())}});
                     }
 
                     if (!word.getMeanings().empty())
@@ -199,11 +209,11 @@ void drawKaiwa_dictionaryWindow()
                     return summary;
                 };
 
-                ImGui::TextUnformatted("Enter query:");
+                ImGui::TextUnformatted(ui::tr("dictionary.enter_query"));
                 ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue;
                 ImGuiStyle &style = ImGui::GetStyle();
                 ImVec2 avail = ImGui::GetContentRegionAvail();
-                ImVec2 btn = ImGui::CalcTextSize("Search");
+                ImVec2 btn = ImGui::CalcTextSize(ui::tr("dictionary.search"));
                 btn.x += style.FramePadding.x * 2.0f;
                 btn.y = ImGui::GetFrameHeight();
 
@@ -217,7 +227,7 @@ void drawKaiwa_dictionaryWindow()
                 bool submitted = ImGui::InputText("##query", state.queryBuf, IM_ARRAYSIZE(state.queryBuf), flags);
                 ImGui::SameLine();
                 ImGui::SetWindowFontScale(0.5f);
-                bool clicked = ImGui::Button("Search", btn);
+                bool clicked = ImGui::Button(ui::label("dictionary.search"), btn);
                 ImGui::SetWindowFontScale(1.0f);
 
                 if (submitted || clicked)
@@ -226,15 +236,17 @@ void drawKaiwa_dictionaryWindow()
                 }
 
                 ImGui::Spacing();
-                if (!state.statusMessage.empty())
+                if (!state.statusKey.empty())
                 {
-                    ImGui::TextUnformatted(state.statusMessage.c_str());
+                    // plural() fills a plain phrase too: one call for every status.
+                    ImGui::TextUnformatted(
+                        ui::plural(state.statusKey, state.statusCount, {{"query", state.statusQuery}}).c_str());
                 }
 
                 if (!state.results.empty())
                 {
                     ImGui::Separator();
-                    ImGui::TextUnformatted("Results");
+                    ImGui::TextUnformatted(ui::tr("dictionary.results"));
                     ImGui::BeginChild("ResultsList", ImVec2(0, 150.0f), true, ImGuiWindowFlags_None);
                     for (std::size_t i = 0; i < state.results.size(); ++i)
                     {
@@ -253,7 +265,8 @@ void drawKaiwa_dictionaryWindow()
                 {
                     ImGui::Separator();
                     auto &wordInfo = state.results[state.selectedIndex];
-                    ImGui::Text("Entry %u", wordInfo.getId());
+                    ImGui::TextUnformatted(
+                        ui::fill("dictionary.entry", {{"id", std::to_string(wordInfo.getId())}}).c_str());
 
                     // Stroke-order diagrams (#194), one per kanji in the
                     // entry's first spelling. drawKanjiStrokes draws nothing
@@ -276,7 +289,7 @@ void drawKaiwa_dictionaryWindow()
                     if (!wordInfo.getReadings().empty())
                     {
                         ImGui::Spacing();
-                        ImGui::TextUnformatted("Readings");
+                        ImGui::TextUnformatted(ui::tr("dictionary.readings"));
                         ImGui::Indent();
                         std::size_t idx = 0;
                         for (const auto &reading : wordInfo.getReadings())
@@ -294,7 +307,7 @@ void drawKaiwa_dictionaryWindow()
                     if (!wordInfo.getMeanings().empty())
                     {
                         ImGui::Spacing();
-                        ImGui::TextUnformatted("Meanings");
+                        ImGui::TextUnformatted(ui::tr("dictionary.meanings"));
                         ImGui::Indent();
                         std::size_t idx = 0;
                         for (const auto &meaning : wordInfo.getMeanings())
@@ -312,7 +325,7 @@ void drawKaiwa_dictionaryWindow()
                     if (!wordInfo.getExamples().empty())
                     {
                         ImGui::Spacing();
-                        ImGui::TextUnformatted("Example sentences");
+                        ImGui::TextUnformatted(ui::tr("dictionary.examples"));
                         ImGui::Indent();
                         std::size_t idx = 0;
                         for (const auto &example : wordInfo.getExamples())
@@ -334,7 +347,7 @@ void drawKaiwa_dictionaryWindow()
             }
 
             // Tab 2: Empty (placeholder)
-            if (ImGui::BeginTabItem("Empty"))
+            if (ImGui::BeginTabItem(ui::label("dictionary.tab.empty")))
             {
                 // intentionally empty for now
                 ImGui::EndTabItem();

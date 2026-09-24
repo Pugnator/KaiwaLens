@@ -1,0 +1,22 @@
+# The dictionary search window.
+# Keys in this file begin with "dictionary.".
+
+
+dictionary.title = KaiwaLens
+dictionary.tab.search = Search
+# A placeholder tab with nothing in it yet.
+dictionary.tab.empty = Empty
+dictionary.enter_query = Enter query:
+dictionary.search = Search
+dictionary.status.ready = Enter a query to begin.
+dictionary.status.empty = Please enter a search term.
+dictionary.status.unavailable = The dictionary is not available.
+dictionary.status.no_results = No results for “{query}”.
+dictionary.status.results[one] = {count} result.
+dictionary.status.results[other] = {count} results.
+dictionary.results = Results
+# A dictionary entry with no writing and no reading to name it by. {id} is its number.
+dictionary.entry = Entry {id}
+dictionary.readings = Readings
+dictionary.meanings = Meanings
+dictionary.examples = Example sentences

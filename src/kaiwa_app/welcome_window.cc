@@ -15,6 +15,7 @@
 #include "logger/log.hpp"
 #include "release_notes.hpp"
 #include "settings/manager.hpp"
+#include "ui_text.hpp"
 
 #include "imgui.h"
 #define GLFW_INCLUDE_NONE
@@ -27,6 +28,8 @@
 
 namespace KaiwaUI::Welcome
 {
+
+namespace ui = KaiwaUI::Text;
 
 namespace
 {
@@ -106,9 +109,16 @@ void drawWhatsNew()
     const KaiwaPalette &palette = kaiwaTheme();
 
     ImGui::SetWindowFontScale(0.62f);
-    ImGui::TextColored(palette.accentText, "What's new in KaiwaLens %s", KAIWA_VERSION);
+    ImGui::TextColored(palette.accentText, "%s", ui::fill("welcome.heading", {{"version", KAIWA_VERSION}}).c_str());
     ImGui::SetWindowFontScale(0.5f);
     ImGui::Spacing();
+    // The notes are English whatever the interface language (FR-024):
+    // say so, rather than let them read as a translation that failed.
+    if (!g_state.notes.empty() && ui::currentCode() != "en")
+    {
+        kaiwaHint(ui::tr("welcome.notes_in_english"));
+        ImGui::Spacing();
+    }
 
     const float buttonRow = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().WindowPadding.y;
     ImGui::BeginChild("##notes", ImVec2(0, ImGui::GetWindowHeight() - ImGui::GetCursorPosY() - buttonRow), false);
@@ -116,8 +126,7 @@ void drawWhatsNew()
     {
         // Updated, but nothing written down for the versions in between.
         // Say that rather than showing an empty panel that reads as broken.
-        ImGui::TextWrapped("This build has no release notes. Everything that changed is in RELEASE-NOTES.md "
-                           "alongside the application.");
+        ImGui::TextWrapped("%s", ui::tr("welcome.no_notes"));
     }
     for (const Release::Entry &entry : g_state.notes)
     {
@@ -147,12 +156,12 @@ void drawWhatsNew()
     ImGui::EndChild();
 
     ImGui::Separator();
-    if (ImGui::Button("Continue", ImVec2(140, 32)))
+    if (kaiwaButton(ui::label("welcome.continue"), ImVec2(140, 32)))
     {
         closeAndHide();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Show me around", ImVec2(160, 32)))
+    if (kaiwaButton(ui::label("welcome.show_tour"), ImVec2(160, 32)))
     {
         showTour();
     }
@@ -236,7 +245,7 @@ void draw()
     const ImGuiWindowFlags flags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
 
-    ImGui::Begin("What's new###KaiwaLensWelcome", nullptr, flags);
+    ImGui::Begin(ui::label("welcome.title", "KaiwaLensWelcome"), nullptr, flags);
     drawWhatsNew();
     ImGui::End();
     ImGui::SetWindowFontScale(1.0f);

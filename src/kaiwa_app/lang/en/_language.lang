@@ -1,0 +1,21 @@
+# KaiwaLens interface text: English, the source language (spec 024).
+#
+# English is written first, and every other language translates it. Each
+# screen area has its own file beside this one. The format is described in
+# specs/024-ui-localization/contracts/lang-file.md; how to write the words
+# is described in docs/UI-WRITING.md.
+
+language = English
+plural = en
+
+# == Terms ==
+# One term per concept, and the words that never reach a learner's screen
+# (constitution IV, docs/UI-WRITING.md "The five questions"). The build
+# check fails any phrase that uses a word from the "never" column.
+#
+# concept | use | never
+# the box of words shown over a game | word boxes | popup, snippet
+# reading text off the screen | read the text, recognise | OCR, parse
+# the words and example sentences KaiwaLens knows | dictionaries, example sentences | corpus, index, UniDic, MeCab
+# splitting a sentence into words | word splitting | token, tokenizer, max-match
+# == End terms ==

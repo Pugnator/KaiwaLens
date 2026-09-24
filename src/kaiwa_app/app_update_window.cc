@@ -33,6 +33,7 @@
 
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
+#include "ui_text.hpp"
 #include "update/update_checker.hpp"
 #include "update/model_updater.hpp"
 #include "settings/manager.hpp"
@@ -96,7 +97,13 @@ enum class UpdateFlow
 static std::atomic<UpdateFlow> g_flow{UpdateFlow::Idle};
 static std::atomic<int> g_percent{-1};
 static std::string g_installerPath; ///< guarded by g_updateMtx
-static std::string g_flowError;     ///< guarded by g_updateMtx
+/// Why the flow failed: a phrase key, and the detail it may carry - a
+/// download's own error or a Windows error code, shown as it came
+/// (spec 024, research R17 F11). Both guarded by g_updateMtx.
+static std::string g_flowErrorKey;
+static std::string g_flowErrorDetail;
+
+namespace ui = KaiwaUI::Text;
 static std::thread g_downloadThread;
 static std::thread g_checkThread;
 /// Read by the download worker between chunks; set by shutdown.
@@ -262,6 +269,7 @@ void triggerManualUpdateCheck()
 #ifdef KAIWA_UI_TESTS
 void appUpdateSetStateForTests(AppUpdateTestState state, const char *version)
 {
+    RECORD_CALL();
     // Drives the same flags the check worker sets, so the UI under test is
     // the production UI and not a stand-in. Deliberately does not touch the
     // network: the point is to reach states that in production need a real
@@ -322,7 +330,8 @@ static void startInstallerDownload()
     if (info.url.empty() || info.sha256.empty())
     {
         std::lock_guard<std::mutex> lock(g_updateMtx);
-        g_flowError = "The update manifest carries no download or checksum.";
+        g_flowErrorKey = ui::key("update.app.error.manifest");
+        g_flowErrorDetail.clear();
         g_flow.store(UpdateFlow::Failed);
         return;
     }
@@ -378,7 +387,8 @@ static void startInstallerDownload()
             {
                 std::lock_guard<std::mutex> lock(g_updateMtx);
                 g_installerPath = error.empty() ? dest : std::string();
-                g_flowError = error;
+                g_flowErrorKey = ui::key("update.app.error.download");
+                g_flowErrorDetail = error;
             }
             g_flow.store(error.empty() ? UpdateFlow::Ready : UpdateFlow::Failed);
             glfwPostEmptyEvent(); // the render loop may be idle-waiting
@@ -405,7 +415,8 @@ bool launchUpdaterAndExit()
     {
         LOG_INFO("Cannot install: no verified installer on disk\n");
         std::lock_guard<std::mutex> lock(g_updateMtx);
-        g_flowError = "No verified installer is on disk. Download it again.";
+        g_flowErrorKey = ui::key("update.app.error.no_installer");
+        g_flowErrorDetail.clear();
         g_flow.store(UpdateFlow::Failed);
         return false;
     }
@@ -422,7 +433,8 @@ bool launchUpdaterAndExit()
         const DWORD code = GetLastError();
         LOG_INFO("CreateProcess failed for the installer (error {})\n", code);
         std::lock_guard<std::mutex> lock(g_updateMtx);
-        g_flowError = std::format("Could not start the installer (error {}).", code);
+        g_flowErrorKey = ui::key("update.app.error.start_installer");
+        g_flowErrorDetail = std::to_string(code);
         g_flow.store(UpdateFlow::Failed);
         return false;
     }
@@ -522,12 +534,13 @@ void drawKaiwa_appUpdatePrompt()
         {
             ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
                                     ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::SetNextWindowSize(ImVec2(350, 0));
+            // A width to start from, not a limit: the line decides (spec 024).
+            ImGui::SetNextWindowSizeConstraints(ImVec2(350, 0), ImVec2(FLT_MAX, FLT_MAX));
             if (ImGui::Begin("##UpToDate", nullptr,
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
             {
-                kaiwaStatusText(KaiwaStatus::Success, "KaiwaLens is up to date (v%s)", KAIWA_VERSION);
+                kaiwaStatusText(KaiwaStatus::Success, ui::fill("update.app.up_to_date", {{"version", KAIWA_VERSION}}));
             }
             ImGui::End();
         }
@@ -550,13 +563,14 @@ void drawKaiwa_appUpdatePrompt()
         {
             ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
                                     ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::SetNextWindowSize(ImVec2(350, 0));
+            // A width to start from, not a limit: the line decides (spec 024).
+            ImGui::SetNextWindowSizeConstraints(ImVec2(350, 0), ImVec2(FLT_MAX, FLT_MAX));
             if (ImGui::Begin("##UpdateCheckFailed", nullptr,
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
             {
-                kaiwaStatusText(KaiwaStatus::Warning, "Couldn't check for updates.");
-                ImGui::TextUnformatted("Check your internet connection and try again.");
+                kaiwaStatusText(KaiwaStatus::Warning, std::string_view(ui::tr("update.app.check_failed")));
+                ImGui::TextUnformatted(ui::tr("update.app.check_failed_hint"));
             }
             ImGui::End();
         }
@@ -578,24 +592,34 @@ void drawKaiwa_appUpdatePrompt()
 
     ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
                             ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(450, 0));
+    // At least 450 px, and as wide as its headline and buttons need: a
+    // fixed 450 cut the headline off in English already, and a
+    // translation is longer (spec 024, FR-009). The release notes wrap
+    // at whatever width that gives.
+    ImGui::SetNextWindowSizeConstraints(ImVec2(450, 0), ImVec2(ImGui::GetIO().DisplaySize.x * 0.9f, FLT_MAX));
 
     bool open = true;
-    if (ImGui::Begin("Update Available##AppUpdate", &open,
+    if (ImGui::Begin(ui::label("update.prompt.title", "KaiwaLensAppUpdate"), &open,
                      ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                          ImGuiWindowFlags_NoSavedSettings))
     {
-        ImGui::TextColored(kaiwaTheme().accentText, "A new version of KaiwaLens is available!");
+        ImGui::TextColored(kaiwaTheme().accentText, "%s", ui::tr("update.app.available"));
         ImGui::Spacing();
 
-        ImGui::Text("Current version: %s", KAIWA_VERSION);
-        ImGui::Text("New version:     %s", info.version.c_str());
+        // A table, not spaces in a format string: those only lined up in
+        // English, in a fixed-width font (spec 024, research R17 F2).
+        if (ImGui::BeginTable("##versions", 2, ImGuiTableFlags_SizingFixedFit))
+        {
+            kaiwaLabelValue(ui::tr("update.app.current_version"), KAIWA_VERSION);
+            kaiwaLabelValue(ui::tr("update.app.new_version"), info.version);
+            ImGui::EndTable();
+        }
         ImGui::Spacing();
 
         if (!info.releaseNotes.empty())
         {
             ImGui::Separator();
-            ImGui::TextWrapped("Release Notes:");
+            ImGui::TextWrapped("%s", ui::tr("update.app.release_notes"));
             ImGui::Spacing();
             ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().inkSoft);
             ImGui::TextWrapped("%s", info.releaseNotes.c_str());
@@ -620,27 +644,19 @@ void drawKaiwa_appUpdatePrompt()
         {
             const int percent = g_percent.load();
             const float fraction = percent >= 0 ? static_cast<float>(percent) / 100.0f : 0.0f;
-            char overlay[32];
-            if (percent >= 0)
-            {
-                std::snprintf(overlay, sizeof(overlay), "%d%%", percent);
-            }
-            else
-            {
-                std::snprintf(overlay, sizeof(overlay), "starting...");
-            }
-            ImGui::ProgressBar(fraction, ImVec2(-FLT_MIN, 22.0f), overlay);
-            ImGui::TextDisabled("Downloading the installer. Nothing is installed until you say so.");
+            const std::string overlay = percent >= 0 ? ui::fill("common.percent", {{"value", ui::number(percent)}})
+                                                     : std::string(ui::tr("update.app.starting"));
+            ImGui::ProgressBar(fraction, ImVec2(-FLT_MIN, 0.0f), overlay.c_str());
+            kaiwaHint(ui::tr("update.app.downloading"));
         }
         else if (flow == UpdateFlow::Ready)
         {
-            kaiwaStatusText(KaiwaStatus::Success, "Downloaded and verified. KaiwaLens will close, update silently, "
-                                                  "and reopen by itself.");
+            kaiwaStatusText(KaiwaStatus::Success, std::string_view(ui::tr("update.app.ready")));
             ImGui::Spacing();
             ImGui::PushStyleColor(ImGuiCol_Button, kaiwaTheme().accent);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kaiwaTheme().accentHover);
             ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().accentInk);
-            if (ImGui::Button("Install and restart", ImVec2(buttonWidth * 1.6f, 30)))
+            if (kaiwaButton(ui::label("update.prompt.install"), ImVec2(buttonWidth * 1.6f, 30)))
             {
                 // Hidden only once the installer is running. Hiding first
                 // and then failing to start it left the error in a state
@@ -654,7 +670,7 @@ void drawKaiwa_appUpdatePrompt()
             }
             ImGui::PopStyleColor(3);
             ImGui::SameLine();
-            if (ImGui::Button("Not now", ImVec2(buttonWidth, 30)))
+            if (kaiwaButton(ui::label("update.prompt.not_now"), ImVec2(buttonWidth, 30)))
             {
                 // The verified installer stays: the next launch offers it
                 // again without downloading anything.
@@ -664,20 +680,25 @@ void drawKaiwa_appUpdatePrompt()
         }
         else if (flow == UpdateFlow::Failed)
         {
-            std::string error;
+            std::string errorKey;
+            std::string errorDetail;
             {
                 std::lock_guard<std::mutex> lock(g_updateMtx);
-                error = g_flowError;
+                errorKey = g_flowErrorKey;
+                errorDetail = g_flowErrorDetail;
             }
-            kaiwaStatusText(KaiwaStatus::Danger, "The update could not be completed.");
-            ImGui::TextWrapped("%s", error.c_str());
+            kaiwaStatusText(KaiwaStatus::Danger, std::string_view(ui::tr("update.app.failed")));
+            if (!errorKey.empty())
+            {
+                ImGui::TextWrapped("%s", ui::fill(errorKey, {{"detail", errorDetail}}).c_str());
+            }
             ImGui::Spacing();
-            if (ImGui::Button("Try again", ImVec2(buttonWidth, 30)))
+            if (kaiwaButton(ui::label("update.prompt.try_again"), ImVec2(buttonWidth, 30)))
             {
                 startInstallerDownload();
             }
             ImGui::SameLine();
-            if (ImGui::Button("Close", ImVec2(buttonWidth, 30)))
+            if (kaiwaButton(ui::label("update.prompt.close"), ImVec2(buttonWidth, 30)))
             {
                 g_showUpdatePrompt.store(false);
                 returnOverlayToIdle();
@@ -688,7 +709,7 @@ void drawKaiwa_appUpdatePrompt()
             ImGui::PushStyleColor(ImGuiCol_Button, kaiwaTheme().accent);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kaiwaTheme().accentHover);
             ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().accentInk);
-            if (ImGui::Button("Download", ImVec2(buttonWidth, 30)))
+            if (kaiwaButton(ui::label("update.prompt.download"), ImVec2(buttonWidth, 30)))
             {
                 startInstallerDownload();
             }
@@ -696,7 +717,7 @@ void drawKaiwa_appUpdatePrompt()
 
             ImGui::SameLine();
 
-            if (ImGui::Button("Later", ImVec2(buttonWidth, 30)))
+            if (kaiwaButton(ui::label("update.prompt.later"), ImVec2(buttonWidth, 30)))
             {
                 g_showUpdatePrompt.store(false);
                 returnOverlayToIdle();

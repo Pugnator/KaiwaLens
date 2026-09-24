@@ -4,6 +4,8 @@
  */
 #include "familiarity.hpp"
 
+#include "ui_text.hpp"
+
 #include <algorithm>
 #include <string>
 
@@ -58,13 +60,18 @@ const char *familiarityName(Familiarity f)
 std::string familiarityLegend(const FamiliarityRule &rule)
 {
     const FamiliarityRule r = effective(rule);
+    // One whole phrase per line, each in the learner's language, and the
+    // day counts as plurals: "1 day" was chosen in code before, which only
+    // English grammar survives (spec 024, research R17 F3).
+    namespace ui = KaiwaUI::Text;
     std::string out;
-    out += "new - you have not looked this up yet\n";
-    out += "learning - looked up on " + std::to_string(r.learningDays) +
-           (r.learningDays == 1 ? " day, or saved to your flashcards\n"
-                                : " different days, or saved to your flashcards\n");
-    out += "known - looked up on " + std::to_string(r.knownDays) + (r.knownDays == 1 ? " day\n" : " different days\n");
-    out += "Different days, not repeats: five lookups in a minute say less than one on each of five days.";
+    out += ui::tr("card.familiarity.new");
+    out += '\n';
+    out += ui::plural("card.familiarity.learning", r.learningDays);
+    out += '\n';
+    out += ui::plural("card.familiarity.known", r.knownDays);
+    out += '\n';
+    out += ui::tr("card.familiarity.note");
     return out;
 }
 

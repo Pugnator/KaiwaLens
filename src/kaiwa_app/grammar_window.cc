@@ -24,8 +24,11 @@
 #include "kaiwa_theme.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
 #include "logger/log.hpp"
+#include "ui_text.hpp"
 
 #include "metrics/profiler.hpp"
+
+namespace ui = KaiwaUI::Text;
 
 namespace
 {
@@ -33,7 +36,9 @@ struct GrammarAnalysisState
 {
     char inputBuf[256] = {0};
     std::optional<Grammar::WordAnalysisResult> result;
-    std::string statusMessage{"Enter a Japanese word to analyze."};
+    /// A phrase key, looked up when drawn, so the status follows a change
+    /// of language (spec 024). Empty: no status line.
+    std::string statusKey{ui::key("grammar.status.ready")};
     bool analysisRequested = false;
     std::string pendingWord; ///< Analysed as soon as the analyzer is available.
 };
@@ -115,11 +120,11 @@ void drawKaiwa_grammarWindow()
         {
             s_state.result = analyzer->analyze(s_state.pendingWord);
             s_state.pendingWord.clear();
-            s_state.statusMessage.clear();
+            s_state.statusKey.clear();
         }
         else
         {
-            s_state.statusMessage = "Loading dictionary...";
+            s_state.statusKey = ui::key("grammar.status.loading");
         }
     }
 
@@ -151,21 +156,21 @@ void drawKaiwa_grammarWindow()
     const ImGuiWindowFlags kInnerFlags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
 
-    ImGui::Begin("KaiwaLens - Grammar", nullptr, kInnerFlags);
+    ImGui::Begin(ui::label("grammar.title", "KaiwaLensGrammar"), nullptr, kInnerFlags);
 
     if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
     {
         if (ImGui::BeginTabBar("GrammarTabs"))
         {
             // ─── Tab: Analyze ─────────────────────────────────
-            if (ImGui::BeginTabItem("Analyze"))
+            if (ImGui::BeginTabItem(ui::label("grammar.tab.analyze")))
             {
-                ImGui::TextUnformatted("Enter Japanese word:");
+                ImGui::TextUnformatted(ui::tr("grammar.enter_word"));
 
                 ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue;
                 ImGuiStyle &style = ImGui::GetStyle();
                 ImVec2 avail = ImGui::GetContentRegionAvail();
-                ImVec2 btnSize = ImGui::CalcTextSize("Analyze");
+                ImVec2 btnSize = ImGui::CalcTextSize(ui::tr("grammar.analyze"));
                 btnSize.x += style.FramePadding.x * 2.0f;
                 btnSize.y = ImGui::GetFrameHeight();
 
@@ -180,7 +185,7 @@ void drawKaiwa_grammarWindow()
                     ImGui::InputText("##grammarInput", s_state.inputBuf, IM_ARRAYSIZE(s_state.inputBuf), flags);
                 ImGui::SameLine();
                 ImGui::SetWindowFontScale(0.5f);
-                bool clicked = ImGui::Button("Analyze", btnSize);
+                bool clicked = ImGui::Button(ui::label("grammar.analyze"), btnSize);
                 ImGui::SetWindowFontScale(1.0f);
 
                 if (submitted || clicked)
@@ -189,7 +194,7 @@ void drawKaiwa_grammarWindow()
                     auto trimPos = word.find_first_not_of(" \t\n\r");
                     if (trimPos == std::string::npos)
                     {
-                        s_state.statusMessage = "Please enter a word.";
+                        s_state.statusKey = ui::key("grammar.status.empty");
                         s_state.result.reset();
                     }
                     else
@@ -198,15 +203,15 @@ void drawKaiwa_grammarWindow()
                         word = word.substr(trimPos, trimEnd - trimPos + 1);
                         LOG_DEBUG("Analyzing word: {}", word);
                         s_state.pendingWord = word;
-                        s_state.statusMessage = "Analyzing...";
+                        s_state.statusKey = ui::key("grammar.status.analyzing");
                     }
                 }
 
                 ImGui::Spacing();
 
-                if (!s_state.statusMessage.empty())
+                if (!s_state.statusKey.empty())
                 {
-                    ImGui::TextUnformatted(s_state.statusMessage.c_str());
+                    ImGui::TextUnformatted(ui::tr(s_state.statusKey));
                 }
 
                 if (s_state.result.has_value())
@@ -217,13 +222,13 @@ void drawKaiwa_grammarWindow()
                     ImGui::Spacing();
 
                     // ── Summary section ────────────────────────────
-                    auto drawField = [&](const char *label, const std::string &value)
+                    auto drawField = [&](const char *key, const std::string &value)
                     {
                         if (value.empty())
                         {
                             return;
                         }
-                        ImGui::TextUnformatted(label);
+                        ImGui::TextUnformatted(ui::tr(key));
                         ImGui::SameLine();
 
                         const ImGuiStyle &st = ImGui::GetStyle();
@@ -237,23 +242,27 @@ void drawKaiwa_grammarWindow()
                         float minW = ImGui::GetFrameHeight() + st.FramePadding.x * 2.0f;
                         width = (std::max)(width, minW);
                         ImGui::SetNextItemWidth(width);
-                        ImGui::InputText(("##" + std::string(label)).c_str(), const_cast<char *>(value.c_str()),
+                        ImGui::InputText(("##" + std::string(key)).c_str(), const_cast<char *>(value.c_str()),
                                          value.size() + 1, ImGuiInputTextFlags_ReadOnly);
                     };
 
-                    drawField("Input:", r.input);
-                    drawField("Part of Speech:", r.pos);
-                    drawField("Dictionary Form:", r.dictionary_form);
+                    drawField(ui::key("grammar.field.input"), r.input);
+                    drawField(ui::key("grammar.field.pos"), ui::term("grammar.term.", r.pos));
+                    drawField(ui::key("grammar.field.dictionary_form"), r.dictionary_form);
 
                     if (!r.note.empty())
                     {
-                        drawField("Note:", r.note);
+                        // The analyzer's own diagnostic, in English: shown as it
+                        // came, as detail (research R17 F11).
+                        drawField(ui::key("grammar.field.note"), r.note);
                     }
 
                     if (r.confidence.has_value())
                     {
-                        std::string confStr = std::to_string(static_cast<int>(r.confidence.value() * 100)) + "%";
-                        drawField("Confidence:", confStr);
+                        const std::string confStr =
+                            ui::fill("common.percent",
+                                     {{"value", ui::number(static_cast<long long>(r.confidence.value() * 100))}});
+                        drawField(ui::key("grammar.field.confidence"), confStr);
                     }
 
                     // ── Conjugation details ────────────────────────
@@ -261,14 +270,14 @@ void drawKaiwa_grammarWindow()
                     {
                         ImGui::Spacing();
                         ImGui::Separator();
-                        ImGui::TextUnformatted("Conjugation Details");
+                        ImGui::TextUnformatted(ui::tr("grammar.details"));
                         ImGui::Indent();
 
                         const auto &conj = r.conjugation.value();
-                        drawField("Tense:", conj.tense);
-                        drawField("Polarity:", conj.polarity);
-                        drawField("Formality:", conj.formality);
-                        drawField("Form Type:", conj.form_type);
+                        drawField(ui::key("grammar.field.tense"), ui::term("grammar.term.", conj.tense));
+                        drawField(ui::key("grammar.field.polarity"), ui::term("grammar.term.", conj.polarity));
+                        drawField(ui::key("grammar.field.formality"), ui::term("grammar.term.", conj.formality));
+                        drawField(ui::key("grammar.field.form_type"), ui::term("grammar.term.", conj.form_type));
 
                         ImGui::Unindent();
                     }
@@ -278,13 +287,13 @@ void drawKaiwa_grammarWindow()
             }
 
             // ─── Tab: Conjugation Table ───────────────────────
-            if (ImGui::BeginTabItem("Conjugation Table"))
+            if (ImGui::BeginTabItem(ui::label("grammar.tab.table")))
             {
-                ImGui::SetItemTooltip("Full conjugation reference table");
+                ImGui::SetItemTooltip("%s", ui::tr("grammar.tab.table_tip"));
 
                 if (!s_state.result.has_value())
                 {
-                    ImGui::TextUnformatted("Run an analysis first to see conjugation table.");
+                    ImGui::TextUnformatted(ui::tr("grammar.table.none"));
                 }
                 else
                 {
@@ -292,12 +301,17 @@ void drawKaiwa_grammarWindow()
 
                     if (r.conjugation_table.empty())
                     {
-                        ImGui::TextWrapped("No conjugation table available for \"%s\" (%s).", r.input.c_str(),
-                                           r.pos.c_str());
+                        ImGui::TextWrapped("%s",
+                                           ui::fill("grammar.table.unavailable",
+                                                    {{"word", r.input}, {"pos", ui::term("grammar.term.", r.pos)}})
+                                               .c_str());
                     }
                     else
                     {
-                        ImGui::Text("Conjugations for: %s (%s)", r.dictionary_form.c_str(), r.pos.c_str());
+                        ImGui::TextUnformatted(
+                            ui::fill("grammar.table.heading",
+                                     {{"word", r.dictionary_form}, {"pos", ui::term("grammar.term.", r.pos)}})
+                                .c_str());
                         ImGui::Spacing();
 
                         constexpr ImGuiTableFlags tableFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
@@ -306,15 +320,17 @@ void drawKaiwa_grammarWindow()
 
                         if (ImGui::BeginTable("ConjTable", 2, tableFlags))
                         {
-                            ImGui::TableSetupColumn("Form", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-                            ImGui::TableSetupColumn("Conjugation", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+                            ImGui::TableSetupColumn(ui::tr("grammar.table.form"), ImGuiTableColumnFlags_WidthStretch,
+                                                    0.4f);
+                            ImGui::TableSetupColumn(ui::tr("grammar.table.conjugation"),
+                                                    ImGuiTableColumnFlags_WidthStretch, 0.6f);
                             ImGui::TableHeadersRow();
 
                             for (const auto &form : r.conjugation_table)
                             {
                                 ImGui::TableNextRow();
                                 ImGui::TableSetColumnIndex(0);
-                                ImGui::TextUnformatted(form.form_label.c_str());
+                                ImGui::TextUnformatted(ui::term("grammar.term.", form.form_label).c_str());
                                 ImGui::TableSetColumnIndex(1);
                                 ImGui::TextUnformatted(form.conjugation.c_str());
                             }

@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cctype>
 #include <sstream>
+#include <string_view>
 #include <iostream>
 
 namespace DictManagement
@@ -99,8 +100,30 @@ const DictionaryFactoryEntry *resolveDictionaryEntry(const std::string &dictName
 std::atomic<bool> cancelRequested{false};  // NOSONAR — std::atomic requires mutability
 std::atomic<bool> cancelledLastRun{false}; // NOSONAR — std::atomic requires mutability
 
-bool shouldCancel(const ProgressCallback &progressCallback, int progressValue = 100,
-                  const char *message = "Update cancelled.")
+/// The progress tokens (see describeProgress in dict_mgmt.hpp), each with
+/// the English the log and the CLI show for it. tools/check_lang.py reads
+/// this table: every token here needs an update.progress.<token> phrase.
+struct ProgressText
+{
+    const char *token;
+    const char *english;
+};
+constexpr ProgressText kProgressTexts[] = {
+    {"dict.jlpt", "Updating the JLPT dictionary"},
+    {"dict.jmdict", "Updating the JM dict"},
+    {"dict.tatoeba", "Updating the Tatoeba dict"},
+    {"dict.tatoeba_audio", "Updating the Tatoeba audio"},
+    {"dict.kanjidic", "Updating the Kanji dict"},
+    {"dict.kanjivg", "Updating the KanjiVG dict"},
+    {"dict.wordnet", "Updating the WordNet synonyms"},
+    {"dict.unidic", "Updating the UniDic"},
+    {"settings", "Updating the settings"},
+    {"done", "Update completed"},
+    {"cancelling", "Cancelling update..."},
+    {"cancelled", "Update cancelled."},
+};
+
+bool shouldCancel(const ProgressCallback &progressCallback, int progressValue = 100, const char *message = "cancelled")
 {
     if (!cancelRequested.load(std::memory_order_relaxed))
     {
@@ -845,6 +868,28 @@ bool reindexDatabases()
     return true;
 }
 
+const char *describeProgress(const char *token)
+{
+    for (const auto &entry : kProgressTexts)
+    {
+        if (token != nullptr && std::string_view(entry.token) == token)
+        {
+            return entry.english;
+        }
+    }
+    return token != nullptr ? token : "";
+}
+
+std::vector<std::string> progressTokens()
+{
+    std::vector<std::string> out;
+    for (const auto &entry : kProgressTexts)
+    {
+        out.emplace_back(entry.token);
+    }
+    return out;
+}
+
 UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
 {
     RECORD_CALL();
@@ -863,7 +908,7 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
     }
 
     auto checkCancel = [&progressCallback](int progressValue)
-    { return shouldCancel(progressCallback, progressValue, "Cancelling update..."); };
+    { return shouldCancel(progressCallback, progressValue, "cancelling"); };
 
     // Driven from the dictionary registry rather than a parallel list of
     // lambdas, so a dictionary cannot be added to one and forgotten in the
@@ -875,18 +920,19 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
         const char *dictName;
     };
     const std::array<DictStep, 8> dictSteps = {{
-        {10, "Updating the JLPT dictionary", "JLPT"},
-        {20, "Updating the JM dict", "JMDICT"},
-        {30, "Updating the Tatoeba dict", "TATOEBA"},
-        {40, "Updating the Tatoeba audio", "TATOEBA_AUDIO"},
-        {50, "Updating the Kanji dict", "KANJIDICT"},
-        {60, "Updating the KanjiVG dict", "KANJI_VG"},
-        {70, "Updating the WordNet synonyms", "WORDNET_SYN"},
-        {80, "Updating the UniDic", "UNIDIC"},
+        {10, "dict.jlpt", "JLPT"},
+        {20, "dict.jmdict", "JMDICT"},
+        {30, "dict.tatoeba", "TATOEBA"},
+        {40, "dict.tatoeba_audio", "TATOEBA_AUDIO"},
+        {50, "dict.kanjidic", "KANJIDICT"},
+        {60, "dict.kanjivg", "KANJI_VG"},
+        {70, "dict.wordnet", "WORDNET_SYN"},
+        {80, "dict.unidic", "UNIDIC"},
     }};
 
     for (const auto &step : dictSteps)
     {
+        LOG_INFO("{}\n", describeProgress(step.progressMessage));
         if (progressCallback != nullptr)
         {
             progressCallback(step.progressValue, step.progressMessage);
@@ -955,7 +1001,7 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
 
     if (progressCallback != nullptr)
     {
-        progressCallback(90, "Updating the settings");
+        progressCallback(90, "settings");
     }
     if (checkCancel(90))
     {
@@ -981,7 +1027,7 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
 
     if (progressCallback != nullptr)
     {
-        progressCallback(100, "Update completed");
+        progressCallback(100, "done");
     }
 
     summary.ok = true;

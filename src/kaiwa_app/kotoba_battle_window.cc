@@ -765,6 +765,7 @@ BackgroundWork &backgroundWork()
 
 void joinKotobaBackgroundWork()
 {
+    RECORD_CALL();
     backgroundWork().joinAll();
     KaiwaUI::Learn::shutdown();
 }

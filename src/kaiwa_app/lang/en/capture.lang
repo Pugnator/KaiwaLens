@@ -1,0 +1,9 @@
+# Messages shown while text is read off the screen.
+# Keys in this file begin with "capture.".
+
+
+capture.status.recognizing = Recognizing…
+capture.status.unavailable = Text recognition is unavailable
+capture.status.models_failed = Text recognition is unavailable: its models did not load.
+capture.status.timed_out = Text recognition took too long.
+capture.status.no_text = No text recognized

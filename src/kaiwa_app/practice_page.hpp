@@ -23,6 +23,9 @@ bool isOpen();
 
 void close();
 
+/// Word the title and the page again, after a language switch.
+void refreshText();
+
 /// Destroy it. At exit.
 void shutdown();
 
