@@ -19,6 +19,15 @@ on screen.
 
 ---
 
+## 0.40.36 — Space goes to the word it marks
+
+- Space and Shift+Space open the card for the word they mark, one word
+  per press, and step over punctuation instead of stopping at it.
+- Pointing at the end of a word opens that word, not the next one.
+- The update window keeps one width while it downloads, with its message
+  under the version numbers, and has no second title bar.
+- The practice page shows the KaiwaLens icon.
+
 ## 0.40.35 — Only Japanese, and an update window of its own size
 
 - When an update is available, its window opens at its own size in the
