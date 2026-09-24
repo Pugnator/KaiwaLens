@@ -127,6 +127,21 @@ TEST(ProfilerSite, CountsAndAccumulates)
     EXPECT_GE(site.maxNanos.load(), 3000u);
 }
 
+TEST(ProfilerSite, PercentilesOfOneCallAreThatCall)
+{
+    // A site hit once reported p50 and p95 of 0.0 us: the target count
+    // rounded down to zero calls, which bucket zero already satisfies.
+    // Static: the registry keeps a pointer to every site it has seen. Every
+    // call lands in one bucket, so a --gtest_repeat pass reads the same.
+    static Site site{"PercentilesOfOneCall", __FILE__, __LINE__};
+    Kaiwa::Metrics::record(site, 5'000'000, 0);
+    const std::uint64_t calls = site.calls.load();
+    const std::uint64_t lower = bucketLowerBound(bucketIndex(5'000'000));
+    EXPECT_GT(lower, 0u);
+    EXPECT_EQ(Kaiwa::Metrics::percentile(site, calls, 0.50), lower);
+    EXPECT_EQ(Kaiwa::Metrics::percentile(site, calls, 0.95), lower);
+}
+
 TEST(ProfilerSite, SelfTimeExcludesChildren)
 {
     // The column that names a bottleneck. With inclusive time alone the

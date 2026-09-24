@@ -111,6 +111,10 @@ struct Site
 /// tests drive it directly.
 KAIWA_API void record(Site &site, std::uint64_t inclusiveNanos, std::uint64_t childNanos) noexcept;
 
+/// The histogram's reading at @p fraction (0.5 = p50) of @p calls, as the
+/// reports print it.
+KAIWA_API std::uint64_t percentile(const Site &site, std::uint64_t calls, double fraction) noexcept;
+
 /**
  * @brief Times its scope and reports to @p site on destruction.
  *

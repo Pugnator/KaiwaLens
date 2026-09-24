@@ -82,6 +82,8 @@ struct Row
     std::uint64_t p95;
 };
 
+} // namespace
+
 /// The bucket lower bound at or below which @p fraction of calls fall.
 std::uint64_t percentile(const Site &site, std::uint64_t calls, double fraction) noexcept
 {
@@ -89,7 +91,13 @@ std::uint64_t percentile(const Site &site, std::uint64_t calls, double fraction)
     {
         return 0;
     }
-    const auto target = static_cast<std::uint64_t>(static_cast<double>(calls) * fraction);
+    // At least one call, and rounded up: with one call recorded, p50 and
+    // p95 are that call - not the empty bucket zero, which a single slow
+    // call used to report as 0.0 us.
+    const auto wanted = static_cast<double>(calls) * fraction;
+    auto target = static_cast<std::uint64_t>(wanted);
+    target += static_cast<double>(target) < wanted ? 1 : 0;
+    target = target == 0 ? 1 : target;
     std::uint64_t seen = 0;
     for (int i = 0; i < kBucketCount; ++i)
     {
@@ -102,6 +110,8 @@ std::uint64_t percentile(const Site &site, std::uint64_t calls, double fraction)
     return site.maxNanos.load(std::memory_order_relaxed);
 }
 
+namespace
+{
 std::vector<Row> collect()
 {
     std::vector<Row> rows;
