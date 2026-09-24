@@ -40,6 +40,9 @@ struct TranslationLine
     /// Set when a CONFIGURED translator could not be reached. The line says
     /// this instead of quietly falling back to another source.
     std::string failure;
+    /// Still being looked for: the line is new and its lookup has not
+    /// come back. Says neither "none" nor anything else yet.
+    bool pending = false;
 };
 
 /**
@@ -67,5 +70,15 @@ std::string noTranslationMessage();
 
 /// One line for the log and for a hover: which source, and when.
 std::string describeTranslation(const TranslationLine &line);
+
+/// What the strip's translation row says: the text and its source, the
+/// translator's failure, the fact that there is none, or that it is still
+/// being looked for.
+std::string translationRowText(const TranslationLine &line);
+
+/// What pointing at the row adds (FR-008): where the text came from and
+/// when; with no translation, how to get one - one hover away rather than
+/// on the strip every time.
+std::string translationNote(const TranslationLine &line);
 
 } // namespace KaiwaUI

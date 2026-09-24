@@ -8,8 +8,18 @@ watch.no_words = слова не распознаны
 watch.source.examples = примеры предложений
 # en: {text}   — {source}
 watch.translation_from = {text}   — {source}
-# en: No translation for this line. Example sentences come translated; for anything else, set a translator in Settings.
-watch.no_translation = Для этой строки нет перевода. Примеры предложений переведены заранее; для остального выберите переводчик в настройках.
+# en: No translation for this line.
+watch.no_translation = Для этой строки нет перевода.
+# en: A line that is exactly one of the example sentences comes with its translation. For any other line, set a translator in Settings > Reading strip.
+watch.no_translation.how = Строка, которая в точности совпадает с примером предложения, показывается с его переводом. Для остальных строк укажите переводчик в Настройках > Строка чтения.
+# en: The translator is set in Settings > Reading strip. Check its address, and that it is running.
+watch.translator.how = Переводчик задаётся в Настройках > Строка чтения. Проверьте его адрес и что он запущен.
+# en: From the example sentences, found at {time}. Only a line that is exactly an example sentence has one.
+watch.translation.note.examples = Из примеров предложений, найдено в {time}. Перевод есть только у строки, в точности совпадающей с примером.
+# en: Machine translation by {source}, at {time}. It can be wrong.
+watch.translation.note.translator = Машинный перевод ({source}), {time}. Он может быть неверным.
+# en: Looking for a translation...
+watch.translation.pending = Ищем перевод...
 # en: {name} was unreachable
 watch.translator.unreachable = {name} недоступен
 # en: {name} failed: {detail}

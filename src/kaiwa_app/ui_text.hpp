@@ -118,6 +118,10 @@ std::wstring wide(std::string_view utf8);
 /// (research R11).
 std::string shortDate(std::time_t when);
 
+/// Hours and minutes, as the interface language writes them, from
+/// Windows.
+std::string shortTime(std::time_t when);
+
 struct LanguageInfo
 {
     std::string code;

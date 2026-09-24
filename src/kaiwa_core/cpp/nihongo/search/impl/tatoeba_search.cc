@@ -511,6 +511,34 @@ std::vector<uint32_t> TatoebaSearch::examples_containing(const std::string &text
     return std::vector<uint32_t>();
 }
 
+std::vector<uint32_t> TatoebaSearch::translated_examples_exactly(const std::string &sentence) const
+{
+    RECORD_CALL();
+    std::vector<uint32_t> result;
+    if (sentence.empty())
+    {
+        return result;
+    }
+    try
+    {
+        // No index on the text: a scan, measured at about 25 ms on the
+        // full corpus. Once per subtitle line, on the strip's worker.
+        static constexpr const char SQL[] = "SELECT ID FROM TatoebaJPNExamples WHERE example = ? "
+                                            "AND ID IN (SELECT JPNID FROM TatoebaJPNENGLinks) ORDER BY ID;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, sentence);
+        while (stmt.executeStep())
+        {
+            result.push_back(stmt.getColumn(0));
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+    }
+    return result;
+}
+
 std::string TatoebaSearch::tatoeba_example(uint32_t id) const
 {
     RECORD_CALL();

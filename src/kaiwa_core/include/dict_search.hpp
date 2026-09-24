@@ -266,6 +266,10 @@ class KAIWA_API DictSearch
         std::vector<uint32_t> random_translated_examples(std::size_t count) const;
         /// Random translated JPN sentence ids containing @p text (#353).
         std::vector<uint32_t> examples_containing(const std::string &text, std::size_t limit) const;
+        /// Translated JPN sentence ids whose text IS @p sentence, character
+        /// for character - never a near miss (spec 022, research R4). A
+        /// full-table scan, about 25 ms: call it off the UI thread.
+        std::vector<uint32_t> translated_examples_exactly(const std::string &sentence) const;
         std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
         std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
         uint32_t audio_for_example(uint32_t id) const;

@@ -10,7 +10,14 @@ watch.no_words = no words recognised
 watch.source.examples = example sentences
 # {text} is the translation, {source} where it came from.
 watch.translation_from = {text}   — {source}
-watch.no_translation = No translation for this line. Example sentences come translated; for anything else, set a translator in Settings.
+watch.no_translation = No translation for this line.
+# Shown while the learner points at the translation row.
+watch.no_translation.how = A line that is exactly one of the example sentences comes with its translation. For any other line, set a translator in Settings > Reading strip.
+watch.translator.how = The translator is set in Settings > Reading strip. Check its address, and that it is running.
+# {time} is when it was found, such as 14:05; {source} the translator's name.
+watch.translation.note.examples = From the example sentences, found at {time}. Only a line that is exactly an example sentence has one.
+watch.translation.note.translator = Machine translation by {source}, at {time}. It can be wrong.
+watch.translation.pending = Looking for a translation...
 # {name} is the translator's name, such as DeepL; {detail} its own error, in English.
 watch.translator.unreachable = {name} was unreachable
 watch.translator.failed = {name} failed: {detail}

@@ -33,6 +33,7 @@
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
 #include "flashcard_save.hpp"
+#include "translation_worker.hpp"
 // LOG_WARN/LOG_ERROR are defined here, not by the project logger. This must be
 // unconditional: the no-PaddleOCR branch below logs a warning, and pulling the
 // macro in only under KAIWA_HAS_PADDLEOCR meant that branch never compiled.
@@ -510,9 +511,13 @@ void drawKaiwa_watchWindow()
     // Back from a card: the same line, coloured afresh. Its video frame
     // has not changed, so no result is coming to do it.
     std::optional<std::string> rebuild;
+    // The translation a rebuild of the SAME line keeps: it was looked up
+    // for this text already.
+    std::optional<KaiwaUI::TranslationLine> kept;
     if (g_strip.recolour && KaiwaUI::Strip::hasLine())
     {
         rebuild = g_strip.lastText;
+        kept = KaiwaUI::Strip::currentLine().translation;
     }
     g_strip.recolour = false;
     if (ocrMgr.hasResult())
@@ -521,12 +526,26 @@ void drawKaiwa_watchWindow()
         if (const std::string text = joinRecognised(result); text != g_strip.lastText)
         {
             rebuild = text;
+            kept.reset();
         }
     }
     if (rebuild)
     {
         const std::string &text = *rebuild;
         g_strip.lastText = text;
+        // A new line's translation is looked for off this thread (the
+        // corpus scan alone is about 25 ms); until it comes back the row
+        // says it is looking, not that there is none.
+        KaiwaUI::TranslationLine translation;
+        if (kept)
+        {
+            translation = *kept;
+        }
+        else
+        {
+            translation.pending = true;
+            KaiwaUI::Translation::request(text);
+        }
         // The thresholds as Settings has them now: a change there is
         // used from the next line (FR-004), not the next Watch.
         const auto &settings = Settings::SettingsManager::get();
@@ -536,13 +555,18 @@ void drawKaiwa_watchWindow()
             KaiwaUI::Strip::buildLine(text, tokenizeForStrip(text), g_strip.rule, distinctDaysOf,
                                       // Saved to the flashcards: Anki has it, by the local
                                       // record - never a request to Anki per line.
-                                      KaiwaUI::Flashcards::isSaved,
-                                      // US4 owns the translation. An empty line is not a
-                                      // blank: buildTranslationLine's None case is what
-                                      // makes the strip SAY it has no translation.
-                                      KaiwaUI::TranslationLine{});
+                                      KaiwaUI::Flashcards::isSaved, translation);
         KaiwaUI::Strip::setLine(std::move(line));
         g_strip.pendingLog = true;
+    }
+
+    // The translation, when it comes back for the line still showing. One
+    // for a line since replaced is dropped: it belongs to other words.
+    if (auto found = KaiwaUI::Translation::takeResult();
+        found && KaiwaUI::Strip::hasLine() && found->recognised == g_strip.lastText)
+    {
+        LOG_INFO("Strip: translation {}\n", KaiwaUI::describeTranslation(found->line));
+        KaiwaUI::Strip::setTranslation(std::move(found->line));
     }
 
     if (!KaiwaUI::Strip::hasLine())
@@ -601,10 +625,13 @@ void drawKaiwa_watchWindow()
     }
     ImGui::End();
 
-    // What pointing explains, shown under the strip next frame (FR-004):
-    // the legend - the three states, their colours and the thresholds -
-    // for its swatches.
-    KaiwaUI::Strip::setNote(hover.legend ? KaiwaUI::familiarityLegend(g_strip.rule) : std::string());
+    // What pointing explains, shown under the strip next frame: the
+    // legend - the three states, their colours and the thresholds - for
+    // its swatches (FR-004); for the translation, its source and time, or
+    // how to get one (FR-008).
+    KaiwaUI::Strip::setNote(hover.legend        ? KaiwaUI::familiarityLegend(g_strip.rule)
+                            : hover.translation ? KaiwaUI::translationNote(KaiwaUI::Strip::currentLine().translation)
+                                                : std::string());
 
     // A card for the word the pointer rests on.
     if (hover.token != g_strip.hoverToken)

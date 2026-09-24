@@ -150,6 +150,7 @@ set(CPPSRC
   speech.cc
   familiarity.cc
   translation_source.cc
+  translation_worker.cc
   watch_window.cc
   first_run_window.cc
   word_info_window.cc

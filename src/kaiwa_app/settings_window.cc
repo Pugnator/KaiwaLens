@@ -121,6 +121,29 @@ void drawLanguageList()
 }
 } // namespace
 
+/// A text setting, saved when its field loses focus rather than per
+/// keystroke: a half-typed deck name or address is not a setting.
+/// @p allowEmpty: empty is a value (it switches the translator off);
+/// otherwise an emptied field keeps what was saved.
+static void drawTextSetting(const char *labelKey, const char *key, const char *fallback, bool allowEmpty)
+{
+    auto &settings = Settings::SettingsManager::get();
+    // The text being edited, read from Settings once.
+    static std::unordered_map<std::string, std::string> editing;
+    auto [it, fresh] = editing.try_emplace(key);
+    if (fresh)
+    {
+        it->second = settings.getString(key, fallback);
+    }
+    ImGui::SetNextItemWidth(220.0f);
+    ImGui::InputText(ui::label(labelKey), &it->second);
+    if (ImGui::IsItemDeactivatedAfterEdit() && (allowEmpty || !it->second.empty()))
+    {
+        settings.setString(key, it->second);
+        settings.save();
+    }
+}
+
 void drawKaiwa_settingsWindow()
 {
     RECORD_CALL();
@@ -282,6 +305,11 @@ void drawKaiwa_settingsWindow()
                 }
                 settings.save();
             }
+            // An external translator, off unless an address is set: with
+            // none, no line is sent anywhere (FR-009).
+            kaiwaHint(ui::tr("settings.strip.translator.hint"));
+            drawTextSetting(ui::key("settings.strip.translator_endpoint"), "strip.translator.endpoint", "", true);
+            drawTextSetting(ui::key("settings.strip.translator_name"), "strip.translator.name", "", true);
             ImGui::SetWindowFontScale(1.0f);
         }
 
@@ -295,25 +323,8 @@ void drawKaiwa_settingsWindow()
             ImGui::SetWindowFontScale(0.5f);
             auto &settings = Settings::SettingsManager::get();
             kaiwaHint(ui::tr("settings.flashcards.hint"));
-            const auto textSetting = [&settings](const char *labelKey, const char *key, const char *fallback)
-            {
-                // The text being edited, read from Settings once.
-                static std::unordered_map<std::string, std::string> editing;
-                auto [it, fresh] = editing.try_emplace(key);
-                if (fresh)
-                {
-                    it->second = settings.getString(key, fallback);
-                }
-                ImGui::SetNextItemWidth(220.0f);
-                ImGui::InputText(ui::label(labelKey), &it->second);
-                if (ImGui::IsItemDeactivatedAfterEdit() && !it->second.empty())
-                {
-                    settings.setString(key, it->second);
-                    settings.save();
-                }
-            };
-            textSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens");
-            textSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", "Basic");
+            drawTextSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens", false);
+            drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", "Basic", false);
             ImGui::SetWindowFontScale(1.0f);
         }
 

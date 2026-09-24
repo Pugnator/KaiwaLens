@@ -105,12 +105,7 @@ ImVec4 colourOf(Familiarity f)
 /// whole reason to exist, and this is the only place it is drawn.
 std::string translationText(const Line &line)
 {
-    if (line.translation.source == TranslationSourceKind::None || line.translation.text.empty())
-    {
-        return noTranslationMessage();
-    }
-    return KaiwaUI::Text::fill("watch.translation_from",
-                               {{"text", line.translation.text}, {"source", line.translation.sourceName}});
+    return translationRowText(line.translation);
 }
 
 struct Measured
@@ -197,6 +192,11 @@ void clearLine()
     g_line = Line{};
     g_hasLine = false;
     g_note.clear();
+}
+
+void setTranslation(TranslationLine translation)
+{
+    g_line.translation = std::move(translation);
 }
 
 void setNote(std::string note)

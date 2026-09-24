@@ -92,7 +92,44 @@ TEST(TranslationSource, TheCorpusWinsWhenBothCouldAnswer)
 TEST(TranslationSource, TheEmptyStateNamesTheFactAndTheFix)
 {
     // Constitution IV: a message that only states a problem is unfinished.
-    const std::string msg = noTranslationMessage();
-    EXPECT_NE(msg.find("No translation"), std::string::npos);
-    EXPECT_NE(msg.find("Settings"), std::string::npos) << "the reader must be told what they can do: " << msg;
+    // The fact is on the strip; the fix is one hover away (FR-008), so the
+    // strip does not repeat it under every line of a film.
+    const auto none = buildTranslationLine("", "", "", "", kNow);
+    const std::string row = KaiwaUI::translationRowText(none);
+    EXPECT_EQ(row, noTranslationMessage());
+    EXPECT_NE(row.find("No translation"), std::string::npos);
+    const std::string note = KaiwaUI::translationNote(none);
+    EXPECT_NE(note.find("Settings"), std::string::npos) << "the reader must be told what they can do: " << note;
+}
+
+TEST(TranslationSource, ARowSaysWhereItsTextCameFrom)
+{
+    const auto corpus = buildTranslationLine("It was raining.", "", "", "", kNow);
+    const std::string row = KaiwaUI::translationRowText(corpus);
+    EXPECT_NE(row.find("It was raining."), std::string::npos);
+    EXPECT_NE(row.find(corpus.sourceName), std::string::npos);
+    EXPECT_FALSE(KaiwaUI::translationNote(corpus).empty()) << "pointing at it says when";
+
+    const auto external = buildTranslationLine("", "LibreTranslate", "It rains.", "", kNow);
+    EXPECT_NE(KaiwaUI::translationRowText(external).find("LibreTranslate"), std::string::npos);
+    EXPECT_NE(KaiwaUI::translationNote(external).find("LibreTranslate"), std::string::npos);
+}
+
+TEST(TranslationSource, AFailureIsWhatTheRowSays)
+{
+    const auto failed = buildTranslationLine("", "LibreTranslate", "", "", kNow);
+    EXPECT_EQ(KaiwaUI::translationRowText(failed), failed.failure);
+    EXPECT_NE(failed.failure.find("LibreTranslate"), std::string::npos);
+    EXPECT_NE(KaiwaUI::translationNote(failed).find("Settings"), std::string::npos) << "and where to fix it";
+}
+
+TEST(TranslationSource, APendingLineClaimsNothing)
+{
+    KaiwaUI::TranslationLine pending;
+    pending.pending = true;
+    const std::string row = KaiwaUI::translationRowText(pending);
+    EXPECT_NE(row, noTranslationMessage()) << "not looked up yet is not the same as none";
+    EXPECT_FALSE(row.empty());
+    EXPECT_TRUE(KaiwaUI::translationNote(pending).empty());
+    EXPECT_EQ(KaiwaUI::describeTranslation(pending), "pending");
 }

@@ -58,8 +58,42 @@ std::string noTranslationMessage()
     return KaiwaUI::Text::tr("watch.no_translation");
 }
 
+std::string translationRowText(const TranslationLine &line)
+{
+    if (line.pending)
+    {
+        return KaiwaUI::Text::tr("watch.translation.pending");
+    }
+    if (line.source == TranslationSourceKind::None || line.text.empty())
+    {
+        return line.failure.empty() ? noTranslationMessage() : line.failure;
+    }
+    return KaiwaUI::Text::fill("watch.translation_from", {{"text", line.text}, {"source", line.sourceName}});
+}
+
+std::string translationNote(const TranslationLine &line)
+{
+    if (line.pending)
+    {
+        return {};
+    }
+    if (line.source == TranslationSourceKind::None || line.text.empty())
+    {
+        return KaiwaUI::Text::tr(line.failure.empty() ? KaiwaUI::Text::key("watch.no_translation.how")
+                                                      : KaiwaUI::Text::key("watch.translator.how"));
+    }
+    return KaiwaUI::Text::fill(line.source == TranslationSourceKind::Corpus
+                                   ? KaiwaUI::Text::key("watch.translation.note.examples")
+                                   : KaiwaUI::Text::key("watch.translation.note.translator"),
+                               {{"source", line.sourceName}, {"time", KaiwaUI::Text::shortTime(line.at)}});
+}
+
 std::string describeTranslation(const TranslationLine &line)
 {
+    if (line.pending)
+    {
+        return "pending";
+    }
     switch (line.source)
     {
     case TranslationSourceKind::Corpus:

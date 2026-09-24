@@ -22,6 +22,10 @@ settings.strip = Reading strip
 settings.strip.hint = A word's colour on the strip comes from how many different days you have looked it up.
 settings.strip.learning_days = Learning: days looked up
 settings.strip.known_days = Known: days looked up
+# LibreTranslate is a product name; keep it as it is.
+settings.strip.translator.hint = Optional: a translator for lines that are not example sentences. It must accept LibreTranslate requests. With no address, KaiwaLens sends your subtitles nowhere.
+settings.strip.translator_endpoint = Translator address
+settings.strip.translator_name = Translator name
 
 # == Flashcards ==
 # Where the word card's Save puts a word. {model} is not used here.

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <iterator>
 #include <map>
 #include <mutex>
@@ -613,6 +614,27 @@ std::string shortDate(std::time_t when)
         GetDateFormatEx(locale.c_str(), DATE_SHORTDATE, &st, nullptr, buffer, 80, nullptr) <= 0)
     {
         return std::to_string(st.wYear) + "-" + std::to_string(st.wMonth) + "-" + std::to_string(st.wDay);
+    }
+    return narrow(buffer);
+}
+
+std::string shortTime(std::time_t when)
+{
+    std::tm local{};
+    localtime_s(&local, &when);
+    SYSTEMTIME st{};
+    st.wYear = static_cast<WORD>(local.tm_year + 1900);
+    st.wMonth = static_cast<WORD>(local.tm_mon + 1);
+    st.wDay = static_cast<WORD>(local.tm_mday);
+    st.wHour = static_cast<WORD>(local.tm_hour);
+    st.wMinute = static_cast<WORD>(local.tm_min);
+    const std::wstring locale = localeFor(currentCode());
+    wchar_t buffer[40] = {};
+    if (GetTimeFormatEx(locale.c_str(), TIME_NOSECONDS, &st, nullptr, buffer, 40) <= 0)
+    {
+        char fallback[8];
+        std::snprintf(fallback, sizeof fallback, "%02d:%02d", local.tm_hour, local.tm_min);
+        return fallback;
     }
     return narrow(buffer);
 }

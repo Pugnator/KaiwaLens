@@ -29,6 +29,10 @@ namespace KaiwaUI::Strip
 /// frame (research R7).
 void setLine(Line line);
 
+/// The line's translation, arrived after the line did: it is looked up
+/// off the UI thread (the corpus scan alone is about 25 ms).
+void setTranslation(TranslationLine translation);
+
 /// Forget it: Watch ended, or the strip was switched off.
 void clearLine();
 

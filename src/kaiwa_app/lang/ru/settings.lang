@@ -190,6 +190,12 @@ settings.strip.hint = Цвет слова в строке зависит от т
 settings.strip.learning_days = Изучаемое: дней поиска
 # en: Known: days looked up
 settings.strip.known_days = Знакомое: дней поиска
+# en: Optional: a translator for lines that are not example sentences. It must accept LibreTranslate requests. With no address, KaiwaLens sends your subtitles nowhere.
+settings.strip.translator.hint = Необязательно: переводчик для строк, которых нет среди примеров предложений. Он должен принимать запросы LibreTranslate. Без адреса KaiwaLens никуда не отправляет ваши субтитры.
+# en: Translator address
+settings.strip.translator_endpoint = Адрес переводчика
+# en: Translator name
+settings.strip.translator_name = Название переводчика
 
 # == Flashcards ==
 # en: Flashcards
