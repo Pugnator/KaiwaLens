@@ -460,6 +460,7 @@ static std::string s_voiceSetupResult;
 /// so the build check can see every key.
 static const char *voiceStatusKey(const std::string &status)
 {
+    RECORD_CALL();
     if (status == "ready")
     {
         return ui::key("card.voice.status.ready");
@@ -482,6 +483,7 @@ static const char *voiceActionLabel(const std::string &status)
 
 static const char *voiceOutcomeKey(const std::string &outcome)
 {
+    RECORD_CALL();
     if (outcome == "ready")
     {
         return ui::key("card.voice.outcome.ready");

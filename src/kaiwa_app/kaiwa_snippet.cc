@@ -224,6 +224,7 @@ bool SnippetProcessor::addSnippet(const std::wstring &text, const std::string &c
 
 std::shared_ptr<const SnippetInfo> SnippetProcessor::poolFind(const std::string &lookup, bool needExamples)
 {
+    RECORD_CALL();
     std::lock_guard<std::mutex> lock(poolMutex_);
     const auto hit = pool_.find(lookup);
     if (hit == pool_.end())
@@ -240,6 +241,7 @@ std::shared_ptr<const SnippetInfo> SnippetProcessor::poolFind(const std::string 
 
 void SnippetProcessor::poolStore(const std::string &lookup, std::shared_ptr<const SnippetInfo> info, bool withExamples)
 {
+    RECORD_CALL();
     std::lock_guard<std::mutex> lock(poolMutex_);
     if (const auto existing = pool_.find(lookup); existing != pool_.end())
     {
@@ -274,6 +276,7 @@ void SnippetProcessor::prefetch(std::vector<std::string> lookups)
 
 bool SnippetProcessor::runOnePrefetch()
 {
+    RECORD_CALL();
     std::string lookup;
     {
         std::lock_guard<std::mutex> lock(prefetchMutex_);

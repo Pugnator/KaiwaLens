@@ -413,6 +413,7 @@ static std::vector<HWND> g_ocrPopups;
 /// visible popup, as one rectangle. Asked for when a step lights them.
 static std::optional<Tour::Rect> popupsArea()
 {
+    RECORD_CALL();
     Tour::Rect area;
     for (HWND popup : g_ocrPopups)
     {
@@ -430,6 +431,7 @@ static std::optional<Tour::Rect> popupsArea()
 /// capture the reading step can go on from (US1 acceptance 5).
 static bool hasJapanese(const std::string &utf8)
 {
+    RECORD_CALL();
     for (const wchar_t ch : PopupText::utf8ToWide(utf8))
     {
         if ((ch >= 0x3040 && ch <= 0x30FF) || (ch >= 0x3400 && ch <= 0x4DBF) || (ch >= 0x4E00 && ch <= 0x9FFF))
@@ -442,6 +444,7 @@ static bool hasJapanese(const std::string &utf8)
 
 static std::vector<std::string> prefetchLookups()
 {
+    RECORD_CALL();
     constexpr std::size_t kMaxPrefetch = 160;
     std::vector<std::string> lookups;
     std::unordered_set<std::string> seen;

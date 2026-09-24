@@ -269,6 +269,7 @@ void triggerManualUpdateCheck()
 #ifdef KAIWA_UI_TESTS
 void appUpdateSetStateForTests(AppUpdateTestState state, const char *version)
 {
+    RECORD_CALL();
     // Drives the same flags the check worker sets, so the UI under test is
     // the production UI and not a stand-in. Deliberately does not touch the
     // network: the point is to reach states that in production need a real

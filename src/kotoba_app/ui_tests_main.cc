@@ -88,6 +88,7 @@ bool speakJapanese(const std::string &)
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 {
+    RECORD_CALL();
     glfwGetCursorPos(window, x, y);
 }
 

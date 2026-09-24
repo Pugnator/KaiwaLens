@@ -117,6 +117,7 @@ const KaiwaPalette &kaiwaTheme()
 
 const char *kaiwaStatusGlyph(KaiwaStatus status)
 {
+    RECORD_CALL();
     switch (status)
     {
     case KaiwaStatus::Success:
@@ -131,6 +132,7 @@ const char *kaiwaStatusGlyph(KaiwaStatus status)
 
 const ImVec4 &kaiwaStatusColour(KaiwaStatus status)
 {
+    RECORD_CALL();
     const KaiwaPalette &p = *g_palette;
     switch (status)
     {
@@ -146,6 +148,7 @@ const ImVec4 &kaiwaStatusColour(KaiwaStatus status)
 
 void kaiwaStatusText(KaiwaStatus status, std::string_view text)
 {
+    RECORD_CALL();
     std::string line = kaiwaStatusGlyph(status);
     line += ' ';
     line += text;
@@ -169,6 +172,7 @@ void kaiwaStatusText(KaiwaStatus status, std::string_view text)
 
 void kaiwaHint(std::string_view text)
 {
+    RECORD_CALL();
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextUnformatted(text.data(), text.data() + text.size());
@@ -178,6 +182,7 @@ void kaiwaHint(std::string_view text)
 
 void kaiwaLabelValue(const char *label, std::string_view value)
 {
+    RECORD_CALL();
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
     ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().inkSoft);
@@ -461,6 +466,7 @@ bool kaiwaButton(const char *label, const ImVec2 &size)
 #ifdef KAIWA_UI_TESTS
 std::vector<KaiwaClippedLabel> kaiwaTakeClippedLabels()
 {
+    RECORD_CALL();
     std::vector<KaiwaClippedLabel> out;
     out.swap(g_clipped);
     return out;
