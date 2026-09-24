@@ -144,7 +144,7 @@ TEST_F(UiText, TheShippedRussianCountsTheRussianWay)
 {
     Text::initFrom("ru", {}, true);
     ASSERT_EQ(Text::currentCode(), "ru");
-    const std::string raz = "\xD1\x80\xD0\xB0\xD0\xB7 ";   // "раз "
+    const std::string raz = "\xD1\x80\xD0\xB0\xD0\xB7 ";          // "раз "
     const std::string raza = "\xD1\x80\xD0\xB0\xD0\xB7\xD0\xB0 "; // "раза "
     const auto lookups = [](int n) { return Text::plural("card.lookups", n, {{"date", "D"}}); };
     for (int n : {1, 21})
@@ -327,6 +327,23 @@ TEST_F(UiText, AReleasedLanguageFollowsWindowsAndTheSettingWins)
     EXPECT_EQ(Text::currentCode(), "en");
     useReleasedRussian("xx", {"ru-RU"});
     EXPECT_EQ(Text::currentCode(), "ru");
+}
+
+TEST_F(UiText, AutomaticFollowsWindowsButNeverToADraft)
+{
+    // Settings' "Automatic (Windows)" (T051): the choice a start with
+    // ui.language empty would make, applied now.
+    useReleasedRussian("en");
+    ASSERT_EQ(Text::currentCode(), "en");
+    const auto generation = Text::generation();
+    EXPECT_EQ(Text::followWindows({"ru-RU", "en-US"}), "ru");
+    EXPECT_EQ(Text::currentCode(), "ru");
+    EXPECT_GT(Text::generation(), generation);
+    EXPECT_EQ(Text::followWindows({"de-DE"}), "en") << "a language that is not shipped gives English";
+
+    useDraftRussian(true, "ru");
+    ASSERT_EQ(Text::currentCode(), "ru");
+    EXPECT_EQ(Text::followWindows({"ru-RU"}), "en") << "Windows never picks a draft, even a shown one";
 }
 
 TEST_F(UiText, ThePseudoLanguageIsGeneratedFromEnglish)

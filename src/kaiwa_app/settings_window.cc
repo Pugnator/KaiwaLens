@@ -60,6 +60,63 @@ std::string formatTimestamp(time_t timestamp)
     }
     return buffer;
 }
+
+/// Saves the interface language the learner chose; "" means Windows'.
+void saveLanguageChoice(const std::string &code)
+{
+    auto &settings = Settings::SettingsManager::get();
+    settings.setString("ui.language", code);
+    settings.save();
+}
+
+/// The interface language (spec 024, FR-016): each language named in
+/// itself, drafts marked, and an automatic entry that follows Windows.
+/// Applied at once, then saved - like the theme, a language you only see
+/// after a restart is one nobody picks right first time. The entries'
+/// IDs are the codes, so they stay put whatever the list is showing in.
+void drawLanguageList()
+{
+    const std::string chosen = Settings::SettingsManager::get().getString("ui.language", "");
+    const std::vector<ui::LanguageInfo> languages = ui::available();
+    const auto shownName = [](const ui::LanguageInfo &info)
+    { return info.draft ? ui::fill("settings.language.draft", {{"name", info.name}}) : info.name; };
+
+    std::string preview = ui::tr("settings.language.automatic");
+    for (const auto &info : languages)
+    {
+        if (!chosen.empty() && info.code == ui::currentCode())
+        {
+            preview = shownName(info);
+        }
+    }
+    // As wide as its longest entry: a fixed width cut "Automatic" short in
+    // Russian.
+    float widest = ImGui::CalcTextSize(ui::tr("settings.language.automatic")).x;
+    for (const auto &info : languages)
+    {
+        widest = (std::max)(widest, ImGui::CalcTextSize(shownName(info).c_str()).x);
+    }
+    ImGui::SetNextItemWidth(widest + ImGui::GetStyle().FramePadding.x * 2.0f + ImGui::GetFrameHeight());
+    if (ImGui::BeginCombo("##kaiwa_language", preview.c_str()))
+    {
+        const std::string automatic = std::string(ui::tr("settings.language.automatic")) + "###lang_auto";
+        if (ImGui::Selectable(automatic.c_str(), chosen.empty()))
+        {
+            ui::followWindows();
+            saveLanguageChoice("");
+        }
+        for (const auto &info : languages)
+        {
+            const std::string item = shownName(info) + "###lang_" + info.code;
+            if (ImGui::Selectable(item.c_str(), !chosen.empty() && info.code == ui::currentCode()) &&
+                ui::setLanguage(info.code))
+            {
+                saveLanguageChoice(info.code);
+            }
+        }
+        ImGui::EndCombo();
+    }
+}
 } // namespace
 
 void drawKaiwa_settingsWindow()
@@ -178,6 +235,14 @@ void drawKaiwa_settingsWindow()
             }
             ImGui::SameLine();
             ImGui::TextDisabled("%s", ui::tr("settings.theme.kotoba_note"));
+
+            ImGui::TextUnformatted(ui::tr("settings.language"));
+            ImGui::SameLine();
+            drawLanguageList();
+            if (ui::currentCode() != "en")
+            {
+                kaiwaHint(ui::tr("settings.language.content_note"));
+            }
             ImGui::SetWindowFontScale(1.0f);
         }
 

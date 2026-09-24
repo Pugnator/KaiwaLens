@@ -37,6 +37,8 @@
 #include "focus_tour.hpp"
 #include "tour_anchors.hpp"
 #include "ui_text.hpp"
+#include "focus_layer.hpp"
+#include "practice_page.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
@@ -130,6 +132,30 @@ void setTrayTooltip(const std::string &status)
     wcsncpy(nid.szTip, tip.c_str(), std::size(nid.szTip) - 1);
     nid.szTip[std::size(nid.szTip) - 1] = L'\0';
     Shell_NotifyIconW(NIM_MODIFY, &nid);
+}
+
+/// The tooltip's second line, kept as its phrase and value rather than as
+/// text, so a language switch can word it again (FR-019).
+std::string g_trayStatusKey;
+std::string g_trayStatusEngine;
+
+void setTrayStatus(const char *key, const std::string &engine)
+{
+    g_trayStatusKey = key;
+    g_trayStatusEngine = engine;
+    setTrayTooltip(KaiwaUI::Text::fill(key, {{"engine", engine}}));
+}
+
+/// What Windows draws for us - the tray tooltip, the practice page's title
+/// and the tour caption's - worded again after a language switch. ImGui's
+/// windows look their text up every frame; these keep what they were given.
+/// The tray menu is built when it opens, and balloons when shown.
+void refreshNativeText()
+{
+    setTrayTooltip(g_trayStatusKey.empty() ? std::string()
+                                           : KaiwaUI::Text::fill(g_trayStatusKey, {{"engine", g_trayStatusEngine}}));
+    PracticePage::refreshText();
+    FocusLayer::refreshText();
 }
 } // namespace
 
@@ -351,7 +377,7 @@ int main()
 
         // The worker thread loads the models; the main loop refreshes this tooltip
         // once the engine reports ready.
-        setTrayTooltip(KaiwaUI::Text::fill("tray.tip.loading", {{"engine", ocrMgr.engineName()}}));
+        setTrayStatus(KaiwaUI::Text::key("tray.tip.loading"), ocrMgr.engineName());
     }
 #else
     std::thread poller(ocrProcessorThread);
@@ -413,6 +439,7 @@ int main()
 
     // MAIN LOOP
     LOG_DEBUG("Entering main loop...\n");
+    std::uint32_t nativeTextGeneration = KaiwaUI::Text::generation();
 #ifdef KAIWA_HAS_PADDLEOCR
     bool ocrStatusPublished = false;
 #endif
@@ -424,7 +451,7 @@ int main()
             auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
             if (ocrMgr.isReady())
             {
-                setTrayTooltip(KaiwaUI::Text::fill("tray.tip.ready", {{"engine", ocrMgr.engineName()}}));
+                setTrayStatus(KaiwaUI::Text::key("tray.tip.ready"), ocrMgr.engineName());
                 ocrStatusPublished = true;
             }
         }
@@ -444,6 +471,14 @@ int main()
                                             {{"shortcut", combo}, {"action", KaiwaUI::Text::tr(what)}});
             }
             showTrayBalloon(KaiwaUI::Text::tr("tray.hotkey_unavailable.title"), body);
+        }
+
+        // A language switch in Settings: ImGui's windows follow on their
+        // next frame, and what Windows draws for us is worded again here.
+        if (const std::uint32_t textGeneration = KaiwaUI::Text::generation(); textGeneration != nativeTextGeneration)
+        {
+            nativeTextGeneration = textGeneration;
+            refreshNativeText();
         }
 
         MSG msg;

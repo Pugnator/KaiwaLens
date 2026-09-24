@@ -172,3 +172,12 @@ settings.licence.font = SIL Open Font License 1.1 — Google
 settings.licences.libraries = Встроенные библиотеки (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua и другие) перечислены вместе с их лицензиями в файле THIRD-PARTY-NOTICES.md, который поставляется вместе с программой.
 # en: Close
 settings.close = Закрыть
+
+# en: Language
+settings.language = Язык
+# en: Automatic (Windows)
+settings.language.automatic = Автоматически (как в Windows)
+# en: {name} (draft)
+settings.language.draft = {name} (черновик)
+# en: Dictionary meanings and example sentences stay in English.
+settings.language.content_note = Значения слов и примеры предложений остаются на английском.

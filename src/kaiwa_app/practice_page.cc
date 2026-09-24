@@ -250,6 +250,15 @@ void close()
     }
 }
 
+void refreshText()
+{
+    if (g_window != nullptr)
+    {
+        SetWindowTextW(g_window, KaiwaUI::Text::wide(KaiwaUI::Text::tr("practice.title")).c_str());
+        InvalidateRect(g_window, nullptr, FALSE); // the footnote is looked up when painted
+    }
+}
+
 void shutdown()
 {
     if (g_window != nullptr)

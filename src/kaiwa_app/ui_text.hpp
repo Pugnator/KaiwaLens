@@ -140,6 +140,14 @@ std::string_view currentCode();
 /// choice to ui.language is the caller's job.
 bool setLanguage(std::string_view code);
 
+/// Switches to what Windows' display language picks, as a start with
+/// ui.language empty would (FR-017): Settings' "Automatic (Windows)".
+/// Returns the code chosen. Saving "" to ui.language is the caller's job.
+std::string followWindows();
+
+/// The same, with Windows' display languages given (tests).
+std::string followWindows(const std::vector<std::string> &windowsDisplay);
+
 /// Goes up on every change of language. Anything that caches text compares
 /// it with the value it last drew with.
 std::uint32_t generation();

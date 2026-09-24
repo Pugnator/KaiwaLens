@@ -676,6 +676,96 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(!clipped.empty() && clipped.back().label == "Too long to fill fifty pixels");
     };
 
+    // ── A switch changes the words and nothing else (spec 024 T049) ─────
+    // FR-019: the open card changes language on the next frame, and keeps
+    // its place and size - its widgets' identities do not depend on text.
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "switching_keeps_windows");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const std::string before(KaiwaUI::Text::currentCode());
+        const std::string other = before == "ru" ? "en" : "ru";
+        showWordCardForTest(kWorld); // 世界
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->Yield(4);
+        ctx->SetRef("###KaiwaLensWordInfo");
+        ImGuiWindow *card = ctx->GetWindowByRef("");
+        IM_CHECK_NO_RET(card != nullptr);
+        IM_CHECK_NO_RET(waitForItem(ctx, "##card_tabs/###card.tab.word"));
+        if (card != nullptr)
+        {
+            const ImVec2 pos = card->Pos;
+            const ImVec2 size = card->Size;
+            const std::string label = ctx->ItemInfo("##card_tabs/###card.tab.word").DebugLabel;
+            const std::uint32_t generation = KaiwaUI::Text::generation();
+
+            IM_CHECK_NO_RET(KaiwaUI::Text::setLanguage(other));
+            ctx->Yield(1);
+            const std::string switched = ctx->ItemInfo("##card_tabs/###card.tab.word").DebugLabel;
+            ctx->LogInfo("the Word tab: '%s' -> '%s'", label.c_str(), switched.c_str());
+            IM_CHECK_NO_RET(switched != label);
+            IM_CHECK_EQ_NO_RET(card->Pos.x, pos.x);
+            IM_CHECK_EQ_NO_RET(card->Pos.y, pos.y);
+            IM_CHECK_EQ_NO_RET(card->Size.x, size.x);
+            IM_CHECK_EQ_NO_RET(card->Size.y, size.y);
+            IM_CHECK_NO_RET(KaiwaUI::Text::generation() > generation);
+        }
+        KaiwaUI::Text::setLanguage(before);
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    // ── The language list in Settings (spec 024 T051, FR-014, FR-016) ────
+    // Choosing applies at once and is saved; a restart reads it back; the
+    // automatic entry saves "" and follows Windows.
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "the_language_list_applies_and_remembers");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string before(KaiwaUI::Text::currentCode());
+        const std::string savedBefore = settings.getString("ui.language", "");
+        const std::string target = before == "ru" ? "en" : "ru";
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(4);
+        // The combo sits in a child window, whose items are not reached by a
+        // path through its parent: WindowInfo resolves the child, and the
+        // clicks are ComboClick's two, by hand, from there.
+        ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
+        IM_CHECK_NO_RET(content != nullptr);
+        const auto pick = [ctx, content](const std::string &id)
+        {
+            if (content == nullptr)
+            {
+                return;
+            }
+            ctx->SetRef(content);
+            ctx->ItemClick("##kaiwa_language");
+            ImGuiWindow *popup = ctx->GetWindowByRef("//$FOCUSED");
+            IM_CHECK_NO_RET(popup != nullptr);
+            if (popup != nullptr)
+            {
+                ctx->ItemClick(("//" + std::string(popup->Name) + "/**/" + id).c_str());
+            }
+            ctx->Yield(2);
+        };
+
+        pick("###lang_" + target);
+        IM_CHECK_STR_EQ_NO_RET(std::string(KaiwaUI::Text::currentCode()).c_str(), target.c_str());
+        IM_CHECK_STR_EQ_NO_RET(settings.getString("ui.language", "").c_str(), target.c_str());
+        // What a restart does: read the setting and choose again.
+        KaiwaUI::Text::init();
+        IM_CHECK_STR_EQ_NO_RET(std::string(KaiwaUI::Text::currentCode()).c_str(), target.c_str());
+
+        pick("###lang_auto");
+        IM_CHECK_STR_EQ_NO_RET(settings.getString("ui.language", "unset").c_str(), "");
+        ctx->LogInfo("automatic chose '%s'", std::string(KaiwaUI::Text::currentCode()).c_str());
+
+        settings.setString("ui.language", savedBefore);
+        settings.save();
+        KaiwaUI::Text::setLanguage(before);
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "the_font_draws_cyrillic_and_status_glyphs");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

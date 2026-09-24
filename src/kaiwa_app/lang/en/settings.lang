@@ -9,6 +9,13 @@ settings.theme = Theme
 settings.theme.light = Light
 settings.theme.dark = Dark
 settings.theme.kotoba_note = Kotoba Battle keeps its own board colours.
+# The interface language. {name} is a language's name in itself, such as
+# Русский; a draft is a translation nobody fluent has reviewed yet.
+settings.language = Language
+settings.language.automatic = Automatic (Windows)
+settings.language.draft = {name} (draft)
+# Under the list, in any language but English.
+settings.language.content_note = Dictionary meanings and example sentences stay in English.
 settings.database_path = Database path
 settings.romanization = Romanization
 settings.reload = Reload settings

@@ -490,6 +490,14 @@ void show(const Tour::Rect &monitor, const std::optional<Tour::Rect> &hole, cons
     }
 }
 
+void refreshText()
+{
+    if (g_caption != nullptr)
+    {
+        SetWindowTextW(g_caption, KaiwaUI::Text::wide(KaiwaUI::Text::tr("tour.window_title")).c_str());
+    }
+}
+
 void hide()
 {
     if (g_dim != nullptr)

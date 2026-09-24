@@ -387,16 +387,11 @@ void initFrom(std::string_view setting, const std::vector<std::string> &windowsD
     }
 }
 
-void init()
+/// Windows' display languages, most preferred first: "ru-RU", "en-US".
+/// The display language, not the formats one (research R10).
+static std::vector<std::string> windowsDisplayLanguages()
 {
-    const auto &settings = Settings::SettingsManager::get();
-    const std::string setting = settings.getString("ui.language", "");
-    bool showDrafts = settings.getBool("ui.show_draft_languages", false);
-#if defined(KAIWA_APP_DEBUG) || defined(KAIWA_UI_TESTS)
-    showDrafts = true;
-#endif
-
-    std::vector<std::string> windowsDisplay;
+    std::vector<std::string> languages;
     ULONG count = 0;
     ULONG size = 0;
     if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &size) && size > 0)
@@ -407,11 +402,23 @@ void init()
             // A double-NUL-terminated list: "ru-RU\0en-US\0\0".
             for (const wchar_t *p = buffer.c_str(); *p != L'\0'; p += wcslen(p) + 1)
             {
-                windowsDisplay.push_back(narrow(p));
+                languages.push_back(narrow(p));
             }
         }
     }
-    initFrom(setting, windowsDisplay, showDrafts);
+    return languages;
+}
+
+void init()
+{
+    const auto &settings = Settings::SettingsManager::get();
+    const std::string setting = settings.getString("ui.language", "");
+    bool showDrafts = settings.getBool("ui.show_draft_languages", false);
+#if defined(KAIWA_APP_DEBUG) || defined(KAIWA_UI_TESTS)
+    showDrafts = true;
+#endif
+
+    initFrom(setting, windowsDisplayLanguages(), showDrafts);
 }
 
 const char *tr(std::string_view key)
@@ -676,6 +683,23 @@ bool setLanguage(std::string_view code)
     select(s, code);
     LOG_INFO("Interface language changed: {} -> {}\n", before, code);
     return true;
+}
+
+std::string followWindows()
+{
+    return followWindows(windowsDisplayLanguages());
+}
+
+std::string followWindows(const std::vector<std::string> &windowsDisplay)
+{
+    State &s = state();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    ensureLoaded(s);
+    const Lang::Choice choice = Lang::choose("", windowsDisplay, offeredCodes(s), releasedCodes(s));
+    const std::string before = currentCodeLocked(s);
+    select(s, choice.code);
+    LOG_INFO("Interface language changed: {} -> {} (Windows' display language)\n", before, choice.code);
+    return choice.code;
 }
 
 std::uint32_t generation()

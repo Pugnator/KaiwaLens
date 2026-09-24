@@ -98,7 +98,8 @@ std::string foldCase(const std::string &text)
 /// different word from "корпус" - as "tokens" is from "token".
 bool usesTerm(const std::string &text, const std::string &term)
 {
-    const auto wordByte = [](char c) {
+    const auto wordByte = [](char c)
+    {
         const auto u = static_cast<unsigned char>(c);
         return u >= 0x80 || std::isalnum(u) != 0;
     };
