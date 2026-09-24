@@ -30,11 +30,11 @@ KotobaStore::KotobaStore(const std::string &dbPath)
         db_->exec("PRAGMA journal_mode = WAL");
         db_->exec("PRAGMA synchronous = NORMAL");
         db_->exec("PRAGMA foreign_keys = ON");
-        LOG_INFO("KotobaStore: opened database %s\n", dbPath.c_str());
+        LOG_INFO("KotobaStore: opened database {}\n", dbPath.c_str());
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore: failed to open database: %s\n", e.what());
+        LOG_INFO("KotobaStore: failed to open database: {}\n", e.what());
     }
 }
 
@@ -82,7 +82,7 @@ static bool tableHasColumn(SQLite::Database &db, const std::string &table, const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::tableHasColumn(): %s\n", e.what());
+        LOG_INFO("KotobaStore::tableHasColumn(): {}\n", e.what());
         return false;
     }
 }
@@ -97,11 +97,11 @@ bool KotobaStore::migrate()
     int version = readSchemaVersion(*db_);
     if (version >= KOTOBA_SCHEMA_VERSION)
     {
-        LOG_DEBUG("KotobaStore::migrate(): already at version %d\n", version);
+        LOG_DEBUG("KotobaStore::migrate(): already at version {}\n", version);
         return true;
     }
 
-    LOG_INFO("KotobaStore::migrate(): upgrading from version %d to %d\n", version, KOTOBA_SCHEMA_VERSION);
+    LOG_INFO("KotobaStore::migrate(): upgrading from version {} to {}\n", version, KOTOBA_SCHEMA_VERSION);
 
     try
     {
@@ -325,7 +325,7 @@ bool KotobaStore::migrate()
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::migrate(): failed: %s\n", e.what());
+        LOG_INFO("KotobaStore::migrate(): failed: {}\n", e.what());
         return false;
     }
 }
@@ -366,7 +366,7 @@ PlayerProfile KotobaStore::loadProfile() const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::loadProfile(): %s\n", e.what());
+        LOG_INFO("KotobaStore::loadProfile(): {}\n", e.what());
     }
     return p;
 }
@@ -411,7 +411,7 @@ bool KotobaStore::saveProfile(const PlayerProfile &profile) const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::saveProfile(): %s\n", e.what());
+        LOG_INFO("KotobaStore::saveProfile(): {}\n", e.what());
         return false;
     }
 }
@@ -457,7 +457,7 @@ bool KotobaStore::insertRound(const GameRound &r) const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::insertRound(): %s\n", e.what());
+        LOG_INFO("KotobaStore::insertRound(): {}\n", e.what());
         return false;
     }
 }
@@ -483,7 +483,7 @@ bool KotobaStore::checkDailyCompleted(const std::string &date) const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::checkDailyCompleted(): %s\n", e.what());
+        LOG_INFO("KotobaStore::checkDailyCompleted(): {}\n", e.what());
     }
     return false;
 }
@@ -511,7 +511,7 @@ int KotobaStore::getDailyResult(const std::string &date) const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::getDailyResult(): %s\n", e.what());
+        LOG_INFO("KotobaStore::getDailyResult(): {}\n", e.what());
     }
     return -1;
 }
@@ -536,7 +536,7 @@ std::vector<std::string> KotobaStore::getDailyCompletedDates() const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::getDailyCompletedDates(): %s\n", e.what());
+        LOG_INFO("KotobaStore::getDailyCompletedDates(): {}\n", e.what());
     }
     return dates;
 }
@@ -602,7 +602,7 @@ bool KotobaStore::upsertWordPerformance(std::uint32_t entryId, const std::string
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::upsertWordPerformance(): %s\n", e.what());
+        LOG_INFO("KotobaStore::upsertWordPerformance(): {}\n", e.what());
         return false;
     }
 }
@@ -651,7 +651,7 @@ std::vector<WordPerformance> KotobaStore::getWeightedWords(int limit) const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::getWeightedWords(): %s\n", e.what());
+        LOG_INFO("KotobaStore::getWeightedWords(): {}\n", e.what());
     }
     return result;
 }
@@ -698,7 +698,7 @@ WordPerformance KotobaStore::getWordPerformance(std::uint32_t entryId, const std
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::getWordPerformance(): %s\n", e.what());
+        LOG_INFO("KotobaStore::getWordPerformance(): {}\n", e.what());
     }
     return wp;
 }
@@ -738,7 +738,7 @@ WordPerformance KotobaStore::getWordPerformanceByReading(const std::string &read
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::getWordPerformanceByReading(): %s\n", e.what());
+        LOG_INFO("KotobaStore::getWordPerformanceByReading(): {}\n", e.what());
     }
     return wp;
 }
@@ -760,7 +760,7 @@ int KotobaStore::wordPerformanceCount() const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::wordPerformanceCount(): %s\n", e.what());
+        LOG_INFO("KotobaStore::wordPerformanceCount(): {}\n", e.what());
     }
     return 0;
 }
@@ -801,7 +801,7 @@ std::optional<KotobaStore::ReviewRow> KotobaStore::loadReviewState(std::uint32_t
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::loadReviewState(): %s\n", e.what());
+        LOG_INFO("KotobaStore::loadReviewState(): {}\n", e.what());
         return std::nullopt;
     }
 }
@@ -847,7 +847,7 @@ bool KotobaStore::saveReviewState(const ReviewRow &row) const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::saveReviewState(): %s\n", e.what());
+        LOG_INFO("KotobaStore::saveReviewState(): {}\n", e.what());
         return false;
     }
 }
@@ -878,7 +878,7 @@ bool KotobaStore::logReview(const ReviewEvent &event) const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::logReview(): %s\n", e.what());
+        LOG_INFO("KotobaStore::logReview(): {}\n", e.what());
         return false;
     }
 }
@@ -927,7 +927,7 @@ std::vector<KotobaStore::ReviewRow> KotobaStore::dueForReview(std::int64_t nowUn
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::dueForReview(): %s\n", e.what());
+        LOG_INFO("KotobaStore::dueForReview(): {}\n", e.what());
     }
     return out;
 }
@@ -953,7 +953,7 @@ std::vector<KotobaStore::ScheduleEntry> KotobaStore::reviewSchedule() const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::reviewSchedule(): %s\n", e.what());
+        LOG_INFO("KotobaStore::reviewSchedule(): {}\n", e.what());
     }
     return out;
 }
@@ -974,7 +974,7 @@ int KotobaStore::reviewLogSize() const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::reviewLogSize(): %s\n", e.what());
+        LOG_INFO("KotobaStore::reviewLogSize(): {}\n", e.what());
     }
     return 0;
 }
@@ -1009,7 +1009,7 @@ std::vector<Badge> KotobaStore::loadBadges() const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::loadBadges(): %s\n", e.what());
+        LOG_INFO("KotobaStore::loadBadges(): {}\n", e.what());
     }
     return result;
 }
@@ -1033,7 +1033,7 @@ bool KotobaStore::unlockBadge(const std::string &id) const
     }
     catch (const SQLite::Exception &e)
     {
-        LOG_INFO("KotobaStore::unlockBadge(): %s\n", e.what());
+        LOG_INFO("KotobaStore::unlockBadge(): {}\n", e.what());
         return false;
     }
 }

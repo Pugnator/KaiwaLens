@@ -844,8 +844,19 @@ void registerTests(ImGuiTestEngine *engine)
         {
             ctx->LogInfo("idle: window %dx%d (was %dx%d), prompt %.0fx%.0f", w, h, w0, h0, prompt->Size.x,
                          prompt->Size.y);
-            IM_CHECK_LT_NO_RET(w, w0);
-            IM_CHECK_LT_NO_RET(h, h0);
+            // Not the whole screen, which was the field report. Not "smaller
+            // than the host was": a fresh profile starts the host at its
+            // 680x560 floor, narrower than the pseudo-language's prompt, and
+            // a window that grows to fit its prompt is doing its job. (A
+            // failed check also stops the engine's later calls, so this one
+            // used to take the Later lookup below down with it.)
+            const GLFWvidmode *screen = glfwGetVideoMode(glfwGetPrimaryMonitor());
+            IM_CHECK_NO_RET(screen != nullptr);
+            if (screen != nullptr)
+            {
+                IM_CHECK_LT_NO_RET(w, screen->width);
+                IM_CHECK_LT_NO_RET(h, screen->height);
+            }
             // The window is the prompt plus ImGui's safe-area padding round it.
             const ImVec2 pad = ImGui::GetStyle().DisplaySafeAreaPadding;
             IM_CHECK_LE_NO_RET(std::abs(prompt->Size.x + pad.x * 2.0f - static_cast<float>(w)), 2.0f);
