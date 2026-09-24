@@ -314,8 +314,18 @@ TEST(TokenBoundsIn, FindsTheTokenUnderTheIndex)
     EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 0), std::make_pair(0, 2));
     EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 1), std::make_pair(0, 2));
     EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 3), std::make_pair(2, 4));
-    EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 4), std::make_pair(2, 4))
-        << "a click at a token's end reads as that token: the caret lands there";
+    EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 4), std::make_pair(4, 5))
+        << "touching tokens: an index is the token that starts there, not the one that ends there";
+    EXPECT_EQ(PopupText::tokenBoundsIn(tokens, 5), std::make_pair(4, 5)) << "the end of the text: the last token";
+}
+
+TEST(TokenBoundsIn, ACaretIsTurnedIntoTheGlyphUnderThePoint)
+{
+    // Glyphs 20 px wide from x 1: glyph 0 is 1..21, glyph 1 is 21..41.
+    EXPECT_EQ(PopupText::glyphIndexFromCaret(1, 17, 21), 0) << "right part of glyph 0: caret 1, glyph 0";
+    EXPECT_EQ(PopupText::glyphIndexFromCaret(1, 25, 21), 1) << "left part of glyph 1";
+    EXPECT_EQ(PopupText::glyphIndexFromCaret(0, 3, 1), 0);
+    EXPECT_EQ(PopupText::glyphIndexFromCaret(0, 0, 1), 0) << "nothing left of the first glyph";
 }
 
 TEST(TokenBoundsIn, OutsideEveryTokenIsNoToken)

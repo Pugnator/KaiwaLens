@@ -28,6 +28,13 @@
 
 namespace
 {
+/// EM_POSFROMCHAR's x for character @p index, the way the popup reads it.
+int x_(HWND edit, int index)
+{
+    const LRESULT packed = SendMessageW(edit, EM_POSFROMCHAR, static_cast<WPARAM>(index), 0);
+    return static_cast<int>(static_cast<short>(LOWORD(packed)));
+}
+
 /// Owns a hidden RichEdit control for the duration of a test.
 class RichEditFixture : public ::testing::Test
 {
@@ -118,6 +125,31 @@ TEST_F(RichEditFixture, CharFromPosRoundTripsThroughPosFromChar)
         const POINT point = pointForChar(index);
         const int resolved = charIndexAt(point.x, point.y);
         EXPECT_EQ(resolved, index) << "char " << index << " did not round-trip";
+    }
+}
+
+TEST_F(RichEditFixture, APointAnywhereInAGlyphIsThatGlyph)
+{
+    // EM_CHARFROMPOS gives the nearest caret, so the right part of glyph i
+    // reads as i + 1 - the next word's first glyph when tokens touch.
+    // glyphIndexFromCaret, as the popup applies it, turns that back.
+    setText(L"\u3042\u3044\u3046\u3048"); // あいうえ
+    for (int index = 0; index < 3; ++index)
+    {
+        const auto x = [this](int i)
+        {
+            const LRESULT packed = SendMessageW(edit_, EM_POSFROMCHAR, static_cast<WPARAM>(i), 0);
+            return static_cast<int>(static_cast<short>(LOWORD(packed)));
+        };
+        const int left = x(index);
+        const int right = x(index + 1);
+        const POINT inside = pointForChar(index);
+        for (const int x : {left + (right - left) / 5, left + (right - left) * 4 / 5})
+        {
+            const int caret = charIndexAt(x, inside.y);
+            EXPECT_EQ(PopupText::glyphIndexFromCaret(caret, x, ::x_(edit_, caret)), index)
+                << "x " << x << " in glyph " << index << " (" << left << ".." << right << "), caret " << caret;
+        }
     }
 }
 

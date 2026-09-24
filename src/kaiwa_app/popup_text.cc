@@ -446,16 +446,32 @@ DisplayTokens collapseTokenSeparators(const std::wstring &spaced)
 
 std::pair<int, int> tokenBoundsIn(const std::vector<std::pair<int, int>> &tokens, int index)
 {
+    // The token that holds the index. Tokens touch - the display carries
+    // no separators - so the start of one is the end of the one before;
+    // matching ends first handed every word's first glyph to the word
+    // before it (field report: Space showed the previous word).
     for (const auto &[begin, end] : tokens)
     {
-        // Half-open, except that a click exactly at a token's end reads as
-        // that token: the caret sits there after clicking its last glyph.
-        if (index >= begin && index <= end && end > begin)
+        if (index >= begin && index < end)
+        {
+            return {begin, end};
+        }
+    }
+    // Only then a token that ends exactly here: the end of the text, or of
+    // a vertical line, where nothing else can claim it.
+    for (const auto &[begin, end] : tokens)
+    {
+        if (index == end && end > begin)
         {
             return {begin, end};
         }
     }
     return {-1, -1};
+}
+
+int glyphIndexFromCaret(int caret, int point, int caretPoint)
+{
+    return caret > 0 && point < caretPoint ? caret - 1 : caret;
 }
 
 } // namespace PopupText

@@ -196,6 +196,22 @@ TEST(PopupInteraction, ClickAndHoverOnPunctuationDoNothing)
     EXPECT_EQ(onClick(display, 3, {}, tokens).action, Action::None);
 }
 
+TEST(PopupInteraction, TouchingTokensLookUpTheTokenThatStartsThere)
+{
+    // The popups' display has no separators: "向い。て" is 向い(0-2),
+    // 。(2-3), て(3-4). Space asks at each token's first glyph; it got
+    // the token before - the previous word, or the full stop, which is
+    // not looked up, so stepping stuck there (field report).
+    const std::wstring display = L"\u5411\u3044\u3002\u3066";
+    const std::vector<std::pair<int, int>> tokens{{0, 2}, {2, 3}, {3, 4}};
+    const auto first = onClick(display, 0, {}, tokens);
+    EXPECT_EQ(first.fallback, "\xE5\x90\x91\xE3\x81\x84"); // 向い
+    EXPECT_EQ(onClick(display, 2, {}, tokens).action, Action::None) << "the full stop itself";
+    const auto after = onClick(display, 3, {}, tokens);
+    EXPECT_EQ(after.action, Action::ScanFrom) << "the word after the full stop, not the full stop";
+    EXPECT_EQ(after.fallback, "\xE3\x81\xA6"); // て
+}
+
 // ── Space steps through the words ───────────────────────────────────────
 TEST(PopupInteraction, SpaceStepsThroughWordsAcrossPopupsAndSkipsPunctuation)
 {

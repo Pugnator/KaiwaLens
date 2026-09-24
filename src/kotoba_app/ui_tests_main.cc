@@ -112,6 +112,14 @@ bool stepOcrWord(int)
     return false;
 }
 std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
+/// Set by the one test that needs the Idle screen: the runner's mode pin
+/// leaves Idle alone while it is.
+std::atomic<bool> g_holdIdleForTest{false};
+/// A window geometry for the loop to put back, set by a test. Tests run on
+/// the engine's own thread, and resizing a window from there waits on the
+/// main thread - which is waiting on the test: the host hung.
+std::atomic<bool> g_restoreHostPending{false};
+int g_restoreHost[4] = {}; // x, y, width, height
 std::atomic<bool> isAppRunning{true};
 GLFWwindow *overlayWindow = nullptr;
 HWND mainHhiddenWindow = nullptr;
@@ -547,6 +555,10 @@ void registerTests(ImGuiTestEngine *engine)
              back, 4},
             {"update_offer", [] { appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9"); },
              [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
+            {"update_downloading", [] { appUpdateSetStateForTests(AppUpdateTestState::UpdateDownloading, "9.9.9"); },
+             [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
+            {"update_ready", [] { appUpdateSetStateForTests(AppUpdateTestState::UpdateReady, "9.9.9"); },
+             [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
             {"update_current", [] { appUpdateSetStateForTests(AppUpdateTestState::UpToDate, ""); },
              [] { appUpdateSetStateForTests(AppUpdateTestState::None, ""); }, 4},
             {"update_failed", [] { appUpdateSetStateForTests(AppUpdateTestState::CheckFailed, ""); },
@@ -777,6 +789,82 @@ void registerTests(ImGuiTestEngine *engine)
         KaiwaUI::Text::setLanguage(before);
         kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         ctx->Yield(2);
+    };
+
+    // ── The update prompt keeps its width through the download ─────────
+    // Field report, 0.40.34: once downloaded, the status line set the
+    // prompt's width and the buttons' centring pushed it right as the
+    // window grew. The width is chosen once, and holds in every state.
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "update_prompt_keeps_its_width");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        float widths[3] = {};
+        const AppUpdateTestState states[3] = {AppUpdateTestState::UpdateAvailable,
+                                              AppUpdateTestState::UpdateDownloading, AppUpdateTestState::UpdateReady};
+        for (int i = 0; i < 3; ++i)
+        {
+            appUpdateSetStateForTests(states[i], "9.9.9");
+            ctx->Yield(4);
+            ImGuiWindow *prompt = ImGui::FindWindowByName("###KaiwaLensAppUpdate");
+            IM_CHECK_NO_RET(prompt != nullptr);
+            widths[i] = prompt != nullptr ? prompt->Size.x : 0.0f;
+        }
+        appUpdateSetStateForTests(AppUpdateTestState::None, "");
+        ctx->Yield(2);
+        ctx->LogInfo("prompt widths: available %.0f, downloading %.0f, ready %.0f", widths[0], widths[1], widths[2]);
+        IM_CHECK_EQ_NO_RET(widths[1], widths[0]);
+        IM_CHECK_EQ_NO_RET(widths[2], widths[0]);
+        IM_CHECK_LT_NO_RET(widths[0], ImGui::GetMainViewport()->Size.x * 0.6f);
+    };
+
+    // ── With nothing else open, the prompt is the window ────────────────
+    // Field report, 0.40.32: in Idle the window is the full-screen
+    // overlay, and the prompt painted the whole screen behind itself. The
+    // window is fitted to the prompt now; the prompt must fill it, and
+    // hold all of itself.
+    test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "the_idle_update_prompt_is_its_own_window");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        int x0 = 0, y0 = 0, w0 = 0, h0 = 0;
+        glfwGetWindowPos(overlayWindow, &x0, &y0);
+        glfwGetWindowSize(overlayWindow, &w0, &h0);
+
+        g_holdIdleForTest.store(true);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
+        ctx->Yield(8);
+
+        int w = 0, h = 0;
+        glfwGetWindowSize(overlayWindow, &w, &h);
+        ImGuiWindow *prompt = ImGui::FindWindowByName("###KaiwaLensAppUpdate");
+        IM_CHECK_NO_RET(prompt != nullptr);
+        if (prompt != nullptr)
+        {
+            ctx->LogInfo("idle: window %dx%d (was %dx%d), prompt %.0fx%.0f", w, h, w0, h0, prompt->Size.x,
+                         prompt->Size.y);
+            IM_CHECK_LT_NO_RET(w, w0);
+            IM_CHECK_LT_NO_RET(h, h0);
+            // The window is the prompt plus ImGui's safe-area padding round it.
+            const ImVec2 pad = ImGui::GetStyle().DisplaySafeAreaPadding;
+            IM_CHECK_LE_NO_RET(std::abs(prompt->Size.x + pad.x * 2.0f - static_cast<float>(w)), 2.0f);
+            IM_CHECK_LE_NO_RET(std::abs(prompt->Size.y + pad.y * 2.0f - static_cast<float>(h)), 2.0f);
+            ctx->SetRef("###KaiwaLensAppUpdate");
+            const ImGuiTestItemInfo later = ctx->ItemInfo("###update.prompt.later");
+            IM_CHECK_NO_RET(later.ID != 0);
+            IM_CHECK_LE_NO_RET(later.RectFull.Max.y, static_cast<float>(h));
+            IM_CHECK_LE_NO_RET(later.RectFull.Max.x, static_cast<float>(w));
+        }
+        captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), "update_idle");
+
+        appUpdateSetStateForTests(AppUpdateTestState::None, "");
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        g_holdIdleForTest.store(false);
+        g_restoreHost[0] = x0;
+        g_restoreHost[1] = y0;
+        g_restoreHost[2] = w0;
+        g_restoreHost[3] = h0;
+        g_restoreHostPending.store(true); // the main loop puts the window back
+        ctx->Yield(4);
     };
 
     test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "the_font_draws_cyrillic_and_status_glyphs");
@@ -1365,6 +1453,12 @@ int main(int argc, char **argv)
     while (!glfwWindowShouldClose(overlayWindow))
     {
         glfwPollEvents();
+        if (g_restoreHostPending.exchange(false))
+        {
+            glfwSetWindowSizeLimits(overlayWindow, 640, 480, GLFW_DONT_CARE, GLFW_DONT_CARE);
+            glfwSetWindowSize(overlayWindow, g_restoreHost[2], g_restoreHost[3]);
+            glfwSetWindowPos(overlayWindow, g_restoreHost[0], g_restoreHost[1]);
+        }
 
         // The host owns the frame, the window only draws. This is the
         // arrangement imgui_test_engine expects and the reason a window can
@@ -1450,7 +1544,8 @@ int main(int argc, char **argv)
         const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
         if (mode != KaiwaMode::Lookup && mode != KaiwaMode::Watch && mode != KaiwaMode::Welcome &&
             mode != KaiwaMode::Settings && mode != KaiwaMode::Dictionary && mode != KaiwaMode::GrammarAnalysis &&
-            mode != KaiwaMode::AnkiDeckBrowser && mode != KaiwaMode::FirstRun)
+            mode != KaiwaMode::AnkiDeckBrowser && mode != KaiwaMode::FirstRun &&
+            !(mode == KaiwaMode::Idle && g_holdIdleForTest.load()))
         {
             kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         }

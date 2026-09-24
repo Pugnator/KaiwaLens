@@ -99,6 +99,21 @@ DisplayTokens collapseTokenSeparators(const std::wstring &spaced);
  */
 std::pair<int, int> tokenBoundsIn(const std::vector<std::pair<int, int>> &tokens, int index);
 
+/**
+ * @brief The glyph under a point, from the caret position a RichEdit
+ * reports for it.
+ *
+ * EM_CHARFROMPOS answers with the NEAREST CARET POSITION, not the glyph:
+ * a point in the right part of glyph i comes back as i + 1 (measured in
+ * tst_richedit_hittest). With tokens that touch, i + 1 is the next
+ * word's first glyph. A point before where that caret sits is in the
+ * glyph to its left.
+ * @param caret      what EM_CHARFROMPOS returned
+ * @param point      the point's coordinate along the line (x)
+ * @param caretPoint EM_POSFROMCHAR's coordinate for @p caret on that axis
+ */
+int glyphIndexFromCaret(int caret, int point, int caretPoint);
+
 /// Rendered size of the display text at a given font height, in pixels.
 /// Supplied by the caller so the arithmetic below can be tested without a
 /// device context — the same split furigana_layout uses for its measuring.

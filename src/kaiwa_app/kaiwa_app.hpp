@@ -121,6 +121,8 @@ enum class AppUpdateTestState
 {
     None,
     UpdateAvailable,
+    UpdateDownloading, ///< the prompt, its installer 40% downloaded
+    UpdateReady,       ///< the prompt, its installer downloaded and verified
     UpToDate,
     CheckFailed
 };

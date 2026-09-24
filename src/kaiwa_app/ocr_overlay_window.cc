@@ -611,12 +611,17 @@ void updateCaptureStatus()
 static std::string g_lastLegacyResultId;
 #endif
 
-/// Character index under a client-area point, RichEdit convention.
+/// The glyph under a client-area point. EM_CHARFROMPOS gives the nearest
+/// caret position, which for the right part of a glyph is the boundary
+/// after it (PopupText::glyphIndexFromCaret).
 static int charIndexAtPoint(HWND hEdit, int mx, int my)
 {
     RECORD_CALL();
     POINTL pl = {mx, my};
-    return static_cast<int>(SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
+    const int caret = static_cast<int>(SendMessageW(hEdit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&pl)));
+    const LRESULT packed = SendMessageW(hEdit, EM_POSFROMCHAR, static_cast<WPARAM>(caret), 0);
+    const int caretX = static_cast<int>(static_cast<short>(LOWORD(packed)));
+    return PopupText::glyphIndexFromCaret(caret, mx, caretX);
 }
 
 /// Current display text of an edit control.

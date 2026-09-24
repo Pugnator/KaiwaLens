@@ -4,6 +4,7 @@
  */
 
 #include "practice_page.hpp"
+#include "rc.hpp" // AppIcon
 
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
@@ -190,7 +191,16 @@ void open()
         wc.hInstance = instance;
         wc.lpszClassName = kClass;
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-        wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
+        // KaiwaLens's own icon, in the title bar and the taskbar, as its
+        // other windows have it; the generic one only where an executable
+        // carries none (the UI test host).
+        wc.hIcon = LoadIcon(instance, MAKEINTRESOURCE(AppIcon));
+        wc.hIconSm = static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(AppIcon), IMAGE_ICON,
+                                                   GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
+        if (wc.hIcon == nullptr)
+        {
+            wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
+        }
         RegisterClassExW(&wc);
         g_window = CreateWindowExW(0, kClass, KaiwaUI::Text::wide(KaiwaUI::Text::tr("practice.title")).c_str(),
                                    WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, CW_USEDEFAULT,

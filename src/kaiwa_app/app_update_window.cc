@@ -287,9 +287,13 @@ void appUpdateSetStateForTests(AppUpdateTestState state, const char *version)
         g_updateInfo.version = version != nullptr ? version : "0.0.0";
         g_updateInfo.url = "https://example.invalid/not-downloaded.exe";
     }
-    g_flow.store(UpdateFlow::Idle);
-    g_percent.store(-1);
-    g_showUpdatePrompt.store(state == AppUpdateTestState::UpdateAvailable);
+    g_flow.store(state == AppUpdateTestState::UpdateDownloading ? UpdateFlow::Downloading
+                 : state == AppUpdateTestState::UpdateReady     ? UpdateFlow::Ready
+                                                                : UpdateFlow::Idle);
+    g_percent.store(state == AppUpdateTestState::UpdateDownloading ? 40 : -1);
+    g_showUpdatePrompt.store(state == AppUpdateTestState::UpdateAvailable ||
+                             state == AppUpdateTestState::UpdateDownloading ||
+                             state == AppUpdateTestState::UpdateReady);
     g_showUpToDate.store(state == AppUpdateTestState::UpToDate);
     g_showCheckFailed.store(state == AppUpdateTestState::CheckFailed);
     g_upToDateTime = std::chrono::steady_clock::now();
@@ -519,7 +523,9 @@ static void placeUpdateWindow(ImGuiCond cond)
     RECORD_CALL();
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {
-        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
+        // Inside ImGui's safe-area padding, which it keeps between an
+        // auto-sized window and the screen's edge; fitIdleHost leaves room.
+        ImGui::SetNextWindowPos(ImGui::GetStyle().DisplaySafeAreaPadding, ImGuiCond_Always);
         return;
     }
     ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f), cond,
@@ -533,8 +539,9 @@ static void placeUpdateWindow(ImGuiCond cond)
 /// fitted - measured by its own size, the prompt shrank to its title bar
 /// and stayed there (seen: 477x50). Its content as last laid out, plus
 /// padding and title bar, is not capped. @p minWidth is the width
-/// constraint the window was given.
-static void noteUpdateWindow(float minWidth)
+/// constraint the window was given; @p fixedWidth says it is also its
+/// maximum, so the window is exactly that wide whatever its content.
+static void noteUpdateWindow(float minWidth, bool fixedWidth = false)
 {
     RECORD_CALL();
     const ImGuiWindow *window = ImGui::GetCurrentWindow();
@@ -546,7 +553,7 @@ static void noteUpdateWindow(float minWidth)
         window->ContentSizeIdeal.x + window->WindowPadding.x * 2.0f + window->DecoOuterSizeX1 + window->DecoOuterSizeX2;
     const float h =
         window->ContentSizeIdeal.y + window->WindowPadding.y * 2.0f + window->DecoOuterSizeY1 + window->DecoOuterSizeY2;
-    g_idleContent.x = (std::max)(g_idleContent.x, (std::max)(w, minWidth));
+    g_idleContent.x = (std::max)(g_idleContent.x, fixedWidth ? minWidth : (std::max)(w, minWidth));
     g_idleContent.y = (std::max)(g_idleContent.y, h);
 }
 
@@ -563,10 +570,22 @@ static void fitIdleHost()
     {
         return;
     }
-    const int w = static_cast<int>(std::ceil(g_idleContent.x));
-    const int h = static_cast<int>(std::ceil(g_idleContent.y));
+    // Plus ImGui's safe-area padding on both sides: without it the prompt
+    // was held 6 px shorter than the window and lost its buttons' bottom.
+    const ImVec2 pad = ImGui::GetStyle().DisplaySafeAreaPadding;
+    const int w = static_cast<int>(std::ceil(g_idleContent.x + pad.x * 2.0f));
+    const int h = static_cast<int>(std::ceil(g_idleContent.y + pad.y * 2.0f));
     if (w != static_cast<int>(g_idleHost.x) || h != static_cast<int>(g_idleHost.y))
     {
+        LOG_DEBUG("Update prompt: fitting the window to {}x{} (content {:.0f}x{:.0f})\n", w, h, g_idleContent.x,
+                  g_idleContent.y);
+        // No Windows frame: the prompt has its own title bar and close
+        // button. The screens that open in this window turn the frame on
+        // and leave it, and a second title bar sat above the prompt's.
+        if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_TRUE)
+        {
+            glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
+        }
         glfwSetWindowSizeLimits(overlayWindow, 1, 1, GLFW_DONT_CARE, GLFW_DONT_CARE);
         centerWindowOnCursorMonitor(overlayWindow, w, h);
         g_idleHost = ImVec2(static_cast<float>(w), static_cast<float>(h));
@@ -678,20 +697,26 @@ void drawKaiwa_appUpdatePrompt()
 
     const bool idle = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle;
     placeUpdateWindow(ImGuiCond_Appearing);
-    // At least 450 px, and as wide as its headline and buttons need: a
-    // fixed 450 cut the headline off in English already, and a
-    // translation is longer (spec 024, FR-009). The release notes wrap
-    // at whatever width that gives. In Idle the window follows the
-    // prompt, so the screen it is on is not a limit to measure against.
-    ImGui::SetNextWindowSizeConstraints(ImVec2(450, 0),
-                                        ImVec2(idle ? FLT_MAX : ImGui::GetIO().DisplaySize.x * 0.9f, FLT_MAX));
+    // One width, chosen here: at least 450 px, and as wide as the headline
+    // (a fixed 450 cut it off, and a translation is longer; spec 024,
+    // FR-009). Everything else wraps to it. Growing the window to its
+    // content instead let the status line - which does not wrap in a
+    // window that sizes itself - set the width, and the buttons' centring
+    // pushed that line right as the window grew (field report, 0.40.34).
+    float promptWidth = (std::max)(450.0f, ImGui::CalcTextSize(ui::tr("update.app.available")).x +
+                                               ImGui::GetStyle().WindowPadding.x * 2.0f);
+    if (!idle)
+    {
+        promptWidth = (std::min)(promptWidth, ImGui::GetIO().DisplaySize.x * 0.9f);
+    }
+    ImGui::SetNextWindowSizeConstraints(ImVec2(promptWidth, 0), ImVec2(promptWidth, FLT_MAX));
 
     bool open = true;
     if (ImGui::Begin(ui::label("update.prompt.title", "KaiwaLensAppUpdate"), &open,
                      ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                          ImGuiWindowFlags_NoSavedSettings | (idle ? ImGuiWindowFlags_NoMove : 0)))
     {
-        noteUpdateWindow(450.0f);
+        noteUpdateWindow(promptWidth, /*fixedWidth=*/true);
         ImGui::TextColored(kaiwaTheme().accentText, "%s", ui::tr("update.app.available"));
         ImGui::Spacing();
 
@@ -704,6 +729,10 @@ void drawKaiwa_appUpdatePrompt()
             ImGui::EndTable();
         }
         ImGui::Spacing();
+        // From here, text wraps at the width chosen above. Not in the table:
+        // its columns size to their content, and wrapping there wraps every
+        // character onto a line of its own.
+        ImGui::PushTextWrapPos(0.0f);
 
         if (!info.releaseNotes.empty())
         {
@@ -719,11 +748,10 @@ void drawKaiwa_appUpdatePrompt()
         ImGui::Separator();
         ImGui::Spacing();
 
+        // Left-aligned with everything above. The row used to be centred by
+        // moving the cursor, which moved whatever came next: in two of the
+        // three states that was a status line, not the buttons.
         const float buttonWidth = 130.0f;
-        const float spacing = ImGui::GetStyle().ItemSpacing.x;
-        const float totalWidth = buttonWidth * 2.0f + spacing;
-        const float availableWidth = ImGui::GetContentRegionAvail().x;
-        ImGui::SetCursorPosX((availableWidth - totalWidth) * 0.5f);
 
         // What the buttons mean depends on where the download is. The
         // window stays open through the whole flow, so the progress is
@@ -812,6 +840,7 @@ void drawKaiwa_appUpdatePrompt()
                 returnOverlayToIdle();
             }
         }
+        ImGui::PopTextWrapPos();
     }
     ImGui::End();
     fitIdleHost();
