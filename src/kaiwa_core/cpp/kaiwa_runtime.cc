@@ -41,6 +41,12 @@ void kaiwaCoreShutdown()
             LOG_INFO("Profiler: {} site(s) written to {}.txt and {}.csv\n", Kaiwa::Metrics::siteCount(), base, base);
         }
     }
+    // Last, so everything above is on record. TinyLog 0.2 writes and
+    // compresses rotated logs on threads of its own, which static
+    // destructors cannot join; a host that hard-exits skips those
+    // destructors altogether. Logging after this still works, written
+    // synchronously.
+    tinylog::shutdown();
 }
 
 void kaiwaCoreInit(const KaiwaCoreConfig &config)

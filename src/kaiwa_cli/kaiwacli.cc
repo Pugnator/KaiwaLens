@@ -35,6 +35,8 @@ using enum AcLogLevel;
 #include "dicts/game_corpus.hpp"
 
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
+#include <windows.h>
+
 BOOL ctrlCHandler(DWORD ctrlType)
 {
     if (ctrlType == CTRL_C_EVENT)
