@@ -19,6 +19,48 @@ namespace PopupInteraction
 {
 namespace
 {
+/// A letter, a digit, kana or a kanji - what a word is made of.
+bool isWordChar(wchar_t c)
+{
+    if ((c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z'))
+    {
+        return true;
+    }
+    if (c >= 0x00C0 && c <= 0x024F) // Latin letters with accents, but not the signs among them
+    {
+        return c != 0x00D7 && c != 0x00F7;
+    }
+    if (c >= 0x0370 && c <= 0x04FF) // Greek, Cyrillic
+    {
+        return true;
+    }
+    if (c >= 0x3041 && c <= 0x309F) // hiragana
+    {
+        return true;
+    }
+    if (c >= 0x30A1 && c <= 0x30FF) // katakana, and the long vowel mark, but not the middle dot
+    {
+        return c != 0x30FB;
+    }
+    if (c >= 0x3005 && c <= 0x3007) // the iteration mark, shime, and the kanji zero
+    {
+        return true;
+    }
+    if ((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF))
+    {
+        return true; // kanji
+    }
+    if (c >= 0xD800 && c <= 0xDFFF)
+    {
+        return true; // half of a character beyond U+FFFF, where the rarer kanji are
+    }
+    if ((c >= 0xFF10 && c <= 0xFF19) || (c >= 0xFF21 && c <= 0xFF3A) || (c >= 0xFF41 && c <= 0xFF5A))
+    {
+        return true; // full-width digits and letters
+    }
+    return c >= 0xFF66 && c <= 0xFF9F; // half-width katakana
+}
+
 const Span *spanAt(const std::vector<Span> &spans, int charIndex)
 {
     const auto hit = std::find_if(spans.begin(), spans.end(), [charIndex](const Span &span)
@@ -48,6 +90,11 @@ Decision onClick(const std::wstring &display, int charIndex, const std::vector<S
     if (bounds.first < 0)
     {
         return decision; // separator or out of range — nothing to look up
+    }
+
+    if (!isWord(PopupText::stripSeparators(display, bounds.first, bounds.second)))
+    {
+        return decision; // punctuation: shown, never looked up
     }
 
     // Scan from the token start through the rest of the line so auxiliary
@@ -84,6 +131,50 @@ Decision onHover(const std::wstring &display, int charIndex, const std::vector<S
         return Decision{};
     }
     return decision;
+}
+
+bool isWord(const std::wstring &token)
+{
+    return std::any_of(token.begin(), token.end(), isWordChar);
+}
+
+WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition from, int step)
+{
+    // Every token in reading order, and where `from` sits among them.
+    std::vector<WordPosition> order;
+    std::vector<bool> isWordAt;
+    int at = -1;
+    for (int p = 0; p < static_cast<int>(words.size()); ++p)
+    {
+        for (int t = 0; t < static_cast<int>(words[p].size()); ++t)
+        {
+            if (from == WordPosition{p, t})
+            {
+                at = static_cast<int>(order.size());
+            }
+            order.push_back({p, t});
+            isWordAt.push_back(words[p][t]);
+        }
+    }
+    const int count = static_cast<int>(order.size());
+    if (count == 0)
+    {
+        return {};
+    }
+    const int direction = step < 0 ? -1 : 1;
+    if (at < 0)
+    {
+        at = direction > 0 ? -1 : count; // one before the first, or one after the last
+    }
+    for (int i = 1; i <= count; ++i)
+    {
+        const int index = ((at + direction * i) % count + count) % count;
+        if (isWordAt[index])
+        {
+            return order[index];
+        }
+    }
+    return {};
 }
 
 Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeLine)

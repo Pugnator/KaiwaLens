@@ -268,6 +268,12 @@ void drawOCR_Results();
 void destroyOcrPopups();
 bool hasOcrPopups();
 
+/// Move the word card to the next recognised word (@p step +1) or the
+/// previous one (-1), in reading order, skipping punctuation, and pin it
+/// there as a click does. Space and Shift+Space. False when there is no
+/// word to move to.
+bool stepOcrWord(int step);
+
 /// Consume a pending OCR result and (re)build the popup windows for it.
 /// @param takeFocus foreground-activate the first popup so it receives ESC.
 ///   Pass false in watch mode — results refresh continuously and must never

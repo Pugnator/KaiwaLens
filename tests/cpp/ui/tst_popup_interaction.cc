@@ -166,6 +166,67 @@ TEST(PopupInteraction, EnterOnEmptyLineDoesNothing)
     EXPECT_EQ(onKey(kVkReturn, false, "").action, Action::None);
 }
 
+// ── Punctuation is shown, never looked up ───────────────────────────────
+TEST(PopupInteraction, PunctuationIsNotAWord)
+{
+    EXPECT_FALSE(isWord(L"\u3001")) << "the ideographic comma";
+    EXPECT_FALSE(isWord(L"\u3002")) << "the ideographic full stop";
+    EXPECT_FALSE(isWord(L"\u300C\u300D")) << "corner brackets";
+    EXPECT_FALSE(isWord(L"\uFF01")) << "a full-width exclamation mark";
+    EXPECT_FALSE(isWord(L"\u30FB")) << "the katakana middle dot";
+    EXPECT_FALSE(isWord(L"...!?"));
+    EXPECT_FALSE(isWord(L""));
+    EXPECT_TRUE(isWord(L"\u5411\u3044")) << "a kanji and kana";
+    EXPECT_TRUE(isWord(L"\u30C6\u30EC\u30D3")) << "katakana";
+    EXPECT_TRUE(isWord(L"\u3005")) << "the iteration mark";
+    EXPECT_TRUE(isWord(L"NHK"));
+    EXPECT_TRUE(isWord(L"\uFF12\uFF10")) << "full-width digits";
+    EXPECT_TRUE(isWord(L"\u3002\u5411")) << "a word with punctuation stuck to it";
+}
+
+TEST(PopupInteraction, ClickAndHoverOnPunctuationDoNothing)
+{
+    // "向い 。 て": 向い(0-1) ' '(2) 。(3) ' '(4) て(5)
+    const std::wstring display = L"\u5411\u3044 \u3002 \u3066";
+    EXPECT_EQ(onClick(display, 3, {}).action, Action::None);
+    EXPECT_EQ(onHover(display, 3, {}, "").action, Action::None);
+    EXPECT_EQ(onClick(display, 0, {}).action, Action::ScanFrom) << "the word before it still looks up";
+    // With ranges, as the popups carry them.
+    const std::vector<std::pair<int, int>> tokens{{0, 2}, {3, 4}, {5, 6}};
+    EXPECT_EQ(onClick(display, 3, {}, tokens).action, Action::None);
+}
+
+// ── Space steps through the words ───────────────────────────────────────
+TEST(PopupInteraction, SpaceStepsThroughWordsAcrossPopupsAndSkipsPunctuation)
+{
+    // Popup 0: word, punctuation, word. Popup 1: punctuation, word.
+    const std::vector<std::vector<bool>> words{{true, false, true}, {false, true}};
+    WordPosition at = stepWord(words, {}, +1);
+    EXPECT_EQ(at, (WordPosition{0, 0})) << "from nowhere: the first word";
+    at = stepWord(words, at, +1);
+    EXPECT_EQ(at, (WordPosition{0, 2})) << "the comma between is skipped";
+    at = stepWord(words, at, +1);
+    EXPECT_EQ(at, (WordPosition{1, 1})) << "on into the next popup, past its punctuation";
+    at = stepWord(words, at, +1);
+    EXPECT_EQ(at, (WordPosition{0, 0})) << "round to the start";
+}
+
+TEST(PopupInteraction, ShiftSpaceStepsBack)
+{
+    const std::vector<std::vector<bool>> words{{true, false, true}, {false, true}};
+    EXPECT_EQ(stepWord(words, {}, -1), (WordPosition{1, 1})) << "from nowhere, back: the last word";
+    EXPECT_EQ(stepWord(words, {1, 1}, -1), (WordPosition{0, 2}));
+    EXPECT_EQ(stepWord(words, {0, 0}, -1), (WordPosition{1, 1})) << "round to the end";
+    EXPECT_EQ(stepWord(words, {0, 1}, +1), (WordPosition{0, 2})) << "from a punctuation mark too";
+}
+
+TEST(PopupInteraction, SteppingWithNoWordsGoesNowhere)
+{
+    EXPECT_FALSE(stepWord({}, {}, +1).valid());
+    EXPECT_FALSE(stepWord({{false, false}, {}}, {}, +1).valid());
+    EXPECT_EQ(stepWord({{true}}, {0, 0}, +1), (WordPosition{0, 0})) << "one word: it stays";
+}
+
 TEST(PopupInteraction, OtherKeysAreIgnored)
 {
     EXPECT_EQ(onKey(kVkA, false, kChainRaw).action, Action::None);

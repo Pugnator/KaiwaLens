@@ -1,5 +1,6 @@
 #include "backends/imgui_impl_glfw.h"
 #include "misc/cpp/imgui_stdlib.h"
+#include "imgui_internal.h" // SetKeyOwner: the card owns Space
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
@@ -788,6 +789,20 @@ void drawKaiwa_wordInfoWindow()
                                          ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings;
 
     ImGui::Begin(ui::label("card.title", "KaiwaLensWordInfo"), nullptr, kInnerFlags);
+
+    // Space and Shift+Space step through the recognised words, each pinned
+    // as a click pins it. The card owns Space while it is up, so keyboard
+    // navigation does not also press whichever button it rests on. Not
+    // while a text field is being typed in: that Space is a space.
+    if (!ImGui::GetIO().WantTextInput)
+    {
+        const ImGuiID spaceOwner = ImGui::GetID("##card_steps_words");
+        ImGui::SetKeyOwner(ImGuiKey_Space, spaceOwner);
+        if (hasOcrPopups() && ImGui::IsKeyPressed(ImGuiKey_Space, ImGuiInputFlags_None, spaceOwner))
+        {
+            stepOcrWord(ImGui::GetIO().KeyShift ? -1 : 1);
+        }
+    }
 
     // 食べる
     // What to display:

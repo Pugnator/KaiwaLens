@@ -468,7 +468,11 @@ static std::vector<std::string> prefetchLookups()
         }
         for (const auto &[begin, end] : data->tokenRanges)
         {
-            add(PopupText::wideToUtf8(PopupText::stripSeparators(data->wtext, begin, end)));
+            const std::wstring token = PopupText::stripSeparators(data->wtext, begin, end);
+            if (PopupInteraction::isWord(token)) // punctuation is never looked up
+            {
+                add(PopupText::wideToUtf8(token));
+            }
         }
     }
     return lookups;
@@ -668,6 +672,183 @@ static void requestWordInfo(const std::string &word, const std::string &context 
     kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
 }
 
+/// Carry out whatever the policy decided. ScanFrom runs the deinflection
+/// scan so verb chains resolve whole; everything else is looked up as-is.
+static bool executeDecision(OcrPopupUserData *data, const PopupInteraction::Decision &decision)
+{
+    RECORD_CALL();
+    using PopupInteraction::Action;
+    switch (decision.action)
+    {
+    case Action::LookupExact:
+        data->lastHoveredWord = decision.payload;
+        LOG_DEBUG("Popup lookup: {}\n", decision.payload);
+        requestWordInfo(decision.payload, data->text);
+        return true;
+    case Action::ScanFrom:
+    {
+        std::string resolved = Grammar::scanLookupPrefix(decision.payload);
+        if (resolved.empty())
+        {
+            resolved = decision.fallback;
+        }
+        if (resolved.empty())
+        {
+            return false;
+        }
+        data->lastHoveredWord = decision.fallback; // debounce on the token
+        LOG_DEBUG("Popup scan lookup: {}\n", resolved);
+        requestWordInfo(resolved, data->text);
+        return true;
+    }
+    case Action::ReturnToResults:
+        SnippetProcessor::get().clearSnippet();
+        kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        return true;
+    case Action::Dismiss:
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        return true;
+    case Action::None:
+    default:
+        return false;
+    }
+}
+
+// ── The pinned word ──────────────────────────────────────────────────
+//
+// A click (or Space) pins the card to its word: until the card closes,
+// pointing at another word does not replace it. Reading a card and
+// moving the mouse towards its buttons used to swap it for whatever word
+// lay on the way. The pinned word is marked in the text it came from.
+static bool g_pinActive = false;
+static PopupInteraction::WordPosition g_pinned; ///< the marked token
+/// The word whose card is showing, however it was opened: where Space
+/// steps on from.
+static PopupInteraction::WordPosition g_shown;
+static const COLORREF kPinnedBack = RGB(92, 74, 24);
+
+static OcrPopupUserData *popupData(HWND popup)
+{
+    return reinterpret_cast<OcrPopupUserData *>(GetWindowLongPtrW(popup, GWLP_USERDATA));
+}
+
+/// The popup and token under character @p charIndex of @p edit.
+static PopupInteraction::WordPosition positionOf(HWND edit, int charIndex)
+{
+    RECORD_CALL();
+    for (int p = 0; p < static_cast<int>(g_ocrPopups.size()); ++p)
+    {
+        const auto *data = popupData(g_ocrPopups[p]);
+        if (data == nullptr || data->hEdit != edit)
+        {
+            continue;
+        }
+        for (int t = 0; t < static_cast<int>(data->tokenRanges.size()); ++t)
+        {
+            if (charIndex >= data->tokenRanges[t].first && charIndex < data->tokenRanges[t].second)
+            {
+                return {p, t};
+            }
+        }
+    }
+    return {};
+}
+
+/// Mark (or unmark) a token's background.
+static void markToken(const PopupInteraction::WordPosition &at, bool on)
+{
+    RECORD_CALL();
+    if (!at.valid() || at.popup >= static_cast<int>(g_ocrPopups.size()))
+    {
+        return;
+    }
+    const auto *data = popupData(g_ocrPopups[at.popup]);
+    if (data == nullptr || data->hEdit == nullptr || at.token >= static_cast<int>(data->tokenRanges.size()))
+    {
+        return;
+    }
+    const auto [begin, end] = data->tokenRanges[at.token];
+    SendMessageW(data->hEdit, EM_SETSEL, begin, end);
+    CHARFORMAT2W cf{};
+    cf.cbSize = sizeof(CHARFORMAT2W);
+    cf.dwMask = CFM_BACKCOLOR;
+    if (on)
+    {
+        cf.crBackColor = kPinnedBack;
+    }
+    else
+    {
+        cf.dwEffects = CFE_AUTOBACKCOLOR;
+    }
+    SendMessageW(data->hEdit, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&cf));
+    SendMessageW(data->hEdit, EM_SETSEL, -1, 0);
+}
+
+static void pinWord(const PopupInteraction::WordPosition &at)
+{
+    RECORD_CALL();
+    markToken(g_pinned, false);
+    g_pinned = at;
+    g_shown = at;
+    g_pinActive = true;
+    markToken(g_pinned, true);
+}
+
+static void unpinWord()
+{
+    RECORD_CALL();
+    markToken(g_pinned, false);
+    g_pinned = {};
+    g_pinActive = false;
+}
+
+/// Whether the card is pinned. A pin lasts as long as the card: once it
+/// closes (Esc, or its own window), pointing at words opens cards again.
+static bool wordPinned()
+{
+    RECORD_CALL();
+    if (g_pinActive && kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup)
+    {
+        unpinWord();
+    }
+    return g_pinActive;
+}
+
+bool stepOcrWord(int step)
+{
+    RECORD_CALL();
+    std::vector<std::vector<bool>> words;
+    words.reserve(g_ocrPopups.size());
+    for (HWND popup : g_ocrPopups)
+    {
+        std::vector<bool> flags;
+        if (const auto *data = popupData(popup))
+        {
+            for (const auto &[begin, end] : data->tokenRanges)
+            {
+                flags.push_back(PopupInteraction::isWord(PopupText::stripSeparators(data->wtext, begin, end)));
+            }
+        }
+        words.push_back(std::move(flags));
+    }
+    const bool cardOpen = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup;
+    const auto next = PopupInteraction::stepWord(words, cardOpen ? g_shown : PopupInteraction::WordPosition{}, step);
+    if (!next.valid())
+    {
+        return false;
+    }
+    auto *data = popupData(g_ocrPopups[next.popup]);
+    // Word by word: no construction spans, so each word gets its own card
+    // rather than the pattern it belongs to.
+    const int begin = data->tokenRanges[next.token].first;
+    if (!executeDecision(data, PopupInteraction::onClick(data->wtext, begin, {}, data->tokenRanges)))
+    {
+        return false;
+    }
+    pinWord(next);
+    return true;
+}
+
 // Subclass proc for the EDIT control to intercept Enter (send snippet) and Escape
 static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIdSubclass*/,
                                          DWORD_PTR dwRefData)
@@ -689,47 +870,19 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
         }
         return spans;
     };
+    auto execute = [data](const PopupInteraction::Decision &decision) { return executeDecision(data, decision); };
 
-    // Carry out whatever the policy decided. ScanFrom runs the deinflection
-    // scan so verb chains resolve whole; everything else is looked up as-is.
-    auto execute = [data](const PopupInteraction::Decision &decision)
+    // Space and Shift+Space step through the words, when a popup has the
+    // keyboard; the card handles them the same way when it has.
+    if (msg == WM_KEYDOWN && data && wParam == VK_SPACE)
     {
-        using PopupInteraction::Action;
-        switch (decision.action)
-        {
-        case Action::LookupExact:
-            data->lastHoveredWord = decision.payload;
-            LOG_DEBUG("Popup lookup: {}\n", decision.payload);
-            requestWordInfo(decision.payload, data->text);
-            return true;
-        case Action::ScanFrom:
-        {
-            std::string resolved = Grammar::scanLookupPrefix(decision.payload);
-            if (resolved.empty())
-            {
-                resolved = decision.fallback;
-            }
-            if (resolved.empty())
-            {
-                return false;
-            }
-            data->lastHoveredWord = decision.fallback; // debounce on the token
-            LOG_DEBUG("Popup scan lookup: {}\n", resolved);
-            requestWordInfo(resolved, data->text);
-            return true;
-        }
-        case Action::ReturnToResults:
-            SnippetProcessor::get().clearSnippet();
-            kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed), std::memory_order_relaxed);
-            return true;
-        case Action::Dismiss:
-            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-            return true;
-        case Action::None:
-        default:
-            return false;
-        }
-    };
+        stepOcrWord((GetKeyState(VK_SHIFT) & 0x8000) != 0 ? -1 : 1);
+        return 0;
+    }
+    if (msg == WM_CHAR && wParam == L' ')
+    {
+        return 0; // the step above is the whole of what Space does
+    }
 
     if (msg == WM_KEYDOWN && data)
     {
@@ -748,20 +901,28 @@ static LRESULT CALLBACK EditSubclassProc(HWND hEdit, UINT msg, WPARAM wParam, LP
     {
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
-        execute(PopupInteraction::onClick(editText(hEdit), charIndexAtPoint(hEdit, mx, my), policySpans(),
-                                          data->tokenRanges));
+        const int charIndex = charIndexAtPoint(hEdit, mx, my);
+        if (execute(PopupInteraction::onClick(editText(hEdit), charIndex, policySpans(), data->tokenRanges)))
+        {
+            pinWord(positionOf(hEdit, charIndex)); // the card stays on this word
+        }
         // Fall through so the control still handles caret/selection.
     }
 
     // Plain hover (no modifier) opens the card; the policy debounces so
-    // sweeping across one word does not re-issue lookups.
-    if (msg == WM_MOUSEMOVE && data)
+    // sweeping across one word does not re-issue lookups. Not while the
+    // card is pinned to a clicked word.
+    if (msg == WM_MOUSEMOVE && data && !wordPinned())
     {
         // Decode cursor position (signed to handle multi-monitor negatives).
         const int mx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
         const int my = static_cast<int>(static_cast<short>(HIWORD(lParam)));
-        execute(PopupInteraction::onHover(editText(hEdit), charIndexAtPoint(hEdit, mx, my), policySpans(),
-                                          data->lastHoveredWord, data->tokenRanges));
+        const int charIndex = charIndexAtPoint(hEdit, mx, my);
+        if (execute(PopupInteraction::onHover(editText(hEdit), charIndex, policySpans(), data->lastHoveredWord,
+                                              data->tokenRanges)))
+        {
+            g_shown = positionOf(hEdit, charIndex);
+        }
     }
 
     // Let the EDIT handle everything else (selection, Ctrl+C, etc.)
@@ -884,6 +1045,10 @@ void destroyOcrPopups()
     }
     g_ocrPopups.clear();
     g_lastResultSignature.clear();
+    // The windows that held them are gone; nothing to unmark.
+    g_pinActive = false;
+    g_pinned = {};
+    g_shown = {};
     if (had)
     {
         requestDismissHotkey(false); // release the global ESC grab (#278)

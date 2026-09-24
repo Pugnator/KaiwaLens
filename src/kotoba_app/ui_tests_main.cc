@@ -99,6 +99,18 @@ GLFWmonitor *getMonitorAtCursor()
 {
     return glfwGetPrimaryMonitor();
 }
+
+/// The card's Space steps through the capture's word popups, which live in
+/// ocr_overlay_window.cc with the capture stack. This host has no capture,
+/// so no popups and nothing to step through.
+bool hasOcrPopups()
+{
+    return false;
+}
+bool stepOcrWord(int)
+{
+    return false;
+}
 std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
 std::atomic<bool> isAppRunning{true};
 GLFWwindow *overlayWindow = nullptr;

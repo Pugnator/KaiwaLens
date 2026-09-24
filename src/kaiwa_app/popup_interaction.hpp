@@ -72,6 +72,40 @@ Decision onHover(const std::wstring &display, int charIndex, const std::vector<S
                  const std::string &lastRequested, const std::vector<std::pair<int, int>> &tokens = {});
 
 /**
+ * @brief Whether @p token is a word worth looking up: it has a letter, a
+ * digit, kana or a kanji. Punctuation the tokenizer split off (、。「」！)
+ * stays on screen but is never looked up - its card could only say that
+ * nothing was found, and it replaced the card being read.
+ */
+bool isWord(const std::wstring &token);
+
+/// A token among all the popups: popup, then token, in reading order.
+struct WordPosition
+{
+    int popup = -1;
+    int token = -1;
+
+    bool valid() const
+    {
+        return popup >= 0 && token >= 0;
+    }
+    bool operator==(const WordPosition &other) const
+    {
+        return popup == other.popup && token == other.token;
+    }
+};
+
+/**
+ * @brief Where Space (@p step +1) or Shift+Space (-1) moves from @p from:
+ * the next token that is a word, across the popups in reading order,
+ * wrapping round at either end. From nowhere, the first word (the last,
+ * stepping back).
+ * @param words per popup, per token: whether it is a word (isWord).
+ * @return an invalid position when there is no word at all.
+ */
+WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition from, int step);
+
+/**
  * @brief Keyboard policy. ESC dismisses in two stages (card first, then
  * popups); Enter looks up the whole recognized line.
  * @param inLookupMode true when the word card is currently open.
