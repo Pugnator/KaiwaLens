@@ -161,6 +161,9 @@ set(TESTCASE_UI
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_reading_strip.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_familiarity.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_translation_source.cc
+    # Spec 022 US3: the card's relationships, from the search layer alone,
+    # and what its Save decides without Anki.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_word_relationships.cc
     # Spec 022 US5: which voice speaks Japanese. The COM half needs a sound
     # card and a language pack; the CHOICE does not, and that is where a
     # wrong answer would be silent - an English voice reading kana sounds
@@ -208,6 +211,8 @@ set(TESTCASE_UI
     # measuring function, so it compiles into the tests without ImGui or GL.
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/furigana_layout.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_card_model.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_relationships.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/flashcard_save.cc
 )
 
 # Real-window Win32 tests: create an actual RichEdit and message it the way

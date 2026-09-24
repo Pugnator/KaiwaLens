@@ -7,8 +7,11 @@
 
 #include "nihongo/furigana.hpp"
 #include "nihongo/unicode_convert.hpp"
+#include "ui_text.hpp"
 
 #include <algorithm>
+
+namespace ui = KaiwaUI::Text;
 
 namespace KaiwaUI
 {
@@ -164,6 +167,51 @@ WordCardModel buildWordCardModel(const std::string &scannedSurface, const std::s
     }
 
     return model;
+}
+
+std::vector<CardAction> cardActions(const CardActionInputs &in)
+{
+    const auto action = [](CardAction::Kind kind, bool available, const char *reason)
+    { return CardAction{kind, available, available ? std::string() : std::string(reason), {}}; };
+    const bool hasEntry = in.entryId != 0;
+    return {
+        action(CardAction::Kind::Save, hasEntry, ui::key("card.action.save.no_entry")),
+        action(CardAction::Kind::Grammar, in.constructionCount > 0, ui::key("card.action.grammar.none")),
+        action(CardAction::Kind::Relationships, hasEntry, ui::key("card.action.relations.no_entry")),
+        action(CardAction::Kind::Hear, in.japaneseVoice, ui::key("card.voice.missing")),
+    };
+}
+
+RelationshipsView relationshipsView(const WordRelationships &relations, std::size_t perSection)
+{
+    RelationshipsView view;
+    const auto add = [&](const char *labelKey, const std::vector<std::string> &words)
+    {
+        RelationshipSection section{labelKey, {}};
+        for (const auto &word : words)
+        {
+            if (section.words.size() >= perSection)
+            {
+                break;
+            }
+            if (!word.empty() && std::find(section.words.begin(), section.words.end(), word) == section.words.end())
+            {
+                section.words.push_back(word);
+            }
+        }
+        if (!section.words.empty())
+        {
+            view.sections.push_back(std::move(section));
+        }
+    };
+    add(ui::key("card.relations.sounds_like"), relations.soundsLike);
+    add(ui::key("card.relations.opposite"), relations.opposite);
+    add(ui::key("card.relations.family"), relations.family);
+    if (view.sections.empty())
+    {
+        view.statementKey = ui::key("card.relations.none");
+    }
+    return view;
 }
 
 } // namespace KaiwaUI

@@ -103,6 +103,73 @@ WordCardModel buildWordCardModel(const std::string &scannedSurface, const std::s
 /// a spelling the card never shows (field report, 2026-09-24).
 std::vector<uint32_t> cardKanji(const std::string &lookedUp, const std::string &shownSpelling);
 
+// ── The action row (spec 022, US3) ──────────────────────────────────────
+
+/// One control in the card's action row (data-model.md, CardAction).
+struct CardAction
+{
+    enum class Kind
+    {
+        Save,
+        Grammar,
+        Relationships,
+        Hear
+    };
+    Kind kind = Kind::Save;
+    /// False hides the control rather than disabling it.
+    bool available = false;
+    /// Phrase key saying why it is hidden, one hover away. Empty when
+    /// available.
+    std::string unavailableReason;
+    /// What to say after it ran, in the learner's words. Empty until then.
+    std::string result;
+};
+
+/// What the row's availability depends on.
+struct CardActionInputs
+{
+    /// The top entry's JMdict id; 0 when the dictionary does not know the word.
+    uint32_t entryId = 0;
+    /// Constructions the header brackets on the word.
+    std::size_t constructionCount = 0;
+    /// A Japanese voice is installed (FR-010).
+    bool japaneseVoice = false;
+};
+
+/// The row, in order: Save, Grammar, Relationships, Hear. Relationships is
+/// available whenever there is an entry, even one with nothing recorded:
+/// "nothing recorded" is an answer the card states (relationshipsView),
+/// not a reason to hide the question.
+std::vector<CardAction> cardActions(const CardActionInputs &in);
+
+/// What the search layer knows the word is related to (FR-007), as
+/// spellings. Filled by gatherRelationships (word_relationships.hpp).
+struct WordRelationships
+{
+    std::vector<std::string> soundsLike;
+    std::vector<std::string> opposite;
+    std::vector<std::string> family;
+};
+
+/// One labelled line of the relationships panel.
+struct RelationshipSection
+{
+    std::string labelKey; ///< card.relations.sounds_like / .opposite / .family
+    std::vector<std::string> words;
+};
+
+/// The relationships panel: the non-empty sections in a fixed order, or,
+/// when there are none, a statement saying so - never an empty panel.
+struct RelationshipsView
+{
+    std::vector<RelationshipSection> sections;
+    std::string statementKey; ///< card.relations.none when sections is empty
+};
+
+/// Builds the panel: each list de-duplicated in order and cut to
+/// @p perSection words.
+RelationshipsView relationshipsView(const WordRelationships &relations, std::size_t perSection = 8);
+
 /// Codepoint count of a UTF-8 string — the unit every span here uses.
 std::size_t cardCodepointCount(const std::string &utf8);
 

@@ -93,6 +93,7 @@ class AcContext
     // ──────── Query ────────
     AcStudyItem *getSessionItems(const AcSessionConfig &config, int *outCount);
     int getItemCount(const std::string &deckFilter);
+    bool hasNoteFor(const std::string &surface);
     AcStudyItem *getItem(int64_t localId);
 
     // ──────── Accessors for internal use ────────

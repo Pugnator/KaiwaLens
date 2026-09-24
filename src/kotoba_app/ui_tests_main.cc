@@ -1259,6 +1259,37 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // Spec 022 US3: the card's action row. Save and Related words are there
+    // for a word the dictionary knows, and Related words opens a panel that
+    // always says something - the words, or that none are recorded - rather
+    // than an empty space. Save is never pressed here: with Anki running on
+    // this machine it would add a real note to the owner's collection.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_has_its_action_row");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        showWordCardForTest("\xE5\xAE\x89\xE5\x85\xA8"); // 安全, which records 危険 as its opposite
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->Yield(4);
+        ImGuiWindow *header = ctx->WindowInfo("//###KaiwaLensWordInfo/##card_header").Window;
+        IM_CHECK_NO_RET(header != nullptr);
+        if (header != nullptr)
+        {
+            ctx->SetRef(header);
+            IM_CHECK_NO_RET(ctx->ItemExists("###card.action.save"));
+            IM_CHECK_NO_RET(ctx->ItemExists("###card.action.relations"));
+            const float closed = header->ContentSize.y;
+            ctx->ItemClick("###card.action.relations");
+            ctx->Yield(3);
+            ctx->LogInfo("header content: %.0f closed, %.0f with related words", closed, header->ContentSize.y);
+            IM_CHECK_GT_NO_RET(header->ContentSize.y, closed);
+            ctx->ItemClick("###card.action.relations");
+            ctx->Yield(3);
+            IM_CHECK_EQ_NO_RET(header->ContentSize.y, closed);
+        }
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
     // The card was drawn with its title bar at the bottom edge of the host
     // window and everything below it off the end - reported with a
     // screenshot showing "Word lookup" and one clipped line of the word.

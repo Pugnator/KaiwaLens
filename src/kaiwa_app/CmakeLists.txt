@@ -129,6 +129,8 @@ set(CPPSRC
   furigana_layout.cc
   kanji_stroke_widget.cc
   word_card_model.cc
+  word_relationships.cc
+  flashcard_save.cc
   popup_interaction.cc
   # Spec 022: the reading strip. The three modules below decide; the window
   # draws. They carry no ImGui, so tests/cpp/ui can compile them directly.

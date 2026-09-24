@@ -345,6 +345,19 @@ bool AcStore::findExportedNote(const std::string &surface, const std::string &de
     return stmt.executeStep();
 }
 
+bool AcStore::hasNoteFor(const std::string &surface)
+{
+    std::scoped_lock lock(mutex_);
+
+    SQLite::Statement stmt(*db_, "SELECT 1 FROM exported_notes WHERE surface = ? "
+                                 "AND status IN ('confirmed', 'duplicate') "
+                                 "UNION ALL SELECT 1 FROM study_items WHERE surface = ? LIMIT 1");
+    stmt.bind(1, surface);
+    stmt.bind(2, surface);
+
+    return stmt.executeStep();
+}
+
 // ──────── Sync Meta ────────
 
 std::string AcStore::readSyncMeta(const std::string &key)

@@ -433,6 +433,11 @@ int AcContext::getItemCount(const std::string &deckFilter)
     return store_->getStudyItemCount(deckFilter);
 }
 
+bool AcContext::hasNoteFor(const std::string &surface)
+{
+    return store_->hasNoteFor(surface);
+}
+
 AcStudyItem *AcContext::getItem(int64_t localId)
 {
     auto item = store_->getStudyItemById(localId);

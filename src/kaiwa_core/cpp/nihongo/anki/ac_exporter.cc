@@ -85,11 +85,21 @@ std::map<std::string, std::string, std::less<>> AcExporter::buildFieldMap(const 
     const auto &fm = ctx_.fieldMapping();
     std::map<std::string, std::string, std::less<>> fields;
 
-    fields[fm.surface] = note.surface ? note.surface : "";
-    fields[fm.reading] = note.reading ? note.reading : "";
-    fields[fm.meaning] = note.meaning ? note.meaning : "";
-    fields[fm.exampleJa] = note.example_ja ? note.example_ja : "";
-    fields[fm.exampleEn] = note.example_en ? note.example_en : "";
+    // Two roles may share one Anki field (a stock Basic note type has only
+    // Front and Back): a blank then never erases what the other wrote.
+    const auto put = [&fields](const std::string &name, const char *value)
+    {
+        const std::string text = value ? value : "";
+        if (auto [it, added] = fields.try_emplace(name, text); !added && !text.empty())
+        {
+            it->second = text;
+        }
+    };
+    put(fm.surface, note.surface);
+    put(fm.reading, note.reading);
+    put(fm.meaning, note.meaning);
+    put(fm.exampleJa, note.example_ja);
+    put(fm.exampleEn, note.example_en);
 
     return fields;
 }

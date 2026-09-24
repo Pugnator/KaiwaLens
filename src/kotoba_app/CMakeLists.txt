@@ -130,6 +130,8 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/word_info_window.cc
   ${KAIWA_APP_DIR}/furigana_layout.cc
   ${KAIWA_APP_DIR}/word_card_model.cc
+  ${KAIWA_APP_DIR}/word_relationships.cc
+  ${KAIWA_APP_DIR}/flashcard_save.cc
   ${KAIWA_APP_DIR}/popup_text.cc
   # The reading strip's drawing half (spec 022, T016). Hosted for the same
   # reason the word card is: kaiwa_app has no GUI harness, and everything

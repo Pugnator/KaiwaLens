@@ -8,6 +8,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include "word_card_model.hpp"
 
 namespace
@@ -142,5 +144,76 @@ TEST(WordCardModel, KanjiTabListsTheKanjiOfWhatIsShown)
     EXPECT_TRUE(KaiwaUI::cardKanji("\xEF\xBC\x81\xEF\xBD\xB1", "").empty());
     // Each kanji once, in order.
     EXPECT_EQ(KaiwaUI::cardKanji("\xE9\xA3\x9F\xE8\x90\xA9\xE9\xA3\x9F", ""), (std::vector<uint32_t>{shoku, hagi}));
+}
+
+// ── The action row (spec 022, T030) ─────────────────────────────────────
+
+using KaiwaUI::CardAction;
+using KaiwaUI::cardActions;
+
+const CardAction &actionOf(const std::vector<CardAction> &row, CardAction::Kind kind)
+{
+    const auto it = std::find_if(row.begin(), row.end(), [kind](const CardAction &a) { return a.kind == kind; });
+    EXPECT_NE(it, row.end());
+    return *it;
+}
+
+TEST(CardAction, AHiddenActionSaysWhy)
+{
+    // Every combination: nothing may be hidden without a reason, and
+    // nothing shown carries one.
+    for (const uint32_t entryId : {0u, 1234u})
+    {
+        for (const std::size_t constructions : {std::size_t{0}, std::size_t{2}})
+        {
+            for (const bool voice : {false, true})
+            {
+                for (const auto &action : cardActions({entryId, constructions, voice}))
+                {
+                    EXPECT_EQ(action.available, action.unavailableReason.empty())
+                        << "kind " << static_cast<int>(action.kind) << ", entry " << entryId;
+                    EXPECT_TRUE(action.result.empty()) << "nothing has run yet";
+                }
+            }
+        }
+    }
+}
+
+TEST(CardAction, RelationshipsNeedOnlyAnEntry)
+{
+    EXPECT_TRUE(actionOf(cardActions({1234u, 0, false}), CardAction::Kind::Relationships).available);
+    EXPECT_FALSE(actionOf(cardActions({0u, 3, true}), CardAction::Kind::Relationships).available);
+    EXPECT_TRUE(actionOf(cardActions({1234u, 0, false}), CardAction::Kind::Save).available);
+    EXPECT_FALSE(actionOf(cardActions({1234u, 0, false}), CardAction::Kind::Grammar).available);
+    EXPECT_TRUE(actionOf(cardActions({1234u, 1, false}), CardAction::Kind::Grammar).available);
+    EXPECT_FALSE(actionOf(cardActions({1234u, 1, false}), CardAction::Kind::Hear).available);
+    EXPECT_TRUE(actionOf(cardActions({1234u, 1, true}), CardAction::Kind::Hear).available);
+}
+
+TEST(CardAction, NoRelationshipsIsStatedNotAnEmptyList)
+{
+    const auto none = KaiwaUI::relationshipsView({});
+    EXPECT_TRUE(none.sections.empty());
+    EXPECT_EQ(none.statementKey, "card.relations.none");
+
+    // An entry whose lists hold only blanks has nothing either.
+    const auto blanks = KaiwaUI::relationshipsView({{""}, {}, {""}});
+    EXPECT_TRUE(blanks.sections.empty());
+    EXPECT_FALSE(blanks.statementKey.empty());
+}
+
+TEST(CardAction, RelationshipSectionsAreLabelledOrderedAndCut)
+{
+    const std::string kyuu = "\xE4\xB9\x9D";  // 九
+    const std::string kyuu2 = "\xE6\x97\xA7"; // 旧
+    const std::string kiken = "\xE5\x8D\xB1\xE9\x99\xBA";
+    // No opposite recorded: its section is left out, not shown empty.
+    const auto view = KaiwaUI::relationshipsView({{kyuu, kyuu2, kyuu}, {}, {kiken, "a", "b", "c"}}, 2);
+    ASSERT_EQ(view.sections.size(), 2u);
+    EXPECT_TRUE(view.statementKey.empty());
+    EXPECT_EQ(view.sections[0].labelKey, "card.relations.sounds_like");
+    EXPECT_EQ(view.sections[0].words, (std::vector<std::string>{kyuu, kyuu2}));
+    EXPECT_EQ(view.sections[1].labelKey, "card.relations.family");
+    EXPECT_EQ(view.sections[1].words, (std::vector<std::string>{kiken, "a"}));
 }
 } // anonymous namespace

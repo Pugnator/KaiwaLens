@@ -105,6 +105,11 @@ class AcStore
     /** Check if an exported note exists with surface+deck and non-failed status. */
     bool findExportedNote(const std::string &surface, const std::string &deckName);
 
+    /** Whether @p surface is in the learner's flashcards, in any deck: a
+     *  note this app exported and Anki accepted (or already had), or one
+     *  imported from Anki. A pending or failed export is not. */
+    bool hasNoteFor(const std::string &surface);
+
     // ──────── Sync Meta ────────
 
     /** Read a metadata value. Returns empty string if not found. */

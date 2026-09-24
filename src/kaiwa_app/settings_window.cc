@@ -1,4 +1,5 @@
 #include "imgui.h"
+#include "misc/cpp/imgui_stdlib.h"
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
@@ -12,6 +13,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #include "kaiwa_app.hpp"
@@ -280,6 +282,38 @@ void drawKaiwa_settingsWindow()
                 }
                 settings.save();
             }
+            ImGui::SetWindowFontScale(1.0f);
+        }
+
+        // Where the card's Save puts a word (spec 022, US3): an Anki deck,
+        // made if missing, and a note type that must exist. Saved when the
+        // field loses focus, not per keystroke: a half-typed deck name is
+        // not a setting.
+        ImGui::Spacing();
+        ImGui::TextUnformatted(ui::tr("settings.flashcards"));
+        {
+            ImGui::SetWindowFontScale(0.5f);
+            auto &settings = Settings::SettingsManager::get();
+            kaiwaHint(ui::tr("settings.flashcards.hint"));
+            const auto textSetting = [&settings](const char *labelKey, const char *key, const char *fallback)
+            {
+                // The text being edited, read from Settings once.
+                static std::unordered_map<std::string, std::string> editing;
+                auto [it, fresh] = editing.try_emplace(key);
+                if (fresh)
+                {
+                    it->second = settings.getString(key, fallback);
+                }
+                ImGui::SetNextItemWidth(220.0f);
+                ImGui::InputText(ui::label(labelKey), &it->second);
+                if (ImGui::IsItemDeactivatedAfterEdit() && !it->second.empty())
+                {
+                    settings.setString(key, it->second);
+                    settings.save();
+                }
+            };
+            textSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens");
+            textSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", "Basic");
             ImGui::SetWindowFontScale(1.0f);
         }
 

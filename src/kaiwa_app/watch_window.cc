@@ -32,6 +32,7 @@
 #include "kaiwa_app.hpp"
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
+#include "flashcard_save.hpp"
 // LOG_WARN/LOG_ERROR are defined here, not by the project logger. This must be
 // unconditional: the no-PaddleOCR branch below logs a warning, and pulling the
 // macro in only under KAIWA_HAS_PADDLEOCR meant that branch never compiled.
@@ -64,6 +65,7 @@
 #include "popup_text.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 #endif
@@ -151,6 +153,10 @@ struct StripState
     int hoverToken = -1;
     double hoverSince = 0.0;
     bool cardOpened = false;
+    /// A card was opened from the strip: on the way back, the line is
+    /// coloured again, since the card was a lookup and may have saved
+    /// the word.
+    bool recolour = false;
 };
 
 /// How long the pointer rests on a word before its card opens. [H]
@@ -352,6 +358,7 @@ void openCardFor(const KaiwaUI::Strip::Token &token)
     SnippetProcessor::get().addSnippet(token.surface, KaiwaUI::Strip::currentLine().text);
     FocusTour::note(Tour::Event::WordLookedUp);
     lendHostToCard();
+    g_strip.recolour = true;
     kaiwaLookupReturnMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
     kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
     LOG_DEBUG("Strip: card for '{}'\n", token.surface);
@@ -500,31 +507,42 @@ void drawKaiwa_watchWindow()
     /* ── The strip ───────────────────────────────────────────────────── */
 
     // A result lands: build the line ONCE, here, on the result path.
+    // Back from a card: the same line, coloured afresh. Its video frame
+    // has not changed, so no result is coming to do it.
+    std::optional<std::string> rebuild;
+    if (g_strip.recolour && KaiwaUI::Strip::hasLine())
+    {
+        rebuild = g_strip.lastText;
+    }
+    g_strip.recolour = false;
     if (ocrMgr.hasResult())
     {
         auto result = ocrMgr.popResult();
-        const std::string text = joinRecognised(result);
-        if (text != g_strip.lastText)
+        if (const std::string text = joinRecognised(result); text != g_strip.lastText)
         {
-            g_strip.lastText = text;
-            // The thresholds as Settings has them now: a change there is
-            // used from the next line (FR-004), not the next Watch.
-            const auto &settings = Settings::SettingsManager::get();
-            g_strip.rule.learningDays = settings.getInt("strip.familiarity.learning_days", 2);
-            g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
-            KaiwaUI::Strip::Line line = KaiwaUI::Strip::buildLine(
-                text, tokenizeForStrip(text), g_strip.rule, distinctDaysOf,
-                // US3 owns "saved to flashcards"; until then the
-                // colour comes from the lookup log alone, which is
-                // the signal the rule was written against.
-                [](const std::string &) { return false; },
-                // US4 owns the translation. An empty line is not a
-                // blank: buildTranslationLine's None case is what
-                // makes the strip SAY it has no translation.
-                KaiwaUI::TranslationLine{});
-            KaiwaUI::Strip::setLine(std::move(line));
-            g_strip.pendingLog = true;
+            rebuild = text;
         }
+    }
+    if (rebuild)
+    {
+        const std::string &text = *rebuild;
+        g_strip.lastText = text;
+        // The thresholds as Settings has them now: a change there is
+        // used from the next line (FR-004), not the next Watch.
+        const auto &settings = Settings::SettingsManager::get();
+        g_strip.rule.learningDays = settings.getInt("strip.familiarity.learning_days", 2);
+        g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
+        KaiwaUI::Strip::Line line =
+            KaiwaUI::Strip::buildLine(text, tokenizeForStrip(text), g_strip.rule, distinctDaysOf,
+                                      // Saved to the flashcards: Anki has it, by the local
+                                      // record - never a request to Anki per line.
+                                      KaiwaUI::Flashcards::isSaved,
+                                      // US4 owns the translation. An empty line is not a
+                                      // blank: buildTranslationLine's None case is what
+                                      // makes the strip SAY it has no translation.
+                                      KaiwaUI::TranslationLine{});
+        KaiwaUI::Strip::setLine(std::move(line));
+        g_strip.pendingLog = true;
     }
 
     if (!KaiwaUI::Strip::hasLine())

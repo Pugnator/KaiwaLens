@@ -245,6 +245,34 @@ TEST_F(AcStoreTest, FindExportedNoteByDecAndSurface)
     EXPECT_FALSE(store_->findExportedNote("xyz", "Japanese"));
 }
 
+// Spec 022 US3: the strip colours a saved word as at least Learning, so
+// "saved" must mean Anki has it - not that an export was attempted.
+TEST_F(AcStoreTest, HasNoteForCountsOnlyWhatAnkiHas)
+{
+    ExportedNoteData note;
+    note.deckName = "Japanese";
+    note.modelName = "Basic";
+    note.status = "pending";
+
+    note.surface = "pending";
+    store_->insertExportedNote(note);
+    note.surface = "failed";
+    store_->updateExportedNoteStatus(store_->insertExportedNote(note), "failed", 0, "unreachable");
+    note.surface = "confirmed";
+    store_->updateExportedNoteStatus(store_->insertExportedNote(note), "confirmed", 7);
+    note.surface = "duplicate";
+    note.deckName = "Other deck";
+    store_->updateExportedNoteStatus(store_->insertExportedNote(note), "duplicate");
+    store_->insertOrReplaceStudyItem(makeStudyItem(42, "imported"));
+
+    EXPECT_FALSE(store_->hasNoteFor("pending"));
+    EXPECT_FALSE(store_->hasNoteFor("failed"));
+    EXPECT_TRUE(store_->hasNoteFor("confirmed"));
+    EXPECT_TRUE(store_->hasNoteFor("duplicate")) << "any deck";
+    EXPECT_TRUE(store_->hasNoteFor("imported")) << "a word imported from Anki is in the flashcards too";
+    EXPECT_FALSE(store_->hasNoteFor("never"));
+}
+
 // ═══════════════════════ Sync Meta ══════════════════════════════════════
 
 TEST_F(AcStoreTest, SyncMetaReadWriteRoundtrip)

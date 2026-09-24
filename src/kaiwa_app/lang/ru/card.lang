@@ -166,3 +166,51 @@ card.voice.outcome.pending_hidden = Windows запрашивает разреш�
 card.voice.outcome.pending_missing = Windows запрашивает разрешение, а затем скачает голос. Когда загрузка закончится, перезапустите KaiwaLens.
 # en: Could not start the Windows voice installer.
 card.voice.outcome.failed = Не удалось запустить установщик голоса Windows.
+
+# == The action row ==
+# en: Save to Anki
+card.action.save = Сохранить в Anki
+# en: Adds this word, its reading and its meaning to your Anki flashcards. Anki must be running with the AnkiConnect add-on.
+card.action.save.tip = Добавляет слово, его чтение и значение в ваши карточки Anki. Anki должна быть запущена с дополнением AnkiConnect.
+# en: Saving...
+card.action.saving = Сохраняется...
+# en: In your flashcards
+card.action.saved = Есть в ваших карточках
+# en: This word is already in your Anki flashcards.
+card.action.saved.tip = Это слово уже есть в ваших карточках Anki.
+# en: Grammar
+card.action.grammar = Грамматика
+# en: Related words
+card.action.relations = Связанные слова
+# en: Save needs a dictionary entry, and this word has none.
+card.action.save.no_entry = Для сохранения нужна словарная статья, а у этого слова её нет.
+# en: Grammar: no grammar pattern was found in this word.
+card.action.grammar.none = Грамматика: в этом слове не найдено грамматических конструкций.
+# en: Related words need a dictionary entry, and this word has none.
+card.action.relations.no_entry = Для связанных слов нужна словарная статья, а у этого слова её нет.
+
+# == Related words ==
+# en: Sounds like:
+card.relations.sounds_like = Звучит так же:
+# en: Opposite of:
+card.relations.opposite = Противоположность:
+# en: Same family:
+card.relations.family = Близкие по смыслу:
+# en: The dictionaries record no related words for this word.
+card.relations.none = В словарях нет связанных слов для этого слова.
+
+# == What Save came to ==
+# en: Saved {word} to the Anki deck "{deck}".
+card.save.saved = Слово {word} сохранено в колоду Anki «{deck}».
+# en: {word} is already in your Anki flashcards.
+card.save.already = Слово {word} уже есть в ваших карточках Anki.
+# en: Could not reach Anki. Start Anki with the AnkiConnect add-on installed, then save again.
+card.save.unreachable = Не удалось связаться с Anki. Запустите Anki с установленным дополнением AnkiConnect и сохраните снова.
+# en: Your AnkiConnect add-on is too old. Update it in Anki, then save again.
+card.save.old_ankiconnect = Дополнение AnkiConnect устарело. Обновите его в Anki и сохраните снова.
+# en: Anki has no note type called "{model}". Choose one in Settings > Flashcards.
+card.save.no_note_type = В Anki нет типа записи «{model}». Выберите его в Настройках > Карточки.
+# en: Anki did not add the word: {error}
+card.save.refused = Anki не добавила слово: {error}
+# en: Could not save the word: {error}
+card.save.failed = Не удалось сохранить слово: {error}

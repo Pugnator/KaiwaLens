@@ -18,6 +18,8 @@
 #include "furigana_layout.hpp"
 #include "nihongo/furigana.hpp"
 #include "word_card_model.hpp"
+#include "word_relationships.hpp"
+#include "flashcard_save.hpp"
 #include "speech.hpp"
 #include <nihongo/voice_setup.hpp>
 #include "kanji_stroke_widget.hpp"
@@ -1193,61 +1195,215 @@ void drawKaiwa_wordInfoWindow()
                 ImGui::SetItemTooltip("%s", ui::fill("card.lookups.tip", {{"date", firstSeen}}).c_str());
             }
 
-            // ── Hear it (spec 022, US5) ──────────────────────────────────
+            // ── The action row (spec 022, US3) ───────────────────────────
             //
-            // Windows' own synthesiser, not a recording. The audio dictionary
-            // holds metadata for 6,332 of 248,888 sentences and no audio at
-            // all - about 2.5%, and sentences rather than words - so a
-            // recording is not an answer this feature could give. A voice can
-            // say any word, and it costs no download and no network.
-            //
-            // The control is ABSENT rather than disabled when no Japanese
-            // voice is installed - the common case, since a Japanese voice is
-            // a Windows language-pack component - and the reason plus the fix
-            // are one hover away.
+            // Save, Grammar, Relationships, Hear. An action that cannot run
+            // here is not drawn; why is one hover away on the (?) that ends
+            // the row. What an action found shows under the row, and stays
+            // until the card moves to another word.
+            const auto &top = info.getWords().front();
+            const std::string &word = cardModel.dictionaryForm.empty() ? cardModel.surface : cardModel.dictionaryForm;
+            static std::string s_actionsFor;
+            enum class ActionPanel
             {
-                // Read, never computed here. Asking SAPI costs COM apartment
-                // setup and a walk of every installed voice; doing that inside
-                // a frame froze the first card into a black window (field
-                // report, 2026-09-06). Startup primes it off the UI thread.
-                const auto voices = KaiwaUI::Speech::japaneseVoiceAvailability();
-                const bool s_canSpeak = voices == KaiwaUI::Speech::VoiceAvailability::Present;
-                const std::string &spoken =
-                    cardModel.dictionaryForm.empty() ? cardModel.surface : cardModel.dictionaryForm;
-                ImGui::Spacing();
-                if (voices == KaiwaUI::Speech::VoiceAvailability::Unknown)
+                None,
+                Grammar,
+                Relationships
+            };
+            static ActionPanel s_panel = ActionPanel::None;
+            static KaiwaUI::RelationshipsView s_relations;
+            static std::string s_saveMessage;
+            static bool s_saved = false;
+            if (s_actionsFor != snippet)
+            {
+                s_actionsFor = snippet;
+                s_panel = ActionPanel::None;
+                s_relations = {};
+                s_saveMessage.clear();
+                s_saved = KaiwaUI::Flashcards::isSaved(word);
+            }
+            if (auto saved = KaiwaUI::Flashcards::takeResult(); saved && saved->word == word)
+            {
+                s_saveMessage = ui::fill(
+                    KaiwaUI::Flashcards::outcomeKey(saved->outcome),
+                    {{"word", saved->word}, {"deck", saved->deck}, {"model", saved->model}, {"error", saved->error}});
+                s_saved = KaiwaUI::Flashcards::isInFlashcards(saved->outcome);
+            }
+
+            // Read, never computed here. Asking SAPI costs COM apartment
+            // setup and a walk of every installed voice; doing that inside a
+            // frame froze the first card into a black window (field report,
+            // 2026-09-06). Startup primes it off the UI thread.
+            const auto voices = KaiwaUI::Speech::japaneseVoiceAvailability();
+            const auto actions = KaiwaUI::cardActions(
+                {top.getId(), cardModel.constructions.size(), voices == KaiwaUI::Speech::VoiceAvailability::Present});
+            std::string hiddenReasons;
+            bool firstInRow = true;
+            const auto nextInRow = [&firstInRow]
+            {
+                if (!firstInRow)
                 {
-                    // Not known yet. Saying nothing beats blocking to find out,
-                    // and beats claiming an answer we do not have.
-                }
-                else if (s_canSpeak)
-                {
-                    if (ImGui::SmallButton(ui::label("card.hear_it")) && !spoken.empty())
-                    {
-                        KaiwaUI::Speech::speakJapanese(spoken);
-                    }
                     ImGui::SameLine();
-                    ImGui::TextDisabled(
-                        "%s",
-                        ui::fill("card.voice.computer_note", {{"voice", KaiwaUI::Speech::synthesisedLabel()}}).c_str());
-                    if (ImGui::IsItemHovered())
+                }
+                firstInRow = false;
+            };
+            ImGui::Spacing();
+            for (const auto &action : actions)
+            {
+                if (!action.available && action.kind != KaiwaUI::CardAction::Kind::Hear)
+                {
+                    hiddenReasons +=
+                        (hiddenReasons.empty() ? "" : "\n") + std::string(ui::tr(action.unavailableReason));
+                    continue;
+                }
+                switch (action.kind)
+                {
+                case KaiwaUI::CardAction::Kind::Save:
+                    nextInRow();
+                    if (KaiwaUI::Flashcards::saving())
                     {
-                        ImGui::SetTooltip("%s", ui::tr("card.hear_it.tip"));
+                        ImGui::TextDisabled("%s", ui::tr("card.action.saving"));
+                    }
+                    else if (s_saved)
+                    {
+                        ImGui::TextDisabled("%s", ui::tr("card.action.saved"));
+                        ImGui::SetItemTooltip("%s", ui::tr("card.action.saved.tip"));
+                    }
+                    else
+                    {
+                        if (ImGui::SmallButton(ui::label("card.action.save")))
+                        {
+                            const std::string reading =
+                                !cardModel.dictionaryReading.empty() && cardModel.dictionaryReading != word
+                                    ? cardModel.dictionaryReading
+                                    : std::string();
+                            if (KaiwaUI::Flashcards::save({word, reading, cardModel.gloss}))
+                            {
+                                s_saveMessage.clear();
+                            }
+                        }
+                        ImGui::SetItemTooltip("%s", ui::tr("card.action.save.tip"));
+                    }
+                    break;
+                case KaiwaUI::CardAction::Kind::Grammar:
+                    nextInRow();
+                    if (ImGui::SmallButton(ui::label("card.action.grammar")))
+                    {
+                        s_panel = s_panel == ActionPanel::Grammar ? ActionPanel::None : ActionPanel::Grammar;
+                    }
+                    break;
+                case KaiwaUI::CardAction::Kind::Relationships:
+                    nextInRow();
+                    if (ImGui::SmallButton(ui::label("card.action.relations")))
+                    {
+                        if (s_panel == ActionPanel::Relationships)
+                        {
+                            s_panel = ActionPanel::None;
+                        }
+                        else
+                        {
+                            // One query per press, from the search layer
+                            // (research R9) - never per frame.
+                            auto search = SnippetProcessor::get().lockSearch();
+                            s_relations = search ? KaiwaUI::relationshipsView(KaiwaUI::gatherRelationships(
+                                                       *search, top.getId(), cardModel.dictionaryReading, word))
+                                                 : KaiwaUI::relationshipsView({});
+                            s_panel = ActionPanel::Relationships;
+                        }
+                    }
+                    break;
+                case KaiwaUI::CardAction::Kind::Hear:
+                {
+                    // Windows' own synthesiser, not a recording. The audio
+                    // dictionary holds metadata for 6,332 of 248,888
+                    // sentences and no audio at all, so a recording is not
+                    // an answer this card could give; a voice can say any
+                    // word, with no download and no network (US5).
+                    if (voices == KaiwaUI::Speech::VoiceAvailability::Unknown)
+                    {
+                        // Not known yet. Saying nothing beats blocking to
+                        // find out, and beats claiming an answer we do not
+                        // have.
+                        break;
+                    }
+                    nextInRow();
+                    if (action.available)
+                    {
+                        if (ImGui::SmallButton(ui::label("card.hear_it")) && !word.empty())
+                        {
+                            KaiwaUI::Speech::speakJapanese(word);
+                        }
+                        ImGui::SetItemTooltip("%s", ui::tr("card.hear_it.tip"));
+                        ImGui::SameLine();
+                        ImGui::TextDisabled(
+                            "%s", ui::fill("card.voice.computer_note", {{"voice", KaiwaUI::Speech::synthesisedLabel()}})
+                                      .c_str());
+                    }
+                    else
+                    {
+                        // An explanation the reader cannot act on is where
+                        // this used to stop. The helper installs the voice
+                        // (Lua module SpeechVoice).
+                        if (ImGui::SmallButton(ui::label("card.hear_it.setup")))
+                        {
+                            s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
+                            s_voiceSetupResult.clear();
+                            ImGui::OpenPopup(ui::label("card.voice.title"));
+                        }
+                        drawVoiceSetupPopup();
+                    }
+                    break;
+                }
+                }
+            }
+            if (!hiddenReasons.empty())
+            {
+                nextInRow();
+                ImGui::TextDisabled("(?)");
+                ImGui::SetItemTooltip("%s", hiddenReasons.c_str());
+            }
+
+            if (!s_saveMessage.empty())
+            {
+                ImGui::TextWrapped("%s", s_saveMessage.c_str());
+            }
+            if (s_panel == ActionPanel::Grammar)
+            {
+                // The constructions the header already brackets, said in
+                // full: the bracket's one-word label is a label, and this is
+                // the explanation it stands for.
+                for (const auto &span : cardModel.constructions)
+                {
+                    const std::string pattern =
+                        KaiwaUI::cardUtf8Prefix(cardModel.surface, span.to)
+                            .substr(KaiwaUI::cardUtf8Prefix(cardModel.surface, span.from).size());
+                    ImGui::TextUnformatted(pattern.c_str());
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("%s", (span.fullName.empty() ? span.label : span.fullName).c_str());
+                    if (!span.meaning.empty())
+                    {
+                        ImGui::Indent();
+                        ImGui::TextWrapped("%s", span.meaning.c_str());
+                        ImGui::Unindent();
                     }
                 }
-                else
+            }
+            if (s_panel == ActionPanel::Relationships)
+            {
+                if (s_relations.sections.empty())
                 {
-                    // An explanation the reader cannot act on is where this
-                    // used to stop: a tooltip saying "no Japanese voice" and
-                    // nothing to press. The helper installs it (spec 022 US5,
-                    // Lua module SpeechVoice).
-                    if (ImGui::SmallButton(ui::label("card.hear_it.setup")))
+                    ImGui::TextDisabled("%s", ui::tr(s_relations.statementKey));
+                }
+                for (const auto &section : s_relations.sections)
+                {
+                    std::string words;
+                    for (const auto &w : section.words)
                     {
-                        s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
-                        s_voiceSetupResult.clear();
-                        ImGui::OpenPopup(ui::label("card.voice.title"));
+                        words += (words.empty() ? "" : "\xE3\x80\x81") + w; // 、
                     }
-                    drawVoiceSetupPopup();
+                    ImGui::TextDisabled("%s", ui::tr(section.labelKey));
+                    ImGui::SameLine();
+                    ImGui::TextWrapped("%s", words.c_str());
                 }
             }
         }

@@ -323,6 +323,19 @@ extern "C"
     AC_API int ac_get_item_count(AcHandle ctx, const char *deck_filter);
 
     /**
+     * @brief Whether a word is in the learner's flashcards, in any deck.
+     *
+     * Local only - never contacts Anki. True for a note this library
+     * exported and Anki accepted (or already had), and for one imported
+     * from Anki; false for a pending or failed export.
+     *
+     * @param ctx     Valid handle.
+     * @param surface The word as written on the note (UTF-8).
+     * @return        1 if present, 0 otherwise.
+     */
+    AC_API int ac_has_note_for(AcHandle ctx, const char *surface);
+
+    /**
      * @brief Get a single study item by local DB ID.
      *
      * @param ctx      Valid handle.

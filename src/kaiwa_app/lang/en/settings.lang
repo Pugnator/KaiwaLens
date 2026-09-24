@@ -22,6 +22,13 @@ settings.strip = Reading strip
 settings.strip.hint = A word's colour on the strip comes from how many different days you have looked it up.
 settings.strip.learning_days = Learning: days looked up
 settings.strip.known_days = Known: days looked up
+
+# == Flashcards ==
+# Where the word card's Save puts a word. {model} is not used here.
+settings.flashcards = Flashcards
+settings.flashcards.hint = The word card's "Save to Anki" adds words to this Anki deck, made if it is missing, as notes of this type.
+settings.flashcards.deck = Anki deck
+settings.flashcards.note_type = Note type
 settings.database_path = Database path
 settings.romanization = Romanization
 settings.reload = Reload settings

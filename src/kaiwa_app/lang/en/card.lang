@@ -106,3 +106,35 @@ card.voice.outcome.refused = Nothing was changed. Installing a Windows voice nee
 card.voice.outcome.pending_hidden = Windows is asking for permission. Once the change is made, restart KaiwaLens and the voice will appear.
 card.voice.outcome.pending_missing = Windows is asking for permission, then it downloads the voice. When it has finished, restart KaiwaLens.
 card.voice.outcome.failed = Could not start the Windows voice installer.
+
+# == The action row ==
+# Buttons under the word. Save sends the word to Anki, the flashcard app.
+card.action.save = Save to Anki
+card.action.save.tip = Adds this word, its reading and its meaning to your Anki flashcards. Anki must be running with the AnkiConnect add-on.
+card.action.saving = Saving...
+card.action.saved = In your flashcards
+card.action.saved.tip = This word is already in your Anki flashcards.
+card.action.grammar = Grammar
+card.action.relations = Related words
+# Why an action is not on the row, shown on the (?) that ends it.
+card.action.save.no_entry = Save needs a dictionary entry, and this word has none.
+card.action.grammar.none = Grammar: no grammar pattern was found in this word.
+card.action.relations.no_entry = Related words need a dictionary entry, and this word has none.
+
+# == Related words ==
+# Each label starts a line of words.
+card.relations.sounds_like = Sounds like:
+card.relations.opposite = Opposite of:
+card.relations.family = Same family:
+card.relations.none = The dictionaries record no related words for this word.
+
+# == What Save came to ==
+# {word} is the word saved; {deck} and {model} are an Anki deck and note
+# type, as named in Settings; {error} is Anki's own message, in English.
+card.save.saved = Saved {word} to the Anki deck "{deck}".
+card.save.already = {word} is already in your Anki flashcards.
+card.save.unreachable = Could not reach Anki. Start Anki with the AnkiConnect add-on installed, then save again.
+card.save.old_ankiconnect = Your AnkiConnect add-on is too old. Update it in Anki, then save again.
+card.save.no_note_type = Anki has no note type called "{model}". Choose one in Settings > Flashcards.
+card.save.refused = Anki did not add the word: {error}
+card.save.failed = Could not save the word: {error}

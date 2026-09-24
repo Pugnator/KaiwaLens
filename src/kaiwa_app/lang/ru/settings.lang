@@ -190,3 +190,13 @@ settings.strip.hint = Цвет слова в строке зависит от т
 settings.strip.learning_days = Изучаемое: дней поиска
 # en: Known: days looked up
 settings.strip.known_days = Знакомое: дней поиска
+
+# == Flashcards ==
+# en: Flashcards
+settings.flashcards = Карточки
+# en: The word card's "Save to Anki" adds words to this Anki deck, made if it is missing, as notes of this type.
+settings.flashcards.hint = Кнопка «Сохранить в Anki» на карточке слова добавляет слова в эту колоду Anki (она создаётся, если её нет) как записи этого типа.
+# en: Anki deck
+settings.flashcards.deck = Колода Anki
+# en: Note type
+settings.flashcards.note_type = Тип записи

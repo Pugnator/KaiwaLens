@@ -288,6 +288,15 @@ extern "C"
         return impl(ctx)->getItemCount(deck_filter ? deck_filter : "");
     }
 
+    int ac_has_note_for(AcHandle ctx, const char *surface)
+    {
+        if (!ctx || !surface || !surface[0])
+        {
+            return 0;
+        }
+        return impl(ctx)->hasNoteFor(surface) ? 1 : 0;
+    }
+
     AcStudyItem *ac_get_item(AcHandle ctx, int64_t local_id)
     {
         if (!ctx)

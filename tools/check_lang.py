@@ -70,6 +70,8 @@ TEXT_MODULES = {
     "tour_script.cc",
     "update_window.cc",
     "ui_text.cc",
+    "word_card_model.cc",
+    "flashcard_save.cc",
 }
 DRAWS = re.compile(r"\bImGui::|\bDrawTextW\b|\bInsertMenu\w*\(|\bMessageBox\w*\(|\bshowStatus\(|->AddText\(")
 
