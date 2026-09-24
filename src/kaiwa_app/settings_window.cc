@@ -127,6 +127,7 @@ void drawLanguageList()
 /// otherwise an emptied field keeps what was saved.
 static void drawTextSetting(const char *labelKey, const char *key, const char *fallback, bool allowEmpty)
 {
+    RECORD_CALL();
     auto &settings = Settings::SettingsManager::get();
     // The text being edited, read from Settings once.
     static std::unordered_map<std::string, std::string> editing;
