@@ -703,8 +703,14 @@ void drawKaiwa_appUpdatePrompt()
     // content instead let the status line - which does not wrap in a
     // window that sizes itself - set the width, and the buttons' centring
     // pushed that line right as the window grew (field report, 0.40.34).
-    float promptWidth = (std::max)(450.0f, ImGui::CalcTextSize(ui::tr("update.app.available")).x +
-                                               ImGui::GetStyle().WindowPadding.x * 2.0f);
+    // ...but not past twenty font-heights (the English headline is about
+    // nineteen): a longer one (a
+    // translation, the pseudo-language) wraps instead of widening the
+    // prompt across the screen.
+    const float widest = (std::max)(450.0f, ImGui::GetFontSize() * 20.0f);
+    float promptWidth =
+        std::clamp(ImGui::CalcTextSize(ui::tr("update.app.available")).x + ImGui::GetStyle().WindowPadding.x * 2.0f,
+                   450.0f, widest);
     if (!idle)
     {
         promptWidth = (std::min)(promptWidth, ImGui::GetIO().DisplaySize.x * 0.9f);
@@ -717,7 +723,9 @@ void drawKaiwa_appUpdatePrompt()
                          ImGuiWindowFlags_NoSavedSettings | (idle ? ImGuiWindowFlags_NoMove : 0)))
     {
         noteUpdateWindow(promptWidth, /*fixedWidth=*/true);
+        ImGui::PushTextWrapPos(0.0f);
         ImGui::TextColored(kaiwaTheme().accentText, "%s", ui::tr("update.app.available"));
+        ImGui::PopTextWrapPos();
         ImGui::Spacing();
 
         // A table, not spaces in a format string: those only lined up in

@@ -11,6 +11,7 @@
 #include "nihongo/furigana.hpp"
 
 #include <algorithm>
+#include <string>
 #include <vector>
 
 namespace KaiwaUI::Strip
@@ -35,6 +36,23 @@ constexpr float kTranslationGap = 4.0f;
 
 Line g_line;
 bool g_hasLine = false;
+std::string g_note;
+
+/// The familiarity legend's handle: one swatch per state, before the
+/// translation, at the translation's size. Pointing at it opens the
+/// legend under the strip (FR-004).
+constexpr int kSwatches = 3;
+constexpr float kSwatchGap = 3.0f;
+
+float swatchSize()
+{
+    return ImGui::GetTextLineHeight() * kRubyScale;
+}
+
+float legendWidth()
+{
+    return swatchSize() * kSwatches + kSwatchGap * (kSwatches - 1) + kTokenGap;
+}
 
 float measureAt(const std::string &text, float scale)
 {
@@ -148,10 +166,21 @@ Measured measureLine(const Line &line, float maxWidth)
     // The trailing gap of the last token on a row is not ink.
     widest = std::max(0.0f, widest - kTokenGap);
 
+    // The translation row: the legend's swatches, then the text. Counted
+    // in the width, so a long line or a translated notice fits instead
+    // of running out of the strip.
     const float translationHeight = ImGui::CalcTextSize("A").y;
-    m.width = std::min(inner, widest) + 2.0f * kPadX;
+    const float translationWidth = legendWidth() + ImGui::CalcTextSize(translationText(line).c_str()).x * kRubyScale;
+    m.width = std::min(inner, std::max(widest, translationWidth)) + 2.0f * kPadX;
     m.height = m.rowHeight * static_cast<float>(std::max<std::size_t>(1, m.rows.size())) + kTranslationGap +
                translationHeight + 2.0f * kPadY;
+    if (!g_note.empty())
+    {
+        // Wrapped to the strip's width, at the translation's size.
+        const float wrap = (m.width - 2.0f * kPadX) / kRubyScale;
+        const ImVec2 note = ImGui::CalcTextSize(g_note.c_str(), nullptr, false, wrap);
+        m.height += kTranslationGap + note.y * kRubyScale;
+    }
     return m;
 }
 
@@ -167,6 +196,12 @@ void clearLine()
 {
     g_line = Line{};
     g_hasLine = false;
+    g_note.clear();
+}
+
+void setNote(std::string note)
+{
+    g_note = std::move(note);
 }
 
 bool hasLine()
@@ -192,12 +227,18 @@ Rect desiredSize(float maxWidth)
     return out;
 }
 
-void draw()
+Hover draw()
 {
+    Hover hover;
     if (!g_hasLine)
     {
-        return;
+        return hover;
     }
+    // Only this window's own pointer: the strip never takes focus, but it
+    // does see the mouse (it is not click-through; research R1).
+    const bool pointerHere = ImGui::IsWindowHovered();
+    const auto pointingAt = [pointerHere](const ImVec2 &min, const ImVec2 &max)
+    { return pointerHere && ImGui::IsMouseHoveringRect(min, max, false); };
 
     const KaiwaPalette &palette = kaiwaTheme();
     const float avail = ImGui::GetContentRegionAvail().x + 2.0f * kPadX;
@@ -221,7 +262,7 @@ void draw()
         drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), rubyColour,
                           KaiwaUI::Text::tr("watch.no_words"));
         ImGui::Dummy(ImVec2(m.width, m.height));
-        return;
+        return hover;
     }
 
     for (const Row &row : m.rows)
@@ -231,6 +272,10 @@ void draw()
         {
             const RubyLayout &layout = m.layouts[i];
             const ImU32 baseColour = ImGui::GetColorU32(colourOf(g_line.tokens[i].familiarity));
+            if (pointingAt(ImVec2(x, y), ImVec2(x + layout.width, y + m.rowHeight)))
+            {
+                hover.token = static_cast<int>(i);
+            }
             const float rubyY = y;
             const float baseY = y + ImGui::GetTextLineHeight() * kRubyScale + kLineGap;
             for (const RubySegment &segment : layout.segments)
@@ -248,10 +293,36 @@ void draw()
     }
 
     y += kTranslationGap;
+    // The legend's swatches, in the words' own colours, then the line.
+    const float swatch = swatchSize();
+    const float lineHeight = ImGui::GetTextLineHeight() * kRubyScale;
+    float sx = origin.x + kPadX;
+    const Familiarity states[kSwatches] = {Familiarity::New, Familiarity::Learning, Familiarity::Known};
+    for (const Familiarity state : states)
+    {
+        drawList->AddRectFilled(ImVec2(sx, y + (lineHeight - swatch) * 0.5f),
+                                ImVec2(sx + swatch, y + (lineHeight + swatch) * 0.5f),
+                                ImGui::GetColorU32(colourOf(state)), swatch * 0.25f);
+        sx += swatch + kSwatchGap;
+    }
+    hover.legend = pointingAt(ImVec2(origin.x + kPadX, y), ImVec2(sx, y + lineHeight));
+
+    const float textX = origin.x + kPadX + legendWidth();
     const std::string translation = translationText(g_line);
-    drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), rubyColour, translation.c_str());
+    drawList->AddText(font, fontSize * kRubyScale, ImVec2(textX, y), rubyColour, translation.c_str());
+    const float translationRight = textX + ImGui::CalcTextSize(translation.c_str()).x * kRubyScale;
+    hover.translation = pointingAt(ImVec2(textX, y), ImVec2(translationRight, y + lineHeight));
+
+    if (!g_note.empty())
+    {
+        y += lineHeight + kTranslationGap;
+        const float wrap = (m.width - 2.0f * kPadX) / kRubyScale;
+        drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), ImGui::GetColorU32(palette.ink),
+                          g_note.c_str(), nullptr, wrap * kRubyScale);
+    }
 
     ImGui::Dummy(ImVec2(m.width, m.height));
+    return hover;
 }
 
 } // namespace KaiwaUI::Strip

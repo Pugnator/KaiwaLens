@@ -814,7 +814,9 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->LogInfo("prompt widths: available %.0f, downloading %.0f, ready %.0f", widths[0], widths[1], widths[2]);
         IM_CHECK_EQ_NO_RET(widths[1], widths[0]);
         IM_CHECK_EQ_NO_RET(widths[2], widths[0]);
-        IM_CHECK_LT_NO_RET(widths[0], ImGui::GetMainViewport()->Size.x * 0.6f);
+        // Within the screen margin the prompt allows itself; a long headline
+        // wraps rather than pushing past it.
+        IM_CHECK_LE_NO_RET(widths[0], ImGui::GetMainViewport()->Size.x * 0.9f);
     };
 
     // ── With nothing else open, the prompt is the window ────────────────

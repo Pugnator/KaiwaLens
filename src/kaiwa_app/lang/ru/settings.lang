@@ -181,3 +181,12 @@ settings.language.automatic = Автоматически (как в Windows)
 settings.language.draft = {name} (черновик)
 # en: Dictionary meanings and example sentences stay in English.
 settings.language.content_note = Значения слов и примеры предложений остаются на английском.
+
+# en: Reading strip
+settings.strip = Строка чтения
+# en: A word's colour on the strip comes from how many different days you have looked it up.
+settings.strip.hint = Цвет слова в строке зависит от того, в сколько разных дней вы его искали.
+# en: Learning: days looked up
+settings.strip.learning_days = Изучаемое: дней поиска
+# en: Known: days looked up
+settings.strip.known_days = Знакомое: дней поиска

@@ -246,6 +246,43 @@ void drawKaiwa_settingsWindow()
             ImGui::SetWindowFontScale(1.0f);
         }
 
+        // The reading strip's colours (spec 022, FR-004): after how many
+        // different days a word counts as learning, and as known. Known
+        // always needs more days than learning; each is saved on change,
+        // and Watch uses them from the next line it builds.
+        ImGui::Spacing();
+        ImGui::TextUnformatted(ui::tr("settings.strip"));
+        {
+            ImGui::SetWindowFontScale(0.5f);
+            auto &settings = Settings::SettingsManager::get();
+            int learningDays = settings.getInt("strip.familiarity.learning_days", 2);
+            int knownDays = settings.getInt("strip.familiarity.known_days", 5);
+            kaiwaHint(ui::tr("settings.strip.hint"));
+            ImGui::SetNextItemWidth(160.0f);
+            if (ImGui::InputInt(ui::label("settings.strip.learning_days"), &learningDays))
+            {
+                learningDays = std::clamp(learningDays, 1, 364);
+                settings.setInt("strip.familiarity.learning_days", learningDays);
+                if (knownDays <= learningDays)
+                {
+                    settings.setInt("strip.familiarity.known_days", learningDays + 1);
+                }
+                settings.save();
+            }
+            ImGui::SetNextItemWidth(160.0f);
+            if (ImGui::InputInt(ui::label("settings.strip.known_days"), &knownDays))
+            {
+                knownDays = std::clamp(knownDays, 2, 365);
+                settings.setInt("strip.familiarity.known_days", knownDays);
+                if (learningDays >= knownDays)
+                {
+                    settings.setInt("strip.familiarity.learning_days", knownDays - 1);
+                }
+                settings.save();
+            }
+            ImGui::SetWindowFontScale(1.0f);
+        }
+
         // Resolved once rather than per frame. getMainDatabasePath memoises
         // now, but a display string has no business asking the settings
         // singleton anything sixty times a second.

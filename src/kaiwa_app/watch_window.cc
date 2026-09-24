@@ -47,6 +47,8 @@
 #include "kaiwa_theme.hpp"
 #include "reading_strip.hpp"
 #include "reading_strip_window.hpp"
+#include "familiarity.hpp"
+#include "focus_tour.hpp"
 
 #include "imgui.h"
 #include "lookup_log.hpp"
@@ -143,7 +145,16 @@ struct StripState
     /// placement too, and the placement is only known once the strip has
     /// been measured - which happens a few statements later, in the draw.
     bool pendingLog = false;
+    /// The word under the pointer, since when, and whether its card was
+    /// opened: a card opens after a short rest on a word, not as the
+    /// pointer crosses the strip on its way somewhere else.
+    int hoverToken = -1;
+    double hoverSince = 0.0;
+    bool cardOpened = false;
 };
+
+/// How long the pointer rests on a word before its card opens. [H]
+constexpr double kCardDwellSec = 0.35;
 
 StripState g_strip;
 
@@ -278,8 +289,10 @@ KaiwaUI::Strip::Rect screenAround(const KaiwaUI::Strip::Rect &region)
                                 static_cast<float>(mode->height)};
 }
 
-/// Take the overlay over for the strip: no activation, click-through, and a
-/// size floor low enough for one line of text.
+/// Take the overlay over for the strip: no activation, no frame, and a size
+/// floor low enough for one line of text. Not click-through: the window is
+/// exactly the strip, so it covers nothing of the video, and the words
+/// must be pointable (research R1).
 void seizeHost()
 {
     if (g_strip.ownsHost)
@@ -293,6 +306,10 @@ void seizeHost()
     g_strip.savedMinW = kOverlayMinW;
     g_strip.savedMinH = kOverlayMinH;
     glfwSetWindowSizeLimits(overlayWindow, 1, 1, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    // A card opened from the strip framed the window and made it
+    // resizable; the strip is neither.
+    glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
+    glfwSetWindowAttrib(overlayWindow, GLFW_RESIZABLE, GLFW_FALSE);
 
     // FR-002: the video keeps focus. WS_EX_NOACTIVATE is the only thing
     // that makes a window that MOVES every few hundred milliseconds stop
@@ -305,6 +322,39 @@ void seizeHost()
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE);
     }
     g_strip.ownsHost = true;
+}
+
+/// Hand the overlay to a word card opened from the strip. The card needs
+/// what the strip withholds - activation, a frame, its own size - and
+/// the line stays, so returning to Watch shows it again at once instead
+/// of waiting for the subtitle to change.
+void lendHostToCard()
+{
+    if (!g_strip.ownsHost)
+    {
+        return;
+    }
+    HWND hwnd = glfwGetWin32Window(overlayWindow);
+    if (hwnd != nullptr)
+    {
+        const LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex & ~static_cast<LONG_PTR>(WS_EX_NOACTIVATE));
+    }
+    glfwSetWindowSizeLimits(overlayWindow, g_strip.savedMinW, g_strip.savedMinH, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    g_strip.ownsHost = false;
+}
+
+/// A word on the strip, pointed at long enough: its card, as a word in
+/// the capture popups opens one. Escape comes back to Watch.
+void openCardFor(const KaiwaUI::Strip::Token &token)
+{
+    RECORD_CALL();
+    SnippetProcessor::get().addSnippet(token.surface, KaiwaUI::Strip::currentLine().text);
+    FocusTour::note(Tour::Event::WordLookedUp);
+    lendHostToCard();
+    kaiwaLookupReturnMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+    kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
+    LOG_DEBUG("Strip: card for '{}'\n", token.surface);
 }
 
 #endif
@@ -457,6 +507,11 @@ void drawKaiwa_watchWindow()
         if (text != g_strip.lastText)
         {
             g_strip.lastText = text;
+            // The thresholds as Settings has them now: a change there is
+            // used from the next line (FR-004), not the next Watch.
+            const auto &settings = Settings::SettingsManager::get();
+            g_strip.rule.learningDays = settings.getInt("strip.familiarity.learning_days", 2);
+            g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
             KaiwaUI::Strip::Line line = KaiwaUI::Strip::buildLine(
                 text, tokenizeForStrip(text), g_strip.rule, distinctDaysOf,
                 // US3 owns "saved to flashcards"; until then the
@@ -497,7 +552,7 @@ void drawKaiwa_watchWindow()
 
     const HWND before = GetForegroundWindow();
 
-    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
     glfwSetWindowPos(overlayWindow, static_cast<int>(placement.rect.x), static_cast<int>(placement.rect.y));
     glfwSetWindowSize(overlayWindow, std::max(1, static_cast<int>(placement.rect.w)),
                       std::max(1, static_cast<int>(placement.rect.h)));
@@ -521,11 +576,32 @@ void drawKaiwa_watchWindow()
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                    ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
                                    ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoScrollbar;
+    KaiwaUI::Strip::Hover hover;
     if (ImGui::Begin("##KaiwaReadingStrip", nullptr, flags))
     {
-        KaiwaUI::Strip::draw();
+        hover = KaiwaUI::Strip::draw();
     }
     ImGui::End();
+
+    // What pointing explains, shown under the strip next frame (FR-004):
+    // the legend - the three states, their colours and the thresholds -
+    // for its swatches.
+    KaiwaUI::Strip::setNote(hover.legend ? KaiwaUI::familiarityLegend(g_strip.rule) : std::string());
+
+    // A card for the word the pointer rests on.
+    if (hover.token != g_strip.hoverToken)
+    {
+        g_strip.hoverToken = hover.token;
+        g_strip.hoverSince = now;
+        g_strip.cardOpened = false;
+    }
+    const auto &tokens = KaiwaUI::Strip::currentLine().tokens;
+    if (hover.token >= 0 && hover.token < static_cast<int>(tokens.size()) && !g_strip.cardOpened &&
+        now - g_strip.hoverSince >= kCardDwellSec)
+    {
+        g_strip.cardOpened = true;
+        openCardFor(tokens[static_cast<std::size_t>(hover.token)]);
+    }
     ImGui::PopStyleVar();
     ImGui::PopStyleColor();
 

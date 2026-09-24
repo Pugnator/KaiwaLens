@@ -16,6 +16,12 @@ settings.language.automatic = Automatic (Windows)
 settings.language.draft = {name} (draft)
 # Under the list, in any language but English.
 settings.language.content_note = Dictionary meanings and example sentences stay in English.
+
+# == The reading strip ==
+settings.strip = Reading strip
+settings.strip.hint = A word's colour on the strip comes from how many different days you have looked it up.
+settings.strip.learning_days = Learning: days looked up
+settings.strip.known_days = Known: days looked up
 settings.database_path = Database path
 settings.romanization = Romanization
 settings.reload = Reload settings

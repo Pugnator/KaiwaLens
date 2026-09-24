@@ -46,7 +46,23 @@ const Line &currentLine();
  */
 Rect desiredSize(float maxWidth);
 
+/// Lines shown under the translation while the learner points at
+/// something that explains itself: the legend's swatches, or the
+/// translation. Not a tooltip - an ImGui tooltip cannot leave the host
+/// window, and the host is exactly the strip - so the strip grows to
+/// hold it. "" hides it. Measured by desiredSize.
+void setNote(std::string note);
+
+/// What the pointer is over after a draw. The strip draws and measures;
+/// watch mode decides what pointing at something means.
+struct Hover
+{
+    int token = -1;           ///< index into currentLine().tokens, or -1
+    bool legend = false;      ///< the familiarity legend's swatches
+    bool translation = false; ///< the translation line
+};
+
 /// Draw the line into the current ImGui window, filling it.
-void draw();
+Hover draw();
 
 } // namespace KaiwaUI::Strip
