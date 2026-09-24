@@ -294,6 +294,7 @@ target_include_directories(ac_c_contract PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_c
 
 add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${KOTOBA_INTERNAL_SRCS} ${GTestFiles})
 kaiwa_embed_languages(KaiwaCPP_tests)
+kaiwa_embed_release_notes(KaiwaCPP_tests)
 add_dependencies(KaiwaCPP_tests ac_c_contract)
 
 target_include_directories(KaiwaCPP_tests PUBLIC 

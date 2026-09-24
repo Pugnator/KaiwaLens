@@ -19,6 +19,22 @@ on screen.
 
 ---
 
+## 0.40.34 — Ready for other languages
+
+- Settings has a Language list. For now it holds English and Automatic, which
+  follows Windows. A Russian translation is written and waits for a fluent
+  speaker to read it: a language appears in the list only once someone has.
+- Words fit their windows. The update window, its buttons and status messages
+  grow to their text instead of cutting it off, which some did in English
+  too.
+- What's New shows every change in full. Longer ones used to stop after their
+  first line.
+- Some messages say things more plainly. The word card says "Looked up 5
+  times" where it said "5th lookup", and the counts in the dictionary and
+  Anki windows read naturally for any number.
+- The setup, grammar, card preview and update windows open in their usual
+  place once, forgetting where you last moved them.
+
 ## 0.40.33 — Setting up takes minutes, not an evening
 
 - The first launch now downloads the dictionaries already built: about 280 MB

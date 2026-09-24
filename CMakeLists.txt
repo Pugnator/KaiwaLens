@@ -95,6 +95,15 @@ set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/cpp/settings/ba
 # CMake rather than silently shipping yesterday's text.
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/RELEASE-NOTES.md ${CMAKE_BINARY_DIR}/RELEASE-NOTES.md COPYONLY)
 
+# Re-running CMake refreshes the copy, but GCC's dependency scan does not
+# see `.incbin`: nothing recompiled release_notes.cc, and a notes-only
+# change linked yesterday's text. Each target that compiles it names the
+# copy as its dependency, as the language files do.
+function(kaiwa_embed_release_notes target)
+  set_source_files_properties("${CMAKE_SOURCE_DIR}/src/kaiwa_app/release_notes.cc" TARGET_DIRECTORY ${target}
+                              PROPERTIES OBJECT_DEPENDS "${CMAKE_BINARY_DIR}/RELEASE-NOTES.md")
+endfunction()
+
 set(KAIWA_VERSION_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/VERSION.txt)
 if(NOT EXISTS ${KAIWA_VERSION_FILE})
   message(FATAL_ERROR "Kaiwa version file not found: ${KAIWA_VERSION_FILE}")

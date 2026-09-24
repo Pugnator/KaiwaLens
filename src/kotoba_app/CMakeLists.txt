@@ -175,6 +175,7 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/hotkeys.cc
 )
 kaiwa_embed_languages(KOTOBA_UI_TESTS)
+kaiwa_embed_release_notes(KOTOBA_UI_TESTS)
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC
   ${KAIWA_APP_DIR}/imgui

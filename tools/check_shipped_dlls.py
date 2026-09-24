@@ -28,6 +28,8 @@ from pathlib import Path
 # DLLs shipped by Windows itself. Anything matching these is fine to import
 # without packaging it. The api-ms-win-* and ext-ms-* families are the UCRT
 # and API-set stubs; the rest are core OS libraries this code touches.
+# shcore is Windows 8.1's per-monitor DPI library (GetDpiForMonitor, used by
+# the practice page); System32 has it on every Windows this app supports.
 SYSTEM_PATTERNS = [
     re.compile(r"^api-ms-win-", re.I),
     re.compile(r"^ext-ms-", re.I),
@@ -39,7 +41,7 @@ SYSTEM_PATTERNS = [
         r"iphlpapi|dnsapi|rpcrt4|msvcrt|ntdll|powrprof|propsys|"
         r"wtsapi32|sapi|msimg32|mpr|d3d9|d3d11|dxgi|mf|mfplat|mfreadwrite|"
         r"mfuuid|avicap32|avifil32|msvfw32|oleacc|windowscodecs|urlmon|"
-        r"wininet|winhttp|cryptui|authz|sspicli|combase|coredll)\.dll$",
+        r"wininet|winhttp|cryptui|authz|sspicli|combase|coredll|shcore)\.dll$",
         re.I,
     ),
     # Visual C++ redistributable — shipped beside the app by the ONNX Runtime

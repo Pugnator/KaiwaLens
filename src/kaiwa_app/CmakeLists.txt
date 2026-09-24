@@ -165,6 +165,7 @@ set(CPPSRC
 
 add_executable(KAIWA_APP ${CPPSRC})
 kaiwa_embed_languages(KAIWA_APP)
+kaiwa_embed_release_notes(KAIWA_APP)
 separate_release_and_debug(KAIWA_APP)
 target_include_directories(KAIWA_APP PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS}
   ${CMAKE_CURRENT_SOURCE_DIR})

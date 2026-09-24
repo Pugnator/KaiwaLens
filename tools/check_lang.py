@@ -943,6 +943,13 @@ def self_test() -> int:
 # ─────────────────────────────────────────────────────────────────────────
 
 def main() -> int:
+    # Findings and --review quote translations. Written to a pipe on
+    # Windows, Python uses the ANSI code page, and the first Cyrillic
+    # letter raised UnicodeEncodeError: the report was lost, not printed.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--report", action="store_true")
     parser.add_argument("--review", metavar="CODE")
