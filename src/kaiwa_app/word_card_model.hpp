@@ -149,6 +149,9 @@ struct RelatedWord
 {
     std::string word;
     std::string meaning;
+    /// Its kana reading, shown when the word is pointed at. Empty when the
+    /// dictionary has none, or when it is the word itself (a kana word).
+    std::string reading;
 
     bool operator==(const RelatedWord &) const = default;
 };

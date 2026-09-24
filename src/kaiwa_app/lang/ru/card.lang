@@ -198,6 +198,10 @@ card.relations.opposite = Противоположность:
 card.relations.family = Близкие по смыслу:
 # en: The dictionaries record no related words for this word.
 card.relations.none = В словарях нет связанных слов для этого слова.
+# en: {reading}. Click to open its card.
+card.relations.reading = {reading}. Нажмите, чтобы открыть его карточку.
+# en: Click to open its card.
+card.relations.open = Нажмите, чтобы открыть его карточку.
 
 # == What Save came to ==
 # en: Saved {word} to the Anki deck "{deck}".

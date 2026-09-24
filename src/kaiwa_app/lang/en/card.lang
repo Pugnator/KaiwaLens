@@ -127,6 +127,9 @@ card.relations.sounds_like = Sounds like:
 card.relations.opposite = Opposite of:
 card.relations.family = Same family:
 card.relations.none = The dictionaries record no related words for this word.
+# Shown when the pointer rests on a related word. {reading} is its kana reading.
+card.relations.reading = {reading}. Click to open its card.
+card.relations.open = Click to open its card.
 
 # == What Save came to ==
 # {word} is the word saved; {deck} and {model} are an Anki deck and note

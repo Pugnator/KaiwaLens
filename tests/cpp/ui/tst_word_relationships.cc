@@ -62,6 +62,7 @@ TEST_F(WordRelationships, SoundsLikeComesFromTheSearchLayer)
     const auto *nine = find(relations.soundsLike, "\xE4\xB9\x9D");
     ASSERT_NE(nine, nullptr) << "nine sounds like hurry";
     EXPECT_NE(nine->meaning.find("nine"), std::string::npos) << "and says it means nine: " << nine->meaning;
+    EXPECT_EQ(nine->reading, kana) << "its reading, for the hover";
     EXPECT_EQ(find(relations.soundsLike, kyuu), nullptr) << "a word is not its own homophone";
     EXPECT_LE(relations.soundsLike.size(), 8u);
 }

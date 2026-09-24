@@ -1395,14 +1395,35 @@ void drawKaiwa_wordInfoWindow()
                     ImGui::TextDisabled("%s", ui::tr(s_relations.statementKey));
                 }
                 // Each word with its meaning: a list of homophones is only
-                // useful if it says which one is "nine".
-                for (const auto &section : s_relations.sections)
+                // useful if it says which one is "nine". Pointing at a word
+                // shows its reading; clicking it opens its own card.
+                std::string openWord;
+                for (std::size_t s = 0; s < s_relations.sections.size(); ++s)
                 {
+                    const auto &section = s_relations.sections[s];
                     ImGui::TextDisabled("%s", ui::tr(section.labelKey));
                     ImGui::Indent();
-                    for (const auto &related : section.words)
+                    for (std::size_t w = 0; w < section.words.size(); ++w)
                     {
-                        ImGui::TextUnformatted(related.word.c_str());
+                        const auto &related = section.words[w];
+                        // A stable ID per place in the panel: the word is
+                        // the label, and the same spelling can appear in two
+                        // sections.
+                        const std::string id =
+                            related.word + "###related_" + std::to_string(s) + "_" + std::to_string(w);
+                        if (ImGui::Selectable(id.c_str(), false, ImGuiSelectableFlags_None,
+                                              ImGui::CalcTextSize(related.word.c_str())))
+                        {
+                            openWord = related.word;
+                        }
+                        if (ImGui::IsItemHovered())
+                        {
+                            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+                            ImGui::SetTooltip(
+                                "%s", related.reading.empty()
+                                          ? ui::tr("card.relations.open")
+                                          : ui::fill("card.relations.reading", {{"reading", related.reading}}).c_str());
+                        }
                         if (!related.meaning.empty())
                         {
                             ImGui::SameLine();
@@ -1410,6 +1431,12 @@ void drawKaiwa_wordInfoWindow()
                         }
                     }
                     ImGui::Unindent();
+                }
+                if (!openWord.empty())
+                {
+                    // The card moves to that word, as a lookup of it: the
+                    // snippet changes, so the row and its panels reset.
+                    SnippetProcessor::get().addSnippet(openWord);
                 }
             }
         }
