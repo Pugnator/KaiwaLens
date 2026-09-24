@@ -385,8 +385,8 @@ SelfPlayStats selfPlay(Game g, const World &world, int players, uint32_t seed0, 
             }
             else
             {
-                const auto idx = static_cast<std::size_t>(
-                    std::distance(sc.begin(), std::find(sc.begin(), sc.end(), best)));
+                const auto idx =
+                    static_cast<std::size_t>(std::distance(sc.begin(), std::find(sc.begin(), sc.end(), best)));
                 if (idx < st.wins.size())
                 {
                     st.wins[idx]++;

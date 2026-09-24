@@ -33,8 +33,8 @@ void printDecisionDensity(const Kotoba::Proto::SelfPlayStats &st)
 
 } // namespace
 
-int runProtoLab(const std::string &gameName, uint32_t seed, int players, int worldSize, int maxFreq,
-                int autoGames, int targetDegree)
+int runProtoLab(const std::string &gameName, uint32_t seed, int players, int worldSize, int maxFreq, int autoGames,
+                int targetDegree)
 {
     Kotoba::Proto::Game game{};
     if (!Kotoba::Proto::gameFromName(gameName, game))
@@ -58,9 +58,9 @@ int runProtoLab(const std::string &gameName, uint32_t seed, int players, int wor
         std::cerr << "Could not build a world: " << err << "\n";
         return 1;
     }
-    const double avgDeg =
-        world.kanji.empty() ? 0.0
-                            : 2.0 * static_cast<double>(world.graph.words.size()) / static_cast<double>(world.kanji.size());
+    const double avgDeg = world.kanji.empty() ? 0.0
+                                              : 2.0 * static_cast<double>(world.graph.words.size()) /
+                                                    static_cast<double>(world.kanji.size());
     std::cout << "world: " << world.kanji.size() << " kanji, " << world.graph.words.size() << " compounds, avg degree "
               << static_cast<int>(avgDeg + 0.5) << "\n";
 

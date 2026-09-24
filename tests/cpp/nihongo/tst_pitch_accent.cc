@@ -170,8 +170,8 @@ TEST(PitchCategoryTest, OneMoraAccentedIsAtamadakaByConvention)
 // where the bare "heiban" did.
 TEST(PitchCategoryTest, EveryShapeCanExplainItself)
 {
-    for (const auto category : {PitchCategory::Heiban, PitchCategory::Atamadaka, PitchCategory::Nakadaka,
-                                PitchCategory::Odaka})
+    for (const auto category :
+         {PitchCategory::Heiban, PitchCategory::Atamadaka, PitchCategory::Nakadaka, PitchCategory::Odaka})
     {
         EXPECT_STRNE(Nihongo::pitchCategoryName(category), "unknown");
         EXPECT_STRNE(Nihongo::pitchCategoryJapanese(category), "");
@@ -186,8 +186,7 @@ TEST(PitchCategoryTest, HeibanAndOdakaAreToldApartByTheParticle)
 {
     EXPECT_NE(std::string(Nihongo::pitchCategoryDescription(PitchCategory::Heiban)).find("particle"),
               std::string::npos);
-    EXPECT_NE(std::string(Nihongo::pitchCategoryDescription(PitchCategory::Odaka)).find("particle"),
-              std::string::npos);
+    EXPECT_NE(std::string(Nihongo::pitchCategoryDescription(PitchCategory::Odaka)).find("particle"), std::string::npos);
 }
 
 TEST(PitchCategoryTest, OutOfRangeHasNoCategory)

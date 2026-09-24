@@ -19,8 +19,14 @@ on screen.
 
 ---
 
-## 0.40.34 — Ready for other languages
+## 0.40.34 — A card that stays on its word, and ready for other languages
 
+- Click a word and its card stays on it: pointing at other words no longer
+  replaces the card until you close it. The word is marked in the text.
+- Press Space to go to the next word and Shift+Space to go back, with the
+  card open. Each one opens its card as a click does.
+- Punctuation between the words is no longer looked up when you point at
+  it, and Space steps over it.
 - Settings has a Language list. For now it holds English and Automatic, which
   follows Windows. A Russian translation is written and waits for a fluent
   speaker to read it: a language appears in the list only once someone has.

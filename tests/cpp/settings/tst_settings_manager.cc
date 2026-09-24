@@ -242,8 +242,7 @@ TEST(SettingsManagerConfig, DottedSettersPreserveTheRestOfTheDocument)
     ASSERT_TRUE(manager.reloadFromFile(tempConfig.string(), false));
     EXPECT_EQ(manager.getInt("ui.word_lookup.width", 0), 777);
     EXPECT_EQ(manager.getInt("ui.word_lookup.height", 0), 555);
-    EXPECT_EQ(manager.getDictDir(), originalDictDir)
-        << "walking a dotted key must not replace the YAML root";
+    EXPECT_EQ(manager.getDictDir(), originalDictDir) << "walking a dotted key must not replace the YAML root";
 
     std::ifstream savedFile(tempConfig);
     const std::string saved((std::istreambuf_iterator<char>(savedFile)), std::istreambuf_iterator<char>());
@@ -271,8 +270,7 @@ TEST(SettingsManagerConfig, ValidButIncompleteConfigReceivesMissingDefaults)
     EXPECT_EQ(manager.getDictDir(), "./db/");
     EXPECT_EQ(manager.getInt("ui.word_lookup.width", 0), 680);
     EXPECT_EQ(manager.getInt("ui.word_lookup.height", 0), 560);
-    EXPECT_EQ(manager.getInt("word_lookup", 0), 560)
-        << "unknown user keys should survive default merging";
+    EXPECT_EQ(manager.getInt("word_lookup", 0), 560) << "unknown user keys should survive default merging";
 
     std::ifstream repairedFile(incomplete);
     const std::string repaired((std::istreambuf_iterator<char>(repairedFile)), std::istreambuf_iterator<char>());

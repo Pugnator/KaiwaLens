@@ -134,12 +134,12 @@ struct KAIWA_API SelfPlayStats
 {
     int games = 0;
     int turns = 0;
-    int stalls = 0;      ///< a seat to act with no legal move and no fallback
-    int noChoice = 0;    ///< turns where legalCount() <= 1
-    int withChoice = 0;  ///< turns where legalCount() >= 2
+    int stalls = 0;     ///< a seat to act with no legal move and no fallback
+    int noChoice = 0;   ///< turns where legalCount() <= 1
+    int withChoice = 0; ///< turns where legalCount() >= 2
     double meanTurns = 0.0;
-    std::vector<int> wins; ///< per seat
-    int draws = 0;         ///< games with no single top scorer
+    std::vector<int> wins;   ///< per seat
+    int draws = 0;           ///< games with no single top scorer
     std::vector<int> points; ///< total score per seat, summed over games
     std::string note;
 };

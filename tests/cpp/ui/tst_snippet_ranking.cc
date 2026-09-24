@@ -37,15 +37,15 @@ namespace
 // UTF-8 as escapes throughout. A Japanese literal that has been through one
 // bad save is indistinguishable from a lookup that found nothing, and this
 // repo has already lost a day to exactly that (src/kotoba_app/ui_tests_main.cc).
-constexpr const char *kKoto = "\xe3\x81\x93\xe3\x81\xa8";                 // こと
-constexpr const char *kKotoThing = "\xe4\xba\x8b";                       // 事
-constexpr const char *kKotoZither = "\xe7\x90\xb4";                      // 琴
-constexpr const char *kToki = "\xe3\x81\xa8\xe3\x81\x8d";                // とき
-constexpr const char *kTokiTime = "\xe6\x99\x82";                        // 時
-constexpr const char *kHashi = "\xe3\x81\xaf\xe3\x81\x97";               // はし
-constexpr const char *kHashiBridge = "\xe6\xa9\x8b";                     // 橋
-constexpr const char *kMono = "\xe3\x82\x82\xe3\x81\xae";                // もの
-constexpr const char *kMonoThing = "\xe7\x89\xa9";                       // 物
+constexpr const char *kKoto = "\xe3\x81\x93\xe3\x81\xa8";  // こと
+constexpr const char *kKotoThing = "\xe4\xba\x8b";         // 事
+constexpr const char *kKotoZither = "\xe7\x90\xb4";        // 琴
+constexpr const char *kToki = "\xe3\x81\xa8\xe3\x81\x8d";  // とき
+constexpr const char *kTokiTime = "\xe6\x99\x82";          // 時
+constexpr const char *kHashi = "\xe3\x81\xaf\xe3\x81\x97"; // はし
+constexpr const char *kHashiBridge = "\xe6\xa9\x8b";       // 橋
+constexpr const char *kMono = "\xe3\x82\x82\xe3\x81\xae";  // もの
+constexpr const char *kMonoThing = "\xe7\x89\xa9";         // 物
 constexpr const char *kUsuallyKana = "word usually written using kana alone";
 
 /// The card's entries for @p term, most-wanted first, as entry ids.
@@ -108,20 +108,20 @@ class SnippetRanking : public ::testing::Test
 // ──────────────────────────────────────────────────────────────────────
 TEST(SnippetKanaPredicates, KanaOnlyAcceptsEveryKanaForm)
 {
-    EXPECT_TRUE(isKanaOnly(kKoto));                                       // こと
+    EXPECT_TRUE(isKanaOnly(kKoto));                                              // こと
     EXPECT_TRUE(isKanaOnly("\xe3\x82\xab\xe3\x82\xbf\xe3\x82\xab\xe3\x83\x8a")); // カタカナ
     // ー is U+30FC, inside the katakana block, and a kana word may end in it.
     EXPECT_TRUE(isKanaOnly("\xe3\x82\xb3\xe3\x83\xbc\xe3\x83\x92\xe3\x83\xbc")); // コーヒー
     // Small kana and the iteration marks are kana too.
-    EXPECT_TRUE(isKanaOnly("\xe3\x81\x8d\xe3\x82\x87\xe3\x81\x86"));             // きょう
+    EXPECT_TRUE(isKanaOnly("\xe3\x81\x8d\xe3\x82\x87\xe3\x81\x86")); // きょう
 }
 
 TEST(SnippetKanaPredicates, KanaOnlyRejectsAnythingElse)
 {
-    EXPECT_FALSE(isKanaOnly(kKotoThing));                                  // 事
+    EXPECT_FALSE(isKanaOnly(kKotoThing)); // 事
     // Mixed is not kana: 食べる is what the okurigana rule is about, and the
     // reader is looking at a kanji.
-    EXPECT_FALSE(isKanaOnly("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b"));      // 食べる
+    EXPECT_FALSE(isKanaOnly("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b")); // 食べる
     EXPECT_FALSE(isKanaOnly("word"));
     // Nothing is not kana. An empty snippet must not turn the bonus on for
     // every entry it then finds.

@@ -221,8 +221,8 @@ std::vector<DetectedBox> PaddleOCREngine::detectText(const cv::Mat &image, int m
     }
 
     int side = max_side;
-    for (int pass = 0; pass < kMaxRescales && countFragments(boxes) >= kShatteredFragments && side / 2 >= kMinDetectSide;
-         ++pass)
+    for (int pass = 0;
+         pass < kMaxRescales && countFragments(boxes) >= kShatteredFragments && side / 2 >= kMinDetectSide; ++pass)
     {
         side /= 2;
         LOG_DEBUG("PaddleOCR detection: {} fragments of {} boxes — re-detecting at max_side {}\n",
