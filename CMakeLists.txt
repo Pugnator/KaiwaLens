@@ -231,16 +231,6 @@ if(WIN32)
 endif()
 
 if(MSVC)
-  # TinyLog's LOG_EXCEPTION expands __PRETTY_FUNCTION__ at the call site
-  # (externals/logger/log.hpp:31), so every user of it fails to compile under
-  # MSVC with "undeclared identifier" pointing at OUR file rather than at the
-  # macro. KAIWA_PRETTY_FUNCTION in util/compiler.hpp covers the call sites we
-  # own; this covers the ones the submodule writes for us.
-  #
-  # A shim, not a fix: the fix is in TinyLog, alongside the console-sink bug
-  # already filed as #384. Remove this when that lands.
-  add_definitions("-D__PRETTY_FUNCTION__=__FUNCSIG__")
-
   # The sources are UTF-8 and full of Japanese: kana tables, the pitch-accent
   # small-kana set, the iteration marks furigana treats as kana. MSVC reads
   # source as the system codepage unless told otherwise, so a char32_t literal

@@ -1,6 +1,7 @@
 #include "user_notes.hpp"
 #include <format>
 #include <filesystem>
+#include <fstream>
 #include "settings/manager.hpp"
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
