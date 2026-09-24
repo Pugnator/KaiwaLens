@@ -1,4 +1,5 @@
 #include "kaiwa_snippet.hpp"
+#include "popup_text.hpp"
 #include "lookup_log.hpp"
 #include "kana_proc.hpp"
 #include "nihongo/unicode_convert.hpp"
@@ -199,6 +200,15 @@ std::shared_ptr<const SnippetInfo> SnippetProcessor::snapshot() const
 bool SnippetProcessor::addSnippet(const std::string &text, const std::string &context)
 {
     RECORD_CALL();
+    // Every lookup comes through here - a capture, the strip, a copied
+    // text, a related word - so this is where text with no Japanese in it
+    // stops: the dictionary has nothing for "(ANA) (", and its card only
+    // said so over the one being read (field report, 2026-09-24).
+    if (!PopupText::hasJapanese(text))
+    {
+        LOG_DEBUG("Snippet: not looked up, no Japanese in it: '{}'\n", text);
+        return false;
+    }
     if (!snipQ_->try_enqueue(SnippetRequest{text, context}))
     {
         return false;

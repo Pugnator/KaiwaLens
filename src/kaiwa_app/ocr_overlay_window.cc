@@ -645,11 +645,10 @@ static std::wstring editText(HWND hEdit)
 /// OCR line the word came from, recorded into the lookup history (#368).
 static void requestWordInfo(const std::string &word, const std::string &context = {})
 {
-    if (word.empty())
+    if (word.empty() || !SnippetProcessor::get().addSnippet(word, context))
     {
-        return;
+        return; // nothing queued, so the card would show the last word
     }
-    SnippetProcessor::get().addSnippet(word, context);
     // Hover and click both arrive here, so this is the one place a real
     // look-up can be seen by the tour, whichever way it was made.
     FocusTour::note(Tour::Event::WordLookedUp);

@@ -35,6 +35,8 @@ add_executable(KOTOBA_APP
   ${KAIWA_APP_DIR}/learn_screen.cc
   ${KAIWA_APP_DIR}/kanji_stroke_widget.cc
   ${KAIWA_APP_DIR}/kaiwa_snippet.cc
+  # kaiwa_snippet refuses text with no Japanese in it, by popup_text's rule.
+  ${KAIWA_APP_DIR}/popup_text.cc
   ${KAIWA_APP_DIR}/update_window.cc
   # The palette only - the game applies no application style (see main.cc).
   ${KAIWA_APP_DIR}/kaiwa_theme.cc

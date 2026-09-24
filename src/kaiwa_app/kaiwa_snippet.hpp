@@ -274,6 +274,9 @@ class SnippetProcessor
     /// @param context The full line @p snippetText was met in — recorded
     /// into the user's lookup history (#368) when the lookup completes
     /// un-superseded. "" for sources with no line (clipboard).
+    /// Queue @p snippetText for lookup. False, and nothing queued, when it
+    /// has no Japanese in it (PopupText::hasJapanese) or the queue is full;
+    /// a caller must not switch to the card then.
     bool addSnippet(const std::string &snippetText, const std::string &context = {});
     bool addSnippet(const std::wstring &snippetText, const std::string &context = {});
     std::string getNextWordSnippet();

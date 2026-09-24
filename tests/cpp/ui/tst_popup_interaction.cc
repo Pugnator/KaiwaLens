@@ -179,9 +179,22 @@ TEST(PopupInteraction, PunctuationIsNotAWord)
     EXPECT_TRUE(isWord(L"\u5411\u3044")) << "a kanji and kana";
     EXPECT_TRUE(isWord(L"\u30C6\u30EC\u30D3")) << "katakana";
     EXPECT_TRUE(isWord(L"\u3005")) << "the iteration mark";
-    EXPECT_TRUE(isWord(L"NHK"));
-    EXPECT_TRUE(isWord(L"\uFF12\uFF10")) << "full-width digits";
+    EXPECT_TRUE(isWord(L"\U00020B9F")) << "a kanji beyond U+FFFF, as a surrogate pair";
     EXPECT_TRUE(isWord(L"\u3002\u5411")) << "a word with punctuation stuck to it";
+}
+
+// Field report, 2026-09-24: "(ANA) (" in a subtitle opened a card that
+// could only say no entry was found. What is not Japanese is not looked up.
+TEST(PopupInteraction, OnlyJapaneseIsAWord)
+{
+    EXPECT_FALSE(isWord(L"(ANA)"));
+    EXPECT_FALSE(isWord(L"NHK"));
+    EXPECT_FALSE(isWord(L"\uFF2E\uFF28\uFF2B")) << "full-width letters";
+    EXPECT_FALSE(isWord(L"\uFF12\uFF10")) << "full-width digits";
+    EXPECT_FALSE(isWord(L"120/120"));
+    EXPECT_FALSE(isWord(L"\u041C\u0438\u0440")) << "Cyrillic";
+    EXPECT_FALSE(isWord(L"\U0001F600")) << "an emoji is a surrogate pair too";
+    EXPECT_TRUE(isWord(L"NHK\u306E")) << "Latin with kana attached is Japanese";
 }
 
 TEST(PopupInteraction, ClickAndHoverOnPunctuationDoNothing)

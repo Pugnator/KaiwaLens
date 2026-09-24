@@ -72,10 +72,11 @@ Decision onHover(const std::wstring &display, int charIndex, const std::vector<S
                  const std::string &lastRequested, const std::vector<std::pair<int, int>> &tokens = {});
 
 /**
- * @brief Whether @p token is a word worth looking up: it has a letter, a
- * digit, kana or a kanji. Punctuation the tokenizer split off (、。「」！)
- * stays on screen but is never looked up - its card could only say that
- * nothing was found, and it replaced the card being read.
+ * @brief Whether @p token is a word worth looking up: it has kana or a
+ * kanji (PopupText::isJapaneseChar). Punctuation the tokenizer split off
+ * (、。「」！), Latin words, full-width letters and digits stay on screen but
+ * are never looked up - their card could only say that nothing was found,
+ * and it replaced the card being read.
  */
 bool isWord(const std::wstring &token);
 

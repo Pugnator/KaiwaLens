@@ -35,6 +35,11 @@ TEST(PopupText, OnlyTextWithJapaneseIsJapanese)
     EXPECT_TRUE(hasJapanese("\xE9\xA3\x9F")) << "a kanji";
     EXPECT_TRUE(hasJapanese("\xEF\xBD\xB1")) << "half-width katakana";
     EXPECT_TRUE(hasJapanese("Lv.5 \xE3\x83\xAC\xE3\x83\x99\xE3\x83\xAB")) << "a box mixing both is kept whole";
+    EXPECT_FALSE(hasJapanese("(ANA) (")) << "the field report";
+    EXPECT_FALSE(hasJapanese("\xE3\x83\xBB")) << "the katakana middle dot alone";
+    EXPECT_FALSE(hasJapanese("\xEF\xBC\xAE\xEF\xBC\xA8\xEF\xBC\xAB")) << "full-width letters";
+    EXPECT_FALSE(hasJapanese("\xF0\x9F\x98\x80")) << "an emoji";
+    EXPECT_TRUE(hasJapanese("\xF0\xA0\xAE\x9F")) << "a kanji beyond U+FFFF";
 }
 
 TEST(PopupText, Utf8CharCountHandlesAllLengths)

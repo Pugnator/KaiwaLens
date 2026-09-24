@@ -186,17 +186,22 @@ std::string wideToUtf8(const std::wstring &text)
 #endif
 }
 
+bool isJapaneseChar(wchar_t ch)
+{
+    return (ch >= 0x3041 && ch <= 0x309F) ||                 // hiragana and its marks
+           (ch >= 0x30A1 && ch <= 0x30FF && ch != 0x30FB) || // katakana, the long vowel mark
+           (ch >= 0x3005 && ch <= 0x3007) ||                 // the iteration mark, shime, kanji zero
+           (ch >= 0x3400 && ch <= 0x4DBF) || (ch >= 0x4E00 && ch <= 0x9FFF) || (ch >= 0xF900 && ch <= 0xFAFF) ||
+           (ch >= 0xFF66 && ch <= 0xFF9F) || // half-width katakana
+           // U+20000-U+3FFFF, where the rarer kanji are; not the emoji
+           // planes, whose high surrogates are D83C-D83E.
+           (ch >= 0xD840 && ch <= 0xD8BF);
+}
+
 bool hasJapanese(const std::string &utf8)
 {
-    for (const wchar_t ch : utf8ToWide(utf8))
-    {
-        if ((ch >= 0x3041 && ch <= 0x30FF) || ch == 0x3005 || (ch >= 0x3400 && ch <= 0x4DBF) ||
-            (ch >= 0x4E00 && ch <= 0x9FFF) || (ch >= 0xF900 && ch <= 0xFAFF) || (ch >= 0xFF66 && ch <= 0xFF9F))
-        {
-            return true;
-        }
-    }
-    return false;
+    const std::wstring wide = utf8ToWide(utf8);
+    return std::any_of(wide.begin(), wide.end(), isJapaneseChar);
 }
 
 bool isSeparator(wchar_t ch)

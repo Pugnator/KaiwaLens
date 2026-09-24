@@ -356,7 +356,10 @@ void lendHostToCard()
 void openCardFor(const KaiwaUI::Strip::Token &token)
 {
     RECORD_CALL();
-    SnippetProcessor::get().addSnippet(token.surface, KaiwaUI::Strip::currentLine().text);
+    if (!SnippetProcessor::get().addSnippet(token.surface, KaiwaUI::Strip::currentLine().text))
+    {
+        return; // not a Japanese word: no card, and the strip stays
+    }
     FocusTour::note(Tour::Event::WordLookedUp);
     lendHostToCard();
     g_strip.recolour = true;

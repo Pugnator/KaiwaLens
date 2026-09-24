@@ -1278,6 +1278,9 @@ void registerTests(ImGuiTestEngine *engine)
     test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_has_its_action_row");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
+        // Nothing without Japanese reaches the card: it is refused, and the
+        // card keeps the word it has (field report, 2026-09-24).
+        IM_CHECK_NO_RET(!SnippetProcessor::get().addSnippet(std::string("(ANA) (")));
         showWordCardForTest("\xE5\xAE\x89\xE5\x85\xA8"); // 安全, which records 危険 as its opposite
         IM_CHECK_NO_RET(waitForCardContent(ctx));
         ctx->Yield(4);
@@ -1296,6 +1299,27 @@ void registerTests(ImGuiTestEngine *engine)
             ctx->ItemClick("###card.action.relations");
             ctx->Yield(3);
             IM_CHECK_EQ_NO_RET(header->ContentSize.y, closed);
+
+            // A related word is a way into its own card: clicking the first
+            // one moves the card off 安全 to that word.
+            ctx->ItemClick("###card.action.relations");
+            ctx->Yield(3);
+            const ImGuiTestItemInfo first = ctx->ItemInfo("###related_0_0", ImGuiTestOpFlags_NoError);
+            IM_CHECK_NO_RET(first.ID != 0);
+            if (first.ID != 0)
+            {
+                ctx->ItemClick("###related_0_0");
+                bool moved = false;
+                for (int frame = 0; frame < 600 && !moved; ++frame)
+                {
+                    ctx->Yield();
+                    const auto info = SnippetProcessor::get().snapshot();
+                    moved = info && info->ok && !info->getWords().empty() &&
+                            (info->getWords().front().getKanji().empty() ||
+                             info->getWords().front().getKanji().front() != "\xE5\xAE\x89\xE5\x85\xA8");
+                }
+                IM_CHECK_NO_RET(moved);
+            }
         }
         hideWordCardForTest();
         ctx->Yield(2);
