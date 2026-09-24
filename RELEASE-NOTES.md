@@ -5,7 +5,8 @@ after an update. There is one copy so the two cannot disagree.
 
 **Format, because a parser reads it too.** `## <version>` starts a release and
 everything after the version on that line is its headline. Lines starting
-`- ` are the changes. Anything else here is for people, and is ignored.
+`- ` are the changes, and an indented line under one continues it. Anything
+else here is for people, and is ignored.
 
 Releases are listed newest first. An entry above the version you are running
 is not shown to you — the notes travel with the source and can be ahead of an

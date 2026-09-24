@@ -5,9 +5,7 @@
 
 #include "kaiwa_theme.hpp"
 
-#ifdef KAIWA_UI_TESTS
-#include "imgui_internal.h" // the window a clipped button sat in
-#endif
+#include "imgui_internal.h" // the current window: its flags, and where a clipped button sat
 
 #include "glad/glad.h"
 #include "settings/manager.hpp"
@@ -151,8 +149,21 @@ void kaiwaStatusText(KaiwaStatus status, std::string_view text)
     std::string line = kaiwaStatusGlyph(status);
     line += ' ';
     line += text;
+    // Wrapped at the window's edge: a status is a sentence, and the Anki
+    // browser's ran off the right in English already (spec 024, FR-009).
+    // Not in a window that sizes itself to its content - there the
+    // window grows to the line instead.
+    const bool wrap = (ImGui::GetCurrentWindow()->Flags & ImGuiWindowFlags_AlwaysAutoResize) == 0;
     ImGui::PushStyleColor(ImGuiCol_Text, kaiwaStatusColour(status));
+    if (wrap)
+    {
+        ImGui::PushTextWrapPos(0.0f);
+    }
     ImGui::TextUnformatted(line.c_str());
+    if (wrap)
+    {
+        ImGui::PopTextWrapPos();
+    }
     ImGui::PopStyleColor();
 }
 
@@ -391,6 +402,12 @@ ImVec2 fitted(const char *label, const ImVec2 &size)
     {
         out.x = (std::max)(size.x, labelWidth(label));
     }
+    // A height is a minimum too: 30 px held a label at the size it was
+    // tried at, and cut it in half in a window drawn at full font size.
+    if (size.y > 0.0f)
+    {
+        out.y = (std::max)(size.y, ImGui::GetFrameHeight());
+    }
     return out;
 }
 
@@ -400,7 +417,7 @@ void noteFit(const char *label)
 #ifdef KAIWA_UI_TESTS
     const float needed = labelWidth(label);
     const float width = ImGui::GetItemRectSize().x;
-    if (width + 0.5f < needed)
+    if (width + 0.5f < needed || ImGui::GetItemRectSize().y + 0.5f < ImGui::GetFontSize())
     {
         const std::string_view full(label);
         g_clipped.push_back(

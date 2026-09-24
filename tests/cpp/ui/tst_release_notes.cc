@@ -85,6 +85,24 @@ TEST(ReleaseNotesParser, ReadsVersionsHeadlinesAndItems)
     EXPECT_EQ(entries[1].items.size(), 1u);
 }
 
+TEST(ReleaseNotesParser, AnIndentedLineContinuesTheChangeAboveIt)
+{
+    // The notes wrap at 80 columns. Reading only the "- " line cut every
+    // longer change off mid-sentence on the What's New screen.
+    const auto entries = parseNotes("## 1.0.0\n"
+                                    "- The first launch downloads about 280 MB\n"
+                                    "  instead of roughly 800 MB.\n"
+                                    "- A second change.\n"
+                                    "\n"
+                                    "  An indented line after a blank one is prose, not the change.\n"
+                                    "Unindented prose ends it too.\n"
+                                    "  So this is not joined either.\n");
+    ASSERT_EQ(entries.size(), 1u);
+    ASSERT_EQ(entries[0].items.size(), 2u);
+    EXPECT_EQ(entries[0].items[0], "The first launch downloads about 280 MB instead of roughly 800 MB.");
+    EXPECT_EQ(entries[0].items[1], "A second change.");
+}
+
 TEST(ReleaseNotesParser, MalformedInputLosesEntriesRatherThanThrowing)
 {
     // A broken changelog must not stop the application starting.

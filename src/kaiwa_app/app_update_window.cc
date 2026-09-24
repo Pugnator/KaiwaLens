@@ -533,7 +533,8 @@ void drawKaiwa_appUpdatePrompt()
         {
             ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
                                     ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::SetNextWindowSize(ImVec2(350, 0));
+            // A width to start from, not a limit: the line decides (spec 024).
+            ImGui::SetNextWindowSizeConstraints(ImVec2(350, 0), ImVec2(FLT_MAX, FLT_MAX));
             if (ImGui::Begin("##UpToDate", nullptr,
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
@@ -561,7 +562,8 @@ void drawKaiwa_appUpdatePrompt()
         {
             ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
                                     ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::SetNextWindowSize(ImVec2(350, 0));
+            // A width to start from, not a limit: the line decides (spec 024).
+            ImGui::SetNextWindowSizeConstraints(ImVec2(350, 0), ImVec2(FLT_MAX, FLT_MAX));
             if (ImGui::Begin("##UpdateCheckFailed", nullptr,
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
@@ -589,7 +591,11 @@ void drawKaiwa_appUpdatePrompt()
 
     ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
                             ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(450, 0));
+    // At least 450 px, and as wide as its headline and buttons need: a
+    // fixed 450 cut the headline off in English already, and a
+    // translation is longer (spec 024, FR-009). The release notes wrap
+    // at whatever width that gives.
+    ImGui::SetNextWindowSizeConstraints(ImVec2(450, 0), ImVec2(ImGui::GetIO().DisplaySize.x * 0.9f, FLT_MAX));
 
     bool open = true;
     if (ImGui::Begin(ui::label("update.prompt.title", "KaiwaLensAppUpdate"), &open,
@@ -639,7 +645,7 @@ void drawKaiwa_appUpdatePrompt()
             const float fraction = percent >= 0 ? static_cast<float>(percent) / 100.0f : 0.0f;
             const std::string overlay = percent >= 0 ? ui::fill("common.percent", {{"value", ui::number(percent)}})
                                                      : std::string(ui::tr("update.app.starting"));
-            ImGui::ProgressBar(fraction, ImVec2(-FLT_MIN, 22.0f), overlay.c_str());
+            ImGui::ProgressBar(fraction, ImVec2(-FLT_MIN, 0.0f), overlay.c_str());
             kaiwaHint(ui::tr("update.app.downloading"));
         }
         else if (flow == UpdateFlow::Ready)
