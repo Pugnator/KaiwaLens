@@ -50,4 +50,24 @@ struct KanjiVgStrokeGroup
  */
 KAIWA_API std::vector<KanjiVgStrokeGroup> strokeGroupsFromKanjiVgSvg(const std::string &svgXml);
 
+/// One stroke's drawing, as the KanjiVG_stroke table stores it: the SVG
+/// path data and KanjiVG's stroke type.
+struct KanjiVgStrokePath
+{
+    std::string d;
+    std::string type;
+};
+
+/**
+ * @brief One kanji's strokes, in stroke order, read from its KanjiVG SVG.
+ *
+ * The same data as the KanjiVG_stroke table, for a corpus built before
+ * that table existed or missing a kanji from it: the word card drew no
+ * stroke order at all there (field report, 2026-09-24).
+ * @param svgXml The DECODED SVG text.
+ * @return Ordered by the stroke number in each path's id (-s1, -s2, ...);
+ *         empty when the text does not parse or holds no kvg strokes.
+ */
+KAIWA_API std::vector<KanjiVgStrokePath> strokePathsFromKanjiVgSvg(const std::string &svgXml);
+
 } // namespace DictManagement

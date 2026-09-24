@@ -114,6 +114,20 @@ Search::KanjiStrokePaths GraphicsSearch::stroke_paths_by_cp(uint32_t cp) const
     {
         LOG_EXCEPTION("Exception", e);
     }
+    // A corpus without the KanjiVG_stroke table (built before it), or
+    // without this kanji in it: the SVG holds the same strokes. Without
+    // this the word card drew no stroke order on such a corpus.
+    if (result.d.empty())
+    {
+        if (const std::string svg = svg_by_cp(cp); !svg.empty())
+        {
+            for (auto &path : DictManagement::strokePathsFromKanjiVgSvg(base64_decode(svg)))
+            {
+                result.d.push_back(std::move(path.d));
+                result.type.push_back(std::move(path.type));
+            }
+        }
+    }
     return result;
 }
 

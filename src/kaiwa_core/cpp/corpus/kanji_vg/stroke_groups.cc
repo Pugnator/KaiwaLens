@@ -8,8 +8,10 @@
 #include <libxml/parser.h>
 #include <libxml/tree.h>
 
+#include <algorithm>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace DictManagement
 {
@@ -93,6 +95,55 @@ void walk(xmlNodePtr node, std::string &chain, std::vector<KanjiVgStrokeGroup> &
     }
 }
 
+/// The stroke number in "kvg:05b66-s6": 6. Zero when there is none.
+int strokeNumberOf(std::string_view id)
+{
+    const auto s = id.rfind("-s");
+    if (s == std::string_view::npos)
+    {
+        return 0;
+    }
+    int num = 0;
+    for (const char c : id.substr(s + 2))
+    {
+        if (c < '0' || c > '9')
+        {
+            return 0;
+        }
+        num = num * 10 + (c - '0');
+    }
+    return num;
+}
+
+void collectPaths(xmlNodePtr node, std::vector<std::pair<int, KanjiVgStrokePath>> &out)
+{
+    for (xmlNodePtr cur = node; cur != nullptr; cur = cur->next)
+    {
+        if (cur->type != XML_ELEMENT_NODE)
+        {
+            continue;
+        }
+        if (std::string_view(reinterpret_cast<const char *>(cur->name)) == "path")
+        {
+            const std::string id = attribute(cur, "id");
+            const int number = id.starts_with("kvg:") ? strokeNumberOf(id) : 0;
+            if (number > 0)
+            {
+                // kvg:type: libxml's xmlGetProp matches the local name,
+                // whether or not the kvg prefix was declared.
+                std::string type = attribute(cur, "type");
+                if (type.empty())
+                {
+                    type = attribute(cur, "kvg:type");
+                }
+                out.push_back({number, {attribute(cur, "d"), type}});
+            }
+            continue;
+        }
+        collectPaths(cur->children, out);
+    }
+}
+
 } // namespace
 
 std::vector<KanjiVgStrokeGroup> strokeGroupsFromKanjiVgSvg(const std::string &svgXml)
@@ -108,6 +159,28 @@ std::vector<KanjiVgStrokeGroup> strokeGroupsFromKanjiVgSvg(const std::string &sv
     walk(xmlDocGetRootElement(doc), chain, rows);
     xmlFreeDoc(doc);
     return rows;
+}
+
+std::vector<KanjiVgStrokePath> strokePathsFromKanjiVgSvg(const std::string &svgXml)
+{
+    std::vector<KanjiVgStrokePath> paths;
+    xmlDocPtr doc = xmlReadMemory(svgXml.data(), static_cast<int>(svgXml.size()), "kanjivg.svg", nullptr,
+                                  XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING);
+    if (doc == nullptr)
+    {
+        return paths;
+    }
+    std::vector<std::pair<int, KanjiVgStrokePath>> numbered;
+    collectPaths(xmlDocGetRootElement(doc), numbered);
+    xmlFreeDoc(doc);
+    // Stroke ORDER is the payload: by the number in the id, not by where
+    // the path happens to sit in the document.
+    std::stable_sort(numbered.begin(), numbered.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    for (auto &[number, path] : numbered)
+    {
+        paths.push_back(std::move(path));
+    }
+    return paths;
 }
 
 } // namespace DictManagement

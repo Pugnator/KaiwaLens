@@ -1,5 +1,15 @@
 local lu = require('LuaUnit')
 
+-- Pre-flight: UniDic is a ~1 GB download that the integration run's
+-- prepared database leaves out (prepare_dict.lua builds JMdict and
+-- Tatoeba). Without it every case here failed on missing data, not on
+-- the module; say so and pass, as test_lemma_corpus.lua does for JMdict.
+local unidicOk, unidicEmpty = pcall(isUniDicEmpty)
+if not unidicOk or unidicEmpty then
+    print("SKIP: UniDic not available - these tests need the real dictionary")
+    os.exit(0)
+end
+
 --[[
   Test suite for UniDic search functionality
   Tests the UnidicSearch Lua module which provides access to the UniDic morphological dictionary

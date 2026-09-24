@@ -28,7 +28,7 @@ else
 end
 
 -- Check and prepare Tatoeba dictionary (needed for English search tests)
-local ok_tatoeba, empty_tatoeba = pcall(isTatoebaEmpty)
+local ok_tatoeba, empty_tatoeba = pcall(isTatoebaDictEmpty)
 if not ok_tatoeba then
     print(string.format("[prepare_dict] Failed to check Tatoeba state (%s); rebuilding.", tostring(empty_tatoeba)))
     empty_tatoeba = true

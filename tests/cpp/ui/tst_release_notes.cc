@@ -164,3 +164,48 @@ TEST(ReleaseNotesSelection, TheShippedChangelogParses)
         }
     }
 }
+
+TEST(ReleaseNotesSelection, TheShippedNotesAreScreenTextNotMarkdown)
+{
+    // What's New draws every line as it is written, and the lines are
+    // held to docs/UI-WRITING.md: "**Installing now asks...**" showed its
+    // asterisks, and a change said "corpus" to people who never need the
+    // word. The never-words are the English terms table's.
+    const char *never[] = {"ocr", "snippet", "corpus", "popup", "token", "tokenizer", "unidic", "mecab"};
+    const auto lower = [](std::string s)
+    {
+        for (char &c : s)
+        {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+        return s;
+    };
+    const auto hasWord = [](const std::string &text, const std::string &word)
+    {
+        for (std::size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1))
+        {
+            const std::size_t end = at + word.size();
+            const bool startOk = at == 0 || !std::isalpha(static_cast<unsigned char>(text[at - 1]));
+            const bool endOk = end >= text.size() || !std::isalpha(static_cast<unsigned char>(text[end]));
+            if (startOk && endOk)
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (const auto &entry : embeddedNotes())
+    {
+        std::vector<std::string> lines = entry.items;
+        lines.push_back(entry.headline);
+        for (const auto &line : lines)
+        {
+            EXPECT_EQ(line.find("**"), std::string::npos) << entry.version << ": markdown on screen: " << line;
+            EXPECT_EQ(line.find('`'), std::string::npos) << entry.version << ": markdown on screen: " << line;
+            for (const char *word : never)
+            {
+                EXPECT_FALSE(hasWord(lower(line), word)) << entry.version << " says '" << word << "': " << line;
+            }
+        }
+    }
+}

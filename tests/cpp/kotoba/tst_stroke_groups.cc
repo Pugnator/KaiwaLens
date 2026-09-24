@@ -64,6 +64,34 @@ TEST(KanjiVgStrokeGroups, FlattensNestingIntoAncestorChains)
     }
 }
 
+TEST(KanjiVgStrokePaths, ReadsEveryStrokeInStrokeOrder)
+{
+    // What the card falls back to when the corpus has no KanjiVG_stroke
+    // table: the same d and type, from the SVG.
+    const auto paths = DictManagement::strokePathsFromKanjiVgSvg(kGakuSvg);
+    ASSERT_EQ(paths.size(), 8u);
+    for (std::size_t i = 0; i < paths.size(); ++i)
+    {
+        EXPECT_EQ(paths[i].d, "M" + std::to_string(i + 1) + "," + std::to_string(i + 1)) << "stroke " << i + 1;
+    }
+    EXPECT_EQ(paths[4].type, "\xE3\x90\x96"
+                             "b")
+        << "kvg:type, as the table stores it";
+}
+
+TEST(KanjiVgStrokePaths, OrderComesFromTheStrokeNumberNotTheDocument)
+{
+    const std::string svg = R"kvg(<svg xmlns="http://www.w3.org/2000/svg" xmlns:kvg="http://kanjivg.tagaini.net">
+<g id="kvg:04e00"><path id="kvg:04e00-s10" d="M10"/><path id="kvg:04e00-s2" d="M2"/>
+<path id="kvg:04e00-s1" d="M1"/><path id="other" d="X"/></g></svg>)kvg";
+    const auto paths = DictManagement::strokePathsFromKanjiVgSvg(svg);
+    ASSERT_EQ(paths.size(), 3u) << "a path without a kvg stroke id is not a stroke";
+    EXPECT_EQ(paths[0].d, "M1");
+    EXPECT_EQ(paths[1].d, "M2");
+    EXPECT_EQ(paths[2].d, "M10") << "numeric order: s10 after s2";
+    EXPECT_TRUE(DictManagement::strokePathsFromKanjiVgSvg("not xml").empty());
+}
+
 TEST(KanjiVgStrokeGroups, GarbageParsesToNothing)
 {
     EXPECT_TRUE(DictManagement::strokeGroupsFromKanjiVgSvg("").empty());
