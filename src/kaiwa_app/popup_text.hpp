@@ -39,6 +39,9 @@ struct TextBox
     float y = 0.0f;
     float w = 0.0f;
     float h = 0.0f;
+    /// Which way its text runs, as the engine decided when it recognised it
+    /// (OCRTextResult::vertical, spec 025 R8) - not guessed from the shape.
+    bool vertical = false;
 };
 
 /// The box around a quad's corners, as the detector reports them.
@@ -49,8 +52,8 @@ TextBox boxAround(const std::vector<std::pair<float, float>> &corners);
  *
  * The detector returns boxes in the order its contours came out, which is
  * no order at all. Horizontal writing reads rows top to bottom and each row
- * left to right; vertical writing - when most boxes are taller than wide,
- * the popups' own test - reads columns RIGHT to left and each column top to
+ * left to right; vertical writing - when the engine read most boxes as
+ * vertical (TextBox::vertical) - reads columns RIGHT to left and each column top to
  * bottom. Boxes whose centres lie within the other's extent share a row or
  * column. Everything downstream - the popups, Space stepping through them,
  * the strip's line - takes the boxes in this order, so a two-column

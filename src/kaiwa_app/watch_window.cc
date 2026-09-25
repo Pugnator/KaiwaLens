@@ -197,6 +197,7 @@ std::string joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
             corners.emplace_back(p.x, p.y);
         }
         boxes.push_back(PopupText::boxAround(corners));
+        boxes.back().vertical = item.vertical; // the engine's decision (spec 025 R8)
     }
     std::string text;
     for (const std::size_t index : PopupText::readingOrder(boxes))

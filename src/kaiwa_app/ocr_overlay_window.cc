@@ -582,6 +582,7 @@ void presentOcrResult(bool takeFocus)
             corners.emplace_back(p.x, p.y);
         }
         boxes.push_back(PopupText::boxAround(corners));
+        boxes.back().vertical = item.vertical; // the engine's decision (R8)
     }
     g_pendingModels.clear();
     for (const std::size_t i : PopupText::readingOrder(boxes))

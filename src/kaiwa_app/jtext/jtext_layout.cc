@@ -56,6 +56,11 @@ std::vector<uint32_t> codepoints(std::string_view utf8)
 namespace
 {
 
+/// How far past the wrap a line may run and still count as fitting: float
+/// rounding, not layout. Ten glyphs of a measured em of 32.0001 px are a
+/// 320 px column, and broke after nine without it (spec 025 T031).
+constexpr float kWrapSlack = 0.01f;
+
 /// One glyph of a token with where its bytes are, so a run can be handed
 /// back to the renderer as a substring.
 struct Glyph
@@ -66,7 +71,41 @@ struct Glyph
     float advance = 0.0f; ///< Along the writing direction, at the layout's size.
 };
 
-std::vector<Glyph> glyphsOf(std::string_view text, const Measure &measure, float size)
+/// UTF-8 of one codepoint, for measuring a substitute the text does not hold.
+std::string utf8Of(uint32_t cp)
+{
+    std::string out;
+    if (cp < 0x80)
+    {
+        out += static_cast<char>(cp);
+    }
+    else if (cp < 0x800)
+    {
+        out += static_cast<char>(0xC0 | (cp >> 6));
+        out += static_cast<char>(0x80 | (cp & 0x3F));
+    }
+    else if (cp < 0x10000)
+    {
+        out += static_cast<char>(0xE0 | (cp >> 12));
+        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (cp & 0x3F));
+    }
+    else
+    {
+        out += static_cast<char>(0xF0 | (cp >> 18));
+        out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (cp & 0x3F));
+    }
+    return out;
+}
+
+/// @p vertical: a glyph drawn as its vertical presentation form is measured
+/// as that form. The source's own advance is the horizontal one - 536 units
+/// for the en dash, 894 for the em dash, where their forms are a full em -
+/// and measuring by it shortened their cells and pulled every glyph after
+/// them up the column (spec 025 T031, the dashes set).
+std::vector<Glyph> glyphsOf(std::string_view text, const Measure &measure, float size, bool vertical = false)
 {
     std::vector<Glyph> out;
     std::size_t i = 0;
@@ -82,7 +121,9 @@ std::vector<Glyph> glyphsOf(std::string_view text, const Measure &measure, float
         g.byteBegin = static_cast<int>(i);
         g.byteEnd = static_cast<int>(i + length);
         g.codepoint = codepoints(text.substr(i, length)).front();
-        g.advance = measure.width(text.substr(i, length), size);
+        const VerticalFormEntry form = vertical ? verticalForm(g.codepoint) : VerticalFormEntry{};
+        g.advance = form.form == VerticalForm::Substitute ? measure.width(utf8Of(form.substitute), size)
+                                                          : measure.width(text.substr(i, length), size);
         out.push_back(g);
         i += length;
     }
@@ -103,10 +144,10 @@ struct MeasuredWord
     std::vector<float> segmentAt, segmentExtent, rubyAt;
 };
 
-MeasuredWord measureWord(const Token &token, const Measure &measure, float size, float rubyScale)
+MeasuredWord measureWord(const Token &token, const Measure &measure, float size, float rubyScale, bool vertical = false)
 {
     MeasuredWord w;
-    w.glyphs = glyphsOf(token.text, measure, size);
+    w.glyphs = glyphsOf(token.text, measure, size, vertical);
     w.glyphAt.resize(w.glyphs.size(), 0.0f);
     if (token.ruby.empty() && token.rubySegments.empty())
     {
@@ -205,8 +246,8 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
             continue;
         }
         float gap = penX > 0.0f ? r.wordGap : 0.0f;
-        const bool breaks = r.wrap > 0.0f && w.length > r.wrap;
-        if (r.wrap > 0.0f && penX > 0.0f && penX + gap + w.length > r.wrap && !breaks)
+        const bool breaks = r.wrap > 0.0f && w.length > r.wrap + kWrapSlack;
+        if (r.wrap > 0.0f && penX > 0.0f && penX + gap + w.length > r.wrap + kWrapSlack && !breaks)
         {
             newRow();
             gap = 0.0f;
@@ -254,7 +295,7 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
         for (std::size_t g = 0; g < w.glyphs.size(); ++g)
         {
             const float advance = w.glyphs[g].advance;
-            if (pen > partStart && pen + advance > r.wrap)
+            if (pen > partStart && pen + advance > r.wrap + kWrapSlack)
             {
                 out.words.push_back({static_cast<int>(t),
                                      {partStart, rowTop(partRow)},
@@ -306,8 +347,8 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
     out.direction = Direction::Vertical;
     out.fontSize = size;
     out.rubyScale = r.rubyScale;
-    const float colW = size; // a full-width glyph is an em square
-    const float rubyBand = anyRuby(r.tokens) ? size * r.rubyScale + r.lineGap : 0.0f;
+    const float colW = size * m.em; // a column is one em wide: a full-width glyph's square
+    const float rubyBand = anyRuby(r.tokens) ? colW * r.rubyScale + r.lineGap : 0.0f;
     const float colStride = colW + rubyBand + r.lineGap;
 
     float penY = 0.0f;
@@ -347,14 +388,14 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
     for (std::size_t t = 0; t < r.tokens.size(); ++t)
     {
         const Token &token = r.tokens[t];
-        const MeasuredWord w = measureWord(token, m, size, r.rubyScale);
+        const MeasuredWord w = measureWord(token, m, size, r.rubyScale, /*vertical=*/true);
         if (w.glyphs.empty())
         {
             continue;
         }
         float gap = penY > 0.0f ? r.wordGap : 0.0f;
-        const bool breaks = r.wrap > 0.0f && w.length > r.wrap;
-        if (r.wrap > 0.0f && penY > 0.0f && penY + gap + w.length > r.wrap && !breaks)
+        const bool breaks = r.wrap > 0.0f && w.length > r.wrap + kWrapSlack;
+        if (r.wrap > 0.0f && penY > 0.0f && penY + gap + w.length > r.wrap + kWrapSlack && !breaks)
         {
             newCol();
             gap = 0.0f;
@@ -391,7 +432,7 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
         for (std::size_t g = 0; g < w.glyphs.size(); ++g)
         {
             const float advance = w.glyphs[g].advance;
-            if (pen > partStart && pen + advance > r.wrap)
+            if (pen > partStart && pen + advance > r.wrap + kWrapSlack)
             {
                 out.words.push_back({static_cast<int>(t),
                                      {static_cast<float>(partCol), partStart},
@@ -433,8 +474,8 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
         cell.pos.x = columnX(cell.pos.x);
         if (cell.form == VerticalForm::Offset)
         {
-            cell.pos.x += kSmallKanaOffset * size;
-            cell.pos.y -= kSmallKanaOffset * size;
+            cell.pos.x += kSmallKanaOffset * colW;
+            cell.pos.y -= kSmallKanaOffset * colW;
         }
     }
     for (auto &word : out.words)
@@ -499,7 +540,9 @@ Layout layout(const Request &request, const Measure &measure)
     }
     const float rubyFactor = anyRuby(request.tokens) ? 1.0f + request.rubyScale : 1.0f;
     const float cross = vertical ? request.fit.x : request.fit.y;
-    float size = std::floor((cross / (rubyFactor * (vertical ? 1.0f : measure.lineHeight))) * 2.0f) * 0.5f;
+    // Across a row the extent is a line; across a column, an em.
+    const float perSize = vertical ? (measure.em > 0.0f ? measure.em : 1.0f) : measure.lineHeight;
+    float size = std::floor((cross / (rubyFactor * perSize)) * 2.0f) * 0.5f;
     constexpr float kFloor = 4.0f;
     size = (std::max)(size, kFloor);
     Layout best = at(fitted, measure, size);

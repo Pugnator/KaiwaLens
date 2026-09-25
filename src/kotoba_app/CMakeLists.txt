@@ -210,6 +210,8 @@ target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
   # Compiles appUpdateSetStateForTests, which reaches the update UI's three
   # states without a network call. Not defined for any shipping target.
   KAIWA_UI_TESTS
+  # Spec 025 T031: the vertical-form judgement the kaiwa_jtext tests read.
+  KAIWA_JTEXT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../tests/data/jtext"
   $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>
   $<$<NOT:$<CONFIG:Debug>>:KAIWA_APP_RELEASE>)
 

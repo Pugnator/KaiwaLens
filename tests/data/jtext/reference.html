@@ -1,0 +1,73 @@
+<!doctype html>
+<!--
+  Spec 025 SC-002 / T030: the reference for the widget's vertical glyph forms.
+
+  The same strings the UI tests kaiwa_jtext/vertical_column_<name> draw, set by
+  a browser in writing-mode: vertical-rl with the bundled font, at the same
+  em (32 px) and the same column length (10 em), one em per column and no gap
+  between columns - the widget's popup layout. The browser applies the font's
+  own `vert` feature; the widget cannot (research R1), so this is what it is
+  judged against, glyph by glyph (tests/data/jtext/judgement.txt).
+
+  Regenerate (tools/render_jtext_reference.py does exactly this):
+    chrome --headless=new --disable-gpu --hide-scrollbars
+           --force-device-scale-factor=1 --allow-file-access-from-files
+           --window-size=1240,420 --virtual-time-budget=3000
+           --screenshot=<png> file:///<this file>
+  then crop each block by the positions below into vertical-<name>.png.
+
+  The status line at the bottom says whether the bundled font was the one
+  used; a capture that says otherwise is of a system font and worthless.
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>JText vertical reference</title>
+<style>
+  @font-face {
+    font-family: "KaiwaNoto";
+    src: url("../../../fonts/NotoSansJP-Regular.ttf") format("truetype");
+  }
+  html, body { margin: 0; background: #ffffff; }
+  .block {
+    position: absolute;
+    top: 20px;
+    width: 220px;
+    height: 320px;          /* 10 em: the column length */
+    writing-mode: vertical-rl;
+    font-family: "KaiwaNoto", serif;
+    font-size: 32px;        /* the em; the widget draws at 32 * 1.448 */
+    line-height: 1;         /* a column is one em wide, no gap */
+    color: #000000;
+    font-kerning: none;
+    font-feature-settings: "palt" 0;
+    /* A glyph per em, as the widget sets them: Chrome's default trims the
+       space between adjacent brackets, which moves every cell after them
+       and is spacing, not a glyph form. */
+    text-spacing-trim: space-all;
+  }
+  #sentence  { left:   20px; }
+  #brackets  { left:  260px; }
+  #dashes    { left:  500px; }
+  #punct     { left:  740px; }
+  #smallkana { left:  980px; }
+  #status { position: absolute; left: 20px; top: 370px; font: 16px monospace; color: #000; }
+</style>
+</head>
+<body>
+<div class="block" id="sentence">ワールド・ワイド・ウェッブを「世界中」に…広げましょう。</div>
+<div class="block" id="brackets">「」『』（）［］｛｝〈〉《》【】〔〕</div>
+<div class="block" id="dashes">ー〜｜‐–—…‥</div>
+<div class="block" id="punct">、。・</div>
+<div class="block" id="smallkana">あぁいぃうぅえぇおぉつっやゃゆゅよょわゎアァイィウゥエェオォツッヤャユュヨョワヮカヵケヶ</div>
+<div id="status">font: waiting</div>
+<script>
+  document.fonts.load('32px "KaiwaNoto"', "ワ").then(function (faces) {
+    var ok = faces.length > 0 && document.fonts.check('32px "KaiwaNoto"', "ワ");
+    document.getElementById("status").textContent = ok ? "font: KaiwaNoto loaded" : "font: NOT LOADED";
+  }, function () {
+    document.getElementById("status").textContent = "font: NOT LOADED";
+  });
+</script>
+</body>
+</html>

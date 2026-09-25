@@ -86,6 +86,11 @@ struct Measure
     /// Height of a line at glyph size 1.0 (scaled by the layout); 1.0 for a
     /// font whose line height equals its size.
     float lineHeight = 1.0f;
+    /// A full-width glyph's advance at size 1.0: the em as a fraction of the
+    /// size. Not 1 for ImGui, which sizes a font by its whole line - ascent
+    /// to descent, 1.448 em for the bundled font - so a column, one em wide,
+    /// is narrower than the size.
+    float em = 1.0f;
 };
 
 struct Request

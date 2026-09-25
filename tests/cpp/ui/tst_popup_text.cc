@@ -48,12 +48,26 @@ TEST(PopupText, VerticalColumnsReadRightToLeftThenTopToBottom)
     // Left column (x 100) with two boxes, right column (x 220) with two,
     // handed over in a scrambled order.
     const std::vector<TextBox> boxes = {
-        {100.0f, 300.0f, 80.0f, 250.0f}, // left, lower
-        {220.0f, 20.0f, 85.0f, 170.0f},  // right, upper
-        {102.0f, 20.0f, 80.0f, 260.0f},  // left, upper
-        {218.0f, 210.0f, 85.0f, 300.0f}, // right, lower
+        {100.0f, 300.0f, 80.0f, 250.0f, true}, // left, lower
+        {220.0f, 20.0f, 85.0f, 170.0f, true},  // right, upper
+        {102.0f, 20.0f, 80.0f, 260.0f, true},  // left, upper
+        {218.0f, 210.0f, 85.0f, 300.0f, true}, // right, lower
     };
     EXPECT_EQ(readingOrder(boxes), (std::vector<std::size_t>{1, 3, 2, 0}));
+}
+
+// Which way the text runs is the engine's word, not the boxes' shape (spec
+// 025 R8): a two-glyph caption of tall boxes read as horizontal is rows,
+// and short columns the engine read as vertical are columns.
+TEST(PopupText, ReadingOrderFollowsTheEnginesDirectionNotTheShape)
+{
+    // Tall boxes, horizontal text: one row, left to right. The old ratio
+    // rule read them as two columns, right to left (0, 1).
+    const std::vector<TextBox> tallRows = {{200.0f, 10.0f, 30.0f, 100.0f}, {10.0f, 12.0f, 30.0f, 100.0f}};
+    EXPECT_EQ(readingOrder(tallRows), (std::vector<std::size_t>{1, 0}));
+    // Wide boxes the engine read as vertical: columns, the right one first.
+    const std::vector<TextBox> wideColumns = {{10.0f, 10.0f, 60.0f, 40.0f, true}, {200.0f, 10.0f, 60.0f, 40.0f, true}};
+    EXPECT_EQ(readingOrder(wideColumns), (std::vector<std::size_t>{1, 0}));
 }
 
 TEST(PopupText, HorizontalRowsReadTopToBottomThenLeftToRight)
@@ -72,7 +86,7 @@ TEST(PopupText, ReadingOrderKeepsEveryBoxAndHandlesTheEdges)
     EXPECT_TRUE(readingOrder({}).empty());
     EXPECT_EQ(readingOrder({{5.0f, 5.0f, 50.0f, 20.0f}}), (std::vector<std::size_t>{0}));
     // A tie between tall and wide boxes is read as horizontal writing.
-    const std::vector<TextBox> mixed = {{200.0f, 10.0f, 30.0f, 100.0f}, {10.0f, 10.0f, 150.0f, 30.0f}};
+    const std::vector<TextBox> mixed = {{200.0f, 10.0f, 30.0f, 100.0f, true}, {10.0f, 10.0f, 150.0f, 30.0f}};
     EXPECT_EQ(readingOrder(mixed), (std::vector<std::size_t>{1, 0}));
     // The box around a quad's corners, whatever order they come in.
     const TextBox b = boxAround({{50.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 90.0f}, {50.0f, 90.0f}});

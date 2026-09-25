@@ -184,12 +184,13 @@ std::vector<std::size_t> readingOrder(const std::vector<TextBox> &boxes)
     {
         return order;
     }
-    // Vertical writing when most boxes are taller than wide - the same
-    // test the popups lay themselves out by. A tie is horizontal.
+    // Vertical writing when the engine read most boxes as vertical - the
+    // decision the popups lay themselves out by too (spec 025 R8; this used
+    // to re-derive it from the boxes' shape). A tie is horizontal.
     std::size_t tall = 0;
     for (const auto &b : boxes)
     {
-        tall += b.h > b.w * 1.5f ? 1 : 0;
+        tall += b.vertical ? 1 : 0;
     }
     const bool vertical = tall * 2 > boxes.size();
 

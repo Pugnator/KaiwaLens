@@ -166,6 +166,7 @@ std::vector<const std::string *> orderedRegions(const Kaiwa::OCR::OCREngineResul
             corners.emplace_back(point.x, point.y);
         }
         boxes.push_back(PopupText::boxAround(corners));
+        boxes.back().vertical = item.vertical; // the engine's decision (spec 025 R8)
     }
     std::vector<const std::string *> out;
     out.reserve(result.items.size());

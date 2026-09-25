@@ -11,6 +11,7 @@
 
 #include "imgui_internal.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <string>
 
@@ -64,35 +65,52 @@ ImVec2 add(const ImVec2 &a, const Vec2 &b)
 /// One glyph as a textured quad, upright or turned a quarter turn clockwise
 /// about its cell's centre. The atlas has no vertical alternates; this is
 /// how ー and 〜 stand in a column (research R1).
-void drawGlyph(ImDrawList *draw, ImFont *font, ImFontBaked *baked, const Cell &cell, const ImVec2 &origin, ImU32 colour)
+void drawGlyph(ImDrawList *draw, ImFont *font, ImFontBaked *baked, float size, const Cell &cell, const ImVec2 &origin,
+               ImU32 colour)
 {
     const ImFontGlyph *glyph = baked->FindGlyph(static_cast<ImWchar>(cell.codepoint));
     if (glyph == nullptr || !glyph->Visible)
     {
         return;
     }
-    const ImVec2 at = add(origin, cell.pos);
+    // The atlas bakes at a rounded size and RenderText scales each glyph by
+    // size / baked->Size; so must this, or a column fitted at 13.5 px draws
+    // its glyphs at the baked size instead.
+    const float scale = size / baked->Size;
+    const float x0 = glyph->X0 * scale;
+    const float y0 = glyph->Y0 * scale;
+    const float x1 = glyph->X1 * scale;
+    const float y1 = glyph->Y1 * scale;
+    const ImVec2 cellAt = add(origin, cell.pos);
+    // A glyph's coordinates are from the top of its LINE, which is taller
+    // than the em (ascent to descent); the cell is the em box. Lift the
+    // glyph so its em box - kEmBoxTop above the baseline - is the cell.
+    ImVec2 at = cellAt;
+    at.y -= baked->Ascent * scale - kEmBoxTop * cell.size.x;
     if (!cell.rotate)
     {
-        draw->AddImageQuad(font->ContainerAtlas->TexRef, ImVec2(at.x + glyph->X0, at.y + glyph->Y0),
-                           ImVec2(at.x + glyph->X1, at.y + glyph->Y0), ImVec2(at.x + glyph->X1, at.y + glyph->Y1),
-                           ImVec2(at.x + glyph->X0, at.y + glyph->Y1), ImVec2(glyph->U0, glyph->V0),
+        // Upright in a column: centred across it, so a glyph narrower than
+        // the em (a digit, a Latin letter) stands in the middle, not on the
+        // column's left edge.
+        at.x += (cell.size.x - glyph->AdvanceX * scale) * 0.5f;
+        draw->AddImageQuad(font->ContainerAtlas->TexRef, ImVec2(at.x + x0, at.y + y0), ImVec2(at.x + x1, at.y + y0),
+                           ImVec2(at.x + x1, at.y + y1), ImVec2(at.x + x0, at.y + y1), ImVec2(glyph->U0, glyph->V0),
                            ImVec2(glyph->U1, glyph->V0), ImVec2(glyph->U1, glyph->V1), ImVec2(glyph->U0, glyph->V1),
                            colour);
         return;
     }
-    // Clockwise in screen space (y down): (x, y) about the centre → (-y, x).
-    const ImVec2 centre(at.x + cell.size.x * 0.5f, at.y + cell.size.y * 0.5f);
+    // Clockwise in screen space (y down): (x, y) about the CELL's centre -
+    // the em box's, where the lifted glyph now sits - → (-y, x).
+    const ImVec2 centre(cellAt.x + cell.size.x * 0.5f, cellAt.y + cell.size.y * 0.5f);
     const auto turn = [&](float gx, float gy)
     {
         const float rx = at.x + gx - centre.x;
         const float ry = at.y + gy - centre.y;
         return ImVec2(centre.x - ry, centre.y + rx);
     };
-    draw->AddImageQuad(font->ContainerAtlas->TexRef, turn(glyph->X0, glyph->Y0), turn(glyph->X1, glyph->Y0),
-                       turn(glyph->X1, glyph->Y1), turn(glyph->X0, glyph->Y1), ImVec2(glyph->U0, glyph->V0),
-                       ImVec2(glyph->U1, glyph->V0), ImVec2(glyph->U1, glyph->V1), ImVec2(glyph->U0, glyph->V1),
-                       colour);
+    draw->AddImageQuad(font->ContainerAtlas->TexRef, turn(x0, y0), turn(x1, y0), turn(x1, y1), turn(x0, y1),
+                       ImVec2(glyph->U0, glyph->V0), ImVec2(glyph->U1, glyph->V0), ImVec2(glyph->U1, glyph->V1),
+                       ImVec2(glyph->U0, glyph->V1), colour);
 }
 
 } // namespace
@@ -104,6 +122,12 @@ Measure measureWithCurrentFont()
     m.width = [font](std::string_view text, float size)
     { return font->CalcTextSizeA(size, FLT_MAX, 0.0f, text.data(), text.data() + text.size()).x; };
     m.lineHeight = 1.0f; // ImGui: a line is as tall as the font size
+    // The em: a full-width glyph's advance at the current size, over that
+    // size (0.69 for the bundled font, whose line is 1.448 em).
+    const float probe = ImGui::GetFontSize();
+    const char *ji = "\xE5\xAD\x97"; // 字
+    const float advance = probe > 0.0f ? font->CalcTextSizeA(probe, FLT_MAX, 0.0f, ji, ji + 3).x : 0.0f;
+    m.em = advance > 0.0f ? advance / probe : 1.0f;
     return m;
 }
 
@@ -246,7 +270,7 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
             i = j;
             continue;
         }
-        drawGlyph(draw, font, baked, first, at, colour);
+        drawGlyph(draw, font, baked, layout.fontSize, first, at, colour);
         ++i;
     }
 
@@ -257,11 +281,29 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
     {
         for (std::size_t s = 0; s < run.segments.size() && s < run.positions.size(); ++s)
         {
-            if (run.segments[s].furigana.empty())
+            const std::string &reading = run.segments[s].furigana;
+            if (reading.empty())
             {
                 continue;
             }
-            draw->AddText(font, rubySize, add(at, run.positions[s]), rubyColour, run.segments[s].furigana.c_str());
+            if (!vertical)
+            {
+                draw->AddText(font, rubySize, add(at, run.positions[s]), rubyColour, reading.c_str());
+                continue;
+            }
+            // Beside a column the reading runs down it too, a kana per step
+            // of its own advance - the extent the layout reserved for it.
+            ImVec2 pen = add(at, run.positions[s]);
+            for (std::size_t b = 0; b < reading.size();)
+            {
+                const auto lead = static_cast<unsigned char>(reading[b]);
+                const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+                const char *begin = reading.data() + b;
+                const char *end = begin + (std::min)(length, reading.size() - b);
+                draw->AddText(font, rubySize, pen, rubyColour, begin, end);
+                pen.y += font->CalcTextSizeA(rubySize, FLT_MAX, 0.0f, begin, end).x;
+                b += length;
+            }
         }
     }
 

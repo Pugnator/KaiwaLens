@@ -40,4 +40,11 @@ VerticalFormEntry verticalForm(uint32_t codepoint);
 /// up and to the right, as printed Japanese places small kana.
 constexpr float kSmallKanaOffset = 0.1f;
 
+/// Where the bundled font's ideographic em box starts, in em above the
+/// baseline: OS/2 sTypoAscender 880 of 1000 units, the em box's bottom at the
+/// BASE table's ideographic baseline, -120. A column cell IS that em box, so
+/// a glyph is drawn with its em box's top on the cell's top.
+/// tools/check_vertical_forms.py holds this against the font file.
+constexpr float kEmBoxTop = 0.88f;
+
 } // namespace JText

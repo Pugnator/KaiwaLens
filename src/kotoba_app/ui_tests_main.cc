@@ -55,6 +55,8 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <map>
 #include <set>
 #include <algorithm>
 #include <functional>
@@ -1613,6 +1615,208 @@ void registerTests(ImGuiTestEngine *engine)
         // The second Escape: everything down.
         Popups::clear();
         IM_CHECK_NO_RET(!Popups::any());
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->MouseMoveToPos(ImVec2(1.0f, 1.0f));
+        ctx->Yield(2);
+    };
+
+    /* Vertical glyph forms against a browser (spec 025 SC-002, T031).
+     *
+     * Each set of tests/data/jtext/reference.html drawn by the widget the way
+     * the browser sets it - a 32 px em, 10 em columns, no gap - black on
+     * white at the page's position, and captured. The judgement is a
+     * person's, per glyph, the two captures side by side
+     * (tools/render_jtext_reference.py --compare); it lives in
+     * tests/data/jtext/judgement.txt and the test reads it: every glyph of
+     * the set that the vertical-form table lists must say `matches`.
+     */
+    struct VerticalSet
+    {
+        const char *name;
+        const char *text;
+    };
+    static const VerticalSet kVerticalSets[] = {
+        // ワールド・ワイド・ウェッブを「世界中」に…広げましょう。
+        {"sentence", "\xE3\x83\xAF\xE3\x83\xBC\xE3\x83\xAB\xE3\x83\x89\xE3\x83\xBB\xE3\x83\xAF\xE3\x82\xA4\xE3\x83"
+                     "\x89\xE3\x83\xBB\xE3\x82\xA6\xE3\x82\xA7\xE3\x83\x83\xE3\x83\x96\xE3\x82\x92\xE3\x80\x8C\xE4"
+                     "\xB8\x96\xE7\x95\x8C\xE4\xB8\xAD\xE3\x80\x8D\xE3\x81\xAB\xE2\x80\xA6\xE5\xBA\x83\xE3\x81\x92"
+                     "\xE3\x81\xBE\xE3\x81\x97\xE3\x82\x87\xE3\x81\x86\xE3\x80\x82"},
+        // 「」『』（）［］｛｝〈〉《》【】〔〕
+        {"brackets", "\xE3\x80\x8C\xE3\x80\x8D\xE3\x80\x8E\xE3\x80\x8F\xEF\xBC\x88\xEF\xBC\x89\xEF\xBC\xBB\xEF\xBC"
+                     "\xBD\xEF\xBD\x9B\xEF\xBD\x9D\xE3\x80\x88\xE3\x80\x89\xE3\x80\x8A\xE3\x80\x8B\xE3\x80\x90\xE3"
+                     "\x80\x91\xE3\x80\x94\xE3\x80\x95"},
+        // ー〜｜‐–—…‥
+        {"dashes", "\xE3\x83\xBC\xE3\x80\x9C\xEF\xBD\x9C\xE2\x80\x90\xE2\x80\x93\xE2\x80\x94\xE2\x80\xA6\xE2\x80\xA5"},
+        // 、。・
+        {"punct", "\xE3\x80\x81\xE3\x80\x82\xE3\x83\xBB"},
+        // あぁいぃうぅえぇおぉつっやゃゆゅよょわゎアァイィウゥエェオォツッヤャユュヨョワヮカヵケヶ
+        {"smallkana", "\xE3\x81\x82\xE3\x81\x81\xE3\x81\x84\xE3\x81\x83\xE3\x81\x86\xE3\x81\x85\xE3\x81\x88\xE3"
+                      "\x81\x87\xE3\x81\x8A\xE3\x81\x89\xE3\x81\xA4\xE3\x81\xA3\xE3\x82\x84\xE3\x82\x83\xE3\x82"
+                      "\x86\xE3\x82\x85\xE3\x82\x88\xE3\x82\x87\xE3\x82\x8F\xE3\x82\x8E\xE3\x82\xA2\xE3\x82\xA1"
+                      "\xE3\x82\xA4\xE3\x82\xA3\xE3\x82\xA6\xE3\x82\xA5\xE3\x82\xA8\xE3\x82\xA7\xE3\x82\xAA\xE3"
+                      "\x82\xA9\xE3\x83\x84\xE3\x83\x83\xE3\x83\xA4\xE3\x83\xA3\xE3\x83\xA6\xE3\x83\xA5\xE3\x83"
+                      "\xA8\xE3\x83\xA7\xE3\x83\xAF\xE3\x83\xAE\xE3\x82\xAB\xE3\x83\xB5\xE3\x82\xB1\xE3\x83\xB6"},
+    };
+    // The engine keeps the name's pointer, so the names outlive it.
+    static std::string s_verticalNames[IM_ARRAYSIZE(kVerticalSets)];
+    for (int set = 0; set < static_cast<int>(IM_ARRAYSIZE(kVerticalSets)); ++set)
+    {
+        s_verticalNames[set] = std::string("vertical_column_") + kVerticalSets[set].name;
+        test = IM_REGISTER_TEST(engine, "kaiwa_jtext", s_verticalNames[set].c_str());
+        test->ArgVariant = set;
+        test->GuiFunc = [](ImGuiTestContext *ctx)
+        {
+            const VerticalSet &vs = kVerticalSets[ctx->Test->ArgVariant];
+            // The page's block: 220 x 320 at (20, 20), white, the columns
+            // standing against its right edge.
+            constexpr float kEm = 32.0f;
+            ImGui::SetNextWindowPos(ImVec2(20.0f, 20.0f), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImVec2(220.0f, 320.0f), ImGuiCond_Always);
+            ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+            ImGui::Begin("JTextVertical", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings);
+            JText::Request request;
+            request.direction = JText::Direction::Vertical;
+            const JText::Measure measure = JText::measureWithCurrentFont();
+            request.fontSize = kEm / measure.em; // ImGui sizes by the line; the page by the em
+            request.wrap = 10.0f * kEm;
+            request.lineGap = 0.0f;
+            // One token per glyph: the columns break every ten, as the page's do.
+            const std::string text(vs.text);
+            for (std::size_t i = 0; i < text.size();)
+            {
+                const auto lead = static_cast<unsigned char>(text[i]);
+                const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+                JText::Token token;
+                token.text = text.substr(i, length);
+                request.tokens.push_back(token);
+                i += length;
+            }
+            const JText::Layout layout = JText::layout(request, measure);
+            const ImVec2 origin(ImGui::GetWindowPos().x + 220.0f - layout.size.x, ImGui::GetWindowPos().y);
+            JText::draw("v", layout, request.tokens, origin);
+            ImGui::End();
+            ImGui::PopStyleVar(2);
+            ImGui::PopStyleColor(2);
+        };
+        test->TestFunc = [](ImGuiTestContext *ctx)
+        {
+            const VerticalSet &vs = kVerticalSets[ctx->Test->ArgVariant];
+            ctx->Yield(3);
+            const std::string capture = std::string("jtext-vertical-") + vs.name;
+            ctx->LogInfo("captured %s",
+                         captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), capture).c_str());
+
+            // The verdicts: `<glyph>\t<unjudged|matches|differs>[\t# note]`.
+            std::map<std::string, std::string> verdicts;
+            std::ifstream file(KAIWA_JTEXT_DATA_DIR "/judgement.txt", std::ios::binary);
+            IM_CHECK_NO_RET(file.good());
+            std::string line;
+            while (std::getline(file, line))
+            {
+                if (!line.empty() && line.back() == '\r')
+                {
+                    line.pop_back();
+                }
+                if (line.empty() || line[0] == '#')
+                {
+                    continue;
+                }
+                const std::size_t tab = line.find('\t');
+                if (tab == std::string::npos)
+                {
+                    continue;
+                }
+                const std::size_t end = line.find('\t', tab + 1);
+                verdicts[line.substr(0, tab)] =
+                    line.substr(tab + 1, end == std::string::npos ? std::string::npos : end - tab - 1);
+            }
+            // Every glyph of the set the table has something to say about.
+            const std::string text(vs.text);
+            for (std::size_t i = 0; i < text.size();)
+            {
+                const auto lead = static_cast<unsigned char>(text[i]);
+                const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+                const std::string glyph = text.substr(i, length);
+                i += length;
+                if (JText::verticalForm(JText::codepoints(glyph).front()).form == JText::VerticalForm::None)
+                {
+                    continue;
+                }
+                const auto found = verdicts.find(glyph);
+                const std::string verdict = found == verdicts.end() ? "unlisted" : found->second;
+                ctx->LogInfo("%s: %s", glyph.c_str(), verdict.c_str());
+                IM_CHECK_NO_RET(verdict == "matches");
+            }
+        };
+    }
+
+    /* A vertical popup (spec 025 T032): ワールド ・ ワイド を 世界 in a box
+     * that holds them as two columns. A word is one word down a column -
+     * any glyph of it is the word, and its rectangle runs the length of its
+     * glyphs - and Space goes from the right column's last word to the
+     * left column's first, as a reader does.
+     */
+    test = IM_REGISTER_TEST(engine, "kaiwa_jtext", "vertical_words_are_words");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        using PopupInteraction::WordPosition;
+        Popups::setHeadless(true);
+        std::vector<Popups::Model> models(1);
+        models[0].vertical = true;
+        // 60 x 150 with the 4 px padding: the words fit at 23.5 px as two
+        // columns, ワールド・ on the right and ワイドを世界 on the left.
+        models[0].box = {200, 40, 260, 190};
+        models[0].words = {{"\xE3\x83\xAF\xE3\x83\xBC\xE3\x83\xAB\xE3\x83\x89", true, -1}, // ワールド
+                           {"\xE3\x83\xBB", false, -1},                                    // ・
+                           {"\xE3\x83\xAF\xE3\x82\xA4\xE3\x83\x89", true, -1},             // ワイド
+                           {"\xE3\x82\x92", true, -1},                                     // を
+                           {"\xE4\xB8\x96\xE7\x95\x8C", true, -1}};                        // 世界
+        for (const auto &w : models[0].words)
+        {
+            models[0].text += w.text;
+        }
+        Popups::present(std::move(models));
+        kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+        ctx->Yield(3);
+        ctx->SetRef("##popup0");
+
+        const ImGuiTestItemInfo world = ctx->ItemInfo("**/###w0");
+        const ImGuiTestItemInfo wide = ctx->ItemInfo("**/###w2");
+        IM_CHECK_NO_RET(world.ID != 0 && wide.ID != 0);
+        const ImRect w0 = world.RectFull;
+        const ImRect w2 = wide.RectFull;
+        ctx->LogInfo("w0 %.1f,%.1f %.1fx%.1f; w2 %.1f,%.1f %.1fx%.1f", w0.Min.x, w0.Min.y, w0.GetWidth(),
+                     w0.GetHeight(), w2.Min.x, w2.Min.y, w2.GetWidth(), w2.GetHeight());
+        // A column of four glyphs, each an em square: four times as tall as wide.
+        IM_CHECK_NO_RET(std::fabs(w0.GetHeight() - 4.0f * w0.GetWidth()) <= 2.0f);
+        // ワイド stands in the next column, to the LEFT, from the top.
+        IM_CHECK_NO_RET(w2.Max.x <= w0.Min.x + 0.5f);
+        IM_CHECK_NO_RET(std::fabs(w2.Min.y - w0.Min.y) <= 0.5f);
+        // For the eye: the columns as drawn, ー turned and each glyph in its em.
+        ctx->LogInfo("captured %s",
+                     captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), "jtext_vertical_words").c_str());
+
+        // The third glyph of ワールド is ワールド: pointing at it opens the
+        // card, clicking it pins the whole word.
+        const ImVec2 thirdGlyph(w0.GetCenter().x, w0.Min.y + w0.GetHeight() * 2.5f / 4.0f);
+        ctx->MouseTeleportToPos(thirdGlyph);
+        ctx->Yield(3);
+        IM_CHECK_EQ_NO_RET(kaiwaCurrentMode.load(std::memory_order_relaxed), KaiwaMode::Lookup);
+        ctx->MouseClick(ImGuiMouseButton_Left);
+        ctx->Yield(3);
+        IM_CHECK_NO_RET((Popups::pinned() == WordPosition{0, 0}));
+
+        // Space: from the right column's last word, past ・, to the top of
+        // the left column.
+        ctx->KeyPress(ImGuiKey_Space);
+        ctx->Yield(2);
+        IM_CHECK_NO_RET((Popups::pinned() == WordPosition{0, 2}));
+
+        Popups::clear();
         kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         ctx->MouseMoveToPos(ImVec2(1.0f, 1.0f));
         ctx->Yield(2);

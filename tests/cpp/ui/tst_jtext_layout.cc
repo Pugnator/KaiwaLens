@@ -171,4 +171,169 @@ TEST(JTextLayout, EmptyAndUnmeasurableGiveNothing)
     EXPECT_TRUE(JText::layout(request({word("私")}), Measure{}).cells.empty());
 }
 
+// ── Vertical (T029): columns top to bottom, right to left ────────────────
+
+Request vertical(std::vector<Token> tokens, float wrap = 0.0f)
+{
+    Request r = request(std::move(tokens), wrap);
+    r.direction = Direction::Vertical;
+    return r;
+}
+
+TEST(JTextLayout, VerticalColumnsRunRightToLeftAndGlyphsTopToBottom)
+{
+    // 私 は 学生 です with a 45 px column: 私は学生 (40) in the first column,
+    // です in the second - which stands to the LEFT of it.
+    const Layout l =
+        JText::layout(vertical({word("私"), word("は"), word("学生"), word("です")}, 45.0f), tenPerCodepoint());
+    EXPECT_EQ(l.direction, Direction::Vertical);
+    ASSERT_EQ(l.cells.size(), 6u);
+    ASSERT_EQ(l.words.size(), 4u);
+    EXPECT_EQ(l.lines, 2);
+    // The first column is the rightmost (x 10), top to bottom.
+    EXPECT_FLOAT_EQ(l.cells[0].pos.x, 10.0f);
+    EXPECT_FLOAT_EQ(l.cells[0].pos.y, 0.0f);
+    EXPECT_FLOAT_EQ(l.cells[1].pos.y, 10.0f);
+    EXPECT_FLOAT_EQ(l.cells[3].pos.y, 30.0f);
+    EXPECT_EQ(l.cells[3].line, 0);
+    // です broke to the next column, on the left, from the top.
+    EXPECT_EQ(l.words[3].line, 1);
+    EXPECT_FLOAT_EQ(l.words[3].min.x, 0.0f);
+    EXPECT_FLOAT_EQ(l.words[3].max.x, 10.0f);
+    EXPECT_FLOAT_EQ(l.words[3].min.y, 0.0f);
+    EXPECT_FLOAT_EQ(l.words[3].max.y, 20.0f);
+    EXPECT_FLOAT_EQ(l.cells[4].pos.x, 0.0f);
+    EXPECT_FLOAT_EQ(l.size.x, 20.0f);
+    EXPECT_FLOAT_EQ(l.size.y, 40.0f);
+}
+
+TEST(JTextLayout, VerticalWordLongerThanTheColumnBreaksAtAGlyphAndKeepsItsIndex)
+{
+    // は and a seven-glyph word in a 40 px column: three of its glyphs after
+    // は, four at the top of the next column.
+    const Layout l = JText::layout(vertical({word("は"), word("ワールドワイド")}, 40.0f), tenPerCodepoint());
+    ASSERT_EQ(l.words.size(), 3u);
+    EXPECT_EQ(l.words[1].token, 1);
+    EXPECT_EQ(l.words[2].token, 1);
+    EXPECT_EQ(l.words[1].line, 0);
+    EXPECT_EQ(l.words[2].line, 1);
+    EXPECT_FLOAT_EQ(l.words[1].min.y, 10.0f);
+    EXPECT_FLOAT_EQ(l.words[1].max.y, 40.0f);
+    EXPECT_FLOAT_EQ(l.words[1].min.x, 10.0f) << "the first column is on the right";
+    EXPECT_FLOAT_EQ(l.words[2].min.y, 0.0f);
+    EXPECT_FLOAT_EQ(l.words[2].max.y, 40.0f);
+    EXPECT_FLOAT_EQ(l.words[2].min.x, 0.0f);
+    int glyphsOfWord = 0;
+    for (const auto &cell : l.cells)
+    {
+        glyphsOfWord += cell.token == 1 ? 1 : 0;
+    }
+    EXPECT_EQ(glyphsOfWord, 7);
+}
+
+TEST(JTextLayout, VerticalCellsTakeTheirFormFromTheTable)
+{
+    // 「 ー っ 漢: a bracket with a vertical form, the long-vowel mark with
+    // none, a small kana, a plain kanji.
+    const std::vector<Token> tokens = {word("「", false), word("ーっ漢")};
+    const Layout l = JText::layout(vertical(tokens), tenPerCodepoint());
+    ASSERT_EQ(l.cells.size(), 4u);
+
+    EXPECT_EQ(l.cells[0].form, JText::VerticalForm::Substitute);
+    EXPECT_EQ(l.cells[0].codepoint, 0xFE41u) << "PRESENTATION FORM FOR VERTICAL LEFT CORNER BRACKET";
+    EXPECT_FALSE(l.cells[0].rotate);
+
+    EXPECT_EQ(l.cells[1].form, JText::VerticalForm::Rotate);
+    EXPECT_EQ(l.cells[1].codepoint, 0x30FCu) << "drawn as itself, turned";
+    EXPECT_TRUE(l.cells[1].rotate);
+
+    // っ at y 20 in a 10 px column: 0.1 em right and up, 1 px each way.
+    EXPECT_EQ(l.cells[2].form, JText::VerticalForm::Offset);
+    EXPECT_FLOAT_EQ(l.cells[2].pos.x, 1.0f);
+    EXPECT_FLOAT_EQ(l.cells[2].pos.y, 19.0f);
+    EXPECT_FALSE(l.cells[2].rotate);
+
+    EXPECT_EQ(l.cells[3].form, JText::VerticalForm::None);
+    EXPECT_FLOAT_EQ(l.cells[3].pos.x, 0.0f);
+    EXPECT_FLOAT_EQ(l.cells[3].pos.y, 30.0f);
+
+    // The same words laid out horizontally carry no form at all.
+    const Layout flat = JText::layout(request(tokens), tenPerCodepoint());
+    ASSERT_EQ(flat.cells.size(), 4u);
+    for (const auto &cell : flat.cells)
+    {
+        EXPECT_EQ(cell.form, JText::VerticalForm::None);
+        EXPECT_FALSE(cell.rotate);
+    }
+    EXPECT_EQ(flat.cells[0].codepoint, 0x300Cu) << "the horizontal bracket, not the vertical one";
+}
+
+TEST(JTextLayout, VerticalSubstitutesAreMeasuredAsTheFormThatIsDrawn)
+{
+    // The en dash's own advance is about half an em; its vertical form's is
+    // a full em. Measured as the source, its cell was short and the glyph
+    // after it rode up into it (the dashes set, T031).
+    Measure m = tenPerCodepoint();
+    m.width = [](std::string_view text, float size)
+    {
+        const auto cps = JText::codepoints(text);
+        float w = 0.0f;
+        for (const uint32_t cp : cps)
+        {
+            w += (cp == 0x2013 ? 5.0f : 10.0f) * (size / 10.0f);
+        }
+        return w;
+    };
+    const Layout l = JText::layout(vertical({word("–", false), word("漢")}), m);
+    ASSERT_EQ(l.cells.size(), 2u);
+    EXPECT_EQ(l.cells[0].codepoint, 0xFE32u);
+    EXPECT_FLOAT_EQ(l.cells[0].size.y, 10.0f) << "a full em, the form's advance";
+    EXPECT_FLOAT_EQ(l.cells[1].pos.y, 10.0f) << "the next glyph starts a cell below";
+    // Laid out horizontally the dash is itself, half an em.
+    const Layout flat = JText::layout(request({word("–", false), word("漢")}), m);
+    EXPECT_FLOAT_EQ(flat.cells[1].pos.x, 5.0f);
+}
+
+TEST(JTextLayout, VerticalRubyStandsToTheRightOfItsColumn)
+{
+    Token taberu = word("食べる");
+    taberu.ruby = "たべる";
+    Request r = vertical({taberu});
+    r.rubyScale = 0.5f;
+    const Layout l = JText::layout(r, tenPerCodepoint());
+    ASSERT_EQ(l.ruby.size(), 1u);
+    ASSERT_FALSE(l.ruby[0].positions.empty());
+    // One column, 10 wide, with a 5 px ruby band on its right.
+    EXPECT_FLOAT_EQ(l.cells.front().pos.x, 0.0f);
+    EXPECT_FLOAT_EQ(l.ruby[0].positions[0].x, 10.0f);
+    // た (5 tall at half size) centred beside 食 (10): 2.5 down.
+    EXPECT_FLOAT_EQ(l.ruby[0].positions[0].y, 2.5f);
+    EXPECT_FLOAT_EQ(l.words[0].max.x, 15.0f) << "the word's rect takes its ruby in";
+    EXPECT_FLOAT_EQ(l.size.x, 15.0f);
+}
+
+TEST(JTextLayout, VerticalFitIsBoundByTheBoxsWidth)
+{
+    // 認め ました in a 30 x 40 box. Every size above 13 would break a word
+    // (ました is 3 glyphs: 13.5 * 3 > 40); at 13 認め fills 26 of the first
+    // column and ました (39) the second, 26 px wide in all.
+    Request r;
+    r.tokens = {word("認め"), word("ました")};
+    r.direction = Direction::Vertical;
+    r.fit = {30.0f, 40.0f};
+    r.lineGap = 0.0f;
+    const Layout l = JText::layout(r, tenPerCodepoint());
+    EXPECT_FLOAT_EQ(l.fontSize, 13.0f);
+    EXPECT_EQ(l.lines, 2);
+    EXPECT_LE(l.size.x, 30.0f);
+    EXPECT_LE(l.size.y, 40.0f);
+    ASSERT_EQ(l.words.size(), 2u) << "no word broken";
+
+    // A narrow box: the column's width is the limit.
+    r.fit = {12.0f, 100.0f};
+    const Layout narrow = JText::layout(r, tenPerCodepoint());
+    EXPECT_FLOAT_EQ(narrow.fontSize, 12.0f);
+    EXPECT_EQ(narrow.lines, 1);
+}
+
 } // namespace
