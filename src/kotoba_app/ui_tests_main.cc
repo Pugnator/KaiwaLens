@@ -33,6 +33,7 @@
 #include "kaiwa_snippet.hpp"
 #include "learn_screen.hpp"
 #include "reading_strip_window.hpp"
+#include "jtext/jtext_widget.hpp"
 #include "settings/manager.hpp"
 #include "dicts/dict_mgmt.hpp"
 #include "welcome_window.hpp"
@@ -1413,6 +1414,71 @@ void registerTests(ImGuiTestEngine *engine)
             }
         }
         hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    /* ── The Japanese text widget (spec 025) ───────────────────────────
+     *
+     * Every word the widget draws is an item with a stable ID (###w<i>),
+     * so a test finds it by index whatever the text or the language, and
+     * hover and click come back by index too. A word the dictionary did
+     * not place (。 here) is an item but never hovers.
+     */
+    static JText::Interaction s_jtextSeen;
+    test = IM_REGISTER_TEST(engine, "kaiwa_jtext", "words_are_items");
+    test->GuiFunc = [](ImGuiTestContext *)
+    {
+        ImGui::SetNextWindowSize(ImVec2(400, 200), ImGuiCond_Always);
+        ImGui::Begin("JTextItems", nullptr, ImGuiWindowFlags_NoSavedSettings);
+        JText::Request request;
+        const char *words[] = {"\xE7\xA7\x81", "\xE3\x81\xAF", "\xE5\xAD\xA6\xE7\x94\x9F", "\xE3\x81\xA7\xE3\x81\x99",
+                               "\xE3\x80\x82"}; // 私 は 学生 です 。
+        for (int i = 0; i < 5; ++i)
+        {
+            JText::Token token;
+            token.text = words[i];
+            token.actionable = i < 4;
+            token.role = static_cast<JText::ColourRole>(static_cast<int>(JText::ColourRole::ExampleWord0) + i % 5);
+            request.tokens.push_back(token);
+        }
+        request.fontSize = ImGui::GetFontSize();
+        request.wrap = ImGui::GetContentRegionAvail().x;
+        const JText::Layout layout = JText::layout(request, JText::measureWithCurrentFont());
+        const JText::Interaction seen = JText::draw("words", layout, request.tokens);
+        s_jtextSeen.hovered = seen.hovered;
+        if (seen.clicked >= 0)
+        {
+            s_jtextSeen.clicked = seen.clicked;
+        }
+        s_jtextSeen.screenRects = seen.screenRects;
+        ImGui::End();
+    };
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        s_jtextSeen = JText::Interaction{};
+        ctx->SetRef("JTextItems");
+        ctx->Yield(2);
+        IM_CHECK_EQ_NO_RET(s_jtextSeen.screenRects.size(), 5u);
+        IM_CHECK_NO_RET(ctx->ItemInfo("**/###w2", ImGuiTestOpFlags_NoError).ID != 0);
+        IM_CHECK_NO_RET(ctx->ItemInfo("**/###w4", ImGuiTestOpFlags_NoError).ID != 0);
+        ctx->MouseMove("**/###w2");
+        ctx->Yield(2);
+        IM_CHECK_EQ_NO_RET(s_jtextSeen.hovered, 2);
+        ctx->MouseClick(ImGuiMouseButton_Left);
+        ctx->Yield(2);
+        IM_CHECK_EQ_NO_RET(s_jtextSeen.clicked, 2);
+        // The punctuation is an item (so a test can find it) but never
+        // hoverable: the pointer goes onto it by position, and nothing
+        // reports hover.
+        const ImGuiTestItemInfo dot = ctx->ItemInfo("**/###w4");
+        ctx->LogInfo("word rects: w2 %.0fx%.0f, w4 %.0fx%.0f at font %.0f",
+                     s_jtextSeen.screenRects[2].max.x - s_jtextSeen.screenRects[2].min.x,
+                     s_jtextSeen.screenRects[2].max.y - s_jtextSeen.screenRects[2].min.y, dot.RectFull.GetWidth(),
+                     dot.RectFull.GetHeight(), ImGui::GetFontSize());
+        ctx->MouseMoveToPos(dot.RectFull.GetCenter());
+        ctx->Yield(2);
+        IM_CHECK_EQ_NO_RET(s_jtextSeen.hovered, -1);
+        ctx->MouseMoveToPos(ImVec2(1.0f, 1.0f));
         ctx->Yield(2);
     };
 

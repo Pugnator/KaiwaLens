@@ -100,6 +100,8 @@ struct Cell
 {
     int token = 0;
     uint32_t codepoint = 0;
+    int byteBegin = 0; ///< The glyph's bytes within its token's text.
+    int byteEnd = 0;
     Vec2 pos{};
     Vec2 size{};
     bool rotate = false;
@@ -127,7 +129,9 @@ struct RubyRun
 
 struct Layout
 {
+    Direction direction = Direction::Horizontal;
     float fontSize = 0.0f;
+    float rubyScale = 0.5f;
     std::vector<Cell> cells;
     std::vector<WordRect> words;
     std::vector<RubyRun> ruby;

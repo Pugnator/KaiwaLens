@@ -154,6 +154,10 @@ set(TESTCASE_UI
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_popup_interaction.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_furigana_layout.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_word_card_model.cc
+    # Spec 025: the Japanese text widget's layout and its vertical-form
+    # table, renderer-free like the ruby layout above them.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_jtext_layout.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_vertical_forms.cc
     # Spec 022: the reading strip's decisions - placement, wrapping, the
     # familiarity rule, what the translation line may claim. kaiwa_app has no
     # GUI test harness, so these ARE the strip's tests; all three modules are
