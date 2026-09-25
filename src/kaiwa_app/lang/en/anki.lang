@@ -21,6 +21,8 @@ anki.selected[one] = {count} deck selected
 anki.selected[other] = {count} decks selected
 anki.close = Close
 anki.preview.title = Card Preview
+# Beside the Preview Card button while a card is being fetched from Anki.
+anki.preview.loading = Fetching a card from Anki...
 anki.preview.deck = Deck: {deck}
 anki.preview.reading = Reading:
 anki.preview.meaning = Meaning:

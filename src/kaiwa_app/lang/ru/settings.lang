@@ -184,6 +184,8 @@ settings.language.content_note = Значения слов и примеры п�
 
 # en: Reading strip
 settings.strip = Строка чтения
+# en: Show one line under the video instead of boxes over it
+settings.strip.enabled = Показывать одну строку под видео вместо рамок поверх него
 # en: A word's colour on the strip comes from how many different days you have looked it up.
 settings.strip.hint = Цвет слова в строке зависит от того, в сколько разных дней вы его искали.
 # en: Learning: days looked up

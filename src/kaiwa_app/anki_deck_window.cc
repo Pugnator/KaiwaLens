@@ -175,11 +175,48 @@ void initAnki()
     }
 }
 
+/// A preview loads in steps: one AnkiConnect query per step, sent from
+/// here and read back by pumpPreviewLoad once per frame. It used to spin on
+/// ac_is_busy inside the frame - a full core and a frozen window for up to
+/// four queries of a 5 s timeout each when Anki was closed (#389).
+struct PreviewLoad
+{
+    bool running = false;
+    std::string deck;
+    std::vector<std::string> queries;
+    size_t next = 0; ///< the query to send next
+};
+static PreviewLoad g_preview;
+
+static void finishPreviewLoad();
+
+/// Sends the next query AnkiConnect accepts; with none left, finishes.
+static void advancePreviewQuery()
+{
+    while (g_preview.next < g_preview.queries.size())
+    {
+        const std::string &query = g_preview.queries[g_preview.next++];
+        LOG_DEBUG("[AnkiDeck] ac_import_due attempt {}/{}: query=\"{}\"\n", g_preview.next, g_preview.queries.size(),
+                  query);
+        const AcErrorCode err = ac_import_due(ankiCtx, query.c_str(), 1);
+        if (err == AC_OK)
+        {
+            return; // in flight; pumpPreviewLoad reads the result
+        }
+        LOG_DEBUG("[AnkiDeck] ac_import_due FAILED: err={}\n", static_cast<int>(err));
+    }
+    finishPreviewLoad();
+}
+
 void loadPreviewCard(const std::string &deckName)
 {
     if (!ankiCtx)
     {
         LOG_DEBUG("[AnkiDeck] loadPreviewCard: ankiCtx is null, aborting\n");
+        return;
+    }
+    if (g_preview.running)
+    {
         return;
     }
 
@@ -192,52 +229,51 @@ void loadPreviewCard(const std::string &deckName)
     // Import one card from that deck to have local data
     // Try multiple query strategies — AnkiConnect findNotes can be picky
     // about deck name quoting when names contain spaces or special chars
-    std::vector<std::string> queries = {
+    g_preview.running = true;
+    g_preview.deck = deckName;
+    g_preview.queries = {
         "deck:\"" + deckName + "\"",        // deck:"Name"  (standard)
         "\"deck:" + deckName + "\"",        // "deck:Name"  (full-phrase)
         "deck:\"" + deckName + "\" card:1", // with card:1 filter
         "deck:\"" + deckName + "*\"",       // wildcard for sub-decks
     };
+    g_preview.next = 0;
+    advancePreviewQuery();
+}
 
-    bool imported = false;
-    for (size_t qi = 0; qi < queries.size() && !imported; ++qi)
+/// Once per frame: when the query in flight has finished, takes its result
+/// and either finishes the preview or sends the next query.
+static void pumpPreviewLoad()
+{
+    if (!g_preview.running || !ankiCtx || ac_is_busy(ankiCtx))
     {
-        const auto &query = queries[qi];
-        LOG_DEBUG("[AnkiDeck] ac_import_due attempt {}/{}: query=\"{}\"\n", qi + 1, queries.size(), query);
-        AcErrorCode err = ac_import_due(ankiCtx, query.c_str(), 1);
-        LOG_DEBUG("[AnkiDeck] ac_import_due returned: {}\n", static_cast<int>(err));
-
-        if (err == AC_OK)
-        {
-            LOG_DEBUG("[AnkiDeck] waiting for import to complete...\n");
-            while (ac_is_busy(ankiCtx))
-            {
-            }
-
-            AcResult lastResult = ac_get_last_result(ankiCtx);
-            const char *lastErr = ac_get_last_error(ankiCtx);
-            LOG_DEBUG("[AnkiDeck] import done. last_result: error_code={}, count={}, note_id={}\n",
-                      static_cast<int>(lastResult.error_code), lastResult.count, lastResult.note_id);
-            if (lastErr && lastErr[0])
-            {
-                LOG_DEBUG("[AnkiDeck] last_error: \"{}\"\n", lastErr);
-            }
-
-            if (lastResult.count > 0)
-            {
-                LOG_DEBUG("[AnkiDeck] query #{} succeeded with {} item(s)\n", qi + 1, lastResult.count);
-                imported = true;
-            }
-            else
-            {
-                LOG_DEBUG("[AnkiDeck] query #{} returned 0 items, trying next...\n", qi + 1);
-            }
-        }
-        else
-        {
-            LOG_DEBUG("[AnkiDeck] ac_import_due FAILED: err={}\n", static_cast<int>(err));
-        }
+        return;
     }
+    AcResult lastResult = ac_get_last_result(ankiCtx);
+    const char *lastErr = ac_get_last_error(ankiCtx);
+    LOG_DEBUG("[AnkiDeck] import done. last_result: error_code={}, count={}, note_id={}\n",
+              static_cast<int>(lastResult.error_code), lastResult.count, lastResult.note_id);
+    if (lastErr && lastErr[0])
+    {
+        LOG_DEBUG("[AnkiDeck] last_error: \"{}\"\n", lastErr);
+    }
+    if (lastResult.count > 0)
+    {
+        LOG_DEBUG("[AnkiDeck] query #{} succeeded with {} item(s)\n", g_preview.next, lastResult.count);
+        finishPreviewLoad();
+    }
+    else
+    {
+        LOG_DEBUG("[AnkiDeck] query #{} returned 0 items, trying next...\n", g_preview.next);
+        advancePreviewQuery();
+    }
+}
+
+/// The queries are over: show what the local table now holds for the deck.
+static void finishPreviewLoad()
+{
+    g_preview.running = false;
+    const std::string &deckName = g_preview.deck;
 
     // Recheck local count after import attempts
     int afterCount = ac_get_item_count(ankiCtx, deckName.c_str());
@@ -417,6 +453,7 @@ void drawCardPreviewPopup()
 void drawKaiwa_ankiDeckWindow()
 {
     RECORD_CALL();
+    pumpPreviewLoad();
     if (!initialized)
     {
         initAnki();
@@ -510,7 +547,7 @@ void drawKaiwa_ankiDeckWindow()
             }
         }
 
-        bool canPreview = (selectedCount == 1) && connectionOk;
+        bool canPreview = (selectedCount == 1) && connectionOk && !g_preview.running;
         if (!canPreview)
         {
             ImGui::BeginDisabled();
@@ -525,6 +562,11 @@ void drawKaiwa_ankiDeckWindow()
         if (!canPreview)
         {
             ImGui::EndDisabled();
+        }
+        if (g_preview.running)
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", ui::tr("anki.preview.loading"));
         }
         ImGui::SetWindowFontScale(1.0f);
 

@@ -19,6 +19,17 @@ on screen.
 
 ---
 
+## 0.40.38 — Only Japanese is looked up
+
+- Text that is not Japanese - a name in Latin letters, a bracketed
+  abbreviation, a score - is no longer looked up, so the card stays on
+  the word you were reading.
+- On the card, point at a related word to see its reading, and click it
+  to open its own card. Related words now show their meanings.
+- The log file is complete again. Some lines used to be cut short when
+  two parts of the application wrote at once, which made bug reports
+  harder to read.
+
 ## 0.40.37 — Save a word to Anki from its card
 
 - The word card has a row of buttons: Save to Anki, Grammar, and Related

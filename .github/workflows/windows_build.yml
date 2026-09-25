@@ -196,7 +196,7 @@ jobs:
 
     # kotoba_ui_tests is NOT run here, and the reason is measured rather than
     # assumed (#379). It drives the real ImGui game window through
-    # imgui_test_engine — 7 tests, 14.7 s, green on a developer machine — and
+    # imgui_test_engine — 25 tests, about 15 s, green on a developer machine — and
     # needs a GLFW window with an OpenGL 3.3 core context. Asked directly, run
     # 34048517356 answered:
     #

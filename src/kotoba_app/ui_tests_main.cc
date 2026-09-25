@@ -791,6 +791,29 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // Spec 023 FR-025: the 0.40.32 notes send learners to Settings to turn
+    // the reading strip off, and Settings had nothing for it (#388). The
+    // switch shows the setting's value; it is not toggled here, because the
+    // host's config is the owner's.
+    test = IM_REGISTER_TEST(engine, "kaiwa_settings", "the_reading_strip_has_a_switch");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(4);
+        ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
+        IM_CHECK_NO_RET(content != nullptr);
+        if (content != nullptr)
+        {
+            ctx->SetRef(content);
+            const ImGuiTestItemInfo box = ctx->ItemInfo("###settings.strip.enabled", ImGuiTestOpFlags_NoError);
+            IM_CHECK_NO_RET(box.ID != 0);
+            const bool on = Settings::SettingsManager::get().getBool("strip.enabled", true);
+            IM_CHECK_EQ_NO_RET((box.StatusFlags & ImGuiItemStatusFlags_Checked) != 0, on);
+        }
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
     // ── The update prompt keeps its width through the download ─────────
     // Field report, 0.40.34: once downloaded, the status line set the
     // prompt's width and the buttons' centring pushed it right as the

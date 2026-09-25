@@ -283,6 +283,15 @@ void drawKaiwa_settingsWindow()
             auto &settings = Settings::SettingsManager::get();
             int learningDays = settings.getInt("strip.familiarity.learning_days", 2);
             int knownDays = settings.getInt("strip.familiarity.known_days", 5);
+            // The switch the 0.40.32 notes sent learners here for (spec 023
+            // FR-025, #388). Watch re-reads it on its capture tick, so it
+            // takes effect without leaving Watch.
+            bool stripOn = settings.getBool("strip.enabled", true);
+            if (ImGui::Checkbox(ui::label("settings.strip.enabled"), &stripOn))
+            {
+                settings.setBool("strip.enabled", stripOn);
+                settings.save();
+            }
             kaiwaHint(ui::tr("settings.strip.hint"));
             ImGui::SetNextItemWidth(160.0f);
             if (ImGui::InputInt(ui::label("settings.strip.learning_days"), &learningDays))

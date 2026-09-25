@@ -110,10 +110,12 @@ void kotobaBattleWindowAlreadyPlaced()
     RECORD_CALL();
     s_windowPlaced = true;
 }
-static bool s_syncDone = false;              // true once full Anki import finished
-static bool s_syncing = false;               // true while async import in progress
-static int s_syncCount = 0;                  // items imported in last sync
-static bool s_decksLoaded = false;           // deck name list fetched from local DB
+static bool s_syncDone = false;    // true once full Anki import finished
+static bool s_syncing = false;     // true while async import in progress
+static int s_syncCount = 0;        // items imported in last sync
+static int s_syncAgeMin = -1;      // minutes old the cache was when a launch skipped the sync; -1 = synced now
+static bool s_poolRetried = false; // the one-time empty-pool reload after init has been tried
+static bool s_decksLoaded = false; // deck name list fetched from local DB
 static std::vector<std::string> s_deckNames; // cached deck names
 static int s_deckIdx = 0;                    // selected deck index (0 = All)
 static std::chrono::steady_clock::time_point s_lastPoolReload;
@@ -1153,6 +1155,11 @@ static void drawMenuScreen(KotobaBattle &game)
         const char *dots[] = {".", "..", "...", "....", "....."};
         int di = static_cast<int>(t * 2.0f) % 5;
         ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "Syncing Anki decks%s", dots[di]);
+    }
+    else if (s_syncDone && s_syncAgeMin >= 0)
+    {
+        ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.3f, 1.0f), "Anki cards from %d min ago (%d cards)", s_syncAgeMin,
+                           s_syncCount);
     }
     else if (s_syncDone)
     {
@@ -6533,6 +6540,11 @@ void drawKaiwa_kotobaBattleWindow()
                     LOG_INFO("KotobaBattle: Anki cache is {} min old, under the {} min limit — skipping sync\n",
                              age / 60, maxAgeSeconds / 60);
                     s_syncing = false;
+                    // The cache stands in for the sync: the menu says so,
+                    // with its age, rather than showing nothing (#390).
+                    s_syncAgeMin = static_cast<int>(age / 60);
+                    s_syncCount = ac_get_item_count(s_ankiCtx, nullptr);
+                    s_syncDone = true;
                 }
                 else
                 {
@@ -6633,6 +6645,7 @@ void drawKaiwa_kotobaBattleWindow()
     {
         AcResult res = ac_get_last_result(s_ankiCtx);
         s_syncCount = res.count;
+        s_syncAgeMin = -1;
         s_syncDone = true;
         s_syncing = false;
         // Deck names already cached from init; no reset needed.
@@ -6646,7 +6659,8 @@ void drawKaiwa_kotobaBattleWindow()
     // If pool is empty and not syncing, no need to keep retrying on the
     // render thread — the user must change filters (sets poolDirty) and
     // startRound will reload automatically.
-    if (s_initialized.load(std::memory_order_acquire) && !s_syncing && !s_syncDone && game.getWordPoolSize() == 0)
+    if (s_initialized.load(std::memory_order_acquire) && !s_syncing && !s_syncDone && !s_poolRetried &&
+        game.getWordPoolSize() == 0)
     {
         // One-time retry after init in case Anki DB had data from a
         // previous session that wasn't loaded during init.
@@ -6654,6 +6668,7 @@ void drawKaiwa_kotobaBattleWindow()
         if (std::chrono::duration_cast<std::chrono::seconds>(now - s_lastPoolReload).count() >= 10)
         {
             s_lastPoolReload = now;
+            s_poolRetried = true; // one retry, as the comment says - not one every 10 s
             LOG_INFO("KotobaBattle: pool empty, retrying reload\n");
             backgroundWork().run([&game]() { game.reloadWordPool(); });
         }
