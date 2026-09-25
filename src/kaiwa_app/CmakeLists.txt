@@ -132,6 +132,8 @@ set(CPPSRC
   jtext/jtext_layout.cc
   jtext/vertical_forms.cc
   jtext/jtext_widget.cc
+  popup_host_window.cc
+  ocr_popups.cc
   kanji_stroke_widget.cc
   word_card_model.cc
   word_relationships.cc

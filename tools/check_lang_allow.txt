@@ -17,7 +17,8 @@ anki_deck_window.cc	\"deck:	# an AnkiConnect search query, not interface text
 anki_deck_window.cc	\" card:1	# an AnkiConnect search query, not interface text
 app_update_window.cc	\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"	# the installer's command line, not interface text
 setup.source.unidic	unidic	# the licence list must name the data source it acknowledges
-ocr_overlay_window.cc	Noto Sans JP	# a font face name, not text
+popup_host_window.cc	KaiwaLens popups	# the popup host's window title: a tool window, never in the taskbar or Alt-Tab; captures find it by name
+popup_host_window.cc	#version 330	# the GLSL version string for the OpenGL backend
 translation_source.cc	from 	# describeTranslation: a debug description for the log, not interface text
 translation_source.cc	no source	# describeTranslation: a debug description for the log, not interface text
 ui_text.cc	generated from English	# the draft summary the log reads; the Settings list words its own (spec 024 T051)

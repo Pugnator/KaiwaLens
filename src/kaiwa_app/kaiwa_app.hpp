@@ -276,10 +276,11 @@ bool hasOcrPopups();
 /// word to move to.
 bool stepOcrWord(int step);
 
-/// Consume a pending OCR result and (re)build the popup windows for it.
-/// @param takeFocus foreground-activate the first popup so it receives ESC.
-///   Pass false in watch mode — results refresh continuously and must never
-///   pull focus away from the video being watched.
+/// Consume a pending OCR result and (re)build the popups for it.
+/// @param takeFocus true for a one-off capture: rebuild even when the text
+///   is the same as last time. Pass false in watch mode, where results
+///   refresh continuously and an unchanged line must not flicker. Nothing
+///   takes focus either way - Escape is the global dismiss hotkey (#278).
 void presentOcrResult(bool takeFocus);
 
 /// Watch mode (issue #273): remember the selected screen region and reset the

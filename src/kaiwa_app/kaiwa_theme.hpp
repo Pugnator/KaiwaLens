@@ -83,6 +83,16 @@ struct KaiwaPalette
     /// tools/check_contrast.py like the rest.
     static constexpr int kExampleWords = 5;
     ImVec4 exampleWord[kExampleWords];
+
+    /// The capture popups' own colours (spec 025 US2). They sit over the
+    /// screen, not on the application's ground, so they are the same in
+    /// both themes: the dark ground the RichEdit windows painted, a green
+    /// frame, light ink, and five hues for the words measured on that
+    /// ground - the light theme's example hues would be dark on dark.
+    ImVec4 popupGround;
+    ImVec4 popupFrame;
+    ImVec4 popupInk;
+    ImVec4 popupWord[kExampleWords];
 };
 
 /// What a status message means. Named rather than coloured at the call site,

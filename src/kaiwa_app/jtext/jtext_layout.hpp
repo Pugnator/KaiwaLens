@@ -54,6 +54,11 @@ enum class ColourRole
     ExampleWord2,
     ExampleWord3,
     ExampleWord4,
+    PopupWord0, ///< The capture popups' five hues, on the popup ground.
+    PopupWord1,
+    PopupWord2,
+    PopupWord3,
+    PopupWord4,
     Accent
 };
 

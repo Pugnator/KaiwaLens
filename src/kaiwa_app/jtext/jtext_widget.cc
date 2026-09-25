@@ -42,6 +42,12 @@ ImU32 colourOf(ColourRole role)
     case ColourRole::ExampleWord3:
     case ColourRole::ExampleWord4:
         return ImGui::GetColorU32(p.exampleWord[static_cast<int>(role) - static_cast<int>(ColourRole::ExampleWord0)]);
+    case ColourRole::PopupWord0:
+    case ColourRole::PopupWord1:
+    case ColourRole::PopupWord2:
+    case ColourRole::PopupWord3:
+    case ColourRole::PopupWord4:
+        return ImGui::GetColorU32(p.popupWord[static_cast<int>(role) - static_cast<int>(ColourRole::PopupWord0)]);
     case ColourRole::Accent:
         return ImGui::GetColorU32(p.accentText);
     case ColourRole::Ink:

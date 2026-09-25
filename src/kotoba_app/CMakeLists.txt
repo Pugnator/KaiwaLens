@@ -134,6 +134,12 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/jtext/jtext_layout.cc
   ${KAIWA_APP_DIR}/jtext/vertical_forms.cc
   ${KAIWA_APP_DIR}/jtext/jtext_widget.cc
+  # Spec 025 US2: the capture popups as widgets. Headless here - no host
+  # window, drawn into the test host's own window - so every behaviour
+  # short of the window itself is tested (research R10).
+  ${KAIWA_APP_DIR}/popup_host_window.cc
+  ${KAIWA_APP_DIR}/ocr_popups.cc
+  ${KAIWA_APP_DIR}/popup_interaction.cc
   ${KAIWA_APP_DIR}/word_card_model.cc
   ${KAIWA_APP_DIR}/word_relationships.cc
   ${KAIWA_APP_DIR}/flashcard_save.cc
@@ -195,7 +201,8 @@ add_dependencies(KOTOBA_UI_TESTS Fonts)
 set_target_properties(KOTOBA_UI_TESTS PROPERTIES OUTPUT_NAME "kotoba_ui_tests")
 
 # Console subsystem on purpose: the results ARE the output.
-target_link_libraries(KOTOBA_UI_TESTS PUBLIC glfw opengl32 shcore)
+# comctl32: the popup host's hit-test subclass (SetWindowSubclass).
+target_link_libraries(KOTOBA_UI_TESTS PUBLIC glfw opengl32 shcore comctl32)
 target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
   IMGUI_ENABLE_TEST_ENGINE
   IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=1

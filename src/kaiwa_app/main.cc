@@ -21,6 +21,8 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include "kaiwa_snippet.hpp"
+#include "ocr_popups.hpp"
+#include "popup_host_window.hpp"
 #include "lookup_log.hpp"
 #include "nihongo/grammar/constructions.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
@@ -678,12 +680,18 @@ int main()
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         glfwSwapBuffers(overlayWindow);
+
+        // The capture popups live in a window of their own (spec 025):
+        // their frame after this one, whatever mode the shell is in - the
+        // card can be open beside them.
+        KaiwaUI::Popups::frame();
     }
 
     LOG_DEBUG("Cleaning up...\n");
 
     // Destroy any remaining OCR popup windows before teardown.
     destroyOcrPopups();
+    KaiwaUI::PopupHost::shutdown();
 
     // Stop background threads FIRST so they don't touch torn-down resources.
     stopHotkeyListener();

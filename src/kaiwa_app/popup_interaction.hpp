@@ -1,19 +1,19 @@
 /**
  * @file popup_interaction.hpp
- * @brief Interaction policy for the OCR result popups.
+ * @brief What pointing at, clicking and stepping through the words of a
+ *        capture's popups mean - the policy, apart from any window.
  *
- * Separates *what should happen* from *how the message arrived*. The window
- * procedures do Win32 hit-testing (EM_CHARFROMPOS) and then execute whatever
- * this layer decides; every branch that has historically carried a bug —
- * clicking a construction vs. a token vs. a separator, hover debouncing,
- * ESC's two-stage dismissal — is a pure function here and unit-tested in
- * tests/cpp/ui/tst_popup_interaction.cc.
+ * By word, since spec 025: the popups know their text as words (the
+ * tokenizer's), and a decision is about word `index` of a popup. The
+ * character-position form this replaced recovered the word from a caret
+ * position in a text control; that control is gone, and so is the
+ * recovery (research R11).
  *
- * Deliberately free of dictionary/Lua calls: a lookup that needs the
- * deinflection scan is returned as ScanFrom with the raw tail, and the caller
- * runs Grammar::scanLookupPrefix on it (itself covered by the Lua suites).
+ * Pure functions with no ImGui or Win32 in them, so cpp_tests pin every
+ * rule: a construction wins over the word inside it; punctuation is shown
+ * and never looked up; a hover is debounced on the word; Space steps over
+ * words and skips what is not one; Escape has two stages.
  */
-
 #pragma once
 
 #include <string>
@@ -22,19 +22,20 @@
 
 namespace PopupInteraction
 {
-/// A recognized grammar construction, in display-text coordinates.
-struct Span
+
+/// One word of a popup, as the popups know it.
+struct Word
 {
-    int begin = 0;
-    int end = 0;
-    std::string surface; ///< raw (separator-free) matched text
+    std::string text;  ///< As recognised.
+    bool word = false; ///< Japanese, so it can be looked up; false for punctuation, Latin, digits.
+    int span = -1;     ///< The construction span it belongs to, or -1.
 };
 
 enum class Action
 {
-    None,           ///< nothing to do (separator, out of range, debounced)
-    LookupExact,    ///< look up `payload` verbatim (construction, whole line)
-    ScanFrom,       ///< scan `payload` for the longest match; `fallback` if none
+    None,           ///< nothing to do (not a word, out of range, debounced)
+    LookupExact,    ///< look up `payload` verbatim (a construction, or the whole line)
+    ScanFrom,       ///< scan `payload` for the longest dictionary match; `fallback` if none
     Dismiss,        ///< close everything, back to Idle
     ReturnToResults ///< close only the word card, keep the popups
 };
@@ -44,48 +45,37 @@ struct Decision
     Action action = Action::None;
     std::string payload;
     std::string fallback; ///< used when a ScanFrom finds nothing
-
-    /// The text this decision would ultimately request, ignoring scanning.
-    /// Handy for debounce bookkeeping and assertions.
-    const std::string &requested() const
-    {
-        return payload;
-    }
+    /// What this decision is ABOUT, for the hover debounce: the
+    /// construction's surface, or the word itself.
+    std::string identity;
 };
 
 /**
- * @brief Decide what a click at @p charIndex in @p display means.
+ * @brief A click on word @p index.
  *
- * A click inside a construction span looks the whole pattern up; otherwise
- * the token under the cursor becomes the start of a scan so verb chains
- * resolve whole (向い → 向いています).
+ * A construction wins over the word inside it: clicking anywhere in
+ * ～なければならない explains the pattern, not one morpheme of it. Otherwise
+ * the scan runs from the word through the rest of the line, so an
+ * auxiliary chain resolves whole, with the word alone as the fallback.
+ * Not a word (punctuation, Latin): nothing.
+ *
+ * @param spanSurfaces The surface of each construction span, by span index.
  */
-Decision onClick(const std::wstring &display, int charIndex, const std::vector<Span> &spans,
-                 const std::vector<std::pair<int, int>> &tokens = {});
+Decision onClick(const std::vector<Word> &words, int index, const std::vector<std::string> &spanSurfaces);
 
-/**
- * @brief Same as onClick, with debouncing: returns Action::None when the
- * resolved text equals @p lastRequested, so sweeping the mouse across one
- * word does not re-issue lookups.
- */
-Decision onHover(const std::wstring &display, int charIndex, const std::vector<Span> &spans,
-                 const std::string &lastRequested, const std::vector<std::pair<int, int>> &tokens = {});
+/// As a click, debounced: nothing when the word (or construction) is the one
+/// already requested, so moving within a word does not re-issue the lookup.
+Decision onHover(const std::vector<Word> &words, int index, const std::vector<std::string> &spanSurfaces,
+                 const std::string &lastRequested);
 
-/**
- * @brief Whether @p token is a word worth looking up: it has kana or a
- * kanji (PopupText::isJapaneseChar). Punctuation the tokenizer split off
- * (、。「」！), Latin words, full-width letters and digits stay on screen but
- * are never looked up - their card could only say that nothing was found,
- * and it replaced the card being read.
- */
-bool isWord(const std::wstring &token);
+/// Japanese, or it is not looked up.
+bool isWord(const std::string &utf8);
 
-/// A token among all the popups: popup, then token, in reading order.
+/// A word among all the popups: popup, then word, in reading order.
 struct WordPosition
 {
     int popup = -1;
     int token = -1;
-
     bool valid() const
     {
         return popup >= 0 && token >= 0;
@@ -96,20 +86,13 @@ struct WordPosition
     }
 };
 
-/**
- * @brief Where Space (@p step +1) or Shift+Space (-1) moves from @p from:
- * the next token that is a word, across the popups in reading order,
- * wrapping round at either end. From nowhere, the first word (the last,
- * stepping back).
- * @param words per popup, per token: whether it is a word (isWord).
- * @return an invalid position when there is no word at all.
- */
+/// The next (step > 0) or previous word from @p from over every popup's
+/// words, skipping what is not a word, wrapping at the ends. From nowhere:
+/// the first word, or the last when stepping back.
 WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition from, int step);
 
-/**
- * @brief Keyboard policy. ESC dismisses in two stages (card first, then
- * popups); Enter looks up the whole recognized line.
- * @param inLookupMode true when the word card is currently open.
- */
+/// A key on the popups: Escape closes the card first and the popups
+/// second; Enter looks up the whole line.
 Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeLine);
+
 } // namespace PopupInteraction

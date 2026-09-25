@@ -34,6 +34,7 @@
 #include "learn_screen.hpp"
 #include "reading_strip_window.hpp"
 #include "jtext/jtext_widget.hpp"
+#include "ocr_popups.hpp"
 
 /// What the strip reported on its last draw in this host (spec 025 T015).
 static KaiwaUI::Strip::Hover g_lastStripHover;
@@ -105,16 +106,17 @@ GLFWmonitor *getMonitorAtCursor()
     return glfwGetPrimaryMonitor();
 }
 
-/// The card's Space steps through the capture's word popups, which live in
-/// ocr_overlay_window.cc with the capture stack. This host has no capture,
-/// so no popups and nothing to step through.
+/// The card's Space steps through the capture's word popups. The capture
+/// stack (ocr_overlay_window.cc) is not linked here, but the popups are
+/// (spec 025): the kaiwa_popups tests present them headless, and the card
+/// steps through them as it does in the app.
 bool hasOcrPopups()
 {
-    return false;
+    return KaiwaUI::Popups::any();
 }
-bool stepOcrWord(int)
+bool stepOcrWord(int step)
 {
-    return false;
+    return KaiwaUI::Popups::step(step);
 }
 std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
 /// Set by the one test that needs the Idle screen: the runner's mode pin
@@ -1511,6 +1513,111 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    /* ── The capture popups (spec 025 US2) ─────────────────────────────
+     *
+     * Two hand-written popups, presented the way a capture presents them
+     * and drawn in this host's own window. Every behaviour FR-008 lists
+     * short of the host window itself: words are items, a hover opens the
+     * card, a click pins, Space and Shift+Space step in reading order
+     * across popups and skip punctuation, the pin releases when the card
+     * closes, punctuation is never looked up, clear() takes it all down.
+     */
+    test = IM_REGISTER_TEST(engine, "kaiwa_popups", "words_pin_step_and_release");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        using PopupInteraction::WordPosition;
+        Popups::setHeadless(true);
+        std::vector<Popups::Model> models(2);
+        // 向い て い ます 。, with ています as construction 0.
+        models[0].box = {40, 40, 360, 110};
+        models[0].text = "\xE5\x90\x91\xE3\x81\x84\xE3\x81\xA6\xE3\x81\x84\xE3\x81\xBE\xE3\x81\x99\xE3\x80\x82";
+        models[0].words = {{"\xE5\x90\x91\xE3\x81\x84", true, -1},
+                           {"\xE3\x81\xA6", true, 0},
+                           {"\xE3\x81\x84", true, 0},
+                           {"\xE3\x81\xBE\xE3\x81\x99", true, 0},
+                           {"\xE3\x80\x82", false, -1}};
+        models[0].spanSurfaces = {"\xE3\x81\xA6\xE3\x81\x84\xE3\x81\xBE\xE3\x81\x99"};
+        // 世界 は 広い
+        models[1].box = {40, 140, 300, 210};
+        models[1].text = "\xE4\xB8\x96\xE7\x95\x8C\xE3\x81\xAF\xE5\xBA\x83\xE3\x81\x84";
+        models[1].words = {
+            {"\xE4\xB8\x96\xE7\x95\x8C", true, -1}, {"\xE3\x81\xAF", true, -1}, {"\xE5\xBA\x83\xE3\x81\x84", true, -1}};
+        Popups::present(std::move(models));
+        kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+        ctx->Yield(3);
+        IM_CHECK_NO_RET(Popups::any());
+
+        ctx->SetRef("##popup0");
+        IM_CHECK_NO_RET(ctx->ItemInfo("**/###w0", ImGuiTestOpFlags_NoError).ID != 0);
+        IM_CHECK_NO_RET(ctx->ItemInfo("**/###w4", ImGuiTestOpFlags_NoError).ID != 0);
+
+        // Pointing at a word opens its card.
+        ctx->MouseMove("**/###w0");
+        ctx->Yield(3);
+        IM_CHECK_EQ_NO_RET(kaiwaCurrentMode.load(std::memory_order_relaxed), KaiwaMode::Lookup);
+
+        // A click inside the construction pins that word.
+        ctx->MouseMove("**/###w2");
+        ctx->MouseClick(ImGuiMouseButton_Left);
+        ctx->Yield(3);
+        IM_CHECK_NO_RET(Popups::pinned().has_value());
+        if (Popups::pinned())
+        {
+            IM_CHECK_EQ_NO_RET(Popups::pinned()->token, 2);
+        }
+
+        // Space on the card steps in reading order, over the full stop and
+        // into the next popup; Shift+Space steps back. The keys go through
+        // the card, as they do in the app: the popups never have the
+        // keyboard.
+        ctx->KeyPress(ImGuiKey_Space);
+        ctx->Yield(2);
+        IM_CHECK_NO_RET((Popups::pinned() == WordPosition{0, 3}));
+        ctx->KeyPress(ImGuiKey_Space);
+        ctx->Yield(2);
+        IM_CHECK_NO_RET((Popups::pinned() == WordPosition{1, 0}));
+        IM_CHECK_NO_RET(Popups::step(+1));
+        IM_CHECK_NO_RET((Popups::pinned() == WordPosition{1, 1}));
+        ctx->KeyPress(ImGuiMod_Shift | ImGuiKey_Space);
+        ctx->Yield(2);
+        IM_CHECK_NO_RET((Popups::pinned() == WordPosition{1, 0}));
+
+        // While pinned, pointing at another word leaves the card alone: had
+        // the hover on 広い taken the card, Space would step on from there
+        // and wrap round to the first popup.
+        ctx->SetRef("##popup1");
+        ctx->MouseMove("**/###w2");
+        ctx->Yield(3);
+        ctx->KeyPress(ImGuiKey_Space);
+        ctx->Yield(2);
+        IM_CHECK_NO_RET((Popups::pinned() == WordPosition{1, 1}));
+        ctx->SetRef("##popup0");
+
+        // The card closes (the first Escape): the pin releases.
+        SnippetProcessor::get().clearSnippet();
+        kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+        ctx->Yield(3);
+        IM_CHECK_NO_RET(!Popups::pinned().has_value());
+        // The pointer still rests on 広い: resting is not pointing, so the
+        // card stays closed (it reopened every frame at first).
+        IM_CHECK_EQ_NO_RET(kaiwaCurrentMode.load(std::memory_order_relaxed), KaiwaMode::OCR_result);
+
+        // Punctuation is an item and never a lookup. A teleport, so the way
+        // there crosses no word.
+        const ImGuiTestItemInfo dot = ctx->ItemInfo("**/###w4");
+        ctx->MouseTeleportToPos(dot.RectFull.GetCenter());
+        ctx->Yield(3);
+        IM_CHECK_EQ_NO_RET(kaiwaCurrentMode.load(std::memory_order_relaxed), KaiwaMode::OCR_result);
+
+        // The second Escape: everything down.
+        Popups::clear();
+        IM_CHECK_NO_RET(!Popups::any());
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->MouseMoveToPos(ImVec2(1.0f, 1.0f));
+        ctx->Yield(2);
+    };
+
     // The card was drawn with its title bar at the bottom edge of the host
     // window and everything below it off the end - reported with a
     // screenshot showing "Word lookup" and one clipped line of the word.
@@ -1750,6 +1857,10 @@ int main(int argc, char **argv)
         ImGui::NewFrame();
         TourAnchors::beginFrame(); // as kaiwa_app's loop does
 
+        // The capture popups, headless: in this host they are windows of
+        // this context, whatever the mode (spec 025 R10).
+        KaiwaUI::Popups::drawInCurrentWindow();
+
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
             drawKaiwa_wordInfoWindow();
@@ -1823,10 +1934,11 @@ int main(int argc, char **argv)
         // pins the mode so the window keeps rendering. The kaiwa_app
         // screens are exempt: their tests set them deliberately and put
         // the game back. Idle - what a screen's Close sets - is not.
+        // OCR_result is the capture popups' mode (kaiwa_popups/*).
         const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
-        if (mode != KaiwaMode::Lookup && mode != KaiwaMode::Watch && mode != KaiwaMode::Welcome &&
-            mode != KaiwaMode::Settings && mode != KaiwaMode::Dictionary && mode != KaiwaMode::GrammarAnalysis &&
-            mode != KaiwaMode::AnkiDeckBrowser && mode != KaiwaMode::FirstRun &&
+        if (mode != KaiwaMode::Lookup && mode != KaiwaMode::OCR_result && mode != KaiwaMode::Watch &&
+            mode != KaiwaMode::Welcome && mode != KaiwaMode::Settings && mode != KaiwaMode::Dictionary &&
+            mode != KaiwaMode::GrammarAnalysis && mode != KaiwaMode::AnkiDeckBrowser && mode != KaiwaMode::FirstRun &&
             !(mode == KaiwaMode::Idle && g_holdIdleForTest.load()))
         {
             kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);

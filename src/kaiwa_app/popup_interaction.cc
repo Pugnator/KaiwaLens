@@ -1,120 +1,96 @@
 /**
  * @file popup_interaction.cc
- * @brief Interaction policy for the OCR result popups (see the header).
+ * @brief The popups' interaction policy, by word (spec 025 T021).
  */
 
 #include "popup_interaction.hpp"
+
 #include "popup_text.hpp"
 
-#include <algorithm>
-
-#ifndef VK_ESCAPE
-#define VK_ESCAPE 0x1B
-#endif
-#ifndef VK_RETURN
-#define VK_RETURN 0x0D
-#endif
+#include <Windows.h>
 
 namespace PopupInteraction
 {
-namespace
-{
-const Span *spanAt(const std::vector<Span> &spans, int charIndex)
-{
-    const auto hit = std::find_if(spans.begin(), spans.end(), [charIndex](const Span &span)
-                                  { return charIndex >= span.begin && charIndex < span.end; });
-    return hit == spans.end() ? nullptr : &(*hit);
-}
-} // namespace
 
-Decision onClick(const std::wstring &display, int charIndex, const std::vector<Span> &spans,
-                 const std::vector<std::pair<int, int>> &tokens)
+bool isWord(const std::string &utf8)
+{
+    // Japanese, or it is not looked up: a Latin name in a subtitle, (ANA)
+    // in brackets, a score or a full-width digit found no entry anyway and
+    // opened an empty card (field reports, 2026-09-24).
+    return PopupText::hasJapanese(utf8);
+}
+
+Decision onClick(const std::vector<Word> &words, int index, const std::vector<std::string> &spanSurfaces)
 {
     Decision decision;
+    if (index < 0 || index >= static_cast<int>(words.size()))
+    {
+        return decision;
+    }
+    const Word &word = words[static_cast<std::size_t>(index)];
 
-    // A construction wins over the token inside it: clicking anywhere in
-    // ～なければならない should explain the pattern, not one morpheme of it.
-    if (const Span *span = spanAt(spans, charIndex); span != nullptr && !span->surface.empty())
+    // A construction wins over the word inside it.
+    if (word.span >= 0 && word.span < static_cast<int>(spanSurfaces.size()) &&
+        !spanSurfaces[static_cast<std::size_t>(word.span)].empty())
     {
         decision.action = Action::LookupExact;
-        decision.payload = span->surface;
+        decision.payload = spanSurfaces[static_cast<std::size_t>(word.span)];
+        decision.identity = decision.payload;
         return decision;
     }
 
-    // Ranges when the display carries them; scanning for separators only for
-    // a display built the old way (and for the tests that pin that behaviour).
-    const auto bounds =
-        tokens.empty() ? PopupText::tokenBoundsAt(display, charIndex) : PopupText::tokenBoundsIn(tokens, charIndex);
-    if (bounds.first < 0)
-    {
-        return decision; // separator or out of range — nothing to look up
-    }
-
-    if (!isWord(PopupText::stripSeparators(display, bounds.first, bounds.second)))
+    if (!word.word)
     {
         return decision; // punctuation: shown, never looked up
     }
 
-    // Scan from the token start through the rest of the line so auxiliary
-    // chains resolve whole; the token alone is the fallback.
+    // Scan from the word through the rest of the line so auxiliary chains
+    // resolve whole; the word alone is the fallback.
     decision.action = Action::ScanFrom;
-    decision.payload =
-        PopupText::wideToUtf8(PopupText::stripSeparators(display, bounds.first, static_cast<int>(display.size())));
-    decision.fallback = PopupText::wideToUtf8(PopupText::stripSeparators(display, bounds.first, bounds.second));
-
-    if (decision.payload.empty() && decision.fallback.empty())
+    for (std::size_t i = static_cast<std::size_t>(index); i < words.size(); ++i)
     {
-        decision.action = Action::None;
+        decision.payload += words[i].text;
     }
+    decision.fallback = word.text;
+    decision.identity = word.text;
     return decision;
 }
 
-Decision onHover(const std::wstring &display, int charIndex, const std::vector<Span> &spans,
-                 const std::string &lastRequested, const std::vector<std::pair<int, int>> &tokens)
+Decision onHover(const std::vector<Word> &words, int index, const std::vector<std::string> &spanSurfaces,
+                 const std::string &lastRequested)
 {
-    Decision decision = onClick(display, charIndex, spans, tokens);
+    Decision decision = onClick(words, index, spanSurfaces);
     if (decision.action == Action::None)
     {
         return decision;
     }
-
     // Debounce on what the user is pointing at, so moving within one word
-    // does not re-issue the lookup. Compare the token/construction rather
-    // than the scan input: the scan tail is identical for every position
-    // inside a token, but so is the token — either works — while comparing
-    // the *fallback* also keeps constructions and words distinguishable.
-    const std::string &identity = decision.action == Action::LookupExact ? decision.payload : decision.fallback;
-    if (!identity.empty() && identity == lastRequested)
+    // does not re-issue the lookup. The identity is the word or the
+    // construction, never the scan input: that is the same for every word
+    // of a chain and would not tell two words apart.
+    if (!decision.identity.empty() && decision.identity == lastRequested)
     {
         return Decision{};
     }
     return decision;
 }
 
-bool isWord(const std::wstring &token)
-{
-    // Japanese, or it is not looked up: a Latin name in a subtitle, (ANA)
-    // in brackets, a score or a full-width digit found no entry anyway and
-    // opened an empty card (field reports, 2026-09-24).
-    return std::any_of(token.begin(), token.end(), PopupText::isJapaneseChar);
-}
-
 WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition from, int step)
 {
-    // Every token in reading order, and where `from` sits among them.
+    // Every word in reading order, and where `from` sits among them.
     std::vector<WordPosition> order;
     std::vector<bool> isWordAt;
     int at = -1;
     for (int p = 0; p < static_cast<int>(words.size()); ++p)
     {
-        for (int t = 0; t < static_cast<int>(words[p].size()); ++t)
+        for (int t = 0; t < static_cast<int>(words[static_cast<std::size_t>(p)].size()); ++t)
         {
             if (from == WordPosition{p, t})
             {
                 at = static_cast<int>(order.size());
             }
             order.push_back({p, t});
-            isWordAt.push_back(words[p][t]);
+            isWordAt.push_back(words[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]);
         }
     }
     const int count = static_cast<int>(order.size());
@@ -130,9 +106,9 @@ WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition 
     for (int i = 1; i <= count; ++i)
     {
         const int index = ((at + direction * i) % count + count) % count;
-        if (isWordAt[index])
+        if (isWordAt[static_cast<std::size_t>(index)])
         {
-            return order[index];
+            return order[static_cast<std::size_t>(index)];
         }
     }
     return {};
@@ -153,6 +129,7 @@ Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeL
         {
             decision.action = Action::LookupExact;
             decision.payload = wholeLine;
+            decision.identity = wholeLine;
         }
         break;
     default:
@@ -160,4 +137,5 @@ Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeL
     }
     return decision;
 }
+
 } // namespace PopupInteraction

@@ -62,6 +62,17 @@ const KaiwaPalette kLight = {
         /* exampleWord3 */ rgb(0x9C4A1A),
         /* exampleWord4 */ rgb(0x11636B),
     },
+    // The popups, over the screen: the same in both themes.
+    /* popupGround */ rgb(0x141414),
+    /* popupFrame  */ rgb(0x00FF64),
+    /* popupInk    */ rgb(0xFFFFFF),
+    {
+        /* popupWord0 */ rgb(0x8CBEFF),
+        /* popupWord1 */ rgb(0x93D993),
+        /* popupWord2 */ rgb(0xD9A3F2),
+        /* popupWord3 */ rgb(0xF2A874),
+        /* popupWord4 */ rgb(0x7FD5DC),
+    },
 };
 
 /// The board with paper on it - the game's own ground, so the two products
@@ -109,6 +120,17 @@ const KaiwaPalette kDark = {
         /* exampleWord2 */ rgb(0xD9A3F2),
         /* exampleWord3 */ rgb(0xF2A874),
         /* exampleWord4 */ rgb(0x7FD5DC),
+    },
+    // The popups, over the screen: the same in both themes.
+    /* popupGround */ rgb(0x141414),
+    /* popupFrame  */ rgb(0x00FF64),
+    /* popupInk    */ rgb(0xFFFFFF),
+    {
+        /* popupWord0 */ rgb(0x8CBEFF),
+        /* popupWord1 */ rgb(0x93D993),
+        /* popupWord2 */ rgb(0xD9A3F2),
+        /* popupWord3 */ rgb(0xF2A874),
+        /* popupWord4 */ rgb(0x7FD5DC),
     },
 };
 

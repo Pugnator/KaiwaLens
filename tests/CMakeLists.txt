@@ -227,12 +227,6 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/translation_worker.cc
 )
 
-# Real-window Win32 tests: create an actual RichEdit and message it the way
-# the popups do. Skips itself without a desktop session / Msftedit.dll.
-if(WIN32)
-    list(APPEND TESTCASE_UI ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_richedit_hittest.cc)
-endif()
-
 set(TESTCASE_TOKENIZER
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_max_match.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_charclass.cc

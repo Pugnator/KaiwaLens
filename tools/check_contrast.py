@@ -93,6 +93,10 @@ def pairs(roles: dict[str, int]) -> list[tuple[str, str, str]]:
     for i in range(5):
         for bg in grounds:
             out.append((f"exampleWord{i}", bg, "example sentence word"))
+    # Spec 025: the capture popups paint on their own ground.
+    out.append(("popupInk", "popupGround", "popup text"))
+    for i in range(5):
+        out.append((f"popupWord{i}", "popupGround", "popup word"))
     return [(f, b, w) for f, b, w in out if f in roles and b in roles]
 
 
