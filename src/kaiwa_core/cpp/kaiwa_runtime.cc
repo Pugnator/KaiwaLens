@@ -19,6 +19,25 @@ std::atomic<bool> initDone{false};
 std::atomic<bool> shutdownDone{false};
 } // namespace
 
+bool kaiwaWriteProfile()
+{
+    // Where the report goes: KAIWA_PROFILE if set, else metrics.* beside the
+    // process, which is where log.txt is. Profiling is on by default since
+    // 2026-09-25 (#380), so this is what a run leaves behind.
+    if (!Kaiwa::Metrics::enabled())
+    {
+        return false;
+    }
+    const char *target = std::getenv("KAIWA_PROFILE");
+    const std::string base = (target != nullptr && *target != '\0') ? std::string(target) : std::string("metrics");
+    if (!Kaiwa::Metrics::dump(base))
+    {
+        return false;
+    }
+    LOG_INFO("Profiler: {} site(s) written to {}.txt and {}.csv\n", Kaiwa::Metrics::siteCount(), base, base);
+    return true;
+}
+
 void kaiwaCoreShutdown()
 {
     if (shutdownDone.exchange(true))
@@ -29,18 +48,9 @@ void kaiwaCoreShutdown()
     // A process that never gets here - a crash, a kill - is what the sweep
     // in kaiwaCoreInit is for.
     Scratch::releaseMine();
-    // Where the report goes: KAIWA_PROFILE if set, else metrics.* beside the
-    // process. Silent when the build recorded nothing, which is every build
-    // that did not ask for profiling.
-    if (Kaiwa::Metrics::enabled())
-    {
-        const char *target = std::getenv("KAIWA_PROFILE");
-        const std::string base = (target != nullptr && *target != '\0') ? std::string(target) : std::string("metrics");
-        if (Kaiwa::Metrics::dump(base))
-        {
-            LOG_INFO("Profiler: {} site(s) written to {}.txt and {}.csv\n", Kaiwa::Metrics::siteCount(), base, base);
-        }
-    }
+    // The profiler's report, the same one the tray writes on demand.
+    // Silent when the build recorded nothing.
+    kaiwaWriteProfile();
     // Last, so everything above is on record. TinyLog 0.2 writes and
     // compresses rotated logs on threads of its own, which static
     // destructors cannot join; a host that hard-exits skips those

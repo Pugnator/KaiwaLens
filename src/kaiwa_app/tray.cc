@@ -3,6 +3,7 @@
 #include <string>
 #include "rc.hpp"
 #include "kaiwa_app.hpp"
+#include "kaiwa_runtime.hpp"
 #include "logger/log.hpp"
 #include "kaiwa_snippet.hpp"
 #include "ui_text.hpp"
@@ -52,6 +53,12 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                     item(5, KaiwaUI::Text::key("tray.anki"));
                     item(6, KaiwaUI::Text::key("tray.word_games"));
                     item(7, KaiwaUI::Text::key("tray.check_updates"));
+                    if (Kaiwa::Metrics::enabled())
+                    {
+                        // The timing report without quitting: profiling is on
+                        // by default, and this is how a session gets read.
+                        item(8, KaiwaUI::Text::key("tray.write_profile"));
+                    }
                     InsertMenuW(hMenu, static_cast<UINT>(-1), MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
                     item(4, KaiwaUI::Text::key("tray.exit"));
                     UINT clicked =
@@ -104,6 +111,12 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                     case 7:
                         LOG_DEBUG("Check for Updates clicked\n");
                         triggerManualUpdateCheck();
+                        break;
+                    case 8:
+                        if (!kaiwaWriteProfile())
+                        {
+                            LOG_INFO("Profiler: nothing recorded yet, no report written\n");
+                        }
                         break;
                     default:
                         break;

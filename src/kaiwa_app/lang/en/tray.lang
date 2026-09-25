@@ -7,6 +7,8 @@ tray.anki = Anki Deck Browser
 # Opens Kotoba Battle, whose own screens are not translated.
 tray.word_games = Word games
 tray.check_updates = Check for Updates
+# Writes the timing report (metrics.txt and metrics.csv) next to the log, without quitting.
+tray.write_profile = Write profile now
 tray.exit = Exit
 # The notification-area tooltip: the name and version on the first line,
 # then what the text recognition is doing. {engine} is its engine's name.

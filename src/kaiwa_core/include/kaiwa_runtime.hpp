@@ -60,3 +60,12 @@ KAIWA_API void kaiwaCoreInit(const KaiwaCoreConfig &config);
  *        Idempotent; safe to call before atexit fires it again.
  */
 KAIWA_API void kaiwaCoreShutdown();
+
+/**
+ * @brief Write the profiler's report now: metrics.txt and metrics.csv
+ *        beside log.txt (or KAIWA_PROFILE as the base name), cumulative
+ *        since the process started. Shutdown writes the same report.
+ * @return false when nothing was recorded, or the files could not be
+ *         written.
+ */
+KAIWA_API bool kaiwaWriteProfile();
