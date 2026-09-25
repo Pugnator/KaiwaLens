@@ -32,8 +32,8 @@ command-line tool, not the screen reader.
 
 ## First time
 
-A short tour opens by itself and walks you through the four things below. You
-can reopen it any time from **Settings → Getting started**.
+A short tour opens by itself and shows you the first thing below: reading a
+word on screen. You can reopen it any time from **Settings → Getting started**.
 
 ## What you can do
 
