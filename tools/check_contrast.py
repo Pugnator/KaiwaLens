@@ -88,6 +88,11 @@ def pairs(roles: dict[str, int]) -> list[tuple[str, str, str]]:
     for word in ("wordNew", "wordLearning", "wordKnown"):
         for bg in grounds:
             out.append((word, bg, "word familiarity"))
+    # The card colours the words of an example sentence in these, on its
+    # own surface: text roles like any other.
+    for i in range(5):
+        for bg in grounds:
+            out.append((f"exampleWord{i}", bg, "example sentence word"))
     return [(f, b, w) for f, b, w in out if f in roles and b in roles]
 
 

@@ -54,6 +54,14 @@ const KaiwaPalette kLight = {
     // reads. Kept as its own role so the strip never hard-codes "use the
     // secondary colour here" and the decision stays visible.
     /* wordKnown    */ rgb(0x4A5063),
+    // The words of an example sentence; see the header.
+    {
+        /* exampleWord0 */ rgb(0x1B4FA8),
+        /* exampleWord1 */ rgb(0x2E6B2B),
+        /* exampleWord2 */ rgb(0x7A2F8C),
+        /* exampleWord3 */ rgb(0x9C4A1A),
+        /* exampleWord4 */ rgb(0x11636B),
+    },
 };
 
 /// The board with paper on it - the game's own ground, so the two products
@@ -95,6 +103,13 @@ const KaiwaPalette kDark = {
     /* wordNew      */ rgb(0x8CBEFF),
     /* wordLearning */ rgb(0xE9BE6A),
     /* wordKnown    */ rgb(0xA7ACBE),
+    {
+        /* exampleWord0 */ rgb(0x8CBEFF),
+        /* exampleWord1 */ rgb(0x93D993),
+        /* exampleWord2 */ rgb(0xD9A3F2),
+        /* exampleWord3 */ rgb(0xF2A874),
+        /* exampleWord4 */ rgb(0x7FD5DC),
+    },
 };
 
 KaiwaThemeMode g_mode = KaiwaThemeMode::Light;

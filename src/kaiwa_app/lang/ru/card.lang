@@ -42,14 +42,16 @@ card.tab.kanji = Иероглифы
 card.tab.examples = Примеры
 # en: Entry {index} of {count}
 card.entry_of = Статья {index} из {count}
-# en: Entry {id}
-card.entry = Статья {id}
 # en: {index}. {text}
 card.numbered = {index}. {text}
 # en: No meaning entries available.
 card.no_meanings = Значений нет.
 # en: No examples yet.
 card.no_examples = Примеров пока нет.
+# en: {word} ({reading}): {meaning}
+card.example.word = {word} ({reading}): {meaning}
+# en: {word}: {meaning}
+card.example.kana_word = {word}: {meaning}
 # en: Stem
 card.stem = Основа
 # en: The part of the word that survives conjugation - the bracket marks how much of what is on screen is the word itself.

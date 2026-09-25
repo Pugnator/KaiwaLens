@@ -745,7 +745,7 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         }
 
         LOG_DEBUG("  Adding WordInfo id={} surface='{}'\n", candidate.id, candidate.surface);
-        newInfo.addWordInfo(WordInfo(candidate.id, includeExamples, candidate.surface));
+        newInfo.addWordInfo(WordInfo(candidate.id, includeExamples, candidate.surface, tk.get()));
     }
     newInfo.ok = true;
     return newInfo;
@@ -762,7 +762,88 @@ std::string SnippetProcessor::wstring_to_utf8(const std::wstring &str)
     return UnicodeConvert::toUTF8(str);
 }
 
-WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface) : surface_(std::move(surface))
+/// The bytes of @p utf8 between two codepoint offsets.
+static std::string utf8Between(const std::string &utf8, std::size_t fromCp, std::size_t toCp)
+{
+    RECORD_CALL();
+    std::size_t cp = 0;
+    std::size_t from = utf8.size();
+    std::size_t to = utf8.size();
+    for (std::size_t i = 0; i < utf8.size(); ++i)
+    {
+        if ((static_cast<unsigned char>(utf8[i]) & 0xC0) == 0x80)
+        {
+            continue;
+        }
+        if (cp == fromCp)
+        {
+            from = i;
+        }
+        if (cp == toCp)
+        {
+            to = i;
+            break;
+        }
+        ++cp;
+    }
+    return from < to ? utf8.substr(from, to - from) : std::string();
+}
+
+/// The sentence cut into words, each with what the dictionary says of it,
+/// so the card can colour and explain it the way the popups do a captured
+/// line. Text the tokenizer skipped is kept as plain runs, so the sentence
+/// on the card is the sentence in the corpus.
+static std::vector<ExampleToken>
+describeExampleWords(Search::DictSearch &search, const Tokenizer::ITokenizer *tokenizer, const std::string &sentence)
+{
+    RECORD_CALL();
+    std::vector<ExampleToken> words;
+    if (!tokenizer || !search.jmdict)
+    {
+        return words;
+    }
+    std::size_t covered = 0;
+    for (const auto &token : tokenizer->tokenize(sentence))
+    {
+        if (token.start > covered)
+        {
+            ExampleToken gap;
+            gap.text = utf8Between(sentence, covered, token.start);
+            if (!gap.text.empty())
+            {
+                words.push_back(std::move(gap));
+            }
+        }
+        covered = (std::max)(covered, token.end);
+        ExampleToken word;
+        word.text = token.text;
+        if (token.known && token.dict_id && PopupText::hasJapanese(token.text))
+        {
+            const uint32_t id = *token.dict_id;
+            const auto forms = search.jmdict->kanji_by_id(id);
+            const auto readings = search.jmdict->reading_by_id(id);
+            const auto glosses = search.jmdict->gloss_by_id(id);
+            word.reading = readings.empty() ? std::string() : readings.front();
+            word.word = forms.empty() ? word.reading : forms.front();
+            word.meaning = glosses.empty() ? std::string() : glosses.front();
+            word.lookup = !word.word.empty();
+        }
+        words.push_back(std::move(word));
+    }
+    if (!words.empty())
+    {
+        ExampleToken tail;
+        tail.text = utf8Between(sentence, covered, static_cast<std::size_t>(-1));
+        if (!tail.text.empty())
+        {
+            words.push_back(std::move(tail));
+        }
+    }
+    return words;
+}
+
+WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface, const Tokenizer::ITokenizer *tokenizer)
+    : surface_(std::move(surface))
 {
     RECORD_CALL();
     id_ = id;
@@ -821,14 +902,15 @@ WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface) : sur
             continue;
         }
 
+        ExampleSentence example;
+        example.japanese = trimTrailingWhitespaceCopy(sentence);
         auto translations = search->example->tatoeba_translation_eng(exampleId);
         if (!translations.empty())
         {
-            sentence.append("\nEN: ");
-            sentence.append(translations.front());
+            example.translation = trimTrailingWhitespaceCopy(translations.front());
         }
-
-        addExample(sentence);
+        example.tokens = describeExampleWords(*search, tokenizer, example.japanese);
+        addExample(std::move(example));
         ++addedExamples;
     }
 }

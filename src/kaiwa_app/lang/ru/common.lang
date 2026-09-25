@@ -8,5 +8,10 @@ common.list_separator = ,\s
 common.window_failed = KaiwaLens не удалось создать окно, и программа будет закрыта.
 # en: Error
 common.error = Ошибка
+
+# en: KaiwaLens
+common.app_name = KaiwaLens
+# en: KaiwaLens is already running. Its icon is in the tray, next to the clock.
+common.already_running = KaiwaLens уже запущен. Его значок — в трее, рядом с часами.
 # en: {value}%
 common.percent = {value} %

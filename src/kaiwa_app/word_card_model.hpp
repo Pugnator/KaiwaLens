@@ -17,6 +17,7 @@
 #pragma once
 
 #include "nihongo/grammar/constructions.hpp"
+#include "nihongo/furigana.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -183,6 +184,17 @@ struct RelationshipsView
 /// Builds the panel: each list de-duplicated by spelling, in order, and
 /// cut to @p perSection words.
 RelationshipsView relationshipsView(const WordRelationships &relations, std::size_t perSection = 8);
+
+/// The reading lines the card draws for one entry over the form on screen
+/// (#289 §3): one per DISTINCT rendering. Two readings that differ only
+/// where the scanned form hides the difference render alike - 気分がいい reads
+/// きぶんがいい and きぶんがよい, and over the scanned 気分がよくなる both show
+/// きぶん alone - and the card drew that line twice (field report,
+/// 2026-09-25). Which alignment applies is decided in core
+/// (distributeFuriganaForDisplay) so it can be tested without a window.
+std::vector<std::vector<Nihongo::FuriganaSegment>> cardReadingLines(const std::string &scannedSurface,
+                                                                    const std::string &dictionaryForm,
+                                                                    const std::vector<std::string> &readings);
 
 /// Codepoint count of a UTF-8 string — the unit every span here uses.
 std::size_t cardCodepointCount(const std::string &utf8);

@@ -15,6 +15,7 @@
 #include <unordered_map>
 #include <vector>
 #include <readerwriterqueue.h>
+#include "nihongo/tokenizer_factory.hpp"
 
 using namespace moodycamel;
 
@@ -33,6 +34,29 @@ inline std::string trimTrailingWhitespaceCopy(const std::string &value)
     return result;
 }
 
+/// One word of an example sentence, as the tokenizer cut it and the
+/// dictionary explains it. `lookup` is false for what the dictionary could
+/// not place - punctuation, an unknown run - and such a token is only text.
+struct ExampleToken
+{
+    std::string text;    ///< As written in the sentence.
+    std::string word;    ///< The dictionary headword; empty unless `lookup`.
+    std::string reading; ///< Its reading; equal to `word` for a kana word.
+    std::string meaning; ///< Its first gloss.
+    bool lookup = false;
+};
+
+/// A corpus sentence with its translation and its words, so the card can
+/// colour and explain it the way the popups do a captured line (field
+/// report, 2026-09-25). `tokens` is empty when no tokenizer was at hand;
+/// the sentence then reads as one plain run.
+struct ExampleSentence
+{
+    std::string japanese;
+    std::string translation; ///< English, or empty when the corpus has none.
+    std::vector<ExampleToken> tokens;
+};
+
 class WordInfo
 {
   public:
@@ -40,7 +64,11 @@ class WordInfo
     ///        lookup came from a token. Kept so the card can put the reading
     ///        over the conjugated word the user is actually looking at
     ///        (#289 §3); empty when the entry was reached some other way.
-    explicit WordInfo(uint32_t id, bool includeExamples = true, std::string surface = {});
+    /// @param tokenizer Cuts the example sentences into words; the card
+    ///        builder lends it the one it already made. Without it the
+    ///        examples are plain text.
+    explicit WordInfo(uint32_t id, bool includeExamples = true, std::string surface = {},
+                      const Tokenizer::ITokenizer *tokenizer = nullptr);
     void addReading(const std::string &reading)
     {
         auto cleaned = trimTrailingWhitespaceCopy(reading);
@@ -73,20 +101,11 @@ class WordInfo
             addMeaning(value);
         }
     }
-    void addExample(const std::string &example)
+    void addExample(ExampleSentence example)
     {
-        auto cleaned = trimTrailingWhitespaceCopy(example);
-        if (!cleaned.empty())
+        if (!example.japanese.empty())
         {
-            examples_.push_back(std::move(cleaned));
-        }
-    }
-    void addExample(const std::vector<std::string> &examples)
-    {
-        examples_.reserve(examples_.size() + examples.size());
-        for (const auto &value : examples)
-        {
-            addExample(value);
+            examples_.push_back(std::move(example));
         }
     }
     void addKanji(const std::string &kanji)
@@ -131,7 +150,7 @@ class WordInfo
     {
         return meanings_;
     }
-    const std::vector<std::string> &getExamples() const
+    const std::vector<ExampleSentence> &getExamples() const
     {
         return examples_;
     }
@@ -150,7 +169,7 @@ class WordInfo
     uint32_t id_;
     std::vector<std::string> readings_;
     std::vector<std::string> meanings_;
-    std::vector<std::string> examples_;
+    std::vector<ExampleSentence> examples_;
     std::vector<std::string> kanji_;
     std::string surface_;
 };

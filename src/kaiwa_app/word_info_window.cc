@@ -416,12 +416,74 @@ void drawFuriganaRun(const std::string &surface, const std::string &reading)
     drawFuriganaSegments(Nihongo::distributeFurigana(surface, reading));
 }
 
-/// Ruby for the form actually on screen (#289 §3). Which alignment applies is
-/// decided in core (distributeFuriganaForDisplay) so it can be tested without
-/// a window; this only draws the answer.
-void drawFuriganaForSurface(const std::string &scanned, const std::string &dictionaryForm, const std::string &reading)
+/// One example sentence: its words coloured, each a way into its own card -
+/// the treatment the popups give a captured line, asked for on the card
+/// (field report, 2026-09-25). Words the dictionary could not place stay
+/// in ink and do nothing. Wrapping is by word, since each word is its own
+/// item. @p openWord receives the word clicked, if any.
+void drawExampleSentence(const ExampleSentence &example, std::size_t exampleIndex, std::string &openWord)
 {
-    drawFuriganaSegments(Nihongo::distributeFuriganaForDisplay(scanned, dictionaryForm, reading));
+    RECORD_CALL();
+    const std::string number =
+        ui::fill("card.numbered", {{"index", ui::number(static_cast<long long>(exampleIndex))}, {"text", ""}});
+    if (example.tokens.empty())
+    {
+        ImGui::TextWrapped("%s", (number + example.japanese).c_str());
+    }
+    else
+    {
+        const auto &palette = kaiwaTheme();
+        ImGui::TextUnformatted(number.c_str());
+        int hue = 0;
+        for (std::size_t t = 0; t < example.tokens.size(); ++t)
+        {
+            const auto &token = example.tokens[t];
+            if (token.text.find('\n') != std::string::npos)
+            {
+                // The corpus's own line break; the card wraps for itself.
+                continue;
+            }
+            const ImVec2 size = ImGui::CalcTextSize(token.text.c_str());
+            ImGui::SameLine(0.0f, 0.0f);
+            if (ImGui::GetContentRegionAvail().x < size.x)
+            {
+                ImGui::NewLine();
+            }
+            if (!token.lookup)
+            {
+                ImGui::TextUnformatted(token.text.c_str());
+                continue;
+            }
+            // A stable ID per place in the sentence: the word is the
+            // label, and one word can occur twice in a sentence.
+            const std::string id = token.text + "###ex_" + std::to_string(exampleIndex) + "_" + std::to_string(t);
+            ImGui::PushStyleColor(ImGuiCol_Text, palette.exampleWord[hue % KaiwaPalette::kExampleWords]);
+            ++hue;
+            if (ImGui::Selectable(id.c_str(), false, ImGuiSelectableFlags_None, size))
+            {
+                openWord = token.text;
+            }
+            ImGui::PopStyleColor();
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+                const bool kana = token.reading.empty() || token.reading == token.word;
+                ImGui::SetTooltip(
+                    "%s",
+                    kana
+                        ? ui::fill("card.example.kana_word", {{"word", token.word}, {"meaning", token.meaning}}).c_str()
+                        : ui::fill("card.example.word",
+                                   {{"word", token.word}, {"reading", token.reading}, {"meaning", token.meaning}})
+                              .c_str());
+            }
+        }
+    }
+    if (!example.translation.empty())
+    {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("%s", example.translation.c_str());
+        ImGui::PopTextWrapPos();
+    }
 }
 } // namespace
 
@@ -1530,28 +1592,37 @@ void drawKaiwa_wordInfoWindow()
 
             const auto &wordInfo = words[static_cast<std::size_t>(s_entryPage)];
             const auto &kanjiForms = wordInfo.getKanji();
-            std::unordered_set<std::string> seenReadings;
-            std::string plainReadings;
-            for (const auto &reading : wordInfo.getReadings())
+            if (kanjiForms.empty())
             {
-                if (!seenReadings.insert(reading).second)
+                std::unordered_set<std::string> seenReadings;
+                std::string plainReadings;
+                for (const auto &reading : wordInfo.getReadings())
                 {
-                    continue;
-                }
-                if (kanjiForms.empty())
-                {
+                    if (!seenReadings.insert(reading).second)
+                    {
+                        continue;
+                    }
                     if (!plainReadings.empty())
                     {
                         plainReadings += "  ";
                     }
                     plainReadings += reading;
-                    continue;
                 }
-                drawFuriganaForSurface(wordInfo.getSurface(), kanjiForms.front(), reading);
+                if (!plainReadings.empty())
+                {
+                    ImGui::TextDisabled("%s", plainReadings.c_str());
+                }
             }
-            if (!plainReadings.empty())
+            else
             {
-                ImGui::TextDisabled("%s", plainReadings.c_str());
+                // One line per distinct RENDERING, not per reading: over the
+                // scanned form two readings can show the same ruby, and the
+                // card drew that line twice (field report, 2026-09-25).
+                for (const auto &line :
+                     KaiwaUI::cardReadingLines(wordInfo.getSurface(), kanjiForms.front(), wordInfo.getReadings()))
+                {
+                    drawFuriganaSegments(line);
+                }
             }
             ImGui::Separator();
 
@@ -1663,6 +1734,7 @@ void drawKaiwa_wordInfoWindow()
         {
             bool hasExamples = false;
             bool needsSeparator = false;
+            std::string openExampleWord;
             for (const auto &wordInfo : info.getWords())
             {
                 const auto &examples = wordInfo.getExamples();
@@ -1677,7 +1749,24 @@ void drawKaiwa_wordInfoWindow()
                     {
                         ImGui::Separator();
                     }
-                    ImGui::TextUnformatted(ui::fill("card.entry", {{"id", std::to_string(wordInfo.getId())}}).c_str());
+                    // The entry's own headword with its reading and first
+                    // meaning, not its number: "Entry 1869690" told the
+                    // reader nothing (field report, 2026-09-25).
+                    const auto &forms = wordInfo.getKanji();
+                    const auto &readings = wordInfo.getReadings();
+                    if (!forms.empty() && !readings.empty())
+                    {
+                        drawFuriganaRun(forms.front(), readings.front());
+                    }
+                    else if (!forms.empty() || !readings.empty())
+                    {
+                        ImGui::TextUnformatted((forms.empty() ? readings.front() : forms.front()).c_str());
+                    }
+                    if (!wordInfo.getMeanings().empty())
+                    {
+                        ImGui::SameLine();
+                        ImGui::TextDisabled("%s", wordInfo.getMeanings().front().c_str());
+                    }
                     needsSeparator = true;
                 }
                 ImGui::PushID(static_cast<int>(wordInfo.getId()));
@@ -1685,10 +1774,7 @@ void drawKaiwa_wordInfoWindow()
                 for (const auto &example : examples)
                 {
                     ++exampleIndex;
-                    ImGui::TextWrapped(
-                        "%s", ui::fill("card.numbered",
-                                       {{"index", ui::number(static_cast<long long>(exampleIndex))}, {"text", example}})
-                                  .c_str());
+                    drawExampleSentence(example, exampleIndex, openExampleWord);
                     if (exampleIndex < examples.size())
                     {
                         ImGui::Separator();
@@ -1700,6 +1786,12 @@ void drawKaiwa_wordInfoWindow()
             {
                 // The examples pass runs in the background after the fast card.
                 ImGui::TextDisabled("%s", ui::tr("card.no_examples"));
+            }
+            if (!openExampleWord.empty())
+            {
+                // As with a related word: the card moves to it, as a
+                // lookup of it, so the row and its panels reset.
+                SnippetProcessor::get().addSnippet(openExampleWord);
             }
         }
 

@@ -17,7 +17,31 @@ namespace
 using Grammar::ConstructionMatch;
 using KaiwaUI::buildWordCardModel;
 using KaiwaUI::cardCodepointCount;
+using KaiwaUI::cardReadingLines;
 using KaiwaUI::cardUtf8Prefix;
+
+TEST(WordCardModel, ReadingsThatRenderAlikeMakeOneLine)
+{
+    // 気分がよくなる scanned; the entry 気分がいい reads きぶんがいい and
+    // きぶんがよい. Over the scanned form only 気分 carries ruby, so both
+    // readings render as the same line - and the card drew it twice
+    // (field report, 2026-09-25).
+    const auto lines = cardReadingLines("気分がよくなる", "気分がいい", {"きぶんがいい", "きぶんがよい"});
+    ASSERT_EQ(lines.size(), 1u);
+    ASSERT_FALSE(lines.front().empty());
+    EXPECT_EQ(lines.front().front().text, "気分");
+    EXPECT_EQ(lines.front().front().furigana, "きぶん");
+}
+
+TEST(WordCardModel, ReadingsThatRenderApartKeepTheirLines)
+{
+    // 行く reads いく and ゆく, and the ruby over 行 differs: two lines,
+    // in the dictionary's order.
+    const auto lines = cardReadingLines("行く", "行く", {"いく", "ゆく", "いく"});
+    ASSERT_EQ(lines.size(), 2u);
+    EXPECT_EQ(lines[0].front().furigana, "い");
+    EXPECT_EQ(lines[1].front().furigana, "ゆ");
+}
 
 TEST(WordCardModel, TheMockupCase)
 {

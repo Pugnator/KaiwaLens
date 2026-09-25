@@ -190,6 +190,11 @@ int main()
     // process death — no PID plumbing, no orphaned lock. Deliberately
     // leaked; it must live exactly as long as the process.
     CreateMutexA(nullptr, FALSE, "KaiwaLensRunning");
+    // The same mutex says whether a copy is already up. A second one
+    // would register the same hotkeys, add a second tray icon and run its
+    // own OCR over the first's popups. Read here, before any other call
+    // can replace the error code.
+    const bool alreadyRunning = GetLastError() == ERROR_ALREADY_EXISTS;
 
     // Library init is explicit now — loading kaiwa_core no longer parses
     // config under the loader lock (#366). The block below then overrides
@@ -199,6 +204,8 @@ int main()
     // Honour the configured destination and verbosity. This is a windowed binary
     // with no console attached, so console output would go nowhere: log to file
     // unless the configuration explicitly asks otherwise.
+    // A second copy leaves the log alone: it is the first one's.
+    if (!alreadyRunning)
     {
         const auto &settings = Settings::SettingsManager::get();
         Log::get().configure(logTypeFromName(settings.getString("log_type", "file")));
@@ -209,6 +216,15 @@ int main()
     // display language if KaiwaLens has it released, else English. Logged
     // with the reason, so a report of wrong text can be read against it.
     KaiwaUI::Text::init();
+
+    if (alreadyRunning)
+    {
+        // Said in a box rather than silently: the user double-clicked and
+        // saw nothing happen. Wide, so it survives any code page.
+        MessageBoxW(nullptr, KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.already_running")).c_str(),
+                    KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.app_name")).c_str(), MB_OK | MB_ICONINFORMATION);
+        return 0;
+    }
 
     // A corpus downloaded last session waits beside the live one; this is
     // the only moment nothing has the live one open, so it goes in now.

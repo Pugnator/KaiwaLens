@@ -29,12 +29,14 @@ card.tab.kanji = Kanji
 card.tab.examples = Examples
 # {index} and {count} are numbers.
 card.entry_of = Entry {index} of {count}
-# A dictionary entry with nothing else to name it by; {id} is its number.
-card.entry = Entry {id}
 # One numbered line in a list: {index} is the number, {text} the line.
 card.numbered = {index}. {text}
 card.no_meanings = No meaning entries available.
 card.no_examples = No examples yet.
+# Pointing at a word in an example sentence: its dictionary form, its reading, its first meaning.
+card.example.word = {word} ({reading}): {meaning}
+# The same for a word written in kana, whose reading is the word itself.
+card.example.kana_word = {word}: {meaning}
 card.stem = Stem
 card.stem.explained = The part of the word that survives conjugation - the bracket marks how much of what is on screen is the word itself.
 card.ending.explained = The ending the word carries here.

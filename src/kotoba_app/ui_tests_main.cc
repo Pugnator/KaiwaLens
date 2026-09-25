@@ -1349,6 +1349,73 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // An example sentence on the card is words, not a string: each one the
+    // dictionary placed is its own item, and clicking it opens its card
+    // (field report, 2026-09-25).
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "example_sentences_are_made_of_words");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        showWordCardForTest("\xE9\xA3\x9F\xE3\x81\xB9\xE3\x82\x8B"); // 食べる, with examples in any corpus
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        // Examples arrive in the slow pass, after the card has opened.
+        bool withExamples = false;
+        for (int frame = 0; frame < 1800 && !withExamples; ++frame)
+        {
+            ctx->Yield();
+            const auto info = SnippetProcessor::get().snapshot();
+            if (info && info->ok)
+            {
+                for (const auto &word : info->getWords())
+                {
+                    withExamples = withExamples || !word.getExamples().empty();
+                }
+            }
+        }
+        IM_CHECK_NO_RET(withExamples);
+        if (withExamples)
+        {
+            const auto info = SnippetProcessor::get().snapshot();
+            bool anyWord = false;
+            for (const auto &word : info->getWords())
+            {
+                for (const auto &example : word.getExamples())
+                {
+                    for (const auto &token : example.tokens)
+                    {
+                        anyWord = anyWord || (token.lookup && !token.word.empty() && !token.meaning.empty());
+                    }
+                }
+            }
+            IM_CHECK_NO_RET(anyWord);
+
+            ctx->SetRef("//###KaiwaLensWordInfo");
+            ctx->ItemClick("**/###card.tab.examples");
+            ctx->Yield(3);
+            ImGuiID firstWord = 0;
+            for (int t = 0; t < 8 && firstWord == 0; ++t)
+            {
+                const std::string path = "**/###ex_1_" + std::to_string(t);
+                firstWord = ctx->ItemInfo(path.c_str(), ImGuiTestOpFlags_NoError).ID;
+            }
+            IM_CHECK_NO_RET(firstWord != 0);
+            if (firstWord != 0)
+            {
+                const auto before = SnippetProcessor::get().snapshot();
+                ctx->ItemClick(firstWord);
+                bool moved = false;
+                for (int frame = 0; frame < 600 && !moved; ++frame)
+                {
+                    ctx->Yield();
+                    const auto now = SnippetProcessor::get().snapshot();
+                    moved = now && now->ok && now != before;
+                }
+                IM_CHECK_NO_RET(moved);
+            }
+        }
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
     // The card was drawn with its title bar at the bottom edge of the host
     // window and everything below it off the end - reported with a
     // screenshot showing "Word lookup" and one clipped line of the word.

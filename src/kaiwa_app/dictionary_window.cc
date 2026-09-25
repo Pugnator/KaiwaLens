@@ -331,10 +331,13 @@ void drawKaiwa_dictionaryWindow()
                         for (const auto &example : wordInfo.getExamples())
                         {
                             ImGui::PushID(static_cast<int>(idx++));
-                            ImVec2 size = computeMultilineSize(example);
+                            const std::string text = example.translation.empty()
+                                                         ? example.japanese
+                                                         : example.japanese + "\n" + example.translation;
+                            ImVec2 size = computeMultilineSize(text);
                             size.y = (std::max)(size.y, ImGui::GetTextLineHeightWithSpacing() * 4.0f);
                             ImGui::InputTextMultiline(
-                                "##Example", const_cast<char *>(example.c_str()), example.size() + 1, size,
+                                "##Example", const_cast<char *>(text.c_str()), text.size() + 1, size,
                                 ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoHorizontalScroll);
                             ImGui::Spacing();
                             ImGui::PopID();

@@ -8,5 +8,10 @@ common.list_separator = ,\s
 common.window_failed = KaiwaLens could not create its window and has to close.
 common.error = Error
 
+# The product name, as a window title. Not translated.
+common.app_name = KaiwaLens
+# A message box, if KaiwaLens is started while it is already running.
+common.already_running = KaiwaLens is already running. Its icon is in the tray, next to the clock.
+
 # A percentage: {value} is a number already written the language's way.
 common.percent = {value}%

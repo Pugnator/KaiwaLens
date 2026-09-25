@@ -8,6 +8,7 @@
 #include "nihongo/furigana.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include "ui_text.hpp"
+#include "metrics/profiler.hpp"
 
 #include <algorithm>
 
@@ -213,6 +214,24 @@ RelationshipsView relationshipsView(const WordRelationships &relations, std::siz
         view.statementKey = ui::key("card.relations.none");
     }
     return view;
+}
+
+std::vector<std::vector<Nihongo::FuriganaSegment>> cardReadingLines(const std::string &scannedSurface,
+                                                                    const std::string &dictionaryForm,
+                                                                    const std::vector<std::string> &readings)
+{
+    RECORD_CALL();
+    std::vector<std::vector<Nihongo::FuriganaSegment>> lines;
+    for (const auto &reading : readings)
+    {
+        auto line = Nihongo::distributeFuriganaForDisplay(scannedSurface, dictionaryForm, reading);
+        if (line.empty() || std::find(lines.begin(), lines.end(), line) != lines.end())
+        {
+            continue;
+        }
+        lines.push_back(std::move(line));
+    }
+    return lines;
 }
 
 } // namespace KaiwaUI

@@ -75,6 +75,14 @@ struct KaiwaPalette
     ImVec4 wordNew;
     ImVec4 wordLearning;
     ImVec4 wordKnown;
+
+    /// The words of an example sentence on the card, cycled in this order
+    /// so neighbours differ - what the popups do to a captured line, on
+    /// the card's own ground (field report, 2026-09-25). Five, like the
+    /// popups' palette; text roles, measured on every ground by
+    /// tools/check_contrast.py like the rest.
+    static constexpr int kExampleWords = 5;
+    ImVec4 exampleWord[kExampleWords];
 };
 
 /// What a status message means. Named rather than coloured at the call site,
