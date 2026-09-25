@@ -334,6 +334,13 @@ if(KAIWA_WITH_MECAB)
 endif()
 
 find_package(OpenSSL REQUIRED)
+# Header-only JSON for the shells and the tests that compile shell sources
+# (kaiwa_app.hpp includes it). Both toolchains ship a CMake config - MSYS2 in
+# share/cmake/nlohmann_json, vcpkg in share/nlohmann_json - so finding it is
+# the portable route; the GCC build only ever compiled because MSYS2's include
+# directory is on the compiler's default search path. Moved here from
+# kaiwa_core, which no longer uses it (#394).
+find_package(nlohmann_json CONFIG REQUIRED)
 
 if(NOT OPENSSL_FOUND)
     message(FATAL_ERROR "OpenSSL not found. Please install OpenSSL and set OPENSSL_ROOT_DIR.")
@@ -765,7 +772,7 @@ endif()
 if (KAIWA_LENS_WITH_KAIWALIB)
   target_include_directories(KAIWA_CORE PUBLIC ${CMAKE_BINARY_DIR}/lua)
   target_include_directories(KAIWA_CORE PUBLIC externals)
-  target_include_directories(KAIWA_CORE PUBLIC externals/curl/include ${MINIZ} externals/libxml2/include)
+  target_include_directories(KAIWA_CORE PUBLIC externals/curl/include externals/libxml2/include)
   target_include_directories(KAIWA_CORE PUBLIC ${LUA_INCLUDE_DIR} externals/SQLiteCpp/include)
   target_include_directories(KAIWA_CORE PUBLIC externals/logger)
   target_include_directories(KAIWA_CORE PUBLIC externals/libarchive/libarchive externals/bzip2)
@@ -785,7 +792,7 @@ if (KAIWA_LENS_WITH_APP)
       ${LUA_INCLUDE_DIR}
       externals/logger
       externals/yaml-cpp/include)
-    target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
+    target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog nlohmann_json::nlohmann_json)
     add_dependencies(KAIWA_APP KAIWA_CORE)
 
     # Kotoba Battle as its own application (#360): same battle window and
@@ -800,7 +807,7 @@ if (KAIWA_LENS_WITH_APP)
       ${LUA_INCLUDE_DIR}
       externals/logger
       externals/yaml-cpp/include)
-    target_link_libraries(KOTOBA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
+    target_link_libraries(KOTOBA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog nlohmann_json::nlohmann_json)
     add_dependencies(KOTOBA_APP KAIWA_CORE)
     # The UI test runner (#376) hosts the same battle window over the same
     # engine, so it needs the same includes and links.
@@ -812,7 +819,7 @@ if (KAIWA_LENS_WITH_APP)
       ${LUA_INCLUDE_DIR}
       externals/logger
       externals/yaml-cpp/include)
-    target_link_libraries(KOTOBA_UI_TESTS PUBLIC KaiwaVersion KAIWA_CORE tinyLog)
+    target_link_libraries(KOTOBA_UI_TESTS PUBLIC KaiwaVersion KAIWA_CORE tinyLog nlohmann_json::nlohmann_json)
     add_dependencies(KOTOBA_UI_TESTS KAIWA_CORE)
 
     # The standalone ZIP updater (#370) is gone, source and all. Both

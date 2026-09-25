@@ -265,7 +265,6 @@ set(MISC_SRCS
 
 # Combine all the source blocks
 set(CPPSRC
-  ${SRCDIR}/events/event.cc
   ${LUABIND_SRCS}
   ${CORPUS_SRCS}
   ${NIHONGO_SRCS}
@@ -372,20 +371,12 @@ add_dependencies(KAIWA_CORE LuaBytecode)
 
 add_dependencies(KAIWA_CORE LibXml2 SQLiteCpp sqlite3 libcurl)
 
-# nlohmann-json was never found by CMake; the GCC build only compiles because
-# MSYS2's include directory is on the compiler's default search path, so
-# <nlohmann/json.hpp> resolves without anyone asking for it. MSVC has no such
-# default and said so. Both toolchains ship a CMake config - MSYS2 in
-# share/cmake/nlohmann_json, vcpkg in share/nlohmann_json - so finding it is
-# the portable fix rather than an MSVC special case.
-#
-# Worth knowing what this dependency is for: the core's ONLY consumer is
-# src/kaiwa_core/cpp/events/event.cc, which is three lines of #include and
-# defines nothing at all - the vestige of the event system spec 009 never
-# built (include/events/events.hpp is an empty namespace). Deleting the stub
-# would remove the dependency outright; that is a decision about spec 009, not
-# about this build.
-find_package(nlohmann_json CONFIG REQUIRED)
+# nlohmann-json is not a core dependency any more. Its only consumer here was
+# src/kaiwa_core/cpp/events/event.cc, four #include lines defining nothing -
+# the vestige of the event system spec 009 never built - deleted 2026-09-25
+# (#394). The shells still parse JSON (the update manifest, the OCR HTTP
+# path, the translator), so the root CMakeLists finds the package and links
+# it to them.
 
 # libarchive and bzip2 were linked by bare name - `archive`, `bz2` - which
 # works only because the GCC build inherits MSYS2's library directory from the
@@ -399,7 +390,6 @@ find_package(LibArchive REQUIRED)
 find_package(BZip2 REQUIRED)
 
 target_link_libraries(KAIWA_CORE PUBLIC KaiwaVersion)
-target_link_libraries(KAIWA_CORE PRIVATE nlohmann_json::nlohmann_json)
 
 target_link_libraries(KAIWA_CORE PRIVATE
     liblua

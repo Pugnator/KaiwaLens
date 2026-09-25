@@ -34,6 +34,7 @@
 #include "learn_screen.hpp"
 #include "reading_strip_window.hpp"
 #include "settings/manager.hpp"
+#include "dicts/dict_mgmt.hpp"
 #include "welcome_window.hpp"
 #include "focus_layer.hpp"
 #include "focus_tour.hpp"
@@ -1457,22 +1458,39 @@ void registerTests(ImGuiTestEngine *engine)
 int main(int argc, char **argv)
 {
     RECORD_CALL();
-    kaiwaCoreInit();
-    Log::get().configure(TraceType::console);
-    Log::get().set_level(TraceSeverity::info);
-    LOG_INFO("=== Kotoba Battle UI tests (#376) ===\n");
-
-    // Spec 024: the hosted KaiwaLens screens run in any compiled-in language,
-    // the pseudo-language included (--language pseudo). Drafts are offered:
-    // this is where an unfinished translation gets looked at.
+    // Arguments: --language <code> runs the hosted KaiwaLens screens in that
+    // language, the pseudo-language included (spec 024); --corpus <file>
+    // points the host at another dictionary database - an empty one shows
+    // the no-corpus exit below, a test corpus serves a machine with none.
     std::string language = "en";
+    std::string corpus;
     for (int i = 1; i + 1 < argc; ++i)
     {
         if (std::string_view(argv[i]) == "--language")
         {
             language = argv[i + 1];
         }
+        else if (std::string_view(argv[i]) == "--corpus")
+        {
+            corpus = argv[i + 1];
+        }
     }
+    if (corpus.empty())
+    {
+        kaiwaCoreInit();
+    }
+    else
+    {
+        KaiwaCoreConfig config;
+        config.corpusPath = corpus;
+        kaiwaCoreInit(config);
+    }
+    Log::get().configure(TraceType::console);
+    Log::get().set_level(TraceSeverity::info);
+    LOG_INFO("=== Kotoba Battle UI tests (#376) ===\n");
+
+    // Drafts are offered: this is where an unfinished translation gets
+    // looked at.
     KaiwaUI::Text::initFrom("", {}, true);
     if (!KaiwaUI::Text::setLanguage(language))
     {
@@ -1480,6 +1498,17 @@ int main(int argc, char **argv)
         return 2;
     }
     LOG_INFO("Interface language for this run: {}\n", language);
+
+    // The suite plays the real game, which needs the real dictionary. Without
+    // one every test waited out the 45 s boot timeout and the run exited 1,
+    // the same as a failing test (spec 018 FR-006, #392). Say so, and exit
+    // 77 - CTest's conventional skip code, and one a person can tell apart.
+    if (DictManagement::isJmDictEmpty())
+    {
+        std::fprintf(stderr, "kotoba_ui_tests: no corpus with JMdict at %s - nothing to test against (exit 77)\n",
+                     Settings::getMainDatabasePath().c_str());
+        return 77;
+    }
 
     if (!glfwInit())
     {

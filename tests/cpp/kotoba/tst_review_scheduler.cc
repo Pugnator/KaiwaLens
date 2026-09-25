@@ -101,6 +101,28 @@ TEST(ReviewScheduler, FailingAWordNeverLengthensItsInterval)
     }
 }
 
+TEST(ReviewScheduler, ALapseCostsOneTierBelowWhereItWasTested)
+{
+    // The code comment promised this for two weeks while the code kept the
+    // tier (#391). A word that failed at Production is not a Production
+    // word; one that failed at Recognition has nowhere lower to go.
+    State prod = established(30.0);
+    prod.tier = Tier::Production;
+    EXPECT_EQ(Review::review(prod, Grade::Again, Tier::Production).tier, Tier::CuedRecall);
+    EXPECT_EQ(Review::review(prod, Grade::Again, Tier::Recognition).tier, Tier::Recognition)
+        << "failing a four-choice question about a Production word drops it to the floor";
+
+    State cued = established(30.0);
+    cued.tier = Tier::CuedRecall;
+    EXPECT_EQ(Review::review(cued, Grade::Again, Tier::CuedRecall).tier, Tier::Recognition);
+    EXPECT_EQ(Review::review(cued, Grade::Again, Tier::Production).tier, Tier::Recognition)
+        << "a lapse never leaves the word above where it sat";
+
+    State rec = established(30.0);
+    rec.tier = Tier::Recognition;
+    EXPECT_EQ(Review::review(rec, Grade::Again, Tier::Recognition).tier, Tier::Recognition);
+}
+
 TEST(ReviewScheduler, ALapseDoesNotSendTheWordBackToNew)
 {
     // Forgetting a word is not meeting it for the first time. Scheduling it

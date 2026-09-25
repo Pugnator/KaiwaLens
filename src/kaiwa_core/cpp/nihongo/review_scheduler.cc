@@ -83,9 +83,13 @@ State review(const State &current, Grade grade, Tier tier)
         next.reps = 0;
         next.lapses = current.lapses + 1;
         next.intervalDays = kLapseIntervalDays;
-        // A lapse also costs the tier: whatever it was answered at, it has
-        // just been shown not to be known there.
-        next.tier = current.tier;
+        // A lapse also costs the tier: the word has just been shown not to
+        // be known at the tier it was tested at, so it drops one step below
+        // that - never below Recognition, and never above where it already
+        // sat. (This comment described the rule for two weeks while the
+        // code kept the tier; the test pins it now, #391.)
+        const int tested = std::min(static_cast<int>(tier), static_cast<int>(current.tier));
+        next.tier = static_cast<Tier>(std::max(static_cast<int>(Tier::Recognition), tested - 1));
         return next;
     }
 

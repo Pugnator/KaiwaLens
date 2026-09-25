@@ -359,6 +359,7 @@ target_link_libraries(KaiwaCPP_tests PUBLIC
     kaiwa_gtest
     KAIWA_CORE
     tinyLog
+    nlohmann_json::nlohmann_json  # translation_worker.cc, compiled in here, parses JSON
     SQLiteCpp  # For AnkiConnect internal tests (ac_store)
     Threads::Threads  # std::thread in the store and session tests
     libcurl  # Vendored libcurl for HTTP testing

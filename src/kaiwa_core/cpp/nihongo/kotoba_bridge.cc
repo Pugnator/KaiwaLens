@@ -85,6 +85,12 @@ const char *modeName(GameMode mode)
 
 bool modeFromName(const std::string &name, GameMode &out)
 {
+    // JukugoDominoes and KanjiSolitaire left the menu on 2026-09-20 (spec
+    // 016) and stay startable here on purpose: BridgeTest plays a whole
+    // Jukugo match through this API, and the engine and rules remain the
+    // record of the mode. A shell that lists modes should not offer them
+    // (the Android menu does not); one that names them gets what it asked
+    // for (#396).
     static constexpr GameMode kAll[] = {
         GameMode::Classic,     GameMode::MeaningClue,   GameMode::KanjiReveal,     GameMode::Crossword,
         GameMode::KanjiDuel,   GameMode::KanjiForge,    GameMode::SentenceBuilder, GameMode::PatternHunt,

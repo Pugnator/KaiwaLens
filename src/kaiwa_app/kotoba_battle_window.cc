@@ -5250,6 +5250,8 @@ static void drawRoundResultScreen(KotobaBattle &game)
             }
             ImGui::Spacing();
             centerNextItem(170.0f + 16.0f + 140.0f);
+            // Reachable only from a Solitaire result, and the mode is off the
+            // menu since 2026-09-20; kept with the mode's code (#396).
             if (ImGui::Button("Deal Again", ImVec2(170, 40)))
             {
                 startRoundAsync(game, GameMode::KanjiSolitaire);
@@ -5308,6 +5310,8 @@ static void drawRoundResultScreen(KotobaBattle &game)
 
             ImGui::Spacing();
             centerNextItem(170.0f + 16.0f + 140.0f);
+            // Reachable only from a Jukugo result, and the mode is off the
+            // menu since 2026-09-20; kept with the mode's code (#396).
             if (ImGui::Button("Next Match", ImVec2(170, 40)))
             {
                 startRoundAsync(game, GameMode::JukugoDominoes);

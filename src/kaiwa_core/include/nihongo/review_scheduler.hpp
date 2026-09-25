@@ -106,6 +106,10 @@ KAIWA_API State seedFromLookups(const LookupHistory &history);
  * an answer from below buys nothing. A run of four-choice wins therefore
  * settles one step up and stops, rather than walking a word to Production it
  * has never been asked to produce.
+ *
+ * A lapse costs a tier: an Again answer at tier T leaves the word one step
+ * below T (never below Recognition, never above where it sat). A word that
+ * cannot be recognised is not a word to ask for in production next time.
  */
 KAIWA_API State review(const State &current, Grade grade, Tier tier);
 
