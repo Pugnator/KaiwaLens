@@ -64,15 +64,18 @@ struct AnkiGameSettings
     bool includeNew = true;
 };
 
+/// The one Anki configuration (owner's decision 2026-09-25, #393): the deck
+/// and note type are `anki.save.deck` / `anki.save.model`, the pair Settings >
+/// Flashcards edits, used by the card's Save, the library's defaults and the
+/// game alike. There is no enable flag and no consent gate: Anki is contacted
+/// only when the learner presses Save or opens the deck browser.
 struct AnkiSettings
 {
-    bool enabled = false;
-    bool consentShown = false;
     std::string host = "127.0.0.1";
     int port = 8765;
     int timeoutMs = 5000;
-    std::string deck = "Japanese";
-    std::string model = "KaiwaLens Vocab";
+    std::string deck = "KaiwaLens";
+    std::string model = "Basic";
     std::string tagPrefix = "kaiwalens";
     bool autoTagJlpt = true;
     bool autoTagPos = false;
@@ -146,10 +149,6 @@ class KAIWA_API SettingsManager
     // Anki settings
     AnkiSettings getAnkiSettings() const;
     bool setAnkiSettings(const AnkiSettings &settings);
-    bool isAnkiEnabled() const;
-    void setAnkiEnabled(bool enabled);
-    bool isAnkiConsentShown() const;
-    void setAnkiConsentShown(bool shown);
 
     /// Whether the user has accepted the dictionary data licences (#311).
     /// The corpus is downloaded, not bundled, and carries CC BY-SA / CC BY

@@ -186,6 +186,91 @@ std::string wideToUtf8(const std::wstring &text)
 #endif
 }
 
+TextBox boxAround(const std::vector<std::pair<float, float>> &corners)
+{
+    if (corners.empty())
+    {
+        return {};
+    }
+    float left = corners.front().first;
+    float right = left;
+    float top = corners.front().second;
+    float bottom = top;
+    for (const auto &[x, y] : corners)
+    {
+        left = std::min(left, x);
+        right = std::max(right, x);
+        top = std::min(top, y);
+        bottom = std::max(bottom, y);
+    }
+    return {left, top, right - left, bottom - top};
+}
+
+std::vector<std::size_t> readingOrder(const std::vector<TextBox> &boxes)
+{
+    std::vector<std::size_t> order(boxes.size());
+    for (std::size_t i = 0; i < order.size(); ++i)
+    {
+        order[i] = i;
+    }
+    if (boxes.empty())
+    {
+        return order;
+    }
+    // Vertical writing when most boxes are taller than wide - the same
+    // test the popups lay themselves out by. A tie is horizontal.
+    std::size_t tall = 0;
+    for (const auto &b : boxes)
+    {
+        tall += b.h > b.w * 1.5f ? 1 : 0;
+    }
+    const bool vertical = tall * 2 > boxes.size();
+
+    // Along the writing direction's cross axis: the coordinate that groups
+    // boxes into a line (a column's x, a row's y), the extent on that axis,
+    // and the coordinate that orders boxes within the line.
+    const auto across = [&](std::size_t i)
+    { return vertical ? boxes[i].x + boxes[i].w * 0.5f : boxes[i].y + boxes[i].h * 0.5f; };
+    const auto extent = [&](std::size_t i) { return vertical ? boxes[i].w : boxes[i].h; };
+    const auto along = [&](std::size_t i) { return vertical ? boxes[i].y : boxes[i].x; };
+
+    // Lines first: right to left for columns, top to bottom for rows.
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b)
+                     { return vertical ? across(a) > across(b) : across(a) < across(b); });
+
+    // Then group neighbours on the cross axis into one line and sort each
+    // line along the writing direction.
+    std::vector<std::size_t> result;
+    result.reserve(order.size());
+    std::size_t start = 0;
+    while (start < order.size())
+    {
+        std::size_t end = start + 1;
+        float lineCentre = across(order[start]);
+        float lineExtent = extent(order[start]);
+        while (end < order.size())
+        {
+            const std::size_t i = order[end];
+            const float tolerance = std::max(lineExtent, extent(i)) * 0.6f;
+            if (std::abs(across(i) - lineCentre) > tolerance)
+            {
+                break;
+            }
+            lineCentre =
+                (lineCentre * static_cast<float>(end - start) + across(i)) / static_cast<float>(end - start + 1);
+            lineExtent = std::max(lineExtent, extent(i));
+            ++end;
+        }
+        std::stable_sort(order.begin() + static_cast<std::ptrdiff_t>(start),
+                         order.begin() + static_cast<std::ptrdiff_t>(end),
+                         [&](std::size_t a, std::size_t b) { return along(a) < along(b); });
+        result.insert(result.end(), order.begin() + static_cast<std::ptrdiff_t>(start),
+                      order.begin() + static_cast<std::ptrdiff_t>(end));
+        start = end;
+    }
+    return result;
+}
+
 bool isJapaneseChar(wchar_t ch)
 {
     return (ch >= 0x3041 && ch <= 0x309F) ||                 // hiragana and its marks

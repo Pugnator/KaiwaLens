@@ -47,18 +47,6 @@ class AcContext
     /** Apply settings from SettingsManager (if available). */
     void applySettingsFromManager();
 
-    /** Check if Anki integration has consent (consent_shown flag in settings). */
-    bool hasConsent() const
-    {
-        return consentGranted_;
-    }
-
-    /** Set consent flag (called after user acknowledges consent dialog). */
-    void setConsent(bool granted)
-    {
-        consentGranted_ = granted;
-    }
-
     // ──────── Connection ────────
     AcStatus checkConnection();
     int getVersion() const
@@ -135,10 +123,6 @@ class AcContext
         return tagPrefix_;
     }
 
-    // ──────── Health Check ────────
-    void startHealthCheck(int intervalMs = 30000);
-    void stopHealthCheck();
-
   private:
     AcResult handleCommand(AcCommand &cmd, std::atomic<bool> &cancelFlag);
 
@@ -160,13 +144,6 @@ class AcContext
 
     std::atomic<int> version_{0};
     std::atomic<AcStatus> status_{AcStatus::AC_STATUS_UNKNOWN};
-
-    // Health check thread
-    std::jthread healthThread_;
-    std::atomic<bool> healthStop_{false};
-    int healthIntervalMs_ = 30000;
-
-    bool consentGranted_ = false;
 };
 
 } // namespace Anki

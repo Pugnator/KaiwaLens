@@ -736,13 +736,15 @@ AnkiSettings SettingsManager::getAnkiSettings() const
         return s;
     }
 
-    readYamlField(anki, "enabled", s.enabled);
-    readYamlField(anki, "consent_shown", s.consentShown);
     readYamlField(anki, "host", s.host);
     readYamlField(anki, "port", s.port);
     readYamlField(anki, "timeout_ms", s.timeoutMs);
-    readYamlField(anki, "deck", s.deck);
-    readYamlField(anki, "model", s.model);
+    // One pair for everything (#393): the keys Settings > Flashcards edits.
+    if (const auto &save = anki["save"])
+    {
+        readYamlField(save, "deck", s.deck);
+        readYamlField(save, "model", s.model);
+    }
     readYamlField(anki, "tag_prefix", s.tagPrefix);
     readYamlField(anki, "auto_tag_jlpt", s.autoTagJlpt);
     readYamlField(anki, "auto_tag_pos", s.autoTagPos);
@@ -770,13 +772,11 @@ AnkiSettings SettingsManager::getAnkiSettings() const
 bool SettingsManager::setAnkiSettings(const AnkiSettings &settings)
 {
     std::unique_lock lock(configMutex);
-    config_["anki"]["enabled"] = settings.enabled;
-    config_["anki"]["consent_shown"] = settings.consentShown;
     config_["anki"]["host"] = settings.host;
     config_["anki"]["port"] = settings.port;
     config_["anki"]["timeout_ms"] = settings.timeoutMs;
-    config_["anki"]["deck"] = settings.deck;
-    config_["anki"]["model"] = settings.model;
+    config_["anki"]["save"]["deck"] = settings.deck;
+    config_["anki"]["save"]["model"] = settings.model;
     config_["anki"]["tag_prefix"] = settings.tagPrefix;
     config_["anki"]["auto_tag_jlpt"] = settings.autoTagJlpt;
     config_["anki"]["auto_tag_pos"] = settings.autoTagPos;
@@ -794,42 +794,6 @@ bool SettingsManager::setAnkiSettings(const AnkiSettings &settings)
 
     wasChanged = true;
     return save();
-}
-
-bool SettingsManager::isAnkiEnabled() const
-{
-    std::shared_lock lock(configMutex);
-    const auto &anki = config_["anki"];
-    if (!anki || !anki["enabled"])
-    {
-        return false;
-    }
-    return anki["enabled"].as<bool>();
-}
-
-void SettingsManager::setAnkiEnabled(bool enabled)
-{
-    std::unique_lock lock(configMutex);
-    config_["anki"]["enabled"] = enabled;
-    wasChanged = true;
-}
-
-bool SettingsManager::isAnkiConsentShown() const
-{
-    std::shared_lock lock(configMutex);
-    const auto &anki = config_["anki"];
-    if (!anki || !anki["consent_shown"])
-    {
-        return false;
-    }
-    return anki["consent_shown"].as<bool>();
-}
-
-void SettingsManager::setAnkiConsentShown(bool shown)
-{
-    std::unique_lock lock(configMutex);
-    config_["anki"]["consent_shown"] = shown;
-    wasChanged = true;
 }
 
 bool SettingsManager::isDictionaryLicenceAccepted() const

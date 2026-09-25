@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <string>
 #include <utility>
@@ -37,6 +38,34 @@ std::string wideToUtf8(const std::wstring &text);
 /// katakana, or the first half of a kanji beyond U+FFFF - what makes text
 /// Japanese. Not Latin or full-width letters, digits, punctuation or emoji.
 bool isJapaneseChar(wchar_t ch);
+
+/// A recognised box, in the capture's pixels.
+struct TextBox
+{
+    float x = 0.0f;
+    float y = 0.0f;
+    float w = 0.0f;
+    float h = 0.0f;
+};
+
+/// The box around a quad's corners, as the detector reports them.
+TextBox boxAround(const std::vector<std::pair<float, float>> &corners);
+
+/**
+ * @brief The order a reader takes @p boxes in.
+ *
+ * The detector returns boxes in the order its contours came out, which is
+ * no order at all. Horizontal writing reads rows top to bottom and each row
+ * left to right; vertical writing - when most boxes are taller than wide,
+ * the popups' own test - reads columns RIGHT to left and each column top to
+ * bottom. Boxes whose centres lie within the other's extent share a row or
+ * column. Everything downstream - the popups, Space stepping through them,
+ * the strip's line - takes the boxes in this order, so a two-column
+ * vertical subtitle is read as its author wrote it.
+ *
+ * @return indices into @p boxes, every one exactly once.
+ */
+std::vector<std::size_t> readingOrder(const std::vector<TextBox> &boxes);
 
 /// Whether @p utf8 holds any Japanese (isJapaneseChar).
 /// A recognised box without any is not what KaiwaLens reads: English UI

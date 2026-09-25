@@ -185,9 +185,23 @@ int distinctDaysOf(const std::string &surface)
 /// as the popup path drops them.
 std::string joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
 {
-    std::string text;
+    // In reading order: a two-column vertical subtitle is one line read
+    // right column first, whatever order the detector found the boxes in.
+    std::vector<PopupText::TextBox> boxes;
+    boxes.reserve(result.items.size());
     for (const auto &item : result.items)
     {
+        std::vector<std::pair<float, float>> corners;
+        for (const auto &p : item.polygon)
+        {
+            corners.emplace_back(p.x, p.y);
+        }
+        boxes.push_back(PopupText::boxAround(corners));
+    }
+    std::string text;
+    for (const std::size_t index : PopupText::readingOrder(boxes))
+    {
+        const auto &item = result.items[index];
         if (item.confidence < 0.3f || !PopupText::hasJapanese(item.text))
         {
             continue;

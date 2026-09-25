@@ -177,9 +177,9 @@ ocr:
     # if a manifest is actually published.
     manifest_url: ""
 
+# Anki is contacted only when you press Save on a word card or open the
+# deck browser; there is no background polling and nothing to enable.
 anki:
-  enabled: false
-  consent_shown: false
   host: "127.0.0.1"
   port: 8765
   timeout_ms: 5000
@@ -192,8 +192,12 @@ anki:
     # the next time the game opens, long enough that opening it twice in an
     # evening costs one sync. Adjust if it proves wrong in use.
     max_age_minutes: 60
-  deck: "Japanese"
-  model: "KaiwaLens Vocab"
+  # The one deck and note type, for the word card's Save and for the game
+  # (Settings > Flashcards). The deck is created if missing; the note type
+  # must exist in Anki.
+  save:
+    deck: "KaiwaLens"
+    model: "Basic"
   tag_prefix: "kaiwalens"
   auto_tag_jlpt: true
   auto_tag_pos: false

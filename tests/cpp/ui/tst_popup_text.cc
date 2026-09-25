@@ -42,6 +42,49 @@ TEST(PopupText, OnlyTextWithJapaneseIsJapanese)
     EXPECT_TRUE(hasJapanese("\xF0\xA0\xAE\x9F")) << "a kanji beyond U+FFFF";
 }
 
+// The detector returns boxes in contour order; the reader wants reading
+// order. tests/data/ocr_test_vertical.png is two columns read right to
+// left, and the engine happened to return them right-first once - luck,
+// not a rule. This is the rule.
+TEST(PopupText, VerticalColumnsReadRightToLeftThenTopToBottom)
+{
+    // Left column (x 100) with two boxes, right column (x 220) with two,
+    // handed over in a scrambled order.
+    const std::vector<TextBox> boxes = {
+        {100.0f, 300.0f, 80.0f, 250.0f}, // left, lower
+        {220.0f, 20.0f, 85.0f, 170.0f},  // right, upper
+        {102.0f, 20.0f, 80.0f, 260.0f},  // left, upper
+        {218.0f, 210.0f, 85.0f, 300.0f}, // right, lower
+    };
+    EXPECT_EQ(readingOrder(boxes), (std::vector<std::size_t>{1, 3, 2, 0}));
+}
+
+TEST(PopupText, HorizontalRowsReadTopToBottomThenLeftToRight)
+{
+    const std::vector<TextBox> boxes = {
+        {300.0f, 100.0f, 200.0f, 40.0f}, // second row, right
+        {40.0f, 20.0f, 220.0f, 42.0f},   // first row, left
+        {20.0f, 104.0f, 240.0f, 40.0f},  // second row, left
+        {290.0f, 22.0f, 180.0f, 40.0f},  // first row, right
+    };
+    EXPECT_EQ(readingOrder(boxes), (std::vector<std::size_t>{1, 3, 2, 0}));
+}
+
+TEST(PopupText, ReadingOrderKeepsEveryBoxAndHandlesTheEdges)
+{
+    EXPECT_TRUE(readingOrder({}).empty());
+    EXPECT_EQ(readingOrder({{5.0f, 5.0f, 50.0f, 20.0f}}), (std::vector<std::size_t>{0}));
+    // A tie between tall and wide boxes is read as horizontal writing.
+    const std::vector<TextBox> mixed = {{200.0f, 10.0f, 30.0f, 100.0f}, {10.0f, 10.0f, 150.0f, 30.0f}};
+    EXPECT_EQ(readingOrder(mixed), (std::vector<std::size_t>{1, 0}));
+    // The box around a quad's corners, whatever order they come in.
+    const TextBox b = boxAround({{50.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 90.0f}, {50.0f, 90.0f}});
+    EXPECT_FLOAT_EQ(b.x, 10.0f);
+    EXPECT_FLOAT_EQ(b.y, 10.0f);
+    EXPECT_FLOAT_EQ(b.w, 40.0f);
+    EXPECT_FLOAT_EQ(b.h, 80.0f);
+}
+
 TEST(PopupText, Utf8CharCountHandlesAllLengths)
 {
     EXPECT_EQ(utf8CharCount(""), 0);

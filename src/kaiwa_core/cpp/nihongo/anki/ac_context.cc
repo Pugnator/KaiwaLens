@@ -80,7 +80,6 @@ AcContext::AcContext(const std::string &dbPath)
 
 AcContext::~AcContext()
 {
-    stopHealthCheck();
     // Worker destructor will stop the thread
 }
 
@@ -153,7 +152,6 @@ void AcContext::applySettingsFromManager()
     setFieldMapping("meaning", s.fieldMapping.meaning);
     setFieldMapping("example_ja", s.fieldMapping.exampleJa);
     setFieldMapping("example_en", s.fieldMapping.exampleEn);
-    consentGranted_ = s.consentShown;
 }
 
 // ──────── URL helper ────────
@@ -480,38 +478,6 @@ AcStudyItem *AcContext::getItem(int64_t localId)
     result->local_id = item->id;
 
     return result;
-}
-
-// ──────── Health Check ────────
-
-void AcContext::startHealthCheck(int intervalMs)
-{
-    stopHealthCheck();
-    healthIntervalMs_ = intervalMs > 0 ? intervalMs : 30000;
-    healthStop_.store(false);
-
-    healthThread_ = std::jthread(
-        [this]
-        {
-            while (!healthStop_.load())
-            {
-                checkConnection();
-                // Sleep in small increments so we can stop quickly
-                for (int i = 0; i < healthIntervalMs_ / 100 && !healthStop_.load(); ++i)
-                {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                }
-            }
-        });
-}
-
-void AcContext::stopHealthCheck()
-{
-    healthStop_.store(true);
-    if (healthThread_.joinable())
-    {
-        healthThread_.join();
-    }
 }
 
 // ──────── Command Dispatch ────────

@@ -1342,7 +1342,21 @@ void presentOcrResult(bool takeFocus)
     LOG_INFO("[OCR] Region origin: ({:.0f}, {:.0f})  size: {:.0f}x{:.0f}\n", cachedOcrRegion.x, cachedOcrRegion.y,
              cachedOcrRegion.w, cachedOcrRegion.h);
 
-    for (size_t i = 0; i < cachedOcrResult.items.size(); ++i)
+    // In reading order - rows top to bottom, or for vertical writing the
+    // columns right to left - since the popups' creation order is the order
+    // Space steps through them. The detector's own order is its contours'.
+    std::vector<PopupText::TextBox> boxes;
+    boxes.reserve(cachedOcrResult.items.size());
+    for (const auto &item : cachedOcrResult.items)
+    {
+        std::vector<std::pair<float, float>> corners;
+        for (const auto &p : item.polygon)
+        {
+            corners.emplace_back(p.x, p.y);
+        }
+        boxes.push_back(PopupText::boxAround(corners));
+    }
+    for (const std::size_t i : PopupText::readingOrder(boxes))
     {
         const auto &item = cachedOcrResult.items[i];
         if (item.confidence < 0.3f)
