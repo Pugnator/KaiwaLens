@@ -534,6 +534,46 @@ DisplayTokens collapseTokenSeparators(const std::wstring &spaced)
     return out;
 }
 
+DisplayTokens verticalizeTokens(const DisplayTokens &flat)
+{
+    DisplayTokens out;
+    const std::size_t n = flat.text.size();
+    out.text.reserve(n * 2);
+    // Where each unit of the flat text starts and ends in the column.
+    std::vector<int> startAt(n, 0);
+    std::vector<int> endAt(n, 0);
+    std::size_t i = 0;
+    while (i < n)
+    {
+        const wchar_t ch = flat.text[i];
+        const bool pair =
+            ch >= 0xD800 && ch <= 0xDBFF && i + 1 < n && flat.text[i + 1] >= 0xDC00 && flat.text[i + 1] <= 0xDFFF;
+        const std::size_t units = pair ? 2 : 1;
+        // A line break between glyphs; a break the flat text already has
+        // is kept as it is, not doubled.
+        if (!out.text.empty() && out.text.back() != L'\n' && ch != L'\n')
+        {
+            out.text.push_back(L'\n');
+        }
+        for (std::size_t k = 0; k < units; ++k)
+        {
+            startAt[i + k] = static_cast<int>(out.text.size());
+            out.text.push_back(flat.text[i + k]);
+            endAt[i + k] = static_cast<int>(out.text.size());
+        }
+        i += units;
+    }
+    for (const auto &[begin, end] : flat.tokens)
+    {
+        if (begin < 0 || end <= begin || static_cast<std::size_t>(end) > n)
+        {
+            continue;
+        }
+        out.tokens.emplace_back(startAt[static_cast<std::size_t>(begin)], endAt[static_cast<std::size_t>(end) - 1]);
+    }
+    return out;
+}
+
 std::pair<int, int> tokenBoundsIn(const std::vector<std::pair<int, int>> &tokens, int index)
 {
     // The token that holds the index. Tokens touch - the display carries

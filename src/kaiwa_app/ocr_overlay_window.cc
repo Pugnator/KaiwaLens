@@ -46,11 +46,6 @@ static int utf8CharCount(const char *s)
     return PopupText::utf8CharCount(s);
 }
 
-static std::string verticalizeText(const std::string &text)
-{
-    return PopupText::verticalize(text);
-}
-
 static std::wstring utf8ToWide(const std::string &s)
 {
     return PopupText::utf8ToWide(s);
@@ -1066,8 +1061,13 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
     // The separators come out of the STRING and go into ranges. Drawing them
     // made the overlay one space per boundary wider than the source, drifting
     // further right with every token and forcing every glyph smaller to fit.
-    const auto collapsed =
-        PopupText::collapseTokenSeparators(utf8ToWide(vertical ? verticalizeText(display) : display));
+    // Tokens first and the vertical layout after: laid out first, every
+    // glyph was its own token (field report, 2026-09-25).
+    auto collapsed = PopupText::collapseTokenSeparators(utf8ToWide(display));
+    if (vertical)
+    {
+        collapsed = PopupText::verticalizeTokens(collapsed);
+    }
     data->wtext = collapsed.text;
     data->tokenRanges = collapsed.tokens;
 

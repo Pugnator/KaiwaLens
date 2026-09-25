@@ -125,6 +125,18 @@ struct DisplayTokens
 DisplayTokens collapseTokenSeparators(const std::wstring &spaced);
 
 /**
+ * @brief Lay a collapsed display out vertically - one glyph per line - with
+ * the token ranges carried along.
+ *
+ * Vertical popups used to verticalize the text first and collapse after,
+ * and the collapse closes a token at every newline: every glyph became its
+ * own token, and clicking ワ in ワールド highlighted and looked up ワ alone
+ * (field report, 2026-09-25). Tokenize flat, then lay out. A surrogate
+ * pair is one glyph and stays on one line.
+ */
+DisplayTokens verticalizeTokens(const DisplayTokens &flat);
+
+/**
  * @brief The token range containing @p index, or {-1, -1}.
  *
  * The range-carrying counterpart of @ref tokenBoundsAt, for a display that no

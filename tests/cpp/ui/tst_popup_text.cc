@@ -145,6 +145,33 @@ TEST(PopupText, TokenBoundsRejectsSeparatorAndOutOfRange)
     EXPECT_EQ(tokenBoundsAt(L"", 0), std::make_pair(-1, -1));
 }
 
+TEST(PopupText, VerticalTokensKeepTheirWords)
+{
+    // ワールド ワイド tokenized flat, then laid out one glyph per line: the
+    // ranges follow the glyphs, so a click on any of ワールド's four lines is
+    // a click on ワールド. It was ワ alone (field report, 2026-09-25).
+    const auto column = verticalizeTokens(collapseTokenSeparators(L"ワールド ワイド"));
+    EXPECT_EQ(column.text, L"ワ\nー\nル\nド\nワ\nイ\nド");
+    ASSERT_EQ(column.tokens.size(), 2u);
+    EXPECT_EQ(column.tokens[0], std::make_pair(0, 7));
+    EXPECT_EQ(column.tokens[1], std::make_pair(8, 13));
+    EXPECT_EQ(tokenBoundsIn(column.tokens, 4), std::make_pair(0, 7));
+    EXPECT_EQ(stripSeparators(column.text, 0, 7), L"ワールド");
+    EXPECT_EQ(tokenBoundsIn(column.tokens, 10), std::make_pair(8, 13));
+    // The newline between the words belongs to neither.
+    EXPECT_EQ(tokenBoundsIn(column.tokens, 7), std::make_pair(0, 7));
+}
+
+TEST(PopupText, VerticalTokensKeepSurrogatePairsOnOneLine)
+{
+    // 𠮷 is two UTF-16 units and one glyph: one line, not two.
+    const auto column = verticalizeTokens(collapseTokenSeparators(L"𠮷野 家"));
+    EXPECT_EQ(column.text, L"𠮷\n野\n家");
+    ASSERT_EQ(column.tokens.size(), 2u);
+    EXPECT_EQ(column.tokens[0], std::make_pair(0, 4));
+    EXPECT_EQ(column.tokens[1], std::make_pair(5, 6));
+}
+
 TEST(PopupText, TokenBoundsWorksOnVerticalLayout)
 {
     // Verticalized display: every codepoint is its own line == its own token.

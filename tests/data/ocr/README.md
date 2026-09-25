@@ -38,6 +38,7 @@ and an engine that drops them is worse at Japanese, not tidier.
 | `article_dense` | six wrapped lines of body text, 915 characters | the opposite end — small glyphs, many lines, and the case where per-line costs multiply |
 | `large_text` | a four-line logo lockup, the largest glyphs in the corpus | where the overlay is drawn ON the source, so misalignment is visible to the pixel; also mixed Latin and kana at the same size |
 | `large_text2` | one word at flash-card size, 250px tall, over a small `N5` badge | past the size DB was trained on: the probability map goes hollow and the headline shatters into stroke specks unless detection re-runs at a coarser scale (#386). The badge is in the expected text because it is on the screen — it is also what proves the rescue did not cost the small print |
+| `tategaki` | four columns of vertical text, 34 characters, off a page about writing modes | the writing direction the popups lay out one glyph per line. Reading order runs right to left, column by column, which is what `PopupText::readingOrder` (and this bench's join) must get right; and the engine reads columns far worse than rows — CER 94% when the case was added on 2026-09-25 (#399) |
 
 ## Adding a case
 
@@ -46,8 +47,8 @@ real screen produces — subpixel antialiasing, JPEG-ish artefacts, the site's
 own font — and a synthetically rendered image quietly removes exactly the
 difficulty the benchmark exists to measure.
 
-Worth having and still missing: vertical text, a dense UI with
-mixed Latin and Japanese, and something genuinely small.
+Worth having and still missing: a dense UI with mixed Latin and Japanese,
+and something genuinely small.
 
 A case whose expected text leaves out something the screen plainly shows
 scores a correct read as an error, so every legible character goes in —

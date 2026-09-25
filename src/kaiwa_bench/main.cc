@@ -21,6 +21,7 @@
  */
 #include "ocr/paddleocr_engine.hpp"
 #include "kaiwa_snippet.hpp"
+#include "popup_text.hpp"
 
 #include "dict_search.hpp"
 #include "dicts/dict_mgmt.hpp"
@@ -145,53 +146,42 @@ std::string readFile(const fs::path &path)
     return buffer.str();
 }
 
-/// Recognised text in reading order: top to bottom, then left to right. The
-/// engine returns regions in its own order, and comparing that against text a
-/// human wrote in reading order would score the sort, not the recognition.
-std::string inReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
+/// The regions in reading order: rows top to bottom and left to right, or
+/// for vertical writing columns right to left - by the rule the popups lay
+/// themselves out by (PopupText::readingOrder). The engine returns regions
+/// in its own order, and comparing that against text a human wrote in
+/// reading order would score the sort, not the recognition. The bench
+/// sorted rows itself before, which read a tategaki page backwards
+/// (tests/data/ocr/tategaki, 2026-09-25).
+std::vector<const std::string *> orderedRegions(const Kaiwa::OCR::OCREngineResult &result)
 {
-    struct Region
-    {
-        float top;
-        float left;
-        const std::string *text;
-    };
-    std::vector<Region> regions;
-    regions.reserve(result.items.size());
+    std::vector<PopupText::TextBox> boxes;
+    boxes.reserve(result.items.size());
     for (const auto &item : result.items)
     {
-        if (item.polygon.empty())
-        {
-            regions.push_back({0.0f, 0.0f, &item.text});
-            continue;
-        }
-        float top = item.polygon[0].y;
-        float left = item.polygon[0].x;
+        std::vector<std::pair<float, float>> corners;
+        corners.reserve(item.polygon.size());
         for (const auto &point : item.polygon)
         {
-            top = std::min(top, point.y);
-            left = std::min(left, point.x);
+            corners.emplace_back(point.x, point.y);
         }
-        regions.push_back({top, left, &item.text});
+        boxes.push_back(PopupText::boxAround(corners));
     }
-    // A generous row tolerance: two regions on the same visual line rarely
-    // share an exact top edge, and sorting them by y alone would interleave a
-    // line's own fragments with the next line's.
-    constexpr float kRowTolerance = 12.0f;
-    std::stable_sort(regions.begin(), regions.end(),
-                     [](const Region &a, const Region &b)
-                     {
-                         if (std::abs(a.top - b.top) > kRowTolerance)
-                         {
-                             return a.top < b.top;
-                         }
-                         return a.left < b.left;
-                     });
-
-    std::string joined;
-    for (const auto &region : regions)
+    std::vector<const std::string *> out;
+    out.reserve(result.items.size());
+    for (const std::size_t index : PopupText::readingOrder(boxes))
     {
-        joined += *region.text;
+        out.push_back(&result.items[index].text);
+    }
+    return out;
+}
+
+std::string inReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
+{
+    std::string joined;
+    for (const std::string *text : orderedRegions(result))
+    {
+        joined += *text;
     }
     return joined;
 }
@@ -201,46 +191,10 @@ std::string inReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
 /// question a duplicated overlay raises.
 std::vector<std::string> regionsInReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
 {
-    struct Region
-    {
-        float top;
-        float left;
-        const std::string *text;
-    };
-    std::vector<Region> regions;
-    regions.reserve(result.items.size());
-    for (const auto &item : result.items)
-    {
-        float top = 0.0F;
-        float left = 0.0F;
-        if (!item.polygon.empty())
-        {
-            top = item.polygon[0].y;
-            left = item.polygon[0].x;
-            for (const auto &point : item.polygon)
-            {
-                top = std::min(top, point.y);
-                left = std::min(left, point.x);
-            }
-        }
-        regions.push_back({top, left, &item.text});
-    }
-    constexpr float kRowTolerance = 12.0F;
-    std::stable_sort(regions.begin(), regions.end(),
-                     [](const Region &a, const Region &b)
-                     {
-                         if (std::abs(a.top - b.top) > kRowTolerance)
-                         {
-                             return a.top < b.top;
-                         }
-                         return a.left < b.left;
-                     });
-
     std::vector<std::string> out;
-    out.reserve(regions.size());
-    for (const auto &region : regions)
+    for (const std::string *text : orderedRegions(result))
     {
-        out.push_back(*region.text);
+        out.push_back(*text);
     }
     return out;
 }
