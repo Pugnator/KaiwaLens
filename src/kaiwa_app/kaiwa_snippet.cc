@@ -29,6 +29,11 @@ SnippetProcessor::SnippetProcessor() : shouldStop_(false), isLoading_(false), fe
 
 SnippetProcessor::~SnippetProcessor()
 {
+    // Tell the worker first: it polls shouldStop_ every 100 ms, and without
+    // this the join below waited on a thread that would never finish. Both
+    // shells call stop() before exiting; kaiwa_bench did not, and hung in
+    // this destructor at exit with its report already written (2026-09-25).
+    stop();
     if (workerThread_.joinable())
     {
         workerThread_.join();
@@ -431,7 +436,8 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
     // ── Step 1: tokenize the snippet so each word is looked up independently ──
     Tokenizer::JMDictTokenizerDict tokDict(search.jmdict.get());
     Tokenizer::Options opts;
-    opts.morph_recheck = search.unidict && !DictManagement::isUniDicEmpty();
+    // The memoised probe, not a count query per card (#380).
+    opts.morph_recheck = search.unidict && search.unidict->available();
     Grammar::UniDicLemmatizerSource morphSrc(search.unidict.get());
     // Engine chosen by the factory (#317). MeCab tokens carry the same
     // known/dict_id shape, so the stemmer-fallback flow below is unchanged.

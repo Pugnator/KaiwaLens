@@ -314,6 +314,10 @@ class KAIWA_API DictSearch
         explicit UNIDICT(Nihongo::CorpusBase *base);
         ~UNIDICT();
 
+        /// Whether UniDic is in the corpus. Memoised: present sticks, absent
+        /// is re-probed every 30 s. The card asked DictManagement::isUniDicEmpty
+        /// instead, a count query on every build, 0.63 ms of a 2 ms card (#380).
+        bool available();
         std::vector<uint32_t> lookup(const std::string &word);
         std::vector<uint32_t> id_by_surface(const std::string &word);
         std::vector<uint32_t> id_by_lemma(const std::string &lemma);

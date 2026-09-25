@@ -20,6 +20,7 @@
  *     kaiwa_bench [--cases DIR] [--iterations N] [--json PATH] [--case NAME]
  */
 #include "ocr/paddleocr_engine.hpp"
+#include "kaiwa_snippet.hpp"
 
 #include "dict_search.hpp"
 #include "dicts/dict_mgmt.hpp"
@@ -254,6 +255,11 @@ struct CaseResult
     Stage ocr;
     Stage tokenize;
     std::size_t tokens = 0;
+    /// The card for the first dictionary word on the line - what a hover
+    /// costs after the popups are up (hover-to-card).
+    Stage card;
+    std::string cardWord;
+    std::size_t cardEntries = 0;
 };
 
 void printUsage()
@@ -423,6 +429,36 @@ int main(int argc, char **argv)
                                                         }
                                                     });
 
+        // Stage 3: the card. The first word the tokenizer resolved, built the
+        // way the hover builds it - examples included, no abandon signal.
+        std::string cardWord;
+        for (const auto &item : recognised.items)
+        {
+            for (const auto &token : tokenizer.tokenize(item.text))
+            {
+                if (token.known)
+                {
+                    cardWord = token.text;
+                    break;
+                }
+            }
+            if (!cardWord.empty())
+            {
+                break;
+            }
+        }
+        std::size_t cardEntries = 0;
+        std::vector<double> cardSamples;
+        if (!cardWord.empty())
+        {
+            cardSamples = timeIterations(iterations,
+                                         [&]
+                                         {
+                                             const SnippetInfo info = buildSnippetCard(*search, cardWord, true);
+                                             cardEntries = info.getWords().size();
+                                         });
+        }
+
         CaseResult result;
         result.name = name;
         result.expectedChars = expected.size();
@@ -434,16 +470,59 @@ int main(int argc, char **argv)
         result.ocr = summarise(ocrSamples);
         result.tokenize = summarise(tokenizeSamples);
         result.tokens = tokenCount;
+        result.card = summarise(cardSamples);
+        result.cardWord = cardWord;
+        result.cardEntries = cardEntries;
         results.push_back(result);
     }
 
-    std::printf("\n%-16s %7s %7s %8s %9s %9s %9s %9s\n", "case", "chars", "regions", "CER", "ocr p50", "ocr p95",
-                "tok p50", "total p50");
+    std::printf("\n%-16s %7s %7s %8s %9s %9s %9s %9s %9s %9s\n", "case", "chars", "regions", "CER", "ocr p50",
+                "ocr p95", "tok p50", "card p50", "card p95", "total p50");
     for (const auto &result : results)
     {
-        std::printf("%-16s %7zu %7zu %7.1f%% %9.1f %9.1f %9.2f %9.1f\n", result.name.c_str(), result.expectedChars,
-                    result.regions, result.characterErrorRate * 100.0, result.ocr.p50, result.ocr.p95,
-                    result.tokenize.p50, result.ocr.p50 + result.tokenize.p50);
+        std::printf("%-16s %7zu %7zu %7.1f%% %9.1f %9.1f %9.2f %9.1f %9.1f %9.1f\n", result.name.c_str(),
+                    result.expectedChars, result.regions, result.characterErrorRate * 100.0, result.ocr.p50,
+                    result.ocr.p95, result.tokenize.p50, result.card.p50, result.card.p95,
+                    result.ocr.p50 + result.tokenize.p50 + result.card.p50);
+    }
+    for (const auto &result : results)
+    {
+        if (!result.cardWord.empty())
+        {
+            std::printf("  card for %-16s word %s, %zu entries\n", result.name.c_str(), result.cardWord.c_str(),
+                        result.cardEntries);
+        }
+    }
+
+    // Two fixed words, off any image: a particle a reader points at by
+    // accident every minute, and the chain #336 measured at 92 s before the
+    // candidate cap. Their cost is the card's floor and its worst case.
+    struct FixedWord
+    {
+        const char *word;
+        const char *note;
+        Stage stage;
+        std::size_t entries = 0;
+    };
+    FixedWord fixedWords[] = {
+        {"\xE3\x81\xA6", "a kana particle"}, // ã¦
+        {"\xE3\x81\x97\xE3\x81\xA6\xE3\x81\x84\xE3\x81\xBE\xE3\x81\x99",
+         "the #336 chain"}, // ãã¦ãã¾ã
+        {"\xE9\xA3\x9F\xE3\x81\xB9\xE3\x82\x8B", "a common verb"},
+        {"\xE3\x81\x99\xE3\x82\x8B", "the commonest reading: 28,678 example rows"}, // é£ã¹ã
+    };
+    std::printf("\ncard build, fixed words   %9s %9s %8s\n", "p50", "p95", "entries");
+    for (auto &fixed : fixedWords)
+    {
+        const auto samples = timeIterations(iterations,
+                                            [&]
+                                            {
+                                                const SnippetInfo info = buildSnippetCard(*search, fixed.word, true);
+                                                fixed.entries = info.getWords().size();
+                                            });
+        fixed.stage = summarise(samples);
+        std::printf("  %-24s %9.1f %9.1f %8zu   (%s)\n", fixed.word, fixed.stage.p50, fixed.stage.p95, fixed.entries,
+                    fixed.note);
     }
     std::printf("\nCER is character error rate against the case's expected text: 0%% is perfect,\n"
                 "and it rises when the engine misreads OR drops text. Read it beside the timing:\n"
@@ -462,7 +541,17 @@ int main(int argc, char **argv)
                     << ", \"recognised_chars\": " << r.recognisedChars << ", \"regions\": " << r.regions
                     << ", \"cer\": " << r.characterErrorRate << ", \"ocr_p50_ms\": " << r.ocr.p50
                     << ", \"ocr_p95_ms\": " << r.ocr.p95 << ", \"tokenize_p50_ms\": " << r.tokenize.p50
-                    << ", \"tokens\": " << r.tokens << "}" << (i + 1 < results.size() ? "," : "") << "\n";
+                    << ", \"tokens\": " << r.tokens << ", \"card_word\": \"" << r.cardWord
+                    << "\", \"card_p50_ms\": " << r.card.p50 << ", \"card_p95_ms\": " << r.card.p95
+                    << ", \"card_entries\": " << r.cardEntries << "}" << (i + 1 < results.size() ? "," : "") << "\n";
+            }
+            out << "  ],\n  \"card_fixed_words\": [\n";
+            for (std::size_t i = 0; i < std::size(fixedWords); ++i)
+            {
+                const auto &f = fixedWords[i];
+                out << "    {\"word\": \"" << f.word << "\", \"p50_ms\": " << f.stage.p50
+                    << ", \"p95_ms\": " << f.stage.p95 << ", \"entries\": " << f.entries << "}"
+                    << (i + 1 < std::size(fixedWords) ? "," : "") << "\n";
             }
             out << "  ]\n}\n";
             std::printf("\n[bench] results written to %s\n", jsonPath.c_str());

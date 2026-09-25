@@ -954,7 +954,12 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
     # Not a test: it measures. It needs the same OCR stack the app uses, plus
     # the dictionaries, so it lives beside the OCR test targets and shares
     # their model directory.
-    add_executable(kaiwa_bench src/kaiwa_bench/main.cc)
+    # kaiwa_snippet.cc is the card builder the hover path runs; it is
+    # renderer-free (cpp_tests compiles it the same way), so the bench can
+    # time the card build - the stage the baseline never had.
+    add_executable(kaiwa_bench src/kaiwa_bench/main.cc
+      src/kaiwa_app/kaiwa_snippet.cc
+      src/kaiwa_app/popup_text.cc)
 
     set_target_properties(kaiwa_bench PROPERTIES
       CXX_STANDARD 20
@@ -965,6 +970,8 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
     target_include_directories(kaiwa_bench PRIVATE
       ${OCR_SRC_DIR}
       src/kaiwa_core/include
+      src/kaiwa_app
+      src/kaiwa_app/readerwriterqueue
       externals/logger
       externals
       ${OpenCV_INCLUDE_DIRS}

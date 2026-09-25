@@ -198,8 +198,13 @@ std::vector<uint32_t> TatoebaSearch::examples_for_plain_form(const std::string &
         std::vector<uint32_t> result;
         if (limit > 0)
         {
-            static constexpr const char SQL_LIM[] =
-                "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? ORDER BY TatoebaID ASC LIMIT ?;";
+            // No ORDER BY with a limit. The index is on plain_form alone, so
+            // ordering by TatoebaID sorts every matching row in a temp B-tree
+            // before the limit applies: 28,678 rows for する, 29 ms a call,
+            // measured 2026-09-25 (#380); the index scan stops at the limit
+            // without it, 10 us. Index order is fixed for a given corpus, so
+            // the card still gets the same examples each time.
+            static constexpr const char SQL_LIM[] = "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? LIMIT ?;";
             auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_LIM);
             stmt.bind(1, plain_form);
             stmt.bind(2, static_cast<int>(limit));
@@ -321,23 +326,29 @@ std::vector<uint32_t> TatoebaSearch::example_ids_by_reading(const std::string &r
     try
     {
         std::vector<uint32_t> result;
-        std::string query = "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? ORDER BY TatoebaID ASC";
         if (limit > 0)
         {
-            query.append(" LIMIT ?");
+            // Same reasoning as examples_for_plain_form: the reading index
+            // alone cannot serve ORDER BY TatoebaID, so a common reading paid
+            // a full sort for its first 30 rows. Prepared once, too - this
+            // used to prepare a fresh statement on every call.
+            static constexpr const char SQL_LIM[] = "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? LIMIT ?;";
+            auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_LIM);
+            stmt.bind(1, reading);
+            stmt.bind(2, static_cast<int>(limit));
+            while (stmt.executeStep())
+            {
+                result.push_back(stmt.getColumn("TatoebaID"));
+            }
+            return result;
         }
-        query.push_back(';');
-
-        SQLite::Statement requestStmt(*base_->getDatabase(), query);
-        requestStmt.bind(1, reading);
-        if (limit > 0)
+        static constexpr const char SQL_ALL[] =
+            "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? ORDER BY TatoebaID ASC;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_ALL);
+        stmt.bind(1, reading);
+        while (stmt.executeStep())
         {
-            requestStmt.bind(2, static_cast<int>(limit));
-        }
-
-        while (requestStmt.executeStep())
-        {
-            result.push_back(requestStmt.getColumn("TatoebaID"));
+            result.push_back(stmt.getColumn("TatoebaID"));
         }
         return result;
     }

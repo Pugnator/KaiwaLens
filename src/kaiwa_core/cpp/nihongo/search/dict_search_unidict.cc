@@ -23,6 +23,12 @@ DictSearch::UNIDICT::UNIDICT(Nihongo::CorpusBase *base)
     unidict_ = std::make_unique<UniDicSearch>(base);
 }
 
+bool DictSearch::UNIDICT::available()
+{
+    RECORD_CALL();
+    return unidict_ && unidict_->available();
+}
+
 DictSearch::UNIDICT::~UNIDICT()
 {
     RECORD_CALL();
