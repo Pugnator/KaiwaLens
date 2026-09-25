@@ -108,7 +108,7 @@ MeasuredWord measureWord(const Token &token, const Measure &measure, float size,
     MeasuredWord w;
     w.glyphs = glyphsOf(token.text, measure, size);
     w.glyphAt.resize(w.glyphs.size(), 0.0f);
-    if (token.ruby.empty())
+    if (token.ruby.empty() && token.rubySegments.empty())
     {
         float pen = 0.0f;
         for (std::size_t i = 0; i < w.glyphs.size(); ++i)
@@ -119,7 +119,8 @@ MeasuredWord measureWord(const Token &token, const Measure &measure, float size,
         w.length = pen;
         return w;
     }
-    w.rubySegments = Nihongo::distributeFurigana(token.text, token.ruby);
+    w.rubySegments =
+        token.rubySegments.empty() ? Nihongo::distributeFurigana(token.text, token.ruby) : token.rubySegments;
     float pen = 0.0f;
     std::size_t glyph = 0;
     for (const auto &segment : w.rubySegments)
@@ -160,7 +161,16 @@ MeasuredWord measureWord(const Token &token, const Measure &measure, float size,
 
 bool anyRuby(const std::vector<Token> &tokens)
 {
-    return std::any_of(tokens.begin(), tokens.end(), [](const Token &t) { return !t.ruby.empty(); });
+    return std::any_of(tokens.begin(), tokens.end(),
+                       [](const Token &t)
+                       {
+                           if (!t.ruby.empty())
+                           {
+                               return true;
+                           }
+                           return std::any_of(t.rubySegments.begin(), t.rubySegments.end(),
+                                              [](const auto &s) { return !s.furigana.empty(); });
+                       });
 }
 
 /// Rows left to right, top to bottom.

@@ -62,7 +62,12 @@ struct Token
 {
     std::string text; ///< As written on the source.
     ColourRole role = ColourRole::Ink;
-    std::string ruby;        ///< Reading to place over (beside) the word; empty for none.
+    std::string ruby; ///< Reading to place over (beside) the word; empty for none.
+    /// Ruby already aligned to the word by the caller (the strip aligns an
+    /// inflected form against its dictionary form; the card its reading
+    /// lines) - used instead of `ruby` when not empty. The alignment is
+    /// decided in core either way; the layout only places it.
+    std::vector<Nihongo::FuriganaSegment> rubySegments;
     int span = -1;           ///< Underline span the word belongs to; contiguous words sharing it share one line.
     bool actionable = false; ///< A dictionary word the learner can hover, click, pin and step to.
     bool pinned = false;     ///< Drawn with the pinned mark; the caller keeps the state.

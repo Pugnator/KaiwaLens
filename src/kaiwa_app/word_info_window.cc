@@ -15,9 +15,9 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
 #endif
-#include "furigana_layout.hpp"
 #include "nihongo/furigana.hpp"
 #include "word_card_model.hpp"
+#include "jtext/jtext_widget.hpp"
 #include "word_relationships.hpp"
 #include "flashcard_save.hpp"
 #include "speech.hpp"
@@ -360,60 +360,35 @@ static void drawPitchReading(const std::string &kana, const std::vector<int> &ac
     }
 }
 
-/// Draw one word as ruby over its base text (#289 §3).
-///
-/// The layout arithmetic lives in furigana_layout.cc and is unit-tested; this
-/// is only the ImGui half — measure, reserve the space, and blit two lines.
-/// Reserving with Dummy() is what keeps the surrounding layout honest: without
-/// it ImGui would not know the run occupies two lines and the next widget
-/// would overlap the ruby.
-void drawFuriganaSegments(const std::vector<Nihongo::FuriganaSegment> &segments)
+/// Draw one word as ruby over its base text (#289, section 3), through the one
+/// Japanese text widget (spec 025 US1). @p id scopes the word's item.
+void drawFuriganaSegments(const std::vector<Nihongo::FuriganaSegment> &segments, const char *id)
 {
     if (segments.empty())
     {
         return;
     }
-
-    constexpr float kRubyScale = 0.5f;
-    constexpr float kLineGap = 1.0f;
-
-    const float baseHeight = ImGui::GetTextLineHeight();
-    const auto measure = [](const std::string &text, float scale) -> float
-    { return ImGui::CalcTextSize(text.c_str()).x * scale; };
-
-    const auto layout = KaiwaUI::layoutFurigana(segments, measure, kRubyScale, kLineGap, baseHeight);
-    if (layout.segments.empty())
+    // Through the one widget (spec 025 US1): a single word whose ruby is
+    // already aligned. The alignment is decided in core; this only draws.
+    JText::Token token;
+    for (const auto &segment : segments)
     {
-        return;
+        token.text += segment.text;
     }
-
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    ImDrawList *draw = ImGui::GetWindowDrawList();
-    ImFont *font = ImGui::GetFont();
-    const float fontSize = ImGui::GetFontSize();
-    const ImU32 baseColour = ImGui::GetColorU32(ImGuiCol_Text);
-    const ImU32 rubyColour = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-
-    const float rubyY = origin.y;
-    const float baseY = origin.y + baseHeight * kRubyScale + kLineGap;
-
-    for (const auto &segment : layout.segments)
-    {
-        if (!segment.ruby.empty())
-        {
-            draw->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + segment.rubyX, rubyY), rubyColour,
-                          segment.ruby.c_str());
-        }
-        draw->AddText(font, fontSize, ImVec2(origin.x + segment.baseX, baseY), baseColour, segment.base.c_str());
-    }
-
-    ImGui::Dummy(ImVec2(layout.width, layout.height));
+    token.rubySegments = segments;
+    JText::Request request;
+    request.tokens.push_back(std::move(token));
+    request.fontSize = ImGui::GetFontSize();
+    request.rubyScale = 0.5f;
+    request.lineGap = 1.0f;
+    const JText::Layout layout = JText::layout(request, JText::measureWithCurrentFont());
+    JText::draw(id, layout, request.tokens);
 }
 
 /// Ruby for the dictionary form: 食べる over たべる.
 void drawFuriganaRun(const std::string &surface, const std::string &reading)
 {
-    drawFuriganaSegments(Nihongo::distributeFurigana(surface, reading));
+    drawFuriganaSegments(Nihongo::distributeFurigana(surface, reading), "head");
 }
 
 /// One example sentence: its words coloured, each a way into its own card -
@@ -432,50 +407,51 @@ void drawExampleSentence(const ExampleSentence &example, std::size_t exampleInde
     }
     else
     {
-        const auto &palette = kaiwaTheme();
         ImGui::TextUnformatted(number.c_str());
+        ImGui::SameLine(0.0f, 0.0f);
+        // The widget (spec 025 US1): every placed word an item, in five
+        // cycled hues so neighbours differ, wrapped between words.
+        JText::Request request;
+        std::vector<std::size_t> source; // widget token -> example token
         int hue = 0;
-        for (std::size_t t = 0; t < example.tokens.size(); ++t)
+        for (std::size_t i = 0; i < example.tokens.size(); ++i)
         {
-            const auto &token = example.tokens[t];
+            const auto &token = example.tokens[i];
             if (token.text.find('\n') != std::string::npos)
             {
                 // The corpus's own line break; the card wraps for itself.
                 continue;
             }
-            const ImVec2 size = ImGui::CalcTextSize(token.text.c_str());
-            ImGui::SameLine(0.0f, 0.0f);
-            if (ImGui::GetContentRegionAvail().x < size.x)
-            {
-                ImGui::NewLine();
-            }
-            if (!token.lookup)
-            {
-                ImGui::TextUnformatted(token.text.c_str());
-                continue;
-            }
-            // A stable ID per place in the sentence: the word is the
-            // label, and one word can occur twice in a sentence.
-            const std::string id = token.text + "###ex_" + std::to_string(exampleIndex) + "_" + std::to_string(t);
-            ImGui::PushStyleColor(ImGuiCol_Text, palette.exampleWord[hue % KaiwaPalette::kExampleWords]);
-            ++hue;
-            if (ImGui::Selectable(id.c_str(), false, ImGuiSelectableFlags_None, size))
-            {
-                openWord = token.text;
-            }
-            ImGui::PopStyleColor();
-            if (ImGui::IsItemHovered())
-            {
-                ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-                const bool kana = token.reading.empty() || token.reading == token.word;
-                ImGui::SetTooltip(
-                    "%s",
-                    kana
-                        ? ui::fill("card.example.kana_word", {{"word", token.word}, {"meaning", token.meaning}}).c_str()
-                        : ui::fill("card.example.word",
-                                   {{"word", token.word}, {"reading", token.reading}, {"meaning", token.meaning}})
-                              .c_str());
-            }
+            JText::Token word;
+            word.text = token.text;
+            word.actionable = token.lookup;
+            word.role = token.lookup
+                            ? static_cast<JText::ColourRole>(static_cast<int>(JText::ColourRole::ExampleWord0) +
+                                                             (hue++ % KaiwaPalette::kExampleWords))
+                            : JText::ColourRole::Ink;
+            request.tokens.push_back(std::move(word));
+            source.push_back(i);
+        }
+        request.fontSize = ImGui::GetFontSize();
+        request.wrap = ImGui::GetContentRegionAvail().x;
+        const JText::Layout layout = JText::layout(request, JText::measureWithCurrentFont());
+        ImGui::PushID(static_cast<int>(exampleIndex));
+        const JText::Interaction seen = JText::draw("ex", layout, request.tokens);
+        ImGui::PopID();
+        if (seen.hovered >= 0 && static_cast<std::size_t>(seen.hovered) < source.size())
+        {
+            const auto &token = example.tokens[source[static_cast<std::size_t>(seen.hovered)]];
+            const bool kana = token.reading.empty() || token.reading == token.word;
+            ImGui::SetTooltip(
+                "%s",
+                kana ? ui::fill("card.example.kana_word", {{"word", token.word}, {"meaning", token.meaning}}).c_str()
+                     : ui::fill("card.example.word",
+                                {{"word", token.word}, {"reading", token.reading}, {"meaning", token.meaning}})
+                           .c_str());
+        }
+        if (seen.clicked >= 0 && static_cast<std::size_t>(seen.clicked) < source.size())
+        {
+            openWord = example.tokens[source[static_cast<std::size_t>(seen.clicked)]].text;
         }
     }
     if (!example.translation.empty())
@@ -1618,10 +1594,13 @@ void drawKaiwa_wordInfoWindow()
                 // One line per distinct RENDERING, not per reading: over the
                 // scanned form two readings can show the same ruby, and the
                 // card drew that line twice (field report, 2026-09-25).
+                int readingLine = 0;
                 for (const auto &line :
                      KaiwaUI::cardReadingLines(wordInfo.getSurface(), kanjiForms.front(), wordInfo.getReadings()))
                 {
-                    drawFuriganaSegments(line);
+                    ImGui::PushID(readingLine++);
+                    drawFuriganaSegments(line, "reading");
+                    ImGui::PopID();
                 }
             }
             ImGui::Separator();

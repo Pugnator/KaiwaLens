@@ -25,7 +25,11 @@ ImU32 colourOf(ColourRole role)
     switch (role)
     {
     case ColourRole::InkSoft:
-        return ImGui::GetColorU32(p.inkSoft);
+        // Ink follows the window's own text colour, not the palette: the
+        // words sit beside text drawn by ImGui, and the UI host's style and
+        // palette disagree - the first capture had every Ink word dark on
+        // a dark card (spec 025 T014, 2026-09-25).
+        return ImGui::GetColorU32(ImGuiCol_TextDisabled);
     case ColourRole::WordNew:
         return ImGui::GetColorU32(p.wordNew);
     case ColourRole::WordLearning:
@@ -42,7 +46,7 @@ ImU32 colourOf(ColourRole role)
         return ImGui::GetColorU32(p.accentText);
     case ColourRole::Ink:
     default:
-        return ImGui::GetColorU32(p.ink);
+        return ImGui::GetColorU32(ImGuiCol_Text);
     }
 }
 
@@ -241,7 +245,7 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
     }
 
     // ── 5. Ruby ─────────────────────────────────────────────────────────
-    const ImU32 rubyColour = ImGui::GetColorU32(palette.inkSoft);
+    const ImU32 rubyColour = ImGui::GetColorU32(ImGuiCol_TextDisabled);
     const float rubySize = layout.fontSize * layout.rubyScale;
     for (const RubyRun &run : layout.ruby)
     {

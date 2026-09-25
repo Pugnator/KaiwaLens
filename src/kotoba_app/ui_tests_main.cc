@@ -34,6 +34,9 @@
 #include "learn_screen.hpp"
 #include "reading_strip_window.hpp"
 #include "jtext/jtext_widget.hpp"
+
+/// What the strip reported on its last draw in this host (spec 025 T015).
+static KaiwaUI::Strip::Hover g_lastStripHover;
 #include "settings/manager.hpp"
 #include "dicts/dict_mgmt.hpp"
 #include "welcome_window.hpp"
@@ -1023,6 +1026,17 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(Strip::hasLine());
         IM_CHECK_EQ(Strip::currentLine().tokens.size(), 3u);
 
+        // Spec 025 T015: every word on the strip is an item the engine
+        // finds by index, and pointing at one is reported by index - the
+        // dwell rule in watch mode reads exactly this.
+        IM_CHECK_NO_RET(ctx->ItemInfo("**/###w1", ImGuiTestOpFlags_NoError).ID != 0);
+        ctx->MouseMove("**/###w1");
+        ctx->Yield(2);
+        IM_CHECK_EQ_NO_RET(g_lastStripHover.token, 1);
+        ctx->MouseMoveToPos(ImVec2(1.0f, 110.0f));
+        ctx->Yield(2);
+        IM_CHECK_EQ_NO_RET(g_lastStripHover.token, -1);
+
         Strip::clearLine();
         IM_CHECK(!Strip::hasLine());
         kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
@@ -1395,7 +1409,7 @@ void registerTests(ImGuiTestEngine *engine)
             ImGuiID firstWord = 0;
             for (int t = 0; t < 8 && firstWord == 0; ++t)
             {
-                const std::string path = "**/###ex_1_" + std::to_string(t);
+                const std::string path = "**/ex/###w" + std::to_string(t);
                 firstWord = ctx->ItemInfo(path.c_str(), ImGuiTestOpFlags_NoError).ID;
             }
             IM_CHECK_NO_RET(firstWord != 0);
@@ -1479,6 +1493,21 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
         IM_CHECK_EQ_NO_RET(s_jtextSeen.hovered, -1);
         ctx->MouseMoveToPos(ImVec2(1.0f, 1.0f));
+        ctx->Yield(2);
+    };
+
+    // Spec 025 T014: the Word tab's reading lines, captured so the widget's
+    // drawing can be held against the drawing it replaced. The comparison
+    // is offline (tests/data/jtext/), by the ruby band's pixel rows.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "reading_lines_capture");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        showWordCardForTest("\xE9\xA3\x9F\xE3\x81\xB9\xE3\x81\xBE\xE3\x81\x9B\xE3\x82\x93"); // 食べません
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->Yield(6);
+        const std::string file = captureHostWindow(ctx, "en", "card_reading_lines");
+        ctx->LogInfo("captured %s", file.c_str());
+        hideWordCardForTest();
         ctx->Yield(2);
     };
 
@@ -1741,7 +1770,7 @@ int main(int argc, char **argv)
                              ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
                                  ImGuiWindowFlags_NoMove))
             {
-                KaiwaUI::Strip::draw();
+                g_lastStripHover = KaiwaUI::Strip::draw();
             }
             ImGui::End();
         }

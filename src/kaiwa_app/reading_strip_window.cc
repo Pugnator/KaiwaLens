@@ -2,6 +2,7 @@
 /// @brief Measuring and blitting the reading strip (spec 022, T016 + T026).
 
 #include "reading_strip_window.hpp"
+#include "jtext/jtext_widget.hpp"
 
 #include "furigana_layout.hpp"
 #include "kaiwa_theme.hpp"
@@ -265,29 +266,37 @@ Hover draw()
         return hover;
     }
 
+    // Each row through the one widget (spec 025 US1): the strip still
+    // decides which words make a row (wrapTokens, its own tested rule);
+    // the widget lays the row out, draws it and says which word the
+    // pointer is on. Ruby aligned here, against the dictionary form.
+    int rowIndex = 0;
     for (const Row &row : m.rows)
     {
-        float x = origin.x + kPadX;
-        for (std::size_t i = row.firstToken; i < row.endToken && i < m.layouts.size(); ++i)
+        JText::Request request;
+        for (std::size_t i = row.firstToken; i < row.endToken && i < g_line.tokens.size(); ++i)
         {
-            const RubyLayout &layout = m.layouts[i];
-            const ImU32 baseColour = ImGui::GetColorU32(colourOf(g_line.tokens[i].familiarity));
-            if (pointingAt(ImVec2(x, y), ImVec2(x + layout.width, y + m.rowHeight)))
-            {
-                hover.token = static_cast<int>(i);
-            }
-            const float rubyY = y;
-            const float baseY = y + ImGui::GetTextLineHeight() * kRubyScale + kLineGap;
-            for (const RubySegment &segment : layout.segments)
-            {
-                if (!segment.ruby.empty())
-                {
-                    drawList->AddText(font, fontSize * kRubyScale, ImVec2(x + segment.rubyX, rubyY), rubyColour,
-                                      segment.ruby.c_str());
-                }
-                drawList->AddText(font, fontSize, ImVec2(x + segment.baseX, baseY), baseColour, segment.base.c_str());
-            }
-            x += layout.width + kTokenGap;
+            const Token &token = g_line.tokens[i];
+            JText::Token word;
+            word.text = token.surface;
+            word.rubySegments = segmentsFor(token);
+            word.actionable = true;
+            word.role = token.familiarity == Familiarity::New        ? JText::ColourRole::WordNew
+                        : token.familiarity == Familiarity::Learning ? JText::ColourRole::WordLearning
+                                                                     : JText::ColourRole::WordKnown;
+            request.tokens.push_back(std::move(word));
+        }
+        request.fontSize = fontSize;
+        request.rubyScale = kRubyScale;
+        request.lineGap = kLineGap;
+        request.wordGap = kTokenGap;
+        const JText::Layout layout = JText::layout(request, JText::measureWithCurrentFont());
+        ImGui::PushID(rowIndex++);
+        const JText::Interaction seen = JText::draw("row", layout, request.tokens, ImVec2(origin.x + kPadX, y));
+        ImGui::PopID();
+        if (seen.hovered >= 0)
+        {
+            hover.token = static_cast<int>(row.firstToken) + seen.hovered;
         }
         y += m.rowHeight;
     }
