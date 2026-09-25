@@ -19,6 +19,22 @@ on screen.
 
 ---
 
+## 0.40.39 — The reading strip has its switch
+
+- Settings > Reading strip now has the switch the 0.40.32 notes promised:
+  show one line under the video, or the boxes over it.
+- Vertical text is read in the right order: a subtitle written in two
+  columns is read right column first, on the strip and when you press
+  Space through the words.
+- One Anki setting for everything: the deck and note type in Settings >
+  Flashcards are used by the word card, the game and the command line.
+  If you had set a deck for the game before, set it again there.
+- The Anki deck browser no longer freezes while it fetches a preview
+  card, and the game says how old its Anki cards are when it starts
+  without a fresh sync.
+- In the game, a word you get wrong is asked at an easier level next
+  time, not the same one.
+
 ## 0.40.38 — Only Japanese is looked up
 
 - Text that is not Japanese - a name in Latin letters, a bracketed
