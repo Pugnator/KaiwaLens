@@ -131,6 +131,9 @@ add_executable(KOTOBA_UI_TESTS
   # harness a way to put a real word in it.
   ${KAIWA_APP_DIR}/word_info_window.cc
   ${KAIWA_APP_DIR}/furigana_layout.cc
+  ${KAIWA_APP_DIR}/jtext/jtext_layout.cc
+  ${KAIWA_APP_DIR}/jtext/vertical_forms.cc
+  ${KAIWA_APP_DIR}/jtext/jtext_widget.cc
   ${KAIWA_APP_DIR}/word_card_model.cc
   ${KAIWA_APP_DIR}/word_relationships.cc
   ${KAIWA_APP_DIR}/flashcard_save.cc

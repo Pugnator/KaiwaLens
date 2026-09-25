@@ -382,8 +382,11 @@ GLFWwindow *captureOverlayInit()
     // exactly what the non-conformance said.
     glfwSetWindowSizeLimits(win, 640, 480, GLFW_DONT_CARE, GLFW_DONT_CARE);
     glfwSetWindowAttrib(win, GLFW_DECORATED, GLFW_FALSE);
-    glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
-    // glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+    // No GLFW_TRANSPARENT_FRAMEBUFFER here: a hint applies to the NEXT
+    // window created, and one used to be set on this line, after the
+    // window above already existed - it never applied (found writing spec
+    // 025, research R3). This window is opaque and uses window opacity;
+    // the popup host is the window that is created with the hint.
     glfwSetCursorPosCallback(win, captureOverlayCursorPositionCb);
     glfwSetMouseButtonCallback(win, captureOverlayMouseButtonCb);
     glfwSetWindowFocusCallback(win, overlayWindowFocusCb);

@@ -213,6 +213,10 @@ set(TESTCASE_UI
     # Ruby layout is deliberately renderer-free (#289 §3) — it takes a text
     # measuring function, so it compiles into the tests without ImGui or GL.
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/furigana_layout.cc
+    # Spec 025: the widget's layout and form table are renderer-free for
+    # the same reason; the drawing half lives in the UI host only.
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/jtext_layout.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/vertical_forms.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_card_model.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_relationships.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/flashcard_save.cc

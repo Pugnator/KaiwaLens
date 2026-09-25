@@ -16,6 +16,20 @@ TEST(OCRTypes, Point2fDefault)
     EXPECT_FLOAT_EQ(p.y, 0.f);
 }
 
+// The direction is the engine's to state (spec 025 FR-013): one rule, read
+// by every consumer. A crop 1.5x taller than wide is a column; exactly
+// 1.5x is not, so a square-ish two-glyph box stays a row.
+TEST(OCRTypes, VerticalIsTheEnginesDecision)
+{
+    OCRTextResult r;
+    EXPECT_FALSE(r.vertical);
+    EXPECT_TRUE(isVerticalTextCrop(160, 100));
+    EXPECT_TRUE(isVerticalTextCrop(310, 40));
+    EXPECT_FALSE(isVerticalTextCrop(150, 100));
+    EXPECT_FALSE(isVerticalTextCrop(100, 100));
+    EXPECT_FALSE(isVerticalTextCrop(40, 310));
+}
+
 // ──────────────────────────────────────────────────────────────────────
 // OCRTextResult: polygon of 4 points is lossless
 // ──────────────────────────────────────────────────────────────────────

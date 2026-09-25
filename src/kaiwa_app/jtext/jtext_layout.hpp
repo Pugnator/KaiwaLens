@@ -1,0 +1,146 @@
+/**
+ * @file jtext_layout.hpp
+ * @brief Japanese text as words, laid out in either writing direction, with
+ *        no renderer in sight (spec 025, contracts/jtext-widget.md).
+ *
+ * The caller hands over WORDS - each with its text, its colour role, an
+ * optional reading and whether the learner can act on it - and gets back
+ * where every glyph and every word sits. Horizontal: rows left to right,
+ * wrapping between words. Vertical: columns top to bottom, right to left,
+ * with the vertical form of each glyph applied (vertical_forms.hpp).
+ *
+ * Kept apart from ImGui the way furigana_layout was (#289, section 3): the caller
+ * supplies a measuring function, so cpp_tests exercise the arithmetic with a
+ * stub and the widget passes the live font.
+ */
+#pragma once
+
+#include "nihongo/furigana.hpp"
+#include "vertical_forms.hpp"
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace JText
+{
+
+/// A point or a size in the widget's own pixels.
+struct Vec2
+{
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+enum class Direction
+{
+    Horizontal,
+    Vertical
+};
+
+/// A theme colour by ROLE. Callers name roles, never colours; the widget
+/// resolves them against kaiwaTheme() when it draws.
+enum class ColourRole
+{
+    Ink,
+    InkSoft,
+    WordNew,
+    WordLearning,
+    WordKnown,
+    ExampleWord0,
+    ExampleWord1,
+    ExampleWord2,
+    ExampleWord3,
+    ExampleWord4,
+    Accent
+};
+
+/// One word as the caller means it. Carries no character positions.
+struct Token
+{
+    std::string text; ///< As written on the source.
+    ColourRole role = ColourRole::Ink;
+    std::string ruby;        ///< Reading to place over (beside) the word; empty for none.
+    int span = -1;           ///< Underline span the word belongs to; contiguous words sharing it share one line.
+    bool actionable = false; ///< A dictionary word the learner can hover, click, pin and step to.
+    bool pinned = false;     ///< Drawn with the pinned mark; the caller keeps the state.
+};
+
+/// The measuring the layout needs, injected so it runs without a font.
+struct Measure
+{
+    /// Advance of a UTF-8 run at a glyph size, in pixels.
+    std::function<float(std::string_view utf8, float size)> width;
+    /// Height of a line at glyph size 1.0 (scaled by the layout); 1.0 for a
+    /// font whose line height equals its size.
+    float lineHeight = 1.0f;
+};
+
+struct Request
+{
+    std::vector<Token> tokens;
+    Direction direction = Direction::Horizontal;
+    /// One of the two: a glyph size, or a box to fit (the largest size at
+    /// which the words fit, in 0.5 px steps).
+    float fontSize = 0.0f;
+    Vec2 fit{};
+    /// Maximum extent along the writing direction before breaking (width
+    /// for horizontal, height for vertical); 0 = never break.
+    float wrap = 0.0f;
+    float rubyScale = 0.5f; ///< [H] the card headline's value
+    float lineGap = 1.0f;   ///< [H] between ruby and base, and between lines
+    float wordGap = 0.0f;   ///< [H] between words along the writing direction
+};
+
+/// One glyph as drawn: which token, which codepoint AFTER the vertical form
+/// applied, where, how big, and whether it is turned a quarter turn.
+struct Cell
+{
+    int token = 0;
+    uint32_t codepoint = 0;
+    Vec2 pos{};
+    Vec2 size{};
+    bool rotate = false;
+    VerticalForm form = VerticalForm::None;
+    int line = 0; ///< Row (horizontal) or column (vertical) index, in reading order.
+};
+
+/// A word's rectangle on one line; a word broken across lines has two.
+struct WordRect
+{
+    int token = 0;
+    Vec2 min{};
+    Vec2 max{};
+    int line = 0;
+};
+
+/// A word's ruby, placed: one position per segment, above (horizontal) or
+/// to the right (vertical) of its base run.
+struct RubyRun
+{
+    int token = 0;
+    std::vector<Nihongo::FuriganaSegment> segments;
+    std::vector<Vec2> positions;
+};
+
+struct Layout
+{
+    float fontSize = 0.0f;
+    std::vector<Cell> cells;
+    std::vector<WordRect> words;
+    std::vector<RubyRun> ruby;
+    Vec2 size{};
+    int lines = 0;
+};
+
+/// The layout for @p request under @p measure. Deterministic; cells in
+/// reading order; every glyph of every token exactly once; a word breaks
+/// inside itself only when it alone is longer than the wrap.
+Layout layout(const Request &request, const Measure &measure);
+
+/// Codepoints of a UTF-8 string, in order. Shared with the widget's tests.
+std::vector<uint32_t> codepoints(std::string_view utf8);
+
+} // namespace JText

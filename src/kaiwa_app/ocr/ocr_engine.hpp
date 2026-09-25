@@ -28,7 +28,21 @@ struct OCRTextResult
     /// Presentation form of @ref text, filled in by the result post-processor
     /// (word-separated for display). Empty when no post-processor ran.
     std::string display_text;
+    /// Vertical writing: the region was recognised as a column (spec 025
+    /// FR-013). Decided once, here, by isVerticalTextCrop; the popups and
+    /// the reading order used to re-derive it from the box with the same
+    /// ratio, in three places.
+    bool vertical = false;
 };
+
+/// The one rule for "this region is a column": taller than 1.5x its width.
+/// The engine tiles such a crop's cells into a strip before recognition
+/// (#399 is about what that costs), so the decision that shaped the text
+/// is the one every consumer reads.
+inline bool isVerticalTextCrop(int rows, int cols)
+{
+    return static_cast<float>(rows) > static_cast<float>(cols) * 1.5f;
+}
 
 /// Aggregate result of a single OCR invocation.
 struct OCREngineResult

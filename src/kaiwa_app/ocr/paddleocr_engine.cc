@@ -306,7 +306,7 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
             // character cells horizontally so the CRNN sees upright glyphs
             // in a left-to-right strip instead of rotated characters.
             bool verticalRotated = false;
-            if (cropped.rows > cropped.cols * 1.5f)
+            if (isVerticalTextCrop(cropped.rows, cropped.cols))
             {
                 int charSize = cropped.cols; // Japanese chars ≈ square
                 int numChars =
@@ -370,6 +370,7 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
                 OCRTextResult item;
                 item.text = std::move(rec_result.text);
                 item.confidence = rec_result.confidence;
+                item.vertical = verticalRotated;
                 item.polygon.reserve(box.polygon.size());
                 for (auto &p : box.polygon)
                 {

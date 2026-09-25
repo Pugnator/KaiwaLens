@@ -7,6 +7,7 @@
 #include <glfw/glfw3native.h>
 #include "kaiwa_app.hpp"
 #include "kaiwa_ocr.hpp"
+#include "ocr/ocr_engine.hpp"
 #include "kaiwa_snippet.hpp"
 #include "ui_text.hpp"
 #include "nihongo/tokenizer.hpp"
@@ -1278,7 +1279,8 @@ static HWND createOcrPopup(int x, int y, int w, int h, const std::string &text, 
 
 // Helper: compute bounding box and create a popup for one OCR item
 static void createPopupFromBox(float originX, float originY, float p0x, float p0y, float p1x, float p1y, float p2x,
-                               float p2y, float p3x, float p3y, const std::string &text, const std::string &displayText)
+                               float p2y, float p3x, float p3y, const std::string &text, const std::string &displayText,
+                               bool vertical)
 {
     RECORD_CALL();
     float left = (std::min)({p0x, p1x, p2x, p3x}) + originX;
@@ -1299,8 +1301,11 @@ static void createPopupFromBox(float originX, float originY, float p0x, float p0
         return;
     }
 
+    // The engine says which way the text runs (spec 025 FR-013): it decided
+    // that when it recognised the region, and this used to re-derive it
+    // from the box with the same ratio.
     int numChars = utf8CharCount(text.c_str());
-    bool isVertical = (h > w * 1.5f) && (numChars >= 2);
+    const bool isVertical = vertical && (numChars >= 2);
 
     createOcrPopup(static_cast<int>(left), static_cast<int>(top), w, h, text, displayText, isVertical);
 }
@@ -1380,12 +1385,17 @@ void presentOcrResult(bool takeFocus)
         createPopupFromBox(static_cast<float>(cachedOcrRegion.x), static_cast<float>(cachedOcrRegion.y),
                            item.polygon[0].x, item.polygon[0].y, item.polygon[1].x, item.polygon[1].y,
                            item.polygon[2].x, item.polygon[2].y, item.polygon[3].x, item.polygon[3].y, item.text,
-                           item.display_text);
+                           item.display_text, item.vertical);
     }
     // Popups exist → arm the global ESC dismiss hotkey (no focus is ever
     // taken); nothing recognized → say so instead of vanishing silently.
     if (!g_ocrPopups.empty())
     {
+        // The one number a learner feels on this path, from the moment the
+        // capture was submitted (the selection drag before it is theirs).
+        // Spec 025 SC-004 is judged on this line, before and after.
+        LOG_INFO("Capture: {} popup(s) on screen {:.0f} ms after the capture was submitted\n", g_ocrPopups.size(),
+                 (glfwGetTime() - g_statusStartedAt) * 1000.0);
         hideCaptureStatus();
         requestDismissHotkey(true);
         // The popups are up; the user is about to point at a word in one.
@@ -1447,10 +1457,17 @@ void drawOCR_Results()
                 continue;
             }
 
+            // The legacy result carries no direction; the box's shape stands
+            // in, by the engine's own rule.
+            const float legacyW = (std::max)({item.box[0].x, item.box[1].x, item.box[2].x, item.box[3].x}) -
+                                  (std::min)({item.box[0].x, item.box[1].x, item.box[2].x, item.box[3].x});
+            const float legacyH = (std::max)({item.box[0].y, item.box[1].y, item.box[2].y, item.box[3].y}) -
+                                  (std::min)({item.box[0].y, item.box[1].y, item.box[2].y, item.box[3].y});
             createPopupFromBox(static_cast<float>(result.request.initial_x),
                                static_cast<float>(result.request.initial_y), item.box[0].x, item.box[0].y,
                                item.box[1].x, item.box[1].y, item.box[2].x, item.box[2].y, item.box[3].x, item.box[3].y,
-                               item.text, tokenizeForDisplay(item.text));
+                               item.text, tokenizeForDisplay(item.text),
+                               Kaiwa::OCR::isVerticalTextCrop(static_cast<int>(legacyH), static_cast<int>(legacyW)));
         }
 
         if (!g_ocrPopups.empty())
