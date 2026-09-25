@@ -412,6 +412,14 @@ add_subdirectory(externals/yaml-cpp)
 add_subdirectory(dicts)
 add_subdirectory(fonts)
 
+# TinyLog as its DLL, and only that. Linked statically, kaiwa_core.dll and
+# each executable carried a logger of their own, all appending to one
+# log.txt: lines from the two overwrote each other mid-line, and a level or
+# rotation set in one module did not reach the other. The DLL holds the one
+# logger every module shares; the pre-0.2 target name tinyLog, which
+# everything here links, then resolves to it.
+set(TINYLOG_BUILD_SHARED ON CACHE BOOL "TinyLog as a DLL shared by every module" FORCE)
+set(TINYLOG_BUILD_STATIC OFF CACHE BOOL "No static TinyLog: one copy per module is the bug" FORCE)
 add_subdirectory(externals/logger)
 
 # PaddleOCR native inference via ONNX Runtime.

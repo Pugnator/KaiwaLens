@@ -35,6 +35,11 @@ SolidCompression=yes
 [UninstallDelete]
 Type: files; Name: "{app}\kotoba.ico"
 
+[InstallDelete]
+; The logger before TinyLog shipped as logger.dll. Nothing loads it now
+; (TinyLog is libtinylog.dll), and upgrades had kept the old copy.
+Type: files; Name: "{app}\logger.dll"
+
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
