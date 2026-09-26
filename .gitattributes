@@ -6,3 +6,9 @@ src/kaiwa_app/glad/glad.c linguist-vendored
 src/kaiwa_app/glad/glad.h linguist-vendored
 src/kaiwa_core/cpp/incbin.h linguist-vendored
 src/kaiwa_app/glad/khrplatform.h linguist-vendored
+# Linux (spec 026): files a POSIX tool reads byte for byte stay LF in every
+# checkout, whatever the rest of this CRLF repository does.
+*.sh text eol=lf
+*.desktop text eol=lf
+packaging/linux/** text eol=lf
+AppRun text eol=lf

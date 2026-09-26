@@ -11,8 +11,6 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <glfw/glfw3native.h>
 
 #include "kaiwa_app.hpp"
 #include "kanji_stroke_widget.hpp"

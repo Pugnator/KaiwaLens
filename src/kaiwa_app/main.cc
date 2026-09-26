@@ -9,7 +9,7 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
-#include <glfw/glfw3native.h>
+#include <GLFW/glfw3native.h>
 #include <Windows.h>
 #include <Shellapi.h>
 #include <Wtsapi32.h>

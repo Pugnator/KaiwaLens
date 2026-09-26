@@ -7,8 +7,6 @@
 #include <set>
 #include <string>
 #include <vector>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <glfw/glfw3native.h>
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
 #include "kaiwa_snippet.hpp"
