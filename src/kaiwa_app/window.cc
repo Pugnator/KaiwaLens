@@ -361,7 +361,16 @@ GLFWwindow *captureOverlayInit()
     GLFWmonitor *display = getMonitorAtCursor();
     const GLFWvidmode *mode = glfwGetVideoMode(display);
 
+    // Created hidden, undecorated and topmost, and shown only once it is
+    // fully transparent. Created with the default hints it was shown at
+    // once - screen-sized, decorated, opaque and not yet drawn into - and
+    // stayed a white window until the first frames set its opacity and
+    // style: a white flash at every start (reported 2026-09-26).
+    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+    glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
+    glfwWindowHint(GLFW_FLOATING, GLFW_TRUE);
     GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptr, nullptr);
+    glfwDefaultWindowHints();
     if (!win)
     {
         glfwTerminate();
@@ -369,7 +378,10 @@ GLFWwindow *captureOverlayInit()
     }
 
     glfwMakeContextCurrent(win);
-    glfwSetWindowOpacity(win, 0.3f);
+    // Idle's own opacity (main.cc sets it every idle frame): the window
+    // exists and is visible, as every screen that raises it expects, but
+    // shows nothing until one does.
+    glfwSetWindowOpacity(win, 0.0f);
 
     glfwSetWindowAttrib(win, GLFW_FLOATING, GLFW_TRUE);
     glfwSetWindowAttrib(win, GLFW_RESIZABLE, GLFW_TRUE);
@@ -395,6 +407,7 @@ GLFWwindow *captureOverlayInit()
     int monX = 0, monY = 0;
     glfwGetMonitorPos(display, &monX, &monY);
     glfwSetWindowPos(win, monX, monY);
+    glfwShowWindow(win); // now, transparent and in place
     glfwFocusWindow(win);
     return win;
 }
