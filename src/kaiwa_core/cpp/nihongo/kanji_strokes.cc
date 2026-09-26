@@ -5,7 +5,9 @@
 
 #include "nihongo/kanji_strokes.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <optional>
 
@@ -266,6 +268,137 @@ std::vector<KanjiStroke> buildKanjiStrokes(const std::vector<std::string> &strok
         strokes.push_back(std::move(stroke));
     }
     return strokes;
+}
+
+namespace
+{
+float distanceToSegment(const StrokePoint &p, const StrokePoint &a, const StrokePoint &b)
+{
+    const float abx = b.x - a.x;
+    const float aby = b.y - a.y;
+    const float lenSq = abx * abx + aby * aby;
+    float t = lenSq <= 0.0f ? 0.0f : ((p.x - a.x) * abx + (p.y - a.y) * aby) / lenSq;
+    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    const float dx = p.x - (a.x + abx * t);
+    const float dy = p.y - (a.y + aby * t);
+    return std::sqrt(dx * dx + dy * dy);
+}
+
+/// How far @p p is from the nearest stroke of all of them.
+float clearanceFromStrokes(const StrokePoint &p, const std::vector<KanjiStroke> &strokes)
+{
+    float best = 1e9f;
+    for (const auto &stroke : strokes)
+    {
+        const auto &pts = stroke.points;
+        if (pts.size() == 1)
+        {
+            best = std::min(best, distanceToSegment(p, pts[0], pts[0]));
+        }
+        for (std::size_t i = 0; i + 1 < pts.size(); ++i)
+        {
+            best = std::min(best, distanceToSegment(p, pts[i], pts[i + 1]));
+        }
+    }
+    return best;
+}
+} // namespace
+
+std::vector<StrokePoint> placeStrokeNumbers(const std::vector<KanjiStroke> &strokes, float labelRadius)
+{
+    std::vector<StrokePoint> placed;
+    placed.reserve(strokes.size());
+    const float radius = std::max(labelRadius, 0.5f);
+    // [H] KanjiVG's pen is 3 units wide: a label clears the ink by its own
+    // radius plus half the pen and one unit of air.
+    constexpr float kPenHalf = 1.5f;
+    constexpr float kAir = 1.0f;
+    constexpr int kAngles = 24;
+    constexpr float kPi = 3.14159265f;
+
+    for (const auto &stroke : strokes)
+    {
+        if (stroke.points.empty())
+        {
+            placed.push_back({});
+            continue;
+        }
+        const StrokePoint p0 = stroke.points.front();
+        // Which way the pen sets off: towards the first point a few units
+        // on, so a hooked start's first sample does not decide it.
+        StrokePoint heading{0.0f, 0.0f};
+        for (const auto &p : stroke.points)
+        {
+            const float dx = p.x - p0.x;
+            const float dy = p.y - p0.y;
+            if (dx * dx + dy * dy >= 9.0f)
+            {
+                const float len = std::sqrt(dx * dx + dy * dy);
+                heading = {dx / len, dy / len};
+                break;
+            }
+        }
+
+        StrokePoint best = p0;
+        float bestScore = -1e9f;
+        // The least-covered spot seen, for when nothing near is clear.
+        StrokePoint loose = p0;
+        float looseClear = -1e9f;
+        // The nearest ring first; a farther one only when nothing near is clear.
+        for (const float ring : {1.0f, 1.5f, 2.2f})
+        {
+            const float reach = (radius + kPenHalf + kAir) * ring;
+            for (int a = 0; a < kAngles; ++a)
+            {
+                const float theta = 2.0f * kPi * static_cast<float>(a) / static_cast<float>(kAngles);
+                const StrokePoint c{p0.x + reach * std::cos(theta), p0.y + reach * std::sin(theta)};
+                // Inside the canvas, whole.
+                if (c.x < radius || c.y < radius || c.x > kKanjiVgViewBox - radius || c.y > kKanjiVgViewBox - radius)
+                {
+                    continue;
+                }
+                float clear = clearanceFromStrokes(c, strokes) - radius - kPenHalf;
+                for (const auto &other : placed)
+                {
+                    const float dx = c.x - other.x;
+                    const float dy = c.y - other.y;
+                    clear = std::min(clear, std::sqrt(dx * dx + dy * dy) - 2.0f * radius);
+                }
+                // Behind the pen: 1 straight behind, -1 on the stroke's way.
+                const float behind = -((c.x - p0.x) * heading.x + (c.y - p0.y) * heading.y) / reach;
+                // [H] Clear space counts until it is a label's width; past
+                // that, being behind the start and near it decide.
+                const float score = std::min(clear, radius) * 2.0f + behind * radius - (ring - 1.0f) * radius * 2.0f;
+                if (clear > looseClear)
+                {
+                    looseClear = clear;
+                    loose = c;
+                }
+                if (clear >= 0.0f && score > bestScore)
+                {
+                    bestScore = score;
+                    best = c;
+                }
+            }
+            if (bestScore > -1e9f)
+            {
+                break; // something clear on this ring
+            }
+        }
+        if (bestScore <= -1e9f)
+        {
+            // Nowhere clear (a dense kanji at a large label): the spot that
+            // covers the least ink - "straight behind the start", tried
+            // first, put 食's 9 on its own neighbour's stroke.
+            best =
+                looseClear > -1e9f
+                    ? loose
+                    : StrokePoint{std::clamp(p0.x - heading.x * (radius + kPenHalf), radius, kKanjiVgViewBox - radius),
+                                  std::clamp(p0.y - heading.y * (radius + kPenHalf), radius, kKanjiVgViewBox - radius)};
+        }
+        placed.push_back(best);
+    }
+    return placed;
 }
 
 } // namespace Nihongo

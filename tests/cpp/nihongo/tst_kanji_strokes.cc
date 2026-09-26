@@ -134,4 +134,81 @@ TEST(KanjiStrokes, FirstPointIsThePenDown)
     EXPECT_NEAR(strokes[0].points.front().x, 52.75f, kEps);
     EXPECT_NEAR(strokes[0].points.front().y, 10.5f, kEps);
 }
+
+// ── Stroke numbers ───────────────────────────────────────────────────────
+
+/// 大 as KanjiVG lays it out, straightened: the horizontal from near the
+/// left edge, the left sweep from the top through the crossing, the right
+/// sweep from the crossing down to the right.
+std::vector<Nihongo::KanjiStroke> dai()
+{
+    return buildKanjiStrokes(
+        {"M14.5,41.5C35,41.5,70,40,95,39.5", "M53.5,12C53,45,40,80,14.5,98", "M54.5,47C63,65,78,85,95,97"}, {}, 8);
+}
+
+float distanceToStrokes(const StrokePoint &p, const std::vector<Nihongo::KanjiStroke> &strokes)
+{
+    float best = 1e9f;
+    for (const auto &s : strokes)
+    {
+        for (std::size_t i = 0; i + 1 < s.points.size(); ++i)
+        {
+            const StrokePoint a = s.points[i];
+            const StrokePoint b = s.points[i + 1];
+            const float abx = b.x - a.x;
+            const float aby = b.y - a.y;
+            const float lenSq = abx * abx + aby * aby;
+            float t = lenSq <= 0.0f ? 0.0f : ((p.x - a.x) * abx + (p.y - a.y) * aby) / lenSq;
+            t = std::fmax(0.0f, std::fmin(1.0f, t));
+            best = std::fmin(best, std::hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t)));
+        }
+    }
+    return best;
+}
+
+TEST(StrokeNumbers, EveryLabelIsOnTheCanvasClearOfTheInkAndApart)
+{
+    const auto strokes = dai();
+    ASSERT_EQ(strokes.size(), 3u);
+    constexpr float kRadius = 5.0f;
+    const auto labels = Nihongo::placeStrokeNumbers(strokes, kRadius);
+    ASSERT_EQ(labels.size(), 3u);
+    for (std::size_t i = 0; i < labels.size(); ++i)
+    {
+        const StrokePoint c = labels[i];
+        EXPECT_GE(c.x, kRadius) << "label " << i + 1 << " off the left edge (the reported 1)";
+        EXPECT_GE(c.y, kRadius);
+        EXPECT_LE(c.x, kKanjiVgViewBox - kRadius);
+        EXPECT_LE(c.y, kKanjiVgViewBox - kRadius);
+        EXPECT_GE(distanceToStrokes(c, strokes), kRadius + 1.5f) << "label " << i + 1 << " on the ink";
+        // Beside its own start, not somewhere else on the canvas.
+        const StrokePoint p0 = strokes[i].points.front();
+        EXPECT_LE(std::hypot(c.x - p0.x, c.y - p0.y), 3.0f * (kRadius + 2.5f)) << "label " << i + 1;
+        for (std::size_t j = 0; j < i; ++j)
+        {
+            EXPECT_GE(std::hypot(c.x - labels[j].x, c.y - labels[j].y), 2.0f * kRadius) << i + 1 << " on " << j + 1;
+        }
+    }
+}
+
+TEST(StrokeNumbers, ALabelSitsBehindWhereThePenSetsOff)
+{
+    // A lone horizontal stroke in the middle: its number goes to the left
+    // of the start, not on the way the pen travels (to the right).
+    const auto strokes = buildKanjiStrokes({"M30,55C50,55,70,55,90,55"}, {}, 8);
+    const auto labels = Nihongo::placeStrokeNumbers(strokes, 5.0f);
+    ASSERT_EQ(labels.size(), 1u);
+    EXPECT_LT(labels[0].x, 30.0f);
+
+    // A lone vertical stroke: above its start.
+    const auto down = buildKanjiStrokes({"M55,30C55,50,55,70,55,90"}, {}, 8);
+    const auto above = Nihongo::placeStrokeNumbers(down, 5.0f);
+    ASSERT_EQ(above.size(), 1u);
+    EXPECT_LT(above[0].y, 30.0f);
+}
+
+TEST(StrokeNumbers, NoStrokesNoLabels)
+{
+    EXPECT_TRUE(Nihongo::placeStrokeNumbers({}, 5.0f).empty());
+}
 } // anonymous namespace

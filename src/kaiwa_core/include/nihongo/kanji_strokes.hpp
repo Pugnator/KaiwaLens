@@ -87,4 +87,20 @@ KAIWA_API std::vector<KanjiStroke> buildKanjiStrokes(const std::vector<std::stri
                                                      const std::vector<std::string> &strokeTypes = {},
                                                      int segmentsPerCurve = 16);
 
+/**
+ * @brief Where each stroke's order number goes: the centre of its label, in
+ *        KanjiVG's 109×109 space, one per stroke.
+ *
+ * Beside the pen-down point, on the side the stroke does NOT set off
+ * towards - behind a horizontal stroke's start, above a vertical one's -
+ * in the clearest free space around it, inside the canvas, and apart from
+ * the labels already placed. A fixed up-left nudge (what this replaced) put
+ * 大's "1" off the canvas's left edge and its "3" on the crossing it
+ * starts from.
+ *
+ * @param labelRadius Half the label's extent, in viewBox units: the caller
+ *        knows its text size and the scale.
+ */
+KAIWA_API std::vector<StrokePoint> placeStrokeNumbers(const std::vector<KanjiStroke> &strokes, float labelRadius);
+
 } // namespace Nihongo

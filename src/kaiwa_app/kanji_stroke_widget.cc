@@ -10,6 +10,8 @@
 #include "kaiwa_snippet.hpp"
 #include "nihongo/kanji_strokes.hpp"
 
+#include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <unordered_map>
@@ -128,16 +130,24 @@ bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
 
     if (showOrder)
     {
-        // Numbers drawn after every stroke so no line covers them. At the
-        // pen-down point, nudged up-left the way KanjiVG's own diagrams do.
-        for (std::size_t s = 0; s < strokes.size(); ++s)
+        // Numbers drawn after every stroke so no line covers them, each
+        // beside its pen-down point in the clear space behind the stroke
+        // (placeStrokeNumbers). Sized to the canvas, not to the card's font:
+        // at the font's size a number was a fifth of a small canvas and
+        // pushed off it. [H] a sixth of the canvas, 11 px at least (an
+        // eighth, tried first, was too small to read on the card).
+        const float textPx = std::clamp(size * 0.16f, 11.0f, (std::max)(11.0f, ImGui::GetFontSize() * 0.6f));
+        const float radius = 0.5f * textPx * (strokes.size() >= 10 ? 1.0f : 0.8f) / scale;
+        const auto centres = Nihongo::placeStrokeNumbers(strokes, radius);
+        ImFont *font = ImGui::GetFont();
+        for (std::size_t s = 0; s < strokes.size() && s < centres.size(); ++s)
         {
-            const auto &p0 = strokes[s].points.front();
             char label[8];
             std::snprintf(label, sizeof(label), "%zu", s + 1);
-            const ImVec2 at(origin.x + p0.x * scale - ImGui::GetFontSize() * 0.45f,
-                            origin.y + p0.y * scale - ImGui::GetFontSize() * 0.55f);
-            draw->AddText(nullptr, ImGui::GetFontSize() * 0.55f, at, ImGui::GetColorU32(ImGuiCol_TextDisabled), label);
+            const ImVec2 extent = font->CalcTextSizeA(textPx, FLT_MAX, 0.0f, label);
+            const ImVec2 at(origin.x + centres[s].x * scale - extent.x * 0.5f,
+                            origin.y + centres[s].y * scale - extent.y * 0.5f);
+            draw->AddText(font, textPx, at, ImGui::GetColorU32(ImGuiCol_TextDisabled), label);
         }
     }
 
