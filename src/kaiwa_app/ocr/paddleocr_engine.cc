@@ -302,32 +302,23 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
                 continue;
             }
 
-            // Vertical text: if the crop is taller than wide, tile the
-            // character cells horizontally so the CRNN sees upright glyphs
-            // in a left-to-right strip instead of rotated characters.
+            // Vertical text: a column is turned a quarter turn counter-clockwise
+            // and read as one line - PaddleOCR's own convention (its
+            // get_rotate_crop_image rotates crops 1.5x taller than wide with
+            // np.rot90), and what PP-OCRv5 was trained on. The column used to be
+            // cut into squares laid side by side: the glyphs stayed in their
+            // vertical forms, so the vertical bar of ー read as リ or nothing and
+            // the top-right small ょ as a full よ, and the blind cuts split
+            // characters - ワールド became ワリルド, ましょう ましよ. Measured on
+            // tests/data/ocr/tategaki (kaiwa_bench): 35.3% character error with
+            // the squares, 20.6% turned counter-clockwise, 97.1% clockwise; every
+            // other case unchanged (#399).
             bool verticalRotated = false;
             if (isVerticalTextCrop(cropped.rows, cropped.cols))
             {
-                int charSize = cropped.cols; // Japanese chars ≈ square
-                int numChars =
-                    (std::max)(1, static_cast<int>(std::round(static_cast<double>(cropped.rows) / charSize)));
-                int sliceH = cropped.rows / numChars;
-
-                cv::Mat horizontal(sliceH, charSize * numChars, cropped.type(), cv::Scalar(0, 0, 0));
-                for (int ci = 0; ci < numChars; ++ci)
-                {
-                    int y = ci * sliceH;
-                    int h = (ci == numChars - 1) ? (cropped.rows - y) : sliceH;
-                    cv::Mat slice = cropped(cv::Rect(0, y, cropped.cols, h));
-                    cv::Mat dst_roi = horizontal(cv::Rect(ci * charSize, 0, charSize, sliceH));
-                    if (h <= sliceH)
-                    {
-                        cv::Mat padded(sliceH, charSize, cropped.type(), cv::Scalar(0, 0, 0));
-                        slice.copyTo(padded(cv::Rect(0, 0, slice.cols, (std::min)(h, sliceH))));
-                        padded.copyTo(dst_roi);
-                    }
-                }
-                cropped = horizontal;
+                cv::Mat turned;
+                cv::rotate(cropped, turned, cv::ROTATE_90_COUNTERCLOCKWISE);
+                cropped = turned;
                 verticalRotated = true;
             }
 
