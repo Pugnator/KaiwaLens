@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+  Text quality at the sizes the app draws Japanese small: ruby, the reading
+  strip, popups fitted over small on-screen text. The same lines the UI test
+  kaiwa_jtext/quality_small_sizes draws with the widget, at the same ems and
+  positions, black on white; tools/render_jtext_reference.py --quality renders
+  this page and puts the two side by side. A look, not a gate: it is how the
+  rasteriser (stb_truetype, ImGui's) is judged against a hinting one.
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>JText quality reference</title>
+<style>
+  @font-face { font-family: "KaiwaNoto"; src: url("../../../fonts/NotoSansJP-Regular.ttf") format("truetype"); }
+  html, body { margin: 0; background: #ffffff; }
+  .row { position: absolute; left: 20px; white-space: nowrap; font-family: "KaiwaNoto", serif; line-height: 1;
+         color: #000; font-kerning: none; text-spacing-trim: space-all; }
+  #r11 { top: 20px;  font-size: 11px; }
+  #r13 { top: 45px;  font-size: 13px; }
+  #r16 { top: 75px;  font-size: 16px; }
+  #r21 { top: 110px; font-size: 21px; }
+  #col { position: absolute; left: 500px; top: 20px; height: 130px; writing-mode: vertical-rl;
+         font-family: "KaiwaNoto", serif; font-size: 13px; line-height: 1; color: #000; text-spacing-trim: space-all; }
+  #status { position: absolute; left: 20px; top: 170px; font: 12px monospace; }
+</style>
+</head>
+<body>
+<div class="row" id="r11">食べませんでした。「世界中」に広げましょう</div>
+<div class="row" id="r13">食べませんでした。「世界中」に広げましょう</div>
+<div class="row" id="r16">食べませんでした。「世界中」に広げましょう</div>
+<div class="row" id="r21">食べませんでした。「世界中」に広げましょう</div>
+<div id="col">ワールド・ワイド・ウェッブを「世界中」に広げましょう。</div>
+<div id="status">font: waiting</div>
+<script>
+  document.fonts.load('13px "KaiwaNoto"', "ワ").then(function (faces) {
+    var ok = faces.length > 0 && document.fonts.check('13px "KaiwaNoto"', "ワ");
+    document.getElementById("status").textContent = ok ? "font: KaiwaNoto loaded" : "font: NOT LOADED";
+  }, function () { document.getElementById("status").textContent = "font: NOT LOADED"; });
+</script>
+</body>
+</html>

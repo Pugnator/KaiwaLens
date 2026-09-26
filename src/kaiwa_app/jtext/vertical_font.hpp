@@ -22,6 +22,8 @@
 
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -37,6 +39,12 @@ class VerticalFont
 
     /// How @p codepoint stands in a column.
     VerticalGlyph glyph(uint32_t codepoint) const;
+
+    /// @p utf8 with the font's Japanese forms (`locl`) in a row, as a browser
+    /// sets lang="ja" text: the em dash as the full-width bar, the quotes in
+    /// their Japanese design - each written as its alias. Unchanged when
+    /// nothing in it has a Japanese form.
+    std::string japaneseForms(std::string_view utf8) const;
 
     /// Alias code point -> glyph index, sorted by code point.
     const std::vector<std::pair<uint32_t, uint16_t>> &aliases() const

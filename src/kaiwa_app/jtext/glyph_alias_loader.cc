@@ -133,13 +133,82 @@ void srcDestroy(ImFontAtlas *atlas, ImFontConfig *src)
     stock()->FontSrcDestroy(atlas, src);
 }
 
+/// A character the font lacks that should not show the missing-glyph mark:
+/// a space of Unicode's named width, or a format character that draws
+/// nothing. Its width in em, or < 0 for everything else. The corpus's
+/// example sentences carry narrow no-break, thin and hair spaces and
+/// direction marks (133 spaces alone), each drawn as the missing-glyph mark.
+float synthesizedWidth(const AliasSource &source, ImWchar c)
+{
+    switch (c)
+    {
+    case 0x2000: // en quad
+        return 0.5f;
+    case 0x2001: // em quad
+        return 1.0f;
+    case 0x2004: // three-per-em space
+        return 1.0f / 3.0f;
+    case 0x2005: // four-per-em space
+        return 0.25f;
+    case 0x2006: // six-per-em space
+        return 1.0f / 6.0f;
+    case 0x2009: // thin space
+    case 0x202F: // narrow no-break space
+        return 0.2f;
+    case 0x200A: // hair space
+        return 0.1f;
+    case 0x205F: // medium mathematical space
+        return 4.0f / 18.0f;
+    case 0x2007: // figure space: a digit's width
+    case 0x2008: // punctuation space: a full stop's width
+    {
+        int advance = 0;
+        int lsb = 0;
+        stbtt_GetCodepointHMetrics(&source.info, c == 0x2007 ? '0' : '.', &advance, &lsb);
+        return static_cast<float>(advance) * stbtt_ScaleForMappingEmToPixels(&source.info, 1.0f);
+    }
+    case 0x200B:
+    case 0x200C:
+    case 0x200D:
+    case 0x200E:
+    case 0x200F: // zero width, joiners, direction marks
+    case 0x2028:
+    case 0x2029: // line and paragraph separators
+    case 0x202A:
+    case 0x202B:
+    case 0x202C:
+    case 0x202D:
+    case 0x202E: // embeddings and overrides
+    case 0x2060:
+    case 0x2061:
+    case 0x2062:
+    case 0x2063:
+    case 0x2064: // word joiner, invisible operators
+    case 0x2066:
+    case 0x2067:
+    case 0x2068:
+    case 0x2069: // isolates
+    case 0xFE0E:
+    case 0xFE0F: // variation selectors
+    case 0xFEFF: // byte order mark
+        return 0.0f;
+    default:
+        return -1.0f;
+    }
+}
+
 bool containsGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImWchar codepoint)
 {
-    if (const AliasSource *source = sourceOf(src); source != nullptr && source->ready && aliasGlyph(*source, codepoint))
+    const AliasSource *source = sourceOf(src);
+    if (source != nullptr && source->ready && aliasGlyph(*source, codepoint))
     {
         return true;
     }
-    return stock()->FontSrcContainsGlyph(atlas, src, codepoint);
+    if (stock()->FontSrcContainsGlyph(atlas, src, codepoint))
+    {
+        return true;
+    }
+    return source != nullptr && source->ready && synthesizedWidth(*source, codepoint) >= 0.0f;
 }
 
 /// An aliased glyph, rasterised the way the stock loader rasterises one
@@ -218,14 +287,35 @@ bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, c
 bool bakedLoadGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, void *loaderData, ImWchar codepoint,
                     ImFontGlyph *outGlyph, float *outAdvanceX)
 {
-    if (const AliasSource *source = sourceOf(src); source != nullptr && source->ready)
+    const AliasSource *source = sourceOf(src);
+    if (source != nullptr && source->ready)
     {
         if (const int glyph = aliasGlyph(*source, codepoint); glyph != 0)
         {
             return loadAliasGlyph(atlas, src, baked, *source, glyph, codepoint, outGlyph, outAdvanceX);
         }
     }
-    return stock()->FontBakedLoadGlyph(atlas, src, baked, loaderData, codepoint, outGlyph, outAdvanceX);
+    if (stock()->FontBakedLoadGlyph(atlas, src, baked, loaderData, codepoint, outGlyph, outAdvanceX))
+    {
+        return true;
+    }
+    // Not in the font: a space of its named width, or nothing at all -
+    // never the missing-glyph mark for a character that has no ink.
+    const float width = source != nullptr && source->ready ? synthesizedWidth(*source, codepoint) : -1.0f;
+    if (width < 0.0f)
+    {
+        return false;
+    }
+    const float emPx = baked->Size * source->scaleFactor / stbtt_ScaleForMappingEmToPixels(&source->info, 1.0f);
+    if (outAdvanceX != nullptr)
+    {
+        *outAdvanceX = width * emPx;
+        return true;
+    }
+    outGlyph->Codepoint = codepoint;
+    outGlyph->AdvanceX = width * emPx;
+    outGlyph->Visible = false;
+    return true;
 }
 
 const ImFontLoader *aliasLoader()

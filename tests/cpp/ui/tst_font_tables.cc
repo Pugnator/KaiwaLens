@@ -192,6 +192,17 @@ TEST(VerticalFont, AColumnIsSetAsTheBrowserSetsIt)
     EXPECT_TRUE(emDash.rotate);
     EXPECT_FLOAT_EQ(emDash.advance, 1.0f);
 
+    // In a row too, the em dash is the Japanese full-width bar, written as
+    // its alias; text with no Japanese form comes back as it was.
+    const std::string row = font->japaneseForms("\xE5\xA4\xA7\xE2\x80\x94\xE5\xA4\xA7"); // 大—大
+    EXPECT_NE(row, "\xE5\xA4\xA7\xE2\x80\x94\xE5\xA4\xA7");
+    const auto rowCps = JText::codepoints(row);
+    ASSERT_EQ(rowCps.size(), 3u);
+    EXPECT_EQ(rowCps[0], 0x5927u);
+    EXPECT_GE(rowCps[1], 0xE000u) << "an alias";
+    EXPECT_EQ(rowCps[2], 0x5927u);
+    EXPECT_EQ(font->japaneseForms("\xE6\xBC\xA2\xE5\xAD\x97"), "\xE6\xBC\xA2\xE5\xAD\x97"); // 漢字
+
     // 漢: upright, as itself, an em down the column.
     const auto kan = font->glyph(0x6F22);
     EXPECT_FALSE(kan.rotate);

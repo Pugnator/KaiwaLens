@@ -9,7 +9,10 @@
  * a list of ALIASES - codepoints the font leaves unmapped, each standing for
  * a glyph by index - so the font's designed vertical glyphs (its `vert`
  * substitutes, most of which have no codepoint) are drawn like any other
- * character. Every other codepoint goes to the stock loader untouched. It is
+ * character. And a character the font lacks that has no ink - a thin or
+ * narrow no-break space, a zero-width space, a direction mark - is drawn as
+ * the nothing it is (a space of Unicode's named width, or zero width), not
+ * as the missing-glyph mark. Every other codepoint goes to the stock loader untouched. It is
  * installed per font (ImFontConfig::FontLoader), so the vendored ImGui, an
  * upstream submodule, carries no patch.
  */

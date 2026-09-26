@@ -103,6 +103,42 @@ VerticalGlyph VerticalFont::glyph(uint32_t codepoint) const
     return v;
 }
 
+std::string VerticalFont::japaneseForms(std::string_view utf8) const
+{
+    std::string out;
+    bool changed = false;
+    std::size_t i = 0;
+    while (i < utf8.size())
+    {
+        const auto lead = static_cast<unsigned char>(utf8[i]);
+        const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+        const std::string_view piece = utf8.substr(i, length);
+        i += length;
+        uint32_t alias = 0;
+        if (const auto cps = codepoints(piece); cps.size() == 1)
+        {
+            if (const uint16_t localized = tables_.localizedOf(tables_.glyphOf(cps.front())); localized != 0)
+            {
+                if (const auto it = aliasOf_.find(localized); it != aliasOf_.end())
+                {
+                    alias = it->second;
+                }
+            }
+        }
+        if (alias == 0)
+        {
+            out.append(piece);
+            continue;
+        }
+        changed = true;
+        // An alias is in the Private Use Area: three bytes.
+        out += static_cast<char>(0xE0 | (alias >> 12));
+        out += static_cast<char>(0x80 | ((alias >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (alias & 0x3F));
+    }
+    return changed ? out : std::string(utf8);
+}
+
 float VerticalFont::emOfSize() const
 {
     const float line = static_cast<float>(tables_.ascender() - tables_.descender());

@@ -1811,7 +1811,103 @@ void registerTests(ImGuiTestEngine *engine)
                 ctx->LogInfo("U+%04X for ー: %.1f x %.1f", bar.draw, alias->X1 - alias->X0, alias->Y1 - alias->Y0);
                 IM_CHECK_NO_RET(alias->Y1 - alias->Y0 > alias->X1 - alias->X0);
             }
+            // A row's em dash is the Japanese full-width bar: an em wide.
+            const JText::Measure measure = JText::measureWithCurrentFont();
+            const float em = measure.em * 42.0f;
+            IM_CHECK_NO_RET(std::fabs(measure.width("\xE2\x80\x94", 42.0f) - em) < 0.5f); // —
         }
+        // Characters the font lacks and that have no ink are not the
+        // missing-glyph mark: a thin space is a fifth of an em of nothing,
+        // a zero-width space and a direction mark nothing at all.
+        const float emPx = 1000.0f / 1448.0f * 42.0f;
+        const ImFontGlyph *thin = baked->FindGlyphNoFallback(static_cast<ImWchar>(0x2009));
+        IM_CHECK_NO_RET(thin != nullptr && !thin->Visible);
+        if (thin != nullptr)
+        {
+            IM_CHECK_NO_RET(std::fabs(thin->AdvanceX - 0.2f * emPx) < 0.5f);
+        }
+        for (const ImWchar invisible :
+             {static_cast<ImWchar>(0x200B), static_cast<ImWchar>(0x200E), static_cast<ImWchar>(0xFEFF)})
+        {
+            const ImFontGlyph *g = baked->FindGlyphNoFallback(invisible);
+            IM_CHECK_NO_RET(g != nullptr && !g->Visible && g->AdvanceX == 0.0f);
+        }
+    };
+
+    /* Text quality at small sizes (tests/data/jtext/quality.html): the same
+     * lines at 11, 13, 16 and 21 px ems and a 13 px column, black on white
+     * at the page's positions, captured for tools/render_jtext_reference.py
+     * --quality to set beside the browser's. A look, not a gate.
+     */
+    test = IM_REGISTER_TEST(engine, "kaiwa_jtext", "quality_small_sizes");
+    test->GuiFunc = [](ImGuiTestContext *)
+    {
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(620.0f, 200.0f), ImGuiCond_Always);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        ImGui::Begin("JTextQuality", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings);
+        const JText::Measure measure = JText::measureWithCurrentFont();
+        const auto tokensOf = [](const char *text)
+        {
+            std::vector<JText::Token> tokens;
+            const std::string s(text);
+            for (std::size_t i = 0; i < s.size();)
+            {
+                const auto lead = static_cast<unsigned char>(s[i]);
+                const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+                JText::Token token;
+                token.text = s.substr(i, length);
+                tokens.push_back(token);
+                i += length;
+            }
+            return tokens;
+        };
+        // 食べませんでした。「世界中」に広げましょう
+        const char *line = "\xE9\xA3\x9F\xE3\x81\xB9\xE3\x81\xBE\xE3\x81\x9B\xE3\x82\x93\xE3\x81\xA7\xE3\x81\x97\xE3"
+                           "\x81\x9F\xE3\x80\x82\xE3\x80\x8C\xE4\xB8\x96\xE7\x95\x8C\xE4\xB8\xAD\xE3\x80\x8D\xE3\x81"
+                           "\xAB\xE5\xBA\x83\xE3\x81\x92\xE3\x81\xBE\xE3\x81\x97\xE3\x82\x87\xE3\x81\x86";
+        const ImVec2 w = ImGui::GetWindowPos();
+        const struct
+        {
+            float em;
+            float top;
+        } rows[] = {{11.0f, 20.0f}, {13.0f, 45.0f}, {16.0f, 75.0f}, {21.0f, 110.0f}};
+        for (const auto &row : rows)
+        {
+            JText::Request request;
+            request.tokens = tokensOf(line);
+            request.fontSize = row.em / measure.em;
+            request.lineGap = 0.0f;
+            const JText::Layout layout = JText::layout(request, measure);
+            // The page's line box is one em, the glyph line 1.448 em centred on it.
+            JText::draw("q", layout, request.tokens,
+                        ImVec2(w.x + 20.0f, w.y + row.top - (request.fontSize - row.em) * 0.5f));
+        }
+        // ワールド・ワイド・ウェッブを「世界中」に広げましょう。
+        const char *column = "\xE3\x83\xAF\xE3\x83\xBC\xE3\x83\xAB\xE3\x83\x89\xE3\x83\xBB\xE3\x83\xAF\xE3\x82\xA4\xE3"
+                             "\x83\x89\xE3\x83\xBB\xE3\x82\xA6\xE3\x82\xA7\xE3\x83\x83\xE3\x83\x96\xE3\x82\x92\xE3\x80"
+                             "\x8C\xE4\xB8\x96\xE7\x95\x8C\xE4\xB8\xAD\xE3\x80\x8D\xE3\x81\xAB\xE5\xBA\x83\xE3\x81\x92"
+                             "\xE3\x81\xBE\xE3\x81\x97\xE3\x82\x87\xE3\x81\x86\xE3\x80\x82";
+        JText::Request vertical;
+        vertical.tokens = tokensOf(column);
+        vertical.direction = JText::Direction::Vertical;
+        vertical.fontSize = 13.0f / measure.em;
+        vertical.wrap = 130.0f;
+        vertical.lineGap = 0.0f;
+        const JText::Layout columns = JText::layout(vertical, measure);
+        JText::draw("c", columns, vertical.tokens, ImVec2(w.x + 500.0f, w.y + 20.0f));
+        ImGui::End();
+        ImGui::PopStyleVar(2);
+        ImGui::PopStyleColor(2);
+    };
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ctx->Yield(3);
+        ctx->LogInfo("captured %s",
+                     captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), "jtext-quality").c_str());
     };
 
     /* A vertical popup (spec 025 T032): ワールド ・ ワイド を 世界 in a box

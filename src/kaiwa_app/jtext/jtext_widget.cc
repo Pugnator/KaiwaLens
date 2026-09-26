@@ -126,8 +126,18 @@ Measure measureWithCurrentFont()
 {
     Measure m;
     ImFont *font = ImGui::GetFont();
+    // Measured as drawn: through the font's Japanese forms (draw() writes
+    // rows through them too), or the full-width bar would be laid out at
+    // the em dash's width.
     m.width = [font](std::string_view text, float size)
-    { return font->CalcTextSizeA(size, FLT_MAX, 0.0f, text.data(), text.data() + text.size()).x; };
+    {
+        if (g_verticalFont)
+        {
+            const std::string shown = g_verticalFont->japaneseForms(text);
+            return font->CalcTextSizeA(size, FLT_MAX, 0.0f, shown.data(), shown.data() + shown.size()).x;
+        }
+        return font->CalcTextSizeA(size, FLT_MAX, 0.0f, text.data(), text.data() + text.size()).x;
+    };
     m.lineHeight = 1.0f; // ImGui: a line is as tall as the font size
     // The em: a full-width glyph's advance at the current size, over that
     // size (0.69 for the bundled font, whose line is 1.448 em).
@@ -297,9 +307,12 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
             }
             if (token)
             {
-                const char *begin = token->text.data() + first.byteBegin;
-                const char *end = token->text.data() + layout.cells[j - 1].byteEnd;
-                draw->AddText(font, layout.fontSize, add(at, first.pos), colour, begin, end);
+                const std::string_view run(token->text.data() + first.byteBegin,
+                                           static_cast<std::size_t>(layout.cells[j - 1].byteEnd - first.byteBegin));
+                // The font's Japanese forms, as a browser sets lang="ja".
+                const std::string shown = g_verticalFont ? g_verticalFont->japaneseForms(run) : std::string(run);
+                draw->AddText(font, layout.fontSize, add(at, first.pos), colour, shown.data(),
+                              shown.data() + shown.size());
             }
             i = j;
             continue;
