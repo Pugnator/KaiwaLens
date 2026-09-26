@@ -186,19 +186,42 @@ static void glfw_error_callback(int error, const char *description)
 } // namespace
 
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
-int main()
+int main(int argc, char **argv)
 {
     RECORD_CALL();
+    // "Restart now" (update_window.cc) starts the new copy FIRST and lets
+    // this one exit second, and says so on the command line.
+    bool restarted = false;
+    for (int i = 1; i < argc; ++i)
+    {
+        restarted = restarted || std::string_view(argv[i]) == "--restarted";
+    }
+
     // The handshake with the installer: kaiwa.iss waits for this named
     // mutex to disappear before touching files. The OS frees it at
     // process death — no PID plumbing, no orphaned lock. Deliberately
     // leaked; it must live exactly as long as the process.
-    CreateMutexA(nullptr, FALSE, "KaiwaLensRunning");
+    HANDLE running = CreateMutexA(nullptr, FALSE, "KaiwaLensRunning");
     // The same mutex says whether a copy is already up. A second one
     // would register the same hotkeys, add a second tray icon and run its
     // own OCR over the first's popups. Read here, before any other call
     // can replace the error code.
-    const bool alreadyRunning = GetLastError() == ERROR_ALREADY_EXISTS;
+    bool alreadyRunning = GetLastError() == ERROR_ALREADY_EXISTS;
+    // A restart finds its predecessor still exiting, and took it for
+    // another copy: it said "already running" and quit, so "Restart now"
+    // after a dictionary download left no KaiwaLens at all (owner's report,
+    // 2026-09-26). It waits for that copy to go instead. The mutex lives
+    // while any handle to it is open - ours included - so each look closes
+    // ours first. 15 s [H]: the old copy has only its shutdown left to do.
+    int restartWaitMs = 0;
+    while (alreadyRunning && restarted && restartWaitMs < 15000)
+    {
+        CloseHandle(running);
+        Sleep(100);
+        restartWaitMs += 100;
+        running = CreateMutexA(nullptr, FALSE, "KaiwaLensRunning");
+        alreadyRunning = GetLastError() == ERROR_ALREADY_EXISTS;
+    }
 
     // Library init is explicit now — loading kaiwa_core no longer parses
     // config under the loader lock (#366). The block below then overrides
@@ -220,6 +243,11 @@ int main()
     // display language if KaiwaLens has it released, else English. Logged
     // with the reason, so a report of wrong text can be read against it.
     KaiwaUI::Text::init();
+    if (restarted)
+    {
+        LOG_INFO("Restart: this copy was started by \"Restart now\"; the previous one {} after {} ms\n",
+                 alreadyRunning ? "had not exited" : "was gone", restartWaitMs);
+    }
 
     if (alreadyRunning)
     {

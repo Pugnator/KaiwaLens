@@ -602,7 +602,9 @@ bool restartKaiwaLens()
     }
     const std::string exe(self, length);
     const std::string dir = std::filesystem::path(exe).parent_path().string();
-    std::string cmd = "\"" + exe + "\"";
+    // --restarted: the new copy waits for this one to exit rather than
+    // taking it for a second KaiwaLens and quitting (main.cc).
+    std::string cmd = "\"" + exe + "\" --restarted";
 
     STARTUPINFOA si = {};
     si.cb = sizeof(si);
