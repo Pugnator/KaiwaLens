@@ -24,6 +24,7 @@
 #include <thread>
 
 #include "metrics/profiler.hpp"
+#include "kaiwa/platform/process.hpp"
 
 namespace ui = KaiwaUI::Text;
 
@@ -593,33 +594,17 @@ PublishedCorpusView getPublishedCorpusView()
 bool restartKaiwaLens()
 {
     RECORD_CALL();
-    char self[MAX_PATH] = {0};
-    const DWORD length = GetModuleFileNameA(nullptr, self, MAX_PATH);
-    if (length == 0 || length >= MAX_PATH)
-    {
-        LOG_INFO("Restart: could not read this executable's path (error {})\n", GetLastError());
-        return false;
-    }
-    const std::string exe(self, length);
-    const std::string dir = std::filesystem::path(exe).parent_path().string();
-    // --restarted: the new copy waits for this one to exit rather than
-    // taking it for a second KaiwaLens and quitting (main.cc).
-    std::string cmd = "\"" + exe + "\" --restarted";
-
-    STARTUPINFOA si = {};
-    si.cb = sizeof(si);
-    PROCESS_INFORMATION pi = {};
     // The new process starts FIRST and this one exits second, so the new
-    // one can briefly find the corpus still held. settleCorpusFiles
-    // waits that out; the alternative - exit, then somehow start - has no
-    // process left to do the starting.
-    if (!CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi))
+    // one can briefly find the corpus still held. settleCorpusFiles waits
+    // that out; the alternative - exit, then somehow start - has no process
+    // left to do the starting. --restarted: the new copy waits for this one
+    // to exit rather than taking it for a second KaiwaLens and quitting
+    // (main.cc).
+    if (!Kaiwa::Platform::Process::relaunchSelf({"--restarted"}))
     {
-        LOG_INFO("Restart: CreateProcess failed (error {})\n", GetLastError());
+        LOG_INFO("Restart: could not start a new KaiwaLens (error {})\n", Kaiwa::Platform::Process::lastError());
         return false;
     }
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
     LOG_INFO("Restart: started a new KaiwaLens to install the staged corpus; exiting\n");
     isAppRunning.store(false);
     return true;

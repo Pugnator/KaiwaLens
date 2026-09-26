@@ -24,9 +24,12 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
-#include <Windows.h>
+
+#include "kaiwa/platform/display.hpp"
+#include "kaiwa/platform/icon.hpp"
+#include "kaiwa/platform/instance.hpp"
+#include "kaiwa/platform/process.hpp"
+#include "kaiwa/platform/prompt.hpp"
 
 #include "kaiwa_app.hpp"
 #include <resources.h>
@@ -63,7 +66,6 @@ std::atomic<KaiwaMode> kaiwaCurrentMode{KaiwaMode::KotobaBattle};
 std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
 std::atomic<bool> isAppRunning{true};
 GLFWwindow *overlayWindow = nullptr;
-HWND mainHhiddenWindow = nullptr;
 
 /** The corpus-state cache lives in first_run_window.cc, which this app
  *  does not compile — the shell probes DictManagement directly on its own
@@ -81,8 +83,10 @@ void invalidateCorpusStateCache()
 void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
 {
     RECORD_CALL();
-    POINT pt{};
-    GetCursorPos(&pt);
+    // Where the pointer is not known (a Wayland session), the primary monitor.
+    const auto pointer = Kaiwa::Platform::Display::pointer();
+    const int px = pointer ? pointer->first : -1000000;
+    const int py = pointer ? pointer->second : -1000000;
 
     GLFWmonitor *target = glfwGetPrimaryMonitor();
     int count = 0;
@@ -93,7 +97,7 @@ void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
         int my = 0;
         glfwGetMonitorPos(monitors[i], &mx, &my);
         const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
-        if (mode != nullptr && pt.x >= mx && pt.x < mx + mode->width && pt.y >= my && pt.y < my + mode->height)
+        if (mode != nullptr && px >= mx && px < mx + mode->width && py >= my && py < my + mode->height)
         {
             target = monitors[i];
             break;
@@ -278,27 +282,22 @@ void launchInstallerAndExit()
         setup = updateInstallerPath;
     }
     const std::string log = (updateStagingDir() / "install.log").string();
-    std::string cmd = "\"" + setup + "\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"" + log + "\"";
-    LOG_INFO("Launching installer: {}\n", cmd);
-    STARTUPINFOA si = {};
-    si.cb = sizeof(si);
-    PROCESS_INFORMATION pi = {};
-    if (!CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
+    LOG_INFO("Launching installer: {} (log {})\n", setup, log);
+    if (!Kaiwa::Platform::Process::launch(
+            setup, {"/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH=1", "/LOG=\"" + log + "\""}))
     {
         const std::lock_guard<std::mutex> lock(updateMutex);
-        updateError = std::format("Could not start the installer (error {}).", GetLastError());
+        updateError = std::format("Could not start the installer (error {}).", Kaiwa::Platform::Process::lastError());
         updateFlow.store(UpdateFlow::Failed);
         return;
     }
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
     isAppRunning.store(false, std::memory_order_relaxed);
 }
 
 /// Ask once, on the main thread. A native prompt rather than an ImGui one
 /// because the game window owns its frame loop, and an update notice has
 /// no business threading itself through the renderer.
-void maybePromptForUpdate(HWND owner)
+void maybePromptForUpdate(GLFWwindow *owner)
 {
     if (!updateAvailable.load() || updateDismissed.exchange(true))
     {
@@ -312,7 +311,7 @@ void maybePromptForUpdate(HWND owner)
     const std::string text = "Kotoba Battle " + version + " is available (you have " + KAIWA_VERSION +
                              ").\n\nDownload it now? You can keep playing while it downloads - "
                              "nothing installs until you say so.";
-    if (MessageBoxA(owner, text.c_str(), "Update available", MB_YESNO | MB_ICONINFORMATION) == IDYES)
+    if (Kaiwa::Platform::Prompt::askYesNo("Update available", text, Kaiwa::Platform::Prompt::Kind::Information, owner))
     {
         startInstallerDownload();
     }
@@ -320,7 +319,7 @@ void maybePromptForUpdate(HWND owner)
 
 /// Per-frame: the window title is the progress bar (visible from the
 /// taskbar, zero extra chrome), and the Ready/Failed asks fire once.
-void updateFlowTick(HWND owner)
+void updateFlowTick(GLFWwindow *owner)
 {
     static constexpr const char *kBaseTitle =
         "\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\x83\x90\xe3\x83\x88\xe3\x83\xab "
@@ -362,7 +361,7 @@ void updateFlowTick(HWND owner)
                                  " is downloaded and verified.\n\nInstall now? The game closes, updates "
                                  "silently, and reopens by itself.\n\nYour progress and dictionaries "
                                  "are kept.";
-        if (MessageBoxA(owner, text.c_str(), "Ready to update", MB_YESNO | MB_ICONQUESTION) == IDYES)
+        if (Kaiwa::Platform::Prompt::askYesNo("Ready to update", text, Kaiwa::Platform::Prompt::Kind::Question, owner))
         {
             launchInstallerAndExit();
         }
@@ -376,8 +375,8 @@ void updateFlowTick(HWND owner)
             const std::lock_guard<std::mutex> lock(updateMutex);
             error = updateError;
         }
-        MessageBoxA(owner, ("The update could not be completed.\n\n" + error).c_str(), "Update",
-                    MB_OK | MB_ICONWARNING);
+        Kaiwa::Platform::Prompt::tell("Update", "The update could not be completed.\n\n" + error,
+                                      Kaiwa::Platform::Prompt::Kind::Warning, owner);
     }
 }
 
@@ -642,11 +641,10 @@ void drawSetupFrame()
 int main()
 {
     RECORD_CALL();
-    // The handshake with the installer: kotoba.iss waits for this named
-    // mutex to disappear before touching files. The OS frees it at
-    // process death — no PID plumbing, no orphaned lock. Deliberately
-    // leaked; it must live exactly as long as the process.
-    CreateMutexA(nullptr, FALSE, "KotobaBattleRunning");
+    // The handshake with the installer: kotoba.iss waits for this lock to
+    // disappear before touching files; the platform holds it until the
+    // process ends. A second copy is not refused - yet (spec 026 T039).
+    Kaiwa::Platform::Instance::acquire("KotobaBattle");
 
     kaiwaCoreInit(); // explicit — loading the DLL no longer configures anything (#366)
     {
@@ -698,22 +696,7 @@ int main()
     // never existed and failed silently, which is why the title bar has
     // shown the stock window glyph since day one (field feedback). Class
     // icons cover alt-tab and the taskbar.
-    {
-        HINSTANCE inst = GetModuleHandleA(nullptr);
-        HWND hwnd = glfwGetWin32Window(overlayWindow);
-        if (HICON big =
-                static_cast<HICON>(LoadImageA(inst, MAKEINTRESOURCEA(AppIcon), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR)))
-        {
-            SendMessage(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
-            SetClassLongPtrA(hwnd, GCLP_HICON, reinterpret_cast<LONG_PTR>(big));
-        }
-        if (HICON small =
-                static_cast<HICON>(LoadImageA(inst, MAKEINTRESOURCEA(AppIcon), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR)))
-        {
-            SendMessage(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(small));
-            SetClassLongPtrA(hwnd, GCLP_HICONSM, reinterpret_cast<LONG_PTR>(small));
-        }
-    }
+    Kaiwa::Platform::Icon::apply(overlayWindow);
     if (!gladLoadGL())
     {
         LOG_DEBUG("Failed to initialize OpenGL loader!\n");
@@ -800,7 +783,7 @@ int main()
         if (closeAskedAt >= 0.0 && glfwGetTime() - closeAskedAt > 5.0)
         {
             LOG_INFO("Corpus probe still running 5s after close; leaving anyway\n");
-            ExitProcess(0);
+            Kaiwa::Platform::Process::exitNow(0);
         }
         if (framebufferUsable())
         {
@@ -905,8 +888,8 @@ int main()
         // dialog over a running download is the wrong moment to ask.
         if (!setupNeeded)
         {
-            maybePromptForUpdate(glfwGetWin32Window(overlayWindow));
-            updateFlowTick(glfwGetWin32Window(overlayWindow));
+            maybePromptForUpdate(overlayWindow);
+            updateFlowTick(overlayWindow);
         }
 
         ImGui::Render();
@@ -930,7 +913,7 @@ int main()
         []
         {
             std::this_thread::sleep_for(std::chrono::seconds(5));
-            ExitProcess(0);
+            Kaiwa::Platform::Process::exitNow(0);
         })
         .detach();
 

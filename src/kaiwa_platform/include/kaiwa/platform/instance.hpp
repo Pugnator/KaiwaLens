@@ -32,11 +32,18 @@ namespace Instance
 {
 
 /// Become the one running copy of @p appId in this session. False: another
-/// copy holds it.
-bool acquire(const std::string &appId);
+/// copy holds it. @p waitForPredecessorMs: this copy was started by the one
+/// it replaces ("Restart now"), which may still be exiting - wait up to
+/// that long for it before deciding. On Windows the lock is the named
+/// mutex "<appId>Running" the installers wait on, held until the process
+/// ends.
+bool acquire(const std::string &appId, int waitForPredecessorMs = 0);
+
+/// How long acquire() waited for a predecessor, for the log.
+int waitedMs();
 
 /// Send @p command to the running copy; its one-line reply, or "" when it
-/// did not answer within @p timeoutMs.
+/// did not answer within @p timeoutMs (or the system has no channel yet).
 std::string send(const std::string &appId, const std::string &command, int timeoutMs = 2000);
 
 /// Accepted commands arrive as InstanceCommand events once this is on.

@@ -1,6 +1,5 @@
-#include <windows.h>
-#include <shellapi.h>
 #include <string>
+#include "kaiwa/platform/process.hpp"
 #include "tray.hpp"
 #include "kaiwa_app.hpp"
 #include "kaiwa_runtime.hpp"
@@ -89,16 +88,13 @@ void onCommand(int id)
         // #360: the game is its own application. Launch it beside this
         // executable; fall back to the in-process window only when the game
         // binary is missing (an old install whose installer predates the split).
-        char selfPath[MAX_PATH] = {};
-        GetModuleFileNameA(nullptr, selfPath, MAX_PATH);
-        std::string gamePath(selfPath);
+        std::string gamePath = Kaiwa::Platform::Process::selfPath();
         const auto slash = gamePath.find_last_of("\\/");
         gamePath = (slash == std::string::npos ? std::string() : gamePath.substr(0, slash + 1)) + "kotoba_app.exe";
-        const auto launched = reinterpret_cast<INT_PTR>(
-            ShellExecuteA(nullptr, "open", gamePath.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-        if (launched <= 32)
+        if (!Kaiwa::Platform::Process::launch(gamePath, {}))
         {
-            LOG_DEBUG("kotoba_app.exe not launchable ({}); hosting in-process\n", launched);
+            LOG_DEBUG("kotoba_app.exe not launchable ({}); hosting in-process\n",
+                      Kaiwa::Platform::Process::lastError());
             raiseOverlay(KaiwaMode::KotobaBattle);
         }
         break;

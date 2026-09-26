@@ -13,16 +13,16 @@ namespace Kaiwa::Platform::Process
 std::string selfPath();
 
 /// Start @p path with @p args, not waiting for it. False with lastError()
-/// when it could not be started.
+/// when it could not be started. On Windows the arguments are appended to
+/// the quoted path as written - an installer's `/LOG="..."` arrives exactly
+/// so; elsewhere each is one argument.
 bool launch(const std::string &path, const std::vector<std::string> &args);
 
-/// Start this program again with @p args (after an update, "Restart now").
+/// Start this program again with @p args, in its own folder ("Restart now").
 bool relaunchSelf(const std::vector<std::string> &args);
 
-/// Open @p target (a URL or a system settings page) with whatever the
-/// desktop uses for it.
-bool open(const std::string &target);
-
+/// Why the last launch failed: the system's error code on Windows (shown
+/// to the learner as a detail), its message elsewhere.
 std::string lastError();
 
 /// End the process now, without running static destructors (the watchdogs

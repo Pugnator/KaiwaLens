@@ -1,20 +1,28 @@
 /// @file prompt.hpp
-/// @brief A question that must be answered before anything else happens:
+/// @brief A message that must be answered before anything else happens:
 /// "already running", "install the update?" (spec 026).
 #pragma once
 
 #include <string>
-#include <vector>
+
+struct GLFWwindow;
 
 namespace Kaiwa::Platform::Prompt
 {
 
-/// Ask, and wait for the answer: the index of the button chosen, or -1
-/// when the prompt was closed without one. @p buttons are already in the
-/// interface language; the first is the default.
-int ask(const std::string &title, const std::string &text, const std::vector<std::string> &buttons);
+enum class Kind
+{
+    Information,
+    Question,
+    Warning,
+    Error
+};
 
-/// Tell, with one button to acknowledge.
-void tell(const std::string &title, const std::string &text);
+/// Tell, with one button to acknowledge. @p owner, when given, is the
+/// window the message belongs to.
+void tell(const std::string &title, const std::string &text, Kind kind, GLFWwindow *owner = nullptr);
+
+/// Ask yes or no; true for yes.
+bool askYesNo(const std::string &title, const std::string &text, Kind kind, GLFWwindow *owner = nullptr);
 
 } // namespace Kaiwa::Platform::Prompt

@@ -56,17 +56,10 @@
 #include <thread>
 #include <chrono>
 
-#define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3.h>
-#include <GLFW/glfw3native.h>
 
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <processthreadsapi.h>
-
+#include "kaiwa/platform/process.hpp"
 #include "metrics/profiler.hpp"
-#endif
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Shared state between background thread and UI
@@ -433,24 +426,18 @@ bool launchUpdaterAndExit()
     }
 
     const std::string log = (updateStagingDir() / "install.log").string();
-    std::string cmd = "\"" + setup + "\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"" + log + "\"";
-    LOG_INFO("Launching installer: {}\n", cmd);
-
-    STARTUPINFOA si = {};
-    si.cb = sizeof(si);
-    PROCESS_INFORMATION pi = {};
-    if (!CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
+    LOG_INFO("Launching installer: {} (log {})\n", setup, log);
+    if (!Kaiwa::Platform::Process::launch(
+            setup, {"/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH=1", "/LOG=\"" + log + "\""}))
     {
-        const DWORD code = GetLastError();
+        const std::string code = Kaiwa::Platform::Process::lastError();
         LOG_INFO("CreateProcess failed for the installer (error {})\n", code);
         std::lock_guard<std::mutex> lock(g_updateMtx);
         g_flowErrorKey = ui::key("update.app.error.start_installer");
-        g_flowErrorDetail = std::to_string(code);
+        g_flowErrorDetail = code;
         g_flow.store(UpdateFlow::Failed);
         return false;
     }
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
 
     isAppRunning.store(false);
     return true;

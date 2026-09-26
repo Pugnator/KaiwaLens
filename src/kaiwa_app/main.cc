@@ -54,6 +54,9 @@
 #include "kaiwa/platform/clipboard.hpp"
 #include "kaiwa/platform/session_lock.hpp"
 #include "kaiwa/platform/overlay.hpp"
+#include "kaiwa/platform/instance.hpp"
+#include "kaiwa/platform/prompt.hpp"
+#include "kaiwa/platform/icon.hpp"
 
 namespace
 {
@@ -202,31 +205,16 @@ int main(int argc, char **argv)
         restarted = restarted || std::string_view(argv[i]) == "--restarted";
     }
 
-    // The handshake with the installer: kaiwa.iss waits for this named
-    // mutex to disappear before touching files. The OS frees it at
-    // process death — no PID plumbing, no orphaned lock. Deliberately
-    // leaked; it must live exactly as long as the process.
-    HANDLE running = CreateMutexA(nullptr, FALSE, "KaiwaLensRunning");
-    // The same mutex says whether a copy is already up. A second one
-    // would register the same hotkeys, add a second tray icon and run its
-    // own OCR over the first's popups. Read here, before any other call
-    // can replace the error code.
-    bool alreadyRunning = GetLastError() == ERROR_ALREADY_EXISTS;
-    // A restart finds its predecessor still exiting, and took it for
-    // another copy: it said "already running" and quit, so "Restart now"
-    // after a dictionary download left no KaiwaLens at all (owner's report,
-    // 2026-09-26). It waits for that copy to go instead. The mutex lives
-    // while any handle to it is open - ours included - so each look closes
-    // ours first. 15 s [H]: the old copy has only its shutdown left to do.
-    int restartWaitMs = 0;
-    while (alreadyRunning && restarted && restartWaitMs < 15000)
-    {
-        CloseHandle(running);
-        Sleep(100);
-        restartWaitMs += 100;
-        running = CreateMutexA(nullptr, FALSE, "KaiwaLensRunning");
-        alreadyRunning = GetLastError() == ERROR_ALREADY_EXISTS;
-    }
+    // One KaiwaLens: a second would register the same hotkeys, add a second
+    // tray icon and run its own OCR over the first's popups. The lock is
+    // also the installer's handshake (the platform keeps the mutex name
+    // kaiwa.iss waits on). A restart finds its predecessor still exiting,
+    // and took it for another copy: it said "already running" and quit, so
+    // "Restart now" after a dictionary download left no KaiwaLens at all
+    // (owner's report, 2026-09-26). It waits for that copy to go instead;
+    // 15 s [H]: the old copy has only its shutdown left to do.
+    const bool alreadyRunning = !Kaiwa::Platform::Instance::acquire("KaiwaLens", restarted ? 15000 : 0);
+    const int restartWaitMs = Kaiwa::Platform::Instance::waitedMs();
 
     // Library init is explicit now — loading kaiwa_core no longer parses
     // config under the loader lock (#366). The block below then overrides
@@ -257,9 +245,9 @@ int main(int argc, char **argv)
     if (alreadyRunning)
     {
         // Said in a box rather than silently: the user double-clicked and
-        // saw nothing happen. Wide, so it survives any code page.
-        MessageBoxW(nullptr, KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.already_running")).c_str(),
-                    KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.app_name")).c_str(), MB_OK | MB_ICONINFORMATION);
+        // saw nothing happen.
+        Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr("common.app_name"), KaiwaUI::Text::tr("common.already_running"),
+                                      Kaiwa::Platform::Prompt::Kind::Information);
         return 0;
     }
 
@@ -281,9 +269,8 @@ int main(int argc, char **argv)
     if (!Kaiwa::Platform::init({"KaiwaLens", /*overlay=*/true}))
     {
         LOG_DEBUG("Window creation failed.\n");
-        // Wide, so the text survives any system code page (spec 024, FR-012).
-        MessageBoxW(nullptr, KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.window_failed")).c_str(),
-                    KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.error")).c_str(), MB_OK | MB_ICONERROR);
+        Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr("common.error"), KaiwaUI::Text::tr("common.window_failed"),
+                                      Kaiwa::Platform::Prompt::Kind::Error);
         return 0;
     }
     // Logged, not fatal: a refused registration used to end the process
@@ -305,8 +292,7 @@ int main(int argc, char **argv)
 
     overlayWindow = captureOverlayInit();
 
-    HICON hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(AppIcon));
-    SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
+    Kaiwa::Platform::Icon::apply(overlayWindow);
     // Registered WITH the version already in it: the icon exists for a
     // while before OCR reports in, and hovering during that window used to
     // show a bare name. The menu is built each time it opens.

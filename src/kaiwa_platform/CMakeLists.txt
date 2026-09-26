@@ -48,6 +48,10 @@ if(KAIWA_LENS_WITH_APP)
         win32/overlay_win32.cc
         win32/display_win32.cc
         win32/speech_sapi.cc
+        win32/instance_win32.cc
+        win32/process_win32.cc
+        win32/prompt_win32.cc
+        win32/icon_win32.cc
     )
     set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi)
   endif()
