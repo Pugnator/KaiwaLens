@@ -126,7 +126,10 @@ answer is no. See [RELEASING.md](RELEASING.md).
 - `src/kaiwa_updater/` — retired ZIP self-update helper, superseded by the
   in-app installer hand-off. Built by nothing.
 - `dicts/` — build recipes and documentation for the dictionary sources.
-- `fonts/` — the bundled UI font.
+- `fonts/` — the bundled fonts: Noto Sans JP, and `KaiwaFallback-Regular.ttf`
+  for what it lacks, built by `tools/build_fallback_font.py` from the corpus
+  (rerun it when the corpus gains new scripts; it downloads its Noto sources
+  into `build/font-sources/`).
 - `tests/` — GoogleTest suites and the Lua regression harnesses.
 - `tools/` — the gates above, plus corpus measurement scripts.
 - `specs/` — one directory per feature, each with its own spec and task list.
@@ -166,6 +169,8 @@ build time), [Asio](https://think-async.com/Asio) (BSL-1.0),
 **GUI** — [Dear ImGui](https://github.com/ocornut/imgui) (MIT),
 [GLFW](https://www.glfw.org/) (zlib),
 [glad](https://github.com/Dav1dde/glad) (public domain / MIT),
+[FreeType](https://freetype.org/) (FreeType License; submodule, built
+statically with no optional dependencies - ImGui's font rasteriser),
 [readerwriterqueue](https://github.com/cameron314/readerwriterqueue) (BSD-2).
 
 **OCR** — [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0,
@@ -184,7 +189,8 @@ largest in the tree and
 [LuaUnit](https://github.com/bluebird75/luaunit) (BSD-2).
 
 **Fonts** — [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)
-(SIL OFL 1.1).
+and the Noto families merged into the fallback font (SIL OFL 1.1,
+`fonts/OFL.txt`; parts listed in `fonts/KaiwaFallback-SOURCES.txt`).
 
 Build-time downloads carry their own terms. PaddleOCR models are redistributed
 from the official CDN under PaddlePaddle's licensing.

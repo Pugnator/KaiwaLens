@@ -47,11 +47,8 @@
 #include "ocr/ocr_manager.hpp"
 #endif
 
-#define INCBIN_PREFIX font_
-#include "../kaiwa_core/cpp/incbin.h"
+#include "app_fonts.hpp"
 #include "metrics/profiler.hpp"
-
-INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
 
 namespace
 {
@@ -349,14 +346,9 @@ int main()
     // (imgui_draw.cpp, ImFontAtlasBuildLegacyPreloadAllGlyphRanges). The
     // UI host's kaiwa_l10n test checks Cyrillic, the status glyphs and
     // kana against the live atlas (spec 024, research R12).
-    std::vector<BYTE> fontData(font_FontNotoSansSize);
-    std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
-    ImFontConfig fontCfg;
-    fontCfg.FontDataOwnedByAtlas = false; // vector is the sole owner; ImGui must not free this pointer
-    // The font's own vertical glyphs, reachable through aliases (spec 025 R12).
-    JText::installVerticalFont(fontCfg, std::span<const uint8_t>(fontData.data(), fontData.size()));
-    io.Fonts->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg)
-        ->Scale = 2.0f;
+    // The bundled fonts through FreeType, with the fallback merged and the
+    // Japanese font's own vertical glyphs reachable (app_fonts.hpp).
+    KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont)->Scale = 2.0f;
 
     // OPENGLFW
 

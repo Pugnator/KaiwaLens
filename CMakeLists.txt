@@ -106,6 +106,17 @@ function(kaiwa_embed_release_notes target)
                               PROPERTIES OBJECT_DEPENDS "${CMAKE_BINARY_DIR}/RELEASE-NOTES.md")
 endfunction()
 
+# The same blind spot for the fonts app_fonts.cc embeds: a rebuilt
+# fonts/KaiwaFallback-Regular.ttf (tools/build_fallback_font.py) would
+# otherwise link yesterday's font. The copies INCBIN reads are the Fonts
+# target's, so each target also waits for it.
+function(kaiwa_embed_fonts target)
+  set_source_files_properties("${CMAKE_SOURCE_DIR}/src/kaiwa_app/app_fonts.cc" TARGET_DIRECTORY ${target}
+                              PROPERTIES OBJECT_DEPENDS
+                              "${CMAKE_SOURCE_DIR}/fonts/NotoSansJP-Regular.ttf;${CMAKE_SOURCE_DIR}/fonts/KaiwaFallback-Regular.ttf")
+  add_dependencies(${target} Fonts)
+endfunction()
+
 set(KAIWA_VERSION_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/VERSION.txt)
 if(NOT EXISTS ${KAIWA_VERSION_FILE})
   message(FATAL_ERROR "Kaiwa version file not found: ${KAIWA_VERSION_FILE}")
@@ -416,6 +427,26 @@ set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "Disable yaml-cpp helper executables" FO
 set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "Disable yaml-cpp tests" FORCE)
 add_subdirectory(externals/yaml-cpp)
 
+# FreeType, for ImGui's FreeType font loader (spec 025 T051): stb_truetype
+# does not hint, and small Japanese - ruby, the strip, popups over small
+# on-screen text - drew with softer edges than a browser's (solid edge
+# pixels 17% vs 24% at 13 px). Built from the pinned submodule (2.14.3),
+# statically, with every optional dependency off - no zlib, bzip2, png,
+# HarfBuzz or Brotli, which only serve compressed, bitmap-colour or shaped
+# fonts the app does not load - so nothing else is linked or shipped.
+# Licence: FreeType License (FTL), credited in THIRD-PARTY-NOTICES.md.
+set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
+set(SKIP_INSTALL_ALL ON CACHE BOOL "" FORCE)
+set(_kaiwa_shared_libs "${BUILD_SHARED_LIBS}")
+set(BUILD_SHARED_LIBS OFF)
+add_subdirectory(externals/freetype EXCLUDE_FROM_ALL)
+set(BUILD_SHARED_LIBS "${_kaiwa_shared_libs}")
+set_target_properties(freetype PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 
 #add_subdirectory(kaiwa_core/lua)
 add_subdirectory(dicts)
@@ -459,6 +490,10 @@ endif()
 # break, and the UI host compiles its own imgui beside the shared one.
 # Set here rather than in the vendored imconfig.h, which is upstream's.
 add_compile_definitions(IMGUI_USE_WCHAR32)
+# And FreeType as ImGui's font loader, everywhere, for the same reason:
+# imgui_draw.cpp picks its default loader by this macro, and every
+# translation unit must agree which one it is (spec 025 T051).
+add_compile_definitions(IMGUI_ENABLE_FREETYPE)
 
 
 if (KAIWA_LENS_WITH_KAIWALIB)

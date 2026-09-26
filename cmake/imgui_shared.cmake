@@ -23,6 +23,8 @@ add_library(kaiwa_imgui STATIC
   "${_imgui_dir}/imgui_tables.cpp"
   "${_imgui_dir}/imgui_widgets.cpp"
   "${_imgui_dir}/misc/cpp/imgui_stdlib.cpp"
+  # FreeType as the font loader (IMGUI_ENABLE_FREETYPE, top-level CMakeLists).
+  "${_imgui_dir}/misc/freetype/imgui_freetype.cpp"
   "${_imgui_dir}/backends/imgui_impl_glfw.cpp"
   "${_imgui_dir}/backends/imgui_impl_opengl3.cpp"
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app/glad/glad.c"
@@ -39,5 +41,7 @@ target_include_directories(kaiwa_imgui PUBLIC
 if(TARGET glfw)
   target_link_libraries(kaiwa_imgui PUBLIC glfw)
 endif()
+# Static, from externals/freetype (top-level CMakeLists).
+target_link_libraries(kaiwa_imgui PUBLIC freetype)
 
 set_target_properties(kaiwa_imgui PROPERTIES POSITION_INDEPENDENT_CODE ON)

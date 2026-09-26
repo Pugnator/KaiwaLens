@@ -63,11 +63,8 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include <functional>
 #include <string_view>
 
-#define INCBIN_PREFIX font_
-#include "../kaiwa_core/cpp/incbin.h"
+#include "app_fonts.hpp"
 #include "metrics/profiler.hpp"
-
-INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
 
 /* ── The app globals the shared battle window expects (same contract as
  * kotoba_app's main.cc; the runner is a second shell over the same view). */
@@ -1816,15 +1813,29 @@ void registerTests(ImGuiTestEngine *engine)
             const float em = measure.em * 42.0f;
             IM_CHECK_NO_RET(std::fabs(measure.width("\xE2\x80\x94", 42.0f) - em) < 0.5f); // —
         }
-        // Characters the font lacks and that have no ink are not the
-        // missing-glyph mark: a thin space is a fifth of an em of nothing,
-        // a zero-width space and a direction mark nothing at all.
+        // Characters with no ink are not the missing-glyph mark: a thin
+        // space is a sixth to a fifth of an em of nothing (the fallback
+        // font's own, or Unicode's), a zero-width space, a direction mark and
+        // a BOM nothing at all.
         const float emPx = 1000.0f / 1448.0f * 42.0f;
         const ImFontGlyph *thin = baked->FindGlyphNoFallback(static_cast<ImWchar>(0x2009));
         IM_CHECK_NO_RET(thin != nullptr && !thin->Visible);
         if (thin != nullptr)
         {
-            IM_CHECK_NO_RET(std::fabs(thin->AdvanceX - 0.2f * emPx) < 0.5f);
+            ctx->LogInfo("thin space %.2f px of a %.2f px em", thin->AdvanceX, emPx);
+            IM_CHECK_NO_RET(thin->AdvanceX > 0.15f * emPx && thin->AdvanceX < 0.21f * emPx);
+        }
+        // The fallback font draws at the Japanese font's em: its ə (Latin
+        // the Japanese font lacks) stands as tall as the Japanese font's e.
+        // The first build was sized by another box and drew 45% larger.
+        const ImFontGlyph *schwa = baked->FindGlyphNoFallback(static_cast<ImWchar>(0x0259));
+        const ImFontGlyph *e = baked->FindGlyphNoFallback(static_cast<ImWchar>('e'));
+        IM_CHECK_NO_RET(schwa != nullptr && schwa->Visible && e != nullptr);
+        if (schwa != nullptr && e != nullptr)
+        {
+            const float ratio = (schwa->Y1 - schwa->Y0) / (e->Y1 - e->Y0);
+            ctx->LogInfo("fallback schwa / Japanese font's e, height: %.2f", ratio);
+            IM_CHECK_NO_RET(ratio > 0.85f && ratio < 1.15f);
         }
         for (const ImWchar invisible :
              {static_cast<ImWchar>(0x200B), static_cast<ImWchar>(0x200E), static_cast<ImWchar>(0xFEFF)})
@@ -2176,14 +2187,8 @@ int main(int argc, char **argv)
         io.IniFilename = nullptr;
         io.Fonts->Clear();
         // No glyph-range list, as in kaiwa_app (spec 024, research R12).
-        static std::vector<unsigned char> fontData(font_FontNotoSansSize);
-        std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
-        ImFontConfig fontCfg;
-        fontCfg.FontDataOwnedByAtlas = false;
-        JText::installVerticalFont(fontCfg, std::span<const uint8_t>(fontData.data(), fontData.size())); // spec 025 R12
-        io.Fonts
-            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg)
-            ->Scale = 2.0f;
+        // As kaiwa_app loads them: FreeType, the fallback, the vertical glyphs.
+        KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont)->Scale = 2.0f;
     }
 
     kotobaBattleWindowAlreadyPlaced();

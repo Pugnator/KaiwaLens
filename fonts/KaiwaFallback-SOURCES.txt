@@ -1,0 +1,19 @@
+KaiwaFallback-Regular.ttf - built by tools/build_fallback_font.py; do not edit, rebuild.
+Every part is from google/fonts (https://github.com/google/fonts), SIL Open Font License 1.1
+(fonts/OFL.txt), with no Reserved Font Name; the merged font is a Modified Version under it.
+
+part                               characters
+NotoSans[wdth,wght].ttf            2537
+NotoSansMath-Regular.ttf           27
+NotoSansSymbols[wght].ttf          1
+NotoSansSymbols2-Regular.ttf       5
+NotoSansArabic[wdth,wght].ttf      19
+NotoSansHebrew[wdth,wght].ttf      16
+NotoSansEthiopic[wdth,wght].ttf    11
+NotoSansTifinagh-Regular.ttf       1
+NotoSansKR[wght].ttf               4
+NotoSansSC[wght].ttf               19
+NotoEmoji[wght].ttf                11
+
+size 307532 bytes; 3179 code points
+corpus characters beyond Noto Sans JP still undrawn: 2 U+24F35 U+2CD6A

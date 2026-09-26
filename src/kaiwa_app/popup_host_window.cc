@@ -14,13 +14,10 @@
 #include <commctrl.h>
 #include <windowsx.h>
 
+#include "app_fonts.hpp"
 #include "jtext/jtext_widget.hpp"
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
-
-#define INCBIN_PREFIX font_
-#include "../kaiwa_core/cpp/incbin.h"
-INCBIN_EXTERN(FontNotoSans);
 
 #include <algorithm>
 #include <vector>
@@ -32,7 +29,6 @@ namespace
 
 GLFWwindow *g_window = nullptr;
 ImGuiContext *g_context = nullptr;
-std::vector<unsigned char> g_fontData; ///< The atlas does not own it; this does.
 std::vector<Rect> g_hitRects;
 Rect g_area;
 bool g_visible = false;
@@ -162,12 +158,7 @@ bool create()
     // The same font at the same size as the main window, in an atlas of its
     // own: an atlas shared between two renderer backends would be updated
     // by both (research R3).
-    g_fontData.assign(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize);
-    ImFontConfig fontCfg;
-    fontCfg.FontDataOwnedByAtlas = false;
-    JText::installVerticalFont(fontCfg, g_fontData); // the popups' columns (spec 025 R12)
-    io.Fonts->AddFontFromMemoryTTF(g_fontData.data(), static_cast<int>(g_fontData.size()), 21.0f, &fontCfg)->Scale =
-        2.0f;
+    KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont)->Scale = 2.0f; // columns too (R12)
     ImGui_ImplOpenGL3_Init("#version 330");
 
     g_hand = glfwCreateStandardCursor(GLFW_HAND_CURSOR);

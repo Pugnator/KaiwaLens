@@ -135,7 +135,8 @@ people spend their time maintaining:
 - **KanjiVG** — Ulrich Apel, CC BY-SA 3.0.
 - **Tatoeba** example sentences — CC BY 2.0 FR.
 - **UniDic** — the National Institute for Japanese Language and Linguistics.
-- **Noto Sans JP** — Google, SIL Open Font License 1.1.
+- **Noto Sans JP** and the **Noto** families in the fallback font — Google, SIL Open Font License 1.1.
+- **FreeType** — portions of this software are copyright © 2026 The FreeType Project (www.freetype.org). All rights reserved.
 
 Full terms are in [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md), and in
 the application under **Settings → Licences**.

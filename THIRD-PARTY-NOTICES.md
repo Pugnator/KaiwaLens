@@ -28,6 +28,7 @@ This data is downloaded by `kaiwa_cli --update` and imported into
 | **Japanese WordNet** | own licence, WordNet-derived *(declared upstream)* | Verify terms before redistribution. |
 | **PP-OCRv5 models** — PaddlePaddle | Apache-2.0 *(declared upstream)* | Retain NOTICE. |
 | **Noto Sans JP** (embedded font) | SIL Open Font License 1.1 *(declared upstream)* | Attribution; the font may not be sold on its own. |
+| **Kaiwa Fallback** (embedded font, `fonts/KaiwaFallback-Regular.ttf`) — Noto Sans whole, and parts of Noto Sans Math, Symbols, Symbols 2, Arabic, Hebrew, Ethiopic, Tifinagh, KR, SC and Noto Emoji, from google/fonts | SIL Open Font License 1.1 (`fonts/OFL.txt`, shipped beside the fonts) | A Modified Version under the OFL, renamed (the sources reserve no font names); its parts are listed in `fonts/KaiwaFallback-SOURCES.txt`, built by `tools/build_fallback_font.py`. May not be sold on its own. |
 
 ### Decision — UniDic is used under its BSD-3-Clause arm
 
@@ -178,12 +179,24 @@ Verified from the licence files in each checkout unless marked otherwise.
 | OpenCV | Apache-2.0 *(declared upstream)* |
 | Crow — ipkn, CrowCpp | BSD-3-Clause |
 | MeCab — Taku Kudo, Nippon Telegraph and Telephone Corporation | GPL-2.0 / LGPL-2.1 / BSD-3 (triple) — used under the BSD-3-Clause arm; see below |
+| FreeType 2.14.3 — The FreeType Project | FreeType License (FTL) / GPL-2.0 (dual) — used under the FTL; see below. Statically linked, built without zlib, bzip2, libpng, HarfBuzz or Brotli |
 
 All of the above are compatible with distributing KaiwaLens under MIT.
 
 Build- and test-only, not shipped in the installer or release ZIP, and listed
 here for completeness rather than obligation: **GoogleTest** (BSD-3-Clause) and
 **LuaUnit** (BSD).
+
+### Decision — FreeType is used under the FreeType License
+
+FreeType is offered under the FreeType License (`externals/freetype/docs/FTL.TXT`)
+**or** GPL-2.0, one or the other (`externals/freetype/LICENSE.TXT`). KaiwaLens
+uses the **FTL**: it is BSD-like and compatible with distributing KaiwaLens
+under MIT. Its one further obligation is to credit the project in the
+product's documentation, which this line does:
+
+> Portions of this software are copyright © 2026 The FreeType Project
+> (www.freetype.org). All rights reserved.
 
 ### Decision — MeCab is used under its BSD-3-Clause arm
 

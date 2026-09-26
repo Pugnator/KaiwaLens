@@ -50,11 +50,8 @@
 #include <thread>
 #include <vector>
 
-#define INCBIN_PREFIX font_
-#include "../kaiwa_core/cpp/incbin.h"
+#include "app_fonts.hpp"
 #include "metrics/profiler.hpp"
-
-INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
 
 /* ── The app globals the shared windows expect ──────────────────────────
  * kaiwa_app defines these across main.cc/window.cc; here the shell owns
@@ -754,13 +751,8 @@ int main()
         // No glyph-range list: ImGui 1.92 loads glyphs on demand with this
         // backend, and the list was only ever read by the legacy preload
         // path (spec 024, research R12).
-        static std::vector<unsigned char> fontData(font_FontNotoSansSize);
-        std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
-        ImFontConfig fontCfg;
-        fontCfg.FontDataOwnedByAtlas = false;
-        io.Fonts
-            ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg)
-            ->Scale = 2.0f;
+        // The bundled fonts through FreeType, the fallback merged (app_fonts.hpp).
+        KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f)->Scale = 2.0f;
     }
 
     // The splash owns the remaining pre-game stalls: its first frame pays

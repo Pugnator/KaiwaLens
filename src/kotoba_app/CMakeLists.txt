@@ -45,9 +45,14 @@ add_executable(KOTOBA_APP
   # in English here.
   ${KAIWA_APP_DIR}/lang_table.cc
   ${KAIWA_APP_DIR}/ui_text.cc
+  # The bundled fonts, loaded as the OCR app loads them: FreeType, the
+  # fallback merged, ink-less characters drawn as nothing (app_fonts.hpp).
+  ${KAIWA_APP_DIR}/app_fonts.cc
+  ${KAIWA_APP_DIR}/jtext/glyph_alias_loader.cc
   kotoba_app.rc
 )
 kaiwa_embed_languages(KOTOBA_APP)
+kaiwa_embed_fonts(KOTOBA_APP)
 separate_release_and_debug(KOTOBA_APP)
 
 target_include_directories(KOTOBA_APP PUBLIC
@@ -103,6 +108,7 @@ set(IMGUI_FOR_TEST_ENGINE
   ${KAIWA_APP_DIR}/imgui/imgui_tables.cpp
   ${KAIWA_APP_DIR}/imgui/imgui_widgets.cpp
   ${KAIWA_APP_DIR}/imgui/misc/cpp/imgui_stdlib.cpp
+  ${KAIWA_APP_DIR}/imgui/misc/freetype/imgui_freetype.cpp
   ${KAIWA_APP_DIR}/imgui/backends/imgui_impl_glfw.cpp
   ${KAIWA_APP_DIR}/imgui/backends/imgui_impl_opengl3.cpp
   ${KAIWA_APP_DIR}/glad/glad.c
@@ -137,6 +143,7 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/jtext/vertical_font.cc
   ${KAIWA_APP_DIR}/jtext/jtext_widget.cc
   ${KAIWA_APP_DIR}/jtext/glyph_alias_loader.cc
+  ${KAIWA_APP_DIR}/app_fonts.cc
   # Spec 025 US2: the capture popups as widgets. Headless here - no host
   # window, drawn into the test host's own window - so every behaviour
   # short of the window itself is tested (research R10).
@@ -192,6 +199,7 @@ add_executable(KOTOBA_UI_TESTS
 )
 kaiwa_embed_languages(KOTOBA_UI_TESTS)
 kaiwa_embed_release_notes(KOTOBA_UI_TESTS)
+kaiwa_embed_fonts(KOTOBA_UI_TESTS)
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC
   ${KAIWA_APP_DIR}/imgui
@@ -205,7 +213,7 @@ set_target_properties(KOTOBA_UI_TESTS PROPERTIES OUTPUT_NAME "kotoba_ui_tests")
 
 # Console subsystem on purpose: the results ARE the output.
 # comctl32: the popup host's hit-test subclass (SetWindowSubclass).
-target_link_libraries(KOTOBA_UI_TESTS PUBLIC glfw opengl32 shcore comctl32)
+target_link_libraries(KOTOBA_UI_TESTS PUBLIC glfw opengl32 shcore comctl32 freetype)
 target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
   IMGUI_ENABLE_TEST_ENGINE
   IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=1
