@@ -92,6 +92,7 @@ set(TESTCASE_UNICODE
 
 set(TESTCASE_SETTINGS
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_settings_manager.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_path_overrides.cc
 )
 set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_analyzer.cc

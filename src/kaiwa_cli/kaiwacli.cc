@@ -667,13 +667,13 @@ int main(int argc, char *argv[])
     if (doUpdateModels)
     {
         // Runtime OCR model update (#281): manifest-driven download + verify +
-        // atomic swap into <exe dir>/models/ppocr.
+        // atomic swap into <models dir>/ppocr (beside the executable on Windows).
         const auto &settingsManager = Settings::SettingsManager::get();
         const std::string manifestUrl =
             !modelsManifestUrl.empty()
                 ? modelsManifestUrl
                 : settingsManager.getString("ocr.models.manifest_url", "https://kaiwalens.org/update/models.json");
-        const std::string modelsDir = settingsManager.getRunningProcessDirectory() + "/models/ppocr";
+        const std::string modelsDir = Settings::getModelsDir() + "/ppocr";
 
         std::string message;
         const auto status = Update::updateModels(manifestUrl, modelsDir, message);

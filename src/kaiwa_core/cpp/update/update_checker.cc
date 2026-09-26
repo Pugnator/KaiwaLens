@@ -293,8 +293,7 @@ UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &
     // After the null check, not before it: this used to call applyTlsTrust
     // and curl_easy_setopt on a possibly null handle and test it only
     // afterwards (#F13).
-    const std::string trust =
-        DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    const std::string trust = DictManagement::applyTlsTrust(curl, Settings::getResourcesDir());
     LOG_DEBUG("Update check TLS trust: {}\n", trust);
     char errbuf[CURL_ERROR_SIZE] = {0};
     curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
@@ -440,8 +439,7 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
         std::fclose(out);
         return "Failed to initialize libcurl";
     }
-    const std::string trust =
-        DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    const std::string trust = DictManagement::applyTlsTrust(curl, Settings::getResourcesDir());
     LOG_DEBUG("Update check TLS trust: {}\n", trust);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);

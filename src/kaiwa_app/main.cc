@@ -232,7 +232,8 @@ int main(int argc, char **argv)
     if (!alreadyRunning)
     {
         const auto &settings = Settings::SettingsManager::get();
-        Log::get().configure(logTypeFromName(settings.getString("log_type", "file")));
+        Log::get().configure(logTypeFromName(settings.getString("log_type", "file")),
+                             Settings::getStatePath("log.txt"));
         Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
     }
 

@@ -18,7 +18,7 @@ namespace
 /// a way no development machine could reveal (#374).
 void applyCaBundle(CURL *handle)
 {
-    DictManagement::applyTlsTrust(handle, Settings::SettingsManager::get().getRunningProcessDirectory());
+    DictManagement::applyTlsTrust(handle, Settings::getResourcesDir());
 }
 } // namespace
 

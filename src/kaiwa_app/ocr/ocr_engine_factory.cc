@@ -27,9 +27,14 @@ std::unique_ptr<IOCREngine> createEngine(const std::string &engineName, const Se
     {
 #ifdef KAIWA_HAS_PADDLEOCR
         PaddleOCRConfig cfg;
-        cfg.det_model_path = settings.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
-        cfg.rec_model_path = settings.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
-        cfg.dict_path = settings.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");
+        // A downloaded model wins over the shipped one; a package keeps the
+        // two apart (spec 026 T031). Unchanged paths on Windows.
+        cfg.det_model_path =
+            Settings::resolveShippedFile(settings.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx"));
+        cfg.rec_model_path =
+            Settings::resolveShippedFile(settings.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx"));
+        cfg.dict_path =
+            Settings::resolveShippedFile(settings.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt"));
         cfg.use_gpu = settings.getBool("ocr.paddleocr.use_gpu", false);
         // Physical cores, not logical, and not a fixed 4 (#380).
         //

@@ -32,6 +32,11 @@ struct KaiwaCoreConfig
     std::string configPath;  ///< Settings file to load instead of the default.
     std::string corpusPath;  ///< The dictionary database file.
     std::string userDataDir; ///< Where userdict.db3 lives (created if needed).
+    // Spec 026 R12: a Linux package's places (Settings::PathOverrides).
+    std::string appDir;       ///< getAppDir(): dict_dir's base, the shells' own files
+    std::string resourcesDir; ///< read-only files shipped with the program
+    std::string modelsDir;    ///< the OCR models folder
+    std::string stateDir;     ///< log.txt and metrics.* (created if needed)
 };
 
 /**

@@ -575,7 +575,7 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
         error = "curl unavailable";
         return false;
     }
-    const std::string trust = applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    const std::string trust = applyTlsTrust(curl, Settings::getResourcesDir());
     char errbuf[CURL_ERROR_SIZE] = {0};
     curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
     LOG_DEBUG("Corpus fetch TLS trust: {}\n", trust);

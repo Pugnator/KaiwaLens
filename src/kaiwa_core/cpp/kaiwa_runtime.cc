@@ -29,7 +29,8 @@ bool kaiwaWriteProfile()
         return false;
     }
     const char *target = std::getenv("KAIWA_PROFILE");
-    const std::string base = (target != nullptr && *target != '\0') ? std::string(target) : std::string("metrics");
+    const std::string base =
+        (target != nullptr && *target != '\0') ? std::string(target) : Settings::getStatePath("metrics");
     if (!Kaiwa::Metrics::dump(base))
     {
         return false;
@@ -62,7 +63,19 @@ void kaiwaCoreShutdown()
 void kaiwaCoreInit(const KaiwaCoreConfig &config)
 {
     // Paths first: logging configuration below already reads the settings,
-    // and a host that named a config file means that one.
+    // and a host that named a config file means that one. The overrides go
+    // in before the settings are first read, so a read-only folder beside
+    // the executable is never written to.
+    Settings::setPathOverrides(
+        {config.configPath, config.appDir, config.resourcesDir, config.modelsDir, config.stateDir});
+    for (const std::string &dir : {config.appDir, config.stateDir})
+    {
+        if (!dir.empty())
+        {
+            std::error_code ec;
+            std::filesystem::create_directories(dir, ec);
+        }
+    }
     if (!config.configPath.empty())
     {
         // Create it from the embedded defaults when absent: a host that
@@ -109,7 +122,7 @@ void kaiwaCoreInit()
             Log::get().configure(TraceType::console);
             break;
         case 1:
-            Log::get().configure(TraceType::file, "log.txt", logRotation);
+            Log::get().configure(TraceType::file, Settings::getStatePath("log.txt"), logRotation);
             break;
         default:
             break;

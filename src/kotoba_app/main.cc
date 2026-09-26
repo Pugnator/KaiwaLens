@@ -663,7 +663,8 @@ int main(int argc, char **argv)
     kaiwaCoreInit(); // explicit — loading the DLL no longer configures anything (#366)
     {
         const auto &settings = Settings::SettingsManager::get();
-        Log::get().configure(logTypeFromName(settings.getString("log_type", "file")));
+        Log::get().configure(logTypeFromName(settings.getString("log_type", "file")),
+                             Settings::getStatePath("log.txt"));
         Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
     }
     LOG_INFO("=== Kotoba Battle (standalone, #360) ===\n");

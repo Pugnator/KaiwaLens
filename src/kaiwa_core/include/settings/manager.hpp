@@ -31,6 +31,42 @@ KAIWA_API std::string getMainDatabasePath();
  */
 KAIWA_API void setDatabasePathOverrides(const std::string &corpusPath, const std::string &userDatabaseDir);
 
+/**
+ * @brief Where a host keeps what the desktop keeps beside the executable
+ *        (spec 026 research R12).
+ *
+ * On Windows everything lives in the executable's folder, and nothing here
+ * is set. A Linux package runs from a read-only image, so its shell states
+ * each place (from Kaiwa::Platform::Locations). Empty fields keep the
+ * derived behaviour. Set before anything reads settings or opens a file -
+ * kaiwaCoreInit(KaiwaCoreConfig) is the intended caller.
+ */
+struct PathOverrides
+{
+    std::string configFile;   ///< config.yml, read instead of the one beside the executable
+    std::string appDir;       ///< what getAppDir() answers: dict_dir's base, the shells' own files
+    std::string resourcesDir; ///< read-only files shipped with the program: ca-bundle.crt
+    std::string modelsDir;    ///< the OCR models folder (models/ beside the executable)
+    std::string stateDir;     ///< log.txt and metrics.*
+};
+KAIWA_API void setPathOverrides(const PathOverrides &overrides);
+KAIWA_API PathOverrides getPathOverrides();
+
+/// Where the files shipped with the program are: the override, else the
+/// running executable's folder.
+KAIWA_API std::string getResourcesDir();
+/// The OCR models folder: the override, else models/ beside the executable.
+KAIWA_API std::string getModelsDir();
+/// @p file in the state folder when one is set; else @p file as given,
+/// relative to the working directory as it always was.
+KAIWA_API std::string getStatePath(const std::string &file);
+/// A file the program ships, named as the settings name it
+/// ("models/ppocr/det.onnx"): an absolute path as given; else a downloaded
+/// copy when there is one (under getModelsDir() for "models/...", under
+/// getAppDir() otherwise); else the shipped one under getResourcesDir().
+/// With no host places set (Windows), @p path unchanged.
+KAIWA_API std::string resolveShippedFile(const std::string &path);
+
 struct DictionaryEntry
 {
     std::string name;

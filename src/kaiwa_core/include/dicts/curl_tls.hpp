@@ -66,10 +66,13 @@ namespace DictManagement
  *   2. CURL_CA_BUNDLE, for anyone who needs to point at their own.
  *   3. A ca-bundle.crt shipped beside the executable. On Windows this is
  *      the one that matters: it is what a user actually has.
- *   4. MSYS2 locations, i.e. development machines only.
+ *   4. On desktop Linux, the system's bundle, wherever the distribution
+ *      keeps it.
+ *   5. MSYS2 locations, i.e. development machines only.
  *
- * @param exeDir Directory of the running executable, for step 3. May be
- *        empty when the caller does not know it.
+ * @param exeDir The folder of files shipped with the program
+ *        (Settings::getResourcesDir(): beside the executable on Windows),
+ *        for step 3. May be empty when the caller does not know it.
  * @return Which source answered, for logging. "none" means the request is
  *         about to fail and this is why - the one fact that was impossible
  *         to establish from a user's log while this bug was being chased.
@@ -87,8 +90,13 @@ inline std::string applyTlsTrust(CURL *handle, const std::string &exeDir = {})
     curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, 2L);
 
-#if defined(CURLSSLOPT_NATIVE_CA) && !defined(_WIN32)
+#if defined(CURLSSLOPT_NATIVE_CA) && !defined(_WIN32) && !(defined(__linux__) && !defined(__ANDROID__))
     // The OS certificate store. Left ON for macOS, where it works.
+    //
+    // Not on desktop Linux either (spec 026 T030): with OpenSSL the flag is
+    // ignored there, and curl falls back to the bundle path found where it
+    // was BUILT - /etc/ssl/certs/ca-certificates.crt for a package built on
+    // Ubuntu, which Fedora does not have. Linux gets its own list below.
     //
     // NOT on Windows: see the file header. With the OpenSSL backend this
     // build uses, curl's Windows-store importer feeds OpenSSL a certificate
@@ -124,6 +132,24 @@ inline std::string applyTlsTrust(CURL *handle, const std::string &exeDir = {})
         missing = " (no bundle at " + shipped.string() + ")";
     }
 
+#if defined(__linux__) && !defined(__ANDROID__)
+    // The system's own bundle, where each family of distributions keeps it
+    // (the list Go's crypto/x509 searches). This is what a Linux user has -
+    // not a developer-machine fallback - so KAIWA_TLS_NO_DEV_FALLBACK keeps it.
+    for (const char *path : {"/etc/ssl/certs/ca-certificates.crt",                // Debian, Ubuntu, Arch, Gentoo
+                             "/etc/pki/tls/certs/ca-bundle.crt",                  // Fedora, RHEL
+                             "/etc/ssl/ca-bundle.pem",                            // openSUSE
+                             "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", // CentOS, RHEL 7
+                             "/etc/ssl/cert.pem"})                                // Alpine
+    {
+        if (std::filesystem::exists(path, ec))
+        {
+            curl_easy_setopt(handle, CURLOPT_CAINFO, path);
+            return std::string("system ") + path;
+        }
+    }
+#endif
+
     // Everything past this point exists only on a machine with a toolchain
     // on it. KAIWA_TLS_NO_DEV_FALLBACK=1 removes them, which is how a test
     // can ask "would this work for a user?" on a developer's box - the
@@ -133,9 +159,8 @@ inline std::string applyTlsTrust(CURL *handle, const std::string &exeDir = {})
         return "none, dev fallbacks disabled" + missing;
     }
 
-    for (const char *path :
-         {"C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt", "C:/msys64/mingw64/etc/ssl/certs/ca-bundle.crt",
-          "C:/msys64/usr/ssl/certs/ca-bundle.crt", "/etc/ssl/certs/ca-certificates.crt"})
+    for (const char *path : {"C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt",
+                             "C:/msys64/mingw64/etc/ssl/certs/ca-bundle.crt", "C:/msys64/usr/ssl/certs/ca-bundle.crt"})
     {
         if (std::filesystem::exists(path, ec))
         {

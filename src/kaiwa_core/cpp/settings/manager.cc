@@ -24,6 +24,89 @@ INCTXT(BasicSettings, "basic_settings.yml");
 
 namespace Settings
 {
+namespace
+{
+// The host's places (spec 026 R12). Read by the settings singleton's
+// constructor, so they live above it; written once, before first use.
+std::mutex pathOverrideMutex;
+PathOverrides pathOverrides;
+
+PathOverrides currentPathOverrides()
+{
+    const std::lock_guard<std::mutex> lock(pathOverrideMutex);
+    return pathOverrides;
+}
+} // namespace
+
+KAIWA_API void setPathOverrides(const PathOverrides &overrides)
+{
+    const std::lock_guard<std::mutex> lock(pathOverrideMutex);
+    pathOverrides = overrides;
+}
+
+KAIWA_API PathOverrides getPathOverrides()
+{
+    return currentPathOverrides();
+}
+
+KAIWA_API std::string getResourcesDir()
+{
+    if (std::string dir = currentPathOverrides().resourcesDir; !dir.empty())
+    {
+        return dir;
+    }
+    return SettingsManager::get().getRunningProcessDirectory();
+}
+
+KAIWA_API std::string getModelsDir()
+{
+    if (std::string dir = currentPathOverrides().modelsDir; !dir.empty())
+    {
+        return dir;
+    }
+    return SettingsManager::get().getRunningProcessDirectory() + "/models";
+}
+
+KAIWA_API std::string getStatePath(const std::string &file)
+{
+    const std::string dir = currentPathOverrides().stateDir;
+    return dir.empty() ? file : (std::filesystem::path(dir) / file).string();
+}
+
+KAIWA_API std::string resolveShippedFile(const std::string &path)
+{
+    namespace fs = std::filesystem;
+    const fs::path given(path);
+    if (path.empty() || given.is_absolute())
+    {
+        return path;
+    }
+    // No host places (Windows): as given, relative to the working directory
+    // as it always was. Made absolute here it would carry the executable's
+    // folder in the ANSI code page into callers that read UTF-8 - and the
+    // per-user install folder holds the user's name, Cyrillic as often as not.
+    if (const PathOverrides places = currentPathOverrides();
+        places.appDir.empty() && places.modelsDir.empty() && places.resourcesDir.empty())
+    {
+        return path;
+    }
+    std::error_code ec;
+    fs::path downloaded;
+    if (!given.empty() && *given.begin() == "models")
+    {
+        downloaded = fs::path(getModelsDir()) / given.lexically_relative("models");
+    }
+    else
+    {
+        downloaded = fs::path(SettingsManager::get().getAppDir()) / given;
+    }
+    if (fs::exists(downloaded, ec))
+    {
+        return downloaded.string();
+    }
+    return (fs::path(getResourcesDir()) / given).string();
+}
+
 SettingsManager &SettingsManager::get()
 {
     static SettingsManager instance; // NOSONAR(S6018) Meyer's singleton required for DLL-exported class lazy init
@@ -147,7 +230,13 @@ SettingsManager::SettingsManager()
 {
     const std::string defaultSettingsFileName = "config.yml";
     const std::string procDir(getRunningProcessDirectory());
-    const std::string initialPath = procDir.empty() ? defaultSettingsFileName : procDir + "/" + defaultSettingsFileName;
+    // A host that keeps its settings elsewhere (a Linux package's XDG
+    // config folder) is read from the start: nothing is created beside a
+    // read-only executable first.
+    const std::string configured = currentPathOverrides().configFile;
+    const std::string initialPath = !configured.empty() ? configured
+                                    : procDir.empty()   ? defaultSettingsFileName
+                                                        : procDir + "/" + defaultSettingsFileName;
 
     if (!loadConfigFromPath(initialPath, true))
     {
@@ -304,6 +393,10 @@ std::string SettingsManager::getAppKey() const
 
 std::string SettingsManager::getAppDir() const
 {
+    if (std::string dir = currentPathOverrides().appDir; !dir.empty())
+    {
+        return dir;
+    }
 #ifdef _WIN32
     // The directory holding the running executable is authoritative: an
     // instance uses the data that sits beside it. Correct for the per-user

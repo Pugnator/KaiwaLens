@@ -83,7 +83,7 @@ bool fetchToString(const std::string &url, std::string &out)
     //
     // After the null check, not before it: this used to hand a possibly
     // null handle to applyTlsTrust and only then test it (#F13).
-    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    DictManagement::applyTlsTrust(curl, Settings::getResourcesDir());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
@@ -121,7 +121,7 @@ bool downloadToFile(const std::string &url, const fs::path &target)
     //
     // After the null check, not before it: this used to hand a possibly
     // null handle to applyTlsTrust and only then test it (#F13).
-    DictManagement::applyTlsTrust(curl, Settings::SettingsManager::get().getRunningProcessDirectory());
+    DictManagement::applyTlsTrust(curl, Settings::getResourcesDir());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 600L);
