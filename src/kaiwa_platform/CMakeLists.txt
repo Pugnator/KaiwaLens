@@ -39,8 +39,9 @@ if(KAIWA_LENS_WITH_APP)
         win32/capture_win32.cc
         win32/overlay_win32.cc
         win32/display_win32.cc
+        win32/speech_sapi.cc
     )
-    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32)
+    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi)
   endif()
   if(KAIWA_PLATFORM_OS)
     add_library(kaiwa_platform STATIC ${KAIWA_PLATFORM_OS})

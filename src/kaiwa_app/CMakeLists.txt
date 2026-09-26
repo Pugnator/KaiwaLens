@@ -158,6 +158,7 @@ set(CPPSRC
   reading_strip.cc
   reading_strip_window.cc
   speech.cc
+  speech_system.cc
   familiarity.cc
   translation_source.cc
   translation_worker.cc

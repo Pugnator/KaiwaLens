@@ -400,9 +400,9 @@ target_link_libraries(KaiwaCPP_tests PUBLIC
 )
 
 if(WIN32)
-    # ole32 + sapi: speech.cc compiles into the UI tests. Only its pure voice
-    # choice is exercised there, but the file still needs its links.
-    target_link_libraries(KaiwaCPP_tests PRIVATE ws2_32 mswsock ole32 sapi)
+    # speech.cc, compiled in here, is only the pure voice choice now; the
+    # SAPI half is the platform's (spec 026 T021), so no ole32 or sapi.
+    target_link_libraries(KaiwaCPP_tests PRIVATE ws2_32 mswsock)
 endif()
 
 if(KAIWA_WITH_MECAB)
