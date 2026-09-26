@@ -225,7 +225,9 @@ void printUsage()
                 "  --iterations N    timed repeats per stage (default 10)\n"
                 "  --threads N       OCR CPU threads (default 4, the app's own default)\n"
                 "  --json PATH       write the results as JSON\n"
-                "  --text            print each region's recognised text, in reading order\n");
+                "  --text            print each region's recognised text, in reading order\n"
+                "  --det PATH        detection model instead of the bundled one\n"
+                "  --rec PATH        recognition model instead of the bundled one (same dictionary)\n");
 }
 } // namespace
 
@@ -242,6 +244,10 @@ int main(int argc, char **argv)
     // would bury it. On when the question is what the engine read rather
     // than how fast it read it.
     bool showText = false;
+    // Models other than the bundled ones, so a candidate (the PP-OCRv5
+    // server models, #399) is measured on the same corpus the same way.
+    std::string detModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/det.onnx";
+    std::string recModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/rec.onnx";
 
     for (int i = 1; i < argc; ++i)
     {
@@ -271,6 +277,14 @@ int main(int argc, char **argv)
         {
             showText = true;
         }
+        else if (arg == "--det")
+        {
+            detModel = next();
+        }
+        else if (arg == "--rec")
+        {
+            recModel = next();
+        }
         else
         {
             printUsage();
@@ -289,14 +303,15 @@ int main(int argc, char **argv)
     // ── Stage 0: model load, reported once. Off the hotkey path in the app,
     // and off the timed path here for the same reason.
     Kaiwa::OCR::PaddleOCRConfig config;
-    config.det_model_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/det.onnx";
-    config.rec_model_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/rec.onnx";
+    config.det_model_path = detModel;
+    config.rec_model_path = recModel;
     config.dict_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/japan_dict.txt";
     config.cpu_threads = threads;
 
     Kaiwa::OCR::PaddleOCREngine engine(config);
     const auto load = timeIterations(1, [&] { (void)engine.init(); });
     std::printf("[bench] model load            %8.1f ms   (once, at startup, %d thread(s))\n", load[0], threads);
+    std::printf("[bench] models: %s + %s\n", detModel.c_str(), recModel.c_str());
 
     // The first inference allocates; the app pays this at startup now, and a
     // benchmark that included it would report a number no user ever sees.
