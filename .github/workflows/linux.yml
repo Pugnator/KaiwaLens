@@ -12,9 +12,10 @@
 # tested is what ships.
 #
 # Stage 1 (spec 026 T001): the core library, the CLI and cpp_tests, as the
-# Windows Tests job builds them. Stage 2 (T032): both applications and the
-# interface test host build too, without OCR until T033-T036, and each
-# prints its session report. The interface tests run under Xvfb from T048.
+# Windows Tests job builds them. Stage 2 (T032, T036): both applications,
+# the interface test host, kaiwa_bench and the OCR suites build, with OCR
+# (ONNX Runtime, static OpenCV) and MeCab, and each application prints its
+# session report. The interface tests run under Xvfb from T048.
 name: Linux
 
 concurrency:
@@ -76,7 +77,15 @@ jobs:
           gcc-13 g++-13 make cmake ninja-build ccache python3 python3-pip \
           libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev \
           pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
-          libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols
+          libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl
+        # gh fetches the PP-OCR models: release assets of this private
+        # repository, which an anonymous download cannot reach.
+        curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+          -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+        echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+          > /etc/apt/sources.list.d/github-cli.list
+        apt-get update -y
+        apt-get install -y --no-install-recommends gh
         gcc-13 --version | head -1
         cmake --version | head -1
 
@@ -100,6 +109,19 @@ jobs:
         restore-keys: |
           linux-2204-gcc13-ccache-
 
+    # Built once from source and reused: the OpenCV install (15-25 minutes
+    # cold; cmake/opencv_vendored.cmake skips the build when it is there),
+    # ONNX Runtime (downloaded against its pinned hash) and the models.
+    - name: Restore OpenCV, ONNX Runtime and the models
+      id: deps
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          build/vendored-opencv/install
+          build/externals/onnxruntime
+          build/models/ppocr
+        key: linux-2204-gcc13-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
+
     - name: Point ccache at the cached directory
       run: |
         echo "CCACHE_DIR=$(pwd)/.ccache" >> "$GITHUB_ENV"
@@ -114,9 +136,13 @@ jobs:
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
           -DKAIWA_LENS_WITH_APP=ON \
-          -DKAIWA_WITH_PADDLEOCR=OFF \
+          -DKAIWA_WITH_PADDLEOCR=ON \
+          -DKAIWA_REQUIRE_OCR=ON \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
-        cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KOTOBA_APP KOTOBA_UI_TESTS
+        cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KOTOBA_APP KOTOBA_UI_TESTS \
+          kaiwa_bench ocr_unit_tests ocr_smoke_tests
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Compiler cache statistics
       if: always()
@@ -128,6 +154,16 @@ jobs:
       with:
         path: .ccache
         key: linux-2204-gcc13-ccache-${{ github.sha }}
+
+    - name: Save OpenCV, ONNX Runtime and the models
+      if: always() && steps.deps.outputs.cache-hit != 'true' && hashFiles('build/models/ppocr/rec.onnx') != ''
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          build/vendored-opencv/install
+          build/externals/onnxruntime
+          build/models/ppocr
+        key: linux-2204-gcc13-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
 
     # What each application finds and which implementation each service
     # uses (contracts/command-channel.md). No display here, so no monitors;
@@ -158,6 +194,21 @@ jobs:
           exit 1
         fi
 
+    # OCR on Linux: the engine's unit tests, and the smoke tests that run
+    # the real models over the fixture images (the one needing JMdict waits
+    # for the corpus, T048).
+    - name: Run the OCR suites
+      run: |
+        set -o pipefail
+        stdbuf -oL -eL ./build/bin/ocr_unit_tests 2>&1 | tee ocr_unit.log
+        stdbuf -oL -eL ./build/bin/ocr_smoke_tests 2>&1 | tee ocr_smoke.log
+        passed=$(grep -oP 'Passed tests:\s*\K[0-9]+' ocr_smoke.log | tail -1)
+        echo "::notice title=OCR smoke (Linux)::${passed:-0} passed"
+        if [[ "${passed:-0}" -lt 20 ]]; then
+          echo "::error title=OCR smoke skipped::only ${passed:-0} ran - are the models there?"
+          exit 1
+        fi
+
     - name: Run the Lua suites
       run: |
         ran=0
@@ -182,6 +233,7 @@ jobs:
         name: linux-logs
         path: |
           cpp_tests.log
+          ocr_*.log
           session-*.log
           build/CMakeFiles/CMakeConfigureLog.yaml
         if-no-files-found: ignore

@@ -1,21 +1,39 @@
 # cmake/onnxruntime.cmake
-# Auto-download and configure ONNX Runtime for Windows x64 (MinGW/GCC compatible)
+# Auto-download and configure ONNX Runtime: Windows x64 (MinGW/GCC
+# compatible), and Linux x64 (spec 026 T033).
 #
 # Creates imported target: onnxruntime::onnxruntime
-# Sets ONNXRUNTIME_DIR, ONNXRUNTIME_DLL_PATH for downstream use
+# Sets ONNXRUNTIME_DIR, ONNXRUNTIME_DLL_PATH (the runtime library to ship
+# beside the binaries: onnxruntime.dll, or libonnxruntime.so.<version> by
+# its soname) and ONNXRUNTIME_RUNTIME_NAME (the file name it ships under).
 
 set(ONNXRUNTIME_VERSION "1.17.3" CACHE STRING "ONNX Runtime version to download")
 set(ONNXRUNTIME_DIR "${CMAKE_BINARY_DIR}/externals/onnxruntime" CACHE PATH "ONNX Runtime extracted directory")
 
-set(_ORT_ZIP_NAME "onnxruntime-win-x64-${ONNXRUNTIME_VERSION}")
-set(_ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/${_ORT_ZIP_NAME}.zip")
+if(WIN32)
+    set(_ORT_ZIP_NAME "onnxruntime-win-x64-${ONNXRUNTIME_VERSION}")
+    set(_ORT_ARCHIVE_EXT "zip")
+    set(_ORT_HASH_ARGS)
+else()
+    set(_ORT_ZIP_NAME "onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}")
+    set(_ORT_ARCHIVE_EXT "tgz")
+    # Pinned (2026-09-27): the release asset as downloaded over TLS from
+    # GitHub, 5796502 bytes; GitHub publishes no digest for a release this
+    # old. A different version needs its own hash here.
+    if(ONNXRUNTIME_VERSION STREQUAL "1.17.3")
+        set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=f2f11f9da1e3e19b22a8b378b9af57a58433f40e3db6a803e75c0ec0eba97a20)
+    else()
+        message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for Linux has no pinned SHA-256 in cmake/onnxruntime.cmake")
+    endif()
+endif()
+set(_ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/${_ORT_ZIP_NAME}.${_ORT_ARCHIVE_EXT}")
 set(_ORT_MARKER "${ONNXRUNTIME_DIR}/include/onnxruntime_cxx_api.h")
 
 # ---------------------------------------------------------------------------
 # 1. Download + extract if not already present
 # ---------------------------------------------------------------------------
 if(NOT EXISTS "${_ORT_MARKER}")
-    set(_ORT_ZIP "${CMAKE_BINARY_DIR}/externals/${_ORT_ZIP_NAME}.zip")
+    set(_ORT_ZIP "${CMAKE_BINARY_DIR}/externals/${_ORT_ZIP_NAME}.${_ORT_ARCHIVE_EXT}")
     set(_ORT_EXTRACT "${CMAKE_BINARY_DIR}/externals/_ort_extract")
 
     if(NOT EXISTS "${_ORT_ZIP}")
@@ -24,6 +42,7 @@ if(NOT EXISTS "${_ORT_MARKER}")
              SHOW_PROGRESS
              TIMEOUT 300
              STATUS _dl_status
+             ${_ORT_HASH_ARGS}
              TLS_VERIFY ON)
         list(GET _dl_status 0 _dl_code)
         list(GET _dl_status 1 _dl_msg)
@@ -41,7 +60,7 @@ if(NOT EXISTS "${_ORT_MARKER}")
     file(REMOVE_RECURSE "${_ORT_EXTRACT}")
     file(ARCHIVE_EXTRACT INPUT "${_ORT_ZIP}" DESTINATION "${_ORT_EXTRACT}")
 
-    # The zip extracts to a subdirectory named onnxruntime-win-x64-<version>
+    # The archive extracts to a subdirectory named onnxruntime-<os>-x64-<version>
     if(EXISTS "${_ORT_EXTRACT}/${_ORT_ZIP_NAME}")
         file(REMOVE_RECURSE "${ONNXRUNTIME_DIR}")
         file(RENAME "${_ORT_EXTRACT}/${_ORT_ZIP_NAME}" "${ONNXRUNTIME_DIR}")
@@ -108,6 +127,25 @@ endif()
 # ---------------------------------------------------------------------------
 # 3. Create imported target
 # ---------------------------------------------------------------------------
+if(NOT WIN32)
+    # Linux: the shared object by its soname, which is what a binary asks the
+    # loader for. It ships in bin/ beside the binaries, found through their
+    # $ORIGIN rpath (kaiwa_use_bundled_onnxruntime below).
+    set(_ORT_SO "${ONNXRUNTIME_DIR}/lib/libonnxruntime.so.${ONNXRUNTIME_VERSION}")
+    if(NOT TARGET onnxruntime::onnxruntime)
+        add_library(onnxruntime::onnxruntime SHARED IMPORTED GLOBAL)
+        set_target_properties(onnxruntime::onnxruntime PROPERTIES
+            IMPORTED_LOCATION "${_ORT_SO}"
+            IMPORTED_SONAME "libonnxruntime.so.${ONNXRUNTIME_VERSION}"
+            INTERFACE_INCLUDE_DIRECTORIES "${ONNXRUNTIME_DIR}/include"
+        )
+    endif()
+    set(ONNXRUNTIME_DLL_PATH "${_ORT_SO}" CACHE FILEPATH "The ONNX Runtime library to ship" FORCE)
+    set(ONNXRUNTIME_RUNTIME_NAME "libonnxruntime.so.${ONNXRUNTIME_VERSION}" CACHE STRING "" FORCE)
+    message(STATUS "ONNX Runtime: ${ONNXRUNTIME_DIR} (${_ORT_SO})")
+    return()
+endif()
+
 if(NOT TARGET onnxruntime::onnxruntime)
     add_library(onnxruntime::onnxruntime SHARED IMPORTED GLOBAL)
     set_target_properties(onnxruntime::onnxruntime PROPERTIES
@@ -118,5 +156,6 @@ if(NOT TARGET onnxruntime::onnxruntime)
 endif()
 
 set(ONNXRUNTIME_DLL_PATH "${_ORT_DLL}" CACHE FILEPATH "Path to onnxruntime.dll" FORCE)
+set(ONNXRUNTIME_RUNTIME_NAME "onnxruntime.dll" CACHE STRING "" FORCE)
 
 message(STATUS "ONNX Runtime: ${ONNXRUNTIME_DIR} (implib: ${_ORT_IMPLIB})")

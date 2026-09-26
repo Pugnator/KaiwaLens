@@ -49,7 +49,6 @@ target_include_directories(mecab_engine PUBLIC ${MECAB_SRC_DIR})
 target_compile_definitions(mecab_engine PRIVATE
   MECAB_USE_THREAD
   HAVE_GETENV
-  HAVE_WINDOWS_H
   DIC_VERSION=102
   VERSION="0.996"
   PACKAGE="mecab"
@@ -69,6 +68,22 @@ target_compile_definitions(mecab_engine PRIVATE
   # thread-local buffer (see the libmecab.cpp patch) instead of DllMain TLS.
   HAVE_TLS_KEYWORD
 )
+if(WIN32)
+  target_compile_definitions(mecab_engine PRIVATE HAVE_WINDOWS_H)
+else()
+  # What upstream's configure finds on Linux (spec 026 T034): the POSIX
+  # headers, mmap for the dictionary, pthreads, GCC's atomics, and glibc's
+  # iconv. UniDic is UTF-8 and MECAB_USE_UTF8_ONLY is set, so iconv only
+  # ever converts UTF-8 to UTF-8; it is there because upstream's POSIX
+  # paths expect it rather than a Windows fallback.
+  target_compile_definitions(mecab_engine PRIVATE
+    HAVE_UNISTD_H HAVE_SYS_TYPES_H HAVE_SYS_STAT_H HAVE_SYS_MMAN_H HAVE_FCNTL_H HAVE_STRING_H
+    HAVE_DIRENT_H HAVE_STDINT_H HAVE_MMAP HAVE_PTHREAD_H HAVE_GCC_ATOMIC_OPS HAVE_ICONV
+    # glibc's iconv() takes char **: autoconf's ICONV_CONST is empty there.
+    ICONV_CONST=)
+  find_package(Threads REQUIRED)
+  target_link_libraries(mecab_engine PRIVATE Threads::Threads)
+endif()
 target_compile_definitions(mecab_engine PUBLIC MECAB_STATIC)
 
 # 2013-era C++: `register` throughout darts.h and viterbi.cpp, C++03 idioms

@@ -195,8 +195,14 @@ set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
 # stack follows there with T033-T035; until then a Linux configure finds
 # no OpenCV and builds KaiwaLens without OCR, saying so.
 if(WIN32 OR (UNIX AND NOT APPLE AND NOT ANDROID))
+  set(KAIWA_DESKTOP ON)
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
   set(KAIWA_WITH_PADDLEOCR ON CACHE BOOL "Build with PaddleOCR native inference (ONNX Runtime)")
+  # Static OpenCV from source: what ships on both systems (see the Windows
+  # notes below, and cmake/opencv_vendored.cmake).
+  option(KAIWA_VENDOR_OPENCV "Build OpenCV from source (static) rather than using a system package" ON)
+else()
+  set(KAIWA_DESKTOP OFF)
 endif()
 
 if(WIN32)
@@ -218,7 +224,6 @@ if(WIN32)
   #
   # OFF still works and is covered by CI; it is the faster build for a
   # dev box that already has the MSYS2 package.
-  option(KAIWA_VENDOR_OPENCV "Build OpenCV from source (static) rather than using the MSYS2 package" ON)
   # KAIWA_WITH_PADDLEOCR is a preference: a developer box without OpenCV 4
   # degrades to a build with OCR compiled out rather than failing. That is
   # wrong for a release, where OCR is the product — so a release asks for it
@@ -231,12 +236,11 @@ endif()
 # and faster (0.25ms vs 0.57ms/sentence). Building it in does not commit an
 # install to using it — the factory only selects MeCab when the retained
 # dictionary is actually on disk, so max-match stays the fallback.
-# Default ON for Windows only: cmake/mecab.cmake mirrors upstream's
-# Makefile.msvc.in and hardcodes HAVE_WINDOWS_H, and the two vendored patches
-# are keyed on Win32 linkage. The POSIX build is manual-only (Linux CI) and
-# ships nowhere, so it stays on max-match rather than gaining an untested
-# second engine. Override explicitly to build it anywhere else.
-if(WIN32)
+# Default ON for the desktop systems. cmake/mecab.cmake sets Windows' or
+# POSIX's feature macros; the two vendored patches are keyed on MECAB_STATIC
+# and change nothing off Windows. Linux ships KaiwaLens now, so it gets the
+# same engine (spec 026 FR-009, T034). Elsewhere (Android) max-match stays.
+if(KAIWA_DESKTOP)
   set(KAIWA_WITH_MECAB ON CACHE BOOL "Build the vendored MeCab engine and MeCabTokenizer")
 else()
   set(KAIWA_WITH_MECAB OFF CACHE BOOL "Build the vendored MeCab engine and MeCabTokenizer")
@@ -479,14 +483,16 @@ add_subdirectory(externals/logger)
 # Models are pre-converted ONNX release assets (cmake/ppocr_models.cmake);
 # the build-time protobuf+paddle2onnx converter is gone — regeneration is
 # documented in tools/convert_ppocrv5_models.sh.
-if(KAIWA_WITH_PADDLEOCR AND WIN32)
+if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
   include(cmake/onnxruntime.cmake)
   include(cmake/ppocr_models.cmake)
   # onnxruntime.dll is MSVC-built and pulls in the MSVC runtime, which a clean
   # Windows machine does not have. Bundle it or the installed app will not
   # start anywhere but a developer box (#311).
-  include(cmake/vcruntime.cmake)
-  kaiwa_bundle_vcruntime()
+  if(WIN32)
+    include(cmake/vcruntime.cmake)
+    kaiwa_bundle_vcruntime()
+  endif()
   # OpenCV is set up HERE, before anything that consumes it: the app's own
   # list file and the smoke-test target both look for OpenCV, and a
   # find_package running before the vendored targets exist silently wins
@@ -845,7 +851,7 @@ if (KAIWA_LENS_WITH_KAIWALIB)
 endif()
 
 if (KAIWA_LENS_WITH_APP)
-  if (WIN32 OR (UNIX AND NOT APPLE AND NOT ANDROID))
+  if (KAIWA_DESKTOP)
     add_subdirectory(src/kaiwa_app)
     target_include_directories(KAIWA_APP PUBLIC
       src/kaiwa_core/include
@@ -894,8 +900,8 @@ if (KAIWA_LENS_WITH_APP)
   endif()
 endif()
 
-# ─── PaddleOCR Smoke Tests (Win32 only, needs ONNX Runtime + OpenCV) ───
-if(KAIWA_WITH_PADDLEOCR AND WIN32)
+# ─── PaddleOCR Smoke Tests (desktop systems; ONNX Runtime + OpenCV) ───
+if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
   # Find OpenCV in root scope for the test target.
   #
   # Build against either major (#330). The four contour/geometry entry points
@@ -932,7 +938,7 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
   if(OpenCV_FOUND AND NOT KAIWA_VENDOR_OPENCV AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
     find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs geometry)
   endif()
-  if(NOT OpenCV_FOUND)
+  if(NOT OpenCV_FOUND AND WIN32)
     set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
     find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
   endif()
@@ -1001,12 +1007,16 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
       OCR_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data"
     )
 
-    # Copy ONNX Runtime DLL next to test binary
+    # The ONNX Runtime library beside the binary; on Linux found there
+    # through $ORIGIN.
     add_custom_command(TARGET ocr_smoke_tests POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${ONNXRUNTIME_DLL_PATH}"
-        "$<TARGET_FILE_DIR:ocr_smoke_tests>/onnxruntime.dll"
-      COMMENT "Copying onnxruntime.dll for OCR smoke tests")
+        "$<TARGET_FILE_DIR:ocr_smoke_tests>/${ONNXRUNTIME_RUNTIME_NAME}"
+      COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} for OCR smoke tests")
+    if(NOT WIN32)
+      set_target_properties(ocr_smoke_tests PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+    endif()
 
     add_dependencies(ocr_smoke_tests PaddleOCRModels KAIWA_CORE)
 
@@ -1051,11 +1061,16 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
       KAIWA_BENCH_CASES_DIR="${CMAKE_SOURCE_DIR}/tests/data/ocr"
     )
 
+    # The ONNX Runtime library beside the binary; on Linux found there
+    # through $ORIGIN.
     add_custom_command(TARGET kaiwa_bench POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${ONNXRUNTIME_DLL_PATH}"
-        "$<TARGET_FILE_DIR:kaiwa_bench>/onnxruntime.dll"
-      COMMENT "Copying onnxruntime.dll for kaiwa_bench")
+        "$<TARGET_FILE_DIR:kaiwa_bench>/${ONNXRUNTIME_RUNTIME_NAME}"
+      COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} for kaiwa_bench")
+    if(NOT WIN32)
+      set_target_properties(kaiwa_bench PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+    endif()
 
     add_dependencies(kaiwa_bench PaddleOCRModels KAIWA_CORE)
 
@@ -1102,11 +1117,16 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
       KAIWA_HAS_PADDLEOCR
     )
 
+    # The ONNX Runtime library beside the binary; on Linux found there
+    # through $ORIGIN.
     add_custom_command(TARGET ocr_unit_tests POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${ONNXRUNTIME_DLL_PATH}"
-        "$<TARGET_FILE_DIR:ocr_unit_tests>/onnxruntime.dll"
-      COMMENT "Copying onnxruntime.dll for OCR unit tests")
+        "$<TARGET_FILE_DIR:ocr_unit_tests>/${ONNXRUNTIME_RUNTIME_NAME}"
+      COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} for OCR unit tests")
+    if(NOT WIN32)
+      set_target_properties(ocr_unit_tests PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+    endif()
 
     add_dependencies(ocr_unit_tests PaddleOCRModels KAIWA_CORE)
 

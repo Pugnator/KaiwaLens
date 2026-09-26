@@ -227,12 +227,16 @@ if(KAIWA_WITH_PADDLEOCR)
   target_link_libraries(KAIWA_APP PUBLIC kaiwa_ocr onnxruntime::onnxruntime ${OpenCV_LIBS})
   target_compile_definitions(KAIWA_APP PRIVATE KAIWA_HAS_PADDLEOCR)
   target_include_directories(KAIWA_APP PRIVATE ${OpenCV_INCLUDE_DIRS})
-  # Copy ONNX Runtime DLL to output directory
+  # Copy the ONNX Runtime library beside the binary: onnxruntime.dll, or on
+  # Linux libonnxruntime.so.<version>, found there through $ORIGIN.
   add_custom_command(TARGET KAIWA_APP POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       "${ONNXRUNTIME_DLL_PATH}"
-      "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/onnxruntime.dll"
-    COMMENT "Copying onnxruntime.dll to bin/")
+      "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${ONNXRUNTIME_RUNTIME_NAME}"
+    COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} to bin/")
+  if(NOT WIN32)
+    set_target_properties(KAIWA_APP PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+  endif()
   add_dependencies(KAIWA_APP PaddleOCRModels)
 endif()
 
