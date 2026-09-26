@@ -292,7 +292,6 @@ void releaseWatchStrip();
 /// Dictionary-backed and therefore too slow for the render thread — call it
 /// from the OCR worker (see OCRManager::setResultPostProcessor).
 std::string tokenizeForDisplay(const std::string &text);
-void ocrWindowSector(double x, double y);
 /// Start listening for the hotkeys in settings, logging each one
 /// registered (spec 026 T014: the listening is the platform's).
 void startHotkeys();
@@ -334,8 +333,3 @@ TourHotkey takeTourHotkey();
 void noteCaptureSubmitted(double x, double y, bool engineReady);
 void updateCaptureStatus();
 void hideCaptureStatus();
-
-nlohmann::json http_get_json(const std::string &url);
-nlohmann::json http_post_image(const std::string &url, const std::vector<std::uint8_t> &imageData);
-
-void ocrProcessorThread();

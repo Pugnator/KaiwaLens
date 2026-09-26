@@ -120,9 +120,7 @@ set(CPPSRC
   main.cc
   window.cc
   hotkeys.cc
-  ocr_processor.cc
   tray.cc
-  ocr_http.cc
   ocr_overlay_window.cc
   popup_text.cc
   furigana_layout.cc
@@ -201,7 +199,7 @@ endif()
 # dependency ships with this - SAPI5 is part of Windows.
 # shcore: GetDpiForMonitor, for the focus tour's caption and practice page
 # (spec 023) - sized for the monitor they are on.
-target_link_libraries(KAIWA_APP PUBLIC kaiwa_platform kaiwa_imgui glfw opengl32 libcurl Wtsapi32 gdiplus comctl32 readerwriterqueue
+target_link_libraries(KAIWA_APP PUBLIC kaiwa_platform kaiwa_imgui glfw opengl32 libcurl Wtsapi32 comctl32 readerwriterqueue
                                        ole32 sapi shcore)
 
 # PaddleOCR: link ONNX Runtime + OpenCV

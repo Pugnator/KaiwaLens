@@ -114,7 +114,7 @@ TEST(OCRTypes, EngineResultDefaults)
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// OCREngineResult → OCRResultList conversion
+// OCREngineResult: items keep text, confidence and polygon
 // ──────────────────────────────────────────────────────────────────────
 TEST(OCRTypes, EngineResultToResultList)
 {

@@ -388,9 +388,6 @@ int main(int argc, char **argv)
         // once the engine reports ready.
         setTrayStatus(KaiwaUI::Text::key("tray.tip.loading"), ocrMgr.engineName());
     }
-#else
-    std::thread poller(ocrProcessorThread);
-    poller.detach();
 #endif
     // Pre-initialize SnippetProcessor so first OCR click doesn't stall.
     SnippetProcessor::get();

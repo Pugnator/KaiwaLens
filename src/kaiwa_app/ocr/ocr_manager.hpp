@@ -28,8 +28,7 @@ namespace Kaiwa::OCR
 
 /// Thread-safe OCR manager.
 ///
-/// Replaces global `ocrids` map, `OCRProcessor` singleton, and the detached
-/// poller thread with a clean, owned worker thread and condition-variable queue.
+/// One owned worker thread and a condition-variable queue.
 ///
 /// Usage:
 ///   OCRManager::get().start(settings);

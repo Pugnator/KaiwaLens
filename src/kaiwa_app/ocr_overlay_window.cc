@@ -6,7 +6,6 @@
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 #include "kaiwa_app.hpp"
-#include "kaiwa_ocr.hpp"
 #include "ocr/ocr_engine.hpp"
 #include "kaiwa_snippet.hpp"
 #include "ui_text.hpp"
@@ -390,9 +389,6 @@ void updateCaptureStatus()
     }
 #endif
 }
-#ifndef KAIWA_HAS_PADDLEOCR
-static std::string g_lastLegacyResultId;
-#endif
 
 bool hasOcrPopups()
 {
@@ -416,8 +412,6 @@ void destroyOcrPopups()
     }
 #ifdef KAIWA_HAS_PADDLEOCR
     hasCachedOcrResult = false;
-#else
-    g_lastLegacyResultId.clear();
 #endif
 }
 
@@ -664,45 +658,5 @@ void drawOCR_Results()
 
 #ifdef KAIWA_HAS_PADDLEOCR
     presentOcrResult(/*takeFocus=*/true);
-#else
-    OCRProcessor &ocrProcessor = OCRProcessor::get();
-    OCRResult result = ocrProcessor.getResult();
-    if (!result.id.empty() && result.id != g_lastLegacyResultId)
-    {
-        destroyOcrPopups();
-        g_lastLegacyResultId = result.id;
-
-        for (size_t i = 0; i < result.results.size(); ++i)
-        {
-            const auto &item = result.results[i];
-            if (item.confidence < 0.3f)
-            {
-                continue;
-            }
-            if (item.box.size() < 4)
-            {
-                continue;
-            }
-
-            // The legacy result carries no direction; the box's shape stands
-            // in, by the engine's own rule.
-            const float legacyW = (std::max)({item.box[0].x, item.box[1].x, item.box[2].x, item.box[3].x}) -
-                                  (std::min)({item.box[0].x, item.box[1].x, item.box[2].x, item.box[3].x});
-            const float legacyH = (std::max)({item.box[0].y, item.box[1].y, item.box[2].y, item.box[3].y}) -
-                                  (std::min)({item.box[0].y, item.box[1].y, item.box[2].y, item.box[3].y});
-            createPopupFromBox(static_cast<float>(result.request.initial_x),
-                               static_cast<float>(result.request.initial_y), item.box[0].x, item.box[0].y,
-                               item.box[1].x, item.box[1].y, item.box[2].x, item.box[2].y, item.box[3].x, item.box[3].y,
-                               item.text, tokenizeForDisplay(item.text),
-                               Kaiwa::OCR::isVerticalTextCrop(static_cast<int>(legacyH), static_cast<int>(legacyW)));
-        }
-
-        KaiwaUI::Popups::present(std::move(g_pendingModels));
-        g_pendingModels.clear();
-        if (KaiwaUI::Popups::any())
-        {
-            requestDismissHotkey(true);
-        }
-    }
 #endif
 }

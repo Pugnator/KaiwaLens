@@ -11,7 +11,7 @@
 #include "kaiwa/platform/display.hpp"
 #include "glad/glad.h"
 #include "kaiwa_snippet.hpp"
-#include "kaiwa_ocr.hpp"
+#include "ocr/ocr_engine.hpp"
 #include <nlohmann/json.hpp>
 #include "logger/log.hpp"
 
@@ -32,9 +32,6 @@ std::atomic<bool> isAppRunning(true);
 GLFWwindow *overlayWindow;
 std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
 std::atomic<KaiwaMode> kaiwaLookupReturnMode(KaiwaMode::OCR_result);
-#ifndef KAIWA_HAS_PADDLEOCR
-std::map<std::string, OCRRequest> ocrids;
-#endif
 
 void overlayWindowFocusCb(GLFWwindow *window, int focused)
 {
@@ -153,7 +150,7 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
         }
 
         // Convert window-local coordinates to screen coordinates so that
-        // takeScreenshot (BitBlt on the desktop DC) and popup placement
+        // the screen capture and popup placement
         // work correctly on any monitor, not just the primary one.
         int winPosX = 0, winPosY = 0;
         glfwGetWindowPos(window, &winPosX, &winPosY);
@@ -192,11 +189,7 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
             }
         }
 #else
-        // Update globals to screen coordinates for ocrWindowSector
-        initial_x = screenInitX;
-        initial_y = screenInitY;
-        std::thread ocrThread(ocrWindowSector, screenEndX, screenEndY);
-        ocrThread.detach();
+        LOG_WARN("Capture ignored: this build has no OCR engine\n");
 #endif
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         Kaiwa::Platform::Overlay::hide(window);
