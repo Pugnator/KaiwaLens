@@ -1,0 +1,58 @@
+/// @file locations.hpp
+/// @brief Where things live (spec 026 FR-011, data-model.md "LocationSet").
+///
+/// Windows: everything beside the executable, as always. Linux in an
+/// AppImage: the XDG folders, with the read-only resources inside the
+/// image. Linux from a build tree: beside the binary, like Windows, so the
+/// developer loop does not change.
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <string>
+
+namespace Kaiwa::Platform
+{
+
+enum class LocationRole
+{
+    Resources, ///< read-only: the corpus seed, models, the CA bundle
+    Config,    ///< config.yml
+    Data,      ///< db/, the learner's own databases, downloaded dictionaries and models
+    State,     ///< log.txt, metrics.*
+    Cache,     ///< update staging
+    Runtime    ///< the single-instance lock and the command socket
+};
+
+struct LocationInputs
+{
+    std::string appId;                   ///< "KaiwaLens" / "KotobaBattle"
+    std::filesystem::path executableDir; ///< where the binary is
+    /// Environment lookup, injected so the rules are testable.
+    std::function<const char *(const char *)> getenv;
+    bool windows = false;
+    /// The build tree marks itself (a file beside the binary); an installed
+    /// copy has none.
+    bool devBuild = false;
+    std::string uid; ///< for the /tmp fallback of Runtime
+};
+
+/// The rule, pure: where @p role lives for @p in.
+std::filesystem::path resolveLocation(LocationRole role, const LocationInputs &in);
+
+namespace Locations
+{
+
+/// Set up from the running process (call once, early).
+void init(const std::string &appId);
+
+/// Where @p role lives; created if missing (except Resources).
+std::filesystem::path get(LocationRole role);
+
+/// A file the application reads: from Data when a copy is there (a
+/// downloaded dictionary replaces the seed), else from Resources.
+std::filesystem::path readable(const std::filesystem::path &relative);
+
+} // namespace Locations
+
+} // namespace Kaiwa::Platform

@@ -506,6 +506,11 @@ if (KAIWA_LENS_WITH_KAIWALIB)
   add_subdirectory(src/kaiwa_core)
 endif()
 
+# The platform boundary (spec 026): the OS services both applications use,
+# and the portable rules cpp_tests checks. Before tests/ and the apps, which
+# link it.
+add_subdirectory(src/kaiwa_platform)
+
 if(KAIWA_LENS_WITH_TESTS)
   # enable_testing() must run in the ROOT scope, not only inside tests/ (#321).
   #

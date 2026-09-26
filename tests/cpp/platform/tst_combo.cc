@@ -1,0 +1,103 @@
+/**
+ * @file tst_combo.cc
+ * @brief Hotkey combos: the settings' grammar and each system's key codes
+ * (spec 026 T009).
+ *
+ * The grammar is hotkeys.cc's, moved into the platform unchanged, so the
+ * cases below are what "Ctrl+Alt+X" has always meant: modifiers by name,
+ * one letter, digit or F1-F24, case and spaces ignored. A word it does not
+ * know is skipped, as before - "Ctrl+Hyper+X" still binds Ctrl+X - and a
+ * combo naming no key is not a combo.
+ */
+
+#include <gtest/gtest.h>
+
+#include "kaiwa/platform/hotkeys.hpp"
+
+using namespace Kaiwa::Platform;
+
+TEST(Combo, TheShippedDefaultsParse)
+{
+    const auto capture = parseCombo("Ctrl+Alt+X");
+    ASSERT_TRUE(capture.has_value());
+    EXPECT_EQ(capture->modifiers, ModCtrl | ModAlt);
+    EXPECT_EQ(capture->key, static_cast<Key>('X'));
+    EXPECT_EQ(capture->text, "Ctrl+Alt+X");
+
+    for (const char *text : {"Ctrl+Alt+S", "Ctrl+Alt+G", "Ctrl+Alt+W"})
+    {
+        EXPECT_TRUE(parseCombo(text).has_value()) << text;
+    }
+}
+
+TEST(Combo, CaseAndSpacesDoNotMatter)
+{
+    const auto a = parseCombo("ctrl + shift + f5");
+    const auto b = parseCombo("Ctrl+Shift+F5");
+    ASSERT_TRUE(a && b);
+    EXPECT_EQ(a->modifiers, b->modifiers);
+    EXPECT_EQ(a->key, b->key);
+    EXPECT_EQ(a->key, functionKey(5));
+}
+
+TEST(Combo, EveryModifierHasItsName)
+{
+    EXPECT_EQ(parseCombo("Control+A")->modifiers, ModCtrl);
+    EXPECT_EQ(parseCombo("Alt+A")->modifiers, ModAlt);
+    EXPECT_EQ(parseCombo("Shift+A")->modifiers, ModShift);
+    EXPECT_EQ(parseCombo("Win+A")->modifiers, ModSuper);
+}
+
+TEST(Combo, DigitsAndTheWholeFunctionRowAreKeys)
+{
+    EXPECT_EQ(parseCombo("Alt+7")->key, static_cast<Key>('7'));
+    EXPECT_EQ(parseCombo("F1")->key, Key::F1);
+    EXPECT_EQ(parseCombo("F24")->key, Key::F24);
+    EXPECT_EQ(functionKey(24), Key::F24);
+    EXPECT_FALSE(parseCombo("F25").has_value()) << "there is no F25";
+    EXPECT_FALSE(parseCombo("F0").has_value());
+}
+
+TEST(Combo, ACombinationWithoutAKeyIsNotACombo)
+{
+    EXPECT_FALSE(parseCombo("").has_value());
+    EXPECT_FALSE(parseCombo("Ctrl+Alt").has_value());
+    EXPECT_FALSE(parseCombo("+++").has_value());
+}
+
+TEST(Combo, AnUnknownWordIsSkippedAsItAlwaysWas)
+{
+    const auto c = parseCombo("Ctrl+Hyper+X");
+    ASSERT_TRUE(c.has_value());
+    EXPECT_EQ(c->modifiers, ModCtrl);
+    EXPECT_EQ(c->key, static_cast<Key>('X'));
+}
+
+TEST(Combo, WindowsKeysAreTheVirtualKeyCodes)
+{
+    EXPECT_EQ(toWindowsVirtualKey(static_cast<Key>('X')), 0x58u); // 'X'
+    EXPECT_EQ(toWindowsVirtualKey(static_cast<Key>('7')), 0x37u);
+    EXPECT_EQ(toWindowsVirtualKey(Key::F1), 0x70u);  // VK_F1
+    EXPECT_EQ(toWindowsVirtualKey(Key::F24), 0x87u); // VK_F24
+    EXPECT_EQ(toWindowsVirtualKey(Key::Escape), 0x1Bu);
+    EXPECT_EQ(toWindowsVirtualKey(Key::Space), 0x20u);
+    EXPECT_EQ(toWindowsVirtualKey(Key::None), 0u);
+}
+
+TEST(Combo, X11KeysAreKeysyms)
+{
+    EXPECT_EQ(toX11Keysym(static_cast<Key>('X')), 0x78ul) << "XK_x: X11 grabs by the unshifted keysym";
+    EXPECT_EQ(toX11Keysym(static_cast<Key>('7')), 0x37ul); // XK_7
+    EXPECT_EQ(toX11Keysym(Key::F1), 0xFFBEul);             // XK_F1
+    EXPECT_EQ(toX11Keysym(Key::F24), 0xFFD5ul);            // XK_F24
+    EXPECT_EQ(toX11Keysym(Key::Escape), 0xFF1Bul);         // XK_Escape
+    EXPECT_EQ(toX11Keysym(Key::Space), 0x20ul);            // XK_space
+    EXPECT_EQ(toX11Keysym(Key::None), 0ul);
+}
+
+TEST(Combo, ThePortalGetsTheShortcutsSpecificationsSpelling)
+{
+    EXPECT_EQ(toPortalTrigger(*parseCombo("Ctrl+Alt+X")), "CTRL+ALT+x");
+    EXPECT_EQ(toPortalTrigger(*parseCombo("Shift+F5")), "SHIFT+F5");
+    EXPECT_EQ(toPortalTrigger(*parseCombo("Win+Ctrl+1")), "CTRL+LOGO+1");
+}

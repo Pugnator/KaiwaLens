@@ -229,6 +229,17 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/translation_worker.cc
 )
 
+# Spec 026: the platform boundary's portable rules - the event queue,
+# hotkey combos and each system's key codes, the command channel's
+# grammar, where files live on each system. The OS halves are checked
+# where an OS is (Linux CI under Xvfb, and the live checklists).
+set(TESTCASE_PLATFORM
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_events.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_combo.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_command_channel.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_locations.cc
+)
+
 set(TESTCASE_TOKENIZER
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_max_match.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_charclass.cc
@@ -297,6 +308,7 @@ set(ALL_TESTS
     ${TESTCASE_KOTOBA}
     ${TESTCASE_TOKENIZER}
     ${TESTCASE_UI}
+    ${TESTCASE_PLATFORM}
 )
 
 # The Anki header claims C; compiling it as C11 keeps the claim true
@@ -361,6 +373,7 @@ list(LENGTH _kaiwa_lua_suites _kaiwa_lua_count)
 message(STATUS "Lua suites registered from tests/lua/suites.txt: ${_kaiwa_lua_count}")
 target_link_libraries(KaiwaCPP_tests PUBLIC
     kaiwa_gtest
+    kaiwa_platform
     KAIWA_CORE
     tinyLog
     nlohmann_json::nlohmann_json  # translation_worker.cc, compiled in here, parses JSON
