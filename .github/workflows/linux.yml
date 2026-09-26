@@ -85,8 +85,12 @@ jobs:
     - name: Trust the checkout
       run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+    # Restore and save apart, and save even when the build fails: a failing
+    # build is exactly when the next push rebuilds, and actions/cache's
+    # combined step saves only after a green job - the first runs of this
+    # job each paid a cold 700-unit build for that.
     - name: Restore compiler cache
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v4
       with:
         path: .ccache
         key: linux-2204-gcc13-ccache-${{ github.sha }}
@@ -114,6 +118,13 @@ jobs:
     - name: Compiler cache statistics
       if: always()
       run: ccache -s | head -20
+
+    - name: Save compiler cache
+      if: always()
+      uses: actions/cache/save@v4
+      with:
+        path: .ccache
+        key: linux-2204-gcc13-ccache-${{ github.sha }}
 
     - name: Run the C++ test suite
       run: |
