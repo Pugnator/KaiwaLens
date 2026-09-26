@@ -4,6 +4,10 @@
  */
 
 #include "focus_layer.hpp"
+// Native Win32 and GDI until the tour's windows move to GLFW + ImGui on
+// both systems (spec 026 T078); windows.h no longer comes in through
+// kaiwa_app.hpp.
+#include <windows.h>
 
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"

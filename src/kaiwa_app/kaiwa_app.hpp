@@ -1,5 +1,5 @@
 #pragma once
-#include "windows.h"
+#include <cstdint>
 #include <utility>
 #include <vector>
 #include <string>
@@ -336,11 +336,6 @@ void updateCaptureStatus();
 void hideCaptureStatus();
 
 nlohmann::json http_get_json(const std::string &url);
-nlohmann::json http_post_image(const std::string &url, const std::vector<BYTE> &imageData);
-
-std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format);
-CLSID GetEncoderClsid(const wchar_t *format);
-HBITMAP takeScreenshot(double x, double y, double width, double height);
-void saveImage2File(const std::vector<BYTE> &imageData, const std::string &filename);
+nlohmann::json http_post_image(const std::string &url, const std::vector<std::uint8_t> &imageData);
 
 void ocrProcessorThread();

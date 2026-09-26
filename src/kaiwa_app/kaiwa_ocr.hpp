@@ -1,5 +1,5 @@
 #pragma once
-#include "windows.h"
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <map>
@@ -18,7 +18,7 @@ struct Point
 
 struct OCRRequest
 {
-    std::vector<BYTE> imageData;
+    std::vector<std::uint8_t> imageData;
     double initial_x;
     double initial_y;
     double width;

@@ -8,6 +8,7 @@
 #include "settings/manager.hpp"
 
 #include "kaiwa/platform/locale.hpp"
+#include "text_utf.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -237,84 +238,8 @@ const char *trLocked(State &s, std::string_view key)
     return found->second.c_str();
 }
 
-// UTF-8 to the wide strings the Windows-only callers still hand to the
-// system (message boxes, the tour's native windows) and back: plain C++, so
-// this file names no system (spec 026 T022). UTF-16 where wchar_t is 16
-// bits, surrogate pairs and all; UTF-32 where it is 32.
-std::wstring widen(std::string_view utf8)
-{
-    std::wstring out;
-    out.reserve(utf8.size());
-    for (std::size_t i = 0; i < utf8.size();)
-    {
-        const auto b = static_cast<unsigned char>(utf8[i]);
-        const int len = b < 0x80 ? 1 : (b >> 5) == 0x6 ? 2 : (b >> 4) == 0xE ? 3 : (b >> 3) == 0x1E ? 4 : 1;
-        char32_t cp = len == 1 ? b : len == 2 ? (b & 0x1F) : len == 3 ? (b & 0x0F) : (b & 0x07);
-        for (int k = 1; k < len && i + k < utf8.size(); ++k)
-        {
-            cp = (cp << 6) | (static_cast<unsigned char>(utf8[i + k]) & 0x3F);
-        }
-        if constexpr (sizeof(wchar_t) == 2)
-        {
-            if (cp >= 0x10000)
-            {
-                cp -= 0x10000;
-                out.push_back(static_cast<wchar_t>(0xD800 + (cp >> 10)));
-                out.push_back(static_cast<wchar_t>(0xDC00 + (cp & 0x3FF)));
-                i += static_cast<std::size_t>(len);
-                continue;
-            }
-        }
-        out.push_back(static_cast<wchar_t>(cp));
-        i += static_cast<std::size_t>(len);
-    }
-    return out;
-}
-
-std::string narrow(std::wstring_view wide)
-{
-    std::string out;
-    out.reserve(wide.size());
-    for (std::size_t i = 0; i < wide.size(); ++i)
-    {
-        char32_t cp = static_cast<char32_t>(wide[i]);
-        if constexpr (sizeof(wchar_t) == 2)
-        {
-            if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < wide.size())
-            {
-                const auto low = static_cast<char32_t>(wide[i + 1]);
-                if (low >= 0xDC00 && low <= 0xDFFF)
-                {
-                    cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
-                    ++i;
-                }
-            }
-        }
-        if (cp < 0x80)
-        {
-            out.push_back(static_cast<char>(cp));
-        }
-        else if (cp < 0x800)
-        {
-            out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
-            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-        }
-        else if (cp < 0x10000)
-        {
-            out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
-            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-        }
-        else
-        {
-            out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
-            out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-        }
-    }
-    return out;
-}
+using KaiwaText::narrow;
+using KaiwaText::widen;
 
 } // namespace
 

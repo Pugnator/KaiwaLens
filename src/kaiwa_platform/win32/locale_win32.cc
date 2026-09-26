@@ -162,4 +162,11 @@ std::tm localTime(std::time_t when)
     return local;
 }
 
+std::tm utcTime(std::time_t when)
+{
+    std::tm utc{};
+    gmtime_s(&utc, &when);
+    return utc;
+}
+
 } // namespace Kaiwa::Platform::Locale

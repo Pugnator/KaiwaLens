@@ -241,6 +241,11 @@ def scan(base: Path) -> dict[str, list[tuple[int, str]]]:
                 line_start = code.rfind("\n", 0, m.start()) + 1
                 if re.match(r"\s*#\s*include", code[line_start:m.start()]):
                     continue
+                # ImGui::GetCursorPos, image.pixels: a name another library
+                # or object owns. A bare call, or ::GetCursorPos, is the OS's.
+                before = code[max(0, m.start() - 64):m.start()]
+                if re.search(r"(\w\s*::|\.|->)\s*$", before):
+                    continue
                 findings[path].append((code.count("\n", 0, m.start()) + 1, f"uses {m.group(1)}"))
     return findings
 
@@ -268,7 +273,8 @@ def self_test() -> int:
     a guard that has quietly stopped finding things fails here."""
     findings = scan(FIXTURES)
     expect = {
-        "src/app/uses_windows.cc": ["includes OS header <windows.h>", "uses HWND", "uses RegisterHotKey"],
+        "src/app/uses_windows.cc": ["includes OS header <windows.h>", "uses HWND", "uses RegisterHotKey",
+                                    "uses DeleteObject"],
         "src/app/uses_x11.cc": ["includes OS header <X11/Xlib.h>", "uses XGrabKey"],
         "src/app/native_glfw.cc": ["exposes native GLFW handles", "includes OS header <GLFW/glfw3native.h>"],
         "src/app/wrong_case.cc": ["include 'Lib/Header.hpp' matches"],

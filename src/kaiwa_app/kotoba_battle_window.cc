@@ -13,6 +13,7 @@
 #include <GLFW/glfw3.h>
 
 #include "kaiwa_app.hpp"
+#include "kaiwa/platform/locale.hpp"
 #include "kanji_stroke_widget.hpp"
 #include "learn_screen.hpp"
 #include "nihongo/unicode_convert.hpp"
@@ -6295,12 +6296,7 @@ static void drawDashboardScreen(KotobaBattle &game)
         // Get current date parts
         auto now = std::chrono::system_clock::now();
         auto tt = std::chrono::system_clock::to_time_t(now);
-        struct tm tmNow{};
-#ifdef _WIN32
-        localtime_s(&tmNow, &tt);
-#else
-        localtime_r(&tt, &tmNow);
-#endif
+        const struct tm tmNow = Kaiwa::Platform::Locale::localTime(tt);
         int year = tmNow.tm_year + 1900;
         int month = tmNow.tm_mon + 1; // 1-12
         int today = tmNow.tm_mday;

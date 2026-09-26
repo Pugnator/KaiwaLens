@@ -13,7 +13,7 @@ size_t write_callback(void *contents, size_t size, size_t nmemb, std::string *re
     return total_size;
 }
 
-json http_post_image(const std::string &url, const std::vector<BYTE> &imageData)
+json http_post_image(const std::string &url, const std::vector<std::uint8_t> &imageData)
 {
     RECORD_CALL();
     CURL *curl = curl_easy_init();

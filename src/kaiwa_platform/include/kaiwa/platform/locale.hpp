@@ -31,4 +31,7 @@ std::string shortTime(std::string_view language, std::time_t when);
 /// @p when as local time, on any system.
 std::tm localTime(std::time_t when);
 
+/// @p when as UTC, on any system.
+std::tm utcTime(std::time_t when);
+
 } // namespace Kaiwa::Platform::Locale

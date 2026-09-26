@@ -3,6 +3,7 @@
  * @brief The focus tour's step machine (spec 023). See the header.
  */
 
+#include "kaiwa/platform/locale.hpp"
 #include "tour_model.hpp"
 
 #include <charconv>
@@ -294,12 +295,7 @@ bool shouldAutoStart(const ChapterStates &states, bool oldTourDone)
 std::string formatRecord(const StepRecord &record)
 {
     const std::time_t seconds = Clock::to_time_t(record.at);
-    std::tm utc{};
-#ifdef _WIN32
-    gmtime_s(&utc, &seconds);
-#else
-    gmtime_r(&seconds, &utc);
-#endif
+    const std::tm utc = Kaiwa::Platform::Locale::utcTime(seconds);
     // A reason is prose and may carry what the record cannot: a tab would
     // split a column, a newline a record.
     std::string reason = record.reason;

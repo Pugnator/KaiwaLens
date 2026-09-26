@@ -8,15 +8,9 @@
 
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
-#include <Windows.h>
-#include <Shellapi.h>
-#include <Wtsapi32.h>
 #include "rc.hpp"
 #include "logger/log.hpp"
 #include "kaiwalens.hpp"
-#include <gdiplus.h>
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 #include <fstream>
@@ -281,9 +275,6 @@ int main(int argc, char **argv)
     LOG_INFO("=== KaiwaLens Hotkeys ===\n");
     startHotkeys(); // logs each registration
 
-    ULONG_PTR gdiplusToken;
-    Gdiplus::GdiplusStartupInput gdiplusStartupInput;
-    Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
     glfwSetErrorCallback(glfw_error_callback);
     if (!glfwInit())
     {
@@ -712,7 +703,6 @@ int main(int argc, char **argv)
     ImGui::DestroyContext();
     glfwDestroyWindow(overlayWindow);
     glfwTerminate();
-    Gdiplus::GdiplusShutdown(gdiplusToken);
     Kaiwa::Platform::shutdown();
     LOG_DEBUG("Exiting...\n");
     return 0;

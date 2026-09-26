@@ -5,9 +5,6 @@
 #include <fstream>
 #include <iostream>
 #include "rc.hpp"
-#include <gdiplus.h>
-#include <oleacc.h>
-#include <UIAutomation.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include "kaiwa/platform/overlay.hpp"
@@ -246,90 +243,6 @@ void captureOverlayKeystrokeCb(GLFWwindow *window, int key, int scancode, int ac
         }
 
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-    }
-}
-
-std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format)
-{
-    RECORD_CALL();
-    std::vector<BYTE> buffer;
-    Gdiplus::GdiplusStartupInput gdiplusStartupInput;
-    ULONG_PTR gdiplusToken;
-    Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
-
-    Gdiplus::Bitmap bitmap(hBitmap, nullptr);
-    IStream *stream = nullptr;
-    CreateStreamOnHGlobal(nullptr, TRUE, &stream);
-
-    bitmap.Save(stream, format, nullptr);
-
-    // Copy stream content to byte array
-    STATSTG statstg;
-    stream->Stat(&statstg, STATFLAG_NONAME);
-    ULONG size = statstg.cbSize.LowPart;
-    buffer.resize(size);
-
-    LARGE_INTEGER liZero = {};
-    stream->Seek(liZero, STREAM_SEEK_SET, nullptr);
-    stream->Read(buffer.data(), size, nullptr);
-
-    stream->Release();
-    Gdiplus::GdiplusShutdown(gdiplusToken);
-    return buffer;
-}
-
-CLSID GetEncoderClsid(const wchar_t *format)
-{
-    RECORD_CALL();
-    UINT num = 0, size = 0;
-    Gdiplus::GetImageEncodersSize(&num, &size);
-    if (size == 0)
-    {
-        return CLSID();
-    }
-
-    std::vector<BYTE> buffer(size);
-    Gdiplus::ImageCodecInfo *pEncoders = reinterpret_cast<Gdiplus::ImageCodecInfo *>(buffer.data());
-    Gdiplus::GetImageEncoders(num, size, pEncoders);
-
-    for (UINT i = 0; i < num; i++)
-    {
-        if (wcscmp(pEncoders[i].MimeType, format) == 0)
-        {
-            return pEncoders[i].Clsid;
-        }
-    }
-    return CLSID();
-}
-
-HBITMAP takeScreenshot(double x, double y, double width, double height)
-{
-    RECORD_CALL();
-    HDC hScreenDC = GetDC(nullptr);
-    HDC hMemoryDC = CreateCompatibleDC(hScreenDC);
-    HBITMAP hBitmap = CreateCompatibleBitmap(hScreenDC, width, height);
-    HBITMAP hOldBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hBitmap));
-    BitBlt(hMemoryDC, 0, 0, width, height, hScreenDC, x, y, SRCCOPY);
-    hBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hOldBitmap));
-    SelectObject(hMemoryDC, hBitmap);
-    DeleteDC(hMemoryDC);
-    ReleaseDC(nullptr, hScreenDC);
-    return hBitmap;
-}
-
-void saveImage2File(const std::vector<BYTE> &imageData, const std::string &filename)
-{
-    RECORD_CALL();
-    std::ofstream file(filename, std::ios::binary);
-    if (file)
-    {
-        file.write(reinterpret_cast<const char *>(imageData.data()), imageData.size());
-        file.close();
-        LOG_DEBUG("Image saved to {}\n", filename.c_str());
-    }
-    else
-    {
-        LOG_DEBUG("Failed to save image to {}\n", filename.c_str());
     }
 }
 

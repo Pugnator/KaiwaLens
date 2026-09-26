@@ -14,6 +14,97 @@ std::shared_mutex ocrids_mutex;
 std::string base64_encode(char const *bytes_to_encode, size_t in_len);
 
 #ifndef KAIWA_HAS_PADDLEOCR
+// The HTTP OCR path, built only without PaddleOCR: a GDI screenshot,
+// PNG-encoded with GDI+, posted to a local server. Its capture helpers
+// lived in window.cc and are here now, beside their one caller (spec 026
+// T025). Windows only, like everything this path ever ran on.
+#include <windows.h>
+#include <objidl.h>
+#include <gdiplus.h>
+
+namespace
+{
+std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format)
+{
+    RECORD_CALL();
+    std::vector<BYTE> buffer;
+    Gdiplus::GdiplusStartupInput gdiplusStartupInput;
+    ULONG_PTR gdiplusToken;
+    Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
+
+    Gdiplus::Bitmap bitmap(hBitmap, nullptr);
+    IStream *stream = nullptr;
+    CreateStreamOnHGlobal(nullptr, TRUE, &stream);
+
+    bitmap.Save(stream, format, nullptr);
+
+    // Copy stream content to byte array
+    STATSTG statstg;
+    stream->Stat(&statstg, STATFLAG_NONAME);
+    ULONG size = statstg.cbSize.LowPart;
+    buffer.resize(size);
+
+    LARGE_INTEGER liZero = {};
+    stream->Seek(liZero, STREAM_SEEK_SET, nullptr);
+    stream->Read(buffer.data(), size, nullptr);
+
+    stream->Release();
+    Gdiplus::GdiplusShutdown(gdiplusToken);
+    return buffer;
+}
+
+CLSID GetEncoderClsid(const wchar_t *format)
+{
+    RECORD_CALL();
+    // GDI+ started here: main() no longer starts it for everyone.
+    Gdiplus::GdiplusStartupInput gdiplusStartupInput;
+    ULONG_PTR gdiplusToken;
+    Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
+    struct Shutdown
+    {
+        ULONG_PTR token;
+        ~Shutdown()
+        {
+            Gdiplus::GdiplusShutdown(token);
+        }
+    } shutdown{gdiplusToken};
+    UINT num = 0, size = 0;
+    Gdiplus::GetImageEncodersSize(&num, &size);
+    if (size == 0)
+    {
+        return CLSID();
+    }
+
+    std::vector<BYTE> buffer(size);
+    Gdiplus::ImageCodecInfo *pEncoders = reinterpret_cast<Gdiplus::ImageCodecInfo *>(buffer.data());
+    Gdiplus::GetImageEncoders(num, size, pEncoders);
+
+    for (UINT i = 0; i < num; i++)
+    {
+        if (wcscmp(pEncoders[i].MimeType, format) == 0)
+        {
+            return pEncoders[i].Clsid;
+        }
+    }
+    return CLSID();
+}
+
+HBITMAP takeScreenshot(double x, double y, double width, double height)
+{
+    RECORD_CALL();
+    HDC hScreenDC = GetDC(nullptr);
+    HDC hMemoryDC = CreateCompatibleDC(hScreenDC);
+    HBITMAP hBitmap = CreateCompatibleBitmap(hScreenDC, width, height);
+    HBITMAP hOldBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hBitmap));
+    BitBlt(hMemoryDC, 0, 0, width, height, hScreenDC, x, y, SRCCOPY);
+    hBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hOldBitmap));
+    SelectObject(hMemoryDC, hBitmap);
+    DeleteDC(hMemoryDC);
+    ReleaseDC(nullptr, hScreenDC);
+    return hBitmap;
+}
+} // namespace
+
 void ocrProcessorThread()
 {
     RECORD_CALL();

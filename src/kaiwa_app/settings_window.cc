@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "kaiwa_app.hpp"
+#include "kaiwa/platform/locale.hpp"
 #include "kaiwa_theme.hpp"
 #include "welcome_window.hpp"
 #include "kaiwalens.hpp"
@@ -48,12 +49,7 @@ std::string formatTimestamp(time_t timestamp)
         return ui::tr("settings.dictionaries.never");
     }
 
-    std::tm timeInfo{};
-#if defined(_WIN32)
-    localtime_s(&timeInfo, &timestamp);
-#else
-    timeInfo = *std::localtime(&timestamp);
-#endif
+    const std::tm timeInfo = Kaiwa::Platform::Locale::localTime(timestamp);
     char buffer[64] = {0};
     if (std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", &timeInfo) == 0)
     {
