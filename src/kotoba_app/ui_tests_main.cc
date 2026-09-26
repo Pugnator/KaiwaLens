@@ -2120,20 +2120,24 @@ int main(int argc, char **argv)
             corpus = argv[i + 1];
         }
     }
-    // A fresh user database every run (spec 026 T006). The card counts a
-    // word's lookups and says "Looked up 2 times since <date>" from the
-    // second one on, so a user database kept between runs made each run's
-    // captures differ from the last - by the count, and by the day. Cleared
-    // at start rather than at exit: the host ends in std::_Exit, and on
-    // Windows SQLite may still hold the file then.
-    const std::filesystem::path userDir = std::filesystem::temp_directory_path() / "kaiwa-ui-tests" / "user";
+    // A fresh user database and settings file every run (spec 026 T006).
+    // The card counts a word's lookups and says "Looked up 2 times since
+    // <date>" from the second one on, and the setup screen ticks the
+    // licence box its owner once ticked - both read from files beside the
+    // binary, so each run's captures differed from the last. The settings
+    // come from the embedded defaults instead, and the user database starts
+    // empty. Cleared at start rather than at exit: the host ends in
+    // std::_Exit, and on Windows SQLite may still hold the file then.
+    const std::filesystem::path scratch = std::filesystem::temp_directory_path() / "kaiwa-ui-tests";
     {
         std::error_code ec;
-        std::filesystem::remove_all(userDir, ec);
+        std::filesystem::remove_all(scratch, ec);
+        std::filesystem::create_directories(scratch, ec);
     }
     KaiwaCoreConfig config;
+    config.configPath = (scratch / "config.yml").string();
     config.corpusPath = corpus; // empty: the configured corpus
-    config.userDataDir = userDir.string();
+    config.userDataDir = (scratch / "user").string();
     kaiwaCoreInit(config);
     Log::get().configure(TraceType::console);
     Log::get().set_level(TraceSeverity::info);

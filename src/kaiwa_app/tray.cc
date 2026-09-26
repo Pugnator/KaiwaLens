@@ -135,16 +135,3 @@ std::string tooltip(const std::string &status)
 }
 
 } // namespace KaiwaTray
-
-void MinimizeToTray(HWND hWnd)
-{
-    RECORD_CALL();
-    ShowWindow(hWnd, SW_HIDE);
-}
-
-void RestoreFromTray(HWND hWnd)
-{
-    RECORD_CALL();
-    ShowWindow(hWnd, SW_RESTORE);
-    SetForegroundWindow(hWnd);
-}

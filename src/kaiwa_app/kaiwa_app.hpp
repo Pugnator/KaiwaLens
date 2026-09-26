@@ -335,9 +335,6 @@ void noteCaptureSubmitted(double x, double y, bool engineReady);
 void updateCaptureStatus();
 void hideCaptureStatus();
 
-void MinimizeToTray(HWND hWnd);
-void RestoreFromTray(HWND hWnd);
-
 nlohmann::json http_get_json(const std::string &url);
 nlohmann::json http_post_image(const std::string &url, const std::vector<BYTE> &imageData);
 

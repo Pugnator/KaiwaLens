@@ -41,8 +41,7 @@
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
+#include "kaiwa/platform/overlay.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "kaiwa_snippet.hpp"
@@ -337,12 +336,7 @@ void seizeHost()
     // that makes a window that MOVES every few hundred milliseconds stop
     // stealing activation, and it has to be on the HWND - GLFW has no
     // attribute for it (research R2).
-    HWND hwnd = glfwGetWin32Window(overlayWindow);
-    if (hwnd != nullptr)
-    {
-        const LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE);
-    }
+    Kaiwa::Platform::Overlay::setNoActivate(overlayWindow, true);
     g_strip.ownsHost = true;
 }
 
@@ -356,12 +350,7 @@ void lendHostToCard()
     {
         return;
     }
-    HWND hwnd = glfwGetWin32Window(overlayWindow);
-    if (hwnd != nullptr)
-    {
-        const LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex & ~static_cast<LONG_PTR>(WS_EX_NOACTIVATE));
-    }
+    Kaiwa::Platform::Overlay::setNoActivate(overlayWindow, false);
     glfwSetWindowSizeLimits(overlayWindow, g_strip.savedMinW, g_strip.savedMinH, GLFW_DONT_CARE, GLFW_DONT_CARE);
     g_strip.ownsHost = false;
 }
@@ -427,12 +416,7 @@ void releaseWatchStrip()
         return;
     }
     RECORD_CALL();
-    HWND hwnd = glfwGetWin32Window(overlayWindow);
-    if (hwnd != nullptr)
-    {
-        const LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex & ~static_cast<LONG_PTR>(WS_EX_NOACTIVATE));
-    }
+    Kaiwa::Platform::Overlay::setNoActivate(overlayWindow, false);
     glfwSetWindowSizeLimits(overlayWindow, g_strip.savedMinW, g_strip.savedMinH, GLFW_DONT_CARE, GLFW_DONT_CARE);
 
     // Back to the monitor-sized surface every other mode in this shell
@@ -610,7 +594,7 @@ void drawKaiwa_watchWindow()
     desired.w = std::max(desired.w, 320.0f);
     const KaiwaUI::Strip::Placement placement = KaiwaUI::Strip::placeStrip(region, screen, desired);
 
-    const HWND before = GetForegroundWindow();
+    const bool stripHadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
 
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
     glfwSetWindowPos(overlayWindow, static_cast<int>(placement.rect.x), static_cast<int>(placement.rect.y));
@@ -671,8 +655,7 @@ void drawKaiwa_watchWindow()
     // The assertion FR-002 needs, in the only place it can be made: if the
     // strip moved and the foreground window changed with it, the video just
     // lost focus and WS_EX_NOACTIVATE is not doing its job.
-    const HWND after = GetForegroundWindow();
-    if (before != after && after == glfwGetWin32Window(overlayWindow))
+    if (!stripHadFocus && Kaiwa::Platform::Overlay::isForeground(overlayWindow))
     {
         LOG_WARN("Watch strip took focus from the video — WS_EX_NOACTIVATE is not holding\n");
     }

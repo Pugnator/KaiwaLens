@@ -53,6 +53,7 @@
 #include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/clipboard.hpp"
 #include "kaiwa/platform/session_lock.hpp"
+#include "kaiwa/platform/overlay.hpp"
 
 namespace
 {
@@ -466,7 +467,7 @@ int main(int argc, char **argv)
 
     std::signal(SIGTERM, SignalHandler);
     std::signal(SIGINT, SignalHandler);
-    MinimizeToTray(glfwGetWin32Window(overlayWindow));
+    Kaiwa::Platform::Overlay::hide(overlayWindow);
 
     // MAIN LOOP
     LOG_DEBUG("Entering main loop...\n");

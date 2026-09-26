@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <cfloat>
 #include <unordered_set>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
+#include "kaiwa/platform/overlay.hpp"
+#include "kaiwa/platform/display.hpp"
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"
 #include "kaiwa_snippet.hpp"
@@ -740,10 +740,7 @@ void drawKaiwa_wordInfoWindow()
     }
 
     // Ensure the word info overlay stays above OCR popup windows
-    {
-        HWND hwnd = glfwGetWin32Window(overlayWindow);
-        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    }
+    Kaiwa::Platform::Overlay::raise(overlayWindow);
 
     static int observedWidth = 0;
     static int observedHeight = 0;
@@ -783,7 +780,7 @@ void drawKaiwa_wordInfoWindow()
         sizeSavePending = true;
     }
 #ifndef KAIWA_UI_TESTS
-    if (sizeSavePending && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0)
+    if (sizeSavePending && !Kaiwa::Platform::Display::primaryButtonDown())
     {
         Settings::SettingsManager::get().save();
         sizeSavePending = false;

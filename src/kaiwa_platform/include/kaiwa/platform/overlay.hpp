@@ -1,6 +1,6 @@
 /// @file overlay.hpp
 /// @brief Windows that sit over other applications: the popups, the card,
-/// the capture overlay (spec 026 R3).
+/// the capture overlay, the watch strip (spec 026 R3).
 #pragma once
 
 #include "kaiwa/platform/capture.hpp"
@@ -23,18 +23,30 @@ struct Style
 /// some systems read these only when a window is mapped.
 void configure(GLFWwindow *window, const Style &style);
 
+/// Turn "never takes focus" on or off for a window already shown.
+void setNoActivate(GLFWwindow *window, bool on);
+
 /// Clicks inside @p rects (window pixels) reach @p window; everywhere else
 /// they pass through to what is below. Empty: all of it passes through.
 /// Cheap to call every frame: nothing is sent to the system unless the
 /// rectangles changed.
 void setInputRegion(GLFWwindow *window, const std::vector<Rect> &rects);
 
-/// Once per frame for windows with an input region, on systems that need
-/// to follow the pointer to honour it (Windows); a no-op elsewhere.
+/// Once per frame for a window with an input region, on systems that must
+/// follow the pointer to honour it (Windows); a no-op elsewhere.
 void updateInputRegion(GLFWwindow *window);
 
-/// Show without taking focus when the style says noActivate.
+/// Topmost again, without activating it: a window raised meanwhile can
+/// have gone above it.
+void raise(GLFWwindow *window);
+
+/// raise(), and shown if it was hidden - still without taking focus.
 void show(GLFWwindow *window);
+
+/// Out of sight, off the taskbar; the application keeps running.
 void hide(GLFWwindow *window);
+
+/// @p window holds the keyboard focus now.
+bool isForeground(GLFWwindow *window);
 
 } // namespace Kaiwa::Platform::Overlay

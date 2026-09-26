@@ -10,8 +10,8 @@
 #include <UIAutomation.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
+#include "kaiwa/platform/overlay.hpp"
+#include "kaiwa/platform/display.hpp"
 #include "glad/glad.h"
 #include "kaiwa_snippet.hpp"
 #include "kaiwa_ocr.hpp"
@@ -80,30 +80,7 @@ void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 GLFWmonitor *getMonitorAtCursor()
 {
     RECORD_CALL();
-    // Use Win32 to find which monitor contains the cursor
-    POINT pt;
-    GetCursorPos(&pt);
-    HMONITOR hMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-
-    MONITORINFO mi{};
-    mi.cbSize = sizeof(mi);
-    GetMonitorInfo(hMon, &mi);
-    int monX = mi.rcMonitor.left;
-    int monY = mi.rcMonitor.top;
-
-    // Match against GLFW monitors by position
-    int count = 0;
-    GLFWmonitor **monitors = glfwGetMonitors(&count);
-    for (int i = 0; i < count; ++i)
-    {
-        int mx = 0, my = 0;
-        glfwGetMonitorPos(monitors[i], &mx, &my);
-        if (mx == monX && my == monY)
-        {
-            return monitors[i];
-        }
-    }
-    return glfwGetPrimaryMonitor();
+    return Kaiwa::Platform::Display::monitorAtPointer();
 }
 
 void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
@@ -194,7 +171,7 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
         {
             setWatchRegion(screenInitX, screenInitY, screenEndX - screenInitX, screenEndY - screenInitY);
             kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
-            MinimizeToTray(glfwGetWin32Window(window));
+            Kaiwa::Platform::Overlay::hide(window);
             return;
         }
 
@@ -225,7 +202,7 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
         ocrThread.detach();
 #endif
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-        MinimizeToTray(glfwGetWin32Window(window));
+        Kaiwa::Platform::Overlay::hide(window);
     }
 }
 

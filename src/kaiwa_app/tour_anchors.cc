@@ -8,9 +8,8 @@
 #include "kaiwa_app.hpp"
 
 #include "imgui.h"
-#define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3.h>
-#include <GLFW/glfw3native.h>
+#include "kaiwa/platform/display.hpp"
 
 #include <map>
 
@@ -29,15 +28,6 @@ unsigned long long g_frame = 1;
 std::map<std::string, Reported, std::less<>> g_reported;
 std::map<std::string, Provider, std::less<>> g_providers;
 
-HWND hostWindow()
-{
-    return overlayWindow != nullptr ? glfwGetWin32Window(overlayWindow) : nullptr;
-}
-
-Tour::Rect toRect(const RECT &r)
-{
-    return Tour::Rect{r.left, r.top, r.right, r.bottom};
-}
 } // namespace
 
 void beginFrame()
@@ -57,31 +47,30 @@ void report(std::string_view name, const Tour::Rect &screen)
 
 void reportLastImGuiItem(std::string_view name)
 {
-    HWND host = hostWindow();
-    if (host == nullptr)
+    if (overlayWindow == nullptr)
     {
         return;
     }
-    // Without viewports, ImGui's "screen" is the host's client area. The
-    // process is per-monitor DPI aware (research R3), so those are the
-    // same physical pixels ClientToScreen works in: one conversion, no
-    // scaling.
+    // Without viewports, ImGui's "screen" is the host's client area: one
+    // conversion to the desktop, no scaling (research R3).
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
-    POINT topLeft{static_cast<LONG>(min.x), static_cast<LONG>(min.y)};
-    POINT bottomRight{static_cast<LONG>(max.x), static_cast<LONG>(max.y)};
-    ClientToScreen(host, &topLeft);
-    ClientToScreen(host, &bottomRight);
-    report(name, Tour::Rect{topLeft.x, topLeft.y, bottomRight.x, bottomRight.y});
+    const auto [left, top] =
+        Kaiwa::Platform::Display::clientToDesktop(overlayWindow, static_cast<int>(min.x), static_cast<int>(min.y));
+    const auto [right, bottom] =
+        Kaiwa::Platform::Display::clientToDesktop(overlayWindow, static_cast<int>(max.x), static_cast<int>(max.y));
+    report(name, Tour::Rect{left, top, right, bottom});
 }
 
 void reportHostWindow(std::string_view name)
 {
-    HWND host = hostWindow();
-    RECT r{};
-    if (host != nullptr && IsWindowVisible(host) && GetWindowRect(host, &r))
+    if (overlayWindow != nullptr && Kaiwa::Platform::Display::isVisible(overlayWindow))
     {
-        report(name, toRect(r));
+        const Kaiwa::Platform::Rect r = Kaiwa::Platform::Display::windowRect(overlayWindow);
+        if (!r.empty())
+        {
+            report(name, Tour::Rect{r.x, r.y, r.x + r.width, r.y + r.height});
+        }
     }
 }
 

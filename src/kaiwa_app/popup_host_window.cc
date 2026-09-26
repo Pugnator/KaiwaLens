@@ -8,11 +8,9 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
-#include <Windows.h>
-#include <commctrl.h>
-#include <windowsx.h>
+
+#include "kaiwa/platform/display.hpp"
+#include "kaiwa/platform/overlay.hpp"
 
 #include "app_fonts.hpp"
 #include "jtext/jtext_widget.hpp"
@@ -20,6 +18,7 @@
 #include "metrics/profiler.hpp"
 
 #include <algorithm>
+#include <cfloat>
 #include <vector>
 
 namespace KaiwaUI::PopupHost
@@ -35,33 +34,22 @@ bool g_visible = false;
 double g_lastFrame = 0.0;
 GLFWcursor *g_hand = nullptr;
 GLFWcursor *g_arrow = nullptr;
-bool g_passThrough = true;
 /// Button changes since the last frame, in order: a press and its release
 /// inside one frame are both seen, which sampling the state would miss.
 std::vector<bool> g_buttonEvents;
 
-bool overPopup(int x, int y)
+/// The popups' rectangles as the platform wants them: in the host's own
+/// pixels. Clicks inside reach the popups; everywhere else they go through
+/// to the video (spec 025 R3, spec 026 T016: how is the platform's).
+void applyInputRegion()
 {
-    return std::any_of(g_hitRects.begin(), g_hitRects.end(),
-                       [&](const Rect &r) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; });
-}
-
-/// Whether the whole window lets the pointer through. WS_EX_TRANSPARENT on
-/// a layered window is the only click-through Windows gives across
-/// processes - HTTRANSPARENT from WM_NCHITTEST reaches only windows of the
-/// same thread, so the video under a popup would never get its clicks.
-/// Only this bit changes; the window stays layered the way GLFW's own
-/// passthrough leaves it, so its composition never does.
-void setPassThrough(bool on)
-{
-    if (on == g_passThrough || g_window == nullptr)
+    std::vector<Kaiwa::Platform::Rect> region;
+    region.reserve(g_hitRects.size());
+    for (const Rect &r : g_hitRects)
     {
-        return;
+        region.push_back({r.left - g_area.left, r.top - g_area.top, r.right - r.left, r.bottom - r.top});
     }
-    HWND hwnd = glfwGetWin32Window(g_window);
-    const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, on ? (style | WS_EX_TRANSPARENT) : (style & ~WS_EX_TRANSPARENT));
-    g_passThrough = on;
+    Kaiwa::Platform::Overlay::setInputRegion(g_window, region);
 }
 
 void onMouseButton(GLFWwindow *, int button, int action, int)
@@ -70,24 +58,6 @@ void onMouseButton(GLFWwindow *, int button, int action, int)
     {
         g_buttonEvents.push_back(action == GLFW_PRESS);
     }
-}
-
-/// Above GLFW's own procedure. The pass-through bit follows the pointer a
-/// frame late; this answers for the frame between, and for the card, which
-/// is the same thread's window and so the one place HTTRANSPARENT works.
-LRESULT CALLBACK hitTestProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR)
-{
-    if (msg == WM_NCHITTEST && !overPopup(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)))
-    {
-        return HTTRANSPARENT;
-    }
-    if (msg == WM_MOUSEACTIVATE)
-    {
-        // Never the active window: a click on a word must not take the
-        // keyboard from the video or the page the capture came from.
-        return MA_NOACTIVATE;
-    }
-    return DefSubclassProc(hwnd, msg, wParam, lParam);
 }
 
 bool create()
@@ -122,17 +92,10 @@ bool create()
     }
 
     // Tool window, never activated: not in the taskbar, not in Alt-Tab, and
-    // a click on it leaves the foreground window where it was.
-    HWND hwnd = glfwGetWin32Window(g_window);
-    // Layered and pass-through from the start, exactly as
-    // glfwSetWindowAttrib(GLFW_MOUSE_PASSTHROUGH) makes a window; after this
-    // only WS_EX_TRANSPARENT is ever changed (setPassThrough).
-    SetWindowLongPtrW(hwnd, GWL_EXSTYLE,
-                      GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST |
-                          WS_EX_LAYERED | WS_EX_TRANSPARENT);
-    SetLayeredWindowAttributes(hwnd, 0, 0, 0);
-    g_passThrough = true;
-    SetWindowSubclass(hwnd, hitTestProc, 1, 0);
+    // a click on it leaves the foreground window where it was. Pass-through
+    // everywhere from the start: no popup is up yet.
+    Kaiwa::Platform::Overlay::configure(g_window, {/*topmost=*/true, /*noActivate=*/true, /*toolWindow=*/true});
+    Kaiwa::Platform::Overlay::setInputRegion(g_window, {});
     glfwSetMouseButtonCallback(g_window, onMouseButton);
 
     glfwMakeContextCurrent(g_window);
@@ -190,8 +153,7 @@ bool show(const Rect &area)
     }
     // Topmost again after showing: GLFW_FLOATING sets it at creation, and a
     // show after a hide can leave it below a window raised meanwhile.
-    SetWindowPos(glfwGetWin32Window(g_window), HWND_TOPMOST, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    Kaiwa::Platform::Overlay::show(g_window);
     return true;
 }
 
@@ -205,7 +167,10 @@ void hide()
     g_visible = false;
     g_hitRects.clear();
     g_buttonEvents.clear();
-    setPassThrough(true);
+    if (g_window != nullptr)
+    {
+        applyInputRegion();
+    }
 }
 
 bool visible()
@@ -221,6 +186,10 @@ ImVec2 origin()
 void setHitRects(std::vector<Rect> rects)
 {
     g_hitRects = std::move(rects);
+    if (g_window != nullptr)
+    {
+        applyInputRegion();
+    }
 }
 
 void frame(const std::function<void()> &draw)
@@ -248,10 +217,16 @@ void frame(const std::function<void()> &draw)
     // Input by hand: the pointer wherever it is on the screen (hover works
     // without focus, as it must - the host never has focus), the button
     // from GLFW, which only sees clicks the pass-through let reach it.
-    POINT cursor{};
-    GetCursorPos(&cursor);
-    setPassThrough(!overPopup(cursor.x, cursor.y));
-    io.AddMousePosEvent(static_cast<float>(cursor.x - g_area.left), static_cast<float>(cursor.y - g_area.top));
+    Kaiwa::Platform::Overlay::updateInputRegion(g_window);
+    if (const auto cursor = Kaiwa::Platform::Display::pointer())
+    {
+        io.AddMousePosEvent(static_cast<float>(cursor->first - g_area.left),
+                            static_cast<float>(cursor->second - g_area.top));
+    }
+    else
+    {
+        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX); // nowhere the system will say
+    }
     for (const bool down : g_buttonEvents)
     {
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, down);

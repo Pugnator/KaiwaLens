@@ -1,18 +1,18 @@
 # Spec 026 T006: Windows interface captures, 2026-09-26, English. kotoba_ui_tests --language en
-# --corpus <corpus 2026-09-25>, with a fresh user database per run; 34/39 passed (the 5
-# vertical_column gates wait for spec 025 T036). T050 compares the Linux CI captures of the same
-# names against these. card*: identical run to run. jtext*: up to ~10 levels on a few dozen edge
-# pixels differ run to run (glyph-atlas bleed under rotated/scaled quads, noted in tasks.md T050),
-# so they are compared with that tolerance until it is fixed.
+# --corpus <corpus 2026-09-25>, with a fresh user database and settings file per run; 34/39 passed
+# (the 5 vertical_column gates wait for spec 025 T036). T050 compares the Linux CI captures of the
+# same names against these. card*: identical run to run. jtext*: a few edge pixels differ run to run
+# (1-35 levels; not atlas bleed - padding 2 left it; something timed), so they are compared with that
+# tolerance until T050 finds it.
 # <file>	<size>	<sha256 of the RGBA pixels>
-card.png	1027x760	e0e62c0b63bbcac6e5faa57096d33b459855e464176a2bf182537b5904c02c66
-card_reading_lines.png	1027x760	4ca68b028b0061d2e3305ac2f7296bc30d709a2d69f2cb41c5e5c2804621edf3
-card_stroke_numbers.png	1027x760	5378ad7c1ffbc16c157f42020aeb464c7be0061b2a216c9314c7147fc44dd896
-card_stroke_numbers_dense.png	1027x760	dbe0abcb3bdaa883a628b79b3e7a574412551f7198757b1a4c620483ce9ff5ab
-jtext-quality.png	1027x760	8f2ef7a20195199514975bccd32939b98f791f992f732251fcc498c031c7b97c
-jtext-vertical-brackets.png	1027x760	9dcc153d052f14b8a68e791bab045698d7e7252b1cbf14962573baa6de934130
-jtext-vertical-dashes.png	1027x760	0599f80a91ecfa816f668f25537c28f7af7d5bec3d080e151394fe4808351b03
-jtext-vertical-punct.png	1027x760	c6729ebcf52c36cbaf9bffad3650dcc6fb213e01ae95383a82a98c53e87d67c2
-jtext-vertical-sentence.png	1027x760	982fd01e772cd07f871f63fa8edc34c397775aee49d20f112c42b35839aec225
-jtext-vertical-smallkana.png	1027x760	75dd8683798fb2a2712c277cd04f05ae07d6c1ae6c2f15d6e78a2886eb034050
-jtext_vertical_words.png	1027x760	a916ee00e0007fcc4345b0fb2addb81a63a34d007b46f7b3997477269a15803e
+card.png	680x560	e369f74fbb78eac94612afbefc35201258acdb091943056c95a4d384931a8cff
+card_reading_lines.png	680x560	9d0a4bc66edb538324d83660e6e8d91383e7cb8c30fea4933f448cdb8b82673d
+card_stroke_numbers.png	680x560	5dfcf72d84d64a447ed0298a1ab5b53a597e5f74811f8061c48db27962c32f9d
+card_stroke_numbers_dense.png	680x560	a79ac0f9765a52a640aa03339d754b64447c8a536224984b3c16f46158b3dfa5
+jtext-quality.png	680x560	15dd45a7495e8d5a83aeda9574e21cf21d8bf4a2143f77e58219ec6f2d363b88
+jtext-vertical-brackets.png	680x560	76a78ceea8bd6f07520a9fcdb038cb0305f5c7ed30609050ff790259fd5a19d4
+jtext-vertical-dashes.png	680x560	4fd1747be664e3e9c3da5854f6b49e8fca0ff5052a9ec7827743f4ba00697eb6
+jtext-vertical-punct.png	680x560	3ec2029384854322c49f39389d5d812919624fc878acda6b57c6897cbded868e
+jtext-vertical-sentence.png	680x560	166bf2cabd9c3559febbcca57e299ff6d4b6dc81cee5b40fe64825ee9de8cec6
+jtext-vertical-smallkana.png	680x560	8a00b01563957403968e86729f6970c3b43bbab2ccce1f4bc304d8d4c73b3888
+jtext_vertical_words.png	680x560	2613b7fe91fe3579c1b2275fb7ecb0d3d25139773aeb4d3ee1ca2ddd8f8cd4be

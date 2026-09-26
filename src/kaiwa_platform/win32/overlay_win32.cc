@@ -1,0 +1,190 @@
+/// @file overlay_win32.cc
+/// @brief Windows over other applications, on Windows: extended styles,
+/// topmost, and per-region click-through - moved from kaiwa_app's
+/// popup_host_window.cc, watch_window.cc, word_info_window.cc and tray.cc
+/// (spec 026 T016).
+///
+/// Click-through, as spec 025 research R3 found it: WS_EX_TRANSPARENT on a
+/// layered window is the only pass-through Windows gives across processes
+/// (HTTRANSPARENT from WM_NCHITTEST reaches only windows of the same
+/// thread, so the video under a popup would never get its clicks). The bit
+/// is flipped each frame against the global pointer, and a subclassed hit
+/// test answers for the frame in between - and for the card, the same
+/// thread's window, the one place HTTRANSPARENT works.
+
+#include "kaiwa/platform/overlay.hpp"
+#include "win32_internal.hpp"
+
+#include <GLFW/glfw3.h>
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+#include <commctrl.h>
+#include <windowsx.h>
+
+#include <algorithm>
+#include <unordered_map>
+
+namespace Kaiwa::Platform::Overlay
+{
+
+namespace
+{
+struct Region
+{
+    std::vector<Rect> rects; ///< window pixels
+    bool passThrough = true; ///< WS_EX_TRANSPARENT is set
+};
+
+std::unordered_map<HWND, Region> g_regions;
+
+HWND handle(GLFWwindow *window)
+{
+    return window != nullptr ? glfwGetWin32Window(window) : nullptr;
+}
+
+bool inside(const Region &region, int x, int y)
+{
+    return std::any_of(region.rects.begin(), region.rects.end(),
+                       [&](const Rect &r) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; });
+}
+
+/// @p screen in @p hwnd's window pixels.
+POINT toWindow(HWND hwnd, POINT screen)
+{
+    ScreenToClient(hwnd, &screen);
+    return screen;
+}
+
+void setPassThrough(HWND hwnd, Region &region, bool on)
+{
+    if (on == region.passThrough)
+    {
+        return;
+    }
+    const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, on ? (style | WS_EX_TRANSPARENT) : (style & ~WS_EX_TRANSPARENT));
+    region.passThrough = on;
+}
+
+/// Above GLFW's own procedure. The pass-through bit follows the pointer a
+/// frame late; this answers for the frame between.
+LRESULT CALLBACK hitTestProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR)
+{
+    if (msg == WM_NCHITTEST)
+    {
+        const auto found = g_regions.find(hwnd);
+        if (found != g_regions.end())
+        {
+            const POINT at = toWindow(hwnd, POINT{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)});
+            if (!inside(found->second, at.x, at.y))
+            {
+                return HTTRANSPARENT;
+            }
+        }
+    }
+    if (msg == WM_MOUSEACTIVATE)
+    {
+        // Never the active window: a click on a word must not take the
+        // keyboard from the video or the page the capture came from.
+        return MA_NOACTIVATE;
+    }
+    return DefSubclassProc(hwnd, msg, wParam, lParam);
+}
+} // namespace
+
+void configure(GLFWwindow *window, const Style &style)
+{
+    HWND hwnd = handle(window);
+    if (hwnd == nullptr)
+    {
+        return;
+    }
+    LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    ex |= style.noActivate ? WS_EX_NOACTIVATE : 0;
+    ex |= style.toolWindow ? WS_EX_TOOLWINDOW : 0;
+    ex |= style.topmost ? WS_EX_TOPMOST : 0;
+    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+}
+
+void setNoActivate(GLFWwindow *window, bool on)
+{
+    HWND hwnd = handle(window);
+    if (hwnd == nullptr)
+    {
+        return;
+    }
+    const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    SetWindowLongPtrW(hwnd, GWL_EXSTYLE,
+                      on ? (ex | WS_EX_NOACTIVATE) : (ex & ~static_cast<LONG_PTR>(WS_EX_NOACTIVATE)));
+}
+
+void setInputRegion(GLFWwindow *window, const std::vector<Rect> &rects)
+{
+    HWND hwnd = handle(window);
+    if (hwnd == nullptr)
+    {
+        return;
+    }
+    auto found = g_regions.find(hwnd);
+    if (found == g_regions.end())
+    {
+        // Layered and pass-through from the start, exactly as
+        // glfwSetWindowAttrib(GLFW_MOUSE_PASSTHROUGH) makes a window; after
+        // this only WS_EX_TRANSPARENT is ever changed.
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT);
+        SetLayeredWindowAttributes(hwnd, 0, 0, 0);
+        SetWindowSubclass(hwnd, hitTestProc, 1, 0);
+        found = g_regions.emplace(hwnd, Region{}).first;
+    }
+    found->second.rects = rects;
+    if (rects.empty())
+    {
+        setPassThrough(hwnd, found->second, true);
+    }
+}
+
+void updateInputRegion(GLFWwindow *window)
+{
+    HWND hwnd = handle(window);
+    const auto found = g_regions.find(hwnd);
+    if (found == g_regions.end())
+    {
+        return;
+    }
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    const POINT at = toWindow(hwnd, cursor);
+    setPassThrough(hwnd, found->second, !inside(found->second, at.x, at.y));
+}
+
+void raise(GLFWwindow *window)
+{
+    if (HWND hwnd = handle(window); hwnd != nullptr)
+    {
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
+
+void show(GLFWwindow *window)
+{
+    if (HWND hwnd = handle(window); hwnd != nullptr)
+    {
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+}
+
+void hide(GLFWwindow *window)
+{
+    if (HWND hwnd = handle(window); hwnd != nullptr)
+    {
+        ShowWindow(hwnd, SW_HIDE);
+    }
+}
+
+bool isForeground(GLFWwindow *window)
+{
+    HWND hwnd = handle(window);
+    return hwnd != nullptr && GetForegroundWindow() == hwnd;
+}
+
+} // namespace Kaiwa::Platform::Overlay

@@ -25,9 +25,15 @@ GLFWmonitor *monitorAtPointer();
 /// Physical pixels per logical pixel on @p monitor.
 float scale(GLFWmonitor *monitor);
 
-/// @p window's outer rectangle in desktop coordinates, and whether it is
-/// shown.
+/// A point in @p window's client area (its drawing surface, where ImGui
+/// draws) in desktop coordinates.
+std::pair<int, int> clientToDesktop(GLFWwindow *window, int x, int y);
+
+/// @p window's outer rectangle - frame included - in desktop coordinates;
+/// empty when it cannot be read.
 Rect windowRect(GLFWwindow *window);
+
+/// @p window is shown (not hidden, not minimised to the tray).
 bool isVisible(GLFWwindow *window);
 
 /// The primary button is down right now, wherever the pointer is.
