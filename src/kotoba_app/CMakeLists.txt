@@ -213,7 +213,7 @@ set_target_properties(KOTOBA_UI_TESTS PROPERTIES OUTPUT_NAME "kotoba_ui_tests")
 
 # Console subsystem on purpose: the results ARE the output.
 # comctl32: the popup host's hit-test subclass (SetWindowSubclass).
-target_link_libraries(KOTOBA_UI_TESTS PUBLIC glfw opengl32 shcore comctl32 freetype)
+target_link_libraries(KOTOBA_UI_TESTS PUBLIC kaiwa_platform glfw opengl32 shcore comctl32 freetype)
 target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
   IMGUI_ENABLE_TEST_ENGINE
   IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=1

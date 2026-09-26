@@ -47,8 +47,6 @@ extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 #define HOTKEY_DISMISS 6
 #define HOTKEY_TOUR_SKIP 7
 #define HOTKEY_TOUR_LEAVE 8
-#define WM_KAIWA_SYNC_DISMISS (WM_APP + 1)
-#define WM_KAIWA_SYNC_TOUR (WM_APP + 2)
 
 extern std::atomic<bool> isAppRunning;
 extern GLFWwindow *overlayWindow;
@@ -295,8 +293,12 @@ void releaseWatchStrip();
 /// from the OCR worker (see OCRManager::setResultPostProcessor).
 std::string tokenizeForDisplay(const std::string &text);
 void ocrWindowSector(double x, double y);
-void systemHotkeyListener();
-/// Ask the hotkey listener thread to exit (posts WM_QUIT to it).
+/// Start listening for the hotkeys in settings, logging each one
+/// registered (spec 026 T014: the listening is the platform's).
+void startHotkeys();
+/// Do what hotkey @p id is for: the platform's HotkeyPressed, on the main thread.
+void onHotkeyPressed(int id);
+/// Stop listening and release every key.
 void stopHotkeyListener();
 /// Active combinations as {combo, phrase key of what it does} for display
 /// in settings.

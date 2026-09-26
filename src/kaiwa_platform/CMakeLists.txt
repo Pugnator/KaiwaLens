@@ -35,6 +35,7 @@ if(KAIWA_LENS_WITH_APP)
         win32/tray_win32.cc
         win32/clipboard_win32.cc
         win32/session_lock_win32.cc
+        win32/hotkeys_win32.cc
     )
     set(KAIWA_PLATFORM_OS_LIBS user32 shell32 wtsapi32)
   endif()

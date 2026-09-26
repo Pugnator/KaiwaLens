@@ -149,7 +149,11 @@ namespace
 void handlePlatformEvent(const Kaiwa::Platform::Event &event)
 {
     using namespace Kaiwa::Platform;
-    if (const auto *tray = std::get_if<TrayCommand>(&event))
+    if (const auto *hotkey = std::get_if<HotkeyPressed>(&event))
+    {
+        onHotkeyPressed(hotkey->id);
+    }
+    else if (const auto *tray = std::get_if<TrayCommand>(&event))
     {
         KaiwaTray::onCommand(tray->item);
     }
@@ -287,8 +291,7 @@ int main(int argc, char **argv)
     Kaiwa::Platform::Clipboard::watch(true);
 
     LOG_INFO("=== KaiwaLens Hotkeys ===\n");
-    std::thread hotkeyThread(systemHotkeyListener); // logs each registration
-    hotkeyThread.detach();
+    startHotkeys(); // logs each registration
 
     ULONG_PTR gdiplusToken;
     Gdiplus::GdiplusStartupInput gdiplusStartupInput;
