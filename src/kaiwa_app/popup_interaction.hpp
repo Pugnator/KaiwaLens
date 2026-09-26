@@ -91,6 +91,12 @@ struct WordPosition
 /// the first word, or the last when stepping back.
 WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition from, int step);
 
+/// The keys onKey knows, by the codes Windows calls VK_ESCAPE and VK_RETURN -
+/// which are also their ASCII codes, so no system header is needed to
+/// name them (spec 026: this file compiles into cpp_tests on Linux).
+constexpr unsigned kKeyEscape = 0x1B;
+constexpr unsigned kKeyReturn = 0x0D;
+
 /// A key on the popups: Escape closes the card first and the popups
 /// second; Enter looks up the whole line.
 Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeLine);

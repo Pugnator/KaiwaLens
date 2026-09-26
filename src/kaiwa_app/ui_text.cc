@@ -7,7 +7,12 @@
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <cstdlib>
+#include <ctime>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -241,6 +246,7 @@ const char *trLocked(State &s, std::string_view key)
     return found->second.c_str();
 }
 
+#ifdef _WIN32
 std::wstring widen(std::string_view utf8)
 {
     if (utf8.empty())
@@ -272,6 +278,63 @@ std::string narrow(std::wstring_view wide)
     return out;
 }
 
+#else
+// Spec 026 T002: a portable stand-in with the same contracts until the
+// platform's Locale service takes these over (T022 on Windows, T041 on
+// Linux). wchar_t is UTF-32 here, so a code point is one unit.
+std::wstring widen(std::string_view utf8)
+{
+    std::wstring out;
+    out.reserve(utf8.size());
+    for (std::size_t i = 0; i < utf8.size();)
+    {
+        const auto b = static_cast<unsigned char>(utf8[i]);
+        const int len = b < 0x80 ? 1 : (b >> 5) == 0x6 ? 2 : (b >> 4) == 0xE ? 3 : (b >> 3) == 0x1E ? 4 : 1;
+        char32_t cp = len == 1 ? b : len == 2 ? (b & 0x1F) : len == 3 ? (b & 0x0F) : (b & 0x07);
+        for (int k = 1; k < len && i + k < utf8.size(); ++k)
+        {
+            cp = (cp << 6) | (static_cast<unsigned char>(utf8[i + k]) & 0x3F);
+        }
+        out.push_back(static_cast<wchar_t>(cp));
+        i += static_cast<std::size_t>(len);
+    }
+    return out;
+}
+
+std::string narrow(std::wstring_view wide)
+{
+    std::string out;
+    out.reserve(wide.size());
+    for (const wchar_t w : wide)
+    {
+        const auto cp = static_cast<char32_t>(w);
+        if (cp < 0x80)
+        {
+            out.push_back(static_cast<char>(cp));
+        }
+        else if (cp < 0x800)
+        {
+            out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        }
+        else if (cp < 0x10000)
+        {
+            out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        }
+        else
+        {
+            out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        }
+    }
+    return out;
+}
+#endif
+
 /// The Windows locale whose number and date conventions the interface
 /// language follows. The pseudo-language borrows English's.
 std::wstring localeFor(std::string_view code)
@@ -287,6 +350,7 @@ std::wstring localeFor(std::string_view code)
     return found != kRegions.end() ? found->second : widen(code);
 }
 
+#ifdef _WIN32
 std::wstring localeInfo(const std::wstring &locale, LCTYPE type, const wchar_t *fallback)
 {
     wchar_t buffer[32] = {};
@@ -334,6 +398,41 @@ std::string formatNumber(const std::wstring &locale, const std::wstring &digits,
     }
     return narrow(buffer);
 }
+#else
+/// The separators Windows gives each shipped interface language's locale:
+/// en-US 1,234.5; ru-RU, uk-UA and pl-PL 1 234,5 (a no-break space); de-DE
+/// 1.234,5. Groups of three; a leading minus.
+std::string formatNumber(const std::wstring &locale, const std::wstring &digits, int decimals)
+{
+    const std::string code = narrow(locale).substr(0, 2);
+    const bool comma = code == "ru" || code == "uk" || code == "pl" || code == "de";
+    const std::string decimal = comma ? "," : ".";
+    const std::string thousand = code == "de" ? "." : comma ? "\xC2\xA0" : ",";
+
+    std::string text = narrow(digits);
+    std::string sign;
+    if (!text.empty() && text[0] == '-')
+    {
+        sign = "-";
+        text.erase(0, 1);
+    }
+    const std::size_t dot = text.find('.');
+    std::string whole = text.substr(0, dot);
+    std::string fraction = dot == std::string::npos ? "" : text.substr(dot + 1);
+    fraction.resize(static_cast<std::size_t>(std::max(decimals, 0)), '0');
+
+    std::string grouped;
+    for (std::size_t i = 0; i < whole.size(); ++i)
+    {
+        if (i > 0 && (whole.size() - i) % 3 == 0)
+        {
+            grouped += thousand;
+        }
+        grouped += whole[i];
+    }
+    return sign + grouped + (fraction.empty() ? "" : decimal + fraction);
+}
+#endif
 
 } // namespace
 
@@ -393,6 +492,39 @@ void initFrom(std::string_view setting, const std::vector<std::string> &windowsD
 static std::vector<std::string> windowsDisplayLanguages()
 {
     std::vector<std::string> languages;
+#ifndef _WIN32
+    // Spec 026 T002 stand-in until the Locale service (T041): the POSIX
+    // message-language variables, most preferred first, as "ru-RU".
+    const auto add = [&languages](std::string value)
+    {
+        value = value.substr(0, value.find_first_of(".@"));
+        if (value.empty() || value == "C" || value == "POSIX")
+        {
+            return;
+        }
+        std::replace(value.begin(), value.end(), '_', '-');
+        languages.push_back(value);
+    };
+    if (const char *list = std::getenv("LANGUAGE"); list != nullptr && *list != '\0')
+    {
+        std::string all(list);
+        for (std::size_t start = 0; start <= all.size();)
+        {
+            const std::size_t end = std::min(all.find(':', start), all.size());
+            add(all.substr(start, end - start));
+            start = end + 1;
+        }
+    }
+    for (const char *name : {"LC_ALL", "LC_MESSAGES", "LANG"})
+    {
+        if (const char *value = std::getenv(name); value != nullptr && *value != '\0')
+        {
+            add(value);
+            break;
+        }
+    }
+    return languages;
+#else
     ULONG count = 0;
     ULONG size = 0;
     if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &size) && size > 0)
@@ -408,6 +540,7 @@ static std::vector<std::string> windowsDisplayLanguages()
         }
     }
     return languages;
+#endif
 }
 
 void init()
@@ -594,6 +727,26 @@ std::wstring wide(std::string_view utf8)
     return widen(utf8);
 }
 
+#ifndef _WIN32
+// Spec 026 T002 stand-in until the Locale service (T041): the same
+// fallbacks the Windows versions use when the system call fails.
+std::string shortDate(std::time_t when)
+{
+    std::tm local{};
+    localtime_r(&when, &local);
+    return std::to_string(local.tm_year + 1900) + "-" + std::to_string(local.tm_mon + 1) + "-" +
+           std::to_string(local.tm_mday);
+}
+
+std::string shortTime(std::time_t when)
+{
+    std::tm local{};
+    localtime_r(&when, &local);
+    char text[8];
+    std::snprintf(text, sizeof text, "%02d:%02d", local.tm_hour, local.tm_min);
+    return text;
+}
+#else
 std::string shortDate(std::time_t when)
 {
     std::tm local{};
@@ -638,6 +791,7 @@ std::string shortTime(std::time_t when)
     }
     return narrow(buffer);
 }
+#endif
 
 namespace
 {

@@ -320,7 +320,13 @@ message(STATUS "Lua sources at '${LUA_SOURCE_DIR}'")
 # web server: they existed for asio/Crow, no first-party code uses Boost or
 # winsock, and asio's remaining defines are already on the targets that
 # include it (#293).
-add_definitions(-D_WIN32_WINNT=0x0A00)
+#
+# Windows only (spec 026): on Linux it is not harmless. curl's easy_lock.h
+# tests _WIN32_WINNT, not _WIN32, and chose SRWLOCK - the first error the
+# Linux CI job ever reported.
+if(WIN32)
+  add_definitions(-D_WIN32_WINNT=0x0A00)
+endif()
 
 set(LIBXML2_WITH_LZMA OFF)
 set(LIBXML2_WITH_ZLIB OFF)

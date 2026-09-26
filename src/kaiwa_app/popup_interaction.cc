@@ -7,8 +7,6 @@
 
 #include "popup_text.hpp"
 
-#include <Windows.h>
-
 namespace PopupInteraction
 {
 
@@ -119,12 +117,12 @@ Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeL
     Decision decision;
     switch (virtualKey)
     {
-    case VK_ESCAPE:
+    case kKeyEscape:
         // Two stages: the first ESC closes the word card and leaves the
         // recognized text on screen; the second clears everything.
         decision.action = inLookupMode ? Action::ReturnToResults : Action::Dismiss;
         break;
-    case VK_RETURN:
+    case kKeyReturn:
         if (!wholeLine.empty())
         {
             decision.action = Action::LookupExact;
