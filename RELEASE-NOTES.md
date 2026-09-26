@@ -19,6 +19,27 @@ on screen.
 
 ---
 
+## 0.60.40 — Vertical text reads as columns
+
+- Text written top to bottom now shows as columns, as a Japanese page
+  prints it: the long vowel mark ー runs down the column, brackets and
+  dashes turn with it, and small kana sit where they belong.
+- A word in a column is one word: point at any character of it and the
+  whole word lights up and opens its card.
+- Vertical text is read more accurately, so long vowel marks and small
+  kana are no longer dropped from it.
+- Japanese and all other text is sharper, and rare kanji and symbols
+  that used to show as empty boxes now draw.
+- Example sentences on the word card are made of words: point at one for
+  its reading and meaning, click it to open its card. The examples are
+  headed by the word they belong to.
+- A reading that is written the same way twice is shown once on the card.
+- The card opens faster when you point at a word right after a capture.
+- Stroke-order numbers sit beside their strokes instead of on them.
+- Starting KaiwaLens while it is already running no longer opens a second
+  copy.
+- No white window flashes when KaiwaLens starts.
+
 ## 0.40.39 — The reading strip has its switch
 
 - Settings > Reading strip now has the switch the 0.40.32 notes promised:
