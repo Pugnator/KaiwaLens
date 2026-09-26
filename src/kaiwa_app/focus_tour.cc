@@ -6,21 +6,26 @@
 #include "focus_tour.hpp"
 
 #include "focus_layer.hpp"
+#include "kaiwa/platform/display.hpp"
 #include "logger/log.hpp"
 #include "practice_page.hpp"
 #include "settings/manager.hpp"
 #include "tour_anchors.hpp"
 #include "tour_layout.hpp"
 #include "tour_script.hpp"
+#include "text_utf.hpp"
 #include "ui_text.hpp"
 
+#include <GLFW/glfw3.h>
+
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <atomic>
 #include <mutex>
 #include <optional>
-#include <shellscalingapi.h>
 #include <utility>
 #include <vector>
 
@@ -133,14 +138,14 @@ std::string keyLookup(const std::string &setting)
 
 std::wstring wide(const std::string &utf8)
 {
-    if (utf8.empty())
-    {
-        return {};
-    }
-    const int size = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
-    std::wstring out(static_cast<std::size_t>(size), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), out.data(), size);
-    return out;
+    return KaiwaText::widen(utf8);
+}
+
+/// @p base pixels at 96 DPI, at @p dpi, rounded to nearest: what Win32's
+/// MulDiv(base, dpi, 96) gave for these positive sizes.
+int atDpi(int base, unsigned dpi)
+{
+    return static_cast<int>((static_cast<long long>(base) * dpi + 48) / 96);
 }
 
 struct MonitorView
@@ -150,31 +155,65 @@ struct MonitorView
     unsigned dpi = 96;
 };
 
-/// The monitor holding @p rect, or the one under the pointer.
+/// The monitor holding @p rect - the one it overlaps most, else the
+/// nearest, as MonitorFromRect chose - or the one under the pointer. From
+/// GLFW, which reads the same monitor rectangles, work areas and effective
+/// DPI Windows reports (spec 026 T032).
 MonitorView monitorFor(const std::optional<Tour::Rect> &rect)
 {
-    HMONITOR handle = nullptr;
-    if (rect)
+    int count = 0;
+    GLFWmonitor **monitors = glfwGetMonitors(&count);
+    GLFWmonitor *chosen = nullptr;
+    if (rect && count > 0)
     {
-        const RECT r{rect->left, rect->top, rect->right, rect->bottom};
-        handle = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST);
+        long long bestArea = -1;
+        long long bestDistance = -1;
+        for (int i = 0; i < count; ++i)
+        {
+            int x = 0;
+            int y = 0;
+            glfwGetMonitorPos(monitors[i], &x, &y);
+            const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
+            if (mode == nullptr)
+            {
+                continue;
+            }
+            const int right = x + mode->width;
+            const int bottom = y + mode->height;
+            const long long w = std::max(0, std::min(right, rect->right) - std::max(x, rect->left));
+            const long long h = std::max(0, std::min(bottom, rect->bottom) - std::max(y, rect->top));
+            const long long dx = std::max({0, x - rect->right, rect->left - right});
+            const long long dy = std::max({0, y - rect->bottom, rect->top - bottom});
+            const long long distance = dx * dx + dy * dy;
+            if (w * h > bestArea || (w * h == 0 && bestArea == 0 && distance < bestDistance))
+            {
+                bestArea = w * h;
+                bestDistance = distance;
+                chosen = monitors[i];
+            }
+        }
     }
-    else
+    if (chosen == nullptr)
     {
-        POINT cursor{};
-        GetCursorPos(&cursor);
-        handle = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        chosen = Kaiwa::Platform::Display::monitorAtPointer();
     }
-    MONITORINFO info{sizeof(info)};
-    GetMonitorInfoW(handle, &info);
-    UINT dpiX = 96;
-    UINT dpiY = 96;
-    if (FAILED(GetDpiForMonitor(handle, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)))
+    if (chosen == nullptr)
     {
-        dpiX = 96;
+        return MonitorView{};
     }
-    const auto toRect = [](const RECT &r) { return Tour::Rect{r.left, r.top, r.right, r.bottom}; };
-    return MonitorView{toRect(info.rcMonitor), toRect(info.rcWork), dpiX};
+    int x = 0;
+    int y = 0;
+    glfwGetMonitorPos(chosen, &x, &y);
+    const GLFWvidmode *mode = glfwGetVideoMode(chosen);
+    const int width = mode != nullptr ? mode->width : 0;
+    const int height = mode != nullptr ? mode->height : 0;
+    int wx = x;
+    int wy = y;
+    int ww = width;
+    int wh = height;
+    glfwGetMonitorWorkarea(chosen, &wx, &wy, &ww, &wh);
+    const unsigned dpi = static_cast<unsigned>(std::lround(96.0f * Kaiwa::Platform::Display::scale(chosen)));
+    return MonitorView{Tour::Rect{x, y, x + width, y + height}, Tour::Rect{wx, wy, wx + ww, wy + wh}, dpi};
 }
 
 bool captureViewUp()
@@ -401,20 +440,19 @@ void tick()
     view.leaveLabel = KaiwaUI::Text::wide(KaiwaUI::Text::fill("tour.leave", {{"shortcut", leaveKey}}));
 
     const MonitorView screen = monitorFor(lit);
-    const int width = MulDiv(430, static_cast<int>(screen.dpi), 96);
+    const int width = atDpi(430, screen.dpi);
     const Tour::Size size = FocusLayer::measureCaption(view, width, screen.dpi);
 
     std::optional<Tour::Rect> hole;
     if (lit && !capture)
     {
-        const Tour::Rect cut = Tour::holeFor(*lit, screen.monitor, MulDiv(8, static_cast<int>(screen.dpi), 96));
+        const Tour::Rect cut = Tour::holeFor(*lit, screen.monitor, atDpi(8, screen.dpi));
         if (!cut.empty())
         {
             hole = cut;
         }
     }
-    const Tour::Rect caption =
-        Tour::placeCaption(hole, screen.work, size, MulDiv(14, static_cast<int>(screen.dpi), 96));
+    const Tour::Rect caption = Tour::placeCaption(hole, screen.work, size, atDpi(14, screen.dpi));
 
     // Dim only when there is something lit to leave undimmed. Dimming with
     // no hole would leave the learner nothing on screen that responds.

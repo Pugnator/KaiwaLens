@@ -17,7 +17,9 @@ if(WIN32)
   add_definitions("-D_CRT_NONSTDC_NO_DEPRECATE")
 endif()
 
-set(OpenCV_DLL_DIR "C:/Dev/opencv/build/x64/vc16/bin")
+if(WIN32)
+  set(OpenCV_DLL_DIR "C:/Dev/opencv/build/x64/vc16/bin")
+endif()
 
 # PaddleOCR native OCR (ONNX Runtime). The sources are no longer listed
 # here: they build once into the kaiwa_ocr library, which this app and
@@ -58,7 +60,7 @@ if(KAIWA_WITH_PADDLEOCR)
   if(OpenCV_FOUND AND NOT KAIWA_VENDOR_OPENCV AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
     find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs geometry)
   endif()
-  if(NOT OpenCV_FOUND)
+  if(NOT OpenCV_FOUND AND WIN32)
     set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
     find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
   endif()
@@ -109,6 +111,17 @@ if(NOT TARGET kaiwa_imgui)
 endif()
 set(IMGUI)
 
+# The tour's dim and caption, and the practice page, are native Windows
+# windows until spec 026 T079-T080 rewrite them on GLFW + ImGui; elsewhere
+# a stand-in says the tour is not available yet (research R9).
+if(WIN32)
+  set(KAIWA_R9_SOURCES focus_layer.cc practice_page.cc)
+  set(KAIWA_APP_RESOURCES kaiwa.rc)
+else()
+  set(KAIWA_R9_SOURCES r9_unavailable.cc)
+  set(KAIWA_APP_RESOURCES)
+endif()
+
 set(CPPSRC
   ${IMGUI}
   ${OCR_NATIVE_SOURCES}
@@ -150,8 +163,7 @@ set(CPPSRC
   tour_layout.cc
   tour_script.cc
   tour_anchors.cc
-  focus_layer.cc
-  practice_page.cc
+  ${KAIWA_R9_SOURCES}
   focus_tour.cc
   reading_strip.cc
   reading_strip_window.cc
@@ -167,7 +179,7 @@ set(CPPSRC
   settings_window.cc
   grammar_window.cc
   update_window.cc
-  kaiwa.rc
+  ${KAIWA_APP_RESOURCES}
   kaiwa_snippet.cc
   anki_deck_window.cc
   kotoba_battle_window.cc
@@ -201,8 +213,14 @@ endif()
 # dependency ships with this - SAPI5 is part of Windows.
 # shcore: GetDpiForMonitor, for the focus tour's caption and practice page
 # (spec 023) - sized for the monitor they are on.
-target_link_libraries(KAIWA_APP PUBLIC kaiwa_platform kaiwa_imgui glfw opengl32 libcurl Wtsapi32 comctl32 readerwriterqueue
-                                       ole32 sapi shcore)
+if(WIN32)
+  target_link_libraries(KAIWA_APP PUBLIC kaiwa_platform kaiwa_imgui glfw opengl32 libcurl Wtsapi32 comctl32
+                                         readerwriterqueue ole32 sapi shcore)
+else()
+  find_package(OpenGL REQUIRED)
+  target_link_libraries(KAIWA_APP PUBLIC kaiwa_platform kaiwa_imgui glfw OpenGL::GL libcurl readerwriterqueue
+                                         ${CMAKE_DL_LIBS})
+endif()
 
 # PaddleOCR: link ONNX Runtime + OpenCV
 if(KAIWA_WITH_PADDLEOCR)

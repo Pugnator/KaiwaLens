@@ -14,11 +14,11 @@
 #include "ocr/ocr_engine.hpp"
 #include <nlohmann/json.hpp>
 #include "logger/log.hpp"
+#include "metrics/profiler.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
 #include "ocr/image_utils.hpp"
-#include "metrics/profiler.hpp"
 #endif
 
 bool selection_started = false;

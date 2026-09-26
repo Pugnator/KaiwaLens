@@ -3,8 +3,10 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
+#ifdef _WIN32
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
+#endif
 #include "kaiwa_app.hpp"
 #include "ocr/ocr_engine.hpp"
 #include "kaiwa_snippet.hpp"
@@ -252,9 +254,14 @@ static std::string g_lastResultSignature;
 // A capture used to give no sign of life between mouse-up and popups, and
 // failures (timeout, no text, engine down) were silent. This small
 // non-activating window covers both.
+//
+// A native Windows window until spec 026 T081 makes it an ImGui one
+// (research R9); elsewhere, until then, the status is logged only.
+#ifdef _WIN32
 static HWND g_statusWindow = nullptr;
 static const wchar_t *STATUS_CLASSW = L"KaiwaCaptureStatus";
 static bool g_statusClassRegistered = false;
+#endif
 static std::wstring g_statusText;
 static bool g_statusIsError = false;
 static double g_statusHideAt = 0.0; // glfwGetTime deadline; 0 = sticky
@@ -263,6 +270,7 @@ static bool g_awaitingResult = false; // a capture is in flight
 static int g_statusX = 0;
 static int g_statusY = 0;
 
+#ifdef _WIN32
 static LRESULT CALLBACK StatusWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     RECORD_CALL();
@@ -283,6 +291,7 @@ static LRESULT CALLBACK StatusWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM
     }
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
+#endif
 
 static void showStatus(const std::wstring &text, bool isError, double holdSeconds)
 {
@@ -290,6 +299,9 @@ static void showStatus(const std::wstring &text, bool isError, double holdSecond
     g_statusText = text;
     g_statusIsError = isError;
     g_statusHideAt = holdSeconds > 0.0 ? glfwGetTime() + holdSeconds : 0.0;
+#ifndef _WIN32
+    LOG_INFO("Capture status{}: {}\n", isError ? " (error)" : "", wideToUtf8(text));
+#else
 
     if (!g_statusClassRegistered)
     {
@@ -330,6 +342,7 @@ static void showStatus(const std::wstring &text, bool isError, double holdSecond
         SetWindowPos(g_statusWindow, HWND_TOPMOST, g_statusX, g_statusY, kW, kH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         InvalidateRect(g_statusWindow, nullptr, TRUE);
     }
+#endif
 }
 
 void hideCaptureStatus()
@@ -337,10 +350,12 @@ void hideCaptureStatus()
     RECORD_CALL();
     g_awaitingResult = false;
     g_statusHideAt = 0.0;
+#ifdef _WIN32
     if (g_statusWindow)
     {
         ShowWindow(g_statusWindow, SW_HIDE);
     }
+#endif
 }
 
 void noteCaptureSubmitted(double x, double y, bool engineReady)

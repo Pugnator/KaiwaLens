@@ -12,8 +12,9 @@
 # tested is what ships.
 #
 # Stage 1 (spec 026 T001): the core library, the CLI and cpp_tests, as the
-# Windows Tests job builds them. The applications join in T036, the
-# interface tests under Xvfb in T048.
+# Windows Tests job builds them. Stage 2 (T032): both applications and the
+# interface test host build too, without OCR until T033-T036, and each
+# prints its session report. The interface tests run under Xvfb from T048.
 name: Linux
 
 concurrency:
@@ -73,7 +74,9 @@ jobs:
         apt-get update -y
         apt-get install -y --no-install-recommends \
           gcc-13 g++-13 make cmake ninja-build ccache python3 python3-pip \
-          libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev
+          libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev \
+          pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
+          libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols
         gcc-13 --version | head -1
         cmake --version | head -1
 
@@ -104,16 +107,16 @@ jobs:
         ccache --max-size=800M
         ccache -z
 
-    - name: Build the test binary and the CLI
+    - name: Build the tests, the CLI and both applications
       run: |
         cmake -B build -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-          -DKAIWA_LENS_WITH_APP=OFF \
+          -DKAIWA_LENS_WITH_APP=ON \
           -DKAIWA_WITH_PADDLEOCR=OFF \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
-        cmake --build build --target KaiwaCPP_tests KAIWA_CLI
+        cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KOTOBA_APP KOTOBA_UI_TESTS
 
     - name: Compiler cache statistics
       if: always()
@@ -125,6 +128,14 @@ jobs:
       with:
         path: .ccache
         key: linux-2204-gcc13-ccache-${{ github.sha }}
+
+    # What each application finds and which implementation each service
+    # uses (contracts/command-channel.md). No display here, so no monitors;
+    # the stand-ins name the task that replaces them.
+    - name: Session reports
+      run: |
+        ./build/bin/kaiwa_app --log-session 2>&1 | tee session-kaiwa.log
+        ./build/bin/kotoba_app --log-session 2>&1 | tee session-kotoba.log
 
     - name: Run the C++ test suite
       run: |
@@ -169,5 +180,6 @@ jobs:
         name: linux-logs
         path: |
           cpp_tests.log
+          session-*.log
           build/CMakeFiles/CMakeConfigureLog.yaml
         if-no-files-found: ignore

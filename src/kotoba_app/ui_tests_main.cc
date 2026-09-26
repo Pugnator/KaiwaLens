@@ -18,9 +18,15 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
+#ifdef _WIN32
+// The tour's windows and the card's frame are native Windows windows; the
+// checks on them are Windows-only until spec 026 US5 (T079-T081).
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 #include <Windows.h>
+#endif
+
+#include <cstdint>
 
 #include "imgui_test_engine/imgui_te_engine.h"
 #include "imgui_test_engine/imgui_te_context.h"
@@ -125,11 +131,20 @@ std::atomic<bool> g_holdIdleForTest{false};
 /// A window geometry for the loop to put back, set by a test. Tests run on
 /// the engine's own thread, and resizing a window from there waits on the
 /// main thread - which is waiting on the test: the host hung.
+/// A test that cannot run on this system yet says so, and which story lifts
+/// it (spec 026). T047 counts these and fails a run that has any once the
+/// port is complete. Inside a TestFunc: it returns from the test.
+#define KAIWA_UI_SKIP(reason, story)                                                                                   \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        std::fprintf(stderr, "skipped: %s (lifted by %s)\n", reason, story);                                           \
+        return;                                                                                                        \
+    } while (0)
+
 std::atomic<bool> g_restoreHostPending{false};
 int g_restoreHost[4] = {}; // x, y, width, height
 std::atomic<bool> isAppRunning{true};
 GLFWwindow *overlayWindow = nullptr;
-HWND mainHhiddenWindow = nullptr;
 
 // The tour's global keys come from the real hotkeys.cc now (linked for
 // Settings), but its listener thread is never started here, so none is
@@ -369,17 +384,39 @@ void takeRequestedCapture()
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
         const std::filesystem::path file = dir / (g_captureName + ".bmp");
-        BITMAPINFOHEADER info{};
-        info.biSize = sizeof(info);
-        info.biWidth = w;
-        info.biHeight = h;
-        info.biPlanes = 1;
-        info.biBitCount = 32;
-        info.biCompression = BI_RGB;
-        BITMAPFILEHEADER header{};
-        header.bfType = 0x4D42; // "BM"
-        header.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
-        header.bfSize = header.bfOffBits + static_cast<DWORD>(pixels.size());
+        // The BMP headers byte for byte, on any system (spec 026 T038):
+        // BITMAPFILEHEADER and BITMAPINFOHEADER are Windows' names for them.
+#pragma pack(push, 1)
+        struct FileHeader
+        {
+            std::uint16_t type = 0x4D42; // "BM"
+            std::uint32_t size = 0;
+            std::uint16_t reserved1 = 0;
+            std::uint16_t reserved2 = 0;
+            std::uint32_t offBits = 0;
+        };
+        struct InfoHeader
+        {
+            std::uint32_t size = 40;
+            std::int32_t width = 0;
+            std::int32_t height = 0; // positive: bottom row first
+            std::uint16_t planes = 1;
+            std::uint16_t bitCount = 32;
+            std::uint32_t compression = 0; // BI_RGB
+            std::uint32_t sizeImage = 0;
+            std::int32_t xPelsPerMeter = 0;
+            std::int32_t yPelsPerMeter = 0;
+            std::uint32_t clrUsed = 0;
+            std::uint32_t clrImportant = 0;
+        };
+#pragma pack(pop)
+        static_assert(sizeof(FileHeader) == 14 && sizeof(InfoHeader) == 40);
+        InfoHeader info;
+        info.width = w;
+        info.height = h;
+        FileHeader header;
+        header.offBits = sizeof(FileHeader) + sizeof(InfoHeader);
+        header.size = header.offBits + static_cast<std::uint32_t>(pixels.size());
         if (std::FILE *out = std::fopen(file.string().c_str(), "wb"))
         {
             std::fwrite(&header, sizeof(header), 1, out);
@@ -459,6 +496,11 @@ void registerTests(ImGuiTestEngine *engine)
         const std::string savedReading = settings.getString("tour.reading", "not_started");
         settings.setString("tour.reading", "not_started");
 
+#ifndef _WIN32
+        (void)ctx;
+        (void)savedReading;
+        KAIWA_UI_SKIP("the tour's dim, caption and practice page are native Windows windows", "US5 (T079-T080)");
+#else
         KaiwaUI::Welcome::showTour(); // what every "Show me around" does
         ctx->Yield(4);
         IM_CHECK(FocusTour::running());
@@ -511,6 +553,7 @@ void registerTests(ImGuiTestEngine *engine)
         settings.save();
         kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         ctx->Yield(2);
+#endif
     };
 
     /* ── The pseudo-language pass (spec 024, FR-015) ─────────────────
@@ -2079,9 +2122,12 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_TRUE);
         IM_CHECK(glfwGetWindowAttrib(overlayWindow, GLFW_RESIZABLE) == GLFW_TRUE);
 
+#ifdef _WIN32
+        // What GLFW's two attributes above become on Windows.
         const LONG_PTR nativeStyle = GetWindowLongPtr(glfwGetWin32Window(overlayWindow), GWL_STYLE);
         IM_CHECK((nativeStyle & WS_CAPTION) != 0);
         IM_CHECK((nativeStyle & WS_THICKFRAME) != 0);
+#endif
         hideWordCardForTest();
         ctx->Yield(2);
     };

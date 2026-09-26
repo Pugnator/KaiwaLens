@@ -49,7 +49,7 @@ add_executable(KOTOBA_APP
   # fallback merged, ink-less characters drawn as nothing (app_fonts.hpp).
   ${KAIWA_APP_DIR}/app_fonts.cc
   ${KAIWA_APP_DIR}/jtext/glyph_alias_loader.cc
-  kotoba_app.rc
+  $<$<PLATFORM_ID:Windows>:${CMAKE_CURRENT_SOURCE_DIR}/kotoba_app.rc>
 )
 kaiwa_embed_languages(KOTOBA_APP)
 # The window icon on Linux; Windows has it from the .rc (spec 026 T029).
@@ -75,7 +75,12 @@ else()
   set_target_properties(KOTOBA_APP PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 
-target_link_libraries(KOTOBA_APP PUBLIC kaiwa_platform kaiwa_imgui glfw opengl32)
+if(WIN32)
+  target_link_libraries(KOTOBA_APP PUBLIC kaiwa_platform kaiwa_imgui glfw opengl32)
+else()
+  find_package(OpenGL REQUIRED)
+  target_link_libraries(KOTOBA_APP PUBLIC kaiwa_platform kaiwa_imgui glfw OpenGL::GL ${CMAKE_DL_LIBS})
+endif()
 
 target_compile_definitions(KOTOBA_APP PRIVATE
   $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>
@@ -175,8 +180,8 @@ add_executable(KOTOBA_UI_TESTS
   # caption beside and never on the lit thing, the windows never taking
   # focus - is checked here, on the real windows.
   ${KAIWA_APP_DIR}/focus_tour.cc
-  ${KAIWA_APP_DIR}/focus_layer.cc
-  ${KAIWA_APP_DIR}/practice_page.cc
+  # Native Windows windows until spec 026 T079-T080 (research R9).
+  $<IF:$<PLATFORM_ID:Windows>,${KAIWA_APP_DIR}/focus_layer.cc;${KAIWA_APP_DIR}/practice_page.cc,${KAIWA_APP_DIR}/r9_unavailable.cc>
   ${KAIWA_APP_DIR}/tour_anchors.cc
   ${KAIWA_APP_DIR}/tour_model.cc
   ${KAIWA_APP_DIR}/tour_layout.cc
@@ -216,7 +221,12 @@ set_target_properties(KOTOBA_UI_TESTS PROPERTIES OUTPUT_NAME "kotoba_ui_tests")
 
 # Console subsystem on purpose: the results ARE the output.
 # comctl32: the popup host's hit-test subclass (SetWindowSubclass).
-target_link_libraries(KOTOBA_UI_TESTS PUBLIC kaiwa_platform glfw opengl32 shcore comctl32 freetype)
+if(WIN32)
+  target_link_libraries(KOTOBA_UI_TESTS PUBLIC kaiwa_platform glfw opengl32 shcore comctl32 freetype)
+else()
+  find_package(OpenGL REQUIRED)
+  target_link_libraries(KOTOBA_UI_TESTS PUBLIC kaiwa_platform glfw OpenGL::GL freetype ${CMAKE_DL_LIBS})
+endif()
 target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
   IMGUI_ENABLE_TEST_ENGINE
   IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=1

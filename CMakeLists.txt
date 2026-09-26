@@ -191,10 +191,16 @@ set(KAIWA_LENS_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for kaiwa_core"
 
 set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
 
-if(WIN32)
-  set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
+# Desktop Linux builds both applications too (spec 026 R13). The OCR
+# stack follows there with T033-T035; until then a Linux configure finds
+# no OpenCV and builds KaiwaLens without OCR, saying so.
+if(WIN32 OR (UNIX AND NOT APPLE AND NOT ANDROID))
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
   set(KAIWA_WITH_PADDLEOCR ON CACHE BOOL "Build with PaddleOCR native inference (ONNX Runtime)")
+endif()
+
+if(WIN32)
+  set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
   # Build OpenCV from source instead of taking it from the MSYS2 prefix.
   # OFF by default: the prefix build is seconds, this one is minutes, and
   # a dev box that already has a working OpenCV should not pay that on
@@ -839,7 +845,7 @@ if (KAIWA_LENS_WITH_KAIWALIB)
 endif()
 
 if (KAIWA_LENS_WITH_APP)
-  if (WIN32)
+  if (WIN32 OR (UNIX AND NOT APPLE AND NOT ANDROID))
     add_subdirectory(src/kaiwa_app)
     target_include_directories(KAIWA_APP PUBLIC
       src/kaiwa_core/include

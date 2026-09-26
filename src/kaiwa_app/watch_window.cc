@@ -31,6 +31,7 @@
 
 #include "kaiwa_app.hpp"
 #include "logger/log.hpp"
+#include "metrics/profiler.hpp"
 #include "settings/manager.hpp"
 #include "flashcard_save.hpp"
 #include "translation_worker.hpp"
@@ -60,7 +61,6 @@
 #include "ocr/image_utils.hpp"
 #include "ocr/ocr_manager.hpp"
 #include <opencv2/core.hpp>
-#include "metrics/profiler.hpp"
 
 #include "popup_text.hpp"
 
