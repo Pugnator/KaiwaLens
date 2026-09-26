@@ -11,6 +11,7 @@
 #include "kaiwa/platform/session.hpp"
 
 #include <string>
+#include <vector>
 
 namespace Kaiwa::Platform
 {
@@ -29,6 +30,19 @@ bool init(const Options &options);
 
 /// What init() found.
 const SessionProfile &session();
+
+/// Every boundary function's implementation and state, as init() logged
+/// them - asked again, so a service started since says so.
+std::vector<ServiceChoice> services();
+
+/// The profile, the monitors and every service, one fact per line: what
+/// `--log-session` prints. Call after glfwInit, or the monitors are missing.
+std::vector<std::string> report();
+
+/// `--log-session` (contracts/command-channel.md): init() for @p options,
+/// GLFW for the monitors, report() on stderr in English, and everything
+/// released again. The application exits 0 after it, whatever it found.
+void printReport(const Options &options);
 
 /// Once per frame on the main thread, before glfwPollEvents: moves what the
 /// system has to say into the event queue. Never blocks.

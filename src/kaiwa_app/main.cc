@@ -194,9 +194,19 @@ int main(int argc, char **argv)
     // "Restart now" (update_window.cc) starts the new copy FIRST and lets
     // this one exit second, and says so on the command line.
     bool restarted = false;
+    bool logSession = false;
     for (int i = 1; i < argc; ++i)
     {
         restarted = restarted || std::string_view(argv[i]) == "--restarted";
+        logSession = logSession || std::string_view(argv[i]) == "--log-session";
+    }
+    // What this system offers and which implementation each service uses,
+    // on stderr, for bug reports (spec 026, contracts/command-channel.md).
+    // Nothing else starts, so it works beside a running copy.
+    if (logSession)
+    {
+        Kaiwa::Platform::printReport({"KaiwaLens", /*overlay=*/true});
+        return 0;
     }
 
     // One KaiwaLens: a second would register the same hotkeys, add a second

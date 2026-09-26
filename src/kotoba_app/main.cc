@@ -25,9 +25,12 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 
+#include <string_view>
+
 #include "kaiwa/platform/display.hpp"
 #include "kaiwa/platform/icon.hpp"
 #include "kaiwa/platform/instance.hpp"
+#include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/process.hpp"
 #include "kaiwa/platform/prompt.hpp"
 
@@ -638,9 +641,20 @@ void drawSetupFrame()
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
     RECORD_CALL();
+    // What this system offers and which implementation each service uses,
+    // on stderr, for bug reports (spec 026, contracts/command-channel.md).
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::string_view(argv[i]) == "--log-session")
+        {
+            Kaiwa::Platform::printReport({"KotobaBattle", /*overlay=*/false});
+            return 0;
+        }
+    }
+
     // The handshake with the installer: kotoba.iss waits for this lock to
     // disappear before touching files; the platform holds it until the
     // process ends. A second copy is not refused - yet (spec 026 T039).

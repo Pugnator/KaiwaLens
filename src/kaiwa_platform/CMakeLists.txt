@@ -22,14 +22,23 @@ set(KAIWA_PLATFORM_COMMON
 # the applications.
 # Services that need no window, so the tests can link them on every system:
 # the system's side of the locale, and on Windows the UTF-16 helpers.
+# On Linux also the single-instance lock and the command channel, which
+# tests/cpp/platform/tst_instance_unix.cc runs two of.
 if(WIN32)
   list(APPEND KAIWA_PLATFORM_COMMON win32/text_win32.cc win32/locale_win32.cc)
 else()
   list(APPEND KAIWA_PLATFORM_COMMON linux/locale_posix.cc)
+  if(NOT APPLE AND NOT ANDROID)
+    list(APPEND KAIWA_PLATFORM_COMMON linux/instance_unix.cc)
+  endif()
 endif()
 
 add_library(kaiwa_platform_core STATIC ${KAIWA_PLATFORM_COMMON})
 target_include_directories(kaiwa_platform_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+  find_package(Threads REQUIRED)
+  target_link_libraries(kaiwa_platform_core PUBLIC Threads::Threads)
+endif()
 target_compile_features(kaiwa_platform_core PUBLIC cxx_std_23)
 set_target_properties(kaiwa_platform_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -52,8 +61,36 @@ if(KAIWA_LENS_WITH_APP)
         win32/process_win32.cc
         win32/prompt_win32.cc
         win32/icon_win32.cc
+        win32/locations_win32.cc
+        common/locations.cc
+        common/session_report.cc
     )
     set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi)
+  elseif(UNIX AND NOT APPLE AND NOT ANDROID)
+    # Stand-ins (unavailable_*, and GLFW's share of overlay and display)
+    # until each service's story: they say so in the log, never pretend.
+    set(KAIWA_PLATFORM_OS
+        linux/platform_linux.cc
+        linux/unavailable_hotkeys.cc
+        linux/unavailable_capture.cc
+        linux/overlay_glfw.cc
+        linux/display_glfw.cc
+        linux/unavailable_tray.cc
+        linux/unavailable_clipboard.cc
+        linux/unavailable_session_lock.cc
+        linux/unavailable_speech.cc
+        linux/process_posix.cc
+        linux/prompt_linux.cc
+        linux/locations_xdg.cc
+        common/locations.cc
+        common/session_report.cc
+        # Needs the application's kEmbeddedIcons: kaiwa_embed_icon().
+        linux/icon_linux.cc
+    )
+    # The build tree marks itself, so a build run from here keeps its files
+    # beside the binary (common/locations_process.hpp); packages leave it out.
+    file(WRITE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/.kaiwa-build-tree"
+         "A KaiwaLens build tree: files stay beside the binaries (spec 026 LocationSet).\n")
   endif()
   if(KAIWA_PLATFORM_OS)
     add_library(kaiwa_platform STATIC ${KAIWA_PLATFORM_OS})

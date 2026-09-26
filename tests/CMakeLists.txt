@@ -238,7 +238,13 @@ set(TESTCASE_PLATFORM
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_combo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_command_channel.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_locations.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_session_rules.cc
 )
+# The lock and the command channel are Linux's own; the test reaches the
+# pieces through their internal header.
+if(UNIX AND NOT APPLE AND NOT ANDROID)
+  list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_instance_unix.cc)
+endif()
 
 set(TESTCASE_TOKENIZER
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_max_match.cc
@@ -323,6 +329,7 @@ kaiwa_embed_release_notes(KaiwaCPP_tests)
 add_dependencies(KaiwaCPP_tests ac_c_contract)
 
 target_include_directories(KaiwaCPP_tests PUBLIC 
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_platform  # linux/instance_unix.hpp (spec 026 T029)
     ${GTestIncludes}
     ${CMAKE_SOURCE_DIR}/externals/curl/include  # For vendored libcurl
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include  # Public API headers

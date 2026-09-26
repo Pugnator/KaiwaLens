@@ -52,6 +52,8 @@ add_executable(KOTOBA_APP
   kotoba_app.rc
 )
 kaiwa_embed_languages(KOTOBA_APP)
+# The window icon on Linux; Windows has it from the .rc (spec 026 T029).
+kaiwa_embed_icon(KOTOBA_APP "${CMAKE_CURRENT_SOURCE_DIR}/kotoba.ico" kotoba)
 kaiwa_embed_fonts(KOTOBA_APP)
 separate_release_and_debug(KOTOBA_APP)
 
@@ -198,6 +200,7 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/hotkeys.cc
 )
 kaiwa_embed_languages(KOTOBA_UI_TESTS)
+kaiwa_embed_icon(KOTOBA_UI_TESTS "${CMAKE_CURRENT_SOURCE_DIR}/kotoba.ico" kotoba)
 kaiwa_embed_release_notes(KOTOBA_UI_TESTS)
 kaiwa_embed_fonts(KOTOBA_UI_TESTS)
 

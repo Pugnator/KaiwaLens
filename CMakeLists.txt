@@ -67,6 +67,7 @@ include(cmake/objdump.cmake)
 include(cmake/cppcheck.cmake)
 include(cmake/embedded_assets.cmake)
 include(cmake/KaiwaLanguages.cmake)
+include(cmake/embedded_icons.cmake)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)

@@ -8,6 +8,11 @@
 /// on it, and pump() is the PeekMessage loop main.cc ran every frame.
 
 #include "kaiwa/platform/platform.hpp"
+#include "kaiwa/platform/capture.hpp"
+#include "kaiwa/platform/clipboard.hpp"
+#include "kaiwa/platform/hotkeys.hpp"
+#include "kaiwa/platform/session_lock.hpp"
+#include "kaiwa/platform/speech.hpp"
 #include "kaiwa/platform/tray.hpp"
 #include "win32_internal.hpp"
 
@@ -80,6 +85,7 @@ bool init(const Options &options)
     g_profile.system = System::Windows;
     g_profile.session = SessionType::Windows;
     g_profile.speech = SpeechEngine::Sapi;
+    g_profile.appRegistered = true; // Windows knows an application by its executable
 
     const wchar_t *className = L"HiddenTrayWindowClass";
     WNDCLASSEXW wcex = {sizeof(WNDCLASSEXW)};
@@ -108,6 +114,32 @@ bool init(const Options &options)
 const SessionProfile &session()
 {
     return g_profile;
+}
+
+std::vector<ServiceChoice> services()
+{
+    const auto fixed = [](const char *service, const char *implementation)
+    { return ServiceChoice{service, implementation, ServiceState::Ready, {}}; };
+    // Hotkeys, the tray and the two watchers are ready once the application
+    // starts them; `--log-session` starts none.
+    const auto started = [](const char *service, const char *implementation, ServiceState state)
+    { return ServiceChoice{service, implementation, state, state == ServiceState::Ready ? "" : "not started"}; };
+    return {
+        started("Hotkeys", "win32-registerhotkey", Hotkeys::state()),
+        {"ScreenCapture", "gdi-bitblt", ScreenCapture::state(), {}},
+        fixed("Overlay", "win32"),
+        fixed("Display", "win32"),
+        started("Tray", "shell-notifyicon", Tray::state()),
+        started("Clipboard", "win32-listener", Clipboard::state()),
+        started("SessionLock", "wtsapi", SessionLock::state()),
+        {"Speech", "sapi", Speech::state(), Speech::reason()},
+        fixed("Locale", "win32-nls"),
+        fixed("Instance", "named-mutex"),
+        fixed("Process", "win32"),
+        fixed("Prompt", "messagebox"),
+        fixed("Locations", "beside-executable"),
+        fixed("Icon", "exe-resource"),
+    };
 }
 
 void pump()

@@ -177,6 +177,8 @@ set(CPPSRC
 
 add_executable(KAIWA_APP ${CPPSRC})
 kaiwa_embed_languages(KAIWA_APP)
+# The window icon on Linux; Windows has it from the .rc (spec 026 T029).
+kaiwa_embed_icon(KAIWA_APP "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
 kaiwa_embed_release_notes(KAIWA_APP)
 kaiwa_embed_fonts(KAIWA_APP)
 separate_release_and_debug(KAIWA_APP)

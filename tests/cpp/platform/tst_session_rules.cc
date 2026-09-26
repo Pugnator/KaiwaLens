@@ -1,0 +1,109 @@
+/**
+ * @file tst_session_rules.cc
+ * @brief What a Linux session's environment says, and when KaiwaLens
+ * cannot run there (spec 026 T027, data-model.md "SessionProfile").
+ *
+ * The environment is injected, so the rules are checked on either system.
+ */
+
+#include <gtest/gtest.h>
+
+#include "kaiwa/platform/session.hpp"
+
+#include <map>
+#include <memory>
+#include <string>
+
+using namespace Kaiwa::Platform;
+
+namespace
+{
+std::function<const char *(const char *)> env(std::map<std::string, std::string> values)
+{
+    auto shared = std::make_shared<std::map<std::string, std::string>>(std::move(values));
+    return [shared](const char *name) -> const char *
+    {
+        const auto found = shared->find(name);
+        return found == shared->end() ? nullptr : found->second.c_str();
+    };
+}
+} // namespace
+
+TEST(SessionRules, TheLoginManagerSaysFirst)
+{
+    // XDG_SESSION_TYPE wins over the display variables: GNOME on Wayland
+    // sets DISPLAY too, for XWayland.
+    EXPECT_EQ(sessionTypeFromEnvironment(env({{"XDG_SESSION_TYPE", "wayland"}, {"DISPLAY", ":0"}})),
+              SessionType::Wayland);
+    EXPECT_EQ(sessionTypeFromEnvironment(env({{"XDG_SESSION_TYPE", "x11"}, {"WAYLAND_DISPLAY", "wayland-0"}})),
+              SessionType::X11);
+}
+
+TEST(SessionRules, WithoutTheLoginManagerTheDisplayVariablesDecide)
+{
+    EXPECT_EQ(sessionTypeFromEnvironment(env({{"WAYLAND_DISPLAY", "wayland-0"}, {"DISPLAY", ":0"}})),
+              SessionType::Wayland);
+    EXPECT_EQ(sessionTypeFromEnvironment(env({{"DISPLAY", ":99"}})), SessionType::X11);
+    // "tty" (a console login running startx) and an empty value fall through.
+    EXPECT_EQ(sessionTypeFromEnvironment(env({{"XDG_SESSION_TYPE", "tty"}, {"DISPLAY", ":0"}})), SessionType::X11);
+    EXPECT_EQ(sessionTypeFromEnvironment(env({{"XDG_SESSION_TYPE", ""}, {"WAYLAND_DISPLAY", "wayland-1"}})),
+              SessionType::Wayland);
+}
+
+TEST(SessionRules, TheProfileCarriesTheDesktopAndXWayland)
+{
+    const SessionProfile gnome = profileFromEnvironment(
+        env({{"XDG_SESSION_TYPE", "wayland"}, {"XDG_CURRENT_DESKTOP", "ubuntu:GNOME"}, {"DISPLAY", ":0"}}));
+    EXPECT_EQ(gnome.system, System::Linux);
+    EXPECT_EQ(gnome.session, SessionType::Wayland);
+    EXPECT_EQ(gnome.desktop, "ubuntu:GNOME");
+    EXPECT_TRUE(gnome.xwayland);
+
+    const SessionProfile xfce = profileFromEnvironment(env({{"XDG_SESSION_TYPE", "x11"}, {"DISPLAY", ":0"}}));
+    EXPECT_EQ(xfce.session, SessionType::X11);
+    // XWayland is a Wayland session's X server, not an X11 session's own.
+    EXPECT_FALSE(xfce.xwayland);
+    // Nothing has asked the bus for a tray host yet.
+    EXPECT_FALSE(xfce.trayHost);
+}
+
+TEST(SessionRules, KaiwaLensStopsOnWaylandWithoutXWayland)
+{
+    const SessionProfile noX = profileFromEnvironment(env({{"XDG_SESSION_TYPE", "wayland"}}));
+    ASSERT_FALSE(noX.xwayland);
+    const std::string reason = cannotRunReason(noX, /*overlay=*/true);
+    EXPECT_NE(reason.find("XWayland"), std::string::npos) << reason;
+    // It names what to do, not only what is wrong (FR-007).
+    EXPECT_NE(reason.find("xwayland package"), std::string::npos) << reason;
+
+    // Kotoba Battle needs no window over other applications: it runs.
+    EXPECT_EQ(cannotRunReason(noX, /*overlay=*/false), "");
+
+    const SessionProfile withX = profileFromEnvironment(env({{"XDG_SESSION_TYPE", "wayland"}, {"DISPLAY", ":1"}}));
+    EXPECT_EQ(cannotRunReason(withX, true), "");
+    EXPECT_EQ(cannotRunReason(SessionProfile{}, true), ""); // Windows
+}
+
+TEST(SessionRules, EachServiceIsOneLine)
+{
+    EXPECT_EQ(describe(ServiceChoice{"Hotkeys", "x11-grab", ServiceState::Ready, {}}), "Hotkeys: x11-grab ready");
+    EXPECT_EQ(describe(ServiceChoice{"Tray", "none", ServiceState::Unavailable, "no tray host"}),
+              "Tray: none unavailable (no tray host)");
+    EXPECT_EQ(describe(ServiceChoice{"ScreenCapture", "portal-screencast", ServiceState::WaitingPermission, {}}),
+              "ScreenCapture: portal-screencast waiting-permission");
+    EXPECT_EQ(describe(ServiceChoice{"ScreenCapture", "portal-screencast", ServiceState::Refused, "denied"}),
+              "ScreenCapture: portal-screencast refused (denied)");
+}
+
+TEST(SessionRules, TheProfileIsLoggedInFull)
+{
+    SessionProfile p = profileFromEnvironment(
+        env({{"XDG_SESSION_TYPE", "wayland"}, {"XDG_CURRENT_DESKTOP", "KDE"}, {"DISPLAY", ":0"}}));
+    p.xwaylandVersion = "24.1.0";
+    p.portals = {{"GlobalShortcuts", 1}, {"ScreenCast", 5}};
+    const auto lines = describe(p);
+    ASSERT_GE(lines.size(), 4u);
+    EXPECT_EQ(lines[0], "session=wayland desktop=KDE xwayland=yes (24.1.0)");
+    EXPECT_EQ(lines[1], "portals: GlobalShortcuts=v1 ScreenCast=v5");
+    EXPECT_EQ(lines[2], "app registered=no tray host=no");
+}

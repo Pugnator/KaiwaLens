@@ -3,6 +3,8 @@
 /// logged in full (spec 026 FR-008, data-model.md "SessionProfile").
 #pragma once
 
+#include "kaiwa/platform/events.hpp"
+
 #include <functional>
 #include <map>
 #include <string>
@@ -56,12 +58,37 @@ struct SessionProfile
     int japaneseVoices = 0;
 };
 
+/// One boundary function's implementation on this system, and how ready
+/// it is (data-model.md "Service and ServiceChoice").
+struct ServiceChoice
+{
+    std::string service;        ///< "Hotkeys", "ScreenCapture", ...
+    std::string implementation; ///< "win32", "x11-grab", "none", ...
+    ServiceState state = ServiceState::Unavailable;
+    std::string reason; ///< for refused/unavailable: the OS reply or the missing piece
+};
+
 /// The session type from the environment alone, by the rule in
 /// data-model.md: XDG_SESSION_TYPE, else WAYLAND_DISPLAY, else DISPLAY.
 /// @p getenv is injected so the rule is testable.
 SessionType sessionTypeFromEnvironment(const std::function<const char *(const char *)> &getenv);
 
+/// What a Linux session's environment says, before anything is asked of
+/// the display server or the bus: the session type, the desktop, and
+/// XWayland where a Wayland session also sets DISPLAY. Those questions
+/// (the X server's version, the portals, the tray host) fill in the rest.
+SessionProfile profileFromEnvironment(const std::function<const char *(const char *)> &getenv);
+
+/// Why an application needing windows over other applications (@p overlay)
+/// cannot run in @p profile; "" when it can. A Wayland session without
+/// XWayland is the one case (data-model.md "Rules"): KaiwaLens stops,
+/// Kotoba Battle runs.
+std::string cannotRunReason(const SessionProfile &profile, bool overlay);
+
 /// One line per fact, for the start-up log and `--log-session`.
 std::vector<std::string> describe(const SessionProfile &profile);
+
+/// "Hotkeys: x11-grab ready", "Tray: none unavailable (no tray host)".
+std::string describe(const ServiceChoice &choice);
 
 } // namespace Kaiwa::Platform

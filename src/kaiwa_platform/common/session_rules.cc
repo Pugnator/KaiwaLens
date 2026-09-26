@@ -1,6 +1,7 @@
 /// @file session_rules.cc
 /// @brief The session profile's portable rules: the session type from the
-/// environment, and how the profile is logged (spec 026 FR-008).
+/// environment, when KaiwaLens cannot run, and how the profile and the
+/// service choices are logged (spec 026 FR-008).
 
 #include "kaiwa/platform/session.hpp"
 
@@ -34,6 +35,46 @@ SessionType sessionTypeFromEnvironment(const std::function<const char *(const ch
         return SessionType::Wayland;
     }
     return SessionType::X11;
+}
+
+SessionProfile profileFromEnvironment(const std::function<const char *(const char *)> &getenv)
+{
+    auto value = [&getenv](const char *name)
+    {
+        const char *v = getenv ? getenv(name) : nullptr;
+        return v != nullptr ? std::string(v) : std::string();
+    };
+    SessionProfile p;
+    p.system = System::Linux;
+    p.session = sessionTypeFromEnvironment(getenv);
+    p.desktop = value("XDG_CURRENT_DESKTOP");
+    // XWayland sets DISPLAY for the session's clients; whether its server
+    // answers is asked when GLFW connects (and its version by T071).
+    p.xwayland = p.session == SessionType::Wayland && !value("DISPLAY").empty();
+    // Until the bus is asked (T063), nothing says a tray is there.
+    p.trayHost = false;
+    return p;
+}
+
+std::string cannotRunReason(const SessionProfile &p, bool overlay)
+{
+    if (overlay && p.system == System::Linux && p.session == SessionType::Wayland && !p.xwayland)
+    {
+        return "this Wayland session has no XWayland (DISPLAY is not set). KaiwaLens places its windows over "
+               "other applications through XWayland; turn it on in the desktop's settings or install the "
+               "xwayland package, then log in again.";
+    }
+    return {};
+}
+
+std::string describe(const ServiceChoice &c)
+{
+    const char *state = c.state == ServiceState::Ready               ? "ready"
+                        : c.state == ServiceState::WaitingPermission ? "waiting-permission"
+                        : c.state == ServiceState::Refused           ? "refused"
+                                                                     : "unavailable";
+    return std::format("{}: {} {}{}", c.service, c.implementation, state,
+                       c.reason.empty() ? "" : " (" + c.reason + ")");
 }
 
 std::vector<std::string> describe(const SessionProfile &p)
