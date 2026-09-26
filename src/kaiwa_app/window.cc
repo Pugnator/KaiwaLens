@@ -202,11 +202,12 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
         // Capture screen region and submit to OCR engine
         double w = screenEndX - screenInitX;
         double h = screenEndY - screenInitY;
-        HBITMAP bitmap = takeScreenshot(screenInitX, screenInitY, w, h);
-        if (bitmap)
+        // The platform reads the screen (spec 026 T015); an empty capture
+        // is an error it has logged, never a black image.
+        const Kaiwa::Platform::Image capture = Kaiwa::Platform::ScreenCapture::grab(
+            {static_cast<int>(screenInitX), static_cast<int>(screenInitY), static_cast<int>(w), static_cast<int>(h)});
         {
-            cv::Mat mat = Kaiwa::OCR::hbitmapToMat(bitmap);
-            ::DeleteObject(bitmap);
+            cv::Mat mat = Kaiwa::OCR::imageToMat(capture);
             if (!mat.empty())
             {
                 auto &ocrMgr = Kaiwa::OCR::OCRManager::get();

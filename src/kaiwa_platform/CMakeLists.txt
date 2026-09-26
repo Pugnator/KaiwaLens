@@ -36,8 +36,9 @@ if(KAIWA_LENS_WITH_APP)
         win32/clipboard_win32.cc
         win32/session_lock_win32.cc
         win32/hotkeys_win32.cc
+        win32/capture_win32.cc
     )
-    set(KAIWA_PLATFORM_OS_LIBS user32 shell32 wtsapi32)
+    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32)
   endif()
   if(KAIWA_PLATFORM_OS)
     add_library(kaiwa_platform STATIC ${KAIWA_PLATFORM_OS})

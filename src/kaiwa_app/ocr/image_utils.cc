@@ -1,5 +1,5 @@
 /// @file image_utils.cc
-/// @brief HBITMAP ↔ cv::Mat conversion implementation.
+/// @brief A screen capture as the recogniser's input.
 
 #ifdef KAIWA_HAS_PADDLEOCR
 
@@ -12,53 +12,19 @@
 namespace Kaiwa::OCR
 {
 
-cv::Mat hbitmapToMat(HBITMAP hBitmap)
+cv::Mat imageToMat(const Kaiwa::Platform::Image &image)
 {
-    if (!hBitmap)
+    if (image.empty())
     {
-        LOG_ERROR("hbitmapToMat: null HBITMAP\n");
-        return {};
-    }
-
-    BITMAP bm{};
-    if (!::GetObject(hBitmap, sizeof(BITMAP), &bm))
-    {
-        LOG_ERROR("hbitmapToMat: GetObject failed\n");
-        return {};
-    }
-
-    BITMAPINFOHEADER bi{};
-    bi.biSize = sizeof(bi);
-    bi.biWidth = bm.bmWidth;
-    bi.biHeight = -bm.bmHeight; // top-down DIB
-    bi.biPlanes = 1;
-    bi.biBitCount = 32; // BGRA
-    bi.biCompression = BI_RGB;
-
-    cv::Mat bgra(bm.bmHeight, bm.bmWidth, CV_8UC4);
-
-    HDC hdc = ::GetDC(nullptr);
-    if (!hdc)
-    {
-        LOG_ERROR("hbitmapToMat: GetDC failed\n");
-        return {};
-    }
-
-    int lines =
-        ::GetDIBits(hdc, hBitmap, 0, bm.bmHeight, bgra.data, reinterpret_cast<BITMAPINFO *>(&bi), DIB_RGB_COLORS);
-    ::ReleaseDC(nullptr, hdc);
-
-    if (lines == 0)
-    {
-        LOG_ERROR("hbitmapToMat: GetDIBits returned 0 lines\n");
+        LOG_ERROR("imageToMat: empty capture\n");
         return {};
     }
 
     // Spec 019: a channel drop, not a colour conversion. The capture is
-    // BGRA because that is what GetDIBits was asked for; the models want
-    // three channels in the same order.
+    // BGRA because that is what every platform gives without converting;
+    // the models want three channels in the same order.
     const Raster::Image three =
-        Raster::toThreeChannel(Raster::ImageView{bgra.data, bgra.cols, bgra.rows, 4, static_cast<int>(bgra.step)});
+        Raster::toThreeChannel(Raster::ImageView{image.pixels.data(), image.width, image.height, 4, image.stride});
     if (three.empty())
     {
         return {};

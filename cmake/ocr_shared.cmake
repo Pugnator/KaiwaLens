@@ -48,6 +48,10 @@ target_include_directories(kaiwa_ocr PUBLIC
 # macro; all three of them defined it separately before.
 target_compile_definitions(kaiwa_ocr PUBLIC KAIWA_HAS_PADDLEOCR)
 
+# A capture arrives as the platform's Image (spec 026 T015): the header-only
+# type, from the platform's portable half.
+target_link_libraries(kaiwa_ocr PUBLIC kaiwa_platform_core)
+
 target_link_libraries(kaiwa_ocr PUBLIC
   KAIWA_CORE tinyLog
   onnxruntime::onnxruntime

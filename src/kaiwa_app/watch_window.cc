@@ -500,11 +500,11 @@ void drawKaiwa_watchWindow()
             }
         }
 
-        HBITMAP bitmap = takeScreenshot(g_watch.x, g_watch.y, g_watch.w, g_watch.h);
-        if (bitmap)
+        const Kaiwa::Platform::Image capture =
+            Kaiwa::Platform::ScreenCapture::grab({static_cast<int>(g_watch.x), static_cast<int>(g_watch.y),
+                                                  static_cast<int>(g_watch.w), static_cast<int>(g_watch.h)});
         {
-            cv::Mat frame = Kaiwa::OCR::hbitmapToMat(bitmap);
-            ::DeleteObject(bitmap);
+            cv::Mat frame = Kaiwa::OCR::imageToMat(capture);
             if (!frame.empty() && frameChanged(frame))
             {
                 g_watch.prevFrame = frame.clone();
