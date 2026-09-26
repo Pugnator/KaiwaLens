@@ -1,0 +1,1 @@
+# Planted: CMake on Linux looks for CMakeLists.txt exactly.

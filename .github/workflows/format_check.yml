@@ -87,3 +87,26 @@ jobs:
       # itself. See the script's header for what that does and does not prove.
       - name: Every non-trivial function is instrumented
         run: python tools/record_call.py --check
+
+  platform-boundary:
+    name: Platform boundary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Spec 026 (FR-017, R17). OS code belongs in src/kaiwa_platform/win32
+      # and linux/ only, and an include or CMakeLists.txt whose name matches
+      # the file on disk only when case is ignored builds on Windows and
+      # fails on Linux. The self-test first: a guard that has quietly stopped
+      # finding things must fail here. Report mode during the port - it prints
+      # what is still outside the boundary and passes; T089 switches it to
+      # --enforce once the count is zero.
+      - name: Nothing OS-specific outside the boundary
+        run: |
+          python tools/check_platform_boundary.py --self-test
+          python tools/check_platform_boundary.py
