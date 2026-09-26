@@ -186,5 +186,8 @@ int main(int argc, char *argv[])
     {
         printf("Some tests failed.\n");
     }
+    // Before returning, while logging still works (kaiwa_runtime.cc,
+    // afterMain): the metrics report and the scratch cleanup log.
+    kaiwaCoreShutdown();
     return result;
 }

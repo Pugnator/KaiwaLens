@@ -713,5 +713,8 @@ int main(int argc, char **argv)
     glfwTerminate();
     Kaiwa::Platform::shutdown();
     LOG_DEBUG("Exiting...\n");
+    // While logging still works: after main() the atexit safety net logs
+    // nothing (kaiwa_runtime.cc, afterMain).
+    kaiwaCoreShutdown();
     return 0;
 }

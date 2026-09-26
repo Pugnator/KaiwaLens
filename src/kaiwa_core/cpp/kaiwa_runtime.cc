@@ -17,6 +17,21 @@ namespace
 {
 std::atomic<bool> initDone{false};
 std::atomic<bool> shutdownDone{false};
+
+// Set when shutdown runs from atexit, after main() has returned. By then
+// glibc has already destroyed the main thread's thread_local objects - it
+// runs those destructors first in exit() - and TinyLog formats every line
+// into a thread_local buffer. A line logged here wrote into freed memory:
+// the heap was corrupted and the process aborted in its own cleanup about
+// one exit in six on Linux (spec 026 T030's CI run). Shells shut down
+// explicitly before returning; this path, the safety net, logs nothing.
+std::atomic<bool> afterMain{false};
+
+void shutdownAfterMain()
+{
+    afterMain.store(true);
+    kaiwaCoreShutdown();
+}
 } // namespace
 
 bool kaiwaWriteProfile()
@@ -34,6 +49,10 @@ bool kaiwaWriteProfile()
     if (!Kaiwa::Metrics::dump(base))
     {
         return false;
+    }
+    if (afterMain.load())
+    {
+        return true; // written; not logged (see afterMain)
     }
     LOG_INFO("Profiler: {} site(s) written to {}.txt and {}.csv\n", Kaiwa::Metrics::siteCount(), base, base);
     return true;
@@ -165,5 +184,5 @@ void kaiwaCoreInit()
 
     // Safety net for hosts that exit normally; hosts that hard-exit
     // (std::_Exit) call kaiwaCoreShutdown() themselves.
-    std::atexit(kaiwaCoreShutdown);
+    std::atexit(shutdownAfterMain);
 }

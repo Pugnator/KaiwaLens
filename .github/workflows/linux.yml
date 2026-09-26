@@ -147,7 +147,9 @@ jobs:
           exit 1
         fi
         set -o pipefail
-        ./build/bin/cpp_tests 2>&1 | tee cpp_tests.log
+        # Line-buffered: through a pipe stdout is block-buffered, and a crash
+        # loses the block that names the test that crashed.
+        stdbuf -oL -eL ./build/bin/cpp_tests 2>&1 | tee cpp_tests.log
         passed=$(grep -oP 'Passed tests:\s*\K[0-9]+' cpp_tests.log | tail -1)
         total=$(grep -oP 'Total tests:\s*\K[0-9]+' cpp_tests.log | tail -1)
         echo "::notice title=C++ tests (Linux)::${passed:-0} of ${total:-0} executed; the rest skipped for want of a corpus"

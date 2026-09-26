@@ -1238,5 +1238,7 @@ int main(int argc, char *argv[])
         LOG_DEBUG("No command was specified.\n");
     }
 
+    // While logging still works (kaiwa_runtime.cc, afterMain).
+    kaiwaCoreShutdown();
     return 0;
 }

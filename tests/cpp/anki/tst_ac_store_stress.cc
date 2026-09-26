@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 #include "nihongo/anki/ac_store.hpp"
 #include "nihongo/anki/ac_session.hpp"
+#include "nihongo/anki/ankiconnect_api.h"
 #include <chrono>
 #include <filesystem>
 #include <string>
@@ -142,36 +143,11 @@ TEST_F(AcStoreStress, SessionDeterminismWith10000Items)
         ASSERT_STREQ(items1[i].surface, items2[i].surface) << "Mismatch at index " << i;
     }
 
-    // Free items
-    for (int i = 0; i < count1; ++i)
-    {
-        std::free(const_cast<char *>(items1[i].surface));
-        std::free(const_cast<char *>(items1[i].reading));
-        std::free(const_cast<char *>(items1[i].meaning));
-        std::free(const_cast<char *>(items1[i].example_ja));
-        std::free(const_cast<char *>(items1[i].example_en));
-        std::free(const_cast<char *>(items1[i].parts_of_speech));
-        std::free(const_cast<char *>(items1[i].tags));
-        std::free(const_cast<char *>(items1[i].jlpt_level));
-        std::free(const_cast<char *>(items1[i].deck));
-        std::free(const_cast<char *>(items1[i].model));
-    }
-    std::free(items1);
-
-    for (int i = 0; i < count2; ++i)
-    {
-        std::free(const_cast<char *>(items2[i].surface));
-        std::free(const_cast<char *>(items2[i].reading));
-        std::free(const_cast<char *>(items2[i].meaning));
-        std::free(const_cast<char *>(items2[i].example_ja));
-        std::free(const_cast<char *>(items2[i].example_en));
-        std::free(const_cast<char *>(items2[i].parts_of_speech));
-        std::free(const_cast<char *>(items2[i].tags));
-        std::free(const_cast<char *>(items2[i].jlpt_level));
-        std::free(const_cast<char *>(items2[i].deck));
-        std::free(const_cast<char *>(items2[i].model));
-    }
-    std::free(items2);
+    // The library allocates with new[]; the API frees what it allocated.
+    // Freeing by hand with std::free was an allocator mismatch AddressSanitizer
+    // reports (spec 026, found while chasing an unrelated exit crash).
+    ac_free_items(items1, count1);
+    ac_free_items(items2, count2);
 }
 
 // ═══════════════════════════ Deck Filter at Scale ═══════════════════════
