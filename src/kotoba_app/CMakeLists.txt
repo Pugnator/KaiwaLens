@@ -132,8 +132,11 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/word_info_window.cc
   ${KAIWA_APP_DIR}/furigana_layout.cc
   ${KAIWA_APP_DIR}/jtext/jtext_layout.cc
-  ${KAIWA_APP_DIR}/jtext/vertical_forms.cc
+  ${KAIWA_APP_DIR}/jtext/font_tables.cc
+  ${KAIWA_APP_DIR}/jtext/vertical_orientation.cc
+  ${KAIWA_APP_DIR}/jtext/vertical_font.cc
   ${KAIWA_APP_DIR}/jtext/jtext_widget.cc
+  ${KAIWA_APP_DIR}/jtext/glyph_alias_loader.cc
   # Spec 025 US2: the capture popups as widgets. Headless here - no host
   # window, drawn into the test host's own window - so every behaviour
   # short of the window itself is tested (research R10).

@@ -1,126 +1,201 @@
 #!/usr/bin/env python3
-"""Hold the vertical-form table against Unicode and the bundled font (spec 025, T009).
+"""fontTools' reading of the bundled font's vertical tables, for the C++ reader
+to be held against (spec 025, research R12).
 
-Reads src/kaiwa_app/jtext/vertical_forms.cc and checks, for every row:
+Writes tests/data/jtext/font-vertical-expect.txt:
 
-- Substitute: the target is the codepoint Unicode itself names as the
-  vertical form of the source (a <vertical> decomposition in the presentation
-  form blocks), and the bundled font has a glyph for it.
-- Rotate: Unicode names NO vertical form for the source - otherwise the row
-  should substitute, not turn.
-- Offset / Keep / any: the font has the source glyph.
+  metrics <unitsPerEm> <hhea ascender> <hhea descender> <typo ascender> <typo descender> <glyphs>
+  cmap <codepoint hex> <glyph>          - the reference strings' characters, a supplementary kanji, ASCII
+  vert <source glyph> <final glyph>     - every `vert` substitution, its lookups applied in order
+  locl <source glyph> <final glyph>     - every Japanese `locl` substitution, the same way
+  vmtx <glyph> <advance> <top bearing>  - every glyph a vert/locl line names, and every cmap line's glyph
+  hmtx <glyph> <advance>                - the same glyphs' horizontal advances
 
-And kEmBoxTop in vertical_forms.hpp - where a column cell's em box starts
-above the baseline - against the font's OS/2 typo ascender, with the em
-box's bottom (typo descender) on the BASE table's ideographic baseline.
+Features are chosen as a shaper chooses them for lang="ja": the kana script's
+JAN language system.
 
-Writes the report to tests/data/jtext/vertical-forms-check.txt when --write is
-given, so the check's evidence is in the tree; exits 1 on any finding.
+tst_font_tables.cc (cpp_tests) reads the same font with JText::FontTables and
+compares every line. And regenerates tests/data/jtext/judgement.txt: the
+reference strings' characters whose column form differs from upright - the
+font's vertical glyph, or turned by Unicode's orientation - keeping every
+verdict already written.
+
+    python tools/check_vertical_forms.py [--check]
+
+--check exits 1 when either file would change.
 """
 from __future__ import annotations
 
 import pathlib
 import re
 import sys
-import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TABLE = ROOT / "src" / "kaiwa_app" / "jtext" / "vertical_forms.cc"
-HEADER = ROOT / "src" / "kaiwa_app" / "jtext" / "vertical_forms.hpp"
 FONT = ROOT / "fonts" / "NotoSansJP-Regular.ttf"
-REPORT = ROOT / "tests" / "data" / "jtext" / "vertical-forms-check.txt"
+PAGE = ROOT / "tests" / "data" / "jtext" / "reference.html"
+EXPECT = ROOT / "tests" / "data" / "jtext" / "font-vertical-expect.txt"
+JUDGEMENT = ROOT / "tests" / "data" / "jtext" / "judgement.txt"
+ORIENTATION = ROOT / "tools" / "data" / "VerticalOrientation.txt"
 
-ROW = re.compile(r"\{0x([0-9A-Fa-f]{4,6}),\s*VerticalForm::(\w+),\s*(0x[0-9A-Fa-f]{4,6}|0)\}")
+EXTRA = [0x41, 0x6F22, 0x20B9F, 0x3042]  # A, 漢, 𠮟 (beyond the BMP), あ
 
 
-def unicode_vertical_forms() -> dict[int, int]:
-    """source codepoint -> its vertical presentation form, from UnicodeData."""
-    out: dict[int, int] = {}
-    for cp in list(range(0xFE10, 0xFE1A)) + list(range(0xFE30, 0xFE50)):
-        decomposition = unicodedata.decomposition(chr(cp))
-        if decomposition.startswith("<vertical>"):
-            source = int(decomposition.split()[1], 16)
-            out.setdefault(source, cp)
+def orientation() -> dict[int, str]:
+    out: dict[int, str] = {}
+    for line in ORIENTATION.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^([0-9A-F]{4,6})(?:\.\.([0-9A-F]{4,6}))?\s*;\s*(U|R|Tu|Tr)\b", line)
+        if m:
+            first = int(m.group(1), 16)
+            last = int(m.group(2), 16) if m.group(2) else first
+            for cp in range(first, last + 1):
+                out[cp] = m.group(3)
+    return out
+
+
+def lookups_for(gsub, feature: str) -> list[int]:
+    """The lookups `feature` runs for Japanese, as a shaper picks them: script
+    kana (else hani, else DFLT), language JAN (else the default)."""
+    records = {sr.ScriptTag: sr.Script for sr in gsub.ScriptList.ScriptRecord}
+    for script in ("kana", "hani", "DFLT"):
+        s = records.get(script)
+        if s is None:
+            continue
+        langsys = s.DefaultLangSys
+        for lr in s.LangSysRecord:
+            if lr.LangSysTag == "JAN ":
+                langsys = lr.LangSys
+        if langsys is None:
+            continue
+        indices = list(langsys.FeatureIndex)
+        if langsys.ReqFeatureIndex != 0xFFFF:
+            indices.append(langsys.ReqFeatureIndex)
+        return sorted({i for f in indices if gsub.FeatureList.FeatureRecord[f].FeatureTag == feature
+                       for i in gsub.FeatureList.FeatureRecord[f].Feature.LookupListIndex})
+    return sorted({i for fr in gsub.FeatureList.FeatureRecord if fr.FeatureTag == feature
+                   for i in fr.Feature.LookupListIndex})
+
+
+def substitutions(font, feature: str) -> dict[str, str]:
+    gsub = font["GSUB"].table
+    indices = lookups_for(gsub, feature)
+    passes = []
+    for index in indices:
+        lookup = gsub.LookupList.Lookup[index]
+        mapping: dict[str, str] = {}
+        for sub in lookup.SubTable:
+            real = sub.ExtSubTable if lookup.LookupType == 7 else sub
+            if getattr(real, "LookupType", lookup.LookupType) == 1 and hasattr(real, "mapping"):
+                for k, v in real.mapping.items():
+                    mapping.setdefault(k, v)
+        passes.append(mapping)
+    sources = sorted({k for p in passes for k in p}, key=font.getGlyphID)
+    out: dict[str, str] = {}
+    for source in sources:
+        glyph = source
+        for p in passes:
+            glyph = p.get(glyph, glyph)
+        if glyph != source:
+            out[source] = glyph
     return out
 
 
 def main() -> int:
-    write = "--write" in sys.argv
-    rows = [(int(a, 16), form, int(b, 16) if b != "0" else 0) for a, form, b in ROW.findall(TABLE.read_text(encoding="utf-8"))]
-    if not rows:
-        print("check_vertical_forms: no rows parsed from", TABLE)
-        return 1
-    try:
-        from fontTools.ttLib import TTFont  # type: ignore
-    except ImportError:
-        print("check_vertical_forms: fontTools is not installed (pip install fonttools)")
-        return 1
+    from fontTools.ttLib import TTFont  # type: ignore  # noqa: PLC0415
+
     font = TTFont(str(FONT))
+    gid = font.getGlyphID
     cmap = font.getBestCmap()
-    forms = unicode_vertical_forms()
-
-    lines = [f"vertical forms: {len(rows)} rows in {TABLE.relative_to(ROOT)} against {FONT.name}", ""]
-    findings = 0
-    for cp, form, sub in rows:
-        name = unicodedata.name(chr(cp), "?")
-        status = "ok"
-        if cp not in cmap:
-            status = "MISSING source glyph"
-        # Unicode names the vertical forms' sources by their ASCII base
-        # (FE35 decomposes to U+0028, not to the full-width U+FF08 Japanese
-        # text actually uses), so a full-width source is read through its
-        # compatibility base.
-        base = ord(unicodedata.normalize("NFKC", chr(cp))[0])
-        expected = forms.get(cp, forms.get(base))
-        if form == "Substitute":
-            if expected != sub:
-                status = f"WRONG target: Unicode says {expected:#06x}" if expected else "WRONG: Unicode has no vertical form, should Rotate"
-            elif sub not in cmap:
-                status = f"MISSING target glyph {sub:#06x}"
-        elif form == "Rotate" and expected:
-            status = f"WRONG: Unicode has a vertical form {expected:#06x}, should Substitute"
-        findings += status != "ok"
-        target = f" -> {sub:#06x}" if sub else ""
-        lines.append(f"{cp:#06x} {chr(cp)} {form:<10}{target:<12} {status:<24} {name}")
-    # Anything Unicode has a vertical form for and the table does not list.
-    listed = {cp for cp, _, _ in rows}
-    unlisted = sorted(cp for cp in forms if cp not in listed)
-
-    # The em box the widget places each column glyph by (spec 025 T034).
-    match = re.search(r"kEmBoxTop\s*=\s*([0-9.]+)f", HEADER.read_text(encoding="utf-8"))
-    upm = font["head"].unitsPerEm
+    vmtx = font["vmtx"]
     os2 = font["OS/2"]
-    ideo = None
-    if "BASE" in font and font["BASE"].table.HorizAxis is not None:
-        axis = font["BASE"].table.HorizAxis
-        tags = list(axis.BaseTagList.BaselineTag)
-        for record in axis.BaseScriptList.BaseScriptRecord:
-            if record.BaseScriptTag in ("hani", "kana") and record.BaseScript.BaseValues and "ideo" in tags:
-                ideo = record.BaseScript.BaseValues.BaseCoord[tags.index("ideo")].Coordinate
-    top = os2.sTypoAscender / upm
-    em_status = "ok"
-    if match is None:
-        em_status = "MISSING kEmBoxTop in " + str(HEADER.relative_to(ROOT))
-    elif abs(float(match.group(1)) - top) > 1e-6:
-        em_status = f"WRONG: the font's typo ascender is {top:.3f} em"
-    elif ideo is None or ideo != os2.sTypoDescender or os2.sTypoAscender - os2.sTypoDescender != upm:
-        em_status = f"WRONG: the typo box {os2.sTypoDescender}..{os2.sTypoAscender} is not one em on the ideographic baseline ({ideo})"
-    findings += em_status != "ok"
-    lines.append("")
-    lines.append(f"em box: kEmBoxTop {match.group(1) if match else '?'} against typo {os2.sTypoDescender}..{os2.sTypoAscender} "
-                 f"of {upm}, BASE ideo {ideo}: {em_status}")
-    lines.append("")
-    lines.append(f"Unicode vertical forms not in the table ({len(unlisted)}): " +
-                 " ".join(f"{cp:#06x}({chr(cp)})" for cp in unlisted))
-    lines.append("")
-    lines.append(f"{findings} finding(s)")
-    report = "\n".join(lines) + "\n"
-    print(report)
-    if write:
-        REPORT.parent.mkdir(parents=True, exist_ok=True)
-        REPORT.write_text(report, encoding="utf-8", newline="\n")
-        print("written", REPORT.relative_to(ROOT))
-    return 1 if findings else 0
+    hhea = font["hhea"]
+    vert = substitutions(font, "vert")
+    locl = substitutions(font, "locl")
+    vo = orientation()
+
+    strings = re.findall(r'<div class="block" id="\w+">([^<]+)</div>', PAGE.read_text(encoding="utf-8"))
+    chars: list[str] = []
+    for s in strings:
+        for ch in s:
+            if ch not in chars:
+                chars.append(ch)
+
+    lines = [f"metrics {font['head'].unitsPerEm} {hhea.ascent} {hhea.descent} {os2.sTypoAscender} "
+             f"{os2.sTypoDescender} {len(font.getGlyphOrder())}"]
+    named: set[int] = set()
+    for cp in [ord(c) for c in chars] + EXTRA:
+        glyph = cmap.get(cp)
+        lines.append(f"cmap {cp:X} {gid(glyph) if glyph else 0}")
+        if glyph:
+            named.add(gid(glyph))
+    for source, target in vert.items():
+        lines.append(f"vert {gid(source)} {gid(target)}")
+        named.update((gid(source), gid(target)))
+    for source, target in locl.items():
+        lines.append(f"locl {gid(source)} {gid(target)}")
+        named.update((gid(source), gid(target)))
+    order = font.getGlyphOrder()
+    hmtx = font["hmtx"]
+    for g in sorted(named):
+        advance, tsb = vmtx[order[g]]
+        lines.append(f"vmtx {g} {advance} {tsb}")
+        lines.append(f"hmtx {g} {hmtx[order[g]][0]}")
+    expect = "\n".join(lines) + "\n"
+
+    # The judgement list: what a column draws differently from a row.
+    previous: dict[str, str] = {}
+    if JUDGEMENT.exists():
+        for line in JUDGEMENT.read_text(encoding="utf-8").splitlines():
+            if line and not line.startswith("#") and "\t" in line:
+                glyph, rest = line.split("\t", 1)
+                previous[glyph] = rest.split("\t", 1)[0]
+    header = [
+        "# Spec 025 SC-002: the widget's vertical glyph forms judged against the browser's.",
+        "#",
+        "# One line per character of tests/data/jtext/reference.html whose column form differs",
+        "# from its row form - the font's own vertical glyph (vert), or turned (Unicode's",
+        "# vertical orientation, UTR #50) - generated by tools/check_vertical_forms.py, which",
+        "# keeps the verdicts:",
+        "#",
+        "#   <glyph><TAB><unjudged|matches|differs>[<TAB># what differs, or why it matches]",
+        "#",
+        "# Judged by a person, the widget's capture beside the browser's",
+        "# (tools/render_jtext_reference.py --compare). kaiwa_jtext/vertical_column_<name>",
+        "# fails until every character of its set here says `matches` (T031, T036).",
+        "",
+    ]
+    rows = []
+    for ch in chars:
+        cp = ord(ch)
+        glyph = cmap.get(cp)
+        o = vo.get(cp, "R")
+        if not glyph:
+            continue
+        if glyph in locl:
+            glyph = locl[glyph]
+        if o == "R":
+            how = "turned (R)"
+        elif glyph in vert:
+            how = f"font's vertical glyph ({o})"
+        elif o == "Tr":
+            how = "turned (Tr, no vertical glyph)"
+        else:
+            continue
+        rows.append(f"{ch}\t{previous.get(ch, 'unjudged')}\t# U+{cp:04X} {how}")
+    judgement = "\n".join(header + rows) + "\n"
+
+    stale = []
+    for path, text in ((EXPECT, expect), (JUDGEMENT, judgement)):
+        current = path.read_text(encoding="utf-8") if path.exists() else ""
+        if current != text:
+            stale.append(path)
+            if "--check" not in sys.argv:
+                path.write_text(text, encoding="utf-8", newline="\n")
+                print("written", path.relative_to(ROOT))
+    print(f"vert {len(vert)} substitutions; {len(rows)} characters to judge")
+    if "--check" in sys.argv and stale:
+        print("check_vertical_forms: stale:", ", ".join(str(p.relative_to(ROOT)) for p in stale))
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

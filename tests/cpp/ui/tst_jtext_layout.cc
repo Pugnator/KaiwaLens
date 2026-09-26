@@ -231,67 +231,99 @@ TEST(JTextLayout, VerticalWordLongerThanTheColumnBreaksAtAGlyphAndKeepsItsIndex)
     EXPECT_EQ(glyphsOfWord, 7);
 }
 
-TEST(JTextLayout, VerticalCellsTakeTheirFormFromTheTable)
+/// A column's answers, as a font would give them (VerticalFont on the real
+/// font is tst_font_tables' business): 「 has a vertical glyph drawn as
+/// U+E001 with a 6.5 px top bearing, っ one as U+E002 with 2.8 px, – is
+/// turned and half an em wide, 漢 is itself.
+Measure columnFont()
 {
-    // 「 ー っ 漢: a bracket with a vertical form, the long-vowel mark with
-    // none, a small kana, a plain kanji.
-    const std::vector<Token> tokens = {word("「", false), word("ーっ漢")};
-    const Layout l = JText::layout(vertical(tokens), tenPerCodepoint());
-    ASSERT_EQ(l.cells.size(), 4u);
-
-    EXPECT_EQ(l.cells[0].form, JText::VerticalForm::Substitute);
-    EXPECT_EQ(l.cells[0].codepoint, 0xFE41u) << "PRESENTATION FORM FOR VERTICAL LEFT CORNER BRACKET";
-    EXPECT_FALSE(l.cells[0].rotate);
-
-    EXPECT_EQ(l.cells[1].form, JText::VerticalForm::Rotate);
-    EXPECT_EQ(l.cells[1].codepoint, 0x30FCu) << "drawn as itself, turned";
-    EXPECT_TRUE(l.cells[1].rotate);
-
-    // っ at y 20 in a 10 px column: 0.1 em right and up, 1 px each way.
-    EXPECT_EQ(l.cells[2].form, JText::VerticalForm::Offset);
-    EXPECT_FLOAT_EQ(l.cells[2].pos.x, 1.0f);
-    EXPECT_FLOAT_EQ(l.cells[2].pos.y, 19.0f);
-    EXPECT_FALSE(l.cells[2].rotate);
-
-    EXPECT_EQ(l.cells[3].form, JText::VerticalForm::None);
-    EXPECT_FLOAT_EQ(l.cells[3].pos.x, 0.0f);
-    EXPECT_FLOAT_EQ(l.cells[3].pos.y, 30.0f);
-
-    // The same words laid out horizontally carry no form at all.
-    const Layout flat = JText::layout(request(tokens), tenPerCodepoint());
-    ASSERT_EQ(flat.cells.size(), 4u);
-    for (const auto &cell : flat.cells)
-    {
-        EXPECT_EQ(cell.form, JText::VerticalForm::None);
-        EXPECT_FALSE(cell.rotate);
-    }
-    EXPECT_EQ(flat.cells[0].codepoint, 0x300Cu) << "the horizontal bracket, not the vertical one";
-}
-
-TEST(JTextLayout, VerticalSubstitutesAreMeasuredAsTheFormThatIsDrawn)
-{
-    // The en dash's own advance is about half an em; its vertical form's is
-    // a full em. Measured as the source, its cell was short and the glyph
-    // after it rode up into it (the dashes set, T031).
     Measure m = tenPerCodepoint();
     m.width = [](std::string_view text, float size)
     {
-        const auto cps = JText::codepoints(text);
         float w = 0.0f;
-        for (const uint32_t cp : cps)
+        for (const uint32_t cp : JText::codepoints(text))
         {
             w += (cp == 0x2013 ? 5.0f : 10.0f) * (size / 10.0f);
         }
         return w;
     };
-    const Layout l = JText::layout(vertical({word("–", false), word("漢")}), m);
-    ASSERT_EQ(l.cells.size(), 2u);
-    EXPECT_EQ(l.cells[0].codepoint, 0xFE32u);
-    EXPECT_FLOAT_EQ(l.cells[0].size.y, 10.0f) << "a full em, the form's advance";
-    EXPECT_FLOAT_EQ(l.cells[1].pos.y, 10.0f) << "the next glyph starts a cell below";
-    // Laid out horizontally the dash is itself, half an em.
-    const Layout flat = JText::layout(request({word("–", false), word("漢")}), m);
-    EXPECT_FLOAT_EQ(flat.cells[1].pos.x, 5.0f);
+    m.vertical = [](uint32_t cp)
+    {
+        JText::VerticalGlyph v;
+        v.draw = cp;
+        v.topBearing = 0.12f;
+        if (cp == 0x300C)
+        {
+            v = {0xE001, false, true, 1.0f, 0.65f};
+        }
+        else if (cp == 0x3063)
+        {
+            v = {0xE002, false, true, 1.0f, 0.28f};
+        }
+        else if (cp == 0x2013)
+        {
+            v.rotate = true;
+            v.advance = 0.5f; // its own width, half an em
+        }
+        return v;
+    };
+    return m;
+}
+
+TEST(JTextLayout, VerticalCellsAreWhatTheFontSays)
+{
+    const std::vector<Token> tokens = {word("「", false), word("っ漢"), word("–", false), word("漢")};
+    const Layout l = JText::layout(vertical(tokens), columnFont());
+    ASSERT_EQ(l.cells.size(), 5u);
+
+    // 「: the font's vertical glyph, by its alias, its ink top at its bearing.
+    EXPECT_EQ(l.cells[0].form, JText::VerticalForm::Substitute);
+    EXPECT_EQ(l.cells[0].codepoint, 0xE001u);
+    EXPECT_FALSE(l.cells[0].rotate);
+    EXPECT_FLOAT_EQ(l.cells[0].inkTop, 6.5f);
+
+    // っ: its own glyph and bearing - no shift of the cell.
+    EXPECT_EQ(l.cells[1].codepoint, 0xE002u);
+    EXPECT_FLOAT_EQ(l.cells[1].pos.x, 0.0f);
+    EXPECT_FLOAT_EQ(l.cells[1].pos.y, 10.0f);
+    EXPECT_FLOAT_EQ(l.cells[1].inkTop, 2.8f);
+
+    // 漢: itself, upright.
+    EXPECT_EQ(l.cells[2].form, JText::VerticalForm::None);
+    EXPECT_EQ(l.cells[2].codepoint, 0x6F22u);
+
+    // –: turned, as itself, a cell as long as its horizontal width - and
+    // the kanji after it starts right below that, as the browser sets it.
+    EXPECT_EQ(l.cells[3].form, JText::VerticalForm::Rotate);
+    EXPECT_TRUE(l.cells[3].rotate);
+    EXPECT_EQ(l.cells[3].codepoint, 0x2013u);
+    EXPECT_FLOAT_EQ(l.cells[3].size.y, 5.0f);
+    EXPECT_LT(l.cells[3].inkTop, 0.0f) << "a turned glyph is placed on the centre line, not by a bearing";
+    EXPECT_FLOAT_EQ(l.cells[4].pos.y, 35.0f);
+
+    // The same words in a row: no form, the characters themselves.
+    const Layout flat = JText::layout(request(tokens), columnFont());
+    ASSERT_EQ(flat.cells.size(), 5u);
+    for (const auto &cell : flat.cells)
+    {
+        EXPECT_EQ(cell.form, JText::VerticalForm::None);
+        EXPECT_FALSE(cell.rotate);
+    }
+    EXPECT_EQ(flat.cells[0].codepoint, 0x300Cu);
+}
+
+TEST(JTextLayout, VerticalWithoutAFontAnswerIsUprightByTheLine)
+{
+    // No Measure::vertical: every glyph upright, as itself, placed by the
+    // line (a font with no vertical tables).
+    const Layout l = JText::layout(vertical({word("「ー漢")}), tenPerCodepoint());
+    ASSERT_EQ(l.cells.size(), 3u);
+    for (const auto &cell : l.cells)
+    {
+        EXPECT_EQ(cell.form, JText::VerticalForm::None);
+        EXPECT_LT(cell.inkTop, 0.0f);
+    }
+    EXPECT_EQ(l.cells[0].codepoint, 0x300Cu);
 }
 
 TEST(JTextLayout, VerticalRubyStandsToTheRightOfItsColumn)

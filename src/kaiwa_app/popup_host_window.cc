@@ -14,6 +14,7 @@
 #include <commctrl.h>
 #include <windowsx.h>
 
+#include "jtext/jtext_widget.hpp"
 #include "logger/log.hpp"
 #include "metrics/profiler.hpp"
 
@@ -164,6 +165,7 @@ bool create()
     g_fontData.assign(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize);
     ImFontConfig fontCfg;
     fontCfg.FontDataOwnedByAtlas = false;
+    JText::installVerticalFont(fontCfg, g_fontData); // the popups' columns (spec 025 R12)
     io.Fonts->AddFontFromMemoryTTF(g_fontData.data(), static_cast<int>(g_fontData.size()), 21.0f, &fontCfg)->Scale =
         2.0f;
     ImGui_ImplOpenGL3_Init("#version 330");

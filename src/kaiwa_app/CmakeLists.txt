@@ -130,8 +130,11 @@ set(CPPSRC
   # Spec 025: the one Japanese text widget - layout (renderer-free), the
   # vertical form table, and the ImGui drawing over them.
   jtext/jtext_layout.cc
-  jtext/vertical_forms.cc
+  jtext/font_tables.cc
+  jtext/vertical_orientation.cc
+  jtext/vertical_font.cc
   jtext/jtext_widget.cc
+  jtext/glyph_alias_loader.cc
   popup_host_window.cc
   ocr_popups.cc
   kanji_stroke_widget.cc

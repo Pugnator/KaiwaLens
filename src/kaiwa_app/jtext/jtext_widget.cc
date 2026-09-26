@@ -1,24 +1,32 @@
 /**
  * @file jtext_widget.cc
  * @brief Draws a JText layout through ImDrawList and makes every word an
- *        item (spec 025, T010 horizontal, T034 vertical).
+ *        item (spec 025, T010 horizontal, T034/T047 vertical).
  */
 
 #include "jtext_widget.hpp"
 
+#include "glyph_alias_loader.hpp"
 #include "kaiwa_theme.hpp"
 #include "metrics/profiler.hpp"
+#include "vertical_font.hpp"
 
 #include "imgui_internal.h"
 
 #include <algorithm>
 #include <cfloat>
+#include <optional>
 #include <string>
 
 namespace JText
 {
 namespace
 {
+
+/// The font's vertical tables, read once at font load (installVerticalFont).
+/// The app has one font; the popup host and the UI host load the same bytes.
+std::optional<VerticalFont> g_verticalFont;
+std::size_t g_verticalFontBytes = 0;
 
 ImU32 colourOf(ColourRole role)
 {
@@ -62,9 +70,11 @@ ImVec2 add(const ImVec2 &a, const Vec2 &b)
     return ImVec2(a.x + b.x, a.y + b.y);
 }
 
-/// One glyph as a textured quad, upright or turned a quarter turn clockwise
-/// about its cell's centre. The atlas has no vertical alternates; this is
-/// how ー and 〜 stand in a column (research R1).
+/// One glyph of a column as a textured quad (research R12). Upright: its
+/// top the font's vmtx top bearing below the cell's top, centred across the
+/// column. Turned: a quarter turn clockwise, the pen at the cell's top, the
+/// em box's centre line on the column's centre - as a browser sets
+/// sideways text on the central baseline.
 void drawGlyph(ImDrawList *draw, ImFont *font, ImFontBaked *baked, float size, const Cell &cell, const ImVec2 &origin,
                ImU32 colour)
 {
@@ -78,39 +88,36 @@ void drawGlyph(ImDrawList *draw, ImFont *font, ImFontBaked *baked, float size, c
     // its glyphs at the baked size instead.
     const float scale = size / baked->Size;
     const float x0 = glyph->X0 * scale;
-    const float y0 = glyph->Y0 * scale;
+    const float y0 = glyph->Y0 * scale; // the ink's top, from the LINE's top
     const float x1 = glyph->X1 * scale;
     const float y1 = glyph->Y1 * scale;
     const ImVec2 cellAt = add(origin, cell.pos);
-    // A glyph's coordinates are from the top of its LINE, which is taller
-    // than the em (ascent to descent); the cell is the em box. Lift the
-    // glyph so its em box - kEmBoxTop above the baseline - is the cell.
-    ImVec2 at = cellAt;
-    at.y -= baked->Ascent * scale - kEmBoxTop * cell.size.x;
-    if (!cell.rotate)
+    const auto quad = [&](ImVec2 a, ImVec2 b, ImVec2 c, ImVec2 d)
     {
-        // Upright in a column: centred across it, so a glyph narrower than
-        // the em (a digit, a Latin letter) stands in the middle, not on the
-        // column's left edge.
-        at.x += (cell.size.x - glyph->AdvanceX * scale) * 0.5f;
-        draw->AddImageQuad(font->ContainerAtlas->TexRef, ImVec2(at.x + x0, at.y + y0), ImVec2(at.x + x1, at.y + y0),
-                           ImVec2(at.x + x1, at.y + y1), ImVec2(at.x + x0, at.y + y1), ImVec2(glyph->U0, glyph->V0),
+        draw->AddImageQuad(font->ContainerAtlas->TexRef, a, b, c, d, ImVec2(glyph->U0, glyph->V0),
                            ImVec2(glyph->U1, glyph->V0), ImVec2(glyph->U1, glyph->V1), ImVec2(glyph->U0, glyph->V1),
                            colour);
+    };
+    if (!cell.rotate)
+    {
+        ImVec2 at = cellAt;
+        // Across: centred, so a glyph narrower than the em (a digit, a Latin
+        // letter) stands in the middle, not on the column's left edge.
+        at.x += (cell.size.x - glyph->AdvanceX * scale) * 0.5f;
+        // Down: the ink's top at the font's top bearing. Without vmtx, the
+        // line's box centred on the cell.
+        at.y += cell.inkTop >= 0.0f ? cell.inkTop - y0 : (cell.size.y - size) * 0.5f;
+        quad(ImVec2(at.x + x0, at.y + y0), ImVec2(at.x + x1, at.y + y0), ImVec2(at.x + x1, at.y + y1),
+             ImVec2(at.x + x0, at.y + y1));
         return;
     }
-    // Clockwise in screen space (y down): (x, y) about the CELL's centre -
-    // the em box's, where the lifted glyph now sits - → (-y, x).
-    const ImVec2 centre(cellAt.x + cell.size.x * 0.5f, cellAt.y + cell.size.y * 0.5f);
-    const auto turn = [&](float gx, float gy)
-    {
-        const float rx = at.x + gx - centre.x;
-        const float ry = at.y + gy - centre.y;
-        return ImVec2(centre.x - ry, centre.y + rx);
-    };
-    draw->AddImageQuad(font->ContainerAtlas->TexRef, turn(x0, y0), turn(x1, y0), turn(x1, y1), turn(x0, y1),
-                       ImVec2(glyph->U0, glyph->V0), ImVec2(glyph->U1, glyph->V0), ImVec2(glyph->U1, glyph->V1),
-                       ImVec2(glyph->U0, glyph->V1), colour);
+    // Turned clockwise (y down): the glyph's x runs down the column from the
+    // cell's top; its y, measured from the em box's centre line, runs right
+    // to left across the column.
+    const float centreLine = (g_verticalFont ? g_verticalFont->emCentreOfSize() : 0.5f) * size;
+    const float columnCentre = cellAt.x + cell.size.x * 0.5f;
+    const auto turn = [&](float gx, float gy) { return ImVec2(columnCentre - (gy - centreLine), cellAt.y + gx); };
+    quad(turn(x0, y0), turn(x1, y0), turn(x1, y1), turn(x0, y1));
 }
 
 } // namespace
@@ -128,7 +135,34 @@ Measure measureWithCurrentFont()
     const char *ji = "\xE5\xAD\x97"; // 字
     const float advance = probe > 0.0f ? font->CalcTextSizeA(probe, FLT_MAX, 0.0f, ji, ji + 3).x : 0.0f;
     m.em = advance > 0.0f ? advance / probe : 1.0f;
+    if (g_verticalFont)
+    {
+        // The font's own answer for columns: its vertical glyphs, vmtx and
+        // Unicode's orientation (research R12).
+        m.em = g_verticalFont->emOfSize();
+        m.vertical = [](uint32_t codepoint) { return g_verticalFont->glyph(codepoint); };
+    }
     return m;
+}
+
+void installVerticalFont(ImFontConfig &config, std::span<const uint8_t> bytes)
+{
+    RECORD_CALL();
+    if (!g_verticalFont || g_verticalFontBytes != bytes.size())
+    {
+        g_verticalFont = VerticalFont::read(bytes);
+        g_verticalFontBytes = bytes.size();
+    }
+    if (g_verticalFont)
+    {
+        // Per copy of the bytes: the popup host loads its own.
+        useGlyphAliases(config, bytes, g_verticalFont->aliases());
+    }
+}
+
+const VerticalFont *installedVerticalFont()
+{
+    return g_verticalFont ? &*g_verticalFont : nullptr;
 }
 
 Interaction draw(const char *id, const Layout &layout, const std::vector<Token> &tokens, std::optional<ImVec2> origin)

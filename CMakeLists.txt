@@ -452,6 +452,14 @@ if(KAIWA_WITH_PADDLEOCR AND WIN32)
   endif()
 endif()
 
+# ImWchar is 32-bit everywhere imgui.h is seen (spec 025 R12): the bundled
+# font has 655 kanji beyond U+FFFF (U+20B9F among them) that a 16-bit
+# ImWchar cannot name, so they could not be drawn at all. Global, not per
+# target: two translation units disagreeing on sizeof(ImWchar) is an ODR
+# break, and the UI host compiles its own imgui beside the shared one.
+# Set here rather than in the vendored imconfig.h, which is upstream's.
+add_compile_definitions(IMGUI_USE_WCHAR32)
+
 
 if (KAIWA_LENS_WITH_KAIWALIB)
   add_subdirectory(src/kaiwa_core)

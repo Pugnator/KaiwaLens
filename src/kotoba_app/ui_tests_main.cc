@@ -34,6 +34,7 @@
 #include "learn_screen.hpp"
 #include "reading_strip_window.hpp"
 #include "jtext/jtext_widget.hpp"
+#include "jtext/vertical_font.hpp"
 #include "ocr_popups.hpp"
 
 /// What the strip reported on its last draw in this host (spec 025 T015).
@@ -1515,6 +1516,28 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // Stroke-order numbers on 大 (reported 2026-09-26: "1" off the canvas's
+    // left edge, "3" on the crossing): captured for the eye; the placement
+    // rule itself is StrokeNumbers.* in cpp_tests.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "stroke_numbers_capture");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        showWordCardForTest("\xE5\xA4\xA7"); // 大
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->SetRef("//###KaiwaLensWordInfo");
+        ctx->ItemClick("**/###card.tab.kanji");
+        ctx->Yield(10); // the strokes arrive from the corpus a frame or two after the card
+        const std::string file = captureHostWindow(ctx, "en", "card_stroke_numbers");
+        ctx->LogInfo("captured %s", file.c_str());
+        // And a dense one, where the clear space is scarce.
+        showWordCardForTest("\xE9\xA3\x9F"); // 食
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->Yield(10);
+        ctx->LogInfo("captured %s", captureHostWindow(ctx, "en", "card_stroke_numbers_dense").c_str());
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
     /* ── The capture popups (spec 025 US2) ─────────────────────────────
      *
      * Two hand-written popups, presented the way a capture presents them
@@ -1741,7 +1764,16 @@ void registerTests(ImGuiTestEngine *engine)
                 const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
                 const std::string glyph = text.substr(i, length);
                 i += length;
-                if (JText::verticalForm(JText::codepoints(glyph).front()).form == JText::VerticalForm::None)
+                // Judged: what a column draws differently from a row - the
+                // font's vertical glyph, or turned (research R12).
+                const JText::VerticalFont *font = JText::installedVerticalFont();
+                IM_CHECK_NO_RET(font != nullptr);
+                if (font == nullptr)
+                {
+                    break;
+                }
+                const JText::VerticalGlyph column = font->glyph(JText::codepoints(glyph).front());
+                if (!column.substituted && !column.rotate)
                 {
                     continue;
                 }
@@ -1752,6 +1784,35 @@ void registerTests(ImGuiTestEngine *engine)
             }
         };
     }
+
+    /* ImGui widened (spec 025 R12, T043): a kanji beyond U+FFFF, which a
+     * 16-bit ImWchar could not name, and one of the font's vertical glyphs,
+     * which has no code point and is reached through its alias, are both in
+     * the live atlas and have ink.
+     */
+    test = IM_REGISTER_TEST(engine, "kaiwa_jtext", "the_whole_font_is_reachable");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        ImFont *font = ImGui::GetIO().Fonts->Fonts[0];
+        ImFontBaked *baked = font->GetFontBaked(42.0f);
+        const ImFontGlyph *shikaru = baked->FindGlyphNoFallback(static_cast<ImWchar>(0x20B9F)); // 𠮟
+        IM_CHECK_NO_RET(shikaru != nullptr && shikaru->Visible);
+        const JText::VerticalFont *vertical = JText::installedVerticalFont();
+        IM_CHECK_NO_RET(vertical != nullptr);
+        if (vertical != nullptr)
+        {
+            const JText::VerticalGlyph bar = vertical->glyph(0x30FC); // ー in a column
+            IM_CHECK_NO_RET(bar.substituted);
+            const ImFontGlyph *alias = baked->FindGlyphNoFallback(static_cast<ImWchar>(bar.draw));
+            IM_CHECK_NO_RET(alias != nullptr && alias->Visible);
+            // The designed vertical bar stands: taller than it is wide.
+            if (alias != nullptr)
+            {
+                ctx->LogInfo("U+%04X for ー: %.1f x %.1f", bar.draw, alias->X1 - alias->X0, alias->Y1 - alias->Y0);
+                IM_CHECK_NO_RET(alias->Y1 - alias->Y0 > alias->X1 - alias->X0);
+            }
+        }
+    };
 
     /* A vertical popup (spec 025 T032): ワールド ・ ワイド を 世界 in a box
      * that holds them as two columns. A word is one word down a column -
@@ -2023,6 +2084,7 @@ int main(int argc, char **argv)
         std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
         ImFontConfig fontCfg;
         fontCfg.FontDataOwnedByAtlas = false;
+        JText::installVerticalFont(fontCfg, std::span<const uint8_t>(fontData.data(), fontData.size())); // spec 025 R12
         io.Fonts
             ->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg)
             ->Scale = 2.0f;

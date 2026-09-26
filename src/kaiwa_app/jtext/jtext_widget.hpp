@@ -14,7 +14,9 @@
 
 #include "imgui.h"
 
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace JText
@@ -35,8 +37,20 @@ struct Interaction
     std::vector<ScreenRect> screenRects; ///< Every word's rectangles in screen pixels.
 };
 
-/// The measure the widget uses: the current ImGui font.
+/// The measure the widget uses: the current ImGui font, and - once
+/// installVerticalFont has read it - the font's own vertical glyphs.
 Measure measureWithCurrentFont();
+
+class VerticalFont;
+
+/// Read the font's vertical tables from @p bytes and have @p config's font
+/// load through the glyph-alias loader, so its vertical glyphs can be drawn
+/// (glyph_alias_loader.hpp). Call before AddFontFromMemoryTTF with the same
+/// bytes, for every load of the font; the tables are read once and kept.
+void installVerticalFont(ImFontConfig &config, std::span<const uint8_t> bytes);
+
+/// The tables installVerticalFont read, or null before it has.
+const VerticalFont *installedVerticalFont();
 
 /// Draws @p layout of @p tokens at the cursor (or at @p origin, in screen
 /// pixels), registering each word as an item. Advances the cursor by the

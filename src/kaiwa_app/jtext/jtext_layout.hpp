@@ -16,7 +16,6 @@
 #pragma once
 
 #include "nihongo/furigana.hpp"
-#include "vertical_forms.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -78,6 +77,25 @@ struct Token
     bool pinned = false;     ///< Drawn with the pinned mark; the caller keeps the state.
 };
 
+/// How a glyph is drawn in a column (Cell::form).
+enum class VerticalForm
+{
+    None,       ///< Upright, as in a row.
+    Substitute, ///< The font's own vertical glyph (its `vert` feature).
+    Rotate      ///< Turned a quarter turn clockwise, on the em box's centre line.
+};
+
+/// How one character stands in a column, as the font and Unicode say
+/// (vertical_font.hpp answers it for a real font).
+struct VerticalGlyph
+{
+    uint32_t draw = 0;        ///< The code point to draw: an alias for the font's vertical glyph, or the character.
+    bool rotate = false;      ///< Turned; advances by its horizontal width.
+    bool substituted = false; ///< `draw` is one of the font's own alternates (vertical, or Japanese).
+    float advance = 1.0f;     ///< Down the column, in em: vmtx upright, the glyph's width turned (<= 0: measure it).
+    float topBearing = -1.0f; ///< From the cell's top to the glyph's top, in em; < 0 unknown.
+};
+
 /// The measuring the layout needs, injected so it runs without a font.
 struct Measure
 {
@@ -91,6 +109,10 @@ struct Measure
     /// to descent, 1.448 em for the bundled font - so a column, one em wide,
     /// is narrower than the size.
     float em = 1.0f;
+    /// How a character stands in a column. Unset: every glyph upright,
+    /// advancing by its own width, placed by the line - what a font without
+    /// vertical tables gets.
+    std::function<VerticalGlyph(uint32_t codepoint)> vertical;
 };
 
 struct Request
@@ -122,6 +144,9 @@ struct Cell
     bool rotate = false;
     VerticalForm form = VerticalForm::None;
     int line = 0; ///< Row (horizontal) or column (vertical) index, in reading order.
+    /// Upright in a column: the glyph's top this far below the cell's top,
+    /// in pixels (the font's vmtx top bearing); < 0 when the font has none.
+    float inkTop = -1.0f;
 };
 
 /// A word's rectangle on one line; a word broken across lines has two.

@@ -157,7 +157,7 @@ set(TESTCASE_UI
     # Spec 025: the Japanese text widget's layout and its vertical-form
     # table, renderer-free like the ruby layout above them.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_jtext_layout.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_vertical_forms.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_font_tables.cc
     # Spec 022: the reading strip's decisions - placement, wrapping, the
     # familiarity rule, what the translation line may claim. kaiwa_app has no
     # GUI test harness, so these ARE the strip's tests; all three modules are
@@ -220,7 +220,9 @@ set(TESTCASE_UI
     # Spec 025: the widget's layout and form table are renderer-free for
     # the same reason; the drawing half lives in the UI host only.
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/jtext_layout.cc
-    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/vertical_forms.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/font_tables.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/vertical_orientation.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/vertical_font.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_card_model.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_relationships.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/flashcard_save.cc
@@ -399,6 +401,12 @@ if(KAIWA_WITH_MECAB)
         target_link_libraries(KaiwaCPP_tests PRIVATE psapi)
     endif()
 endif()
+
+# Spec 025 R12: tst_font_tables reads the bundled font and holds the reader
+# against fontTools' reading of it.
+target_compile_definitions(KaiwaCPP_tests PRIVATE
+    KAIWA_BUNDLED_FONT="${CMAKE_SOURCE_DIR}/fonts/NotoSansJP-Regular.ttf"
+    KAIWA_FONT_VERTICAL_EXPECT="${CMAKE_SOURCE_DIR}/tests/data/jtext/font-vertical-expect.txt")
 
 set_target_properties(KaiwaCPP_tests PROPERTIES PREFIX "")
 set_target_properties(KaiwaCPP_tests PROPERTIES OUTPUT_NAME "cpp_tests")

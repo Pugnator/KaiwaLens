@@ -69,42 +69,15 @@ struct Glyph
     int byteBegin = 0;
     int byteEnd = 0;
     float advance = 0.0f; ///< Along the writing direction, at the layout's size.
+    VerticalGlyph column; ///< In a column: what is drawn, and how.
 };
 
-/// UTF-8 of one codepoint, for measuring a substitute the text does not hold.
-std::string utf8Of(uint32_t cp)
-{
-    std::string out;
-    if (cp < 0x80)
-    {
-        out += static_cast<char>(cp);
-    }
-    else if (cp < 0x800)
-    {
-        out += static_cast<char>(0xC0 | (cp >> 6));
-        out += static_cast<char>(0x80 | (cp & 0x3F));
-    }
-    else if (cp < 0x10000)
-    {
-        out += static_cast<char>(0xE0 | (cp >> 12));
-        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (cp & 0x3F));
-    }
-    else
-    {
-        out += static_cast<char>(0xF0 | (cp >> 18));
-        out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
-        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (cp & 0x3F));
-    }
-    return out;
-}
-
-/// @p vertical: a glyph drawn as its vertical presentation form is measured
-/// as that form. The source's own advance is the horizontal one - 536 units
-/// for the en dash, 894 for the em dash, where their forms are a full em -
-/// and measuring by it shortened their cells and pulled every glyph after
-/// them up the column (spec 025 T031, the dashes set).
+/// @p vertical: each glyph as the font and Unicode set it in a column
+/// (Measure::vertical). Upright glyphs advance by their vmtx advance - the
+/// font's vertical glyph, not the source: the en dash's own advance is 536
+/// units, and measuring by it shortened its cell and pulled everything after
+/// it up the column (T031). Turned glyphs advance by their horizontal width,
+/// as the browser sets them.
 std::vector<Glyph> glyphsOf(std::string_view text, const Measure &measure, float size, bool vertical = false)
 {
     std::vector<Glyph> out;
@@ -121,9 +94,23 @@ std::vector<Glyph> glyphsOf(std::string_view text, const Measure &measure, float
         g.byteBegin = static_cast<int>(i);
         g.byteEnd = static_cast<int>(i + length);
         g.codepoint = codepoints(text.substr(i, length)).front();
-        const VerticalFormEntry form = vertical ? verticalForm(g.codepoint) : VerticalFormEntry{};
-        g.advance = form.form == VerticalForm::Substitute ? measure.width(utf8Of(form.substitute), size)
-                                                          : measure.width(text.substr(i, length), size);
+        g.advance = measure.width(text.substr(i, length), size);
+        g.column.draw = g.codepoint;
+        if (vertical && measure.vertical)
+        {
+            g.column = measure.vertical(g.codepoint);
+            if (g.column.draw == 0)
+            {
+                g.column.draw = g.codepoint;
+            }
+            // Down the column: the vmtx advance upright, the drawn glyph's own
+            // width turned (in em either way); a turned glyph with no advance
+            // given keeps the width measured.
+            if (!g.column.rotate || g.column.advance > 0.0f)
+            {
+                g.advance = g.column.advance * size * measure.em;
+            }
+        }
         out.push_back(g);
         i += length;
     }
@@ -366,22 +353,17 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
     {
         Cell cell;
         cell.token = t;
-        cell.codepoint = g.codepoint;
+        cell.codepoint = g.column.draw;
         cell.byteBegin = g.byteBegin;
         cell.byteEnd = g.byteEnd;
         cell.pos = {static_cast<float>(column), y};
         cell.size = {colW, g.advance};
         cell.line = column;
-        const VerticalFormEntry form = verticalForm(g.codepoint);
-        cell.form = form.form;
-        if (form.form == VerticalForm::Substitute)
-        {
-            cell.codepoint = form.substitute;
-        }
-        else if (form.form == VerticalForm::Rotate)
-        {
-            cell.rotate = true;
-        }
+        cell.rotate = g.column.rotate;
+        cell.form = g.column.rotate        ? VerticalForm::Rotate
+                    : g.column.substituted ? VerticalForm::Substitute
+                                           : VerticalForm::None;
+        cell.inkTop = !g.column.rotate && g.column.topBearing >= 0.0f ? g.column.topBearing * colW : -1.0f;
         out.cells.push_back(cell);
     };
 
@@ -472,11 +454,6 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
     for (auto &cell : out.cells)
     {
         cell.pos.x = columnX(cell.pos.x);
-        if (cell.form == VerticalForm::Offset)
-        {
-            cell.pos.x += kSmallKanaOffset * colW;
-            cell.pos.y -= kSmallKanaOffset * colW;
-        }
     }
     for (auto &word : out.words)
     {

@@ -21,6 +21,7 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include "kaiwa_snippet.hpp"
+#include "jtext/jtext_widget.hpp"
 #include "ocr_popups.hpp"
 #include "popup_host_window.hpp"
 #include "lookup_log.hpp"
@@ -352,6 +353,8 @@ int main()
     std::copy(font_FontNotoSansData, font_FontNotoSansData + font_FontNotoSansSize, fontData.begin());
     ImFontConfig fontCfg;
     fontCfg.FontDataOwnedByAtlas = false; // vector is the sole owner; ImGui must not free this pointer
+    // The font's own vertical glyphs, reachable through aliases (spec 025 R12).
+    JText::installVerticalFont(fontCfg, std::span<const uint8_t>(fontData.data(), fontData.size()));
     io.Fonts->AddFontFromMemoryTTF(reinterpret_cast<void *>(fontData.data()), font_FontNotoSansSize, 21.0f, &fontCfg)
         ->Scale = 2.0f;
 
