@@ -1,16 +1,18 @@
-# Spec 026 T006: Windows interface captures, 2026-09-26, the build of commit fdbe0a38 plus
-# the T002 socket shim (no drawing change). kotoba_ui_tests --language en --corpus
-# <corpus 2026-09-25>; 34/39 passed (the 5 vertical_column gates wait for spec 025 T036).
-# T050 compares the Linux CI captures of the same names against these, pixel by pixel.
+# Spec 026 T006: Windows interface captures, 2026-09-26, English. kotoba_ui_tests --language en
+# --corpus <corpus 2026-09-25>, with a fresh user database per run; 34/39 passed (the 5
+# vertical_column gates wait for spec 025 T036). T050 compares the Linux CI captures of the same
+# names against these. card*: identical run to run. jtext*: up to ~10 levels on a few dozen edge
+# pixels differ run to run (glyph-atlas bleed under rotated/scaled quads, noted in tasks.md T050),
+# so they are compared with that tolerance until it is fixed.
 # <file>	<size>	<sha256 of the RGBA pixels>
 card.png	1027x760	e0e62c0b63bbcac6e5faa57096d33b459855e464176a2bf182537b5904c02c66
-card_reading_lines.png	1027x760	d305ec917cd3a42d48850c90b355b64782adf3297d204a9b32ca7dd77cfbcf47
-card_stroke_numbers.png	1027x760	cbfcd2d72f59dfbbe2336e77284959b15a96dba533fd180a250a69d522acfad3
-card_stroke_numbers_dense.png	1027x760	ae9c01bd56bc0aa5f7ba64f03c15a648d64cbff8b24a635b1f5af2f2cc13fd00
-jtext-quality.png	1027x760	6d34f8d2a528a587b71af6dc15a6092ad585b21f74cb738520bf3e40a1df6554
+card_reading_lines.png	1027x760	4ca68b028b0061d2e3305ac2f7296bc30d709a2d69f2cb41c5e5c2804621edf3
+card_stroke_numbers.png	1027x760	5378ad7c1ffbc16c157f42020aeb464c7be0061b2a216c9314c7147fc44dd896
+card_stroke_numbers_dense.png	1027x760	dbe0abcb3bdaa883a628b79b3e7a574412551f7198757b1a4c620483ce9ff5ab
+jtext-quality.png	1027x760	8f2ef7a20195199514975bccd32939b98f791f992f732251fcc498c031c7b97c
 jtext-vertical-brackets.png	1027x760	9dcc153d052f14b8a68e791bab045698d7e7252b1cbf14962573baa6de934130
 jtext-vertical-dashes.png	1027x760	0599f80a91ecfa816f668f25537c28f7af7d5bec3d080e151394fe4808351b03
 jtext-vertical-punct.png	1027x760	c6729ebcf52c36cbaf9bffad3650dcc6fb213e01ae95383a82a98c53e87d67c2
-jtext-vertical-sentence.png	1027x760	7c0539a906a995dea6693642d2582bcf4e6ccc034a41ec693fdf51072c496c9c
-jtext-vertical-smallkana.png	1027x760	c72fe4057b86b0f1e381e6518c484074e8bb6627de302d2f24c0196f18a7e7d6
+jtext-vertical-sentence.png	1027x760	982fd01e772cd07f871f63fa8edc34c397775aee49d20f112c42b35839aec225
+jtext-vertical-smallkana.png	1027x760	75dd8683798fb2a2712c277cd04f05ae07d6c1ae6c2f15d6e78a2886eb034050
 jtext_vertical_words.png	1027x760	a916ee00e0007fcc4345b0fb2addb81a63a34d007b46f7b3997477269a15803e

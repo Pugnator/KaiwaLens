@@ -1507,7 +1507,8 @@ void registerTests(ImGuiTestEngine *engine)
         showWordCardForTest("\xE9\xA3\x9F\xE3\x81\xB9\xE3\x81\xBE\xE3\x81\x9B\xE3\x82\x93"); // 食べません
         IM_CHECK_NO_RET(waitForCardContent(ctx));
         ctx->Yield(6);
-        const std::string file = captureHostWindow(ctx, "en", "card_reading_lines");
+        const std::string file =
+            captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), "card_reading_lines");
         ctx->LogInfo("captured %s", file.c_str());
         hideWordCardForTest();
         ctx->Yield(2);
@@ -1524,13 +1525,16 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->SetRef("//###KaiwaLensWordInfo");
         ctx->ItemClick("**/###card.tab.kanji");
         ctx->Yield(10); // the strokes arrive from the corpus a frame or two after the card
-        const std::string file = captureHostWindow(ctx, "en", "card_stroke_numbers");
+        const std::string file =
+            captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), "card_stroke_numbers");
         ctx->LogInfo("captured %s", file.c_str());
         // And a dense one, where the clear space is scarce.
         showWordCardForTest("\xE9\xA3\x9F"); // 食
         IM_CHECK_NO_RET(waitForCardContent(ctx));
         ctx->Yield(10);
-        ctx->LogInfo("captured %s", captureHostWindow(ctx, "en", "card_stroke_numbers_dense").c_str());
+        ctx->LogInfo(
+            "captured %s",
+            captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), "card_stroke_numbers_dense").c_str());
         hideWordCardForTest();
         ctx->Yield(2);
     };
@@ -2116,16 +2120,21 @@ int main(int argc, char **argv)
             corpus = argv[i + 1];
         }
     }
-    if (corpus.empty())
+    // A fresh user database every run (spec 026 T006). The card counts a
+    // word's lookups and says "Looked up 2 times since <date>" from the
+    // second one on, so a user database kept between runs made each run's
+    // captures differ from the last - by the count, and by the day. Cleared
+    // at start rather than at exit: the host ends in std::_Exit, and on
+    // Windows SQLite may still hold the file then.
+    const std::filesystem::path userDir = std::filesystem::temp_directory_path() / "kaiwa-ui-tests" / "user";
     {
-        kaiwaCoreInit();
+        std::error_code ec;
+        std::filesystem::remove_all(userDir, ec);
     }
-    else
-    {
-        KaiwaCoreConfig config;
-        config.corpusPath = corpus;
-        kaiwaCoreInit(config);
-    }
+    KaiwaCoreConfig config;
+    config.corpusPath = corpus; // empty: the configured corpus
+    config.userDataDir = userDir.string();
+    kaiwaCoreInit(config);
     Log::get().configure(TraceType::console);
     Log::get().set_level(TraceSeverity::info);
     LOG_INFO("=== Kotoba Battle UI tests (#376) ===\n");
