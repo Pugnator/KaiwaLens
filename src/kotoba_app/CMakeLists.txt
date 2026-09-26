@@ -73,7 +73,7 @@ else()
   set_target_properties(KOTOBA_APP PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 
-target_link_libraries(KOTOBA_APP PUBLIC kaiwa_imgui glfw opengl32)
+target_link_libraries(KOTOBA_APP PUBLIC kaiwa_platform kaiwa_imgui glfw opengl32)
 
 target_compile_definitions(KOTOBA_APP PRIVATE
   $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>

@@ -20,6 +20,14 @@ set(KAIWA_PLATFORM_COMMON
 
 # The portable half: what cpp_tests links on every system, with or without
 # the applications.
+# Services that need no window, so the tests can link them on every system:
+# the system's side of the locale, and on Windows the UTF-16 helpers.
+if(WIN32)
+  list(APPEND KAIWA_PLATFORM_COMMON win32/text_win32.cc win32/locale_win32.cc)
+else()
+  list(APPEND KAIWA_PLATFORM_COMMON linux/locale_posix.cc)
+endif()
+
 add_library(kaiwa_platform_core STATIC ${KAIWA_PLATFORM_COMMON})
 target_include_directories(kaiwa_platform_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(kaiwa_platform_core PUBLIC cxx_std_23)

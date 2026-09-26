@@ -7,12 +7,7 @@
 #include "logger/log.hpp"
 #include "settings/manager.hpp"
 
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <cstdlib>
-#include <ctime>
-#endif
+#include "kaiwa/platform/locale.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -22,10 +17,6 @@
 #include <mutex>
 #include <set>
 #include <unordered_map>
-
-#ifndef LOCALE_SMONTHDAY
-#define LOCALE_SMONTHDAY 0x00000078 // the locale's month-and-day picture ("MMMM d", "d MMMM")
-#endif
 
 namespace KaiwaUI::Text
 {
@@ -246,42 +237,10 @@ const char *trLocked(State &s, std::string_view key)
     return found->second.c_str();
 }
 
-#ifdef _WIN32
-std::wstring widen(std::string_view utf8)
-{
-    if (utf8.empty())
-    {
-        return {};
-    }
-    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
-    std::wstring out(static_cast<std::size_t>(n > 0 ? n : 0), L'\0');
-    if (n > 0)
-    {
-        MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), out.data(), n);
-    }
-    return out;
-}
-
-std::string narrow(std::wstring_view wide)
-{
-    if (wide.empty())
-    {
-        return {};
-    }
-    const int n =
-        WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
-    std::string out(static_cast<std::size_t>(n > 0 ? n : 0), '\0');
-    if (n > 0)
-    {
-        WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), out.data(), n, nullptr, nullptr);
-    }
-    return out;
-}
-
-#else
-// Spec 026 T002: a portable stand-in with the same contracts until the
-// platform's Locale service takes these over (T022 on Windows, T041 on
-// Linux). wchar_t is UTF-32 here, so a code point is one unit.
+// UTF-8 to the wide strings the Windows-only callers still hand to the
+// system (message boxes, the tour's native windows) and back: plain C++, so
+// this file names no system (spec 026 T022). UTF-16 where wchar_t is 16
+// bits, surrogate pairs and all; UTF-32 where it is 32.
 std::wstring widen(std::string_view utf8)
 {
     std::wstring out;
@@ -295,6 +254,17 @@ std::wstring widen(std::string_view utf8)
         {
             cp = (cp << 6) | (static_cast<unsigned char>(utf8[i + k]) & 0x3F);
         }
+        if constexpr (sizeof(wchar_t) == 2)
+        {
+            if (cp >= 0x10000)
+            {
+                cp -= 0x10000;
+                out.push_back(static_cast<wchar_t>(0xD800 + (cp >> 10)));
+                out.push_back(static_cast<wchar_t>(0xDC00 + (cp & 0x3FF)));
+                i += static_cast<std::size_t>(len);
+                continue;
+            }
+        }
         out.push_back(static_cast<wchar_t>(cp));
         i += static_cast<std::size_t>(len);
     }
@@ -305,9 +275,21 @@ std::string narrow(std::wstring_view wide)
 {
     std::string out;
     out.reserve(wide.size());
-    for (const wchar_t w : wide)
+    for (std::size_t i = 0; i < wide.size(); ++i)
     {
-        const auto cp = static_cast<char32_t>(w);
+        char32_t cp = static_cast<char32_t>(wide[i]);
+        if constexpr (sizeof(wchar_t) == 2)
+        {
+            if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < wide.size())
+            {
+                const auto low = static_cast<char32_t>(wide[i + 1]);
+                if (low >= 0xDC00 && low <= 0xDFFF)
+                {
+                    cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+                    ++i;
+                }
+            }
+        }
         if (cp < 0x80)
         {
             out.push_back(static_cast<char>(cp));
@@ -333,106 +315,6 @@ std::string narrow(std::wstring_view wide)
     }
     return out;
 }
-#endif
-
-/// The Windows locale whose number and date conventions the interface
-/// language follows. The pseudo-language borrows English's.
-std::wstring localeFor(std::string_view code)
-{
-    static const std::map<std::string, std::wstring, std::less<>> kRegions = {
-        {"en", L"en-US"}, {"ru", L"ru-RU"}, {"uk", L"uk-UA"}, {"pl", L"pl-PL"}, {"de", L"de-DE"},
-    };
-    if (code == kPseudo)
-    {
-        return L"en-US";
-    }
-    const auto found = kRegions.find(code);
-    return found != kRegions.end() ? found->second : widen(code);
-}
-
-#ifdef _WIN32
-std::wstring localeInfo(const std::wstring &locale, LCTYPE type, const wchar_t *fallback)
-{
-    wchar_t buffer[32] = {};
-    return GetLocaleInfoEx(locale.c_str(), type, buffer, 32) > 0 ? std::wstring(buffer) : std::wstring(fallback);
-}
-
-/// "3;0" -> 3, "3;2;0" -> 32: NUMBERFMTW's encoding of LOCALE_SGROUPING.
-UINT groupingOf(const std::wstring &text)
-{
-    UINT value = 0;
-    for (std::size_t i = 0; i < text.size(); ++i)
-    {
-        const wchar_t c = text[i];
-        if (c >= L'0' && c <= L'9')
-        {
-            const bool lastZero = c == L'0' && i + 1 == text.size() && i > 0;
-            if (!lastZero)
-            {
-                value = value * 10 + static_cast<UINT>(c - L'0');
-            }
-        }
-    }
-    return value == 0 ? 3 : value;
-}
-
-std::string formatNumber(const std::wstring &locale, const std::wstring &digits, int decimals)
-{
-    const std::wstring decimal = localeInfo(locale, LOCALE_SDECIMAL, L".");
-    const std::wstring thousand = localeInfo(locale, LOCALE_STHOUSAND, L",");
-    const std::wstring grouping = localeInfo(locale, LOCALE_SGROUPING, L"3;0");
-    const std::wstring negative = localeInfo(locale, LOCALE_INEGNUMBER, L"1");
-
-    NUMBERFMTW fmt{};
-    fmt.NumDigits = static_cast<UINT>(decimals);
-    fmt.LeadingZero = 1;
-    fmt.Grouping = groupingOf(grouping);
-    fmt.lpDecimalSep = const_cast<wchar_t *>(decimal.c_str());
-    fmt.lpThousandSep = const_cast<wchar_t *>(thousand.c_str());
-    fmt.NegativeOrder = static_cast<UINT>(negative.empty() ? 1 : negative[0] - L'0');
-
-    wchar_t buffer[96] = {};
-    if (GetNumberFormatEx(locale.c_str(), 0, digits.c_str(), &fmt, buffer, 96) <= 0)
-    {
-        return narrow(digits);
-    }
-    return narrow(buffer);
-}
-#else
-/// The separators Windows gives each shipped interface language's locale:
-/// en-US 1,234.5; ru-RU, uk-UA and pl-PL 1 234,5 (a no-break space); de-DE
-/// 1.234,5. Groups of three; a leading minus.
-std::string formatNumber(const std::wstring &locale, const std::wstring &digits, int decimals)
-{
-    const std::string code = narrow(locale).substr(0, 2);
-    const bool comma = code == "ru" || code == "uk" || code == "pl" || code == "de";
-    const std::string decimal = comma ? "," : ".";
-    const std::string thousand = code == "de" ? "." : comma ? "\xC2\xA0" : ",";
-
-    std::string text = narrow(digits);
-    std::string sign;
-    if (!text.empty() && text[0] == '-')
-    {
-        sign = "-";
-        text.erase(0, 1);
-    }
-    const std::size_t dot = text.find('.');
-    std::string whole = text.substr(0, dot);
-    std::string fraction = dot == std::string::npos ? "" : text.substr(dot + 1);
-    fraction.resize(static_cast<std::size_t>(std::max(decimals, 0)), '0');
-
-    std::string grouped;
-    for (std::size_t i = 0; i < whole.size(); ++i)
-    {
-        if (i > 0 && (whole.size() - i) % 3 == 0)
-        {
-            grouped += thousand;
-        }
-        grouped += whole[i];
-    }
-    return sign + grouped + (fraction.empty() ? "" : decimal + fraction);
-}
-#endif
 
 } // namespace
 
@@ -487,60 +369,11 @@ void initFrom(std::string_view setting, const std::vector<std::string> &windowsD
     }
 }
 
-/// Windows' display languages, most preferred first: "ru-RU", "en-US".
-/// The display language, not the formats one (research R10).
+/// The learner's display languages, most preferred first: "ru-RU",
+/// "en-US" - the display language, not the formats one (research R10).
 static std::vector<std::string> windowsDisplayLanguages()
 {
-    std::vector<std::string> languages;
-#ifndef _WIN32
-    // Spec 026 T002 stand-in until the Locale service (T041): the POSIX
-    // message-language variables, most preferred first, as "ru-RU".
-    const auto add = [&languages](std::string value)
-    {
-        value = value.substr(0, value.find_first_of(".@"));
-        if (value.empty() || value == "C" || value == "POSIX")
-        {
-            return;
-        }
-        std::replace(value.begin(), value.end(), '_', '-');
-        languages.push_back(value);
-    };
-    if (const char *list = std::getenv("LANGUAGE"); list != nullptr && *list != '\0')
-    {
-        std::string all(list);
-        for (std::size_t start = 0; start <= all.size();)
-        {
-            const std::size_t end = std::min(all.find(':', start), all.size());
-            add(all.substr(start, end - start));
-            start = end + 1;
-        }
-    }
-    for (const char *name : {"LC_ALL", "LC_MESSAGES", "LANG"})
-    {
-        if (const char *value = std::getenv(name); value != nullptr && *value != '\0')
-        {
-            add(value);
-            break;
-        }
-    }
-    return languages;
-#else
-    ULONG count = 0;
-    ULONG size = 0;
-    if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &size) && size > 0)
-    {
-        std::wstring buffer(size, L'\0');
-        if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, buffer.data(), &size))
-        {
-            // A double-NUL-terminated list: "ru-RU\0en-US\0\0".
-            for (const wchar_t *p = buffer.c_str(); *p != L'\0'; p += wcslen(p) + 1)
-            {
-                languages.push_back(narrow(p));
-            }
-        }
-    }
-    return languages;
-#endif
+    return Kaiwa::Platform::Locale::uiLanguages();
 }
 
 void init()
@@ -641,15 +474,15 @@ std::string plural(std::string_view key, long long n, Lang::Args args)
 
 std::string number(long long n)
 {
-    return formatNumber(localeFor(currentCode()), std::to_wstring(n), 0);
+    return Kaiwa::Platform::Locale::formatNumber(currentCode(), std::to_string(n), 0);
 }
 
 std::string number(double value, int decimals)
 {
     decimals = std::clamp(decimals, 0, 9);
-    wchar_t digits[64] = {};
-    swprintf(digits, 64, L"%.*f", decimals, value);
-    return formatNumber(localeFor(currentCode()), digits, decimals);
+    char digits[64] = {};
+    std::snprintf(digits, sizeof digits, "%.*f", decimals, value);
+    return Kaiwa::Platform::Locale::formatNumber(currentCode(), digits, decimals);
 }
 
 std::string keyFor(std::string_view prefix, std::string_view token)
@@ -727,106 +560,15 @@ std::wstring wide(std::string_view utf8)
     return widen(utf8);
 }
 
-#ifndef _WIN32
-// Spec 026 T002 stand-in until the Locale service (T041): what Windows
-// gives the shipped interface languages - en-US "September 23" and
-// "3:04 PM", ru-RU "23 сентября" (the month in the genitive) and "15:04" -
-// and, for any other language, the fallbacks the Windows code uses when
-// the system call fails.
 std::string shortDate(std::time_t when)
 {
-    std::tm local{};
-    localtime_r(&when, &local);
-    static const char *const kRussian[12] = {
-        "\xD1\x8F\xD0\xBD\xD0\xB2\xD0\xB0\xD1\x80\xD1\x8F" /* января */,
-        "\xD1\x84\xD0\xB5\xD0\xB2\xD1\x80\xD0\xB0\xD0\xBB\xD1\x8F" /* февраля */,
-        "\xD0\xBC\xD0\xB0\xD1\x80\xD1\x82\xD0\xB0" /* марта */,
-        "\xD0\xB0\xD0\xBF\xD1\x80\xD0\xB5\xD0\xBB\xD1\x8F" /* апреля */,
-        "\xD0\xBC\xD0\xB0\xD1\x8F" /* мая */,
-        "\xD0\xB8\xD1\x8E\xD0\xBD\xD1\x8F" /* июня */,
-        "\xD0\xB8\xD1\x8E\xD0\xBB\xD1\x8F" /* июля */,
-        "\xD0\xB0\xD0\xB2\xD0\xB3\xD1\x83\xD1\x81\xD1\x82\xD0\xB0" /* августа */,
-        "\xD1\x81\xD0\xB5\xD0\xBD\xD1\x82\xD1\x8F\xD0\xB1\xD1\x80\xD1\x8F" /* сентября */,
-        "\xD0\xBE\xD0\xBA\xD1\x82\xD1\x8F\xD0\xB1\xD1\x80\xD1\x8F" /* октября */,
-        "\xD0\xBD\xD0\xBE\xD1\x8F\xD0\xB1\xD1\x80\xD1\x8F" /* ноября */,
-        "\xD0\xB4\xD0\xB5\xD0\xBA\xD0\xB0\xD0\xB1\xD1\x80\xD1\x8F" /* декабря */};
-    static const char *const kEnglish[12] = {"January", "February", "March",     "April",   "May",      "June",
-                                             "July",    "August",   "September", "October", "November", "December"};
-    const std::string code(currentCode());
-    const int month = std::clamp(local.tm_mon, 0, 11);
-    if (code == "ru")
-    {
-        return std::to_string(local.tm_mday) + " " + kRussian[month];
-    }
-    if (code == "en" || code == kPseudo)
-    {
-        return std::string(kEnglish[month]) + " " + std::to_string(local.tm_mday);
-    }
-    return std::to_string(local.tm_year + 1900) + "-" + std::to_string(local.tm_mon + 1) + "-" +
-           std::to_string(local.tm_mday);
+    return Kaiwa::Platform::Locale::shortDate(currentCode(), when);
 }
 
 std::string shortTime(std::time_t when)
 {
-    std::tm local{};
-    localtime_r(&when, &local);
-    char text[16];
-    const std::string code(currentCode());
-    if (code == "en" || code == kPseudo)
-    {
-        const int hour = local.tm_hour % 12 == 0 ? 12 : local.tm_hour % 12;
-        std::snprintf(text, sizeof text, "%d:%02d %s", hour, local.tm_min, local.tm_hour < 12 ? "AM" : "PM");
-        return text;
-    }
-    std::snprintf(text, sizeof text, "%02d:%02d", local.tm_hour, local.tm_min);
-    return text;
+    return Kaiwa::Platform::Locale::shortTime(currentCode(), when);
 }
-#else
-std::string shortDate(std::time_t when)
-{
-    std::tm local{};
-    localtime_s(&local, &when);
-    SYSTEMTIME st{};
-    st.wYear = static_cast<WORD>(local.tm_year + 1900);
-    st.wMonth = static_cast<WORD>(local.tm_mon + 1);
-    st.wDay = static_cast<WORD>(local.tm_mday);
-    st.wDayOfWeek = static_cast<WORD>(local.tm_wday);
-
-    // The month-and-day picture, passed explicitly: the DATE_MONTHDAY flag
-    // that should select it fails on Windows 10 19045 (measured 2026-09-23)
-    // and the call fell back to "23.09.2026".
-    const std::wstring locale = localeFor(currentCode());
-    const std::wstring picture = localeInfo(locale, LOCALE_SMONTHDAY, L"");
-    wchar_t buffer[80] = {};
-    if ((picture.empty() || GetDateFormatEx(locale.c_str(), 0, &st, picture.c_str(), buffer, 80, nullptr) <= 0) &&
-        GetDateFormatEx(locale.c_str(), DATE_SHORTDATE, &st, nullptr, buffer, 80, nullptr) <= 0)
-    {
-        return std::to_string(st.wYear) + "-" + std::to_string(st.wMonth) + "-" + std::to_string(st.wDay);
-    }
-    return narrow(buffer);
-}
-
-std::string shortTime(std::time_t when)
-{
-    std::tm local{};
-    localtime_s(&local, &when);
-    SYSTEMTIME st{};
-    st.wYear = static_cast<WORD>(local.tm_year + 1900);
-    st.wMonth = static_cast<WORD>(local.tm_mon + 1);
-    st.wDay = static_cast<WORD>(local.tm_mday);
-    st.wHour = static_cast<WORD>(local.tm_hour);
-    st.wMinute = static_cast<WORD>(local.tm_min);
-    const std::wstring locale = localeFor(currentCode());
-    wchar_t buffer[40] = {};
-    if (GetTimeFormatEx(locale.c_str(), TIME_NOSECONDS, &st, nullptr, buffer, 40) <= 0)
-    {
-        char fallback[8];
-        std::snprintf(fallback, sizeof fallback, "%02d:%02d", local.tm_hour, local.tm_min);
-        return fallback;
-    }
-    return narrow(buffer);
-}
-#endif
 
 namespace
 {
