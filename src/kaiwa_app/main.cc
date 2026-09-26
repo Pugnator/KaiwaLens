@@ -49,6 +49,10 @@
 
 #include "app_fonts.hpp"
 #include "metrics/profiler.hpp"
+#include "tray.hpp"
+#include "kaiwa/platform/platform.hpp"
+#include "kaiwa/platform/clipboard.hpp"
+#include "kaiwa/platform/session_lock.hpp"
 
 namespace
 {
@@ -100,38 +104,11 @@ TraceSeverity logSeverityFromName(const std::string &name)
     return TraceSeverity::info;
 }
 
-/// What the tray icon says on hover: the name and the running version, then
-/// whatever the app is currently doing.
-///
-/// The version belongs here because this is the only place it is visible
-/// without opening a window. "Which build am I running?" is the first
-/// question any bug report has to answer, and before this the tooltip said
-/// "KaiwaLens" and nothing else.
-std::wstring trayTooltip(const std::string &status)
-{
-    std::wstring tip = KaiwaUI::Text::wide(KaiwaUI::Text::fill("tray.tip.title", {{"version", KAIWA_VERSION}}));
-    if (!status.empty())
-    {
-        tip += L'\n';
-        tip += KaiwaUI::Text::wide(status);
-    }
-    // szTip is a fixed 128-unit buffer. Truncating the STATUS rather than the
-    // whole string keeps the version readable on a narrow tooltip. Counted
-    // in UTF-16 units now, which is what the buffer holds.
-    constexpr std::size_t kMax = sizeof(nid.szTip) / sizeof(nid.szTip[0]) - 1;
-    if (tip.size() > kMax)
-    {
-        tip.resize(kMax);
-    }
-    return tip;
-}
-
+/// What the tray icon says on hover (KaiwaTray::tooltip): the name and the
+/// running version, then whatever the app is currently doing.
 void setTrayTooltip(const std::string &status)
 {
-    const std::wstring tip = trayTooltip(status);
-    wcsncpy(nid.szTip, tip.c_str(), std::size(nid.szTip) - 1);
-    nid.szTip[std::size(nid.szTip) - 1] = L'\0';
-    Shell_NotifyIconW(NIM_MODIFY, &nid);
+    Kaiwa::Platform::Tray::setTooltip(KaiwaTray::tooltip(status));
 }
 
 /// The tooltip's second line, kept as its phrase and value rather than as
@@ -162,15 +139,42 @@ void refreshNativeText()
 void showTrayBalloon(const std::string &title, const std::string &text)
 {
     RECORD_CALL();
-    NOTIFYICONDATAW balloon = nid;
-    balloon.uFlags = NIF_INFO;
-    balloon.dwInfoFlags = NIIF_WARNING;
-    wcsncpy(balloon.szInfoTitle, KaiwaUI::Text::wide(title).c_str(), std::size(balloon.szInfoTitle) - 1);
-    balloon.szInfoTitle[std::size(balloon.szInfoTitle) - 1] = L'\0';
-    wcsncpy(balloon.szInfo, KaiwaUI::Text::wide(text).c_str(), std::size(balloon.szInfo) - 1);
-    balloon.szInfo[std::size(balloon.szInfo) - 1] = L'\0';
-    Shell_NotifyIconW(NIM_MODIFY, &balloon);
+    Kaiwa::Platform::Tray::notify(title, text);
 }
+
+namespace
+{
+/// What the system said since the last frame (spec 026: the platform's
+/// events, where the Windows message loop used to act on them directly).
+void handlePlatformEvent(const Kaiwa::Platform::Event &event)
+{
+    using namespace Kaiwa::Platform;
+    if (const auto *tray = std::get_if<TrayCommand>(&event))
+    {
+        KaiwaTray::onCommand(tray->item);
+    }
+    else if (std::holds_alternative<ClipboardChanged>(event))
+    {
+        const std::string text = Clipboard::text();
+        if (!text.empty())
+        {
+            SnippetProcessor::get().addSnippet(text);
+        }
+    }
+    else if (std::holds_alternative<SessionLocked>(event))
+    {
+        LOG_DEBUG("Session locked\n");
+    }
+    else if (std::holds_alternative<SessionUnlocked>(event))
+    {
+        LOG_DEBUG("Session unlocked\n");
+    }
+    else if (std::holds_alternative<QuitRequested>(event))
+    {
+        isAppRunning = false;
+    }
+}
+} // namespace
 
 namespace
 {
@@ -239,26 +243,20 @@ int main()
         }
     }
 
-    HWND mainHhiddenWindow = CreateHiddenWindow();
-    if (mainHhiddenWindow == nullptr)
+    // The platform boundary (spec 026): the hidden window the tray, the
+    // clipboard and session changes report to, and the message pump.
+    if (!Kaiwa::Platform::init({"KaiwaLens", /*overlay=*/true}))
     {
         LOG_DEBUG("Window creation failed.\n");
+        // Wide, so the text survives any system code page (spec 024, FR-012).
+        MessageBoxW(nullptr, KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.window_failed")).c_str(),
+                    KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.error")).c_str(), MB_OK | MB_ICONERROR);
         return 0;
     }
-
-    if (!WTSRegisterSessionNotification(mainHhiddenWindow, NOTIFY_FOR_ALL_SESSIONS))
-    {
-        return 1;
-    }
-
-    if (AddClipboardFormatListener(mainHhiddenWindow))
-    {
-        LOG_DEBUG("Clipboard listener added\n");
-    }
-    else
-    {
-        LOG_DEBUG("Failed to add clipboard listener\n");
-    }
+    // Logged, not fatal: a refused registration used to end the process
+    // here, although the notification is only ever logged.
+    Kaiwa::Platform::SessionLock::watch();
+    Kaiwa::Platform::Clipboard::watch(true);
 
     LOG_INFO("=== KaiwaLens Hotkeys ===\n");
     std::thread hotkeyThread(systemHotkeyListener); // logs each registration
@@ -277,21 +275,10 @@ int main()
 
     HICON hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(AppIcon));
     SendMessage(glfwGetWin32Window(overlayWindow), WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
-    nid.cbSize = sizeof(NOTIFYICONDATAW);
-    nid.hWnd = mainHhiddenWindow;
-    nid.uID = 1;
-    nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
-    nid.uCallbackMessage = WM_TRAYICON;
-    nid.hIcon = hIcon;
-    {
-        // Registered WITH the version already in it: the icon exists for a
-        // while before OCR reports in, and hovering during that window used
-        // to show a bare name.
-        const std::wstring tip = trayTooltip("");
-        wcsncpy(nid.szTip, tip.c_str(), std::size(nid.szTip) - 1);
-        nid.szTip[std::size(nid.szTip) - 1] = L'\0';
-    }
-    Shell_NotifyIconW(NIM_ADD, &nid);
+    // Registered WITH the version already in it: the icon exists for a
+    // while before OCR reports in, and hovering during that window used to
+    // show a bare name. The menu is built each time it opens.
+    Kaiwa::Platform::Tray::show(KaiwaTray::tooltip(""), KaiwaTray::buildMenu);
 
     if (!gladLoadGL())
     {
@@ -494,16 +481,10 @@ int main()
             refreshNativeText();
         }
 
-        MSG msg;
-        while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
+        Kaiwa::Platform::pump();
+        for (Kaiwa::Platform::Event event; Kaiwa::Platform::nextEvent(event);)
         {
-            if (msg.message == WM_QUIT)
-            {
-                isAppRunning = false;
-                break;
-            }
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
+            handlePlatformEvent(event);
         }
         if (!isAppRunning)
         {
@@ -714,7 +695,7 @@ int main()
     glfwDestroyWindow(overlayWindow);
     glfwTerminate();
     Gdiplus::GdiplusShutdown(gdiplusToken);
-    Shell_NotifyIconW(NIM_DELETE, &nid);
+    Kaiwa::Platform::shutdown();
     LOG_DEBUG("Exiting...\n");
     return 0;
 }

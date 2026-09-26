@@ -40,12 +40,6 @@ extern std::atomic<KaiwaMode> kaiwaCurrentMode;
 /// word info was opened from a watch-mode popup (so watching resumes).
 extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 
-/// Wide, so the tooltip and balloons survive any system code page
-/// (spec 024, FR-012).
-extern NOTIFYICONDATAW nid;
-
-#define WM_TRAYICON (WM_USER + 1)
-#define ID_TRAYICON 1
 #define HOTKEY_CAPTURE_SCREEN 1
 #define HOTKEY_DICTIONARY 3
 #define HOTKEY_GRAMMAR 4
@@ -57,7 +51,6 @@ extern NOTIFYICONDATAW nid;
 #define WM_KAIWA_SYNC_TOUR (WM_APP + 2)
 
 extern std::atomic<bool> isAppRunning;
-extern HWND mainHhiddenWindow;
 extern GLFWwindow *overlayWindow;
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y);
@@ -70,7 +63,6 @@ GLFWmonitor *getMonitorAtCursor();
 void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH);
 
 GLFWwindow *captureOverlayInit();
-HWND CreateHiddenWindow();
 
 void drawKaiwa_wordInfoWindow();
 void drawKaiwa_dictionaryWindow();
@@ -341,7 +333,6 @@ void noteCaptureSubmitted(double x, double y, bool engineReady);
 void updateCaptureStatus();
 void hideCaptureStatus();
 
-LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void MinimizeToTray(HWND hWnd);
 void RestoreFromTray(HWND hWnd);
 
@@ -352,7 +343,5 @@ std::vector<BYTE> HBITMAPToByteArray(HBITMAP hBitmap, const CLSID *format);
 CLSID GetEncoderClsid(const wchar_t *format);
 HBITMAP takeScreenshot(double x, double y, double width, double height);
 void saveImage2File(const std::vector<BYTE> &imageData, const std::string &filename);
-
-std::wstring getClipboardText();
 
 void ocrProcessorThread();

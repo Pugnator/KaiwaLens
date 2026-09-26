@@ -411,28 +411,3 @@ GLFWwindow *captureOverlayInit()
     glfwFocusWindow(win);
     return win;
 }
-
-HWND CreateHiddenWindow()
-{
-    RECORD_CALL();
-    const char *className = "HiddenTrayWindowClass";
-    WNDCLASSEX wcex = {sizeof(WNDCLASSEX)};
-    wcex.style = CS_HREDRAW | CS_VREDRAW;
-    wcex.lpfnWndProc = WindowProc;
-    wcex.hInstance = GetModuleHandle(nullptr);
-    wcex.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-    wcex.lpszClassName = className;
-
-    if (!RegisterClassEx(&wcex))
-    {
-        // Wide, so the text survives any system code page (spec 024, FR-012).
-        MessageBoxW(nullptr, KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.window_failed")).c_str(),
-                    KaiwaUI::Text::wide(KaiwaUI::Text::tr("common.error")).c_str(), MB_OK | MB_ICONERROR);
-        return nullptr;
-    }
-
-    HWND hWnd = CreateWindowEx(0, className, "Hidden Window", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 300,
-                               200, nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
-    return hWnd;
-}

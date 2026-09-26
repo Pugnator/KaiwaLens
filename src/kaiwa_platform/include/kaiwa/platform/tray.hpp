@@ -5,6 +5,7 @@
 
 #include "kaiwa/platform/events.hpp"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -24,7 +25,6 @@ struct TrayItem
 
 struct TrayMenu
 {
-    std::string tooltip;
     std::vector<TrayItem> items;
 };
 
@@ -34,11 +34,16 @@ std::vector<int> itemIds(const TrayMenu &menu);
 namespace Tray
 {
 
-/// Put the icon up with @p menu. Choosing an item posts TrayCommand.
-/// Unavailable where the desktop shows no tray: the application then
-/// offers the same menu in a window (R8).
-bool show(const TrayMenu &menu);
-void update(const TrayMenu &menu);
+/// Put the icon up. @p menu is asked for the menu each time it opens, on
+/// the main thread, so the menu is always in the current language and says
+/// what is true now. Choosing an item posts TrayCommand. False where the
+/// desktop shows no tray: the application then offers the same menu in a
+/// window (research R8).
+bool show(const std::string &tooltip, std::function<TrayMenu()> menu);
+
+/// The text shown when the pointer rests on the icon. Too long for the
+/// system's limit: the end is cut, never the start (the name and version).
+void setTooltip(const std::string &tooltip);
 
 /// A short notification beside the icon.
 void notify(const std::string &title, const std::string &text);

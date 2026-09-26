@@ -18,8 +18,29 @@ set(KAIWA_PLATFORM_COMMON
     common/session_rules.cc
 )
 
-add_library(kaiwa_platform STATIC ${KAIWA_PLATFORM_COMMON})
-target_include_directories(kaiwa_platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_compile_features(kaiwa_platform PUBLIC cxx_std_23)
-# Linked into the shared test binary and, later, into both applications.
-set_target_properties(kaiwa_platform PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# The portable half: what cpp_tests links on every system, with or without
+# the applications.
+add_library(kaiwa_platform_core STATIC ${KAIWA_PLATFORM_COMMON})
+target_include_directories(kaiwa_platform_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_features(kaiwa_platform_core PUBLIC cxx_std_23)
+set_target_properties(kaiwa_platform_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# The operating system's half, for the applications. Services move in one
+# at a time (T013 on): each Windows implementation is today's code moved,
+# each Linux one arrives with its story.
+if(KAIWA_LENS_WITH_APP)
+  if(WIN32)
+    set(KAIWA_PLATFORM_OS
+        win32/platform_win32.cc
+        win32/tray_win32.cc
+        win32/clipboard_win32.cc
+        win32/session_lock_win32.cc
+    )
+    set(KAIWA_PLATFORM_OS_LIBS user32 shell32 wtsapi32)
+  endif()
+  if(KAIWA_PLATFORM_OS)
+    add_library(kaiwa_platform STATIC ${KAIWA_PLATFORM_OS})
+    target_link_libraries(kaiwa_platform PUBLIC kaiwa_platform_core PRIVATE tinyLog ${KAIWA_PLATFORM_OS_LIBS})
+    target_include_directories(kaiwa_platform PRIVATE ${CMAKE_SOURCE_DIR}/externals)
+  endif()
+endif()

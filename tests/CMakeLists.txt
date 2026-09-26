@@ -373,7 +373,7 @@ list(LENGTH _kaiwa_lua_suites _kaiwa_lua_count)
 message(STATUS "Lua suites registered from tests/lua/suites.txt: ${_kaiwa_lua_count}")
 target_link_libraries(KaiwaCPP_tests PUBLIC
     kaiwa_gtest
-    kaiwa_platform
+    kaiwa_platform_core
     KAIWA_CORE
     tinyLog
     nlohmann_json::nlohmann_json  # translation_worker.cc, compiled in here, parses JSON

@@ -1,175 +1,140 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <string>
-#include "rc.hpp"
+#include "tray.hpp"
 #include "kaiwa_app.hpp"
 #include "kaiwa_runtime.hpp"
 #include "logger/log.hpp"
-#include "kaiwa_snippet.hpp"
 #include "ui_text.hpp"
-#include <iostream>
 #include "imgui.h"
 #include <GLFW/glfw3.h>
 #include "metrics/profiler.hpp"
 
-NOTIFYICONDATAW nid;
+namespace KaiwaTray
+{
 
-LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+namespace
+{
+/// Menu entry ids: what TrayCommand carries back.
+enum Item : int
+{
+    kSettings = 2,
+    kExit = 4,
+    kAnki = 5,
+    kWordGames = 6,
+    kCheckUpdates = 7,
+    kWriteProfile = 8
+};
+
+void raiseOverlay(KaiwaMode mode)
+{
+    kaiwaCurrentMode.store(mode, std::memory_order_relaxed);
+    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+    glfwRestoreWindow(overlayWindow);
+    glfwFocusWindow(overlayWindow);
+}
+} // namespace
+
+Kaiwa::Platform::TrayMenu buildMenu()
 {
     RECORD_CALL();
-    switch (uMsg)
+    // Built each time the menu opens, so it is always in the current
+    // language (spec 024) and offers the profile report only while
+    // profiling is on.
+    Kaiwa::Platform::TrayMenu menu;
+    const auto item = [&menu](int id, const char *key)
     {
-    case WM_DESTROY:
-        Shell_NotifyIconW(NIM_DELETE, &nid);
-        PostQuitMessage(0);
-        break;
-    case WM_TRAYICON:
-        switch (lParam)
-        {
-        case WM_LBUTTONDOWN:
-            LOG_DEBUG("Tray icon clicked\n");
-            break;
-        case WM_LBUTTONDBLCLK:
-            LOG_DEBUG("Tray icon double clicked\n");
-            break;
-        case WM_RBUTTONDOWN:
-            LOG_DEBUG("Tray icon right button clicked\n");
-            {
-                POINT curPoint;
-                GetCursorPos(&curPoint);
-                SetForegroundWindow(hWnd);
-                HMENU hMenu = CreatePopupMenu();
-                if (hMenu)
-                {
-                    // Built on every right-click, so it is always in the
-                    // current language; wide, so any language survives the
-                    // system code page (spec 024, FR-012).
-                    const auto item = [hMenu](UINT id, const char *key)
-                    {
-                        InsertMenuW(hMenu, static_cast<UINT>(-1), MF_BYPOSITION | MF_STRING, id,
-                                    KaiwaUI::Text::wide(KaiwaUI::Text::tr(key)).c_str());
-                    };
-                    item(2, KaiwaUI::Text::key("tray.settings"));
-                    item(5, KaiwaUI::Text::key("tray.anki"));
-                    item(6, KaiwaUI::Text::key("tray.word_games"));
-                    item(7, KaiwaUI::Text::key("tray.check_updates"));
-                    if (Kaiwa::Metrics::enabled())
-                    {
-                        // The timing report without quitting: profiling is on
-                        // by default, and this is how a session gets read.
-                        item(8, KaiwaUI::Text::key("tray.write_profile"));
-                    }
-                    InsertMenuW(hMenu, static_cast<UINT>(-1), MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
-                    item(4, KaiwaUI::Text::key("tray.exit"));
-                    UINT clicked =
-                        TrackPopupMenu(hMenu, TPM_RETURNCMD | TPM_NONOTIFY, curPoint.x, curPoint.y, 0, hWnd, nullptr);
-                    switch (clicked)
-                    {
-                    case 2:
-                        LOG_DEBUG("Settings clicked\n");
-                        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
-                        glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-                        glfwRestoreWindow(overlayWindow);
-                        glfwFocusWindow(overlayWindow);
-                        break;
-                    case 4:
-                        LOG_DEBUG("Exit clicked\n");
-                        isAppRunning = false;
-                        break;
-                    case 5:
-                        LOG_DEBUG("Anki Deck Browser clicked\n");
-                        kaiwaCurrentMode.store(KaiwaMode::AnkiDeckBrowser, std::memory_order_relaxed);
-                        glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-                        glfwRestoreWindow(overlayWindow);
-                        glfwFocusWindow(overlayWindow);
-                        break;
-                    case 6:
-                    {
-                        LOG_DEBUG("KotobaBattle clicked\n");
-                        // #360: the game is its own application. Launch it
-                        // beside this executable; fall back to the in-process
-                        // window only when the game binary is missing (an
-                        // old install whose installer predates the split).
-                        char selfPath[MAX_PATH] = {};
-                        GetModuleFileNameA(nullptr, selfPath, MAX_PATH);
-                        std::string gamePath(selfPath);
-                        const auto slash = gamePath.find_last_of("\\/");
-                        gamePath = (slash == std::string::npos ? std::string() : gamePath.substr(0, slash + 1)) +
-                                   "kotoba_app.exe";
-                        const auto launched = reinterpret_cast<INT_PTR>(
-                            ShellExecuteA(nullptr, "open", gamePath.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-                        if (launched <= 32)
-                        {
-                            LOG_DEBUG("kotoba_app.exe not launchable ({}); hosting in-process\n", launched);
-                            kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
-                            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-                            glfwRestoreWindow(overlayWindow);
-                            glfwFocusWindow(overlayWindow);
-                        }
-                        break;
-                    }
-                    case 7:
-                        LOG_DEBUG("Check for Updates clicked\n");
-                        triggerManualUpdateCheck();
-                        break;
-                    case 8:
-                        if (!kaiwaWriteProfile())
-                        {
-                            LOG_INFO("Profiler: nothing recorded yet, no report written\n");
-                        }
-                        break;
-                    default:
-                        break;
-                    }
+        Kaiwa::Platform::TrayItem entry;
+        entry.id = id;
+        entry.label = KaiwaUI::Text::tr(key);
+        menu.items.push_back(entry);
+    };
+    item(kSettings, KaiwaUI::Text::key("tray.settings"));
+    item(kAnki, KaiwaUI::Text::key("tray.anki"));
+    item(kWordGames, KaiwaUI::Text::key("tray.word_games"));
+    item(kCheckUpdates, KaiwaUI::Text::key("tray.check_updates"));
+    if (Kaiwa::Metrics::enabled())
+    {
+        // The timing report without quitting: profiling is on by default,
+        // and this is how a session gets read.
+        item(kWriteProfile, KaiwaUI::Text::key("tray.write_profile"));
+    }
+    Kaiwa::Platform::TrayItem separator;
+    separator.separator = true;
+    menu.items.push_back(separator);
+    item(kExit, KaiwaUI::Text::key("tray.exit"));
+    return menu;
+}
 
-                    DestroyMenu(hMenu);
-                }
-            }
-            break;
-        default:
-            break;
-        }
-        break;
-    case WM_SYSCOMMAND:
-        switch (wParam)
-        {
-        case SC_MINIMIZE:
-            break;
-        case SC_CLOSE:
-            Shell_NotifyIconW(NIM_DELETE, &nid);
-            DestroyWindow(hWnd);
-            break;
-        default:
-            return DefWindowProc(hWnd, uMsg, wParam, lParam);
-        }
-        break;
-    case WM_CLIPBOARDUPDATE:
+void onCommand(int id)
+{
+    RECORD_CALL();
+    switch (id)
     {
-        std::wstring text = getClipboardText();
-        if (text.empty())
+    case kSettings:
+        LOG_DEBUG("Settings clicked\n");
+        raiseOverlay(KaiwaMode::Settings);
+        break;
+    case kExit:
+        LOG_DEBUG("Exit clicked\n");
+        isAppRunning = false;
+        break;
+    case kAnki:
+        LOG_DEBUG("Anki Deck Browser clicked\n");
+        raiseOverlay(KaiwaMode::AnkiDeckBrowser);
+        break;
+    case kWordGames:
+    {
+        LOG_DEBUG("KotobaBattle clicked\n");
+        // #360: the game is its own application. Launch it beside this
+        // executable; fall back to the in-process window only when the game
+        // binary is missing (an old install whose installer predates the split).
+        char selfPath[MAX_PATH] = {};
+        GetModuleFileNameA(nullptr, selfPath, MAX_PATH);
+        std::string gamePath(selfPath);
+        const auto slash = gamePath.find_last_of("\\/");
+        gamePath = (slash == std::string::npos ? std::string() : gamePath.substr(0, slash + 1)) + "kotoba_app.exe";
+        const auto launched = reinterpret_cast<INT_PTR>(
+            ShellExecuteA(nullptr, "open", gamePath.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+        if (launched <= 32)
         {
-            break;
+            LOG_DEBUG("kotoba_app.exe not launchable ({}); hosting in-process\n", launched);
+            raiseOverlay(KaiwaMode::KotobaBattle);
         }
-        SnippetProcessor::get().addSnippet(text);
         break;
     }
-    case WM_WTSSESSION_CHANGE:
-        switch (wParam)
+    case kCheckUpdates:
+        LOG_DEBUG("Check for Updates clicked\n");
+        triggerManualUpdateCheck();
+        break;
+    case kWriteProfile:
+        if (!kaiwaWriteProfile())
         {
-        case WTS_SESSION_LOCK:
-            LOG_DEBUG("Session locked\n");
-            break;
-        case WTS_SESSION_UNLOCK:
-            LOG_DEBUG("Session unlocked\n");
-            break;
+            LOG_INFO("Profiler: nothing recorded yet, no report written\n");
         }
         break;
     default:
-        return DefWindowProc(hWnd, uMsg, wParam, lParam);
+        break;
     }
-
-    return 0;
 }
+
+std::string tooltip(const std::string &status)
+{
+    // The version belongs here because this is the only place it is visible
+    // without opening a window. "Which build am I running?" is the first
+    // question any bug report has to answer, and before this the tooltip
+    // said "KaiwaLens" and nothing else. Too long for the system's limit,
+    // the platform cuts the end - the status - and keeps the version.
+    std::string tip = KaiwaUI::Text::fill("tray.tip.title", {{"version", KAIWA_VERSION}});
+    if (!status.empty())
+    {
+        tip += '\n';
+        tip += status;
+    }
+    return tip;
+}
+
+} // namespace KaiwaTray
 
 void MinimizeToTray(HWND hWnd)
 {
@@ -180,7 +145,6 @@ void MinimizeToTray(HWND hWnd)
 void RestoreFromTray(HWND hWnd)
 {
     RECORD_CALL();
-    // Shell_NotifyIconW(NIM_DELETE, &nid);
     ShowWindow(hWnd, SW_RESTORE);
     SetForegroundWindow(hWnd);
 }
