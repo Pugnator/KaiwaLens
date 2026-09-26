@@ -240,8 +240,11 @@ TEST_F(UiText, PluralPicksTheFormByTheLanguagesOwnRule)
 
 TEST_F(UiText, FillNeverReadsATranslationAsAFormat)
 {
-    Text::useFilesForTests({file("en", "_language", kEnHeaders),
-                            file("en", "common", std::string("common.odd = 100% {unknown} {name} %s %n\n"))});
+    // Static: file() keeps a pointer to the text, and a temporary here was
+    // freed before the phrases were read - Windows' heap happened to leave
+    // it intact, Linux's reused it (spec 026).
+    static const std::string kOdd = "common.odd = 100% {unknown} {name} %s %n\n";
+    Text::useFilesForTests({file("en", "_language", kEnHeaders), file("en", "common", kOdd)});
     Text::initFrom("", {}, false);
     EXPECT_EQ(Text::fill("common.odd", {{"name", "X"}}), "100% {unknown} X %s %n");
 }

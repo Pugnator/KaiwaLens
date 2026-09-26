@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 // Only utf8ToWide/wideToUtf8 need the platform; the rest of this file is pure
 // text geometry. The non-Windows path exists so the UI-logic tests still build
@@ -247,8 +248,11 @@ bool isJapaneseChar(wchar_t ch)
            (ch >= 0x3400 && ch <= 0x4DBF) || (ch >= 0x4E00 && ch <= 0x9FFF) || (ch >= 0xF900 && ch <= 0xFAFF) ||
            (ch >= 0xFF66 && ch <= 0xFF9F) || // half-width katakana
            // U+20000-U+3FFFF, where the rarer kanji are; not the emoji
-           // planes, whose high surrogates are D83C-D83E.
-           (ch >= 0xD840 && ch <= 0xD8BF);
+           // planes, whose high surrogates are D83C-D83E. As UTF-16 (Windows)
+           // a character there arrives as its high surrogate; as UTF-32
+           // (Linux, where wchar_t is 32 bits) as itself (spec 026).
+           (ch >= 0xD840 && ch <= 0xD8BF) ||
+           (static_cast<std::uint32_t>(ch) >= 0x20000 && static_cast<std::uint32_t>(ch) <= 0x3FFFF);
 }
 
 bool hasJapanese(const std::string &utf8)

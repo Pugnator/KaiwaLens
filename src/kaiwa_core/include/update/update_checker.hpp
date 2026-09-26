@@ -10,15 +10,11 @@
 #include <string>
 #include <string_view>
 
-#ifdef _WIN32
-#ifdef KAIWA_CORE_EXPORTS
-#define UPDATE_API __declspec(dllexport)
-#else
-#define UPDATE_API __declspec(dllimport)
-#endif
-#else
-#define UPDATE_API
-#endif
+// The core library's export marking (kaiwa_api.hpp). This header had its
+// own, empty off Windows - so on Linux these were hidden - and keyed on
+// KAIWA_CORE_EXPORTS, which nothing defines (spec 026).
+#include "kaiwa_api.hpp"
+#define UPDATE_API KAIWA_API
 
 namespace Update
 {

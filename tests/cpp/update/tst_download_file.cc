@@ -12,8 +12,25 @@
 #include <update/update_checker.hpp>
 #include <update/model_updater.hpp>
 
+#ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+using SockLen = int;
+#else
+// The same one-shot server on POSIX sockets (spec 026): a socket is a file
+// descriptor, closesocket is close, and there is no WSAStartup.
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+using SOCKET = int;
+using SockLen = socklen_t;
+constexpr SOCKET INVALID_SOCKET = -1;
+inline int closesocket(SOCKET s)
+{
+    return close(s);
+}
+#endif
 
 #include <filesystem>
 #include <random>
@@ -41,15 +58,17 @@ struct OneShotServer
 
     explicit OneShotServer(std::string response)
     {
+#ifdef _WIN32
         WSADATA wsa;
         WSAStartup(MAKEWORD(2, 2), &wsa);
+#endif
         listener = socket(AF_INET, SOCK_STREAM, 0);
         sockaddr_in addr = {};
         addr.sin_family = AF_INET;
         addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         addr.sin_port = 0;
         bind(listener, reinterpret_cast<sockaddr *>(&addr), sizeof(addr));
-        int len = sizeof(addr);
+        SockLen len = sizeof(addr);
         getsockname(listener, reinterpret_cast<sockaddr *>(&addr), &len);
         port = ntohs(addr.sin_port);
         listen(listener, 1);

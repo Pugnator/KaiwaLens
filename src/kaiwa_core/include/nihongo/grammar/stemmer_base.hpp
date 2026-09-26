@@ -33,52 +33,52 @@ struct StemMatch
  * Thread-safe for multiple instances; individual instances should
  * not be shared across threads.
  */
-class BaseStemmer
+class KAIWA_API BaseStemmer
 {
   public:
     using Ptr = std::unique_ptr<BaseStemmer>;
 
   protected:
     /** @brief Construct with a Japanese word to stem */
-    KAIWA_API explicit BaseStemmer(std::string word);
+    explicit BaseStemmer(std::string word);
     BaseStemmer(const BaseStemmer &) = delete;
     BaseStemmer &operator=(const BaseStemmer &) = delete;
 
   public:
-    KAIWA_API virtual ~BaseStemmer();
+    virtual ~BaseStemmer();
 
-    KAIWA_API BaseStemmer(BaseStemmer &&) noexcept;
-    KAIWA_API BaseStemmer &operator=(BaseStemmer &&) noexcept;
+    BaseStemmer(BaseStemmer &&) noexcept;
+    BaseStemmer &operator=(BaseStemmer &&) noexcept;
 
     /** @brief Set a new word for analysis */
-    KAIWA_API BaseStemmer &word(const std::string &word);
+    BaseStemmer &word(const std::string &word);
     /** @brief Get the current word being analyzed */
-    KAIWA_API const std::string &word() const;
+    const std::string &word() const;
 
     /** @brief Return the best-guess dictionary form */
-    KAIWA_API std::string String() const;
+    std::string String() const;
     /** @brief Return the bare stem (without verb class suffix) */
-    KAIWA_API std::string bareStem() const;
+    std::string bareStem() const;
     /** @brief Return the terminal/conclusive form */
-    KAIWA_API std::string terminalForm() const;
+    std::string terminalForm() const;
     /** @brief Return all detected stem candidates */
-    KAIWA_API std::vector<std::string> stems() const;
+    std::vector<std::string> stems() const;
     /** @brief Return possible parts of speech for this word */
-    KAIWA_API std::vector<std::string> possiblePos() const;
+    std::vector<std::string> possiblePos() const;
     /** @brief Return candidate dictionary forms assuming ichidan verb */
-    KAIWA_API std::vector<std::string> ichidanPlainForms() const;
+    std::vector<std::string> ichidanPlainForms() const;
     /** @brief Return candidate dictionary forms assuming godan verb */
-    KAIWA_API std::vector<std::string> godanPlainForms() const;
+    std::vector<std::string> godanPlainForms() const;
     /** @brief Return candidate dictionary forms for irregular verbs */
-    KAIWA_API std::vector<std::string> irregularPlainForms() const;
+    std::vector<std::string> irregularPlainForms() const;
     /** @brief Return all candidate dictionary forms (union of all classes) */
-    KAIWA_API std::vector<std::string> allPlainForms() const;
+    std::vector<std::string> allPlainForms() const;
     /** @brief Return ichidan stem details with match info */
-    KAIWA_API std::vector<StemMatch> ichidanDetails() const;
+    std::vector<StemMatch> ichidanDetails() const;
     /** @brief Return godan stem details with match info */
-    KAIWA_API std::vector<StemMatch> godanDetails() const;
+    std::vector<StemMatch> godanDetails() const;
     /** @brief Return irregular verb stem details with match info */
-    KAIWA_API std::vector<StemMatch> irregularDetails() const;
+    std::vector<StemMatch> irregularDetails() const;
     /**
      * @brief Rule-chain deinflection results (issue #286).
      *
@@ -87,9 +87,9 @@ class BaseStemmer
      * {"～ます (polite)", "～ている (progressive)", "～て (te-form)"}).
      * Covers auxiliary stacks the per-class catalogs cannot enumerate.
      */
-    KAIWA_API std::vector<StemMatch> chainDetails() const;
+    std::vector<StemMatch> chainDetails() const;
     /** @brief Return the single best candidate dictionary form */
-    KAIWA_API std::string bestPlainForm() const;
+    std::string bestPlainForm() const;
 
   private:
     class Impl;

@@ -46,10 +46,10 @@ enum class InflectorType
  * @note Method names `presentNegativeContinous` and `politeImparative`
  *       contain known typos preserved for API compatibility.
  */
-class BaseInflector
+class KAIWA_API BaseInflector
 {
   protected:
-    KAIWA_API explicit BaseInflector(InflectorType type);
+    explicit BaseInflector(InflectorType type);
 
   public:
     using Ptr = std::unique_ptr<BaseInflector>;
@@ -58,64 +58,64 @@ class BaseInflector
     // WordAnalyzer::createInflectorForPos, so the destructor must be virtual
     // (#301). Survivable while every derived inflector is an empty type tag;
     // formally UB, and a real leak the moment one of them gains state.
-    KAIWA_API virtual ~BaseInflector();
+    virtual ~BaseInflector();
 
     BaseInflector(const BaseInflector &) = delete;
     BaseInflector &operator=(const BaseInflector &) = delete;
 
     /** @brief Set the dictionary (plain) form to conjugate from */
-    KAIWA_API BaseInflector &plainForm(const std::string &plainForm);
+    BaseInflector &plainForm(const std::string &plainForm);
     /** @brief Present negative: 食べる → 食べない */
-    KAIWA_API BaseInflector &presentNegative();
+    BaseInflector &presentNegative();
     /** @brief Present plain (no-op — returns dictionary form) */
-    KAIWA_API BaseInflector &presentPlain();
+    BaseInflector &presentPlain();
     /** @brief Past plain: 食べる → 食べた */
-    KAIWA_API BaseInflector &pastPlain();
+    BaseInflector &pastPlain();
     /** @brief Past negative: 食べる → 食べなかった */
-    KAIWA_API BaseInflector &pastNegative();
+    BaseInflector &pastNegative();
     /** @brief Present negative continuous (~ていない). Typo preserved for ABI compat. */
-    KAIWA_API BaseInflector &presentNegativeContinous();
+    BaseInflector &presentNegativeContinous();
     /** @brief Presumptive/volitional: 食べる → 食べよう */
-    KAIWA_API BaseInflector &presumptiveVolitional();
+    BaseInflector &presumptiveVolitional();
     /** @brief Past presumptive: 食べる → 食べたろう */
-    KAIWA_API BaseInflector &pastPresumptive();
+    BaseInflector &pastPresumptive();
     /** @brief Passive: 食べる → 食べられる */
-    KAIWA_API BaseInflector &passive();
+    BaseInflector &passive();
     /** @brief Potential: 食べる → 食べられる */
-    KAIWA_API BaseInflector &potential();
+    BaseInflector &potential();
     /** @brief Causative: 食べる → 食べさせる */
-    KAIWA_API BaseInflector &causative();
+    BaseInflector &causative();
     /** @brief Causative-passive: 食べる → 食べさせられる */
-    KAIWA_API BaseInflector &causativePassive();
+    BaseInflector &causativePassive();
     /** @brief Polite present: 食べる → 食べます */
-    KAIWA_API BaseInflector &politeForm();
+    BaseInflector &politeForm();
     /** @brief Desire (~たい): 食べる → 食べたい */
-    KAIWA_API BaseInflector &desire();
+    BaseInflector &desire();
     /** @brief Ease of action (~やすい): 食べる → 食べやすい */
-    KAIWA_API BaseInflector &easyToDo();
+    BaseInflector &easyToDo();
     /** @brief Difficulty of action (~にくい): 食べる → 食べにくい */
-    KAIWA_API BaseInflector &difficultyToDo();
+    BaseInflector &difficultyToDo();
     /** @brief Excessiveness (~すぎる): 食べる → 食べすぎる */
-    KAIWA_API BaseInflector &excessiveness();
+    BaseInflector &excessiveness();
     /** @brief Simultaneous action (~ながら): 食べる → 食べながら */
-    KAIWA_API BaseInflector &simultaneous();
+    BaseInflector &simultaneous();
     /** @brief Polite imperative (~てください). Typo preserved for ABI compat. */
-    KAIWA_API BaseInflector &politeImparative();
+    BaseInflector &politeImparative();
 
     /** @brief Negative form */
-    KAIWA_API BaseInflector &negative();
+    BaseInflector &negative();
     /** @brief Past form */
-    KAIWA_API BaseInflector &past();
+    BaseInflector &past();
     /** @brief Conjunctive / te-form: 食べる → 食べて */
-    KAIWA_API BaseInflector &conjunctive();
+    BaseInflector &conjunctive();
     /** @brief Imperative: 食べる → 食べろ */
-    KAIWA_API BaseInflector &imperative();
+    BaseInflector &imperative();
 
     /** @brief Reset inflected form back to dictionary form for a new chain */
-    KAIWA_API BaseInflector &restart();
+    BaseInflector &restart();
 
     /** @brief Return the current inflected form as a UTF-8 string */
-    KAIWA_API std::string String();
+    std::string String();
 
   private:
     class Impl;

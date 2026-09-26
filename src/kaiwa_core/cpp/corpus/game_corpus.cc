@@ -621,6 +621,57 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
     return true;
 }
 
+#ifndef _WIN32
+/// @p destPath, if any connection - in this process or another - still has
+/// it open; "" if it is free or is not a database at all.
+///
+/// Windows refuses to delete a file that is open, and settleCorpusFiles
+/// relies on that refusal to see the old process still holding the corpus.
+/// POSIX unlinks it regardless, and the holder carries on: a connection it
+/// opens afterwards makes a fresh -wal beside the NEW corpus, which then
+/// reads through it and comes out empty (the 2026-09-23 failure). So ask
+/// SQLite, whose locks see every holder: leaving WAL mode needs the
+/// database to itself, and so does an exclusive transaction in rollback
+/// mode. The database is about to be deleted, so changing its journal
+/// mode costs nothing (spec 026).
+std::string heldBySomeone(const std::string &destPath)
+{
+    std::error_code ec;
+    if (!std::filesystem::exists(destPath, ec))
+    {
+        return {};
+    }
+    try
+    {
+        SQLite::Database db(destPath, SQLite::OPEN_READWRITE);
+        db.exec("PRAGMA busy_timeout=0;");
+        // The mode that results: unchanged ("wal") when another connection
+        // is open, since SQLite then cannot take the lock it needs.
+        const std::string mode = db.execAndGet("PRAGMA journal_mode=DELETE;").getString();
+        if (mode != "delete")
+        {
+            return destPath;
+        }
+        db.exec("BEGIN EXCLUSIVE;");
+        db.exec("COMMIT;");
+        return {};
+    }
+    catch (const SQLite::Exception &e)
+    {
+        constexpr int kSqliteBusy = 5;   // SQLITE_BUSY
+        constexpr int kSqliteLocked = 6; // SQLITE_LOCKED
+        const int code = e.getErrorCode() & 0xFF;
+        if (code == kSqliteBusy || code == kSqliteLocked)
+        {
+            return destPath;
+        }
+        // Not a database, or unreadable: nothing can be holding it as one,
+        // and it is about to be removed.
+        return {};
+    }
+}
+#endif
+
 } // namespace
 
 std::string pendingCorpusPath(const std::string &destPath)
@@ -678,6 +729,13 @@ PendingCorpusInstall settleCorpusFiles(const std::string &destPath, std::chrono:
             std::this_thread::sleep_for(kStep);
         }
         holding.clear();
+#ifndef _WIN32
+        holding = heldBySomeone(destPath);
+        if (!holding.empty())
+        {
+            continue;
+        }
+#endif
         for (const auto &path : doomed)
         {
             std::error_code step;

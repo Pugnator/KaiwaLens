@@ -728,12 +728,40 @@ std::wstring wide(std::string_view utf8)
 }
 
 #ifndef _WIN32
-// Spec 026 T002 stand-in until the Locale service (T041): the same
-// fallbacks the Windows versions use when the system call fails.
+// Spec 026 T002 stand-in until the Locale service (T041): what Windows
+// gives the shipped interface languages - en-US "September 23" and
+// "3:04 PM", ru-RU "23 сентября" (the month in the genitive) and "15:04" -
+// and, for any other language, the fallbacks the Windows code uses when
+// the system call fails.
 std::string shortDate(std::time_t when)
 {
     std::tm local{};
     localtime_r(&when, &local);
+    static const char *const kRussian[12] = {
+        "\xD1\x8F\xD0\xBD\xD0\xB2\xD0\xB0\xD1\x80\xD1\x8F" /* января */,
+        "\xD1\x84\xD0\xB5\xD0\xB2\xD1\x80\xD0\xB0\xD0\xBB\xD1\x8F" /* февраля */,
+        "\xD0\xBC\xD0\xB0\xD1\x80\xD1\x82\xD0\xB0" /* марта */,
+        "\xD0\xB0\xD0\xBF\xD1\x80\xD0\xB5\xD0\xBB\xD1\x8F" /* апреля */,
+        "\xD0\xBC\xD0\xB0\xD1\x8F" /* мая */,
+        "\xD0\xB8\xD1\x8E\xD0\xBD\xD1\x8F" /* июня */,
+        "\xD0\xB8\xD1\x8E\xD0\xBB\xD1\x8F" /* июля */,
+        "\xD0\xB0\xD0\xB2\xD0\xB3\xD1\x83\xD1\x81\xD1\x82\xD0\xB0" /* августа */,
+        "\xD1\x81\xD0\xB5\xD0\xBD\xD1\x82\xD1\x8F\xD0\xB1\xD1\x80\xD1\x8F" /* сентября */,
+        "\xD0\xBE\xD0\xBA\xD1\x82\xD1\x8F\xD0\xB1\xD1\x80\xD1\x8F" /* октября */,
+        "\xD0\xBD\xD0\xBE\xD1\x8F\xD0\xB1\xD1\x80\xD1\x8F" /* ноября */,
+        "\xD0\xB4\xD0\xB5\xD0\xBA\xD0\xB0\xD0\xB1\xD1\x80\xD1\x8F" /* декабря */};
+    static const char *const kEnglish[12] = {"January", "February", "March",     "April",   "May",      "June",
+                                             "July",    "August",   "September", "October", "November", "December"};
+    const std::string code(currentCode());
+    const int month = std::clamp(local.tm_mon, 0, 11);
+    if (code == "ru")
+    {
+        return std::to_string(local.tm_mday) + " " + kRussian[month];
+    }
+    if (code == "en" || code == kPseudo)
+    {
+        return std::string(kEnglish[month]) + " " + std::to_string(local.tm_mday);
+    }
     return std::to_string(local.tm_year + 1900) + "-" + std::to_string(local.tm_mon + 1) + "-" +
            std::to_string(local.tm_mday);
 }
@@ -742,7 +770,14 @@ std::string shortTime(std::time_t when)
 {
     std::tm local{};
     localtime_r(&when, &local);
-    char text[8];
+    char text[16];
+    const std::string code(currentCode());
+    if (code == "en" || code == kPseudo)
+    {
+        const int hour = local.tm_hour % 12 == 0 ? 12 : local.tm_hour % 12;
+        std::snprintf(text, sizeof text, "%d:%02d %s", hour, local.tm_min, local.tm_hour < 12 ? "AM" : "PM");
+        return text;
+    }
     std::snprintf(text, sizeof text, "%02d:%02d", local.tm_hour, local.tm_min);
     return text;
 }
