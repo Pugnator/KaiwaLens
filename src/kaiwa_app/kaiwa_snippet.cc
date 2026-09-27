@@ -214,21 +214,33 @@ bool SnippetProcessor::addSnippet(const std::string &text, const std::string &co
         LOG_DEBUG("Snippet: not looked up, no Japanese in it: '{}'\n", text);
         return false;
     }
-    if (!snipQ_->try_enqueue(SnippetRequest{text, context}))
-    {
-        return false;
-    }
+    // The card goes blank and "loading" BEFORE the request is queued. It
+    // used to be the other way round, and a card from the pool is published
+    // in no time at all: the worker could publish it between the two, and
+    // this reset then wiped it, leaving a card blank and loading for good
+    // (the Linux CI runner, 2026-09-27: "Card '世界': from the pool, 0 ms",
+    // then no words for 30 s).
     std::string discarded;
     while (resultsQ_->try_dequeue(discarded))
     {
     }
-
-    processedSnippet_ = text;
+    std::shared_ptr<const SnippetInfo> previous;
     {
         std::lock_guard<std::mutex> lock(infoMutex_);
-        info_ = std::make_shared<const SnippetInfo>();
+        previous = std::exchange(info_, std::make_shared<const SnippetInfo>());
     }
     isLoading_.store(true, std::memory_order_release);
+    if (!snipQ_->try_enqueue(SnippetRequest{text, context}))
+    {
+        // Nothing was asked: the card the learner had stays.
+        {
+            std::lock_guard<std::mutex> lock(infoMutex_);
+            info_ = std::move(previous);
+        }
+        isLoading_.store(false, std::memory_order_release);
+        return false;
+    }
+    processedSnippet_ = text;
     return true;
 }
 
