@@ -347,7 +347,8 @@ bool KanjiVgDictCompilerV2::prepareStatements()
     RECORD_CALL();
     try
     {
-        auto &db = *base_->getDatabase();
+        const auto dbHandle = base_->getDatabase();
+        auto &db = *dbHandle;
         insertKanjiStmt_ = std::make_unique<SQLite::Statement>(db, "INSERT INTO KanjiVG(KVG,SVG) VALUES (?,?)");
         insertGroupStmt_ =
             std::make_unique<SQLite::Statement>(db, "INSERT INTO KanjiVG_group(groupID,groupNUM) VALUES (?,?)");
@@ -653,10 +654,7 @@ UpdateResult KanjiVgDictCompilerV2::compile(bool force)
     }
 
     clearStatements();
-    if (!dictFile.empty())
-    {
-        (void)std::remove(dictFile.c_str());
-    }
+    (void)std::remove(dictFile.c_str());
     if (!filenameVG_.empty())
     {
         (void)std::remove(filenameVG_.c_str());

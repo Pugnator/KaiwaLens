@@ -94,7 +94,7 @@ void AcStore::runMigrations()
     }
 
     // v1 → v2: Add last_synced column to study_items for conflict detection
-    if (version < 2)
+    if (version < 2) //-V547
     {
         SQLite::Transaction tx(*db_);
         try

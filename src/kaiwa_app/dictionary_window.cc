@@ -24,9 +24,9 @@ void drawKaiwa_dictionaryWindow()
     RECORD_CALL();
     struct DictionarySearchState
     {
-        char queryBuf[256];
+        char queryBuf[256] = {};
         std::vector<WordInfo> results;
-        int selectedIndex;
+        int selectedIndex = -1;
         /// The status line, kept as a phrase key and its values and put
         /// together when drawn, so it follows a change of language
         /// (spec 024). Empty key: no status line.
@@ -144,7 +144,7 @@ void drawKaiwa_dictionaryWindow()
     // screens sharing Begin("KaiwaLens") were sharing.
     ImGui::Begin(ui::label("dictionary.title", "KaiwaLensDictionary"), nullptr, kInnerFlags);
 
-    if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
+    if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None, ImGuiWindowFlags_None))
     {
         if (ImGui::BeginTabBar("MainTabs"))
         {
@@ -223,7 +223,7 @@ void drawKaiwa_dictionaryWindow()
                 }
 
                 ImGui::SetNextItemWidth(inputWidth);
-                bool submitted = ImGui::InputText("##query", state.queryBuf, IM_ARRAYSIZE(state.queryBuf), flags);
+                bool submitted = ImGui::InputText("##query", state.queryBuf, sizeof(state.queryBuf), flags);
                 ImGui::SameLine();
                 ImGui::SetWindowFontScale(0.5f);
                 bool clicked = ImGui::Button(ui::label("dictionary.search"), btn);
@@ -246,7 +246,7 @@ void drawKaiwa_dictionaryWindow()
                 {
                     ImGui::Separator();
                     ImGui::TextUnformatted(ui::tr("dictionary.results"));
-                    ImGui::BeginChild("ResultsList", ImVec2(0, 150.0f), true, ImGuiWindowFlags_None);
+                    ImGui::BeginChild("ResultsList", ImVec2(0, 150.0f), ImGuiChildFlags_Borders, ImGuiWindowFlags_None);
                     for (std::size_t i = 0; i < state.results.size(); ++i)
                     {
                         const auto &wordInfo = state.results[i];

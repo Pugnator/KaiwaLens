@@ -102,7 +102,7 @@ struct Step
 
 struct Chapter
 {
-    ChapterId id;
+    ChapterId id = ChapterId::Reading;
     std::string title; ///< a phrase key
     /// Only the reading chapter: the tour counts as done when it is.
     bool required = false;

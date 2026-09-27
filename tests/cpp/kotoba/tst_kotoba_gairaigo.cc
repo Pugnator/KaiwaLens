@@ -166,7 +166,7 @@ TEST(KotobaGairaigo, CarriesEtymologyThroughToTheRound)
 TEST(KotobaGairaigo, DeterministicUnderSeed)
 {
     const auto a = generateRound(samplePool(), 7);
-    const auto b = generateRound(samplePool(), 7);
+    const auto b = generateRound(samplePool(), 7); //-V656
     ASSERT_TRUE(a.has_value());
     ASSERT_TRUE(b.has_value());
     EXPECT_EQ(a->prompt, b->prompt);

@@ -498,7 +498,8 @@ void drawKaiwa_ankiDeckWindow()
     // screens sharing Begin("KaiwaLens") were sharing.
     ImGui::Begin(ui::label("anki.title", "KaiwaLensAnkiDecks"), nullptr, kInnerFlags);
 
-    if (ImGui::BeginChild("AnkiDeckBrowserContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
+    if (ImGui::BeginChild("AnkiDeckBrowserContent", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_None))
     {
         ImGui::TextUnformatted(ui::tr("anki.heading"));
         ImGui::Separator();

@@ -120,7 +120,7 @@ void verifyVariants(const std::string &base, const std::vector<VariantDefinition
 
         for (const auto &method : methods)
         {
-            EXPECT_TRUE(contains(match->matches, method))
+            EXPECT_TRUE(contains(match->matches, method)) //-V522
                 << "Method " << method << " not recorded for base " << base << " from " << surface;
         }
 
@@ -424,7 +424,7 @@ TEST(Stemmer, IchidanPlainForms)
         const auto details = stemmer.ichidanDetails();
         const auto *entry = findMatch(details, test.base);
         ASSERT_NE(entry, nullptr) << "Missing ichidan detail for base " << test.base;
-        EXPECT_TRUE(contains(entry->matches, test.method))
+        EXPECT_TRUE(contains(entry->matches, test.method)) //-V522
             << "Expected ichidan match " << test.method << " for word " << test.word;
     }
 }
@@ -457,7 +457,7 @@ TEST(Stemmer, GodanPlainForms)
         const auto details = stemmer.godanDetails();
         const auto *entry = findMatch(details, test.base);
         ASSERT_NE(entry, nullptr) << "Missing godan detail for base " << test.base;
-        EXPECT_TRUE(contains(entry->matches, test.method))
+        EXPECT_TRUE(contains(entry->matches, test.method)) //-V522
             << "Expected godan match " << test.method << " for word " << test.word;
     }
 }
@@ -488,7 +488,7 @@ TEST(Stemmer, IrregularPlainForms)
         const auto details = stemmer.irregularDetails();
         const auto *entry = findMatch(details, test.base);
         ASSERT_NE(entry, nullptr) << "Missing irregular detail for base " << test.base;
-        EXPECT_TRUE(contains(entry->matches, test.method))
+        EXPECT_TRUE(contains(entry->matches, test.method)) //-V522
             << "Expected irregular match " << test.method << " for word " << test.word;
     }
 }
@@ -528,7 +528,7 @@ TEST(Stemmer, ContinuousFamilyForms)
         const auto details = test.godan ? stemmer.godanDetails() : stemmer.ichidanDetails();
         const auto *entry = findMatch(details, test.base);
         ASSERT_NE(entry, nullptr);
-        EXPECT_TRUE(contains(entry->matches, test.method)) << "Method " << test.method << " not recorded";
+        EXPECT_TRUE(contains(entry->matches, test.method)) << "Method " << test.method << " not recorded"; //-V522
     }
 }
 

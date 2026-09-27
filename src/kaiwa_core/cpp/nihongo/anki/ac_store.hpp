@@ -96,7 +96,7 @@ class AcStore
     // ──────── Exported Notes (Write Path) ────────
 
     /** Insert a new exported note with status 'pending'. Returns row ID. */
-    int64_t insertExportedNote(const ExportedNoteData &note);
+    int64_t insertExportedNote(const ExportedNoteData &note); //-V1071
 
     /** Update exported note status and optional anki_note_id/error. */
     void updateExportedNoteStatus(int64_t rowId, const std::string &status, int64_t ankiNoteId = 0,

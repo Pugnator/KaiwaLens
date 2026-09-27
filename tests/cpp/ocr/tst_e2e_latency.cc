@@ -109,7 +109,7 @@ TEST(E2ELatency, HotkeyPathBudget)
     cfg.det_model_path = kDetModel;
     cfg.rec_model_path = kRecModel;
     cfg.dict_path = kDict;
-    cfg.cpu_threads = 4;
+    cfg.cpu_threads = 4; //-V1048
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     const auto warm = timeIterations(1, [&] { ASSERT_TRUE(engine.init()); });

@@ -980,9 +980,6 @@ void drawKaiwa_wordInfoWindow()
             {
                 static Notes::LookupLog lookupLog;
                 s_lookupStats = lookupLog.stats(snippet);
-            }
-            if (hasWordInfo)
-            {
                 cachedFor = snippet; // only pin the cache once the entry is in
             }
         }
@@ -1130,7 +1127,7 @@ void drawKaiwa_wordInfoWindow()
             }
             else
             {
-                ImGui::TextUnformatted(hoveredSpan->label.c_str());
+                ImGui::TextUnformatted(hoveredSpan->label.c_str()); //-V1004
                 ImGui::Separator();
                 if (!hoveredSpan->fullName.empty())
                 {
@@ -1658,8 +1655,7 @@ void drawKaiwa_wordInfoWindow()
             for (const auto &row : s_kanjiRows)
             {
                 ImGui::PushID(static_cast<int>(row.cp));
-                bool drawn = KaiwaUI::drawKanjiStrokes(row.cp, 110.0f);
-                if (!drawn)
+                if (!KaiwaUI::drawKanjiStrokes(row.cp, 110.0f))
                 {
                     // No stroke order for it: the character itself, large, so
                     // the readings and meaning beside it say what they are of.
@@ -1682,16 +1678,13 @@ void drawKaiwa_wordInfoWindow()
                     ImGui::PushFont(nullptr, 64.0f);
                     ImGui::TextUnformatted(glyph.c_str());
                     ImGui::PopFont();
-                    drawn = true;
                 }
-                anyDrawn |= drawn;
+                // Strokes or the glyph: either way the row now shows its character.
+                anyDrawn = true;
                 const bool hasFacts = !row.kun.empty() || !row.on.empty() || !row.meanings.empty();
                 if (hasFacts)
                 {
-                    if (drawn)
-                    {
-                        ImGui::SameLine();
-                    }
+                    ImGui::SameLine();
                     ImGui::BeginGroup();
                     // Two kana lines, one plain and one grey, and nothing on
                     // the card ever said which was which.
@@ -1718,7 +1711,6 @@ void drawKaiwa_wordInfoWindow()
                         ImGui::SetItemTooltip("%s", ui::tr("card.kanji.strokes.tip"));
                     }
                     ImGui::EndGroup();
-                    anyDrawn = true;
                 }
                 ImGui::Separator();
                 ImGui::PopID();

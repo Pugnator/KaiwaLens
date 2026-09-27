@@ -327,7 +327,7 @@ TEST(GeomVsOpenCV, MinAreaRectAgreesWithinTolerance)
         cv::Mat m = c.mat();
         cv::findContours(m, theirs, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
 
-        for (const auto &t : theirs)
+        for (const auto &t : theirs) //-V1078
         {
             if (t.size() < 3)
             {

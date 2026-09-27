@@ -205,7 +205,7 @@ bool anyRuby(const std::vector<Token> &tokens)
 Layout layoutHorizontal(const Request &r, const Measure &m, float size)
 {
     Layout out;
-    out.direction = Direction::Horizontal;
+    out.direction = Direction::Horizontal; //-V1048
     out.fontSize = size;
     out.rubyScale = r.rubyScale;
     const float lineH = size * m.lineHeight;

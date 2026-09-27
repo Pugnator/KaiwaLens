@@ -157,7 +157,7 @@ void drawKaiwa_grammarWindow()
 
     ImGui::Begin(ui::label("grammar.title", "KaiwaLensGrammar"), nullptr, kInnerFlags);
 
-    if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
+    if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None, ImGuiWindowFlags_None))
     {
         if (ImGui::BeginTabBar("GrammarTabs"))
         {
@@ -180,8 +180,7 @@ void drawKaiwa_grammarWindow()
                 }
 
                 ImGui::SetNextItemWidth(inputWidth);
-                bool submitted =
-                    ImGui::InputText("##grammarInput", s_state.inputBuf, IM_ARRAYSIZE(s_state.inputBuf), flags);
+                bool submitted = ImGui::InputText("##grammarInput", s_state.inputBuf, sizeof(s_state.inputBuf), flags);
                 ImGui::SameLine();
                 ImGui::SetWindowFontScale(0.5f);
                 bool clicked = ImGui::Button(ui::label("grammar.analyze"), btnSize);

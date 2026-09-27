@@ -150,7 +150,7 @@ bool startDictionaryUpdate()
                                  {
                                      LOG_INFO("Dictionary update aborted by an exception: {}\n", e.what());
                                      DictManagement::UpdateSummary aborted;
-                                     aborted.ok = false;
+                                     aborted.ok = false; //-V1048
                                      aborted.failed.emplace_back("update");
                                      markUpdateFinished(aborted);
                                      return false;
@@ -159,7 +159,7 @@ bool startDictionaryUpdate()
                                  {
                                      LOG_INFO("Dictionary update aborted by an unknown exception\n");
                                      DictManagement::UpdateSummary aborted;
-                                     aborted.ok = false;
+                                     aborted.ok = false; //-V1048
                                      aborted.failed.emplace_back("update");
                                      markUpdateFinished(aborted);
                                      return false;

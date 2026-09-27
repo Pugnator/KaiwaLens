@@ -458,7 +458,8 @@ void Rules::exchange(Match &m, int tile)
                 break;
             }
         }
-        if (!found && m.deck.size() > 1)
+        // The deck was not empty before the tile went back: another is there to draw.
+        if (!found)
         {
             pick = nextRand() % (m.deck.size() - 1); // any OTHER tile: still a fresh draw
         }

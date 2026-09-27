@@ -230,7 +230,8 @@ void drawKaiwa_settingsWindow()
     // three unrelated screens sharing a slot. Same idiom the word card uses.
     ImGui::Begin(ui::label("settings.title", "KaiwaLensSettings"), nullptr, kInnerFlags);
 
-    if (ImGui::BeginChild("SettingsContent", ImGui::GetContentRegionAvail(), false, ImGuiWindowFlags_None))
+    if (ImGui::BeginChild("SettingsContent", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_None))
     {
         ImGui::TextUnformatted(ui::tr("settings.heading"));
         ImGui::Separator();

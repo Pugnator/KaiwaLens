@@ -34,7 +34,7 @@ struct ImportDueCommand : AcCommand
 
 struct AddNoteCommand : AcCommand
 {
-    AcNoteFields note;
+    AcNoteFields note{};
     // Store owned strings
     std::string deck;
     std::string model;

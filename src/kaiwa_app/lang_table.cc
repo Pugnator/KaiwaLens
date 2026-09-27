@@ -788,7 +788,7 @@ Choice choose(std::string_view setting, const std::vector<std::string> &windowsD
         }
     }
     choice.code = "en";
-    choice.reason = ChoiceReason::Default;
+    choice.reason = ChoiceReason::Default; //-V1048
     return choice;
 }
 

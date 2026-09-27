@@ -112,7 +112,7 @@ class KAIWA_API BaseInflector
     BaseInflector &imperative();
 
     /** @brief Reset inflected form back to dictionary form for a new chain */
-    BaseInflector &restart();
+    BaseInflector &restart(); //-V1071
 
     /** @brief Return the current inflected form as a UTF-8 string */
     std::string String();

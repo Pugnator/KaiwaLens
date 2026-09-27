@@ -451,7 +451,7 @@ CrosswordGrid generateGrid(const std::vector<GameWord> &words, int gridWidth, in
         p.word = *sorted[0];
         p.row = startRow;
         p.col = startCol;
-        p.dir = Direction::Horizontal;
+        p.dir = Direction::Horizontal; //-V1048
         p.clue = sorted[0]->meaning;
         result.placements.push_back(std::move(p));
     }

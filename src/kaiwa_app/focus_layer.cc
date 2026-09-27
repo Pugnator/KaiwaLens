@@ -300,7 +300,7 @@ LRESULT CALLBACK dimProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     case WM_MOUSEWHEEL:
     case WM_MOUSEHWHEEL:
         // Inert (FR-002): the dimmed rest of the screen does nothing.
-        return 0;
+        return 0; //-V1037
     case WM_SETCURSOR:
         SetCursor(LoadCursor(nullptr, IDC_ARROW));
         return TRUE;

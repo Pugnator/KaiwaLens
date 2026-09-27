@@ -125,7 +125,7 @@ class JsonValue
 class JsonBuilder
 {
   public:
-    JsonBuilder &beginObject();
+    JsonBuilder &beginObject(); //-V1071
     JsonBuilder &endObject();
     JsonBuilder &beginArray();
     JsonBuilder &endArray();

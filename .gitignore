@@ -150,6 +150,9 @@ FakesAssemblies/
 *.db3
 /CmakeBuild
 /.PVS-Studio
+# PVS-Studio's per-file preprocessed copies, left beside a source when a run is cut short.
+*.PVS-Studio.i
+*.PVS-Studio.cfg
 /wakabot/token.txt
 /wakabot/token_prod.txt
 

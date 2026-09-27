@@ -40,7 +40,7 @@ LemmaResult notFound(std::string_view surface)
     LemmaResult r;
     r.surface = std::string(surface);
     r.lemma = std::string(surface); // pass-through; caller applies OOV fallback
-    r.found = false;
+    r.found = false;                //-V1048
     return r;
 }
 } // namespace

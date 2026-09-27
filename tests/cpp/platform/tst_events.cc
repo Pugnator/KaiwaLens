@@ -27,7 +27,7 @@ struct Clean : ::testing::Test
     {
         clearEvents();
     }
-    void TearDown() override
+    void TearDown() override //-V524
     {
         clearEvents();
     }

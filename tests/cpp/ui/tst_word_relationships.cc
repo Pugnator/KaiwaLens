@@ -61,7 +61,7 @@ TEST_F(WordRelationships, SoundsLikeComesFromTheSearchLayer)
     const auto relations = KaiwaUI::gatherRelationships(*search, id, kana, kyuu);
     const auto *nine = find(relations.soundsLike, "\xE4\xB9\x9D");
     ASSERT_NE(nine, nullptr) << "nine sounds like hurry";
-    EXPECT_NE(nine->meaning.find("nine"), std::string::npos) << "and says it means nine: " << nine->meaning;
+    EXPECT_NE(nine->meaning.find("nine"), std::string::npos) << "and says it means nine: " << nine->meaning; //-V522
     EXPECT_EQ(nine->reading, kana) << "its reading, for the hover";
     EXPECT_EQ(find(relations.soundsLike, kyuu), nullptr) << "a word is not its own homophone";
     EXPECT_LE(relations.soundsLike.size(), 8u);
@@ -76,7 +76,7 @@ TEST_F(WordRelationships, TheRecordedOpposite)
         KaiwaUI::gatherRelationships(*search, id, "\xE3\x81\x82\xE3\x82\x93\xE3\x81\x9C\xE3\x82\x93", anzen);
     const auto *danger = find(relations.opposite, "\xE5\x8D\xB1\xE9\x99\xBA"); // 危険
     ASSERT_NE(danger, nullptr);
-    EXPECT_FALSE(danger->meaning.empty()) << "the opposite comes with its meaning too";
+    EXPECT_FALSE(danger->meaning.empty()) << "the opposite comes with its meaning too"; //-V522
 }
 
 TEST_F(WordRelationships, AnUnknownWordHasNothingAndTheCardSaysSo)

@@ -158,7 +158,7 @@ TEST(KotobaCloze, ChoicesAreDistinctAndTheAnswerAppearsOnce)
 TEST(KotobaCloze, DeterministicUnderASeed)
 {
     const auto a = buildRound(kSentence, kTranslation, kTarget, kTokens, fairPool(), 1, 7);
-    const auto b = buildRound(kSentence, kTranslation, kTarget, kTokens, fairPool(), 1, 7);
+    const auto b = buildRound(kSentence, kTranslation, kTarget, kTokens, fairPool(), 1, 7); //-V656
     ASSERT_TRUE(a.has_value());
     ASSERT_TRUE(b.has_value());
     EXPECT_EQ(a->correctIndex, b->correctIndex);

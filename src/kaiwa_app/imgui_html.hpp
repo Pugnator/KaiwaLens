@@ -180,7 +180,7 @@ inline bool tagIs(std::string_view tag, const char *name)
         }
     }
     // tag must be exactly name, or followed by space/> (for attributes)
-    return tag.size() == len || tag[len] == ' ' || tag[len] == '>' || tag[len] == '/' || tag[len] == '\t';
+    return tag.size() == len || tag[len] == ' ' || tag[len] == '>' || tag[len] == '/' || tag[len] == '\t'; //-V557
 }
 
 // Extract color from style="color:…" or style="color: …"
@@ -385,7 +385,7 @@ inline std::vector<Segment> parse(const char *html, const ImVec4 &baseColor = {1
             return;
         }
         Segment seg;
-        seg.kind = Segment::Text;
+        seg.kind = Segment::Text; //-V1048
         seg.text = detail::decodeEntities(norm);
         seg.style = curStyle;
         segs.push_back(std::move(seg));
@@ -814,7 +814,7 @@ inline void render(const std::vector<Segment> &segments, const ImVec4 &baseColor
         ImVec4 col = applyStyle(style);
         ImU32 colU32 = ImGui::ColorConvertFloat4ToU32(col);
         float baseFontSize = ImGui::GetFontSize();
-        float sc = (scale != fontScale) ? baseFontSize * scale : fontSize;
+        float sc = (scale != fontScale) ? baseFontSize * scale : fontSize; //-V550
         float lh = sc * 1.2f;
 
         const char *p = text;

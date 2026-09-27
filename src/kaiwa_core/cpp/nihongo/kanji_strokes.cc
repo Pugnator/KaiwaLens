@@ -172,7 +172,7 @@ std::vector<StrokePoint> flattenSvgPath(std::string_view d, int segmentsPerCurve
         case 'M':
         {
             const auto x = reader.number();
-            const auto y = reader.number();
+            const auto y = reader.number(); //-V656
             if (!x || !y)
             {
                 return {};
@@ -203,7 +203,7 @@ std::vector<StrokePoint> flattenSvgPath(std::string_view d, int segmentsPerCurve
             else
             {
                 const auto x1 = reader.number();
-                const auto y1 = reader.number();
+                const auto y1 = reader.number(); //-V656
                 if (!x1 || !y1)
                 {
                     return {};

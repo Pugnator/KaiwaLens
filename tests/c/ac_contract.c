@@ -19,7 +19,7 @@ int ac_contract_types_compile_as_c(void)
     AcNoteFields fields = {0};
     AcSessionConfig session = {0};
     AcResult result = {0};
-    result.error_code = error;
+    result.error_code = error; //-V1048
 
     AcProgressCallback progress = 0;
     AcLogCallback log = 0;

@@ -411,16 +411,16 @@ TEST(RasterVsOpenCV, WarpAgreesOnRotatedTextBoxes)
                             cv::BORDER_REPLICATE);
 
         // Ours solves the reverse map directly rather than inverting the
-        // forward one, which is the same map with one fewer step.
-        Geom::PointF gFrom[4];
-        Geom::PointF gTo[4];
+        // forward one, which is the same map with one fewer step: crop -> quad.
+        Geom::PointF gQuad[4];
+        Geom::PointF gCrop[4];
         for (int k = 0; k < 4; ++k)
         {
-            gFrom[k] = Geom::PointF{q[k].x, q[k].y};
-            gTo[k] = Geom::PointF{to[k].x, to[k].y};
+            gQuad[k] = Geom::PointF{q[k].x, q[k].y};
+            gCrop[k] = Geom::PointF{to[k].x, to[k].y};
         }
         Raster::Perspective toSrc;
-        ASSERT_TRUE(Raster::solvePerspective(gTo, gFrom, toSrc)) << "quad " << i;
+        ASSERT_TRUE(Raster::solvePerspective(gCrop, gQuad, toSrc)) << "quad " << i;
 
         const Raster::Image mine = Raster::warpPerspective(
             Raster::ImageView{src.data, src.cols, src.rows, 3, static_cast<int>(src.step)}, toSrc, w, h);

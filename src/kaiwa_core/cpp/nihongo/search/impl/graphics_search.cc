@@ -292,7 +292,8 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
         }
     }
     catch (const SQLite::Exception &) // NOLINT(bugprone-empty-catch) an expected state, not an error
-    {
+    {                                 //-V565
+
         // No such table: an older corpus. The SVG path below still works.
     }
     if (rows.empty())

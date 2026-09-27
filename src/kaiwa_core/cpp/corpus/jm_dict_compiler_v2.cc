@@ -576,7 +576,8 @@ bool JmdictCompilerV2::prepareStatements()
     RECORD_CALL();
     try
     {
-        auto &db = *base_->getDatabase();
+        const auto dbHandle = base_->getDatabase();
+        auto &db = *dbHandle;
         insertKanjiStmt_ = std::make_unique<SQLite::Statement>(
             db, "INSERT INTO KanjiElement(entry_id,keb,ke_inf,ke_pri) VALUES (?,?,?,?)");
         insertReadStmt_ = std::make_unique<SQLite::Statement>(
@@ -635,7 +636,8 @@ bool JmdictCompilerV2::validatePopulatedTables() const
 
     try
     {
-        const auto &database = *base_->getDatabase();
+        const auto dbHandle = base_->getDatabase();
+        const auto &database = *dbHandle;
         for (const auto &rule : kValidationRules)
         {
             std::string query = "SELECT COUNT(*) FROM ";

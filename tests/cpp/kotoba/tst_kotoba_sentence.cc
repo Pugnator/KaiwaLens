@@ -68,7 +68,7 @@ TEST(KotobaSentence, BuildsARoundAndStripsTrailingPunctuation)
 TEST(KotobaSentence, DeterministicUnderSeed)
 {
     const auto a = buildRound(kSentence, kTranslation, kTokens, 42, 7);
-    const auto b = buildRound(kSentence, kTranslation, kTokens, 42, 7);
+    const auto b = buildRound(kSentence, kTranslation, kTokens, 42, 7); //-V656
     ASSERT_TRUE(a.has_value());
     ASSERT_TRUE(b.has_value());
     EXPECT_EQ(a->tiles, b->tiles);

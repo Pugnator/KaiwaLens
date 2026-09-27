@@ -16,7 +16,7 @@ TEST(TokenizerParticle, SplitsTrailingParticle)
 {
     MockDict dict{U"京都", U"は", U"京都は"};
     Options opts;
-    opts.particle_aware = true;
+    opts.particle_aware = true; //-V1048
     MaxMatchTokenizer tk(dict, opts);
     auto t = tk.tokenize("京都は");
     ASSERT_EQ(t.size(), 2u);
@@ -56,7 +56,7 @@ TEST(TokenizerBidirectional, ForwardModeControl)
 {
     MockDict dict{U"あ", U"いう", U"あい"};
     Options opts;
-    opts.bidirectional = false;
+    opts.bidirectional = false; //-V1048
     MaxMatchTokenizer tk(dict, opts);
     auto t = tk.tokenize("あいう");
     ASSERT_EQ(t.size(), 2u);

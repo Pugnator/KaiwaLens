@@ -75,7 +75,7 @@ TEST_F(ConstructionsTest, RecognizesCoreConstructions)
         const auto matches = finder.find(testCase.text);
         const auto *match = findId(matches, testCase.expectedId);
         ASSERT_NE(match, nullptr) << "construction not found";
-        EXPECT_EQ(match->surface, testCase.expectedSurface);
+        EXPECT_EQ(match->surface, testCase.expectedSurface); //-V522
         EXPECT_FALSE(match->name.empty());
         EXPECT_FALSE(match->meaning.empty());
         EXPECT_LT(match->from, match->to);
@@ -128,7 +128,7 @@ TEST_F(ConstructionsTest, RecognizesN2N1Constructions)
         const std::vector<ConstructionMatch> matches = finder.find(testCase.text);
         const auto *match = findId(matches, testCase.expectedId);
         ASSERT_NE(match, nullptr) << "construction not found";
-        EXPECT_FALSE(match->name.empty());
+        EXPECT_FALSE(match->name.empty()); //-V522
         EXPECT_FALSE(match->meaning.empty());
     }
 }
@@ -180,7 +180,7 @@ TEST_F(ConstructionsTest, ReportsCodepointOffsets)
     const auto matches = finder.find("行かなければならない");
     const auto *match = findId(matches, "obligation");
     ASSERT_NE(match, nullptr);
-    EXPECT_EQ(match->from, 2u);
+    EXPECT_EQ(match->from, 2u); //-V522
     EXPECT_EQ(match->to, 10u);
 }
 
@@ -295,7 +295,7 @@ TEST_F(ConstructionsTest, RecognizesCurriculumConstructions)
         const std::vector<ConstructionMatch> matches = finder.find(testCase.text);
         const auto *match = findId(matches, testCase.expectedId);
         ASSERT_NE(match, nullptr) << "construction not found";
-        EXPECT_FALSE(match->name.empty());
+        EXPECT_FALSE(match->name.empty()); //-V522
         EXPECT_FALSE(match->meaning.empty());
     }
 }
@@ -411,7 +411,7 @@ TEST_F(ConstructionsTest, MinorPatternsSortAfterSubstantiveOnes)
     const auto *progressive = findId(matches, "progressive");
     ASSERT_NE(during, nullptr);
     ASSERT_NE(progressive, nullptr);
-    EXPECT_LT(during - matches.data(), progressive - matches.data())
+    EXPECT_LT(during - matches.data(), progressive - matches.data()) //-V769
         << "progressive should be ordered after substantive patterns";
 }
 } // anonymous namespace

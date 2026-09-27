@@ -79,7 +79,7 @@ std::u32string addSokuonToRomajiKiriji(std::u32string_view input)
     std::u32string result;
     for (auto it = input.begin(); it != input.end(); ++it)
     {
-        if (*it != U'っ' && *it != U'ッ')
+        if (*it != U'っ' && *it != U'ッ') //-V560
         {
             result += *it;
             continue;

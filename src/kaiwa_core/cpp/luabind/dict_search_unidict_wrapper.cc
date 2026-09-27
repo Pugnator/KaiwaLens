@@ -359,7 +359,7 @@ static int DictSearch_UNIDICT_lookup_first(lua_State *L)
 
         // Return empty table with found=false
         lua_newtable(L);
-        lua_pushboolean(L, false);
+        lua_pushboolean(L, 0);
         lua_setfield(L, -2, "found");
         return 1;
     }

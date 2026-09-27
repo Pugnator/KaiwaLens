@@ -91,7 +91,7 @@ TEST(KanjiForge, RoundHasAnswerPlusDistractors)
     const auto round = generateRound(forgePool(), 21);
     const Round *r = require(round);
     ASSERT_NE(r, nullptr);
-    EXPECT_GE(r->answerSize, 2u);
+    EXPECT_GE(r->answerSize, 2u); //-V522
     EXPECT_GT(r->tray.size(), r->answerSize) << "a tray that is only the answer is not a puzzle";
     EXPECT_FALSE(r->slotSummary.empty());
     EXPECT_EQ(static_cast<std::size_t>(
@@ -209,8 +209,9 @@ TEST(KanjiForge, SwapFairness)
 TEST(KanjiForge, DeterministicUnderSeed)
 {
     const auto a = generateRound(forgePool(), 77);
-    const auto b = generateRound(forgePool(), 77);
-    ASSERT_TRUE(a && b);
+    const auto b = generateRound(forgePool(), 77); //-V656
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
     EXPECT_EQ(a->targetCp, b->targetCp);
     EXPECT_EQ(a->prompt, b->prompt);
     ASSERT_EQ(a->tray.size(), b->tray.size());

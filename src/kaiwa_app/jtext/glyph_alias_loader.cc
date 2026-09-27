@@ -146,7 +146,7 @@ FT_Int32 loadFlagsFor(unsigned int user)
     }
     else
     {
-        flags |= FT_LOAD_TARGET_NORMAL;
+        flags |= FT_LOAD_TARGET_NORMAL; //-V616
     }
     return flags;
 }
@@ -219,7 +219,7 @@ bool activateSize(AliasSource &source, const ImFontConfig *src, ImFontBaked *bak
         }
         FT_Activate_Size(size);
         float pixels = baked->Size;
-        if (src->MergeMode && src->SizePixels != 0.0f)
+        if (src->MergeMode && src->SizePixels != 0.0f) //-V550
         {
             pixels *= src->SizePixels / baked->ContainerFont->Sources[0]->SizePixels;
         }
@@ -288,7 +288,7 @@ bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, A
                     bitmap.buffer + static_cast<std::ptrdiff_t>(y) * bitmap.pitch, static_cast<std::size_t>(w));
     }
     const float refSize = baked->ContainerFont->Sources[0]->SizePixels;
-    const float offsetsScale = refSize != 0.0f ? baked->Size / refSize : 1.0f;
+    const float offsetsScale = refSize != 0.0f ? baked->Size / refSize : 1.0f; //-V550
     float offX = src->GlyphOffset.x * offsetsScale;
     float offY = src->GlyphOffset.y * offsetsScale + baked->Ascent;
     // IM_ROUND, not lround: the stock loader snaps with it, and an aliased

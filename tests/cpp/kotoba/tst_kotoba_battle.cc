@@ -217,6 +217,20 @@ TEST_F(KotobaLevelTest, VeryHighXp)
 //   Win  → currentStreak++, bestStreak = max(bestStreak, currentStreak)
 //   Loss → currentStreak = 0, bestStreak preserved
 
+static void simulateWin(PlayerProfile &p)
+{
+    p.currentStreak++;
+    if (p.currentStreak > p.bestStreak)
+    {
+        p.bestStreak = p.currentStreak;
+    }
+}
+
+static void simulateLoss(PlayerProfile &p)
+{
+    p.currentStreak = 0;
+}
+
 class KotobaStreakTest : public ::testing::Test
 {
 };
@@ -227,12 +241,7 @@ TEST_F(KotobaStreakTest, WinIncrementsStreak)
     p.currentStreak = 3;
     p.bestStreak = 5;
 
-    // Simulate win
-    p.currentStreak++;
-    if (p.currentStreak > p.bestStreak)
-    {
-        p.bestStreak = p.currentStreak;
-    }
+    simulateWin(p);
 
     EXPECT_EQ(p.currentStreak, 4);
     EXPECT_EQ(p.bestStreak, 5); // bestStreak unchanged (4 < 5)
@@ -244,11 +253,7 @@ TEST_F(KotobaStreakTest, WinUpdatesBestStreak)
     p.currentStreak = 5;
     p.bestStreak = 5;
 
-    p.currentStreak++;
-    if (p.currentStreak > p.bestStreak)
-    {
-        p.bestStreak = p.currentStreak;
-    }
+    simulateWin(p);
 
     EXPECT_EQ(p.currentStreak, 6);
     EXPECT_EQ(p.bestStreak, 6); // bestStreak updated
@@ -260,8 +265,7 @@ TEST_F(KotobaStreakTest, LossResetsStreak)
     p.currentStreak = 7;
     p.bestStreak = 10;
 
-    // Simulate loss
-    p.currentStreak = 0;
+    simulateLoss(p);
 
     EXPECT_EQ(p.currentStreak, 0);
     EXPECT_EQ(p.bestStreak, 10); // preserved
@@ -274,15 +278,11 @@ TEST_F(KotobaStreakTest, LossAfterNewBest_PreservesBest)
     p.bestStreak = 8;
 
     // Win → update best
-    p.currentStreak++;
-    if (p.currentStreak > p.bestStreak)
-    {
-        p.bestStreak = p.currentStreak;
-    }
+    simulateWin(p);
     EXPECT_EQ(p.bestStreak, 13);
 
     // Loss → reset current, best preserved
-    p.currentStreak = 0;
+    simulateLoss(p);
     EXPECT_EQ(p.currentStreak, 0);
     EXPECT_EQ(p.bestStreak, 13);
 }

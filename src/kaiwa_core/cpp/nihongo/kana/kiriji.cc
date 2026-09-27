@@ -102,7 +102,7 @@ constexpr char32_t toLowerLatinCyrillic(char32_t c) noexcept
     {
         return static_cast<char32_t>(c + (U'а' - U'А'));
     }
-    if (c == U'Ё')
+    if (c == U'Ё') //-V547
     {
         return U'ё';
     }

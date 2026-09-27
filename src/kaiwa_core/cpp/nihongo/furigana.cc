@@ -25,8 +25,9 @@ char32_t foldKana(char32_t cp)
 bool isKanaCp(char32_t cp)
 {
     // The prolonged sound mark and the iteration marks behave as kana for
-    // alignment: they appear identically in surface and reading.
-    return KanaProc::isJHiragana(cp) || KanaProc::isJKatakana(cp) || cp == U'ー' || cp == U'ゝ' || cp == U'ゞ';
+    // alignment: they appear identically in surface and reading. Both kana
+    // blocks already hold them (ー U+30FC, ゝゞ U+309D/E).
+    return KanaProc::isJHiragana(cp) || KanaProc::isJKatakana(cp);
 }
 
 std::string toUtf8(const std::u32string &s)

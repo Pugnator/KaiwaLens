@@ -86,8 +86,9 @@ TEST(HomophoneDuel, NulloptNotPaddingWhenEveryGlossIsShared)
 TEST(HomophoneDuel, DeterministicUnderSeedAndDifferentAcrossSeeds)
 {
     const auto a = generateRound(kyuu(), 11, Band::Hard, 3);
-    const auto b = generateRound(kyuu(), 11, Band::Hard, 3);
-    ASSERT_TRUE(a && b);
+    const auto b = generateRound(kyuu(), 11, Band::Hard, 3); //-V656
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
     ASSERT_EQ(a->choices.size(), b->choices.size());
     for (std::size_t i = 0; i < a->choices.size(); ++i)
     {

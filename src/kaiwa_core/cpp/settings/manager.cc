@@ -300,7 +300,7 @@ bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, c
     std::unique_lock lock(configMutex);
     if (config_["dictionaries"][dictionaryName])
     {
-        config_["dictionaries"][dictionaryName]["enabled"] = entry.enabled;
+        config_["dictionaries"][dictionaryName]["enabled"] = entry.enabled; //-V601
         config_["dictionaries"][dictionaryName]["last_update"] = entry.last_update;
         wasChanged = true;
         return save();
@@ -837,8 +837,8 @@ bool SettingsManager::setAnkiSettings(const AnkiSettings &settings)
     config_["anki"]["save"]["deck"] = settings.deck;
     config_["anki"]["save"]["model"] = settings.model;
     config_["anki"]["tag_prefix"] = settings.tagPrefix;
-    config_["anki"]["auto_tag_jlpt"] = settings.autoTagJlpt;
-    config_["anki"]["auto_tag_pos"] = settings.autoTagPos;
+    config_["anki"]["auto_tag_jlpt"] = settings.autoTagJlpt; //-V601
+    config_["anki"]["auto_tag_pos"] = settings.autoTagPos;   //-V601
 
     config_["anki"]["field_mapping"]["surface"] = settings.fieldMapping.surface;
     config_["anki"]["field_mapping"]["reading"] = settings.fieldMapping.reading;
@@ -849,7 +849,7 @@ bool SettingsManager::setAnkiSettings(const AnkiSettings &settings)
     config_["anki"]["game"]["source_deck"] = settings.game.sourceDeck;
     config_["anki"]["game"]["source_tag"] = settings.game.sourceTag;
     config_["anki"]["game"]["session_limit"] = settings.game.sessionLimit;
-    config_["anki"]["game"]["include_new"] = settings.game.includeNew;
+    config_["anki"]["game"]["include_new"] = settings.game.includeNew; //-V601
 
     wasChanged = true;
     return save();
@@ -869,7 +869,7 @@ bool SettingsManager::isDictionaryLicenceAccepted() const
 void SettingsManager::setDictionaryLicenceAccepted(bool accepted)
 {
     std::unique_lock lock(configMutex);
-    config_["dictionaries_consent"]["licence_accepted"] = accepted;
+    config_["dictionaries_consent"]["licence_accepted"] = accepted; //-V601
     wasChanged = true;
 }
 
@@ -970,7 +970,7 @@ bool SettingsManager::setKotobaBattleSettings(const KotobaBattleSettings &s)
     config_["kotoba_battle"]["jlpt_filter"] = s.jlptFilter;
     config_["kotoba_battle"]["deck_filter"] = s.deckFilter;
     config_["kotoba_battle"]["pos_filter"] = s.posFilter;
-    config_["kotoba_battle"]["exclude_loan_words"] = s.excludeLoanWords;
+    config_["kotoba_battle"]["exclude_loan_words"] = s.excludeLoanWords; //-V601
     config_["kotoba_battle"]["word_len_min"] = s.wordLenMin;
     config_["kotoba_battle"]["word_len_max"] = s.wordLenMax;
     config_["kotoba_battle"]["min_review_count"] = s.minReviewCount;
@@ -1286,7 +1286,7 @@ void SettingsManager::setFloat(const std::string &key, float value)
     try
     {
         auto node = resolveOrCreateKey(config_, key);
-        node = static_cast<double>(value);
+        node = static_cast<double>(value); //-V519
         wasChanged = true;
     }
     catch (const YAML::Exception &e)
@@ -1302,7 +1302,7 @@ void SettingsManager::setInt(const std::string &key, int value)
     try
     {
         auto node = resolveOrCreateKey(config_, key);
-        node = value;
+        node = value; //-V519
         wasChanged = true;
     }
     catch (const YAML::Exception &e)
@@ -1318,7 +1318,7 @@ void SettingsManager::setString(const std::string &key, const std::string &value
     try
     {
         auto node = resolveOrCreateKey(config_, key);
-        node = value;
+        node = value; //-V519
         wasChanged = true;
     }
     catch (const YAML::Exception &e)
@@ -1335,7 +1335,7 @@ void SettingsManager::setBool(const std::string &key, bool value)
         auto node = resolveOrCreateKey(config_, key);
         // Written as a YAML bool, not as 0/1: getBool round-trips either,
         // but a config file a person opens should read `true`.
-        node = value;
+        node = value; //-V519 //-V601
         wasChanged = true;
     }
     catch (const YAML::Exception &e)

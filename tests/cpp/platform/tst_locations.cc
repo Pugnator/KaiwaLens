@@ -26,7 +26,7 @@ LocationInputs onLinux(std::map<std::string, std::string> env, bool devBuild = f
     LocationInputs in;
     in.appId = "KaiwaLens";
     in.executableDir = "/tmp/.mount_KaiwaXYZ/usr/bin";
-    in.windows = false;
+    in.windows = false; //-V1048
     in.devBuild = devBuild;
     in.uid = "1000";
     auto shared = std::make_shared<std::map<std::string, std::string>>(std::move(env));

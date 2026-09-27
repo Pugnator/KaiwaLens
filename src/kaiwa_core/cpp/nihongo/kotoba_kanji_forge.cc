@@ -202,7 +202,7 @@ std::optional<Round> generateRound(const std::vector<ForgeEntry> &pool, uint32_t
             {
                 kinds.push_back(KanjiDuel::PromptKind::Reading);
             }
-            kind = kinds[rng() % kinds.size()];
+            kind = kinds[rng() % kinds.size()]; //-V609
         }
 
         std::string prompt;

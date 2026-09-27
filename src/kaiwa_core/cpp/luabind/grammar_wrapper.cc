@@ -5,25 +5,33 @@
 #include "metrics/profiler.hpp"
 #include "nihongo/grammar/word_analyzer.hpp"
 
+#include <cstdlib>
+
 namespace LuaScripting
 {
 namespace
 {
 constexpr const char *INFLECTOR_METATABLE = "Kaiwa.Grammar.Inflector";
 
+/// luaL_error unwinds to the Lua VM and never returns; saying so here lets
+/// every caller of checkInflector see that what it gets is never null.
+[[noreturn]] void raiseLuaError(lua_State *L, const char *message)
+{
+    luaL_error(L, "%s", message);
+    std::abort();
+}
+
 Grammar::BaseInflector *checkInflector(lua_State *L)
 {
     auto *raw = luaL_checkudata(L, 1, INFLECTOR_METATABLE);
     if (!raw)
     {
-        luaL_error(L, "Invalid Grammar inflector userdata");
-        return nullptr;
+        raiseLuaError(L, "Invalid Grammar inflector userdata");
     }
     auto **ud = static_cast<Grammar::BaseInflector **>(raw); // NOSONAR — raw proven non-null by guard above
-    if (!ud || !*ud)
+    if (!*ud)
     {
-        luaL_error(L, "Invalid Grammar inflector userdata (null object)");
-        return nullptr;
+        raiseLuaError(L, "Invalid Grammar inflector userdata (null object)");
     }
     return *ud;
 }

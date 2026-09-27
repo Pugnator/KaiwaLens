@@ -210,7 +210,7 @@ std::vector<PopupHost::Rect> drawAll(const ImVec2 &origin)
     // with the pointer on a word closes the card and the next frame opens
     // it again.
     const ImVec2 delta = ImGui::GetIO().MouseDelta;
-    const bool moved = delta.x != 0.0f || delta.y != 0.0f;
+    const bool moved = delta.x != 0.0f || delta.y != 0.0f; //-V550
 
     for (std::size_t p = 0; p < g_popups.size(); ++p)
     {

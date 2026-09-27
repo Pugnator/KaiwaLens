@@ -157,7 +157,8 @@ TEST(AntonymRound, DeterministicUnderSeed)
     Fixture f;
     const auto a = generateRound(f.pool, f.candidates, 42, 0.0f, 1.0f, nullptr);
     const auto b = generateRound(f.pool, f.candidates, 42, 0.0f, 1.0f, nullptr);
-    ASSERT_TRUE(a && b);
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
     ASSERT_EQ(a->choices.size(), b->choices.size());
     for (std::size_t i = 0; i < a->choices.size(); ++i)
     {

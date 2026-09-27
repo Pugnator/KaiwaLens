@@ -275,8 +275,8 @@ AcResult AcImporter::importDue(const std::string &query, int limit, const std::a
 
     if (noteIds.empty())
     {
-        result.error_code = AC_OK;
-        result.count = 0;
+        result.error_code = AC_OK; //-V1048
+        result.count = 0;          //-V1048
         return result;
     }
 
@@ -350,7 +350,7 @@ AcResult AcImporter::importDue(const std::string &query, int limit, const std::a
     ctx_.store().writeSyncMeta("last_import_count", std::to_string(importedCount));
     ctx_.store().writeSyncMeta("last_import_query", baseQuery);
 
-    result.error_code = AC_OK;
+    result.error_code = AC_OK; //-V1048
     result.count = importedCount;
     worker.log(AC_LOG_INFO, std::format("Import complete: {} items", importedCount));
 

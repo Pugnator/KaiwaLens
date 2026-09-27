@@ -383,7 +383,8 @@ void KanjiDictCompiler::radical(xmlNode *entry, KanjiMap &kmap) const
 void KanjiDictCompiler::reading_meaning(xmlNode *entry) const
 {
     RECORD_CALL();
-    auto &db = *base_->getDatabase();
+    const auto dbHandle = base_->getDatabase();
+    auto &db = *dbHandle;
     for (xmlNode *cur_node = entry->children; cur_node; cur_node = cur_node->next)
     {
         if (cur_node->type != XML_ELEMENT_NODE)

@@ -1229,7 +1229,7 @@ static void drawMenuScreen(KotobaBattle &game)
                 return 0;
             };
             jlptIdx = jlptToIdx(kbs.jlptFilter);
-            dictJlptIdx = jlptToIdx(kbs.jlptFilter);
+            dictJlptIdx = jlptIdx;
 
             // Also find the deck in the deck list
             if (!kbs.deckFilter.empty())
@@ -1294,7 +1294,7 @@ static void drawMenuScreen(KotobaBattle &game)
                 {
                     if (names)
                     {
-                        ac_free_strings(names, n > 0 ? n : 0);
+                        ac_free_strings(names, 0);
                         names = nullptr;
                     }
                     n = ac_get_deck_names(s_ankiCtx, &names);
@@ -1702,7 +1702,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
         cwLeftW = 200.0f;
     }
 
-    ImGui::BeginChild("##cwField", ImVec2(cwLeftW, -60), false);
+    ImGui::BeginChild("##cwField", ImVec2(cwLeftW, -60), ImGuiChildFlags_None);
 
     // Scale cell size to fit left panel width, with 48px ideal and 28px minimum
     float cellPad = 2.0f;
@@ -1884,7 +1884,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
 
     ImGui::EndChild();
     ImGui::SameLine(0.0f, 12.0f);
-    ImGui::BeginChild("##cwKbd", ImVec2(0, -60), false);
+    ImGui::BeginChild("##cwKbd", ImVec2(0, -60), ImGuiChildFlags_None);
 
     // FR-019: Virtual kana keyboard — input goes to crossword cells
     static int s_cwLastR = -1, s_cwLastC = -1; // last cell we placed into
@@ -2045,7 +2045,7 @@ static void drawPlayingScreen(KotobaBattle &game)
         leftW = 200.0f;
     }
 
-    ImGui::BeginChild("##gameField", ImVec2(leftW, -60), false);
+    ImGui::BeginChild("##gameField", ImVec2(leftW, -60), ImGuiChildFlags_None);
 
     float slotSize = 42.0f;
     float spacing = 4.0f;
@@ -2183,7 +2183,7 @@ static void drawPlayingScreen(KotobaBattle &game)
     // ── End left column, start right column for keyboard ──
     ImGui::EndChild();
     ImGui::SameLine(0.0f, 12.0f);
-    ImGui::BeginChild("##kbdPanel", ImVec2(0, -60), false);
+    ImGui::BeginChild("##kbdPanel", ImVec2(0, -60), ImGuiChildFlags_None);
 
     // FR-019/FR-020: Virtual kana keyboard with Wordle highlighting
     auto fbMap = buildKanaFeedbackMap(game.getGuessHistory());
@@ -2267,7 +2267,7 @@ static void drawPlayingScreen(KotobaBattle &game)
     {
         s_cells.clear();
         s_cursorPos = 0;
-        s_kbdBuf[0] = '\0';
+        s_kbdBuf[0] = '\0'; //-V1048
         game.skipRound();
     }
     ImGui::SameLine(0.0f, 16.0f);
@@ -2275,7 +2275,7 @@ static void drawPlayingScreen(KotobaBattle &game)
     {
         s_cells.clear();
         s_cursorPos = 0;
-        s_kbdBuf[0] = '\0';
+        s_kbdBuf[0] = '\0'; //-V1048
         game.skipRound();
         game.returnToMenu();
     }

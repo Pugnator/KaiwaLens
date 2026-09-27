@@ -122,7 +122,8 @@ void drawWhatsNew()
     }
 
     const float buttonRow = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().WindowPadding.y;
-    ImGui::BeginChild("##notes", ImVec2(0, ImGui::GetWindowHeight() - ImGui::GetCursorPosY() - buttonRow), false);
+    ImGui::BeginChild("##notes", ImVec2(0, ImGui::GetWindowHeight() - ImGui::GetCursorPosY() - buttonRow),
+                      ImGuiChildFlags_None);
     if (g_state.notes.empty())
     {
         // Updated, but nothing written down for the versions in between.

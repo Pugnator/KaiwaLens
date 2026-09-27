@@ -34,7 +34,8 @@ TEST(Combo, CaseAndSpacesDoNotMatter)
 {
     const auto a = parseCombo("ctrl + shift + f5");
     const auto b = parseCombo("Ctrl+Shift+F5");
-    ASSERT_TRUE(a && b);
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
     EXPECT_EQ(a->modifiers, b->modifiers);
     EXPECT_EQ(a->key, b->key);
     EXPECT_EQ(a->key, functionKey(5));

@@ -79,8 +79,9 @@ TEST(KanjiDuel, ProducesAFourChoiceRoundWithTheTargetOnce)
 TEST(KanjiDuel, SameSeedSameRound)
 {
     const auto a = generateRound(archetypePool(), 1234);
-    const auto b = generateRound(archetypePool(), 1234);
-    ASSERT_TRUE(a && b);
+    const auto b = generateRound(archetypePool(), 1234); //-V656
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
     EXPECT_EQ(a->targetCp, b->targetCp);
     EXPECT_EQ(a->prompt, b->prompt);
     ASSERT_EQ(a->choices.size(), b->choices.size());

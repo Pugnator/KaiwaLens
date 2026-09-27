@@ -76,7 +76,7 @@ std::vector<SimilarKanji> mostSimilarKanji(const KanjiComponents &target, const 
     std::stable_sort(scored.begin(), scored.end(),
                      [](const SimilarKanji &x, const SimilarKanji &y)
                      {
-                         if (x.score != y.score)
+                         if (x.score != y.score) //-V550
                          {
                              return x.score > y.score;
                          }

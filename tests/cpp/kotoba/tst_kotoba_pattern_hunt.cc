@@ -117,7 +117,7 @@ TEST(KotobaPatternHunt, DeterministicUnderSeed)
 {
     const auto pool = bookPool();
     const auto a = buildRound(kSentence, kTranslation, pool[0], pool, 1, 9);
-    const auto b = buildRound(kSentence, kTranslation, pool[0], pool, 1, 9);
+    const auto b = buildRound(kSentence, kTranslation, pool[0], pool, 1, 9); //-V656
     ASSERT_TRUE(a.has_value());
     ASSERT_TRUE(b.has_value());
     EXPECT_EQ(a->choices, b->choices);

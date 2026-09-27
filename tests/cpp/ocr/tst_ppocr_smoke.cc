@@ -142,7 +142,7 @@ TEST(PPOCRSmoke, DetPreprocessValidTensor)
     EXPECT_EQ(pre.height % 32, 0) << "Height must be multiple of 32";
     EXPECT_EQ(pre.width % 32, 0) << "Width must be multiple of 32";
     // CHW: 3 * H * W
-    EXPECT_EQ(pre.tensor.size(), static_cast<size_t>(3 * pre.height * pre.width));
+    EXPECT_EQ(pre.tensor.size(), size_t{3} * static_cast<size_t>(pre.height) * static_cast<size_t>(pre.width));
     std::cout << "[  INFO  ] Det pre-processed: " << pre.width << "x" << pre.height
               << " (tensor size: " << pre.tensor.size() << ")\n";
 }

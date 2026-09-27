@@ -74,7 +74,7 @@ bool isMalformed(const std::string &word)
     }
     for (const char32_t cp : UnicodeConvert::detail::utf8ToUtf32(word))
     {
-        if (cp == U'・' || cp == U'、' || cp == U'～' || cp == U'〜' || cp == U'/' || cp < 0x80)
+        if (cp == U'・' || cp == U'、' || cp == U'～' || cp == U'〜' || cp == U'/' || cp < 0x80) //-V560
         {
             return true;
         }

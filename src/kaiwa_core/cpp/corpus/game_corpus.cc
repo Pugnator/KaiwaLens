@@ -962,7 +962,7 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
     // Thirty attempts over fifteen seconds, not three: the likeliest thing
     // holding a freshly written 195 MB file on a user's machine is the
     // antivirus scanning it, and that takes far longer than a moment.
-    for (int attempt = 0; attempt < 30 && !installed; ++attempt)
+    for (int attempt = 0; attempt < 30; ++attempt)
     {
         if (attempt > 0)
         {

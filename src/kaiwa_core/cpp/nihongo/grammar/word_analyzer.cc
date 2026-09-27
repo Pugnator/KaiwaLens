@@ -62,7 +62,7 @@ class WordAnalyzer::Impl
     struct Candidate
     {
         std::string form;
-        CandidateType type;
+        CandidateType type = CandidateType::Generic;
         /// The stemmer's own pick among the plain forms (#322). A tiebreak,
         /// not a score: it separates candidates that are otherwise equal.
         bool preferred = false;
@@ -624,13 +624,9 @@ bool WordAnalyzer::Impl::isLikelySuruConjugation(const std::string &word) const
         }
     }
 
-    if (word.size() >= 6)
+    if (word.ends_with("する"))
     {
-        static const std::string suffix = "する";
-        if (word.size() >= suffix.size() && word.compare(word.size() - suffix.size(), suffix.size(), suffix) == 0)
-        {
-            return true;
-        }
+        return true;
     }
 
     return false;
@@ -1775,10 +1771,9 @@ WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::resolveJmdictEntry(cons
     }
 
     const auto &chosenPos = !scoring.bestPos.empty() ? scoring.bestPos : scoring.fallbackPos;
-    const auto &chosenKanjiForms =
-        (chosenId == scoring.bestId && scoring.bestId != 0) ? scoring.bestKanjiForms : scoring.fallbackKanjiForms;
-    const auto &chosenReadings =
-        (chosenId == scoring.bestId && scoring.bestId != 0) ? scoring.bestReadings : scoring.fallbackReadings;
+    // chosenId is never 0 here, so matching bestId means bestId is set.
+    const auto &chosenKanjiForms = chosenId == scoring.bestId ? scoring.bestKanjiForms : scoring.fallbackKanjiForms;
+    const auto &chosenReadings = chosenId == scoring.bestId ? scoring.bestReadings : scoring.fallbackReadings;
 
     auto dictionaryForm = resolveJmdictDictionaryForm(chosenId);
     if (dictionaryForm.empty())

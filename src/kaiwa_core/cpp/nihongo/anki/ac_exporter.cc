@@ -264,7 +264,7 @@ AcResult AcExporter::addNote(const AcNoteFields &note, const std::atomic<bool> &
     {
         // Success
         ctx_.store().updateExportedNoteStatus(rowId, "confirmed", noteId);
-        result.error_code = AC_OK;
+        result.error_code = AC_OK; //-V1048
         result.note_id = noteId;
         result.count = 1;
         worker.log(AC_LOG_INFO, std::format("Added note ID: {}", noteId));

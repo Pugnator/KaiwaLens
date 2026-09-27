@@ -128,7 +128,7 @@ std::size_t editDistance(const std::u32string &a, const std::u32string &b)
         return a.size();
     }
     std::vector<std::size_t> previous(b.size() + 1);
-    std::vector<std::size_t> current(b.size() + 1);
+    std::vector<std::size_t> current(previous.size());
     std::iota(previous.begin(), previous.end(), std::size_t{0});
 
     for (std::size_t i = 1; i <= a.size(); ++i)
@@ -444,9 +444,9 @@ int main(int argc, char **argv)
         result.expectedChars = expected.size();
         result.recognisedChars = actual.size();
         result.regions = recognised.items.size();
-        result.characterErrorRate = expected.empty() ? 0.0
-                                                     : static_cast<double>(editDistance(expected, actual)) /
-                                                           static_cast<double>(expected.size());
+        // Never divides by zero: a case without expected text was skipped above.
+        result.characterErrorRate =
+            static_cast<double>(editDistance(expected, actual)) / static_cast<double>(expected.size());
         result.ocr = summarise(ocrSamples);
         result.tokenize = summarise(tokenizeSamples);
         result.tokens = tokenCount;
@@ -479,8 +479,8 @@ int main(int argc, char **argv)
     // candidate cap. Their cost is the card's floor and its worst case.
     struct FixedWord
     {
-        const char *word;
-        const char *note;
+        const char *word = nullptr;
+        const char *note = nullptr;
         Stage stage;
         std::size_t entries = 0;
     };

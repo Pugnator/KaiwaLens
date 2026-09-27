@@ -1,6 +1,7 @@
 #include <list>
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <cstdint>
 
 #include "kana_proc.hpp"
@@ -70,6 +71,13 @@ std::u32string addChouonHepburn(const std::u32string &input)
     return result;
 }
 
+/// A Cyrillic vowel that Polivanov writes long when doubled or followed by у.
+static bool isPolivanovVowel(char32_t c)
+{
+    constexpr std::u32string_view kVowels = U"аиуэояюё";
+    return kVowels.find(c) != std::u32string_view::npos;
+}
+
 std::u32string addChouonPolivanov(const std::u32string &input)
 {
     std::u32string result;
@@ -84,7 +92,7 @@ std::u32string addChouonPolivanov(const std::u32string &input)
         }
         if (lastChar == c)
         {
-            if (c == U'а' || c == U'и' || c == U'у' || c == U'э' || c == U'о' || c == U'я' || c == U'ю' || c == U'ё')
+            if (isPolivanovVowel(c))
             {
                 result += U':';
             }
@@ -93,8 +101,7 @@ std::u32string addChouonPolivanov(const std::u32string &input)
                 result += c;
             }
         }
-        else if (lastChar == U'а' || lastChar == U'и' || lastChar == U'у' || lastChar == U'э' || lastChar == U'о' ||
-                 lastChar == U'я' || lastChar == U'ю' || lastChar == U'ё')
+        else if (isPolivanovVowel(lastChar))
         {
             if (c == U'у')
             {

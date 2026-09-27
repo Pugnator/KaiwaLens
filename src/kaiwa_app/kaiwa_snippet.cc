@@ -485,9 +485,9 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
 
     struct Candidate
     {
-        MatchRank rank;
-        std::size_t tokenIndex; ///< Left-to-right, so earlier words win ties.
-        uint32_t id;
+        MatchRank rank = MatchRank::WholeSpan;
+        std::size_t tokenIndex = 0; ///< Left-to-right, so earlier words win ties.
+        uint32_t id = 0;
         std::string surface;
         /// JMdict priority score for (entry, surface-as-written); the
         /// frequency signal that orders homographs (#337 follow-up).
@@ -780,7 +780,7 @@ static std::string utf8Between(const std::string &utf8, std::size_t fromCp, std:
     RECORD_CALL();
     std::size_t cp = 0;
     std::size_t from = utf8.size();
-    std::size_t to = utf8.size();
+    std::size_t to = from;
     for (std::size_t i = 0; i < utf8.size(); ++i)
     {
         if ((static_cast<unsigned char>(utf8[i]) & 0xC0) == 0x80)

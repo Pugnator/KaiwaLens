@@ -49,7 +49,7 @@ Placement placeStrip(const Rect &region, const Rect &screen, const Rect &desired
     // reference UX puts the strip there.
     if (roomBelow >= rect.h)
     {
-        out.side = Side::Below;
+        out.side = Side::Below; //-V1048
         rect.y = regionBottom;
     }
     else if (roomAbove >= rect.h)
@@ -105,8 +105,8 @@ std::vector<Row> wrapTokens(const std::vector<float> &tokenWidths, float maxWidt
     const float limit = (std::max)(maxWidth, 0.0f);
 
     Row current;
-    current.firstToken = 0;
-    current.endToken = 0;
+    current.firstToken = 0; //-V1048
+    current.endToken = 0;   //-V1048
     for (std::size_t i = 0; i < tokenWidths.size(); ++i)
     {
         const float w = (std::max)(0.0f, tokenWidths[i]);

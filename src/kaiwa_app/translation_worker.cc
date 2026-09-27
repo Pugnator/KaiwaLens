@@ -194,7 +194,7 @@ void work()
             // sits visibly under its test.
             while (!s.next.has_value())
             {
-                s.wake.wait(lock);
+                s.wake.wait(lock); //-V1089
             }
             recognised = std::move(*s.next);
             s.next.reset();

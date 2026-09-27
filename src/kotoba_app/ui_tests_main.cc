@@ -609,10 +609,10 @@ void registerTests(ImGuiTestEngine *engine)
 
         struct Screen
         {
-            const char *name;
+            const char *name = nullptr;
             std::function<void()> show;
             std::function<void()> hide;
-            int frames;
+            int frames = 0;
             /// The card draws its tabs and buttons only once its lookup has
             /// answered; the pass waits for that, as the card tests do.
             bool waitForCard = false;
@@ -773,7 +773,7 @@ void registerTests(ImGuiTestEngine *engine)
         const ImGuiTestItemInfo longOne = ctx->ItemInfo("###long");
         IM_CHECK_GE(longOne.RectFull.GetWidth() + 0.5f,
                     ImGui::CalcTextSize("A label far longer than the eighty pixels it was given").x + pad);
-        IM_CHECK_EQ(ctx->ItemInfo("###short").RectFull.GetWidth(), 80.0f);
+        IM_CHECK_EQ(ctx->ItemInfo("###short").RectFull.GetWidth(), 80.0f); //-V550
         IM_CHECK_GE(ctx->ItemInfo("###plain").RectFull.GetWidth() + 0.5f,
                     ImGui::CalcTextSize("Another label much longer than its width").x + pad);
         const auto clipped = kaiwaTakeClippedLabels();
@@ -808,10 +808,10 @@ void registerTests(ImGuiTestEngine *engine)
             const std::string switched = ctx->ItemInfo("##card_tabs/###card.tab.word").DebugLabel;
             ctx->LogInfo("the Word tab: '%s' -> '%s'", label.c_str(), switched.c_str());
             IM_CHECK_NO_RET(switched != label);
-            IM_CHECK_EQ_NO_RET(card->Pos.x, pos.x);
-            IM_CHECK_EQ_NO_RET(card->Pos.y, pos.y);
-            IM_CHECK_EQ_NO_RET(card->Size.x, size.x);
-            IM_CHECK_EQ_NO_RET(card->Size.y, size.y);
+            IM_CHECK_EQ_NO_RET(card->Pos.x, pos.x);   //-V550
+            IM_CHECK_EQ_NO_RET(card->Pos.y, pos.y);   //-V550
+            IM_CHECK_EQ_NO_RET(card->Size.x, size.x); //-V550
+            IM_CHECK_EQ_NO_RET(card->Size.y, size.y); //-V550
             IM_CHECK_NO_RET(KaiwaUI::Text::generation() > generation);
         }
         KaiwaUI::Text::setLanguage(before);
@@ -956,8 +956,8 @@ void registerTests(ImGuiTestEngine *engine)
         appUpdateSetStateForTests(AppUpdateTestState::None, "");
         ctx->Yield(2);
         ctx->LogInfo("prompt widths: available %.0f, downloading %.0f, ready %.0f", widths[0], widths[1], widths[2]);
-        IM_CHECK_EQ_NO_RET(widths[1], widths[0]);
-        IM_CHECK_EQ_NO_RET(widths[2], widths[0]);
+        IM_CHECK_EQ_NO_RET(widths[1], widths[0]); //-V550
+        IM_CHECK_EQ_NO_RET(widths[2], widths[0]); //-V550
         // Within the screen margin the prompt allows itself; a long headline
         // wraps rather than pushing past it.
         IM_CHECK_LE_NO_RET(widths[0], ImGui::GetMainViewport()->Size.x * 0.9f);
@@ -1117,7 +1117,7 @@ void registerTests(ImGuiTestEngine *engine)
         // It must still get a row rather than vanishing.
         Strip::Token unknown;
         unknown.surface = "\xe3\x82\xad\xe3\x83\xa9\xe3\x82\xad\xe3\x83\xa9";
-        unknown.familiarity = Familiarity::New;
+        unknown.familiarity = Familiarity::New; //-V1048
 
         Strip::Line line;
         line.text = world.surface + peace.surface + unknown.surface;
@@ -1417,10 +1417,10 @@ void registerTests(ImGuiTestEngine *engine)
         ImGuiWindow *card = ctx->GetWindowByRef("");
         IM_CHECK(card != nullptr);
         const ImGuiViewport *vp = ImGui::GetMainViewport();
-        IM_CHECK_EQ(card->Pos.x, vp->WorkPos.x);
-        IM_CHECK_EQ(card->Pos.y, vp->WorkPos.y);
-        IM_CHECK_EQ(card->Size.x, vp->WorkSize.x);
-        IM_CHECK_EQ(card->Size.y, vp->WorkSize.y);
+        IM_CHECK_EQ(card->Pos.x, vp->WorkPos.x);   //-V550
+        IM_CHECK_EQ(card->Pos.y, vp->WorkPos.y);   //-V550
+        IM_CHECK_EQ(card->Size.x, vp->WorkSize.x); //-V550
+        IM_CHECK_EQ(card->Size.y, vp->WorkSize.y); //-V550
         hideWordCardForTest();
         ctx->Yield(2);
     };
@@ -1453,7 +1453,7 @@ void registerTests(ImGuiTestEngine *engine)
             IM_CHECK_GT_NO_RET(header->ContentSize.y, closed);
             ctx->ItemClick("###card.action.relations");
             ctx->Yield(3);
-            IM_CHECK_EQ_NO_RET(header->ContentSize.y, closed);
+            IM_CHECK_EQ_NO_RET(header->ContentSize.y, closed); //-V550
 
             // A related word is a way into its own card: clicking the first
             // one moves the card off 安全 to that word.
@@ -1959,7 +1959,7 @@ void registerTests(ImGuiTestEngine *engine)
              {static_cast<ImWchar>(0x200B), static_cast<ImWchar>(0x200E), static_cast<ImWchar>(0xFEFF)})
         {
             const ImFontGlyph *g = baked->FindGlyphNoFallback(invisible);
-            IM_CHECK_NO_RET(g != nullptr && !g->Visible && g->AdvanceX == 0.0f);
+            IM_CHECK_NO_RET(g != nullptr && !g->Visible && g->AdvanceX == 0.0f); //-V550
         }
     };
 

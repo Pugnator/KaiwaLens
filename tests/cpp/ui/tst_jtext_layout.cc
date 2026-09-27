@@ -156,7 +156,7 @@ TEST(JTextLayout, DeterministicOnRepeat)
 {
     const Request r = request({word("私"), word("は"), word("学生"), word("です")}, 35.0f);
     const Layout a = JText::layout(r, tenPerCodepoint());
-    const Layout b = JText::layout(r, tenPerCodepoint());
+    const Layout b = JText::layout(r, tenPerCodepoint()); //-V656
     ASSERT_EQ(a.cells.size(), b.cells.size());
     for (std::size_t i = 0; i < a.cells.size(); ++i)
     {
