@@ -87,7 +87,7 @@ std::string UniDicSearch::accent_type_by_surface(const std::string &word, const 
             return stmt.getColumn(0).getString();
         }
     }
-    catch (const SQLite::Exception &)
+    catch (const SQLite::Exception &) // NOLINT(bugprone-empty-catch) an expected state, not an error
     {
         // Pre-accent schema: the column does not exist yet. Silent — the
         // settings window is where that state is surfaced (#342).

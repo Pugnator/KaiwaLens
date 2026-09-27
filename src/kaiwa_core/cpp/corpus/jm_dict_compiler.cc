@@ -1,4 +1,6 @@
+#include <charconv>
 #include <chrono>
+#include <cstring>
 #include <functional>
 #include <memory>
 
@@ -359,7 +361,10 @@ void JmdictCompiler::entryNode(xmlNode *entry)
         else if (!strcmp(_s(cur_node->name), "ent_seq"))
         {
             xmlChar *value = xmlNodeGetContent(cur_node);
-            entryID = atoi(reinterpret_cast<char *>(value));
+            const char *text = value != nullptr ? reinterpret_cast<const char *>(value) : "";
+            uint32_t id = 0;
+            const auto parsed = std::from_chars(text, text + std::strlen(text), id);
+            entryID = parsed.ec == std::errc{} ? id : 0; // 0 for no number, as atoi gave
             xmlFree(value);
         }
     }

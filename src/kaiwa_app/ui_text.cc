@@ -305,9 +305,10 @@ void init()
 {
     const auto &settings = Settings::SettingsManager::get();
     const std::string setting = settings.getString("ui.language", "");
-    bool showDrafts = settings.getBool("ui.show_draft_languages", false);
 #if defined(KAIWA_APP_DEBUG) || defined(KAIWA_UI_TESTS)
-    showDrafts = true;
+    const bool showDrafts = true;
+#else
+    const bool showDrafts = settings.getBool("ui.show_draft_languages", false);
 #endif
 
     initFrom(setting, windowsDisplayLanguages(), showDrafts);

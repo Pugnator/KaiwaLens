@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <string>
 
 using Anki::JsonBuilder;
@@ -379,7 +380,7 @@ void writeRound(JsonBuilder &out, KotobaBattle &game)
         out.kv("cpuCards", static_cast<int64_t>(match->cpuHand.size()));
         out.kv("deckCards", static_cast<int64_t>(match->deck.size()));
         // JsonBuilder has no double; ×100 keeps the multiplier exact enough.
-        out.kv("confidencePct", static_cast<int64_t>(match->confidence * 100.0f + 0.5f));
+        out.kv("confidencePct", static_cast<int64_t>(std::lround(match->confidence * 100.0f)));
         out.kv("score", static_cast<int64_t>(match->score));
         out.kv("cpuScore", static_cast<int64_t>(match->cpuScore));
         out.kv("hintCard", static_cast<int64_t>(match->hintCard));

@@ -428,7 +428,7 @@ static int Grammar_analyzeWord(lua_State *L)
             pushString(L, form.conjugation);
             lua_setfield(L, -2, "conjugation");
 
-            lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1)); // Lua arrays are 1-indexed
+            lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1); // Lua arrays are 1-indexed
         }
         lua_setfield(L, -2, "conjugation_table");
 

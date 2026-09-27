@@ -1055,7 +1055,6 @@ int WordAnalyzer::Impl::baseScoreForType(CandidateType type) const
     case Irregular:
         return 500;
     case Ichidan:
-        return 400;
     case Godan:
         return 400;
     case Generic:

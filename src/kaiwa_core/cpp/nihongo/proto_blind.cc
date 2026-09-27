@@ -337,11 +337,7 @@ class BlindMatch final : public Match
         std::map<std::pair<int, int>, std::string> next;
         for (const auto &kv : known_)
         {
-            if (kv.first.first != seat)
-            {
-                next.insert(kv);
-            }
-            else if (kv.first.second < idx)
+            if (kv.first.first != seat || kv.first.second < idx)
             {
                 next.insert(kv);
             }

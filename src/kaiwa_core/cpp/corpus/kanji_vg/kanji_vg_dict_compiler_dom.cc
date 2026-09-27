@@ -445,7 +445,7 @@ void KanjiVgDictCompilerDom::iterateDoc(const xmlDoc *doc, const std::string &na
         }
 
         // KanjiVG kanji entry
-        if (strcmp(NODENAME, "kanji"))
+        if (strcmp(NODENAME, "kanji") != 0)
         {
             continue;
         }

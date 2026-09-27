@@ -75,8 +75,12 @@ TEST(Combo, AnUnknownWordIsSkippedAsItAlwaysWas)
 
 TEST(Combo, WindowsKeysAreTheVirtualKeyCodes)
 {
+    // Letters and digits are Keys by their ASCII codes (hotkeys.hpp), which
+    // the fixed underlying type holds though no enumerator names them.
+    // NOLINTBEGIN(clang-analyzer-optin.core.EnumCastOutOfRange)
     EXPECT_EQ(toWindowsVirtualKey(static_cast<Key>('X')), 0x58u); // 'X'
     EXPECT_EQ(toWindowsVirtualKey(static_cast<Key>('7')), 0x37u);
+    // NOLINTEND(clang-analyzer-optin.core.EnumCastOutOfRange)
     EXPECT_EQ(toWindowsVirtualKey(Key::F1), 0x70u);  // VK_F1
     EXPECT_EQ(toWindowsVirtualKey(Key::F24), 0x87u); // VK_F24
     EXPECT_EQ(toWindowsVirtualKey(Key::Escape), 0x1Bu);
@@ -86,12 +90,15 @@ TEST(Combo, WindowsKeysAreTheVirtualKeyCodes)
 
 TEST(Combo, X11KeysAreKeysyms)
 {
+    // ASCII keys, as in WindowsKeysAreTheVirtualKeyCodes.
+    // NOLINTBEGIN(clang-analyzer-optin.core.EnumCastOutOfRange)
     EXPECT_EQ(toX11Keysym(static_cast<Key>('X')), 0x78ul) << "XK_x: X11 grabs by the unshifted keysym";
     EXPECT_EQ(toX11Keysym(static_cast<Key>('7')), 0x37ul); // XK_7
-    EXPECT_EQ(toX11Keysym(Key::F1), 0xFFBEul);             // XK_F1
-    EXPECT_EQ(toX11Keysym(Key::F24), 0xFFD5ul);            // XK_F24
-    EXPECT_EQ(toX11Keysym(Key::Escape), 0xFF1Bul);         // XK_Escape
-    EXPECT_EQ(toX11Keysym(Key::Space), 0x20ul);            // XK_space
+    // NOLINTEND(clang-analyzer-optin.core.EnumCastOutOfRange)
+    EXPECT_EQ(toX11Keysym(Key::F1), 0xFFBEul);     // XK_F1
+    EXPECT_EQ(toX11Keysym(Key::F24), 0xFFD5ul);    // XK_F24
+    EXPECT_EQ(toX11Keysym(Key::Escape), 0xFF1Bul); // XK_Escape
+    EXPECT_EQ(toX11Keysym(Key::Space), 0x20ul);    // XK_space
     EXPECT_EQ(toX11Keysym(Key::None), 0ul);
 }
 

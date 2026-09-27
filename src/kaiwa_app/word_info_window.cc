@@ -29,6 +29,7 @@
 #include "tour_anchors.hpp"
 #include "tour_script.hpp"
 #include "lookup_log.hpp"
+#include "logger/log.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include <dict_search.hpp>
 #include "settings/manager.hpp"
@@ -949,9 +950,10 @@ void drawKaiwa_wordInfoWindow()
                         }
                     }
                 }
-                catch (const std::exception &)
+                catch (const std::exception &e)
                 {
                     // No analysis, no bracket — the header still stands.
+                    LOG_DEBUG("Word card: no inflection label for {}: {}\n", snippet, e.what());
                 }
             }
 

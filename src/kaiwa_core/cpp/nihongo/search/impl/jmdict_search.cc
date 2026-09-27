@@ -17,6 +17,7 @@
 #include "nihongo/kotoba_antonym.hpp"
 #include "nihongo/sense_tags.hpp"
 #include <algorithm>
+#include <charconv>
 
 namespace JMdictSearchStrategies
 {
@@ -323,8 +324,9 @@ uint32_t priorityCellScore(const std::string &cell)
         }
         else if (tag.size() > 2 && tag.compare(0, 2, "nf") == 0)
         {
-            const int bucket = std::atoi(tag.c_str() + 2);
-            if (bucket >= 1 && bucket <= 48)
+            int bucket = 0;
+            const auto parsed = std::from_chars(tag.data() + 2, tag.data() + tag.size(), bucket);
+            if (parsed.ec == std::errc{} && bucket >= 1 && bucket <= 48)
             {
                 nfBonus = (std::max)(nfBonus, static_cast<uint32_t>(49 - bucket));
             }

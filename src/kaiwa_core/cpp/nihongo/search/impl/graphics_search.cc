@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <charconv>
 #include <format>
 #include <map>
 #include <set>
@@ -290,7 +291,7 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
             rows.push_back({query.getColumn(0).getString(), query.getColumn(1).getString()});
         }
     }
-    catch (const SQLite::Exception &)
+    catch (const SQLite::Exception &) // NOLINT(bugprone-empty-catch) an expected state, not an error
     {
         // No such table: an older corpus. The SVG path below still works.
     }
@@ -309,8 +310,10 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
         {
             continue;
         }
-        const int ordinal = std::atoi(row.strokeID.c_str() + s + 2);
-        if (ordinal <= 0)
+        int ordinal = 0;
+        const char *digits = row.strokeID.data() + s + 2;
+        const auto parsed = std::from_chars(digits, row.strokeID.data() + row.strokeID.size(), ordinal);
+        if (parsed.ec != std::errc{} || ordinal <= 0)
         {
             continue;
         }

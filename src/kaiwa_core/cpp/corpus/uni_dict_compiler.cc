@@ -292,7 +292,6 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
         size_t cols = doc.GetColumnCount();
         LOG_DEBUG("Rows: {0}, Cols: {1}\n", rows, cols);
 
-        std::string ID;
         std::string surface;
         std::string left_id;
         std::string right_id;

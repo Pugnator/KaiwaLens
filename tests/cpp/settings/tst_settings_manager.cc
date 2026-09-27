@@ -290,7 +290,10 @@ TEST(KaiwaCliConfigOption, MissingConfigFails)
     auto missingConfig = generateUniqueTempPath("missing-cli-config", ".yml");
 
     const std::string command = quotePath(cliPath) + " --config " + quotePath(missingConfig);
-    const int exitCode = std::system(command.c_str());
+    // Our own freshly built CLI and a quoted temp path: nothing untrusted
+    // reaches the shell, and the test needs the exit code, which
+    // Platform::Process::launch does not wait for.
+    const int exitCode = std::system(command.c_str()); // NOLINT(cert-env33-c)
 
 #ifdef _WIN32
     EXPECT_NE(exitCode, 0);

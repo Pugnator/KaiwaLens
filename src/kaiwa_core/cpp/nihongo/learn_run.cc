@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -484,7 +485,7 @@ bool dealDay(Search::DictSearch &search, const std::vector<int> &levels, const s
     const int kanaOnly =
         static_cast<int>(std::count_if(pool.begin(), pool.end(), [](const Candidate &c) { return c.kanji.empty(); }));
     const int looseWanted =
-        std::max(kLooseMin, static_cast<int>((static_cast<double>(count) * kanaOnly / pool.size()) + 0.5));
+        std::max(kLooseMin, static_cast<int>(std::lround(static_cast<double>(count) * kanaOnly / pool.size())));
     const int clusteredWanted = std::max(0, count - looseWanted);
     std::vector<bool> taken(pool.size(), false);
     int clustered = 0;

@@ -99,7 +99,7 @@ TEST(DesktopEntryText, TheEntryNamesTheAppImageAndTheIcon)
 
 TEST(DesktopEntryText, DataHomeFollowsXdg)
 {
-    const auto env = [](std::string xdg, std::string home)
+    const auto env = [](const std::string &xdg, const std::string &home)
     {
         return [xdg, home](const char *name) -> const char *
         {

@@ -229,6 +229,9 @@ Connection::~Connection()
 
 Connection *Connection::session()
 {
+    // The static owns it and frees it at exit; the analyzer loses track of a
+    // static local's initialiser and calls that a leak.
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
     static std::unique_ptr<Connection> bus = []
     {
         initThreads();
@@ -243,6 +246,8 @@ Connection *Connection::session()
 
 Connection *Connection::system()
 {
+    // As session(): the static owns it.
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
     static std::unique_ptr<Connection> bus = []
     {
         initThreads();

@@ -148,25 +148,13 @@ std::u32string addChouonHiragana(const std::u32string &input)
             {
                 result += U'あ';
             }
-            else if (isEndsWithI(lastChar))
+            else if (isEndsWithI(lastChar) || isEndsWithE(lastChar))
             {
-                result += U'い';
+                result += U'い'; // ē is spelled えい: せんせい
             }
-            else if (isEndsWithU(lastChar))
+            else if (isEndsWithU(lastChar) || isEndsWithO(lastChar))
             {
-                result += U'う';
-            }
-            else if (isEndsWithE(lastChar))
-            {
-                result += U'い';
-            }
-            else if (isEndsWithE(lastChar))
-            {
-                result += U'え';
-            }
-            else if (isEndsWithO(lastChar))
-            {
-                result += U'う';
+                result += U'う'; // ō is spelled おう: とうきょう
             }
             else
             {
@@ -187,7 +175,6 @@ std::u32string addChouonHiragana(const std::u32string &input)
 std::u32string addChouonKatakana(const std::u32string &input)
 {
     std::u32string result;
-    char32_t lastChar = 0;
     for (auto const &c : input)
     {
         if (c == U'ā')
@@ -214,16 +201,10 @@ std::u32string addChouonKatakana(const std::u32string &input)
         {
             result += U"ー";
         }
-        else if (c == U'ー' && lastChar != 0) // Check if current char is ':' and not the first char
-        {
-            result += c; // Preserve the colon if none of the conditions match
-        }
         else
         {
             result += c;
         }
-
-        lastChar = c;
     }
 
     return result;

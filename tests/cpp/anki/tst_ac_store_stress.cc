@@ -61,7 +61,7 @@ TEST_F(AcStoreStress, Insert10000Items)
 
     for (int i = 0; i < 10000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(1000000 + i), "word_" + std::to_string(i));
+        auto item = makeItem(1000000 + static_cast<int64_t>(i), "word_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
     }
 
@@ -90,7 +90,7 @@ TEST_F(AcStoreStress, Upsert10000SameIds)
     // Insert 10K items
     for (int i = 0; i < 10000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(2000000 + i), "upsert_" + std::to_string(i));
+        auto item = makeItem(2000000 + static_cast<int64_t>(i), "upsert_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
     }
 
@@ -99,7 +99,7 @@ TEST_F(AcStoreStress, Upsert10000SameIds)
     // Upsert same IDs with updated meanings
     for (int i = 0; i < 10000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(2000000 + i), "upsert_" + std::to_string(i));
+        auto item = makeItem(2000000 + static_cast<int64_t>(i), "upsert_" + std::to_string(i));
         item.meaning = "updated_meaning_" + std::to_string(i);
         store_->insertOrReplaceStudyItem(item);
     }
@@ -119,7 +119,7 @@ TEST_F(AcStoreStress, SessionDeterminismWith10000Items)
 {
     for (int i = 0; i < 10000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(3000000 + i), "session_" + std::to_string(i));
+        auto item = makeItem(3000000 + static_cast<int64_t>(i), "session_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
     }
 
@@ -158,11 +158,11 @@ TEST_F(AcStoreStress, DeckFilterWith5000PerDeck)
     // Insert 5K items in "Japanese" and 5K in "Mining"
     for (int i = 0; i < 5000; ++i)
     {
-        auto item = makeItem(static_cast<int64_t>(4000000 + i), "jp_" + std::to_string(i));
+        auto item = makeItem(4000000 + static_cast<int64_t>(i), "jp_" + std::to_string(i));
         item.deckName = "Japanese";
         store_->insertOrReplaceStudyItem(item);
 
-        auto item2 = makeItem(static_cast<int64_t>(5000000 + i), "mining_" + std::to_string(i));
+        auto item2 = makeItem(5000000 + static_cast<int64_t>(i), "mining_" + std::to_string(i));
         item2.deckName = "Mining";
         store_->insertOrReplaceStudyItem(item2);
     }

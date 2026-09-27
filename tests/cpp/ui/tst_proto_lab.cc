@@ -134,7 +134,6 @@ TEST_F(ProtoLab, ScopaTakesTheWordAndHonoursItsDirection)
     ASSERT_TRUE(m);
 
     // Find a capture that exists in this deal, then name it both ways.
-    std::string err;
     std::string mine, table, word;
     for (const auto &k : world.kanji)
     {

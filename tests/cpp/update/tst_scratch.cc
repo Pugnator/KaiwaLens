@@ -92,16 +92,14 @@ TEST_F(ScratchTest, JobRemovesItsFolderAndEverythingInIt)
 TEST_F(ScratchTest, JobIsRemovedWhenAnExceptionLeavesIt)
 {
     fs::path where;
-    try
-    {
-        const Scratch::Job job("throws");
-        where = job.path();
-        write(fs::path(Scratch::newFile("half")), 1024);
-        throw std::runtime_error("the network went away");
-    }
-    catch (const std::runtime_error &)
-    {
-    }
+    EXPECT_THROW(
+        {
+            const Scratch::Job job("throws");
+            where = job.path();
+            write(fs::path(Scratch::newFile("half")), 1024);
+            throw std::runtime_error("the network went away");
+        },
+        std::runtime_error);
     ASSERT_FALSE(where.empty());
     EXPECT_FALSE(fs::exists(where));
 }

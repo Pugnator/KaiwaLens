@@ -10,7 +10,7 @@
 #include "kaiwa/platform/hotkeys.hpp"
 
 #include <cctype>
-#include <cstdlib>
+#include <charconv>
 
 namespace Kaiwa::Platform
 {
@@ -56,8 +56,9 @@ std::optional<Combo> parseCombo(std::string_view text)
         }
         else if (lowered.size() >= 2 && lowered[0] == 'f')
         {
-            const int number = std::atoi(lowered.c_str() + 1);
-            if (number >= 1 && number <= 24)
+            int number = 0;
+            const auto parsed = std::from_chars(lowered.data() + 1, lowered.data() + lowered.size(), number);
+            if (parsed.ec == std::errc{} && number >= 1 && number <= 24)
             {
                 combo.key = functionKey(number);
             }

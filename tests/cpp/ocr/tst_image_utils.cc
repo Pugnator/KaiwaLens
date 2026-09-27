@@ -46,7 +46,7 @@ TEST(ImageUtils, RedStaysRed)
     EXPECT_EQ(mat.cols, 8);
     EXPECT_EQ(mat.rows, 8);
     EXPECT_EQ(mat.type(), CV_8UC3);
-    const cv::Vec3b pixel = mat.at<cv::Vec3b>(0, 0);
+    const cv::Vec3b &pixel = mat.at<cv::Vec3b>(0, 0);
     EXPECT_EQ(pixel[0], 0) << "Blue channel should be 0 for red";
     EXPECT_EQ(pixel[1], 0) << "Green channel should be 0 for red";
     EXPECT_EQ(pixel[2], 255) << "Red channel should be 255 for red";
@@ -56,7 +56,7 @@ TEST(ImageUtils, BlueStaysBlue)
 {
     const cv::Mat mat = imageToMat(solid(8, 8, 255, 0, 0));
     ASSERT_FALSE(mat.empty());
-    const cv::Vec3b pixel = mat.at<cv::Vec3b>(7, 7);
+    const cv::Vec3b &pixel = mat.at<cv::Vec3b>(7, 7);
     EXPECT_EQ(pixel[0], 255);
     EXPECT_EQ(pixel[1], 0);
     EXPECT_EQ(pixel[2], 0);
@@ -74,7 +74,7 @@ TEST(ImageUtils, TheStrideIsHonoured)
     {
         for (int x = 0; x < 5; ++x)
         {
-            const cv::Vec3b p = mat.at<cv::Vec3b>(y, x);
+            const cv::Vec3b &p = mat.at<cv::Vec3b>(y, x);
             ASSERT_EQ(p[0], 10) << x << "," << y;
             ASSERT_EQ(p[1], 20) << x << "," << y;
             ASSERT_EQ(p[2], 30) << x << "," << y;

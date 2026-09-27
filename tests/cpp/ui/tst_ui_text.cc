@@ -66,7 +66,7 @@ void useDraftRussian(bool showDrafts, std::string_view setting = "")
 
 /// The same Russian, completed: released.
 const std::string kRuCommonComplete = kRuCommon + "# en: Cancel\ncommon.cancel = Otmena\n";
-void useReleasedRussian(std::string_view setting = "", std::vector<std::string> windows = {})
+void useReleasedRussian(std::string_view setting = "", const std::vector<std::string> &windows = {})
 {
     Text::useFilesForTests({file("en", "_language", kEnHeaders), file("en", "common", kEnCommon),
                             file("ru", "_language", kRuHeaders), file("ru", "common", kRuCommonComplete)});

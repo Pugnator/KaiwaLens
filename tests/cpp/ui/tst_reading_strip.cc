@@ -70,8 +70,9 @@ TEST(StripPlacement, NeverCoversTheRegionItReads)
 {
     // Sweep the region down the screen: at no height may the strip overlap it
     // (US1 scenario 1). This is the assertion the whole feature rests on.
-    for (float y = 0.0f; y <= 960.0f; y += 40.0f)
+    for (int step = 0; step <= 24; ++step)
     {
+        const float y = 40.0f * static_cast<float>(step); // 0, 40, ... 960
         const Rect region{300.0f, y, 1200.0f, 120.0f};
         const auto p = placeStrip(region, kScreen, kDesired);
         EXPECT_FALSE(intersects(p.rect, region)) << "overlaps at region y=" << y;

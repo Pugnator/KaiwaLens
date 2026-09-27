@@ -7,6 +7,7 @@
 #include "nihongo/unicode_convert.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 
 namespace Kotoba::Jukugo
@@ -364,7 +365,7 @@ int Rules::scoreWord(const Edge &edge, float confidence, bool discovered, bool h
     {
         value *= 0.5f; // the hint already told you the move (§20)
     }
-    return static_cast<int>(value + 0.5f);
+    return static_cast<int>(std::lround(value));
 }
 
 Defense buildDefenseCard(const std::string &left, const std::string &right,

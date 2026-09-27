@@ -180,6 +180,10 @@ bool refreshMenu()
 void emitLayoutUpdated()
 {
     State &s = tray();
+    if (s.bus == nullptr)
+    {
+        return; // not published: nobody to tell
+    }
     DBus::Message signal = DBus::Message::signal(kMenuPath, kMenuInterface, "LayoutUpdated");
     DBus::Writer(signal.get()).u32(s.revision).i32(0);
     s.bus->send(signal);

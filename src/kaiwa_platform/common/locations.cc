@@ -53,7 +53,7 @@ bool keepsFilesApart()
 std::filesystem::path readable(const std::filesystem::path &relative)
 {
     // A downloaded copy replaces the bundled seed.
-    const fs::path downloaded = get(LocationRole::Data) / relative;
+    fs::path downloaded = get(LocationRole::Data) / relative;
     std::error_code ec;
     if (fs::exists(downloaded, ec))
     {

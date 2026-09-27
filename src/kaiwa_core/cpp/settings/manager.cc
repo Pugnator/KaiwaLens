@@ -642,7 +642,6 @@ KAIWA_API std::string getMainDatabasePath()
     std::string appDir(Settings::SettingsManager::get().getAppDir());
     std::string dictDir(Settings::SettingsManager::get().getDictDir());
     std::string dictFileName(Settings::SettingsManager::get().getDictFile());
-    std::string defaultDictFileName(MAIN_DATABASE_FILENAME);
 
     // Guards the memo below. Static rather than a member because this is a
     // free function over the settings singleton, and recursive calls are not
@@ -694,22 +693,11 @@ KAIWA_API std::string getMainDatabasePath()
     if (!dictFileName.empty())
     {
         std::filesystem::path filePath(dictFileName);
-        if (filePath.is_absolute())
-        {
-            resultPath = filePath;
-        }
-        else if (!basePath.empty())
-        {
-            resultPath = basePath / filePath;
-        }
-        else
-        {
-            resultPath = filePath;
-        }
+        resultPath = filePath.is_absolute() || basePath.empty() ? filePath : basePath / filePath;
     }
     else if (!basePath.empty())
     {
-        resultPath = basePath / defaultDictFileName;
+        resultPath = basePath / MAIN_DATABASE_FILENAME;
     }
 
     if (resultPath.empty())
@@ -746,30 +734,8 @@ KAIWA_API std::string getMainDatabasePath()
 
     std::string appDir(Settings::SettingsManager::get().getAppDir());
     std::string dictDir(Settings::SettingsManager::get().getDictDir());
-    std::string defaultDictFileName(USER_DATABASE_FILENAME);
 
-    std::filesystem::path basePath;
-
-    if (!dictDir.empty())
-    {
-        std::filesystem::path configuredDir(dictDir);
-        if (configuredDir.is_absolute())
-        {
-            basePath = configuredDir;
-        }
-        else if (!appDir.empty())
-        {
-            basePath = std::filesystem::path(appDir) / configuredDir;
-        }
-        else
-        {
-            basePath = configuredDir;
-        }
-    }
-    else if (!appDir.empty())
-    {
-        basePath = std::filesystem::path(appDir);
-    }
+    const std::filesystem::path basePath = resolveBasePath(appDir, dictDir);
 
     std::filesystem::path resultPath;
 

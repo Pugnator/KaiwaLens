@@ -291,7 +291,7 @@ int Rules::solutionCount(const Puzzle &p, int cap) const
         }
         for (std::size_t i = 0; i < left.size(); ++i)
         {
-            const std::string next = left[i];
+            const std::string &next = left[i];
             if (graph_.find(next, cur) == nullptr && graph_.find(cur, next) == nullptr)
             {
                 continue;

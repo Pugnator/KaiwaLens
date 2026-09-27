@@ -63,15 +63,25 @@ struct OneShotServer
         WSAStartup(MAKEWORD(2, 2), &wsa);
 #endif
         listener = socket(AF_INET, SOCK_STREAM, 0);
+        if (listener == INVALID_SOCKET)
+        {
+            ADD_FAILURE() << "socket() failed; no server to download from";
+            return;
+        }
         sockaddr_in addr = {};
         addr.sin_family = AF_INET;
         addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         addr.sin_port = 0;
-        bind(listener, reinterpret_cast<sockaddr *>(&addr), sizeof(addr));
         SockLen len = sizeof(addr);
-        getsockname(listener, reinterpret_cast<sockaddr *>(&addr), &len);
+        if (bind(listener, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 ||
+            getsockname(listener, reinterpret_cast<sockaddr *>(&addr), &len) != 0 || listen(listener, 1) != 0)
+        {
+            ADD_FAILURE() << "cannot listen on a loopback port";
+            closesocket(listener);
+            listener = INVALID_SOCKET;
+            return;
+        }
         port = ntohs(addr.sin_port);
-        listen(listener, 1);
         worker = std::thread(
             [this, response = std::move(response)]
             {
@@ -92,7 +102,10 @@ struct OneShotServer
         {
             worker.join();
         }
-        closesocket(listener);
+        if (listener != INVALID_SOCKET)
+        {
+            closesocket(listener);
+        }
     }
 
     std::string url() const

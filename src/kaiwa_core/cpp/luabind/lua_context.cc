@@ -1,9 +1,10 @@
 #if defined(__GNUC__) && (__GNUC__ >= 4)
 #if not defined(_WIN32) and not defined(__MINGW32__) and not defined(__MINGW64__)
 #include <dlfcn.h>
-#include <libgen.h>
-#include <string.h>
 #include <unistd.h>
+
+#include <climits>
+#include <filesystem>
 #endif
 #endif
 
@@ -24,10 +25,8 @@ std::string getKaiwaLibPath()
         return std::string();
     }
     exePath[len] = '\0';
-    char *exeDir = dirname(strdup(exePath));
-    char libPath[PATH_MAX];
-    snprintf(libPath, sizeof(libPath), "%s/kaiwa_core.so", exeDir);
-    return libPath;
+    // Beside the executable; /proc/self/exe is always absolute.
+    return (std::filesystem::path(exePath).parent_path() / "kaiwa_core.so").string();
 }
 } // namespace
 #endif

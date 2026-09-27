@@ -6,7 +6,7 @@
 #include "nihongo/pitch_accent.hpp"
 
 #include <algorithm>
-#include <cstdlib>
+#include <charconv>
 
 namespace Nihongo
 {
@@ -132,7 +132,11 @@ std::vector<int> parseAccentTypes(std::string_view aType)
         // ignored rather than turned into 0, which reads as heiban.
         if (!field.empty() && std::all_of(field.begin(), field.end(), [](char c) { return c >= '0' && c <= '9'; }))
         {
-            accents.push_back(std::atoi(std::string(field).c_str()));
+            int value = 0;
+            if (std::from_chars(field.data(), field.data() + field.size(), value).ec == std::errc{})
+            {
+                accents.push_back(value);
+            }
         }
 
         if (comma == std::string_view::npos)

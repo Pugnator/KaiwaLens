@@ -336,19 +336,9 @@ void KanjiDictCompiler::misc_group(xmlNode *entry, KanjiMap &kmap) const
             continue;
         }
 
-        if (!strcmp(NODENAME, "grade"))
-        {
-            kmap[NODENAME] = xmlContent(xmlNodeGetContent(cur_node));
-        }
-        else if (!strcmp(NODENAME, "stroke_count"))
-        {
-            kmap[NODENAME] = xmlContent(xmlNodeGetContent(cur_node));
-        }
-        else if (!strcmp(NODENAME, "freq"))
-        {
-            kmap[NODENAME] = xmlContent(xmlNodeGetContent(cur_node));
-        }
-        else if (!strcmp(NODENAME, "jlpt"))
+        // Each is kept under its own element name.
+        if (!strcmp(NODENAME, "grade") || !strcmp(NODENAME, "stroke_count") || !strcmp(NODENAME, "freq") ||
+            !strcmp(NODENAME, "jlpt"))
         {
             kmap[NODENAME] = xmlContent(xmlNodeGetContent(cur_node));
         }

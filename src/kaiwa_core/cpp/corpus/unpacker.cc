@@ -57,12 +57,11 @@ std::vector<std::string> ArchiveExtractor::listFilesZip()
 {
     struct archive *a;
     struct archive_entry *entry;
-    int r;
 
     a = archive_read_new();
     archive_read_support_format_zip(a);
 
-    if ((r = archive_read_open_filename(a, archiveFilename_.c_str(), 10240)) != ARCHIVE_OK)
+    if (archive_read_open_filename(a, archiveFilename_.c_str(), 10240) != ARCHIVE_OK)
     {
         LOG_DEBUG("Could not open file: {}\n", archiveFilename_);
         archive_read_free(a);
@@ -178,16 +177,16 @@ bool ArchiveExtractor::extractTarBz2(const std::string &fileToExtract, const std
     RECORD_CALL();
     struct archive *a;
     struct archive_entry *entry;
-    int r;
 
     a = archive_read_new();
     archive_read_support_format_tar(a);
     archive_read_support_filter_bzip2(a);
 
-    if ((r = archive_read_open_filename(a, archiveFilename_.c_str(), 10240)))
+    if (archive_read_open_filename(a, archiveFilename_.c_str(), 10240) != ARCHIVE_OK)
     {
         LOG_DEBUG("Error opening the archive: {} [{}:{}]\n", archiveFilename_, archive_errno(a),
                   archive_error_string(a));
+        archive_read_free(a);
         return false;
     }
 
@@ -214,15 +213,15 @@ bool ArchiveExtractor::extractZip(const std::string &fileToExtract, const std::s
     RECORD_CALL();
     struct archive *a;
     struct archive_entry *entry;
-    int r;
 
     a = archive_read_new();
     archive_read_support_format_zip(a);
 
-    if ((r = archive_read_open_filename(a, archiveFilename_.c_str(), 10240)))
+    if (archive_read_open_filename(a, archiveFilename_.c_str(), 10240) != ARCHIVE_OK)
     {
         LOG_DEBUG("Error opening the archive: {} [{}:{}]\n", archiveFilename_, archive_errno(a),
                   archive_error_string(a));
+        archive_read_free(a);
         return false;
     }
 
@@ -267,13 +266,12 @@ bool ArchiveExtractor::extractGz(const std::string &outFilename)
     LOG_DEBUG("Extracting GZ file: {}\n", archiveFilename_);
     struct archive *a;
     struct archive_entry *entry;
-    int r;
 
     a = archive_read_new();
     archive_read_support_filter_gzip(a);
     archive_read_support_format_raw(a); // Needed for single-file formats like gzip
 
-    if ((r = archive_read_open_filename(a, archiveFilename_.c_str(), 10240)) != ARCHIVE_OK)
+    if (archive_read_open_filename(a, archiveFilename_.c_str(), 10240) != ARCHIVE_OK)
     {
         LOG_DEBUG("Error opening the archive: {} [{}:{}]\n", archiveFilename_, archive_errno(a),
                   archive_error_string(a));

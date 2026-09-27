@@ -34,7 +34,9 @@
 #include <opencv2/imgcodecs.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -47,6 +49,14 @@
 namespace
 {
 namespace fs = std::filesystem;
+
+/// @p text as a count, at least 1; 1 when it is not a number.
+int atLeastOne(const std::string &text)
+{
+    int value = 0;
+    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+    return parsed.ec == std::errc{} ? std::max(1, value) : 1;
+}
 
 struct Stage
 {
@@ -65,7 +75,7 @@ Stage summarise(std::vector<double> samples)
     std::sort(samples.begin(), samples.end());
     const auto at = [&samples](double fraction)
     {
-        const auto index = static_cast<std::size_t>(fraction * static_cast<double>(samples.size() - 1) + 0.5);
+        const auto index = static_cast<std::size_t>(std::lround(fraction * static_cast<double>(samples.size() - 1)));
         return samples[std::min(index, samples.size() - 1)];
     };
     out.p50 = at(0.50);
@@ -263,11 +273,11 @@ int main(int argc, char **argv)
         }
         else if (arg == "--iterations")
         {
-            iterations = std::max(1, std::atoi(next().c_str()));
+            iterations = atLeastOne(next());
         }
         else if (arg == "--threads")
         {
-            threads = std::max(1, std::atoi(next().c_str()));
+            threads = atLeastOne(next());
         }
         else if (arg == "--json")
         {

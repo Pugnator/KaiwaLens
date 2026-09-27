@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cmath>
 
 namespace Kotoba::Solitaire
 {
@@ -34,7 +35,7 @@ int scoreCompound(const Edge &edge, float confidence, bool discovered, bool halv
     {
         value *= 0.5f;
     }
-    return static_cast<int>(value + 0.5f);
+    return static_cast<int>(std::lround(value));
 }
 
 /// A solo word is the on-ramp, not the road: half a compound's base, so
@@ -50,7 +51,7 @@ int scoreSolo(const PoolWord &word, float confidence, bool discovered, bool halv
     {
         value *= 0.5f;
     }
-    return std::max(1, static_cast<int>(value + 0.5f));
+    return std::max(1, static_cast<int>(std::lround(value)));
 }
 } // namespace
 

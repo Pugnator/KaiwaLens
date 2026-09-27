@@ -119,7 +119,7 @@ fs::path mine()
     {
         return {};
     }
-    const fs::path folder = base / std::to_string(currentPid());
+    fs::path folder = base / std::to_string(currentPid());
     std::error_code ec;
     fs::create_directories(folder, ec);
     if (ec)

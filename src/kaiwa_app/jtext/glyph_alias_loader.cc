@@ -290,13 +290,15 @@ bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, A
     const float offsetsScale = refSize != 0.0f ? baked->Size / refSize : 1.0f;
     float offX = src->GlyphOffset.x * offsetsScale;
     float offY = src->GlyphOffset.y * offsetsScale + baked->Ascent;
+    // IM_ROUND, not lround: the stock loader snaps with it, and an aliased
+    // glyph must land where a stock one would, negative offsets included.
     if (src->PixelSnapH)
     {
-        offX = IM_ROUND(offX);
+        offX = IM_ROUND(offX); // NOLINT(bugprone-incorrect-roundings)
     }
     if (src->PixelSnapV)
     {
-        offY = IM_ROUND(offY);
+        offY = IM_ROUND(offY); // NOLINT(bugprone-incorrect-roundings)
     }
     const float recip = 1.0f / density;
     const float glyphX = static_cast<float>(slot->bitmap_left);
@@ -418,7 +420,11 @@ bool bakedLoadGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, v
     // In no font of the chain: a space of its named width, or nothing at
     // all - never the missing-glyph mark for a character that has no ink.
     // Only the last font answers, so every font before it has had its turn.
-    const float width = source != nullptr && lastOfChain(src) ? synthesizedWidth(*source, codepoint) : -1.0f;
+    if (source == nullptr || !lastOfChain(src))
+    {
+        return false;
+    }
+    const float width = synthesizedWidth(*source, codepoint);
     if (width < 0.0f)
     {
         return false;

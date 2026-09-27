@@ -576,11 +576,11 @@ struct KotobaBattle::Impl
             return rng;
         }
         const auto seed = static_cast<unsigned>(std::strtoul(fixed, nullptr, 10));
-        seededRng = std::mt19937{seed};
+        seededRng.emplace(seed);
         LOG_INFO("KotobaBattle: word pool shuffled from fixed seed {}\n", seed);
-        return seededRng;
+        return *seededRng;
     }
-    std::mt19937 seededRng{1};
+    std::optional<std::mt19937> seededRng; // made only from KAIWA_GAME_SEED
 
     /* ── Kanji Duel (#350) ── */
     std::vector<Kotoba::KanjiDuel::PoolEntry> kanjiDuelPool;

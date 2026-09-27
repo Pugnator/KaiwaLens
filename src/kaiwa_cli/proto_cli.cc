@@ -11,6 +11,7 @@
 #include "dict_search.hpp"
 #include "nihongo/proto_lab.hpp"
 
+#include <cmath>
 #include <iostream>
 #include <string>
 
@@ -26,7 +27,7 @@ void printDecisionDensity(const Kotoba::Proto::SelfPlayStats &st)
     }
     const double choice = 100.0 * st.withChoice / total;
     std::cout << "  decision density: " << st.withChoice << "/" << total << " turns had a choice ("
-              << static_cast<int>(choice + 0.5) << "%)\n";
+              << static_cast<int>(std::lround(choice)) << "%)\n";
     std::cout << "    (GAME_RESEARCH/PAPER_PLAYTEST.md calls a design workable near 55%+;\n"
                  "     below ~35% most turns are forced and the game is playing itself)\n";
 }
@@ -62,7 +63,7 @@ int runProtoLab(const std::string &gameName, uint32_t seed, int players, int wor
                                               : 2.0 * static_cast<double>(world.graph.words.size()) /
                                                     static_cast<double>(world.kanji.size());
     std::cout << "world: " << world.kanji.size() << " kanji, " << world.graph.words.size() << " compounds, avg degree "
-              << static_cast<int>(avgDeg + 0.5) << "\n";
+              << static_cast<int>(std::lround(avgDeg)) << "\n";
 
     if (autoGames > 0)
     {

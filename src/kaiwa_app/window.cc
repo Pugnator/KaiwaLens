@@ -37,19 +37,10 @@ GLFWwindow *overlayWindow;
 std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
 std::atomic<KaiwaMode> kaiwaLookupReturnMode(KaiwaMode::OCR_result);
 
-void overlayWindowFocusCb(GLFWwindow * /*window*/, int focused)
+void overlayWindowFocusCb(GLFWwindow * /*window*/, int /*focused*/)
 {
     RECORD_CALL();
-
-    // else keep focus on the overlay window
-    if (!focused)
-    {
-        /// LOG_DEBUG("Overlay window lost focus\n");
-    }
-    else
-    {
-        // LOG_DEBUG("Overlay window gained focus\n");
-    }
+    // Nothing to do either way: the overlay keeps focus where it is.
 }
 
 namespace

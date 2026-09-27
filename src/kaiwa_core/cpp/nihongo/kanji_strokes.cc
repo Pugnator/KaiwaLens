@@ -158,15 +158,11 @@ std::vector<StrokePoint> flattenSvgPath(std::string_view d, int segmentsPerCurve
             cmd = next;
             reader.consumeCommand();
         }
-        else if (cmd == 'M')
+        else if (cmd == 'M' || cmd == 'm')
         {
             // Implicit repetition of a moveto is a lineto per the SVG spec.
             // KanjiVG never produces one, and a lineto inside this alphabet
             // would mean the parser mis-read a curve — refuse.
-            return {};
-        }
-        else if (cmd == 'm')
-        {
             return {};
         }
 

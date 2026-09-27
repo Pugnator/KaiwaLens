@@ -290,9 +290,9 @@ static KeyboardSignal s_kbdSignal;
 /**
  * Cycle the last kana in `buf` through dakuten / handakuten variants.
  * ka→ga, sa→za, ta→da, ha→ba→pa, u→vu, tsu→dzu, etc.
- * Returns true if a substitution was made.
+ * `buf` holds `bufSize` bytes. Returns true if a substitution was made.
  */
-static bool cycleDakuten(char *buf)
+static bool cycleDakuten(char *buf, size_t bufSize)
 {
     RECORD_CALL();
     // Pairs: base → dakuten → (handakuten) → base
@@ -383,9 +383,9 @@ static bool cycleDakuten(char *buf)
         {
             buf[pos] = '\0';
             size_t toLen = std::strlen(cy.to);
-            if (pos + toLen < 128) // safety
+            if (pos + toLen < bufSize) // room for it and its terminator
             {
-                std::strcat(buf, cy.to);
+                std::memcpy(buf + pos, cy.to, toLen + 1);
             }
             return true;
         }
@@ -396,9 +396,9 @@ static bool cycleDakuten(char *buf)
 /**
  * Cycle the last kana in `buf` between normal and small forms.
  * ya→ゃ, yu→ゅ, yo→ょ, tsu→っ, a→ぁ, i→ぃ, u→ぅ, e→ぇ, o→ぉ, wa→ゎ.
- * Returns true if a substitution was made.
+ * `buf` holds `bufSize` bytes. Returns true if a substitution was made.
  */
-static bool cycleSmallKana(char *buf)
+static bool cycleSmallKana(char *buf, size_t bufSize)
 {
     RECORD_CALL();
     struct Cycle
@@ -459,9 +459,9 @@ static bool cycleSmallKana(char *buf)
         {
             buf[pos] = '\0';
             size_t toLen = std::strlen(cy.to);
-            if (pos + toLen < 128)
+            if (pos + toLen < bufSize) // room for it and its terminator
             {
-                std::strcat(buf, cy.to);
+                std::memcpy(buf + pos, cy.to, toLen + 1);
             }
             return true;
         }
@@ -590,7 +590,7 @@ static void drawVirtualKeyboard(char *buf, size_t bufSize,
                 size_t kLen = std::strlen(kana);
                 if (curLen + kLen + 1 < bufSize)
                 {
-                    std::strcat(buf, kana);
+                    std::memcpy(buf + curLen, kana, kLen + 1);
                 }
             }
             ImGui::PopID();
@@ -610,7 +610,7 @@ static void drawVirtualKeyboard(char *buf, size_t bufSize,
     ImGui::SetWindowFontScale(0.45f);
     if (ImGui::Button("\xe3\x82\x9b\xe3\x82\x9c", ImVec2(34, 28))) // ゛゜ dakuten/handakuten
     {
-        if (!cycleDakuten(buf))
+        if (!cycleDakuten(buf, bufSize))
         {
             s_kbdSignal.post(PendingKey::Dakuten); // the previous cell takes it
         }
@@ -618,7 +618,7 @@ static void drawVirtualKeyboard(char *buf, size_t bufSize,
     ImGui::SameLine(0.0f, 4.0f);
     if (ImGui::Button("\xe5\xb0\x8f", ImVec2(28, 28))) // 小 small kana toggle
     {
-        if (!cycleSmallKana(buf))
+        if (!cycleSmallKana(buf, bufSize))
         {
             s_kbdSignal.post(PendingKey::Small); // the previous cell takes it
         }
@@ -1906,7 +1906,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
         auto prev = game.getCrosswordUserInput(s_cwLastR, s_cwLastC);
         char tmp[16] = {};
         snprintf(tmp, sizeof(tmp), "%s", prev.c_str());
-        if (cycleDakuten(tmp))
+        if (cycleDakuten(tmp, sizeof(tmp)))
         {
             game.setCrosswordUserInput(s_cwLastR, s_cwLastC, tmp);
         }
@@ -1916,7 +1916,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
         auto prev = game.getCrosswordUserInput(s_cwLastR, s_cwLastC);
         char tmp[16] = {};
         snprintf(tmp, sizeof(tmp), "%s", prev.c_str());
-        if (cycleSmallKana(tmp))
+        if (cycleSmallKana(tmp, sizeof(tmp)))
         {
             game.setCrosswordUserInput(s_cwLastR, s_cwLastC, tmp);
         }
@@ -2224,7 +2224,7 @@ static void drawPlayingScreen(KotobaBattle &game)
         {
             char tmp[16] = {};
             snprintf(tmp, sizeof(tmp), "%s", s_cells[prev].c_str());
-            if (cycleDakuten(tmp))
+            if (cycleDakuten(tmp, sizeof(tmp)))
             {
                 s_cells[prev] = tmp;
             }
@@ -2237,7 +2237,7 @@ static void drawPlayingScreen(KotobaBattle &game)
         {
             char tmp[16] = {};
             snprintf(tmp, sizeof(tmp), "%s", s_cells[prev].c_str());
-            if (cycleSmallKana(tmp))
+            if (cycleSmallKana(tmp, sizeof(tmp)))
             {
                 s_cells[prev] = tmp;
             }
@@ -6332,15 +6332,14 @@ static void drawDashboardScreen(KotobaBattle &game)
         // Build a set of completed day numbers this month
         char monthPrefix[16];
         snprintf(monthPrefix, sizeof(monthPrefix), "%04d-%02d-", year, month);
-        std::string pfx(monthPrefix);
 
         static const char *dayHeaders[] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
         const float cellW = 28.0f;
 
         // Month/year header
-        static const char *monthNames[] = {"",    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        static const char *monthNames[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-        ImGui::Text("%s %d", monthNames[month], year);
+        ImGui::Text("%s %d", (month >= 1 && month <= 12) ? monthNames[month - 1] : "?", year);
 
         // Day-of-week headers
         for (int d = 0; d < 7; ++d)
