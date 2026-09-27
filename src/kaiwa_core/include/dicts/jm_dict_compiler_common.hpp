@@ -59,7 +59,7 @@ inline std::string getAttribute(const xmlTextReaderPtr reader, const char *attri
         return std::string();
     }
     std::string result = reinterpret_cast<const char *>(value);
-    xmlFree((void *)value);
+    xmlFree(value);
     return result;
 }
 } // namespace Jmdict

@@ -153,10 +153,10 @@ bool solvePerspective(const Geom::PointF from[4], const Geom::PointF to[4], Pers
     double a[8][9] = {};
     for (int i = 0; i < 4; ++i)
     {
-        const double x = from[i].x;
-        const double y = from[i].y;
-        const double u = to[i].x;
-        const double v = to[i].y;
+        const double x = static_cast<double>(from[i].x);
+        const double y = static_cast<double>(from[i].y);
+        const double u = static_cast<double>(to[i].x);
+        const double v = static_cast<double>(to[i].y);
 
         double *ru = a[i];
         ru[0] = x;
@@ -459,8 +459,8 @@ float maskedMean(const float *values, int width, int height, int stride, const M
         {
             if (mask.at(x, y) != 0)
             {
-                sum += values[static_cast<std::size_t>(y) * static_cast<std::size_t>(stride) +
-                              static_cast<std::size_t>(x)];
+                sum += static_cast<double>(values[static_cast<std::size_t>(y) * static_cast<std::size_t>(stride) +
+                                                  static_cast<std::size_t>(x)]);
                 ++count;
             }
         }

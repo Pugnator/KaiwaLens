@@ -97,8 +97,7 @@ bool selectionIsCorrect(const Round &round, const std::vector<int> &selectedIndi
         ++chosen[round.tray[static_cast<std::size_t>(idx)].element];
     }
     // Duplicate INDICES are a caller bug, not a near-miss.
-    if (selectedIndices.size() !=
-        static_cast<std::size_t>(std::set<int>(selectedIndices.begin(), selectedIndices.end()).size()))
+    if (selectedIndices.size() != std::set<int>(selectedIndices.begin(), selectedIndices.end()).size())
     {
         return false;
     }

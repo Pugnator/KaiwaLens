@@ -88,7 +88,8 @@ bool init(const Options &options)
     g_profile.appRegistered = true; // Windows knows an application by its executable
 
     const wchar_t *className = L"HiddenTrayWindowClass";
-    WNDCLASSEXW wcex = {sizeof(WNDCLASSEXW)};
+    WNDCLASSEXW wcex{};
+    wcex.cbSize = sizeof(wcex);
     wcex.style = CS_HREDRAW | CS_VREDRAW;
     wcex.lpfnWndProc = messageProc;
     wcex.hInstance = GetModuleHandleW(nullptr);

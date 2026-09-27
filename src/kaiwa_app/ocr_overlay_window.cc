@@ -304,7 +304,8 @@ static void showStatus(const std::wstring &text, bool isError, double holdSecond
 
     if (!g_statusClassRegistered)
     {
-        WNDCLASSEXW wc = {sizeof(WNDCLASSEXW)};
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
         wc.lpfnWndProc = StatusWndProc;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);

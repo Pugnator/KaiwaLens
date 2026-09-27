@@ -82,7 +82,7 @@ struct KanjiReadings
 {
     std::vector<std::string> on;  ///< katakana, as KANJIDIC stores them
     std::vector<std::string> kun; ///< hiragana; okurigana after '.' stripped by the builder
-    std::vector<std::string> meanings;
+    std::vector<std::string> meanings{};
     /// Stroke count — the pip value of this card. A hand left holding
     /// heavy kanji pays for them when the opponent goes out (§45 of the
     /// design vision, finally load-bearing).
@@ -95,7 +95,7 @@ struct KanjiReadings
         std::string element;
         bool radical = false;
     };
-    std::vector<Part> parts;
+    std::vector<Part> parts{};
     /// Cut's answer key (D17a): each radical-marked KanjiVG group is its
     /// own acceptable answer — naming EITHER of 去's radicals (厶
     /// traditionally, 土 by Nelson) exactly is knowledge, and unioning
@@ -107,7 +107,7 @@ struct KanjiReadings
         std::string element;
         std::vector<int> strokes; ///< 0-based ordinals, sorted
     };
-    std::vector<RadicalAnswer> radicals;
+    std::vector<RadicalAnswer> radicals{};
 };
 
 /** Which side of the table kanji a card is played to. Direction is part

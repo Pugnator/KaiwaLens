@@ -171,7 +171,7 @@ class GoFishMatch final : public Match
         {
             return "";
         }
-        return opts[Jukugo::nextRand32(const_cast<uint32_t &>(rng_)) % opts.size()];
+        return opts[Jukugo::nextRand32(rng_) % opts.size()];
     }
 
     int legalCount() const override

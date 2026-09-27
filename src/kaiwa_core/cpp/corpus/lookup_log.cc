@@ -68,7 +68,7 @@ bool LookupLog::record(const std::string &word, const std::string &context)
             SQLite::Statement last(*impl_->db, "SELECT MAX(at) FROM lookup_log WHERE word=?;");
             last.bind(1, word);
             if (last.executeStep() && !last.getColumn(0).isNull() &&
-                now - static_cast<std::time_t>(last.getColumn(0).getInt64()) < kDebounceSeconds)
+                now - std::time_t{last.getColumn(0).getInt64()} < kDebounceSeconds)
             {
                 return false; // the same reading moment, not a new meeting
             }
@@ -103,8 +103,8 @@ LookupStats LookupLog::stats(const std::string &word) const
         {
             out.count = q.getColumn(0).getInt();
             out.distinctDays = q.getColumn(1).getInt();
-            out.firstSeen = static_cast<std::time_t>(q.getColumn(2).getInt64());
-            out.lastSeen = static_cast<std::time_t>(q.getColumn(3).getInt64());
+            out.firstSeen = std::time_t{q.getColumn(2).getInt64()};
+            out.lastSeen = std::time_t{q.getColumn(3).getInt64()};
 
             SQLite::Statement ctx(*impl_->db, "SELECT context FROM lookup_log WHERE word=? ORDER BY at DESC LIMIT 1;");
             ctx.bind(1, word);
@@ -136,7 +136,7 @@ std::vector<FrequentLookup> LookupLog::mostLookedUp(int limit) const
         while (q.executeStep())
         {
             out.push_back(FrequentLookup{q.getColumn(0).getString(), q.getColumn(1).getInt(),
-                                         static_cast<std::time_t>(q.getColumn(2).getInt64())});
+                                         std::time_t{q.getColumn(2).getInt64()}});
         }
     }
     catch (const SQLite::Exception &e)
@@ -160,7 +160,7 @@ std::vector<FrequentLookup> LookupLog::recent(int limit) const
         while (q.executeStep())
         {
             out.push_back(FrequentLookup{q.getColumn(0).getString(), q.getColumn(1).getInt(),
-                                         static_cast<std::time_t>(q.getColumn(2).getInt64())});
+                                         std::time_t{q.getColumn(2).getInt64()}});
         }
     }
     catch (const SQLite::Exception &e)

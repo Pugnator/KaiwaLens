@@ -897,7 +897,7 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
     const auto plausible = [expectedBytes](const std::string &path, std::uint64_t &actual) -> bool
     {
         std::error_code sizeEc;
-        actual = static_cast<std::uint64_t>(std::filesystem::file_size(path, sizeEc));
+        actual = std::uint64_t{std::filesystem::file_size(path, sizeEc)};
         if (sizeEc)
         {
             return false;

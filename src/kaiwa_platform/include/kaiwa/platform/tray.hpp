@@ -20,7 +20,7 @@ struct TrayItem
     bool checkable = false;
     bool checked = false;
     bool separator = false; ///< a line; the other fields are ignored
-    std::vector<TrayItem> submenu;
+    std::vector<TrayItem> submenu{};
 };
 
 struct TrayMenu

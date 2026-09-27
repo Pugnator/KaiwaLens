@@ -115,7 +115,7 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
         return poly;
     }
 
-    double offset = area * ratio / peri;
+    double offset = area * static_cast<double>(ratio) / peri;
 
     // Use OpenCV's offset approach: dilate the filled polygon
     cv::Rect bbox = boundsOf(poly);

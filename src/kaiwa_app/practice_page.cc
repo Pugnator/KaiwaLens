@@ -186,7 +186,8 @@ void open()
     if (g_window == nullptr)
     {
         HINSTANCE instance = GetModuleHandleW(nullptr);
-        WNDCLASSEXW wc{sizeof(wc)};
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
         wc.lpfnWndProc = proc;
         wc.hInstance = instance;
         wc.lpszClassName = kClass;
@@ -222,7 +223,8 @@ void open()
     POINT cursor{};
     GetCursorPos(&cursor);
     HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO info{sizeof(info)};
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
     GetMonitorInfoW(monitor, &info);
     UINT dpiX = 96;
     UINT dpiY = 96;

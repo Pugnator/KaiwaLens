@@ -27,7 +27,7 @@ struct OCRTextResult
     std::vector<Point2f> polygon; ///< 4-point bounding quad (clockwise from top-left)
     /// Presentation form of @ref text, filled in by the result post-processor
     /// (word-separated for display). Empty when no post-processor ran.
-    std::string display_text;
+    std::string display_text{};
     /// Vertical writing: the region was recognised as a column (spec 025
     /// FR-013). Decided once, here, by isVerticalTextCrop; the popups and
     /// the reading order used to re-derive it from the box with the same

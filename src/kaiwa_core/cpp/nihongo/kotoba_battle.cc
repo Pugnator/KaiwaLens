@@ -602,6 +602,15 @@ struct KotobaBattle::Impl
     Search::DictSearch *dictSearch = nullptr; // borrowed or owned
     std::mt19937 rng{static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count())};
 
+    /** A draw from `rng` as the 32-bit seed a round is built from. The
+     *  engine's 32 bits come in a uint_fast32_t, which is 64 bits wide on
+     *  Linux and 32 on Windows; through uint64_t the narrowing is the same
+     *  cast on both, rather than one that is useless on Windows. */
+    uint32_t nextSeed()
+    {
+        return static_cast<uint32_t>(std::uint64_t{rng()});
+    }
+
     /** The generator the word pool is shuffled with.
      *
      *  Normally the shared clock-seeded `rng` — a learner should not meet the
@@ -802,7 +811,7 @@ struct KotobaBattle::Impl
 
         duelChosen = -1;
         maxAttempts = 1; // one choice, one round
-        const auto seed = static_cast<uint32_t>(rng());
+        const auto seed = nextSeed();
         std::optional<Kotoba::KanjiDuel::PromptKind> forced;
         if (duelPromptSelection == 1)
         {
@@ -931,7 +940,7 @@ struct KotobaBattle::Impl
         }
 
         maxAttempts = 1;
-        const auto seed = static_cast<uint32_t>(rng());
+        const auto seed = nextSeed();
         std::optional<Kotoba::KanjiDuel::PromptKind> forced;
         if (duelPromptSelection == 1)
         {
@@ -1093,7 +1102,7 @@ struct KotobaBattle::Impl
         maxAttempts = 1;
         homophoneChosen = -1;
         const int lvl = learnerLevel();
-        const uint32_t seed = static_cast<uint32_t>(rng());
+        const uint32_t seed = nextSeed();
         // Normal band first; the simulator showed the hard band is thin, so
         // when the window cannot form the round degrades to Hard and SAYS SO
         // in the log rather than refusing (research R11).
@@ -1434,7 +1443,7 @@ struct KotobaBattle::Impl
 
         maxAttempts = 1;
         antonymChosen = -1;
-        const uint32_t seed = static_cast<uint32_t>(rng());
+        const uint32_t seed = nextSeed();
         const Kotoba::Antonym::ExclusionFn exclusion = [this](uint32_t id) { return exclusionSetFor(id); };
 
         // R6 bands [H]: normal first, then easy, then the open floor. Rivals
@@ -1793,7 +1802,7 @@ struct KotobaBattle::Impl
 
         maxAttempts = 1;
         gairaigoChosen = -1;
-        gairaigoRound = Kotoba::Gairaigo::generateRound(gairaigoPool, static_cast<uint32_t>(rng()));
+        gairaigoRound = Kotoba::Gairaigo::generateRound(gairaigoPool, nextSeed());
         if (!gairaigoRound)
         {
             lastError = "Could not build a fair round from this pool.";
@@ -2491,7 +2500,7 @@ struct KotobaBattle::Impl
                     texts.push_back(tok.text);
                 }
                 auto round = Kotoba::Cloze::buildRound(sentence, eng.front(), target.cand, texts, lookalikesFirst, id,
-                                                       static_cast<uint32_t>(rng()));
+                                                       nextSeed());
                 if (!round)
                 {
                     continue;
@@ -2688,8 +2697,7 @@ struct KotobaBattle::Impl
                 {
                     continue;
                 }
-                auto round = Kotoba::PatternHunt::buildRound(sentence, eng.front(), entry, huntPool, id,
-                                                             static_cast<uint32_t>(rng()));
+                auto round = Kotoba::PatternHunt::buildRound(sentence, eng.front(), entry, huntPool, id, nextSeed());
                 if (!round)
                 {
                     continue;
@@ -2887,7 +2895,7 @@ struct KotobaBattle::Impl
             {
                 texts.push_back(tok.text);
             }
-            auto round = Kotoba::Sentence::buildRound(sentence, eng.front(), texts, id, static_cast<uint32_t>(rng()));
+            auto round = Kotoba::Sentence::buildRound(sentence, eng.front(), texts, id, nextSeed());
             if (!round)
             {
                 continue;
@@ -3156,7 +3164,7 @@ struct KotobaBattle::Impl
             return;
         }
 
-        const auto now = static_cast<std::int64_t>(std::time(nullptr));
+        const auto now = std::int64_t{std::time(nullptr)};
         const Review::Tier tier = tierOf(mode);
         const Review::Grade grade = gradeOf(outcome, attempt, hintsUsed);
 
@@ -3537,7 +3545,7 @@ struct KotobaBattle::Impl
         // Due words are pulled forward and words scheduled into the future are
         // held back; see ScheduleIndex for why the second half is the point.
         ScheduleIndex schedule;
-        schedule.now = static_cast<std::int64_t>(std::time(nullptr));
+        schedule.now = std::int64_t{std::time(nullptr)};
         if (store)
         {
             for (const auto &entry : store->reviewSchedule())
@@ -3939,7 +3947,7 @@ struct KotobaBattle::Impl
         {
             return;
         }
-        const auto now = static_cast<std::int64_t>(std::time(nullptr));
+        const auto now = std::int64_t{std::time(nullptr)};
         const auto due = store->dueForReview(now, 0);
         if (due.empty())
         {

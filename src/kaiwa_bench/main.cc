@@ -481,7 +481,7 @@ int main(int argc, char **argv)
     {
         const char *word = nullptr;
         const char *note = nullptr;
-        Stage stage;
+        Stage stage{};
         std::size_t entries = 0;
     };
     FixedWord fixedWords[] = {

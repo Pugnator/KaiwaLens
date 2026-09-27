@@ -391,7 +391,7 @@ void setWatchRegion(double x, double y, double w, double h)
     // walk a locked YAML tree).
     const auto &settings = Settings::SettingsManager::get();
     g_watch.intervalSec = settings.getInt("ocr.watch.interval_ms", 400) / 1000.0;
-    g_watch.diffThreshold = settings.getFloat("ocr.watch.diff_threshold", 2.0f);
+    g_watch.diffThreshold = static_cast<double>(settings.getFloat("ocr.watch.diff_threshold", 2.0f));
 
 #ifdef KAIWA_HAS_PADDLEOCR
     // Seeded here and re-read on every capture tick, so it can be changed

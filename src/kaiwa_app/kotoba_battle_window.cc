@@ -2318,7 +2318,7 @@ static float kanjiCellSize(int perRow, float gap, float minPx, float maxPx)
  */
 static std::vector<int> s_forgeSelection;
 static std::vector<int> s_forgePlacement; // slot -> tray index, -1 empty
-static std::size_t s_forgeRoundStamp = 0;
+static std::uint64_t s_forgeRoundStamp = 0;
 static bool s_recallBuilding = false; // recall (#352): flash seen, tray up
 
 static void drawKanjiForgeScreen(KotobaBattle &game)
@@ -2332,7 +2332,7 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
     }
 
     // New round -> clear the selection. The tray identity works as a stamp.
-    const auto stamp = static_cast<std::size_t>(game.getRoundId());
+    const auto stamp = game.getRoundId();
     const auto slots = game.getKanjiForgeSlots();
     const int screenMode = game.getKanjiForgeScreenMode();
     const bool placeMode = screenMode == 1;
@@ -3171,7 +3171,7 @@ static void drawPatternHuntScreen(KotobaBattle &game)
  *  punctuation is shown greyed at the end — never part of the puzzle.
  */
 static std::vector<int> s_sentenceOrder;
-static std::size_t s_sentenceStamp = 0;
+static std::uint64_t s_sentenceStamp = 0;
 
 static void drawSentenceScreen(KotobaBattle &game)
 {
@@ -3184,7 +3184,7 @@ static void drawSentenceScreen(KotobaBattle &game)
     }
 
     // New round -> reset the arrangement.
-    const auto stamp = static_cast<std::size_t>(game.getRoundId());
+    const auto stamp = game.getRoundId();
     if (stamp != s_sentenceStamp)
     {
         s_sentenceStamp = stamp;
@@ -3469,7 +3469,7 @@ static void drawJukugoScreen(KotobaBattle &game)
     ImGui::SameLine(0.0f, 40.0f);
     const bool lowConf = match->confidence < 0.95f;
     ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? kGameLowConfidence : kGameCorrectSoft);
-    ImGui::Text("Confidence x%.2f", match->confidence);
+    ImGui::Text("Confidence x%.2f", static_cast<double>(match->confidence));
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, 40.0f);
     {
@@ -4690,7 +4690,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
     ImGui::SameLine(0.0f, 40.0f);
     const bool lowConf = match->confidence < 0.95f;
     ImGui::PushStyleColor(ImGuiCol_Text, lowConf ? kGameLowConfidence : kGameCorrectSoft);
-    ImGui::Text("Confidence x%.2f", match->confidence);
+    ImGui::Text("Confidence x%.2f", static_cast<double>(match->confidence));
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, 40.0f);
     {
@@ -6224,8 +6224,9 @@ static void drawDashboardScreen(KotobaBattle &game)
     // Stats table
     ImGui::Text("Total Games:  %d", prof.totalGames);
     ImGui::Text("Win Rate:     %.1f%%",
-                prof.totalGames > 0 ? 100.0f * static_cast<float>(prof.totalWins) / static_cast<float>(prof.totalGames)
-                                    : 0.0f);
+                static_cast<double>(prof.totalGames > 0 ? 100.0f * static_cast<float>(prof.totalWins) /
+                                                              static_cast<float>(prof.totalGames)
+                                                        : 0.0f));
     ImGui::Text("Current Streak: %d", prof.currentStreak);
     ImGui::Text("Best Streak:    %d", prof.bestStreak);
 
@@ -6269,7 +6270,7 @@ static void drawDashboardScreen(KotobaBattle &game)
 
     // Vocabulary coverage
     float cov = game.getVocabCoverage();
-    ImGui::Text("Vocab Coverage: %.1f%%  (%d words in pool)", cov, game.getWordPoolSize());
+    ImGui::Text("Vocab Coverage: %.1f%%  (%d words in pool)", static_cast<double>(cov), game.getWordPoolSize());
 
     ImGui::Spacing();
     ImGui::Separator();

@@ -380,14 +380,16 @@ bool ensureWindows()
         return true;
     }
     HINSTANCE instance = GetModuleHandleW(nullptr);
-    WNDCLASSEXW dimClass{sizeof(dimClass)};
+    WNDCLASSEXW dimClass{};
+    dimClass.cbSize = sizeof(dimClass);
     dimClass.lpfnWndProc = dimProc;
     dimClass.hInstance = instance;
     dimClass.lpszClassName = kDimClass;
     dimClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
     RegisterClassExW(&dimClass); // fails harmlessly when already registered
 
-    WNDCLASSEXW captionClass{sizeof(captionClass)};
+    WNDCLASSEXW captionClass{};
+    captionClass.cbSize = sizeof(captionClass);
     captionClass.lpfnWndProc = captionProc;
     captionClass.hInstance = instance;
     captionClass.lpszClassName = kCaptionClass;

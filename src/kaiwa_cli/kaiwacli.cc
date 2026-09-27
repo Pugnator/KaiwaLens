@@ -37,7 +37,7 @@ using enum AcLogLevel;
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
 #include <windows.h>
 
-BOOL ctrlCHandler(DWORD ctrlType)
+BOOL WINAPI ctrlCHandler(DWORD ctrlType)
 {
     if (ctrlType == CTRL_C_EVENT)
     {
@@ -69,7 +69,7 @@ int main(int argc, char *argv[])
     Log::get().configure(TraceType::console);
     Log::get().set_level(TraceSeverity::debug);
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
-    if (!SetConsoleCtrlHandler((PHANDLER_ROUTINE)ctrlCHandler, TRUE))
+    if (!SetConsoleCtrlHandler(ctrlCHandler, TRUE))
     {
         LOG_DEBUG("Error setting Ctrl-C handler.\n");
     }
@@ -777,7 +777,7 @@ int main(int argc, char *argv[])
                 }
                 if (ratio >= 0.0f)
                 {
-                    std::printf("[%3.0f%%] %s\n", ratio * 100.0f, sentence.c_str());
+                    std::printf("[%3.0f%%] %s\n", static_cast<double>(ratio * 100.0f), sentence.c_str());
                 }
                 else
                 {
@@ -890,7 +890,7 @@ int main(int argc, char *argv[])
                 for (const auto &s : similar)
                 {
                     char buf[16];
-                    (void)std::snprintf(buf, sizeof(buf), "%.3f", s.score);
+                    (void)std::snprintf(buf, sizeof(buf), "%.3f", static_cast<double>(s.score));
                     out << "  - {kanji: " << literals[s.codepoint] << ", score: " << buf << "}\n";
                 }
                 ++emitted;

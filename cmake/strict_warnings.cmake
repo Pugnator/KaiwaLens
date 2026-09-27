@@ -31,31 +31,32 @@ set(_kw_c_cxx "$<COMPILE_LANGUAGE:C,CXX>")
 set(_kw_gcc "$<CXX_COMPILER_ID:GNU>")
 set(_kw_clang "$<CXX_COMPILER_ID:Clang,AppleClang>")
 
-# Clean. -Wno-missing-field-initializers undoes that part of -Wextra until
-# its sites are fixed; the pending set turns it back on.
+# Clean. -Wextra includes -Wmissing-field-initializers: a struct whose
+# trailing fields callers leave out gives those fields a default member
+# initialiser, which both compilers accept (designated initialisers do not
+# silence it). -Wuseless-cast: a cast that is useless on one system and
+# needed on another (uint_fast32_t, time_t, long vs long long) goes through
+# the platform-independent type or brace initialisation instead, never a
+# deletion.
 set(KAIWA_WARN_CLEAN
   -Wall -Wextra -Wpedantic -Wshadow -Wnull-dereference -Wformat=2
   -Wimplicit-fallthrough -Wcast-align -Wundef -Wunreachable-code
-  -Wno-missing-field-initializers)
+  -Wdouble-promotion)
 set(KAIWA_WARN_CLEAN_CXX
-  -Wnon-virtual-dtor -Woverloaded-virtual -Wzero-as-null-pointer-constant -Wextra-semi)
+  -Wnon-virtual-dtor -Woverloaded-virtual -Wzero-as-null-pointer-constant -Wextra-semi
+  -Wold-style-cast)
 set(KAIWA_WARN_CLEAN_CLANG -Wcomma)
 set(KAIWA_WARN_CLEAN_GCC -Wduplicated-cond -Wlogical-op)
-set(KAIWA_WARN_CLEAN_GCC_CXX)
+set(KAIWA_WARN_CLEAN_GCC_CXX -Wuseless-cast)
 
-# Pending: the conversion family, C casts, float promotion, and the
-# struct initialisers that leave fields out. On GCC also:
-#   -Wuseless-cast         casts that are needed where the type differs
-#                          (time_t, int64_t on another system), so each
-#                          wants a look rather than a deletion.
+# Pending: the conversion family. On GCC also:
 #   -Wduplicated-branches  MSYS2 GCC only, and all four are its own
 #                          expansion of `new (std::nothrow)`.
-set(KAIWA_WARN_PENDING
-  -Wconversion -Wsign-conversion -Wdouble-promotion -Wmissing-field-initializers)
-set(KAIWA_WARN_PENDING_CXX -Wold-style-cast)
+set(KAIWA_WARN_PENDING -Wconversion -Wsign-conversion)
+set(KAIWA_WARN_PENDING_CXX)
 set(KAIWA_WARN_PENDING_CLANG -Wshorten-64-to-32)
 set(KAIWA_WARN_PENDING_GCC -Wduplicated-branches)
-set(KAIWA_WARN_PENDING_GCC_CXX -Wuseless-cast)
+set(KAIWA_WARN_PENDING_GCC_CXX)
 
 # -Ofast, the release flag of the shells and the OCR layer, is deprecated
 # from Clang 19, which says so for every file. That is about the build

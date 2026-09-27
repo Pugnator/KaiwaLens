@@ -179,7 +179,7 @@ TEST_F(WordPerformanceTest, TheScheduleReportsWordsThatAreNotYetDue)
     // dueForReview() alone can only add urgency. Holding a word back until its
     // interval has elapsed needs the words that are NOT due, which is what
     // reviewSchedule() exists for.
-    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    const auto now = std::int64_t{std::time(nullptr)};
 
     KotobaStore::ReviewRow overdue;
     overdue.entryId = 11;

@@ -103,7 +103,7 @@ bool isFunction(Key key)
 
 int functionNumber(Key key)
 {
-    return static_cast<int>(static_cast<std::uint16_t>(key) - static_cast<std::uint16_t>(Key::F1)) + 1;
+    return static_cast<std::uint16_t>(key) - static_cast<std::uint16_t>(Key::F1) + 1;
 }
 } // namespace
 

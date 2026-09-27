@@ -61,8 +61,8 @@ TEST_F(AcJsonBuilderTest, ArrayOfIntegers)
     b.beginObject()
         .key("notes")
         .beginArray()
-        .value(int64_t(1234567890))
-        .value(int64_t(9876543210))
+        .value(int64_t{1234567890})
+        .value(int64_t{9876543210})
         .endArray()
         .endObject();
 

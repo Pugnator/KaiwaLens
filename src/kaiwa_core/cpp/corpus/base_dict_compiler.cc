@@ -123,7 +123,8 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
 
     if (CURLcode retcode = curl_easy_perform(curl_handle); retcode != CURLE_OK)
     {
-        LOG_DEBUG("CURL error: {} ({})\n", (uint32_t)retcode, errbuf[0] ? errbuf : curl_easy_strerror(retcode));
+        LOG_DEBUG("CURL error: {} ({})\n", static_cast<uint32_t>(retcode),
+                  errbuf[0] ? errbuf : curl_easy_strerror(retcode));
     }
     else if (errbuf[0])
     {
@@ -248,7 +249,8 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
         {
             break;
         }
-        LOG_DEBUG("CURL error: {} ({})\n", (uint32_t)retcode, errbuf[0] ? errbuf : curl_easy_strerror(retcode));
+        LOG_DEBUG("CURL error: {} ({})\n", static_cast<uint32_t>(retcode),
+                  errbuf[0] ? errbuf : curl_easy_strerror(retcode));
         cancellableSleepMs(5000 * i);
         LOG_DEBUG("Retrying download... Attempt {}/{}\n", i, max_attempts);
     }

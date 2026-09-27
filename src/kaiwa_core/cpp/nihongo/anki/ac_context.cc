@@ -230,8 +230,8 @@ int64_t AcContext::secondsSinceLastImport()
     }
     try
     {
-        const auto then = static_cast<int64_t>(std::stoll(stamp));
-        const auto now = static_cast<int64_t>(std::time(nullptr));
+        const auto then = int64_t{std::stoll(stamp)};
+        const auto now = int64_t{std::time(nullptr)};
         return now >= then ? now - then : -1; // a clock that went backwards is not freshness
     }
     catch (const std::exception &)

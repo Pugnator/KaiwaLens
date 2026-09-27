@@ -193,6 +193,10 @@ constexpr const char *kBattleWindow = "\xe3\x81\x93\xe3\x81\xa8\xe3\x81\xb0\xe3\
 /// from a card that failed to build. Bytes cannot be re-encoded by a save.
 constexpr const char *kWorld = "\xe4\xb8\x96\xe7\x95\x8c";
 
+/// Milliseconds counted in long long, the type %lld prints: the count of
+/// std::chrono::milliseconds is a long on Linux and a long long on Windows.
+using MillisLL = std::chrono::duration<long long, std::milli>;
+
 /// Yield frames until an item with @p label exists under the current ref.
 /// The menu appears only after the corpus opens and the pool builds —
 /// seconds, not frames — so every "is it there" check must be a wait, and
@@ -213,20 +217,17 @@ bool waitForItem(ImGuiTestContext *ctx, const char *label, int maxMs = 15000)
             // The wait is the measurement. A wait that only ever reports
             // "timed out" leaves the budget a guess; this prints how long the
             // thing actually took, so the budget can be set from evidence.
-            const auto ms =
-                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+            const auto ms = std::chrono::duration_cast<MillisLL>(std::chrono::steady_clock::now() - start);
             if (ms.count() > 1000)
             {
-                (void)std::fprintf(stderr, "UI tests: '%s' appeared after %lld ms\n", label,
-                                   static_cast<long long>(ms.count()));
+                (void)std::fprintf(stderr, "UI tests: '%s' appeared after %lld ms\n", label, ms.count());
             }
             return true;
         }
         ctx->Yield();
     }
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
-    (void)std::fprintf(stderr, "UI tests: '%s' did not appear within %lld ms\n", label,
-                       static_cast<long long>(ms.count()));
+    const auto ms = std::chrono::duration_cast<MillisLL>(std::chrono::steady_clock::now() - start);
+    (void)std::fprintf(stderr, "UI tests: '%s' did not appear within %lld ms\n", label, ms.count());
     return false;
 }
 
@@ -243,22 +244,20 @@ template <typename Ready> bool waitForRound(ImGuiTestContext *ctx, const char *w
     {
         if (ready())
         {
-            const auto ms =
-                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+            const auto ms = std::chrono::duration_cast<MillisLL>(std::chrono::steady_clock::now() - start);
             if (ms.count() > 1000)
             {
-                (void)std::fprintf(stderr, "UI tests: %s round dealt after %lld ms\n", what,
-                                   static_cast<long long>(ms.count()));
+                (void)std::fprintf(stderr, "UI tests: %s round dealt after %lld ms\n", what, ms.count());
             }
             return true;
         }
         ctx->Yield();
     }
     auto &game = Kotoba::KotobaBattle::get();
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
-    (void)std::fprintf(stderr, "UI tests: no %s round after %lld ms; state=%d mode=%d err='%s'\n", what,
-                       static_cast<long long>(ms.count()), static_cast<int>(game.getState()),
-                       static_cast<int>(game.getMode()), game.getLastError().c_str());
+    const auto ms = std::chrono::duration_cast<MillisLL>(std::chrono::steady_clock::now() - start);
+    (void)std::fprintf(stderr, "UI tests: no %s round after %lld ms; state=%d mode=%d err='%s'\n", what, ms.count(),
+                       static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
+                       game.getLastError().c_str());
     return false;
 }
 
@@ -276,8 +275,8 @@ bool rectFitsInside(const char *what, const ImRect &inner, const ImRect &outer)
     bool ok = true;
     const auto past = [&](const char *edge, float got, float limit)
     {
-        (void)std::fprintf(stderr, "UI tests: %s is past the %s edge of its host (%.0f vs %.0f)\n", what, edge, got,
-                           limit);
+        (void)std::fprintf(stderr, "UI tests: %s is past the %s edge of its host (%.0f vs %.0f)\n", what, edge,
+                           static_cast<double>(got), static_cast<double>(limit));
         ok = false;
     };
     if (inner.Min.x < outer.Min.x)
@@ -321,7 +320,7 @@ bool waitForCardContent(ImGuiTestContext *ctx, int maxMs = 30000)
 {
     const auto start = std::chrono::steady_clock::now();
     const auto elapsedMs = [&start]
-    { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count(); };
+    { return std::chrono::duration_cast<MillisLL>(std::chrono::steady_clock::now() - start).count(); };
     while (elapsedMs() < maxMs)
     {
         const auto info = SnippetProcessor::get().snapshot();
@@ -329,14 +328,13 @@ bool waitForCardContent(ImGuiTestContext *ctx, int maxMs = 30000)
         {
             if (elapsedMs() > 1000)
             {
-                (void)std::fprintf(stderr, "UI tests: word info arrived after %lld ms\n",
-                                   static_cast<long long>(elapsedMs()));
+                (void)std::fprintf(stderr, "UI tests: word info arrived after %lld ms\n", elapsedMs());
             }
             return true;
         }
         ctx->Yield();
     }
-    (void)std::fprintf(stderr, "UI tests: no word info after %lld ms\n", static_cast<long long>(elapsedMs()));
+    (void)std::fprintf(stderr, "UI tests: no word info after %lld ms\n", elapsedMs());
     return false;
 }
 
@@ -720,7 +718,7 @@ void registerTests(ImGuiTestEngine *engine)
             {
                 ++clipped;
                 ctx->LogError("%s: \"%s\" is %.0f px wide in a %.0f px button", screen.name, c.label.c_str(),
-                              c.labelWidth, c.width);
+                              static_cast<double>(c.labelWidth), static_cast<double>(c.width));
             }
             const std::string file = captureHostWindow(ctx, language, screen.name);
             ctx->LogInfo("%s: captured %s", screen.name, file.empty() ? "(capture failed)" : file.c_str());
@@ -955,7 +953,8 @@ void registerTests(ImGuiTestEngine *engine)
         }
         appUpdateSetStateForTests(AppUpdateTestState::None, "");
         ctx->Yield(2);
-        ctx->LogInfo("prompt widths: available %.0f, downloading %.0f, ready %.0f", widths[0], widths[1], widths[2]);
+        ctx->LogInfo("prompt widths: available %.0f, downloading %.0f, ready %.0f", static_cast<double>(widths[0]),
+                     static_cast<double>(widths[1]), static_cast<double>(widths[2]));
         IM_CHECK_EQ_NO_RET(widths[1], widths[0]); //-V550
         IM_CHECK_EQ_NO_RET(widths[2], widths[0]); //-V550
         // Within the screen margin the prompt allows itself; a long headline
@@ -986,8 +985,8 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_NO_RET(prompt != nullptr);
         if (prompt != nullptr)
         {
-            ctx->LogInfo("idle: window %dx%d (was %dx%d), prompt %.0fx%.0f", w, h, w0, h0, prompt->Size.x,
-                         prompt->Size.y);
+            ctx->LogInfo("idle: window %dx%d (was %dx%d), prompt %.0fx%.0f", w, h, w0, h0,
+                         static_cast<double>(prompt->Size.x), static_cast<double>(prompt->Size.y));
             // Not the whole screen, which was the field report. Not "smaller
             // than the host was": a fresh profile starts the host at its
             // 680x560 floor, narrower than the pseudo-language's prompt, and
@@ -1449,7 +1448,8 @@ void registerTests(ImGuiTestEngine *engine)
             const float closed = header->ContentSize.y;
             ctx->ItemClick("###card.action.relations");
             ctx->Yield(3);
-            ctx->LogInfo("header content: %.0f closed, %.0f with related words", closed, header->ContentSize.y);
+            ctx->LogInfo("header content: %.0f closed, %.0f with related words", static_cast<double>(closed),
+                         static_cast<double>(header->ContentSize.y));
             IM_CHECK_GT_NO_RET(header->ContentSize.y, closed);
             ctx->ItemClick("###card.action.relations");
             ctx->Yield(3);
@@ -1602,9 +1602,10 @@ void registerTests(ImGuiTestEngine *engine)
         // reports hover.
         const ImGuiTestItemInfo dot = ctx->ItemInfo("**/###w4");
         ctx->LogInfo("word rects: w2 %.0fx%.0f, w4 %.0fx%.0f at font %.0f",
-                     s_jtextSeen.screenRects[2].max.x - s_jtextSeen.screenRects[2].min.x,
-                     s_jtextSeen.screenRects[2].max.y - s_jtextSeen.screenRects[2].min.y, dot.RectFull.GetWidth(),
-                     dot.RectFull.GetHeight(), ImGui::GetFontSize());
+                     static_cast<double>(s_jtextSeen.screenRects[2].max.x - s_jtextSeen.screenRects[2].min.x),
+                     static_cast<double>(s_jtextSeen.screenRects[2].max.y - s_jtextSeen.screenRects[2].min.y),
+                     static_cast<double>(dot.RectFull.GetWidth()), static_cast<double>(dot.RectFull.GetHeight()),
+                     static_cast<double>(ImGui::GetFontSize()));
         ctx->MouseMoveToPos(dot.RectFull.GetCenter());
         ctx->Yield(2);
         IM_CHECK_EQ_NO_RET(s_jtextSeen.hovered, -1);
@@ -1797,7 +1798,7 @@ void registerTests(ImGuiTestEngine *engine)
     };
     // The engine keeps the name's pointer, so the names outlive it.
     static std::string s_verticalNames[IM_ARRAYSIZE(kVerticalSets)];
-    for (int set = 0; set < static_cast<int>(IM_ARRAYSIZE(kVerticalSets)); ++set)
+    for (int set = 0; set < IM_ARRAYSIZE(kVerticalSets); ++set)
     {
         s_verticalNames[set] = std::string("vertical_column_") + kVerticalSets[set].name;
         test = IM_REGISTER_TEST(engine, "kaiwa_jtext", s_verticalNames[set].c_str());
@@ -1923,7 +1924,8 @@ void registerTests(ImGuiTestEngine *engine)
             // The designed vertical bar stands: taller than it is wide.
             if (alias != nullptr)
             {
-                ctx->LogInfo("U+%04X for ー: %.1f x %.1f", bar.draw, alias->X1 - alias->X0, alias->Y1 - alias->Y0);
+                ctx->LogInfo("U+%04X for ー: %.1f x %.1f", bar.draw, static_cast<double>(alias->X1 - alias->X0),
+                             static_cast<double>(alias->Y1 - alias->Y0));
                 IM_CHECK_NO_RET(alias->Y1 - alias->Y0 > alias->X1 - alias->X0);
             }
             // A row's em dash is the Japanese full-width bar: an em wide.
@@ -1940,7 +1942,8 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_NO_RET(thin != nullptr && !thin->Visible);
         if (thin != nullptr)
         {
-            ctx->LogInfo("thin space %.2f px of a %.2f px em", thin->AdvanceX, emPx);
+            ctx->LogInfo("thin space %.2f px of a %.2f px em", static_cast<double>(thin->AdvanceX),
+                         static_cast<double>(emPx));
             IM_CHECK_NO_RET(thin->AdvanceX > 0.15f * emPx && thin->AdvanceX < 0.21f * emPx);
         }
         // The fallback font draws at the Japanese font's em: its ə (Latin
@@ -1952,7 +1955,7 @@ void registerTests(ImGuiTestEngine *engine)
         if (schwa != nullptr && e != nullptr)
         {
             const float ratio = (schwa->Y1 - schwa->Y0) / (e->Y1 - e->Y0);
-            ctx->LogInfo("fallback schwa / Japanese font's e, height: %.2f", ratio);
+            ctx->LogInfo("fallback schwa / Japanese font's e, height: %.2f", static_cast<double>(ratio));
             IM_CHECK_NO_RET(ratio > 0.85f && ratio < 1.15f);
         }
         for (const ImWchar invisible :
@@ -2075,8 +2078,10 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_NO_RET(world.ID != 0 && wide.ID != 0);
         const ImRect w0 = world.RectFull;
         const ImRect w2 = wide.RectFull;
-        ctx->LogInfo("w0 %.1f,%.1f %.1fx%.1f; w2 %.1f,%.1f %.1fx%.1f", w0.Min.x, w0.Min.y, w0.GetWidth(),
-                     w0.GetHeight(), w2.Min.x, w2.Min.y, w2.GetWidth(), w2.GetHeight());
+        ctx->LogInfo("w0 %.1f,%.1f %.1fx%.1f; w2 %.1f,%.1f %.1fx%.1f", static_cast<double>(w0.Min.x),
+                     static_cast<double>(w0.Min.y), static_cast<double>(w0.GetWidth()),
+                     static_cast<double>(w0.GetHeight()), static_cast<double>(w2.Min.x), static_cast<double>(w2.Min.y),
+                     static_cast<double>(w2.GetWidth()), static_cast<double>(w2.GetHeight()));
         // A column of four glyphs, each an em square: four times as tall as wide.
         IM_CHECK_NO_RET(std::fabs(w0.GetHeight() - 4.0f * w0.GetWidth()) <= 2.0f);
         // ワイド stands in the next column, to the LEFT, from the top.

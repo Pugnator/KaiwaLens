@@ -44,7 +44,7 @@ std::atomic<bool> g_mineCreated{false};
 unsigned long currentPid()
 {
 #ifdef _WIN32
-    return static_cast<unsigned long>(GetCurrentProcessId());
+    return GetCurrentProcessId(); // a DWORD, which is unsigned long
 #else
     return static_cast<unsigned long>(getpid());
 #endif
@@ -76,7 +76,7 @@ std::uint64_t sizeOf(const fs::path &path)
     std::error_code ec;
     if (fs::is_regular_file(path, ec))
     {
-        return static_cast<std::uint64_t>(fs::file_size(path, ec));
+        return std::uint64_t{fs::file_size(path, ec)};
     }
     for (fs::recursive_directory_iterator it(path, fs::directory_options::skip_permission_denied, ec), end;
          !ec && it != end; it.increment(ec))
@@ -84,7 +84,7 @@ std::uint64_t sizeOf(const fs::path &path)
         std::error_code sizeEc;
         if (it->is_regular_file(sizeEc))
         {
-            total += static_cast<std::uint64_t>(it->file_size(sizeEc));
+            total += std::uint64_t{it->file_size(sizeEc)};
         }
     }
     return total;

@@ -66,8 +66,8 @@ struct Pair
     /// glosses, so this cannot be recovered from an index into Word::glosses.
     /// Empty falls back to the first gloss, which is what a corpus without
     /// sense numbers allows.
-    std::string wordGloss;
-    std::string antonymGloss;
+    std::string wordGloss{};
+    std::string antonymGloss{};
 };
 
 struct Choice

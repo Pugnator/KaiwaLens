@@ -35,7 +35,7 @@ namespace
 unsigned long selfPid()
 {
 #ifdef _WIN32
-    return static_cast<unsigned long>(GetCurrentProcessId());
+    return GetCurrentProcessId(); // a DWORD, which is unsigned long
 #else
     return static_cast<unsigned long>(getpid());
 #endif

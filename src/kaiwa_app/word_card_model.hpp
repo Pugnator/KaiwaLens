@@ -41,8 +41,8 @@ struct CardSpan
     /// bracket is a label, not an explanation, and the catalogue already
     /// holds the explanation (field report, 2026-09-13). Both empty for
     /// brackets with nothing more to say than their label.
-    std::string fullName;
-    std::string meaning;
+    std::string fullName{};
+    std::string meaning{};
 
     bool operator==(const CardSpan &) const = default;
 };
@@ -152,7 +152,7 @@ struct RelatedWord
     std::string meaning;
     /// Its kana reading, shown when the word is pointed at. Empty when the
     /// dictionary has none, or when it is the word itself (a kana word).
-    std::string reading;
+    std::string reading{};
 
     bool operator==(const RelatedWord &) const = default;
 };

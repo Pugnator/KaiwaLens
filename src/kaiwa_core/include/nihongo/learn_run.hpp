@@ -63,7 +63,7 @@ struct Part
     std::string kanji;
     std::vector<std::string> meanings; ///< KANJIDICT, first few.
     int heldCount = 0;                 ///< Met words carrying this kanji.
-    std::vector<std::string> heldIn;   ///< A few of them — empty once the reminder has faded.
+    std::vector<std::string> heldIn{}; ///< A few of them — empty once the reminder has faded.
     bool held() const
     {
         return heldCount > 0;

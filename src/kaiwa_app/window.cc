@@ -168,8 +168,8 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
         // DPI-aware minimum selection threshold (10 logical px)
         float xscale = 1.0f, yscale = 1.0f;
         glfwGetWindowContentScale(window, &xscale, &yscale);
-        const double minW = 10.0 * xscale;
-        const double minH = 10.0 * yscale;
+        const double minW = 10.0 * static_cast<double>(xscale);
+        const double minH = 10.0 * static_cast<double>(yscale);
         if (selRight - selLeft < minW || selBottom - selTop < minH)
         {
             return;
