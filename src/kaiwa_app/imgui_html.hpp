@@ -422,11 +422,10 @@ inline std::vector<Segment> parse(const char *html, const ImVec4 &baseColor = {1
                 tagContent.remove_prefix(1);
             }
 
-            // Self-closing check
-            bool selfClosing = false;
+            // Self-closing "<br/>": the slash is dropped and the tag is
+            // handled as its opening form.
             if (!tagContent.empty() && tagContent.back() == '/')
             {
-                selfClosing = true;
                 tagContent.remove_suffix(1);
             }
 

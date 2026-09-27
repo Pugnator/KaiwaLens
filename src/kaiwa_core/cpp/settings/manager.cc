@@ -461,7 +461,7 @@ std::string SettingsManager::getConfigPath() const
     return configPath_;
 }
 
-std::string SettingsManager::getInstallationPathFromRegistry(const std::string &appKey) const
+std::string SettingsManager::getInstallationPathFromRegistry([[maybe_unused]] const std::string &appKey) const
 {
     std::string path;
 #ifdef _WIN32

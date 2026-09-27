@@ -8,7 +8,9 @@ class SynonymsSearch
 {
   public:
     using Ptr = std::unique_ptr<SynonymsSearch>;
-    explicit SynonymsSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
+    explicit SynonymsSearch(Nihongo::CorpusBase *corpus) : base_(corpus)
+    {
+    }
 
     std::vector<std::string> synonyms_by_word(const std::string &word) const;
     std::vector<std::string> all_words() const;

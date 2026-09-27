@@ -46,11 +46,6 @@ static int utf8CharCount(const char *s)
     return PopupText::utf8CharCount(s);
 }
 
-static std::wstring utf8ToWide(const std::string &s)
-{
-    return PopupText::utf8ToWide(s);
-}
-
 static std::string wideToUtf8(const std::wstring &ws)
 {
     return PopupText::wideToUtf8(ws);

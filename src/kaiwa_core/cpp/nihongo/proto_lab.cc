@@ -366,9 +366,9 @@ SelfPlayStats selfPlay(Game g, const World &world, int players, uint32_t seed0, 
         }
         st.games++;
         const auto sc = m->scores();
-        for (std::size_t i = 0; i < sc.size() && i < st.points.size(); ++i)
+        for (std::size_t s = 0; s < sc.size() && s < st.points.size(); ++s)
         {
-            st.points[i] += sc[i];
+            st.points[s] += sc[s];
         }
         if (!sc.empty())
         {

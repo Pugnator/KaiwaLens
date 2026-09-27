@@ -17,7 +17,9 @@ class JmdictSearch
 {
   public:
     using Ptr = std::unique_ptr<JmdictSearch>;
-    explicit JmdictSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
+    explicit JmdictSearch(Nihongo::CorpusBase *corpus) : base_(corpus)
+    {
+    }
 
     std::vector<uint32_t> search(SearchRequest::Ptr request);
     std::vector<std::string> gloss_by_id(uint32_t id);

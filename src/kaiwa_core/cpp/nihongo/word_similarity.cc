@@ -39,7 +39,8 @@ uint32_t nextCodepoint(const std::string &s, std::size_t &i)
         return c;
     }
     int extra = (c >= 0xF0) ? 3 : (c >= 0xE0) ? 2 : (c >= 0xC0) ? 1 : 0;
-    if (extra == 0 || i + extra >= s.size() + 0 && i + extra > s.size())
+    // The last continuation byte is s[i + extra], so it has to be in range.
+    if (extra == 0 || i + extra >= s.size())
     {
         ++i;
         return 0xFFFD;

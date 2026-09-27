@@ -69,7 +69,7 @@ class ExpectListener : public ::testing::EmptyTestEventListener
     }
 
     // Called before a test starts.
-    virtual void OnTestStart(const ::testing::TestInfo &test_info)
+    virtual void OnTestStart(const ::testing::TestInfo &test_info) override
     {
         nFailures = 0;
 
@@ -89,7 +89,7 @@ class ExpectListener : public ::testing::EmptyTestEventListener
         printf("*** Test %s.%s ending with %d failures.\n", test_info.test_case_name(), test_info.name(), nFailures);
     }
 
-    virtual void OnTestProgramStart(const ::testing::UnitTest &unit_test) override
+    virtual void OnTestProgramStart(const ::testing::UnitTest & /*unit_test*/) override
     {
         start_time = std::chrono::high_resolution_clock::now();
     }
@@ -158,7 +158,7 @@ class ExpectListener : public ::testing::EmptyTestEventListener
     }
 
     // Called after a failed assertion or a SUCCEED() invocation.
-    virtual void OnTestPartResult(const ::testing::TestPartResult &test_part_result)
+    virtual void OnTestPartResult(const ::testing::TestPartResult &test_part_result) override
     {
         if (test_part_result.nonfatally_failed())
         {

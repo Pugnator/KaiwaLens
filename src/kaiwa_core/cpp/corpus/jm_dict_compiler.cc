@@ -446,8 +446,8 @@ bool JmdictCompiler::parseDictionary(const std::string &filename)
 
         if (doc == nullptr)
         {
+            // The XMLerror handler below removes the unpacked file.
             throw XMLerror("Failed to parse XML\n");
-            std::remove(unpackedFilename.c_str());
         }
         LOG_DEBUG("Opening the XML DOM\n");
         iterateXmlDoc(doc);

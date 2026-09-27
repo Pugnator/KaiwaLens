@@ -6336,7 +6336,6 @@ static void drawDashboardScreen(KotobaBattle &game)
 
         static const char *dayHeaders[] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
         const float cellW = 28.0f;
-        const float cellH = 22.0f;
 
         // Month/year header
         static const char *monthNames[] = {"",    "Jan", "Feb", "Mar", "Apr", "May", "Jun",

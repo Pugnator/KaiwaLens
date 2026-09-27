@@ -658,8 +658,6 @@ constexpr int kCardHostMinH = 360;
 /// ImGui window inside it cannot move out of its way.
 ImVec2 wordCardHostPos(int cardW, int cardH)
 {
-    const float margin = 24.0f;
-
     int workX = 0, workY = 0, workW = 0, workH = 0;
     glfwGetMonitorWorkarea(getMonitorAtCursor(), &workX, &workY, &workW, &workH);
 
@@ -672,6 +670,7 @@ ImVec2 wordCardHostPos(int cardW, int cardH)
     const auto region = Kaiwa::OCR::OCRManager::get().lastCaptureRegion();
     if (region.w > 0.0 && region.h > 0.0)
     {
+        const float margin = 24.0f;
         const float regionLeft = static_cast<float>(region.x);
         const float regionRight = static_cast<float>(region.x + region.w);
         const float roomLeft = regionLeft - static_cast<float>(workX);
@@ -745,7 +744,8 @@ void drawKaiwa_wordInfoWindow()
 
     static int observedWidth = 0;
     static int observedHeight = 0;
-    static bool sizeSavePending = false;
+    // Read only outside the UI-test build, which never saves.
+    [[maybe_unused]] static bool sizeSavePending = false;
     // Frames left for the window manager to apply the size asked for. X11
     // applies it later, and until then the window reports the size it had
     // (the monitor-sized capture overlay's): that is not the user's resize.

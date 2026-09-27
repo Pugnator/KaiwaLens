@@ -14,21 +14,21 @@
 
 namespace GraphicsSearchStrategies
 {
-std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest &request)
+std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest & /*request*/)
 {
     RECORD_CALL();
     std::vector<uint32_t> result;
     return result;
 }
 
-std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest &request)
+std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest & /*request*/)
 {
     RECORD_CALL();
     std::vector<uint32_t> result;
     return result;
 }
 
-std::vector<uint32_t> GlossaryStrategy::search(const Search::SearchRequest &request)
+std::vector<uint32_t> GlossaryStrategy::search(const Search::SearchRequest & /*request*/)
 {
     RECORD_CALL();
     std::vector<uint32_t> result;

@@ -638,6 +638,7 @@ TEST_F(WordAnalyzerTest, RegressionAgainstCsvDataset)
 
         const bool posMatch = result.pos == expectedPos;
         const bool dictMatch = result.dictionary_form == expectedDictForm;
+        const std::string where = "line " + std::to_string(lineNumber) + ": ";
 
         if (posMatch)
         {
@@ -645,8 +646,8 @@ TEST_F(WordAnalyzerTest, RegressionAgainstCsvDataset)
         }
         else
         {
-            posFailures.emplace_back(word + " expected POS '" + expectedPos + "' but got '" + result.pos + "' (" +
-                                     result.note + ")");
+            posFailures.emplace_back(where + word + " expected POS '" + expectedPos + "' but got '" + result.pos +
+                                     "' (" + result.note + ")");
         }
 
         if (dictMatch)
@@ -655,7 +656,7 @@ TEST_F(WordAnalyzerTest, RegressionAgainstCsvDataset)
         }
         else
         {
-            dictFailures.emplace_back(word + " expected dictionary form '" + expectedDictForm + "' but got '" +
+            dictFailures.emplace_back(where + word + " expected dictionary form '" + expectedDictForm + "' but got '" +
                                       result.dictionary_form + "' (" + result.note + ")");
         }
 

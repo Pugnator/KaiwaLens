@@ -469,7 +469,7 @@ int main(int argc, char *argv[])
         {
             // Wire progress callback for import
             ac_set_progress_callback(
-                anki, [](int pct, const char *stage, const char *msg, void *)
+                anki, [](int pct, const char * /*stage*/, const char *msg, void *)
                 { std::cout << "\r[" << pct << "%] " << msg << std::flush; }, nullptr);
 
             const char *q = ankiImportQuery.empty() ? nullptr : ankiImportQuery.c_str();

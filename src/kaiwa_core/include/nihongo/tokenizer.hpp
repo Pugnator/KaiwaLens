@@ -66,13 +66,13 @@ class ITokenizerDict
     virtual bool contains(std::u32string_view word) const = 0;
 
     /// @return the dictionary entry id for @p word, or std::nullopt when unavailable.
-    virtual std::optional<std::uint32_t> lookupId(std::u32string_view word) const
+    virtual std::optional<std::uint32_t> lookupId([[maybe_unused]] std::u32string_view word) const
     {
         return std::nullopt;
     }
 
     /// @return a relative frequency score for @p word (higher = more common); 0 if unknown.
-    virtual std::uint32_t frequency(std::u32string_view word) const
+    virtual std::uint32_t frequency([[maybe_unused]] std::u32string_view word) const
     {
         return 0;
     }

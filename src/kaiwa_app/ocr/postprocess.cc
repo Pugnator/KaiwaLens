@@ -43,31 +43,9 @@ namespace Kaiwa::OCR
 namespace
 {
 
-/// A read-only view of a CV_8UC1 Mat, for the geometry functions.
-Geom::BinaryImage viewOf(const cv::Mat &m)
-{
-    return Geom::BinaryImage{m.data, m.cols, m.rows, static_cast<int>(m.step)};
-}
-
 /// Contours as cv::Point, so the rest of this file is unchanged. The
 /// conversion is a copy of a few hundred points per frame and does not
 /// show up beside the inference it follows.
-std::vector<std::vector<cv::Point>> findContoursIn(const cv::Mat &bitmap, Geom::Retrieval mode)
-{
-    std::vector<std::vector<cv::Point>> out;
-    for (const auto &contour : Geom::findContours(viewOf(bitmap), mode))
-    {
-        std::vector<cv::Point> converted;
-        converted.reserve(contour.size());
-        for (const Geom::Point &pt : contour)
-        {
-            converted.emplace_back(pt.x, pt.y);
-        }
-        out.push_back(std::move(converted));
-    }
-    return out;
-}
-
 std::vector<std::vector<cv::Point>> findContoursIn(const Raster::Mask &mask, Geom::Retrieval mode)
 {
     std::vector<std::vector<cv::Point>> out;
@@ -97,24 +75,12 @@ std::vector<Geom::Point> toGeom(const std::vector<cv::Point> &poly)
 
 double areaOf(const std::vector<cv::Point> &poly)
 {
-    std::vector<Geom::Point> pts;
-    pts.reserve(poly.size());
-    for (const cv::Point &p : poly)
-    {
-        pts.push_back(Geom::Point{p.x, p.y});
-    }
-    return Geom::contourArea(pts);
+    return Geom::contourArea(toGeom(poly));
 }
 
 cv::Rect boundsOf(const std::vector<cv::Point> &poly)
 {
-    std::vector<Geom::Point> pts;
-    pts.reserve(poly.size());
-    for (const cv::Point &p : poly)
-    {
-        pts.push_back(Geom::Point{p.x, p.y});
-    }
-    const Geom::Rect r = Geom::boundingRect(pts);
+    const Geom::Rect r = Geom::boundingRect(toGeom(poly));
     return cv::Rect(r.x, r.y, r.width, r.height);
 }
 
@@ -202,13 +168,7 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
 /// Get a 4-point bounding polygon (minimum area rect) from an arbitrary contour.
 static std::vector<cv::Point2f> getMinAreaQuad(const std::vector<cv::Point> &contour)
 {
-    std::vector<Geom::Point> pts32;
-    pts32.reserve(contour.size());
-    for (const cv::Point &p : contour)
-    {
-        pts32.push_back(Geom::Point{p.x, p.y});
-    }
-    const Geom::Quad quad = Geom::minAreaRect(pts32);
+    const Geom::Quad quad = Geom::minAreaRect(toGeom(contour));
 
     // Order points: top-left, top-right, bottom-right, bottom-left
     std::vector<cv::Point2f> ordered;

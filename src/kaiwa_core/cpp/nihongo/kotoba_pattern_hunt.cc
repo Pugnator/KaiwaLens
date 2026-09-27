@@ -38,11 +38,6 @@ bool isTemplateMark(char32_t cp)
     }
 }
 
-std::size_t codepointCount(const std::string &utf8)
-{
-    return UnicodeConvert::detail::utf8ToUtf32(utf8).size();
-}
-
 } // namespace
 
 std::string needleFor(const std::string &pattern)

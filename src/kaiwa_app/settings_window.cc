@@ -327,7 +327,6 @@ void drawKaiwa_settingsWindow()
         ImGui::TextUnformatted(ui::tr("settings.flashcards"));
         {
             ImGui::SetWindowFontScale(0.5f);
-            auto &settings = Settings::SettingsManager::get();
             kaiwaHint(ui::tr("settings.flashcards.hint"));
             drawTextSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens", false);
             drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", "Basic", false);

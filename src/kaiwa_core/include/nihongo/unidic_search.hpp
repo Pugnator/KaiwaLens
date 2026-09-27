@@ -82,7 +82,9 @@ class UniDicSearch
      * @brief Construct a new UniDicSearch object
      * @param corpus Pointer to the corpus database containing UniDic table
      */
-    explicit UniDicSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
+    explicit UniDicSearch(Nihongo::CorpusBase *corpus) : base_(corpus)
+    {
+    }
 
     // ========================================================================
     // Lookup Methods (return vector of matching entry IDs)

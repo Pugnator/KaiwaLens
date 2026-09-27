@@ -520,7 +520,7 @@ std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates
     // Mark the stemmer's own pick (#322). Position is deliberately unchanged —
     // the ranking below resolves exact ties in favour of the LATER candidate,
     // so moving a push silently changes outcomes.
-    if (const auto bestForm = stemmer.bestPlainForm(); !bestForm.empty())
+    if (!bestForm.empty())
     {
         for (auto &candidate : ordered)
         {

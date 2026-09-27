@@ -345,7 +345,9 @@ class corpus_file_open_error : public std::exception
 class BaseDictCompiler
 {
   public:
-    explicit BaseDictCompiler(const std::string &filename = std::string()) : selfFileName_(filename) {};
+    explicit BaseDictCompiler(const std::string &filename = std::string()) : selfFileName_(filename)
+    {
+    }
 
     // Compilers are created by factories as unique_ptr<BaseDictCompiler> and
     // destroyed through that base pointer (dict_mgmt.cc); without a virtual
@@ -357,7 +359,7 @@ class BaseDictCompiler
     const std::string &getSelfFileNameRef() const
     {
         return selfFileName_;
-    };
+    }
     virtual std::string getSelfName() const = 0;
 
   protected:
@@ -373,7 +375,7 @@ class BaseDictCompiler
     void setSelfFileName(std::string_view filename)
     {
         selfFileName_ = filename;
-    };
+    }
 
   private:
     BaseDictCompiler(const BaseDictCompiler &) = delete;

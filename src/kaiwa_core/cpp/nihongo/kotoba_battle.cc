@@ -2226,13 +2226,13 @@ struct KotobaBattle::Impl
                                {"Score", std::to_string(solitaireMatch.score)},
                                {"Outcome", solitaireMatch.outcome},
                                {"Solo", std::to_string(solitaireMatch.soloPlays)}});
-        for (const auto &word : solitaireMatch.chain)
+        if (!solitaireMatch.chain.empty())
         {
+            const auto &word = solitaireMatch.chain.front();
             targetWord = GameWord{};
             targetWord.surface = word.surface;
             targetWord.reading = word.reading;
             targetWord.meaning = word.meaning;
-            break;
         }
         completeRound(solitaireMatch.won ? RoundOutcome::Win : RoundOutcome::Loss);
     }
@@ -2616,7 +2616,7 @@ struct KotobaBattle::Impl
 
         maxAttempts = 1;
         huntChosen = -1;
-        for (int attempt = 0; attempt < 8; ++attempt)
+        for (int draw = 0; draw < 8; ++draw)
         {
             const auto &entry = huntPool[targets[rng() % targets.size()]];
             for (const uint32_t id : dictSearch->example->examples_containing(entry.needle, 40))

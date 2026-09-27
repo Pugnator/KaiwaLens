@@ -71,7 +71,9 @@ bool JlptDictCompiler::drop()
     return true;
 }
 
-UpdateResult JlptDictCompiler::compile(bool force)
+// The lists are compiled in, so there is nothing newer to download and every
+// compile is a full one: force changes nothing.
+UpdateResult JlptDictCompiler::compile(bool /*force*/)
 {
     RECORD_CALL();
     using enum UpdateResult;
@@ -154,7 +156,7 @@ void JlptDictCompiler::processJLPTlevel(uint32_t level) const
     }
 }
 
-bool JlptDictCompiler::parseDictionary(const std::string &filename)
+bool JlptDictCompiler::parseDictionary(const std::string & /*filename*/)
 {
     RECORD_CALL();
     for (auto level = 1; level < 6; level++)

@@ -88,9 +88,9 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
     uint32_t processedNodes = 0;
     uint32_t lastLoggedProgress = 0;
 
-    for (int i = 0; i < rows; i++)
+    for (std::size_t i = 0; i < rows; i++)
     {
-        if (DictManagement::cancelledDuringImport(static_cast<std::size_t>(i)))
+        if (DictManagement::cancelledDuringImport(i))
         {
             return false;
         }

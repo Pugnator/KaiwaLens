@@ -9,7 +9,7 @@
 #include <vector>
 #include <map>
 
-struct xmlContent;
+class xmlContent;
 using KanjiMap = std::map<std::string, xmlContent, std::less<>>;
 
 using xmlNode = struct _xmlNode;

@@ -12,15 +12,6 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
     return Search::DictSearch::sharedInstance();
 }
 
-// The function which instantiates userdata, sets the appropriate metatable, and returns it to the Lua environment.
-static int DictSearchCreate(lua_State *L)
-{
-    (void)L;
-    RECORD_CALL();
-    getDictSearchInstance() = std::make_shared<Search::DictSearch>();
-    return 0;
-}
-
 // Binding for id_by_dialect method
 static int DictSearch_all_ids(lua_State *L)
 {

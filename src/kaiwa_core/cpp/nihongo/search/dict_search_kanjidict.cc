@@ -79,10 +79,10 @@ uint32_t DictSearch::KANJIDICT::jlpt_by_id(uint32_t id) const
     return kanjidict_->jlpt(id);
 }
 
-std::vector<uint32_t> DictSearch::KANJIDICT::ids_by_jlpt(uint32_t jlpt) const
+std::vector<uint32_t> DictSearch::KANJIDICT::ids_by_jlpt(uint32_t level) const
 {
     RECORD_CALL();
-    return kanjidict_->list_by_jlpt(jlpt);
+    return kanjidict_->list_by_jlpt(level);
 }
 
 uint32_t DictSearch::KANJIDICT::grade_by_id(uint32_t id) const

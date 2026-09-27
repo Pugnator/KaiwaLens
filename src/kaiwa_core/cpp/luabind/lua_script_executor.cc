@@ -37,7 +37,7 @@ bool ScriptExecutor::loadScriptFromTextFile(const char *fileName)
     return true;
 }
 
-bool ScriptExecutor::loadScriptFromBinaryFile(const char *fileName)
+bool ScriptExecutor::loadScriptFromBinaryFile(const char * /*fileName*/)
 {
     RECORD_CALL();
     return false;
@@ -57,11 +57,13 @@ void ScriptExecutor::loadScriptFromResource(const unsigned char *start, const un
         if (result != 0)
         {
             const char *errorMsg = lua_tostring(L, -1);
+            LOG_DEBUG("Lua Error: {}\n", errorMsg);
         }
     }
     else
     {
         const char *errorMsg = lua_tostring(L, -1);
+        LOG_DEBUG("Lua Load Error: {}\n", errorMsg);
     }
 
     lua_close(L);

@@ -18,7 +18,7 @@ class JlptDictCompiler : public BaseDictCompiler
     std::string getSelfName() const override
     {
         return "JLPT";
-    };
+    }
 
   private:
     [[nodiscard]] bool createTables() final;

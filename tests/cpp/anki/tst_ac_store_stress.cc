@@ -69,6 +69,7 @@ TEST_F(AcStoreStress, Insert10000Items)
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
 
     // Should complete — no hard time assertion, but log it
+    RecordProperty("insert_ms", std::to_string(ms));
     EXPECT_EQ(store_->getStudyItemCount(), 10000);
 
     // Verify query performance

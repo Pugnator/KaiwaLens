@@ -12,7 +12,9 @@ class GraphicsSearch
 {
   public:
     using Ptr = std::unique_ptr<GraphicsSearch>;
-    explicit GraphicsSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
+    explicit GraphicsSearch(Nihongo::CorpusBase *corpus) : base_(corpus)
+    {
+    }
 
     std::string svg_by_cp(uint32_t id) const;
     std::vector<std::string> radicals_by_cp(uint32_t id) const;

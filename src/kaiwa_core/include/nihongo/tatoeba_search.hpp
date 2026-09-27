@@ -12,7 +12,9 @@ class TatoebaSearch
 {
   public:
     using Ptr = std::unique_ptr<TatoebaSearch>;
-    explicit TatoebaSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
+    explicit TatoebaSearch(Nihongo::CorpusBase *corpus) : base_(corpus)
+    {
+    }
 
     std::vector<uint32_t> example_ids_by_reading(const std::string &reading, std::size_t limit = 0) const;
     std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading, std::size_t limit = 0) const;

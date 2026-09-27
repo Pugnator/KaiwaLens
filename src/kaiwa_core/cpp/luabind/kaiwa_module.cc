@@ -43,22 +43,6 @@ static int lua_print(lua_State *L)
     return 0;
 }
 
-static void requireAllModules(lua_State *L)
-{
-    for (const auto &moduleName : modulesToPreload)
-    {
-        lua_getglobal(L, "require");
-        lua_pushstring(L, moduleName.c_str());
-        if (lua_pcall(L, 1, 1, 0) != 0)
-        {
-            LOG_DEBUG("Error requiring 'kaiwa_core': {}\n", lua_tostring(L, -1));
-            lua_pop(L, 1);
-            throw LuaScripting::LuaException("Error requiring the module");
-        }
-        LOG_DEBUG("Module {} required successfully\n", moduleName);
-    }
-}
-
 extern "C" KAIWA_API int luaopen_kaiwa_core(lua_State *L)
 {
     LOG_DEBUG("Loading Kaiwa module\n");

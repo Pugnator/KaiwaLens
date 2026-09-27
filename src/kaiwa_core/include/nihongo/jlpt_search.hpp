@@ -11,7 +11,9 @@ class JlptSearch
 {
   public:
     using Ptr = std::unique_ptr<JlptSearch>;
-    explicit JlptSearch(Nihongo::CorpusBase *corpus) : base_(corpus) {};
+    explicit JlptSearch(Nihongo::CorpusBase *corpus) : base_(corpus)
+    {
+    }
 
     size_t stringDelimeter(std::u32string_view str) const;
     std::vector<uint32_t> get_words(uint32_t level) const;

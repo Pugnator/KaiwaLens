@@ -167,7 +167,7 @@ class KAIWA_API DictSearch
         std::vector<uint32_t> ids_by_grade(uint32_t grade) const;
         std::vector<uint32_t> ids_by_freq(uint32_t freq, uint32_t range = 1) const;
         std::vector<uint32_t> ids_in_string(const std::string &string) const;
-        std::vector<uint32_t> ids_by_jlpt(uint32_t jlpt) const;
+        std::vector<uint32_t> ids_by_jlpt(uint32_t level) const;
         std::vector<uint32_t> ids_by_stroke_number(uint32_t strokes) const;
 
         uint32_t id_by_literal(const char32_t literal) const;

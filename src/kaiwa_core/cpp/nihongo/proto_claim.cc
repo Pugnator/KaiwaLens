@@ -25,7 +25,7 @@ class ClaimMatch final : public Match
 {
   public:
     ClaimMatch(const World &w, uint32_t seed, int players, int humanSeat)
-        : world_(w), rng_(seed ? seed : 1u), human_(humanSeat), seats_(players)
+        : rng_(seed ? seed : 1u), human_(humanSeat), seats_(players)
     {
         // Slots are readings that more than one word in this world shares —
         // without that, there is nothing to be uniquely right about.
@@ -330,7 +330,6 @@ class ClaimMatch final : public Match
         out += "  " + o.str();
     }
 
-    const World &world_;
     uint32_t rng_;
     int human_;
     int seats_;

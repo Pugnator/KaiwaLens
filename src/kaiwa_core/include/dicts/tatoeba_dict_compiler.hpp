@@ -21,10 +21,10 @@ class TatoebaDictCompiler : public BaseDictCompiler
 
   private:
     [[nodiscard]] bool createTables() final;
-    [[nodiscard]] bool parseDictionary(const std::string &filename) override
+    [[nodiscard]] bool parseDictionary(const std::string & /*filename*/) override
     {
         return true;
-    };
+    }
     [[nodiscard]] bool parseSentences(const std::string &filename, TableName tableName) const;
     [[nodiscard]] bool parseJPNRUSLinks(const std::string &filename) const;
     [[nodiscard]] bool parseJPNENGLinks(const std::string &filename) const;

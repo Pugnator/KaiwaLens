@@ -292,7 +292,7 @@ TEST_F(AcDedupTest, BatchCancellationPartialResult)
                            "\xe8\xa6\x8b\xe3\x82\x8b", "\xe8\x81\x9e\xe3\x81\x8f", "\xe8\xa9\xb1\xe3\x81\x99"};
 
     int processed = 0;
-    for (int i = 0; i < 5; ++i)
+    for (std::size_t i = 0; i < std::size(items); ++i)
     {
         if (cancel.load())
         {

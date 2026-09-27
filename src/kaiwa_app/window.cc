@@ -37,7 +37,7 @@ GLFWwindow *overlayWindow;
 std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
 std::atomic<KaiwaMode> kaiwaLookupReturnMode(KaiwaMode::OCR_result);
 
-void overlayWindowFocusCb(GLFWwindow *window, int focused)
+void overlayWindowFocusCb(GLFWwindow * /*window*/, int focused)
 {
     RECORD_CALL();
 
@@ -78,7 +78,7 @@ void pointerAtEvent(GLFWwindow *window, double *x, double *y)
 }
 } // namespace
 
-void captureOverlayCursorPositionCb(GLFWwindow *window, double x, double y)
+void captureOverlayCursorPositionCb(GLFWwindow * /*window*/, double x, double y)
 {
     RECORD_CALL();
     const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
@@ -143,7 +143,7 @@ void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
     glfwSetWindowSize(window, w, h);
 }
 
-void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int mods)
+void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int /*mods*/)
 {
     RECORD_CALL();
     const KaiwaMode captureMode = kaiwaCurrentMode.load(std::memory_order_relaxed);
@@ -240,7 +240,7 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
     }
 }
 
-void captureOverlayKeystrokeCb(GLFWwindow *window, int key, int scancode, int action, int mods)
+void captureOverlayKeystrokeCb(GLFWwindow * /*window*/, int key, int /*scancode*/, int action, int /*mods*/)
 {
     RECORD_CALL();
     if (key == GLFW_KEY_LEFT_SHIFT && action == GLFW_PRESS)
