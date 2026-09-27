@@ -165,7 +165,7 @@ static bool writeArchiveEntry(struct archive *a, const std::string &outFilename)
 
     while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK)
     {
-        outputFile.write(static_cast<const char *>(buff), size);
+        outputFile.write(static_cast<const char *>(buff), static_cast<std::streamsize>(size));
     }
 
     outputFile.close();
@@ -247,7 +247,7 @@ bool ArchiveExtractor::extractZip(const std::string &fileToExtract, const std::s
         la_int64_t offset;
         while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK)
         {
-            outputFile.write(static_cast<const char *>(buff), size);
+            outputFile.write(static_cast<const char *>(buff), static_cast<std::streamsize>(size));
         }
 
         outputFile.close();
@@ -296,7 +296,7 @@ bool ArchiveExtractor::extractGz(const std::string &outFilename)
 
         while (archive_read_data_block(a, &buff, &size, &offset) == ARCHIVE_OK)
         {
-            outputFile.write(static_cast<const char *>(buff), size);
+            outputFile.write(static_cast<const char *>(buff), static_cast<std::streamsize>(size));
         }
 
         outputFile.close();

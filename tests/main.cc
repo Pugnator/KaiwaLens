@@ -99,6 +99,7 @@ class ExpectListener : public ::testing::EmptyTestEventListener
     /// profiler appends .txt and .csv.
     static void dumpProfile()
     {
+        // NOLINTNEXTLINE(concurrency-mt-unsafe) read once, after the tests have run
         const char *base = std::getenv("KAIWA_PROFILE_OUT");
         if (base == nullptr || base[0] == 0)
         {
@@ -126,8 +127,8 @@ class ExpectListener : public ::testing::EmptyTestEventListener
         dumpProfile();
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time);
-        int minutes = duration.count() / 60;
-        int seconds = duration.count() % 60;
+        const auto minutes = static_cast<int>(duration.count() / 60);
+        const auto seconds = static_cast<int>(duration.count() % 60);
 
         if (!failed_tests.empty())
         {

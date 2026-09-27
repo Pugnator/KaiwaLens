@@ -204,8 +204,9 @@ void drawOCR_UI()
     if (selection_started)
     {
         auto *draw_list = ImGui::GetForegroundDrawList();
-        draw_list->AddRect(ImVec2(initial_x, initial_y), ImVec2(current_x, current_y), IM_COL32(0, 255, 0, 255), 0.0f,
-                           0, 2.0f);
+        draw_list->AddRect(ImVec2(static_cast<float>(initial_x), static_cast<float>(initial_y)),
+                           ImVec2(static_cast<float>(current_x), static_cast<float>(current_y)),
+                           IM_COL32(0, 255, 0, 255), 0.0f, 0, 2.0f);
     }
 
 #ifdef KAIWA_HAS_PADDLEOCR

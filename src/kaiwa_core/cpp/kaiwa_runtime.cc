@@ -43,6 +43,7 @@ bool kaiwaWriteProfile()
     {
         return false;
     }
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) the program never writes its environment
     const char *target = std::getenv("KAIWA_PROFILE");
     const std::string base =
         (target != nullptr && *target != '\0') ? std::string(target) : Settings::getStatePath("metrics");
@@ -132,7 +133,8 @@ void kaiwaCoreInit()
     // to — used to die on startup with YAML::InvalidNode escaping this
     // function: a missing `log_type` key killed the app before a single
     // line of the game ran (#370).
-    constexpr RotationConfig logRotation{.max_file_size = 5 * 1024 * 1024, .max_backup_count = 5, .compress = true};
+    constexpr RotationConfig logRotation{
+        .max_file_size = std::size_t{5} * 1024 * 1024, .max_backup_count = 5, .compress = true};
     try
     {
         switch (Settings::SettingsManager::get().getLoggingTypeSettings())

@@ -105,6 +105,7 @@ CURLcode reach(const char *url, char *errbuf)
 
 bool networkTestsEnabled()
 {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     const char *flag = std::getenv("KAIWA_TLS_NETWORK_TEST");
     return flag != nullptr && flag[0] == '1';
 }
@@ -137,6 +138,7 @@ TEST(TlsReach, TrustComesFromTheSystemNotFromADeveloperMachine)
 #ifdef _WIN32
     _putenv_s("KAIWA_TLS_NO_DEV_FALLBACK", "1");
 #else
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) test thread; nothing else reads the environment meanwhile
     setenv("KAIWA_TLS_NO_DEV_FALLBACK", "1", 1);
 #endif
 
@@ -146,6 +148,7 @@ TEST(TlsReach, TrustComesFromTheSystemNotFromADeveloperMachine)
 #ifdef _WIN32
     _putenv_s("KAIWA_TLS_NO_DEV_FALLBACK", "");
 #else
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) test thread; nothing else reads the environment meanwhile
     unsetenv("KAIWA_TLS_NO_DEV_FALLBACK");
 #endif
 

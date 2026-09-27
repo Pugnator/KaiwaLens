@@ -6,7 +6,7 @@ namespace KanaProc
 {
 KAIWA_API std::string katakanaToHiragana(const std::string &katakana)
 {
-    std::u32string katakanaString = _U32(katakana);
+    std::u32string katakanaString = UnicodeConvert::toUTF32(katakana);
     std::u32string hiraganaString;
 
     for (char32_t katakanaChar : katakanaString)
@@ -14,12 +14,12 @@ KAIWA_API std::string katakanaToHiragana(const std::string &katakana)
         // This should call the conversion function for Katakana to Hiragana
         hiraganaString.push_back(katakanaToHiragana(katakanaChar));
     }
-    return _U8(hiraganaString); // Convert back to UTF-8
+    return UnicodeConvert::toUTF8(hiraganaString); // Convert back to UTF-8
 }
 
 KAIWA_API std::string hiraganaToKatakana(const std::string &hiragana)
 {
-    std::u32string hiraganaString = _U32(hiragana);
+    std::u32string hiraganaString = UnicodeConvert::toUTF32(hiragana);
     std::u32string katakanaString;
 
     for (char32_t hiraganaChar : hiraganaString)
@@ -27,7 +27,7 @@ KAIWA_API std::string hiraganaToKatakana(const std::string &hiragana)
         // This should correctly add converted characters to katakanaString
         katakanaString.push_back(hiraganaToKatakana(hiraganaChar));
     }
-    return _U8(katakanaString); // Convert back to UTF-8
+    return UnicodeConvert::toUTF8(katakanaString); // Convert back to UTF-8
 }
 
 KAIWA_API char32_t katakanaToHiragana(char32_t katakana)

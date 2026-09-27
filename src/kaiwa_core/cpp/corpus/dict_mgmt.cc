@@ -454,7 +454,7 @@ UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpda
         // that cannot start or a card with no strokes.
         LOG_INFO("Dictionary {} is up to date but missing from the corpus — importing anyway\n",
                  compiler->getSelfName());
-        result = compiler->compile(/*forceUpdate=*/true);
+        result = compiler->compile(/*force=*/true);
     }
     if (result == UpdateResult::NoUpdateRequired)
     {

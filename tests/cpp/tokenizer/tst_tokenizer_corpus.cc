@@ -175,8 +175,8 @@ template <typename Tokenizer> ProfileScore scoreProfile(const std::string &name,
 
     ProfileScore score;
     score.name = name;
-    score.precision = predicted ? static_cast<double>(truePositive) / predicted : 0.0;
-    score.recall = expected ? static_cast<double>(truePositive) / expected : 0.0;
+    score.precision = predicted ? static_cast<double>(truePositive) / static_cast<double>(predicted) : 0.0;
+    score.recall = expected ? static_cast<double>(truePositive) / static_cast<double>(expected) : 0.0;
     score.f1 = (score.precision + score.recall) > 0.0
                    ? 2.0 * score.precision * score.recall / (score.precision + score.recall)
                    : 0.0;
@@ -288,6 +288,7 @@ TEST_F(TokenizerCorpusTest, ProfileComparison)
  */
 TEST_F(TokenizerCorpusTest, MeCabComparison)
 {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     const char *dicdir = std::getenv("KAIWA_MECAB_DICDIR");
     if (dicdir == nullptr || *dicdir == '\0')
     {

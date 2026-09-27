@@ -187,7 +187,7 @@ std::u32string fromKiriji(const std::u32string &input, KanaType kana)
 
     if (!isCyrillic(input.at(0)))
     {
-        LOG_DEBUG("Input is not cyrillic, returning input as is:\n'{}'\n", _U8(input));
+        LOG_DEBUG("Input is not cyrillic, returning input as is:\n'{}'\n", UnicodeConvert::toUTF8(input));
         return input;
     }
 
@@ -259,7 +259,7 @@ std::u32string fromKiriji(const std::u32string &input, KanaType kana)
 std::string fromKiriji(const std::string &input, KanaType kana)
 {
     RECORD_CALL();
-    std::string result = _U8(fromKiriji(_U32(input), kana));
+    std::string result = UnicodeConvert::toUTF8(fromKiriji(UnicodeConvert::toUTF32(input), kana));
     LOG_DEBUG("Transliterate from kiriji to '{}':\n'{}'\n'{}'\n", kana == KanaType::Hiragana ? "hiragana" : "katakana",
               input, result);
     return result;
@@ -268,7 +268,7 @@ std::string fromKiriji(const std::string &input, KanaType kana)
 std::string toKiriji(const std::string &input)
 {
     RECORD_CALL();
-    std::string result = _U8(toKiriji(_U32(input)));
+    std::string result = UnicodeConvert::toUTF8(toKiriji(UnicodeConvert::toUTF32(input)));
     LOG_DEBUG("Transliterate to kiriji:\n'{}'\n'{}'\n", input, result);
     return result;
 }

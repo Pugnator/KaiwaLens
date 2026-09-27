@@ -224,7 +224,7 @@ std::u32string toRomaji(const std::u32string &input, RomanizationType /*type*/)
 std::string fromRomaji(const std::string &input, KanaType kana)
 {
     RECORD_CALL();
-    std::string result = _U8(fromRomaji(_U32(input), kana));
+    std::string result = UnicodeConvert::toUTF8(fromRomaji(UnicodeConvert::toUTF32(input), kana));
     LOG_DEBUG("Transliterate from romaji to '{}':\n'{}'\n'{}'\n", kana == KanaType::Hiragana ? "hiragana" : "katakana",
               input, result);
     return result;
@@ -233,7 +233,7 @@ std::string fromRomaji(const std::string &input, KanaType kana)
 std::string toRomaji(const std::string &input, RomanizationType /*type*/)
 {
     RECORD_CALL();
-    std::string result = _U8(toRomaji(_U32(input)));
+    std::string result = UnicodeConvert::toUTF8(toRomaji(UnicodeConvert::toUTF32(input)));
     LOG_DEBUG("Transliterate to romaji:\n'{}'\n'{}'\n", input, result);
     return result;
 }

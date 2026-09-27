@@ -4,8 +4,8 @@
 /// tst_desktop_entry.cc drives it with a temporary home.
 
 #include "desktop_entry.hpp"
+#include "linux_internal.hpp"
 
-#include <cstdlib>
 #include <fstream>
 #include <mutex>
 #include <sstream>
@@ -261,30 +261,25 @@ namespace
 {
 std::mutex g_mutex;
 std::string g_error;
-
-const char *environment(const char *name)
-{
-    return std::getenv(name);
-}
 } // namespace
 
 bool applies()
 {
-    const char *image = std::getenv("APPIMAGE");
-    const char *appDir = std::getenv("APPDIR");
+    const char *image = Linux::environment("APPIMAGE");
+    const char *appDir = Linux::environment("APPDIR");
     return image != nullptr && image[0] == '/' && appDir != nullptr && appDir[0] == '/';
 }
 
 Result ensure(const AppInfo &app)
 {
-    const char *image = std::getenv("APPIMAGE");
-    const char *appDir = std::getenv("APPDIR");
+    const char *image = Linux::environment("APPIMAGE");
+    const char *appDir = Linux::environment("APPDIR");
     if (image == nullptr || image[0] != '/' || appDir == nullptr || appDir[0] != '/')
     {
         return Result::NotApplicable;
     }
     std::string error;
-    const Result result = Linux::integrate(app, image, appDir, Linux::dataHome(environment), error);
+    const Result result = Linux::integrate(app, image, appDir, Linux::dataHome(Linux::environment), error);
     std::lock_guard lock(g_mutex);
     g_error = error;
     return result;
@@ -293,7 +288,7 @@ Result ensure(const AppInfo &app)
 bool remove(const std::string &appId)
 {
     std::string error;
-    const bool removed = Linux::removeIntegration(appId, Linux::dataHome(environment), error);
+    const bool removed = Linux::removeIntegration(appId, Linux::dataHome(Linux::environment), error);
     std::lock_guard lock(g_mutex);
     g_error = error;
     return removed;

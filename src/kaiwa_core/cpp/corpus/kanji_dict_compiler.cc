@@ -255,11 +255,11 @@ UpdateResult KanjiDictCompiler::compile(bool force)
 
     auto url = dict.urls[0];
     auto dictTime = dict.last_update;
-    LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
+    LOG_DEBUG("Current dictionary's date: {}", dateText(dictTime));
     if (dictTime)
     {
         const time_t serverTime = urlGetDatetime(url);
-        LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
+        LOG_DEBUG("Server dictionary's date: {}", dateText(serverTime));
         if (!force && dictTime >= serverTime)
         {
             LOG_DEBUG("Up to date\n");

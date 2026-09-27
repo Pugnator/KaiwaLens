@@ -468,7 +468,7 @@ RecResult recPostprocess(const float *output, int seq_len, int num_chars, const 
 
     for (int t = 0; t < seq_len; ++t)
     {
-        const float *probs = output + t * num_chars;
+        const float *probs = output + static_cast<std::ptrdiff_t>(t) * num_chars;
 
         // Find argmax
         int best_idx = 0;

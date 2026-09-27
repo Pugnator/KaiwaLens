@@ -42,9 +42,9 @@ static std::vector<float> normalizeAndTranspose(const Raster::Image &img, const 
         for (int x = 0; x < w; ++x)
         {
             // OpenCV stores BGR
-            float b = row[x * 3 + 0] / 255.f;
-            float g = row[x * 3 + 1] / 255.f;
-            float r = row[x * 3 + 2] / 255.f;
+            float b = static_cast<float>(row[x * 3 + 0]) / 255.f;
+            float g = static_cast<float>(row[x * 3 + 1]) / 255.f;
+            float r = static_cast<float>(row[x * 3 + 2]) / 255.f;
             // PP-OCR expects RGB order in CHW
             out[0 * h * w + y * w + x] = (r - mean[0]) / std[0];
             out[1 * h * w + y * w + x] = (g - mean[1]) / std[1];
@@ -86,8 +86,8 @@ DetPreResult detPreprocess(const cv::Mat &src, int max_side)
         ratio = static_cast<float>(max_side) / static_cast<float>((std::max)(h, w));
     }
 
-    int new_h = static_cast<int>(std::round(h * ratio));
-    int new_w = static_cast<int>(std::round(w * ratio));
+    int new_h = static_cast<int>(std::round(static_cast<float>(h) * ratio));
+    int new_w = static_cast<int>(std::round(static_cast<float>(w) * ratio));
 
     // Round to multiple of 32
     new_h = (std::max)(32, ((new_h + 31) / 32) * 32);
@@ -121,7 +121,7 @@ RecPreResult recPreprocess(const cv::Mat &src, int rec_height, int max_width)
     // PP-OCR rec model accepts dynamic width via DynamicDimension axes,
     // so we allow widths up to max_width without squashing the text.
     float aspect = static_cast<float>(img.width) / static_cast<float>(img.height);
-    int new_w = static_cast<int>(std::ceil(rec_height * aspect));
+    int new_w = static_cast<int>(std::ceil(static_cast<float>(rec_height) * aspect));
     new_w = (std::max)(1, (std::min)(new_w, max_width));
 
     const Raster::Image resized = Raster::resizeBilinear(img.view(), new_w, rec_height);
@@ -149,10 +149,11 @@ cv::Mat cropTextRegion(const cv::Mat &src, const std::vector<cv::Point2f> &polyg
     const auto &br = polygon[2];
     const auto &bl = polygon[3];
 
-    float top_w = std::sqrt(std::pow(tr.x - tl.x, 2) + std::pow(tr.y - tl.y, 2));
-    float bottom_w = std::sqrt(std::pow(br.x - bl.x, 2) + std::pow(br.y - bl.y, 2));
-    float left_h = std::sqrt(std::pow(bl.x - tl.x, 2) + std::pow(bl.y - tl.y, 2));
-    float right_h = std::sqrt(std::pow(br.x - tr.x, 2) + std::pow(br.y - tr.y, 2));
+    // std::pow(float, int) is double; the sides are kept as float.
+    float top_w = static_cast<float>(std::sqrt(std::pow(tr.x - tl.x, 2) + std::pow(tr.y - tl.y, 2)));
+    float bottom_w = static_cast<float>(std::sqrt(std::pow(br.x - bl.x, 2) + std::pow(br.y - bl.y, 2)));
+    float left_h = static_cast<float>(std::sqrt(std::pow(bl.x - tl.x, 2) + std::pow(bl.y - tl.y, 2)));
+    float right_h = static_cast<float>(std::sqrt(std::pow(br.x - tr.x, 2) + std::pow(br.y - tr.y, 2)));
 
     int dst_w = static_cast<int>((std::max)(top_w, bottom_w));
     int dst_h = static_cast<int>((std::max)(left_h, right_h));

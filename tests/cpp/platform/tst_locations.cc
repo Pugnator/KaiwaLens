@@ -18,7 +18,6 @@
 #include <string>
 
 using namespace Kaiwa::Platform;
-namespace fs = std::filesystem;
 
 namespace
 {

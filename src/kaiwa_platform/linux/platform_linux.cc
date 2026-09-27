@@ -19,7 +19,6 @@
 
 #include <atomic>
 #include <csignal>
-#include <cstdlib>
 
 #include "logger/log.hpp"
 
@@ -70,7 +69,7 @@ void askTheBus(SessionProfile &profile)
 bool init(const Options &options)
 {
     g_appId = options.appId;
-    g_profile = profileFromEnvironment([](const char *name) { return std::getenv(name); });
+    g_profile = profileFromEnvironment(Linux::environment);
     askTheBus(g_profile);
     LOG_INFO("Platform: {} on Linux\n", options.appId);
     for (const auto &line : describe(g_profile))

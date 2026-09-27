@@ -51,14 +51,14 @@ Writer::Writer(DBusMessage *message) : iter_(&own_)
 Writer &Writer::str(const std::string &value)
 {
     const char *text = value.c_str();
-    dbus_message_iter_append_basic(iter_, DBUS_TYPE_STRING, &text);
+    dbus_message_iter_append_basic(iter_, DBUS_TYPE_STRING, static_cast<const void *>(&text));
     return *this;
 }
 
 Writer &Writer::objectPath(const std::string &value)
 {
     const char *text = value.c_str();
-    dbus_message_iter_append_basic(iter_, DBUS_TYPE_OBJECT_PATH, &text);
+    dbus_message_iter_append_basic(iter_, DBUS_TYPE_OBJECT_PATH, static_cast<const void *>(&text));
     return *this;
 }
 
@@ -89,7 +89,7 @@ Writer &Writer::bytes(const std::vector<std::uint8_t> &value)
                  [&](Writer &w)
                  {
                      const std::uint8_t *data = value.data();
-                     dbus_message_iter_append_fixed_array(w.iter_, DBUS_TYPE_BYTE, &data,
+                     dbus_message_iter_append_fixed_array(w.iter_, DBUS_TYPE_BYTE, static_cast<const void *>(&data),
                                                           static_cast<int>(value.size()));
                  });
 }
@@ -144,7 +144,7 @@ std::string Reader::str()
     if (type() == DBUS_TYPE_STRING || type() == DBUS_TYPE_OBJECT_PATH)
     {
         const char *text = nullptr;
-        dbus_message_iter_get_basic(&iter_, &text);
+        dbus_message_iter_get_basic(&iter_, static_cast<void *>(&text));
         out = text != nullptr ? text : "";
     }
     skip();

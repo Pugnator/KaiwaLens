@@ -190,7 +190,12 @@ void work()
         std::string recognised;
         {
             std::unique_lock lock(s.mutex);
-            s.wake.wait(lock, [&s] { return s.next.has_value(); });
+            // The loop wait(lock, pred) is, spelled out so the read below
+            // sits visibly under its test.
+            while (!s.next.has_value())
+            {
+                s.wake.wait(lock);
+            }
             recognised = std::move(*s.next);
             s.next.reset();
         }

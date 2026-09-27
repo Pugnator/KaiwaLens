@@ -7,10 +7,6 @@
 #include <string_view>
 #include <type_traits>
 
-#define _U32(X) UnicodeConvert::toUTF32(X)
-#define _U16(X) UnicodeConvert::toUTF16(X)
-#define _U8(X) UnicodeConvert::toUTF8(X)
-
 namespace UnicodeConvert
 {
 std::string unicodeLiteral(const char32_t literal);

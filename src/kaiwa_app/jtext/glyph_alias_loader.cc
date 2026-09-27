@@ -284,7 +284,8 @@ bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, A
     pixels.resize(w * h);
     for (int y = 0; y < h; ++y)
     {
-        std::memcpy(pixels.Data + y * w, bitmap.buffer + y * bitmap.pitch, static_cast<std::size_t>(w));
+        std::memcpy(pixels.Data + static_cast<std::ptrdiff_t>(y) * w,
+                    bitmap.buffer + static_cast<std::ptrdiff_t>(y) * bitmap.pitch, static_cast<std::size_t>(w));
     }
     const float refSize = baked->ContainerFont->Sources[0]->SizePixels;
     const float offsetsScale = refSize != 0.0f ? baked->Size / refSize : 1.0f;

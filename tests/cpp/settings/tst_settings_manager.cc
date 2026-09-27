@@ -292,8 +292,9 @@ TEST(KaiwaCliConfigOption, MissingConfigFails)
     const std::string command = quotePath(cliPath) + " --config " + quotePath(missingConfig);
     // Our own freshly built CLI and a quoted temp path: nothing untrusted
     // reaches the shell, and the test needs the exit code, which
-    // Platform::Process::launch does not wait for.
-    const int exitCode = std::system(command.c_str()); // NOLINT(cert-env33-c)
+    // Platform::Process::launch does not wait for. No other thread runs in
+    // this test, so system()'s signal juggling has nothing to race.
+    const int exitCode = std::system(command.c_str()); // NOLINT(cert-env33-c,concurrency-mt-unsafe)
 
 #ifdef _WIN32
     EXPECT_NE(exitCode, 0);

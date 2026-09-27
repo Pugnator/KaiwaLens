@@ -368,6 +368,9 @@ class BaseDictCompiler
     std::string downloadURL(const std::string &url, const std::string &target = std::string(),
                             bool force = false) const;
     time_t urlGetDatetime(const std::string &url) const;
+    /// What ctime() would print for @p t, newline included, without its
+    /// shared buffer: dictionaries are compiled on worker threads.
+    static std::string dateText(time_t t);
     std::string quoteEscape(std::string const &line) const;
     std::string readFile(std::string const &filename) const;
     virtual bool parseDictionary(const std::string &filename) = 0;

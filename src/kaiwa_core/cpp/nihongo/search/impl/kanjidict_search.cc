@@ -79,7 +79,7 @@ uint32_t KanjiDictSearch::id_by_literal(const char32_t literal) const
     {
         static constexpr const char SQL[] = "SELECT ID FROM KanjiDict WHERE literal=?;";
         auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
-        stmt.bind(1, _U8(lit32));
+        stmt.bind(1, UnicodeConvert::toUTF8(lit32));
         while (stmt.executeStep())
         {
             id = stmt.getColumn("ID").getInt();

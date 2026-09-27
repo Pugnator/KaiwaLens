@@ -18,6 +18,7 @@
 #include <poll.h>
 #include <sys/file.h>
 #include <sys/socket.h>
+#include <system_error>
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -36,7 +37,7 @@ constexpr std::size_t kMaxLine = 1024;
 
 std::string errorText(const char *what)
 {
-    return std::string(what) + ": " + std::strerror(errno);
+    return std::string(what) + ": " + std::generic_category().message(errno);
 }
 
 /// <appId>/<session>, each 0700 and ours: the socket and the lock are this
@@ -355,7 +356,7 @@ int g_waitedMs = 0;
 
 std::filesystem::path dirFor(const std::string &appId)
 {
-    return Linux::instanceDir(appId, [](const char *name) { return ::getenv(name); }, ::getuid());
+    return Linux::instanceDir(appId, Linux::environment, ::getuid());
 }
 } // namespace
 

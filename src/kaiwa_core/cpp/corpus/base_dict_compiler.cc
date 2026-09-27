@@ -12,6 +12,7 @@
 #include <map>
 #include <sstream>
 #include <cstdlib>
+#include <ctime>
 
 namespace
 {
@@ -135,6 +136,17 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
     curl_easy_cleanup(curl_handle);
     curl_global_cleanup();
     return filetime;
+}
+
+std::string BaseDictCompiler::dateText(time_t t)
+{
+    char text[32] = {}; // ctime's 26 bytes, with room to spare
+#ifdef _WIN32
+    const bool ok = ctime_s(text, sizeof text, &t) == 0;
+#else
+    const bool ok = ctime_r(&t, text) != nullptr;
+#endif
+    return ok ? std::string(text) : std::string();
 }
 
 std::string BaseDictCompiler::downloadURL(const std::string &url, const std::string &targetFilename, bool force) const

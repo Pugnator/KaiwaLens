@@ -138,7 +138,7 @@ static int l_toRomaji_string(lua_State *L)
 {
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
-    int mode = luaL_checkinteger(L, 2);
+    const auto mode = static_cast<int>(luaL_checkinteger(L, 2));
     std::string result = KanaProc::toRomaji(input, static_cast<KanaProc::RomanizationType>(mode));
     luaPushString(L, result);
     return 1;

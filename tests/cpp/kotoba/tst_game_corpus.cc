@@ -30,14 +30,15 @@ namespace
 {
 std::string gameCorpusPath()
 {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     const char *value = std::getenv("KAIWA_GAME_CORPUS");
     return value != nullptr ? std::string(value) : std::string();
 }
 } // namespace
 
-#define SKIP_WITHOUT_GAME_CORPUS(pathVar)                                                                              \
-    const std::string pathVar = gameCorpusPath();                                                                      \
-    if (pathVar.empty() || !std::filesystem::exists(pathVar))                                                          \
+/// Skips the test unless @p path names a game corpus.
+#define SKIP_WITHOUT_GAME_CORPUS(path)                                                                                 \
+    if ((path).empty() || !std::filesystem::exists(path))                                                              \
     {                                                                                                                  \
         GTEST_SKIP() << "Set KAIWA_GAME_CORPUS to a corpus built with "                                                \
                         "`kaiwa_cli --make-game-corpus <path>` to run this.";                                          \
@@ -45,6 +46,7 @@ std::string gameCorpusPath()
 
 TEST(GameCorpus, KeepsWhatTheGamesReadAndDropsTheRest)
 {
+    const std::string path = gameCorpusPath();
     SKIP_WITHOUT_GAME_CORPUS(path);
     Settings::setDatabasePathOverrides(path, "");
 
@@ -70,6 +72,7 @@ TEST(GameCorpus, KeepsWhatTheGamesReadAndDropsTheRest)
  */
 TEST(GameCorpus, CarriesSynonyms)
 {
+    const std::string path = gameCorpusPath();
     SKIP_WITHOUT_GAME_CORPUS(path);
     SQLite::Database db(path, SQLite::OPEN_READONLY);
     if (!db.tableExists("WordNetSynonyms"))
@@ -83,6 +86,7 @@ TEST(GameCorpus, CarriesSynonyms)
 
 TEST(GameCorpus, EveryModeStartsARound)
 {
+    const std::string path = gameCorpusPath();
     SKIP_WITHOUT_GAME_CORPUS(path);
     Settings::setDatabasePathOverrides(path, "");
 
@@ -145,6 +149,7 @@ TEST(GameCorpus, EveryModeStartsARound)
  */
 TEST(GameCorpus, CutAnswersExistForOrdinaryKanji)
 {
+    const std::string path = gameCorpusPath();
     SKIP_WITHOUT_GAME_CORPUS(path);
     Settings::setDatabasePathOverrides(path, "");
 

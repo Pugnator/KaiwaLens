@@ -48,7 +48,7 @@ static std::string normalizeMeaning(const std::string &s)
         }
         if (!inTag)
         {
-            out += static_cast<char>(std::tolower(ubyte(c)));
+            out += static_cast<char>(std::tolower(static_cast<int>(ubyte(c))));
         }
     }
     // Trim leading/trailing whitespace

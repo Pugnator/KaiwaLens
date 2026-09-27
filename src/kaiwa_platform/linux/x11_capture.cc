@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <cstring>
 #include <mutex>
 
@@ -131,13 +132,16 @@ bool grabShm(const Rect &area, Image &image)
         XDestroyImage(ximage);
         return false;
     }
-    segment.shmaddr = ximage->data = static_cast<char *>(shmat(segment.shmid, nullptr, 0));
+    void *const mapped = shmat(segment.shmid, nullptr, 0);
+    // shmat's failure is (void *)-1: compared as an integer, so no pointer
+    // is ever made from one.
+    const bool mappedOk = reinterpret_cast<std::intptr_t>(mapped) != -1;
+    segment.shmaddr = ximage->data = static_cast<char *>(mapped);
     segment.readOnly = False;
     bool ok = false;
     {
         X11::ErrorTrap trap;
-        if (segment.shmaddr != reinterpret_cast<char *>(-1) && XShmAttach(g_display, &segment) &&
-            !trap.failed(g_display))
+        if (mappedOk && XShmAttach(g_display, &segment) && !trap.failed(g_display))
         {
             ok = XShmGetImage(g_display, DefaultRootWindow(g_display), ximage, area.x, area.y, AllPlanes) &&
                  !trap.failed(g_display);
@@ -149,7 +153,7 @@ bool grabShm(const Rect &area, Image &image)
     {
         toBgra(ximage, image);
     }
-    if (segment.shmaddr != reinterpret_cast<char *>(-1))
+    if (mappedOk)
     {
         shmdt(segment.shmaddr);
     }
@@ -222,7 +226,8 @@ Image grab(const Rect &area)
     image.originX = onScreen.x;
     image.originY = onScreen.y;
     const auto ms =
-        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count() /
+        static_cast<double>(
+            std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count()) /
         1000.0;
     LOG_DEBUG("ScreenCapture: {}x{} at {},{} in {:.1f} ms ({})\n", image.width, image.height, image.originX,
               image.originY, ms, how);

@@ -51,13 +51,13 @@ static std::u32string generateKanaString32(unsigned len, float hiraganaPercentag
 
     std::u32string lastChar;
 
-    auto hiraganaCount = static_cast<unsigned>(len * hiraganaPercentage);
+    auto hiraganaCount = static_cast<unsigned>(static_cast<float>(len) * hiraganaPercentage);
 
     auto getRandomChar = [&](const std::vector<std::u32string> &chars, std::u32string_view prevChar)
     {
         while (true)
         {
-            std::uniform_int_distribution<> dis(0, chars.size() - 1);
+            std::uniform_int_distribution<std::size_t> dis(0, chars.size() - 1);
             std::u32string newChar = chars[dis(gen)];
             if (newChar != prevChar)
             {
@@ -91,7 +91,7 @@ std::string generateKanaString(unsigned /*len*/, float /*hiraganaPercentage*/, f
 
 std::string generateKanaString(unsigned len, float hiraganaPercentage)
 {
-    return _U8(generateKanaString32(len, hiraganaPercentage));
+    return UnicodeConvert::toUTF8(generateKanaString32(len, hiraganaPercentage));
 }
 
 std::string generateRomajiString(unsigned len)

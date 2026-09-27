@@ -9,11 +9,10 @@
 #include "linux_internal.hpp"
 
 #include <cerrno>
-#include <cstdlib>
-#include <cstring>
 #include <filesystem>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <system_error>
 #include <thread>
 #include <unistd.h>
 
@@ -52,7 +51,7 @@ bool start(const std::string &path, const std::vector<std::string> &args, const 
     posix_spawn_file_actions_destroy(&actions);
     if (error != 0)
     {
-        g_lastError = std::strerror(error);
+        g_lastError = std::generic_category().message(error);
         LOG_INFO("Process: could not start {} ({})\n", path, g_lastError);
         return false;
     }
@@ -66,7 +65,7 @@ std::string selfPath()
 {
     // Inside an AppImage, /proc/self/exe is the binary in the mounted image,
     // which is gone once this process ends: the image itself is $APPIMAGE.
-    if (const char *image = std::getenv("APPIMAGE"); image != nullptr && image[0] == '/')
+    if (const char *image = Linux::environment("APPIMAGE"); image != nullptr && image[0] == '/')
     {
         return image;
     }

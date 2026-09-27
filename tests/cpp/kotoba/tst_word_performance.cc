@@ -192,7 +192,7 @@ TEST_F(WordPerformanceTest, TheScheduleReportsWordsThatAreNotYetDue)
     future.entryId = 12;
     future.surface = "火";
     future.reading = "ひ";
-    future.dueUnix = now + 86400 * 10;
+    future.dueUnix = now + std::int64_t{86400} * 10;
     ASSERT_TRUE(store_->saveReviewState(future));
 
     const auto due = store_->dueForReview(now, 0);

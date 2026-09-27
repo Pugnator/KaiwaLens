@@ -28,7 +28,8 @@ Image solid(int width, int height, std::uint8_t b, std::uint8_t g, std::uint8_t 
     {
         for (int x = 0; x < width; ++x)
         {
-            std::uint8_t *px = image.pixels.data() + static_cast<std::size_t>(y) * image.stride + x * 4;
+            std::uint8_t *px =
+                image.pixels.data() + static_cast<std::size_t>(y) * image.stride + static_cast<std::size_t>(x) * 4;
             px[0] = b;
             px[1] = g;
             px[2] = r;

@@ -191,7 +191,7 @@ struct BigFixture
         }
         for (uint32_t i = 0; i < n; ++i)
         {
-            pool.push_back(Pair{words[i * 2], std::nullopt, words[i * 2 + 1], std::nullopt});
+            pool.push_back(Pair{words[std::size_t{i} * 2], std::nullopt, words[std::size_t{i} * 2 + 1], std::nullopt});
         }
         candidates = words;
     }

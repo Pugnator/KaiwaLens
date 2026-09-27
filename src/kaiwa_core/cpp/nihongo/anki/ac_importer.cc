@@ -311,7 +311,7 @@ AcResult AcImporter::importDue(const std::string &query, int limit, const std::a
         std::vector<int64_t> chunkIds(noteIds.begin() + static_cast<ptrdiff_t>(start),
                                       noteIds.begin() + static_cast<ptrdiff_t>(end));
 
-        int progress = 10 + static_cast<int>(80.0 * (chunk + 1) / totalChunks);
+        int progress = 10 + static_cast<int>(80.0 * static_cast<double>(chunk + 1) / static_cast<double>(totalChunks));
         worker.reportProgress(progress, "fetch", std::format("Fetching details chunk {}/{}", chunk + 1, totalChunks));
 
         std::string infoReq = buildNotesInfoRequest(chunkIds);

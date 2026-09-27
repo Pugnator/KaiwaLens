@@ -19,7 +19,7 @@ namespace
 /// Re-hovering the same card is one meeting, not five. Ten minutes is long
 /// enough to merge one reading session's jitter and short enough that
 /// meeting the word again in the next episode still counts.
-constexpr std::time_t kDebounceSeconds = 10 * 60;
+constexpr std::time_t kDebounceSeconds = std::time_t{10} * 60;
 } // namespace
 
 struct LookupLog::Impl

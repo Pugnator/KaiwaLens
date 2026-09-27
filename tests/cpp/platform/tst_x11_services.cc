@@ -40,7 +40,9 @@ namespace
 {
 bool privateDisplay()
 {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     const char *flag = std::getenv("KAIWA_PRIVATE_X_DISPLAY");
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     return flag != nullptr && std::string(flag) == "1" && std::getenv("DISPLAY") != nullptr;
 }
 
@@ -136,7 +138,10 @@ TEST_F(X11Services, CaptureReadsWhatIsOnTheScreen)
     EXPECT_EQ(image.height, 32);
     EXPECT_EQ(image.originX, 100);
     EXPECT_EQ(image.originY, 120);
-    const auto at = [&](int x, int y) { return image.pixels.data() + y * image.stride + x * 4; };
+    const auto at = [&](int x, int y)
+    {
+        return image.pixels.data() + static_cast<std::ptrdiff_t>(y) * image.stride + static_cast<std::ptrdiff_t>(x) * 4;
+    };
     // BGRA: red is (0, 0, 255), blue (255, 0, 0), both opaque.
     EXPECT_EQ(at(10, 10)[0], 0);
     EXPECT_EQ(at(10, 10)[2], 255);

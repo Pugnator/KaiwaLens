@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <type_traits>
 
 #include "text_utf.hpp"
 
@@ -142,7 +143,9 @@ std::vector<std::size_t> readingOrder(const std::vector<TextBox> &boxes)
 
 bool isJapaneseChar(wchar_t ch)
 {
-    const auto code = static_cast<std::uint32_t>(ch);
+    // Through wchar_t's own unsigned type: wchar_t is signed on Linux, and
+    // this says the value is taken as the bit pattern it is.
+    const auto code = static_cast<std::uint32_t>(static_cast<std::make_unsigned_t<wchar_t>>(ch));
     return (ch >= 0x3041 && ch <= 0x309F) ||                 // hiragana and its marks
            (ch >= 0x30A1 && ch <= 0x30FF && ch != 0x30FB) || // katakana, the long vowel mark
            (ch >= 0x3005 && ch <= 0x3007) ||                 // the iteration mark, shime, kanji zero

@@ -113,6 +113,7 @@ inline std::string join(const std::vector<std::string> &values)
 /// True when the caller explicitly opted into tests that modify the corpus.
 inline bool dictionaryMutationAllowed()
 {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     const char *value = std::getenv("KAIWA_TEST_ALLOW_DICT_UPDATE");
     return value != nullptr && value[0] == '1';
 }

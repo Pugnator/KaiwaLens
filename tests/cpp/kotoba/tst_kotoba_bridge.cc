@@ -26,6 +26,7 @@ namespace
 {
 std::string corpusForTest()
 {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     if (const char *env = std::getenv("KAIWA_GAME_CORPUS"); env != nullptr && std::filesystem::exists(env))
     {
         return env;
@@ -42,10 +43,11 @@ void setEnv(const char *name, const char *value)
 #else
     if (value[0] == '\0')
     {
-        unsetenv(name);
+        unsetenv(name); // NOLINT(concurrency-mt-unsafe) test thread; nothing else reads the environment meanwhile
     }
     else
     {
+        // NOLINTNEXTLINE(concurrency-mt-unsafe) test thread; nothing else reads the environment meanwhile
         setenv(name, value, 1);
     }
 #endif

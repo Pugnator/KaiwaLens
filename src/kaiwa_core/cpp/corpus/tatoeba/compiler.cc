@@ -56,11 +56,11 @@ UpdateResult TatoebaDictCompiler::compile(bool force)
     auto jpnRusLinksURL = dict.urls[6];
 
     auto dictTime = dict.last_update;
-    LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
+    LOG_DEBUG("Current dictionary's date: {}", dateText(dictTime));
     if (dictTime)
     {
         const time_t serverTime = urlGetDatetime(jpnSentencesURL);
-        LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
+        LOG_DEBUG("Server dictionary's date: {}", dateText(serverTime));
         // Up to date when our copy is at least as new as the server's. This
         // read "<=" — up to date when the SERVER is newer — which inverted
         // every decision: JMdict skipped a genuinely newer file while UniDic

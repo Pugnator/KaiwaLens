@@ -2486,6 +2486,7 @@ int main(int argc, char **argv)
             skipsAllowed = false;
             std::printf("UI tests: FAILED - no test may skip on Windows\n");
 #else
+            // NOLINTNEXTLINE(concurrency-mt-unsafe) the program never writes its environment
             const char *complete = std::getenv("KAIWA_UI_PORT_COMPLETE");
             if (complete != nullptr && std::string_view(complete) == "1")
             {

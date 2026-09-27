@@ -31,12 +31,14 @@ class Environment
     {
         for (const char *name : {"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"})
         {
+            // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
             const char *old = std::getenv(name);
             saved_[name] = old != nullptr ? std::optional<std::string>(old) : std::nullopt;
-            ::unsetenv(name);
+            ::unsetenv(name); // NOLINT(concurrency-mt-unsafe) test thread; nothing else reads the environment meanwhile
         }
         for (const auto &[name, value] : values)
         {
+            // NOLINTNEXTLINE(concurrency-mt-unsafe) test thread; nothing else reads the environment meanwhile
             ::setenv(name.c_str(), value.c_str(), 1);
         }
     }
@@ -46,10 +48,12 @@ class Environment
         {
             if (value)
             {
+                // NOLINTNEXTLINE(concurrency-mt-unsafe) test thread; nothing else reads the environment meanwhile
                 ::setenv(name.c_str(), value->c_str(), 1);
             }
             else
             {
+                // NOLINTNEXTLINE(concurrency-mt-unsafe) test thread; nothing else reads the environment meanwhile
                 ::unsetenv(name.c_str());
             }
         }
@@ -124,7 +128,7 @@ TEST(LocalePosix, NumbersFollowTheInterfaceLanguageWhateverTheSystemLocale)
     {
         // A locale the system has not generated leaves the old one: the
         // formats must not depend on which it is.
-        std::setlocale(LC_ALL, system);
+        std::setlocale(LC_ALL, system); // NOLINT(concurrency-mt-unsafe) no other thread runs in this test
         EXPECT_EQ(Locale::formatNumber("en", "1234567.5", 1), "1,234,567.5") << system;
         EXPECT_EQ(Locale::formatNumber("ru", "1234.5", 1), "1\xC2\xA0"
                                                            "234,5")
@@ -132,7 +136,7 @@ TEST(LocalePosix, NumbersFollowTheInterfaceLanguageWhateverTheSystemLocale)
         EXPECT_EQ(Locale::formatNumber("en", "-42", 0), "-42") << system;
         EXPECT_EQ(Locale::formatNumber("de", "1234.25", 2), "1.234,25") << system;
     }
-    std::setlocale(LC_ALL, "C");
+    std::setlocale(LC_ALL, "C"); // NOLINT(concurrency-mt-unsafe) no other thread runs in this test
 }
 
 TEST(LocalePosix, DatesAndTimesAsTheLanguageWritesThem)

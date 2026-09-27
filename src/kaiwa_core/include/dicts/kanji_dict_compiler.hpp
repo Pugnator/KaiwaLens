@@ -8,15 +8,10 @@
 #include "corpus_base.hpp"
 #include <vector>
 #include <map>
+#include <libxml/tree.h> // xmlNodePtr, xmlDocPtr
 
 class xmlContent;
 using KanjiMap = std::map<std::string, xmlContent, std::less<>>;
-
-using xmlNode = struct _xmlNode;
-using xmlNodePtr = xmlNode *;
-
-using xmlDoc = struct _xmlDoc;
-using xmlDocPtr = xmlDoc *;
 
 class KanjiDictCompiler : public BaseDictCompiler
 {

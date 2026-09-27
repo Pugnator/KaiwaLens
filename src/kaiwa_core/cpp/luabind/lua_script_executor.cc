@@ -49,7 +49,7 @@ void ScriptExecutor::loadScriptFromResource(const unsigned char *start, const un
     LuaLock luaLock(LuaContextManager::getInstance().stateMutex());
     lua_State *L = LuaContextManager::getInstance().getLuaState();
 
-    int bytecodeSize = end - start;
+    const auto bytecodeSize = static_cast<std::size_t>(end - start);
 
     if (luaL_loadbuffer(L, reinterpret_cast<const char *>(start), bytecodeSize, "embedded_lua") == 0)
     {

@@ -595,7 +595,7 @@ void drawCard(Run &r)
         centeredText(card.word + "  " + card.reading, kNew);
         scaleText(0.55f);
         std::vector<std::string> shown(card.gloss.begin(),
-                                       card.gloss.begin() + std::min<std::size_t>(card.gloss.size(), 3));
+                                       card.gloss.begin() + std::min<std::ptrdiff_t>(std::ssize(card.gloss), 3));
         centeredText(join(shown));
         if (!card.sentenceEn.empty())
         {

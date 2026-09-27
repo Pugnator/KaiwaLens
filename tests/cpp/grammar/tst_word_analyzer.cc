@@ -787,6 +787,7 @@ TEST_F(WordAnalyzerTest, PerformanceProfile)
     //
     // The profile below is always printed, so the real numbers stay visible
     // on every run regardless of which limits applied.
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     const bool onSharedRunner = std::getenv("CI") != nullptr;
     const double slack = onSharedRunner ? 10.0 : 1.0;
     const double kPerWordCeilingMs = kBasePerWordCeilingMs * slack;

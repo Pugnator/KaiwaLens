@@ -31,7 +31,9 @@ namespace
 {
 bool privateBus()
 {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     const char *flag = std::getenv("KAIWA_PRIVATE_BUS");
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) tests set variables only on the test thread
     return flag != nullptr && std::string(flag) == "1" && std::getenv("DBUS_SESSION_BUS_ADDRESS") != nullptr;
 }
 

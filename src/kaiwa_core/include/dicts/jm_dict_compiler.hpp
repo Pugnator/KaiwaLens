@@ -4,12 +4,7 @@
 #include <string>
 #include "base_dict_compiler.hpp"
 #include "corpus_base.hpp"
-
-using xmlNode = struct _xmlNode;
-using xmlNodePtr = xmlNode *;
-
-using xmlDoc = struct _xmlDoc;
-using xmlDocPtr = xmlDoc *;
+#include <libxml/tree.h> // xmlNodePtr, xmlDocPtr
 
 namespace SQLite
 {

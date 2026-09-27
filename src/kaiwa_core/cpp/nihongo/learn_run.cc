@@ -484,8 +484,8 @@ bool dealDay(Search::DictSearch &search, const std::vector<int> &levels, const s
 
     const int kanaOnly =
         static_cast<int>(std::count_if(pool.begin(), pool.end(), [](const Candidate &c) { return c.kanji.empty(); }));
-    const int looseWanted =
-        std::max(kLooseMin, static_cast<int>(std::lround(static_cast<double>(count) * kanaOnly / pool.size())));
+    const int looseWanted = std::max(kLooseMin, static_cast<int>(std::lround(static_cast<double>(count) * kanaOnly /
+                                                                             static_cast<double>(pool.size()))));
     const int clusteredWanted = std::max(0, count - looseWanted);
     std::vector<bool> taken(pool.size(), false);
     int clustered = 0;
@@ -727,7 +727,7 @@ std::string renderReveal(const Card &card)
 {
     std::ostringstream os;
     std::vector<std::string> shown(card.gloss.begin(),
-                                   card.gloss.begin() + std::min<std::size_t>(card.gloss.size(), kGlossLimit));
+                                   card.gloss.begin() + std::min<std::ptrdiff_t>(std::ssize(card.gloss), kGlossLimit));
     os << "      " << card.word << "  " << card.reading << "  = " << join(shown) << "\n";
     if (!card.sentenceEn.empty())
     {

@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <spawn.h>
 #include <string>
 #include <sys/stat.h>
@@ -32,7 +31,7 @@ namespace
 /// @p name on PATH, or "".
 std::string onPath(const char *name)
 {
-    const char *path = std::getenv("PATH");
+    const char *path = Linux::environment("PATH");
     const std::string all = path != nullptr ? path : "/usr/bin:/bin";
     std::size_t start = 0;
     while (start <= all.size())
@@ -51,8 +50,8 @@ std::string onPath(const char *name)
 
 bool haveDisplay()
 {
-    const char *x = std::getenv("DISPLAY");
-    const char *wayland = std::getenv("WAYLAND_DISPLAY");
+    const char *x = Linux::environment("DISPLAY");
+    const char *wayland = Linux::environment("WAYLAND_DISPLAY");
     return (x != nullptr && *x != '\0') || (wayland != nullptr && *wayland != '\0');
 }
 

@@ -33,9 +33,9 @@ std::u32string luaPopU32String(lua_State *L, int argPosition)
         luaL_error(L, "Expected a table as the argument");
         return std::u32string();
     }
-    int tableLength = lua_rawlen(L, 1);
+    const auto tableLength = static_cast<lua_Integer>(lua_rawlen(L, argPosition));
     std::u32string input;
-    for (int i = 1; i <= tableLength; i++)
+    for (lua_Integer i = 1; i <= tableLength; i++)
     {
         lua_pushinteger(L, i);
         lua_gettable(L, argPosition);
@@ -55,9 +55,9 @@ std::string luaPopString(lua_State *L, int argPosition)
         return std::string();
     }
 
-    int tableLength = lua_rawlen(L, argPosition);
+    const auto tableLength = static_cast<lua_Integer>(lua_rawlen(L, argPosition));
     std::string input;
-    for (int i = 1; i <= tableLength; i++)
+    for (lua_Integer i = 1; i <= tableLength; i++)
     {
         lua_pushinteger(L, i);
         lua_gettable(L, argPosition);
@@ -95,13 +95,13 @@ int luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec)
 {
     RECORD_CALL();
     // Always create a table, even if empty - return empty table not nil
-    lua_createtable(L, vec.size(), 0);
+    lua_createtable(L, static_cast<int>(vec.size()), 0); // a size hint
     int newTable = lua_gettop(L);
 
     for (size_t index = 0; index < vec.size(); ++index)
     {
         lua_pushinteger(L, vec[index]);
-        lua_rawseti(L, newTable, index + 1);
+        lua_rawseti(L, newTable, static_cast<lua_Integer>(index) + 1);
     }
     return 1;
 }
@@ -115,7 +115,7 @@ int luaPushMapStringInt(lua_State *L, const std::map<std::string, int, std::less
         return 1;
     }
 
-    lua_createtable(L, 0, map.size());
+    lua_createtable(L, 0, static_cast<int>(map.size())); // a size hint
 
     for (const auto &[key, value] : map)
     {

@@ -109,6 +109,7 @@ inline std::string applyTlsTrust(CURL *handle, const std::string &exeDir = {})
     return "os-store";
 #endif
 
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) the program never writes its environment
     if (const char *env = std::getenv("CURL_CA_BUNDLE"); env != nullptr && env[0] != '\0')
     {
         curl_easy_setopt(handle, CURLOPT_CAINFO, env);
@@ -154,6 +155,7 @@ inline std::string applyTlsTrust(CURL *handle, const std::string &exeDir = {})
     // on it. KAIWA_TLS_NO_DEV_FALLBACK=1 removes them, which is how a test
     // can ask "would this work for a user?" on a developer's box - the
     // question the old code got wrong for a whole release.
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) the program never writes its environment
     if (const char *noDev = std::getenv("KAIWA_TLS_NO_DEV_FALLBACK"); noDev != nullptr && noDev[0] == '1')
     {
         return "none, dev fallbacks disabled" + missing;

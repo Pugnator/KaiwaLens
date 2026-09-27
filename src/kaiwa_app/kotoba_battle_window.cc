@@ -1708,7 +1708,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
     float cellPad = 2.0f;
     float availWidth = ImGui::GetContentRegionAvail().x;
     float idealCell = 48.0f;
-    float fitCell = (availWidth - cellPad * (gw - 1)) / static_cast<float>(gw);
+    float fitCell = (availWidth - cellPad * static_cast<float>(gw - 1)) / static_cast<float>(gw);
     float cellSize = (std::max)(28.0f, (std::min)(idealCell, fitCell));
 
     // Highlight colour for selected word cells
@@ -6218,7 +6218,9 @@ static void drawDashboardScreen(KotobaBattle &game)
 
     // Stats table
     ImGui::Text("Total Games:  %d", prof.totalGames);
-    ImGui::Text("Win Rate:     %.1f%%", prof.totalGames > 0 ? 100.0f * prof.totalWins / prof.totalGames : 0.0f);
+    ImGui::Text("Win Rate:     %.1f%%",
+                prof.totalGames > 0 ? 100.0f * static_cast<float>(prof.totalWins) / static_cast<float>(prof.totalGames)
+                                    : 0.0f);
     ImGui::Text("Current Streak: %d", prof.currentStreak);
     ImGui::Text("Best Streak:    %d", prof.bestStreak);
 
@@ -6364,7 +6366,7 @@ static void drawDashboardScreen(KotobaBattle &game)
         // Indent first row for starting weekday
         if (col > 0)
         {
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + col * (cellW + 4.0f));
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + static_cast<float>(col) * (cellW + 4.0f));
         }
 
         for (int day = 1; day <= daysInMonth; ++day)

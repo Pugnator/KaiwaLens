@@ -946,8 +946,8 @@ int main(int argc, char *argv[])
             std::cerr << result.error << std::endl;
             return 1;
         }
-        std::cout << "Wrote " << readerCorpusOut << " (" << (result.outputBytes / (1024 * 1024)) << " MB from "
-                  << (result.sourceBytes / (1024 * 1024)) << " MB)" << std::endl;
+        std::cout << "Wrote " << readerCorpusOut << " (" << (result.outputBytes / (std::uint64_t{1024} * 1024))
+                  << " MB from " << (result.sourceBytes / (std::uint64_t{1024} * 1024)) << " MB)" << std::endl;
         return 0;
     }
 

@@ -555,6 +555,48 @@ struct KotobaBattle::Impl
     std::chrono::steady_clock::time_point roundStartTime;
     CrosswordGrid crossword;                     // T048: Active crossword grid
     inline static const std::string emptyCell{}; // Returned for out-of-bounds access
+
+    /** `round` when `roundMode` is the mode being played, else nullptr: the
+     *  isXxxMode() test in a form that hands back what it tested, so a
+     *  getter reads the round through the very pointer it checked.
+     */
+    template <typename Round> const Round *roundIfCurrent(GameMode roundMode, const std::optional<Round> &round) const
+    {
+        return mode == roundMode && round.has_value() ? &*round : nullptr;
+    }
+    const Kotoba::KanjiDuel::Round *currentDuel() const
+    {
+        return roundIfCurrent(GameMode::KanjiDuel, duelRound);
+    }
+    const Kotoba::KanjiForge::Round *currentForge() const
+    {
+        return roundIfCurrent(GameMode::KanjiForge, forgeRound);
+    }
+    const Kotoba::Sentence::Round *currentSentence() const
+    {
+        return roundIfCurrent(GameMode::SentenceBuilder, sentenceRound);
+    }
+    const Kotoba::Gairaigo::Round *currentGairaigo() const
+    {
+        return roundIfCurrent(GameMode::Gairaigo, gairaigoRound);
+    }
+    const Kotoba::HomophoneDuel::Round *currentHomophone() const
+    {
+        return roundIfCurrent(GameMode::HomophoneDuel, homophoneRound);
+    }
+    const Kotoba::Antonym::Round *currentAntonym() const
+    {
+        return roundIfCurrent(GameMode::Antonym, antonymRound);
+    }
+    const Kotoba::Cloze::Round *currentCloze() const
+    {
+        return roundIfCurrent(GameMode::Cloze, clozeRound);
+    }
+    const Kotoba::PatternHunt::Round *currentHunt() const
+    {
+        return roundIfCurrent(GameMode::PatternHunt, huntRound);
+    }
+
     std::unique_ptr<KotobaStore> store;
     std::unique_ptr<Search::DictSearch> ownedDictSearch;
     Search::DictSearch *dictSearch = nullptr; // borrowed or owned
@@ -570,6 +612,7 @@ struct KotobaBattle::Impl
      *  reload, rather than having to win a race with the singleton. */
     std::mt19937 &poolShuffleRng()
     {
+        // NOLINTNEXTLINE(concurrency-mt-unsafe) the program never writes its environment
         const char *fixed = std::getenv("KAIWA_GAME_SEED");
         if (fixed == nullptr || fixed[0] == '\0')
         {
@@ -777,9 +820,10 @@ struct KotobaBattle::Impl
             return false;
         }
 
+        const auto &round = *duelRound;
         for (const auto &e : kanjiDuelPool)
         {
-            if (e.codepoint == duelRound->targetCp)
+            if (e.codepoint == round.targetCp)
             {
                 fillKanjiResultLines(e);
                 break;
@@ -789,10 +833,9 @@ struct KotobaBattle::Impl
         // Synthesized target so buildRoundRecord / scoring / word-performance
         // flow unchanged through completeRound, like every other mode.
         targetWord = GameWord{};
-        targetWord.surface = duelRound->targetLiteral;
-        targetWord.reading =
-            duelRound->kind == Kotoba::KanjiDuel::PromptKind::Reading ? duelRound->prompt : duelRound->targetLiteral;
-        targetWord.meaning = duelRound->kind == Kotoba::KanjiDuel::PromptKind::Meaning ? duelRound->prompt : "";
+        targetWord.surface = round.targetLiteral;
+        targetWord.reading = round.kind == Kotoba::KanjiDuel::PromptKind::Reading ? round.prompt : round.targetLiteral;
+        targetWord.meaning = round.kind == Kotoba::KanjiDuel::PromptKind::Meaning ? round.prompt : "";
         targetWord.source = "kanjiduel";
         targetWord.charCount = 1;
 
@@ -906,9 +949,10 @@ struct KotobaBattle::Impl
             return false;
         }
 
+        const auto &round = *forgeRound;
         for (const auto &e : kanjiForgePool)
         {
-            if (e.base.codepoint == forgeRound->targetCp)
+            if (e.base.codepoint == round.targetCp)
             {
                 fillKanjiResultLines(e.base);
                 break;
@@ -916,10 +960,9 @@ struct KotobaBattle::Impl
         }
 
         targetWord = GameWord{};
-        targetWord.surface = forgeRound->targetLiteral;
-        targetWord.reading =
-            forgeRound->kind == Kotoba::KanjiDuel::PromptKind::Reading ? forgeRound->prompt : forgeRound->targetLiteral;
-        targetWord.meaning = forgeRound->kind == Kotoba::KanjiDuel::PromptKind::Meaning ? forgeRound->prompt : "";
+        targetWord.surface = round.targetLiteral;
+        targetWord.reading = round.kind == Kotoba::KanjiDuel::PromptKind::Reading ? round.prompt : round.targetLiteral;
+        targetWord.meaning = round.kind == Kotoba::KanjiDuel::PromptKind::Meaning ? round.prompt : "";
         targetWord.source = "kanjiforge";
         targetWord.charCount = 1;
 
@@ -1070,11 +1113,12 @@ struct KotobaBattle::Impl
             return false;
         }
 
-        const auto &answer = homophoneRound->choices[static_cast<std::size_t>(homophoneRound->correctIndex)];
+        const auto &round = *homophoneRound;
+        const auto &answer = round.choices[static_cast<std::size_t>(round.correctIndex)];
         targetWord = GameWord{};
         targetWord.surface = answer.surface;
-        targetWord.reading = homophoneRound->reading;
-        targetWord.meaning = homophoneRound->gloss;
+        targetWord.reading = round.reading;
+        targetWord.meaning = round.gloss;
         targetWord.source = "homophone";
         targetWord.entryId = answer.entryId;
         targetWord.charCount = countUtf8Codepoints(targetWord.reading);
@@ -1084,8 +1128,8 @@ struct KotobaBattle::Impl
                               {{"Level", jlptFilter.empty() ? "all" : jlptFilter},
                                {"Band", homophoneBandName},
                                {"Seed", std::to_string(seed)}});
-        LOG_INFO("HomophoneDuel: round started - {} \"{}\" -> {} ({} choices, band {})\n", homophoneRound->reading,
-                 homophoneRound->gloss, answer.surface, homophoneRound->choices.size(), homophoneBandName);
+        LOG_INFO("HomophoneDuel: round started - {} \"{}\" -> {} ({} choices, band {})\n", round.reading, round.gloss,
+                 answer.surface, round.choices.size(), homophoneBandName);
         state = GameState::Playing;
         return true;
     }
@@ -1434,21 +1478,22 @@ struct KotobaBattle::Impl
             return false;
         }
 
+        const auto &round = *antonymRound;
         // Remember what was asked, so the next rounds can steer around it.
-        if (antonymRound->promptEntryId != 0 && recallDepth > 0)
+        if (round.promptEntryId != 0 && recallDepth > 0)
         {
-            recentAntonymPrompts.push_back(antonymRound->promptEntryId);
+            recentAntonymPrompts.push_back(round.promptEntryId);
             while (recentAntonymPrompts.size() > recallDepth)
             {
                 recentAntonymPrompts.pop_front();
             }
         }
 
-        const auto &answer = antonymRound->choices[static_cast<std::size_t>(antonymRound->correctIndex)];
+        const auto &answer = round.choices[static_cast<std::size_t>(round.correctIndex)];
         targetWord = GameWord{};
         targetWord.surface = answer.surface;
         targetWord.reading = answer.reading;
-        targetWord.meaning = antonymRound->gloss;
+        targetWord.meaning = round.gloss;
         targetWord.source = "antonym";
         targetWord.entryId = answer.entryId;
         targetWord.charCount = countUtf8Codepoints(targetWord.reading);
@@ -1457,8 +1502,8 @@ struct KotobaBattle::Impl
                               {{"Level", jlptFilter.empty() ? "all" : jlptFilter},
                                {"Band", antonymBandName},
                                {"Seed", std::to_string(seed)}});
-        LOG_INFO("Antonym: round started - {} -> {} ({} choices, band {})\n", antonymRound->prompt, answer.surface,
-                 antonymRound->choices.size(), antonymBandName);
+        LOG_INFO("Antonym: round started - {} -> {} ({} choices, band {})\n", round.prompt, answer.surface,
+                 round.choices.size(), antonymBandName);
         state = GameState::Playing;
         return true;
     }
@@ -1965,6 +2010,7 @@ struct KotobaBattle::Impl
         // stranger - which is why the test passed alone and failed in the
         // full suite, where an earlier test had dealt from the clock first.
         std::optional<uint32_t> requestedSeed;
+        // NOLINTNEXTLINE(concurrency-mt-unsafe) the program never writes its environment
         if (const char *fixed = std::getenv("KAIWA_JUKUGO_SEED"); fixed != nullptr && fixed[0] != '\0')
         {
             requestedSeed = static_cast<uint32_t>(std::strtoul(fixed, nullptr, 10));
@@ -4742,7 +4788,7 @@ std::vector<KotobaBattle::CrosswordClue> KotobaBattle::getCrosswordClues() const
 
 bool KotobaBattle::isKanjiDuelMode() const
 {
-    return pImpl->mode == GameMode::KanjiDuel && pImpl->duelRound.has_value();
+    return pImpl->currentDuel() != nullptr;
 }
 
 const std::string &KotobaBattle::getKanjiDuelPrompt() const
@@ -4910,7 +4956,7 @@ Kotoba::Jukugo::MoveResult KotobaBattle::solitairePlay(int tile, int face, bool 
     result = pImpl->solitaireRules->play(pImpl->solitaireMatch, tile, face,
                                          leftSide ? Kotoba::Jukugo::Side::Left : Kotoba::Jukugo::Side::Right,
                                          pImpl->solitaireDiscovered);
-    if (result.defenseOpened)
+    if (result.defenseOpened && pImpl->solitaireMatch.defense.has_value())
     {
         const auto &d = *pImpl->solitaireMatch.defense;
         pImpl->matchLog().ply(
@@ -5185,7 +5231,7 @@ const Kotoba::Jukugo::KanjiReadings *KotobaBattle::getJukugoKanjiInfo(const std:
 
 bool KotobaBattle::isKanjiForgeMode() const
 {
-    return pImpl->mode == GameMode::KanjiForge && pImpl->forgeRound.has_value();
+    return pImpl->currentForge() != nullptr;
 }
 
 const std::string &KotobaBattle::getKanjiForgePrompt() const
@@ -5267,26 +5313,28 @@ std::vector<std::string> KotobaBattle::getKanjiForgeSlots() const
 
 bool KotobaBattle::submitKanjiForgePlacement(const std::vector<int> &slotToTray)
 {
-    if (!isKanjiForgeMode() || pImpl->state != GameState::Playing)
+    const auto *current = pImpl->currentForge();
+    if (current == nullptr || pImpl->state != GameState::Playing)
     {
         return false;
     }
+    const auto &round = *current;
     pImpl->attempt = 1;
 
-    const bool correct = Kotoba::KanjiForge::placementIsCorrect(*pImpl->forgeRound, slotToTray);
+    const bool correct = Kotoba::KanjiForge::placementIsCorrect(round, slotToTray);
     GuessResult guess;
     for (std::size_t i = 0; i < slotToTray.size(); ++i)
     {
         const int idx = slotToTray[i];
-        if (idx >= 0 && idx < static_cast<int>(pImpl->forgeRound->tray.size()))
+        if (idx >= 0 && idx < static_cast<int>(round.tray.size()))
         {
             if (!guess.guess.empty())
             {
                 guess.guess += " ";
             }
-            guess.guess += pImpl->forgeRound->tray[static_cast<std::size_t>(idx)].element;
+            guess.guess += round.tray[static_cast<std::size_t>(idx)].element;
             guess.guess += "@";
-            guess.guess += i < pImpl->forgeRound->slots.size() ? pImpl->forgeRound->slots[i] : "?";
+            guess.guess += i < round.slots.size() ? round.slots[i] : "?";
         }
     }
     guess.isCorrect = correct;
@@ -5299,19 +5347,21 @@ bool KotobaBattle::submitKanjiForgePlacement(const std::vector<int> &slotToTray)
 
 bool KotobaBattle::submitKanjiForgeSelection(const std::vector<int> &selectedIndices)
 {
-    if (!isKanjiForgeMode() || pImpl->state != GameState::Playing)
+    const auto *current = pImpl->currentForge();
+    if (current == nullptr || pImpl->state != GameState::Playing)
     {
         return false;
     }
+    const auto &round = *current;
     pImpl->attempt = 1;
 
-    const bool correct = Kotoba::KanjiForge::selectionIsCorrect(*pImpl->forgeRound, selectedIndices);
+    const bool correct = Kotoba::KanjiForge::selectionIsCorrect(round, selectedIndices);
     GuessResult guess;
     for (const int i : selectedIndices)
     {
-        if (i >= 0 && i < static_cast<int>(pImpl->forgeRound->tray.size()))
+        if (i >= 0 && i < static_cast<int>(round.tray.size()))
         {
-            guess.guess += pImpl->forgeRound->tray[static_cast<std::size_t>(i)].element;
+            guess.guess += round.tray[static_cast<std::size_t>(i)].element;
         }
     }
     guess.isCorrect = correct;
@@ -5324,11 +5374,12 @@ bool KotobaBattle::submitKanjiForgeSelection(const std::vector<int> &selectedInd
 
 bool KotobaBattle::submitKanjiDuelChoice(int index)
 {
-    if (!isKanjiDuelMode() || pImpl->state != GameState::Playing)
+    const auto *current = pImpl->currentDuel();
+    if (current == nullptr || pImpl->state != GameState::Playing)
     {
         return false;
     }
-    const auto &round = *pImpl->duelRound;
+    const auto &round = *current;
     if (index < 0 || index >= static_cast<int>(round.choices.size()))
     {
         return false;
@@ -5352,49 +5403,55 @@ bool KotobaBattle::submitKanjiDuelChoice(int index)
 
 bool KotobaBattle::isSentenceMode() const
 {
-    return pImpl->mode == GameMode::SentenceBuilder && pImpl->sentenceRound.has_value();
+    return pImpl->currentSentence() != nullptr;
 }
 
 const std::string &KotobaBattle::getSentencePrompt() const
 {
-    return isSentenceMode() ? pImpl->sentenceRound->translation : Impl::emptyCell;
+    const auto *round = pImpl->currentSentence();
+    return round != nullptr ? round->translation : Impl::emptyCell;
 }
 
 std::vector<std::string> KotobaBattle::getSentenceTiles() const
 {
-    return isSentenceMode() ? pImpl->sentenceRound->tiles : std::vector<std::string>{};
+    const auto *round = pImpl->currentSentence();
+    return round != nullptr ? round->tiles : std::vector<std::string>{};
 }
 
 std::string KotobaBattle::getSentenceTrailing() const
 {
-    return isSentenceMode() ? pImpl->sentenceRound->trailing : std::string{};
+    const auto *round = pImpl->currentSentence();
+    return round != nullptr ? round->trailing : std::string{};
 }
 
 const std::string &KotobaBattle::getSentenceAnswer() const
 {
-    return isSentenceMode() ? pImpl->sentenceRound->sentence : Impl::emptyCell;
+    const auto *round = pImpl->currentSentence();
+    return round != nullptr ? round->sentence : Impl::emptyCell;
 }
 
 bool KotobaBattle::submitSentenceOrder(const std::vector<int> &order)
 {
-    if (!isSentenceMode() || pImpl->state != GameState::Playing)
+    const auto *current = pImpl->currentSentence();
+    if (current == nullptr || pImpl->state != GameState::Playing)
     {
         return false;
     }
+    const auto &round = *current;
     pImpl->attempt = 1;
 
-    const bool correct = Kotoba::Sentence::arrangementIsCorrect(*pImpl->sentenceRound, order);
+    const bool correct = Kotoba::Sentence::arrangementIsCorrect(round, order);
     // The record carries the player's actual arrangement — a wrong round
     // shows exactly which order they believed in.
     GuessResult guess;
     for (const int i : order)
     {
-        if (i >= 0 && i < static_cast<int>(pImpl->sentenceRound->tiles.size()))
+        if (i >= 0 && i < static_cast<int>(round.tiles.size()))
         {
-            guess.guess += pImpl->sentenceRound->tiles[static_cast<std::size_t>(i)];
+            guess.guess += round.tiles[static_cast<std::size_t>(i)];
         }
     }
-    guess.guess += pImpl->sentenceRound->trailing;
+    guess.guess += round.trailing;
     guess.isCorrect = correct;
     pImpl->guessHistory.push_back(std::move(guess));
 
@@ -5413,20 +5470,21 @@ void KotobaBattle::setWordSource(WordSource src)
 
 bool KotobaBattle::isGairaigoMode() const
 {
-    return pImpl->mode == GameMode::Gairaigo && pImpl->gairaigoRound.has_value();
+    return pImpl->currentGairaigo() != nullptr;
 }
 
 const std::string &KotobaBattle::getGairaigoPrompt() const
 {
-    return isGairaigoMode() ? pImpl->gairaigoRound->prompt : Impl::emptyCell;
+    const auto *round = pImpl->currentGairaigo();
+    return round != nullptr ? round->prompt : Impl::emptyCell;
 }
 
 std::vector<std::string> KotobaBattle::getGairaigoChoices() const
 {
     std::vector<std::string> out;
-    if (isGairaigoMode())
+    if (const auto *round = pImpl->currentGairaigo(); round != nullptr)
     {
-        for (const auto &c : pImpl->gairaigoRound->choices)
+        for (const auto &c : round->choices)
         {
             out.push_back(c.native);
         }
@@ -5437,9 +5495,9 @@ std::vector<std::string> KotobaBattle::getGairaigoChoices() const
 std::vector<std::string> KotobaBattle::getGairaigoChoiceReadings() const
 {
     std::vector<std::string> out;
-    if (isGairaigoMode())
+    if (const auto *round = pImpl->currentGairaigo(); round != nullptr)
     {
-        for (const auto &c : pImpl->gairaigoRound->choices)
+        for (const auto &c : round->choices)
         {
             out.push_back(c.reading);
         }
@@ -5454,31 +5512,36 @@ int KotobaBattle::getGairaigoChosenIndex() const
 
 int KotobaBattle::getGairaigoCorrectIndex() const
 {
-    return isGairaigoMode() ? pImpl->gairaigoRound->correctIndex : -1;
+    const auto *round = pImpl->currentGairaigo();
+    return round != nullptr ? round->correctIndex : -1;
 }
 
 const std::string &KotobaBattle::getGairaigoGloss() const
 {
-    return isGairaigoMode() ? pImpl->gairaigoRound->gloss : Impl::emptyCell;
+    const auto *round = pImpl->currentGairaigo();
+    return round != nullptr ? round->gloss : Impl::emptyCell;
 }
 
 const std::string &KotobaBattle::getGairaigoSourceLanguage() const
 {
-    return isGairaigoMode() ? pImpl->gairaigoRound->sourceLanguage : Impl::emptyCell;
+    const auto *round = pImpl->currentGairaigo();
+    return round != nullptr ? round->sourceLanguage : Impl::emptyCell;
 }
 
 bool KotobaBattle::getGairaigoWasei() const
 {
-    return isGairaigoMode() && pImpl->gairaigoRound->wasei;
+    const auto *round = pImpl->currentGairaigo();
+    return round != nullptr && round->wasei;
 }
 
 bool KotobaBattle::submitGairaigoChoice(int index)
 {
-    if (!isGairaigoMode() || pImpl->state != GameState::Playing)
+    const auto *current = pImpl->currentGairaigo();
+    if (current == nullptr || pImpl->state != GameState::Playing)
     {
         return false;
     }
-    const auto &round = *pImpl->gairaigoRound;
+    const auto &round = *current;
     if (index < 0 || index >= static_cast<int>(round.choices.size()))
     {
         return false;
@@ -5501,25 +5564,27 @@ bool KotobaBattle::submitGairaigoChoice(int index)
 
 bool KotobaBattle::isHomophoneDuelMode() const
 {
-    return pImpl->mode == GameMode::HomophoneDuel && pImpl->homophoneRound.has_value();
+    return pImpl->currentHomophone() != nullptr;
 }
 
 const std::string &KotobaBattle::getHomophonePrompt() const
 {
-    return isHomophoneDuelMode() ? pImpl->homophoneRound->reading : Impl::emptyCell;
+    const auto *round = pImpl->currentHomophone();
+    return round != nullptr ? round->reading : Impl::emptyCell;
 }
 
 const std::string &KotobaBattle::getHomophoneGloss() const
 {
-    return isHomophoneDuelMode() ? pImpl->homophoneRound->gloss : Impl::emptyCell;
+    const auto *round = pImpl->currentHomophone();
+    return round != nullptr ? round->gloss : Impl::emptyCell;
 }
 
 std::vector<std::string> KotobaBattle::getHomophoneChoices() const
 {
     std::vector<std::string> out;
-    if (isHomophoneDuelMode())
+    if (const auto *round = pImpl->currentHomophone(); round != nullptr)
     {
-        for (const auto &c : pImpl->homophoneRound->choices)
+        for (const auto &c : round->choices)
         {
             out.push_back(c.surface);
         }
@@ -5530,9 +5595,9 @@ std::vector<std::string> KotobaBattle::getHomophoneChoices() const
 std::vector<std::string> KotobaBattle::getHomophoneChoiceGlosses() const
 {
     std::vector<std::string> out;
-    if (isHomophoneDuelMode())
+    if (const auto *round = pImpl->currentHomophone(); round != nullptr)
     {
-        for (const auto &c : pImpl->homophoneRound->choices)
+        for (const auto &c : round->choices)
         {
             out.push_back(c.gloss);
         }
@@ -5547,16 +5612,18 @@ int KotobaBattle::getHomophoneChosenIndex() const
 
 int KotobaBattle::getHomophoneCorrectIndex() const
 {
-    return isHomophoneDuelMode() ? pImpl->homophoneRound->correctIndex : -1;
+    const auto *round = pImpl->currentHomophone();
+    return round != nullptr ? round->correctIndex : -1;
 }
 
 bool KotobaBattle::submitHomophoneChoice(int index)
 {
-    if (!isHomophoneDuelMode() || pImpl->state != GameState::Playing)
+    const auto *current = pImpl->currentHomophone();
+    if (current == nullptr || pImpl->state != GameState::Playing)
     {
         return false;
     }
-    const auto &round = *pImpl->homophoneRound;
+    const auto &round = *current;
     if (index < 0 || index >= static_cast<int>(round.choices.size()))
     {
         return false;
@@ -5593,35 +5660,39 @@ bool KotobaBattle::submitHomophoneChoice(int index)
 
 bool KotobaBattle::isAntonymMode() const
 {
-    return pImpl->mode == GameMode::Antonym && pImpl->antonymRound.has_value();
+    return pImpl->currentAntonym() != nullptr;
 }
 
 const std::string &KotobaBattle::getAntonymPrompt() const
 {
-    return isAntonymMode() ? pImpl->antonymRound->prompt : Impl::emptyCell;
+    const auto *round = pImpl->currentAntonym();
+    return round != nullptr ? round->prompt : Impl::emptyCell;
 }
 
 const std::string &KotobaBattle::getAntonymPromptReading() const
 {
-    return isAntonymMode() ? pImpl->antonymRound->promptReading : Impl::emptyCell;
+    const auto *round = pImpl->currentAntonym();
+    return round != nullptr ? round->promptReading : Impl::emptyCell;
 }
 
 const std::string &KotobaBattle::getAntonymPromptGloss() const
 {
-    return isAntonymMode() ? pImpl->antonymRound->promptGloss : Impl::emptyCell;
+    const auto *round = pImpl->currentAntonym();
+    return round != nullptr ? round->promptGloss : Impl::emptyCell;
 }
 
 const std::string &KotobaBattle::getAntonymGloss() const
 {
-    return isAntonymMode() ? pImpl->antonymRound->gloss : Impl::emptyCell;
+    const auto *round = pImpl->currentAntonym();
+    return round != nullptr ? round->gloss : Impl::emptyCell;
 }
 
 std::vector<std::string> KotobaBattle::getAntonymChoices() const
 {
     std::vector<std::string> out;
-    if (isAntonymMode())
+    if (const auto *round = pImpl->currentAntonym(); round != nullptr)
     {
-        for (const auto &c : pImpl->antonymRound->choices)
+        for (const auto &c : round->choices)
         {
             out.push_back(c.surface);
         }
@@ -5632,9 +5703,9 @@ std::vector<std::string> KotobaBattle::getAntonymChoices() const
 std::vector<std::string> KotobaBattle::getAntonymChoiceReadings() const
 {
     std::vector<std::string> out;
-    if (isAntonymMode())
+    if (const auto *round = pImpl->currentAntonym(); round != nullptr)
     {
-        for (const auto &c : pImpl->antonymRound->choices)
+        for (const auto &c : round->choices)
         {
             out.push_back(c.reading);
         }
@@ -5645,9 +5716,9 @@ std::vector<std::string> KotobaBattle::getAntonymChoiceReadings() const
 std::vector<std::string> KotobaBattle::getAntonymChoiceGlosses() const
 {
     std::vector<std::string> out;
-    if (isAntonymMode())
+    if (const auto *round = pImpl->currentAntonym(); round != nullptr)
     {
-        for (const auto &c : pImpl->antonymRound->choices)
+        for (const auto &c : round->choices)
         {
             out.push_back(c.gloss);
         }
@@ -5662,16 +5733,18 @@ int KotobaBattle::getAntonymChosenIndex() const
 
 int KotobaBattle::getAntonymCorrectIndex() const
 {
-    return isAntonymMode() ? pImpl->antonymRound->correctIndex : -1;
+    const auto *round = pImpl->currentAntonym();
+    return round != nullptr ? round->correctIndex : -1;
 }
 
 bool KotobaBattle::submitAntonymChoice(int index)
 {
-    if (!isAntonymMode() || pImpl->state != GameState::Playing)
+    const auto *current = pImpl->currentAntonym();
+    if (current == nullptr || pImpl->state != GameState::Playing)
     {
         return false;
     }
-    const auto &round = *pImpl->antonymRound;
+    const auto &round = *current;
     if (index < 0 || index >= static_cast<int>(round.choices.size()))
     {
         return false;
@@ -5756,25 +5829,27 @@ std::vector<KotobaBattle::StrokePolyline> KotobaBattle::getKanjiStrokes(std::uin
 
 bool KotobaBattle::isClozeMode() const
 {
-    return pImpl->mode == GameMode::Cloze && pImpl->clozeRound.has_value();
+    return pImpl->currentCloze() != nullptr;
 }
 
 const std::string &KotobaBattle::getClozeBlanked() const
 {
-    return isClozeMode() ? pImpl->clozeRound->blanked : Impl::emptyCell;
+    const auto *round = pImpl->currentCloze();
+    return round != nullptr ? round->blanked : Impl::emptyCell;
 }
 
 const std::string &KotobaBattle::getClozeTranslation() const
 {
-    return isClozeMode() ? pImpl->clozeRound->translation : Impl::emptyCell;
+    const auto *round = pImpl->currentCloze();
+    return round != nullptr ? round->translation : Impl::emptyCell;
 }
 
 std::vector<std::string> KotobaBattle::getClozeChoices() const
 {
     std::vector<std::string> out;
-    if (isClozeMode())
+    if (const auto *round = pImpl->currentCloze(); round != nullptr)
     {
-        for (const auto &c : pImpl->clozeRound->choices)
+        for (const auto &c : round->choices)
         {
             out.push_back(c.surface);
         }
@@ -5785,9 +5860,9 @@ std::vector<std::string> KotobaBattle::getClozeChoices() const
 std::vector<std::string> KotobaBattle::getClozeChoiceReadings() const
 {
     std::vector<std::string> out;
-    if (isClozeMode())
+    if (const auto *round = pImpl->currentCloze(); round != nullptr)
     {
-        for (const auto &c : pImpl->clozeRound->choices)
+        for (const auto &c : round->choices)
         {
             out.push_back(c.reading);
         }
@@ -5802,21 +5877,24 @@ int KotobaBattle::getClozeChosenIndex() const
 
 int KotobaBattle::getClozeCorrectIndex() const
 {
-    return isClozeMode() ? pImpl->clozeRound->correctIndex : -1;
+    const auto *round = pImpl->currentCloze();
+    return round != nullptr ? round->correctIndex : -1;
 }
 
 const std::string &KotobaBattle::getClozeSentence() const
 {
-    return isClozeMode() ? pImpl->clozeRound->sentence : Impl::emptyCell;
+    const auto *round = pImpl->currentCloze();
+    return round != nullptr ? round->sentence : Impl::emptyCell;
 }
 
 const std::string &KotobaBattle::getClozeWordMeaning() const
 {
-    if (!isClozeMode())
+    const auto *current = pImpl->currentCloze();
+    if (current == nullptr)
     {
         return Impl::emptyCell;
     }
-    const auto &round = *pImpl->clozeRound;
+    const auto &round = *current;
     return round.choices[static_cast<std::size_t>(round.correctIndex)].meaning;
 }
 
@@ -5833,9 +5911,9 @@ const std::string &KotobaBattle::getClozeLookupContext() const
 std::vector<KotobaBattle::ClozeSentenceToken> KotobaBattle::getClozeSentenceTokens() const
 {
     std::vector<ClozeSentenceToken> out;
-    if (isClozeMode())
+    if (const auto *round = pImpl->currentCloze(); round != nullptr)
     {
-        for (const auto &t : pImpl->clozeRound->tokens)
+        for (const auto &t : round->tokens)
         {
             out.push_back({t.text, t.reading, t.meaning});
         }
@@ -5845,16 +5923,18 @@ std::vector<KotobaBattle::ClozeSentenceToken> KotobaBattle::getClozeSentenceToke
 
 int KotobaBattle::getClozeBlankIndex() const
 {
-    return isClozeMode() ? pImpl->clozeRound->blankTokenIndex : -1;
+    const auto *round = pImpl->currentCloze();
+    return round != nullptr ? round->blankTokenIndex : -1;
 }
 
 bool KotobaBattle::submitClozeChoice(int index)
 {
-    if (!isClozeMode() || pImpl->state != GameState::Playing)
+    const auto *current = pImpl->currentCloze();
+    if (current == nullptr || pImpl->state != GameState::Playing)
     {
         return false;
     }
-    const auto &round = *pImpl->clozeRound;
+    const auto &round = *current;
     if (index < 0 || index >= static_cast<int>(round.choices.size()))
     {
         return false;
@@ -5875,22 +5955,25 @@ bool KotobaBattle::submitClozeChoice(int index)
 
 bool KotobaBattle::isPatternHuntMode() const
 {
-    return pImpl->mode == GameMode::PatternHunt && pImpl->huntRound.has_value();
+    return pImpl->currentHunt() != nullptr;
 }
 
 const std::string &KotobaBattle::getPatternHuntBlanked() const
 {
-    return isPatternHuntMode() ? pImpl->huntRound->blanked : Impl::emptyCell;
+    const auto *round = pImpl->currentHunt();
+    return round != nullptr ? round->blanked : Impl::emptyCell;
 }
 
 const std::string &KotobaBattle::getPatternHuntTranslation() const
 {
-    return isPatternHuntMode() ? pImpl->huntRound->translation : Impl::emptyCell;
+    const auto *round = pImpl->currentHunt();
+    return round != nullptr ? round->translation : Impl::emptyCell;
 }
 
 std::vector<std::string> KotobaBattle::getPatternHuntChoices() const
 {
-    return isPatternHuntMode() ? pImpl->huntRound->choices : std::vector<std::string>{};
+    const auto *round = pImpl->currentHunt();
+    return round != nullptr ? round->choices : std::vector<std::string>{};
 }
 
 int KotobaBattle::getPatternHuntChosenIndex() const
@@ -5900,36 +5983,42 @@ int KotobaBattle::getPatternHuntChosenIndex() const
 
 int KotobaBattle::getPatternHuntCorrectIndex() const
 {
-    return isPatternHuntMode() ? pImpl->huntRound->correctIndex : -1;
+    const auto *round = pImpl->currentHunt();
+    return round != nullptr ? round->correctIndex : -1;
 }
 
 const std::string &KotobaBattle::getPatternHuntSentence() const
 {
-    return isPatternHuntMode() ? pImpl->huntRound->sentence : Impl::emptyCell;
+    const auto *round = pImpl->currentHunt();
+    return round != nullptr ? round->sentence : Impl::emptyCell;
 }
 
 const std::string &KotobaBattle::getPatternHuntPatternName() const
 {
-    return isPatternHuntMode() ? pImpl->huntRound->patternName : Impl::emptyCell;
+    const auto *round = pImpl->currentHunt();
+    return round != nullptr ? round->patternName : Impl::emptyCell;
 }
 
 int KotobaBattle::getPatternHuntLesson() const
 {
-    return isPatternHuntMode() ? pImpl->huntRound->lesson : 0;
+    const auto *round = pImpl->currentHunt();
+    return round != nullptr ? round->lesson : 0;
 }
 
 int KotobaBattle::getPatternHuntPage() const
 {
-    return isPatternHuntMode() ? pImpl->huntRound->page : 0;
+    const auto *round = pImpl->currentHunt();
+    return round != nullptr ? round->page : 0;
 }
 
 bool KotobaBattle::submitPatternHuntChoice(int index)
 {
-    if (!isPatternHuntMode() || pImpl->state != GameState::Playing)
+    const auto *current = pImpl->currentHunt();
+    if (current == nullptr || pImpl->state != GameState::Playing)
     {
         return false;
     }
-    const auto &round = *pImpl->huntRound;
+    const auto &round = *current;
     if (index < 0 || index >= static_cast<int>(round.choices.size()))
     {
         return false;

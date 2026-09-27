@@ -95,9 +95,9 @@ std::string base64_encode(char const *bytes_to_encode, size_t in_len)
 // NOSONAR — base64 bit manipulation is clearer with unsigned char
 std::string base64_decode(std::string const &encoded_string)
 {
-    int in_len = encoded_string.size();
+    std::size_t in_len = encoded_string.size();
     int i = 0;
-    int in_ = 0;
+    std::size_t in_ = 0;
     std::array<unsigned char, 4> char_array_4{}; // NOSONAR
     std::array<unsigned char, 3> char_array_3{}; // NOSONAR
     std::string ret;
@@ -111,7 +111,7 @@ std::string base64_decode(std::string const &encoded_string)
         {
             for (i = 0; i < 4; i++)
             {
-                char_array_4[i] = base64_chars.find(char_array_4[i]);
+                char_array_4[i] = static_cast<unsigned char>(base64_chars.find(static_cast<char>(char_array_4[i])));
             }
 
             char_array_3[0] = (char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4);         // NOSONAR
@@ -120,7 +120,7 @@ std::string base64_decode(std::string const &encoded_string)
 
             for (i = 0; (i < 3); i++)
             {
-                ret += char_array_3[i];
+                ret += static_cast<char>(char_array_3[i]);
             }
             i = 0;
         }
@@ -135,7 +135,7 @@ std::string base64_decode(std::string const &encoded_string)
 
         for (int j = 0; j < 4; j++)
         {
-            char_array_4[j] = base64_chars.find(char_array_4[j]);
+            char_array_4[j] = static_cast<unsigned char>(base64_chars.find(static_cast<char>(char_array_4[j])));
         }
 
         char_array_3[0] = (char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4);         // NOSONAR
@@ -144,7 +144,7 @@ std::string base64_decode(std::string const &encoded_string)
 
         for (int j = 0; (j < i - 1); j++)
         {
-            ret += char_array_3[j];
+            ret += static_cast<char>(char_array_3[j]);
         }
     }
 

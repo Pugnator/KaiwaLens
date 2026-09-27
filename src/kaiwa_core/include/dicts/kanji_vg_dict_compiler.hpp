@@ -4,12 +4,7 @@
 #include "base_dict_compiler.hpp"
 #include "corpus_base.hpp"
 #include <libxml/xmlstring.h>
-
-using xmlNode = struct _xmlNode;
-using xmlNodePtr = xmlNode *;
-
-using xmlDoc = struct _xmlDoc;
-using xmlDocPtr = xmlDoc *;
+#include <libxml/tree.h> // xmlNodePtr, xmlDocPtr
 
 class KanjiVgDictCompilerDom : public BaseDictCompiler
 {

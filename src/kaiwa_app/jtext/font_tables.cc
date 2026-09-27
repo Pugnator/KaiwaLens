@@ -74,7 +74,7 @@ std::vector<uint16_t> coverage(Reader &r, std::size_t at)
         out.reserve(count);
         for (uint16_t i = 0; i < count; ++i)
         {
-            out.push_back(r.u16(at + 4 + 2u * i));
+            out.push_back(r.u16(at + 4 + std::size_t{2} * i));
         }
     }
     else if (format == 2)
@@ -82,7 +82,7 @@ std::vector<uint16_t> coverage(Reader &r, std::size_t at)
         const uint16_t ranges = r.u16(at + 2);
         for (uint16_t i = 0; i < ranges; ++i)
         {
-            const std::size_t rec = at + 4 + 6u * i;
+            const std::size_t rec = at + 4 + std::size_t{6} * i;
             const uint16_t start = r.u16(rec);
             const uint16_t end = r.u16(rec + 2);
             const uint16_t startIndex = r.u16(rec + 4);
@@ -199,7 +199,7 @@ std::vector<uint16_t> lookupsFor(Reader &r, uint32_t gsub, uint32_t feature)
         const uint16_t n = r.u16(table + 2);
         for (uint16_t i = 0; i < n; ++i)
         {
-            lookups.push_back(r.u16(table + 4 + 2u * i));
+            lookups.push_back(r.u16(table + 4 + std::size_t{2} * i));
         }
     }
     std::sort(lookups.begin(), lookups.end());
@@ -226,7 +226,7 @@ std::vector<std::pair<uint16_t, uint16_t>> applyLookups(Reader &r, uint32_t gsub
         std::unordered_map<uint16_t, uint16_t> pass;
         for (uint16_t s = 0; s < subtables; ++s)
         {
-            std::size_t sub = lookup + r.u16(lookup + 6 + 2u * s);
+            std::size_t sub = lookup + r.u16(lookup + 6 + std::size_t{2} * s);
             uint16_t subType = type;
             if (type == 7) // Extension: the real subtable further on
             {
@@ -282,15 +282,16 @@ std::optional<FontTables> FontTables::read(std::span<const uint8_t> bytes)
         const std::size_t rec = 12 + 16u * i;
         tables[r.u32(rec)] = {r.u32(rec + 8), r.u32(rec + 12)};
     }
-    if (r.bad() || !tables.contains(tag("cmap")))
-    {
-        return std::nullopt;
-    }
     const auto find = [&](const char (&t)[5]) -> std::optional<Table>
     {
         const auto it = tables.find(tag(t));
         return it == tables.end() ? std::nullopt : std::optional<Table>(it->second);
     };
+    const auto cmap = find("cmap");
+    if (r.bad() || !cmap)
+    {
+        return std::nullopt;
+    }
 
     FontTables out;
     if (const auto head = find("head"))
@@ -314,7 +315,7 @@ std::optional<FontTables> FontTables::read(std::span<const uint8_t> bytes)
 
     // ── cmap: the full-repertoire subtable if there is one, else the BMP one.
     {
-        const uint32_t base = find("cmap")->offset;
+        const uint32_t base = cmap->offset;
         const uint16_t count = r.u16(base + 2);
         uint32_t format12 = 0;
         uint32_t format4 = 0;
@@ -349,15 +350,15 @@ std::optional<FontTables> FontTables::read(std::span<const uint8_t> bytes)
         {
             const uint16_t segments = r.u16(format4 + 6) / 2;
             const std::size_t ends = format4 + 14;
-            const std::size_t starts = ends + 2u * segments + 2;
-            const std::size_t deltas = starts + 2u * segments;
-            const std::size_t rangeOffsets = deltas + 2u * segments;
+            const std::size_t starts = ends + std::size_t{2} * segments + 2;
+            const std::size_t deltas = starts + std::size_t{2} * segments;
+            const std::size_t rangeOffsets = deltas + std::size_t{2} * segments;
             for (uint16_t s = 0; s < segments; ++s)
             {
-                const uint16_t end = r.u16(ends + 2u * s);
-                const uint16_t start = r.u16(starts + 2u * s);
-                const uint16_t delta = r.u16(deltas + 2u * s);
-                const std::size_t rangeAt = rangeOffsets + 2u * s;
+                const uint16_t end = r.u16(ends + std::size_t{2} * s);
+                const uint16_t start = r.u16(starts + std::size_t{2} * s);
+                const uint16_t delta = r.u16(deltas + std::size_t{2} * s);
+                const std::size_t rangeAt = rangeOffsets + std::size_t{2} * s;
                 const uint16_t rangeOffset = r.u16(rangeAt);
                 for (uint32_t c = start; c <= end && c != 0xFFFF; ++c)
                 {
@@ -368,7 +369,7 @@ std::optional<FontTables> FontTables::read(std::span<const uint8_t> bytes)
                     }
                     else
                     {
-                        glyph = r.u16(rangeAt + rangeOffset + 2u * (c - start));
+                        glyph = r.u16(rangeAt + rangeOffset + std::size_t{2} * (c - start));
                         glyph = glyph == 0 ? 0 : static_cast<uint16_t>(glyph + delta);
                     }
                     if (glyph == 0)

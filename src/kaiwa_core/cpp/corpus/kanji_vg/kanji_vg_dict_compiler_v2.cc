@@ -580,11 +580,11 @@ UpdateResult KanjiVgDictCompilerV2::compile(bool force)
 
     auto dictTime = dict.last_update;
     auto kanjiSvgUrl = dict.urls[0];
-    LOG_DEBUG("Current dictionary's date: {}", ctime(&dictTime));
+    LOG_DEBUG("Current dictionary's date: {}", dateText(dictTime));
     if (dictTime)
     {
         const time_t serverTime = urlGetDatetime(kanjiSvgUrl);
-        LOG_DEBUG("Server dictionary's date: {}", ctime(&serverTime));
+        LOG_DEBUG("Server dictionary's date: {}", dateText(serverTime));
         // Up to date when our copy is at least as new as the server's. This
         // read "<=" — up to date when the SERVER is newer — which inverted
         // every decision: JMdict skipped a genuinely newer file while UniDic

@@ -138,7 +138,7 @@ Image resizeBilinear(const ImageView &src, int width, int height)
                 const double bottom = v10 + (v11 - v10) * wx;
                 const double v = top + (bottom - top) * wy;
                 dst[static_cast<std::size_t>(x) * ch + c] =
-                    static_cast<uint8_t>(std::min(255.0, std::max(0.0, std::lround(v) * 1.0)));
+                    static_cast<uint8_t>(std::min(255.0, std::max(0.0, static_cast<double>(std::lround(v)))));
             }
         }
     }
