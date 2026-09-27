@@ -15,6 +15,7 @@
 #include "app_fonts.hpp"
 #include "jtext/jtext_widget.hpp"
 #include "logger/log.hpp"
+#include "window_identity.hpp"
 #include "metrics/profiler.hpp"
 
 #include <algorithm>
@@ -83,6 +84,7 @@ bool create()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    hintKaiwaWindowIdentity();
     g_window = glfwCreateWindow(64, 64, "KaiwaLens popups", nullptr, nullptr);
     glfwDefaultWindowHints();
     if (g_window == nullptr)

@@ -13,5 +13,9 @@ common.error = Ошибка
 common.app_name = KaiwaLens
 # en: KaiwaLens is already running. Its icon is in the tray, next to the clock.
 common.already_running = KaiwaLens уже запущен. Его значок — в трее, рядом с часами.
+# en: Japanese reading aid
+common.desktop_generic_name = Помощник для чтения по-японски
+# en: Read Japanese on your screen, word by word
+common.desktop_comment = Читайте японский текст на экране слово за словом
 # en: {value}%
 common.percent = {value} %

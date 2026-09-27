@@ -132,3 +132,25 @@ TEST(Locations, AnInstalledCopyThatIsNotAnAppImageStillUsesXdg)
     EXPECT_EQ(at(LocationRole::Data, in), "/home/aki/.local/share/KaiwaLens");
     EXPECT_EQ(at(LocationRole::Resources, in), "/opt/kaiwalens/usr/share/kaiwalens");
 }
+
+TEST(Locations, InAnAppImageNothingWritableIsBesideTheBinary)
+{
+    // Spec 026 T040: the image is read-only, and nothing Kotoba Battle keeps
+    // - settings, match history, the log, update staging, the lock - may
+    // resolve inside the mounted image or beside the file it was run from.
+    auto in = onLinux({{"HOME", "/home/aki"},
+                       {"APPIMAGE", "/home/aki/Apps/KotobaBattle-x86_64.AppImage"},
+                       {"APPDIR", "/tmp/.mount_KotobaQ1"},
+                       {"XDG_RUNTIME_DIR", "/run/user/1000"}});
+    in.appId = "KotobaBattle";
+    in.executableDir = "/tmp/.mount_KotobaQ1/usr/bin";
+    for (auto role :
+         {LocationRole::Config, LocationRole::Data, LocationRole::State, LocationRole::Cache, LocationRole::Runtime})
+    {
+        const std::string path = at(role, in);
+        EXPECT_EQ(path.rfind("/tmp/.mount_KotobaQ1", 0), std::string::npos) << path;
+        EXPECT_EQ(path.rfind("/home/aki/Apps", 0), std::string::npos) << path;
+    }
+    // Only what the program ships is read from the image.
+    EXPECT_EQ(at(LocationRole::Resources, in), "/tmp/.mount_KotobaQ1/usr/share/kaiwalens");
+}

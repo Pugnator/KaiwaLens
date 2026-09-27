@@ -12,6 +12,11 @@ common.error = Error
 common.app_name = KaiwaLens
 # A message box, if KaiwaLens is started while it is already running.
 common.already_running = KaiwaLens is already running. Its icon is in the tray, next to the clock.
+# Linux: the entry KaiwaLens writes for itself in the desktop's application menu.
+# A few words under its name, saying what it is.
+common.desktop_generic_name = Japanese reading aid
+# The longer line some menus show when the pointer rests on it.
+common.desktop_comment = Read Japanese on your screen, word by word
 
 # A percentage: {value} is a number already written the language's way.
 common.percent = {value}%

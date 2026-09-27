@@ -246,6 +246,7 @@ set(TESTCASE_PLATFORM
 if(UNIX AND NOT APPLE AND NOT ANDROID)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_instance_unix.cc)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_locale_posix.cc)
+  list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_desktop_entry.cc)
 endif()
 
 set(TESTCASE_TOKENIZER

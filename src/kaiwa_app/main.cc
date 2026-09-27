@@ -45,6 +45,8 @@
 #include "metrics/profiler.hpp"
 #include "tray.hpp"
 #include "kaiwa/platform/platform.hpp"
+#include "kaiwa/platform/desktop.hpp"
+#include "window_identity.hpp"
 #include "kaiwa/platform/clipboard.hpp"
 #include "kaiwa/platform/session_lock.hpp"
 #include "kaiwa/platform/overlay.hpp"
@@ -199,6 +201,13 @@ int main(int argc, char **argv)
     {
         restarted = restarted || std::string_view(argv[i]) == "--restarted";
         logSession = logSession || std::string_view(argv[i]) == "--log-session";
+        // Undo what an AppImage's first start put in the desktop's menus.
+        if (std::string_view(argv[i]) == "--remove-desktop-entry")
+        {
+            const bool removed = Kaiwa::Platform::Desktop::remove(kKaiwaDesktopId);
+            std::fprintf(stderr, "%s\n", removed ? "Removed." : Kaiwa::Platform::Desktop::lastError().c_str());
+            return removed ? 0 : 1;
+        }
     }
     // What this system offers and which implementation each service uses,
     // on stderr, for bug reports (spec 026, contracts/command-channel.md).
@@ -278,6 +287,27 @@ int main(int argc, char **argv)
                                       Kaiwa::Platform::Prompt::Kind::Error);
         return 0;
     }
+    // An AppImage puts itself in the desktop's menus (FR-019); elsewhere
+    // the installer or the package did.
+    {
+        using Kaiwa::Platform::Desktop::Result;
+        // In the learner's interface language: the language KaiwaLens
+        // speaks to them in.
+        const auto result = Kaiwa::Platform::Desktop::ensure({kKaiwaDesktopId,
+                                                              KaiwaUI::Text::tr("common.app_name"),
+                                                              KaiwaUI::Text::tr("common.desktop_generic_name"),
+                                                              KaiwaUI::Text::tr("common.desktop_comment"),
+                                                              {"Education", "Languages"}});
+        if (result == Result::Written || result == Result::Updated)
+        {
+            LOG_INFO("Desktop entry {}\n", result == Result::Written ? "written" : "updated for this file");
+        }
+        else if (result == Result::Failed || !Kaiwa::Platform::Desktop::lastError().empty())
+        {
+            LOG_INFO("Desktop entry: {}\n", Kaiwa::Platform::Desktop::lastError());
+        }
+    }
+
     // Logged, not fatal: a refused registration used to end the process
     // here, although the notification is only ever logged.
     Kaiwa::Platform::SessionLock::watch();

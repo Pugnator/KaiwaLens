@@ -25,11 +25,15 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 
+#include <cstdio>
 #include <string_view>
+#include <variant>
 
+#include "kaiwa/platform/desktop.hpp"
 #include "kaiwa/platform/display.hpp"
 #include "kaiwa/platform/icon.hpp"
 #include "kaiwa/platform/instance.hpp"
+#include "kaiwa/platform/locations.hpp"
 #include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/process.hpp"
 #include "kaiwa/platform/prompt.hpp"
@@ -65,6 +69,9 @@
  * placement, opacity) and reports "the user left" by storing Idle — which
  * for a single-purpose process means exit.
  */
+/// The application's name on a Linux desktop (spec 026 FR-019).
+constexpr const char *kDesktopId = "org.kaiwalens.KotobaBattle";
+
 std::atomic<KaiwaMode> kaiwaCurrentMode{KaiwaMode::KotobaBattle};
 std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
 std::atomic<bool> isAppRunning{true};
@@ -202,16 +209,43 @@ enum class UpdateFlow
 std::atomic<UpdateFlow> updateFlow{UpdateFlow::Idle};
 std::atomic<int> updatePercent{-1};
 
-/// Where this install keeps its own downloads: <data root>/updates,
-/// beside db/ — surviving reinstalls the way the corpus does.
+/// Where this install keeps its own downloads: the platform's cache folder
+/// (spec 026 T040) - updates/ beside the executable on Windows and in a
+/// build tree, as before, and ~/.cache/KotobaBattle/updates for a package.
 std::filesystem::path updateStagingDir()
 {
-    std::filesystem::path root = std::filesystem::path(Settings::getMainDatabasePath()).parent_path();
-    if (root.has_parent_path())
+    return Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::Cache);
+}
+
+/// What the platform has to say, once a frame: a logout's SIGTERM, or a
+/// second start asking this one to come forward (spec 026 T039).
+void handlePlatformEvents()
+{
+    Kaiwa::Platform::pump();
+    Kaiwa::Platform::Event event;
+    while (Kaiwa::Platform::nextEvent(event))
     {
-        root = root.parent_path();
+        if (std::holds_alternative<Kaiwa::Platform::QuitRequested>(event))
+        {
+            // As the window's X: the close handling that follows cancels a
+            // download in flight properly rather than abandoning it.
+            LOG_INFO("Quit requested by the system\n");
+            glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
+        }
+        else if (const auto *command = std::get_if<Kaiwa::Platform::InstanceCommand>(&event))
+        {
+            LOG_INFO("Instance command '{}' from a second start\n", command->command);
+            if (command->command == "activate")
+            {
+                glfwShowWindow(overlayWindow);
+                glfwFocusWindow(overlayWindow);
+            }
+            else if (command->command == "quit")
+            {
+                glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
+            }
+        }
     }
-    return root / "updates";
 }
 
 void startUpdateCheck()
@@ -646,6 +680,9 @@ int main(int argc, char **argv)
     RECORD_CALL();
     // What this system offers and which implementation each service uses,
     // on stderr, for bug reports (spec 026, contracts/command-channel.md).
+    // "Restart now" after a dictionary update (update_window.cc) starts the
+    // new copy first and says so: it waits for the old one to go.
+    bool restarted = false;
     for (int i = 1; i < argc; ++i)
     {
         if (std::string_view(argv[i]) == "--log-session")
@@ -653,14 +690,72 @@ int main(int argc, char **argv)
             Kaiwa::Platform::printReport({"KotobaBattle", /*overlay=*/false});
             return 0;
         }
+        // Undo what an AppImage's first start put in the desktop's menus.
+        if (std::string_view(argv[i]) == "--remove-desktop-entry")
+        {
+            const bool removed = Kaiwa::Platform::Desktop::remove(kDesktopId);
+            std::fprintf(stderr, "%s\n", removed ? "Removed." : Kaiwa::Platform::Desktop::lastError().c_str());
+            return removed ? 0 : 1;
+        }
+        restarted = restarted || std::string_view(argv[i]) == "--restarted";
     }
 
-    // The handshake with the installer: kotoba.iss waits for this lock to
-    // disappear before touching files; the platform holds it until the
-    // process ends. A second copy is not refused - yet (spec 026 T039).
-    Kaiwa::Platform::Instance::acquire("KotobaBattle");
+    // One copy (spec 026 T039). The lock is also the installer's handshake:
+    // kotoba.iss waits for it to disappear before touching files, and the
+    // platform holds it until the process ends. A second start hands over
+    // to the running copy where the system has a channel (Linux), and says
+    // so where it has none - two copies would write one match history.
+    if (!Kaiwa::Platform::Instance::acquire("KotobaBattle", restarted ? 15000 : 0))
+    {
+        if (Kaiwa::Platform::Instance::send("KotobaBattle", "activate") != "ok")
+        {
+            Kaiwa::Platform::Prompt::tell("Kotoba Battle", "Kotoba Battle is already running.",
+                                          Kaiwa::Platform::Prompt::Kind::Information);
+        }
+        return 0;
+    }
 
-    kaiwaCoreInit(); // explicit — loading the DLL no longer configures anything (#366)
+    // The session, before GLFW: on Linux it chooses GLFW's platform.
+    if (!Kaiwa::Platform::init({"KotobaBattle", /*overlay=*/false}))
+    {
+        return 1;
+    }
+    Kaiwa::Platform::Instance::listen();
+
+    // Where things live (spec 026 T039-T040). Windows and a build tree keep
+    // everything beside the executable and name nothing; a package names
+    // the XDG folders, before anything reads the settings.
+    Kaiwa::Platform::Locations::init("KotobaBattle");
+    KaiwaCoreConfig coreConfig;
+    if (Kaiwa::Platform::session().system != Kaiwa::Platform::System::Windows)
+    {
+        using Kaiwa::Platform::LocationRole;
+        namespace Locations = Kaiwa::Platform::Locations;
+        coreConfig.configPath = (Locations::get(LocationRole::Config) / "config.yml").string();
+        coreConfig.appDir = Locations::get(LocationRole::Data).string();
+        coreConfig.resourcesDir = Locations::get(LocationRole::Resources).string();
+        coreConfig.stateDir = Locations::get(LocationRole::State).string();
+    }
+    kaiwaCoreInit(coreConfig); // explicit — loading the DLL no longer configures anything (#366)
+
+    // An AppImage puts itself in the desktop's menus (FR-019); elsewhere
+    // the installer or the package did.
+    {
+        const auto result = Kaiwa::Platform::Desktop::ensure({kDesktopId,
+                                                              "Kotoba Battle",
+                                                              "Japanese vocabulary game",
+                                                              "Learn Japanese words by playing",
+                                                              {"Education", "Game"}});
+        using Kaiwa::Platform::Desktop::Result;
+        if (result == Result::Written || result == Result::Updated)
+        {
+            LOG_INFO("Desktop entry {}\n", result == Result::Written ? "written" : "updated for this file");
+        }
+        else if (result == Result::Failed || !Kaiwa::Platform::Desktop::lastError().empty())
+        {
+            LOG_INFO("Desktop entry: {}\n", Kaiwa::Platform::Desktop::lastError());
+        }
+    }
     {
         const auto &settings = Settings::SettingsManager::get();
         Log::get().configure(logTypeFromName(settings.getString("log_type", "file")),
@@ -689,6 +784,11 @@ int main(int argc, char **argv)
     // the OS default position and jumping to centre a moment later read
     // as two different windows (field feedback).
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+    // The name the dock matches against the desktop entry's StartupWMClass
+    // (X11) or file name (Wayland); ignored on Windows.
+    glfwWindowHintString(GLFW_X11_CLASS_NAME, kDesktopId);
+    glfwWindowHintString(GLFW_X11_INSTANCE_NAME, kDesktopId);
+    glfwWindowHintString(GLFW_WAYLAND_APP_ID, kDesktopId);
     overlayWindow = glfwCreateWindow(860, 720, "ことばバトル — Kotoba Battle", nullptr, nullptr);
     if (overlayWindow == nullptr)
     {
@@ -760,7 +860,17 @@ int main(int argc, char **argv)
     drawSplashFrame("Waking up");
     glfwSwapBuffers(overlayWindow);
 
-    startUpdateCheck();
+    // Linux packages update themselves with spec 026 US6; until then the
+    // Windows installer's manifest must not be offered to them.
+    if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::Windows)
+    {
+        startUpdateCheck();
+    }
+    else
+    {
+        LOG_INFO(
+            "Update check: not offered on this system until the Linux packages update themselves (spec 026 US6)\n");
+    }
     std::atomic<int> probeResult{-1};
     std::thread probe(
         [&probeResult]
@@ -790,6 +900,7 @@ int main(int argc, char **argv)
     double closeAskedAt = -1.0;
     while (probeResult.load() < 0 || (closeAskedAt < 0.0 && glfwGetTime() - splashShownAt < 0.7))
     {
+        handlePlatformEvents();
         glfwPollEvents();
         if (closeAskedAt < 0.0 && glfwWindowShouldClose(overlayWindow))
         {
@@ -826,6 +937,7 @@ int main(int argc, char **argv)
 
     while (isAppRunning.load(std::memory_order_relaxed))
     {
+        handlePlatformEvents();
         glfwPollEvents();
 
         // One frame per iteration, owned here rather than by whichever
@@ -948,6 +1060,8 @@ int main(int argc, char **argv)
     ImGui::DestroyContext();
     glfwDestroyWindow(overlayWindow);
     glfwTerminate();
+    Kaiwa::Platform::Instance::release();
+    Kaiwa::Platform::shutdown();
     // _Exit skips atexit, so settle the library's debts (the metrics
     // report) here; the call is idempotent.
     kaiwaCoreShutdown();

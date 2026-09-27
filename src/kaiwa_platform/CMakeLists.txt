@@ -23,13 +23,14 @@ set(KAIWA_PLATFORM_COMMON
 # Services that need no window, so the tests can link them on every system:
 # the system's side of the locale, and on Windows the UTF-16 helpers.
 # On Linux also the single-instance lock and the command channel, which
-# tests/cpp/platform/tst_instance_unix.cc runs two of.
+# tests/cpp/platform/tst_instance_unix.cc runs two of, and the AppImage's
+# desktop entry (tst_desktop_entry.cc).
 if(WIN32)
-  list(APPEND KAIWA_PLATFORM_COMMON win32/text_win32.cc win32/locale_win32.cc)
+  list(APPEND KAIWA_PLATFORM_COMMON win32/text_win32.cc win32/locale_win32.cc win32/desktop_win32.cc)
 else()
   list(APPEND KAIWA_PLATFORM_COMMON linux/locale_posix.cc)
   if(NOT APPLE AND NOT ANDROID)
-    list(APPEND KAIWA_PLATFORM_COMMON linux/instance_unix.cc)
+    list(APPEND KAIWA_PLATFORM_COMMON linux/instance_unix.cc linux/desktop_entry.cc)
   endif()
 endif()
 

@@ -9,6 +9,7 @@
 #include <GLFW/glfw3.h>
 #include "kaiwa/platform/overlay.hpp"
 #include "kaiwa/platform/display.hpp"
+#include "window_identity.hpp"
 #include "glad/glad.h"
 #include "kaiwa_snippet.hpp"
 #include "ocr/ocr_engine.hpp"
@@ -253,6 +254,7 @@ GLFWwindow *captureOverlayInit()
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
     glfwWindowHint(GLFW_FLOATING, GLFW_TRUE);
+    hintKaiwaWindowIdentity();
     GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptr, nullptr);
     glfwDefaultWindowHints();
     if (!win)
