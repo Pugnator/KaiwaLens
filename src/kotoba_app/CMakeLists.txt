@@ -54,6 +54,9 @@ add_executable(KOTOBA_APP
 kaiwa_embed_languages(KOTOBA_APP)
 # The window icon on Linux; Windows has it from the .rc (spec 026 T029).
 kaiwa_embed_icon(KOTOBA_APP "${CMAKE_CURRENT_SOURCE_DIR}/kotoba.ico" kotoba)
+# The Linux package (spec 026 T043): cmake --build build --target kotoba_appimage
+kaiwa_add_appimage(TARGET KOTOBA_APP NAME KotobaBattle ID org.kaiwalens.KotobaBattle ICONS kotoba
+                   OUTPUT_TARGET kotoba_appimage)
 kaiwa_embed_fonts(KOTOBA_APP)
 separate_release_and_debug(KOTOBA_APP)
 

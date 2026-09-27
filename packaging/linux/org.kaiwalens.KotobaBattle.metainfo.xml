@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.kaiwalens.KotobaBattle</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Kotoba Battle</name>
+  <summary>Learn Japanese words by playing</summary>
+  <description>
+    <p>
+      Kotoba Battle is a set of word games for learners of Japanese: readings,
+      kanji, stroke order and sentences, played against the clock. It downloads
+      its dictionaries once, then plays offline.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.kaiwalens.KotobaBattle.desktop</launchable>
+  <url type="homepage">https://kaiwalens.org</url>
+  <developer id="org.kaiwalens">
+    <name>Pugnator</name>
+  </developer>
+  <categories>
+    <category>Education</category>
+    <category>Game</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>

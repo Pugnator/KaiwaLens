@@ -15,7 +15,9 @@
 # Windows Tests job builds them. Stage 2 (T032, T036): both applications,
 # the interface test host, kaiwa_bench and the OCR suites build, with OCR
 # (ONNX Runtime, static OpenCV) and MeCab, and each application prints its
-# session report. The interface tests run under Xvfb from T048.
+# session report. Stage 3 (T044): Kotoba Battle's AppImage is built, kept as
+# an artifact and started headless under Xvfb. The interface tests run
+# under Xvfb from T048.
 name: Linux
 
 concurrency:
@@ -40,6 +42,8 @@ on:
       - 'CMakePresets.json'
       - 'cmake/**'
       - 'externals/**'
+      - 'packaging/**'
+      - 'tools/ico_to_png.py'
       - '.gitmodules'
       - '.github/workflows/linux.yml'
 
@@ -77,7 +81,8 @@ jobs:
           gcc-13 g++-13 make cmake ninja-build ccache python3 python3-pip \
           libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev \
           pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
-          libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl
+          libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl \
+          file xvfb xauth libgl1-mesa-dri libglx-mesa0
         # gh fetches the PP-OCR models: release assets of this private
         # repository, which an anonymous download cannot reach.
         curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
@@ -208,6 +213,37 @@ jobs:
           echo "::error title=OCR smoke skipped::only ${passed:-0} ran - are the models there?"
           exit 1
         fi
+
+    # The game as a learner gets it: one file, started on a bare X server
+    # with software GL in a throwaway home (packaging/linux/smoke_appimage.sh).
+    # linuxdeploy, appimagetool and the runtime, pinned in appimage_build.cmake.
+    - name: Restore the AppImage tools
+      id: appimage-tools
+      uses: actions/cache/restore@v4
+      with:
+        path: build/appimage-tools
+        key: linux-appimage-tools-${{ hashFiles('cmake/appimage_build.cmake') }}
+
+    - name: Kotoba Battle AppImage
+      run: |
+        cmake --build build --target kotoba_appimage
+        LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
+          bash packaging/linux/smoke_appimage.sh build/KotobaBattle-*-x86_64.AppImage KotobaBattle org.kaiwalens.KotobaBattle
+
+    - name: Keep the AppImage
+      uses: actions/upload-artifact@v4
+      with:
+        name: KotobaBattle-AppImage
+        path: build/KotobaBattle-*-x86_64.AppImage
+        if-no-files-found: error
+        retention-days: 14
+
+    - name: Save the AppImage tools
+      if: always() && steps.appimage-tools.outputs.cache-hit != 'true' && hashFiles('build/appimage-tools/runtime-x86_64') != ''
+      uses: actions/cache/save@v4
+      with:
+        path: build/appimage-tools
+        key: linux-appimage-tools-${{ hashFiles('cmake/appimage_build.cmake') }}
 
     - name: Run the Lua suites
       run: |

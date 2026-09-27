@@ -1,0 +1,30 @@
+#!/bin/sh
+# AppRun for @APPIMAGE_NAME@ (spec 026 T043, research R15): what runs when
+# the AppImage is started.
+#
+# The program is built with GCC 13 on the Ubuntu 22.04 baseline, and needs
+# a newer libstdc++ than 22.04 has. That library travels in
+# usr/optional/libstdc++ and is used only when it is newer than the
+# system's: an older copy forced on a newer system would break the host
+# libraries loaded into the process (Mesa's LLVM, for one).
+HERE="$(dirname "$(readlink -f "$0")")"
+
+bundled_dir="$HERE/usr/optional/libstdc++"
+if [ -e "$bundled_dir/libstdc++.so.6" ]; then
+    ours="$(cat "$bundled_dir/version" 2>/dev/null)"
+    theirs=""
+    for candidate in \
+        "$( (ldconfig -p || /sbin/ldconfig -p) 2>/dev/null | awk '/libstdc\+\+\.so\.6 .*x86-64/ {print $NF; exit}')" \
+        /usr/lib/x86_64-linux-gnu/libstdc++.so.6 /usr/lib64/libstdc++.so.6 /usr/lib/libstdc++.so.6; do
+        [ -n "$candidate" ] && [ -e "$candidate" ] || continue
+        # libstdc++.so.6.0.<N>: N grows with every GCC release.
+        theirs="$(readlink -f "$candidate" | sed -n 's/.*libstdc++\.so\.6\.0\.\([0-9][0-9]*\)$/\1/p')"
+        [ -n "$theirs" ] && break
+    done
+    if [ -z "$theirs" ] || { [ -n "$ours" ] && [ "$ours" -gt "$theirs" ]; }; then
+        LD_LIBRARY_PATH="$bundled_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        export LD_LIBRARY_PATH
+    fi
+fi
+
+exec "$HERE/usr/bin/@APPIMAGE_BINARY@" "$@"
