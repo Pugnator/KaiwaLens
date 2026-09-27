@@ -3,9 +3,9 @@
 # spec 026): the tests, the CLI, both applications, the interface test host,
 # kaiwa_bench and the OCR suites, with OCR and MeCab.
 #
-# The baseline the packages are built on is Ubuntu 22.04 with GCC 13 from
-# ppa:ubuntu-toolchain-r/test; the CI job lists the packages it installs.
-# Anything newer builds too. Extra CMake options pass through:
+# The baseline the packages are built on is Ubuntu 26.04 with its own GCC
+# (research R13); the CI job lists the packages it installs. Older systems
+# are best effort. Extra CMake options pass through:
 #
 #   ./linux_build.sh                               # Release, into build/
 #   ./linux_build.sh -DCMAKE_BUILD_TYPE=Debug

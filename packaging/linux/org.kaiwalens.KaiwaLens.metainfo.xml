@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.kaiwalens.KaiwaLens</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>KaiwaLens</name>
+  <name xml:lang="ru">KaiwaLens</name>
+  <summary>Read Japanese on your screen, word by word</summary>
+  <summary xml:lang="ru">Читайте японский текст на экране слово за словом</summary>
+  <description>
+    <p>
+      KaiwaLens reads the Japanese on your screen - a video's subtitles, a
+      game, a web page - and lays it out word by word over the text itself.
+      Rest the pointer on a word to see its reading and meaning; save it to
+      Anki in one click.
+    </p>
+    <p xml:lang="ru">
+      KaiwaLens читает японский текст на экране - субтитры, игру, веб-страницу -
+      и раскладывает его по словам прямо поверх текста. Наведите указатель на
+      слово, чтобы увидеть чтение и значение; сохраните его в Anki одним щелчком.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.kaiwalens.KaiwaLens.desktop</launchable>
+  <provides>
+    <binary>kaiwalens</binary>
+  </provides>
+  <url type="homepage">https://kaiwalens.org</url>
+  <developer id="org.kaiwalens">
+    <name>Pugnator</name>
+  </developer>
+  <categories>
+    <category>Education</category>
+    <category>Languages</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>

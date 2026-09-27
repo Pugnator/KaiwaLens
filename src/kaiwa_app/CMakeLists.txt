@@ -195,6 +195,8 @@ kaiwa_embed_icon(KAIWA_APP "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
 kaiwa_embed_release_notes(KAIWA_APP)
 kaiwa_embed_fonts(KAIWA_APP)
 separate_release_and_debug(KAIWA_APP)
+# Linux: the .deb for the supported Ubuntu releases (spec 026 T106).
+kaiwa_add_deb(TARGET KAIWA_APP ICONS kaiwa OUTPUT_TARGET kaiwa_deb)
 target_include_directories(KAIWA_APP PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS}
   ${CMAKE_CURRENT_SOURCE_DIR})
 add_dependencies(KAIWA_APP Fonts)

@@ -40,6 +40,11 @@ struct LocationInputs
 /// The rule, pure: where @p role lives for @p in.
 std::filesystem::path resolveLocation(LocationRole role, const LocationInputs &in);
 
+/// The rule, pure: whether a copy described by @p in keeps its files apart
+/// from its executable - a Linux package. Not on Windows, and not in a
+/// build tree, where everything stays beside the binary.
+bool keepsFilesApart(const LocationInputs &in);
+
 namespace Locations
 {
 
@@ -48,6 +53,11 @@ void init(const std::string &appId);
 
 /// Where @p role lives; created if missing (except Resources).
 std::filesystem::path get(LocationRole role);
+
+/// keepsFilesApart() for this process: whether the application must name
+/// its folders to kaiwa_core. Usable before Platform::init, which the
+/// applications call after they have started the core.
+bool keepsFilesApart();
 
 /// A file the application reads: from Data when a copy is there (a
 /// downloaded dictionary replaces the seed), else from Resources.

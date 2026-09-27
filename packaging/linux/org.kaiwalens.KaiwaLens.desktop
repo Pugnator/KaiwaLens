@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=KaiwaLens
+GenericName=Japanese reading aid
+GenericName[ru]=Помощник для чтения по-японски
+Comment=Read Japanese on your screen, word by word
+Comment[ru]=Читайте японский текст на экране слово за словом
+Exec=kaiwalens
+TryExec=kaiwalens
+Icon=org.kaiwalens.KaiwaLens
+Terminal=false
+Categories=Education;Languages;
+Keywords=Japanese;OCR;dictionary;reading;kanji;
+StartupWMClass=org.kaiwalens.KaiwaLens
+Actions=Capture;
+
+[Desktop Action Capture]
+Name=Read text on screen
+Name[ru]=Прочитать текст на экране
+Exec=kaiwalens --capture

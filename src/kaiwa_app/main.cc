@@ -45,6 +45,7 @@
 #include "metrics/profiler.hpp"
 #include "tray.hpp"
 #include "menu_window.hpp"
+#include "kaiwa/platform/locations.hpp"
 #include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/desktop.hpp"
 #include "window_identity.hpp"
@@ -290,7 +291,24 @@ int main(int argc, char **argv)
     // Library init is explicit now — loading kaiwa_core no longer parses
     // config under the loader lock (#366). The block below then overrides
     // with this shell's own preferences, exactly as it always has.
-    kaiwaCoreInit();
+    //
+    // Where things live (spec 026 FR-011): Windows and a build tree keep
+    // everything beside the executable and name nothing; a Linux package
+    // names the XDG folders, before anything reads the settings. Until
+    // 2026-09-27 KaiwaLens named nothing anywhere, and its first package
+    // wrote its log and settings into whatever folder it was started from.
+    Kaiwa::Platform::Locations::init("KaiwaLens");
+    KaiwaCoreConfig coreConfig;
+    if (Kaiwa::Platform::Locations::keepsFilesApart())
+    {
+        using Kaiwa::Platform::LocationRole;
+        namespace Locations = Kaiwa::Platform::Locations;
+        coreConfig.configPath = (Locations::get(LocationRole::Config) / "config.yml").string();
+        coreConfig.appDir = Locations::get(LocationRole::Data).string();
+        coreConfig.resourcesDir = Locations::get(LocationRole::Resources).string();
+        coreConfig.stateDir = Locations::get(LocationRole::State).string();
+    }
+    kaiwaCoreInit(coreConfig);
 
     // Honour the configured destination and verbosity. This is a windowed binary
     // with no console attached, so console output would go nowhere: log to file

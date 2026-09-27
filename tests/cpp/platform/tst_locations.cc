@@ -133,6 +133,38 @@ TEST(Locations, AnInstalledCopyThatIsNotAnAppImageStillUsesXdg)
     EXPECT_EQ(at(LocationRole::Resources, in), "/opt/kaiwalens/usr/share/kaiwalens");
 }
 
+TEST(Locations, TheDebPackageReadsUsrShareAndWritesTheXdgFolders)
+{
+    // Spec 026 T106: the .deb installs the binary itself as /usr/bin/kaiwalens,
+    // so the rule that finds share/kaiwalens beside the binary's bin finds
+    // /usr/share/kaiwalens, where the package puts the models. Nothing the
+    // program writes may land under /usr.
+    auto in = onLinux({{"HOME", "/home/aki"}, {"XDG_RUNTIME_DIR", "/run/user/1000"}});
+    in.executableDir = "/usr/bin";
+    EXPECT_EQ(at(LocationRole::Resources, in), "/usr/share/kaiwalens");
+    EXPECT_EQ(at(LocationRole::Config, in), "/home/aki/.config/KaiwaLens");
+    EXPECT_EQ(at(LocationRole::Data, in), "/home/aki/.local/share/KaiwaLens");
+    EXPECT_EQ(at(LocationRole::State, in), "/home/aki/.local/state/KaiwaLens");
+    EXPECT_EQ(at(LocationRole::Cache, in), "/home/aki/.cache/KaiwaLens/updates");
+    EXPECT_EQ(at(LocationRole::Runtime, in), "/run/user/1000/KaiwaLens");
+}
+
+TEST(Locations, OnlyAPackageNamesItsFoldersToTheCore)
+{
+    // The applications name their folders to kaiwa_core only when this is
+    // true. KaiwaLens did not ask at all until 2026-09-27, and its .deb wrote
+    // its log and settings into the folder it was started from.
+    auto package = onLinux({{"HOME", "/home/aki"}});
+    package.executableDir = "/usr/bin";
+    EXPECT_TRUE(keepsFilesApart(package));
+
+    EXPECT_FALSE(keepsFilesApart(onLinux({{"HOME", "/home/aki"}}, /*devBuild=*/true)));
+
+    LocationInputs windows;
+    windows.windows = true;
+    EXPECT_FALSE(keepsFilesApart(windows));
+}
+
 TEST(Locations, InAnAppImageNothingWritableIsBesideTheBinary)
 {
     // Spec 026 T040: the image is read-only, and nothing Kotoba Battle keeps

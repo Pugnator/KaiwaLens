@@ -6,10 +6,12 @@
 # five runs (2026-08-10) never started at all: GitHub refused them over
 # billing. So until this job, nobody knew what Linux builds.
 #
-# The container is the port's baseline system (research R13): Ubuntu 22.04,
-# glibc 2.35, GCC 13 from the toolchain PPA. Packages built here run on
-# every supported distribution; tests run in the same image so what is
-# tested is what ships.
+# The container is the port's baseline system (research R13): the older of
+# the two latest Ubuntu releases, which the project supports (spec 026,
+# Clarifications 2026-09-27) - Ubuntu 26.04 LTS, with its own GCC. Packages
+# built here run on it and on the release after it; tests run in the same
+# image so what is tested is what ships. (Until 2026-09-27: Ubuntu 22.04
+# with GCC 13 from the toolchain PPA.)
 #
 # Stage 1 (spec 026 T001): the core library, the CLI and cpp_tests, as the
 # Windows Tests job builds them. Stage 2 (T032, T036): both applications,
@@ -56,9 +58,9 @@ on:
 
 jobs:
   suites:
-    name: Build and test (Ubuntu 22.04 baseline)
+    name: Build and test (Ubuntu 26.04 baseline)
     runs-on: ubuntu-24.04
-    container: ubuntu:22.04
+    container: ubuntu:26.04
 
     defaults:
       run:
@@ -66,8 +68,8 @@ jobs:
 
     env:
       DEBIAN_FRONTEND: noninteractive
-      CC: gcc-13
-      CXX: g++-13
+      CC: gcc
+      CXX: g++
 
     steps:
     # git must exist before checkout, or actions/checkout falls back to the
@@ -75,15 +77,14 @@ jobs:
     - name: Install the baseline toolchain
       run: |
         apt-get update -y
-        apt-get install -y --no-install-recommends software-properties-common gpg-agent ca-certificates git
-        add-apt-repository -y ppa:ubuntu-toolchain-r/test
-        apt-get update -y
+        apt-get install -y --no-install-recommends ca-certificates git
         apt-get install -y --no-install-recommends \
-          gcc-13 g++-13 make cmake ninja-build ccache python3 python3-pip \
+          gcc g++ make cmake ninja-build ccache python3 python3-pip \
           libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev \
           pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
           libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl \
-          file xvfb xauth libgl1-mesa-dri libglx-mesa0 libxtst-dev libdbus-1-dev dbus
+          file xvfb xauth libgl1-mesa-dri libglx-mesa0 libxtst-dev libdbus-1-dev dbus \
+          dpkg-dev lintian
         # gh fetches the PP-OCR models: release assets of this private
         # repository, which an anonymous download cannot reach.
         curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
@@ -92,8 +93,9 @@ jobs:
           > /etc/apt/sources.list.d/github-cli.list
         apt-get update -y
         apt-get install -y --no-install-recommends gh
-        gcc-13 --version | head -1
+        gcc --version | head -1
         cmake --version | head -1
+        ldd --version | head -1
 
     - uses: actions/checkout@v4
       with:
@@ -111,9 +113,9 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: .ccache
-        key: linux-2204-gcc13-ccache-${{ github.sha }}
+        key: linux-2604-gcc-ccache-${{ github.sha }}
         restore-keys: |
-          linux-2204-gcc13-ccache-
+          linux-2604-gcc-ccache-
 
     # Built once from source and reused: the OpenCV install (15-25 minutes
     # cold; cmake/opencv_vendored.cmake skips the build when it is there),
@@ -126,7 +128,7 @@ jobs:
           build/vendored-opencv/install
           build/externals/onnxruntime
           build/models/ppocr
-        key: linux-2204-gcc13-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
+        key: linux-2604-gcc-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
 
     - name: Point ccache at the cached directory
       run: |
@@ -159,7 +161,7 @@ jobs:
       uses: actions/cache/save@v4
       with:
         path: .ccache
-        key: linux-2204-gcc13-ccache-${{ github.sha }}
+        key: linux-2604-gcc-ccache-${{ github.sha }}
 
     - name: Save OpenCV, ONNX Runtime and the models
       if: always() && steps.deps.outputs.cache-hit != 'true' && hashFiles('build/models/ppocr/rec.onnx') != ''
@@ -169,7 +171,7 @@ jobs:
           build/vendored-opencv/install
           build/externals/onnxruntime
           build/models/ppocr
-        key: linux-2204-gcc13-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
+        key: linux-2604-gcc-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
 
     # What each application finds and which implementation each service
     # uses (contracts/command-channel.md). No display here, so no monitors;
@@ -379,6 +381,31 @@ jobs:
         path: build/appimage-tools
         key: linux-appimage-tools-${{ hashFiles('cmake/appimage_build.cmake') }}
 
+    # KaiwaLens's supported package (spec 026 T106, T107): built here and
+    # checked by lintian; the next job installs it on a clean system.
+    - name: KaiwaLens .deb
+      run: |
+        set -o pipefail
+        cmake --build build --target kaiwa_deb
+        deb=$(ls build/kaiwalens_*_amd64.deb)
+        dpkg-deb --info "$deb"
+        dpkg-deb --contents "$deb" | awk '{print $NF}' | grep -v '/$' | head -40
+        # Errors fail the job; warnings are listed for a person to read.
+        lintian --fail-on error --no-tag-display-limit "$deb" 2>&1 | tee lintian.log
+
+    # With the script that checks it: the clean system has no git to check
+    # the repository out with, and installing one would bring libraries
+    # that could hide a missing Depends.
+    - name: Keep the .deb
+      uses: actions/upload-artifact@v4
+      with:
+        name: kaiwalens-deb
+        path: |
+          build/kaiwalens_*_amd64.deb
+          packaging/linux/smoke_deb.sh
+        if-no-files-found: error
+        retention-days: 14
+
     - name: Run the Lua suites
       run: |
         ran=0
@@ -406,6 +433,28 @@ jobs:
           x11_tests.log
           ocr_*.log
           kaiwa_bench*
+          lintian.log
           session-*.log
           build/CMakeFiles/CMakeConfigureLog.yaml
         if-no-files-found: ignore
+
+  # The .deb as a learner's system meets it: an Ubuntu 26.04 with nothing on
+  # it but what apt brings for the package (packaging/linux/smoke_deb.sh).
+  # Its own job, so no build tool can stand in for a missing Depends.
+  deb-clean-install:
+    name: KaiwaLens .deb on a clean Ubuntu 26.04
+    needs: suites
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: kaiwalens-deb
+
+    - name: Install, start, quit, remove
+      run: bash packaging/linux/smoke_deb.sh build/kaiwalens_*_amd64.deb

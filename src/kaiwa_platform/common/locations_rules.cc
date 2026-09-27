@@ -46,10 +46,15 @@ fs::path resources(const LocationInputs &in)
 }
 } // namespace
 
+bool keepsFilesApart(const LocationInputs &in)
+{
+    return !in.windows && !in.devBuild;
+}
+
 std::filesystem::path resolveLocation(LocationRole role, const LocationInputs &in)
 {
     // Windows, and a build tree anywhere: beside the executable, as always.
-    if (in.windows || in.devBuild)
+    if (!keepsFilesApart(in))
     {
         if (role == LocationRole::Cache)
         {

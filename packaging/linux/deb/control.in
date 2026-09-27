@@ -1,0 +1,16 @@
+Package: kaiwalens
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Pugnator <ookami@mail.ru>
+Installed-Size: @_installed_kb@
+Depends: @_depends@, ca-certificates
+Recommends: speech-dispatcher
+Suggests: speech-dispatcher-openjtalk, open-jtalk, open-jtalk-mecab-naist-jdic, hts-voice-nitech-jp-atr503-m001
+Section: education
+Priority: optional
+Homepage: https://kaiwalens.org
+Description: Read Japanese on your screen, word by word
+ KaiwaLens reads the Japanese on your screen - a video's subtitles, a game,
+ a web page - and lays it out word by word over the text itself. Rest the
+ pointer on a word to see its reading and meaning, and save it to Anki in
+ one click.

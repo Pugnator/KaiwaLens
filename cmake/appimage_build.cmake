@@ -1,9 +1,9 @@
 # Builds one AppImage (spec 026 T043, research R15). Run by the target
 # cmake/appimage.cmake defines, as `cmake -P` with:
-#   SOURCE_DIR BINARY_DIR APP_NAME APP_BINARY APP_ID ICON_DIR CXX_COMPILER OUTPUT
+#   SOURCE_DIR BINARY_DIR APP_NAME APP_BINARY APP_ID ICON_DIR OUTPUT
 cmake_minimum_required(VERSION 3.21)
 
-foreach(_var SOURCE_DIR BINARY_DIR APP_NAME APP_BINARY APP_ID ICON_DIR CXX_COMPILER OUTPUT)
+foreach(_var SOURCE_DIR BINARY_DIR APP_NAME APP_BINARY APP_ID ICON_DIR OUTPUT)
   if(NOT ${_var})
     message(FATAL_ERROR "appimage_build.cmake: ${_var} is not set")
   endif()
@@ -84,19 +84,6 @@ if(NOT _rc EQUAL 0)
   message(FATAL_ERROR "AppImage: linuxdeploy failed (${_rc})")
 endif()
 
-# GCC 13's libstdc++, which linuxdeploy leaves to the host by design: AppRun
-# uses it only where the host's is older (Ubuntu 22.04's is).
-execute_process(COMMAND "${CXX_COMPILER}" -print-file-name=libstdc++.so.6 OUTPUT_VARIABLE _libstdcxx
-                OUTPUT_STRIP_TRAILING_WHITESPACE)
-file(REAL_PATH "${_libstdcxx}" _libstdcxx_real)
-if(NOT _libstdcxx_real MATCHES "libstdc\\+\\+\\.so\\.6\\.0\\.([0-9]+)$")
-  message(FATAL_ERROR "AppImage: cannot tell the version of ${_libstdcxx_real}")
-endif()
-set(_libstdcxx_minor "${CMAKE_MATCH_1}")
-file(MAKE_DIRECTORY "${_appdir}/usr/optional/libstdc++")
-file(COPY_FILE "${_libstdcxx_real}" "${_appdir}/usr/optional/libstdc++/libstdc++.so.6")
-file(WRITE "${_appdir}/usr/optional/libstdc++/version" "${_libstdcxx_minor}\n")
-
 # appimagetool: the AppDir behind the pinned static runtime.
 file(REMOVE "${OUTPUT}")
 execute_process(
@@ -110,4 +97,4 @@ if(NOT _rc EQUAL 0 OR NOT EXISTS "${OUTPUT}")
 endif()
 file(SIZE "${OUTPUT}" _bytes)
 math(EXPR _mb "${_bytes} / 1048576")
-message(STATUS "AppImage: ${OUTPUT} (${_mb} MB; libstdc++ 6.0.${_libstdcxx_minor} bundled)")
+message(STATUS "AppImage: ${OUTPUT} (${_mb} MB)")

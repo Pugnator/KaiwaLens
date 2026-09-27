@@ -44,6 +44,12 @@ std::filesystem::path get(LocationRole role)
     return path;
 }
 
+bool keepsFilesApart()
+{
+    std::lock_guard lock(g_mutex);
+    return g_ready && Kaiwa::Platform::keepsFilesApart(g_inputs);
+}
+
 std::filesystem::path readable(const std::filesystem::path &relative)
 {
     // A downloaded copy replaces the bundled seed.

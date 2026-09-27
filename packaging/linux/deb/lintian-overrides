@@ -1,0 +1,9 @@
+# KaiwaLens carries its own builds of these (research R15, spec 026 T106).
+# FreeType: the same version as the Windows build, because Japanese text must
+# render identically on both systems, glyph for glyph (FR-010), and the
+# vertical-form judgements are taken against that exact rasteriser.
+kaiwalens: embedded-library freetype [usr/bin/kaiwalens]
+# curl and libxml2: the versions the Windows build carries, built the same
+# way. Moving Linux to the system's libcurl4 and libxml2 is a follow-up.
+kaiwalens: embedded-library curl [usr/lib/kaiwalens/libcurl.so.4]
+kaiwalens: embedded-library libxml2 [usr/lib/kaiwalens/libxml2.so.2]

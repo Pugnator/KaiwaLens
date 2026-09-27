@@ -6,9 +6,9 @@
 # The target runs cmake/appimage_build.cmake after the application is
 # built: an AppDir with the binary, its desktop entry, AppStream metadata
 # and icons; linuxdeploy bundles the libraries the host cannot be assumed
-# to have and leaves the rest (GL, X11, Wayland, glibc) to the host; GCC 13's
-# libstdc++ rides along for AppRun to use where the system's is older;
-# appimagetool wraps it with the static type-2 runtime. The three tools are
+# to have and leaves the rest (GL, X11, Wayland, glibc, libstdc++) to the
+# host, which is the baseline release or newer (research R13); appimagetool
+# wraps it with the static type-2 runtime. The three tools are
 # pinned by SHA-256 and fetched once into ${CMAKE_BINARY_DIR}/appimage-tools.
 #
 # Output: ${CMAKE_BINARY_DIR}/<NAME>-<version>-x86_64.AppImage
@@ -27,7 +27,6 @@ function(kaiwa_add_appimage)
       -DAPP_BINARY=$<TARGET_FILE:${A_TARGET}>
       -DAPP_ID=${A_ID}
       -DICON_DIR=${CMAKE_BINARY_DIR}/icons/${A_ICONS}
-      -DCXX_COMPILER=${CMAKE_CXX_COMPILER}
       -DOUTPUT=${_output}
       -P ${CMAKE_SOURCE_DIR}/cmake/appimage_build.cmake
     DEPENDS ${A_TARGET} kaiwa_icon_${A_ICONS}
