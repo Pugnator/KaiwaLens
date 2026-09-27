@@ -57,10 +57,10 @@ void printReport(const Options &options)
     // is exactly the report someone needs.
     const bool ready = init(options);
     const bool glfw = glfwInit() == GLFW_TRUE;
-    std::fprintf(stderr, "%s session report%s\n", options.appId.c_str(), ready ? "" : " (it cannot run here)");
+    (void)std::fprintf(stderr, "%s session report%s\n", options.appId.c_str(), ready ? "" : " (it cannot run here)");
     for (const auto &line : report())
     {
-        std::fprintf(stderr, "  %s\n", line.c_str());
+        (void)std::fprintf(stderr, "  %s\n", line.c_str());
     }
     if (glfw)
     {

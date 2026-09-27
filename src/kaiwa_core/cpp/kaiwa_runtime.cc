@@ -186,5 +186,8 @@ void kaiwaCoreInit()
 
     // Safety net for hosts that exit normally; hosts that hard-exit
     // (std::_Exit) call kaiwaCoreShutdown() themselves.
-    std::atexit(shutdownAfterMain);
+    if (std::atexit(shutdownAfterMain) != 0)
+    {
+        LOG_INFO("Runtime: could not register the exit-time shutdown\n");
+    }
 }

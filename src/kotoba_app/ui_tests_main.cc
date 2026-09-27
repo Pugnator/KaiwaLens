@@ -141,7 +141,7 @@ void noteSkip(const char *reason, const char *story)
 {
     RECORD_CALL();
     const std::string line = std::string(reason) + " (lifted by " + story + ")";
-    std::fprintf(stderr, "skipped: %s\n", line.c_str());
+    (void)std::fprintf(stderr, "skipped: %s\n", line.c_str());
     std::lock_guard lock(g_skipMutex);
     g_skips.push_back(line);
 }
@@ -217,15 +217,16 @@ bool waitForItem(ImGuiTestContext *ctx, const char *label, int maxMs = 15000)
                 std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
             if (ms.count() > 1000)
             {
-                std::fprintf(stderr, "UI tests: '%s' appeared after %lld ms\n", label,
-                             static_cast<long long>(ms.count()));
+                (void)std::fprintf(stderr, "UI tests: '%s' appeared after %lld ms\n", label,
+                                   static_cast<long long>(ms.count()));
             }
             return true;
         }
         ctx->Yield();
     }
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
-    std::fprintf(stderr, "UI tests: '%s' did not appear within %lld ms\n", label, static_cast<long long>(ms.count()));
+    (void)std::fprintf(stderr, "UI tests: '%s' did not appear within %lld ms\n", label,
+                       static_cast<long long>(ms.count()));
     return false;
 }
 
@@ -246,8 +247,8 @@ template <typename Ready> bool waitForRound(ImGuiTestContext *ctx, const char *w
                 std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
             if (ms.count() > 1000)
             {
-                std::fprintf(stderr, "UI tests: %s round dealt after %lld ms\n", what,
-                             static_cast<long long>(ms.count()));
+                (void)std::fprintf(stderr, "UI tests: %s round dealt after %lld ms\n", what,
+                                   static_cast<long long>(ms.count()));
             }
             return true;
         }
@@ -255,9 +256,9 @@ template <typename Ready> bool waitForRound(ImGuiTestContext *ctx, const char *w
     }
     auto &game = Kotoba::KotobaBattle::get();
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
-    std::fprintf(stderr, "UI tests: no %s round after %lld ms; state=%d mode=%d err='%s'\n", what,
-                 static_cast<long long>(ms.count()), static_cast<int>(game.getState()),
-                 static_cast<int>(game.getMode()), game.getLastError().c_str());
+    (void)std::fprintf(stderr, "UI tests: no %s round after %lld ms; state=%d mode=%d err='%s'\n", what,
+                       static_cast<long long>(ms.count()), static_cast<int>(game.getState()),
+                       static_cast<int>(game.getMode()), game.getLastError().c_str());
     return false;
 }
 
@@ -275,7 +276,8 @@ bool rectFitsInside(const char *what, const ImRect &inner, const ImRect &outer)
     bool ok = true;
     const auto past = [&](const char *edge, float got, float limit)
     {
-        std::fprintf(stderr, "UI tests: %s is past the %s edge of its host (%.0f vs %.0f)\n", what, edge, got, limit);
+        (void)std::fprintf(stderr, "UI tests: %s is past the %s edge of its host (%.0f vs %.0f)\n", what, edge, got,
+                           limit);
         ok = false;
     };
     if (inner.Min.x < outer.Min.x)
@@ -327,14 +329,14 @@ bool waitForCardContent(ImGuiTestContext *ctx, int maxMs = 30000)
         {
             if (elapsedMs() > 1000)
             {
-                std::fprintf(stderr, "UI tests: word info arrived after %lld ms\n",
-                             static_cast<long long>(elapsedMs()));
+                (void)std::fprintf(stderr, "UI tests: word info arrived after %lld ms\n",
+                                   static_cast<long long>(elapsedMs()));
             }
             return true;
         }
         ctx->Yield();
     }
-    std::fprintf(stderr, "UI tests: no word info after %lld ms\n", static_cast<long long>(elapsedMs()));
+    (void)std::fprintf(stderr, "UI tests: no word info after %lld ms\n", static_cast<long long>(elapsedMs()));
     return false;
 }
 
@@ -438,11 +440,19 @@ void takeRequestedCapture()
         header.size = header.offBits + static_cast<std::uint32_t>(pixels.size());
         if (std::FILE *out = std::fopen(file.string().c_str(), "wb"))
         {
-            std::fwrite(&header, sizeof(header), 1, out);
-            std::fwrite(&info, sizeof(info), 1, out);
-            std::fwrite(pixels.data(), 1, pixels.size(), out);
-            std::fclose(out);
-            g_capturedPath = file.string();
+            // A short write is a capture that will not open: report none.
+            const bool written = std::fwrite(&header, sizeof(header), 1, out) == 1 &&
+                                 std::fwrite(&info, sizeof(info), 1, out) == 1 &&
+                                 std::fwrite(pixels.data(), 1, pixels.size(), out) == pixels.size();
+            const bool closed = std::fclose(out) == 0;
+            if (written && closed)
+            {
+                g_capturedPath = file.string();
+            }
+            else
+            {
+                std::filesystem::remove(file, ec);
+            }
         }
     }
     g_captureName.clear();
@@ -1226,9 +1236,9 @@ void registerTests(ImGuiTestEngine *engine)
         if (!waitForItem(ctx, "New puzzle"))
         {
             auto &game = Kotoba::KotobaBattle::get();
-            std::fprintf(stderr, "UI tests: no puzzle screen; state=%d mode=%d err='%s'\n",
-                         static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
-                         game.getLastError().c_str());
+            (void)std::fprintf(stderr, "UI tests: no puzzle screen; state=%d mode=%d err='%s'\n",
+                               static_cast<int>(game.getState()), static_cast<int>(game.getMode()),
+                               game.getLastError().c_str());
             IM_CHECK(false);
         }
         // A generated puzzle always has a placeable tile - that is the
@@ -2255,7 +2265,7 @@ int main(int argc, char **argv)
     KaiwaUI::Text::initFrom("", {}, true);
     if (!KaiwaUI::Text::setLanguage(language))
     {
-        std::fprintf(stderr, "No interface language '%s' is compiled in\n", language.c_str());
+        (void)std::fprintf(stderr, "No interface language '%s' is compiled in\n", language.c_str());
         return 2;
     }
     LOG_INFO("Interface language for this run: {}\n", language);
@@ -2266,14 +2276,14 @@ int main(int argc, char **argv)
     // 77 - CTest's conventional skip code, and one a person can tell apart.
     if (DictManagement::isJmDictEmpty())
     {
-        std::fprintf(stderr, "kotoba_ui_tests: no corpus with JMdict at %s - nothing to test against (exit 77)\n",
-                     Settings::getMainDatabasePath().c_str());
+        (void)std::fprintf(stderr, "kotoba_ui_tests: no corpus with JMdict at %s - nothing to test against (exit 77)\n",
+                           Settings::getMainDatabasePath().c_str());
         return 77;
     }
 
     if (!glfwInit())
     {
-        std::fprintf(stderr, "glfwInit failed\n");
+        (void)std::fprintf(stderr, "glfwInit failed\n");
         return 1;
     }
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -2285,14 +2295,14 @@ int main(int argc, char **argv)
         // is indistinguishable from every other way of exiting 1 (#379).
         const char *why = nullptr;
         glfwGetError(&why);
-        std::fprintf(stderr, "glfwCreateWindow failed: %s\n", why != nullptr ? why : "no reason given");
+        (void)std::fprintf(stderr, "glfwCreateWindow failed: %s\n", why != nullptr ? why : "no reason given");
         glfwTerminate();
         return 1;
     }
     glfwMakeContextCurrent(overlayWindow);
     if (!gladLoadGL())
     {
-        std::fprintf(stderr, "gladLoadGL failed\n");
+        (void)std::fprintf(stderr, "gladLoadGL failed\n");
         return 1;
     }
 
@@ -2418,7 +2428,7 @@ int main(int argc, char **argv)
         }
         if (glfwGetTime() > deadline)
         {
-            std::fprintf(stderr, "UI tests: 300s deadline hit; aborting\n");
+            (void)std::fprintf(stderr, "UI tests: 300s deadline hit; aborting\n");
             break;
         }
         // A test leaving the mode would exit the real game; the runner
@@ -2450,7 +2460,7 @@ int main(int argc, char **argv)
     {
         if (t->Output.Status != ImGuiTestStatus_Success)
         {
-            std::fprintf(stderr, "UI tests: FAILED %s/%s\n", t->Category, t->Name);
+            (void)std::fprintf(stderr, "UI tests: FAILED %s/%s\n", t->Category, t->Name);
         }
     }
 
@@ -2499,7 +2509,7 @@ int main(int argc, char **argv)
     // Same exit discipline as the game: detached engine threads must not
     // hold the corpse in memory. _Exit flushes nothing, and stdout to a file
     // or pipe is block-buffered on Linux: the summary above was lost there.
-    std::fflush(stdout);
-    std::fflush(stderr);
+    (void)std::fflush(stdout);
+    (void)std::fflush(stderr);
     std::_Exit(ok && skipsAllowed ? 0 : 1);
 }

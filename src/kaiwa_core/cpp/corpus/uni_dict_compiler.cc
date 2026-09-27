@@ -108,7 +108,7 @@ UpdateResult UniDictCompiler::compile(bool force)
         const std::string &path;
         ~ArchiveRemover()
         {
-            std::remove(path.c_str());
+            (void)std::remove(path.c_str());
         }
     } archiveRemover{dict_file};
 
@@ -188,7 +188,12 @@ void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const st
             else
             {
                 LOG_DEBUG("keep_mecab_dic: entry {} not found in {}\n", entry, zipPath);
-                std::remove(out.c_str());
+                // A partial file left here would pass for part of the MeCab
+                // dictionary.
+                if (std::remove(out.c_str()) != 0 && std::filesystem::exists(out))
+                {
+                    LOG_INFO("keep_mecab_dic: could not remove the partial {}\n", out);
+                }
             }
         }
         catch (const std::exception &e)
@@ -248,7 +253,7 @@ UpdateResult UniDictCompiler::retainMeCabDictionaryOnly()
     }
 
     retainMeCabDictionary(dict_file, url, true);
-    std::remove(dict_file.c_str());
+    (void)std::remove(dict_file.c_str());
 
     // retainMeCabDictionary is best-effort by design (it must never fail a
     // corpus build). Here it is the entire point of the call, so its outcome
@@ -283,7 +288,7 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
             !extractor->extract("unidic-cwj-3.1.0/lex_3_1.csv", unpackedFilename))
         {
             LOG_DEBUG("Could not extract file {}\n", filename);
-            std::remove(unpackedFilename.c_str());
+            (void)std::remove(unpackedFilename.c_str());
             return false;
         }
 
@@ -440,11 +445,11 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
     catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
     {
         LOG_DEBUG("Parsing failed: {}\n", e.what());
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
 
-    std::remove(unpackedFilename.c_str());
+    (void)std::remove(unpackedFilename.c_str());
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
     LOG_DEBUG("Operation took {0}s\n",
               std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
@@ -473,5 +478,5 @@ UniDictCompiler::~UniDictCompiler()
 {
     RECORD_CALL();
     LOG_DEBUG("Closing the dictionary UniDic\n");
-    std::remove(getSelfFileNameRef().c_str());
+    (void)std::remove(getSelfFileNameRef().c_str());
 }

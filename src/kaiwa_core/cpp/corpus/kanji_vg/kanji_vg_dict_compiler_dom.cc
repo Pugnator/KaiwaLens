@@ -149,7 +149,7 @@ UpdateResult KanjiVgDictCompilerDom::compile(bool force)
     filenameVG_ = downloadURL(kanjiSVG, getTempFileName(), true);
     if (filenameVG_.empty())
     {
-        std::remove(filenameVG_.c_str());
+        (void)std::remove(filenameVG_.c_str());
         return UpdateResult::NetworkError;
     }
 
@@ -157,7 +157,7 @@ UpdateResult KanjiVgDictCompilerDom::compile(bool force)
     std::string dict_file = downloadURL(kanjiXML, getTempFileName(), true);
     if (dict_file.empty())
     {
-        std::remove(dict_file.c_str());
+        (void)std::remove(dict_file.c_str());
         return UpdateResult::NetworkError;
     }
 
@@ -170,8 +170,8 @@ UpdateResult KanjiVgDictCompilerDom::compile(bool force)
     }
 
     transaction.commit();
-    std::remove(dict_file.c_str());
-    std::remove(filenameVG_.c_str());
+    (void)std::remove(dict_file.c_str());
+    (void)std::remove(filenameVG_.c_str());
 
     return UpdateResult::Success;
 }
@@ -485,7 +485,7 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
 
         if (doc == nullptr)
         {
-            std::remove(unpackedFilename.c_str());
+            (void)std::remove(unpackedFilename.c_str());
             throw XMLerror("Failed to parse XML");
         }
         LOG_DEBUG("Iterating the dict\n");
@@ -507,7 +507,7 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
         }
 
         xmlFreeDoc(doc);
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         auto end = std::chrono::steady_clock::now();
         LOG_DEBUG("Operation took {0}s\n",
                   std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
@@ -515,19 +515,19 @@ bool KanjiVgDictCompilerDom::parseDictionary(const std::string &filename)
     catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
     {
         LOG_DEBUG("Decompression failed: {}\n", e.what());
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
     catch (std::bad_alloc &exception)
     {
         LOG_DEBUG("Allocation exception: {0}\n", exception.what());
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
     catch (const XMLerror &e)
     {
         LOG_DEBUG("XML error: {0}\n", e.what());
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
     return true;
@@ -555,5 +555,5 @@ KanjiVgDictCompilerDom::~KanjiVgDictCompilerDom()
 {
     RECORD_CALL();
     LOG_DEBUG("Closing the dictionary KanjiVG\n");
-    std::remove(getSelfFileNameRef().c_str());
+    (void)std::remove(getSelfFileNameRef().c_str());
 }

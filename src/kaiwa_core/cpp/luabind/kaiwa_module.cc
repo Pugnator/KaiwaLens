@@ -25,21 +25,21 @@ static int lua_print(lua_State *L)
             if (str)
             {
                 LOG_INFO("{}", str);
-                std::fputs(str, stdout);
+                (void)std::fputs(str, stdout);
             }
         }
 
         if (i < nargs)
         {
             LOG_INFO("\t");
-            std::fputc('\t', stdout);
+            (void)std::fputc('\t', stdout);
         }
     }
     LOG_INFO("\n");
-    std::fputc('\n', stdout);
+    (void)std::fputc('\n', stdout);
     // Scripts commonly end via os.exit(), which does not drain stdio, so a
     // buffered final report would be lost exactly when it matters most.
-    std::fflush(stdout);
+    (void)std::fflush(stdout);
     return 0;
 }
 

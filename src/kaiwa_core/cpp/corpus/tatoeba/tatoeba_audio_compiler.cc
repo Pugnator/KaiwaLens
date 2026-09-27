@@ -109,7 +109,7 @@ UpdateResult TatoebaAudioCompiler::compile(bool force)
     }
 
     transaction.commit();
-    std::remove(dict_file.c_str());
+    (void)std::remove(dict_file.c_str());
     if (!dictTime)
     {
         serverTime = urlGetDatetime(url);
@@ -137,7 +137,7 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
         !extractor->extract(unpackedFilename))
     {
         LOG_DEBUG("Could not extract file {}\n", filename);
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
     // Fields and structure
@@ -195,7 +195,7 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
     LOG_DEBUG("Operation took {0}s\n",
               std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
-    std::remove(unpackedFilename.c_str());
+    (void)std::remove(unpackedFilename.c_str());
     return true;
 }
 
@@ -221,5 +221,5 @@ TatoebaAudioCompiler::~TatoebaAudioCompiler()
 {
     RECORD_CALL();
     LOG_DEBUG("Closing the dictionary Tatoeba Audio\n");
-    std::remove(getSelfFileNameRef().c_str());
+    (void)std::remove(getSelfFileNameRef().c_str());
 }

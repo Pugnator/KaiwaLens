@@ -143,7 +143,7 @@ bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
         for (std::size_t s = 0; s < strokes.size() && s < centres.size(); ++s)
         {
             char label[24];
-            std::snprintf(label, sizeof(label), "%zu", s + 1);
+            (void)std::snprintf(label, sizeof(label), "%zu", s + 1);
             const ImVec2 extent = font->CalcTextSizeA(textPx, FLT_MAX, 0.0f, label);
             const ImVec2 at(origin.x + centres[s].x * scale - extent.x * 0.5f,
                             origin.y + centres[s].y * scale - extent.y * 0.5f);

@@ -128,7 +128,7 @@ TEST(LocalePosix, NumbersFollowTheInterfaceLanguageWhateverTheSystemLocale)
     {
         // A locale the system has not generated leaves the old one: the
         // formats must not depend on which it is.
-        std::setlocale(LC_ALL, system); // NOLINT(concurrency-mt-unsafe) no other thread runs in this test
+        (void)std::setlocale(LC_ALL, system); // NOLINT(concurrency-mt-unsafe) no other thread runs in this test
         EXPECT_EQ(Locale::formatNumber("en", "1234567.5", 1), "1,234,567.5") << system;
         EXPECT_EQ(Locale::formatNumber("ru", "1234.5", 1), "1\xC2\xA0"
                                                            "234,5")
@@ -136,7 +136,7 @@ TEST(LocalePosix, NumbersFollowTheInterfaceLanguageWhateverTheSystemLocale)
         EXPECT_EQ(Locale::formatNumber("en", "-42", 0), "-42") << system;
         EXPECT_EQ(Locale::formatNumber("de", "1234.25", 2), "1.234,25") << system;
     }
-    std::setlocale(LC_ALL, "C"); // NOLINT(concurrency-mt-unsafe) no other thread runs in this test
+    (void)std::setlocale(LC_ALL, "C"); // NOLINT(concurrency-mt-unsafe) no other thread runs in this test
 }
 
 TEST(LocalePosix, DatesAndTimesAsTheLanguageWritesThem)

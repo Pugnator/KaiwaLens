@@ -40,7 +40,7 @@ std::string stamp()
     localtime_r(&now, &local);
 #endif
     char buffer[32] = {};
-    std::strftime(buffer, sizeof(buffer), "%Y%m%d-%H%M%S", &local);
+    (void)std::strftime(buffer, sizeof(buffer), "%Y%m%d-%H%M%S", &local);
     return buffer;
 }
 

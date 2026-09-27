@@ -4,6 +4,7 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <random>
@@ -26,9 +27,11 @@ std::filesystem::path generateUniqueTempPath(const std::string &prefix, const st
     std::filesystem::path candidate;
     do
     {
-        char buffer[64];
-        std::snprintf(buffer, sizeof(buffer), "%s-%04x-%04x%s", prefix.c_str(), dist(mt), dist(mt), suffix.c_str());
-        candidate = std::filesystem::temp_directory_path() / buffer;
+        // No fixed buffer: a long prefix would have cut the suffix off.
+        const int high = dist(mt);
+        const int low = dist(mt);
+        candidate =
+            std::filesystem::temp_directory_path() / std::format("{}-{:04x}-{:04x}{}", prefix, high, low, suffix);
     } while (std::filesystem::exists(candidate));
     return candidate;
 }

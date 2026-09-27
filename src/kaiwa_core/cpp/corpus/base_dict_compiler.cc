@@ -257,7 +257,14 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     {
         LOG_DEBUG("CURL error: {0}\n", errbuf);
     }
-    fclose(targetFile);
+    // The last buffered bytes reach the disk only here: a failed close is a
+    // truncated download, which the parser would take for the whole file.
+    const bool closed = fclose(targetFile) == 0;
+    if (CURLE_OK == retcode && !closed)
+    {
+        LOG_DEBUG("Cannot finish writing {}\n", targetFilename);
+        retcode = CURLE_WRITE_ERROR;
+    }
 
     curl_easy_cleanup(curl_handle);
     return CURLE_OK == retcode ? targetFilename : std::string();

@@ -694,7 +694,7 @@ int main(int argc, char **argv)
         if (std::string_view(argv[i]) == "--remove-desktop-entry")
         {
             const bool removed = Kaiwa::Platform::Desktop::remove(kDesktopId);
-            std::fprintf(stderr, "%s\n", removed ? "Removed." : Kaiwa::Platform::Desktop::lastError().c_str());
+            (void)std::fprintf(stderr, "%s\n", removed ? "Removed." : Kaiwa::Platform::Desktop::lastError().c_str());
             return removed ? 0 : 1;
         }
         restarted = restarted || std::string_view(argv[i]) == "--restarted";

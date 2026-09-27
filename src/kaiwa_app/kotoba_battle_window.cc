@@ -558,7 +558,7 @@ static void drawVirtualKeyboard(char *buf, size_t bufSize,
             {
                 // Empty slot — invisible spacer with unique ID
                 char spId[16];
-                snprintf(spId, sizeof(spId), "##sp%d", r * kCols + c);
+                (void)snprintf(spId, sizeof(spId), "##sp%d", r * kCols + c);
                 ImGui::InvisibleButton(spId, ImVec2(keyW, keyH));
                 if (c + 1 < kCols)
                 {
@@ -1860,7 +1860,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
         }
 
         char clueLabel[256];
-        snprintf(clueLabel, sizeof(clueLabel), "%d %s: %s", cl.index, cl.direction.c_str(), cl.clue.c_str());
+        (void)snprintf(clueLabel, sizeof(clueLabel), "%d %s: %s", cl.index, cl.direction.c_str(), cl.clue.c_str());
 
         if (ImGui::Selectable(clueLabel, selected))
         {
@@ -1905,7 +1905,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
     {
         auto prev = game.getCrosswordUserInput(s_cwLastR, s_cwLastC);
         char tmp[16] = {};
-        snprintf(tmp, sizeof(tmp), "%s", prev.c_str());
+        (void)snprintf(tmp, sizeof(tmp), "%s", prev.c_str());
         if (cycleDakuten(tmp, sizeof(tmp)))
         {
             game.setCrosswordUserInput(s_cwLastR, s_cwLastC, tmp);
@@ -1915,7 +1915,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
     {
         auto prev = game.getCrosswordUserInput(s_cwLastR, s_cwLastC);
         char tmp[16] = {};
-        snprintf(tmp, sizeof(tmp), "%s", prev.c_str());
+        (void)snprintf(tmp, sizeof(tmp), "%s", prev.c_str());
         if (cycleSmallKana(tmp, sizeof(tmp)))
         {
             game.setCrosswordUserInput(s_cwLastR, s_cwLastC, tmp);
@@ -2223,7 +2223,7 @@ static void drawPlayingScreen(KotobaBattle &game)
         if (!s_cells[prev].empty())
         {
             char tmp[16] = {};
-            snprintf(tmp, sizeof(tmp), "%s", s_cells[prev].c_str());
+            (void)snprintf(tmp, sizeof(tmp), "%s", s_cells[prev].c_str());
             if (cycleDakuten(tmp, sizeof(tmp)))
             {
                 s_cells[prev] = tmp;
@@ -2236,7 +2236,7 @@ static void drawPlayingScreen(KotobaBattle &game)
         if (!s_cells[prev].empty())
         {
             char tmp[16] = {};
-            snprintf(tmp, sizeof(tmp), "%s", s_cells[prev].c_str());
+            (void)snprintf(tmp, sizeof(tmp), "%s", s_cells[prev].c_str());
             if (cycleSmallKana(tmp, sizeof(tmp)))
             {
                 s_cells[prev] = tmp;
@@ -2406,8 +2406,8 @@ static void drawKanjiForgeScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(0.5f);
     {
         char hint[128];
-        std::snprintf(hint, sizeof(hint), "Shape: %s  (%d pieces)", game.getKanjiForgeSlotSummary().c_str(),
-                      static_cast<int>(game.getKanjiForgeAnswerSize()));
+        (void)std::snprintf(hint, sizeof(hint), "Shape: %s  (%d pieces)", game.getKanjiForgeSlotSummary().c_str(),
+                            static_cast<int>(game.getKanjiForgeAnswerSize()));
         centerNextItem(ImGui::CalcTextSize(hint).x);
         ImGui::TextDisabled("%s", hint);
     }
@@ -3309,8 +3309,8 @@ static void drawSentenceScreen(KotobaBattle &game)
     ImGui::SetWindowFontScale(0.5f);
     {
         char progress[64];
-        std::snprintf(progress, sizeof(progress), "Placed %d of %d", static_cast<int>(s_sentenceOrder.size()),
-                      static_cast<int>(tiles.size()));
+        (void)std::snprintf(progress, sizeof(progress), "Placed %d of %d", static_cast<int>(s_sentenceOrder.size()),
+                            static_cast<int>(tiles.size()));
         centerNextItem(ImGui::CalcTextSize(progress).x);
         ImGui::TextDisabled("%s", progress);
     }
@@ -3750,8 +3750,9 @@ static void drawJukugoScreen(KotobaBattle &game)
     {
         ImGui::SetWindowFontScale(0.65f);
         char line[512];
-        std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(), s_last.word.reading.c_str(),
-                      s_last.word.meaning.c_str(), s_last.word.points, s_last.word.discovered ? "  NEW!" : "");
+        (void)std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(),
+                            s_last.word.reading.c_str(), s_last.word.meaning.c_str(), s_last.word.points,
+                            s_last.word.discovered ? "  NEW!" : "");
         centerNextItem(ImGui::CalcTextSize(line).x);
         ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? kGameNew : kGameCorrectSoft);
         ImGui::TextUnformatted(line);
@@ -3803,7 +3804,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         const auto &d = *match->defense;
         ImGui::SetWindowFontScale(0.6f);
         char headline[256];
-        std::snprintf(headline, sizeof(headline), "%s%s is not a word.", d.left.c_str(), d.right.c_str());
+        (void)std::snprintf(headline, sizeof(headline), "%s%s is not a word.", d.left.c_str(), d.right.c_str());
         centerNextItem(ImGui::CalcTextSize(headline).x);
         ImGui::TextUnformatted(headline);
         const char *ask = "If it were - how would each kanji read in a compound?";
@@ -3883,20 +3884,20 @@ static void drawJukugoScreen(KotobaBattle &game)
         ImVec4 tint(0.85f, 0.82f, 0.75f, 1.0f);
         if (!s_break.wasCut)
         {
-            std::snprintf(headline, sizeof(headline), "%s cracked.", s_break.broken.c_str());
+            (void)std::snprintf(headline, sizeof(headline), "%s cracked.", s_break.broken.c_str());
         }
         else if (s_break.correct)
         {
-            std::snprintf(headline, sizeof(headline), "You cut true - that IS the radical of %s.",
-                          s_break.broken.c_str());
+            (void)std::snprintf(headline, sizeof(headline), "You cut true - that IS the radical of %s.",
+                                s_break.broken.c_str());
             tint = kGameCorrectSoft;
         }
         else
         {
             // A missed cut teaches, the way a failed defense does: the
             // real radical is named, so the loss buys knowledge.
-            std::snprintf(headline, sizeof(headline), "Not the radical - the radical of %s is %s.",
-                          s_break.broken.c_str(), s_break.radicalElement.c_str());
+            (void)std::snprintf(headline, sizeof(headline), "Not the radical - the radical of %s is %s.",
+                                s_break.broken.c_str(), s_break.radicalElement.c_str());
             tint = kGameCaution;
         }
         ImGui::SetWindowFontScale(0.6f);
@@ -3907,7 +3908,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         // The transaction itself, card-sized: what left the hand, what
         // joined it.
         char trade[64];
-        std::snprintf(trade, sizeof(trade), "%s \xE2\x86\x92 %s", s_break.broken.c_str(), s_break.gained.c_str());
+        (void)std::snprintf(trade, sizeof(trade), "%s \xE2\x86\x92 %s", s_break.broken.c_str(), s_break.gained.c_str());
         ImGui::SetWindowFontScale(1.2f);
         centerNextItem(ImGui::CalcTextSize(trade).x);
         ImGui::TextUnformatted(trade);
@@ -4079,7 +4080,7 @@ static void drawJukugoScreen(KotobaBattle &game)
         ImGui::Spacing();
         ImGui::SetWindowFontScale(0.6f);
         char ask[128];
-        std::snprintf(ask, sizeof(ask), "Cut %s - select the strokes of its radical.", card.c_str());
+        (void)std::snprintf(ask, sizeof(ask), "Cut %s - select the strokes of its radical.", card.c_str());
         centerNextItem(ImGui::CalcTextSize(ask).x);
         ImGui::TextUnformatted(ask);
         const char *stake =
@@ -4478,8 +4479,9 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
     {
         ImGui::SetWindowFontScale(0.65f);
         char line[512];
-        std::snprintf(line, sizeof(line), "%s  %s  %s%s", s_last.link.surface.c_str(), s_last.link.reading.c_str(),
-                      s_last.link.meaning.c_str(), s_last.link.discovered ? "   NEW!" : "");
+        (void)std::snprintf(line, sizeof(line), "%s  %s  %s%s", s_last.link.surface.c_str(),
+                            s_last.link.reading.c_str(), s_last.link.meaning.c_str(),
+                            s_last.link.discovered ? "   NEW!" : "");
         centerNextItem(ImGui::CalcTextSize(line).x);
         ImGui::PushStyleColor(ImGuiCol_Text, s_last.link.discovered ? kGameNew : kGameCorrectSoft);
         ImGui::TextUnformatted(line);
@@ -4564,8 +4566,8 @@ static void drawChainPuzzleScreen(KotobaBattle &game)
             const float cy = winPos.y + winSize.y * 0.34f;
             const float alpha = age > 2.2 ? static_cast<float>((3.0 - age) / 0.8) : 1.0f;
             char sub[96];
-            std::snprintf(sub, sizeof(sub), "%d moves, par %d%s", puzzle->moves, puzzle->required,
-                          puzzle->moves == puzzle->required ? " - perfect" : "");
+            (void)std::snprintf(sub, sizeof(sub), "%d moves, par %d%s", puzzle->moves, puzzle->required,
+                                puzzle->moves == puzzle->required ? " - perfect" : "");
             const ImVec2 headSz = font->CalcTextSizeA(46.0f, FLT_MAX, 0.0f, "SOLVED");
             const ImVec2 subSz = font->CalcTextSizeA(21.0f, FLT_MAX, 0.0f, sub);
             const float halfW = (std::max)(headSz.x, subSz.x) * 0.5f + 26.0f;
@@ -4831,8 +4833,9 @@ static void drawSolitaireScreen(KotobaBattle &game)
     {
         ImGui::SetWindowFontScale(0.65f);
         char line[512];
-        std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(), s_last.word.reading.c_str(),
-                      s_last.word.meaning.c_str(), s_last.word.points, s_last.word.discovered ? "  NEW!" : "");
+        (void)std::snprintf(line, sizeof(line), "%s  %s  %s  +%d%s", s_last.word.surface.c_str(),
+                            s_last.word.reading.c_str(), s_last.word.meaning.c_str(), s_last.word.points,
+                            s_last.word.discovered ? "  NEW!" : "");
         centerNextItem(ImGui::CalcTextSize(line).x);
         ImGui::PushStyleColor(ImGuiCol_Text, s_last.word.discovered ? kGameNew : kGameCorrectSoft);
         ImGui::TextUnformatted(line);
@@ -4881,7 +4884,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
         const auto &d = *match->defense;
         ImGui::SetWindowFontScale(0.6f);
         char headline[256];
-        std::snprintf(headline, sizeof(headline), "%s%s is not a word.", d.left.c_str(), d.right.c_str());
+        (void)std::snprintf(headline, sizeof(headline), "%s%s is not a word.", d.left.c_str(), d.right.c_str());
         centerNextItem(ImGui::CalcTextSize(headline).x);
         ImGui::TextUnformatted(headline);
         const char *ask = "If it were - how would each kanji read in a compound?";
@@ -5130,7 +5133,7 @@ static void drawSolitaireScreen(KotobaBattle &game)
             ImGui::SameLine(0.0f, 16.0f);
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.24f, 0.45f, 0.22f, 1.0f));
             char soloLabel[64];
-            std::snprintf(soloLabel, sizeof(soloLabel), "%s alone (half points)", k.c_str());
+            (void)std::snprintf(soloLabel, sizeof(soloLabel), "%s alone (half points)", k.c_str());
             if (ImGui::Button(soloLabel, ImVec2(190, 46)))
             {
                 s_last = game.solitairePlaySolo(s_tile, s_face);
@@ -5224,7 +5227,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
             if (match->soloPlays > 0)
             {
                 char solo[64];
-                std::snprintf(solo, sizeof(solo), "%d of them solo words", match->soloPlays);
+                (void)std::snprintf(solo, sizeof(solo), "%d of them solo words", match->soloPlays);
                 centerNextItem(ImGui::CalcTextSize(solo).x);
                 ImGui::TextDisabled("%s", solo);
             }
@@ -5278,7 +5281,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale(0.55f);
             char score[96];
-            std::snprintf(score, sizeof(score), "You %d : %d CPU", match->score, match->cpuScore);
+            (void)std::snprintf(score, sizeof(score), "You %d : %d CPU", match->score, match->cpuScore);
             centerNextItem(ImGui::CalcTextSize(score).x);
             ImGui::TextUnformatted(score);
             ImGui::Spacing();
@@ -5355,11 +5358,11 @@ static void drawRoundResultScreen(KotobaBattle &game)
             char line[512];
             if (!reading.empty() && reading != surface)
             {
-                std::snprintf(line, sizeof(line), "%s（%s）", surface.c_str(), reading.c_str());
+                (void)std::snprintf(line, sizeof(line), "%s（%s）", surface.c_str(), reading.c_str());
             }
             else
             {
-                std::snprintf(line, sizeof(line), "%s", surface.c_str());
+                (void)std::snprintf(line, sizeof(line), "%s", surface.c_str());
             }
             ImGui::SetWindowFontScale(1.2f);
             centerNextItem(ImGui::CalcTextSize(line).x);
@@ -5376,7 +5379,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (game.getClozeLookupCount() > 0)
         {
             char why[96];
-            std::snprintf(why, sizeof(why), "You have looked this up %d times.", game.getClozeLookupCount());
+            (void)std::snprintf(why, sizeof(why), "You have looked this up %d times.", game.getClozeLookupCount());
             centerNextItem(ImGui::CalcTextSize(why).x);
             ImGui::TextDisabled("%s", why);
             if (!game.getClozeLookupContext().empty())
@@ -5401,7 +5404,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (game.getLastRoundPoints() > 0)
         {
             char pts[48];
-            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            (void)std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
             centerNextItem(ImGui::CalcTextSize(pts).x);
             ImGui::Text("%s", pts);
         }
@@ -5441,8 +5444,8 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (correct >= 0 && correct < static_cast<int>(choices.size()))
         {
             char line[256];
-            std::snprintf(line, sizeof(line), "%s  =  %s", game.getHomophonePrompt().c_str(),
-                          choices[static_cast<std::size_t>(correct)].c_str());
+            (void)std::snprintf(line, sizeof(line), "%s  =  %s", game.getHomophonePrompt().c_str(),
+                                choices[static_cast<std::size_t>(correct)].c_str());
             ImGui::SetWindowFontScale(1.2f);
             centerNextItem(ImGui::CalcTextSize(line).x);
             ImGui::TextUnformatted(line);
@@ -5515,7 +5518,8 @@ static void drawRoundResultScreen(KotobaBattle &game)
         {
             const auto ci = static_cast<std::size_t>(correct);
             char line[256];
-            std::snprintf(line, sizeof(line), "%s  <->  %s", game.getAntonymPrompt().c_str(), choices[ci].c_str());
+            (void)std::snprintf(line, sizeof(line), "%s  <->  %s", game.getAntonymPrompt().c_str(),
+                                choices[ci].c_str());
             ImGui::SetWindowFontScale(1.2f);
             centerNextItem(ImGui::CalcTextSize(line).x);
             ImGui::TextUnformatted(line);
@@ -5594,8 +5598,8 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (correct >= 0 && correct < static_cast<int>(choices.size()))
         {
             char pair[256];
-            std::snprintf(pair, sizeof(pair), "%s  =  %s", game.getGairaigoPrompt().c_str(),
-                          choices[static_cast<std::size_t>(correct)].c_str());
+            (void)std::snprintf(pair, sizeof(pair), "%s  =  %s", game.getGairaigoPrompt().c_str(),
+                                choices[static_cast<std::size_t>(correct)].c_str());
             ImGui::SetWindowFontScale(1.2f);
             centerNextItem(ImGui::CalcTextSize(pair).x);
             ImGui::TextUnformatted(pair);
@@ -5636,7 +5640,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (game.getLastRoundPoints() > 0)
         {
             char pts[48];
-            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            (void)std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
             centerNextItem(ImGui::CalcTextSize(pts).x);
             ImGui::Text("%s", pts);
         }
@@ -5689,13 +5693,14 @@ static void drawRoundResultScreen(KotobaBattle &game)
             char label[192];
             if (game.getPatternHuntPage() > 0)
             {
-                std::snprintf(label, sizeof(label), "%s — Lesson %d, p. %d", game.getPatternHuntPatternName().c_str(),
-                              game.getPatternHuntLesson(), game.getPatternHuntPage());
+                (void)std::snprintf(label, sizeof(label), "%s — Lesson %d, p. %d",
+                                    game.getPatternHuntPatternName().c_str(), game.getPatternHuntLesson(),
+                                    game.getPatternHuntPage());
             }
             else
             {
-                std::snprintf(label, sizeof(label), "%s — Lesson %d", game.getPatternHuntPatternName().c_str(),
-                              game.getPatternHuntLesson());
+                (void)std::snprintf(label, sizeof(label), "%s — Lesson %d", game.getPatternHuntPatternName().c_str(),
+                                    game.getPatternHuntLesson());
             }
             centerNextItem(ImGui::CalcTextSize(label).x);
             ImGui::TextUnformatted(label);
@@ -5709,7 +5714,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (game.getLastRoundPoints() > 0)
         {
             char pts[48];
-            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            (void)std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
             centerNextItem(ImGui::CalcTextSize(pts).x);
             ImGui::Text("%s", pts);
         }
@@ -5782,7 +5787,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (game.getLastRoundPoints() > 0)
         {
             char pts[48];
-            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            (void)std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
             centerNextItem(ImGui::CalcTextSize(pts).x);
             ImGui::Text("%s", pts);
         }
@@ -5815,8 +5820,8 @@ static void drawRoundResultScreen(KotobaBattle &game)
         ImGui::SetWindowFontScale(0.55f);
         {
             char label[192];
-            std::snprintf(label, sizeof(label), "The %s \"%s\" builds:", game.getKanjiForgePromptKindName(),
-                          game.getKanjiForgePrompt().c_str());
+            (void)std::snprintf(label, sizeof(label), "The %s \"%s\" builds:", game.getKanjiForgePromptKindName(),
+                                game.getKanjiForgePrompt().c_str());
             centerNextItem(ImGui::CalcTextSize(label).x);
             ImGui::TextDisabled("%s", label);
         }
@@ -5837,7 +5842,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         ImGui::SetWindowFontScale(0.5f);
         {
             char slots[128];
-            std::snprintf(slots, sizeof(slots), "= %s", game.getKanjiForgeSlotSummary().c_str());
+            (void)std::snprintf(slots, sizeof(slots), "= %s", game.getKanjiForgeSlotSummary().c_str());
             centerNextItem(ImGui::CalcTextSize(slots).x);
             ImGui::TextDisabled("%s", slots);
         }
@@ -5880,7 +5885,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (game.getLastRoundPoints() > 0)
         {
             char pts[48];
-            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            (void)std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
             centerNextItem(ImGui::CalcTextSize(pts).x);
             ImGui::Text("%s", pts);
         }
@@ -5914,8 +5919,8 @@ static void drawRoundResultScreen(KotobaBattle &game)
         ImGui::SetWindowFontScale(0.55f);
         {
             char label[192];
-            std::snprintf(label, sizeof(label), "The %s \"%s\" belongs to:", game.getKanjiDuelPromptKindName(),
-                          game.getKanjiDuelPrompt().c_str());
+            (void)std::snprintf(label, sizeof(label), "The %s \"%s\" belongs to:", game.getKanjiDuelPromptKindName(),
+                                game.getKanjiDuelPrompt().c_str());
             centerNextItem(ImGui::CalcTextSize(label).x);
             ImGui::TextDisabled("%s", label);
         }
@@ -5947,7 +5952,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         if (game.getLastRoundPoints() > 0)
         {
             char pts[48];
-            std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
+            (void)std::snprintf(pts, sizeof(pts), "+%d points", game.getLastRoundPoints());
             centerNextItem(ImGui::CalcTextSize(pts).x);
             ImGui::Text("%s", pts);
         }
@@ -6086,7 +6091,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
 
             // Build label: "1 Across: absurd"
             char label[256];
-            std::snprintf(label, sizeof(label), "%d %s: %s", cl.index, cl.direction.c_str(), cl.clue.c_str());
+            (void)std::snprintf(label, sizeof(label), "%d %s: %s", cl.index, cl.direction.c_str(), cl.clue.c_str());
 
             // Highlight the selected clue text in gold
             if (selected)
@@ -6320,7 +6325,7 @@ static void drawDashboardScreen(KotobaBattle &game)
         tmFirst.tm_year = year - 1900;
         tmFirst.tm_mon = month - 1;
         tmFirst.tm_mday = 1;
-        mktime(&tmFirst);
+        (void)mktime(&tmFirst);
         int startWday = tmFirst.tm_wday; // 0=Sun
 
         // Fetch completed daily dates
@@ -6333,7 +6338,7 @@ static void drawDashboardScreen(KotobaBattle &game)
         }
         // Build a set of completed day numbers this month
         char monthPrefix[32];
-        snprintf(monthPrefix, sizeof(monthPrefix), "%04d-%02d-", year, month);
+        (void)snprintf(monthPrefix, sizeof(monthPrefix), "%04d-%02d-", year, month);
 
         static const char *dayHeaders[] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
         const float cellW = 28.0f;
@@ -6373,7 +6378,7 @@ static void drawDashboardScreen(KotobaBattle &game)
         {
             // Check if this day was completed
             char dateBuf[48];
-            snprintf(dateBuf, sizeof(dateBuf), "%s%02d", monthPrefix, day);
+            (void)snprintf(dateBuf, sizeof(dateBuf), "%s%02d", monthPrefix, day);
             bool completed = false;
             for (auto &dt : dailyDates)
             {
@@ -6404,7 +6409,7 @@ static void drawDashboardScreen(KotobaBattle &game)
             }
 
             char label[8];
-            snprintf(label, sizeof(label), "%02d", day);
+            (void)snprintf(label, sizeof(label), "%02d", day);
             ImVec2 sz = ImGui::CalcTextSize(label);
             float pad = (cellW - sz.x) * 0.5f;
             if (pad > 0)

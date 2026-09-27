@@ -837,11 +837,20 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
             return result;
         }
         const bool got = httpGet(url, out, nullptr, &state, result.error);
-        std::fclose(out);
+        // The last buffered bytes reach the disk only here: a failed close
+        // is a truncated archive, and better named as such than as a
+        // checksum mismatch.
+        const bool closed = std::fclose(out) == 0;
         if (!got)
         {
             std::filesystem::remove(archive, ec);
             result.error = "Download failed: " + result.error;
+            return result;
+        }
+        if (!closed)
+        {
+            std::filesystem::remove(archive, ec);
+            result.error = "Cannot finish writing " + archive.string();
             return result;
         }
     }

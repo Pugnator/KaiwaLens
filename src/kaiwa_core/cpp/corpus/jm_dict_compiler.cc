@@ -464,18 +464,18 @@ bool JmdictCompiler::parseDictionary(const std::string &filename)
     catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
     {
         LOG_DEBUG("Decompression failed: {}\n", e.what());
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
     catch (std::bad_alloc &exception)
     {
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         LOG_DEBUG("Memory exception: {0}\n", exception.what());
         return false;
     }
     catch (const XMLerror &e)
     {
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         LOG_DEBUG("XML error: {0}\n", e.what());
         return false;
     }
@@ -524,7 +524,7 @@ UpdateResult JmdictCompiler::compile(bool force)
     auto dictFile = downloadURL(url, getTempFileName(), true);
     if (dictFile.empty())
     {
-        std::remove(dictFile.c_str());
+        (void)std::remove(dictFile.c_str());
         return UpdateResult::NetworkError;
     }
 
@@ -537,7 +537,7 @@ UpdateResult JmdictCompiler::compile(bool force)
     }
 
     transaction.commit();
-    std::remove(dictFile.c_str());
+    (void)std::remove(dictFile.c_str());
     return UpdateResult::Success;
 }
 
@@ -563,5 +563,5 @@ JmdictCompiler::~JmdictCompiler()
 {
     RECORD_CALL();
     LOG_DEBUG("Closing the dictionary JMDict\n");
-    std::remove(getSelfFileNameRef().c_str());
+    (void)std::remove(getSelfFileNameRef().c_str());
 }

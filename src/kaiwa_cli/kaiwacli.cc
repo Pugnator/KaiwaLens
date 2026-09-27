@@ -890,7 +890,7 @@ int main(int argc, char *argv[])
                 for (const auto &s : similar)
                 {
                     char buf[16];
-                    std::snprintf(buf, sizeof(buf), "%.3f", s.score);
+                    (void)std::snprintf(buf, sizeof(buf), "%.3f", s.score);
                     out << "  - {kanji: " << literals[s.codepoint] << ", score: " << buf << "}\n";
                 }
                 ++emitted;

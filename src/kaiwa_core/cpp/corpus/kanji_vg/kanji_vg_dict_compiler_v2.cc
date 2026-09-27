@@ -158,7 +158,7 @@ struct ScopedFileRemover
     {
         if (!path.empty())
         {
-            std::remove(path.c_str());
+            (void)std::remove(path.c_str());
         }
     }
     ScopedFileRemover(const ScopedFileRemover &) = delete;
@@ -296,7 +296,7 @@ KanjiVgDictCompilerV2::~KanjiVgDictCompilerV2()
 {
     RECORD_CALL();
     LOG_DEBUG("Closing the dictionary KanjiVG\n");
-    std::remove(getSelfFileNameRef().c_str());
+    (void)std::remove(getSelfFileNameRef().c_str());
 }
 
 std::string KanjiVgDictCompilerV2::getSelfName() const
@@ -386,13 +386,13 @@ std::string KanjiVgDictCompilerV2::file2base64(const std::string &filename) cons
         !extractor->extract(filename, unpackedFilename))
     {
         LOG_DEBUG("Could not extract file {}\n", filename);
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return std::string();
     }
     std::ifstream ifs(unpackedFilename, std::ios::binary);
     std::string svgData((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
     std::string data64 = base64_encode(svgData.data(), svgData.size());
-    std::remove(unpackedFilename.c_str());
+    (void)std::remove(unpackedFilename.c_str());
     return data64;
 }
 
@@ -627,7 +627,7 @@ UpdateResult KanjiVgDictCompilerV2::compile(bool force)
         clearStatements();
         if (!filenameVG_.empty())
         {
-            std::remove(filenameVG_.c_str());
+            (void)std::remove(filenameVG_.c_str());
         }
         return UpdateResult::NetworkError;
     }
@@ -655,11 +655,11 @@ UpdateResult KanjiVgDictCompilerV2::compile(bool force)
     clearStatements();
     if (!dictFile.empty())
     {
-        std::remove(dictFile.c_str());
+        (void)std::remove(dictFile.c_str());
     }
     if (!filenameVG_.empty())
     {
-        std::remove(filenameVG_.c_str());
+        (void)std::remove(filenameVG_.c_str());
     }
 
     return result;

@@ -452,7 +452,7 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
     CURL *curl = curl_easy_init();
     if (curl == nullptr)
     {
-        std::fclose(out);
+        (void)std::fclose(out);
         return "Failed to initialize libcurl";
     }
     const std::string trust = DictManagement::applyTlsTrust(curl, Settings::getResourcesDir());
@@ -476,7 +476,9 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
 
     const CURLcode rc = curl_easy_perform(curl);
     curl_easy_cleanup(curl);
-    std::fclose(out);
+    // The last buffered bytes reach the disk only here, and with no
+    // published checksum nothing below would notice them missing.
+    const bool closed = std::fclose(out) == 0;
     if (rc == CURLE_ABORTED_BY_CALLBACK)
     {
         std::filesystem::remove(part, ec);
@@ -486,6 +488,11 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
     {
         std::filesystem::remove(part, ec);
         return std::string("Download failed: ") + curl_easy_strerror(rc);
+    }
+    if (!closed)
+    {
+        std::filesystem::remove(part, ec);
+        return "Cannot finish writing " + part;
     }
 
     // The rename gate: destPath only ever holds a verified file.

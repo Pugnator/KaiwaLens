@@ -290,20 +290,21 @@ bool dumpText(const std::string &path)
     out << "p50/p95 are histogram lower bounds, accurate to 25%\n\n";
 
     char line[512];
-    std::snprintf(line, sizeof(line), "%-46s %10s %8s %12s %12s %10s %10s %10s\n", "site", "calls", "self%", "self ms",
-                  "incl ms", "avg us", "p50 us", "p95 us");
+    (void)std::snprintf(line, sizeof(line), "%-46s %10s %8s %12s %12s %10s %10s %10s\n", "site", "calls", "self%",
+                        "self ms", "incl ms", "avg us", "p50 us", "p95 us");
     out << line;
 
     for (const auto &row : rows)
     {
         char name[256];
-        std::snprintf(name, sizeof(name), "%s (%s:%d)", row.site->function, shortFile(row.site->file), row.site->line);
+        (void)std::snprintf(name, sizeof(name), "%s (%s:%d)", row.site->function, shortFile(row.site->file),
+                            row.site->line);
         const double share =
             totalSelf > 0 ? (100.0 * static_cast<double>(row.self) / static_cast<double>(totalSelf)) : 0.0;
         const double avgUs = static_cast<double>(row.inclusive) / static_cast<double>(row.calls) / 1000.0;
-        std::snprintf(line, sizeof(line), "%-46.46s %10llu %7.1f%% %12.3f %12.3f %10.1f %10.1f %10.1f\n", name,
-                      static_cast<unsigned long long>(row.calls), share, toMs(row.self), toMs(row.inclusive), avgUs,
-                      static_cast<double>(row.p50) / 1000.0, static_cast<double>(row.p95) / 1000.0);
+        (void)std::snprintf(line, sizeof(line), "%-46.46s %10llu %7.1f%% %12.3f %12.3f %10.1f %10.1f %10.1f\n", name,
+                            static_cast<unsigned long long>(row.calls), share, toMs(row.self), toMs(row.inclusive),
+                            avgUs, static_cast<double>(row.p50) / 1000.0, static_cast<double>(row.p95) / 1000.0);
         out << line;
     }
     return true;

@@ -81,5 +81,5 @@ TatoebaDictCompiler::~TatoebaDictCompiler()
 {
     RECORD_CALL();
     LOG_DEBUG("Closing the dictionary Tatoeba\n");
-    std::remove(getSelfFileNameRef().c_str());
+    (void)std::remove(getSelfFileNameRef().c_str());
 }

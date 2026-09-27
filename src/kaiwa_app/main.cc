@@ -242,7 +242,7 @@ int main(int argc, char **argv)
         if (std::string_view(argv[i]) == "--remove-desktop-entry")
         {
             const bool removed = Kaiwa::Platform::Desktop::remove(kKaiwaDesktopId);
-            std::fprintf(stderr, "%s\n", removed ? "Removed." : Kaiwa::Platform::Desktop::lastError().c_str());
+            (void)std::fprintf(stderr, "%s\n", removed ? "Removed." : Kaiwa::Platform::Desktop::lastError().c_str());
             return removed ? 0 : 1;
         }
     }
@@ -282,8 +282,8 @@ int main(int argc, char **argv)
         }
         if (wantQuit || wantCapture || wantMenu)
         {
-            std::fprintf(stderr, "KaiwaLens is running but %s\n",
-                         answer.empty() ? "did not answer" : ("answered: " + answer).c_str());
+            (void)std::fprintf(stderr, "KaiwaLens is running but %s\n",
+                               answer.empty() ? "did not answer" : ("answered: " + answer).c_str());
             return 2;
         }
     }
@@ -570,8 +570,8 @@ int main(int argc, char **argv)
     // Decided once, here, after the settings are loaded.
     KaiwaUI::Welcome::armAtStartup();
 
-    std::signal(SIGTERM, SignalHandler);
-    std::signal(SIGINT, SignalHandler);
+    (void)std::signal(SIGTERM, SignalHandler);
+    (void)std::signal(SIGINT, SignalHandler);
     Kaiwa::Platform::Overlay::hide(overlayWindow);
 
     // MAIN LOOP

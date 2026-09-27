@@ -105,7 +105,7 @@ UpdateResult WordNetSynonymsCompiler::compile(bool force)
     }
 
     transaction.commit();
-    std::remove(dict_file.c_str());
+    (void)std::remove(dict_file.c_str());
 
     return UpdateResult::Success;
 }
@@ -131,7 +131,7 @@ bool WordNetSynonymsCompiler::parseDictionary(const std::string &filename)
             !extractor->extract("wnjpn-syn-database.1.0/jwn_synonyms.ver.1.0", unpackedFilename))
         {
             LOG_DEBUG("Could not extract file {}\n", filename);
-            std::remove(unpackedFilename.c_str());
+            (void)std::remove(unpackedFilename.c_str());
             return false;
         }
 
@@ -175,11 +175,11 @@ bool WordNetSynonymsCompiler::parseDictionary(const std::string &filename)
     catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
     {
         LOG_DEBUG("Decompression failed: {}\n", e.what());
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
 
-    std::remove(unpackedFilename.c_str());
+    (void)std::remove(unpackedFilename.c_str());
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
     LOG_DEBUG("Operation took {0}s\n",
               std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
@@ -209,5 +209,5 @@ WordNetSynonymsCompiler::~WordNetSynonymsCompiler()
 {
     RECORD_CALL();
     LOG_DEBUG("Closing the dictionary WordNetSynonyms\n");
-    std::remove(getSelfFileNameRef().c_str());
+    (void)std::remove(getSelfFileNameRef().c_str());
 }

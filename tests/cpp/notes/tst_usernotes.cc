@@ -101,7 +101,7 @@ TEST(NotesManager, ExportAndImportWordList)
     std::string filename = "test_word_list.txt";
     EXPECT_TRUE(notesExportWordList(userId, filename));
     EXPECT_TRUE(notesImportWordList(userId, filename));
-    std::remove(filename.c_str());
+    (void)std::remove(filename.c_str());
 }
 
 TEST(NotesManager, GetUserWordNotesList)

@@ -12,7 +12,7 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cstdio>
+#include <format>
 #include <iterator>
 #include <map>
 #include <mutex>
@@ -406,8 +406,8 @@ std::string number(long long n)
 std::string number(double value, int decimals)
 {
     decimals = std::clamp(decimals, 0, 9);
-    char digits[64] = {};
-    std::snprintf(digits, sizeof digits, "%.*f", decimals, value);
+    // No fixed buffer: a large value would have lost its trailing digits.
+    const std::string digits = std::format("{:.{}f}", value, decimals);
     return Kaiwa::Platform::Locale::formatNumber(currentCode(), digits, decimals);
 }
 

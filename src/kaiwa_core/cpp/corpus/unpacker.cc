@@ -99,7 +99,7 @@ bool ArchiveExtractor::extractBz2(const std::string &outFilename)
     FILE *outputFile = fopen(outFilename.c_str(), "wb"); // NOSONAR — bzlib C API requires FILE*
     if (!outputFile)
     {
-        fclose(inputFile);
+        (void)fclose(inputFile);
         LOG_DEBUG("Cannot open output file: {}\n", outFilename);
         return false;
     }
@@ -108,8 +108,8 @@ bool ArchiveExtractor::extractBz2(const std::string &outFilename)
     BZFILE *bzipInput = BZ2_bzReadOpen(&bzError, inputFile, 0, 0, nullptr, 0);
     if (bzError != BZ_OK)
     {
-        fclose(inputFile);
-        fclose(outputFile);
+        (void)fclose(inputFile);
+        (void)fclose(outputFile);
         LOG_DEBUG("Error opening bz2 file: {}\n", bzError);
         return false;
     }
@@ -124,8 +124,8 @@ bool ArchiveExtractor::extractBz2(const std::string &outFilename)
             size_t bytesWritten = fwrite(buffer.data(), 1, bytesRead, outputFile);
             if (bytesWritten < static_cast<size_t>(bytesRead))
             {
-                fclose(inputFile);
-                fclose(outputFile);
+                (void)fclose(inputFile);
+                (void)fclose(outputFile);
                 BZ2_bzReadClose(&bzError, bzipInput);
                 LOG_DEBUG("Error writing to file\n");
                 return false;
@@ -135,16 +135,21 @@ bool ArchiveExtractor::extractBz2(const std::string &outFilename)
 
     if (bzError != BZ_STREAM_END)
     {
-        fclose(inputFile);
-        fclose(outputFile);
+        (void)fclose(inputFile);
+        (void)fclose(outputFile);
         BZ2_bzReadClose(&bzError, bzipInput);
         LOG_DEBUG("Error reading bz2 file: {}\n", bzError);
         return false;
     }
 
     BZ2_bzReadClose(&bzError, bzipInput);
-    fclose(inputFile);
-    fclose(outputFile);
+    (void)fclose(inputFile);
+    // The last buffered bytes reach the disk only here.
+    if (fclose(outputFile) != 0)
+    {
+        LOG_DEBUG("Error writing to file {}\n", outFilename);
+        return false;
+    }
     return true;
 }
 

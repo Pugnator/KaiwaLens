@@ -134,10 +134,10 @@ std::string shortTime(std::string_view language, std::time_t when)
     if (code == "en" || code == "pseudo")
     {
         const int hour = local.tm_hour % 12 == 0 ? 12 : local.tm_hour % 12;
-        std::snprintf(text, sizeof text, "%d:%02d %s", hour, local.tm_min, local.tm_hour < 12 ? "AM" : "PM");
+        (void)std::snprintf(text, sizeof text, "%d:%02d %s", hour, local.tm_min, local.tm_hour < 12 ? "AM" : "PM");
         return text;
     }
-    std::snprintf(text, sizeof text, "%02d:%02d", local.tm_hour, local.tm_min);
+    (void)std::snprintf(text, sizeof text, "%02d:%02d", local.tm_hour, local.tm_min);
     return text;
 }
 

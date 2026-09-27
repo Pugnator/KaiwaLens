@@ -520,7 +520,7 @@ JmdictCompilerV2::JmdictCompilerV2(const std::string &filename) : BaseDictCompil
 JmdictCompilerV2::~JmdictCompilerV2()
 {
     RECORD_CALL();
-    std::remove(getSelfFileNameRef().c_str());
+    (void)std::remove(getSelfFileNameRef().c_str());
 }
 
 std::string JmdictCompilerV2::getSelfName() const
@@ -748,7 +748,7 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
         xmlTextReaderPtr reader = xmlReaderForFile(unpackedFilename.c_str(), "UTF-8", XML_READER_FLAGS);
         if (!reader)
         {
-            std::remove(unpackedFilename.c_str());
+            (void)std::remove(unpackedFilename.c_str());
             throw XMLerror("Failed to create XML reader");
         }
 
@@ -791,7 +791,7 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
                 if (DictManagement::cancelledDuringImport(state.processedEntries))
                 {
                     xmlFreeTextReader(reader);
-                    std::remove(unpackedFilename.c_str());
+                    (void)std::remove(unpackedFilename.c_str());
                     return false;
                 }
             }
@@ -802,12 +802,12 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
         if (ret < 0)
         {
             xmlFreeTextReader(reader);
-            std::remove(unpackedFilename.c_str());
+            (void)std::remove(unpackedFilename.c_str());
             throw XMLerror("Failed to parse XML stream");
         }
 
         xmlFreeTextReader(reader);
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
 
         std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
         LOG_DEBUG("Operation took {}s\n",
@@ -821,19 +821,19 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
     catch (const std::runtime_error &e) // NOSONAR — most specific type for this context
     {
         LOG_DEBUG("Decompression failed: {}\n", e.what());
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
     catch (std::bad_alloc &exception)
     {
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         LOG_DEBUG("Memory exception: {}\n", exception.what());
         return false;
     }
     catch (const XMLerror &e)
     {
         LOG_DEBUG("XML error: {}\n", e.what());
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
 
@@ -890,7 +890,7 @@ UpdateResult JmdictCompilerV2::compile(bool force)
     auto dictFile = downloadURL(url, getTempFileName(), true);
     if (dictFile.empty())
     {
-        std::remove(dictFile.c_str());
+        (void)std::remove(dictFile.c_str());
         clearStatements();
         return UpdateResult::NetworkError;
     }
@@ -916,6 +916,6 @@ UpdateResult JmdictCompilerV2::compile(bool force)
     }
 
     clearStatements();
-    std::remove(dictFile.c_str());
+    (void)std::remove(dictFile.c_str());
     return result;
 }

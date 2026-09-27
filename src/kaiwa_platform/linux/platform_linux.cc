@@ -90,8 +90,8 @@ bool init(const Options &options)
 
     // The session's SIGTERM at logout, and Ctrl+C in a terminal: the same
     // clean exit as the tray's Quit.
-    std::signal(SIGTERM, onQuitSignal);
-    std::signal(SIGINT, onQuitSignal);
+    (void)std::signal(SIGTERM, onQuitSignal);
+    (void)std::signal(SIGINT, onQuitSignal);
 
     for (const auto &choice : services())
     {

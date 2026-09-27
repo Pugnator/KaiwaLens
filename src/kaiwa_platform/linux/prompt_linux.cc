@@ -108,7 +108,7 @@ namespace Prompt
 {
 void tell(const std::string &title, const std::string &text, Kind kind, GLFWwindow *)
 {
-    std::fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());
+    (void)std::fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());
     if (dialog(title, text, kind, false) < 0)
     {
         LOG_INFO("Prompt: no dialog could be shown; the message went to stderr\n");
@@ -117,7 +117,7 @@ void tell(const std::string &title, const std::string &text, Kind kind, GLFWwind
 
 bool askYesNo(const std::string &title, const std::string &text, Kind kind, GLFWwindow *)
 {
-    std::fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());
+    (void)std::fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());
     const int status = dialog(title, text, kind, true);
     if (status < 0)
     {

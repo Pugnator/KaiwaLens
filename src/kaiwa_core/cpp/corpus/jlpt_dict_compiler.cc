@@ -190,5 +190,5 @@ JlptDictCompiler::~JlptDictCompiler()
 {
     RECORD_CALL();
     LOG_DEBUG("Closing the dictionary JLPT\n");
-    std::remove(getSelfFileNameRef().c_str());
+    (void)std::remove(getSelfFileNameRef().c_str());
 }

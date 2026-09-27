@@ -73,7 +73,7 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
         !extractor->extract("jpn_indices.csv", unpackedFilename))
     {
         LOG_DEBUG("Could not extract file {}\n", filename);
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
@@ -133,7 +133,7 @@ bool TatoebaDictCompiler::parseIndices(const std::string &filename) const
     }
 
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
-    std::remove(unpackedFilename.c_str());
+    (void)std::remove(unpackedFilename.c_str());
     LOG_DEBUG("Operation took {0}s\n",
               std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
     return true;

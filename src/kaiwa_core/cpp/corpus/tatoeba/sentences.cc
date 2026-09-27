@@ -23,7 +23,7 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
         !extractor->extract(unpackedFilename))
     {
         LOG_DEBUG("Could not extract file {}\n", filename);
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return false;
     }
 
@@ -65,7 +65,7 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
         catch (const SQLite::Exception &e)
         {
             LOG_EXCEPTION("SQL Exception", e);
-            std::remove(unpackedFilename.c_str());
+            (void)std::remove(unpackedFilename.c_str());
             return false;
         }
         processedNodes++;
@@ -80,7 +80,7 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
     }
 
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
-    std::remove(unpackedFilename.c_str());
+    (void)std::remove(unpackedFilename.c_str());
     LOG_DEBUG("Operation took {0}s\n",
               std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count() / 1000000);
     return true;

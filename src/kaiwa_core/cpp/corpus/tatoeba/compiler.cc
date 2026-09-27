@@ -169,13 +169,13 @@ UpdateResult TatoebaDictCompiler::compile(bool force)
     }
 
     transaction.commit();
-    std::remove(jpnSentencesFile.c_str());
-    std::remove(engSentencesFile.c_str());
-    std::remove(rusSentencesFile.c_str());
-    std::remove(japRusLinksFile.c_str());
-    std::remove(engJapLinksFile.c_str());
-    std::remove(transcriptionsFile.c_str());
-    std::remove(indicesFile.c_str());
+    (void)std::remove(jpnSentencesFile.c_str());
+    (void)std::remove(engSentencesFile.c_str());
+    (void)std::remove(rusSentencesFile.c_str());
+    (void)std::remove(japRusLinksFile.c_str());
+    (void)std::remove(engJapLinksFile.c_str());
+    (void)std::remove(transcriptionsFile.c_str());
+    (void)std::remove(indicesFile.c_str());
 
     return UpdateResult::Success;
 }

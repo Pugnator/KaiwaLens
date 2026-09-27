@@ -22,13 +22,13 @@ std::string KanjiVgDictCompilerDom::file2base64(std::string &filename) const
         !extractor->extract(filename, unpackedFilename))
     {
         LOG_DEBUG("Could not extract file {}\n", filename);
-        std::remove(unpackedFilename.c_str());
+        (void)std::remove(unpackedFilename.c_str());
         return std::string();
     }
     std::ifstream ifs(unpackedFilename);
     std::string svgData((std::istreambuf_iterator<char>(ifs)), (std::istreambuf_iterator<char>()));
     std::string data64 = base64_encode(svgData.data(), svgData.size());
-    std::remove(unpackedFilename.c_str());
+    (void)std::remove(unpackedFilename.c_str());
     return data64;
 }
 
