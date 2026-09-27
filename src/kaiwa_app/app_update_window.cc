@@ -158,7 +158,7 @@ static void runUpdateCheck(bool manual)
     std::string updateUrl = sm.getString("update.url", "https://kaiwalens.org/downloads/kaiwa_latest.json");
     std::string currentVersion = KAIWA_VERSION;
 
-    auto info = Update::checkForUpdate(currentVersion, updateUrl);
+    auto info = Update::checkForUpdate(currentVersion, updateUrl, &g_shuttingDown);
 
     if (info.error.empty())
     {
@@ -305,8 +305,9 @@ void shutdownAppUpdater()
     RECORD_CALL();
     g_shuttingDown.store(true);
     g_cancelDownload.store(true);
-    // The download stops within one progress callback of the flag; the
-    // check has a five-second HTTP timeout and is normally long finished.
+    // The download and the check each stop within one progress callback
+    // of their flag: the check's limit is patient now (slow lines), so it
+    // is cancelled rather than waited out.
     // Both are joined before GLFW is torn down, so neither can wake a
     // render loop that no longer exists.
     if (g_downloadThread.joinable())

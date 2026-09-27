@@ -5,6 +5,7 @@
  */
 
 #include "update/update_checker.hpp"
+#include "dicts/transfer_timeouts.hpp"
 #include "update/model_updater.hpp"
 #include "logger/log.hpp"
 #include <curl/curl.h>
@@ -276,7 +277,18 @@ bool isNewerVersion(const std::string &localVersion, const std::string &remoteVe
     return false;
 }
 
-UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &updateUrl)
+namespace
+{
+/// The check's progress callback: nothing to report, only a way out.
+int abortWhenCancelled(void *clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+{
+    const auto *cancel = static_cast<const std::atomic<bool> *>(clientp);
+    return cancel != nullptr && cancel->load() ? 1 : 0;
+}
+} // namespace
+
+UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &updateUrl,
+                          const std::atomic<bool> *cancel)
 {
     UpdateInfo info;
 
@@ -306,8 +318,12 @@ UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &responseBody);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 8000L);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 5000L);
+    // Patient for slow lines (it used to allow 8 s in all), and cancellable,
+    // so a patient check never holds up an application that is quitting.
+    Transfer::applyTimeouts(curl, Transfer::Kind::Request);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, abortWhenCancelled);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, const_cast<std::atomic<bool> *>(cancel));
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
     curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
@@ -445,11 +461,9 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 30L);
     // No overall timeout — a big installer on a slow line is not an
-    // error. A stalled one is.
-    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
-    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
+    // error. A stalled one is (dicts/transfer_timeouts.hpp).
+    Transfer::applyTimeouts(curl, Transfer::Kind::Download);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToFile);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, out);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);

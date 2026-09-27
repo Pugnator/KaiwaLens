@@ -1,4 +1,5 @@
 #include "base_dict_compiler.hpp"
+#include "dicts/transfer_timeouts.hpp"
 #include "dict_mgmt.hpp"
 #include <curl/curl.h>
 #include "logger/log.hpp"
@@ -104,8 +105,7 @@ time_t BaseDictCompiler::urlGetDatetime(const std::string &url) const
     // update with no way out and no time limit.
     curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(curl_handle, CURLOPT_XFERINFOFUNCTION, &abortOnCancel);
-    curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 20L);
-    curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 60L);
+    Transfer::applyTimeouts(curl_handle, Transfer::Kind::Request);
     curl_easy_setopt(curl_handle, CURLOPT_VERBOSE, 0L);
 
     // Set HEAD request - this is the key change
@@ -178,8 +178,9 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     applyCaBundle(curl_handle);
 
     curl_easy_setopt(curl_handle, CURLOPT_FAILONERROR, true);
-    curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 30L);
-    curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 600L);
+    // No overall limit: ten minutes used to cut a 291 MB corpus off at
+    // about 75 MB on a 1 Mbit/s line (dicts/transfer_timeouts.hpp).
+    Transfer::applyTimeouts(curl_handle, Transfer::Kind::Download);
 
     char errbuf[CURL_ERROR_SIZE] = {0};
     curl_easy_setopt(curl_handle, CURLOPT_ERRORBUFFER, errbuf);

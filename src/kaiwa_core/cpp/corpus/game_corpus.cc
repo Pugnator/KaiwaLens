@@ -4,6 +4,7 @@
  */
 
 #include "dicts/game_corpus.hpp"
+#include "dicts/transfer_timeouts.hpp"
 #include "update/scratch.hpp"
 #include "dicts/kanji_vg_stroke_groups.hpp"
 #include "base64.hpp"
@@ -582,11 +583,9 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 30L);
     // No overall timeout: a 62 MB body on a slow line is not an error.
     // Stalling is, so fail only when nothing moves for a while.
-    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
-    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
+    Transfer::applyTimeouts(curl, Transfer::Kind::Download);
     if (file != nullptr)
     {
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToStdio);

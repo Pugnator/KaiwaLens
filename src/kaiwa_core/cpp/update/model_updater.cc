@@ -4,6 +4,7 @@
  */
 
 #include "update/model_updater.hpp"
+#include "dicts/transfer_timeouts.hpp"
 
 #include "logger/log.hpp"
 #include "nihongo/anki/ac_json.hpp"
@@ -86,7 +87,7 @@ bool fetchToString(const std::string &url, std::string &out)
     DictManagement::applyTlsTrust(curl, Settings::getResourcesDir());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
+    Transfer::applyTimeouts(curl, Transfer::Kind::Request);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToString);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
@@ -124,7 +125,7 @@ bool downloadToFile(const std::string &url, const fs::path &target)
     DictManagement::applyTlsTrust(curl, Settings::getResourcesDir());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 600L);
+    Transfer::applyTimeouts(curl, Transfer::Kind::Download);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToStream);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);

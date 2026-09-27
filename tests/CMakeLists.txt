@@ -58,6 +58,7 @@ set(TESTCASE_DICT_UPDATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update_summary.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_progress_tokens.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_model_updater.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_transfer_timeouts.cc
     # "Is it installed?" must not answer "no" to a question it could not
     # ask — the repeated download in #383. Needs no corpus: it writes both
     # an empty database and an unreadable one itself.

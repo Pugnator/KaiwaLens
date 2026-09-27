@@ -35,13 +35,17 @@ struct UpdateInfo
 
 /**
  * Fetch latest.json from the configured update URL and compare against
- * the running version. Thread-safe, blocking HTTP call (~5s timeout).
+ * the running version. Thread-safe and blocking, with a patient limit for
+ * slow lines (Transfer::Kind::Request, dicts/transfer_timeouts.hpp).
  *
  * @param currentVersion  The running app version (e.g. "0.25")
  * @param updateUrl       URL to latest.json
+ * @param cancel          when set, the request stops within a second (an
+ *                        application quitting joins the worker)
  * @return UpdateInfo with updateAvailable=true if a newer version exists
  */
-UPDATE_API UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &updateUrl);
+UPDATE_API UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &updateUrl,
+                                     const std::atomic<bool> *cancel = nullptr);
 
 /**
  * Compare two dotted version strings (e.g. "0.25" vs "0.26").
