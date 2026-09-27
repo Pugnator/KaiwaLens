@@ -50,6 +50,8 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include "settings/manager.hpp"
 #include "dicts/dict_mgmt.hpp"
 #include "welcome_window.hpp"
+#include "menu_window.hpp"
+#include "tray.hpp"
 #include "focus_layer.hpp"
 #include "focus_tour.hpp"
 #include "practice_page.hpp"
@@ -612,6 +614,7 @@ void registerTests(ImGuiTestEngine *engine)
             {"grammar", [setMode] { setMode(KaiwaMode::GrammarAnalysis); }, back, 4},
             {"anki", [setMode] { setMode(KaiwaMode::AnkiDeckBrowser); }, back, 4},
             {"setup", [setMode] { setMode(KaiwaMode::FirstRun); }, back, 4},
+            {"menu", [] { KaiwaMenu::open(true); }, back, 4},
             {"card", [] { showWordCardForTest(kWorld); }, [] { hideWordCardForTest(); }, 4, true},
             {"welcome",
              [setMode]
@@ -877,6 +880,47 @@ void registerTests(ImGuiTestEngine *engine)
             const bool on = Settings::SettingsManager::get().getBool("strip.enabled", true);
             IM_CHECK_EQ_NO_RET((box.StatusFlags & ImGuiItemStatusFlags_Checked) != 0, on);
         }
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    // Spec 026 T064: with no tray to put it in, the tray menu is a window.
+    // Every entry the tray would hold is a button there, in the tray's
+    // order; Escape puts it away. No entry is pressed: each one opens a
+    // screen or acts on the host's own configuration.
+    test = IM_REGISTER_TEST(engine, "kaiwa_menu", "the_menu_window_offers_the_tray_entries");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        KaiwaMenu::open(true);
+        ctx->Yield(4);
+        ImGuiWindow *window = ctx->WindowInfo("//###KaiwaLensMenu").Window;
+        IM_CHECK_NO_RET(window != nullptr);
+        if (window != nullptr)
+        {
+            ctx->SetRef(window);
+            int buttons = 0;
+            for (const auto &item : KaiwaTray::buildMenu().items)
+            {
+                if (item.separator)
+                {
+                    continue;
+                }
+                const ImGuiTestItemInfo button = ctx->ItemInfo(item.label.c_str(), ImGuiTestOpFlags_NoError);
+                IM_CHECK_NO_RET(button.ID != 0);
+                if (button.ID == 0)
+                {
+                    ctx->LogError("no button for '%s'", item.label.c_str());
+                }
+                buttons += button.ID != 0 ? 1 : 0;
+            }
+            IM_CHECK_NO_RET(buttons > 0);
+        }
+        g_holdIdleForTest.store(true);
+        ctx->KeyPress(ImGuiKey_Escape);
+        ctx->Yield(2);
+        IM_CHECK_EQ_NO_RET(static_cast<int>(kaiwaCurrentMode.load(std::memory_order_relaxed)),
+                           static_cast<int>(KaiwaMode::Idle));
+        g_holdIdleForTest.store(false);
         kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         ctx->Yield(2);
     };
@@ -2348,6 +2392,10 @@ int main(int argc, char **argv)
         {
             drawKaiwa_firstRunWindow();
         }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Menu)
+        {
+            KaiwaMenu::draw();
+        }
         else
         {
             drawKaiwa_kotobaBattleWindow();
@@ -2382,7 +2430,7 @@ int main(int argc, char **argv)
         if (mode != KaiwaMode::Lookup && mode != KaiwaMode::OCR_result && mode != KaiwaMode::Watch &&
             mode != KaiwaMode::Welcome && mode != KaiwaMode::Settings && mode != KaiwaMode::Dictionary &&
             mode != KaiwaMode::GrammarAnalysis && mode != KaiwaMode::AnkiDeckBrowser && mode != KaiwaMode::FirstRun &&
-            !(mode == KaiwaMode::Idle && g_holdIdleForTest.load()))
+            mode != KaiwaMode::Menu && !(mode == KaiwaMode::Idle && g_holdIdleForTest.load()))
         {
             kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         }

@@ -21,6 +21,13 @@ bool launch(const std::string &path, const std::vector<std::string> &args);
 /// Start this program again with @p args, in its own folder ("Restart now").
 bool relaunchSelf(const std::vector<std::string> &args);
 
+/// Another of our programs, found where this system keeps it (spec 026
+/// T065): @p binary ("kotoba_app") beside this one on Windows and in a build
+/// tree; for a Linux package, @p package's AppImage ("KotobaBattle") beside
+/// this one's, then in ~/Applications. "" when not found; every place
+/// looked in is added to @p looked, for telling the learner.
+std::string findProgram(const std::string &binary, const std::string &package, std::vector<std::string> &looked);
+
 /// Why the last launch failed: the system's error code on Windows (shown
 /// to the learner as a detail), its message elsewhere.
 std::string lastError();

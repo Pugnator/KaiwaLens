@@ -25,6 +25,7 @@
 #include "ui_text.hpp"
 
 #include "metrics/profiler.hpp"
+#include "window_show.hpp"
 
 namespace ui = KaiwaUI::Text;
 
@@ -92,7 +93,7 @@ void drawKaiwa_grammarWindow()
 
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
     {
-        glfwRestoreWindow(overlayWindow);
+        restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
 

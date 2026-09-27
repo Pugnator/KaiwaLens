@@ -31,7 +31,8 @@ enum class KaiwaMode
     WatchSelect, ///< Selecting the region for watch mode (rubber-band UI).
     Watch,       ///< Watch mode armed: region is re-captured and re-OCR'd on change.
     FirstRun,    ///< No corpus yet: licence acceptance + dictionary download (#311).
-    Welcome      ///< The tour on a new install, or what changed after an update.
+    Welcome,     ///< The tour on a new install, or what changed after an update.
+    Menu         ///< The tray menu as a window: no tray on this desktop, or --menu (spec 026 T064).
 };
 
 extern std::atomic<KaiwaMode> kaiwaCurrentMode;

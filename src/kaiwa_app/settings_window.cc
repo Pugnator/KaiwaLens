@@ -29,6 +29,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
 #endif
+#include "window_show.hpp"
 
 namespace ui = KaiwaUI::Text;
 
@@ -198,7 +199,7 @@ void drawKaiwa_settingsWindow()
     {
         glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
         centerWindowOnCursorMonitor(overlayWindow, 660, 480);
-        glfwRestoreWindow(overlayWindow);
+        restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
     glfwSetWindowOpacity(overlayWindow, 0.9f);

@@ -15,6 +15,7 @@
 #include "nihongo/unicode_convert.hpp"
 
 #include "metrics/profiler.hpp"
+#include "window_show.hpp"
 
 namespace ui = KaiwaUI::Text;
 
@@ -107,7 +108,7 @@ void drawKaiwa_dictionaryWindow()
 
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
     {
-        glfwRestoreWindow(overlayWindow);
+        restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
 

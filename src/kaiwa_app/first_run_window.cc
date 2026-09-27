@@ -49,6 +49,7 @@
 #include "settings/manager.hpp"
 #include "ui_text.hpp"
 #include "metrics/profiler.hpp"
+#include "window_show.hpp"
 
 namespace ui = KaiwaUI::Text;
 
@@ -317,7 +318,7 @@ void drawKaiwa_firstRunWindow()
         // number being right - the actions are pinned - but the default
         // should still show the whole page without scrolling.
         centerWindowOnCursorMonitor(overlayWindow, 780, 760);
-        glfwRestoreWindow(overlayWindow);
+        restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
     glfwSetWindowOpacity(overlayWindow, 0.95f);

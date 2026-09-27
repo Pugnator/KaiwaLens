@@ -18,6 +18,7 @@
 #include <filesystem>
 
 #include "metrics/profiler.hpp"
+#include "window_show.hpp"
 
 using enum AcErrorCode;
 using enum AcStatus;
@@ -468,7 +469,7 @@ void drawKaiwa_ankiDeckWindow()
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
     {
         glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-        glfwRestoreWindow(overlayWindow);
+        restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
 

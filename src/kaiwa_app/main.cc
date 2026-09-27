@@ -44,6 +44,7 @@
 #include "app_fonts.hpp"
 #include "metrics/profiler.hpp"
 #include "tray.hpp"
+#include "menu_window.hpp"
 #include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/desktop.hpp"
 #include "window_identity.hpp"
@@ -177,6 +178,33 @@ void handlePlatformEvent(const Kaiwa::Platform::Event &event)
     {
         isAppRunning = false;
     }
+    else if (const auto *command = std::get_if<InstanceCommand>(&event))
+    {
+        // A second start's request (contracts/command-channel.md), logged
+        // with where it came from (constitution II).
+        LOG_INFO("Command channel: {}\n", command->command);
+        if (command->command == "capture")
+        {
+            onHotkeyPressed(HOTKEY_CAPTURE_SCREEN); // exactly as the hotkey
+        }
+        else if (command->command == "menu")
+        {
+            KaiwaMenu::open(false);
+        }
+        else if (command->command == "activate")
+        {
+            // Started again while running: the menu, where there is no tray
+            // to find it in.
+            if (Tray::state() != ServiceState::Ready)
+            {
+                KaiwaMenu::open(true);
+            }
+        }
+        else if (command->command == "quit")
+        {
+            isAppRunning = false;
+        }
+    }
 }
 } // namespace
 
@@ -197,10 +225,18 @@ int main(int argc, char **argv)
     // this one exit second, and says so on the command line.
     bool restarted = false;
     bool logSession = false;
+    // The command line of contracts/command-channel.md (spec 026 T065): to
+    // the running copy when there is one, else done by this one once started.
+    bool wantCapture = false;
+    bool wantMenu = false;
+    bool wantQuit = false;
     for (int i = 1; i < argc; ++i)
     {
         restarted = restarted || std::string_view(argv[i]) == "--restarted";
         logSession = logSession || std::string_view(argv[i]) == "--log-session";
+        wantCapture = wantCapture || std::string_view(argv[i]) == "--capture";
+        wantMenu = wantMenu || std::string_view(argv[i]) == "--menu";
+        wantQuit = wantQuit || std::string_view(argv[i]) == "--quit";
         // Undo what an AppImage's first start put in the desktop's menus.
         if (std::string_view(argv[i]) == "--remove-desktop-entry")
         {
@@ -228,6 +264,28 @@ int main(int argc, char **argv)
     // 15 s [H]: the old copy has only its shutdown left to do.
     const bool alreadyRunning = !Kaiwa::Platform::Instance::acquire("KaiwaLens", restarted ? 15000 : 0);
     const int restartWaitMs = Kaiwa::Platform::Instance::waitedMs();
+    if (!alreadyRunning && wantQuit)
+    {
+        return 0; // nothing running to quit
+    }
+    if (alreadyRunning)
+    {
+        // A second start hands its request to the running copy over the
+        // command channel (Linux). Where there is none (Windows) a plain
+        // second start still gets the box below.
+        const char *command = wantQuit ? "quit" : wantCapture ? "capture" : wantMenu ? "menu" : "activate";
+        const std::string answer = Kaiwa::Platform::Instance::send("KaiwaLens", command);
+        if (answer == "ok")
+        {
+            return 0;
+        }
+        if (wantQuit || wantCapture || wantMenu)
+        {
+            std::fprintf(stderr, "KaiwaLens is running but %s\n",
+                         answer.empty() ? "did not answer" : ("answered: " + answer).c_str());
+            return 2;
+        }
+    }
 
     // Library init is explicit now — loading kaiwa_core no longer parses
     // config under the loader lock (#366). The block below then overrides
@@ -287,8 +345,12 @@ int main(int argc, char **argv)
                                       Kaiwa::Platform::Prompt::Kind::Error);
         return 0;
     }
+    // The command channel: a second start's --capture, --menu, --quit.
+    Kaiwa::Platform::Instance::listen();
     // An AppImage puts itself in the desktop's menus (FR-019); elsewhere
-    // the installer or the package did.
+    // the installer or the package did. Not again once the learner took it
+    // out (the tray's "Remove from the applications menu").
+    if (Settings::SettingsManager::get().getBool("linux.desktop_entry", true))
     {
         using Kaiwa::Platform::Desktop::Result;
         // In the learner's interface language: the language KaiwaLens
@@ -328,7 +390,17 @@ int main(int argc, char **argv)
     // Registered WITH the version already in it: the icon exists for a
     // while before OCR reports in, and hovering during that window used to
     // show a bare name. The menu is built each time it opens.
-    Kaiwa::Platform::Tray::show(KaiwaTray::tooltip(""), KaiwaTray::buildMenu);
+    // No tray on this desktop (Fedora's GNOME as installed): the same menu
+    // in a window, and a word about why, once (spec 026 T064).
+    if (!Kaiwa::Platform::Tray::show(KaiwaTray::tooltip(""), KaiwaTray::buildMenu))
+    {
+        KaiwaMenu::open(/*becauseNoTray=*/true);
+    }
+    else if (wantMenu)
+    {
+        KaiwaMenu::open(false);
+    }
+    bool captureOnStart = wantCapture;
 
     if (!gladLoadGL())
     {
@@ -492,6 +564,14 @@ int main(int argc, char **argv)
 #endif
     while (isAppRunning)
     {
+        // `kaiwa_app --capture` with nothing running: this copy started, and
+        // captures as the hotkey would once it is idle.
+        if (captureOnStart && kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
+        {
+            captureOnStart = false;
+            LOG_INFO("Capture asked for on the command line\n");
+            onHotkeyPressed(HOTKEY_CAPTURE_SCREEN);
+        }
 #ifdef KAIWA_HAS_PADDLEOCR
         if (!ocrStatusPublished)
         {
@@ -652,6 +732,11 @@ int main(int argc, char **argv)
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::AnkiDeckBrowser)
         {
             drawKaiwa_ankiDeckWindow();
+        }
+
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Menu)
+        {
+            KaiwaMenu::draw();
         }
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::KotobaBattle)

@@ -1,0 +1,8 @@
+# menu: translated from lang/en/menu.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: KaiwaLens
+menu.title = KaiwaLens
+# en: This desktop shows no tray icons, so KaiwaLens keeps its menu in this window. To open it again, start KaiwaLens again.
+menu.no_tray = На этом рабочем столе нет значков в трее, поэтому меню KaiwaLens открывается в этом окне. Чтобы открыть его снова, запустите KaiwaLens ещё раз.

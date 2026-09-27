@@ -2,6 +2,8 @@
 #include "ui_text.hpp"
 
 #include <algorithm>
+#include <thread>
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include "rc.hpp"
@@ -9,6 +11,7 @@
 #include <GLFW/glfw3.h>
 #include "kaiwa/platform/overlay.hpp"
 #include "kaiwa/platform/display.hpp"
+#include "kaiwa/platform/platform.hpp"
 #include "window_identity.hpp"
 #include "glad/glad.h"
 #include "kaiwa_snippet.hpp"
@@ -49,9 +52,39 @@ void overlayWindowFocusCb(GLFWwindow *window, int focused)
     }
 }
 
+namespace
+{
+// Where the last pointer event put the pointer. GLFW reports a button
+// without its position, and glfwGetCursorPos answers with where the pointer
+// is by the time the event is handled: a quick drag started at its middle
+// (seen on X11, spec 026 US3). Events arrive in order, so this is where the
+// press happened. Kept only while a capture is under way: the window is the
+// card or Settings otherwise, and its positions are in their geometry.
+// Unknown until the pointer moves over the overlay - and then it has not
+// moved, so asking is right.
+bool g_pointerKnown = false;
+double g_pointerX = 0;
+double g_pointerY = 0;
+
+void pointerAtEvent(GLFWwindow *window, double *x, double *y)
+{
+    if (g_pointerKnown)
+    {
+        *x = g_pointerX;
+        *y = g_pointerY;
+        return;
+    }
+    glfwGetCursorPos(window, x, y);
+}
+} // namespace
+
 void captureOverlayCursorPositionCb(GLFWwindow *window, double x, double y)
 {
     RECORD_CALL();
+    const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+    g_pointerKnown = mode == KaiwaMode::OCR || mode == KaiwaMode::WatchSelect;
+    g_pointerX = x;
+    g_pointerY = y;
     if (selection_started)
     {
         current_x = x;
@@ -121,7 +154,7 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
 
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
     {
-        glfwGetCursorPos(window, &initial_x, &initial_y);
+        pointerAtEvent(window, &initial_x, &initial_y);
         current_x = initial_x;
         current_y = initial_y;
         selection_started = true;
@@ -130,7 +163,8 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
     {
         selection_started = false;
         double x, y;
-        glfwGetCursorPos(window, &x, &y);
+        pointerAtEvent(window, &x, &y);
+        g_pointerKnown = false; // the next capture starts from the pointer as it is
 
         // Normalize the rectangle: the rubber band is drawn for a drag in any
         // direction, so a right-to-left or bottom-to-top drag has to capture the
@@ -171,6 +205,15 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
         }
 
 #ifdef KAIWA_HAS_PADDLEOCR
+        // On Windows the overlay is a layered window, which BitBlt leaves out
+        // of the picture. On Linux it is an ordinary window and would be read
+        // with the screen - OCR saw only the overlay. Hidden first, with a
+        // moment for what was under it to be drawn again [H] (spec 026 US3).
+        if (Kaiwa::Platform::session().system != Kaiwa::Platform::System::Windows)
+        {
+            Kaiwa::Platform::Overlay::hide(window);
+            std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        }
         // Capture screen region and submit to OCR engine
         double w = screenEndX - screenInitX;
         double h = screenEndY - screenInitY;

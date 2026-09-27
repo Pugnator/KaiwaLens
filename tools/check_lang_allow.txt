@@ -17,6 +17,9 @@ anki_deck_window.cc	\"deck:	# an AnkiConnect search query, not interface text
 anki_deck_window.cc	\" card:1	# an AnkiConnect search query, not interface text
 app_update_window.cc	\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1 /LOG=\"	# the installer's command line, not interface text
 setup.source.unidic	unidic	# the licence list must name the data source it acknowledges
+main.cc	KaiwaLens is running but %s\n	# the command line's reply on stderr: English by contract (spec 026 contracts/command-channel.md)
+main.cc	did not answer	# the command line's reply on stderr: English by contract (spec 026 contracts/command-channel.md)
+main.cc	answered: 	# the command line's reply on stderr: English by contract (spec 026 contracts/command-channel.md)
 main.cc	Removed.	# --remove-desktop-entry's reply on stderr: a command-line surface, English by contract (spec 026 contracts/command-channel.md)
 popup_host_window.cc	KaiwaLens popups	# the popup host's window title: a tool window, never in the taskbar or Alt-Tab; captures find it by name
 popup_host_window.cc	#version 330	# the GLSL version string for the OpenGL backend

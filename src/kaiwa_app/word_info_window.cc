@@ -35,6 +35,7 @@
 #include "ui_text.hpp"
 
 #include "metrics/profiler.hpp"
+#include "window_show.hpp"
 
 namespace ui = KaiwaUI::Text;
 
@@ -735,7 +736,7 @@ void drawKaiwa_wordInfoWindow()
 
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
     {
-        glfwRestoreWindow(overlayWindow);
+        restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
 
@@ -745,6 +746,10 @@ void drawKaiwa_wordInfoWindow()
     static int observedWidth = 0;
     static int observedHeight = 0;
     static bool sizeSavePending = false;
+    // Frames left for the window manager to apply the size asked for. X11
+    // applies it later, and until then the window reports the size it had
+    // (the monitor-sized capture overlay's): that is not the user's resize.
+    static int settleFrames = 0;
     if (enteringLookup)
     {
         auto &settings = Settings::SettingsManager::get();
@@ -760,6 +765,7 @@ void drawKaiwa_wordInfoWindow()
         observedWidth = width;
         observedHeight = height;
         sizeSavePending = false;
+        settleFrames = 30;
     }
 
     glfwSetWindowOpacity(overlayWindow, 1.0f);
@@ -770,7 +776,22 @@ void drawKaiwa_wordInfoWindow()
     // border is being dragged, avoiding a settings-file write for every pixel.
     int liveWidth = 0, liveHeight = 0;
     glfwGetWindowSize(overlayWindow, &liveWidth, &liveHeight);
-    if (liveWidth != observedWidth || liveHeight != observedHeight)
+    const bool sized = liveWidth == observedWidth && liveHeight == observedHeight;
+    if (settleFrames > 0)
+    {
+        // Until the asked-for size arrives (or the window manager is given
+        // up on), whatever the window reports is taken as it is.
+        settleFrames = sized ? 0 : settleFrames - 1;
+        observedWidth = settleFrames == 0 && !sized ? liveWidth : observedWidth;
+        observedHeight = settleFrames == 0 && !sized ? liveHeight : observedHeight;
+    }
+    else if (!sized && glfwGetWindowAttrib(overlayWindow, GLFW_MAXIMIZED) == GLFW_TRUE)
+    {
+        // A maximized card is not a size to open the next one at.
+        observedWidth = liveWidth;
+        observedHeight = liveHeight;
+    }
+    else if (!sized)
     {
         observedWidth = liveWidth;
         observedHeight = liveHeight;

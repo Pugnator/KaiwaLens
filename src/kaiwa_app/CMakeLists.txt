@@ -134,6 +134,7 @@ set(CPPSRC
   window.cc
   hotkeys.cc
   tray.cc
+  menu_window.cc
   ocr_overlay_window.cc
   popup_text.cc
   furigana_layout.cc

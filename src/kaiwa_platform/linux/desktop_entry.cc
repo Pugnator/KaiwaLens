@@ -268,6 +268,13 @@ const char *environment(const char *name)
 }
 } // namespace
 
+bool applies()
+{
+    const char *image = std::getenv("APPIMAGE");
+    const char *appDir = std::getenv("APPDIR");
+    return image != nullptr && image[0] == '/' && appDir != nullptr && appDir[0] == '/';
+}
+
 Result ensure(const AppInfo &app)
 {
     const char *image = std::getenv("APPIMAGE");

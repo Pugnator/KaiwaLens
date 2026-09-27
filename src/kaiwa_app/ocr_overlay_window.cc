@@ -35,6 +35,7 @@
 #include "settings/manager.hpp"
 
 #include "metrics/profiler.hpp"
+#include "window_show.hpp"
 
 // ── UTF-8 helpers for vertical text ─────────────────────────────────
 // Pure text geometry lives in popup_text.{hpp,cc} so it can be unit-tested
@@ -188,7 +189,7 @@ void drawOCR_UI()
 
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
     {
-        glfwRestoreWindow(overlayWindow);
+        restoreAndShow(overlayWindow);
     }
 
     GLFWmonitor *monitor = getMonitorAtCursor();

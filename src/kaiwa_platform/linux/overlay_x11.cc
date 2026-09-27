@@ -40,6 +40,29 @@ bool isMapped(::Display *display, ::Window window)
     return XGetWindowAttributes(display, window, &attributes) != 0 && attributes.map_state != IsUnmapped;
 }
 
+/// Whether @p window has @p state (an _NET_WM_STATE_* atom).
+bool hasNetWmState(::Display *display, ::Window window, const char *state)
+{
+    const Atom value = X11::atom(display, state);
+    Atom *states = nullptr;
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long after = 0;
+    bool found = false;
+    if (XGetWindowProperty(display, window, X11::atom(display, "_NET_WM_STATE"), 0, 64, False, XA_ATOM, &type, &format,
+                           &count, &after, reinterpret_cast<unsigned char **>(&states)) == Success &&
+        states != nullptr)
+    {
+        for (unsigned long i = 0; i < count && !found; ++i)
+        {
+            found = states[i] == value;
+        }
+        XFree(states);
+    }
+    return found;
+}
+
 /// Add or remove @p state (an _NET_WM_STATE_* atom) on @p window.
 void netWmState(::Display *display, ::Window window, bool add, const char *state)
 {
@@ -200,6 +223,14 @@ void raise(GLFWwindow *window)
     const ::Window xwindow = X11::windowOf(window);
     if (display != nullptr && xwindow != 0)
     {
+        X11::ErrorTrap trap;
+        // Windows' HWND_TOPMOST: into the layer the popups are in, then to
+        // its top - raised in the normal layer, the card stayed under them.
+        // Asked for only when missing, as the card raises every frame.
+        if (!hasNetWmState(display, xwindow, "_NET_WM_STATE_ABOVE"))
+        {
+            netWmState(display, xwindow, true, "_NET_WM_STATE_ABOVE");
+        }
         // Stacking only; focus is not asked for.
         XRaiseWindow(display, xwindow);
         XFlush(display);

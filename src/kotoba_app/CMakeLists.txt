@@ -206,6 +206,10 @@ add_executable(KOTOBA_UI_TESTS
   # Settings lists the bound shortcuts. The listener thread itself is
   # never started here; the file is linked for what Settings reads.
   ${KAIWA_APP_DIR}/hotkeys.cc
+  # The tray menu and its window form (spec 026 T064): kaiwa_menu's test
+  # draws the window from the real menu.
+  ${KAIWA_APP_DIR}/tray.cc
+  ${KAIWA_APP_DIR}/menu_window.cc
 )
 kaiwa_embed_languages(KOTOBA_UI_TESTS)
 kaiwa_embed_icon(KOTOBA_UI_TESTS "${CMAKE_CURRENT_SOURCE_DIR}/kotoba.ico" kotoba)

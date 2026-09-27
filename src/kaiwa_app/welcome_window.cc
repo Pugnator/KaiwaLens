@@ -25,6 +25,7 @@
 
 #include <string>
 #include <vector>
+#include "window_show.hpp"
 
 namespace KaiwaUI::Welcome
 {
@@ -84,7 +85,7 @@ bool takeTheScreen()
     {
         glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
         centerWindowOnCursorMonitor(overlayWindow, 720, 560);
-        glfwRestoreWindow(overlayWindow);
+        restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
     glfwSetWindowOpacity(overlayWindow, 0.97f);

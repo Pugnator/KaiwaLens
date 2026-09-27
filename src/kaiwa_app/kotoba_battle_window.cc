@@ -95,6 +95,7 @@ using enum AcStatus;
 #include <settings/manager.hpp>
 
 #include "metrics/profiler.hpp"
+#include "window_show.hpp"
 
 using namespace Kotoba;
 
@@ -6696,7 +6697,7 @@ void drawKaiwa_kotobaBattleWindow()
     if (!s_windowPlaced)
     {
         centerWindowOnCursorMonitor(overlayWindow, 860, 720);
-        glfwRestoreWindow(overlayWindow);
+        restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
         s_windowPlaced = true;
     }

@@ -8,6 +8,11 @@
 namespace Kaiwa::Platform::Desktop
 {
 
+bool applies()
+{
+    return false;
+}
+
 Result ensure(const AppInfo &)
 {
     return Result::NotApplicable;

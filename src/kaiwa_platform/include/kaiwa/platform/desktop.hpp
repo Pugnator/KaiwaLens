@@ -35,6 +35,10 @@ enum class Result
     Failed         ///< could not write; the reason is in lastError()
 };
 
+/// Whether this copy puts itself in the desktop's menus at all: a Linux
+/// AppImage does; Windows (the installer does) and a build tree do not.
+bool applies();
+
 /// Integrate the running AppImage into the desktop, if it is one.
 Result ensure(const AppInfo &app);
 

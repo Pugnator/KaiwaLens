@@ -60,6 +60,7 @@
 
 #include "kaiwa/platform/process.hpp"
 #include "metrics/profiler.hpp"
+#include "window_show.hpp"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Shared state between background thread and UI
@@ -470,7 +471,7 @@ static void ensureOverlayVisible()
         glfwSetWindowOpacity(overlayWindow, 1.0f);
     }
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-    glfwRestoreWindow(overlayWindow);
+    restoreAndShow(overlayWindow);
     glfwFocusWindow(overlayWindow);
 }
 

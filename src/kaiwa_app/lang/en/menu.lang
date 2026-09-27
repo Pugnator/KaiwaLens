@@ -1,0 +1,7 @@
+# The tray menu as a window, for desktops that show no tray icons (Linux).
+# Keys in this file begin with "menu.".
+
+# The window's name; not shown as a title bar.
+menu.title = KaiwaLens
+# Shown once, the first time the window stands in for the tray.
+menu.no_tray = This desktop shows no tray icons, so KaiwaLens keeps its menu in this window. To open it again, start KaiwaLens again.

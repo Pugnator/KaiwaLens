@@ -82,6 +82,16 @@ bool relaunchSelf(const std::vector<std::string> &args)
     return start(self, args, Win32::narrow(std::filesystem::path(Win32::widen(self)).parent_path().wstring()));
 }
 
+std::string findProgram(const std::string &binary, const std::string &, std::vector<std::string> &looked)
+{
+    // Beside this executable, as both installers put them.
+    const std::filesystem::path dir = std::filesystem::path(Win32::widen(selfPath())).parent_path();
+    const std::filesystem::path candidate = dir / Win32::widen(binary + ".exe");
+    looked.push_back(Win32::narrow(candidate.wstring()));
+    std::error_code ec;
+    return std::filesystem::exists(candidate, ec) ? Win32::narrow(candidate.wstring()) : std::string();
+}
+
 std::string lastError()
 {
     return g_lastError;

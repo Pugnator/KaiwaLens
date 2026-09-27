@@ -10,6 +10,14 @@ tray.check_updates = Check for Updates
 # Writes the timing report (metrics.txt and metrics.csv) next to the log, without quitting.
 tray.write_profile = Write profile now
 tray.exit = Exit
+# Linux, when KaiwaLens runs from its downloaded file: takes it back out of the
+# desktop's applications menu, where its first start put it.
+tray.remove_desktop_entry = Remove from the applications menu
+tray.desktop_entry_removed = KaiwaLens is no longer in the applications menu, and will not add itself again.
+# {reason}: what the system said, in its own words.
+tray.desktop_entry_not_removed = KaiwaLens could not take itself out of the applications menu: {reason}
+# Linux: Kotoba Battle is a separate download. {places}: where KaiwaLens looked, one per line.
+tray.game_not_found = Kotoba Battle is not installed next to KaiwaLens. Download it and put it in the same folder, or in Applications in your home folder. KaiwaLens looked in:{places}
 # The notification-area tooltip: the name and version on the first line,
 # then what the text recognition is doing. {engine} is its engine's name.
 tray.tip.title = KaiwaLens {version}
