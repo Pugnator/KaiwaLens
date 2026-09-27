@@ -1,0 +1,17 @@
+{
+  "iterations": 3,
+  "threads": 4,
+  "cases": [
+    {"case": "article_dense", "expected_chars": 305, "recognised_chars": 305, "regions": 6, "cer": 0, "ocr_p50_ms": 1691.96, "ocr_p95_ms": 1811.43, "tokenize_p50_ms": 13.5478, "tokens": 169, "card_word": "日本有数", "card_p50_ms": 1.8421, "card_p95_ms": 22.9775, "card_entries": 1},
+    {"case": "large_text", "expected_chars": 25, "recognised_chars": 26, "regions": 4, "cer": 0.04, "ocr_p50_ms": 1025, "ocr_p95_ms": 1192.63, "tokenize_p50_ms": 0.3626, "tokens": 8, "card_word": "やさしい", "card_p50_ms": 10.5916, "card_p95_ms": 167.861, "card_entries": 2},
+    {"case": "large_text2", "expected_chars": 9, "recognised_chars": 9, "regions": 3, "cer": 0, "ocr_p50_ms": 570.975, "ocr_p95_ms": 735.371, "tokenize_p50_ms": 0.1546, "tokens": 4, "card_word": "気違い", "card_p50_ms": 4.1036, "card_p95_ms": 31.4363, "card_entries": 1},
+    {"case": "subtitle_line", "expected_chars": 20, "recognised_chars": 20, "regions": 1, "cer": 0, "ocr_p50_ms": 307.575, "ocr_p95_ms": 394.326, "tokenize_p50_ms": 0.5285, "tokens": 12, "card_word": "日本", "card_p50_ms": 5.6917, "card_p95_ms": 32.9675, "card_entries": 1},
+    {"case": "tategaki", "expected_chars": 34, "recognised_chars": 31, "regions": 4, "cer": 0.205882, "ocr_p50_ms": 326.338, "ocr_p95_ms": 356.525, "tokenize_p50_ms": 0.8173, "tokens": 16, "card_word": "ウエッブ", "card_p50_ms": 1.9747, "card_p95_ms": 2.1046, "card_entries": 1}
+  ],
+  "card_fixed_words": [
+    {"word": "て", "p50_ms": 20.6966, "p95_ms": 130.854, "entries": 11},
+    {"word": "しています", "p50_ms": 133.365, "p95_ms": 396.884, "entries": 32},
+    {"word": "食べる", "p50_ms": 5.4851, "p95_ms": 22.656, "entries": 1},
+    {"word": "する", "p50_ms": 16.8989, "p95_ms": 17.4541, "entries": 5}
+  ]
+}

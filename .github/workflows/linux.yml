@@ -321,6 +321,33 @@ jobs:
           exit 1
         fi
 
+    # SC-003: the engine reads the benchmark screenshots as it does on
+    # Windows. tests/data/ocr/windows_bench.json is kaiwa_bench's own output
+    # on Windows; a case whose CER differs by more than half a point, or
+    # is missing, fails the job. After an OCR change, refresh it from a
+    # Windows run (tests/data/ocr/README.md).
+    - name: OCR accuracy against Windows (kaiwa_bench)
+      run: |
+        mkdir -p build/bin/db
+        ln -f corpus/corpus.db3 build/bin/db/corpus.db3
+        ./build/bin/kaiwa_bench --cases tests/data/ocr --iterations 3 --json kaiwa_bench_linux.json > kaiwa_bench.log 2>&1 \
+          || { cat kaiwa_bench.log; exit 1; }
+        grep -E '^(case|[a-z_0-9]+ +[0-9]+ +[0-9]+ )' kaiwa_bench.log || true
+        python3 - <<'EOF'
+        import json
+        linux = {c["case"]: c["cer"] for c in json.load(open("kaiwa_bench_linux.json"))["cases"]}
+        windows = {c["case"]: c["cer"] for c in json.load(open("tests/data/ocr/windows_bench.json"))["cases"]}
+        bad = []
+        for case, cer in sorted(windows.items()):
+            got = linux.get(case)
+            if got is None or abs(got - cer) > 0.005:
+                bad.append(f"{case}: Windows {cer:.1%}, Linux {'missing' if got is None else f'{got:.1%}'}")
+        print("::notice title=OCR accuracy (Linux)::" + ", ".join(f"{k} {v:.1%}" for k, v in sorted(linux.items())))
+        for line in bad:
+            print(f"::error title=OCR accuracy differs from Windows::{line}")
+        raise SystemExit(1 if bad else 0)
+        EOF
+
     # The game as a learner gets it: one file, started on a bare X server
     # with software GL in a throwaway home (packaging/linux/smoke_appimage.sh).
     # linuxdeploy, appimagetool and the runtime, pinned in appimage_build.cmake.
@@ -378,6 +405,7 @@ jobs:
           cpp_tests.log
           x11_tests.log
           ocr_*.log
+          kaiwa_bench*
           session-*.log
           build/CMakeFiles/CMakeConfigureLog.yaml
         if-no-files-found: ignore
