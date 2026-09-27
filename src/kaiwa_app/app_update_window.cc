@@ -38,8 +38,8 @@
 #include "update/model_updater.hpp"
 #include "settings/manager.hpp"
 #include "logger/log.hpp"
-#include "imgui/imgui.h"
-#include "imgui/imgui_internal.h" // a window's unclamped size, for fitting the Idle window
+#include "imgui.h"
+#include "imgui_internal.h" // a window's unclamped size, for fitting the Idle window
 // This window opens and closes its own ImGui frame, so it needs the two
 // backends and a GL header for the clear, exactly as the other windows do.
 #include "backends/imgui_impl_glfw.h"

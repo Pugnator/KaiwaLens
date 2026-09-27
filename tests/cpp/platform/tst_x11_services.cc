@@ -84,7 +84,7 @@ class X11Services : public ::testing::Test
         attributes.background_pixel = BlackPixel(display_, DefaultScreen(display_));
         const ::Window window =
             XCreateWindow(display_, DefaultRootWindow(display_), x, y, width, height, 0, CopyFromParent, InputOutput,
-                          CopyFromParent, CWOverrideRedirect | CWBackPixel, &attributes);
+                          nullptr /* CopyFromParent */, CWOverrideRedirect | CWBackPixel, &attributes);
         XMapRaised(display_, window);
         XSync(display_, False);
         return window;

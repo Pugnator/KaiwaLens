@@ -43,6 +43,7 @@ if(UNIX)
 endif()
 target_compile_features(kaiwa_platform_core PUBLIC cxx_std_23)
 set_target_properties(kaiwa_platform_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+kaiwa_strict_warnings(kaiwa_platform_core)
 
 # The operating system's half, for the applications. Services move in one
 # at a time (T013 on): each Windows implementation is today's code moved,
@@ -112,6 +113,7 @@ if(KAIWA_LENS_WITH_APP)
     # glfw by name: its target is defined by src/kaiwa_app, after this
     # directory; CMake resolves the name when it generates.
     target_link_libraries(kaiwa_platform PUBLIC kaiwa_platform_core PRIVATE glfw tinyLog ${KAIWA_PLATFORM_OS_LIBS})
-    target_include_directories(kaiwa_platform PRIVATE ${CMAKE_SOURCE_DIR}/externals)
+    target_include_directories(kaiwa_platform SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/externals)
+    kaiwa_strict_warnings(kaiwa_platform)
   endif()
 endif()

@@ -227,7 +227,7 @@ TEST(KotobaCrossword, DegenerateGridSizesDoNotCrash)
 {
     // Sizes outside the documented 4–6 range reach this function from settings
     // and from tests; none may crash or produce an inconsistent grid.
-    for (const auto [w, h] : {std::pair{0, 0}, std::pair{1, 1}, std::pair{2, 3}, std::pair{3, 2}})
+    for (const auto &[w, h] : {std::pair{0, 0}, std::pair{1, 1}, std::pair{2, 3}, std::pair{3, 2}})
     {
         const auto grid = Kotoba::generateGrid(intersectingPool(), w, h, 6, 1000, kSeed);
         expectWellFormed(grid, w, h);

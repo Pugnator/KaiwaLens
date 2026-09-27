@@ -44,18 +44,18 @@ constexpr std::array<uint32_t, 256> crc32_table = {
     0x24b4a3a6, 0xbad03605, 0xcdd70693, 0x54de5729, 0x23d967bf, 0xb3667a2e, 0xc4614ab8, 0x5d681b02, 0x2a6f2b94,
     0xb40bbe37, 0xc30c8ea1, 0x5a05df1b, 0x2d02ef8d};
 
-constexpr uint32_t update_crc32(uint32_t crc, uint8_t byte)
+constexpr uint32_t update_crc32(uint32_t crc, uint8_t octet)
 {
-    return (crc >> 8) ^ crc32_table[(crc ^ byte) & 0xFF];
+    return (crc >> 8) ^ crc32_table[(crc ^ octet) & 0xFF];
 }
 
 constexpr uint32_t calculate_crc32(std::string_view data)
 {
     uint32_t crc = 0xFFFFFFFF; // Initialize CRC to all 1's
 
-    for (uint8_t byte : data)
+    for (uint8_t octet : data)
     {
-        crc = update_crc32(crc, byte);
+        crc = update_crc32(crc, octet);
     }
 
     return crc ^ 0xFFFFFFFF; // Finalize the CRC value

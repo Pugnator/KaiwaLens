@@ -327,6 +327,7 @@ set(ALL_TESTS
 add_library(ac_c_contract OBJECT ${CMAKE_CURRENT_SOURCE_DIR}/c/ac_contract.c)
 set_target_properties(ac_c_contract PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_include_directories(ac_c_contract PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include)
+kaiwa_strict_warnings(ac_c_contract)
 
 add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${KOTOBA_INTERNAL_SRCS} ${GTestFiles})
 kaiwa_embed_languages(KaiwaCPP_tests)
@@ -335,15 +336,19 @@ add_dependencies(KaiwaCPP_tests ac_c_contract)
 
 target_include_directories(KaiwaCPP_tests PUBLIC 
     ${CMAKE_SOURCE_DIR}/src/kaiwa_platform  # linux/instance_unix.hpp (spec 026 T029)
-    ${GTestIncludes}
-    ${CMAKE_SOURCE_DIR}/externals/curl/include  # For vendored libcurl
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include  # Public API headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include/nihongo/anki  # AnkiConnect public headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp  # Internal source headers (ac_store.hpp, etc.)
-    ${CMAKE_SOURCE_DIR}/externals/picosha2  # SHA256 for model updater tests
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app  # popup_text.hpp (UI logic tests)
+)
+# Vendored: system headers, so our warnings stay on our code.
+target_include_directories(KaiwaCPP_tests SYSTEM PUBLIC
+    ${GTestIncludes}
+    ${CMAKE_SOURCE_DIR}/externals/curl/include  # For vendored libcurl
+    ${CMAKE_SOURCE_DIR}/externals/picosha2  # SHA256 for model updater tests
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/readerwriterqueue  # kaiwa_snippet.hpp's queue
 )
+kaiwa_strict_warnings(KaiwaCPP_tests)
 
 # Find threads for Crow
 find_package(Threads REQUIRED)
@@ -454,9 +459,10 @@ if(TARGET kaiwa_platform AND UNIX AND NOT APPLE AND NOT ANDROID)
     kaiwa_embed_icon(platform_linux_tests "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
     target_include_directories(platform_linux_tests PRIVATE
         ${CMAKE_SOURCE_DIR}/src/kaiwa_platform
-        ${GTestIncludes}
         ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include
         ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp)
+    target_include_directories(platform_linux_tests SYSTEM PRIVATE ${GTestIncludes})
+    kaiwa_strict_warnings(platform_linux_tests)
     # The tray test drives the bus itself (a fake watcher, a client).
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(DBUS1_TESTS REQUIRED IMPORTED_TARGET dbus-1)

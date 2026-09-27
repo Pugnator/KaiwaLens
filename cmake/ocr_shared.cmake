@@ -38,11 +38,14 @@ add_library(kaiwa_ocr STATIC
 target_include_directories(kaiwa_ocr PUBLIC
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app"
   "${CMAKE_SOURCE_DIR}/src/kaiwa_core/include"
+)
+target_include_directories(kaiwa_ocr SYSTEM PUBLIC
   "${CMAKE_SOURCE_DIR}/externals/logger"
   "${CMAKE_SOURCE_DIR}/externals"
   "${CMAKE_SOURCE_DIR}/externals/curl/include"
   ${OpenCV_INCLUDE_DIRS}
 )
+kaiwa_strict_warnings(kaiwa_ocr)
 
 # PUBLIC because consumers compile this layer's headers behind the same
 # macro; all three of them defined it separately before.

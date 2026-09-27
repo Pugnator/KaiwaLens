@@ -30,7 +30,8 @@ set(CPPSRC
 add_executable(KAIWA_CLI ${CPPSRC})
 separate_release_and_debug(KAIWA_CLI)
 set_target_properties(KAIWA_CLI PROPERTIES OUTPUT_NAME "kaiwa_cli")
-target_include_directories(KAIWA_CLI PRIVATE CLI11/include)
+target_include_directories(KAIWA_CLI SYSTEM PRIVATE CLI11/include)
+kaiwa_strict_warnings(KAIWA_CLI)
 # SQLiteCpp: the similar-kanji pack generator (#176) reads the corpus
 # directly — it is a batch walk over whole tables, which the DictSearch
 # API deliberately does not expose.

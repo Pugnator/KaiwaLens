@@ -6330,7 +6330,7 @@ static void drawDashboardScreen(KotobaBattle &game)
             cachedMonth = month;
         }
         // Build a set of completed day numbers this month
-        char monthPrefix[16];
+        char monthPrefix[32];
         snprintf(monthPrefix, sizeof(monthPrefix), "%04d-%02d-", year, month);
 
         static const char *dayHeaders[] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
@@ -6370,7 +6370,7 @@ static void drawDashboardScreen(KotobaBattle &game)
         for (int day = 1; day <= daysInMonth; ++day)
         {
             // Check if this day was completed
-            char dateBuf[16];
+            char dateBuf[48];
             snprintf(dateBuf, sizeof(dateBuf), "%s%02d", monthPrefix, day);
             bool completed = false;
             for (auto &dt : dailyDates)

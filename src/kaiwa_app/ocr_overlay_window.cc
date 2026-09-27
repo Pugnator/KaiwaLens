@@ -46,10 +46,12 @@ static int utf8CharCount(const char *s)
     return PopupText::utf8CharCount(s);
 }
 
+#ifndef _WIN32
 static std::string wideToUtf8(const std::wstring &ws)
 {
     return PopupText::wideToUtf8(ws);
 }
+#endif
 
 static constexpr float kDefaultSelectionOpacity = 0.3f;
 

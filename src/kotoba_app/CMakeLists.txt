@@ -61,12 +61,15 @@ kaiwa_embed_fonts(KOTOBA_APP)
 separate_release_and_debug(KOTOBA_APP)
 
 target_include_directories(KOTOBA_APP PUBLIC
-  ${KAIWA_APP_DIR}/imgui
-  ${KAIWA_APP_DIR}/glfw/include
-  ${KAIWA_APP_DIR}/readerwriterqueue
   ${KAIWA_APP_DIR}
   ${CMAKE_CURRENT_SOURCE_DIR}
 )
+target_include_directories(KOTOBA_APP SYSTEM PUBLIC
+  ${KAIWA_APP_DIR}/imgui
+  ${KAIWA_APP_DIR}/glfw/include
+  ${KAIWA_APP_DIR}/readerwriterqueue
+)
+kaiwa_strict_warnings(KOTOBA_APP)
 add_dependencies(KOTOBA_APP Fonts)
 
 set_target_properties(KOTOBA_APP PROPERTIES OUTPUT_NAME "kotoba_app")
@@ -217,12 +220,17 @@ kaiwa_embed_release_notes(KOTOBA_UI_TESTS)
 kaiwa_embed_fonts(KOTOBA_UI_TESTS)
 
 target_include_directories(KOTOBA_UI_TESTS PUBLIC
-  ${KAIWA_APP_DIR}/imgui
-  ${KAIWA_APP_DIR}/glfw/include
-  ${KAIWA_APP_DIR}/readerwriterqueue
   ${KAIWA_APP_DIR}
   ${CMAKE_CURRENT_SOURCE_DIR}
 )
+target_include_directories(KOTOBA_UI_TESTS SYSTEM PUBLIC
+  ${KAIWA_APP_DIR}/imgui
+  ${KAIWA_APP_DIR}/imgui_test_engine
+  ${KAIWA_APP_DIR}/glfw/include
+  ${KAIWA_APP_DIR}/readerwriterqueue
+)
+# Its own imgui and the test engine are upstream code compiled in here.
+kaiwa_strict_warnings(KOTOBA_UI_TESTS VENDORED_SOURCES ${IMGUI_FOR_TEST_ENGINE} ${IMGUI_TEST_ENGINE})
 add_dependencies(KOTOBA_UI_TESTS Fonts)
 set_target_properties(KOTOBA_UI_TESTS PROPERTIES OUTPUT_NAME "kotoba_ui_tests")
 

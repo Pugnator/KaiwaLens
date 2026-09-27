@@ -37,17 +37,17 @@ void drawKaiwa_dictionaryWindow()
 
     static DictionarySearchState state = {{0}, {}, -1, ui::key("dictionary.status.ready"), {}, 0};
 
-    auto performSearch = [](DictionarySearchState &state, const std::string &queryText)
+    auto performSearch = [](DictionarySearchState &out, const std::string &queryText)
     {
         std::string query = queryText;
-        state.results.clear();
-        state.selectedIndex = -1;
-        state.statusKey.clear();
+        out.results.clear();
+        out.selectedIndex = -1;
+        out.statusKey.clear();
 
         auto trimPos = query.find_first_not_of(" \t\n\r");
         if (trimPos == std::string::npos)
         {
-            state.statusKey = ui::key("dictionary.status.empty");
+            out.statusKey = ui::key("dictionary.status.empty");
             return;
         }
         auto trimEnd = query.find_last_not_of(" \t\n\r");
@@ -59,7 +59,7 @@ void drawKaiwa_dictionaryWindow()
         auto search = SnippetProcessor::get().lockSearch();
         if (!search || !search->jmdict)
         {
-            state.statusKey = ui::key("dictionary.status.unavailable");
+            out.statusKey = ui::key("dictionary.status.unavailable");
             return;
         }
 
@@ -72,26 +72,26 @@ void drawKaiwa_dictionaryWindow()
         std::set<uint32_t> uniqueIds(ids.begin(), ids.end());
         if (uniqueIds.empty())
         {
-            state.statusKey = ui::key("dictionary.status.no_results");
-            state.statusQuery = query;
+            out.statusKey = ui::key("dictionary.status.no_results");
+            out.statusQuery = query;
             return;
         }
 
         constexpr std::size_t kMaxResults = 64;
         std::size_t count = 0;
-        state.results.reserve((std::min)(uniqueIds.size(), kMaxResults));
+        out.results.reserve((std::min)(uniqueIds.size(), kMaxResults));
         for (uint32_t id : uniqueIds)
         {
-            state.results.emplace_back(id, false);
+            out.results.emplace_back(id, false);
             if (++count >= kMaxResults)
             {
                 break;
             }
         }
 
-        state.selectedIndex = state.results.empty() ? -1 : 0;
-        state.statusKey = ui::key("dictionary.status.results");
-        state.statusCount = static_cast<long long>(state.results.size());
+        out.selectedIndex = out.results.empty() ? -1 : 0;
+        out.statusKey = ui::key("dictionary.status.results");
+        out.statusCount = static_cast<long long>(out.results.size());
     };
 
     if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)

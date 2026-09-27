@@ -160,7 +160,7 @@ class DatabaseSearchStrategy : public SearchStrategy
 {
 
   public:
-    explicit DatabaseSearchStrategy(const Nihongo::CorpusBase *db) : db(db)
+    explicit DatabaseSearchStrategy(const Nihongo::CorpusBase *database) : db(database)
     {
     }
     const Nihongo::CorpusBase *db;

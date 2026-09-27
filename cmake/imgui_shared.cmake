@@ -30,11 +30,13 @@ add_library(kaiwa_imgui STATIC
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app/glad/glad.c"
 )
 
-target_include_directories(kaiwa_imgui PUBLIC
+# Upstream's directories are SYSTEM, so their headers are not held to
+# our warnings (strict_warnings.cmake). src/kaiwa_app is ours and is not.
+target_include_directories(kaiwa_imgui SYSTEM PUBLIC
   "${_imgui_dir}"
-  "${CMAKE_SOURCE_DIR}/src/kaiwa_app"
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app/glfw/include"
 )
+target_include_directories(kaiwa_imgui PUBLIC "${CMAKE_SOURCE_DIR}/src/kaiwa_app")
 
 # The backends include GLFW headers; the target is defined by the app's
 # add_subdirectory(glfw), which runs before this is used.

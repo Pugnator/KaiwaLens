@@ -142,6 +142,7 @@ std::vector<std::size_t> readingOrder(const std::vector<TextBox> &boxes)
 
 bool isJapaneseChar(wchar_t ch)
 {
+    const auto code = static_cast<std::uint32_t>(ch);
     return (ch >= 0x3041 && ch <= 0x309F) ||                 // hiragana and its marks
            (ch >= 0x30A1 && ch <= 0x30FF && ch != 0x30FB) || // katakana, the long vowel mark
            (ch >= 0x3005 && ch <= 0x3007) ||                 // the iteration mark, shime, kanji zero
@@ -151,8 +152,7 @@ bool isJapaneseChar(wchar_t ch)
            // planes, whose high surrogates are D83C-D83E. As UTF-16 (Windows)
            // a character there arrives as its high surrogate; as UTF-32
            // (Linux, where wchar_t is 32 bits) as itself (spec 026).
-           (ch >= 0xD840 && ch <= 0xD8BF) ||
-           (static_cast<std::uint32_t>(ch) >= 0x20000 && static_cast<std::uint32_t>(ch) <= 0x3FFFF);
+           (ch >= 0xD840 && ch <= 0xD8BF) || (code >= 0x20000 && code <= 0x3FFFF);
 }
 
 bool hasJapanese(const std::string &utf8)

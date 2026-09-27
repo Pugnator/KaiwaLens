@@ -30,9 +30,9 @@
 #include <vector>
 #include <mutex>
 
-#include "imgui_test_engine/imgui_te_engine.h"
-#include "imgui_test_engine/imgui_te_context.h"
-#include "imgui_test_engine/imgui_te_ui.h"
+#include "imgui_te_engine.h"
+#include "imgui_te_context.h"
+#include "imgui_te_ui.h"
 
 #include "kaiwa_app.hpp"
 #include "kaiwa_theme.hpp"

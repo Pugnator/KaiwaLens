@@ -70,6 +70,7 @@ include(cmake/KaiwaLanguages.cmake)
 include(cmake/embedded_icons.cmake)
 include(cmake/appimage.cmake)
 include(cmake/deb.cmake)
+include(cmake/strict_warnings.cmake)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
@@ -542,7 +543,8 @@ if(KAIWA_LENS_WITH_TESTS)
   target_include_directories(KaiwaCPP_tests PUBLIC
     src/kaiwa_core/include
     src/kaiwa_core/include/dicts
-    src/kaiwa_core/cpp
+    src/kaiwa_core/cpp)
+  target_include_directories(KaiwaCPP_tests SYSTEM PUBLIC
     externals
     ${LUA_INCLUDE_DIR}
     externals/logger)
@@ -832,7 +834,8 @@ if(KAIWA_LENS_WITH_CMDTOOL)
     src/kaiwa_core/include
     src/kaiwa_core/include/dicts
     src/kaiwa_core/cpp
-    src/kaiwa_core/src
+    src/kaiwa_core/src)
+  target_include_directories(KAIWA_CLI SYSTEM PUBLIC
     ${LUA_INCLUDE_DIR}
     externals/logger
     externals/yaml-cpp/include)
@@ -842,14 +845,15 @@ endif()
 
 if (KAIWA_LENS_WITH_KAIWALIB)
   target_include_directories(KAIWA_CORE PUBLIC ${CMAKE_BINARY_DIR}/lua)
-  target_include_directories(KAIWA_CORE PUBLIC externals)
-  target_include_directories(KAIWA_CORE PUBLIC externals/curl/include externals/libxml2/include)
-  target_include_directories(KAIWA_CORE PUBLIC ${LUA_INCLUDE_DIR} externals/SQLiteCpp/include)
-  target_include_directories(KAIWA_CORE PUBLIC externals/logger)
-  target_include_directories(KAIWA_CORE PUBLIC externals/libarchive/libarchive externals/bzip2)
-  target_include_directories(KAIWA_CORE PUBLIC externals/yaml-cpp/include)
-  target_include_directories(KAIWA_CORE PUBLIC externals/rapidcsv/src)
-  target_include_directories(KAIWA_CORE PUBLIC ${CMAKE_BINARY_DIR}/externals/libxml2)
+  # Vendored, so SYSTEM: their headers are not checked (strict_warnings.cmake).
+  target_include_directories(KAIWA_CORE SYSTEM PUBLIC externals)
+  target_include_directories(KAIWA_CORE SYSTEM PUBLIC externals/curl/include externals/libxml2/include)
+  target_include_directories(KAIWA_CORE SYSTEM PUBLIC ${LUA_INCLUDE_DIR} externals/SQLiteCpp/include)
+  target_include_directories(KAIWA_CORE SYSTEM PUBLIC externals/logger)
+  target_include_directories(KAIWA_CORE SYSTEM PUBLIC externals/libarchive/libarchive externals/bzip2)
+  target_include_directories(KAIWA_CORE SYSTEM PUBLIC externals/yaml-cpp/include)
+  target_include_directories(KAIWA_CORE SYSTEM PUBLIC externals/rapidcsv/src)
+  target_include_directories(KAIWA_CORE SYSTEM PUBLIC ${CMAKE_BINARY_DIR}/externals/libxml2)
 endif()
 
 if (KAIWA_LENS_WITH_APP)
@@ -859,7 +863,8 @@ if (KAIWA_LENS_WITH_APP)
       src/kaiwa_core/include
       src/kaiwa_core/include/dicts
       src/kaiwa_core/cpp
-      src/kaiwa_core/src
+      src/kaiwa_core/src)
+    target_include_directories(KAIWA_APP SYSTEM PUBLIC
       ${LUA_INCLUDE_DIR}
       externals/logger
       externals/yaml-cpp/include)
@@ -874,7 +879,8 @@ if (KAIWA_LENS_WITH_APP)
       src/kaiwa_core/include
       src/kaiwa_core/include/dicts
       src/kaiwa_core/cpp
-      src/kaiwa_core/src
+      src/kaiwa_core/src)
+    target_include_directories(KOTOBA_APP SYSTEM PUBLIC
       ${LUA_INCLUDE_DIR}
       externals/logger
       externals/yaml-cpp/include)
@@ -886,7 +892,8 @@ if (KAIWA_LENS_WITH_APP)
       src/kaiwa_core/include
       src/kaiwa_core/include/dicts
       src/kaiwa_core/cpp
-      src/kaiwa_core/src
+      src/kaiwa_core/src)
+    target_include_directories(KOTOBA_UI_TESTS SYSTEM PUBLIC
       ${LUA_INCLUDE_DIR}
       externals/logger
       externals/yaml-cpp/include)
@@ -986,14 +993,17 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     )
 
     target_include_directories(ocr_smoke_tests PRIVATE
-      ${GTEST_SRC} ${GTEST_SRC}/include
-      ${GMOCK_SRC} ${GMOCK_SRC}/include
       ${OCR_SRC_DIR}
       src/kaiwa_core/include
+    )
+    target_include_directories(ocr_smoke_tests SYSTEM PRIVATE
+      ${GTEST_SRC} ${GTEST_SRC}/include
+      ${GMOCK_SRC} ${GMOCK_SRC}/include
       externals/logger
       externals
       ${OpenCV_INCLUDE_DIRS}
     )
+    kaiwa_strict_warnings(ocr_smoke_tests)
 
     target_link_libraries(ocr_smoke_tests PRIVATE
       kaiwa_gtest
@@ -1044,11 +1054,14 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       ${OCR_SRC_DIR}
       src/kaiwa_core/include
       src/kaiwa_app
+    )
+    target_include_directories(kaiwa_bench SYSTEM PRIVATE
       src/kaiwa_app/readerwriterqueue
       externals/logger
       externals
       ${OpenCV_INCLUDE_DIRS}
     )
+    kaiwa_strict_warnings(kaiwa_bench)
 
     target_link_libraries(kaiwa_bench PRIVATE
       kaiwa_ocr
@@ -1096,15 +1109,18 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     )
 
     target_include_directories(ocr_unit_tests PRIVATE
-      ${GTEST_SRC} ${GTEST_SRC}/include
-      ${GMOCK_SRC} ${GMOCK_SRC}/include
       ${OCR_SRC_DIR}
       src/kaiwa_core/include
+    )
+    target_include_directories(ocr_unit_tests SYSTEM PRIVATE
+      ${GTEST_SRC} ${GTEST_SRC}/include
+      ${GMOCK_SRC} ${GMOCK_SRC}/include
       externals/logger
       externals
       externals/curl/include
       ${OpenCV_INCLUDE_DIRS}
     )
+    kaiwa_strict_warnings(ocr_unit_tests)
 
     target_link_libraries(ocr_unit_tests PRIVATE
       kaiwa_gtest
@@ -1136,5 +1152,10 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     message(STATUS "OpenCV not found — OCR smoke tests will not be built")
   endif()
 endif()
+
+# Vendored libraries: their headers are system headers in our targets, so
+# our warnings (cmake/strict_warnings.cmake) do not land on upstream code.
+kaiwa_vendored(liblua LibXml2 SQLiteCpp sqlite3 libcurl yaml-cpp tinyLog freetype
+               mecab_engine glfw readerwriterqueue kaiwa_gtest)
 
 install(TARGETS KAIWA_CORE DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})

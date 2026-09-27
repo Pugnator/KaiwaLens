@@ -101,7 +101,7 @@ endif()
 
 add_subdirectory(glfw)
 add_subdirectory(readerwriterqueue)
-include_directories(readerwriterqueue)
+include_directories(SYSTEM readerwriterqueue)
 
 # Dear ImGui and glad are built ONCE, by cmake/imgui_shared.cmake, and
 # linked by both shells - they were being compiled twice, ~70s a clean
@@ -197,8 +197,9 @@ kaiwa_embed_fonts(KAIWA_APP)
 separate_release_and_debug(KAIWA_APP)
 # Linux: the .deb for the supported Ubuntu releases (spec 026 T106).
 kaiwa_add_deb(TARGET KAIWA_APP ICONS kaiwa OUTPUT_TARGET kaiwa_deb)
-target_include_directories(KAIWA_APP PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS}
-  ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(KAIWA_APP PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(KAIWA_APP SYSTEM PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS})
+kaiwa_strict_warnings(KAIWA_APP)
 add_dependencies(KAIWA_APP Fonts)
 
 set_target_properties(KAIWA_APP PROPERTIES OUTPUT_NAME "kaiwa_app")
@@ -229,7 +230,7 @@ endif()
 if(KAIWA_WITH_PADDLEOCR)
   target_link_libraries(KAIWA_APP PUBLIC kaiwa_ocr onnxruntime::onnxruntime ${OpenCV_LIBS})
   target_compile_definitions(KAIWA_APP PRIVATE KAIWA_HAS_PADDLEOCR)
-  target_include_directories(KAIWA_APP PRIVATE ${OpenCV_INCLUDE_DIRS})
+  target_include_directories(KAIWA_APP SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
   # Copy the ONNX Runtime library beside the binary: onnxruntime.dll, or on
   # Linux libonnxruntime.so.<version>, found there through $ORIGIN.
   add_custom_command(TARGET KAIWA_APP POST_BUILD

@@ -285,6 +285,7 @@ else()
 endif()
 
 add_library(KAIWA_CORE SHARED ${CPPSRC})
+kaiwa_strict_warnings(KAIWA_CORE)
 
 # MSVC has no inline assembler, so incbin.h can only declare the embedded
 # assets there; these four sources are the ones that ask for them (#381).
@@ -330,8 +331,8 @@ set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
 set_target_properties(KAIWA_CORE PROPERTIES PREFIX "")
 set_target_properties(KAIWA_CORE PROPERTIES OUTPUT_NAME "kaiwa_core")
 
-include_directories(include include/dicts include/nihongo/anki include/update ${SRCDIR}
-    ${CMAKE_SOURCE_DIR}/externals/picosha2)
+include_directories(include include/dicts include/nihongo/anki include/update ${SRCDIR})
+include_directories(SYSTEM ${CMAKE_SOURCE_DIR}/externals/picosha2)
 
 add_subdirectory(lua)
 
