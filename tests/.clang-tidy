@@ -1,0 +1,8 @@
+# Tests: the root policy, less one check that is wrong by construction here.
+#
+# bugprone-unchecked-optional-access cannot see that gtest's ASSERT_TRUE
+# returns from the test: `ASSERT_TRUE(r.has_value()); r->x` is safe, and
+# was 380 of its 448 findings on 2026-09-27, none of them real.
+InheritParentConfig: true
+Checks: >
+  -bugprone-unchecked-optional-access

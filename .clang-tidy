@@ -1,0 +1,41 @@
+# clang-tidy for in-house code: the checks that find bugs, not style.
+#
+# The style checks (misc-const-correctness, anonymous namespaces, enum
+# sizes, std::endl) found 3,100 sites on 2026-09-27 and not one defect, so
+# they are not here. Vendored directories are never passed to clang-tidy,
+# and the header filter keeps their headers out.
+#
+# Left off, with the reason:
+#   bugprone-easily-swappable-parameters - every two-int function; noise.
+#   cert-err58-cpp       - static objects that may throw at start-up; the
+#                          applications have many by design (tables, fonts).
+#   misc-no-recursion    - the tokenizer and the layout recurse on purpose.
+#   misc-include-cleaner - include hygiene, not correctness.
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  concurrency-*,
+  performance-*,
+  misc-*,
+  -bugprone-easily-swappable-parameters,
+  -cert-err58-cpp,
+  -misc-no-recursion,
+  -misc-include-cleaner,
+  -misc-non-private-member-variables-in-classes,
+  -misc-const-correctness,
+  -misc-use-anonymous-namespace,
+  -misc-use-internal-linkage,
+  -misc-unused-using-decls,
+  -misc-misplaced-const,
+  -performance-enum-size,
+  -performance-avoid-endl,
+  -performance-inefficient-vector-operation,
+  -performance-inefficient-string-concatenation,
+  -performance-faster-string-find,
+  -cert-dcl37-c,
+  -cert-dcl51-cpp,
+  -cert-int09-c,
+  -clang-analyzer-optin.performance.Padding
+HeaderFilterRegex: '(src/(kaiwa_core|kaiwa_platform|kaiwa_app/(jtext|ocr)|kotoba_app|kaiwa_cli|kaiwa_bench)|tests/cpp)/'
