@@ -16,8 +16,9 @@
 # the interface test host, kaiwa_bench and the OCR suites build, with OCR
 # (ONNX Runtime, static OpenCV) and MeCab, and each application prints its
 # session report. Stage 3 (T044): Kotoba Battle's AppImage is built, kept as
-# an artifact and started headless under Xvfb. The interface tests run
-# under Xvfb from T048.
+# an artifact and started headless under Xvfb. Stage 4 (T048): the
+# published corpus is fetched, and cpp_tests and the interface tests run
+# against it - the interface tests under Xvfb with software GL.
 name: Linux
 
 concurrency:
@@ -178,6 +179,53 @@ jobs:
         ./build/bin/kaiwa_app --log-session 2>&1 | tee session-kaiwa.log
         ./build/bin/kotoba_app --log-session 2>&1 | tee session-kotoba.log
 
+    # The dictionary the application itself downloads (research R19): the
+    # manifest named by corpus.manifest_url in basic_settings.yml gives its
+    # version, URL and SHA-256. Cached compressed under its version, so each
+    # published corpus is downloaded once; unpacked every run.
+    - name: Find the published corpus
+      id: corpus
+      run: |
+        manifest=$(python3 - <<'PY'
+        import re
+        text = open("src/kaiwa_core/cpp/settings/basic_settings.yml", encoding="utf-8").read()
+        block = re.search(r"^corpus:\n((?:[ \t].*\n|\n)*)", text, re.M).group(1)
+        print(re.search(r"manifest_url:\s*\"([^\"]+)\"", block).group(1))
+        PY
+        )
+        echo "Manifest: $manifest"
+        curl -fsSL "$manifest" -o corpus-manifest.json
+        python3 - <<'PY' >> "$GITHUB_OUTPUT"
+        import json
+        m = json.load(open("corpus-manifest.json"))
+        for key in ("version", "file", "url", "sha256"):
+            print(f"{key}={m[key]}")
+        PY
+        cat corpus-manifest.json
+
+    - name: Restore the corpus
+      id: corpus-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: corpus/${{ steps.corpus.outputs.file }}
+        key: kaiwa-corpus-${{ steps.corpus.outputs.version }}
+
+    - name: Download, verify and unpack the corpus
+      run: |
+        mkdir -p corpus
+        archive="corpus/${{ steps.corpus.outputs.file }}"
+        [[ -f "$archive" ]] || curl -fsSL -o "$archive" "${{ steps.corpus.outputs.url }}"
+        echo "${{ steps.corpus.outputs.sha256 }}  $archive" | sha256sum -c -
+        gunzip -c "$archive" > corpus/corpus.db3
+        ls -la corpus
+
+    - name: Save the corpus
+      if: steps.corpus-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: corpus/${{ steps.corpus.outputs.file }}
+        key: kaiwa-corpus-${{ steps.corpus.outputs.version }}
+
     - name: Run the C++ test suite
       run: |
         # Same rule as the Windows job: a suite that passes by skipping
@@ -190,10 +238,10 @@ jobs:
         set -o pipefail
         # Line-buffered: through a pipe stdout is block-buffered, and a crash
         # loses the block that names the test that crashed.
-        stdbuf -oL -eL ./build/bin/cpp_tests 2>&1 | tee cpp_tests.log
+        stdbuf -oL -eL ./build/bin/cpp_tests --corpus corpus/corpus.db3 2>&1 | tee cpp_tests.log
         passed=$(grep -oP 'Passed tests:\s*\K[0-9]+' cpp_tests.log | tail -1)
         total=$(grep -oP 'Total tests:\s*\K[0-9]+' cpp_tests.log | tail -1)
-        echo "::notice title=C++ tests (Linux)::${passed:-0} of ${total:-0} executed; the rest skipped for want of a corpus"
+        echo "::notice title=C++ tests (Linux)::${passed:-0} of ${total:-0} executed, against the published corpus"
         if [[ "${passed:-0}" -lt 100 ]]; then
           echo "::error title=Almost everything skipped::only ${passed:-0} tests ran"
           exit 1
@@ -202,6 +250,52 @@ jobs:
     # OCR on Linux: the engine's unit tests, and the smoke tests that run
     # the real models over the fixture images (the one needing JMdict waits
     # for the corpus, T048).
+    # The interface tests, as they run on a Windows desk: the real game, the
+    # real cards, the real corpus - here on a virtual display with software
+    # GL. The five vertical-form judgement gates wait on the owner's
+    # judgements (spec 025 T031): reported, not fatal. Any other failure is.
+    - name: Interface tests (Xvfb, software GL)
+      run: |
+        cd build/bin
+        set +e
+        LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
+          ./kotoba_ui_tests --corpus "$GITHUB_WORKSPACE/corpus/corpus.db3" > "$GITHUB_WORKSPACE/ui_tests.log" 2>&1
+        code=$?
+        set -e
+        grep -aE '^UI tests: |^  skipped: ' "$GITHUB_WORKSPACE/ui_tests.log" || true
+        summary=$(grep -aoP '^UI tests: \K[0-9]+/[0-9]+(?= passed)' "$GITHUB_WORKSPACE/ui_tests.log" | tail -1)
+        [[ -n "$summary" ]] || { echo "::error title=Interface tests::no summary line (exit $code)"; exit 1; }
+        tested=${summary#*/}
+        passed=${summary%/*}
+        [[ "$tested" -ge 30 ]] || { echo "::error title=Interface tests::only $tested tests ran"; exit 1; }
+        # Not anchored: the engine's colour codes can precede a line.
+        failed=$(grep -aoP 'UI tests: FAILED \K\S+' "$GITHUB_WORKSPACE/ui_tests.log" | sort -u || true)
+        named=$(printf '%s' "$failed" | grep -c . || true)
+        if [[ "$named" -ne $((tested - passed)) ]]; then
+          echo "::error title=Interface tests::$((tested - passed)) failed but $named are named in the log"
+          exit 1
+        fi
+        unexpected=$(printf '%s\n' "$failed" \
+          | grep -vE '^(kaiwa_jtext/vertical_column_(sentence|brackets|dashes|punct|smallkana))?$' || true)
+        skipped=$(grep -aoP '^UI tests: \K[0-9]+(?= skipped)' "$GITHUB_WORKSPACE/ui_tests.log" || echo 0)
+        echo "::notice title=Interface tests (Linux)::$summary passed, ${skipped:-0} skipped"
+        if [[ -n "$unexpected" ]]; then
+          for t in $unexpected; do echo "::error title=Interface test failed::$t"; done
+          exit 1
+        fi
+
+    - name: Keep the interface test output
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ui-captures
+        path: |
+          ui_tests.log
+          build/bin/log.txt
+          build/bin/l10n-captures
+        if-no-files-found: ignore
+        retention-days: 14
+
     - name: Run the OCR suites
       run: |
         set -o pipefail

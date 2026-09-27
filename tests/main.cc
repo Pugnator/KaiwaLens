@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include "kaiwa_runtime.hpp"
 #include "logger/log.hpp"
+#include "settings/manager.hpp"
 
 #include "metrics/profiler.hpp"
 
@@ -173,6 +174,17 @@ int main(int argc, char *argv[])
 {
     kaiwaCoreInit(); // the file-logging DllMain used to set up on load (#366)
     ::testing::InitGoogleTest(&argc, argv);
+    // --corpus <file>: the dictionary database to test against, instead of
+    // the one beside the binary - how CI hands over the published corpus
+    // (spec 026 T048, research R19), and the UI host's option of the same name.
+    for (int i = 1; i + 1 < argc; ++i)
+    {
+        if (std::string(argv[i]) == "--corpus")
+        {
+            Settings::setDatabasePathOverrides(argv[i + 1], "");
+            printf("Corpus: %s\n", argv[i + 1]);
+        }
+    }
     ::testing::TestEventListeners &listeners = ::testing::UnitTest::GetInstance()->listeners();
     ::testing::AddGlobalTestEnvironment(new LoggingEnvironment);
     delete listeners.Release(listeners.default_result_printer());

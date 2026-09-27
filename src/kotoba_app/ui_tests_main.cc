@@ -27,6 +27,8 @@
 #endif
 
 #include <cstdint>
+#include <vector>
+#include <mutex>
 
 #include "imgui_test_engine/imgui_te_engine.h"
 #include "imgui_test_engine/imgui_te_context.h"
@@ -128,19 +130,34 @@ std::atomic<KaiwaMode> kaiwaLookupReturnMode{KaiwaMode::Idle};
 /// Set by the one test that needs the Idle screen: the runner's mode pin
 /// leaves Idle alone while it is.
 std::atomic<bool> g_holdIdleForTest{false};
-/// A window geometry for the loop to put back, set by a test. Tests run on
-/// the engine's own thread, and resizing a window from there waits on the
-/// main thread - which is waiting on the test: the host hung.
+/// Tests that could not run on this system yet, each with its reason and
+/// the story that lifts it (spec 026 T047).
+std::mutex g_skipMutex;
+std::vector<std::string> g_skips;
+
+void noteSkip(const char *reason, const char *story)
+{
+    RECORD_CALL();
+    const std::string line = std::string(reason) + " (lifted by " + story + ")";
+    std::fprintf(stderr, "skipped: %s\n", line.c_str());
+    std::lock_guard lock(g_skipMutex);
+    g_skips.push_back(line);
+}
+
 /// A test that cannot run on this system yet says so, and which story lifts
-/// it (spec 026). T047 counts these and fails a run that has any once the
-/// port is complete. Inside a TestFunc: it returns from the test.
+/// it. The summary lists every skip; a skip fails the run on Windows, where
+/// every test must run, and everywhere once KAIWA_UI_PORT_COMPLETE=1 (T089).
+/// Inside a TestFunc: it returns from the test.
 #define KAIWA_UI_SKIP(reason, story)                                                                                   \
     do                                                                                                                 \
     {                                                                                                                  \
-        std::fprintf(stderr, "skipped: %s (lifted by %s)\n", reason, story);                                           \
+        noteSkip(reason, story);                                                                                       \
         return;                                                                                                        \
     } while (0)
 
+/// A window geometry for the loop to put back, set by a test. Tests run on
+/// the engine's own thread, and resizing a window from there waits on the
+/// main thread - which is waiting on the test: the host hung.
 std::atomic<bool> g_restoreHostPending{false};
 int g_restoreHost[4] = {}; // x, y, width, height
 std::atomic<bool> isAppRunning{true};
@@ -2405,7 +2422,35 @@ int main(int argc, char **argv)
     glfwTerminate();
 
     std::printf("UI tests: %d/%d passed\n", passed, tested);
+
+    // Skips (spec 026 T047): named, and a failure where none is allowed.
+    bool skipsAllowed = true;
+    {
+        std::lock_guard lock(g_skipMutex);
+        if (!g_skips.empty())
+        {
+            std::printf("UI tests: %zu skipped\n", g_skips.size());
+            for (const auto &skip : g_skips)
+            {
+                std::printf("  skipped: %s\n", skip.c_str());
+            }
+#ifdef _WIN32
+            skipsAllowed = false;
+            std::printf("UI tests: FAILED - no test may skip on Windows\n");
+#else
+            const char *complete = std::getenv("KAIWA_UI_PORT_COMPLETE");
+            if (complete != nullptr && std::string_view(complete) == "1")
+            {
+                skipsAllowed = false;
+                std::printf("UI tests: FAILED - KAIWA_UI_PORT_COMPLETE=1 allows no skips\n");
+            }
+#endif
+        }
+    }
     // Same exit discipline as the game: detached engine threads must not
-    // hold the corpse in memory.
-    std::_Exit(ok ? 0 : 1);
+    // hold the corpse in memory. _Exit flushes nothing, and stdout to a file
+    // or pipe is block-buffered on Linux: the summary above was lost there.
+    std::fflush(stdout);
+    std::fflush(stderr);
+    std::_Exit(ok && skipsAllowed ? 0 : 1);
 }
