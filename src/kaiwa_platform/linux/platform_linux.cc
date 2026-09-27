@@ -12,6 +12,7 @@
 #include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/prompt.hpp"
 #include "kaiwa/platform/tray.hpp"
+#include "dbus.hpp"
 #include "linux_internal.hpp"
 
 #include <GLFW/glfw3.h>
@@ -28,17 +29,49 @@ namespace Kaiwa::Platform
 namespace
 {
 SessionProfile g_profile;
+std::string g_appId;
 std::atomic<bool> g_quitSignal{false};
 
 void onQuitSignal(int)
 {
     g_quitSignal.store(true);
 }
+
+/// What the session bus says about this desktop (T057): a tray host, and
+/// which portals it offers at which version. Nothing when there is no bus.
+void askTheBus(SessionProfile &profile)
+{
+    DBus::Connection *bus = DBus::Connection::session();
+    if (bus == nullptr)
+    {
+        return;
+    }
+    profile.trayHost = bus->nameHasOwner("org.kde.StatusNotifierWatcher");
+    // The first call may start xdg-desktop-portal: a second is its budget [H].
+    for (const char *name : {"ScreenCast", "GlobalShortcuts"})
+    {
+        const long version =
+            DBus::propertyInt(*bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                              (std::string("org.freedesktop.portal.") + name).c_str(), "version", 1000);
+        if (version > 0)
+        {
+            profile.portals[name] = static_cast<int>(version);
+        }
+    }
+    const long registry = DBus::propertyInt(*bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                                            "org.freedesktop.host.portal.Registry", "version", 1000);
+    if (registry > 0)
+    {
+        profile.portals["Registry"] = static_cast<int>(registry);
+    }
+}
 } // namespace
 
 bool init(const Options &options)
 {
+    g_appId = options.appId;
     g_profile = profileFromEnvironment([](const char *name) { return std::getenv(name); });
+    askTheBus(g_profile);
     LOG_INFO("Platform: {} on Linux\n", options.appId);
     for (const auto &line : describe(g_profile))
     {
@@ -95,8 +128,14 @@ std::vector<ServiceChoice> services()
     };
 }
 
+const std::string &Linux::appId()
+{
+    return g_appId;
+}
+
 void pump()
 {
+    Linux::dispatchSessionBus();
     if (g_quitSignal.exchange(false))
     {
         LOG_INFO("Platform: asked to quit by a signal\n");

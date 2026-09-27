@@ -79,7 +79,8 @@ if(KAIWA_LENS_WITH_APP)
         linux/x11_capture.cc
         linux/overlay_x11.cc
         linux/display_x11.cc
-        linux/unavailable_tray.cc
+        linux/dbus.cc
+        linux/sni_tray.cc
         linux/unavailable_clipboard.cc
         linux/unavailable_session_lock.cc
         linux/unavailable_speech.cc
@@ -101,7 +102,10 @@ if(KAIWA_LENS_WITH_APP)
     if(NOT TARGET X11::xcb OR NOT TARGET X11::Xext)
       message(FATAL_ERROR "The Linux platform needs libX11, libXext and libxcb (their -dev packages)")
     endif()
-    set(KAIWA_PLATFORM_OS_LIBS X11::X11 X11::Xext X11::xcb)
+    # libdbus-1: the tray, notifications, portals (research R7).
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(DBUS1 REQUIRED IMPORTED_TARGET dbus-1)
+    set(KAIWA_PLATFORM_OS_LIBS X11::X11 X11::Xext X11::xcb PkgConfig::DBUS1)
   endif()
   if(KAIWA_PLATFORM_OS)
     add_library(kaiwa_platform STATIC ${KAIWA_PLATFORM_OS})

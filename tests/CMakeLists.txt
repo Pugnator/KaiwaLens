@@ -437,20 +437,29 @@ set_target_properties(KaiwaCPP_tests PROPERTIES OUTPUT_NAME "cpp_tests")
 
 #gtest_discover_tests(KaiwaCPP_tests)
 
-# Spec 026 T055: the X11 services against a real X server. A binary of its
-# own, because it needs the platform's OS half (and so GLFW); it runs only
-# on a private virtual display - xvfb-run with KAIWA_PRIVATE_X_DISPLAY=1 -
-# and skips anywhere else.
+# Spec 026 T055, T056: the Linux services against a real X server and a real
+# bus. A binary of its own, because it needs the platform's OS half (and so
+# GLFW and the application icon the tray shows); it runs only on a private
+# virtual display and a private bus - xvfb-run with KAIWA_PRIVATE_X_DISPLAY=1,
+# dbus-run-session with KAIWA_PRIVATE_BUS=1 - and skips anywhere else.
 if(TARGET kaiwa_platform AND UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(X11 REQUIRED)
     if(NOT TARGET X11::Xtst)
-        message(FATAL_ERROR "platform_x11_tests needs libXtst (libxtst-dev)")
+        message(FATAL_ERROR "platform_linux_tests needs libXtst (libxtst-dev)")
     endif()
-    add_executable(platform_x11_tests main.cc ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_x11_services.cc)
-    target_include_directories(platform_x11_tests PRIVATE
+    add_executable(platform_linux_tests main.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_x11_services.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_sni_tray.cc)
+    kaiwa_embed_icon(platform_linux_tests "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
+    target_include_directories(platform_linux_tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/src/kaiwa_platform
         ${GTestIncludes}
         ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include
         ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp)
-    target_link_libraries(platform_x11_tests PRIVATE
-        kaiwa_gtest kaiwa_platform KAIWA_CORE tinyLog glfw X11::X11 X11::Xext X11::Xtst Threads::Threads)
+    # The tray test drives the bus itself (a fake watcher, a client).
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(DBUS1_TESTS REQUIRED IMPORTED_TARGET dbus-1)
+    target_link_libraries(platform_linux_tests PRIVATE
+        kaiwa_gtest kaiwa_platform KAIWA_CORE tinyLog glfw X11::X11 X11::Xext X11::Xtst Threads::Threads
+        PkgConfig::DBUS1_TESTS)
 endif()

@@ -23,4 +23,10 @@ ServiceChoice processChoice();
 ServiceChoice promptChoice();
 ServiceChoice locationsChoice();
 
+/// The application's ID as init() was given it ("KaiwaLens").
+const std::string &appId();
+
+/// Answer what the session bus has waiting (the tray's calls): from pump().
+void dispatchSessionBus();
+
 } // namespace Kaiwa::Platform::Linux
