@@ -41,6 +41,8 @@ on:
       - 'fonts/**'
       - 'tools/check_lang*'
       - 'tools/check_platform_boundary.py'
+      - 'tools/run_clang_tidy.py'
+      - '.clang-tidy'
       - '**/CMakeLists.txt'
       - 'CMakePresets.json'
       - 'cmake/**'
@@ -461,3 +463,112 @@ jobs:
 
     - name: Install, start, quit, remove
       run: bash packaging/linux/smoke_deb.sh build/kaiwalens_*_amd64.deb
+
+  # The same code, held to Clang's warnings as well as GCC's, and to
+  # clang-tidy's bug-finding checks (.clang-tidy): a new finding fails the
+  # push. bugprone-exception-escape is listed but allowed - two mains that
+  # let an exception end the program, waiting on the owner's decision.
+  strict-clang:
+    name: Strict (Clang 21 warnings, clang-tidy)
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      CC: clang
+      CXX: clang++
+
+    steps:
+    - name: Install the toolchain
+      run: |
+        apt-get update -y
+        apt-get install -y --no-install-recommends ca-certificates git
+        apt-get install -y --no-install-recommends \
+          clang clang-tidy lld make cmake ninja-build ccache python3 \
+          libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev \
+          pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
+          libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl \
+          file libxtst-dev libdbus-1-dev
+        curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+          -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+        echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+          > /etc/apt/sources.list.d/github-cli.list
+        apt-get update -y
+        apt-get install -y --no-install-recommends gh
+        clang --version | head -1
+        clang-tidy --version | grep -i version | head -1
+
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+        submodules: 'recursive'
+
+    - name: Trust the checkout
+      run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+    - name: Restore compiler cache
+      uses: actions/cache/restore@v4
+      with:
+        path: .ccache
+        key: linux-2604-clang-ccache-${{ github.sha }}
+        restore-keys: |
+          linux-2604-clang-ccache-
+
+    # The build job's: OpenCV is built by GCC, and Clang links it (the same
+    # libstdc++).
+    - name: Restore OpenCV, ONNX Runtime and the models
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          build/vendored-opencv/install
+          build/externals/onnxruntime
+          build/models/ppocr
+        key: linux-2604-gcc-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
+
+    - name: Point ccache at the cached directory
+      run: |
+        echo "CCACHE_DIR=$(pwd)/.ccache" >> "$GITHUB_ENV"
+        export CCACHE_DIR="$(pwd)/.ccache"
+        ccache --max-size=800M
+        ccache -z
+
+    - name: Build with Clang, warnings as errors
+      run: |
+        cmake -B build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+          -DKAIWA_LENS_WITH_APP=ON \
+          -DKAIWA_WITH_PADDLEOCR=ON \
+          -DKAIWA_REQUIRE_OCR=ON \
+          -DKAIWA_WERROR=ON
+        cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KOTOBA_APP KOTOBA_UI_TESTS \
+          kaiwa_bench ocr_unit_tests ocr_smoke_tests platform_linux_tests
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Save compiler cache
+      if: always()
+      uses: actions/cache/save@v4
+      with:
+        path: .ccache
+        key: linux-2604-clang-ccache-${{ github.sha }}
+
+    - name: clang-tidy
+      run: |
+        set -o pipefail
+        python3 tools/run_clang_tidy.py -p build --allow bugprone-exception-escape 2>&1 | tee clang-tidy.log
+
+    - name: Keep the clang-tidy report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: clang-tidy
+        path: clang-tidy.log
+        if-no-files-found: ignore
+
