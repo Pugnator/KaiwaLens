@@ -83,7 +83,7 @@ jobs:
           libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev \
           pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
           libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl \
-          file xvfb xauth libgl1-mesa-dri libglx-mesa0
+          file xvfb xauth libgl1-mesa-dri libglx-mesa0 libxtst-dev libdbus-1-dev dbus
         # gh fetches the PP-OCR models: release assets of this private
         # repository, which an anonymous download cannot reach.
         curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
@@ -146,7 +146,7 @@ jobs:
           -DKAIWA_REQUIRE_OCR=ON \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
         cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KOTOBA_APP KOTOBA_UI_TESTS \
-          kaiwa_bench ocr_unit_tests ocr_smoke_tests
+          kaiwa_bench ocr_unit_tests ocr_smoke_tests platform_x11_tests
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -296,6 +296,17 @@ jobs:
         if-no-files-found: ignore
         retention-days: 14
 
+    # The X11 services against a real X server: capture, key grabs, the
+    # click-through shape, the window hints. Only on this private display
+    # (constitution, automation safety); the binary skips anywhere else.
+    - name: X11 services (Xvfb)
+      run: |
+        set -o pipefail
+        KAIWA_PRIVATE_X_DISPLAY=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
+          stdbuf -oL -eL ./build/bin/platform_x11_tests 2>&1 | tee x11_tests.log
+        passed=$(grep -oP 'Passed tests:\s*\K[0-9]+' x11_tests.log | tail -1)
+        [[ "${passed:-0}" -ge 6 ]] || { echo "::error title=X11 services::only ${passed:-0} ran"; exit 1; }
+
     - name: Run the OCR suites
       run: |
         set -o pipefail
@@ -363,6 +374,7 @@ jobs:
         name: linux-logs
         path: |
           cpp_tests.log
+          x11_tests.log
           ocr_*.log
           session-*.log
           build/CMakeFiles/CMakeConfigureLog.yaml

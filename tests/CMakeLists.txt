@@ -240,6 +240,7 @@ set(TESTCASE_PLATFORM
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_command_channel.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_locations.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_session_rules.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_input_region.cc
 )
 # The lock and the command channel are Linux's own; the test reaches the
 # pieces through their internal header.
@@ -435,3 +436,21 @@ set_target_properties(KaiwaCPP_tests PROPERTIES PREFIX "")
 set_target_properties(KaiwaCPP_tests PROPERTIES OUTPUT_NAME "cpp_tests")
 
 #gtest_discover_tests(KaiwaCPP_tests)
+
+# Spec 026 T055: the X11 services against a real X server. A binary of its
+# own, because it needs the platform's OS half (and so GLFW); it runs only
+# on a private virtual display - xvfb-run with KAIWA_PRIVATE_X_DISPLAY=1 -
+# and skips anywhere else.
+if(TARGET kaiwa_platform AND UNIX AND NOT APPLE AND NOT ANDROID)
+    find_package(X11 REQUIRED)
+    if(NOT TARGET X11::Xtst)
+        message(FATAL_ERROR "platform_x11_tests needs libXtst (libxtst-dev)")
+    endif()
+    add_executable(platform_x11_tests main.cc ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_x11_services.cc)
+    target_include_directories(platform_x11_tests PRIVATE
+        ${GTestIncludes}
+        ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include
+        ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp)
+    target_link_libraries(platform_x11_tests PRIVATE
+        kaiwa_gtest kaiwa_platform KAIWA_CORE tinyLog glfw X11::X11 X11::Xext X11::Xtst Threads::Threads)
+endif()

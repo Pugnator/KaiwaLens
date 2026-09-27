@@ -16,6 +16,7 @@ set(KAIWA_PLATFORM_COMMON
     common/locations_rules.cc
     common/tray_menu.cc
     common/session_rules.cc
+    common/input_region.cc
 )
 
 # The portable half: what cpp_tests links on every system, with or without
@@ -68,14 +69,16 @@ if(KAIWA_LENS_WITH_APP)
     )
     set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi)
   elseif(UNIX AND NOT APPLE AND NOT ANDROID)
-    # Stand-ins (unavailable_*, and GLFW's share of overlay and display)
-    # until each service's story: they say so in the log, never pretend.
+    # X11 (US3): key grabs, XShm capture, XShape click-through, the
+    # pointer. Stand-ins (unavailable_*) for the rest until their story:
+    # they say so in the log, never pretend.
     set(KAIWA_PLATFORM_OS
         linux/platform_linux.cc
-        linux/unavailable_hotkeys.cc
-        linux/unavailable_capture.cc
-        linux/overlay_glfw.cc
-        linux/display_glfw.cc
+        linux/x11_common.cc
+        linux/x11_hotkeys.cc
+        linux/x11_capture.cc
+        linux/overlay_x11.cc
+        linux/display_x11.cc
         linux/unavailable_tray.cc
         linux/unavailable_clipboard.cc
         linux/unavailable_session_lock.cc
@@ -92,6 +95,13 @@ if(KAIWA_LENS_WITH_APP)
     # beside the binary (common/locations_process.hpp); packages leave it out.
     file(WRITE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/.kaiwa-build-tree"
          "A KaiwaLens build tree: files stay beside the binaries (spec 026 LocationSet).\n")
+  endif()
+  if(UNIX AND NOT APPLE AND NOT ANDROID)
+    find_package(X11 REQUIRED)
+    if(NOT TARGET X11::xcb OR NOT TARGET X11::Xext)
+      message(FATAL_ERROR "The Linux platform needs libX11, libXext and libxcb (their -dev packages)")
+    endif()
+    set(KAIWA_PLATFORM_OS_LIBS X11::X11 X11::Xext X11::xcb)
   endif()
   if(KAIWA_PLATFORM_OS)
     add_library(kaiwa_platform STATIC ${KAIWA_PLATFORM_OS})
