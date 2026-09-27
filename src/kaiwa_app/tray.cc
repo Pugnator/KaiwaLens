@@ -1,7 +1,5 @@
 #include <string>
 #include "kaiwa/platform/desktop.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "kaiwa/platform/process.hpp"
 #include "kaiwa/platform/prompt.hpp"
 #include "settings/manager.hpp"
 #include "window_identity.hpp"
@@ -26,7 +24,8 @@ enum Item : int
     kSettings = 2,
     kExit = 4,
     kAnki = 5,
-    kWordGames = 6,
+    // 6 was Word games, the game's launcher: KaiwaLens alone is the
+    // product for now, and the two are to be split (2026-09-27).
     kCheckUpdates = 7,
     kWriteProfile = 8,
     kRemoveDesktopEntry = 9 ///< Linux AppImage: out of the applications menu (FR-019)
@@ -57,7 +56,6 @@ Kaiwa::Platform::TrayMenu buildMenu()
     };
     item(kSettings, KaiwaUI::Text::key("tray.settings"));
     item(kAnki, KaiwaUI::Text::key("tray.anki"));
-    item(kWordGames, KaiwaUI::Text::key("tray.word_games"));
     item(kCheckUpdates, KaiwaUI::Text::key("tray.check_updates"));
     if (Kaiwa::Metrics::enabled())
     {
@@ -95,38 +93,6 @@ void onCommand(int id)
         LOG_DEBUG("Anki Deck Browser clicked\n");
         raiseOverlay(KaiwaMode::AnkiDeckBrowser);
         break;
-    case kWordGames:
-    {
-        LOG_DEBUG("KotobaBattle clicked\n");
-        // #360: the game is its own application, found where this system
-        // keeps it (spec 026 T065): beside this executable on Windows, the
-        // game's AppImage beside this one's or in ~/Applications on Linux.
-        std::vector<std::string> looked;
-        const std::string gamePath = Kaiwa::Platform::Process::findProgram("kotoba_app", "KotobaBattle", looked);
-        if (!gamePath.empty() && Kaiwa::Platform::Process::launch(gamePath, {}))
-        {
-            break;
-        }
-        if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::Windows)
-        {
-            // An old install whose installer predates the split: the game in
-            // this process, as it always was.
-            LOG_DEBUG("kotoba_app.exe not launchable ({}); hosting in-process\n",
-                      Kaiwa::Platform::Process::lastError());
-            raiseOverlay(KaiwaMode::KotobaBattle);
-            break;
-        }
-        std::string places;
-        for (const auto &place : looked)
-        {
-            places += "\n" + place;
-        }
-        LOG_INFO("Kotoba Battle not found; looked in:{}\n", places);
-        Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr("common.app_name"),
-                                      KaiwaUI::Text::fill("tray.game_not_found", {{"places", places}}),
-                                      Kaiwa::Platform::Prompt::Kind::Information);
-        break;
-    }
     case kCheckUpdates:
         LOG_DEBUG("Check for Updates clicked\n");
         triggerManualUpdateCheck();
