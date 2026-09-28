@@ -200,6 +200,7 @@ kaiwa_add_deb(TARGET KAIWA_APP ICONS kaiwa OUTPUT_TARGET kaiwa_deb)
 target_include_directories(KAIWA_APP PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(KAIWA_APP SYSTEM PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS})
 kaiwa_strict_warnings(KAIWA_APP)
+kaiwa_windows_manifest(KAIWA_APP)
 add_dependencies(KAIWA_APP Fonts)
 
 set_target_properties(KAIWA_APP PROPERTIES OUTPUT_NAME "kaiwa_app")

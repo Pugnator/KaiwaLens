@@ -70,6 +70,7 @@ target_include_directories(KOTOBA_APP SYSTEM PUBLIC
   ${KAIWA_APP_DIR}/readerwriterqueue
 )
 kaiwa_strict_warnings(KOTOBA_APP)
+kaiwa_windows_manifest(KOTOBA_APP)
 add_dependencies(KOTOBA_APP Fonts)
 
 set_target_properties(KOTOBA_APP PROPERTIES OUTPUT_NAME "kotoba_app")
@@ -231,6 +232,7 @@ target_include_directories(KOTOBA_UI_TESTS SYSTEM PUBLIC
 )
 # Its own imgui and the test engine are upstream code compiled in here.
 kaiwa_strict_warnings(KOTOBA_UI_TESTS VENDORED_SOURCES ${IMGUI_FOR_TEST_ENGINE} ${IMGUI_TEST_ENGINE})
+kaiwa_windows_manifest(KOTOBA_UI_TESTS)
 add_dependencies(KOTOBA_UI_TESTS Fonts)
 set_target_properties(KOTOBA_UI_TESTS PROPERTIES OUTPUT_NAME "kotoba_ui_tests")
 

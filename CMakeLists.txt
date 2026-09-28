@@ -71,6 +71,7 @@ include(cmake/embedded_icons.cmake)
 include(cmake/appimage.cmake)
 include(cmake/deb.cmake)
 include(cmake/strict_warnings.cmake)
+include(cmake/windows_manifest.cmake)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
