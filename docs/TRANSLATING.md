@@ -144,7 +144,7 @@ interface switches at once. Check that nothing is cut off; a translation
 that does not fit is a layout bug to report, never a reason to shorten the
 translation.
 
-`kotoba_ui_tests --language <code>` runs the interface tests in your
+`kaiwa_ui_tests --language <code>` runs the interface tests in your
 language. Any label they report as clipped is such a bug.
 
 ## Review, and release

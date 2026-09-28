@@ -38,9 +38,12 @@ HOSTS = {
     Path("src/kaiwa_app/main.cc"),
     Path("src/kotoba_app/main.cc"),
     Path("src/kotoba_app/ui_tests_main.cc"),
+    Path("src/kaiwa_app/ui_tests/ui_tests_main.cc"),
 }
 
-WINDOW_DIRS = [Path("src/kaiwa_app"), Path("src/kotoba_app")]
+# Each folder is read on its own (no recursion): ui_tests is listed because
+# KaiwaLens's test host lives there (spec 029).
+WINDOW_DIRS = [Path("src/kaiwa_app"), Path("src/kaiwa_app/ui_tests"), Path("src/kotoba_app")]
 
 NEWFRAME = re.compile(r"\bImGui::NewFrame\s*\(\s*\)")
 RENDER = re.compile(r"\bImGui::Render\s*\(\s*\)")

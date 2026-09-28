@@ -131,7 +131,7 @@ jobs:
           -DKAIWA_REQUIRE_OCR=ON \
           -DKAIWA_WERROR=ON \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
-        cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KOTOBA_APP KOTOBA_UI_TESTS \
+        cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KAIWA_UI_TESTS KOTOBA_APP KOTOBA_UI_TESTS \
           kaiwa_bench ocr_unit_tests ocr_smoke_tests platform_linux_tests
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -240,12 +240,13 @@ jobs:
     # real cards, the real corpus - here on a virtual display with software
     # GL. The five vertical-form judgement gates wait on the owner's
     # judgements (spec 025 T031): reported, not fatal. Any other failure is.
+    # KaiwaLens's screens, in their own host since spec 029 (T010).
     - name: Interface tests (Xvfb, software GL)
       run: |
         cd build/bin
         set +e
         LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
-          ./kotoba_ui_tests --corpus "$GITHUB_WORKSPACE/corpus/corpus.db3" > "$GITHUB_WORKSPACE/ui_tests.log" 2>&1
+          ./kaiwa_ui_tests --corpus "$GITHUB_WORKSPACE/corpus/corpus.db3" > "$GITHUB_WORKSPACE/ui_tests.log" 2>&1
         code=$?
         set -e
         grep -aE '^UI tests: |^  skipped: ' "$GITHUB_WORKSPACE/ui_tests.log" || true
@@ -253,7 +254,7 @@ jobs:
         [[ -n "$summary" ]] || { echo "::error title=Interface tests::no summary line (exit $code)"; exit 1; }
         tested=${summary#*/}
         passed=${summary%/*}
-        [[ "$tested" -ge 30 ]] || { echo "::error title=Interface tests::only $tested tests ran"; exit 1; }
+        [[ "$tested" -ge 35 ]] || { echo "::error title=Interface tests::only $tested tests ran"; exit 1; }
         # Not anchored: the engine's colour codes can precede a line.
         failed=$(grep -aoP 'UI tests: FAILED \K\S+' "$GITHUB_WORKSPACE/ui_tests.log" | sort -u || true)
         named=$(printf '%s' "$failed" | grep -c . || true)
@@ -269,6 +270,21 @@ jobs:
           for t in $unexpected; do echo "::error title=Interface test failed::$t"; done
           exit 1
         fi
+
+    # Kotoba Battle's six, in the game's own host, until the game leaves for
+    # its repository (spec 029 T032). All six must pass.
+    - name: Kotoba Battle interface tests (Xvfb, software GL)
+      run: |
+        cd build/bin
+        set +e
+        LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
+          ./kotoba_ui_tests --corpus "$GITHUB_WORKSPACE/corpus/corpus.db3" > "$GITHUB_WORKSPACE/kotoba_ui_tests.log" 2>&1
+        code=$?
+        set -e
+        grep -aE 'UI tests: ' "$GITHUB_WORKSPACE/kotoba_ui_tests.log" || true
+        summary=$(grep -aoP '^UI tests: \K[0-9]+/[0-9]+(?= passed)' "$GITHUB_WORKSPACE/kotoba_ui_tests.log" | tail -1)
+        [[ -n "$summary" && "${summary%/*}" == "${summary#*/}" && "${summary#*/}" -ge 6 && "$code" -eq 0 ]] || {
+          echo "::error title=Kotoba Battle interface tests::${summary:-no summary} (exit $code)"; exit 1; }
 
     - name: Keep the interface test output
       if: always()
@@ -526,7 +542,7 @@ jobs:
           -DKAIWA_WITH_PADDLEOCR=ON \
           -DKAIWA_REQUIRE_OCR=ON \
           -DKAIWA_WERROR=ON
-        cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KOTOBA_APP KOTOBA_UI_TESTS \
+        cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KAIWA_UI_TESTS KOTOBA_APP KOTOBA_UI_TESTS \
           kaiwa_bench ocr_unit_tests ocr_smoke_tests platform_linux_tests
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

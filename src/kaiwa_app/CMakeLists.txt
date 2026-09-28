@@ -258,3 +258,72 @@ else()
     $<$<NOT:$<CONFIG:Debug>>:-O3;-fno-math-errno>)
   target_link_options(KAIWA_APP PRIVATE -Wl,--build-id)
 endif()
+
+# ── KaiwaLens's interface tests (spec 029 T007) ────────────────────────────
+# Its screens hosted by imgui_test_engine: the word card, the capture popups
+# headless, the reading strip, the update prompt, Settings, the tour, the
+# welcome screen, the menu. They lived in Kotoba Battle's test host until the
+# game left; they rest in Idle now (ui_tests/ui_tests_main.cc). A host is one
+# call: cmake/imgui_test_engine.cmake.
+kaiwa_ui_test_host(KAIWA_UI_TESTS
+  OUTPUT_NAME kaiwa_ui_tests
+  ICON "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" ICON_NAME kaiwa
+  SOURCES
+  ui_tests/ui_tests_main.cc
+  # The word card and what it draws with.
+  word_info_window.cc
+  word_card_model.cc
+  word_relationships.cc
+  flashcard_save.cc
+  furigana_layout.cc
+  kanji_stroke_widget.cc
+  kaiwa_snippet.cc
+  jtext/jtext_layout.cc
+  jtext/font_tables.cc
+  jtext/vertical_orientation.cc
+  jtext/vertical_font.cc
+  jtext/jtext_widget.cc
+  jtext/glyph_alias_loader.cc
+  app_fonts.cc
+  kaiwa_theme.cc
+  # The capture popups as widgets (spec 025 US2), headless here.
+  popup_host_window.cc
+  ocr_popups.cc
+  popup_interaction.cc
+  popup_text.cc
+  # The reading strip's drawing half (spec 022).
+  reading_strip_window.cc
+  reading_strip.cc
+  familiarity.cc
+  translation_source.cc
+  # The update prompt, the greeting and the tour (specs 017, 023).
+  app_update_window.cc
+  welcome_window.cc
+  release_notes.cc
+  focus_tour.cc
+  host_window.cc
+  capture_toast.cc
+  focus_layer.cc
+  practice_page.cc
+  tour_anchors.cc
+  tour_model.cc
+  tour_layout.cc
+  tour_script.cc
+  # The interface text, so every screen runs in any language (spec 024).
+  lang_table.cc
+  ui_text.cc
+  # The rest of the screens, so the pseudo-language pass sees every one.
+  # KAIWA_HAS_PADDLEOCR is not defined here: Settings compiles without its
+  # OCR section, as kaiwa_app does in a build without OpenCV.
+  settings_window.cc
+  update_window.cc
+  first_run_window.cc
+  dictionary_window.cc
+  grammar_window.cc
+  anki_deck_window.cc
+  # Settings lists the bound shortcuts; the listener thread never starts.
+  hotkeys.cc
+  # The tray menu and its window form (spec 026 T064).
+  tray.cc
+  menu_window.cc
+)

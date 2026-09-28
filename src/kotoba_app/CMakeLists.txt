@@ -103,91 +103,19 @@ kaiwa_ui_test_host(KOTOBA_UI_TESTS
   ICON "${CMAKE_CURRENT_SOURCE_DIR}/kotoba.ico" ICON_NAME kotoba
   SOURCES
   ui_tests_main.cc
+  # What the game shell compiles (KOTOBA_APP above), and nothing of
+  # KaiwaLens's screens: those are kaiwa_ui_tests' (spec 029 T008).
   ${KAIWA_APP_DIR}/kotoba_battle_window.cc
   ${KAIWA_APP_DIR}/learn_screen.cc
   ${KAIWA_APP_DIR}/kanji_stroke_widget.cc
   ${KAIWA_APP_DIR}/kaiwa_snippet.cc
-  ${KAIWA_APP_DIR}/update_window.cc
-  # The palette only - the game applies no application style (see main.cc).
-  ${KAIWA_APP_DIR}/kaiwa_theme.cc
-  # Not a game window. It is hosted here because this is the only loop in
-  # the tree with a GL context and the test engine attached, and because
-  # its three messages each crashed the application until 2026-09-18 with
-  # nothing able to catch it. Hosting it was impossible while every window
-  # opened its own frame; now that the loop owns the frame, it is four
-  # lines of CMake.
-  ${KAIWA_APP_DIR}/app_update_window.cc
-  # Same reasoning: the word card is a kaiwa_app surface, and #385 rebuilt
-  # it with nothing able to watch. SnippetProcessor::addSnippet gives the
-  # harness a way to put a real word in it.
-  ${KAIWA_APP_DIR}/word_info_window.cc
-  ${KAIWA_APP_DIR}/furigana_layout.cc
-  ${KAIWA_APP_DIR}/jtext/jtext_layout.cc
-  ${KAIWA_APP_DIR}/jtext/font_tables.cc
-  ${KAIWA_APP_DIR}/jtext/vertical_orientation.cc
-  ${KAIWA_APP_DIR}/jtext/vertical_font.cc
-  ${KAIWA_APP_DIR}/jtext/jtext_widget.cc
-  ${KAIWA_APP_DIR}/jtext/glyph_alias_loader.cc
-  ${KAIWA_APP_DIR}/app_fonts.cc
-  # Spec 025 US2: the capture popups as widgets. Headless here - no host
-  # window, drawn into the test host's own window - so every behaviour
-  # short of the window itself is tested (research R10).
-  ${KAIWA_APP_DIR}/popup_host_window.cc
-  ${KAIWA_APP_DIR}/ocr_popups.cc
-  ${KAIWA_APP_DIR}/popup_interaction.cc
-  ${KAIWA_APP_DIR}/word_card_model.cc
-  ${KAIWA_APP_DIR}/word_relationships.cc
-  ${KAIWA_APP_DIR}/flashcard_save.cc
   ${KAIWA_APP_DIR}/popup_text.cc
-  # The reading strip's drawing half (spec 022, T016). Hosted for the same
-  # reason the word card is: kaiwa_app has no GUI harness, and everything
-  # this file does that could break needs a live font to break against.
-  # The three modules under it are the decisions it draws, already covered
-  # renderer-free by cpp_tests; they are here because it links to them.
-  ${KAIWA_APP_DIR}/reading_strip_window.cc
-  ${KAIWA_APP_DIR}/reading_strip.cc
-  ${KAIWA_APP_DIR}/familiarity.cc
-  ${KAIWA_APP_DIR}/translation_source.cc
-  # The tour and the what's-new panel. Hosted for the same reason as the
-  # rest: they are shown once, on a machine nobody is watching, and a
-  # greeting that draws nothing is indistinguishable from no greeting.
-  ${KAIWA_APP_DIR}/welcome_window.cc
-  ${KAIWA_APP_DIR}/release_notes.cc
-  # The focus tour (spec 023). Its decisions are covered renderer-free in
-  # cpp_tests; what only a real desktop can show - the dim's hole, the
-  # caption beside and never on the lit thing, the windows never taking
-  # focus - is checked here, on the real windows.
-  ${KAIWA_APP_DIR}/focus_tour.cc
-  # ImGui windows of their own on every system (spec 026 T079-T080, R9).
-  ${KAIWA_APP_DIR}/host_window.cc
-  ${KAIWA_APP_DIR}/capture_toast.cc
-  ${KAIWA_APP_DIR}/focus_layer.cc
-  ${KAIWA_APP_DIR}/practice_page.cc
-  ${KAIWA_APP_DIR}/tour_anchors.cc
-  ${KAIWA_APP_DIR}/tour_model.cc
-  ${KAIWA_APP_DIR}/tour_layout.cc
-  ${KAIWA_APP_DIR}/tour_script.cc
-  # Spec 024: the interface text lookup, so every hosted screen can run in
-  # any language, the pseudo-language included (--language).
+  ${KAIWA_APP_DIR}/update_window.cc
+  ${KAIWA_APP_DIR}/kaiwa_theme.cc
   ${KAIWA_APP_DIR}/lang_table.cc
   ${KAIWA_APP_DIR}/ui_text.cc
-  # ...and the rest of kaiwa_app's screens, so the pseudo-language pass
-  # (spec 024, FR-015) sees every one of them, not only those an earlier
-  # feature happened to host. KAIWA_HAS_PADDLEOCR is not defined here,
-  # so Settings compiles without its OCR section, as kaiwa_app does in a
-  # build without OpenCV.
-  ${KAIWA_APP_DIR}/settings_window.cc
-  ${KAIWA_APP_DIR}/first_run_window.cc
-  ${KAIWA_APP_DIR}/dictionary_window.cc
-  ${KAIWA_APP_DIR}/grammar_window.cc
-  ${KAIWA_APP_DIR}/anki_deck_window.cc
-  # Settings lists the bound shortcuts. The listener thread itself is
-  # never started here; the file is linked for what Settings reads.
-  ${KAIWA_APP_DIR}/hotkeys.cc
-  # The tray menu and its window form (spec 026 T064): kaiwa_menu's test
-  # draws the window from the real menu.
-  ${KAIWA_APP_DIR}/tray.cc
-  ${KAIWA_APP_DIR}/menu_window.cc
+  ${KAIWA_APP_DIR}/app_fonts.cc
+  ${KAIWA_APP_DIR}/jtext/glyph_alias_loader.cc
 )
 target_include_directories(KOTOBA_UI_TESTS PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 

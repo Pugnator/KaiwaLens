@@ -13,5 +13,5 @@
 set -euo pipefail
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DKAIWA_LENS_WITH_APP=ON -DKAIWA_WITH_PADDLEOCR=ON "$@"
-cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KOTOBA_APP KOTOBA_UI_TESTS \
+cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KAIWA_UI_TESTS KOTOBA_APP KOTOBA_UI_TESTS \
   kaiwa_bench ocr_unit_tests ocr_smoke_tests

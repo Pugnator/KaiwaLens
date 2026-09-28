@@ -1,3 +1,8 @@
+# STALE since spec 029 (2026-09-29): these were taken in kotoba_ui_tests, where the game's window was
+# the rest between tests and set the clear colour; KaiwaLens's screens are captured by kaiwa_ui_tests
+# now, resting in Idle on the theme's ground colour. The jtext-* sets drew over the game and the card*
+# sets kept its clear colour, so every image here is retaken on Windows at the next release gate
+# (tools/release_check.py MANUAL, spec 029 T013) before T050 compares against it.
 # Spec 026 T006: Windows interface captures, 2026-09-26, English. kotoba_ui_tests --language en
 # --corpus <corpus 2026-09-25>, with a fresh user database and settings file per run; 34/39 passed
 # (the 5 vertical_column gates wait for spec 025 T036). T050 compares the Linux CI captures of the

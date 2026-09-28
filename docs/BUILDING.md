@@ -80,9 +80,9 @@ the release if one fails; nothing runs them on a commit or a push.
 | OCR unit tests | `ocr_unit_tests` | yes | Linux |
 | OCR smoke tests (needs the models) | `ocr_smoke_tests` | yes | Linux |
 | Lua suites | CTest, from `tests/lua/suites.txt` | yes | Tests, Linux |
-| **ImGui UI tests** | `kotoba_ui_tests` | **by hand** | Linux (llvmpipe) |
+| **ImGui UI tests** | `kaiwa_ui_tests` | **by hand** | Linux (llvmpipe) |
 
-`kotoba_ui_tests` drives real ImGui windows and needs an OpenGL 3.3 core
+`kaiwa_ui_tests` drives real ImGui windows and needs an OpenGL 3.3 core
 context, which a hosted Windows runner does not have. It covers the word
 card, the reading strip, the daily word run, the update prompt and the
 welcome screens; run it by hand before a version that touches a window.
