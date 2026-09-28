@@ -1392,6 +1392,21 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // Spec 027 T028: an all-users install this account cannot update says
+    // who can, and offers no download to start.
+    test = IM_REGISTER_TEST(engine, "kaiwa_update", "an_all_users_update_says_who_can_install_it");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        appUpdateSetStateForTests(AppUpdateTestState::AdminRequired, "9.9.9");
+        ctx->Yield(3);
+        IM_CHECK(appUpdateUiActive());
+        ctx->SetRef("###KaiwaLensAppUpdate");
+        IM_CHECK(ctx->ItemInfo("###update.prompt.download", ImGuiTestOpFlags_NoError).ID == 0);
+        IM_CHECK(ctx->ItemInfo("###update.prompt.later", ImGuiTestOpFlags_NoError).ID != 0);
+        appUpdateSetStateForTests(AppUpdateTestState::None, "");
+        ctx->Yield(2);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_update", "up_to_date_notice_draws");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

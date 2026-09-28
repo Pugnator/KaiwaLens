@@ -59,6 +59,7 @@
 #include <GLFW/glfw3.h>
 
 #include "kaiwa/platform/locations.hpp"
+#include "kaiwa/platform/install.hpp"
 #include "kaiwa/platform/process.hpp"
 #include "metrics/profiler.hpp"
 #include "window_show.hpp"
@@ -72,6 +73,28 @@ static Update::UpdateInfo g_updateInfo;
 static std::atomic<bool> g_updateCheckDone{false};
 static std::atomic<bool> g_updateCheckInProgress{false};
 static std::atomic<bool> g_showUpdatePrompt{false};
+#ifdef KAIWA_UI_TESTS
+/// -1: ask the system; 0 or 1: what the UI test wants (AdminRequired).
+static std::atomic<int> g_adminRequiredForTests{-1};
+#endif
+
+/// An all-users install that this account cannot approve an update for
+/// (spec 027 T028, research R7): the installer would ask for an
+/// administrator it cannot get, so the prompt says who can install it and
+/// offers no download.
+static bool adminRequired()
+{
+    RECORD_CALL();
+#ifdef KAIWA_UI_TESTS
+    if (const int forced = g_adminRequiredForTests.load(); forced >= 0)
+    {
+        return forced == 1;
+    }
+#endif
+    static const bool required = Kaiwa::Platform::Install::mode() == Kaiwa::Platform::Install::Mode::AllUsers &&
+                                 !Kaiwa::Platform::Install::canApprove();
+    return required;
+}
 static std::atomic<bool> g_showUpToDate{false};
 static std::chrono::steady_clock::time_point g_upToDateTime;
 /// A MANUAL check that could not reach the server. The startup check stays
@@ -285,7 +308,8 @@ void appUpdateSetStateForTests(AppUpdateTestState state, const char *version)
     g_percent.store(state == AppUpdateTestState::UpdateDownloading ? 40 : -1);
     g_showUpdatePrompt.store(state == AppUpdateTestState::UpdateAvailable ||
                              state == AppUpdateTestState::UpdateDownloading ||
-                             state == AppUpdateTestState::UpdateReady);
+                             state == AppUpdateTestState::UpdateReady || state == AppUpdateTestState::AdminRequired);
+    g_adminRequiredForTests.store(state == AppUpdateTestState::AdminRequired ? 1 : -1);
     g_showUpToDate.store(state == AppUpdateTestState::UpToDate);
     g_showCheckFailed.store(state == AppUpdateTestState::CheckFailed);
     g_upToDateTime = std::chrono::steady_clock::now();
@@ -811,6 +835,17 @@ void drawKaiwa_appUpdatePrompt()
             }
             ImGui::SameLine();
             if (kaiwaButton(ui::label("update.prompt.close"), ImVec2(buttonWidth, 30)))
+            {
+                g_showUpdatePrompt.store(false);
+                returnOverlayToIdle();
+            }
+        }
+        else if (adminRequired())
+        {
+            // Nothing to download: this account could not install it.
+            ImGui::TextWrapped("%s", ui::tr("update.app.admin_needed"));
+            ImGui::Spacing();
+            if (kaiwaButton(ui::label("update.prompt.later"), ImVec2(buttonWidth, 30)))
             {
                 g_showUpdatePrompt.store(false);
                 returnOverlayToIdle();

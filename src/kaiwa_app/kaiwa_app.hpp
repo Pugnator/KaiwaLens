@@ -115,7 +115,8 @@ enum class AppUpdateTestState
     UpdateDownloading, ///< the prompt, its installer 40% downloaded
     UpdateReady,       ///< the prompt, its installer downloaded and verified
     UpToDate,
-    CheckFailed
+    CheckFailed,
+    AdminRequired ///< the prompt, for an all-users install this account cannot update (spec 027 T028)
 };
 void appUpdateSetStateForTests(AppUpdateTestState state, const char *version);
 #endif

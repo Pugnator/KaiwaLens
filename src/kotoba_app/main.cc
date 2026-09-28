@@ -33,6 +33,7 @@
 #include "kaiwa/platform/desktop.hpp"
 #include "kaiwa/platform/display.hpp"
 #include "kaiwa/platform/icon.hpp"
+#include "kaiwa/platform/install.hpp"
 #include "kaiwa/platform/instance.hpp"
 #include "kaiwa/platform/locations.hpp"
 #include "kaiwa/platform/migration.hpp"
@@ -389,6 +390,18 @@ void maybePromptForUpdate(GLFWwindow *owner)
     {
         const std::lock_guard<std::mutex> lock(updateMutex);
         version = updateVersion;
+    }
+    // An all-users install this account cannot update (spec 027 T028):
+    // say who can, and download nothing.
+    if (Kaiwa::Platform::Install::mode() == Kaiwa::Platform::Install::Mode::AllUsers &&
+        !Kaiwa::Platform::Install::canApprove())
+    {
+        Kaiwa::Platform::Prompt::tell("Update available",
+                                      "Kotoba Battle " + version + " is available (you have " + KAIWA_VERSION +
+                                          ").\n\nIt is installed for everyone on this computer, so an administrator "
+                                          "needs to install the new version.",
+                                      Kaiwa::Platform::Prompt::Kind::Information, owner);
+        return;
     }
     const std::string text = "Kotoba Battle " + version + " is available (you have " + KAIWA_VERSION +
                              ").\n\nDownload it now? You can keep playing while it downloads - "

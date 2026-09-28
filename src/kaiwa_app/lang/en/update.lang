@@ -77,6 +77,8 @@ update.app.error.no_installer = No verified installer is on disk. Download it ag
 update.app.error.start_installer = Could not start the installer (error {detail}).
 update.prompt.download = Download
 update.prompt.later = Later
+# An all-users install, and this account cannot approve an update (spec 027).
+update.app.admin_needed = KaiwaLens is installed for everyone on this computer, so an administrator needs to install this version. Ask whoever looks after this computer to update KaiwaLens.
 update.prompt.install = Install and restart
 update.prompt.not_now = Not now
 update.prompt.try_again = Try again

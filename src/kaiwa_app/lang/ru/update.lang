@@ -120,6 +120,8 @@ update.app.error.start_installer = Не удалось запустить уст
 update.prompt.download = Скачать
 # en: Later
 update.prompt.later = Позже
+# en: KaiwaLens is installed for everyone on this computer, so an administrator needs to install this version. Ask whoever looks after this computer to update KaiwaLens.
+update.app.admin_needed = KaiwaLens установлен для всех пользователей этого компьютера, поэтому новую версию должен установить администратор. Попросите того, кто обслуживает этот компьютер, обновить KaiwaLens.
 # en: Install and restart
 update.prompt.install = Установить и перезапустить
 # en: Not now
