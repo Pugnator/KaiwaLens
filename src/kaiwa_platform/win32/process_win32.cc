@@ -9,6 +9,8 @@
 
 #include "logger/log.hpp"
 
+#include <shellapi.h>
+
 #include <filesystem>
 
 namespace Kaiwa::Platform::Process
@@ -80,6 +82,22 @@ bool relaunchSelf(const std::vector<std::string> &args)
     // In wide characters throughout: path::string() is the ANSI code page on
     // MinGW, which would lose a folder name outside it.
     return start(self, args, Win32::narrow(std::filesystem::path(Win32::widen(self)).parent_path().wstring()));
+}
+
+bool openFolder(const std::string &folder)
+{
+    const std::wstring wide = Win32::widen(folder);
+    // ShellExecute's old contract: a value above 32 is success.
+    const auto result =
+        reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+    if (result <= 32)
+    {
+        g_lastError = std::to_string(result);
+        LOG_INFO("Process: could not open {} (error {})\n", folder, g_lastError);
+        return false;
+    }
+    g_lastError.clear();
+    return true;
 }
 
 std::string lastError()

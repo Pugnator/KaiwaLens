@@ -112,6 +112,14 @@ settings.recognition.checking_models = Checking for model updates…
 settings.recognition.check_models = Check for model updates
 settings.recognition.not_built = Text recognition is not available in this build.
 
+# == Where your files are (spec 027) ==
+settings.folders = Where your files are
+settings.folders.settings = Settings
+settings.folders.data = Dictionaries and your words
+settings.folders.logs = Logs
+settings.folders.crash_dumps = Crash reports
+settings.folders.open_logs = Open the logs folder
+
 # == Shortcuts, getting started, licences ==
 settings.hotkeys = Keyboard shortcuts
 settings.hotkeys.rebind = Change them under `hotkeys:` in config.yml, then restart KaiwaLens.

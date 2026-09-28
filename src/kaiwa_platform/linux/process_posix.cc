@@ -90,6 +90,26 @@ bool relaunchSelf(const std::vector<std::string> &args)
     return start(self, args, std::filesystem::path(self).parent_path().string());
 }
 
+bool openFolder(const std::string &folder)
+{
+    // The desktop's own file manager, whichever it is; xdg-open is found on
+    // PATH, which posix_spawn alone does not search.
+    char program[] = "xdg-open";
+    std::string target = folder;
+    char *argv[] = {program, target.data(), nullptr};
+    pid_t pid = 0;
+    const int error = posix_spawnp(&pid, program, nullptr, nullptr, argv, environ);
+    if (error != 0)
+    {
+        g_lastError = std::generic_category().message(error);
+        LOG_INFO("Process: could not open {} ({})\n", folder, g_lastError);
+        return false;
+    }
+    std::thread([pid] { ::waitpid(pid, nullptr, 0); }).detach();
+    g_lastError.clear();
+    return true;
+}
+
 std::string lastError()
 {
     return g_lastError;

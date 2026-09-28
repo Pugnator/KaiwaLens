@@ -21,6 +21,10 @@ bool launch(const std::string &path, const std::vector<std::string> &args);
 /// Start this program again with @p args, in its own folder ("Restart now").
 bool relaunchSelf(const std::vector<std::string> &args);
 
+/// Show @p folder in the desktop's file manager (spec 027 T017: Settings'
+/// "Open the logs folder"). False with lastError() when it could not.
+bool openFolder(const std::string &folder);
+
 /// Why the last launch failed: the system's error code on Windows (shown
 /// to the learner as a detail), its message elsewhere.
 std::string lastError();

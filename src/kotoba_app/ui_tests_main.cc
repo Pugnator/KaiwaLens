@@ -57,6 +57,7 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include "practice_page.hpp"
 #include "tour_anchors.hpp"
 #include "ui_text.hpp"
+#include "kaiwa/platform/locations.hpp"
 #include "logger/log.hpp"
 #include <nihongo/kotoba_battle.hpp>
 #include <nihongo/learn_run.hpp>
@@ -887,6 +888,36 @@ void registerTests(ImGuiTestEngine *engine)
             IM_CHECK_NO_RET(box.ID != 0);
             const bool on = Settings::SettingsManager::get().getBool("strip.enabled", true);
             IM_CHECK_EQ_NO_RET((box.StatusFlags & ImGuiItemStatusFlags_Checked) != 0, on);
+        }
+        kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    // Spec 027 FR-014: Settings says where the program keeps each kind of
+    // file, now that none of it is beside the executable. The section is
+    // opened and its button found; it is not pressed, since that would open
+    // a file manager on the host's desktop.
+    test = IM_REGISTER_TEST(engine, "kaiwa_settings", "the_folders_are_shown");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // From build/bin this is a build tree: every folder is the
+        // binary's own, and nothing new is made.
+        Kaiwa::Platform::Locations::init("KaiwaLens");
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(4);
+        ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
+        IM_CHECK_NO_RET(content != nullptr);
+        if (content != nullptr)
+        {
+            ctx->SetRef(content);
+            ctx->ItemOpen("###settings.folders");
+            ctx->Yield(2);
+            const ImGuiTestItemInfo button = ctx->ItemInfo("###settings.folders.open_logs", ImGuiTestOpFlags_NoError);
+            IM_CHECK_NO_RET(button.ID != 0);
+            const std::string logs = Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::State).string();
+            ctx->LogInfo("logs: %s", logs.c_str());
+            IM_CHECK_NO_RET(!logs.empty());
+            ctx->ItemClose("###settings.folders");
         }
         kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         ctx->Yield(2);

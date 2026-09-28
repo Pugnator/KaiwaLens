@@ -146,6 +146,18 @@ settings.recognition.checking_models = Проверка обновлений м�
 settings.recognition.check_models = Проверить обновления моделей
 # en: Text recognition is not available in this build.
 settings.recognition.not_built = В этой сборке нет распознавания текста.
+# en: Where your files are
+settings.folders = Где хранятся ваши файлы
+# en: Settings
+settings.folders.settings = Настройки
+# en: Dictionaries and your words
+settings.folders.data = Словари и ваши слова
+# en: Logs
+settings.folders.logs = Журналы
+# en: Crash reports
+settings.folders.crash_dumps = Отчёты о сбоях
+# en: Open the logs folder
+settings.folders.open_logs = Открыть папку с журналами
 # en: Keyboard shortcuts
 settings.hotkeys = Сочетания клавиш
 # en: Change them under `hotkeys:` in config.yml, then restart KaiwaLens.

@@ -17,6 +17,8 @@
 
 #include "kaiwa_app.hpp"
 #include "kaiwa/platform/locale.hpp"
+#include "kaiwa/platform/locations.hpp"
+#include "kaiwa/platform/process.hpp"
 #include "kaiwa_theme.hpp"
 #include "welcome_window.hpp"
 #include "kaiwalens.hpp"
@@ -737,6 +739,31 @@ void drawKaiwa_settingsWindow()
 #else
         ImGui::TextUnformatted(ui::tr("settings.recognition.not_built"));
 #endif
+
+        // ── Where your files are (spec 027 FR-014, T017) ────────────────
+        // Nothing the program writes is beside it any more, so the learner
+        // is told where it went: to back it up, to attach a log to a
+        // report, or to find a crash dump.
+        ImGui::Spacing();
+        if (ImGui::CollapsingHeader(ui::label("settings.folders")))
+        {
+            using Kaiwa::Platform::LocationRole;
+            namespace Locations = Kaiwa::Platform::Locations;
+            const std::string logs = Locations::get(LocationRole::State).string();
+            if (ImGui::BeginTable("##folders", 2, ImGuiTableFlags_SizingFixedFit))
+            {
+                kaiwaLabelValue(ui::tr("settings.folders.settings"), Locations::get(LocationRole::Config).string());
+                kaiwaLabelValue(ui::tr("settings.folders.data"), Locations::get(LocationRole::Data).string());
+                kaiwaLabelValue(ui::tr("settings.folders.logs"), logs);
+                kaiwaLabelValue(ui::tr("settings.folders.crash_dumps"),
+                                Locations::get(LocationRole::CrashDumps).string());
+                ImGui::EndTable();
+            }
+            if (ImGui::Button(ui::label("settings.folders.open_logs")))
+            {
+                (void)Kaiwa::Platform::Process::openFolder(logs); // a failure is logged
+            }
+        }
 
         // ── Hotkeys (#283) ───────────────────────────────────────────────
         ImGui::Spacing();
