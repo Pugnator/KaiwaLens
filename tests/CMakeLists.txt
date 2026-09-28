@@ -94,6 +94,7 @@ set(TESTCASE_UNICODE
 set(TESTCASE_SETTINGS
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_settings_manager.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_path_overrides.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_unicode_paths.cc
 )
 set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_analyzer.cc
@@ -330,6 +331,12 @@ target_include_directories(ac_c_contract PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_c
 kaiwa_strict_warnings(ac_c_contract)
 
 add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${KOTOBA_INTERNAL_SRCS} ${GTestFiles})
+if(WIN32)
+  # The applications' manifest, UTF-8 code page included, so the tests run
+  # under the code page the applications do (spec 027 T001).
+  target_sources(KaiwaCPP_tests PRIVATE cpp_tests.rc)
+  set_property(SOURCE cpp_tests.rc APPEND PROPERTY INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR}/cmake/windows)
+endif()
 kaiwa_embed_languages(KaiwaCPP_tests)
 kaiwa_embed_release_notes(KaiwaCPP_tests)
 add_dependencies(KaiwaCPP_tests ac_c_contract)

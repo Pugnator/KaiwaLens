@@ -1,0 +1,4 @@
+// cpp_tests carries the applications' manifest, so the Unicode-path tests
+// check the code page the applications run under (spec 027 T001).
+LANGUAGE 0, 0
+1 24 "kaiwa.manifest"
