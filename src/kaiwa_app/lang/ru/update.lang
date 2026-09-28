@@ -116,6 +116,10 @@ update.app.error.download = Загрузка не удалась: {detail}
 update.app.error.no_installer = Проверенного установщика на диске нет. Скачайте его ещё раз.
 # en: Could not start the installer (error {detail}).
 update.app.error.start_installer = Не удалось запустить установщик (ошибка {detail}).
+# en: KaiwaLens cannot save the update in {detail}. Check that the folder can be written to, then try again.
+update.app.error.staging_unwritable = KaiwaLens не может сохранить обновление в {detail}. Проверьте, что в эту папку можно записывать, и попробуйте снова.
+# en: There is not enough free space in {detail} for the update. Free some space there, then try again.
+update.app.error.staging_full = В {detail} не хватает места для обновления. Освободите там место и попробуйте снова.
 # en: Download
 update.prompt.download = Скачать
 # en: Later

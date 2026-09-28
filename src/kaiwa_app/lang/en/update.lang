@@ -76,6 +76,10 @@ update.app.error.download = The download failed: {detail}
 update.app.error.no_installer = No verified installer is on disk. Download it again.
 # {detail} is a Windows error number.
 update.app.error.start_installer = Could not start the installer (error {detail}).
+# The folder the update is saved in cannot be written to. {detail} is that folder.
+update.app.error.staging_unwritable = KaiwaLens cannot save the update in {detail}. Check that the folder can be written to, then try again.
+# Not enough free space there. {detail} is that folder.
+update.app.error.staging_full = There is not enough free space in {detail} for the update. Free some space there, then try again.
 update.prompt.download = Download
 update.prompt.later = Later
 # An all-users install, and this account cannot approve an update (spec 027).

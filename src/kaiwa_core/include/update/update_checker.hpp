@@ -24,11 +24,12 @@ namespace Update
  */
 struct UpdateInfo
 {
-    std::string version;      ///< e.g. "0.26"
-    std::string url;          ///< Download URL for the ZIP
-    std::string sha256;       ///< Expected SHA256 of the ZIP
-    std::string releaseNotes; ///< Human-readable release notes
-    std::string minVersion;   ///< Minimum version that can run (force update)
+    std::string version;        ///< e.g. "0.26"
+    std::string url;            ///< Download URL for the ZIP
+    std::string sha256;         ///< Expected SHA256 of the ZIP
+    std::string releaseNotes;   ///< Human-readable release notes
+    std::string minVersion;     ///< Minimum version that can run (force update)
+    std::uint64_t sizeBytes{0}; ///< The installer's size; 0 when the manifest omits it
     bool updateAvailable{false};
     std::string error; ///< Non-empty if check failed
 };
@@ -63,9 +64,10 @@ UPDATE_API bool isNewerVersion(const std::string &localVersion, const std::strin
  *
  * The rule: an installer for a version NEWER than @p runningVersion is
  * still on offer and stays. One for this version or older has been
- * installed or superseded - it is debris. Unfinished downloads (`*.part`)
- * go whatever their version. install.log stays: it is small, and it is the
- * only account of what the last update did.
+ * installed or superseded - it is debris. An unfinished download
+ * (`<installerPrefix><version>.exe.part`) follows the same rule, since
+ * downloadFile resumes it; any other `*.part` goes. install.log stays: it
+ * is small, and it is the only account of what the last update did.
  *
  * Only files named `<installerPrefix><version>.exe` or ending in `.part`
  * are ever touched; anything else in the folder is left alone. A file that
@@ -85,6 +87,11 @@ UPDATE_API std::uint64_t pruneInstallerStaging(const std::string &stagingDir, co
  * discipline the corpus fetch established. Long-transfer safe: no
  * overall timeout, but a stalled line (no bytes for 60s) fails.
  *
+ * Resumable (spec 017 T014): a failed or cancelled transfer keeps what
+ * arrived in the .part, and the next call continues from there with a
+ * Range request. It starts again from zero, once, when the server will not
+ * continue or the continued file fails the checksum.
+ *
  * @param url       What to fetch.
  * @param destPath  Final location (parent directories are created).
  * @param sha256    Expected hex digest; the rename gate.
@@ -103,7 +110,8 @@ inline constexpr std::string_view kDownloadCancelled = "Download cancelled.";
  * As above, with a cancellation flag. curl polls it from the progress
  * callback, so a transfer stops within one callback of *cancel becoming
  * true - a few hundred milliseconds on a live line, immediately on a stalled
- * one - and returns kDownloadCancelled with no .part file left behind.
+ * one - and returns kDownloadCancelled. The .part stays, for the next call
+ * to resume.
  *
  * This is what lets the application exit during a download without either
  * blocking on the worker for the rest of the transfer or destroying a
@@ -113,5 +121,39 @@ inline constexpr std::string_view kDownloadCancelled = "Download cancelled.";
  */
 UPDATE_API std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
                                     const std::function<void(int)> &progress, const std::atomic<bool> *cancel);
+
+/// What a finished update check shows (spec 017 T022).
+enum class CheckOutcome
+{
+    Prompt,      ///< a newer version: offer it
+    UpToDate,    ///< a check the user asked for, answered: say so
+    CheckFailed, ///< a check the user asked for, unanswered: say so
+    Silent,      ///< a check at startup with nothing to offer, or failed: say nothing
+};
+
+/**
+ * The rule, as a pure function so it can be tested without a window. A
+ * check at startup speaks only to offer an update; one the user asked for
+ * always answers.
+ */
+UPDATE_API CheckOutcome checkOutcome(bool manual, bool failed, bool updateAvailable);
+
+/// What an Inno Setup log says about the install it records (spec 017 T016).
+enum class InstallLogVerdict
+{
+    Succeeded,
+    Failed,
+    StillWriting, ///< the installer may still be running: judge it at a later start
+};
+
+/**
+ * Setup writes "Installation process succeeded." only when it finished; a
+ * failed, rolled-back or aborted install never does, so its absence is the
+ * signal - once the log is complete. The installer relaunches the app from
+ * its [Run] section, possibly before its last lines are written, so a log
+ * without "Log closed." that was @p writtenRecently is not judged yet. An
+ * old unclosed log is an installer that died.
+ */
+UPDATE_API InstallLogVerdict judgeInstallLog(std::string_view logText, bool writtenRecently);
 
 } // namespace Update

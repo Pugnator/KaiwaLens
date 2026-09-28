@@ -51,6 +51,7 @@
 #include <cmath>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -159,6 +160,51 @@ static std::filesystem::path updateStagingDir()
     return Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::Cache);
 }
 
+/// Why the staging folder cannot take a download of @p needed more bytes,
+/// as a phrase key, or nullptr when it can (spec 017 T017). A folder that
+/// cannot be written to used to surface as curl's "Failed writing received
+/// data to disk/application", which names neither the folder nor the fix.
+static const char *stagingProblem(const std::filesystem::path &dir, std::uint64_t needed)
+{
+    RECORD_CALL();
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    // The only proof that a folder can be written to is writing to it:
+    // permissions, a read-only share and a folder-access guard all look the
+    // same from outside.
+    const auto probe = dir / ".write-test";
+    bool writable = false;
+    {
+        std::ofstream f(probe, std::ios::binary | std::ios::trunc);
+        writable = static_cast<bool>(f << 'x');
+    }
+    std::filesystem::remove(probe, ec);
+    if (!writable)
+    {
+        return ui::key("update.app.error.staging_unwritable");
+    }
+    if (needed > 0)
+    {
+        const auto space = std::filesystem::space(dir, ec);
+        if (!ec && space.available < needed)
+        {
+            return ui::key("update.app.error.staging_full");
+        }
+    }
+    return nullptr;
+}
+
+/// Bytes still to fetch for a download of @p total into @p dest, counting
+/// what an earlier attempt left in its .part (it is resumed, T014).
+static std::uint64_t bytesStillNeeded(const std::string &dest, std::uint64_t total)
+{
+    RECORD_CALL();
+    std::error_code ec;
+    const auto have = std::filesystem::file_size(dest + ".part", ec);
+    const std::uint64_t got = ec ? 0 : static_cast<std::uint64_t>(have);
+    return total > got ? total - got : 0;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Background update check
 // ═══════════════════════════════════════════════════════════════════════════
@@ -228,25 +274,28 @@ static void runUpdateCheck(bool manual)
     g_updateCheckDone.store(true);
     g_updateCheckInProgress.store(false);
 
-    if (info.updateAvailable)
+    // What to show is one tested rule (Update::checkOutcome, spec 017 T022).
+    switch (Update::checkOutcome(manual, !info.error.empty(), info.updateAvailable))
     {
+    case Update::CheckOutcome::Prompt:
         LOG_DEBUG("Update available: {}\n", info.version);
         g_showUpdatePrompt.store(true);
-    }
-    else if (manual && info.error.empty())
-    {
+        break;
+    case Update::CheckOutcome::UpToDate:
         LOG_DEBUG("Manual update check: already up to date\n");
         // Manual check, up to date — show transient message
         g_showUpToDate.store(true);
         g_upToDateTime = std::chrono::steady_clock::now();
-    }
-    else if (manual)
-    {
+        break;
+    case Update::CheckOutcome::CheckFailed:
         // The reason goes to the log, not to the screen: the reader cannot
         // act on a curl code, and the action is the same whatever it was.
         LOG_INFO("Manual update check failed: {}\n", info.error);
         g_showCheckFailed.store(true);
         g_checkFailedTime = std::chrono::steady_clock::now();
+        break;
+    case Update::CheckOutcome::Silent:
+        break;
     }
 
     // Wake the GLFW render loop so the UI is refreshed immediately. Not
@@ -274,9 +323,76 @@ static void startCheckThread(bool manual)
     g_checkThread = std::thread([manual] { runUpdateCheck(manual); });
 }
 
+/// Set when the last update did not finish; the tray says so once.
+static std::atomic<bool> g_failedInstallNote{false};
+
+/// What the installer's log says about the last update (spec 017 T016).
+///
+/// A silent install that failed used to leave the user on the old version
+/// with nothing said: "install and restart" had been pressed, and the app
+/// that came back was the same one. The log it wrote is judged at the next
+/// start, once. A failure keeps a copy where Settings' "Open the logs
+/// folder" leads, and the tray names it.
+static void judgeLastInstall()
+{
+    RECORD_CALL();
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path log = updateStagingDir() / "install.log";
+    if (!fs::is_regular_file(log, ec))
+    {
+        return;
+    }
+    const auto written = fs::last_write_time(log, ec);
+    const bool recent = !ec && fs::file_time_type::clock::now() - written < std::chrono::minutes(2);
+    std::string text;
+    {
+        std::ifstream in(log, std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const Update::InstallLogVerdict verdict = Update::judgeInstallLog(text, recent);
+    if (verdict == Update::InstallLogVerdict::StillWriting)
+    {
+        LOG_INFO("Update: {} is still being written; it is judged at a later start\n", log.string());
+        return;
+    }
+
+    // Judged once: the log moves aside, so the next start says nothing. A
+    // log that cannot move is still held by its installer; the next start
+    // judges it then.
+    const fs::path judged = updateStagingDir() / "install.last.log";
+    fs::remove(judged, ec);
+    fs::rename(log, judged, ec);
+    if (ec)
+    {
+        LOG_INFO("Update: {} is still in use ({}); it is judged at a later start\n", log.string(), ec.message());
+        return;
+    }
+    if (verdict == Update::InstallLogVerdict::Succeeded)
+    {
+        LOG_INFO("Update: the last install finished ({})\n", judged.string());
+        return;
+    }
+
+    const fs::path kept = Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::State) / "install-failed.log";
+    fs::create_directories(kept.parent_path(), ec);
+    fs::copy_file(judged, kept, fs::copy_options::overwrite_existing, ec);
+    LOG_WARN("Update: the last install did not finish; the installer's log is {}\n",
+             ec ? judged.string() : kept.string());
+    g_failedInstallNote.store(true);
+}
+
+bool takeFailedInstallNote()
+{
+    return g_failedInstallNote.exchange(false);
+}
+
 void startBackgroundUpdateCheck()
 {
     RECORD_CALL();
+    // Whatever the settings say about checking: an install that failed is
+    // news either way.
+    judgeLastInstall();
     // Before the enabled check: turning update checks off is not a reason
     // to keep the installers a previous update left behind.
     Update::pruneInstallerStaging(updateStagingDir().string(), "KaiwaLensInstaller-", KAIWA_VERSION);
@@ -397,18 +513,37 @@ static void startInstallerDownload()
         {
             std::string dest;
             std::string error;
+            std::string errorKey = ui::key("update.app.error.download");
             // An exception is this download's failure: the prompt says so,
             // with Try again, as for any other.
             try
             {
-                dest = (updateStagingDir() / ("KaiwaLensInstaller-" + info.version + ".exe")).string();
+                const auto dir = updateStagingDir();
+                dest = (dir / ("KaiwaLensInstaller-" + info.version + ".exe")).string();
                 // A completed earlier download of this exact version is kept
                 // and reused — declining the install ask costs nothing.
                 std::error_code ec;
                 if (!(std::filesystem::exists(dest, ec) && Update::verifyFileSha256(dest, info.sha256)))
                 {
-                    error = Update::downloadFile(
-                        info.url, dest, info.sha256, [](int p) { g_percent.store(p); }, &g_cancelDownload);
+                    // The folder is judged before a byte is fetched, and
+                    // again after a failure: the disk may have filled while
+                    // the download ran (T017).
+                    const char *problem = stagingProblem(dir, bytesStillNeeded(dest, info.sizeBytes));
+                    if (problem == nullptr)
+                    {
+                        error = Update::downloadFile(
+                            info.url, dest, info.sha256, [](int p) { g_percent.store(p); }, &g_cancelDownload);
+                        if (!error.empty() && error != Update::kDownloadCancelled)
+                        {
+                            problem = stagingProblem(dir, bytesStillNeeded(dest, info.sizeBytes));
+                        }
+                    }
+                    if (problem != nullptr)
+                    {
+                        LOG_INFO("Update staging folder {}: {} (download said: {})\n", dir.string(), problem, error);
+                        errorKey = problem;
+                        error = dir.string(); // the folder is what the message names
+                    }
                 }
             }
             catch (const std::exception &e)
@@ -444,7 +579,7 @@ static void startInstallerDownload()
             {
                 std::lock_guard<std::mutex> lock(g_updateMtx);
                 g_installerPath = error.empty() ? dest : std::string();
-                g_flowErrorKey = ui::key("update.app.error.download");
+                g_flowErrorKey = errorKey;
                 g_flowErrorDetail = error;
             }
             g_flow.store(error.empty() ? UpdateFlow::Ready : UpdateFlow::Failed);

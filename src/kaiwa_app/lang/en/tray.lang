@@ -35,3 +35,6 @@ tray.migration.pending.body = Files still in the old folder: {count}. KaiwaLens 
 # Once, when the installer could not remove the previous version (it needed an administrator's approval).
 tray.migration.old_copy.title = KaiwaLens: the previous version is still installed
 tray.migration.old_copy.body = Your files have moved to this version. The old one can go: Settings > Apps > Installed apps, the KaiwaLens entry with the older version number.
+# Once, at the start after an update that did not finish. {version} is the version still running.
+tray.update_failed.title = KaiwaLens: the update did not finish
+tray.update_failed.body = You are still on {version}, and the next check offers the update again. What went wrong is in the logs folder: Settings, under "Where your files are".

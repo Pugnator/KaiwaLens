@@ -165,7 +165,9 @@ TEST_F(ScratchTest, InstallerStagingKeepsOnlyWhatIsStillOnOffer)
     write(dir_ / "KaiwaLensInstaller-0.40.31.exe", 100);      // older: installed long ago
     write(dir_ / "KaiwaLensInstaller-0.40.33.exe", 200);      // this version: just installed
     write(dir_ / "KaiwaLensInstaller-0.40.34.exe", 300);      // newer: declined, still on offer
-    write(dir_ / "KaiwaLensInstaller-0.40.35.exe.part", 400); // a download that never finished
+    write(dir_ / "KaiwaLensInstaller-0.40.35.exe.part", 400); // unfinished, still on offer: resumed next time
+    write(dir_ / "KaiwaLensInstaller-0.40.32.exe.part", 70);  // unfinished, and superseded
+    write(dir_ / "stray.bin.part", 80);                       // unfinished, and not an installer of ours
     write(dir_ / "install.log", 50);                          // the only account of the last update
     write(dir_ / "something-else.exe", 60);                   // not ours to judge
 
@@ -174,8 +176,11 @@ TEST_F(ScratchTest, InstallerStagingKeepsOnlyWhatIsStillOnOffer)
     EXPECT_FALSE(fs::exists(dir_ / "KaiwaLensInstaller-0.40.31.exe"));
     EXPECT_FALSE(fs::exists(dir_ / "KaiwaLensInstaller-0.40.33.exe"));
     EXPECT_TRUE(fs::exists(dir_ / "KaiwaLensInstaller-0.40.34.exe")) << "a declined update must not be re-downloaded";
-    EXPECT_FALSE(fs::exists(dir_ / "KaiwaLensInstaller-0.40.35.exe.part"));
+    EXPECT_TRUE(fs::exists(dir_ / "KaiwaLensInstaller-0.40.35.exe.part"))
+        << "an unfinished download of an update still on offer is resumed, not thrown away (spec 017 T014)";
+    EXPECT_FALSE(fs::exists(dir_ / "KaiwaLensInstaller-0.40.32.exe.part"));
+    EXPECT_FALSE(fs::exists(dir_ / "stray.bin.part"));
     EXPECT_TRUE(fs::exists(dir_ / "install.log"));
     EXPECT_TRUE(fs::exists(dir_ / "something-else.exe"));
-    EXPECT_EQ(freed, 100u + 200u + 400u);
+    EXPECT_EQ(freed, 100u + 200u + 70u + 80u);
 }

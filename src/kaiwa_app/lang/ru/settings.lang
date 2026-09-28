@@ -6,6 +6,8 @@
 settings.title = KaiwaLens
 # en: Settings
 settings.heading = Настройки
+# en: Version {version}
+settings.version = Версия {version}
 # en: Appearance
 settings.appearance = Оформление
 # en: Theme

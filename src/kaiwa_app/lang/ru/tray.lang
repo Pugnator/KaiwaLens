@@ -44,3 +44,7 @@ tray.migration.pending.body = Файлов в старой папке: {count}. 
 tray.migration.old_copy.title = KaiwaLens: предыдущая версия всё ещё установлена
 # en: Your files have moved to this version. The old one can go: Settings > Apps > Installed apps, the KaiwaLens entry with the older version number.
 tray.migration.old_copy.body = Ваши файлы уже перенесены в эту версию. Старую можно удалить: Параметры > Приложения > Установленные приложения, запись KaiwaLens с более старым номером версии.
+# en: KaiwaLens: the update did not finish
+tray.update_failed.title = KaiwaLens: обновление не завершилось
+# en: You are still on {version}, and the next check offers the update again. What went wrong is in the logs folder: Settings, under "Where your files are".
+tray.update_failed.body = У вас по-прежнему версия {version}; следующая проверка снова предложит обновление. Что пошло не так — в папке журналов: Настройки, раздел «Где хранятся ваши файлы».

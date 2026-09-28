@@ -89,6 +89,9 @@ void drawKotobaBanner(const char *status, float centerY);
 void drawKaiwa_appUpdatePrompt();
 void startBackgroundUpdateCheck();
 void triggerManualUpdateCheck();
+/// True once when the last update did not finish (spec 017 T016): the tray
+/// says so, from the thread that owns it.
+bool takeFailedInstallNote();
 /// Start the verified installer and ask the app to exit. False when the
 /// process could not be created; the prompt then shows the reason and
 /// keeps the verified file for another attempt.

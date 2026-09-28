@@ -8,6 +8,7 @@
 #include "dicts/transfer_timeouts.hpp"
 #include "update/model_updater.hpp"
 #include "logger/log.hpp"
+#include "metrics/profiler.hpp"
 #include <curl/curl.h>
 #include "dicts/curl_tls.hpp"
 #include "settings/manager.hpp"
@@ -106,7 +107,8 @@ std::string extractString(const std::string &s, size_t &pos)
 }
 
 /// Parse a flat JSON object { "key": "value", ... } into a map.
-/// Only string values are extracted; numeric/bool/nested are skipped.
+/// String values are extracted, and numbers as their text (size_bytes is
+/// one); bool, null and nested values are skipped.
 std::vector<std::pair<std::string, std::string>> parseFlatJson(const std::string &json)
 {
     std::vector<std::pair<std::string, std::string>> fields;
@@ -154,10 +156,20 @@ std::vector<std::pair<std::string, std::string>> parseFlatJson(const std::string
         }
         else
         {
-            // skip non-string value (number, bool, null, nested)
+            // A number is kept as its text; bool, null and nested are skipped.
+            const size_t start = pos;
             while (pos < json.size() && json[pos] != ',' && json[pos] != '}')
             {
                 ++pos;
+            }
+            std::string val = json.substr(start, pos - start);
+            while (!val.empty() && std::isspace(static_cast<unsigned char>(val.back())))
+            {
+                val.pop_back();
+            }
+            if (!val.empty() && (std::isdigit(static_cast<unsigned char>(val[0])) || val[0] == '-'))
+            {
+                fields.emplace_back(std::move(key), std::move(val));
             }
         }
     }
@@ -221,18 +233,23 @@ std::uint64_t pruneInstallerStaging(const std::string &stagingDir, const std::st
         }
         const std::string name = it->path().filename().string();
 
+        // An unfinished download of an installer is judged like the
+        // installer: downloadFile resumes it (spec 017 T014), so it is worth
+        // keeping for exactly as long as its version is still an update.
+        const bool partial = name.ends_with(".part");
+        const std::string whole = partial ? name.substr(0, name.size() - 5) : name;
+
         bool debris = false;
-        if (name.ends_with(".part"))
+        if (whole.starts_with(installerPrefix) && whole.ends_with(".exe"))
         {
-            // A download that never finished. downloadFile renames only a
-            // verified file, so a .part is never something to resume.
-            debris = true;
-        }
-        else if (name.starts_with(installerPrefix) && name.ends_with(".exe"))
-        {
-            const std::string version = name.substr(installerPrefix.size(), name.size() - installerPrefix.size() - 4);
+            const std::string version = whole.substr(installerPrefix.size(), whole.size() - installerPrefix.size() - 4);
             // Kept only while it is still an update to THIS installation.
             debris = !version.empty() && !isNewerVersion(runningVersion, version);
+        }
+        else if (partial)
+        {
+            // Not an installer of ours; nothing will resume it.
+            debris = true;
         }
         if (!debris)
         {
@@ -376,6 +393,12 @@ UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &
     info.sha256 = getField(fields, "sha256");
     info.releaseNotes = getField(fields, "release_notes");
     info.minVersion = getField(fields, "min_version");
+    const std::string size = getField(fields, "size_bytes");
+    std::uint64_t bytes = 0;
+    if (std::from_chars(size.data(), size.data() + size.size(), bytes).ec == std::errc{})
+    {
+        info.sizeBytes = bytes;
+    }
 
     if (info.version.empty())
     {
@@ -398,12 +421,14 @@ size_t writeToFile(void *data, size_t size, size_t count, void *sink)
     return std::fwrite(data, size, count, static_cast<std::FILE *>(sink));
 }
 
-/// What curl hands back to the progress callback: where to report, and the
-/// flag that ends the transfer.
+/// What curl hands back to the progress callback: where to report, the
+/// flag that ends the transfer, and how much was already on disk when a
+/// resumed transfer began - curl counts only what this request moves.
 struct TransferSink
 {
     const std::function<void(int)> *progress;
     const std::atomic<bool> *cancel;
+    curl_off_t offset;
 };
 
 int reportPercent(void *cb, curl_off_t total, curl_off_t got, curl_off_t, curl_off_t)
@@ -419,9 +444,84 @@ int reportPercent(void *cb, curl_off_t total, curl_off_t got, curl_off_t, curl_o
     }
     if (sink->progress != nullptr && *sink->progress)
     {
-        (*sink->progress)(total > 0 ? static_cast<int>((got * 100) / total) : -1);
+        const curl_off_t whole = total > 0 ? sink->offset + total : 0;
+        (*sink->progress)(whole > 0 ? static_cast<int>(((sink->offset + got) * 100) / whole) : -1);
     }
     return 0;
+}
+
+/// How one request went.
+struct Attempt
+{
+    bool opened = false; ///< the .part could be opened for writing
+    CURLcode rc = CURLE_OK;
+    long http = 0;
+    bool closed = false; ///< every byte reached the disk
+};
+
+/// One request into @p part: a fresh file when @p offset is 0, otherwise
+/// appended to from @p offset with a Range request.
+Attempt transfer(const std::string &url, const std::string &part, curl_off_t offset,
+                 const std::function<void(int)> &progress, const std::atomic<bool> *cancel)
+{
+    Attempt a;
+    std::FILE *out = nullptr;
+    const char *mode = offset > 0 ? "ab" : "wb";
+#ifdef _WIN32
+    fopen_s(&out, part.c_str(), mode);
+#else
+    out = std::fopen(part.c_str(), mode);
+#endif
+    if (out == nullptr)
+    {
+        return a;
+    }
+    a.opened = true;
+
+    CURL *curl = curl_easy_init();
+    if (curl == nullptr)
+    {
+        (void)std::fclose(out);
+        a.rc = CURLE_FAILED_INIT;
+        return a;
+    }
+    const std::string trust = DictManagement::applyTlsTrust(curl, Settings::getResourcesDir());
+    LOG_DEBUG("Update check TLS trust: {}\n", trust);
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    // No overall timeout — a big installer on a slow line is not an
+    // error. A stalled one is (dicts/transfer_timeouts.hpp).
+    Transfer::applyTimeouts(curl, Transfer::Kind::Download);
+    if (offset > 0)
+    {
+        curl_easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, offset);
+    }
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToFile);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, out);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, reportPercent);
+    TransferSink sink{&progress, cancel, offset};
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &sink);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "KaiwaLens-Updater/1.0");
+
+    a.rc = curl_easy_perform(curl);
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &a.http);
+    curl_easy_cleanup(curl);
+    // The last buffered bytes reach the disk only here, and with no
+    // published checksum nothing below would notice them missing.
+    a.closed = std::fclose(out) == 0;
+    return a;
+}
+
+std::uintmax_t sizeOf(const std::string &path)
+{
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(path, ec);
+    return ec ? 0 : size;
 }
 } // namespace
 
@@ -439,67 +539,76 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
     std::filesystem::create_directories(dest.parent_path(), ec);
     const std::string part = destPath + ".part";
 
-    std::FILE *out = nullptr;
-#ifdef _WIN32
-    fopen_s(&out, part.c_str(), "wb");
-#else
-    out = std::fopen(part.c_str(), "wb");
-#endif
-    if (out == nullptr)
+    // A dropped line used to cost the whole installer again: the .part went
+    // with every failure, and at the next start too (spec 017 T014). What an
+    // earlier attempt left is now continued with a Range request. Twice at
+    // most: the second time from zero, when the server will not continue or
+    // the continued file fails the checksum - the bytes on disk were then
+    // another build's (0.70.42 was published twice under one name).
+    std::uintmax_t have = sizeOf(part);
+    for (int round = 0; round < 2; ++round)
     {
-        return "Cannot write to " + part;
+        const auto offset = static_cast<curl_off_t>(have);
+        if (offset > 0)
+        {
+            LOG_INFO("Resuming {} from {} bytes\n", part, have);
+        }
+        const Attempt a = transfer(url, part, offset, progress, cancel);
+        if (!a.opened)
+        {
+            return "Cannot write to " + part;
+        }
+        if (a.rc == CURLE_ABORTED_BY_CALLBACK)
+        {
+            // Kept: the next attempt continues from here.
+            return std::string(kDownloadCancelled);
+        }
+        if (offset > 0 && (a.rc == CURLE_RANGE_ERROR || a.http == 416))
+        {
+            // The server will not continue from here. With 416 the file may
+            // already be whole; the checksum says, and otherwise the next
+            // round fetches it from zero.
+            if (a.http == 416 && !sha256.empty() && verifyFileSha256(part, sha256))
+            {
+                break;
+            }
+            LOG_INFO("Cannot resume {} (HTTP {}); downloading it again from the start\n", part, a.http);
+            std::filesystem::remove(part, ec);
+            have = 0;
+            continue;
+        }
+        if (a.rc != CURLE_OK)
+        {
+            // What arrived is kept for the next attempt; an empty file is
+            // not worth keeping.
+            if (sizeOf(part) == 0)
+            {
+                std::filesystem::remove(part, ec);
+            }
+            return std::string("Download failed: ") + curl_easy_strerror(a.rc);
+        }
+        if (!a.closed)
+        {
+            std::filesystem::remove(part, ec);
+            return "Cannot finish writing " + part;
+        }
+        // The rename gate: destPath only ever holds a verified file.
+        if (!sha256.empty() && !verifyFileSha256(part, sha256))
+        {
+            std::filesystem::remove(part, ec);
+            if (offset > 0)
+            {
+                LOG_INFO("{} did not verify after resuming; downloading it again from the start\n", part);
+                have = 0;
+                continue;
+            }
+            return "The download did not match the published checksum.";
+        }
+        break;
     }
-
-    CURL *curl = curl_easy_init();
-    if (curl == nullptr)
+    if (!std::filesystem::exists(part, ec))
     {
-        (void)std::fclose(out);
-        return "Failed to initialize libcurl";
-    }
-    const std::string trust = DictManagement::applyTlsTrust(curl, Settings::getResourcesDir());
-    LOG_DEBUG("Update check TLS trust: {}\n", trust);
-    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
-    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
-    // No overall timeout — a big installer on a slow line is not an
-    // error. A stalled one is (dicts/transfer_timeouts.hpp).
-    Transfer::applyTimeouts(curl, Transfer::Kind::Download);
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToFile);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, out);
-    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
-    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, reportPercent);
-    TransferSink sink{&progress, cancel};
-    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &sink);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "KaiwaLens-Updater/1.0");
-
-    const CURLcode rc = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
-    // The last buffered bytes reach the disk only here, and with no
-    // published checksum nothing below would notice them missing.
-    const bool closed = std::fclose(out) == 0;
-    if (rc == CURLE_ABORTED_BY_CALLBACK)
-    {
-        std::filesystem::remove(part, ec);
-        return std::string(kDownloadCancelled);
-    }
-    if (rc != CURLE_OK)
-    {
-        std::filesystem::remove(part, ec);
-        return std::string("Download failed: ") + curl_easy_strerror(rc);
-    }
-    if (!closed)
-    {
-        std::filesystem::remove(part, ec);
-        return "Cannot finish writing " + part;
-    }
-
-    // The rename gate: destPath only ever holds a verified file.
-    if (!sha256.empty() && !verifyFileSha256(part, sha256))
-    {
-        std::filesystem::remove(part, ec);
+        // Both rounds ended in a restart that never ran.
         return "The download did not match the published checksum.";
     }
     std::filesystem::remove(destPath, ec);
@@ -509,6 +618,34 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
         return "Could not move the verified download into place: " + ec.message();
     }
     return {};
+}
+
+CheckOutcome checkOutcome(bool manual, bool failed, bool updateAvailable)
+{
+    RECORD_CALL();
+    if (!failed && updateAvailable)
+    {
+        return CheckOutcome::Prompt;
+    }
+    if (!manual)
+    {
+        return CheckOutcome::Silent;
+    }
+    return failed ? CheckOutcome::CheckFailed : CheckOutcome::UpToDate;
+}
+
+InstallLogVerdict judgeInstallLog(std::string_view logText, bool writtenRecently)
+{
+    RECORD_CALL();
+    if (logText.find("Installation process succeeded.") != std::string_view::npos)
+    {
+        return InstallLogVerdict::Succeeded;
+    }
+    if (logText.find("Log closed.") == std::string_view::npos && writtenRecently)
+    {
+        return InstallLogVerdict::StillWriting;
+    }
+    return InstallLogVerdict::Failed;
 }
 
 } // namespace Update

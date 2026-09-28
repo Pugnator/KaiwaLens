@@ -236,6 +236,15 @@ void drawKaiwa_settingsWindow()
                           ImGuiWindowFlags_None))
     {
         ImGui::TextUnformatted(ui::tr("settings.heading"));
+        // The version, where a screenshot of Settings catches it: a bug
+        // report then carries it without the reporter being asked to hover
+        // over the tray (spec 017 T023).
+        {
+            const std::string version = ui::fill("settings.version", {{"version", KAIWA_VERSION}});
+            const float right = ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(version.c_str()).x;
+            ImGui::SameLine(std::max(ImGui::GetCursorPosX(), right));
+            ImGui::TextDisabled("%s", version.c_str());
+        }
         ImGui::Separator();
 
         // Headed the way this window heads its other sections (Dictionaries,

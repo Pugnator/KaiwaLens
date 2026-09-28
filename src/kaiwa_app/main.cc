@@ -677,6 +677,12 @@ static int runKaiwaLens(int argc, char **argv)
             showTrayBalloon(KaiwaUI::Text::tr("tray.migration.old_copy.title"),
                             KaiwaUI::Text::tr("tray.migration.old_copy.body"));
         }
+        else if (takeFailedInstallNote())
+        {
+            // The last update did not finish (spec 017 T016).
+            showTrayBalloon(KaiwaUI::Text::tr("tray.update_failed.title"),
+                            KaiwaUI::Text::fill("tray.update_failed.body", {{"version", KAIWA_VERSION}}));
+        }
 
         // A language switch in Settings: ImGui's windows follow on their
         // next frame, and what Windows draws for us is worded again here.
