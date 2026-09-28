@@ -580,9 +580,6 @@ if(KAIWA_LENS_WITH_INSTALLER)
   endif()
   if(KAIWA_LENS_WITH_APP)
     add_dependencies(BuildInstaller KAIWA_APP)
-    # The main app launches the game as a separate process (#360), so its
-    # installer must ship the game executable too.
-    add_dependencies(BuildInstaller KOTOBA_APP)
   endif()
 
   # Kotoba Battle's own installer (#360): own AppId, own install dir, a

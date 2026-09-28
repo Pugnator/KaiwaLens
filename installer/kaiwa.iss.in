@@ -70,6 +70,11 @@ Type: files; Name: "{app}\kaiwa_updater.exe"
 ; The logger before TinyLog shipped as logger.dll. Nothing loads it now
 ; (TinyLog is libtinylog.dll), and upgrades had kept the old copy.
 Type: files; Name: "{app}\logger.dll"
+; Kotoba Battle rode along until 0.70.41 for the tray's Word Game entry.
+; The entry is gone and the game is frozen as its own release
+; (constitution 1.1.0), so an upgrade must not keep a copy that no longer
+; matches the DLLs beside it.
+Type: files; Name: "{app}\kotoba_app.exe"
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -96,8 +101,6 @@ russian.DeleteDataThisAccount=Удаляются только данные эт�
 Source: "..\build\bin\ca-bundle.crt"; DestDir: "{app}"; Flags: ignoreversion
 ; Executables
 Source: "..\build\bin\kaiwa_app.exe"; DestDir: "{app}"; Flags: ignoreversion
-; The game is its own process (#360); the tray's Word Game entry launches it.
-Source: "..\build\bin\kotoba_app.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\bin\kaiwa_cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; Runtime DLLs
 Source: "..\build\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion

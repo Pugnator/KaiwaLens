@@ -146,11 +146,16 @@ jobs:
       run: |
         $installer = Get-Item build\bin\KaiwaLensInstaller-*.exe | Select-Object -First 1
         $log = Join-Path $env:RUNNER_TEMP 'install.log'
+        $app = Join-Path $env:LOCALAPPDATA 'Programs\KaiwaLens'
+        # Up to 0.70.41 the game rode along in this folder. Plant a copy the
+        # way such an install left it: an upgrade must remove it.
+        New-Item -ItemType Directory -Force $app | Out-Null
+        Set-Content -Path (Join-Path $app 'kotoba_app.exe') -Value 'left by 0.70.41'
         $p = Start-Process -FilePath $installer.FullName -Wait -PassThru `
           -ArgumentList '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`""
         if ($p.ExitCode -ne 0) { Write-Error "setup exited with $($p.ExitCode)"; exit 1 }
-        $app = Join-Path $env:LOCALAPPDATA 'Programs\KaiwaLens'
         if (-not (Test-Path (Join-Path $app 'kaiwa_app.exe'))) { Write-Error "kaiwa_app.exe is not in $app"; exit 1 }
+        if (Test-Path (Join-Path $app 'kotoba_app.exe')) { Write-Error "Kotoba Battle is still in $app; KaiwaLens is released alone"; exit 1 }
         foreach ($pf in $env:ProgramFiles, ${env:ProgramFiles(x86)}) {
           if (Test-Path (Join-Path $pf 'KaiwaLens')) { Write-Error "a per-user install wrote into $pf"; exit 1 }
         }
