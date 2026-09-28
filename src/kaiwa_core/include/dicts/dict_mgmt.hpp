@@ -19,8 +19,6 @@ enum class UpdateResult;
 
 namespace DictManagement
 {
-const std::string MAIN_DATABASE_BACKUP_FILENAME = "corpus.db3.bak";
-
 std::string getFilePath(const std::string &url);
 KAIWA_API bool updateOneDictionary(const std::string &dictName, bool force = false);
 KAIWA_API std::vector<std::string> getAvailableDictionaryNames();
@@ -64,8 +62,6 @@ KAIWA_API bool fetchMeCabDictionary();
  */
 KAIWA_API bool accentDataMissing();
 
-bool backupDatabase();
-bool recoverDatabase();
 /**
  * @brief What an update run actually did, per dictionary (issue #318).
  *

@@ -1838,13 +1838,10 @@ struct KotobaBattle::Impl
     {
         if (!jukugoLog.has_value())
         {
-            // Beside the corpus, not inside it: <app>/matchlog/.
-            std::filesystem::path dir = std::filesystem::path(Settings::getMainDatabasePath()).parent_path();
-            if (dir.has_parent_path())
-            {
-                dir = dir.parent_path();
-            }
-            jukugoLog.emplace((dir / "matchlog").string());
+            // In the application's data, beside db/: <Data>/matchlog/. Named,
+            // not found by walking up from the corpus (spec 027 T018).
+            jukugoLog.emplace(
+                (std::filesystem::path(Settings::SettingsManager::get().getAppDir()) / "matchlog").string());
         }
         return *jukugoLog;
     }

@@ -281,6 +281,9 @@ int main(int argc, char *argv[])
     std::string learnLevels = "N5";
     int learnCount = 30;
     int learnSeed = 0;
+    // Relative to where the command runs, as a file named on a command line
+    // is: not the application's own learn_progress.txt (Data), which a test
+    // run from the build tree would otherwise overwrite (spec 027 T018).
     std::string learnProgress = "learn_progress.txt";
     int learnAuto = 0;
     auto *learnCmd = app.add_subcommand("learn", "Meet a day's batch of new JLPT words");

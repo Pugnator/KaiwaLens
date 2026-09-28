@@ -323,66 +323,6 @@ struct DictUpdateResult
     std::string dictionaryName;
 };
 
-bool backupDatabase()
-{
-    RECORD_CALL();
-    if (!std::filesystem::exists(Settings::getMainDatabasePath()))
-    {
-        return true;
-    }
-    auto source = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(),
-                                                     SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
-    auto backup = std::make_unique<SQLite::Database>(DictManagement::MAIN_DATABASE_BACKUP_FILENAME,
-                                                     SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
-
-    auto backupHandle = sqlite3_backup_init(backup->getHandle(), "main", source->getHandle(), "main");
-    if (backupHandle == nullptr)
-    {
-        return false;
-    }
-
-    // copy all data at once
-    int err = sqlite3_backup_step(backupHandle, -1);
-    if (err != SQLITE_DONE)
-    {
-        sqlite3_backup_finish(backupHandle);
-        return false;
-    }
-
-    // clean up and return
-    err = sqlite3_backup_finish(backupHandle);
-    return err == SQLITE_DONE ? true : false;
-}
-
-bool recoverDatabase()
-{
-    RECORD_CALL();
-    auto source = std::make_unique<SQLite::Database>(DictManagement::MAIN_DATABASE_BACKUP_FILENAME,
-                                                     SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
-    auto destination = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(),
-                                                          SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
-    destination->exec(Nihongo::SQL_DROP_ALL);
-
-    auto backupHandle = sqlite3_backup_init(destination->getHandle(), "main", source->getHandle(), "main");
-    if (backupHandle == nullptr)
-    {
-        return false;
-    }
-
-    // copy all data at once
-    int err = sqlite3_backup_step(backupHandle, -1);
-    if (err != SQLITE_DONE)
-    {
-        sqlite3_backup_finish(backupHandle);
-
-        return false;
-    }
-
-    // clean up and return
-    err = sqlite3_backup_finish(backupHandle);
-    return err == SQLITE_DONE ? true : false;
-}
-
 /**
  * @brief Is this dictionary's data actually in the corpus right now?
  *
