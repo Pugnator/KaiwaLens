@@ -2,6 +2,8 @@
 # Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
 # read the whole file (specs/024-ui-localization/contracts/lang-file.md).
 
+# en: Install the dictionaries
+tray.install_dictionaries = Установить словари
 # en: Settings
 tray.settings = Настройки
 # en: Anki Deck Browser

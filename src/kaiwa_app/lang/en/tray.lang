@@ -2,6 +2,8 @@
 # Keys in this file begin with "tray.".
 
 
+# Only while a dictionary is missing: opens the setup screen again after it was put off.
+tray.install_dictionaries = Install the dictionaries
 tray.settings = Settings
 tray.anki = Anki Deck Browser
 tray.check_updates = Check for Updates

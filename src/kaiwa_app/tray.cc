@@ -28,7 +28,8 @@ enum Item : int
     // product for now, and the two are to be split (2026-09-27).
     kCheckUpdates = 7,
     kWriteProfile = 8,
-    kRemoveDesktopEntry = 9 ///< Linux AppImage: out of the applications menu (FR-019)
+    kRemoveDesktopEntry = 9, ///< Linux AppImage: out of the applications menu (FR-019)
+    kInstallDictionaries = 10
 };
 
 void raiseOverlay(KaiwaMode mode)
@@ -54,6 +55,12 @@ Kaiwa::Platform::TrayMenu buildMenu()
         entry.label = KaiwaUI::Text::tr(key);
         menu.items.push_back(entry);
     };
+    if (dictionaryState() != DictionaryState::Ready)
+    {
+        // First, and only while it is needed: the way back to the setup
+        // screen once it was put off, which the capture toast points at.
+        item(kInstallDictionaries, KaiwaUI::Text::key("tray.install_dictionaries"));
+    }
     item(kSettings, KaiwaUI::Text::key("tray.settings"));
     item(kAnki, KaiwaUI::Text::key("tray.anki"));
     item(kCheckUpdates, KaiwaUI::Text::key("tray.check_updates"));
@@ -96,6 +103,11 @@ void onCommand(int id)
     case kCheckUpdates:
         LOG_DEBUG("Check for Updates clicked\n");
         triggerManualUpdateCheck();
+        break;
+    case kInstallDictionaries:
+        LOG_DEBUG("Install the dictionaries clicked\n");
+        reopenFirstRunSetup();
+        raiseOverlay(KaiwaMode::FirstRun);
         break;
     case kRemoveDesktopEntry:
     {

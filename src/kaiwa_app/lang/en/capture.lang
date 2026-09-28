@@ -9,3 +9,8 @@ capture.status.timed_out = Text recognition took too long.
 capture.status.no_text = No text recognized
 # Text was read, but none of it was Japanese; it is not shown.
 capture.status.no_japanese = No Japanese text found
+# Text was read and shown, but the dictionaries were never installed, so no word
+# in it can be looked up. Names the tray entry tray.install_dictionaries.
+capture.status.no_dictionary = No dictionary is installed, so words cannot be looked up. Tray menu: Install the dictionaries
+# As above, but only some of the dictionaries are missing.
+capture.status.dictionaries_incomplete = Some dictionaries are missing, so lookups are incomplete. Tray menu: Install the dictionaries

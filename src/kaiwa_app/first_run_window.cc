@@ -104,6 +104,9 @@ std::string g_statusKey;
 /// the application performs itself, so invalidation has exactly one trigger
 /// (invalidateCorpusStateCache) rather than needing to be polled for.
 std::optional<bool> g_corpusEmptyCache;
+/// Whether JMdict itself is missing, as against some other dictionary.
+/// Cached for the same reason and dropped together with the one above.
+std::optional<bool> g_nothingInstalledCache;
 
 /// The one readiness policy.
 ///
@@ -274,6 +277,7 @@ std::vector<std::string> missingDictionaries()
     // Called after an update run, deliberately re-reading the corpus, so this
     // is also the moment the cached answer above stops being trustworthy.
     g_corpusEmptyCache.reset();
+    g_nothingInstalledCache.reset();
     return collectMissingDictionaries();
 }
 } // namespace
@@ -292,6 +296,28 @@ void invalidateCorpusStateCache()
 {
     RECORD_CALL();
     g_corpusEmptyCache.reset();
+    g_nothingInstalledCache.reset();
+}
+
+DictionaryState dictionaryState()
+{
+    RECORD_CALL();
+    if (!corpusIsEmpty())
+    {
+        return DictionaryState::Ready;
+    }
+    if (!g_nothingInstalledCache.has_value())
+    {
+        g_nothingInstalledCache = nothingInstalledYet();
+    }
+    return *g_nothingInstalledCache ? DictionaryState::Missing : DictionaryState::Incomplete;
+}
+
+void reopenFirstRunSetup()
+{
+    RECORD_CALL();
+    g_dismissed = false;
+    g_statusKey.clear();
 }
 
 void drawKaiwa_firstRunWindow()

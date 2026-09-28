@@ -632,7 +632,22 @@ void presentOcrResult(bool takeFocus)
         // Spec 025 SC-004 is judged on this line, before and after.
         LOG_INFO("Capture: {} popup(s) on screen {:.0f} ms after the capture was submitted\n", popupCount,
                  (glfwGetTime() - g_statusStartedAt) * 1000.0);
-        hideCaptureStatus();
+        // Over a corpus without its dictionaries the popups hold kanji one
+        // by one with nothing behind them, which reads as broken tokenizing
+        // (field report, 2026-09-28). Say why, and where the fix is.
+        const DictionaryState dictionaries = dictionaryState();
+        if (dictionaries == DictionaryState::Ready)
+        {
+            hideCaptureStatus();
+        }
+        else
+        {
+            g_awaitingResult = false;
+            showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr(dictionaries == DictionaryState::Missing
+                                                                 ? "capture.status.no_dictionary"
+                                                                 : "capture.status.dictionaries_incomplete")),
+                       true, 6.0);
+        }
         requestDismissHotkey(true);
         // The popups are up; the user is about to point at a word in one.
         // Start building those cards now, so the hover finds them ready.

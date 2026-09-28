@@ -15,3 +15,7 @@ capture.status.no_text = Текст не распознан
 
 # en: No Japanese text found
 capture.status.no_japanese = Японский текст не найден
+# en: No dictionary is installed, so words cannot be looked up. Tray menu: Install the dictionaries
+capture.status.no_dictionary = Словари не установлены, поэтому слова не находятся. Меню в трее: Установить словари
+# en: Some dictionaries are missing, so lookups are incomplete. Tray menu: Install the dictionaries
+capture.status.dictionaries_incomplete = Не хватает некоторых словарей, поэтому поиск неполный. Меню в трее: Установить словари

@@ -256,6 +256,24 @@ bool firstRunSetupNeeded();
 /// Call after anything that can install or remove a dictionary. Cheap: the
 /// next caller re-reads once, not once per frame.
 void invalidateCorpusStateCache();
+
+/// Whether lookups can work, for the places that must say so after the
+/// setup screen was put off: a capture over an empty corpus showed kanji
+/// one by one and nothing else, which reads as broken tokenizing
+/// (field report, 2026-09-28).
+enum class DictionaryState
+{
+    Ready,
+    Incomplete, ///< JMdict is in; another required dictionary is not
+    Missing,    ///< JMdict is not: nothing can be looked up
+};
+
+/// Cached like firstRunSetupNeeded, so it is cheap every frame.
+DictionaryState dictionaryState();
+
+/// Bring the setup screen back after "Not now", "Later" or "Close". The
+/// render loop raises it from Idle as on a start.
+void reopenFirstRunSetup();
 void drawKaiwa_firstRunWindow();
 void drawOCR_UI();
 void drawOCR_Results();
