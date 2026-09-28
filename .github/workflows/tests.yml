@@ -123,6 +123,7 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release \
           -DKAIWA_WITH_PADDLEOCR=OFF \
           -DKAIWA_VENDOR_OPENCV=OFF \
+          -DKAIWA_WERROR=ON \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
         cmake --build build --target KaiwaCPP_tests KAIWA_CLI
 
