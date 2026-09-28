@@ -85,8 +85,8 @@ struct CoreFolders
 };
 CoreFolders coreFolders();
 
-/// `--log-session`'s lines (spec 027 T009): whether this is a build tree,
-/// and where each role lives. Resolved only: nothing is created.
+/// `--log-session`'s lines (spec 027 T009): the install mode, and where
+/// each role lives. Resolved only: nothing is created.
 std::vector<std::string> describe();
 
 } // namespace Locations

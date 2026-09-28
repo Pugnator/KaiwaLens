@@ -14,6 +14,7 @@ set(KAIWA_PLATFORM_COMMON
     common/combo.cc
     common/command.cc
     common/locations_rules.cc
+    common/install_rules.cc
     common/tray_menu.cc
     common/session_rules.cc
     common/input_region.cc
@@ -30,12 +31,12 @@ set(KAIWA_PLATFORM_COMMON
 # window, works on the application's files (spec 027 T008a).
 if(WIN32)
   list(APPEND KAIWA_PLATFORM_COMMON win32/text_win32.cc win32/locale_win32.cc win32/desktop_win32.cc
-       win32/process_win32.cc win32/locations_win32.cc common/locations.cc)
+       win32/process_win32.cc win32/locations_win32.cc common/locations.cc win32/install_win32.cc)
 else()
   list(APPEND KAIWA_PLATFORM_COMMON linux/locale_posix.cc)
   if(NOT APPLE AND NOT ANDROID)
     list(APPEND KAIWA_PLATFORM_COMMON linux/instance_unix.cc linux/desktop_entry.cc linux/process_posix.cc
-         linux/locations_xdg.cc common/locations.cc)
+         linux/locations_xdg.cc common/locations.cc linux/install_linux.cc)
   endif()
 endif()
 
@@ -50,7 +51,7 @@ endif()
 target_link_libraries(kaiwa_platform_core PRIVATE tinyLog)
 target_include_directories(kaiwa_platform_core SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/externals)
 if(WIN32)
-  target_link_libraries(kaiwa_platform_core PRIVATE shell32 ole32)
+  target_link_libraries(kaiwa_platform_core PRIVATE shell32 ole32 advapi32)
 endif()
 target_compile_features(kaiwa_platform_core PUBLIC cxx_std_23)
 set_target_properties(kaiwa_platform_core PROPERTIES POSITION_INDEPENDENT_CODE ON)

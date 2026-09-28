@@ -241,6 +241,7 @@ set(TESTCASE_PLATFORM
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_combo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_command_channel.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_locations.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_install_mode.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_session_rules.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_input_region.cc
 )

@@ -7,6 +7,8 @@
 
 #include "locations_process.hpp"
 
+#include "kaiwa/platform/install.hpp"
+
 #include <mutex>
 
 namespace Kaiwa::Platform::Locations
@@ -91,9 +93,8 @@ std::vector<std::string> describe()
     {
         return {"locations: not set up"};
     }
-    // T013 names the install mode; until then, the one thing the rule knows.
-    std::vector<std::string> lines{std::string("install: ") +
-                                   (Kaiwa::Platform::keepsFilesApart(g_inputs) ? "installed" : "build tree")};
+    std::vector<std::string> lines{std::string("install: ") + Install::name(Install::mode()),
+                                   std::string("can approve elevation: ") + (Install::canApprove() ? "yes" : "no")};
     for (auto role : {LocationRole::Resources, LocationRole::Config, LocationRole::Data, LocationRole::State,
                       LocationRole::Cache, LocationRole::CrashDumps})
     {
