@@ -5,7 +5,6 @@
 #include "window_identity.hh"
 #include "tray.hh"
 #include "kaiwa_app.hh"
-#include "kaiwa_runtime.hh"
 #include "logger/log.hpp"
 #include "ui_text.hh"
 #include "imgui.h"
@@ -27,7 +26,8 @@ enum Item : int
     // 6 was Word games, the game's launcher: KaiwaLens alone is the
     // product for now, and the two are to be split (2026-09-27).
     kCheckUpdates = 7,
-    kWriteProfile = 8,
+    // 8 was Write profile now: a developer's tool, not a learner's (the
+    // owner, 2026-09-29). The report is still written at exit.
     kRemoveDesktopEntry = 9, ///< Linux AppImage: out of the applications menu (FR-019)
     kInstallDictionaries = 10
 };
@@ -64,12 +64,6 @@ Kaiwa::Platform::TrayMenu buildMenu()
     item(kSettings, KaiwaUI::Text::key("tray.settings"));
     item(kAnki, KaiwaUI::Text::key("tray.anki"));
     item(kCheckUpdates, KaiwaUI::Text::key("tray.check_updates"));
-    if (Kaiwa::Metrics::enabled())
-    {
-        // The timing report without quitting: profiling is on by default,
-        // and this is how a session gets read.
-        item(kWriteProfile, KaiwaUI::Text::key("tray.write_profile"));
-    }
     if (Kaiwa::Platform::Desktop::applies() && Settings::SettingsManager::get().getBool("linux.desktop_entry", true))
     {
         // What the package put in the applications menu on its first start
@@ -128,12 +122,6 @@ void onCommand(int id)
                                       Kaiwa::Platform::Prompt::Kind::Information);
         break;
     }
-    case kWriteProfile:
-        if (!kaiwaWriteProfile())
-        {
-            LOG_INFO("Profiler: nothing recorded yet, no report written\n");
-        }
-        break;
     default:
         break;
     }

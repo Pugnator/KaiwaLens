@@ -10,8 +10,6 @@ tray.settings = Настройки
 tray.anki = Колоды Anki
 # en: Check for Updates
 tray.check_updates = Проверить обновления
-# en: Write profile now
-tray.write_profile = Записать профиль сейчас
 # en: Exit
 tray.exit = Выход
 # en: Remove from the applications menu

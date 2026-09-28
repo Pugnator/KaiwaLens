@@ -47,8 +47,8 @@ option(KAIWA_USE_CCACHE "Use ccache to speed up rebuilds when available" ON)
 # Per-call-site timing. ON by default since 2026-09-25 (owner's decision,
 # #380): a recorded call costs about 110 ns and no lock, so every build -
 # the shipped one included - writes metrics.txt / metrics.csv beside
-# log.txt at exit, and the tray's "Write profile now" writes them on
-# demand. Nothing defined PROFILER_ENABLED before #380, so 663
+# log.txt at exit. (The tray's "Write profile now" left the menu on
+# 2026-09-29: a developer's tool, not a learner's.) Nothing defined PROFILER_ENABLED before #380, so 663
 # RECORD_CALL() sites had produced no data for the life of the project.
 option(KAIWA_PROFILING "Record per-call-site timing (RECORD_CALL)" ON)
 if(KAIWA_USE_CCACHE)

@@ -7,8 +7,6 @@ tray.install_dictionaries = Install the dictionaries
 tray.settings = Settings
 tray.anki = Anki Deck Browser
 tray.check_updates = Check for Updates
-# Writes the timing report (metrics.txt and metrics.csv) next to the log, without quitting.
-tray.write_profile = Write profile now
 tray.exit = Exit
 # Linux, when KaiwaLens runs from its downloaded file: takes it back out of the
 # desktop's applications menu, where its first start put it.
