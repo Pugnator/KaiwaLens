@@ -366,6 +366,14 @@ void maybeTellAboutMove(GLFWwindow *owner)
         }
         Kaiwa::Platform::Prompt::tell("Kotoba Battle", text, Kind::Warning, owner);
     }
+    if (Kaiwa::Platform::Migration::takeOldCopyNotice("KotobaBattle"))
+    {
+        Kaiwa::Platform::Prompt::tell("Kotoba Battle",
+                                      "The previous version of Kotoba Battle is still installed. Your games have "
+                                      "moved to this one, so the old one can go: Settings > Apps > Installed apps, "
+                                      "the Kotoba Battle entry with the older version number.",
+                                      Kind::Information, owner);
+    }
 }
 
 /// Ask once, on the main thread. A native prompt rather than an ImGui one

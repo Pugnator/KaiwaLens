@@ -7,23 +7,37 @@
 #define MyAppURL "https://github.com/Pugnator/KaiwaLens"
 
 #define MyAppExeName "kotoba_app.exe"
+; The AppId of every install before spec 027: per-user, in the roaming
+; profile. The legacy step finds that install by it.
+#define LegacyAppId "9E31C7D4-52A8-4F16-B7D9-8A4E0C2F61B3"
 
 [Setup]
 ; A DIFFERENT AppId from KaiwaLens - the two installs must never collide.
-AppId={{9E31C7D4-52A8-4F16-B7D9-8A4E0C2F61B3}}
+; New for the layout of spec 027 (research R3), as KaiwaLens's is;
+; kotoba_settings.yml's app_key is the same GUID.
+AppId={{AC022E9F-863A-421B-844C-61393628414B}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={userappdata}\KotobaBattle
-DefaultGroupName={#MyAppName}
-AllowNoIcons=yes
-
-; Per-user install, no elevation - same reasoning as the KaiwaLens installer.
+; For this account only by default, with no administrator; or for everyone,
+; with one approval (spec 027, contracts/installer.md). An update keeps
+; the mode and the folder it found. The game writes nothing here.
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog commandline
+UsePreviousPrivileges=yes
+UsePreviousAppDir=yes
+DefaultDirName={autopf}\KotobaBattle
+DisableProgramGroupPage=yes
+#if Ver >= EncodeVer(6, 3, 0)
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+#else
 ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+#endif
 LicenseFile="..\LICENSE"
 OutputDir="..\build\bin"
 OutputBaseFilename="KotobaBattleInstaller-{#MyAppVersion}"
@@ -31,6 +45,7 @@ SetupIconFile=".\kotoba.ico"
 UninstallDisplayIcon={app}\kotoba.ico
 Compression=lzma
 SolidCompression=yes
+ShowLanguageDialog=auto
 
 [UninstallDelete]
 Type: files; Name: "{app}\kotoba.ico"
@@ -42,6 +57,11 @@ Type: files; Name: "{app}\logger.dll"
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+
+[CustomMessages]
+english.RemovingOldVersion=Removing the previous version of Kotoba Battle...
+russian.RemovingOldVersion=Удаление предыдущей версии Kotoba Battle...
 
 [Files]
 ; The CA bundle ships, and has to. curl is built against OpenSSL
@@ -67,34 +87,94 @@ Source: "kotoba.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
-[Dirs]
-; The corpus survives uninstall/reinstall - it is a ~large download.
-Name: "{app}\db"; Flags: uninsneveruninstall
+; No [Dirs]: the corpus lives in the account's application data now
+; (spec 027), where an uninstall does not reach unless asked.
 
 [Messages]
 BeveledLabel=Pugnator
-FinishedLabel=On first launch the game downloads its dictionaries once, then you play offline.
+english.FinishedLabel=On first launch the game downloads its dictionaries once, then you play offline.
+russian.FinishedLabel=При первом запуске игра один раз загрузит словари, а дальше можно играть без интернета.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Run]
 ; Attended install: the classic launch checkbox on the finish page.
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 ; Unattended update (the game hands off with /RELAUNCH=1): come back up
 ; by ourselves — the player pressed "install now" and walked away.
-Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WantRelaunch
+Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Flags: nowait; Check: WantRelaunch
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"
+; This account's Start menu, or every account's in all-users mode. Removing
+; the game is Settings > Apps, so no uninstall entry here.
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"
 ; {userdesktop}, not {commondesktop}: this installs per-user with
 ; PrivilegesRequired=lowest, and the all-users desktop needs elevation —
 ; Inno fails the whole install with "IPersistFile::Save failed; code
 ; 0x80070005" when it cannot write the shortcut.
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kotoba_app.exe"; Tasks: desktopicon; Check: DesktopShortcutNeeded
-Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kotoba.ico"
 
 [Code]
+
+// ── The install before spec 027 (contracts/installer.md, research R3) ──
+//
+// It kept everything in its program folder, under another AppId, so Inno's
+// own "previous install" does not see it. It is found by its uninstall
+// entry (HKCU), whose name ends in two braces: the old AppId line
+// escaped only the opening one. After this install, the folder is recorded
+// for the program, which moves the learner's files out on its first start,
+// and the old copy is uninstalled. Its uninstaller keeps db\ and everything
+// the program made, so nothing the learner owns is touched here.
+var
+  LegacyLocation: String;
+  LegacyUninstaller: String;
+
+function LegacyKey(): String;
+begin
+  Result := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + '{' + '{#LegacyAppId}' + '}}_is1';
+end;
+
+procedure FindLegacyInstall();
+begin
+  if RegQueryStringValue(HKCU, LegacyKey(), 'InstallLocation', LegacyLocation) and
+     RegQueryStringValue(HKCU, LegacyKey(), 'UninstallString', LegacyUninstaller) then
+    Log('Legacy install: ' + LegacyLocation + ', uninstaller ' + LegacyUninstaller)
+  else
+  begin
+    LegacyLocation := '';
+    LegacyUninstaller := '';
+    Log('Legacy install: none');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  Exe: String;
+begin
+  if (CurStep <> ssPostInstall) or (LegacyLocation = '') then
+    Exit;
+  RegWriteStringValue(HKCU, 'Software\KotobaBattle\Legacy', 'InstallLocation', LegacyLocation);
+  Log('Legacy install recorded for the move: ' + LegacyLocation);
+  Exe := RemoveQuotes(LegacyUninstaller);
+  WizardForm.StatusLabel.Caption := CustomMessage('RemovingOldVersion');
+  // It was a per-user install, so this account can remove it itself.
+  // The uninstaller hands over to a copy of itself in %TEMP% and returns,
+  // so the program may start while the old files are still going. That is
+  // safe: the old uninstaller never touches db\ or what the program made,
+  // and those are all the move touches.
+  if Exec(Exe, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+  begin
+    Log('Legacy install: its uninstaller ran');
+    RegDeleteValue(HKCU, 'Software\KotobaBattle\Legacy', 'UninstallPending');
+  end
+  else
+  begin
+    Log(Format('Legacy install: not removed (%d: %s)', [ResultCode, SysErrorMessage(ResultCode)]));
+    RegWriteDWordValue(HKCU, 'Software\KotobaBattle\Legacy', 'UninstallPending', 1);
+  end;
+end;
 
 // The answer to "can an Inno script wait for a process to finish": yes,
 // on a named mutex. The game creates "KotobaBattleRunning" at startup
@@ -114,6 +194,7 @@ begin
     Sleep(200);
     Tries := Tries + 1;
   end;
+  FindLegacyInstall();
   Result := True;
 end;
 

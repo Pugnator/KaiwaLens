@@ -70,6 +70,11 @@ Result run(const Plan &plan, const std::filesystem::path &record);
 /// %APPDATA%\<App> when it still holds a db folder. Empty on Linux.
 std::filesystem::path legacyDir(const std::string &appId);
 
+/// Whether to tell the learner, once, that the old copy of @p appId is
+/// still installed: its installer could not remove it (the approval was
+/// declined) and it is still there. True once; false on Linux.
+bool takeOldCopyNotice(const std::string &appId);
+
 /// All of it for this process, after Locations::init: the old folder, the
 /// plan against Locations' folders, the run, and Locations told which files
 /// are still in the old place. Nothing in a build tree.

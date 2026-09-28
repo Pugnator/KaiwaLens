@@ -61,7 +61,7 @@ dictionaries:
     last_update: 0
 
 # The game's own identity — NOT the OCR app's GUID.
-app_key: "9E31C7D4-52A8-4F16-B7D9-8A4E0C2F61B3"
+app_key: "AC022E9F-863A-421B-844C-61393628414B"
 dict_dir: ./db/
 dict_file: corpus.db3
 

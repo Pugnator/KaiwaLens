@@ -7,6 +7,10 @@ name: Windows installer
 # cover what a runner cannot: the question itself, all-users mode and its
 # approval, and an upgrade from the old layout.
 #
+# The second job is the upgrade from the old layout (T023, quickstart §4):
+# the published 0.40 build, administrative and in the roaming profile, then
+# the new installer run the way that build's updater runs it.
+#
 # Kotoba Battle's installer joins when it gets the same [Setup] (T026).
 
 concurrency:
@@ -129,6 +133,13 @@ jobs:
         "SEEDED_USERDICT_SHA256=$hash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
         Get-ChildItem -Recurse $old | Select-Object -ExpandProperty FullName
 
+    - name: Keep the installer for the upgrade job
+      uses: actions/upload-artifact@v4
+      with:
+        name: kaiwalens-installer
+        path: build/bin/KaiwaLensInstaller-*.exe
+        if-no-files-found: error
+
     - name: Install for this account only, silently
       shell: pwsh
       run: |
@@ -236,5 +247,110 @@ jobs:
           ${{ runner.temp }}/install.log
           ${{ runner.temp }}/uninstall.log
           ${{ runner.temp }}/log-session.txt
+          ${{ runner.temp }}/migration.json
+        if-no-files-found: warn
+
+  legacy-upgrade:
+    name: Upgrade from the old layout (0.40)
+    needs: per-user
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: kaiwalens-installer
+        path: new
+
+    - name: Install the last old-layout build, as it was published
+      run: |
+        # What a learner has today: the build kaiwalens.org offers, installed
+        # the way it installs (administrative, into %APPDATA%\KaiwaLens).
+        $manifest = Invoke-RestMethod 'https://kaiwalens.org/downloads/kaiwa_latest.json'
+        $old = Join-Path $env:RUNNER_TEMP ("KaiwaLensInstaller-" + $manifest.version + ".exe")
+        Invoke-WebRequest $manifest.url -OutFile $old
+        $hash = (Get-FileHash $old -Algorithm SHA256).Hash
+        if ($hash -ne $manifest.sha256) { Write-Error "the published installer's checksum is $hash, not $($manifest.sha256)"; exit 1 }
+        $log = Join-Path $env:RUNNER_TEMP 'old-install.log'
+        $p = Start-Process $old -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`""
+        if ($p.ExitCode -ne 0) { Write-Error "the old setup exited with $($p.ExitCode)"; exit 1 }
+        $folder = Join-Path $env:APPDATA 'KaiwaLens'
+        if (-not (Test-Path (Join-Path $folder 'kaiwa_app.exe'))) { Write-Error "the old build is not in $folder"; exit 1 }
+        "Old build $($manifest.version) installed in $folder"
+
+    - name: Give the old install a learner's files
+      run: |
+        $folder = Join-Path $env:APPDATA 'KaiwaLens'
+        New-Item -ItemType Directory -Force (Join-Path $folder 'db') | Out-Null
+        python -c "import sqlite3,sys; [sqlite3.connect(f).execute('create table seeded(x)').connection.commit() for f in sys.argv[1:]]" `
+          (Join-Path $folder 'db\corpus.db3') (Join-Path $folder 'db\userdict.db3')
+        Set-Content -Path (Join-Path $folder 'learn_progress.txt') -Value 'met-under-0.40' -Encoding utf8
+        Set-Content -Path (Join-Path $folder 'config.yml') -Value 'log_level: info' -Encoding utf8
+        $hash = (Get-FileHash (Join-Path $folder 'db\userdict.db3') -Algorithm SHA256).Hash
+        "SEEDED_USERDICT_SHA256=$hash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+    - name: Update the way the old build's updater does
+      run: |
+        # app_update_window.cc in 0.40: the downloaded installer, silently,
+        # with no mode on the command line. /RELAUNCH is left out: the check
+        # below starts the program itself.
+        $installer = Get-Item new\KaiwaLensInstaller-*.exe | Select-Object -First 1
+        $log = Join-Path $env:RUNNER_TEMP 'upgrade-install.log'
+        $p = Start-Process $installer.FullName -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`""
+        if ($p.ExitCode -ne 0) { Write-Error "setup exited with $($p.ExitCode)"; exit 1 }
+        Select-String -Path $log -Pattern 'Legacy install' | ForEach-Object { $_.Line }
+
+    - name: The new copy is installed for this account; the old one is recorded and removed
+      run: |
+        $failed = $false
+        $app = Join-Path $env:LOCALAPPDATA 'Programs\KaiwaLens'
+        if (-not (Test-Path (Join-Path $app 'kaiwa_app.exe'))) { Write-Host "::error::the new copy is not in $app"; $failed = $true }
+        $recorded = (Get-ItemProperty 'HKCU:\Software\KaiwaLens\Legacy' -ErrorAction SilentlyContinue).InstallLocation
+        "recorded legacy folder: $recorded"
+        if (-not $recorded) { Write-Host '::error::the old install folder was not recorded'; $failed = $true }
+        $pending = (Get-ItemProperty 'HKCU:\Software\KaiwaLens\Legacy' -ErrorAction SilentlyContinue).UninstallPending
+        if ($pending -eq 1) { Write-Host '::error::the old copy was not removed (UninstallPending=1)'; $failed = $true }
+        # Its uninstaller hands over to a copy in %TEMP%: give it time.
+        $old = Join-Path $env:APPDATA 'KaiwaLens'
+        for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $old 'kaiwa_app.exe')); $i++) { Start-Sleep -Seconds 1 }
+        if (Test-Path (Join-Path $old 'kaiwa_app.exe')) { Write-Host '::error::the old program files are still there'; $failed = $true }
+        $entry = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{7C4A4BA2-380B-4DA3-A600-31F195D8753F}}_is1'
+        if (Test-Path $entry) { Write-Host '::error::the old uninstall entry is still there'; $failed = $true }
+        if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\kaiwa_app.exe') {
+          Write-Host '::error::the old WER registration is still there'; $failed = $true
+        }
+        if (-not (Test-Path (Join-Path $old 'db\userdict.db3'))) { Write-Host "::error::the old uninstaller took the learner's database"; $failed = $true }
+        "KAIWA_APP_DIR=$app" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        if ($failed) { exit 1 }
+
+    - name: The first start moves the learner's files
+      run: |
+        & (Join-Path $env:KAIWA_APP_DIR 'kaiwa_cli.exe') --help 2>&1 | Select-Object -First 12
+        $old = Join-Path $env:APPDATA 'KaiwaLens'
+        $local = Join-Path $env:LOCALAPPDATA 'KaiwaLens'
+        $failed = $false
+        foreach ($f in 'db\corpus.db3', 'db\userdict.db3', 'learn_progress.txt') {
+          if (-not (Test-Path (Join-Path $local $f))) { Write-Host "::error::$f did not move to $local"; $failed = $true }
+          if (Test-Path (Join-Path $old $f)) { Write-Host "::error::$f is still in $old"; $failed = $true }
+        }
+        $hash = (Get-FileHash (Join-Path $local 'db\userdict.db3') -Algorithm SHA256).Hash
+        if ($hash -ne $env:SEEDED_USERDICT_SHA256) { Write-Host '::error::userdict.db3 changed on the way'; $failed = $true }
+        if (-not (Test-Path (Join-Path $old 'config.yml'))) { Write-Host '::error::config.yml left its folder'; $failed = $true }
+        Copy-Item (Join-Path $local 'migration.json') $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+        $record = Get-Content (Join-Path $local 'migration.json') -Raw | ConvertFrom-Json
+        if ($record.state -ne 'done') { Write-Host "::error::the move record says '$($record.state)'"; $failed = $true }
+        Get-ChildItem -Recurse $old, $local | Select-Object -ExpandProperty FullName
+        if ($failed) { exit 1 }
+
+    - name: Keep the logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: upgrade-logs
+        path: |
+          ${{ runner.temp }}/old-install.log
+          ${{ runner.temp }}/upgrade-install.log
           ${{ runner.temp }}/migration.json
         if-no-files-found: warn

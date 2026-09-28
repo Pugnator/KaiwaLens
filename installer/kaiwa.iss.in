@@ -56,6 +56,8 @@ SetupIconFile=".\kaiwa.ico"
 UninstallDisplayIcon={app}\kaiwa.ico
 Compression=lzma
 SolidCompression=yes
+; English or Russian, as Windows is; asked only when it is neither.
+ShowLanguageDialog=auto
 
 [UninstallDelete]
 Type: files; Name: "{app}\kaiwa.ico"
@@ -71,6 +73,11 @@ Type: files; Name: "{app}\logger.dll"
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+
+[CustomMessages]
+english.RemovingOldVersion=Removing the previous version of KaiwaLens...
+russian.RemovingOldVersion=Удаление предыдущей версии KaiwaLens...
 
 [Files]
 ; The CA bundle ships, and has to. curl is built against OpenSSL
@@ -112,7 +119,8 @@ Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Messages]
 BeveledLabel=Pugnator
-FinishedLabel=You have to update dictionaries in order to start working with the software.
+english.FinishedLabel=You have to update dictionaries in order to start working with the software.
+russian.FinishedLabel=Чтобы начать работу, обновите словари.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -136,6 +144,67 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"; Tasks: desk
 
 [Code]
 
+// ── The install before spec 027 (contracts/installer.md, research R3) ──
+//
+// It kept everything in its program folder, under another AppId, so Inno's
+// own "previous install" does not see it. It is found by its uninstall
+// entry (HKLM, 32-bit view), whose name ends in two braces: the old AppId line
+// escaped only the opening one. After this install, the folder is recorded
+// for the program, which moves the learner's files out on its first start,
+// and the old copy is uninstalled. Its uninstaller keeps db\ and everything
+// the program made, so nothing the learner owns is touched here.
+var
+  LegacyLocation: String;
+  LegacyUninstaller: String;
+
+function LegacyKey(): String;
+begin
+  Result := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + '{' + '{#LegacyAppId}' + '}}_is1';
+end;
+
+procedure FindLegacyInstall();
+begin
+  if RegQueryStringValue(HKLM32, LegacyKey(), 'InstallLocation', LegacyLocation) and
+     RegQueryStringValue(HKLM32, LegacyKey(), 'UninstallString', LegacyUninstaller) then
+    Log('Legacy install: ' + LegacyLocation + ', uninstaller ' + LegacyUninstaller)
+  else
+  begin
+    LegacyLocation := '';
+    LegacyUninstaller := '';
+    Log('Legacy install: none');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  Exe: String;
+begin
+  if (CurStep <> ssPostInstall) or (LegacyLocation = '') then
+    Exit;
+  RegWriteStringValue(HKCU, 'Software\KaiwaLens\Legacy', 'InstallLocation', LegacyLocation);
+  Log('Legacy install recorded for the move: ' + LegacyLocation);
+  Exe := RemoveQuotes(LegacyUninstaller);
+  WizardForm.StatusLabel.Caption := CustomMessage('RemovingOldVersion');
+  // It was an administrative install, so removing it needs approval: one
+  // UAC prompt, the same in an attended and a silent update. Declined,
+  // the old copy stays, and the program says once how to remove it.
+  // The uninstaller hands over to a copy of itself in %TEMP% and returns,
+  // so the program may start while the old files are still going. That is
+  // safe: the old uninstaller never touches db\ or what the program made,
+  // and those are all the move touches.
+  if ShellExec('runas', Exe, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+  begin
+    Log('Legacy install: its uninstaller ran');
+    RegDeleteValue(HKCU, 'Software\KaiwaLens\Legacy', 'UninstallPending');
+  end
+  else
+  begin
+    Log(Format('Legacy install: not removed (%d: %s)', [ResultCode, SysErrorMessage(ResultCode)]));
+    RegWriteDWordValue(HKCU, 'Software\KaiwaLens\Legacy', 'UninstallPending', 1);
+  end;
+end;
+
 // Wait for the running app to exit before touching its files. The app
 // creates "KaiwaLensRunning" at startup and Windows frees it the instant
 // the process dies - crash included - so waiting on the mutex IS waiting
@@ -153,6 +222,7 @@ begin
     Sleep(200);
     Tries := Tries + 1;
   end;
+  FindLegacyInstall();
   Result := True;
 end;
 

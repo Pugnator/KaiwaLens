@@ -12,4 +12,9 @@ std::filesystem::path legacyDir(const std::string &)
     return {};
 }
 
+bool takeOldCopyNotice(const std::string &)
+{
+    return false;
+}
+
 } // namespace Kaiwa::Platform::Migration

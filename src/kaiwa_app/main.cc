@@ -347,6 +347,7 @@ int main(int argc, char **argv)
     // Told once, from the thread that owns the tray icon (below).
     bool moveNoteDue = moved.announce;
     bool movePendingDue = !moved.finished;
+    bool oldCopyDue = !alreadyRunning && Kaiwa::Platform::Migration::takeOldCopyNotice("KaiwaLens");
 
     // The interface language (spec 024): the learner's choice, else Windows'
     // display language if KaiwaLens has it released, else English. Logged
@@ -658,6 +659,13 @@ int main(int argc, char **argv)
             showTrayBalloon(
                 KaiwaUI::Text::tr("tray.migration.pending.title"),
                 KaiwaUI::Text::fill("tray.migration.pending.body", {{"count", std::to_string(moved.pending)}}));
+        }
+        else if (oldCopyDue)
+        {
+            // One balloon at a time: the next pass says this one.
+            oldCopyDue = false;
+            showTrayBalloon(KaiwaUI::Text::tr("tray.migration.old_copy.title"),
+                            KaiwaUI::Text::tr("tray.migration.old_copy.body"));
         }
 
         // A language switch in Settings: ImGui's windows follow on their

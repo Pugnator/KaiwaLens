@@ -38,3 +38,7 @@ tray.migration.done.body = Словари, ваши слова и настрой
 tray.migration.pending.title = KaiwaLens: не все файлы удалось перенести
 # en: Files still in the old folder: {count}. KaiwaLens uses them there and moves them at the next start; its log says why.
 tray.migration.pending.body = Файлов в старой папке: {count}. KaiwaLens пользуется ими там и перенесёт их при следующем запуске; причины — в журнале.
+# en: KaiwaLens: the previous version is still installed
+tray.migration.old_copy.title = KaiwaLens: предыдущая версия всё ещё установлена
+# en: Your files have moved to this version. The old one can go: Settings > Apps > Installed apps, the KaiwaLens entry with the older version number.
+tray.migration.old_copy.body = Ваши файлы уже перенесены в эту версию. Старую можно удалить: Параметры > Приложения > Установленные приложения, запись KaiwaLens с более старым номером версии.
