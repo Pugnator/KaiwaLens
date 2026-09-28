@@ -111,14 +111,9 @@ if(NOT TARGET kaiwa_imgui)
 endif()
 set(IMGUI)
 
-# The tour's dim and caption, and the practice page, are native Windows
-# windows until spec 026 T079-T080 rewrite them on GLFW + ImGui; elsewhere
-# a stand-in says the tour is not available yet (research R9).
 if(WIN32)
-  set(KAIWA_R9_SOURCES focus_layer.cc practice_page.cc)
   set(KAIWA_APP_RESOURCES kaiwa.rc)
 else()
-  set(KAIWA_R9_SOURCES r9_unavailable.cc)
   set(KAIWA_APP_RESOURCES)
 endif()
 
@@ -164,7 +159,12 @@ set(CPPSRC
   tour_layout.cc
   tour_script.cc
   tour_anchors.cc
-  ${KAIWA_R9_SOURCES}
+  # The tour's dim and caption, the practice page and the capture toast:
+  # ImGui windows of their own on every system (spec 026 T079-T081, R9).
+  host_window.cc
+  focus_layer.cc
+  practice_page.cc
+  capture_toast.cc
   focus_tour.cc
   reading_strip.cc
   reading_strip_window.cc

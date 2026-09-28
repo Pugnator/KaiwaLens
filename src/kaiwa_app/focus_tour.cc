@@ -13,7 +13,6 @@
 #include "tour_anchors.hpp"
 #include "tour_layout.hpp"
 #include "tour_script.hpp"
-#include "text_utf.hpp"
 #include "ui_text.hpp"
 
 #include <GLFW/glfw3.h>
@@ -134,11 +133,6 @@ std::string keyLookup(const std::string &setting)
         }
     }
     return {};
-}
-
-std::wstring wide(const std::string &utf8)
-{
-    return KaiwaText::widen(utf8);
 }
 
 /// @p base pixels at 96 DPI, at @p dpi, rounded to nearest: what Win32's
@@ -421,23 +415,23 @@ void tick()
     }
 
     FocusLayer::CaptionView view;
-    view.title = wide(KaiwaUI::Text::tr(step->title));
-    view.body = wide(Tour::substituteKeys(body, keyLookup));
-    view.position = KaiwaUI::Text::wide(KaiwaUI::Text::fill(
-        "tour.step_of", {{"index", KaiwaUI::Text::number(static_cast<long long>(m.stepIndex()) + 1)},
-                         {"count", KaiwaUI::Text::number(static_cast<long long>(m.stepCount()))}}));
+    view.title = KaiwaUI::Text::tr(step->title);
+    view.body = Tour::substituteKeys(body, keyLookup);
+    view.position = KaiwaUI::Text::fill("tour.step_of",
+                                        {{"index", KaiwaUI::Text::number(static_cast<long long>(m.stepIndex()) + 1)},
+                                         {"count", KaiwaUI::Text::number(static_cast<long long>(m.stepCount()))}});
     const bool last = m.stepIndex() + 1 >= m.stepCount();
     const std::string skipKey = keyLookup("hotkeys.tour_skip");
     const std::string leaveKey = keyLookup("hotkeys.tour_leave");
     if (!step->completes)
     {
-        view.nextLabel = KaiwaUI::Text::wide(last ? KaiwaUI::Text::tr("tour.finish") : KaiwaUI::Text::tr("tour.next"));
+        view.nextLabel = last ? KaiwaUI::Text::tr("tour.finish") : KaiwaUI::Text::tr("tour.next");
     }
     else
     {
-        view.skipLabel = KaiwaUI::Text::wide(KaiwaUI::Text::fill("tour.skip", {{"shortcut", skipKey}}));
+        view.skipLabel = KaiwaUI::Text::fill("tour.skip", {{"shortcut", skipKey}});
     }
-    view.leaveLabel = KaiwaUI::Text::wide(KaiwaUI::Text::fill("tour.leave", {{"shortcut", leaveKey}}));
+    view.leaveLabel = KaiwaUI::Text::fill("tour.leave", {{"shortcut", leaveKey}});
 
     const MonitorView screen = monitorFor(lit);
     const int width = atDpi(430, screen.dpi);

@@ -36,6 +36,7 @@
 #include "ui_text.hpp"
 #include "focus_layer.hpp"
 #include "practice_page.hpp"
+#include "capture_toast.hpp"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hpp"
@@ -843,8 +844,8 @@ static int runKaiwaLens(int argc, char **argv)
         updateCaptureStatus();
 
         // After every window has drawn - and so reported where it is - the
-        // focus tour decides what to light (spec 023). Native windows only;
-        // it draws nothing into this ImGui frame.
+        // focus tour decides what to light (spec 023). Its windows are its
+        // own; it draws nothing into this ImGui frame.
         FocusTour::tick();
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
@@ -877,6 +878,11 @@ static int runKaiwaLens(int argc, char **argv)
         // their frame after this one, whatever mode the shell is in - the
         // card can be open beside them.
         KaiwaUI::Popups::frame();
+        // So do the tour's dim and caption, the practice page and the
+        // capture toast (spec 026 T079-T081), each drawing only while shown.
+        FocusLayer::frame();
+        PracticePage::frame();
+        CaptureToast::frame();
     }
 
     LOG_DEBUG("Cleaning up...\n");
@@ -884,6 +890,7 @@ static int runKaiwaLens(int argc, char **argv)
     // Destroy any remaining OCR popup windows before teardown.
     destroyOcrPopups();
     KaiwaUI::PopupHost::shutdown();
+    CaptureToast::shutdown();
 
     // Stop background threads FIRST so they don't touch torn-down resources.
     stopHotkeyListener();

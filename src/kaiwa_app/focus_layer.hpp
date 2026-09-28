@@ -4,19 +4,19 @@
  *        it, and the caption. It decides nothing - every rectangle comes
  *        from tour_layout, every word from the step script.
  *
- * Two native windows, both created the way the OCR popups are - topmost,
- * tool, non-activating - so the tour can never take focus from a video
- * (FR-004):
+ * Two windows of KaiwaLens's own, drawn with ImGui on every system (spec
+ * 026 T079, research R9; until then they were native Windows windows
+ * painted with GDI). Both are overlays - topmost, off the taskbar, never
+ * activated - so the tour can never take focus from a video (FR-004):
  *
- *   - the dim: one monitor, a uniform translucent black, with a hole cut
- *     out of its window REGION where the lit element is. Outside the region
- *     is not part of the window, so input there reaches the lit element;
- *     inside it, the dim swallows input (FR-002, research R2).
- *   - the caption: opaque, above the dim, painted with GDI in the theme's
- *     colours at the monitor's scaling (FR-020), with its buttons.
+ *   - the dim: one monitor, a uniform translucent black with a hole where
+ *     the lit element is. Clicks on the dim do nothing; clicks in the hole
+ *     reach the lit element (FR-002, research R2).
+ *   - the caption: opaque, above the dim, in the theme's colours at the
+ *     monitor's scaling (FR-020), with its buttons.
  *
- * Two windows rather than one because a layered window's alpha applies to
- * all of it: one window would have drawn a translucent caption.
+ * Two windows rather than one so the dim can be translucent and the caption
+ * not, and so the dim is drawn again only when the hole moves.
  */
 
 #pragma once
@@ -29,16 +29,17 @@
 namespace FocusLayer
 {
 
+/// The caption's words, UTF-8.
 struct CaptionView
 {
-    std::wstring title;
-    std::wstring body;
+    std::string title;
+    std::string body;
     /// "Step 2 of 6"
-    std::wstring position;
+    std::string position;
     /// Empty when the step waits for a real action: then there is no Next.
-    std::wstring nextLabel;
-    std::wstring skipLabel;
-    std::wstring leaveLabel;
+    std::string nextLabel;
+    std::string skipLabel;
+    std::string leaveLabel;
 };
 
 enum class Action
@@ -72,12 +73,35 @@ void hide();
 /// raised after them. Cheap; never activates.
 void raise();
 
+/// Once per frame, after the main window's: the caption is drawn (its
+/// buttons light under the pointer), the dim only when its hole moved.
+void frame();
+
 /// What the learner pressed on the caption since the last call.
 Action takeAction();
 
 /// Word the caption window's title again, after a language switch. Its
 /// text follows by itself: the tour builds it afresh every tick.
 void refreshText();
+
+/// What is on screen, for the interface tests: the windows are not the
+/// system's to describe any more, so a test asks here (spec 026 T079).
+struct Snapshot
+{
+    bool captionShown = false;
+    bool dimShown = false;
+    /// Screen pixels.
+    Tour::Rect caption;
+    Tour::Rect dim;
+    std::optional<Tour::Rect> hole;
+    /// Either window holds the keyboard focus - which FR-004 forbids.
+    bool tookFocus = false;
+};
+Snapshot snapshot();
+
+/// Whether a click at screen pixel (@p x, @p y) lands on the dim, and so
+/// does nothing, rather than reaching what is under it.
+bool dimTakesClickAt(int x, int y);
 
 /// Destroy both windows. At exit.
 void shutdown();

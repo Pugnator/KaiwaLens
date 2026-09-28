@@ -3,10 +3,6 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
-#ifdef _WIN32
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
-#endif
 #include "kaiwa_app.hpp"
 #include "ocr/ocr_engine.hpp"
 #include "kaiwa_snippet.hpp"
@@ -19,6 +15,7 @@
 #include "nihongo/grammar/unidic_lemmatizer_source.hpp"
 #include "popup_text.hpp"
 #include "ocr_popups.hpp"
+#include "capture_toast.hpp"
 #include "focus_tour.hpp"
 #include "tour_anchors.hpp"
 #include "tour_script.hpp"
@@ -45,13 +42,6 @@ static int utf8CharCount(const char *s)
 {
     return PopupText::utf8CharCount(s);
 }
-
-#ifndef _WIN32
-static std::string wideToUtf8(const std::wstring &ws)
-{
-    return PopupText::wideToUtf8(ws);
-}
-#endif
 
 static constexpr float kDefaultSelectionOpacity = 0.3f;
 
@@ -251,17 +241,11 @@ static std::string g_lastResultSignature;
 
 // ── Capture status toast (#278) ─────────────────────────────────────────
 // A capture used to give no sign of life between mouse-up and popups, and
-// failures (timeout, no text, engine down) were silent. This small
-// non-activating window covers both.
-//
-// A native Windows window until spec 026 T081 makes it an ImGui one
-// (research R9); elsewhere, until then, the status is logged only.
-#ifdef _WIN32
-static HWND g_statusWindow = nullptr;
-static const wchar_t *STATUS_CLASSW = L"KaiwaCaptureStatus";
-static bool g_statusClassRegistered = false;
-#endif
-static std::wstring g_statusText;
+// failures (timeout, no text, engine down) were silent. The toast covers
+// both. It is drawn with ImGui in a window of its own on every system
+// (capture_toast.cc, spec 026 T081); this file decides what it says and
+// for how long.
+static std::string g_statusText;
 static bool g_statusIsError = false;
 static double g_statusHideAt = 0.0; // glfwGetTime deadline; 0 = sticky
 static double g_statusStartedAt = 0.0;
@@ -269,80 +253,14 @@ static bool g_awaitingResult = false; // a capture is in flight
 static int g_statusX = 0;
 static int g_statusY = 0;
 
-#ifdef _WIN32
-static LRESULT CALLBACK StatusWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-    RECORD_CALL();
-    if (msg == WM_PAINT)
-    {
-        PAINTSTRUCT ps;
-        HDC hdc = BeginPaint(hWnd, &ps);
-        RECT rc;
-        GetClientRect(hWnd, &rc);
-        HBRUSH bg = CreateSolidBrush(g_statusIsError ? RGB(120, 30, 30) : RGB(25, 25, 25));
-        FillRect(hdc, &rc, bg);
-        DeleteObject(bg);
-        SetBkMode(hdc, TRANSPARENT);
-        SetTextColor(hdc, g_statusIsError ? RGB(255, 200, 200) : RGB(230, 230, 230));
-        DrawTextW(hdc, g_statusText.c_str(), -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        EndPaint(hWnd, &ps);
-        return 0;
-    }
-    return DefWindowProcW(hWnd, msg, wParam, lParam);
-}
-#endif
-
-static void showStatus(const std::wstring &text, bool isError, double holdSeconds)
+static void showStatus(const std::string &text, bool isError, double holdSeconds)
 {
     RECORD_CALL();
     g_statusText = text;
     g_statusIsError = isError;
     g_statusHideAt = holdSeconds > 0.0 ? glfwGetTime() + holdSeconds : 0.0;
-#ifndef _WIN32
-    LOG_INFO("Capture status{}: {}\n", isError ? " (error)" : "", wideToUtf8(text));
-#else
-
-    if (!g_statusClassRegistered)
-    {
-        WNDCLASSEXW wc{};
-        wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = StatusWndProc;
-        wc.hInstance = GetModuleHandleW(nullptr);
-        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-        wc.lpszClassName = STATUS_CLASSW;
-        RegisterClassExW(&wc);
-        g_statusClassRegistered = true;
-    }
-
-    // At least 260 wide, and as wide as the text needs: the messages come
-    // from the lookup now, and a translation is often longer than the
-    // English this width was chosen for (spec 024, FR-009).
-    int kW = 260;
-    constexpr int kH = 34;
-    if (!g_statusWindow)
-    {
-        g_statusWindow = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
-                                         STATUS_CLASSW, L"", WS_POPUP, g_statusX, g_statusY, kW, kH, nullptr, nullptr,
-                                         GetModuleHandleW(nullptr), nullptr);
-        if (g_statusWindow)
-        {
-            SetLayeredWindowAttributes(g_statusWindow, 0, 225, LWA_ALPHA);
-        }
-    }
-    if (g_statusWindow)
-    {
-        // Measured with the window's own DC, so with the font WM_PAINT draws in.
-        if (HDC dc = GetDC(g_statusWindow))
-        {
-            RECT need{0, 0, 0, 0};
-            DrawTextW(dc, g_statusText.c_str(), -1, &need, DT_CALCRECT | DT_SINGLELINE);
-            ReleaseDC(g_statusWindow, dc);
-            kW = (std::max)(kW, static_cast<int>(need.right - need.left) + 24);
-        }
-        SetWindowPos(g_statusWindow, HWND_TOPMOST, g_statusX, g_statusY, kW, kH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        InvalidateRect(g_statusWindow, nullptr, TRUE);
-    }
-#endif
+    LOG_INFO("Capture status{}: {}\n", isError ? " (error)" : "", text);
+    CaptureToast::show(g_statusText, g_statusIsError, g_statusX, g_statusY);
 }
 
 void hideCaptureStatus()
@@ -350,12 +268,7 @@ void hideCaptureStatus()
     RECORD_CALL();
     g_awaitingResult = false;
     g_statusHideAt = 0.0;
-#ifdef _WIN32
-    if (g_statusWindow)
-    {
-        ShowWindow(g_statusWindow, SW_HIDE);
-    }
-#endif
+    CaptureToast::hide();
 }
 
 void noteCaptureSubmitted(double x, double y, bool engineReady)
@@ -371,12 +284,12 @@ void noteCaptureSubmitted(double x, double y, bool engineReady)
     if (!engineReady)
     {
         g_awaitingResult = false;
-        showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr("capture.status.models_failed")), true, 4.0);
+        showStatus(KaiwaUI::Text::tr("capture.status.models_failed"), true, 4.0);
         return;
     }
     g_awaitingResult = true;
     g_statusStartedAt = glfwGetTime();
-    showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr("capture.status.recognizing")), false, 0.0);
+    showStatus(KaiwaUI::Text::tr("capture.status.recognizing"), false, 0.0);
 }
 
 void updateCaptureStatus()
@@ -399,7 +312,7 @@ void updateCaptureStatus()
         if (now - g_statusStartedAt > budget)
         {
             g_awaitingResult = false;
-            showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr("capture.status.timed_out")), true, 3.0);
+            showStatus(KaiwaUI::Text::tr("capture.status.timed_out"), true, 3.0);
         }
     }
 #endif
@@ -643,9 +556,9 @@ void presentOcrResult(bool takeFocus)
         else
         {
             g_awaitingResult = false;
-            showStatus(KaiwaUI::Text::wide(KaiwaUI::Text::tr(dictionaries == DictionaryState::Missing
-                                                                 ? "capture.status.no_dictionary"
-                                                                 : "capture.status.dictionaries_incomplete")),
+            showStatus(KaiwaUI::Text::tr(dictionaries == DictionaryState::Missing
+                                             ? "capture.status.no_dictionary"
+                                             : "capture.status.dictionaries_incomplete"),
                        true, 6.0);
         }
         requestDismissHotkey(true);
@@ -665,9 +578,8 @@ void presentOcrResult(bool takeFocus)
             std::any_of(cachedOcrResult.items.begin(), cachedOcrResult.items.end(),
                         [](const auto &item) { return item.confidence >= 0.3f && !item.text.empty(); });
         g_awaitingResult = false;
-        showStatus(KaiwaUI::Text::wide(
-                       KaiwaUI::Text::tr(readSomething ? "capture.status.no_japanese" : "capture.status.no_text")),
-                   true, 2.5);
+        showStatus(KaiwaUI::Text::tr(readSomething ? "capture.status.no_japanese" : "capture.status.no_text"), true,
+                   2.5);
         FocusTour::noteNoJapanese();
     }
     (void)takeFocus;

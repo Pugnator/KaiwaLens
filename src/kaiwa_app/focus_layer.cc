@@ -1,21 +1,28 @@
 /**
  * @file focus_layer.cc
  * @brief What the focus tour draws (spec 023). See the header.
+ *
+ * The geometry is the GDI caption's, number for number, so the owner's
+ * side-by-side judgement (spec 026 T082) compares drawing and not layout:
+ * 18-pixel padding, 10-pixel gaps, the title at 18, the body at 15 and
+ * "Step 2 of 6" at 12, buttons 32 tall, all at 100% and scaled with the
+ * monitor. The type is the app's own font rather than Segoe UI.
  */
 
 #include "focus_layer.hpp"
-// Native Win32 and GDI until the tour's windows move to GLFW + ImGui on
-// both systems (spec 026 T078); windows.h no longer comes in through
-// kaiwa_app.hpp.
-#include <windows.h>
 
-#include "kaiwa_app.hpp"
+#include "host_window.hpp"
 #include "kaiwa_theme.hpp"
-#include "logger/log.hpp"
 #include "ui_text.hpp"
+
+#include "kaiwa/platform/overlay.hpp"
+#include "logger/log.hpp"
+#include "metrics/profiler.hpp"
 
 #include <algorithm>
 #include <atomic>
+#include <cfloat>
+#include <cmath>
 #include <vector>
 
 namespace FocusLayer
@@ -23,146 +30,106 @@ namespace FocusLayer
 
 namespace
 {
-constexpr wchar_t kDimClass[] = L"KaiwaTourDim";
-constexpr wchar_t kCaptionClass[] = L"KaiwaTourCaption";
-
 /// How dark the dim is. [H] - dark enough that the lit element is plainly
 /// the thing to look at, light enough that the learner can still see what
-/// the rest of their screen was.
-constexpr BYTE kDimAlpha = 150;
-/// Rounded corners on the hole, in 96-dpi pixels.
-constexpr int kHoleRadius = 12;
+/// the rest of their screen was. 150 of 255, as the GDI dim had it.
+constexpr float kDimAlpha = 150.0f / 255.0f;
+/// The hole's corner radius at 100%: GDI's round-rect region was given a
+/// 12-pixel ellipse, which is a 6-pixel radius.
+constexpr float kHoleRadius = 6.0f;
 
-HWND g_dim = nullptr;
-HWND g_caption = nullptr;
+KaiwaUI::HostWindow g_dim({"KaiwaLens tour dim", /*ordinary=*/false, /*clickThrough=*/true});
+KaiwaUI::HostWindow g_caption({"KaiwaLens tour", /*ordinary=*/false, /*clickThrough=*/false});
+
 CaptionView g_view;
 unsigned g_dpi = 96;
 std::atomic<int> g_action{static_cast<int>(Action::None)};
 
-// What is on screen now, so an unchanged step costs nothing: no region
-// rebuilt, no repaint, no z-order shuffle.
+// What is on screen now, so an unchanged step costs nothing.
 Tour::Rect g_shownMonitor;
 std::optional<Tour::Rect> g_shownHole;
 Tour::Rect g_shownCaption;
 bool g_dimShown = false;
+bool g_captionShown = false;
+/// The dim is drawn once per change of its hole: a window that is not drawn
+/// again keeps what it showed.
+bool g_dimDirty = false;
 
+float at(float base, unsigned dpi)
+{
+    return base * static_cast<float>(dpi) / 96.0f;
+}
+
+ImU32 colour(const ImVec4 &c)
+{
+    return ImGui::ColorConvertFloat4ToU32(ImVec4(c.x, c.y, c.z, 1.0f));
+}
+
+// ── The caption's geometry, shared by measuring and drawing ────────────
 struct Button
 {
-    RECT rect{};
+    ImVec2 min;
+    ImVec2 max;
     Action action = Action::None;
-    std::wstring label;
+    std::string label;
     bool primary = false;
 };
-std::vector<Button> g_buttons;
-int g_hover = -1;
 
-int scaled(int base, unsigned dpi)
-{
-    return MulDiv(base, static_cast<int>(dpi), 96);
-}
-
-COLORREF colour(const ImVec4 &c)
-{
-    const auto channel = [](float v) { return static_cast<BYTE>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
-    return RGB(channel(c.x), channel(c.y), channel(c.z));
-}
-
-// ── Fonts, per monitor scaling ─────────────────────────────────────────
-struct Fonts
-{
-    unsigned dpi = 0;
-    HFONT title = nullptr;
-    HFONT body = nullptr;
-    HFONT small = nullptr;
-};
-Fonts g_fonts;
-
-HFONT makeFont(int pixels, int weight)
-{
-    // Segoe UI: the Windows interface face. The captions are English
-    // (spec 023, Assumptions); nothing Japanese is drawn here.
-    return CreateFontW(-pixels, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                       CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-}
-
-const Fonts &fontsFor(unsigned dpi)
-{
-    if (g_fonts.dpi != dpi)
-    {
-        for (HFONT font : {g_fonts.title, g_fonts.body, g_fonts.small})
-        {
-            if (font != nullptr)
-            {
-                DeleteObject(font);
-            }
-        }
-        g_fonts.dpi = dpi;
-        g_fonts.title = makeFont(scaled(18, dpi), FW_SEMIBOLD);
-        g_fonts.body = makeFont(scaled(15, dpi), FW_NORMAL);
-        g_fonts.small = makeFont(scaled(12, dpi), FW_NORMAL);
-    }
-    return g_fonts;
-}
-
-// ── The caption's geometry, shared by measuring and painting ──────────
 struct CaptionGeometry
 {
-    RECT title{};
-    RECT position{};
-    RECT body{};
+    float titleSize = 0;
+    float bodySize = 0;
+    float smallSize = 0;
+    ImVec2 title;
+    float titleWrap = 0;
+    ImVec2 position;
+    ImVec2 body;
+    float bodyWrap = 0;
     std::vector<Button> buttons;
-    int height = 0;
+    float height = 0;
 };
 
-int textHeight(HDC dc, HFONT font, const std::wstring &text, int width, UINT flags)
+float wrappedHeight(ImFont *font, float size, const std::string &text, float wrap)
 {
-    if (text.empty() || width <= 0)
+    if (text.empty() || wrap <= 0.0f)
     {
-        return 0;
+        return 0.0f;
     }
-    SelectObject(dc, font);
-    RECT r{0, 0, width, 0};
-    DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &r, flags | DT_CALCRECT);
-    return r.bottom - r.top;
+    return font->CalcTextSizeA(size, FLT_MAX, wrap, text.c_str()).y;
 }
 
-int textWidth(HDC dc, HFONT font, const std::wstring &text)
+CaptionGeometry layoutCaption(ImFont *font, const CaptionView &view, float width, unsigned dpi)
 {
-    SelectObject(dc, font);
-    SIZE size{};
-    GetTextExtentPoint32W(dc, text.c_str(), static_cast<int>(text.size()), &size);
-    return size.cx;
-}
-
-CaptionGeometry layoutCaption(HDC dc, const CaptionView &view, int width, unsigned dpi)
-{
-    const Fonts &fonts = fontsFor(dpi);
-    const int pad = scaled(18, dpi);
-    const int gap = scaled(10, dpi);
-    const int inner = width - 2 * pad;
-
     CaptionGeometry g;
-    int y = pad;
+    g.titleSize = at(18, dpi);
+    g.bodySize = at(15, dpi);
+    g.smallSize = at(12, dpi);
+    const float pad = at(18, dpi);
+    const float gap = at(10, dpi);
+    const float inner = width - 2 * pad;
+    float y = pad;
 
     // "Step 2 of 6", top right, beside the title.
-    const int positionWidth = view.position.empty() ? 0 : textWidth(dc, fonts.small, view.position);
-    const int titleWidth = std::max(1, inner - (positionWidth > 0 ? positionWidth + gap : 0));
-    const int titleH = textHeight(dc, fonts.title, view.title, titleWidth, DT_WORDBREAK);
-    g.title = RECT{pad, y, pad + titleWidth, y + titleH};
-    g.position = RECT{width - pad - positionWidth, y, width - pad, y + titleH};
-    y += titleH + (titleH > 0 ? gap : 0);
+    const float positionWidth =
+        view.position.empty() ? 0.0f : font->CalcTextSizeA(g.smallSize, FLT_MAX, 0.0f, view.position.c_str()).x;
+    g.titleWrap = (std::max)(1.0f, inner - (positionWidth > 0 ? positionWidth + gap : 0.0f));
+    const float titleH = wrappedHeight(font, g.titleSize, view.title, g.titleWrap);
+    g.title = ImVec2(pad, y);
+    g.position = ImVec2(width - pad - positionWidth, y);
+    y += titleH + (titleH > 0 ? gap : 0.0f);
 
-    const int bodyH = textHeight(dc, fonts.body, view.body, inner, DT_WORDBREAK);
-    g.body = RECT{pad, y, pad + inner, y + bodyH};
+    g.bodyWrap = inner;
+    const float bodyH = wrappedHeight(font, g.bodySize, view.body, g.bodyWrap);
+    g.body = ImVec2(pad, y);
     y += bodyH + gap;
 
     // Buttons, right-aligned: Leave, Skip, then the primary Next.
-    const int buttonH = scaled(32, dpi);
-    const int buttonPad = scaled(14, dpi);
-    const int buttonGap = scaled(8, dpi);
+    const float buttonH = at(32, dpi);
+    const float buttonPad = at(14, dpi);
+    const float buttonGap = at(8, dpi);
     struct Want
     {
-        const std::wstring *label;
+        const std::string *label;
         Action action;
         bool primary;
     };
@@ -171,255 +138,139 @@ CaptionGeometry layoutCaption(HDC dc, const CaptionView &view, int width, unsign
         {&view.skipLabel, Action::Skip, false},
         {&view.nextLabel, Action::Next, true},
     };
-    int x = width - pad;
-    std::vector<Button> row;
+    float x = width - pad;
     for (auto it = std::rbegin(wants); it != std::rend(wants); ++it)
     {
         if (it->label->empty())
         {
             continue;
         }
-        const int w = textWidth(dc, fonts.body, *it->label) + 2 * buttonPad;
-        row.push_back(Button{RECT{x - w, y, x, y + buttonH}, it->action, *it->label, it->primary});
+        const float w = font->CalcTextSizeA(g.bodySize, FLT_MAX, 0.0f, it->label->c_str()).x + 2 * buttonPad;
+        g.buttons.push_back(Button{ImVec2(x - w, y), ImVec2(x, y + buttonH), it->action, *it->label, it->primary});
         x -= w + buttonGap;
     }
-    std::reverse(row.begin(), row.end());
-    g.buttons = std::move(row);
+    std::reverse(g.buttons.begin(), g.buttons.end());
     y += buttonH;
 
     g.height = y + pad;
     return g;
 }
 
-// ── Painting ───────────────────────────────────────────────────────────
-void paintCaption(HWND hwnd)
+// ── Drawing ────────────────────────────────────────────────────────────
+void drawCaption()
 {
-    PAINTSTRUCT ps;
-    HDC screen = BeginPaint(hwnd, &ps);
-    RECT client{};
-    GetClientRect(hwnd, &client);
-    const int w = client.right;
-    const int h = client.bottom;
-
-    // Double-buffered: a caption that repaints under the pointer as a
-    // button lights up must not flicker.
-    HDC dc = CreateCompatibleDC(screen);
-    HBITMAP bitmap = CreateCompatibleBitmap(screen, w, h);
-    HGDIOBJ oldBitmap = SelectObject(dc, bitmap);
-
     const KaiwaPalette &p = kaiwaTheme();
-    const Fonts &fonts = fontsFor(g_dpi);
+    ImFont *font = g_caption.font();
+    ImDrawList *draw = ImGui::GetBackgroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    const CaptionGeometry g = layoutCaption(font, g_view, size.x, g_dpi);
 
-    HBRUSH background = CreateSolidBrush(colour(p.surface));
-    FillRect(dc, &client, background);
-    DeleteObject(background);
+    draw->AddRectFilled(ImVec2(0, 0), size, colour(p.surface));
+    draw->AddRect(ImVec2(0, 0), size, colour(p.accent), 0.0f, 0, (std::max)(1.0f, at(1, g_dpi)));
 
-    HPEN border = CreatePen(PS_SOLID, std::max(1, scaled(1, g_dpi)), colour(p.accent));
-    HGDIOBJ oldPen = SelectObject(dc, border);
-    HGDIOBJ oldBrush = SelectObject(dc, GetStockObject(NULL_BRUSH));
-    Rectangle(dc, 0, 0, w, h);
+    draw->AddText(font, g.titleSize, g.title, colour(p.ink), g_view.title.c_str(), nullptr, g.titleWrap);
+    draw->AddText(font, g.smallSize, g.position, colour(p.inkSoft), g_view.position.c_str());
+    draw->AddText(font, g.bodySize, g.body, colour(p.ink), g_view.body.c_str(), nullptr, g.bodyWrap);
 
-    CaptionGeometry g = layoutCaption(dc, g_view, w, g_dpi);
-    g_buttons = g.buttons;
-
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, colour(p.ink));
-    SelectObject(dc, fonts.title);
-    DrawTextW(dc, g_view.title.c_str(), static_cast<int>(g_view.title.size()), &g.title, DT_WORDBREAK);
-
-    SetTextColor(dc, colour(p.inkSoft));
-    SelectObject(dc, fonts.small);
-    DrawTextW(dc, g_view.position.c_str(), static_cast<int>(g_view.position.size()), &g.position,
-              DT_RIGHT | DT_SINGLELINE);
-
-    SetTextColor(dc, colour(p.ink));
-    SelectObject(dc, fonts.body);
-    DrawTextW(dc, g_view.body.c_str(), static_cast<int>(g_view.body.size()), &g.body, DT_WORDBREAK);
-
-    const int radius = scaled(8, g_dpi);
-    for (std::size_t i = 0; i < g.buttons.size(); ++i)
+    bool overButton = false;
+    const float rounding = at(4, g_dpi);
+    for (const Button &b : g.buttons)
     {
-        const Button &b = g.buttons[i];
-        const bool hover = static_cast<int>(i) == g_hover;
+        const bool hover = ImGui::IsMouseHoveringRect(b.min, b.max, false);
+        overButton = overButton || hover;
         const ImVec4 &fill = b.primary ? (hover ? p.accentHover : p.accent) : (hover ? p.surfaceAlt : p.surface);
-        HBRUSH brush = CreateSolidBrush(colour(fill));
-        HPEN pen = CreatePen(PS_SOLID, std::max(1, scaled(1, g_dpi)), colour(b.primary ? p.accent : p.line));
-        SelectObject(dc, brush);
-        SelectObject(dc, pen);
-        RoundRect(dc, b.rect.left, b.rect.top, b.rect.right, b.rect.bottom, radius, radius);
-        SelectObject(dc, GetStockObject(NULL_BRUSH));
-        SelectObject(dc, border);
-        DeleteObject(brush);
-        DeleteObject(pen);
-
-        SetTextColor(dc, colour(b.primary ? p.accentInk : p.ink));
-        RECT label = b.rect;
-        DrawTextW(dc, b.label.c_str(), static_cast<int>(b.label.size()), &label,
-                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    }
-
-    SelectObject(dc, oldPen);
-    SelectObject(dc, oldBrush);
-    DeleteObject(border);
-
-    BitBlt(screen, 0, 0, w, h, dc, 0, 0, SRCCOPY);
-    SelectObject(dc, oldBitmap);
-    DeleteObject(bitmap);
-    DeleteDC(dc);
-    EndPaint(hwnd, &ps);
-}
-
-int buttonAt(POINT pt)
-{
-    for (std::size_t i = 0; i < g_buttons.size(); ++i)
-    {
-        if (PtInRect(&g_buttons[i].rect, pt))
+        draw->AddRectFilled(b.min, b.max, colour(fill), rounding);
+        draw->AddRect(b.min, b.max, colour(b.primary ? p.accent : p.line), rounding, 0, (std::max)(1.0f, at(1, g_dpi)));
+        const ImVec2 label = font->CalcTextSizeA(g.bodySize, FLT_MAX, 0.0f, b.label.c_str());
+        draw->AddText(
+            font, g.bodySize,
+            ImVec2(std::floor((b.min.x + b.max.x - label.x) * 0.5f), std::floor((b.min.y + b.max.y - label.y) * 0.5f)),
+            colour(b.primary ? p.accentInk : p.ink), b.label.c_str());
+        if (hover && ImGui::IsMouseReleased(ImGuiMouseButton_Left))
         {
-            return static_cast<int>(i);
+            g_action.store(static_cast<int>(b.action));
         }
     }
-    return -1;
-}
-
-// ── Window procedures ──────────────────────────────────────────────────
-LRESULT CALLBACK dimProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-    switch (msg)
+    if (overButton)
     {
-    case WM_MOUSEACTIVATE:
-        // The one line FR-004 rests on: pressing the dim never activates
-        // anything, so a video in the background keeps its focus.
-        return MA_NOACTIVATE;
-    case WM_LBUTTONDOWN:
-    case WM_LBUTTONUP:
-    case WM_LBUTTONDBLCLK:
-    case WM_RBUTTONDOWN:
-    case WM_RBUTTONUP:
-    case WM_MBUTTONDOWN:
-    case WM_MBUTTONUP:
-    case WM_MOUSEWHEEL:
-    case WM_MOUSEHWHEEL:
-        // Inert (FR-002): the dimmed rest of the screen does nothing.
-        return 0; //-V1037
-    case WM_SETCURSOR:
-        SetCursor(LoadCursor(nullptr, IDC_ARROW));
-        return TRUE;
-    case WM_ERASEBKGND:
-    {
-        RECT r{};
-        GetClientRect(hwnd, &r);
-        FillRect(reinterpret_cast<HDC>(wParam), &r, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-        return 1;
-    }
-    case WM_DPICHANGED:
-        return 0; // placed by show(), never by the suggestion
-    default:
-        return DefWindowProcW(hwnd, msg, wParam, lParam);
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     }
 }
 
-LRESULT CALLBACK captionProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+/// The dim: everything but the hole, in the dim's own pixels. Four bands
+/// around the hole's rectangle, and its corners filled back in round.
+void drawDim()
 {
-    switch (msg)
+    ImDrawList *draw = ImGui::GetBackgroundDrawList();
+    // Hard edges, as the GDI region had: anti-aliased bands would show a
+    // faint seam where two of them meet.
+    draw->Flags &= ~(ImDrawListFlags_AntiAliasedFill | ImDrawListFlags_AntiAliasedLines);
+    const ImU32 black = ImGui::ColorConvertFloat4ToU32(ImVec4(0, 0, 0, kDimAlpha));
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    if (!g_shownHole)
     {
-    case WM_MOUSEACTIVATE:
-        return MA_NOACTIVATE;
-    case WM_PAINT:
-        paintCaption(hwnd);
-        return 0;
-    case WM_ERASEBKGND:
-        return 1; // painted whole, double-buffered
-    case WM_MOUSEMOVE:
-    {
-        const POINT pt{static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))};
-        const int hover = buttonAt(pt);
-        if (hover != g_hover)
-        {
-            g_hover = hover;
-            InvalidateRect(hwnd, nullptr, FALSE);
-        }
-        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hwnd, 0};
-        TrackMouseEvent(&track);
-        return 0;
+        draw->AddRectFilled(ImVec2(0, 0), size, black);
+        return;
     }
-    case WM_MOUSELEAVE:
-        if (g_hover != -1)
-        {
-            g_hover = -1;
-            InvalidateRect(hwnd, nullptr, FALSE);
-        }
-        return 0;
-    case WM_LBUTTONUP:
+    const float l = static_cast<float>(g_shownHole->left - g_shownMonitor.left);
+    const float t = static_cast<float>(g_shownHole->top - g_shownMonitor.top);
+    const float r = static_cast<float>(g_shownHole->right - g_shownMonitor.left);
+    const float b = static_cast<float>(g_shownHole->bottom - g_shownMonitor.top);
+    draw->AddRectFilled(ImVec2(0, 0), ImVec2(size.x, t), black);
+    draw->AddRectFilled(ImVec2(0, b), ImVec2(size.x, size.y), black);
+    draw->AddRectFilled(ImVec2(0, t), ImVec2(l, b), black);
+    draw->AddRectFilled(ImVec2(r, t), ImVec2(size.x, b), black);
+
+    // Each corner: the square between the hole's corner and its arc, as a
+    // fan from the corner - the region is star-shaped from there.
+    const float radius = (std::min)({at(kHoleRadius, g_dpi), (r - l) * 0.5f, (b - t) * 0.5f});
+    if (radius < 1.0f)
     {
-        const POINT pt{static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))};
-        if (const int hit = buttonAt(pt); hit >= 0)
-        {
-            g_action.store(static_cast<int>(g_buttons[static_cast<std::size_t>(hit)].action));
-        }
-        return 0;
+        return;
     }
-    case WM_SETCURSOR:
+    struct Corner
     {
-        POINT pt{};
-        GetCursorPos(&pt);
-        ScreenToClient(hwnd, &pt);
-        SetCursor(LoadCursor(nullptr, buttonAt(pt) >= 0 ? IDC_HAND : IDC_ARROW));
-        return TRUE;
-    }
-    case WM_DPICHANGED:
-        return 0;
-    default:
-        return DefWindowProcW(hwnd, msg, wParam, lParam);
+        ImVec2 corner;
+        ImVec2 centre;
+        float from;
+    };
+    constexpr float kPi = 3.14159265f;
+    const Corner corners[] = {
+        {ImVec2(l, t), ImVec2(l + radius, t + radius), kPi},
+        {ImVec2(r, t), ImVec2(r - radius, t + radius), 1.5f * kPi},
+        {ImVec2(r, b), ImVec2(r - radius, b - radius), 0.0f},
+        {ImVec2(l, b), ImVec2(l + radius, b - radius), 0.5f * kPi},
+    };
+    constexpr int kSteps = 8;
+    for (const Corner &c : corners)
+    {
+        for (int i = 0; i < kSteps; ++i)
+        {
+            const float a0 = c.from + 0.5f * kPi * static_cast<float>(i) / kSteps;
+            const float a1 = c.from + 0.5f * kPi * static_cast<float>(i + 1) / kSteps;
+            draw->AddTriangleFilled(
+                c.corner, ImVec2(c.centre.x + radius * std::cos(a0), c.centre.y + radius * std::sin(a0)),
+                ImVec2(c.centre.x + radius * std::cos(a1), c.centre.y + radius * std::sin(a1)), black);
+        }
     }
 }
 
-bool ensureWindows()
+/// Where the dim takes clicks: all of it but the hole's rectangle, in its
+/// own pixels. The hole's rounded corners let clicks through too - a few
+/// pixels, where GDI's region swallowed them.
+std::vector<Kaiwa::Platform::Rect> dimRegion(const Tour::Rect &monitor, const std::optional<Tour::Rect> &hole)
 {
-    if (g_dim != nullptr && g_caption != nullptr)
+    const int w = monitor.width();
+    const int h = monitor.height();
+    if (!hole || hole->empty())
     {
-        return true;
+        return {{0, 0, w, h}};
     }
-    HINSTANCE instance = GetModuleHandleW(nullptr);
-    WNDCLASSEXW dimClass{};
-    dimClass.cbSize = sizeof(dimClass);
-    dimClass.lpfnWndProc = dimProc;
-    dimClass.hInstance = instance;
-    dimClass.lpszClassName = kDimClass;
-    dimClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    RegisterClassExW(&dimClass); // fails harmlessly when already registered
-
-    WNDCLASSEXW captionClass{};
-    captionClass.cbSize = sizeof(captionClass);
-    captionClass.lpfnWndProc = captionProc;
-    captionClass.hInstance = instance;
-    captionClass.lpszClassName = kCaptionClass;
-    captionClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    RegisterClassExW(&captionClass);
-
-    // The OCR popups' styles (ocr_overlay_window.cc): topmost, off the
-    // taskbar, never activated. Proven not to take focus from a video.
-    constexpr DWORD kExStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-    if (g_dim == nullptr)
-    {
-        g_dim = CreateWindowExW(kExStyle | WS_EX_LAYERED, kDimClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
-                                instance, nullptr);
-        if (g_dim != nullptr)
-        {
-            SetLayeredWindowAttributes(g_dim, 0, kDimAlpha, LWA_ALPHA);
-        }
-    }
-    if (g_caption == nullptr)
-    {
-        g_caption = CreateWindowExW(kExStyle, kCaptionClass,
-                                    KaiwaUI::Text::wide(KaiwaUI::Text::tr("tour.window_title")).c_str(), WS_POPUP, 0, 0,
-                                    1, 1, nullptr, nullptr, instance, nullptr);
-    }
-    if (g_dim == nullptr || g_caption == nullptr)
-    {
-        LOG_INFO("Focus tour: could not create its windows (error {})\n", GetLastError());
-        return false;
-    }
-    return true;
+    const int l = hole->left - monitor.left;
+    const int t = hole->top - monitor.top;
+    const int r = hole->right - monitor.left;
+    const int b = hole->bottom - monitor.top;
+    return {{0, 0, w, t}, {0, b, w, h - b}, {0, t, l, b - t}, {r, t, w - r, b - t}};
 }
 
 bool sameText(const CaptionView &a, const CaptionView &b)
@@ -427,110 +278,134 @@ bool sameText(const CaptionView &a, const CaptionView &b)
     return a.title == b.title && a.body == b.body && a.position == b.position && a.nextLabel == b.nextLabel &&
            a.skipLabel == b.skipLabel && a.leaveLabel == b.leaveLabel;
 }
+
+bool ensureWindows()
+{
+    const bool fresh = g_caption.window() == nullptr;
+    if (!g_dim.create() || !g_caption.create())
+    {
+        LOG_INFO("Focus tour: could not create its windows\n");
+        return false;
+    }
+    if (fresh)
+    {
+        // Worded in the learner's language from the start, as the GDI
+        // caption was; refreshText() keeps it so.
+        g_caption.setTitle(KaiwaUI::Text::tr("tour.window_title"));
+    }
+    return true;
+}
 } // namespace
 
 Tour::Size measureCaption(const CaptionView &view, int width, unsigned monitorDpi)
 {
-    HDC dc = CreateCompatibleDC(nullptr);
-    const CaptionGeometry g = layoutCaption(dc, view, width, monitorDpi == 0 ? 96 : monitorDpi);
-    DeleteDC(dc);
-    return Tour::Size{width, g.height};
+    RECORD_CALL();
+    if (!ensureWindows())
+    {
+        return Tour::Size{width, 0};
+    }
+    float height = 0.0f;
+    g_caption.withContext(
+        [&]
+        {
+            height = layoutCaption(g_caption.font(), view, static_cast<float>(width), monitorDpi == 0 ? 96 : monitorDpi)
+                         .height;
+        });
+    return Tour::Size{width, static_cast<int>(std::ceil(height))};
 }
 
 void show(const Tour::Rect &monitor, const std::optional<Tour::Rect> &hole, const Tour::Rect &caption,
           const CaptionView &view, unsigned monitorDpi, bool dim)
 {
+    RECORD_CALL();
     if (!ensureWindows())
     {
         return;
     }
-    const bool textChanged = !sameText(view, g_view) || monitorDpi != g_dpi;
-    g_view = view;
-    g_dpi = monitorDpi == 0 ? 96 : monitorDpi;
+    const unsigned dpi = monitorDpi == 0 ? 96 : monitorDpi;
+    const bool dpiChanged = dpi != g_dpi;
+    if (!sameText(view, g_view))
+    {
+        g_view = view;
+    }
+    g_dpi = dpi;
 
     bool moved = false;
     if (dim)
     {
-        if (!g_dimShown || !(monitor == g_shownMonitor) || hole != g_shownHole)
+        if (!g_dimShown || !(monitor == g_shownMonitor) || hole != g_shownHole || dpiChanged)
         {
-            // Region = the monitor minus the hole. Outside the region is not
-            // part of the window at all, so input there reaches what is
-            // underneath: the lit element (research R2).
-            const int w = monitor.width();
-            const int h = monitor.height();
-            HRGN region = CreateRectRgn(0, 0, w, h);
-            if (hole && !hole->empty())
-            {
-                const int r = scaled(kHoleRadius, g_dpi);
-                HRGN cut = CreateRoundRectRgn(hole->left - monitor.left, hole->top - monitor.top,
-                                              hole->right - monitor.left + 1, hole->bottom - monitor.top + 1, r, r);
-                CombineRgn(region, region, cut, RGN_DIFF);
-                DeleteObject(cut);
-            }
-            SetWindowPos(g_dim, HWND_TOPMOST, monitor.left, monitor.top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            SetWindowRgn(g_dim, region, TRUE); // the window owns the region from here
+            g_dim.place(monitor.left, monitor.top, monitor.width(), monitor.height());
+            g_dim.setInputRegion(dimRegion(monitor, hole));
+            g_dim.show();
             g_shownMonitor = monitor;
             g_shownHole = hole;
             g_dimShown = true;
+            g_dimDirty = true;
             moved = true;
         }
     }
     else if (g_dimShown)
     {
-        ShowWindow(g_dim, SW_HIDE);
+        g_dim.hide();
         g_dimShown = false;
     }
 
-    if (moved || !(caption == g_shownCaption) || !IsWindowVisible(g_caption))
+    if (moved || !(caption == g_shownCaption) || !g_captionShown)
     {
+        g_caption.place(caption.left, caption.top, caption.width(), caption.height());
+        g_caption.show();
         // After the dim, so the caption is above it.
-        SetWindowPos(g_caption, HWND_TOPMOST, caption.left, caption.top, caption.width(), caption.height(),
-                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        g_caption.raise();
         g_shownCaption = caption;
-        InvalidateRect(g_caption, nullptr, FALSE);
+        g_captionShown = true;
     }
-    else if (textChanged)
+}
+
+void frame()
+{
+    RECORD_CALL();
+    g_dim.followPointer();
+    if (g_dimShown && g_dimDirty)
     {
-        g_hover = -1;
-        InvalidateRect(g_caption, nullptr, FALSE);
+        g_dimDirty = false;
+        g_dim.frame(drawDim, ImVec4(0, 0, 0, 0));
+    }
+    if (g_captionShown)
+    {
+        // Every frame: its buttons light under the pointer.
+        g_caption.frame(drawCaption, kaiwaTheme().surface);
     }
 }
 
 void refreshText()
 {
-    if (g_caption != nullptr)
-    {
-        SetWindowTextW(g_caption, KaiwaUI::Text::wide(KaiwaUI::Text::tr("tour.window_title")).c_str());
-    }
+    RECORD_CALL();
+    g_caption.setTitle(KaiwaUI::Text::tr("tour.window_title"));
 }
 
 void hide()
 {
-    if (g_dim != nullptr)
-    {
-        ShowWindow(g_dim, SW_HIDE);
-    }
-    if (g_caption != nullptr)
-    {
-        ShowWindow(g_caption, SW_HIDE);
-    }
+    RECORD_CALL();
+    g_dim.hide();
+    g_caption.hide();
     g_dimShown = false;
+    g_captionShown = false;
     g_shownHole.reset();
     g_shownMonitor = {};
     g_shownCaption = {};
-    g_hover = -1;
 }
 
 void raise()
 {
-    constexpr UINT kFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-    if (g_dimShown && g_dim != nullptr)
+    RECORD_CALL();
+    if (g_dimShown)
     {
-        SetWindowPos(g_dim, HWND_TOPMOST, 0, 0, 0, 0, kFlags);
+        g_dim.raise();
     }
-    if (g_caption != nullptr && IsWindowVisible(g_caption))
+    if (g_captionShown)
     {
-        SetWindowPos(g_caption, HWND_TOPMOST, 0, 0, 0, 0, kFlags);
+        g_caption.raise();
     }
 }
 
@@ -539,24 +414,46 @@ Action takeAction()
     return static_cast<Action>(g_action.exchange(static_cast<int>(Action::None)));
 }
 
+Snapshot snapshot()
+{
+    RECORD_CALL();
+    Snapshot s;
+    s.captionShown = g_captionShown && g_caption.visible();
+    s.dimShown = g_dimShown && g_dim.visible();
+    s.caption = g_shownCaption;
+    s.dim = g_shownMonitor;
+    s.hole = g_shownHole;
+    s.tookFocus = (g_caption.window() != nullptr && Kaiwa::Platform::Overlay::isForeground(g_caption.window())) ||
+                  (g_dim.window() != nullptr && Kaiwa::Platform::Overlay::isForeground(g_dim.window()));
+    return s;
+}
+
+bool dimTakesClickAt(int x, int y)
+{
+    RECORD_CALL();
+    if (!g_dimShown)
+    {
+        return false;
+    }
+    for (const Kaiwa::Platform::Rect &r : dimRegion(g_shownMonitor, g_shownHole))
+    {
+        const int lx = x - g_shownMonitor.left;
+        const int ly = y - g_shownMonitor.top;
+        if (lx >= r.x && ly >= r.y && lx < r.x + r.width && ly < r.y + r.height)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void shutdown()
 {
-    for (HWND *window : {&g_dim, &g_caption})
-    {
-        if (*window != nullptr)
-        {
-            DestroyWindow(*window);
-            *window = nullptr;
-        }
-    }
-    for (HFONT font : {g_fonts.title, g_fonts.body, g_fonts.small})
-    {
-        if (font != nullptr)
-        {
-            DeleteObject(font);
-        }
-    }
-    g_fonts = {};
+    RECORD_CALL();
+    g_dim.destroy();
+    g_caption.destroy();
+    g_dimShown = false;
+    g_captionShown = false;
 }
 
 } // namespace FocusLayer

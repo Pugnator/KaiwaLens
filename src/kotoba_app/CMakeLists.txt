@@ -187,8 +187,11 @@ add_executable(KOTOBA_UI_TESTS
   # caption beside and never on the lit thing, the windows never taking
   # focus - is checked here, on the real windows.
   ${KAIWA_APP_DIR}/focus_tour.cc
-  # Native Windows windows until spec 026 T079-T080 (research R9).
-  $<IF:$<PLATFORM_ID:Windows>,${KAIWA_APP_DIR}/focus_layer.cc;${KAIWA_APP_DIR}/practice_page.cc,${KAIWA_APP_DIR}/r9_unavailable.cc>
+  # ImGui windows of their own on every system (spec 026 T079-T080, R9).
+  ${KAIWA_APP_DIR}/host_window.cc
+  ${KAIWA_APP_DIR}/capture_toast.cc
+  ${KAIWA_APP_DIR}/focus_layer.cc
+  ${KAIWA_APP_DIR}/practice_page.cc
   ${KAIWA_APP_DIR}/tour_anchors.cc
   ${KAIWA_APP_DIR}/tour_model.cc
   ${KAIWA_APP_DIR}/tour_layout.cc

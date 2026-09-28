@@ -26,6 +26,10 @@ void close();
 /// Word the title and the page again, after a language switch.
 void refreshText();
 
+/// Once per frame, after the main window's: drawn while it is open, and
+/// its close box answered (spec 026 T080 - it is an ImGui window now).
+void frame();
+
 /// Destroy it. At exit.
 void shutdown();
 

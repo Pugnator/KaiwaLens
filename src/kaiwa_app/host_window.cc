@@ -1,0 +1,362 @@
+/**
+ * @file host_window.cc
+ * @brief A window of KaiwaLens's own beside the main one. See the header.
+ */
+
+#include "host_window.hpp"
+
+#include "backends/imgui_impl_opengl3.h"
+#include "glad/glad.h"
+#include <GLFW/glfw3.h>
+
+#include "kaiwa/platform/display.hpp"
+#include "kaiwa/platform/icon.hpp"
+#include "kaiwa/platform/overlay.hpp"
+
+#include "app_fonts.hpp"
+#include "logger/log.hpp"
+#include "window_identity.hpp"
+#include "metrics/profiler.hpp"
+
+#include <algorithm>
+#include <cfloat>
+
+namespace KaiwaUI
+{
+
+HostWindow::HostWindow(Options options) : m_options(options)
+{
+}
+
+void HostWindow::onMouseButton(GLFWwindow *window, int button, int action, int)
+{
+    auto *self = static_cast<HostWindow *>(glfwGetWindowUserPointer(window));
+    if (self != nullptr && button == GLFW_MOUSE_BUTTON_LEFT)
+    {
+        self->m_buttonEvents.push_back(action == GLFW_PRESS);
+    }
+}
+
+bool HostWindow::create()
+{
+    RECORD_CALL();
+    if (m_window != nullptr)
+    {
+        return true;
+    }
+    GLFWwindow *previousWindow = glfwGetCurrentContext();
+    ImGuiContext *previousContext = ImGui::GetCurrentContext();
+
+    // Hints apply to the window created next (popup_host_window.cc).
+    glfwDefaultWindowHints();
+    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+    glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+    if (m_options.ordinary)
+    {
+        // Dragged onto a monitor with other scaling, it keeps its apparent
+        // size, as the GDI page did on WM_DPICHANGED.
+        glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+    }
+    else
+    {
+        glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
+        glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
+        glfwWindowHint(GLFW_FLOATING, GLFW_TRUE);
+        glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
+        glfwWindowHint(GLFW_FOCUSED, GLFW_FALSE);
+    }
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    hintKaiwaWindowIdentity();
+    m_window = glfwCreateWindow(64, 64, m_options.name, nullptr, nullptr);
+    glfwDefaultWindowHints();
+    if (m_window == nullptr)
+    {
+        LOG_ERROR("{}: GLFW could not create the window\n", m_options.name);
+        return false;
+    }
+    glfwSetWindowUserPointer(m_window, this);
+    glfwSetMouseButtonCallback(m_window, onMouseButton);
+
+    if (m_options.ordinary)
+    {
+        Kaiwa::Platform::Icon::apply(m_window);
+    }
+    else
+    {
+        // Never activated, off the taskbar and Alt-Tab: a click on it leaves
+        // the foreground window where it was.
+        Kaiwa::Platform::Overlay::configure(m_window, {/*topmost=*/true, /*noActivate=*/true, /*toolWindow=*/true});
+        if (m_options.clickThrough)
+        {
+            Kaiwa::Platform::Overlay::setInputRegion(m_window, {});
+        }
+    }
+
+    glfwMakeContextCurrent(m_window);
+    glfwSwapInterval(0); // the main window already waits for vsync
+
+    m_context = ImGui::CreateContext();
+    ImGui::SetCurrentContext(m_context);
+    ImGuiIO &io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+    io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;
+    io.ConfigFlags |= ImGuiConfigFlags_NoKeyboard;
+    // The app's font in an atlas of its own: an atlas shared between two
+    // renderer backends would be updated by both (spec 025 R3). Any size,
+    // on demand - ImGui's fonts are dynamic.
+    m_font = KaiwaUI::Fonts::addBundled(io.Fonts, 18.0f);
+    ImGui_ImplOpenGL3_Init("#version 330");
+
+    m_hand = glfwCreateStandardCursor(GLFW_HAND_CURSOR);
+    m_arrow = glfwCreateStandardCursor(GLFW_ARROW_CURSOR);
+
+    ImGui::SetCurrentContext(previousContext);
+    glfwMakeContextCurrent(previousWindow);
+    LOG_INFO("{}: created ({})\n", m_options.name,
+             m_options.ordinary       ? "an ordinary window"
+             : m_options.clickThrough ? "an overlay, click-through outside its region"
+                                      : "an overlay");
+    return true;
+}
+
+void HostWindow::place(int x, int y, int width, int height)
+{
+    RECORD_CALL();
+    if (m_window == nullptr)
+    {
+        return;
+    }
+    glfwSetWindowPos(m_window, x, y);
+    glfwSetWindowSize(m_window, (std::max)(1, width), (std::max)(1, height));
+}
+
+void HostWindow::show()
+{
+    RECORD_CALL();
+    if (m_window == nullptr)
+    {
+        return;
+    }
+    if (m_options.ordinary)
+    {
+        if (glfwGetWindowAttrib(m_window, GLFW_ICONIFIED) == GLFW_TRUE)
+        {
+            glfwRestoreWindow(m_window);
+        }
+        glfwShowWindow(m_window);
+        // In front of whatever else is open: the tour cuts its hole over it
+        // and must find the page there, not a browser.
+        glfwFocusWindow(m_window);
+    }
+    else
+    {
+        // Topmost again after showing: a show after a hide can leave it
+        // below a window raised meanwhile.
+        Kaiwa::Platform::Overlay::show(m_window);
+    }
+    if (!m_visible)
+    {
+        m_lastFrame = glfwGetTime();
+    }
+    m_visible = true;
+}
+
+void HostWindow::hide()
+{
+    RECORD_CALL();
+    if (m_window != nullptr && m_visible)
+    {
+        glfwHideWindow(m_window);
+    }
+    m_visible = false;
+    m_buttonEvents.clear();
+}
+
+bool HostWindow::visible() const
+{
+    return m_window != nullptr && m_visible;
+}
+
+bool HostWindow::minimised() const
+{
+    return m_window != nullptr && glfwGetWindowAttrib(m_window, GLFW_ICONIFIED) == GLFW_TRUE;
+}
+
+void HostWindow::raise()
+{
+    RECORD_CALL();
+    if (visible() && !m_options.ordinary)
+    {
+        Kaiwa::Platform::Overlay::raise(m_window);
+    }
+}
+
+void HostWindow::setInputRegion(const std::vector<Kaiwa::Platform::Rect> &rects)
+{
+    RECORD_CALL();
+    if (m_window != nullptr && m_options.clickThrough)
+    {
+        Kaiwa::Platform::Overlay::setInputRegion(m_window, rects);
+    }
+}
+
+void HostWindow::followPointer()
+{
+    RECORD_CALL();
+    if (visible() && m_options.clickThrough)
+    {
+        Kaiwa::Platform::Overlay::updateInputRegion(m_window);
+    }
+}
+
+void HostWindow::setTitle(const std::string &title)
+{
+    RECORD_CALL();
+    if (m_window != nullptr)
+    {
+        glfwSetWindowTitle(m_window, title.c_str());
+    }
+}
+
+bool HostWindow::takeCloseRequest()
+{
+    RECORD_CALL();
+    if (m_window == nullptr || glfwWindowShouldClose(m_window) == GLFW_FALSE)
+    {
+        return false;
+    }
+    glfwSetWindowShouldClose(m_window, GLFW_FALSE);
+    return true;
+}
+
+float HostWindow::scale() const
+{
+    if (m_window == nullptr)
+    {
+        return 1.0f;
+    }
+    float x = 1.0f;
+    float y = 1.0f;
+    glfwGetWindowContentScale(m_window, &x, &y);
+    return x > 0.0f ? x : 1.0f;
+}
+
+ImFont *HostWindow::font() const
+{
+    return m_font;
+}
+
+GLFWwindow *HostWindow::window() const
+{
+    return m_window;
+}
+
+void HostWindow::withContext(const std::function<void()> &fn)
+{
+    RECORD_CALL();
+    if (m_context == nullptr)
+    {
+        return;
+    }
+    ImGuiContext *previousContext = ImGui::GetCurrentContext();
+    ImGui::SetCurrentContext(m_context);
+    fn();
+    ImGui::SetCurrentContext(previousContext);
+}
+
+void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear)
+{
+    RECORD_CALL();
+    if (!visible() || m_context == nullptr)
+    {
+        return;
+    }
+    GLFWwindow *previousWindow = glfwGetCurrentContext();
+    ImGuiContext *previousContext = ImGui::GetCurrentContext();
+
+    // The main window's look, taken each frame so a theme switch follows.
+    ImGuiStyle mainStyle;
+    if (previousContext != nullptr)
+    {
+        mainStyle = ImGui::GetStyle();
+    }
+    glfwMakeContextCurrent(m_window);
+    ImGui::SetCurrentContext(m_context);
+    if (previousContext != nullptr)
+    {
+        ImGui::GetStyle() = mainStyle;
+    }
+
+    ImGuiIO &io = ImGui::GetIO();
+    int w = 0;
+    int h = 0;
+    glfwGetFramebufferSize(m_window, &w, &h);
+    io.DisplaySize = ImVec2(static_cast<float>(w), static_cast<float>(h));
+    io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+    const double now = glfwGetTime();
+    io.DeltaTime = static_cast<float>((std::max)(now - m_lastFrame, 1.0 / 240.0));
+    m_lastFrame = now;
+
+    int wx = 0;
+    int wy = 0;
+    glfwGetWindowPos(m_window, &wx, &wy);
+    if (const auto cursor = Kaiwa::Platform::Display::pointer())
+    {
+        io.AddMousePosEvent(static_cast<float>(cursor->first - wx), static_cast<float>(cursor->second - wy));
+    }
+    else
+    {
+        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+    }
+    for (const bool down : m_buttonEvents)
+    {
+        io.AddMouseButtonEvent(ImGuiMouseButton_Left, down);
+    }
+    m_buttonEvents.clear();
+
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui::NewFrame();
+    draw();
+    ImGui::Render();
+
+    glViewport(0, 0, w, h);
+    glClearColor(clear.x, clear.y, clear.z, clear.w);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    glfwSwapBuffers(m_window);
+    glfwSetCursor(m_window, ImGui::GetMouseCursor() == ImGuiMouseCursor_Hand ? m_hand : m_arrow);
+
+    ImGui::SetCurrentContext(previousContext);
+    glfwMakeContextCurrent(previousWindow);
+}
+
+void HostWindow::destroy()
+{
+    RECORD_CALL();
+    if (m_window == nullptr)
+    {
+        return;
+    }
+    GLFWwindow *previousWindow = glfwGetCurrentContext();
+    ImGuiContext *previousContext = ImGui::GetCurrentContext();
+    glfwMakeContextCurrent(m_window);
+    ImGui::SetCurrentContext(m_context);
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui::SetCurrentContext(previousContext == m_context ? nullptr : previousContext);
+    ImGui::DestroyContext(m_context);
+    m_context = nullptr;
+    m_font = nullptr;
+    glfwMakeContextCurrent(previousWindow == m_window ? nullptr : previousWindow);
+    glfwDestroyCursor(m_hand);
+    glfwDestroyCursor(m_arrow);
+    m_hand = nullptr;
+    m_arrow = nullptr;
+    glfwDestroyWindow(m_window);
+    m_window = nullptr;
+    m_visible = false;
+}
+
+} // namespace KaiwaUI

@@ -6,7 +6,11 @@
 #   key<TAB># why                   a phrase allowed to contain Japanese (it names a Japanese term)
 #
 # The literal is written as it appears in the source, escapes included.
-focus_layer.cc	Segoe UI	# a font face name, not text
+focus_layer.cc	KaiwaLens tour dim	# the dim's window name, for the log: a tool window with no title bar, never in the taskbar or Alt-Tab
+focus_layer.cc	KaiwaLens tour	# the caption's first title and log name; refreshText() words it from tour.window_title
+capture_toast.cc	KaiwaLens capture status	# the toast's window name, for the log: a tool window with no title bar, never in the taskbar or Alt-Tab
+practice_page.cc	KaiwaLens practice	# the page's first title and log name; open() words it from practice.title before it is shown
+host_window.cc	#version 330	# the GLSL version string for the OpenGL backend
 main.cc	#version 330	# the GLSL version string for the OpenGL backend
 window.cc	Hidden Window	# the title of the hidden message window; no learner sees it (research R16)
 ui_text.cc	chosen in Settings	# the reason for the choice, written only to the log

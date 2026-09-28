@@ -55,7 +55,9 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include "focus_layer.hpp"
 #include "focus_tour.hpp"
 #include "practice_page.hpp"
+#include "capture_toast.hpp"
 #include "tour_anchors.hpp"
+#include "tour_script.hpp"
 #include "ui_text.hpp"
 #include "kaiwa/platform/locations.hpp"
 #include "logger/log.hpp"
@@ -524,55 +526,45 @@ void registerTests(ImGuiTestEngine *engine)
         const std::string savedReading = settings.getString("tour.reading", "not_started");
         settings.setString("tour.reading", "not_started");
 
-#ifndef _WIN32
-        (void)ctx;
-        (void)savedReading;
-        KAIWA_UI_SKIP("the tour's dim, caption and practice page are native Windows windows", "US5 (T079-T080)");
-#else
         KaiwaUI::Welcome::showTour(); // what every "Show me around" does
         ctx->Yield(4);
         IM_CHECK(FocusTour::running());
 
-        HWND caption = FindWindowW(L"KaiwaTourCaption", nullptr);
-        HWND practice = FindWindowW(L"KaiwaPracticePage", nullptr);
-        IM_CHECK(caption != nullptr && IsWindowVisible(caption));
-        IM_CHECK(practice != nullptr && IsWindowVisible(practice));
-        IM_CHECK(GetForegroundWindow() != caption);
+        // The windows are the app's own now (spec 026 T079), so the app
+        // says what is on screen; the system is no longer asked.
+        FocusLayer::Snapshot shown = FocusLayer::snapshot();
+        IM_CHECK(shown.captionShown);
+        IM_CHECK(PracticePage::isOpen());
+        IM_CHECK(!shown.tookFocus);
 
         // Step 1 welcomes: nothing lit, so nothing dimmed - a dim with no
         // hole would leave nothing on screen that responds.
-        HWND dim = FindWindowW(L"KaiwaTourDim", nullptr);
-        IM_CHECK(dim == nullptr || !IsWindowVisible(dim));
+        IM_CHECK(!shown.dimShown);
 
         FocusTour::pressForTests(static_cast<int>(FocusLayer::Action::Next));
         ctx->Yield(4);
 
         // Step 2 lights the practice page.
-        dim = FindWindowW(L"KaiwaTourDim", nullptr);
-        IM_CHECK(dim != nullptr && IsWindowVisible(dim));
-        IM_CHECK(GetForegroundWindow() != dim);
-        RECT page{};
-        RECT cap{};
-        RECT dimRect{};
-        GetWindowRect(practice, &page);
-        GetWindowRect(caption, &cap);
-        GetWindowRect(dim, &dimRect);
-        RECT overlap{};
-        IM_CHECK(!IntersectRect(&overlap, &page, &cap)); // beside it, never on it
-
-        HRGN region = CreateRectRgn(0, 0, 0, 0);
-        IM_CHECK(GetWindowRgn(dim, region) != ERROR);
-        const int pageX = (page.left + page.right) / 2 - dimRect.left;
-        const int pageY = (page.top + page.bottom) / 2 - dimRect.top;
-        IM_CHECK(!PtInRegion(region, pageX, pageY)); // the hole: input reaches the page
-        IM_CHECK(PtInRegion(region, 1, 1));          // the corner: dimmed, inert
-        DeleteObject(region);
+        shown = FocusLayer::snapshot();
+        IM_CHECK(shown.dimShown);
+        IM_CHECK(!shown.tookFocus);
+        const std::optional<Tour::Rect> page = TourAnchors::find(Tour::Anchor::PracticePage);
+        IM_CHECK(page.has_value());
+        if (page)
+        {
+            IM_CHECK(!page->intersects(shown.caption)); // beside it, never on it
+            const int pageX = (page->left + page->right) / 2;
+            const int pageY = (page->top + page->bottom) / 2;
+            IM_CHECK(!FocusLayer::dimTakesClickAt(pageX, pageY)); // the hole: input reaches the page
+            IM_CHECK(FocusLayer::dimTakesClickAt(shown.dim.left + 1, shown.dim.top + 1)); // the corner: dimmed, inert
+        }
 
         FocusTour::pressForTests(static_cast<int>(FocusLayer::Action::Leave));
         ctx->Yield(4);
         IM_CHECK(!FocusTour::running());
-        IM_CHECK(!IsWindowVisible(caption));
-        IM_CHECK(!IsWindowVisible(dim));
+        shown = FocusLayer::snapshot();
+        IM_CHECK(!shown.captionShown);
+        IM_CHECK(!shown.dimShown);
         // Left at the second step: that is where it resumes.
         IM_CHECK(settings.getString("tour.reading", "") == "in_progress:1");
 
@@ -581,7 +573,6 @@ void registerTests(ImGuiTestEngine *engine)
         settings.save();
         kaiwaCurrentMode.store(KaiwaMode::KotobaBattle, std::memory_order_relaxed);
         ctx->Yield(2);
-#endif
     };
 
     /* ── The pseudo-language pass (spec 024, FR-015) ─────────────────
@@ -1700,6 +1691,33 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // The capture toast (#278), an ImGui window of its own since spec 026
+    // T081: shown where it is put, as wide as its words, never taking the
+    // focus from what was captured; hidden, gone.
+    test = IM_REGISTER_TEST(engine, "kaiwa_popups", "the_capture_toast_shows_and_goes");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        CaptureToast::show(KaiwaUI::Text::tr("capture.status.recognizing"), false, 100, 100);
+        ctx->Yield(2);
+        const CaptureToast::Snapshot shortOne = CaptureToast::snapshot();
+        IM_CHECK(shortOne.shown);
+        IM_CHECK(!shortOne.tookFocus);
+        IM_CHECK(shortOne.width > 0 && shortOne.height > 0);
+
+        // A long message widens it rather than being cut off (spec 024,
+        // FR-009): the dictionary note is the longest the toast says.
+        CaptureToast::show(KaiwaUI::Text::tr("capture.status.no_dictionary"), true, 100, 100);
+        ctx->Yield(2);
+        const CaptureToast::Snapshot longOne = CaptureToast::snapshot();
+        IM_CHECK(longOne.shown);
+        IM_CHECK(longOne.width > shortOne.width);
+        IM_CHECK(!longOne.tookFocus);
+
+        CaptureToast::hide();
+        ctx->Yield(2);
+        IM_CHECK(!CaptureToast::snapshot().shown);
+    };
+
     /* ── The capture popups (spec 025 US2) ─────────────────────────────
      *
      * Two hand-written popups, presented the way a capture presents them
@@ -2275,8 +2293,13 @@ int main(int argc, char **argv)
     // language, the pseudo-language included (spec 024); --corpus <file>
     // points the host at another dictionary database - an empty one shows
     // the no-corpus exit below, a test corpus serves a machine with none.
+    // --only <filter> runs the tests the filter names ("kaiwa_tour", or
+    // "kaiwa_tour/the_focus_tour_lights_the_practice_page") rather than all:
+    // the suite runs before a version, and one test proves one change
+    // (constitution 1.2.0).
     std::string language = "en";
     std::string corpus;
+    std::string only = "all";
     for (int i = 1; i + 1 < argc; ++i)
     {
         if (std::string_view(argv[i]) == "--language")
@@ -2286,6 +2309,10 @@ int main(int argc, char **argv)
         else if (std::string_view(argv[i]) == "--corpus")
         {
             corpus = argv[i + 1];
+        }
+        else if (std::string_view(argv[i]) == "--only")
+        {
+            only = argv[i + 1];
         }
     }
     // A fresh user database and settings file every run (spec 026 T006).
@@ -2382,7 +2409,7 @@ int main(int argc, char **argv)
     testIo.ConfigLogToTTY = true; // a failing step must NAME itself in CI output
     registerTests(engine);
     ImGuiTestEngine_Start(engine, ImGui::GetCurrentContext());
-    ImGuiTestEngine_QueueTests(engine, ImGuiTestGroup_Tests, "all");
+    ImGuiTestEngine_QueueTests(engine, ImGuiTestGroup_Tests, only.c_str());
 
     // A wall clock, not a frame count: the first frames carry corpus and
     // pool loads measured in seconds. A wedged run must still END.
@@ -2473,6 +2500,11 @@ int main(int argc, char **argv)
 
         glfwSwapBuffers(overlayWindow);
         ImGuiTestEngine_PostSwap(engine);
+        // The tour's windows are ImGui windows of their own (spec 026
+        // T079-T080), drawn after this frame as kaiwa_app draws them.
+        FocusLayer::frame();
+        PracticePage::frame();
+        CaptureToast::frame();
         if (ImGuiTestEngine_IsTestQueueEmpty(engine))
         {
             break;
@@ -2509,13 +2541,23 @@ int main(int argc, char **argv)
     ImGuiTestEngine_GetTestList(engine, &all);
     for (ImGuiTest *t : all)
     {
-        if (t->Output.Status != ImGuiTestStatus_Success)
+        // Never queued is not a failure: --only runs some of them.
+        if (t->Output.Status == ImGuiTestStatus_Error)
         {
             (void)std::fprintf(stderr, "UI tests: FAILED %s/%s\n", t->Category, t->Name);
+        }
+        else if (t->Output.Status == ImGuiTestStatus_Queued || t->Output.Status == ImGuiTestStatus_Running ||
+                 t->Output.Status == ImGuiTestStatus_Suspended)
+        {
+            (void)std::fprintf(stderr, "UI tests: DID NOT FINISH %s/%s\n", t->Category, t->Name);
         }
     }
 
     ImGuiTestEngine_Stop(engine);
+    // The tour's windows have contexts of their own (spec 026 T079-T080).
+    FocusLayer::shutdown();
+    PracticePage::shutdown();
+    CaptureToast::shutdown();
     // Before shutdown(), not after: it frees what they are still using.
     joinKotobaBackgroundWork();
     Kotoba::KotobaBattle::get().shutdown();
