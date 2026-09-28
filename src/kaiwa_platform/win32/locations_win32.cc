@@ -22,19 +22,12 @@ namespace
 /// fallback says why.
 std::filesystem::path knownFolder(REFKNOWNFOLDERID id, const char *variable)
 {
-    PWSTR wide = nullptr;
-    const HRESULT hr = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, nullptr, &wide);
-    std::filesystem::path folder;
-    if (SUCCEEDED(hr) && wide != nullptr)
-    {
-        folder = std::filesystem::path(wide);
-    }
-    CoTaskMemFree(wide); // freed even when the call fails
+    std::filesystem::path folder = Win32::knownFolder(id);
     if (!folder.empty())
     {
         return folder;
     }
-    LOG_ERROR("Locations: the shell gave no %{} (0x{:08x})\n", variable, static_cast<unsigned long>(hr));
+    LOG_ERROR("Locations: the shell gave no %{}\n", variable);
     // Through UTF-16, for the same reason as the executable's folder.
     const wchar_t *value = _wgetenv(Win32::widen(variable).c_str());
     if (value != nullptr && *value != L'\0')

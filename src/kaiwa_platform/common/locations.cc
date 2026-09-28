@@ -9,6 +9,7 @@
 
 #include "kaiwa/platform/install.hpp"
 
+#include <algorithm>
 #include <mutex>
 
 namespace Kaiwa::Platform::Locations
@@ -43,6 +44,14 @@ const char *roleName(LocationRole role)
 std::mutex g_mutex;
 LocationInputs g_inputs;
 bool g_ready = false;
+fs::path g_pendingFrom;
+std::vector<fs::path> g_pending; // lexically normal, relative
+
+bool isPending(const fs::path &relative)
+{
+    const fs::path normal = relative.lexically_normal();
+    return std::ranges::find(g_pending, normal) != g_pending.end();
+}
 } // namespace
 
 void init(const std::string &appId)
@@ -76,6 +85,13 @@ bool keepsFilesApart()
 
 std::filesystem::path readable(const std::filesystem::path &relative)
 {
+    {
+        std::lock_guard lock(g_mutex);
+        if (isPending(relative))
+        {
+            return g_pendingFrom / relative; // still in the old install folder
+        }
+    }
     // A downloaded copy replaces the bundled seed.
     fs::path downloaded = get(LocationRole::Data) / relative;
     std::error_code ec;
@@ -103,6 +119,17 @@ std::vector<std::string> describe()
     return lines;
 }
 
+void setPending(const std::filesystem::path &from, const std::vector<std::filesystem::path> &relative)
+{
+    std::lock_guard lock(g_mutex);
+    g_pendingFrom = from;
+    g_pending.clear();
+    for (const auto &path : relative)
+    {
+        g_pending.push_back(path.lexically_normal());
+    }
+}
+
 CoreFolders coreFolders()
 {
     if (!keepsFilesApart())
@@ -110,11 +137,29 @@ CoreFolders coreFolders()
         return {};
     }
     const fs::path data = get(LocationRole::Data);
-    return {.configFile = (get(LocationRole::Config) / "config.yml").string(),
-            .appDir = data.string(),
-            .resourcesDir = get(LocationRole::Resources).string(),
-            .modelsDir = (data / "models").string(),
-            .stateDir = get(LocationRole::State).string()};
+    CoreFolders folders{.configFile = (get(LocationRole::Config) / "config.yml").string(),
+                        .appDir = data.string(),
+                        .resourcesDir = get(LocationRole::Resources).string(),
+                        .modelsDir = (data / "models").string(),
+                        .stateDir = get(LocationRole::State).string(),
+                        .corpusPath = {},
+                        .userDataDir = {}};
+    // Files that have not moved yet are used where they are (FR-008): the
+    // program never runs as if a learner who has data had none.
+    std::lock_guard lock(g_mutex);
+    if (isPending("config.yml"))
+    {
+        folders.configFile = (g_pendingFrom / "config.yml").string();
+    }
+    if (isPending("db/corpus.db3"))
+    {
+        folders.corpusPath = (g_pendingFrom / "db" / "corpus.db3").string();
+    }
+    if (isPending("db/userdict.db3"))
+    {
+        folders.userDataDir = (g_pendingFrom / "db").string();
+    }
+    return folders;
 }
 
 } // namespace Kaiwa::Platform::Locations

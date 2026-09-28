@@ -5,6 +5,7 @@
 
 #include <windows.h>
 
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -15,6 +16,10 @@ namespace Kaiwa::Platform::Win32
 /// system code page (spec 024, FR-012).
 std::wstring widen(std::string_view utf8);
 std::string narrow(std::wstring_view wide);
+
+/// A known folder of this account (FOLDERID_...), in UTF-16 all the way;
+/// empty when the shell has none (known_folders_win32.cc, spec 027).
+std::filesystem::path knownFolder(const GUID &id);
 
 /// The hidden window every system message for the application arrives at:
 /// the tray's clicks, clipboard changes, session changes. Created by

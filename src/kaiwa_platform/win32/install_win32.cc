@@ -8,30 +8,18 @@
 #include "win32_internal.hpp"
 
 #include <knownfolders.h>
-#include <shlobj.h>
 
 namespace Kaiwa::Platform::Install
 {
 
 namespace
 {
-std::filesystem::path knownFolder(REFKNOWNFOLDERID id)
-{
-    PWSTR wide = nullptr;
-    std::filesystem::path folder;
-    if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, nullptr, &wide)) && wide != nullptr)
-    {
-        folder = std::filesystem::path(wide);
-    }
-    CoTaskMemFree(wide);
-    return folder;
-}
-
 Mode detect()
 {
     // The same inputs the locations are worked out from.
     const LocationInputs in = Locations::processLocationInputs("KaiwaLens");
-    return modeFromPaths(in.executableDir, {knownFolder(FOLDERID_ProgramFiles), knownFolder(FOLDERID_ProgramFilesX86)},
+    return modeFromPaths(in.executableDir,
+                         {Win32::knownFolder(FOLDERID_ProgramFiles), Win32::knownFolder(FOLDERID_ProgramFilesX86)},
                          in.devBuild);
 }
 

@@ -67,9 +67,15 @@ std::filesystem::path get(LocationRole role);
 /// applications call after they have started the core.
 bool keepsFilesApart();
 
-/// A file the application reads: from Data when a copy is there (a
-/// downloaded dictionary replaces the seed), else from Resources.
+/// A file the application reads: from the old install folder while it is
+/// still waiting to move (spec 027 FR-008), else from Data when a copy is
+/// there (a downloaded dictionary replaces the seed), else from Resources.
 std::filesystem::path readable(const std::filesystem::path &relative);
+
+/// The files, relative to @p from, that are still in the old install
+/// folder (Migration::runAtStart). readable() and coreFolders() answer the
+/// old place for them until they move; an empty list clears it.
+void setPending(const std::filesystem::path &from, const std::vector<std::filesystem::path> &relative);
 
 /// What a shell names to kaiwa_core (KaiwaCoreConfig, spec 027 T006), the
 /// same for every shell: all empty when this copy keeps nothing apart (a
@@ -82,6 +88,11 @@ struct CoreFolders
     std::string resourcesDir; ///< Resources
     std::string modelsDir;    ///< Data/models: downloads; the shipped ones stay under Resources
     std::string stateDir;     ///< State
+    /// Only while the move is not finished (spec 027 FR-008): the old
+    /// folder's database, and the folder of its user database, when those
+    /// files have not moved yet. Empty otherwise.
+    std::string corpusPath;
+    std::string userDataDir;
 };
 CoreFolders coreFolders();
 
