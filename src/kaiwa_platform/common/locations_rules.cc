@@ -57,7 +57,7 @@ fs::path known(const fs::path &folder, const LocationInputs &in)
 /// the rest stays on this machine.
 fs::path onWindows(LocationRole role, const LocationInputs &in)
 {
-    const fs::path local = known(in.localAppData, in);
+    fs::path local = known(in.localAppData, in); // not const: returned, so moved
     switch (role)
     {
     case LocationRole::Resources:
