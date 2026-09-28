@@ -36,6 +36,9 @@ on screen.
   KaiwaLens says so instead of downloading what it cannot install.
 - Uninstalling asks whether to delete your files too, and how much space
   they take. They are kept unless you say yes.
+- Reading text before the dictionary is installed now says so, instead of
+  showing the kanji one by one. The tray menu offers the download until
+  it is done.
 
 ## 0.60.40 — Vertical text reads as columns
 
