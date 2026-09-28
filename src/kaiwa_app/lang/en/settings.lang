@@ -110,6 +110,8 @@ settings.recognition.unversioned = (unversioned)
 settings.recognition.models_fixed = Fixed at build time. Install a newer build to change models.
 settings.recognition.checking_models = Checking for model updates…
 settings.recognition.check_models = Check for model updates
+# The model update stopped on an error; {detail} is the error as the program has it.
+settings.recognition.update_failed = The model update failed: {detail}
 settings.recognition.not_built = Text recognition is not available in this build.
 
 # == Where your files are (spec 027) ==

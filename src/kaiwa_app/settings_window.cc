@@ -722,7 +722,7 @@ void drawKaiwa_settingsWindow()
                         }
                         catch (const std::exception &e)
                         {
-                            message = std::string("The model update failed: ") + e.what();
+                            message = ui::fill("settings.recognition.update_failed", {{"detail", e.what()}});
                         }
                         {
                             std::lock_guard<std::mutex> lock(modelUpdateMutex);

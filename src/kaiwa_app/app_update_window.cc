@@ -416,7 +416,8 @@ static void startInstallerDownload()
                 error = e.what();
                 if (error.empty())
                 {
-                    error = "an unexpected error";
+                    // Non-empty, or the flow would read this as success.
+                    error = ui::tr("common.error");
                 }
                 LOG_ERROR("Installer download failed: {}\n", error);
             }

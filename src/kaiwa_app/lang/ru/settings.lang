@@ -144,6 +144,8 @@ settings.recognition.models_fixed = Задаются при сборке про�
 settings.recognition.checking_models = Проверка обновлений моделей…
 # en: Check for model updates
 settings.recognition.check_models = Проверить обновления моделей
+# en: The model update failed: {detail}
+settings.recognition.update_failed = Не удалось обновить модели: {detail}
 # en: Text recognition is not available in this build.
 settings.recognition.not_built = В этой сборке нет распознавания текста.
 # en: Where your files are
