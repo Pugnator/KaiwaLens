@@ -253,6 +253,7 @@ if(MSVC)
 else()
   target_compile_options(KAIWA_APP PRIVATE
     $<$<CONFIG:Debug>:-ggdb;-Og>
-    $<$<NOT:$<CONFIG:Debug>>:-Ofast>)
+    # -O3, IEEE arithmetic: the reasons are in cmake/ocr_shared.cmake.
+    $<$<NOT:$<CONFIG:Debug>>:-O3;-fno-math-errno>)
   target_link_options(KAIWA_APP PRIVATE -Wl,--build-id)
 endif()

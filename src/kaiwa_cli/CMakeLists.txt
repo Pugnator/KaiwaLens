@@ -13,7 +13,7 @@ if(NOT MSVC)
     set(OPTIM "-ggdb -Og")
     add_definitions(-DKAIWA_DEBUG)
   else()
-    set(OPTIM "-Ofast")
+    set(OPTIM "-O3 -fno-math-errno")
     add_definitions(-DKAIWA_RELEASE)
   endif()
   set(CFLAGS "${CFLAGS} ${OPTIM}")
@@ -46,6 +46,7 @@ if(MSVC)
 else()
   target_compile_options(KAIWA_CLI PRIVATE
     $<$<CONFIG:Debug>:-ggdb;-Og>
-    $<$<NOT:$<CONFIG:Debug>>:-Ofast>)
+    # -O3, IEEE arithmetic: the reasons are in cmake/ocr_shared.cmake.
+    $<$<NOT:$<CONFIG:Debug>>:-O3;-fno-math-errno>)
   target_link_options(KAIWA_CLI PRIVATE -Wl,--build-id)
 endif()

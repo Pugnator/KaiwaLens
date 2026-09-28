@@ -68,14 +68,6 @@ set(KAIWA_WARN_PENDING_CLANG)
 set(KAIWA_WARN_PENDING_GCC -Wduplicated-branches)
 set(KAIWA_WARN_PENDING_GCC_CXX)
 
-# -Ofast, the release flag of the shells and the OCR layer, is deprecated
-# from Clang 19, which says so for every file. That is about the build
-# line rather than the code, so it stays a warning under KAIWA_WERROR.
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  include(CheckCXXCompilerFlag)
-  check_cxx_compiler_flag(-Wdeprecated-ofast KAIWA_CXX_HAS_WDEPRECATED_OFAST)
-endif()
-
 # Not the .rc files: windres is handed the target's compile options too.
 function(_kaiwa_warn_options out set)
   set(_opts
@@ -99,9 +91,6 @@ function(kaiwa_strict_warnings target)
   endif()
   if(KAIWA_WERROR)
     list(APPEND _opts "$<${_kw_c_cxx}:-Werror>")
-    if(KAIWA_CXX_HAS_WDEPRECATED_OFAST)
-      list(APPEND _opts "$<${_kw_c_cxx}:-Wno-error=deprecated-ofast>")
-    endif()
   endif()
   target_compile_options(${target} PRIVATE ${_opts})
   if(A_VENDORED_SOURCES)

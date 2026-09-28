@@ -66,10 +66,18 @@ target_link_libraries(kaiwa_ocr PUBLIC
 # project default, so tst_e2e_latency was not timing the code we ship.
 # One library, one answer, and it is the app's - that is what runs on a
 # user's machine.
+#
+# -O3 with IEEE arithmetic, not -Ofast, since 2026-09-28: fast-math let
+# the compiler assume no NaN or infinity reaches the geometry and reorder
+# float sums, while the UI host and cpp_tests built the same code without
+# it. Measured with kaiwa_bench (Linux, three 10-iteration runs each): the
+# CER is identical on every case, and OCR is 3.4% slower in all (-1% to
+# +7% per case). -fno-math-errno is the one part of fast-math that keeps
+# IEEE results; it only stops <cmath> setting errno.
 if(NOT MSVC)
   target_compile_options(kaiwa_ocr PRIVATE
     $<$<CONFIG:Debug>:-ggdb;-Og>
-    $<$<NOT:$<CONFIG:Debug>>:-Ofast>)
+    $<$<NOT:$<CONFIG:Debug>>:-O3;-fno-math-errno>)
 endif()
 
 set_target_properties(kaiwa_ocr PROPERTIES

@@ -257,7 +257,8 @@ target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
 if(NOT MSVC)
   target_compile_options(KOTOBA_UI_TESTS PRIVATE
     $<$<CONFIG:Debug>:-ggdb;-Og>
-    $<$<NOT:$<CONFIG:Debug>>:-O2>)
+    # -O3, IEEE arithmetic: the reasons are in cmake/ocr_shared.cmake.
+    $<$<NOT:$<CONFIG:Debug>>:-O3;-fno-math-errno>)
   target_link_options(KOTOBA_UI_TESTS PRIVATE -Wl,--build-id)
 endif()
 
@@ -266,6 +267,7 @@ if(MSVC)
 else()
   target_compile_options(KOTOBA_APP PRIVATE
     $<$<CONFIG:Debug>:-ggdb;-Og>
-    $<$<NOT:$<CONFIG:Debug>>:-Ofast>)
+    # -O3, IEEE arithmetic: the reasons are in cmake/ocr_shared.cmake.
+    $<$<NOT:$<CONFIG:Debug>>:-O3;-fno-math-errno>)
   target_link_options(KOTOBA_APP PRIVATE -Wl,--build-id)
 endif()
