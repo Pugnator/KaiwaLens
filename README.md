@@ -20,7 +20,8 @@ It runs on your computer. No account, no subscription, nothing sent anywhere.
 
 1. Download the installer from [kaiwalens.org](https://kaiwalens.org/downloads/)
    or from [Releases](https://github.com/Pugnator/KaiwaLens/releases).
-2. Run it.
+2. Run it. It asks whether to install for you only, which needs no
+   administrator, or for everyone on the computer.
 3. On first launch KaiwaLens downloads its dictionaries: about 280 MB, a few
    minutes, once. They take about 900 MB on disk when unpacked.
 
@@ -91,6 +92,31 @@ tracking of any kind.
 
 What KaiwaLens stores is a settings file and a record of the words you have
 looked up, both on your own disk. You can delete either.
+
+## Where KaiwaLens keeps your files
+
+Settings, under *Where your files are*, shows these folders, with a button that
+opens the logs.
+
+| | Windows | Linux |
+|---|---|---|
+| Settings (`config.yml`) | `%APPDATA%\KaiwaLens` | `~/.config/KaiwaLens` |
+| Dictionaries and your words | `%LOCALAPPDATA%\KaiwaLens` | `~/.local/share/KaiwaLens` |
+| Logs | `%LOCALAPPDATA%\KaiwaLens\logs` | `~/.local/state/KaiwaLens` |
+| Crash reports | `%LOCALAPPDATA%\KaiwaLens\crashdumps` | the system's own |
+| Downloaded updates | `%LOCALAPPDATA%\KaiwaLens\updates` | `~/.cache/KaiwaLens/updates` |
+
+On Linux, the `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` and
+`XDG_CACHE_HOME` variables move these as usual.
+
+The program itself is in `%LOCALAPPDATA%\Programs\KaiwaLens` when it is
+installed for you, or in `Program Files` when it is installed for everyone. It
+writes nothing there. Each account keeps its own data, even when KaiwaLens is
+installed for everyone.
+
+An update from a version before 0.70 moves your files out of the old install
+folder on the first start, and says so once. Uninstalling asks whether to
+delete your files too; they are kept unless you say yes.
 
 ## If something is wrong
 

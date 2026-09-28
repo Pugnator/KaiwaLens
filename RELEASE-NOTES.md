@@ -19,6 +19,24 @@ on screen.
 
 ---
 
+## 0.70 — Your files where Windows keeps them
+
+- The installer asks whether to install KaiwaLens for you only, which
+  needs no administrator, or for everyone on the computer.
+- Your dictionaries, words and settings now live where Windows keeps each
+  program's own files, no longer beside the program. Settings > Where
+  your files are shows them, and opens the logs folder.
+- Updating from an earlier version moves your files on the first start
+  and says so once; nothing is downloaded again. Removing the previous
+  version asks an administrator's approval once.
+- If KaiwaLens crashes, it saves a crash report you can attach when you
+  tell us about it. Settings shows where.
+- Installed for everyone on a shared computer, each account keeps its own
+  dictionary and words. An update there needs an administrator, and
+  KaiwaLens says so instead of downloading what it cannot install.
+- Uninstalling asks whether to delete your files too, and how much space
+  they take. They are kept unless you say yes.
+
 ## 0.60.40 — Vertical text reads as columns
 
 - Text written top to bottom now shows as columns, as a Japanese page
