@@ -470,9 +470,17 @@ void useGlyphAliases(ImFontConfig &config, std::span<const uint8_t> fontBytes,
                      const std::vector<std::pair<uint32_t, uint16_t>> &aliases)
 {
     RECORD_CALL();
+    // By the font's identity, shared by every atlas that loads the same bytes.
+    // An empty list adds the font without taking anything away: a window that
+    // wants no aliases of its own (the tour's, the toast's) must not erase
+    // those the main window registered. It did, 2026-09-29, and every column
+    // drawn after the first toast lost the font's own vertical glyphs.
     auto &registered = aliasesByFont()[fontIdentity(fontBytes.data(), static_cast<int>(fontBytes.size()))];
-    registered = aliases;
-    std::sort(registered.begin(), registered.end());
+    if (!aliases.empty())
+    {
+        registered = aliases;
+        std::sort(registered.begin(), registered.end());
+    }
     config.FontLoader = aliasLoader();
 }
 

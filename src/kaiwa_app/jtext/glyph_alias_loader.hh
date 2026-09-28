@@ -31,7 +31,9 @@ namespace JText
 /// Make @p config's font load through the alias loader, with @p aliases
 /// (codepoint -> glyph index, sorted by codepoint) for the font whose bytes
 /// are @p fontBytes - the same pointer later handed to AddFontFromMemoryTTF.
-/// The aliases are copied and kept for the life of the process.
+/// The aliases are copied and kept for the life of the process. They belong
+/// to the font, not the atlas: every atlas loading the same bytes sees them,
+/// and an empty @p aliases leaves any already registered in place.
 void useGlyphAliases(ImFontConfig &config, std::span<const uint8_t> fontBytes,
                      const std::vector<std::pair<uint32_t, uint16_t>> &aliases);
 
