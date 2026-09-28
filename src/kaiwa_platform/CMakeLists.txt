@@ -15,6 +15,7 @@ set(KAIWA_PLATFORM_COMMON
     common/command.cc
     common/locations_rules.cc
     common/install_rules.cc
+    common/crashdump_rules.cc
     common/tray_menu.cc
     common/session_rules.cc
     common/input_region.cc
@@ -82,9 +83,10 @@ if(KAIWA_LENS_WITH_APP)
         win32/instance_win32.cc
         win32/prompt_win32.cc
         win32/icon_win32.cc
+        win32/crashdump_win32.cc
         common/session_report.cc
     )
-    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi)
+    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp)
   elseif(UNIX AND NOT APPLE AND NOT ANDROID)
     # X11 (US3): key grabs, XShm capture, XShape click-through, the
     # pointer. Stand-ins (unavailable_*) for the rest until their story:
@@ -102,6 +104,7 @@ if(KAIWA_LENS_WITH_APP)
         linux/unavailable_session_lock.cc
         linux/unavailable_speech.cc
         linux/prompt_linux.cc
+        linux/crashdump_linux.cc
         common/session_report.cc
         # Needs the application's kEmbeddedIcons: kaiwa_embed_icon().
         linux/icon_linux.cc

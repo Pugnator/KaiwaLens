@@ -29,6 +29,7 @@
 #include <string_view>
 #include <variant>
 
+#include "kaiwa/platform/crashdump.hpp"
 #include "kaiwa/platform/desktop.hpp"
 #include "kaiwa/platform/display.hpp"
 #include "kaiwa/platform/icon.hpp"
@@ -728,6 +729,17 @@ int main(int argc, char **argv)
     // XDG ones on Linux - before anything reads the settings; a build tree
     // keeps everything beside the executable and names nothing.
     Kaiwa::Platform::Locations::init("KotobaBattle");
+    // A crash leaves its dump in the CrashDumps folder (spec 027 T016), in
+    // either install mode; --test-crash proves it (quickstart §2).
+    Kaiwa::Platform::CrashDump::install(Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::CrashDumps),
+                                        "KotobaBattle", KAIWA_VERSION);
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::string_view(argv[i]) == "--test-crash")
+        {
+            Kaiwa::Platform::CrashDump::crashNow();
+        }
+    }
     const auto folders = Kaiwa::Platform::Locations::coreFolders();
     KaiwaCoreConfig coreConfig;
     coreConfig.configPath = folders.configFile;
