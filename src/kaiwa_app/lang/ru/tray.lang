@@ -30,3 +30,11 @@ tray.hotkey_unavailable.title = KaiwaLens: сочетание клавиш не�
 tray.hotkey_unavailable.body = Уже занято другим приложением:
 # en: {shortcut} ({action})
 tray.hotkey_unavailable.item = {shortcut} ({action})
+# en: KaiwaLens: your files have a new home
+tray.migration.done.title = KaiwaLens: ваши файлы переехали
+# en: Your dictionaries, words and settings are now where Windows keeps each program's own files. Settings, under "Where your files are", shows them.
+tray.migration.done.body = Словари, ваши слова и настройки теперь лежат там, где Windows хранит файлы каждой программы. Где именно — в Настройках, раздел «Где хранятся ваши файлы».
+# en: KaiwaLens: some files could not move yet
+tray.migration.pending.title = KaiwaLens: не все файлы удалось перенести
+# en: Files still in the old folder: {count}. KaiwaLens uses them there and moves them at the next start; its log says why.
+tray.migration.pending.body = Файлов в старой папке: {count}. KaiwaLens пользуется ими там и перенесёт их при следующем запуске; причины — в журнале.

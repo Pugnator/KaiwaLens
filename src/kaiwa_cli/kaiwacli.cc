@@ -2,6 +2,7 @@
 #include "kaiwalens.hpp"
 #include "kaiwa_runtime.hpp"
 #include "kaiwa/platform/locations.hpp"
+#include "kaiwa/platform/migration.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include <iostream>
 #include <algorithm>
@@ -70,6 +71,10 @@ int main(int argc, char *argv[])
     // application and works on the same settings and databases. A build
     // tree names none, and everything stays beside the executable.
     Kaiwa::Platform::Locations::init("KaiwaLens");
+    // The CLI can be the first thing to start after an update from the old
+    // layout, so it moves the learner's files as the application would
+    // (spec 027 T021), and says so on its own output.
+    const auto moved = Kaiwa::Platform::Migration::runAtStart("KaiwaLens");
     const auto folders = Kaiwa::Platform::Locations::coreFolders();
     KaiwaCoreConfig coreConfig;
     coreConfig.configPath = folders.configFile;
@@ -77,7 +82,22 @@ int main(int argc, char *argv[])
     coreConfig.resourcesDir = folders.resourcesDir;
     coreConfig.modelsDir = folders.modelsDir;
     coreConfig.stateDir = folders.stateDir;
+    // Files still in the old install folder are used there (FR-008).
+    coreConfig.corpusPath = folders.corpusPath;
+    coreConfig.userDataDir = folders.userDataDir;
     kaiwaCoreInit(coreConfig); // explicit — loading the DLL no longer configures anything (#366)
+    for (const auto &step : moved.steps)
+    {
+        std::cerr << step << "\n";
+    }
+    if (moved.announce)
+    {
+        std::cerr << "Your KaiwaLens files now live in " << folders.appDir << " and " << folders.configFile << "\n";
+    }
+    else if (!moved.finished)
+    {
+        std::cerr << moved.pending << " file(s) stay in the old install folder until the next start\n";
+    }
     Log::get().configure(TraceType::console);
     Log::get().set_level(TraceSeverity::debug);
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))

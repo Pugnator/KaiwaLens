@@ -35,6 +35,7 @@
 #include "kaiwa/platform/icon.hpp"
 #include "kaiwa/platform/instance.hpp"
 #include "kaiwa/platform/locations.hpp"
+#include "kaiwa/platform/migration.hpp"
 #include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/process.hpp"
 #include "kaiwa/platform/prompt.hpp"
@@ -331,6 +332,40 @@ void launchInstallerAndExit()
         return;
     }
     isAppRunning.store(false, std::memory_order_relaxed);
+}
+
+/// The move out of the old install folder (spec 027 T021), kept for the
+/// one-time message once the window is up.
+Kaiwa::Platform::Migration::Result g_moved;
+
+/// Said once, on the main thread, like the update notice below: that the
+/// files moved (FR-009), or, while something is left, what stayed.
+void maybeTellAboutMove(GLFWwindow *owner)
+{
+    static bool told = false;
+    if (told)
+    {
+        return;
+    }
+    told = true;
+    using Kaiwa::Platform::Prompt::Kind;
+    if (g_moved.announce)
+    {
+        Kaiwa::Platform::Prompt::tell("Kotoba Battle",
+                                      "Kotoba Battle now keeps your games and settings where the system keeps each "
+                                      "program's own files, no longer beside the program itself.",
+                                      Kind::Information, owner);
+    }
+    else if (!g_moved.finished)
+    {
+        std::string text = "Some of your Kotoba Battle files could not move to their new place yet. They are used "
+                           "where they are, and will be moved at the next start:\n";
+        for (const auto &reason : g_moved.reasons)
+        {
+            text += "\n" + reason;
+        }
+        Kaiwa::Platform::Prompt::tell("Kotoba Battle", text, Kind::Warning, owner);
+    }
 }
 
 /// Ask once, on the main thread. A native prompt rather than an ImGui one
@@ -740,6 +775,9 @@ int main(int argc, char **argv)
             Kaiwa::Platform::CrashDump::crashNow();
         }
     }
+    // An install from before spec 027 kept the player's files beside the
+    // program: they move now, before anything opens them (FR-008).
+    g_moved = Kaiwa::Platform::Migration::runAtStart("KotobaBattle");
     const auto folders = Kaiwa::Platform::Locations::coreFolders();
     KaiwaCoreConfig coreConfig;
     coreConfig.configPath = folders.configFile;
@@ -747,6 +785,9 @@ int main(int argc, char **argv)
     coreConfig.resourcesDir = folders.resourcesDir;
     coreConfig.modelsDir = folders.modelsDir;
     coreConfig.stateDir = folders.stateDir;
+    // Files still in the old install folder are used there (FR-008).
+    coreConfig.corpusPath = folders.corpusPath;
+    coreConfig.userDataDir = folders.userDataDir;
     kaiwaCoreInit(coreConfig); // explicit — loading the DLL no longer configures anything (#366)
 
     // An AppImage puts itself in the desktop's menus (FR-019); elsewhere
@@ -774,6 +815,10 @@ int main(int argc, char **argv)
         Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
     }
     LOG_INFO("=== Kotoba Battle (standalone, #360) ===\n");
+    for (const auto &step : g_moved.steps) // FR-015, now that there is a log
+    {
+        LOG_INFO("{}\n", step);
+    }
 
     // Download debris from a previous run: an unpack that died beside the
     // corpus, installers this version has made redundant. The scratch
@@ -1026,6 +1071,7 @@ int main(int argc, char **argv)
         // dialog over a running download is the wrong moment to ask.
         if (!setupNeeded)
         {
+            maybeTellAboutMove(overlayWindow);
             maybePromptForUpdate(overlayWindow);
             updateFlowTick(overlayWindow);
         }

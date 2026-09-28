@@ -113,6 +113,22 @@ jobs:
         cmake --build build --target BuildInstaller
         ls -l build/bin/KaiwaLensInstaller-*.exe
 
+    - name: Seed the data an old-layout install left in the roaming profile
+      shell: pwsh
+      run: |
+        # Before spec 027 the program folder was %APPDATA%\KaiwaLens, and the
+        # learner's databases lived in it. With no installer record (T022),
+        # the program finds them there by their db\ folder (research R3).
+        $old = Join-Path $env:APPDATA 'KaiwaLens'
+        New-Item -ItemType Directory -Force (Join-Path $old 'db') | Out-Null
+        python -c "import sqlite3,sys; [sqlite3.connect(f).execute('create table seeded(x)').connection.commit() for f in sys.argv[1:]]" `
+          (Join-Path $old 'db\corpus.db3') (Join-Path $old 'db\userdict.db3')
+        Set-Content -Path (Join-Path $old 'learn_progress.txt') -Value 'met-before-the-update' -Encoding utf8
+        Set-Content -Path (Join-Path $old 'config.yml') -Value 'log_level: info' -Encoding utf8
+        $hash = (Get-FileHash (Join-Path $old 'db\userdict.db3') -Algorithm SHA256).Hash
+        "SEEDED_USERDICT_SHA256=$hash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        Get-ChildItem -Recurse $old | Select-Object -ExpandProperty FullName
+
     - name: Install for this account only, silently
       shell: pwsh
       run: |
@@ -166,16 +182,33 @@ jobs:
         }
         if ($failed) { exit 1 }
 
-    - name: The installed CLI works on the application's folders
+    - name: The first start moves the old data, and the CLI works on the application's folders
       shell: pwsh
       run: |
-        # T008a: the CLI names the same folders; running it makes the Local
-        # one, which the uninstall below must then keep.
-        & (Join-Path $env:KAIWA_APP_DIR 'kaiwa_cli.exe') --help | Select-Object -First 3
+        # T008a, T021: the CLI names the same folders and, like the
+        # application, moves an old install's data on its first start.
+        & (Join-Path $env:KAIWA_APP_DIR 'kaiwa_cli.exe') --help 2>&1 | Select-Object -First 12
+        $old = Join-Path $env:APPDATA 'KaiwaLens'
         $local = Join-Path $env:LOCALAPPDATA 'KaiwaLens'
-        if (-not (Test-Path $local)) { Write-Error "the CLI did not make $local"; exit 1 }
         Get-ChildItem -Recurse $local | Select-Object -ExpandProperty FullName
-        if (Test-Path (Join-Path $env:KAIWA_APP_DIR 'db')) { Write-Error 'the CLI made db\ in the program folder'; exit 1 }
+        $failed = $false
+        foreach ($f in 'db\corpus.db3', 'db\userdict.db3', 'learn_progress.txt') {
+          if (-not (Test-Path (Join-Path $local $f))) { Write-Host "::error::$f did not move to $local"; $failed = $true }
+          if (Test-Path (Join-Path $old $f)) { Write-Host "::error::$f is still in $old"; $failed = $true }
+        }
+        $hash = (Get-FileHash (Join-Path $local 'db\userdict.db3') -Algorithm SHA256).Hash
+        if ($hash -ne $env:SEEDED_USERDICT_SHA256) { Write-Host "::error::userdict.db3 changed on the way"; $failed = $true }
+        if ((Get-Content (Join-Path $local 'learn_progress.txt') -Raw).Trim() -ne 'met-before-the-update') {
+          Write-Host '::error::learn_progress.txt changed on the way'; $failed = $true
+        }
+        # The settings were already in their folder: the old program folder
+        # was %APPDATA%\KaiwaLens (research R3).
+        if (-not (Test-Path (Join-Path $old 'config.yml'))) { Write-Host '::error::config.yml left its folder'; $failed = $true }
+        Copy-Item (Join-Path $local 'migration.json') $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+        $record = Get-Content (Join-Path $local 'migration.json') -Raw | ConvertFrom-Json
+        if ($record.state -ne 'done') { Write-Host "::error::the move record says '$($record.state)'"; $failed = $true }
+        if (Test-Path (Join-Path $env:KAIWA_APP_DIR 'db')) { Write-Host '::error::the CLI made db\ in the program folder'; $failed = $true }
+        if ($failed) { exit 1 }
 
     - name: Uninstall silently; the program goes, the data stays
       shell: pwsh
@@ -203,4 +236,5 @@ jobs:
           ${{ runner.temp }}/install.log
           ${{ runner.temp }}/uninstall.log
           ${{ runner.temp }}/log-session.txt
+          ${{ runner.temp }}/migration.json
         if-no-files-found: warn

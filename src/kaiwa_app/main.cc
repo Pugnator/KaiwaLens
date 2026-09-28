@@ -47,6 +47,7 @@
 #include "menu_window.hpp"
 #include "kaiwa/platform/crashdump.hpp"
 #include "kaiwa/platform/locations.hpp"
+#include "kaiwa/platform/migration.hpp"
 #include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/desktop.hpp"
 #include "window_identity.hpp"
@@ -311,6 +312,11 @@ int main(int argc, char **argv)
             Kaiwa::Platform::CrashDump::crashNow();
         }
     }
+    // An install from before spec 027 kept the learner's files beside the
+    // program: they move now, before anything opens them (FR-008). Not by a
+    // second copy, while the first has them open.
+    const Kaiwa::Platform::Migration::Result moved =
+        alreadyRunning ? Kaiwa::Platform::Migration::Result{} : Kaiwa::Platform::Migration::runAtStart("KaiwaLens");
     const auto folders = Kaiwa::Platform::Locations::coreFolders();
     KaiwaCoreConfig coreConfig;
     coreConfig.configPath = folders.configFile;
@@ -318,6 +324,9 @@ int main(int argc, char **argv)
     coreConfig.resourcesDir = folders.resourcesDir;
     coreConfig.modelsDir = folders.modelsDir;
     coreConfig.stateDir = folders.stateDir;
+    // Files still in the old install folder are used there (FR-008).
+    coreConfig.corpusPath = folders.corpusPath;
+    coreConfig.userDataDir = folders.userDataDir;
     kaiwaCoreInit(coreConfig);
 
     // Honour the configured destination and verbosity. This is a windowed binary
@@ -331,6 +340,13 @@ int main(int argc, char **argv)
                              Settings::getStatePath("log.txt"));
         Log::get().set_level(logSeverityFromName(settings.getString("log_level", "info")));
     }
+    for (const auto &step : moved.steps) // FR-015, now that there is a log
+    {
+        LOG_INFO("{}\n", step);
+    }
+    // Told once, from the thread that owns the tray icon (below).
+    bool moveNoteDue = moved.announce;
+    bool movePendingDue = !moved.finished;
 
     // The interface language (spec 024): the learner's choice, else Windows'
     // display language if KaiwaLens has it released, else English. Logged
@@ -626,6 +642,22 @@ int main(int argc, char **argv)
                                             {{"shortcut", combo}, {"action", KaiwaUI::Text::tr(what)}});
             }
             showTrayBalloon(KaiwaUI::Text::tr("tray.hotkey_unavailable.title"), body);
+        }
+
+        // The move out of the old install folder (spec 027 FR-009): said
+        // once when it is done, and while something is left, each start.
+        if (moveNoteDue)
+        {
+            moveNoteDue = false;
+            showTrayBalloon(KaiwaUI::Text::tr("tray.migration.done.title"),
+                            KaiwaUI::Text::tr("tray.migration.done.body"));
+        }
+        else if (movePendingDue)
+        {
+            movePendingDue = false;
+            showTrayBalloon(
+                KaiwaUI::Text::tr("tray.migration.pending.title"),
+                KaiwaUI::Text::fill("tray.migration.pending.body", {{"count", std::to_string(moved.pending)}}));
         }
 
         // A language switch in Settings: ImGui's windows follow on their

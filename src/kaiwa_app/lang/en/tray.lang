@@ -23,3 +23,10 @@ tray.hotkey_unavailable.title = KaiwaLens: a keyboard shortcut is unavailable
 tray.hotkey_unavailable.body = Already used by another application:
 # One line per shortcut: {shortcut} as Windows writes it, {action} what it does.
 tray.hotkey_unavailable.item = {shortcut} ({action})
+# Once, after an update from a version that kept everything beside the
+# program (spec 027 FR-009). Settings names each folder, with a button.
+tray.migration.done.title = KaiwaLens: your files have a new home
+tray.migration.done.body = Your dictionaries, words and settings are now where Windows keeps each program's own files. Settings, under "Where your files are", shows them.
+# While some files could not move yet: they are used where they are. {count} is how many.
+tray.migration.pending.title = KaiwaLens: some files could not move yet
+tray.migration.pending.body = Files still in the old folder: {count}. KaiwaLens uses them there and moves them at the next start; its log says why.
