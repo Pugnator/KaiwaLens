@@ -18,29 +18,11 @@ concurrency:
   group: ${{ github.workflow }} ${{ github.ref }}
   cancel-in-progress: true
 
+# On demand only (constitution 1.2.0, "Tests run before a version, not
+# before a commit"): the suites run when a version is cut, not on every
+# push. Start it from the Actions tab or `gh workflow run windows_installer.yml`.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'develop'
-      - 'master'
-    paths:
-      - 'installer/**'
-      - 'src/kaiwa_platform/**'
-      - 'cmake/windows/**'
-      - 'cmake/windows_manifest.cmake'
-      - '.github/workflows/windows_installer.yml'
-  pull_request:
-    types: [opened, reopened, synchronize]
-    branches:
-      - 'develop'
-      - 'master'
-    paths:
-      - 'installer/**'
-      - 'src/kaiwa_platform/**'
-      - 'cmake/windows/**'
-      - 'cmake/windows_manifest.cmake'
-      - '.github/workflows/windows_installer.yml'
 
 jobs:
   per-user:

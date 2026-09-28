@@ -4,28 +4,11 @@ concurrency:
   group: ${{ github.workflow }} ${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# On demand only (constitution 1.2.0, "Tests run before a version, not
+# before a commit"): the suites run when a version is cut, not on every
+# push. Start it from the Actions tab or `gh workflow run integration_tests.yml`.
 on:
   workflow_dispatch:
-
-  push:
-    branches:
-      - 'master'
-
-  pull_request:
-    types: [opened, reopened, synchronize]
-    branches:
-      - 'develop'
-      - 'master'
-    paths:
-      - 'src/kaiwa_core/**.cc'
-      - 'src/kaiwa_core/**.hpp'
-      - 'src/kaiwa_cli/**.cc'
-      - 'tests/**.cc'
-      - 'tests/**.hpp'
-      - 'tests/lua/**.lua'
-      - 'src/kaiwa_core/lua/**.lua'
-      - 'scripts/run_integration_tests.py'
-      - 'CMakeLists.txt'
 
 jobs:
   # ---------------------------------------------------------------------------

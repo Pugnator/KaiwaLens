@@ -4,6 +4,10 @@ name: Format Check
 # this the tree drifts back, which is exactly what happened before: the style
 # was written down in .clang-format, nothing verified it, and the newest code
 # had settled on a different indent than the config specified.
+#
+# Every gate that runs per push lives here, and each costs seconds: nothing
+# is compiled and no suite runs (constitution 1.2.0, "Tests run before a
+# version, not before a commit"). The suites run when a version is cut.
 
 on:
   pull_request:
@@ -110,3 +114,46 @@ jobs:
         run: |
           python tools/check_platform_boundary.py --self-test
           python tools/check_platform_boundary.py
+
+  interface:
+    name: Interface checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # check_lang measures every phrase against the fonts the application
+      # loads, which fontTools reads.
+      - name: Install fontTools
+        run: pip install fonttools
+
+      # Moved here from tests.yml on 2026-09-28, when the suites stopped
+      # running per push: these three read sources, compile nothing, and
+      # take seconds.
+      #
+      # UI-COLOR-001: every text colour in BOTH themes clears the contrast
+      # floor. docs/ui/UI_PROFILE.md carried "contrast has never been
+      # measured" as NC-5 until 2026-09-18, when measuring it found three
+      # pairs under the floor. The script reads the palettes out of
+      # kaiwa_theme.cc.
+      - name: Check theme contrast (UI-COLOR-001)
+        run: python tools/check_contrast.py
+
+      # The class of bug that closed the application twice in one day: a
+      # window that calls Begin without its own ImGui frame crashes with an
+      # access violation, invisibly until that window is first shown.
+      - name: Check ImGui frame contract
+        run: python tools/check_imgui_frames.py
+
+      # Interface languages (spec 024). The self-test first: a check that
+      # has quietly stopped finding things must fail here. Then the files and
+      # the sources: broken phrases, text that bypasses the lookup, sentences
+      # built by formatting, characters no loaded font can draw.
+      - name: Check interface languages
+        run: |
+          python tools/check_lang.py --self-test
+          python tools/check_lang.py

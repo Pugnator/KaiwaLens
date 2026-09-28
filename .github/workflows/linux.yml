@@ -27,36 +27,15 @@ concurrency:
   group: ${{ github.workflow }} ${{ github.ref }}
   cancel-in-progress: true
 
+# On demand only (constitution 1.2.0, "Tests run before a version, not
+# before a commit"): the suites run when a version is cut, not on every
+# push. Start it from the Actions tab or `gh workflow run linux.yml`.
 on:
   workflow_dispatch:
-
-  push:
-    branches:
-      - 'develop'
-      - 'master'
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'dicts/**'
-      - 'fonts/**'
-      - 'tools/check_lang*'
-      - 'tools/check_platform_boundary.py'
-      - 'tools/run_clang_tidy.py'
-      - '.clang-tidy'
-      - '**/CMakeLists.txt'
-      - 'CMakePresets.json'
-      - 'cmake/**'
-      - 'externals/**'
-      - 'packaging/**'
-      - 'tools/ico_to_png.py'
-      - '.gitmodules'
-      - '.github/workflows/linux.yml'
-
-  pull_request:
-    types: [opened, reopened, synchronize]
-    branches:
-      - 'develop'
-      - 'master'
+# The cost of that, knowingly taken: this was also the Linux build on every
+# push, and Windows-only code crept back within weeks without one. The
+# platform-boundary gate in format_check.yml still runs per push; a Linux
+# compile error now shows when this is run, and before a Linux version.
 
 jobs:
   suites:

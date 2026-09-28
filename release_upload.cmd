@@ -44,7 +44,30 @@ set "WITH_READER_CORPUS=1"
 if /I "%~2"=="nocorpus" set "WITH_READER_CORPUS=0"
 if /I "%~2"=="noreadercorpus" set "WITH_READER_CORPUS=0"
 
-REM  Bump first, and commit. A release that fails later has still burned a
+REM  The tests run here, before the bump, and nowhere else: not on commits,
+REM  not on pushes (constitution 1.2.0, "Tests run before a version, not
+REM  before a commit"). release_check.py brings the build up to date, runs
+REM  the C++, OCR and Lua suites and the release checks, and a failure stops
+REM  the release before it spends a number. Its Python is the Windows one
+REM  when the py launcher exists: the MSYS2 python that PATH finds first here
+REM  has no fontTools, and check_lang needs it.
+where py >nul 2>&1
+if errorlevel 1 (set "PY=python") else (set "PY=py -3")
+set "CHECK_BUILD=%~1"
+if "%CHECK_BUILD%"=="" (
+    set "CHECK_ARGS=--run-tests"
+) else (
+    set "CHECK_ARGS=--run-tests --build-number %CHECK_BUILD%"
+)
+echo ==^> Testing before the version is bumped ^(this takes several minutes^)
+%PY% "%~dp0tools\release_check.py" %CHECK_ARGS%
+if errorlevel 1 (
+    echo.
+    echo Not releasing: the checks above failed. The build number is untouched.
+    exit /b 1
+)
+
+REM  Then bump, and commit. A release that fails later has still burned a
 REM  number, which is the right trade: numbers are cheap, and a version
 REM  that was ever built must never be handed out twice.
 set "BUILD_FILE=%~dp0src\kaiwa_core\BUILD_NUMBER"

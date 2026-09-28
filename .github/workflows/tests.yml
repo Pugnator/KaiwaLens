@@ -1,15 +1,15 @@
-# The one workflow that runs on the branch the work lands on.
+# The Windows C++ and Lua suites on a hosted runner.
 #
-# Everything else here is pull_request or workflow_dispatch, and the practice
-# in this repository is direct commits to develop with pull requests reserved
-# for risky changes. So before this file, a push to develop was checked by
-# clang-format and nothing else: nothing compiled it, nothing tested it (#379).
+# Deliberately narrow: this builds two targets - the test binary and the CLI
+# the Lua suites run under - and runs the suites. No OCR model download, no
+# application or game, no installer, no packaging; those are in
+# windows_build.yml.
 #
-# Deliberately narrow, because the full Windows CI is about ten minutes and
-# that is too much to spend per commit. This builds two targets - the test
-# binary and the CLI the Lua suites run under - and runs the suites. No OCR
-# model download, no application or game, no installer, no packaging. Those
-# stay in windows_build.yml, on pull requests and on demand.
+# From #379 until 2026-09-28 this ran on every push to develop. It now runs
+# on demand: the suites belong to cutting a version, and release_upload.cmd
+# runs them locally before it bumps the build number. The static checks it
+# used to carry (contrast, the ImGui frame contract, interface languages)
+# moved to format_check.yml, which still runs on every push.
 name: Tests
 
 concurrency:
@@ -19,39 +19,11 @@ concurrency:
   group: ${{ github.workflow }} ${{ github.ref }}
   cancel-in-progress: true
 
+# On demand only (constitution 1.2.0, "Tests run before a version, not
+# before a commit"): the suites run when a version is cut, not on every
+# push. Start it from the Actions tab or `gh workflow run tests.yml`.
 on:
   workflow_dispatch:
-
-  push:
-    branches:
-      - 'develop'
-      - 'master'
-    paths:
-      - 'src/**.cc'
-      - 'tools/check_contrast.py'
-      - 'tools/check_imgui_frames.py'
-      # Interface languages (spec 024): the phrase files are build inputs,
-      # and the check that guards them is part of this workflow.
-      - 'src/kaiwa_app/lang/**'
-      - 'tools/check_lang*'
-      - 'src/**.hpp'
-      - 'src/**.h'
-      - 'src/kaiwa_core/lua/**.lua'
-      - 'tests/**.cc'
-      - 'tests/**.hpp'
-      - 'tests/lua/**.lua'
-      - 'tests/lua/suites.txt'
-      - 'dicts/**'
-      # Every CMakeLists.txt, not only the root one: a change to
-      # tests/CMakeLists.txt or src/kaiwa_core/CMakeLists.txt alone used to
-      # trigger nothing (repo review 2026-09-14, R08). And the submodule
-      # pointers, because a bumped externals/logger IS a build input.
-      - '**/CMakeLists.txt'
-      - 'CMakePresets.json'
-      - 'cmake/**'
-      - 'externals/**'
-      - '.gitmodules'
-      - '.github/workflows/tests.yml'
 
 jobs:
   suites:
@@ -130,34 +102,6 @@ jobs:
     - name: Compiler cache statistics
       if: always()
       run: ccache -s | head -20
-
-    # Cheap, no build needed, and it is the only automated check on a rule
-    # the oracle marks a platform requirement. UI-COLOR-001 wants 4.5:1 for
-    # text in BOTH themes; docs/ui/UI_PROFILE.md carried "contrast has never
-    # been measured" as NC-5 until 2026-09-18, when measuring it found three
-    # pairs under the floor. This keeps it measured: the script reads the
-    # palettes out of kaiwa_theme.cc, so editing a colour is what triggers it.
-    - name: Check theme contrast (UI-COLOR-001)
-      run: python tools/check_contrast.py
-
-    # The class of bug that closed the application twice in one day. This
-    # shell gives each window its own ImGui frame, and a window that calls
-    # Begin without opening one crashes with an access violation - which is
-    # invisible until that window is first shown. A lint, not a test: the
-    # real one needs an OpenGL 3.3 context and a runner has none.
-    - name: Check ImGui frame contract
-      run: python tools/check_imgui_frames.py
-
-    # Interface languages (spec 024). The self-test first: a check that has
-    # quietly stopped finding things must fail here, not pass everything.
-    # Then the files and the sources: broken phrases, text that bypasses
-    # the lookup, sentences built by formatting, characters no loaded font
-    # can draw. Unfinished translations do not fail; they are drafts, and
-    # the status line says what each one still needs.
-    - name: Check interface languages
-      run: |
-        python tools/check_lang.py --self-test
-        python tools/check_lang.py
 
     - name: Run the C++ test suite
       run: |

@@ -5,31 +5,11 @@ concurrency:
   group: ${{ github.workflow }} ${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# On demand only (constitution 1.2.0, "Tests run before a version, not
+# before a commit"): the suites run when a version is cut, not on every
+# push. Start it from the Actions tab or `gh workflow run windows_build.yml`.
 on:
   workflow_dispatch:
-
-  pull_request:
-    types: [opened, reopened, synchronize]
-    branches:
-      - 'develop'
-      - 'master'
-    paths:
-      - 'src/kaiwa_core/**.cc'
-      - 'src/kaiwa_core/**.hpp'
-      - 'src/kaiwa_app/**.cc'
-      - 'src/kaiwa_app/**.hpp'
-      - 'src/kaiwa_cli/**.cc'
-      - 'tests/**.cc'
-      - 'tests/**.hpp'
-      # `lua/**.lua` matched nothing: the Lua lives under src/kaiwa_core/lua
-      # and tests/lua.
-      - 'src/kaiwa_core/lua/**.lua'
-      - 'tests/lua/**'
-      - '**/CMakeLists.txt'
-      - 'CMakePresets.json'
-      - 'cmake/**'
-      - 'externals/**'
-      - '.gitmodules'
 
 jobs:
   Windows-build:

@@ -68,47 +68,49 @@ Useful arguments:
 The first Lua run downloads JMdict and rebuilds the corpus, so budget a few
 minutes for it.
 
-### The suites, and which of them CI runs
+### When the suites run
 
-| Suite | Binary | In CI |
-| --- | --- | :---: |
-| C++ unit and corpus tests | `cpp_tests` | yes |
-| OCR unit tests | `ocr_unit_tests` | yes |
-| OCR smoke tests (needs the models) | `ocr_smoke_tests` | yes |
-| Lua regression specs | `scripts/run_integration_tests.py` | yes |
-| **ImGui UI tests** | `kotoba_ui_tests` | **no** |
+Before a version, not before a commit (constitution 1.2.0).
+`release_upload.cmd` runs them before it bumps the build number and stops
+the release if one fails; nothing runs them on a commit or a push.
+
+| Suite | Binary | Before a version | CI, on demand |
+| --- | --- | :---: | :---: |
+| C++ unit and corpus tests | `cpp_tests` | yes | Tests, Linux |
+| OCR unit tests | `ocr_unit_tests` | yes | Linux |
+| OCR smoke tests (needs the models) | `ocr_smoke_tests` | yes | Linux |
+| Lua suites | CTest, from `tests/lua/suites.txt` | yes | Tests, Linux |
+| **ImGui UI tests** | `kotoba_ui_tests` | **by hand** | Linux (llvmpipe) |
 
 `kotoba_ui_tests` drives real ImGui windows and needs an OpenGL 3.3 core
-context, which the GitHub runners do not have. Run it locally before anything
-that touches a window. It covers the word card, the reading strip, the daily
-word run, the update prompt and the welcome screens, and none of that is
-guarded on push.
+context, which a hosted Windows runner does not have. It covers the word
+card, the reading strip, the daily word run, the update prompt and the
+welcome screens; run it by hand before a version that touches a window.
 
 ### Gates that run on every push
 
+The ones that cost seconds and compile nothing (`format_check.yml`):
+
+- `clang-format`, pinned to **21.1.0**. Match that version locally; the output
+  differs between majors. Bump it here and in
+  [CODE-STYLE.md](CODE-STYLE.md) together.
+- `tools/record_call.py --check` — every non-trivial function carries
+  `RECORD_CALL()`.
+- `tools/check_platform_boundary.py` — nothing OS-specific outside
+  `src/kaiwa_platform`.
 - `tools/check_contrast.py` — every text/background pair in both themes against
   the 4.5:1 floor.
 - `tools/check_imgui_frames.py` — a window must not open an ImGui frame, a host
   must open and close one.
-- `tools/check_shipped_dlls.py` — packaging.
-- `clang-format`, pinned to **21.1.0**. Match that version locally; the output
-  differs between majors. Bump it here and in
-  [CODE-STYLE.md](CODE-STYLE.md) together.
+- `tools/check_lang.py` — every phrase goes through the lookup and every
+  character has a font.
 
 ## Releasing
 
-`release_upload.cmd` does the whole thing in one command: bump the build number
-and commit it, build both installers at that version, cut and compress a fresh
-game corpus, and upload the installers, the corpus and all three manifests.
-
-Before you run it, run the readiness check:
-
-```shell
-python tools/release_check.py
-```
-
-It answers one question — is this tree shippable — and says why not when the
-answer is no. See [RELEASING.md](RELEASING.md).
+`release_upload.cmd` does the whole thing in one command: run the checks and
+the suites, then bump the build number and commit it, build the KaiwaLens
+installer at that version, and upload it with its manifest (and the corpus,
+unless told `nocorpus`). See [RELEASING.md](RELEASING.md).
 
 ## Repository layout
 
