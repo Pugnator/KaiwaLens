@@ -93,11 +93,13 @@ if(KAIWA_LENS_WITH_APP)
         # Needs the application's kEmbeddedIcons: kaiwa_embed_icon().
         linux/icon_linux.cc
     )
-    # The build tree marks itself, so a build run from here keeps its files
-    # beside the binary (common/locations_process.hpp); packages leave it out.
-    file(WRITE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/.kaiwa-build-tree"
-         "A KaiwaLens build tree: files stay beside the binaries (spec 026 LocationSet).\n")
   endif()
+  # The build tree marks itself, so a build run from here keeps its files
+  # beside the binary (common/locations_process.hpp) on every system; the
+  # packages and the installers leave it out (spec 026 LocationSet, spec 027
+  # T002).
+  file(WRITE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/.kaiwa-build-tree"
+       "A KaiwaLens build tree: files stay beside the binaries (spec 026 LocationSet, spec 027).\n")
   if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(X11 REQUIRED)
     if(NOT TARGET X11::xcb OR NOT TARGET X11::Xext)
