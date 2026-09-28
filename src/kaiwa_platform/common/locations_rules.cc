@@ -1,6 +1,6 @@
 /// @file locations_rules.cc
 /// @brief Where each kind of file lives, as a pure rule (spec 026 FR-011,
-/// data-model.md "LocationSet").
+/// spec 027 T004, data-model.md "LocationSet").
 
 #include "kaiwa/platform/locations.hpp"
 
@@ -44,23 +44,65 @@ fs::path resources(const LocationInputs &in)
     }
     return in.executableDir.parent_path() / "share" / "kaiwalens";
 }
+
+/// The application's own folder in a Windows known folder; the program
+/// folder when Windows gave none (processLocationInputs logs why), where
+/// the old layout kept everything.
+fs::path known(const fs::path &folder, const LocationInputs &in)
+{
+    return folder.empty() ? in.executableDir : folder / in.appId;
+}
+
+/// Windows, either install mode: the settings roam with the account;
+/// the rest stays on this machine.
+fs::path onWindows(LocationRole role, const LocationInputs &in)
+{
+    const fs::path local = known(in.localAppData, in);
+    switch (role)
+    {
+    case LocationRole::Resources:
+        return in.executableDir;
+    case LocationRole::Config:
+        return known(in.roamingAppData, in);
+    case LocationRole::Data:
+        return local;
+    case LocationRole::State:
+        return local / "logs";
+    case LocationRole::Cache:
+        return local / "updates";
+    case LocationRole::CrashDumps:
+        return local / "crashdumps";
+    case LocationRole::Runtime:
+        // The single-instance lock is a named mutex; nothing lives here.
+        return local;
+    }
+    return local;
+}
 } // namespace
 
 bool keepsFilesApart(const LocationInputs &in)
 {
-    return !in.windows && !in.devBuild;
+    return !in.devBuild;
 }
 
 std::filesystem::path resolveLocation(LocationRole role, const LocationInputs &in)
 {
-    // Windows, and a build tree anywhere: beside the executable, as always.
+    // A build tree, on any system: beside the executable, as always.
     if (!keepsFilesApart(in))
     {
         if (role == LocationRole::Cache)
         {
             return in.executableDir / "updates";
         }
+        if (role == LocationRole::CrashDumps)
+        {
+            return in.executableDir / "crashdumps";
+        }
         return in.executableDir;
+    }
+    if (in.windows)
+    {
+        return onWindows(role, in);
     }
 
     const fs::path h = home(in);
@@ -76,6 +118,8 @@ std::filesystem::path resolveLocation(LocationRole role, const LocationInputs &i
         return xdg(in, "XDG_STATE_HOME", h / ".local" / "state") / in.appId;
     case LocationRole::Cache:
         return xdg(in, "XDG_CACHE_HOME", h / ".cache") / in.appId / "updates";
+    case LocationRole::CrashDumps:
+        return xdg(in, "XDG_STATE_HOME", h / ".local" / "state") / in.appId / "crashdumps";
     case LocationRole::Runtime:
     {
         const char *runtime = in.getenv ? in.getenv("XDG_RUNTIME_DIR") : nullptr;

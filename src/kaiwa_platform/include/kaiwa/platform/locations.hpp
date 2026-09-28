@@ -1,10 +1,12 @@
 /// @file locations.hpp
-/// @brief Where things live (spec 026 FR-011, data-model.md "LocationSet").
+/// @brief Where things live (spec 026 FR-011, spec 027, data-model.md
+/// "LocationSet").
 ///
-/// Windows: everything beside the executable, as always. Linux in an
-/// AppImage: the XDG folders, with the read-only resources inside the
-/// image. Linux from a build tree: beside the binary, like Windows, so the
-/// developer loop does not change.
+/// Windows: the roaming and local application data folders, in either
+/// install mode, with the read-only resources in the program folder. Linux:
+/// the XDG folders, with the resources inside the AppImage or under
+/// /usr/share. A build tree, on any system: everything beside the binary,
+/// so the developer loop does not change.
 #pragma once
 
 #include <filesystem>
@@ -16,12 +18,13 @@ namespace Kaiwa::Platform
 
 enum class LocationRole
 {
-    Resources, ///< read-only: the corpus seed, models, the CA bundle
-    Config,    ///< config.yml
-    Data,      ///< db/, the learner's own databases, downloaded dictionaries and models
-    State,     ///< log.txt, metrics.*
-    Cache,     ///< update staging
-    Runtime    ///< the single-instance lock and the command socket
+    Resources,  ///< read-only: the corpus seed, models, the CA bundle
+    Config,     ///< config.yml
+    Data,       ///< db/, the learner's own databases, downloaded dictionaries and models
+    State,      ///< log.txt, metrics.*
+    Cache,      ///< update staging
+    CrashDumps, ///< the minidumps the program writes when it crashes
+    Runtime     ///< the single-instance lock and the command socket
 };
 
 struct LocationInputs
@@ -31,6 +34,10 @@ struct LocationInputs
     /// Environment lookup, injected so the rules are testable.
     std::function<const char *(const char *)> getenv;
     bool windows = false;
+    /// Windows' known folders (FOLDERID_RoamingAppData, FOLDERID_LocalAppData);
+    /// empty elsewhere, or when Windows gave none.
+    std::filesystem::path roamingAppData;
+    std::filesystem::path localAppData;
     /// The build tree marks itself (a file beside the binary); an installed
     /// copy has none.
     bool devBuild = false;
@@ -41,8 +48,8 @@ struct LocationInputs
 std::filesystem::path resolveLocation(LocationRole role, const LocationInputs &in);
 
 /// The rule, pure: whether a copy described by @p in keeps its files apart
-/// from its executable - a Linux package. Not on Windows, and not in a
-/// build tree, where everything stays beside the binary.
+/// from its executable - every installed copy, on every system. Not a build
+/// tree, where everything stays beside the binary.
 bool keepsFilesApart(const LocationInputs &in);
 
 namespace Locations
