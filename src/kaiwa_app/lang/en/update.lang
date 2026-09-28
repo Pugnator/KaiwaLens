@@ -63,7 +63,8 @@ update.app.new_version = New version:
 update.app.release_notes = Release Notes:
 update.app.starting = starting…
 update.app.downloading = Downloading the installer. Nothing is installed until you say so.
-update.app.ready = Downloaded and verified. KaiwaLens will close, update silently, and reopen by itself.
+# Above the "Install and restart" button, which already says what happens next.
+update.app.ready = Ready to install.
 update.app.failed = The update could not be completed.
 # {version} is the version number, such as 0.40.34.
 update.app.up_to_date = KaiwaLens is up to date (v{version})

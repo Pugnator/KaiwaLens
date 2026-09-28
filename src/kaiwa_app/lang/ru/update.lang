@@ -98,8 +98,8 @@ update.app.release_notes = Примечания к выпуску:
 update.app.starting = запуск…
 # en: Downloading the installer. Nothing is installed until you say so.
 update.app.downloading = Скачивается установщик. Ничего не будет установлено без вашего согласия.
-# en: Downloaded and verified. KaiwaLens will close, update silently, and reopen by itself.
-update.app.ready = Скачано и проверено. KaiwaLens закроется, обновится без лишних вопросов и откроется снова.
+# en: Ready to install.
+update.app.ready = Готово к установке.
 # en: The update could not be completed.
 update.app.failed = Не удалось завершить обновление.
 # en: KaiwaLens is up to date (v{version})
