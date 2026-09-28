@@ -70,6 +70,20 @@ bool keepsFilesApart();
 /// downloaded dictionary replaces the seed), else from Resources.
 std::filesystem::path readable(const std::filesystem::path &relative);
 
+/// What a shell names to kaiwa_core (KaiwaCoreConfig, spec 027 T006), the
+/// same for every shell: all empty when this copy keeps nothing apart (a
+/// build tree), and the core then derives everything from the executable's
+/// folder.
+struct CoreFolders
+{
+    std::string configFile;   ///< Config/config.yml
+    std::string appDir;       ///< Data
+    std::string resourcesDir; ///< Resources
+    std::string modelsDir;    ///< Data/models: downloads; the shipped ones stay under Resources
+    std::string stateDir;     ///< State
+};
+CoreFolders coreFolders();
+
 } // namespace Locations
 
 } // namespace Kaiwa::Platform

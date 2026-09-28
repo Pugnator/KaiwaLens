@@ -62,4 +62,18 @@ std::filesystem::path readable(const std::filesystem::path &relative)
     return get(LocationRole::Resources) / relative;
 }
 
+CoreFolders coreFolders()
+{
+    if (!keepsFilesApart())
+    {
+        return {};
+    }
+    const fs::path data = get(LocationRole::Data);
+    return {.configFile = (get(LocationRole::Config) / "config.yml").string(),
+            .appDir = data.string(),
+            .resourcesDir = get(LocationRole::Resources).string(),
+            .modelsDir = (data / "models").string(),
+            .stateDir = get(LocationRole::State).string()};
+}
+
 } // namespace Kaiwa::Platform::Locations

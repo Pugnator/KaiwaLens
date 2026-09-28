@@ -299,18 +299,13 @@ int main(int argc, char **argv)
     // KaiwaLens named nothing anywhere, and its first package wrote its log
     // and settings into whatever folder it was started from.
     Kaiwa::Platform::Locations::init("KaiwaLens");
+    const auto folders = Kaiwa::Platform::Locations::coreFolders();
     KaiwaCoreConfig coreConfig;
-    if (Kaiwa::Platform::Locations::keepsFilesApart())
-    {
-        using Kaiwa::Platform::LocationRole;
-        namespace Locations = Kaiwa::Platform::Locations;
-        coreConfig.configPath = (Locations::get(LocationRole::Config) / "config.yml").string();
-        coreConfig.appDir = Locations::get(LocationRole::Data).string();
-        coreConfig.resourcesDir = Locations::get(LocationRole::Resources).string();
-        // Downloaded models; the shipped ones stay under Resources.
-        coreConfig.modelsDir = (Locations::get(LocationRole::Data) / "models").string();
-        coreConfig.stateDir = Locations::get(LocationRole::State).string();
-    }
+    coreConfig.configPath = folders.configFile;
+    coreConfig.appDir = folders.appDir;
+    coreConfig.resourcesDir = folders.resourcesDir;
+    coreConfig.modelsDir = folders.modelsDir;
+    coreConfig.stateDir = folders.stateDir;
     kaiwaCoreInit(coreConfig);
 
     // Honour the configured destination and verbosity. This is a windowed binary

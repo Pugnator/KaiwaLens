@@ -1,6 +1,7 @@
 #include "logger/log.hpp"
 #include "kaiwalens.hpp"
 #include "kaiwa_runtime.hpp"
+#include "kaiwa/platform/locations.hpp"
 #include "nihongo/unicode_convert.hpp"
 #include <iostream>
 #include <algorithm>
@@ -65,7 +66,18 @@ BOOL WINAPI ctrlCHandler(DWORD ctrlType)
 
 int main(int argc, char *argv[])
 {
-    kaiwaCoreInit(); // explicit — loading the DLL no longer configures anything (#366)
+    // KaiwaLens's own folders (spec 027 T008a): the CLI ships beside the
+    // application and works on the same settings and databases. A build
+    // tree names none, and everything stays beside the executable.
+    Kaiwa::Platform::Locations::init("KaiwaLens");
+    const auto folders = Kaiwa::Platform::Locations::coreFolders();
+    KaiwaCoreConfig coreConfig;
+    coreConfig.configPath = folders.configFile;
+    coreConfig.appDir = folders.appDir;
+    coreConfig.resourcesDir = folders.resourcesDir;
+    coreConfig.modelsDir = folders.modelsDir;
+    coreConfig.stateDir = folders.stateDir;
+    kaiwaCoreInit(coreConfig); // explicit — loading the DLL no longer configures anything (#366)
     Log::get().configure(TraceType::console);
     Log::get().set_level(TraceSeverity::debug);
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))

@@ -25,13 +25,17 @@ set(KAIWA_PLATFORM_COMMON
 # the system's side of the locale, and on Windows the UTF-16 helpers.
 # On Linux also the single-instance lock and the command channel, which
 # tests/cpp/platform/tst_instance_unix.cc runs two of, and the AppImage's
-# desktop entry (tst_desktop_entry.cc).
+# desktop entry (tst_desktop_entry.cc). On both, where files live and the
+# process's own path: the CLI, which ships with KaiwaLens and has no
+# window, works on the application's files (spec 027 T008a).
 if(WIN32)
-  list(APPEND KAIWA_PLATFORM_COMMON win32/text_win32.cc win32/locale_win32.cc win32/desktop_win32.cc)
+  list(APPEND KAIWA_PLATFORM_COMMON win32/text_win32.cc win32/locale_win32.cc win32/desktop_win32.cc
+       win32/process_win32.cc win32/locations_win32.cc common/locations.cc)
 else()
   list(APPEND KAIWA_PLATFORM_COMMON linux/locale_posix.cc)
   if(NOT APPLE AND NOT ANDROID)
-    list(APPEND KAIWA_PLATFORM_COMMON linux/instance_unix.cc linux/desktop_entry.cc)
+    list(APPEND KAIWA_PLATFORM_COMMON linux/instance_unix.cc linux/desktop_entry.cc linux/process_posix.cc
+         linux/locations_xdg.cc common/locations.cc)
   endif()
 endif()
 
@@ -41,9 +45,23 @@ if(UNIX)
   find_package(Threads REQUIRED)
   target_link_libraries(kaiwa_platform_core PUBLIC Threads::Threads)
 endif()
+# The logger by name, as kaiwa_platform has it; the known folders (shell32,
+# ole32) on Windows.
+target_link_libraries(kaiwa_platform_core PRIVATE tinyLog)
+target_include_directories(kaiwa_platform_core SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/externals)
+if(WIN32)
+  target_link_libraries(kaiwa_platform_core PRIVATE shell32 ole32)
+endif()
 target_compile_features(kaiwa_platform_core PUBLIC cxx_std_23)
 set_target_properties(kaiwa_platform_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 kaiwa_strict_warnings(kaiwa_platform_core)
+
+# The build tree marks itself, so a build run from here keeps its files
+# beside the binary (common/locations_process.hpp) on every system, the
+# CLI's included; the packages and the installers leave it out (spec 026
+# LocationSet, spec 027 T002, T008a).
+file(WRITE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/.kaiwa-build-tree"
+     "A KaiwaLens build tree: files stay beside the binaries (spec 026 LocationSet, spec 027).\n")
 
 # The operating system's half, for the applications. Services move in one
 # at a time (T013 on): each Windows implementation is today's code moved,
@@ -61,11 +79,8 @@ if(KAIWA_LENS_WITH_APP)
         win32/display_win32.cc
         win32/speech_sapi.cc
         win32/instance_win32.cc
-        win32/process_win32.cc
         win32/prompt_win32.cc
         win32/icon_win32.cc
-        win32/locations_win32.cc
-        common/locations.cc
         common/session_report.cc
     )
     set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi)
@@ -85,21 +100,12 @@ if(KAIWA_LENS_WITH_APP)
         linux/unavailable_clipboard.cc
         linux/unavailable_session_lock.cc
         linux/unavailable_speech.cc
-        linux/process_posix.cc
         linux/prompt_linux.cc
-        linux/locations_xdg.cc
-        common/locations.cc
         common/session_report.cc
         # Needs the application's kEmbeddedIcons: kaiwa_embed_icon().
         linux/icon_linux.cc
     )
   endif()
-  # The build tree marks itself, so a build run from here keeps its files
-  # beside the binary (common/locations_process.hpp) on every system; the
-  # packages and the installers leave it out (spec 026 LocationSet, spec 027
-  # T002).
-  file(WRITE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/.kaiwa-build-tree"
-       "A KaiwaLens build tree: files stay beside the binaries (spec 026 LocationSet, spec 027).\n")
   if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(X11 REQUIRED)
     if(NOT TARGET X11::xcb OR NOT TARGET X11::Xext)

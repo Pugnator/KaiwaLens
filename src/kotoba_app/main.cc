@@ -728,17 +728,13 @@ int main(int argc, char **argv)
     // XDG ones on Linux - before anything reads the settings; a build tree
     // keeps everything beside the executable and names nothing.
     Kaiwa::Platform::Locations::init("KotobaBattle");
+    const auto folders = Kaiwa::Platform::Locations::coreFolders();
     KaiwaCoreConfig coreConfig;
-    if (Kaiwa::Platform::Locations::keepsFilesApart())
-    {
-        using Kaiwa::Platform::LocationRole;
-        namespace Locations = Kaiwa::Platform::Locations;
-        coreConfig.configPath = (Locations::get(LocationRole::Config) / "config.yml").string();
-        coreConfig.appDir = Locations::get(LocationRole::Data).string();
-        coreConfig.resourcesDir = Locations::get(LocationRole::Resources).string();
-        coreConfig.modelsDir = (Locations::get(LocationRole::Data) / "models").string();
-        coreConfig.stateDir = Locations::get(LocationRole::State).string();
-    }
+    coreConfig.configPath = folders.configFile;
+    coreConfig.appDir = folders.appDir;
+    coreConfig.resourcesDir = folders.resourcesDir;
+    coreConfig.modelsDir = folders.modelsDir;
+    coreConfig.stateDir = folders.stateDir;
     kaiwaCoreInit(coreConfig); // explicit — loading the DLL no longer configures anything (#366)
 
     // An AppImage puts itself in the desktop's menus (FR-019); elsewhere

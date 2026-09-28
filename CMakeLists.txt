@@ -839,7 +839,8 @@ if(KAIWA_LENS_WITH_CMDTOOL)
     ${LUA_INCLUDE_DIR}
     externals/logger
     externals/yaml-cpp/include)
-  target_link_libraries(KAIWA_CLI PUBLIC KaiwaVersion)
+  # Where the application's files live (spec 027 T008a).
+  target_link_libraries(KAIWA_CLI PUBLIC KaiwaVersion kaiwa_platform_core)
   add_dependencies(KAIWA_CLI KAIWA_CORE)
 endif()
 
