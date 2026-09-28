@@ -82,7 +82,7 @@ TEST_P(UnicodePath, FopenWritesTheFileNamed)
 {
     std::FILE *f = std::fopen((folder_ + "/b.txt").c_str(), "wb");
     ASSERT_NE(f, nullptr);
-    (void)std::fputs("x", f);
+    (void)std::fputs("x", f); //-V575 ASSERT_NE above ends the test when it is null
     ASSERT_EQ(std::fclose(f), 0);
     EXPECT_TRUE(fs::exists(expected(u8"b.txt")));
 }

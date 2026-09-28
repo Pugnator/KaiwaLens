@@ -63,7 +63,7 @@ struct Result
 };
 
 /// Carry out @p plan, resuming from and writing @p record (migration.json).
-Result run(const Plan &plan, const std::filesystem::path &record);
+[[nodiscard]] Result run(const Plan &plan, const std::filesystem::path &record);
 
 /// The old install folder of @p appId on this system, or empty: on Windows
 /// the one the new installer recorded (HKCU\Software\<App>\Legacy), else

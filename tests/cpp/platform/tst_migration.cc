@@ -202,7 +202,8 @@ TEST_F(MigrationTest, AFileHeldOpenIsCopiedAndVerifiedButNotDeletedUntilItIsFree
 TEST_F(MigrationTest, AFileAlreadyAtTheTargetIsNeverOverwritten)
 {
     put(local_ / "learn_progress.txt", "met since the update");
-    run(plan(legacy_, targets(), "ppocrv5-mobile-r1"), record_);
+    const Result r = run(plan(legacy_, targets(), "ppocrv5-mobile-r1"), record_);
+    EXPECT_EQ(r.pending, 0);
     EXPECT_EQ(read(local_ / "learn_progress.txt"), "met since the update");
     EXPECT_EQ(read(local_ / "learn_progress.txt.from-old-install"), "met");
     EXPECT_FALSE(fs::exists(legacy_ / "learn_progress.txt"));

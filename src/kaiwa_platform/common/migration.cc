@@ -356,7 +356,7 @@ Result run(const Plan &plan, const std::filesystem::path &record)
     if (result.finished && movedAny && !rec.value("announced", false))
     {
         result.announce = true;
-        rec["announced"] = true;
+        rec["announced"] = true; //-V601 a JSON boolean, as meant
     }
     if (!saveRecord(record, rec))
     {

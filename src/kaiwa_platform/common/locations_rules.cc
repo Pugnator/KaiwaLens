@@ -65,6 +65,7 @@ fs::path onWindows(LocationRole role, const LocationInputs &in)
     case LocationRole::Config:
         return known(in.roamingAppData, in);
     case LocationRole::Data:
+    case LocationRole::Runtime: // the single-instance lock is a named mutex; nothing lives here
         return local;
     case LocationRole::State:
         return local / "logs";
@@ -72,9 +73,6 @@ fs::path onWindows(LocationRole role, const LocationInputs &in)
         return local / "updates";
     case LocationRole::CrashDumps:
         return local / "crashdumps";
-    case LocationRole::Runtime:
-        // The single-instance lock is a named mutex; nothing lives here.
-        return local;
     }
     return local;
 }
