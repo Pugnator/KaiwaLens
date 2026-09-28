@@ -1,0 +1,206 @@
+name: Windows installer
+
+# Spec 027 T014 (quickstart §1.2, research R10): the KaiwaLens installer,
+# installed for this account only, silently, on a clean runner; where the
+# program then keeps its files; and a silent uninstall that removes the
+# program and keeps the learner's data. The owner's checks (quickstart §2-§4)
+# cover what a runner cannot: the question itself, all-users mode and its
+# approval, and an upgrade from the old layout.
+#
+# Kotoba Battle's installer joins when it gets the same [Setup] (T026).
+
+concurrency:
+  group: ${{ github.workflow }} ${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'develop'
+      - 'master'
+    paths:
+      - 'installer/**'
+      - 'src/kaiwa_platform/**'
+      - 'cmake/windows/**'
+      - 'cmake/windows_manifest.cmake'
+      - '.github/workflows/windows_installer.yml'
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches:
+      - 'develop'
+      - 'master'
+    paths:
+      - 'installer/**'
+      - 'src/kaiwa_platform/**'
+      - 'cmake/windows/**'
+      - 'cmake/windows_manifest.cmake'
+      - '.github/workflows/windows_installer.yml'
+
+jobs:
+  per-user:
+    name: Install for this account, check, uninstall
+    runs-on: windows-2022
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+        submodules: 'recursive'
+
+    # The shipping build (release.yml): vendored OpenCV, OCR required. The
+    # caches are the ones windows_build.yml and release.yml fill, restored
+    # only; this job saves nothing but its own compiler cache.
+    - name: Restore OCR model cache
+      uses: actions/cache/restore@v4
+      with:
+        path: build/models/ppocr
+        key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}
+        restore-keys: ${{ runner.os }}-ppocr-models-
+
+    - name: Restore vendored OpenCV
+      uses: actions/cache/restore@v4
+      with:
+        path: build/vendored-opencv/install
+        key: ${{ runner.os }}-vendored-opencv-${{ hashFiles('cmake/opencv_vendored.cmake') }}
+
+    - uses: msys2/setup-msys2@v2
+      with:
+        release: true
+        msystem: UCRT64
+        update: true
+        install: |
+          make git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
+          mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
+          mingw-w64-ucrt-x86_64-tools-git
+          mingw-w64-ucrt-x86_64-github-cli
+          mingw-w64-ucrt-x86_64-ccache
+
+    - name: Restore compiler cache
+      uses: actions/cache@v4
+      with:
+        path: .ccache
+        key: ${{ runner.os }}-ccache-installer-${{ github.sha }}
+        restore-keys: |
+          ${{ runner.os }}-ccache-installer-
+          ${{ runner.os }}-ccache-vendored-
+
+    - name: Point ccache at the cached directory
+      run: |
+        echo "CCACHE_DIR=$(pwd)/.ccache" >> $GITHUB_ENV
+        export CCACHE_DIR="$(pwd)/.ccache"
+        ccache --max-size=800M
+        ccache -z
+
+    - name: Build the applications and the installer
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        cmake -B build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DKAIWA_WITH_PADDLEOCR=ON \
+          -DKAIWA_REQUIRE_OCR=ON \
+          -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
+        cmake --build build
+        # Inno Setup is on the runner image, not on the MSYS2 PATH.
+        export PATH="$PATH:/c/Program Files (x86)/Inno Setup 6"
+        cmake --build build --target BuildInstaller
+        ls -l build/bin/KaiwaLensInstaller-*.exe
+
+    - name: Install for this account only, silently
+      shell: pwsh
+      run: |
+        $installer = Get-Item build\bin\KaiwaLensInstaller-*.exe | Select-Object -First 1
+        $log = Join-Path $env:RUNNER_TEMP 'install.log'
+        $p = Start-Process -FilePath $installer.FullName -Wait -PassThru `
+          -ArgumentList '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`""
+        if ($p.ExitCode -ne 0) { Write-Error "setup exited with $($p.ExitCode)"; exit 1 }
+        $app = Join-Path $env:LOCALAPPDATA 'Programs\KaiwaLens'
+        if (-not (Test-Path (Join-Path $app 'kaiwa_app.exe'))) { Write-Error "kaiwa_app.exe is not in $app"; exit 1 }
+        foreach ($pf in $env:ProgramFiles, ${env:ProgramFiles(x86)}) {
+          if (Test-Path (Join-Path $pf 'KaiwaLens')) { Write-Error "a per-user install wrote into $pf"; exit 1 }
+        }
+        # Nothing under HKLM: a per-user install never had the rights.
+        if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\kaiwa_app.exe') {
+          Write-Error 'the installer still registers WER LocalDumps under HKLM'; exit 1
+        }
+        "KAIWA_APP_DIR=$app" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+    - name: Where the installed copy keeps its files
+      shell: pwsh
+      run: |
+        $report = Join-Path $env:RUNNER_TEMP 'log-session.txt'
+        # A GUI program: its stderr is a file here, and Start-Process waits.
+        Start-Process -FilePath (Join-Path $env:KAIWA_APP_DIR 'kaiwa_app.exe') -ArgumentList '--log-session' `
+          -Wait -NoNewWindow -RedirectStandardError $report
+        $lines = Get-Content $report -Encoding utf8
+        $lines
+        $failed = $false
+        $mode = $lines | Where-Object { $_ -match '^\s*install: (.*)$' } | ForEach-Object { $Matches[1] }
+        if ($mode -ne 'current user') { Write-Host "::error::install mode is '$mode', not 'current user'"; $failed = $true }
+        $locations = @{}
+        foreach ($line in $lines) {
+          if ($line -match '^\s*location ([a-z ]+): (.*)$') { $locations[$Matches[1]] = $Matches[2] }
+        }
+        foreach ($role in 'resources', 'config', 'data', 'state', 'cache', 'crash dumps') {
+          if (-not $locations.ContainsKey($role)) { Write-Host "::error::no '$role' location in the report"; $failed = $true }
+        }
+        foreach ($role in 'config', 'data', 'state', 'cache', 'crash dumps') {
+          if ($locations[$role] -and $locations[$role].StartsWith($env:KAIWA_APP_DIR, 'OrdinalIgnoreCase')) {
+            Write-Host "::error::$role is in the program folder: $($locations[$role])"; $failed = $true
+          }
+        }
+        $roaming = Join-Path $env:APPDATA 'KaiwaLens'
+        $local = Join-Path $env:LOCALAPPDATA 'KaiwaLens'
+        $expected = @{ 'config' = $roaming; 'data' = $local; 'state' = "$local\logs"; 'cache' = "$local\updates"; 'crash dumps' = "$local\crashdumps" }
+        foreach ($role in $expected.Keys) {
+          if ($locations[$role] -ne $expected[$role]) {
+            Write-Host "::error::$role is '$($locations[$role])', expected '$($expected[$role])'"; $failed = $true
+          }
+        }
+        if ($failed) { exit 1 }
+
+    - name: The installed CLI works on the application's folders
+      shell: pwsh
+      run: |
+        # T008a: the CLI names the same folders; running it makes the Local
+        # one, which the uninstall below must then keep.
+        & (Join-Path $env:KAIWA_APP_DIR 'kaiwa_cli.exe') --help | Select-Object -First 3
+        $local = Join-Path $env:LOCALAPPDATA 'KaiwaLens'
+        if (-not (Test-Path $local)) { Write-Error "the CLI did not make $local"; exit 1 }
+        Get-ChildItem -Recurse $local | Select-Object -ExpandProperty FullName
+        if (Test-Path (Join-Path $env:KAIWA_APP_DIR 'db')) { Write-Error 'the CLI made db\ in the program folder'; exit 1 }
+
+    - name: Uninstall silently; the program goes, the data stays
+      shell: pwsh
+      run: |
+        $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{04CD7AED-2BDD-4BF6-BD3B-FBC0740ADF50}_is1'
+        if (-not (Test-Path $key)) { Write-Error "no uninstall entry at $key"; exit 1 }
+        $uninstaller = (Get-ItemProperty $key).UninstallString.Trim('"')
+        $log = Join-Path $env:RUNNER_TEMP 'uninstall.log'
+        Start-Process -FilePath $uninstaller -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`""
+        # The uninstaller copies itself to %TEMP% and runs from there, so the
+        # process waited on can end before the removal does.
+        for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $env:KAIWA_APP_DIR 'kaiwa_app.exe')); $i++) { Start-Sleep -Seconds 1 }
+        if (Test-Path (Join-Path $env:KAIWA_APP_DIR 'kaiwa_app.exe')) { Write-Error 'the program is still installed'; exit 1 }
+        if (Test-Path $key) { Write-Error 'the uninstall entry is still there'; exit 1 }
+        $local = Join-Path $env:LOCALAPPDATA 'KaiwaLens'
+        if (-not (Test-Path $local)) { Write-Error "a silent uninstall removed the learner's data ($local)"; exit 1 }
+        "Program removed; $local kept."
+
+    - name: Keep the install logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: installer-logs
+        path: |
+          ${{ runner.temp }}/install.log
+          ${{ runner.temp }}/uninstall.log
+          ${{ runner.temp }}/log-session.txt
+        if-no-files-found: warn
