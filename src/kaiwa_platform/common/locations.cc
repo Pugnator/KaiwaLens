@@ -16,6 +16,28 @@ namespace
 {
 namespace fs = std::filesystem;
 
+const char *roleName(LocationRole role)
+{
+    switch (role)
+    {
+    case LocationRole::Resources:
+        return "resources";
+    case LocationRole::Config:
+        return "config";
+    case LocationRole::Data:
+        return "data";
+    case LocationRole::State:
+        return "state";
+    case LocationRole::Cache:
+        return "cache";
+    case LocationRole::CrashDumps:
+        return "crash dumps";
+    case LocationRole::Runtime:
+        return "runtime";
+    }
+    return "?";
+}
+
 std::mutex g_mutex;
 LocationInputs g_inputs;
 bool g_ready = false;
@@ -60,6 +82,24 @@ std::filesystem::path readable(const std::filesystem::path &relative)
         return downloaded;
     }
     return get(LocationRole::Resources) / relative;
+}
+
+std::vector<std::string> describe()
+{
+    std::lock_guard lock(g_mutex);
+    if (!g_ready)
+    {
+        return {"locations: not set up"};
+    }
+    // T013 names the install mode; until then, the one thing the rule knows.
+    std::vector<std::string> lines{std::string("install: ") +
+                                   (Kaiwa::Platform::keepsFilesApart(g_inputs) ? "installed" : "build tree")};
+    for (auto role : {LocationRole::Resources, LocationRole::Config, LocationRole::Data, LocationRole::State,
+                      LocationRole::Cache, LocationRole::CrashDumps})
+    {
+        lines.push_back(std::string("location ") + roleName(role) + ": " + resolveLocation(role, g_inputs).string());
+    }
+    return lines;
 }
 
 CoreFolders coreFolders()

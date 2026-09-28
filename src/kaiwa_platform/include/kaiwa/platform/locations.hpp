@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace Kaiwa::Platform
 {
@@ -83,6 +84,10 @@ struct CoreFolders
     std::string stateDir;     ///< State
 };
 CoreFolders coreFolders();
+
+/// `--log-session`'s lines (spec 027 T009): whether this is a build tree,
+/// and where each role lives. Resolved only: nothing is created.
+std::vector<std::string> describe();
 
 } // namespace Locations
 

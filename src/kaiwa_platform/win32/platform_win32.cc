@@ -7,6 +7,7 @@
 /// shown); its procedure turns what arrives into Events instead of acting
 /// on it, and pump() is the PeekMessage loop main.cc ran every frame.
 
+#include "../common/locations_process.hpp"
 #include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/capture.hpp"
 #include "kaiwa/platform/clipboard.hpp"
@@ -138,7 +139,8 @@ std::vector<ServiceChoice> services()
         fixed("Instance", "named-mutex"),
         fixed("Process", "win32"),
         fixed("Prompt", "messagebox"),
-        fixed("Locations", "beside-executable"),
+        // Spec 027: the known folders, except in a build tree.
+        fixed("Locations", Locations::processLocationInputs("KaiwaLens").devBuild ? "build-tree" : "known-folders"),
         fixed("Icon", "exe-resource"),
     };
 }

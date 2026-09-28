@@ -4,6 +4,7 @@
 /// every service's choice. Built into the OS half on both systems: it asks
 /// GLFW, which the portable half does not link.
 
+#include "kaiwa/platform/locations.hpp"
 #include "kaiwa/platform/platform.hpp"
 #include "kaiwa/platform/speech.hpp"
 
@@ -59,6 +60,12 @@ void printReport(const Options &options)
     const bool glfw = glfwInit() == GLFW_TRUE;
     (void)std::fprintf(stderr, "%s session report%s\n", options.appId.c_str(), ready ? "" : " (it cannot run here)");
     for (const auto &line : report())
+    {
+        (void)std::fprintf(stderr, "  %s\n", line.c_str());
+    }
+    // Where this copy keeps its files (spec 027 T009): named, not created.
+    Locations::init(options.appId);
+    for (const auto &line : Locations::describe())
     {
         (void)std::fprintf(stderr, "  %s\n", line.c_str());
     }
