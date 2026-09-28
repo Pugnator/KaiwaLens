@@ -217,7 +217,9 @@ var
   Tries: Integer;
 begin
   Tries := 0;
-  while CheckForMutexes('KaiwaLensRunning') and (Tries < 150) do
+  // Global\ too: in an all-users install a copy in another account's
+  // session holds that one (spec 027 T025).
+  while CheckForMutexes('KaiwaLensRunning,Global\KaiwaLensRunning') and (Tries < 150) do
   begin
     Sleep(200);
     Tries := Tries + 1;
