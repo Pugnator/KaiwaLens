@@ -6,6 +6,8 @@
 common.list_separator = ,\s
 # en: KaiwaLens could not create its window and has to close.
 common.window_failed = KaiwaLens не удалось создать окно, и программа будет закрыта.
+# en: KaiwaLens met an error it cannot recover from and has to close:\n\n{detail}\n\nIts log and a crash report are in {folder}. Sending them with a word about what you were doing helps fix it.
+common.fatal = В KaiwaLens произошла ошибка, после которой работа невозможна, и программа будет закрыта:\n\n{detail}\n\nЖурнал и отчёт о сбое лежат в {folder}. Пришлите их вместе с парой слов о том, что вы делали, — это поможет исправить ошибку.
 # en: Error
 common.error = Ошибка
 

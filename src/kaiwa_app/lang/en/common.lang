@@ -6,6 +6,8 @@ common.list_separator = ,\s
 
 # A message box, if Windows refuses the hidden window KaiwaLens runs from.
 common.window_failed = KaiwaLens could not create its window and has to close.
+# An error nothing else handled (the last resort; spec 027 follow-up). {detail} is the error as the program has it; {folder} the log folder.
+common.fatal = KaiwaLens met an error it cannot recover from and has to close:\n\n{detail}\n\nIts log and a crash report are in {folder}. Sending them with a word about what you were doing helps fix it.
 common.error = Error
 
 # The product name, as a window title. Not translated.

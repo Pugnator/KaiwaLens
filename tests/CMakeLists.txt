@@ -244,6 +244,7 @@ set(TESTCASE_PLATFORM
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_install_mode.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_crash_dumps.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_migration.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_fatal.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_session_rules.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_input_region.cc
 )

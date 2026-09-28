@@ -14,6 +14,10 @@ void install(const std::filesystem::path &, const std::string &, const std::stri
 {
 }
 
+void writeNow()
+{
+}
+
 void crashNow()
 {
     (void)std::raise(SIGSEGV);

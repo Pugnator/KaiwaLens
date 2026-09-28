@@ -38,7 +38,9 @@ LONG WINAPI writeDump(EXCEPTION_POINTERS *exception)
             MINIDUMP_EXCEPTION_INFORMATION info{GetCurrentThreadId(), exception, FALSE};
             const auto type =
                 static_cast<MINIDUMP_TYPE>(MiniDumpWithDataSegs | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);
-            (void)MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, type, &info, nullptr, nullptr);
+            // No exception record for a dump written on request (writeNow).
+            (void)MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, type,
+                                    exception != nullptr ? &info : nullptr, nullptr, nullptr);
             CloseHandle(file);
         }
     }
@@ -52,6 +54,14 @@ void install(const std::filesystem::path &folder, const std::string &appId, cons
     prune(folder, appId, kKept);
     g_prefix = (folder / Win32::widen(appId + "-" + version + "-")).wstring();
     SetUnhandledExceptionFilter(writeDump);
+}
+
+void writeNow()
+{
+    if (!g_prefix.empty())
+    {
+        (void)writeDump(nullptr);
+    }
 }
 
 void crashNow()

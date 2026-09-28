@@ -1,6 +1,7 @@
 #include "logger/log.hpp"
 #include "kaiwalens.hpp"
 #include "kaiwa_runtime.hpp"
+#include "kaiwa/platform/fatal.hpp"
 #include "kaiwa/platform/locations.hpp"
 #include "kaiwa/platform/migration.hpp"
 #include "nihongo/unicode_convert.hpp"
@@ -65,7 +66,7 @@ BOOL WINAPI ctrlCHandler(DWORD ctrlType)
 }
 #endif
 
-int main(int argc, char *argv[])
+static int runCli(int argc, char *argv[])
 {
     // KaiwaLens's own folders (spec 027 T008a): the CLI ships beside the
     // application and works on the same settings and databases. A build
@@ -1276,4 +1277,13 @@ int main(int argc, char *argv[])
     // While logging still works (kaiwa_runtime.cc, afterMain).
     kaiwaCoreShutdown();
     return 0;
+}
+
+int main(int argc, char *argv[])
+{
+    // An error nothing else handles is said on stderr, logged, and ends the
+    // command with 1, never as a bare crash (Kaiwa::Platform::Fatal).
+    Kaiwa::Platform::Fatal::install([](const std::string &detail)
+                                    { std::cerr << "kaiwa_cli: an error nothing handled: " << detail << "\n"; });
+    return Kaiwa::Platform::Fatal::guard([&] { return runCli(argc, argv); });
 }

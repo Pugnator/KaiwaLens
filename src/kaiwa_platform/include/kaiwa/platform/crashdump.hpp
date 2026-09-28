@@ -20,6 +20,11 @@ inline constexpr std::size_t kKept = 3;
 /// Windows only; elsewhere the system's own core dumps stay.
 void install(const std::filesystem::path &folder, const std::string &appId, const std::string &version);
 
+/// Write a dump of the process as it is now, without crashing: for an
+/// error that ends the program another way (Fatal). Nothing when install()
+/// was not called, or on Linux.
+void writeNow();
+
 /// Crash on purpose, through the same path a real crash takes
 /// (`--test-crash`, quickstart §2).
 [[noreturn]] void crashNow();

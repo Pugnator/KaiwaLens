@@ -46,6 +46,7 @@
 #include "tray.hpp"
 #include "menu_window.hpp"
 #include "kaiwa/platform/crashdump.hpp"
+#include "kaiwa/platform/fatal.hpp"
 #include "kaiwa/platform/locations.hpp"
 #include "kaiwa/platform/migration.hpp"
 #include "kaiwa/platform/platform.hpp"
@@ -221,7 +222,7 @@ static void glfw_error_callback(int error, const char *description)
 } // namespace
 
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
-int main(int argc, char **argv)
+static int runKaiwaLens(int argc, char **argv)
 {
     RECORD_CALL();
     // "Restart now" (update_window.cc) starts the new copy FIRST and lets
@@ -310,6 +311,15 @@ int main(int argc, char **argv)
         if (std::string_view(argv[i]) == "--test-crash")
         {
             Kaiwa::Platform::CrashDump::crashNow();
+        }
+    }
+    // Proves the last resort (the test book): an error thrown in a background
+    // thread, which nothing catches, ends the program told and dumped.
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::string_view(argv[i]) == "--test-fatal")
+        {
+            std::thread([] { throw std::runtime_error("--test-fatal: a background task failed on purpose"); }).join();
         }
     }
     // An install from before spec 027 kept the learner's files beside the
@@ -900,4 +910,21 @@ int main(int argc, char **argv)
     // nothing (kaiwa_runtime.cc, afterMain).
     kaiwaCoreShutdown();
     return 0;
+}
+
+int main(int argc, char **argv)
+{
+    RECORD_CALL();
+    // An error nothing else handles - here or in any thread - ends KaiwaLens
+    // told, logged and dumped, never as a bare crash (Kaiwa::Platform::Fatal).
+    Kaiwa::Platform::Fatal::install(
+        [](const std::string &detail)
+        {
+            const std::string logs = Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::State).string();
+            Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr("common.error"),
+                                          KaiwaUI::Text::fill("common.fatal", {{"detail", detail}, {"folder", logs}}),
+                                          Kaiwa::Platform::Prompt::Kind::Error);
+        },
+        [] { Kaiwa::Platform::CrashDump::writeNow(); });
+    return Kaiwa::Platform::Fatal::guard([&] { return runKaiwaLens(argc, argv); });
 }

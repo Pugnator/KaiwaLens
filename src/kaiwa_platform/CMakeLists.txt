@@ -17,6 +17,7 @@ set(KAIWA_PLATFORM_COMMON
     common/install_rules.cc
     common/crashdump_rules.cc
     common/migration.cc
+    common/fatal.cc
     common/tray_menu.cc
     common/session_rules.cc
     common/input_region.cc

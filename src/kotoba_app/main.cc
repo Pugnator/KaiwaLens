@@ -30,6 +30,7 @@
 #include <variant>
 
 #include "kaiwa/platform/crashdump.hpp"
+#include "kaiwa/platform/fatal.hpp"
 #include "kaiwa/platform/desktop.hpp"
 #include "kaiwa/platform/display.hpp"
 #include "kaiwa/platform/icon.hpp"
@@ -733,7 +734,7 @@ void drawSetupFrame()
 
 } // namespace
 
-int main(int argc, char **argv)
+static int runKotobaBattle(int argc, char **argv)
 {
     RECORD_CALL();
     // What this system offers and which implementation each service uses,
@@ -794,6 +795,15 @@ int main(int argc, char **argv)
         if (std::string_view(argv[i]) == "--test-crash")
         {
             Kaiwa::Platform::CrashDump::crashNow();
+        }
+    }
+    // Proves the last resort (the test book): an error thrown in a background
+    // thread, which nothing catches, ends the program told and dumped.
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::string_view(argv[i]) == "--test-fatal")
+        {
+            std::thread([] { throw std::runtime_error("--test-fatal: a background task failed on purpose"); }).join();
         }
     }
     // An install from before spec 027 kept the player's files beside the
@@ -1146,4 +1156,23 @@ int main(int argc, char **argv)
     // Skip static destruction entirely: detached threads (Anki context,
     // round starts) must not be able to hold the corpse in memory.
     std::_Exit(0);
+}
+
+int main(int argc, char **argv)
+{
+    RECORD_CALL();
+    // An error nothing else handles - here or in any thread - ends the game
+    // told, logged and dumped, never as a bare crash (Kaiwa::Platform::Fatal).
+    Kaiwa::Platform::Fatal::install(
+        [](const std::string &detail)
+        {
+            const std::string logs = Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::State).string();
+            Kaiwa::Platform::Prompt::tell("Kotoba Battle",
+                                          "Kotoba Battle met an error it cannot recover from and has to close:\n\n" +
+                                              detail + "\n\nIts log and a crash report are in " + logs +
+                                              ". Sending them with a word about what you were doing helps fix it.",
+                                          Kaiwa::Platform::Prompt::Kind::Error);
+        },
+        [] { Kaiwa::Platform::CrashDump::writeNow(); });
+    return Kaiwa::Platform::Fatal::guard([&] { return runKotobaBattle(argc, argv); });
 }
