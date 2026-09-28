@@ -292,11 +292,12 @@ int main(int argc, char **argv)
     // config under the loader lock (#366). The block below then overrides
     // with this shell's own preferences, exactly as it always has.
     //
-    // Where things live (spec 026 FR-011): Windows and a build tree keep
-    // everything beside the executable and name nothing; a Linux package
-    // names the XDG folders, before anything reads the settings. Until
-    // 2026-09-27 KaiwaLens named nothing anywhere, and its first package
-    // wrote its log and settings into whatever folder it was started from.
+    // Where things live (spec 026 FR-011, spec 027 T006): every installed
+    // copy names its folders - the known folders on Windows, the XDG ones on
+    // Linux - before anything reads the settings; a build tree keeps
+    // everything beside the executable and names nothing. Until 2026-09-27
+    // KaiwaLens named nothing anywhere, and its first package wrote its log
+    // and settings into whatever folder it was started from.
     Kaiwa::Platform::Locations::init("KaiwaLens");
     KaiwaCoreConfig coreConfig;
     if (Kaiwa::Platform::Locations::keepsFilesApart())
@@ -306,6 +307,8 @@ int main(int argc, char **argv)
         coreConfig.configPath = (Locations::get(LocationRole::Config) / "config.yml").string();
         coreConfig.appDir = Locations::get(LocationRole::Data).string();
         coreConfig.resourcesDir = Locations::get(LocationRole::Resources).string();
+        // Downloaded models; the shipped ones stay under Resources.
+        coreConfig.modelsDir = (Locations::get(LocationRole::Data) / "models").string();
         coreConfig.stateDir = Locations::get(LocationRole::State).string();
     }
     kaiwaCoreInit(coreConfig);

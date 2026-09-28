@@ -676,7 +676,13 @@ void drawKaiwa_settingsWindow()
             // ── Runtime model updates (issue #281) ─────────────────────────
             ImGui::Spacing();
             const std::string modelsDir = Settings::getModelsDir() + "/ppocr";
-            const std::string installedVersion = Update::installedModelVersion(modelsDir);
+            std::string installedVersion = Update::installedModelVersion(modelsDir);
+            if (installedVersion.empty())
+            {
+                // Nothing downloaded: the bundle the program shipped with,
+                // which an installed copy keeps apart from its downloads.
+                installedVersion = Update::installedModelVersion(Settings::getResourcesDir() + "/models/ppocr");
+            }
             ImGui::TextUnformatted(
                 ui::fill("settings.recognition.bundle",
                          {{"version", installedVersion.empty() ? std::string(ui::tr("settings.recognition.unversioned"))

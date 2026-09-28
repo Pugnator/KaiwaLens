@@ -210,8 +210,9 @@ std::atomic<UpdateFlow> updateFlow{UpdateFlow::Idle};
 std::atomic<int> updatePercent{-1};
 
 /// Where this install keeps its own downloads: the platform's cache folder
-/// (spec 026 T040) - updates/ beside the executable on Windows and in a
-/// build tree, as before, and ~/.cache/KotobaBattle/updates for a package.
+/// (spec 026 T040, spec 027) - %LOCALAPPDATA%\KotobaBattle\updates on
+/// Windows, ~/.cache/KotobaBattle/updates for a package, and updates/
+/// beside the executable in a build tree.
 std::filesystem::path updateStagingDir()
 {
     return Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::Cache);
@@ -722,18 +723,20 @@ int main(int argc, char **argv)
     }
     Kaiwa::Platform::Instance::listen();
 
-    // Where things live (spec 026 T039-T040). Windows and a build tree keep
-    // everything beside the executable and name nothing; a package names
-    // the XDG folders, before anything reads the settings.
+    // Where things live (spec 026 T039-T040, spec 027 T006): every
+    // installed copy names its folders - the known folders on Windows, the
+    // XDG ones on Linux - before anything reads the settings; a build tree
+    // keeps everything beside the executable and names nothing.
     Kaiwa::Platform::Locations::init("KotobaBattle");
     KaiwaCoreConfig coreConfig;
-    if (Kaiwa::Platform::session().system != Kaiwa::Platform::System::Windows)
+    if (Kaiwa::Platform::Locations::keepsFilesApart())
     {
         using Kaiwa::Platform::LocationRole;
         namespace Locations = Kaiwa::Platform::Locations;
         coreConfig.configPath = (Locations::get(LocationRole::Config) / "config.yml").string();
         coreConfig.appDir = Locations::get(LocationRole::Data).string();
         coreConfig.resourcesDir = Locations::get(LocationRole::Resources).string();
+        coreConfig.modelsDir = (Locations::get(LocationRole::Data) / "models").string();
         coreConfig.stateDir = Locations::get(LocationRole::State).string();
     }
     kaiwaCoreInit(coreConfig); // explicit — loading the DLL no longer configures anything (#366)

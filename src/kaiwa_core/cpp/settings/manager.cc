@@ -397,45 +397,16 @@ std::string SettingsManager::getAppDir() const
     {
         return dir;
     }
-#ifdef _WIN32
-    // The directory holding the running executable is authoritative: an
-    // instance uses the data that sits beside it. Correct for the per-user
-    // {userappdata} install, for a portable copy, and in the build tree.
+    // The directory holding the running executable: a build tree, and a host
+    // that names no folders (the CLI, the tests). An installed shell always
+    // names its own (spec 027 T006).
     //
-    // Deliberately *not* the installer's registry entry first (issue #312).
-    // That entry is keyed on the AppId, which is fixed for the product, so a
-    // second install — a test build, another version, a portable copy —
-    // rewrites InstallLocation for every other copy on the machine. The other
-    // copies then resolve their data directory to somewhere they never chose,
-    // and because getMainDatabasePath() calls SHCreateDirectoryEx on the
-    // result, they create an empty database there and report no dictionaries
-    // rather than reporting an error. Uninstalling one copy removes the shared
-    // key and breaks the rest the same way.
-    if (std::string procDir = getRunningProcessDirectory(); !procDir.empty())
-    {
-        return procDir;
-    }
-
-    // Only when the executable path is unavailable, fall back to the recorded
-    // install location — and only if it still exists, so a stale entry left by
-    // a removed install cannot silently redirect us into nothing.
-    if (const std::string key = getAppKey(); !key.empty())
-    {
-        const std::string registered = getInstallationPathFromRegistry(key);
-        std::error_code existsEc;
-        if (!registered.empty() && std::filesystem::exists(registered, existsEc))
-        {
-            return registered;
-        }
-        if (!registered.empty())
-        {
-            LOG_DEBUG("Ignoring recorded install location '{}': it no longer exists\n", registered);
-        }
-    }
-    return {};
-#else
+    // Never the installer's registry entry (issue #312). That entry is keyed
+    // on the AppId, fixed for the product, so a second install rewrote
+    // InstallLocation for every other copy on the machine, and they created
+    // an empty database somewhere they never chose. Spec 027 T008 removed
+    // the last fallback to it.
     return getRunningProcessDirectory();
-#endif
 }
 
 std::string SettingsManager::getDictDir() const
@@ -459,32 +430,6 @@ std::string SettingsManager::getConfigPath() const
 {
     std::shared_lock lock(configMutex);
     return configPath_;
-}
-
-std::string SettingsManager::getInstallationPathFromRegistry([[maybe_unused]] const std::string &appKey) const
-{
-    std::string path;
-#ifdef _WIN32
-    HKEY hKey;
-    auto subkey =
-        std::format(R"(SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{{{}}}}}_is1)", appKey);
-    LOG_DEBUG("Looking for installation path in {}\n", subkey);
-    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, subkey.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
-    {
-        if (DWORD dataSize;
-            RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, nullptr, &dataSize) == ERROR_SUCCESS)
-        {
-            std::vector<char> data(dataSize);
-            if (RegQueryValueExA(hKey, "InstallLocation", nullptr, nullptr, reinterpret_cast<LPBYTE>(data.data()),
-                                 &dataSize) == ERROR_SUCCESS)
-            {
-                path = data.data();
-            }
-        }
-        RegCloseKey(hKey);
-    }
-#endif
-    return path;
 }
 
 std::string SettingsManager::getRunningProcessDirectory() const

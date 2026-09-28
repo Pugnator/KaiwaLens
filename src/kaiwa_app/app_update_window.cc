@@ -58,6 +58,7 @@
 
 #include <GLFW/glfw3.h>
 
+#include "kaiwa/platform/locations.hpp"
 #include "kaiwa/platform/process.hpp"
 #include "metrics/profiler.hpp"
 #include "window_show.hpp"
@@ -125,17 +126,14 @@ static bool g_overlayRaised = false;
 static ImVec2 g_idleContent{0.0f, 0.0f};
 static ImVec2 g_idleHost{0.0f, 0.0f};
 
-/// <data root>/updates, beside db/ — a verified installer survives a
-/// declined ask, so the next launch skips the download.
+/// The platform's cache folder (spec 027 T007), as Kotoba Battle has it:
+/// %LOCALAPPDATA%\KaiwaLens\updates, ~/.cache/KaiwaLens/updates, or
+/// updates/ in a build tree. A verified installer survives a declined ask,
+/// so the next launch skips the download.
 static std::filesystem::path updateStagingDir()
 {
     RECORD_CALL();
-    std::filesystem::path root = std::filesystem::path(Settings::getMainDatabasePath()).parent_path();
-    if (root.has_parent_path())
-    {
-        root = root.parent_path();
-    }
-    return root / "updates";
+    return Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::Cache);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

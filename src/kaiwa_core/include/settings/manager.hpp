@@ -217,7 +217,6 @@ class KAIWA_API SettingsManager
     SettingsManager(SettingsManager &&) = delete;
     SettingsManager &operator=(SettingsManager &&) = delete;
 
-    std::string getInstallationPathFromRegistry(const std::string &appKey) const;
     bool loadConfigFromPath(const std::string &path, bool createIfMissing);
 
     YAML::Node config_;
