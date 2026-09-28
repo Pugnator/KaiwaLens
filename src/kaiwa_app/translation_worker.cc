@@ -38,7 +38,10 @@ Translator configuredTranslator()
 
 std::string requestBody(const std::string &text)
 {
-    return nlohmann::json{{"q", text}, {"source", "ja"}, {"target", "en"}, {"format", "text"}}.dump();
+    // Replace, not throw: recognised text can hold a broken UTF-8 sequence,
+    // and dump() would throw on it in the translation thread.
+    return nlohmann::json{{"q", text}, {"source", "ja"}, {"target", "en"}, {"format", "text"}}.dump(
+        -1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
 Reply parseReply(long status, const std::string &body)
@@ -199,7 +202,18 @@ void work()
             recognised = std::move(*s.next);
             s.next.reset();
         }
-        Result result = lookUp(recognised);
+        Result result;
+        try
+        {
+            result = lookUp(recognised);
+        }
+        catch (const std::exception &e)
+        {
+            // This line goes without a translation; the next one is looked
+            // up as usual (owner, 2026-09-28: no crash for a learner).
+            LOG_ERROR("Strip translation of '{}' failed: {}\n", recognised, e.what());
+            result = Result{recognised, TranslationLine{}};
+        }
         std::scoped_lock lock(s.mutex);
         s.done = std::move(result);
     }

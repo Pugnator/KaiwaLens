@@ -318,17 +318,26 @@ void OCRManager::workerLoop()
     // Load models before serving requests: doing it lazily inside the first
     // recognize() charges the load to that capture's inference timeout, so a
     // cold first capture could time out and silently produce nothing.
-    if (auto engine = engine_.load())
+    try
     {
-        if (engine->init())
+        if (auto engine = engine_.load())
         {
-            LOG_INFO("OCRManager: engine ready ({})\n", engine->name());
-            warmUpEngine(*engine);
+            if (engine->init())
+            {
+                LOG_INFO("OCRManager: engine ready ({})\n", engine->name());
+                warmUpEngine(*engine);
+            }
+            else
+            {
+                LOG_WARN("OCRManager: engine warm-up failed — OCR unavailable\n");
+            }
         }
-        else
-        {
-            LOG_WARN("OCRManager: engine warm-up failed — OCR unavailable\n");
-        }
+    }
+    catch (const std::exception &e)
+    {
+        // OCR is unavailable; the program goes on without it.
+        LOG_ERROR("OCRManager: the engine could not start: {}\n", e.what());
+        engine_.store(nullptr);
     }
 
     while (running_.load())
@@ -360,15 +369,23 @@ void OCRManager::workerLoop()
                 // the UI thread observe a half-loaded engine, and isReady()
                 // would answer for the new one while the old one was still
                 // the last thing that worked.
-                std::shared_ptr<IOCREngine> engine = createEngine(Settings::SettingsManager::get());
-                if (engine && engine->init())
+                try
                 {
-                    LOG_INFO("OCRManager: engine ready ({})\n", engine->name());
-                    engine_.store(engine);
+                    std::shared_ptr<IOCREngine> engine = createEngine(Settings::SettingsManager::get());
+                    if (engine && engine->init())
+                    {
+                        LOG_INFO("OCRManager: engine ready ({})\n", engine->name());
+                        engine_.store(engine);
+                    }
+                    else
+                    {
+                        LOG_WARN("OCRManager: engine reload failed — OCR unavailable\n");
+                        engine_.store(nullptr);
+                    }
                 }
-                else
+                catch (const std::exception &e)
                 {
-                    LOG_WARN("OCRManager: engine reload failed — OCR unavailable\n");
+                    LOG_ERROR("OCRManager: engine reload failed: {} — OCR unavailable\n", e.what());
                     engine_.store(nullptr);
                 }
                 continue;
@@ -389,81 +406,97 @@ void OCRManager::workerLoop()
         processing_.store(true, std::memory_order_release);
         cancelled_.store(false, std::memory_order_release);
 
-#ifdef KAIWA_HAS_PADDLEOCR
+        // One capture that fails - an engine error, a model file gone, a
+        // result the post-processing cannot handle - is that capture's
+        // failure: it shows nothing, and the worker takes the next one. It
+        // must not end the program (owner, 2026-09-28).
         OCREngineResult ocr_result;
-        reapAbandoned();
-        auto engine = engine_.load();
-        if (engine && inflight_.load(std::memory_order_acquire) >= kMaxInflightInferences)
+        try
         {
-            // Every slot is occupied by an inference that already blew its
-            // deadline. Starting another would add a thread and an ONNX
-            // Runtime working set to a pile that is evidently not draining.
-            LOG_WARN("OCRManager: {} inference(s) still running past their deadline — skipping this capture\n",
-                     inflight_.load(std::memory_order_acquire));
-            engine.reset();
-        }
-        if (engine)
-        {
-            // Run inference on a separate thread via packaged_task (not
-            // std::async, whose future blocks in its destructor) and own
-            // the image + engine inside the task. On timeout the worker
-            // abandons it and stays responsive for the next capture; the
-            // orphan finishes on its own and its result is discarded
-            // (#279).
-            //
-            // The thread is kept rather than detached, so stop() can wait
-            // for it: the task holds a shared_ptr to the engine, and the
-            // process must not tear ONNX Runtime down around a live Run()
-            // (#F03).
-            auto done = std::make_shared<std::atomic<bool>>(false);
-            inflight_.fetch_add(1, std::memory_order_acq_rel);
-            auto task = std::make_shared<std::packaged_task<OCREngineResult()>>(
-                [engine, img = std::move(image)]() mutable { return engine->recognize(img); });
-            auto future = task->get_future();
-            std::thread runner(
-                [this, task, done]
-                {
-                    (*task)();
-                    inflight_.fetch_sub(1, std::memory_order_acq_rel);
-                    done->store(true, std::memory_order_release);
-                });
-
-            auto deadline = std::chrono::milliseconds(timeout_ms_.load());
-            if (future.wait_for(deadline) == std::future_status::ready)
+#ifdef KAIWA_HAS_PADDLEOCR
+            reapAbandoned();
+            auto engine = engine_.load();
+            if (engine && inflight_.load(std::memory_order_acquire) >= kMaxInflightInferences)
             {
-                runner.join();
-                if (!cancelled_.load(std::memory_order_acquire))
+                // Every slot is occupied by an inference that already blew its
+                // deadline. Starting another would add a thread and an ONNX
+                // Runtime working set to a pile that is evidently not draining.
+                LOG_WARN("OCRManager: {} inference(s) still running past their deadline — skipping this capture\n",
+                         inflight_.load(std::memory_order_acquire));
+                engine.reset();
+            }
+            if (engine)
+            {
+                // Run inference on a separate thread via packaged_task (not
+                // std::async, whose future blocks in its destructor) and own
+                // the image + engine inside the task. On timeout the worker
+                // abandons it and stays responsive for the next capture; the
+                // orphan finishes on its own and its result is discarded
+                // (#279).
+                //
+                // The thread is kept rather than detached, so stop() can wait
+                // for it: the task holds a shared_ptr to the engine, and the
+                // process must not tear ONNX Runtime down around a live Run()
+                // (#F03).
+                auto done = std::make_shared<std::atomic<bool>>(false);
+                inflight_.fetch_add(1, std::memory_order_acq_rel);
+                auto task = std::make_shared<std::packaged_task<OCREngineResult()>>(
+                    [engine, img = std::move(image)]() mutable { return engine->recognize(img); });
+                auto future = task->get_future();
+                std::thread runner(
+                    [this, task, done]
+                    {
+                        (*task)();
+                        inflight_.fetch_sub(1, std::memory_order_acq_rel);
+                        done->store(true, std::memory_order_release);
+                    });
+
+                auto deadline = std::chrono::milliseconds(timeout_ms_.load());
+                if (future.wait_for(deadline) == std::future_status::ready)
                 {
-                    ocr_result = future.get();
+                    runner.join();
+                    if (!cancelled_.load(std::memory_order_acquire))
+                    {
+                        ocr_result = future.get();
+                    }
+                    else
+                    {
+                        LOG_WARN("OCRManager: inference cancelled\n");
+                    }
                 }
                 else
                 {
-                    LOG_WARN("OCRManager: inference cancelled\n");
+                    LOG_WARN("OCRManager: inference timed out after {} ms — abandoning it\n", timeout_ms_.load());
+                    std::lock_guard<std::mutex> lock(abandoned_mutex_);
+                    abandoned_.push_back({std::move(runner), std::move(done)});
                 }
             }
-            else
-            {
-                LOG_WARN("OCRManager: inference timed out after {} ms — abandoning it\n", timeout_ms_.load());
-                std::lock_guard<std::mutex> lock(abandoned_mutex_);
-                abandoned_.push_back({std::move(runner), std::move(done)});
-            }
-        }
 #else
-        OCREngineResult ocr_result;
-        LOG_WARN("OCR capture submitted but KAIWA_HAS_PADDLEOCR not defined\n");
+            LOG_WARN("OCR capture submitted but KAIWA_HAS_PADDLEOCR not defined\n");
 #endif
 
-        // Print detected text to console
-        for (const auto &item : ocr_result.items)
-        {
-            LOG_INFO("[OCR] {}\n", item.text);
-        }
+            // Print detected text to console
+            for (const auto &item : ocr_result.items)
+            {
+                LOG_INFO("[OCR] {}\n", item.text);
+            }
 
-        // Prepare the result for display here rather than on the render
-        // thread, which would stall the UI between frames.
-        if (post_process_)
+            // Prepare the result for display here rather than on the render
+            // thread, which would stall the UI between frames.
+            if (post_process_)
+            {
+                post_process_(ocr_result);
+            }
+        }
+        catch (const std::exception &e)
         {
-            post_process_(ocr_result);
+            LOG_ERROR("OCRManager: this capture failed: {}\n", e.what());
+            ocr_result = OCREngineResult{};
+        }
+        catch (...)
+        {
+            LOG_ERROR("OCRManager: this capture failed with an error of an unknown kind\n");
+            ocr_result = OCREngineResult{};
         }
 
         // Store result

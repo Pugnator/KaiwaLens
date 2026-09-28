@@ -11,6 +11,7 @@
 #include <curl/curl.h>
 #include "dicts/curl_tls.hpp"
 #include "settings/manager.hpp"
+#include <charconv>
 #include <cstdio>
 #include <filesystem>
 #include <format>
@@ -184,14 +185,14 @@ std::vector<int> parseVersion(const std::string &ver)
     std::string token;
     while (std::getline(ss, token, '.'))
     {
-        try
-        {
-            parts.push_back(std::stoi(token));
-        }
-        catch (const std::invalid_argument &)
-        {
-            parts.push_back(0);
-        }
+        // from_chars, not stoi: a part that is not a number, or too large
+        // for one, counts as 0. stoi threw out_of_range for "99999999999",
+        // which nothing caught, on the update check's thread.
+        int value = 0;
+        const char *first = token.data();
+        const char *last = token.data() + token.size();
+        const auto [end, error] = std::from_chars(first, last, value);
+        parts.push_back(error == std::errc{} && end != first ? value : 0);
     }
     return parts;
 }

@@ -84,111 +84,137 @@ void SnippetProcessor::workerThread()
     SnippetRequest request;
     while (!shouldStop_)
     {
-        // A real lookup first, always. Only when none is waiting does the
-        // worker spend its time on the prefetch; only when there is no
-        // prefetch either does it block. The blocking wait wakes at once
-        // on a lookup, and the timeout bounds how long a fresh prefetch
-        // can wait to start.
-        if (!snipQ_->try_dequeue(request))
+        // One lookup that fails is that word's empty card, not the end of
+        // the program (owner, 2026-09-28); a failed prefetch is only logged.
+        bool serving = false;
+        try
         {
-            if (runOnePrefetch())
+            // A real lookup first, always. Only when none is waiting does the
+            // worker spend its time on the prefetch; only when there is no
+            // prefetch either does it block. The blocking wait wakes at once
+            // on a lookup, and the timeout bounds how long a fresh prefetch
+            // can wait to start.
+            if (!snipQ_->try_dequeue(request))
             {
+                if (runOnePrefetch())
+                {
+                    continue;
+                }
+                if (!snipQ_->wait_dequeue_timed(request, std::chrono::milliseconds(100)))
+                {
+                    continue;
+                }
+            }
+            serving = true;
+            const std::string &snippetText = request.text;
+
+            LOG_DEBUG("Processing user snippet '{}'\n", snippetText);
+            const auto started = std::chrono::steady_clock::now();
+            const auto elapsedMs = [&started]
+            {
+                return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
+                    .count();
+            };
+
+            auto publish = [this, &snippetText](std::shared_ptr<const SnippetInfo> computed)
+            {
+                std::string dropped;
+                while (resultsQ_->try_dequeue(dropped))
+                {
+                }
+                resultsQ_->try_enqueue(snippetText);
+                {
+                    std::lock_guard<std::mutex> lock(infoMutex_);
+                    info_ = std::move(computed);
+                }
+                isLoading_.store(false, std::memory_order_release);
+            };
+
+            // ── From the pool: built ahead of the hover, or on an earlier one.
+            // The whole card at once, examples included - there is no second
+            // pass to wait for. ──
+            if (auto pooled = poolFind(snippetText, shouldFetchExamples()))
+            {
+                publish(std::move(pooled));
+                LOG_INFO("Card '{}': from the pool, {} ms\n", snippetText, elapsedMs());
+                if (lookupLog_ && snipQ_->peek() == nullptr && !shouldStop_)
+                {
+                    lookupLog_->record(snippetText, request.context);
+                }
                 continue;
             }
-            if (!snipQ_->wait_dequeue_timed(request, std::chrono::milliseconds(100)))
-            {
-                continue;
-            }
-        }
-        const std::string &snippetText = request.text;
 
-        LOG_DEBUG("Processing user snippet '{}'\n", snippetText);
-        const auto started = std::chrono::steady_clock::now();
-        const auto elapsedMs = [&started]
-        {
-            return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
-                .count();
-        };
-
-        auto publish = [this, &snippetText](std::shared_ptr<const SnippetInfo> computed)
-        {
-            std::string dropped;
-            while (resultsQ_->try_dequeue(dropped))
+            // ── Fast pass: readings + meanings only. The card must open in
+            // milliseconds; example sentences are fetched afterwards. ──
+            std::shared_ptr<const SnippetInfo> fast;
             {
+                std::lock_guard<std::mutex> lock(searchMutex_);
+                fast = std::make_shared<const SnippetInfo>(buildInfoCore(snippetText, false));
             }
-            resultsQ_->try_enqueue(snippetText);
-            {
-                std::lock_guard<std::mutex> lock(infoMutex_);
-                info_ = std::move(computed);
-            }
-            isLoading_.store(false, std::memory_order_release);
-        };
+            publish(fast);
+            LOG_INFO("Card '{}': built, {} ms to first view\n", snippetText, elapsedMs());
 
-        // ── From the pool: built ahead of the hover, or on an earlier one.
-        // The whole card at once, examples included - there is no second
-        // pass to wait for. ──
-        if (auto pooled = poolFind(snippetText, shouldFetchExamples()))
-        {
-            publish(std::move(pooled));
-            LOG_INFO("Card '{}': from the pool, {} ms\n", snippetText, elapsedMs());
+            // A meeting counts only when the user actually stayed on the card:
+            // hover-triggered lookups include drive-by words the cursor crossed,
+            // and those are superseded by the next word before this line runs.
+            // record() additionally debounces same-word repeats (#368).
             if (lookupLog_ && snipQ_->peek() == nullptr && !shouldStop_)
             {
                 lookupLog_->record(snippetText, request.context);
             }
-            continue;
-        }
 
-        // ── Fast pass: readings + meanings only. The card must open in
-        // milliseconds; example sentences are fetched afterwards. ──
-        std::shared_ptr<const SnippetInfo> fast;
-        {
-            std::lock_guard<std::mutex> lock(searchMutex_);
-            fast = std::make_shared<const SnippetInfo>(buildInfoCore(snippetText, false));
-        }
-        publish(fast);
-        LOG_INFO("Card '{}': built, {} ms to first view\n", snippetText, elapsedMs());
-
-        // A meeting counts only when the user actually stayed on the card:
-        // hover-triggered lookups include drive-by words the cursor crossed,
-        // and those are superseded by the next word before this line runs.
-        // record() additionally debounces same-word repeats (#368).
-        if (lookupLog_ && snipQ_->peek() == nullptr && !shouldStop_)
-        {
-            lookupLog_->record(snippetText, request.context);
-        }
-
-        // ── Slow pass: examples — skipped when a newer hover already queued
-        // another word (the user has moved on). ──
-        //
-        // Checking only before the pass was not enough. Once started it ran to
-        // completion, so a hover arriving a moment later waited for every
-        // remaining entry — twelve seconds, in the #336 report, for a word
-        // whose own lookup was a single direct hit. The pass now polls between
-        // entries and drops what nobody is waiting for any more.
-        //
-        // Only this thread dequeues, so once peek() is non-null it stays
-        // non-null until we take it: the check cannot flap, and the existing
-        // post-check below then correctly refuses to publish a partial build.
-        const auto superseded = [this] { return shouldStop_ || snipQ_->peek() != nullptr; };
-        if (!shouldFetchExamples())
-        {
-            // Complete as it stands: examples are switched off.
-            poolStore(snippetText, fast, false);
-        }
-        else if (!superseded())
-        {
-            std::shared_ptr<const SnippetInfo> full;
+            // ── Slow pass: examples — skipped when a newer hover already queued
+            // another word (the user has moved on). ──
+            //
+            // Checking only before the pass was not enough. Once started it ran to
+            // completion, so a hover arriving a moment later waited for every
+            // remaining entry — twelve seconds, in the #336 report, for a word
+            // whose own lookup was a single direct hit. The pass now polls between
+            // entries and drops what nobody is waiting for any more.
+            //
+            // Only this thread dequeues, so once peek() is non-null it stays
+            // non-null until we take it: the check cannot flap, and the existing
+            // post-check below then correctly refuses to publish a partial build.
+            const auto superseded = [this] { return shouldStop_ || snipQ_->peek() != nullptr; };
+            if (!shouldFetchExamples())
             {
-                std::lock_guard<std::mutex> lock(searchMutex_);
-                full = std::make_shared<const SnippetInfo>(buildInfoCore(snippetText, true, superseded));
+                // Complete as it stands: examples are switched off.
+                poolStore(snippetText, fast, false);
             }
-            if (!superseded())
+            else if (!superseded())
             {
-                publish(full);
-                // Only a card that ran to the end: an abandoned build is
-                // missing entries, and pooling it would serve that gap to
-                // every later hover.
-                poolStore(snippetText, std::move(full), true);
+                std::shared_ptr<const SnippetInfo> full;
+                {
+                    std::lock_guard<std::mutex> lock(searchMutex_);
+                    full = std::make_shared<const SnippetInfo>(buildInfoCore(snippetText, true, superseded));
+                }
+                if (!superseded())
+                {
+                    publish(full);
+                    // Only a card that ran to the end: an abandoned build is
+                    // missing entries, and pooling it would serve that gap to
+                    // every later hover.
+                    poolStore(snippetText, std::move(full), true);
+                }
+            }
+        }
+        catch (const std::exception &e)
+        {
+            LOG_ERROR("Card '{}': {} failed: {}\n", request.text, serving ? "the lookup" : "a prefetch", e.what());
+            if (serving)
+            {
+                // What publish() does, with a card that found nothing: the
+                // waiting UI stops waiting.
+                std::string dropped;
+                while (resultsQ_->try_dequeue(dropped))
+                {
+                }
+                resultsQ_->try_enqueue(request.text);
+                {
+                    std::lock_guard<std::mutex> lock(infoMutex_);
+                    info_ = std::make_shared<const SnippetInfo>();
+                }
+                isLoading_.store(false, std::memory_order_release);
             }
         }
     }

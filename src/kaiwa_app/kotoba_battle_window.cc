@@ -712,7 +712,17 @@ class BackgroundWork
                                             flag->store(true, std::memory_order_release);
                                         }
                                     } marker{done};
-                                    fn();
+                                    // A job that fails is that job's
+                                    // failure, logged; it does not end the
+                                    // game (owner, 2026-09-28).
+                                    try
+                                    {
+                                        fn();
+                                    }
+                                    catch (const std::exception &e)
+                                    {
+                                        LOG_ERROR("KotobaBattle: a background job failed: {}\n", e.what());
+                                    }
                                 }),
                             done});
     }
@@ -797,13 +807,21 @@ static void startRoundAsync(KotobaBattle &game, GameMode mode, bool daily = fals
     backgroundWork().run(
         [&game, mode, daily]()
         {
-            if (daily)
+            try
             {
-                game.startDailyChallenge();
+                if (daily)
+                {
+                    game.startDailyChallenge();
+                }
+                else
+                {
+                    game.startRound(mode);
+                }
             }
-            else
+            catch (const std::exception &e)
             {
-                game.startRound(mode);
+                // The menu stays; the player can pick again.
+                LOG_ERROR("KotobaBattle: the round could not start: {}\n", e.what());
             }
             s_startingRound.store(false, std::memory_order_release);
         });

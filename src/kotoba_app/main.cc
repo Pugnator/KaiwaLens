@@ -260,7 +260,15 @@ void startUpdateCheck()
         {
             const std::string manifest = Settings::SettingsManager::get().getString(
                 "update.manifest_url", "https://kaiwalens.org/downloads/kotoba_latest.json");
-            const auto info = Update::checkForUpdate(KAIWA_VERSION, manifest);
+            Update::UpdateInfo info;
+            try
+            {
+                info = Update::checkForUpdate(KAIWA_VERSION, manifest);
+            }
+            catch (const std::exception &e)
+            {
+                info.error = e.what(); // skipped, as any failed check is
+            }
             if (!info.error.empty())
             {
                 LOG_INFO("Update check skipped: {}\n", info.error);
@@ -296,13 +304,25 @@ void startInstallerDownload()
                 sha = updateSha;
                 version = updateVersion;
             }
-            const std::string dest = (updateStagingDir() / ("KotobaBattleInstaller-" + version + ".exe")).string();
-            // A completed earlier download of this exact version is kept
-            // and reused — declining the install ask costs nothing.
+            std::string dest;
             std::string error;
-            if (!(std::filesystem::exists(dest) && Update::verifyFileSha256(dest, sha)))
+            try
             {
-                error = Update::downloadFile(url, dest, sha, [](int p) { updatePercent.store(p); });
+                dest = (updateStagingDir() / ("KotobaBattleInstaller-" + version + ".exe")).string();
+                std::error_code ec;
+                if (!(std::filesystem::exists(dest, ec) && Update::verifyFileSha256(dest, sha)))
+                {
+                    error = Update::downloadFile(url, dest, sha, [](int p) { updatePercent.store(p); });
+                }
+            }
+            catch (const std::exception &e)
+            {
+                // This download's failure, said as any other.
+                error = e.what();
+                if (error.empty())
+                {
+                    error = "an unexpected error";
+                }
             }
             {
                 const std::lock_guard<std::mutex> lock(updateMutex);
@@ -523,15 +543,26 @@ void startCorpusFetch()
     corpusThread = std::thread(
         []
         {
-            const auto result = DictManagement::fetchPublishedCorpus(
-                corpusManifestUrl(), Settings::getMainDatabasePath(),
-                [](const std::string &stage, int percent)
-                {
-                    corpusPercent.store(percent);
-                    const std::lock_guard<std::mutex> lock(corpusMutex);
-                    corpusStage = stage;
-                },
-                [] { return corpusCancel.load(); });
+            // An exception is this download's failure, shown as any other.
+            DictManagement::CorpusFetch result;
+            try
+            {
+                result = DictManagement::fetchPublishedCorpus(
+                    corpusManifestUrl(), Settings::getMainDatabasePath(),
+                    [](const std::string &stage, int percent)
+                    {
+                        corpusPercent.store(percent);
+                        const std::lock_guard<std::mutex> lock(corpusMutex);
+                        corpusStage = stage;
+                    },
+                    [] { return corpusCancel.load(); });
+            }
+            catch (const std::exception &e)
+            {
+                result = DictManagement::CorpusFetch{};
+                result.ok = false;
+                result.error = e.what();
+            }
             {
                 const std::lock_guard<std::mutex> lock(corpusMutex);
                 corpusStage = result.ok ? "ready" : "failed";
@@ -962,7 +993,17 @@ static int runKotobaBattle(int argc, char **argv)
     std::thread probe(
         [&probeResult]
         {
-            const bool ready = missingRequiredDictionaries().empty();
+            // A corpus that cannot even be asked is not ready: the setup
+            // screen, not a splash waiting for an answer that never comes.
+            bool ready = false;
+            try
+            {
+                ready = missingRequiredDictionaries().empty();
+            }
+            catch (const std::exception &e)
+            {
+                LOG_ERROR("The corpus could not be checked: {}\n", e.what());
+            }
             probeResult.store(ready ? 0 : 1);
             if (ready)
             {

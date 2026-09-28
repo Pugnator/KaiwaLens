@@ -233,7 +233,16 @@ bool save(const Note &note)
     std::thread(
         [note, deck, model]
         {
-            Result result = run(note, deck, model);
+            Result result;
+            try
+            {
+                result = run(note, deck, model);
+            }
+            catch (const std::exception &e)
+            {
+                // Shown as any failed save; Save can be pressed again.
+                result = Result{note.word, SaveOutcome::Failed, deck, model, e.what()};
+            }
             {
                 std::scoped_lock lock(state().mutex);
                 state().result = std::move(result);

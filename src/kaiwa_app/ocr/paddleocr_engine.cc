@@ -61,17 +61,20 @@ bool PaddleOCREngine::loadModels()
     const fs::path recPath = pathFromUtf8(config_.rec_model_path);
     const fs::path dictPath = pathFromUtf8(config_.dict_path);
 
-    if (!fs::exists(detPath))
+    // With an error_code: an unreadable folder is a missing model, not an
+    // exception on the OCR worker's thread.
+    std::error_code ec;
+    if (!fs::exists(detPath, ec))
     {
         LOG_ERROR("Detection model not found: {}\n", config_.det_model_path);
         return false;
     }
-    if (!fs::exists(recPath))
+    if (!fs::exists(recPath, ec))
     {
         LOG_ERROR("Recognition model not found: {}\n", config_.rec_model_path);
         return false;
     }
-    if (!fs::exists(dictPath))
+    if (!fs::exists(dictPath, ec))
     {
         LOG_ERROR("Character dictionary not found: {}\n", config_.dict_path);
         return false;

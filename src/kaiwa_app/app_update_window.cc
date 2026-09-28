@@ -179,7 +179,19 @@ static void runUpdateCheck(bool manual)
     std::string updateUrl = sm.getString("update.url", "https://kaiwalens.org/downloads/kaiwa_latest.json");
     std::string currentVersion = KAIWA_VERSION;
 
-    auto info = Update::checkForUpdate(currentVersion, updateUrl, &g_shuttingDown);
+    // An exception is this check's failure, said as any failed check is;
+    // the flags below are reset either way, so a later check can start.
+    Update::UpdateInfo info;
+    try
+    {
+        info = Update::checkForUpdate(currentVersion, updateUrl, &g_shuttingDown);
+    }
+    catch (const std::exception &e)
+    {
+        info = Update::UpdateInfo{};
+        info.error = e.what();
+        LOG_ERROR("Update check failed: {}\n", info.error);
+    }
 
     if (info.error.empty())
     {
@@ -383,14 +395,30 @@ static void startInstallerDownload()
     g_downloadThread = std::thread(
         [info, generation]
         {
-            const std::string dest = (updateStagingDir() / ("KaiwaLensInstaller-" + info.version + ".exe")).string();
+            std::string dest;
             std::string error;
-            // A completed earlier download of this exact version is kept
-            // and reused — declining the install ask costs nothing.
-            if (!(std::filesystem::exists(dest) && Update::verifyFileSha256(dest, info.sha256)))
+            // An exception is this download's failure: the prompt says so,
+            // with Try again, as for any other.
+            try
             {
-                error = Update::downloadFile(
-                    info.url, dest, info.sha256, [](int p) { g_percent.store(p); }, &g_cancelDownload);
+                dest = (updateStagingDir() / ("KaiwaLensInstaller-" + info.version + ".exe")).string();
+                // A completed earlier download of this exact version is kept
+                // and reused — declining the install ask costs nothing.
+                std::error_code ec;
+                if (!(std::filesystem::exists(dest, ec) && Update::verifyFileSha256(dest, info.sha256)))
+                {
+                    error = Update::downloadFile(
+                        info.url, dest, info.sha256, [](int p) { g_percent.store(p); }, &g_cancelDownload);
+                }
+            }
+            catch (const std::exception &e)
+            {
+                error = e.what();
+                if (error.empty())
+                {
+                    error = "an unexpected error";
+                }
+                LOG_ERROR("Installer download failed: {}\n", error);
             }
 
             if (error == Update::kDownloadCancelled || g_shuttingDown.load())

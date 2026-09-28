@@ -149,7 +149,17 @@ void AcWorker::run()
         busy_.store(false);
         cancelRequested_.store(false);
 
-        reportProgress(100, "done", "Operation complete");
+        // The caller's callback, outside the handler's catch: whatever it
+        // throws stays here, and the worker takes the next command.
+        try
+        {
+            reportProgress(100, "done", "Operation complete");
+        }
+        catch (const std::exception &e) // NOSONAR — worker thread boundary
+        {
+            std::scoped_lock lock(resultMutex_);
+            lastErrorStr_ = std::string("the progress callback failed: ") + e.what();
+        }
     }
 }
 

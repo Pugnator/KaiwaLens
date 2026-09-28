@@ -322,7 +322,7 @@ ModelUpdateStatus updateModels(const std::string &manifestUrl, const std::string
         const fs::path live = dir / file.name;
         const fs::path backup = dir / (file.name + ".old");
         fs::remove(backup, ec);
-        if (fs::exists(live))
+        if (fs::exists(live, ec))
         {
             fs::rename(live, backup, ec);
             if (ec)

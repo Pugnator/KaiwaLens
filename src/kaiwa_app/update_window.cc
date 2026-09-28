@@ -522,16 +522,27 @@ bool startPublishedCorpusFetch()
             // replacing a SQLite file under them left a corpus that read
             // as empty even with every byte correct (field log, 2026-09-23
             // 11:14). The next start installs it before anything opens it.
-            const auto result = DictManagement::fetchPublishedCorpus(
-                corpusManifestUrl(), Settings::getMainDatabasePath(),
-                [](const std::string &stage, int percent)
-                {
-                    auto &inner = corpusState();
-                    inner.percent.store(percent);
-                    std::lock_guard<std::mutex> lock(inner.mutex);
-                    inner.stage = stage;
-                },
-                []() { return corpusState().cancel.load(); }, DictManagement::CorpusInstall::AtNextStart);
+            // An exception is this download's failure, shown as any other.
+            DictManagement::CorpusFetch result;
+            try
+            {
+                result = DictManagement::fetchPublishedCorpus(
+                    corpusManifestUrl(), Settings::getMainDatabasePath(),
+                    [](const std::string &stage, int percent)
+                    {
+                        auto &inner = corpusState();
+                        inner.percent.store(percent);
+                        std::lock_guard<std::mutex> lock(inner.mutex);
+                        inner.stage = stage;
+                    },
+                    []() { return corpusState().cancel.load(); }, DictManagement::CorpusInstall::AtNextStart);
+            }
+            catch (const std::exception &e)
+            {
+                result = DictManagement::CorpusFetch{};
+                result.ok = false;
+                result.error = e.what();
+            }
             {
                 std::lock_guard<std::mutex> lock(st.mutex);
                 st.hasResult = true;

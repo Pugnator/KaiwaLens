@@ -715,7 +715,15 @@ void drawKaiwa_settingsWindow()
                     [manifestUrl, modelsDir]()
                     {
                         std::string message;
-                        const auto status = Update::updateModels(manifestUrl, modelsDir, message);
+                        auto status = Update::ModelUpdateStatus::DownloadFailed;
+                        try
+                        {
+                            status = Update::updateModels(manifestUrl, modelsDir, message);
+                        }
+                        catch (const std::exception &e)
+                        {
+                            message = std::string("The model update failed: ") + e.what();
+                        }
                         {
                             std::lock_guard<std::mutex> lock(modelUpdateMutex);
                             modelUpdateStatus = message;
