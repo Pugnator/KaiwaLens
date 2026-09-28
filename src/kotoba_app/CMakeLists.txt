@@ -97,40 +97,11 @@ target_compile_definitions(KOTOBA_APP PRIVATE
 # The same battle window, hosted by imgui_test_engine instead of a player.
 # A separate target because the engine hooks must be compiled INTO imgui
 # (IMGUI_ENABLE_TEST_ENGINE), and the shipping game must not carry them.
-# License: Dear ImGui Test Engine License (free under $2M turnover) —
-# src/kaiwa_app/imgui_test_engine/LICENSE.txt, noted for #292.
-set(IMGUI_TEST_ENGINE
-  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_engine.cpp
-  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_context.cpp
-  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_coroutine.cpp
-  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_exporters.cpp
-  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_perftool.cpp
-  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_ui.cpp
-  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_te_utils.cpp
-  ${KAIWA_APP_DIR}/imgui_test_engine/imgui_capture_tool.cpp
-)
-
-# This target CANNOT use the shared kaiwa_imgui library: the engine's
-# hooks are compiled into imgui itself via IMGUI_ENABLE_TEST_ENGINE, so
-# it needs its own copy with a different macro set. imgui_demo.cpp is
-# here and not in the shared library because ShowMetricsWindow lives in
-# it and imgui_te_ui.cpp calls it.
-set(IMGUI_FOR_TEST_ENGINE
-  ${KAIWA_APP_DIR}/imgui/imgui.cpp
-  ${KAIWA_APP_DIR}/imgui/imgui_demo.cpp
-  ${KAIWA_APP_DIR}/imgui/imgui_draw.cpp
-  ${KAIWA_APP_DIR}/imgui/imgui_tables.cpp
-  ${KAIWA_APP_DIR}/imgui/imgui_widgets.cpp
-  ${KAIWA_APP_DIR}/imgui/misc/cpp/imgui_stdlib.cpp
-  ${KAIWA_APP_DIR}/imgui/misc/freetype/imgui_freetype.cpp
-  ${KAIWA_APP_DIR}/imgui/backends/imgui_impl_glfw.cpp
-  ${KAIWA_APP_DIR}/imgui/backends/imgui_impl_opengl3.cpp
-  ${KAIWA_APP_DIR}/glad/glad.c
-)
-
-add_executable(KOTOBA_UI_TESTS
-  ${IMGUI_FOR_TEST_ENGINE}
-  ${IMGUI_TEST_ENGINE}
+# How a host is built is cmake/imgui_test_engine.cmake (spec 029 T002).
+kaiwa_ui_test_host(KOTOBA_UI_TESTS
+  OUTPUT_NAME kotoba_ui_tests
+  ICON "${CMAKE_CURRENT_SOURCE_DIR}/kotoba.ico" ICON_NAME kotoba
+  SOURCES
   ui_tests_main.cc
   ${KAIWA_APP_DIR}/kotoba_battle_window.cc
   ${KAIWA_APP_DIR}/learn_screen.cc
@@ -218,54 +189,7 @@ add_executable(KOTOBA_UI_TESTS
   ${KAIWA_APP_DIR}/tray.cc
   ${KAIWA_APP_DIR}/menu_window.cc
 )
-kaiwa_embed_languages(KOTOBA_UI_TESTS)
-kaiwa_embed_icon(KOTOBA_UI_TESTS "${CMAKE_CURRENT_SOURCE_DIR}/kotoba.ico" kotoba)
-kaiwa_embed_release_notes(KOTOBA_UI_TESTS)
-kaiwa_embed_fonts(KOTOBA_UI_TESTS)
-
-target_include_directories(KOTOBA_UI_TESTS PUBLIC
-  ${KAIWA_APP_DIR}
-  ${CMAKE_CURRENT_SOURCE_DIR}
-)
-target_include_directories(KOTOBA_UI_TESTS SYSTEM PUBLIC
-  ${KAIWA_APP_DIR}/imgui
-  ${KAIWA_APP_DIR}/imgui_test_engine
-  ${KAIWA_APP_DIR}/glfw/include
-  ${KAIWA_APP_DIR}/readerwriterqueue
-)
-# Its own imgui and the test engine are upstream code compiled in here.
-kaiwa_strict_warnings(KOTOBA_UI_TESTS VENDORED_SOURCES ${IMGUI_FOR_TEST_ENGINE} ${IMGUI_TEST_ENGINE})
-kaiwa_windows_manifest(KOTOBA_UI_TESTS)
-add_dependencies(KOTOBA_UI_TESTS Fonts)
-set_target_properties(KOTOBA_UI_TESTS PROPERTIES OUTPUT_NAME "kotoba_ui_tests")
-
-# Console subsystem on purpose: the results ARE the output.
-# comctl32: the popup host's hit-test subclass (SetWindowSubclass).
-if(WIN32)
-  target_link_libraries(KOTOBA_UI_TESTS PUBLIC kaiwa_platform glfw opengl32 shcore comctl32 freetype)
-else()
-  find_package(OpenGL REQUIRED)
-  target_link_libraries(KOTOBA_UI_TESTS PUBLIC kaiwa_platform glfw OpenGL::GL freetype ${CMAKE_DL_LIBS})
-endif()
-target_compile_definitions(KOTOBA_UI_TESTS PRIVATE
-  IMGUI_ENABLE_TEST_ENGINE
-  IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=1
-  IMGUI_TEST_ENGINE_ENABLE_CAPTURE=0
-  # Compiles appUpdateSetStateForTests, which reaches the update UI's three
-  # states without a network call. Not defined for any shipping target.
-  KAIWA_UI_TESTS
-  # Spec 025 T031: the vertical-form judgement the kaiwa_jtext tests read.
-  KAIWA_JTEXT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../tests/data/jtext"
-  $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>
-  $<$<NOT:$<CONFIG:Debug>>:KAIWA_APP_RELEASE>)
-
-if(NOT MSVC)
-  target_compile_options(KOTOBA_UI_TESTS PRIVATE
-    $<$<CONFIG:Debug>:-ggdb;-Og>
-    # -O3, IEEE arithmetic: the reasons are in cmake/ocr_shared.cmake.
-    $<$<NOT:$<CONFIG:Debug>>:-O3;-fno-math-errno>)
-  target_link_options(KOTOBA_UI_TESTS PRIVATE -Wl,--build-id)
-endif()
+target_include_directories(KOTOBA_UI_TESTS PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(MSVC)
   target_compile_options(KOTOBA_APP PRIVATE /bigobj)

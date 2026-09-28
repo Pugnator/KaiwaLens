@@ -71,6 +71,7 @@ include(cmake/embedded_icons.cmake)
 include(cmake/appimage.cmake)
 include(cmake/deb.cmake)
 include(cmake/strict_warnings.cmake)
+include(cmake/imgui_test_engine.cmake)
 include(cmake/windows_manifest.cmake)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
@@ -885,19 +886,6 @@ if (KAIWA_LENS_WITH_APP)
       externals/yaml-cpp/include)
     target_link_libraries(KOTOBA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog nlohmann_json::nlohmann_json)
     add_dependencies(KOTOBA_APP KAIWA_CORE)
-    # The UI test runner (#376) hosts the same battle window over the same
-    # engine, so it needs the same includes and links.
-    target_include_directories(KOTOBA_UI_TESTS PUBLIC
-      src/kaiwa_core/include
-      src/kaiwa_core/include/dicts
-      src/kaiwa_core/cpp
-      src/kaiwa_core/src)
-    target_include_directories(KOTOBA_UI_TESTS SYSTEM PUBLIC
-      ${LUA_INCLUDE_DIR}
-      externals/logger
-      externals/yaml-cpp/include)
-    target_link_libraries(KOTOBA_UI_TESTS PUBLIC KaiwaVersion KAIWA_CORE tinyLog nlohmann_json::nlohmann_json)
-    add_dependencies(KOTOBA_UI_TESTS KAIWA_CORE)
 
     # The standalone ZIP updater (#370) is gone, source and all. Both
     # shells download their own installer, verify it and hand off to a
