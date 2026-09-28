@@ -263,7 +263,7 @@ void drawKaiwa_dictionaryWindow()
                 if (state.selectedIndex >= 0 && state.selectedIndex < static_cast<int>(state.results.size()))
                 {
                     ImGui::Separator();
-                    auto &wordInfo = state.results[state.selectedIndex];
+                    auto &wordInfo = state.results[static_cast<std::size_t>(state.selectedIndex)];
                     ImGui::TextUnformatted(
                         ui::fill("dictionary.entry", {{"id", std::to_string(wordInfo.getId())}}).c_str());
 

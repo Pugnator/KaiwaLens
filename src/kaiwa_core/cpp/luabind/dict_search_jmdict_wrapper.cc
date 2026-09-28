@@ -111,7 +111,7 @@ static int DictSearch_JMDICT_cross_refs_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t index = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Cross-reference by ID {}\n", index);
 
     auto result = getDictSearchInstance()->jmdict->cross_refs_by_id(index);
@@ -122,7 +122,7 @@ static int DictSearch_JMDICT_gloss_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t index = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Gloss by ID {}\n", index);
 
     auto result = getDictSearchInstance()->jmdict->gloss_by_id(index);
@@ -133,7 +133,7 @@ static int DictSearch_JMDICT_reading_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t index = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Reading by ID {}\n", index);
 
     std::vector<std::string> result = getDictSearchInstance()->jmdict->reading_by_id(index);
@@ -144,7 +144,7 @@ static int DictSearch_JMDICT_misc_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t index = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Gloss by ID {}\n", index);
 
     std::vector<std::string> result = getDictSearchInstance()->jmdict->relevantInfo_by_id(index);
@@ -155,7 +155,7 @@ static int DictSearch_JMDICT_sense_info_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t index = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Sense by ID {}\n", index);
 
     std::vector<std::string> result = getDictSearchInstance()->jmdict->sense_info_by_id(index);
@@ -166,7 +166,7 @@ static int DictSearch_JMDICT_kanji_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t index = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Writing by ID {}\n", index);
 
     std::vector<std::string> result = getDictSearchInstance()->jmdict->kanji_by_id(index);
@@ -177,7 +177,7 @@ static int DictSearch_JMDICT_pos_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t index = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] POS by ID {}\n", index);
 
     std::vector<std::string> result = getDictSearchInstance()->jmdict->pos_by_id(index);

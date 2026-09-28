@@ -61,7 +61,7 @@ Image grab(const Rect &area)
         image.width = area.width;
         image.height = area.height;
         image.stride = area.width * 4;
-        image.pixels.resize(static_cast<std::size_t>(image.stride) * area.height);
+        image.pixels.resize(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(area.height));
         image.originX = area.x;
         image.originY = area.y;
         const int lines = GetDIBits(screen, bitmap, 0, static_cast<UINT>(area.height), image.pixels.data(),

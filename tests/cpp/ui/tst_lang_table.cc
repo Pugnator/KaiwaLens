@@ -253,8 +253,9 @@ TEST(LangTable, PseudoBracketsAccentsAndLengthens)
     EXPECT_EQ(std::count_if(p.begin(), p.end(), [](unsigned char c) { return std::isalpha(c) != 0; }), 0) << p;
     // Measured in characters, not bytes: accented letters are two bytes.
     std::size_t chars = 0;
-    for (unsigned char c : p)
+    for (const char raw : p)
     {
+        const auto c = static_cast<unsigned char>(raw);
         chars += (c & 0xC0) != 0x80 ? 1 : 0;
     }
     EXPECT_GE(chars * 10, english.size() * 14) << p;

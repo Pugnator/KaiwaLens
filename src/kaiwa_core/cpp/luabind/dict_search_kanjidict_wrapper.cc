@@ -25,7 +25,7 @@ static int DictSearch_all_ids(lua_State *L)
 static int DictSearch_ids_by_grade(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t grade = luaL_checkinteger(L, -1);
+    auto grade = luaCheckInteger<uint32_t>(L, -1);
     std::vector<uint32_t> result = getDictSearchInstance()->kanjidict->ids_by_grade(grade);
     return luaPushVectorInt(L, result);
 }
@@ -34,8 +34,8 @@ static int DictSearch_ids_by_grade(lua_State *L)
 static int DictSearch_ids_by_freq(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t freq = luaL_checkinteger(L, -2);
-    uint32_t range = luaL_checkinteger(L, -1);
+    auto freq = luaCheckInteger<uint32_t>(L, -2);
+    auto range = luaCheckInteger<uint32_t>(L, -1);
     std::vector<uint32_t> result = getDictSearchInstance()->kanjidict->ids_by_freq(freq, range);
     return luaPushVectorInt(L, result);
 }
@@ -51,7 +51,7 @@ static int DictSearch_ids_in_string(lua_State *L)
 static int DictSearch_ids_by_jlpt(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t jlpt = luaL_checkinteger(L, -1);
+    auto jlpt = luaCheckInteger<uint32_t>(L, -1);
     std::vector<uint32_t> result = getDictSearchInstance()->kanjidict->ids_by_jlpt(jlpt);
     return luaPushVectorInt(L, result);
 }
@@ -59,7 +59,7 @@ static int DictSearch_ids_by_jlpt(lua_State *L)
 static int DictSearch_ids_by_stroke_number(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t strokesNum = luaL_checkinteger(L, -1);
+    auto strokesNum = luaCheckInteger<uint32_t>(L, -1);
     std::vector<uint32_t> result = getDictSearchInstance()->kanjidict->ids_by_stroke_number(strokesNum);
     return luaPushVectorInt(L, result);
 }
@@ -67,7 +67,7 @@ static int DictSearch_ids_by_stroke_number(lua_State *L)
 static int DictSearch_id_by_literal(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t literal = luaL_checkinteger(L, -1);
+    auto literal = luaCheckInteger<uint32_t>(L, -1);
     uint32_t result = getDictSearchInstance()->kanjidict->id_by_literal(literal);
     lua_pushinteger(L, result);
     return 1;
@@ -85,7 +85,7 @@ static int DictSearch_id_by_literalStr(lua_State *L)
 static int DictSearch_id_by_code_point(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t codepoint = luaL_checkinteger(L, -1);
+    auto codepoint = luaCheckInteger<uint32_t>(L, -1);
     uint32_t result = getDictSearchInstance()->kanjidict->id_by_code_point(codepoint);
     lua_pushinteger(L, result);
     return 1;
@@ -94,7 +94,7 @@ static int DictSearch_id_by_code_point(lua_State *L)
 static int DictSearch_stroke_number_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     uint32_t result = getDictSearchInstance()->kanjidict->stroke_number_by_id(id);
     lua_pushinteger(L, result);
     return 1;
@@ -103,7 +103,7 @@ static int DictSearch_stroke_number_by_id(lua_State *L)
 static int DictSearch_jlpt_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     uint32_t result = getDictSearchInstance()->kanjidict->jlpt_by_id(id);
     lua_pushinteger(L, result);
     return 1;
@@ -112,7 +112,7 @@ static int DictSearch_jlpt_by_id(lua_State *L)
 static int DictSearch_grade_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     uint32_t result = getDictSearchInstance()->kanjidict->grade_by_id(id);
     lua_pushinteger(L, result);
     return 1;
@@ -121,7 +121,7 @@ static int DictSearch_grade_by_id(lua_State *L)
 static int DictSearch_freq_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     uint32_t result = getDictSearchInstance()->kanjidict->freq_by_id(id);
     lua_pushinteger(L, result);
     return 1;
@@ -130,7 +130,7 @@ static int DictSearch_freq_by_id(lua_State *L)
 static int DictSearch_literal_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->kanjidict->literal_by_id(id);
     return luaPushString(L, result);
 }
@@ -139,7 +139,7 @@ static int DictSearch_kun_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->kanjidict->kun_by_id(id);
     return luaPushVectorString(L, result);
 }
@@ -147,7 +147,7 @@ static int DictSearch_kun_by_id(lua_State *L)
 static int DictSearch_on_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->kanjidict->on_by_id(id);
     return luaPushVectorString(L, result);
 }
@@ -155,7 +155,7 @@ static int DictSearch_on_by_id(lua_State *L)
 static int DictSearch_meaning_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->kanjidict->meaning_by_id(id);
     return luaPushVectorString(L, result);
 }
@@ -163,7 +163,7 @@ static int DictSearch_meaning_by_id(lua_State *L)
 static int DictSearch_nanori_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->kanjidict->nanori_by_id(id);
     return luaPushVectorString(L, result);
 }

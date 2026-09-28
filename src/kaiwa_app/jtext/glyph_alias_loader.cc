@@ -61,10 +61,12 @@ uint64_t fontIdentity(const void *data, int size)
     const auto *bytes = static_cast<const unsigned char *>(data);
     const int tables = size >= 6 ? (bytes[4] << 8) | bytes[5] : 0;
     const int directory = std::min(size, 12 + 16 * tables);
-    uint64_t hash = 1469598103934665603ull ^ static_cast<uint64_t>(size);
+    constexpr uint64_t fnvOffset = 1469598103934665603ULL;
+    constexpr uint64_t fnvPrime = 1099511628211ULL;
+    uint64_t hash = fnvOffset ^ static_cast<uint64_t>(size);
     for (int i = 0; i < directory; ++i)
     {
-        hash = (hash ^ bytes[i]) * 1099511628211ull;
+        hash = (hash ^ bytes[i]) * fnvPrime;
     }
     return hash;
 }
@@ -164,8 +166,9 @@ bool srcInit(ImFontAtlas *atlas, ImFontConfig *src)
         it = byCopy().find(src->FontData);
     }
     AliasSource &source = it->second;
-    if (source.face == nullptr && FT_New_Memory_Face(library(), static_cast<const FT_Byte *>(src->FontData),
-                                                     src->FontDataSize, src->FontNo, &source.face) == 0)
+    if (source.face == nullptr &&
+        FT_New_Memory_Face(library(), static_cast<const FT_Byte *>(src->FontData), src->FontDataSize,
+                           static_cast<FT_Long>(src->FontNo), &source.face) == 0)
     {
         FT_Select_Charmap(source.face, FT_ENCODING_UNICODE);
         source.userFlags = src->FontLoaderFlags | atlas->FontLoaderFlags;
@@ -268,7 +271,7 @@ bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, A
     const FT_Bitmap &bitmap = slot->bitmap;
     const int w = static_cast<int>(bitmap.width);
     const int h = static_cast<int>(bitmap.rows);
-    outGlyph->Codepoint = codepoint;
+    outGlyph->Codepoint = codepoint & 0x3FFFFFFU; // a 26-bit field; Unicode needs 21
     outGlyph->AdvanceX = advance;
     if (w == 0 || h == 0 || bitmap.pixel_mode != FT_PIXEL_MODE_GRAY)
     {
@@ -437,7 +440,7 @@ bool bakedLoadGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, v
         *outAdvanceX = width * emPx;
         return true;
     }
-    outGlyph->Codepoint = codepoint;
+    outGlyph->Codepoint = codepoint & 0x3FFFFFFU; // a 26-bit field; Unicode needs 21
     outGlyph->AdvanceX = width * emPx;
     outGlyph->Visible = false;
     return true;

@@ -38,7 +38,7 @@ uint32_t nextCodepoint(const std::string &s, std::size_t &i)
         ++i;
         return c;
     }
-    int extra = (c >= 0xF0) ? 3 : (c >= 0xE0) ? 2 : (c >= 0xC0) ? 1 : 0;
+    std::size_t extra = (c >= 0xF0) ? 3U : (c >= 0xE0) ? 2U : (c >= 0xC0) ? 1U : 0U;
     // The last continuation byte is s[i + extra], so it has to be in range.
     if (extra == 0 || i + extra >= s.size())
     {
@@ -46,7 +46,7 @@ uint32_t nextCodepoint(const std::string &s, std::size_t &i)
         return 0xFFFD;
     }
     uint32_t cp = c & (0x3F >> extra);
-    for (int k = 1; k <= extra; ++k)
+    for (std::size_t k = 1; k <= extra; ++k)
     {
         if (i + k >= s.size())
         {
@@ -55,7 +55,7 @@ uint32_t nextCodepoint(const std::string &s, std::size_t &i)
         }
         cp = (cp << 6) | (static_cast<unsigned char>(s[i + k]) & 0x3F);
     }
-    i += static_cast<std::size_t>(extra) + 1;
+    i += extra + 1;
     return cp;
 }
 

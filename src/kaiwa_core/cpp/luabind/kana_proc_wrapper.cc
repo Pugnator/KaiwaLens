@@ -204,7 +204,7 @@ static int l_hiraganaToKatakana_string(lua_State *L)
 static int l_generateKanaString_string(lua_State *L)
 {
     RECORD_CALL();
-    unsigned len = luaL_checkinteger(L, 1);
+    auto len = luaCheckInteger<unsigned>(L, 1);
     float hiraganaPercentage = 0.5f;
     if (lua_gettop(L) >= 2 && lua_isnumber(L, 2))
     {
@@ -218,7 +218,7 @@ static int l_generateKanaString_string(lua_State *L)
 static int l_generateRomajiString_string(lua_State *L)
 {
     RECORD_CALL();
-    unsigned len = luaL_checkinteger(L, 1);
+    auto len = luaCheckInteger<unsigned>(L, 1);
     std::string result = KanaProc::generateRomajiString(len);
     luaPushString(L, result);
     return 1;
@@ -227,7 +227,7 @@ static int l_generateRomajiString_string(lua_State *L)
 static int l_generateKirijiString_string(lua_State *L)
 {
     RECORD_CALL();
-    unsigned len = luaL_checkinteger(L, 1);
+    auto len = luaCheckInteger<unsigned>(L, 1);
     std::string result = KanaProc::generateKirijiString(len);
     luaPushString(L, result);
     return 1;

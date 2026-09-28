@@ -23,13 +23,15 @@ Image solid(int width, int height, std::uint8_t b, std::uint8_t g, std::uint8_t 
     image.width = width;
     image.height = height;
     image.stride = stride > 0 ? stride : width * 4;
-    image.pixels.assign(static_cast<std::size_t>(image.stride) * height, 0xEE); // padding shows if read
+    image.pixels.assign(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(height),
+                        0xEE); // padding shows if read
     for (int y = 0; y < height; ++y)
     {
         for (int x = 0; x < width; ++x)
         {
-            std::uint8_t *px =
-                image.pixels.data() + static_cast<std::size_t>(y) * image.stride + static_cast<std::size_t>(x) * 4;
+            std::uint8_t *px = image.pixels.data() +
+                               static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride) +
+                               static_cast<std::size_t>(x) * 4;
             px[0] = b;
             px[1] = g;
             px[2] = r;

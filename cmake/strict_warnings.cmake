@@ -7,7 +7,7 @@
 #
 #   clean    at zero on that compiler, so always on: a new warning is a
 #            regression, and KAIWA_WERROR=ON (for CI) fails the build.
-#   pending  not at zero yet - hundreds of sites between them. Off unless
+#   pending  not at zero yet on some compiler. Off unless
 #            KAIWA_STRICT_PENDING=ON, which is for counting them while
 #            they are fixed; a flag moves to clean when its count is zero.
 #
@@ -38,23 +38,33 @@ set(_kw_clang "$<CXX_COMPILER_ID:Clang,AppleClang>")
 # needed on another (uint_fast32_t, time_t, long vs long long) goes through
 # the platform-independent type or brace initialisation instead, never a
 # deletion.
+#
+# The conversion family (-Wconversion, -Wsign-conversion; Clang's
+# -Wshorten-64-to-32, which -Wconversion does not include there): a value
+# changes type where it is really cut - an index into a vector is a
+# std::size_t from the start, and an ImGui int, an OpenCV int size, a
+# SQLite column or a Lua integer is converted at that boundary, a Lua one
+# with a range check (luaCheckInteger). Not a cast just to be quiet.
 set(KAIWA_WARN_CLEAN
   -Wall -Wextra -Wpedantic -Wshadow -Wnull-dereference -Wformat=2
   -Wimplicit-fallthrough -Wcast-align -Wundef -Wunreachable-code
-  -Wdouble-promotion)
+  -Wdouble-promotion -Wconversion -Wsign-conversion)
 set(KAIWA_WARN_CLEAN_CXX
   -Wnon-virtual-dtor -Woverloaded-virtual -Wzero-as-null-pointer-constant -Wextra-semi
   -Wold-style-cast)
-set(KAIWA_WARN_CLEAN_CLANG -Wcomma)
+set(KAIWA_WARN_CLEAN_CLANG -Wcomma -Wshorten-64-to-32)
 set(KAIWA_WARN_CLEAN_GCC -Wduplicated-cond -Wlogical-op)
 set(KAIWA_WARN_CLEAN_GCC_CXX -Wuseless-cast)
 
-# Pending: the conversion family. On GCC also:
-#   -Wduplicated-branches  MSYS2 GCC only, and all four are its own
-#                          expansion of `new (std::nothrow)`.
-set(KAIWA_WARN_PENDING -Wconversion -Wsign-conversion)
+# Pending, GCC only:
+#   -Wduplicated-branches  zero on GCC 15 (Linux); four on GCC 16 (MSYS2),
+#                          all false positives inside GCC's own expansion
+#                          of `new (std::nothrow) char[n]` (ac_context.cc,
+#                          ac_session.cc) - its two array-length branches
+#                          both yield nullptr. Nothing in our code to fix.
+set(KAIWA_WARN_PENDING)
 set(KAIWA_WARN_PENDING_CXX)
-set(KAIWA_WARN_PENDING_CLANG -Wshorten-64-to-32)
+set(KAIWA_WARN_PENDING_CLANG)
 set(KAIWA_WARN_PENDING_GCC -Wduplicated-branches)
 set(KAIWA_WARN_PENDING_GCC_CXX)
 

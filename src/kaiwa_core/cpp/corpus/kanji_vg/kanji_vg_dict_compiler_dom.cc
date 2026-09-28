@@ -21,6 +21,7 @@
  * @note This class is designed to work with the KanjiVG dictionary format and assumes
  * specific XML structure and database schema.
  */
+#include <charconv>
 #include <memory>
 
 #include "base64.hpp"
@@ -197,11 +198,7 @@ uint32_t getGroupID(std::string &attrib)
         return 0;
     }
     uint32_t result = 0;
-    try
-    {
-        result = std::stoi(id);
-    }
-    catch (const SQLite::Exception &)
+    if (std::from_chars(id.data(), id.data() + id.size(), result).ec != std::errc())
     {
         LOG_DEBUG("Failed to convert the number {} [{}]\n", attrib, id);
     }
@@ -227,11 +224,7 @@ uint32_t getStrokeID(std::string &attrib)
         return 0;
     }
     uint32_t result = 0;
-    try
-    {
-        result = std::stoi(id);
-    }
-    catch (const SQLite::Exception &)
+    if (std::from_chars(id.data(), id.data() + id.size(), result).ec != std::errc())
     {
         LOG_DEBUG("Failed to convert the number {} [{}]\n", attrib, id);
     }

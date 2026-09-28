@@ -85,7 +85,7 @@ std::vector<uint32_t> UserNotes::getUserWordNotesList(int64_t userId) const
         sqlStmt.bind(1, userId);
         while (sqlStmt.executeStep())
         {
-            uint32_t id = std::stoi(sqlStmt.getColumn(0));
+            uint32_t id = sqlStmt.getColumn(0).getUInt();
             result.emplace_back(id);
         }
     }
@@ -107,7 +107,7 @@ std::vector<uint32_t> UserNotes::getUserKanjiNotesList(int64_t userId) const
         sqlStmt.bind(1, userId);
         while (sqlStmt.executeStep())
         {
-            uint32_t id = std::stoi(sqlStmt.getColumn(0));
+            uint32_t id = sqlStmt.getColumn(0).getUInt();
             result.emplace_back(id);
         }
     }
@@ -129,7 +129,7 @@ std::vector<uint32_t> UserNotes::getUserSentenceNotesList(int64_t userId) const
         sqlStmt.bind(1, userId);
         while (sqlStmt.executeStep())
         {
-            uint32_t id = std::stoi(sqlStmt.getColumn(0));
+            uint32_t id = sqlStmt.getColumn(0).getUInt();
             result.emplace_back(id);
         }
     }
@@ -223,7 +223,7 @@ bool UserNotes::isWordAdded(const uint32_t id, int64_t userId) const
         sqlStmt.bind(2, userId);
         if (sqlStmt.executeStep())
         {
-            uint32_t result = std::stoi(sqlStmt.getColumn(0));
+            const int64_t result = sqlStmt.getColumn(0).getInt64();
             return result ? true : false;
         }
         return false;
@@ -245,7 +245,7 @@ bool UserNotes::isKanjiAdded(const uint32_t kanjiId, int64_t userId) const
         kanjiList.bind(2, userId);
         if (kanjiList.executeStep())
         {
-            uint32_t result = std::stoi(kanjiList.getColumn(0));
+            const int64_t result = kanjiList.getColumn(0).getInt64();
             return result ? true : false;
         }
         return false;
@@ -267,7 +267,7 @@ bool UserNotes::isSentenceAdded(const uint32_t tatoebaId, int64_t userId) const
         sqlStmt.bind(2, userId);
         if (sqlStmt.executeStep())
         {
-            uint32_t result = std::stoi(sqlStmt.getColumn(0));
+            const int64_t result = sqlStmt.getColumn(0).getInt64();
             return result ? true : false;
         }
         return false;

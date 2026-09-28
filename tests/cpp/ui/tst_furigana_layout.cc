@@ -34,8 +34,9 @@ constexpr float kBaseHeight = 20.0f;
 float measure(const std::string &text, float scale)
 {
     std::size_t codepoints = 0;
-    for (unsigned char c : text)
+    for (const char raw : text)
     {
+        const auto c = static_cast<unsigned char>(raw);
         if ((c & 0xC0) != 0x80)
         {
             ++codepoints;

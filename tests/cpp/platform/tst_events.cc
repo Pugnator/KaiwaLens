@@ -84,7 +84,7 @@ TEST_F(Clean, NothingIsLostAcrossThreads)
         {
             const int id = std::get<HotkeyPressed>(e).id;
             seen.insert(id);
-            const int thread = id / kEach;
+            const auto thread = static_cast<std::size_t>(id / kEach);
             inOrder = inOrder && id > lastFromThread[thread];
             lastFromThread[thread] = id;
         }

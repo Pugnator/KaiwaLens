@@ -192,8 +192,9 @@ void emitLayoutUpdated()
 std::vector<std::uint8_t> argb(const Icon::EmbeddedIcon &icon)
 {
     // ARGB32 in network byte order, as the StatusNotifierItem spec has it.
-    std::vector<std::uint8_t> out(static_cast<std::size_t>(icon.size) * icon.size * 4);
-    for (int i = 0; i < icon.size * icon.size; ++i)
+    const auto pixels = static_cast<std::size_t>(icon.size) * static_cast<std::size_t>(icon.size);
+    std::vector<std::uint8_t> out(pixels * 4);
+    for (std::size_t i = 0; i < pixels; ++i)
     {
         out[i * 4 + 0] = icon.rgba[i * 4 + 3];
         out[i * 4 + 1] = icon.rgba[i * 4 + 0];

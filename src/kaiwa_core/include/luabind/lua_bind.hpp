@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <utility>
 
 #define LSTRING (&lua_isstring)
 #define LINT (&lua_isnumber)
@@ -42,6 +43,19 @@ int luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec);
 int luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &vec);
 int luaPushVectorString(lua_State *L, const std::vector<std::string> &vec);
 int luaPushMapStringInt(lua_State *L, const std::map<std::string, int, std::less<>> &map);
+
+/// luaL_checkinteger narrowed to T. A value outside T is an argument error,
+/// as a non-integer is, not a wrapped value: -1 would be id 4294967295,
+/// and 2^32 + 5 would be id 5 - another row.
+template <typename T> T luaCheckInteger(lua_State *L, int arg)
+{
+    const lua_Integer value = luaL_checkinteger(L, arg);
+    if (!std::in_range<T>(value))
+    {
+        luaL_argerror(L, arg, "integer out of range");
+    }
+    return static_cast<T>(value);
+}
 
 void registerDictManagement(lua_State *ctx);
 void registerKanaProcessor(lua_State *ctx);

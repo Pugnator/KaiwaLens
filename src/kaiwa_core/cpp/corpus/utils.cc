@@ -53,9 +53,9 @@ constexpr uint32_t calculate_crc32(std::string_view data)
 {
     uint32_t crc = 0xFFFFFFFF; // Initialize CRC to all 1's
 
-    for (uint8_t octet : data)
+    for (const char c : data)
     {
-        crc = update_crc32(crc, octet);
+        crc = update_crc32(crc, static_cast<uint8_t>(c));
     }
 
     return crc ^ 0xFFFFFFFF; // Finalize the CRC value

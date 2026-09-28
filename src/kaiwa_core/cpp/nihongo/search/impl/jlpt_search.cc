@@ -34,7 +34,7 @@ std::vector<uint32_t> JlptSearch::get_words(uint32_t level) const
             SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT ID FROM JLPT;");
             while (entryIDs.executeStep())
             {
-                result.push_back(std::stoi(entryIDs.getColumn("ID")));
+                result.push_back(entryIDs.getColumn("ID").getUInt());
             }
             return result;
         }
@@ -43,7 +43,7 @@ std::vector<uint32_t> JlptSearch::get_words(uint32_t level) const
         entryIDs.bind(1, level);
         while (entryIDs.executeStep())
         {
-            result.push_back(std::stoi(entryIDs.getColumn("ID")));
+            result.push_back(entryIDs.getColumn("ID").getUInt());
         }
         return result;
     }
@@ -66,7 +66,7 @@ std::vector<uint32_t> JlptSearch::get_voiced_words(uint32_t level) const
         entryIDs.bind(1, level);
         while (entryIDs.executeStep())
         {
-            result.push_back(std::stoi(entryIDs.getColumn("ID")));
+            result.push_back(entryIDs.getColumn("ID").getUInt());
         }
         return result;
     }
@@ -130,7 +130,7 @@ uint32_t JlptSearch::get_id_by_word(const std::string &word) const
         entryIDs.bind(1, word);
         if (entryIDs.executeStep())
         {
-            return std::stoi(entryIDs.getColumn("ID"));
+            return entryIDs.getColumn("ID").getUInt();
         }
         return 0;
     }

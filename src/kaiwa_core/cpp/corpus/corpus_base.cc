@@ -256,8 +256,7 @@ bool CorpusAccessPoint::isEmpty() const
 
     try
     {
-        std::string result = db->execAndGet("SELECT COUNT(*) FROM 'GLOSS';");
-        uint32_t count = std::stoi(result);
+        const int64_t count = db->execAndGet("SELECT COUNT(*) FROM 'GLOSS';").getInt64();
         isDBempty_ = count > 0 ? false : true;
     }
     catch (const SQLite::Exception &e)

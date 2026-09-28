@@ -11,6 +11,7 @@
 #pragma once
 
 #include <nihongo/kotoba_battle.hpp>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -60,6 +61,15 @@ struct CrosswordGrid
     /** True when all non-blocked cells are correctly filled. */
     bool completed = false;
 };
+
+/**
+ * @brief grid[row][col] (cells or userInput) at the signed coordinates the
+ *        layout works in. The caller has checked them against the size.
+ */
+template <typename Grid> auto &cellAt(Grid &grid, int row, int col)
+{
+    return grid[static_cast<std::size_t>(row)][static_cast<std::size_t>(col)];
+}
 
 /* ═══════════════════════════ Generator ══════════════════════════════════ */
 

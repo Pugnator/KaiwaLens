@@ -24,7 +24,7 @@ uint32_t KanjiDictSearch::id_by_UCS(const uint32_t ucs) const
                                    std::format("SELECT ID FROM KanjiDict WHERE cp_value='{:x}'", ucs));
         while (entryIDs.executeStep())
         {
-            id = std::stoi(entryIDs.getColumn("ID"));
+            id = entryIDs.getColumn("ID").getUInt();
             idCount++;
         }
         if (idCount > 1)
@@ -82,7 +82,7 @@ uint32_t KanjiDictSearch::id_by_literal(const char32_t literal) const
         stmt.bind(1, UnicodeConvert::toUTF8(lit32));
         while (stmt.executeStep())
         {
-            id = stmt.getColumn("ID").getInt();
+            id = stmt.getColumn("ID").getUInt();
             idCount++;
         }
         if (idCount > 1)
@@ -129,7 +129,7 @@ std::vector<std::uint32_t> KanjiDictSearch::list_by_stroke_number(uint32_t strok
         entryIDs.bind(1, strokes);
         while (entryIDs.executeStep())
         {
-            result.push_back(std::stoi(entryIDs.getColumn("ID")));
+            result.push_back(entryIDs.getColumn("ID").getUInt());
         }
     }
     catch (const SQLite::Exception &e)
@@ -150,7 +150,7 @@ std::vector<std::uint32_t> KanjiDictSearch::list_by_jlpt(uint32_t jlpt) const
         entryIDs.bind(1, jlpt);
         while (entryIDs.executeStep())
         {
-            result.push_back(std::stoi(entryIDs.getColumn("ID")));
+            result.push_back(entryIDs.getColumn("ID").getUInt());
         }
     }
     catch (const SQLite::Exception &e)
@@ -171,7 +171,7 @@ std::vector<std::uint32_t> KanjiDictSearch::list_by_grade(uint32_t grade) const
         entryIDs.bind(1, grade);
         while (entryIDs.executeStep())
         {
-            result.push_back(std::stoi(entryIDs.getColumn("ID")));
+            result.push_back(entryIDs.getColumn("ID").getUInt());
         }
     }
     catch (const SQLite::Exception &e)
@@ -194,7 +194,7 @@ std::vector<std::uint32_t> KanjiDictSearch::list_by_freq(uint32_t freq, uint32_t
         entryIDs.bind(2, range);
         while (entryIDs.executeStep())
         {
-            result.push_back(std::stoi(entryIDs.getColumn("ID")));
+            result.push_back(entryIDs.getColumn("ID").getUInt());
         }
     }
     catch (const SQLite::Exception &e)
@@ -236,7 +236,7 @@ uint32_t KanjiDictSearch::id_by_literal(const std::string &literal) const
         stmt.bind(1, literal);
         if (stmt.executeStep())
         {
-            id = stmt.getColumn("ID").getInt();
+            id = stmt.getColumn("ID").getUInt();
         }
     }
     catch (const SQLite::Exception &e)
@@ -372,7 +372,7 @@ uint32_t KanjiDictSearch::strokes_number(uint32_t id) const
         stmt.bind(1, id);
         if (stmt.executeStep())
         {
-            return stmt.getColumn("stroke_count").getInt();
+            return stmt.getColumn("stroke_count").getUInt();
         }
         return 0;
     }
@@ -393,7 +393,7 @@ uint32_t KanjiDictSearch::jlpt(uint32_t id) const
         stmt.bind(1, id);
         if (stmt.executeStep())
         {
-            return stmt.getColumn("jlpt").getInt();
+            return stmt.getColumn("jlpt").getUInt();
         }
         return 0;
     }
@@ -414,7 +414,7 @@ uint32_t KanjiDictSearch::grade(uint32_t id) const
         stmt.bind(1, id);
         if (stmt.executeStep())
         {
-            return stmt.getColumn("grade").getInt();
+            return stmt.getColumn("grade").getUInt();
         }
         return 0;
     }
@@ -435,7 +435,7 @@ uint32_t KanjiDictSearch::freq(uint32_t id) const
         stmt.bind(1, id);
         if (stmt.executeStep())
         {
-            return stmt.getColumn("freq").getInt();
+            return stmt.getColumn("freq").getUInt();
         }
         return 0;
     }
@@ -455,7 +455,7 @@ std::vector<std::uint32_t> KanjiDictSearch::id_list() const
         SQLite::Statement entryIDs(*base_->getDatabase(), "SELECT (ID) FROM KanjiDict ORDER BY stroke_count ASC;");
         while (entryIDs.executeStep())
         {
-            result.push_back(std::stoi(entryIDs.getColumn("ID")));
+            result.push_back(entryIDs.getColumn("ID").getUInt());
         }
     }
     catch (const SQLite::Exception &e)

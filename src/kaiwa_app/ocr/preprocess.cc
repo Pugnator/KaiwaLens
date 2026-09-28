@@ -31,14 +31,16 @@ static constexpr float kRecStd[3] = {0.5f, 0.5f, 0.5f};
 /// Take a three-channel image to CHW float32 with the given normalisation.
 static std::vector<float> normalizeAndTranspose(const Raster::Image &img, const float mean[3], const float std[3])
 {
-    const int c = 3;
+    const std::size_t c = 3;
     const int h = img.height;
     const int w = img.width;
-    std::vector<float> out(static_cast<std::size_t>(c) * h * w);
+    const std::size_t plane = static_cast<std::size_t>(h) * static_cast<std::size_t>(w);
+    std::vector<float> out(c * plane);
 
     for (int y = 0; y < h; ++y)
     {
         const uint8_t *row = img.row(y);
+        const std::size_t rowStart = static_cast<std::size_t>(y) * static_cast<std::size_t>(w);
         for (int x = 0; x < w; ++x)
         {
             // OpenCV stores BGR
@@ -46,9 +48,10 @@ static std::vector<float> normalizeAndTranspose(const Raster::Image &img, const 
             float g = static_cast<float>(row[x * 3 + 1]) / 255.f;
             float r = static_cast<float>(row[x * 3 + 2]) / 255.f;
             // PP-OCR expects RGB order in CHW
-            out[0 * h * w + y * w + x] = (r - mean[0]) / std[0];
-            out[1 * h * w + y * w + x] = (g - mean[1]) / std[1];
-            out[2 * h * w + y * w + x] = (b - mean[2]) / std[2];
+            const std::size_t at = rowStart + static_cast<std::size_t>(x);
+            out[0 * plane + at] = (r - mean[0]) / std[0];
+            out[1 * plane + at] = (g - mean[1]) / std[1];
+            out[2 * plane + at] = (b - mean[2]) / std[2];
         }
     }
     return out;

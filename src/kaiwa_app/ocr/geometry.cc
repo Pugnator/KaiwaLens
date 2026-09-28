@@ -26,7 +26,8 @@ constexpr int kDy[8] = {0, -1, -1, -1, 0, 1, 1, 1};
 class Labelled
 {
   public:
-    explicit Labelled(const BinaryImage &src) : w_(src.width), h_(src.height), v_(static_cast<std::size_t>(w_) * h_, 0)
+    explicit Labelled(const BinaryImage &src)
+        : w_(src.width), h_(src.height), v_(static_cast<std::size_t>(w_) * static_cast<std::size_t>(h_), 0)
     {
         for (int y = 0; y < h_; ++y)
         {
@@ -163,7 +164,7 @@ std::vector<Point> followBorder(Labelled &img, int sx, int sy, int fromX, int fr
     int i3x = sx;
     int i3y = sy;
 
-    const std::size_t guard = static_cast<std::size_t>(img.width()) * img.height() * 4 + 16;
+    const std::size_t guard = static_cast<std::size_t>(img.width()) * static_cast<std::size_t>(img.height()) * 4 + 16;
 
     while (true)
     {

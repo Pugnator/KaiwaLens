@@ -126,9 +126,9 @@ void load(State &s)
     s.pseudo = false;
     s.loaded = true;
 
-    const auto ms = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started);
+    const std::chrono::duration<double, std::milli> ms = std::chrono::steady_clock::now() - started;
     LOG_INFO("Interface text: {} language(s), {} English phrases, parsed in {:.2f} ms\n", s.languages.size(),
-             english(s).phrases.size(), ms.count() / 1000.0);
+             english(s).phrases.size(), ms.count());
 }
 
 void ensureLoaded(State &s)

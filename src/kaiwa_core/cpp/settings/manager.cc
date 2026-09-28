@@ -491,7 +491,8 @@ std::string SettingsManager::getRunningProcessDirectory() const
 {
 #ifdef _WIN32
     std::vector<char> buffer(MAX_PATH);
-    if (DWORD length = GetModuleFileNameA(nullptr, &buffer[0], buffer.size()); length == 0 || length == buffer.size())
+    if (DWORD length = GetModuleFileNameA(nullptr, &buffer[0], static_cast<DWORD>(buffer.size()));
+        length == 0 || length == buffer.size())
     {
         // Handle error
         return std::string();
@@ -508,7 +509,7 @@ std::string SettingsManager::getRunningProcessDirectory() const
     ssize_t length = ::readlink("/proc/self/exe", pathBuffer.data(), pathBuffer.size() - 1);
     if (length > 0)
     {
-        pathBuffer[length] = '\0';
+        pathBuffer[static_cast<std::size_t>(length)] = '\0';
         std::filesystem::path fullPath(pathBuffer.data());
         return fullPath.parent_path().string();
     }

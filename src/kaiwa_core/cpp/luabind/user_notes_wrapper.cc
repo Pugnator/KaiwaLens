@@ -62,7 +62,7 @@ static int UserNotes_getUserSentenceNotesList(lua_State *L)
 static int UserNotes_addWord(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t index = luaL_checkinteger(L, -2);
+    auto index = luaCheckInteger<uint32_t>(L, -2);
     int64_t userID = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Adding word {} for user {}\n", index, userID);
     bool result = getUserNotesInstance()->addWord(index, userID);
@@ -73,7 +73,7 @@ static int UserNotes_addWord(lua_State *L)
 static int UserNotes_rmWord(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t index = luaL_checkinteger(L, -2);
+    auto index = luaCheckInteger<uint32_t>(L, -2);
     int64_t userID = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Removing word {} from user {}\n", index, userID);
     bool result = getUserNotesInstance()->rmWord(index, userID);
@@ -84,7 +84,7 @@ static int UserNotes_rmWord(lua_State *L)
 static int UserNotes_addKanji(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t index = luaL_checkinteger(L, -2);
+    auto index = luaCheckInteger<uint32_t>(L, -2);
     int64_t userID = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Adding kanji {} for user {}\n", index, userID);
     bool result = getUserNotesInstance()->addKanji(index, userID);
@@ -95,8 +95,8 @@ static int UserNotes_addKanji(lua_State *L)
 static int UserNotes_rmKanji(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t index = luaL_checkinteger(L, -2);
-    uint32_t userID = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -2);
+    int64_t userID = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Removing kanji {} for user {}\n", index, userID);
     bool result = getUserNotesInstance()->rmKanji(index, userID);
     lua_pushboolean(L, result);
@@ -106,8 +106,8 @@ static int UserNotes_rmKanji(lua_State *L)
 static int UserNotes_addSentence(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t index = luaL_checkinteger(L, -2);
-    uint32_t userID = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -2);
+    int64_t userID = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Adding sentence {} for user {}\n", index, userID);
     bool result = getUserNotesInstance()->addSentence(index, userID);
     lua_pushboolean(L, result);
@@ -117,8 +117,8 @@ static int UserNotes_addSentence(lua_State *L)
 static int UserNotes_rmSentence(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t index = luaL_checkinteger(L, -2);
-    uint32_t userID = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -2);
+    int64_t userID = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Removing sentence {} for user {}\n", index, userID);
     bool result = getUserNotesInstance()->rmSentence(index, userID);
     lua_pushboolean(L, result);
@@ -128,8 +128,8 @@ static int UserNotes_rmSentence(lua_State *L)
 static int UserNotes_isWordAdded(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t index = luaL_checkinteger(L, -2);
-    uint32_t userID = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -2);
+    int64_t userID = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Checking if word {} is added for user {}\n", index, userID);
     bool result = getUserNotesInstance()->isWordAdded(index, userID);
     lua_pushboolean(L, result);
@@ -139,8 +139,8 @@ static int UserNotes_isWordAdded(lua_State *L)
 static int UserNotes_isKanjiAdded(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t index = luaL_checkinteger(L, -2);
-    uint32_t userID = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -2);
+    int64_t userID = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Checking if kanji {} is added for user {}\n", index, userID);
     bool result = getUserNotesInstance()->isKanjiAdded(index, userID);
     lua_pushboolean(L, result);
@@ -150,8 +150,8 @@ static int UserNotes_isKanjiAdded(lua_State *L)
 static int UserNotes_isSentenceAdded(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t index = luaL_checkinteger(L, -2);
-    uint32_t userID = luaL_checkinteger(L, -1);
+    auto index = luaCheckInteger<uint32_t>(L, -2);
+    int64_t userID = luaL_checkinteger(L, -1);
     LOG_DEBUG("[LUA] Checking if sentence {} is added for user {}\n", index, userID);
     bool result = getUserNotesInstance()->isSentenceAdded(index, userID);
     lua_pushboolean(L, result);
@@ -161,7 +161,7 @@ static int UserNotes_isSentenceAdded(lua_State *L)
 static int UserNotes_exportWordList(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t userID = luaL_checkinteger(L, -2);
+    int64_t userID = luaL_checkinteger(L, -2);
     std::string filename = luaL_checkstring(L, -1);
     LOG_DEBUG("[LUA] Exporting word list for user {} to {}\n", userID, filename);
     bool result = getUserNotesInstance()->exportWordList(userID, filename);
@@ -172,7 +172,7 @@ static int UserNotes_exportWordList(lua_State *L)
 static int UserNotes_exportKanjiList(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t userID = luaL_checkinteger(L, -2);
+    int64_t userID = luaL_checkinteger(L, -2);
     std::string filename = luaL_checkstring(L, -1);
     LOG_DEBUG("[LUA] Exporting kanji list for user {} to {}\n", userID, filename);
     bool result = getUserNotesInstance()->exportKanjiList(userID, filename);
@@ -183,7 +183,7 @@ static int UserNotes_exportKanjiList(lua_State *L)
 static int UserNotes_exportSentenceList(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t userID = luaL_checkinteger(L, -2);
+    int64_t userID = luaL_checkinteger(L, -2);
     std::string filename = luaL_checkstring(L, -1);
     LOG_DEBUG("[LUA] Exporting sentence list for user {} to {}\n", userID, filename);
     bool result = getUserNotesInstance()->exportSentenceList(userID, filename);
@@ -194,7 +194,7 @@ static int UserNotes_exportSentenceList(lua_State *L)
 static int UserNotes_importWordList(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t userID = luaL_checkinteger(L, -2);
+    int64_t userID = luaL_checkinteger(L, -2);
     std::string filename = luaL_checkstring(L, -1);
     LOG_DEBUG("[LUA] Importing word list for user {} from {}\n", userID, filename);
     bool result = getUserNotesInstance()->importWordList(userID, filename);
@@ -205,7 +205,7 @@ static int UserNotes_importWordList(lua_State *L)
 static int UserNotes_importKanjiList(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t userID = luaL_checkinteger(L, -2);
+    int64_t userID = luaL_checkinteger(L, -2);
     std::string filename = luaL_checkstring(L, -1);
     LOG_DEBUG("[LUA] Importing kanji list for user {} from {}\n", userID, filename);
     bool result = getUserNotesInstance()->importKanjiList(userID, filename);
@@ -216,7 +216,7 @@ static int UserNotes_importKanjiList(lua_State *L)
 static int UserNotes_importSentenceList(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t userID = luaL_checkinteger(L, -2);
+    int64_t userID = luaL_checkinteger(L, -2);
     std::string filename = luaL_checkstring(L, -1);
     LOG_DEBUG("[LUA] Importing sentence list for user {} from {}\n", userID, filename);
     bool result = getUserNotesInstance()->importSentenceList(userID, filename);

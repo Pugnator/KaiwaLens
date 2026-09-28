@@ -90,11 +90,11 @@ void onTrayMessage(HWND window, LPARAM what)
             break;
         }
         fill(menu, g_menu().items);
-        const UINT chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, 0, window, nullptr);
+        const BOOL chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, 0, window, nullptr);
         DestroyMenu(menu);
         if (chosen != 0)
         {
-            post(TrayCommand{static_cast<int>(chosen)});
+            post(TrayCommand{chosen});
         }
         break;
     }

@@ -249,7 +249,7 @@ static std::string stripOkurigana(const std::string &reading, const std::string 
     for (int k = 0; k < stemLen; ++k)
     {
         auto c = ubyte(reading[pos]);
-        int len = 1;
+        std::size_t len = 1;
         if (c >= 0xF0)
         {
             len = 4;
@@ -4728,7 +4728,7 @@ const std::string &KotobaBattle::getCrosswordCell(int row, int col) const
 {
     if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
     {
-        return pImpl->crossword.cells[row][col];
+        return cellAt(pImpl->crossword.cells, row, col);
     }
     return Impl::emptyCell;
 }
@@ -4737,7 +4737,7 @@ const std::string &KotobaBattle::getCrosswordUserInput(int row, int col) const
 {
     if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
     {
-        return pImpl->crossword.userInput[row][col];
+        return cellAt(pImpl->crossword.userInput, row, col);
     }
     return Impl::emptyCell;
 }
@@ -4746,7 +4746,7 @@ void KotobaBattle::setCrosswordUserInput(int row, int col, std::string_view ch)
 {
     if (row >= 0 && row < pImpl->crossword.height && col >= 0 && col < pImpl->crossword.width)
     {
-        pImpl->crossword.userInput[row][col] = ch;
+        cellAt(pImpl->crossword.userInput, row, col) = ch;
     }
 }
 
@@ -4757,7 +4757,7 @@ bool KotobaBattle::checkCrosswordComplete()
     {
         for (int c = 0; c < cw.width; ++c)
         {
-            if (!cw.cells[r][c].empty() && cw.userInput[r][c] != cw.cells[r][c])
+            if (!cellAt(cw.cells, r, c).empty() && cellAt(cw.userInput, r, c) != cellAt(cw.cells, r, c))
             {
                 return false;
             }

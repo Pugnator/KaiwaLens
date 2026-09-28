@@ -318,14 +318,14 @@ bool UniDictCompiler::parseDictionary(const std::string &filename)
         std::string accent_con_type;
         std::string accent_mod_type;
 
-        uint32_t lastLoggedProgress = 0;
+        std::size_t lastLoggedProgress = 0;
         for (size_t i = 0; i < rows; i++)
         {
             if (DictManagement::cancelledDuringImport(i))
             {
                 return false;
             }
-            if (uint32_t progress = (i * 100) / rows; progress - lastLoggedProgress >= 1)
+            if (std::size_t progress = (i * 100) / rows; progress - lastLoggedProgress >= 1)
             {
                 LOG_DEBUG("Progress: {}%\n", progress);
                 lastLoggedProgress = progress;

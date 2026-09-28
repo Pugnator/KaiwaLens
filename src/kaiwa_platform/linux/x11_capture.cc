@@ -83,15 +83,17 @@ void toBgra(XImage *ximage, Image &image)
     image.width = ximage->width;
     image.height = ximage->height;
     image.stride = image.width * 4;
-    image.pixels.resize(static_cast<std::size_t>(image.stride) * image.height);
+    image.pixels.resize(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(image.height));
     const bool fast = ximage->bits_per_pixel == 32 && ximage->byte_order == LSBFirst && ximage->red_mask == 0xff0000 &&
                       ximage->green_mask == 0x00ff00 && ximage->blue_mask == 0x0000ff;
     for (int y = 0; y < image.height; ++y)
     {
-        std::uint8_t *out = image.pixels.data() + static_cast<std::size_t>(y) * image.stride;
+        std::uint8_t *out = image.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride);
         if (fast)
         {
-            std::memcpy(out, ximage->data + static_cast<std::size_t>(y) * ximage->bytes_per_line, image.stride);
+            std::memcpy(out,
+                        ximage->data + static_cast<std::size_t>(y) * static_cast<std::size_t>(ximage->bytes_per_line),
+                        static_cast<std::size_t>(image.stride));
             for (int x = 0; x < image.width; ++x)
             {
                 out[x * 4 + 3] = 255;
@@ -119,14 +121,16 @@ bool grabShm(const Rect &area, Image &image)
 {
     const int screen = DefaultScreen(g_display);
     XShmSegmentInfo segment{};
-    XImage *ximage = XShmCreateImage(g_display, DefaultVisual(g_display, screen), DefaultDepth(g_display, screen),
-                                     ZPixmap, nullptr, &segment, area.width, area.height);
+    XImage *ximage = XShmCreateImage(g_display, DefaultVisual(g_display, screen),
+                                     static_cast<unsigned>(DefaultDepth(g_display, screen)), ZPixmap, nullptr, &segment,
+                                     static_cast<unsigned>(area.width), static_cast<unsigned>(area.height));
     if (ximage == nullptr)
     {
         return false;
     }
     segment.shmid =
-        shmget(IPC_PRIVATE, static_cast<std::size_t>(ximage->bytes_per_line) * ximage->height, IPC_CREAT | 0600);
+        shmget(IPC_PRIVATE, static_cast<std::size_t>(ximage->bytes_per_line) * static_cast<std::size_t>(ximage->height),
+               IPC_CREAT | 0600);
     if (segment.shmid < 0)
     {
         XDestroyImage(ximage);
@@ -210,8 +214,9 @@ Image grab(const Rect &area)
     {
         how = "getimage";
         X11::ErrorTrap trap;
-        XImage *ximage = XGetImage(g_display, DefaultRootWindow(g_display), onScreen.x, onScreen.y, onScreen.width,
-                                   onScreen.height, AllPlanes, ZPixmap);
+        XImage *ximage = XGetImage(g_display, DefaultRootWindow(g_display), onScreen.x, onScreen.y,
+                                   static_cast<unsigned>(onScreen.width), static_cast<unsigned>(onScreen.height),
+                                   AllPlanes, ZPixmap);
         if (ximage == nullptr || trap.failed(g_display))
         {
             if (ximage != nullptr)

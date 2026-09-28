@@ -159,7 +159,7 @@ void JlptDictCompiler::processJLPTlevel(uint32_t level) const
 bool JlptDictCompiler::parseDictionary(const std::string & /*filename*/)
 {
     RECORD_CALL();
-    for (auto level = 1; level < 6; level++)
+    for (uint32_t level = 1; level < 6; level++)
     {
         processJLPTlevel(level);
     }

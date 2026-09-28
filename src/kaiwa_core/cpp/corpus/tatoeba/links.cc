@@ -31,10 +31,10 @@ bool TatoebaDictCompiler::parseJPNRUSLinks(const std::string &filename) const
 
     uint32_t jpnID;
     uint32_t rusID;
-    uint32_t totalNodes = doc.GetRowCount();
+    std::size_t totalNodes = doc.GetRowCount();
 
-    uint32_t processedNodes = 0;
-    uint32_t lastLoggedProgress = 0;
+    std::size_t processedNodes = 0;
+    std::size_t lastLoggedProgress = 0;
 
     for (std::size_t i = 0; i < totalNodes; i++)
     {
@@ -61,7 +61,7 @@ bool TatoebaDictCompiler::parseJPNRUSLinks(const std::string &filename) const
         }
         processedNodes++;
 
-        uint32_t progress = (processedNodes * 100) / totalNodes;
+        std::size_t progress = (processedNodes * 100) / totalNodes;
 
         if (progress - lastLoggedProgress >= 1)
         {
@@ -95,10 +95,10 @@ bool TatoebaDictCompiler::parseJPNENGLinks(const std::string &filename) const
     uint32_t jpnID;
     uint32_t engID;
 
-    uint32_t totalNodes = doc.GetRowCount();
+    std::size_t totalNodes = doc.GetRowCount();
 
-    uint32_t processedNodes = 0;
-    uint32_t lastLoggedProgress = 0;
+    std::size_t processedNodes = 0;
+    std::size_t lastLoggedProgress = 0;
 
     for (std::size_t i = 0; i < totalNodes; i++)
     {
@@ -125,7 +125,7 @@ bool TatoebaDictCompiler::parseJPNENGLinks(const std::string &filename) const
         }
         processedNodes++;
 
-        uint32_t progress = (processedNodes * 100) / totalNodes;
+        std::size_t progress = (processedNodes * 100) / totalNodes;
 
         if (progress - lastLoggedProgress >= 1)
         {

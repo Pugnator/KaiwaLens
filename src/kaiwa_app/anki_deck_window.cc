@@ -88,8 +88,8 @@ void refreshDecks()
 
     if (count > 0)
     {
-        deckNames.reserve(count);
-        deckSelected.resize(count, false);
+        deckNames.reserve(static_cast<std::size_t>(count));
+        deckSelected.resize(static_cast<std::size_t>(count), false);
         for (int i = 0; i < count; ++i)
         {
             deckNames.emplace_back(names[i]);
@@ -556,7 +556,7 @@ void drawKaiwa_ankiDeckWindow()
         {
             if (lastSelected >= 0)
             {
-                loadPreviewCard(deckNames[lastSelected]);
+                loadPreviewCard(deckNames[static_cast<std::size_t>(lastSelected)]);
             }
         }
         if (!canPreview)

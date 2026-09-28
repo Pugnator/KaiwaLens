@@ -38,7 +38,7 @@ std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest &reque
         LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("TatoebaID"));
+            uint32_t posid = entryIDs.getColumn("TatoebaID").getUInt();
             result.emplace_back(posid);
         }
     }
@@ -75,7 +75,7 @@ std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest &request
         LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("TatoebaID"));
+            uint32_t posid = entryIDs.getColumn("TatoebaID").getUInt();
             result.emplace_back(posid);
         }
     }
@@ -113,7 +113,7 @@ std::vector<uint32_t> InflectionStrategy::search(const Search::SearchRequest &re
         LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("TatoebaID"));
+            uint32_t posid = entryIDs.getColumn("TatoebaID").getUInt();
             result.emplace_back(posid);
         }
     }
@@ -150,7 +150,7 @@ std::vector<uint32_t> TranslationStrategy::search(const Search::SearchRequest &r
         LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("ID"));
+            uint32_t posid = entryIDs.getColumn("ID").getUInt();
             result.emplace_back(posid);
         }
     }

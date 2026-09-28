@@ -34,7 +34,7 @@ std::u32string addSokuonToHiragana(const std::u32string &input)
 
         if (c != input.back() && (isLatin(c) || isCyrillic(c)))
         {
-            if (isJHiragana(input.at(std::distance(input.begin(), std::find(input.begin(), input.end(), c) + 1))))
+            if (isJHiragana(input.at(input.find(c) + 1)))
             {
                 result += U'っ';
             }
@@ -60,7 +60,7 @@ std::u32string addSokuonToKatakana(const std::u32string &input)
 
         if (c != input.back() && (isLatin(c) || isCyrillic(c)))
         {
-            if (isJKatakana(input.at(std::distance(input.begin(), std::find(input.begin(), input.end(), c) + 1))))
+            if (isJKatakana(input.at(input.find(c) + 1)))
             {
                 result += U'ッ';
             }

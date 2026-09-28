@@ -1036,8 +1036,9 @@ std::string WordAnalyzer::Impl::toLowerAscii(const std::string &value) const
 {
     std::string lowered;
     lowered.reserve(value.size());
-    for (unsigned char ch : value)
+    for (const char raw : value)
     {
+        const auto ch = static_cast<unsigned char>(raw);
         lowered.push_back(static_cast<char>(std::tolower(ch)));
     }
     return lowered;

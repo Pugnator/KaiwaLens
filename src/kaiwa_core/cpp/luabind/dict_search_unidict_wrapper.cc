@@ -95,7 +95,7 @@ static int DictSearch_UNIDICT_surface_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Unidict surface_by_id for ID {}\n", id);
 
     std::string result = getDictSearchInstance()->unidict->surface_by_id(id);
@@ -142,7 +142,7 @@ static int DictSearch_UNIDICT_lemma_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Unidict lemma_by_id for ID {}\n", id);
 
     std::string result = getDictSearchInstance()->unidict->lemma_by_id(id);
@@ -162,7 +162,7 @@ static int DictSearch_UNIDICT_lemma_reading_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Unidict lemma_reading_by_id for ID {}\n", id);
 
     std::string result = getDictSearchInstance()->unidict->lemma_reading_by_id(id);
@@ -182,7 +182,7 @@ static int DictSearch_UNIDICT_pos1_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Unidict pos1_by_id for ID {}\n", id);
 
     std::string result = getDictSearchInstance()->unidict->pos1_by_id(id);
@@ -202,7 +202,7 @@ static int DictSearch_UNIDICT_pos2_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Unidict pos2_by_id for ID {}\n", id);
 
     std::string result = getDictSearchInstance()->unidict->pos2_by_id(id);
@@ -222,7 +222,7 @@ static int DictSearch_UNIDICT_conjugation_type_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Unidict conjugation_type_by_id for ID {}\n", id);
 
     std::string result = getDictSearchInstance()->unidict->conjugation_type_by_id(id);
@@ -242,7 +242,7 @@ static int DictSearch_UNIDICT_conjugation_form_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Unidict conjugation_form_by_id for ID {}\n", id);
 
     std::string result = getDictSearchInstance()->unidict->conjugation_form_by_id(id);
@@ -273,7 +273,7 @@ static int DictSearch_UNIDICT_get_entry(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     LOG_DEBUG("[LUA] Unidict get_entry for ID {}\n", id);
 
     auto entry = getDictSearchInstance()->unidict->get_entry(id);

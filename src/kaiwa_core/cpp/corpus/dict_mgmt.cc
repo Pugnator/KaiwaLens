@@ -51,8 +51,9 @@ std::string normalizeDictionaryName(const std::string &name)
 {
     std::string normalized;
     normalized.reserve(name.size());
-    for (unsigned char ch : name)
+    for (const char c : name)
     {
+        const auto ch = static_cast<unsigned char>(c);
         if (std::isalnum(ch))
         {
             normalized.push_back(static_cast<char>(std::tolower(ch)));

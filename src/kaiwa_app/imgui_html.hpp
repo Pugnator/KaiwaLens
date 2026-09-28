@@ -244,7 +244,8 @@ inline ImVec4 parseColorAttr(std::string_view tag)
             g = static_cast<unsigned>(std::strtoul(hex.substr(1, 1).c_str(), nullptr, 16)) * 17;
             b = static_cast<unsigned>(std::strtoul(hex.substr(2, 1).c_str(), nullptr, 16)) * 17;
         }
-        return ImVec4(r / 255.0f, g / 255.0f, b / 255.0f, 1.0f);
+        return ImVec4(static_cast<float>(r) / 255.0f, static_cast<float>(g) / 255.0f, static_cast<float>(b) / 255.0f,
+                      1.0f);
     }
 
     // Named colours (common subset)
@@ -311,7 +312,8 @@ inline ImVec4 parseColorAttr(std::string_view tag)
         if (std::sscanf(inner.c_str(), "%u,%u,%u", &rv, &gv, &bv) == 3 ||
             std::sscanf(inner.c_str(), "%u, %u, %u", &rv, &gv, &bv) == 3)
         {
-            return ImVec4(rv / 255.0f, gv / 255.0f, bv / 255.0f, 1.0f);
+            return ImVec4(static_cast<float>(rv) / 255.0f, static_cast<float>(gv) / 255.0f,
+                          static_cast<float>(bv) / 255.0f, 1.0f);
         }
     }
 

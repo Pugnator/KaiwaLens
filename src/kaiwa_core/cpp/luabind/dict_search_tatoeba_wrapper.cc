@@ -47,7 +47,7 @@ static int DictSearch_by_reading(lua_State *L)
 static int DictSearch_by_tatoeba_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->example->tatoeba_example(id);
     return luaPushString(L, result);
 }
@@ -55,7 +55,7 @@ static int DictSearch_by_tatoeba_id(lua_State *L)
 static int DictSearch_eng_translation_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->example->tatoeba_translation_eng(id);
     return luaPushVectorString(L, result);
 }
@@ -63,7 +63,7 @@ static int DictSearch_eng_translation_by_id(lua_State *L)
 static int DictSearch_rus_translation_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->example->tatoeba_translation_rus(id);
     return luaPushVectorString(L, result);
 }
@@ -79,7 +79,7 @@ static int DictSearch_by_plain_form_with_audio(lua_State *L)
 static int DictSearch_audio_by_tatoeba_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     uint32_t result = getDictSearchInstance()->example->audio_for_example(id);
     lua_pushinteger(L, result);
     return 1;
@@ -88,7 +88,7 @@ static int DictSearch_audio_by_tatoeba_id(lua_State *L)
 static int DictSearch_audio_link_by_id(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->example->url_for_audio_example(id);
     return luaPushString(L, result);
 }

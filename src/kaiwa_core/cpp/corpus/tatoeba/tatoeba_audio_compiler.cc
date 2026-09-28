@@ -149,9 +149,9 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
     std::string license;
     std::string authorLink;
     rapidcsv::Document doc(unpackedFilename, rapidcsv::LabelParams(-1, -1), rapidcsv::SeparatorParams('\t'));
-    uint32_t totalNodes = doc.GetRowCount();
-    uint32_t processedNodes = 0;
-    uint32_t lastLoggedProgress = 0;
+    std::size_t totalNodes = doc.GetRowCount();
+    std::size_t processedNodes = 0;
+    std::size_t lastLoggedProgress = 0;
     std::vector<uint32_t> ids;
 
     for (std::size_t i = 0; i < totalNodes; i++)
@@ -183,7 +183,7 @@ bool TatoebaAudioCompiler::parseDictionary(const std::string &filename)
         }
         processedNodes++;
 
-        uint32_t progress = (processedNodes * 100) / totalNodes;
+        std::size_t progress = (processedNodes * 100) / totalNodes;
 
         if (progress - lastLoggedProgress >= 1)
         {

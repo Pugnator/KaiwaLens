@@ -224,13 +224,13 @@ std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_
     std::vector<std::vector<cv::Point>> contours = findContoursIn(bitmap, Geom::Retrieval::List);
 
     // Process each contour
-    constexpr int kMaxCandidates = 1000;
+    constexpr std::size_t kMaxCandidates = 1000;
     constexpr float kMinArea = 3.f;
 
     std::vector<DetectedBox> results;
-    int num = (std::min)(static_cast<int>(contours.size()), kMaxCandidates);
+    const std::size_t num = (std::min)(contours.size(), kMaxCandidates);
 
-    for (int i = 0; i < num; ++i)
+    for (std::size_t i = 0; i < num; ++i)
     {
         auto &contour = contours[i];
         if (contour.size() < 4)
@@ -261,8 +261,10 @@ std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_
         }
         Raster::fillPolygon(mask, shifted, 255);
 
-        const float score = Raster::maskedMean(output + static_cast<std::size_t>(bbox.y) * out_w + bbox.x, bbox.width,
-                                               bbox.height, out_w, mask);
+        const float score =
+            Raster::maskedMean(output + static_cast<std::size_t>(bbox.y) * static_cast<std::size_t>(out_w) +
+                                   static_cast<std::size_t>(bbox.x),
+                               bbox.width, bbox.height, out_w, mask);
         if (score < box_thresh)
         {
             continue;
@@ -510,7 +512,7 @@ RecResult recPostprocess(const float *output, int seq_len, int num_chars, const 
         int dict_idx = idx - 1; // Offset by 1 (blank is index 0)
         if (dict_idx >= 0 && dict_idx < static_cast<int>(dictionary.size()))
         {
-            res.text += dictionary[dict_idx];
+            res.text += dictionary[static_cast<std::size_t>(dict_idx)];
         }
     }
 

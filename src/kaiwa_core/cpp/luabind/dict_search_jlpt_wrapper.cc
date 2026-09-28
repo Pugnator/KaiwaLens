@@ -16,7 +16,7 @@ static int DictSearch_jlpt_get_words(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t level = luaL_checkinteger(L, -1);
+    auto level = luaCheckInteger<uint32_t>(L, -1);
     std::vector<uint32_t> result = getDictSearchInstance()->jlpt->get_words(level);
     LOG_DEBUG("Found {} words for JLPT level {}\n", result.size(), level);
     return luaPushVectorInt(L, result);
@@ -26,7 +26,7 @@ static int DictSearch_jlpt_get_voiced_words(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t level = luaL_checkinteger(L, -1);
+    auto level = luaCheckInteger<uint32_t>(L, -1);
     std::vector<uint32_t> result = getDictSearchInstance()->jlpt->get_voiced_words(level);
     LOG_DEBUG("Found {} words for JLPT level {}\n", result.size(), level);
     return luaPushVectorInt(L, result);
@@ -36,7 +36,7 @@ static int DictSearch_get_word_by_id(lua_State *L)
 {
     RECORD_CALL();
 
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     std::string result = getDictSearchInstance()->jlpt->get_word_by_id(id);
     LOG_DEBUG("Found word for JLPT id {}\n", id);
     return luaPushString(L, result);

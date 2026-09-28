@@ -15,7 +15,7 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
 static int DictSearch_vector_graphics_for_code_point(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t id = luaL_checkinteger(L, -1);
+    auto id = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->graph->vector_graphics_for_code_point(id);
     return luaPushString(L, result);
 }
@@ -23,7 +23,7 @@ static int DictSearch_vector_graphics_for_code_point(lua_State *L)
 static int DictSearch_radical_list_for_code_point(lua_State *L)
 {
     RECORD_CALL();
-    uint32_t cp = luaL_checkinteger(L, -1);
+    auto cp = luaCheckInteger<uint32_t>(L, -1);
     auto result = getDictSearchInstance()->graph->radical_list_by_code_point(cp);
     return luaPushVectorString(L, result);
 }

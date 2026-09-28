@@ -366,8 +366,9 @@ TEST(PPOCREngine, VerticalTextRecognised)
             // Verify text contains multi-byte (Japanese) characters,
             // not just ASCII noise.
             bool has_japanese = false;
-            for (unsigned char c : item.text)
+            for (const char raw : item.text)
             {
+                const auto c = static_cast<unsigned char>(raw);
                 if (c >= 0x80)
                 {
                     has_japanese = true;

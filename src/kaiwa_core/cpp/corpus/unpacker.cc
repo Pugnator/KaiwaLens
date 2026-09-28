@@ -121,8 +121,9 @@ bool ArchiveExtractor::extractBz2(const std::string &outFilename)
         int bytesRead = BZ2_bzRead(&bzError, bzipInput, buffer.data(), BufferSize);
         if (bzError == BZ_OK || bzError == BZ_STREAM_END)
         {
-            size_t bytesWritten = fwrite(buffer.data(), 1, bytesRead, outputFile);
-            if (bytesWritten < static_cast<size_t>(bytesRead))
+            const auto bytesToWrite = static_cast<size_t>(bytesRead);
+            size_t bytesWritten = fwrite(buffer.data(), 1, bytesToWrite, outputFile);
+            if (bytesWritten < bytesToWrite)
             {
                 (void)fclose(inputFile);
                 (void)fclose(outputFile);

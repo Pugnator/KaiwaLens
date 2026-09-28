@@ -84,9 +84,9 @@ class X11Services : public ::testing::Test
         XSetWindowAttributes attributes{};
         attributes.override_redirect = True;
         attributes.background_pixel = BlackPixel(display_, DefaultScreen(display_));
-        const ::Window window =
-            XCreateWindow(display_, DefaultRootWindow(display_), x, y, width, height, 0, CopyFromParent, InputOutput,
-                          nullptr /* CopyFromParent */, CWOverrideRedirect | CWBackPixel, &attributes);
+        const ::Window window = XCreateWindow(
+            display_, DefaultRootWindow(display_), x, y, static_cast<unsigned>(width), static_cast<unsigned>(height), 0,
+            CopyFromParent, InputOutput, nullptr /* CopyFromParent */, CWOverrideRedirect | CWBackPixel, &attributes);
         XMapRaised(display_, window);
         XSync(display_, False);
         return window;

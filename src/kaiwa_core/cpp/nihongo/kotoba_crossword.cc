@@ -166,8 +166,8 @@ static bool tryPlace(std::vector<std::vector<std::string>> &grid, const std::vec
     {
         int r = row + dr * k;
         int c = col + dc * k;
-        const auto &cell = grid[r][c];
-        if (!cell.empty() && cell != kana[k])
+        const auto &cell = cellAt(grid, r, c);
+        if (!cell.empty() && cell != kana[static_cast<std::size_t>(k)])
         {
             return false;
         }
@@ -177,14 +177,14 @@ static bool tryPlace(std::vector<std::vector<std::string>> &grid, const std::vec
     // already have content (to avoid words running together)
     int prevR = row - dr;
     if (int prevC = col - dc;
-        prevR >= 0 && prevC >= 0 && prevR < height && prevC < width && !grid[prevR][prevC].empty())
+        prevR >= 0 && prevC >= 0 && prevR < height && prevC < width && !cellAt(grid, prevR, prevC).empty())
     {
         return false;
     }
 
     int nextR = row + dr * len;
     if (int nextC = col + dc * len;
-        nextR >= 0 && nextC >= 0 && nextR < height && nextC < width && !grid[nextR][nextC].empty())
+        nextR >= 0 && nextC >= 0 && nextR < height && nextC < width && !cellAt(grid, nextR, nextC).empty())
     {
         return false;
     }
@@ -194,7 +194,7 @@ static bool tryPlace(std::vector<std::vector<std::string>> &grid, const std::vec
     {
         int r = row + dr * k;
         int c = col + dc * k;
-        grid[r][c] = kana[k];
+        cellAt(grid, r, c) = kana[static_cast<std::size_t>(k)];
     }
     return true;
 }
@@ -321,7 +321,7 @@ static std::optional<Placement> tryPlaceAtIntersection(std::vector<std::vector<s
                                                        const std::vector<std::string> &existKana, Direction newDir,
                                                        int ci, int ei, int gridWidth, int gridHeight)
 {
-    if (candKana[ci] != existKana[ei])
+    if (candKana[static_cast<std::size_t>(ci)] != existKana[static_cast<std::size_t>(ei)])
     {
         return std::nullopt;
     }
@@ -409,8 +409,10 @@ CrosswordGrid generateGrid(const std::vector<GameWord> &words, int gridWidth, in
     result.height = gridHeight;
 
     // Initialize empty grid
-    result.cells.assign(gridHeight, std::vector<std::string>(gridWidth));
-    result.userInput.assign(gridHeight, std::vector<std::string>(gridWidth));
+    result.cells.assign(static_cast<std::size_t>(gridHeight),
+                        std::vector<std::string>(static_cast<std::size_t>(gridWidth)));
+    result.userInput.assign(static_cast<std::size_t>(gridHeight),
+                            std::vector<std::string>(static_cast<std::size_t>(gridWidth)));
 
     if (words.size() < 4)
     {
@@ -532,7 +534,8 @@ CrosswordGrid generateGrid(const std::vector<GameWord> &words, int gridWidth, in
     if (result.placements.size() < 4)
     {
         result.placements.clear();
-        result.cells.assign(gridHeight, std::vector<std::string>(gridWidth));
+        result.cells.assign(static_cast<std::size_t>(gridHeight),
+                            std::vector<std::string>(static_cast<std::size_t>(gridWidth)));
         LOG_INFO("generateGrid: insufficient placements, returning empty\n");
     }
 

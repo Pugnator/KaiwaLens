@@ -401,11 +401,11 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
 
 OCREngineResult PaddleOCREngine::recognizeRaw(const uint8_t *bgrData, int width, int height, int stride)
 {
-    if (!bgrData || width <= 0 || height <= 0)
+    if (!bgrData || width <= 0 || height <= 0 || stride < 0)
     {
         return {};
     }
-    cv::Mat img(height, width, CV_8UC3, const_cast<uint8_t *>(bgrData), stride);
+    cv::Mat img(height, width, CV_8UC3, const_cast<uint8_t *>(bgrData), static_cast<std::size_t>(stride));
     return recognize(img);
 }
 

@@ -115,7 +115,10 @@ TEST(RasterKernel, MatchesOpenCVCellForCell)
         {
             for (int x = 0; x < theirs.cols; ++x)
             {
-                EXPECT_EQ(mine[static_cast<std::size_t>(y) * size + x] != 0, theirs.at<uint8_t>(y, x) != 0)
+                EXPECT_EQ(
+                    mine[static_cast<std::size_t>(y) * static_cast<std::size_t>(size) + static_cast<std::size_t>(x)] !=
+                        0,
+                    theirs.at<uint8_t>(y, x) != 0)
                     << "size " << size << " at " << x << "," << y
                     << ": the unclip ratio was tuned against OpenCV's exact footprint";
             }
@@ -251,12 +254,12 @@ TEST(RasterResize, KnownAnswersAndDegenerateInput)
     // case that catches a wrong sampling convention, because any offset
     // shows up immediately as a smeared copy.
     std::vector<uint8_t> src(16);
-    for (int i = 0; i < 16; ++i)
+    for (std::size_t i = 0; i < 16; ++i)
     {
         src[i] = static_cast<uint8_t>(i * 16);
     }
     const Raster::Image same = Raster::resizeBilinear(Raster::ImageView{src.data(), 4, 4, 1, 4}, 4, 4);
-    for (int i = 0; i < 16; ++i)
+    for (std::size_t i = 0; i < 16; ++i)
     {
         EXPECT_EQ(same.px[i], src[i]) << "identity resize must not move anything, at " << i;
     }
@@ -312,7 +315,10 @@ TEST(RasterVsOpenCV, ResizeAgreesCloselyEnoughForADetector)
             {
                 for (int c = 0; c < 3; ++c)
                 {
-                    const int a = mine.px[(static_cast<std::size_t>(y) * to.width + x) * 3 + c];
+                    const int a = mine.px[(static_cast<std::size_t>(y) * static_cast<std::size_t>(to.width) +
+                                           static_cast<std::size_t>(x)) *
+                                              3 +
+                                          static_cast<std::size_t>(c)];
                     const int b = theirs.at<cv::Vec3b>(y, x)[c];
                     worst = std::max(worst, std::abs(a - b));
                     total += std::abs(a - b);
@@ -414,7 +420,7 @@ TEST(RasterVsOpenCV, WarpAgreesOnRotatedTextBoxes)
         // forward one, which is the same map with one fewer step: crop -> quad.
         Geom::PointF gQuad[4];
         Geom::PointF gCrop[4];
-        for (int k = 0; k < 4; ++k)
+        for (std::size_t k = 0; k < 4; ++k)
         {
             gQuad[k] = Geom::PointF{q[k].x, q[k].y};
             gCrop[k] = Geom::PointF{to[k].x, to[k].y};
@@ -433,7 +439,7 @@ TEST(RasterVsOpenCV, WarpAgreesOnRotatedTextBoxes)
             {
                 for (int c = 0; c < 3; ++c)
                 {
-                    const int a = mine.row(y)[static_cast<std::size_t>(x) * 3 + c];
+                    const int a = mine.row(y)[static_cast<std::size_t>(x) * 3 + static_cast<std::size_t>(c)];
                     const int b = theirs.at<cv::Vec3b>(y, x)[c];
                     worst = std::max(worst, std::abs(a - b));
                     total += std::abs(a - b);

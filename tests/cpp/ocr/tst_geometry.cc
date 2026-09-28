@@ -51,7 +51,8 @@ struct Canvas
     int h = 0;
     std::vector<uint8_t> px;
 
-    Canvas(int width, int height) : w(width), h(height), px(static_cast<std::size_t>(width) * height, 0)
+    Canvas(int width, int height)
+        : w(width), h(height), px(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0)
     {
     }
 
@@ -63,7 +64,7 @@ struct Canvas
             {
                 if (x >= 0 && y >= 0 && x < w && y < h)
                 {
-                    px[static_cast<std::size_t>(y) * w + x] = v;
+                    px[static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)] = v;
                 }
             }
         }

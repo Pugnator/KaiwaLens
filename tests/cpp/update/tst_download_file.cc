@@ -12,10 +12,16 @@
 #include <update/update_checker.hpp>
 #include <update/model_updater.hpp>
 
+#include <string>
+
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
 using SockLen = int;
+inline void sendText(SOCKET s, const std::string &text)
+{
+    send(s, text.c_str(), static_cast<int>(text.size()), 0);
+}
 #else
 // The same one-shot server on POSIX sockets (spec 026): a socket is a file
 // descriptor, closesocket is close, and there is no WSAStartup.
@@ -30,11 +36,14 @@ inline int closesocket(SOCKET s)
 {
     return close(s);
 }
+inline void sendText(SOCKET s, const std::string &text)
+{
+    send(s, text.c_str(), text.size(), 0);
+}
 #endif
 
 #include <filesystem>
 #include <random>
-#include <string>
 #include <thread>
 
 namespace
@@ -90,7 +99,7 @@ struct OneShotServer
                 {
                     char request[2048];
                     recv(client, request, sizeof(request), 0); // one read is enough for a GET
-                    send(client, response.c_str(), static_cast<int>(response.size()), 0);
+                    sendText(client, response);
                     closesocket(client);
                 }
             });

@@ -78,7 +78,7 @@ PerfStats computeStats(std::vector<double> &timings)
     std::sort(timings.begin(), timings.end());
     s.total_ms = std::accumulate(timings.begin(), timings.end(), 0.0);
     s.avg_ms = s.total_ms / s.count;
-    s.median_ms = timings[s.count / 2];
+    s.median_ms = timings[timings.size() / 2];
     s.p95_ms = timings[static_cast<size_t>(s.count * 0.95)];
     s.min_ms = timings.front();
     s.max_ms = timings.back();

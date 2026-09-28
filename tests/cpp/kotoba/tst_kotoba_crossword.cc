@@ -90,7 +90,7 @@ void expectWellFormed(const CrosswordGrid &grid, int width, int height)
 
     ASSERT_EQ(static_cast<int>(grid.cells.size()), height) << "cells must always be allocated, even on failure";
     ASSERT_EQ(static_cast<int>(grid.userInput.size()), height) << "userInput must match cells; the UI indexes both";
-    for (int r = 0; r < height; ++r)
+    for (std::size_t r = 0; r < grid.cells.size(); ++r)
     {
         EXPECT_EQ(static_cast<int>(grid.cells[r].size()), width);
         EXPECT_EQ(static_cast<int>(grid.userInput[r].size()), width);
@@ -118,7 +118,7 @@ void expectWellFormed(const CrosswordGrid &grid, int width, int height)
             ASSERT_GE(c, 0);
             ASSERT_LT(r, height);
             ASSERT_LT(c, width);
-            EXPECT_EQ(grid.cells[r][c], kana[i])
+            EXPECT_EQ(Kotoba::cellAt(grid.cells, r, c), kana[i])
                 << "cell (" << r << "," << c << ") disagrees with placement of " << p.word.reading;
         }
     }

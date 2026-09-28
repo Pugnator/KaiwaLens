@@ -36,10 +36,10 @@ bool TatoebaDictCompiler::parseTranscriptions(const std::string &filename) const
     std::string username;
     std::string transcription;
 
-    uint32_t totalNodes = doc.GetRowCount();
+    std::size_t totalNodes = doc.GetRowCount();
 
-    uint32_t processedNodes = 0;
-    uint32_t lastLoggedProgress = 0;
+    std::size_t processedNodes = 0;
+    std::size_t lastLoggedProgress = 0;
 
     for (std::size_t i = 0; i < totalNodes; i++)
     {
@@ -69,7 +69,7 @@ bool TatoebaDictCompiler::parseTranscriptions(const std::string &filename) const
             break;
         }
         processedNodes++;
-        uint32_t progress = (processedNodes * 100) / totalNodes;
+        std::size_t progress = (processedNodes * 100) / totalNodes;
 
         if (progress - lastLoggedProgress >= 1)
         {

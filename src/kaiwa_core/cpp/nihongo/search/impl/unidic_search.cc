@@ -38,7 +38,7 @@ std::vector<uint32_t> UniDicSearch::id_by_surface(const std::string &word)
 
         while (stmt.executeStep())
         {
-            uint32_t id = stmt.getColumn("ID").getInt();
+            uint32_t id = stmt.getColumn("ID").getUInt();
             result.emplace_back(id);
         }
 
@@ -120,7 +120,7 @@ std::vector<uint32_t> UniDicSearch::id_by_lemma(const std::string &lemma)
 
         while (stmt.executeStep())
         {
-            uint32_t id = stmt.getColumn("ID").getInt();
+            uint32_t id = stmt.getColumn("ID").getUInt();
             result.emplace_back(id);
         }
 
@@ -161,7 +161,7 @@ std::vector<uint32_t> UniDicSearch::lookup(const std::string &word)
 
         while (stmt.executeStep())
         {
-            uint32_t id = stmt.getColumn("ID").getInt();
+            uint32_t id = stmt.getColumn("ID").getUInt();
             result.emplace_back(id);
         }
 
@@ -512,7 +512,7 @@ UniDicEntry UniDicSearch::lookup_first(const std::string &word)
 
         if (stmt.executeStep())
         {
-            entry.id = stmt.getColumn("ID").getInt();
+            entry.id = stmt.getColumn("ID").getUInt();
             entry.surface = stmt.getColumn("surface").getString();
             entry.lemma = stmt.getColumn("lemma").getString();
             entry.lemma_reading = stmt.getColumn("lemma_reading").getString();

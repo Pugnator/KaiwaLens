@@ -53,7 +53,7 @@ std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest &reque
         LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
+            uint32_t posid = entryIDs.getColumn("entry_id").getUInt();
             result.emplace_back(posid);
         }
     }
@@ -83,7 +83,7 @@ std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest &request
         LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
+            uint32_t posid = entryIDs.getColumn("entry_id").getUInt();
             result.emplace_back(posid);
         }
     }
@@ -127,7 +127,7 @@ std::vector<uint32_t> GlossaryStrategy::search(const Search::SearchRequest &requ
         LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
+            uint32_t posid = entryIDs.getColumn("entry_id").getUInt();
             result.emplace_back(posid);
         }
     }
@@ -887,7 +887,7 @@ std::vector<uint32_t> JmdictSearch::id_by_field(const std::string &field) const
 
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
+            uint32_t posid = entryIDs.getColumn("entry_id").getUInt();
             result.emplace_back(posid);
         }
     }
@@ -910,7 +910,7 @@ std::vector<uint32_t> JmdictSearch::id_by_pos(const std::string &field) const
 
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
+            uint32_t posid = entryIDs.getColumn("entry_id").getUInt();
             result.emplace_back(posid);
         }
     }
@@ -1056,7 +1056,7 @@ std::vector<uint32_t> JmdictSearch::id_by_misc(const std::string &misc) const
 
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
+            uint32_t posid = entryIDs.getColumn("entry_id").getUInt();
             result.emplace_back(posid);
         }
     }
@@ -1079,7 +1079,7 @@ std::vector<uint32_t> JmdictSearch::id_by_dialect(const std::string &dial) const
 
         while (entryIDs.executeStep())
         {
-            uint32_t posid = std::stoi(entryIDs.getColumn("entry_id"));
+            uint32_t posid = entryIDs.getColumn("entry_id").getUInt();
             result.emplace_back(posid);
         }
     }

@@ -59,7 +59,7 @@ Image toThreeChannel(const ImageView &src)
         uint8_t *dst = out.row(y);
         for (int x = 0; x < src.width; ++x)
         {
-            const uint8_t *p = in + static_cast<std::size_t>(x) * src.channels;
+            const uint8_t *p = in + static_cast<std::size_t>(x) * static_cast<std::size_t>(src.channels);
             if (src.channels == 1)
             {
                 dst[0] = p[0];
@@ -89,7 +89,7 @@ Image resizeBilinear(const ImageView &src, int width, int height)
     Image out(width, height, src.channels);
     const double sx = static_cast<double>(src.width) / width;
     const double sy = static_cast<double>(src.height) / height;
-    const int ch = src.channels;
+    const auto ch = static_cast<std::size_t>(src.channels);
 
     for (int y = 0; y < height; ++y)
     {
@@ -128,7 +128,7 @@ Image resizeBilinear(const ImageView &src, int width, int height)
             const int x1 = std::min(x0 + 1, src.width - 1);
             const double wx = fx - x0;
 
-            for (int c = 0; c < ch; ++c)
+            for (std::size_t c = 0; c < ch; ++c)
             {
                 const double v00 = r0[static_cast<std::size_t>(x0) * ch + c];
                 const double v01 = r0[static_cast<std::size_t>(x1) * ch + c];
@@ -232,7 +232,7 @@ Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int wid
         return Image{};
     }
     Image out(width, height, src.channels);
-    const int ch = src.channels;
+    const auto ch = static_cast<std::size_t>(src.channels);
     const double *m = dstToSrc.m;
 
     for (int y = 0; y < height; ++y)
@@ -262,7 +262,7 @@ Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int wid
 
             const uint8_t *r0 = src.row(y0);
             const uint8_t *r1 = src.row(y1);
-            for (int c = 0; c < ch; ++c)
+            for (std::size_t c = 0; c < ch; ++c)
             {
                 const double v00 = r0[static_cast<std::size_t>(x0) * ch + c];
                 const double v01 = r0[static_cast<std::size_t>(x1) * ch + c];
@@ -390,7 +390,7 @@ std::vector<uint8_t> ellipseKernel(int size)
         }
         for (int j = j1; j < j2; ++j)
         {
-            kernel[static_cast<std::size_t>(i) * size + j] = 1;
+            kernel[static_cast<std::size_t>(i) * static_cast<std::size_t>(size) + static_cast<std::size_t>(j)] = 1;
         }
     }
     return kernel;
@@ -421,7 +421,8 @@ void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int size)
                 }
                 for (int kx = 0; kx < size; ++kx)
                 {
-                    if (kernel[static_cast<std::size_t>(ky) * size + kx] == 0)
+                    if (kernel[static_cast<std::size_t>(ky) * static_cast<std::size_t>(size) +
+                               static_cast<std::size_t>(kx)] == 0)
                     {
                         continue;
                     }

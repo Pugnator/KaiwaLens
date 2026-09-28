@@ -128,6 +128,13 @@ static bool s_settingsApplied = false;
 
 /* ═══════════════════════════ Helpers ════════════════════════════════════ */
 
+/** v[i] for an int index (ImGui state: selections and cursors, -1 = none)
+ *  that the caller has checked is in range. */
+template <typename Vec> static auto &elementAt(Vec &v, int i)
+{
+    return v[static_cast<std::size_t>(i)];
+}
+
 /** Split a UTF-8 string into individual codepoint substrings. */
 static std::vector<std::string> utf8Split(const std::string &s)
 {
@@ -136,7 +143,7 @@ static std::vector<std::string> utf8Split(const std::string &s)
     for (size_t i = 0; i < s.size();)
     {
         auto c = static_cast<unsigned char>(s[i]);
-        int len = 1;
+        std::size_t len = 1;
         if (c >= 0xF0)
         {
             len = 4;
@@ -1236,7 +1243,7 @@ static void drawMenuScreen(KotobaBattle &game)
             {
                 for (int i = 0; i < static_cast<int>(s_deckNames.size()); ++i)
                 {
-                    if (s_deckNames[i] == kbs.deckFilter)
+                    if (elementAt(s_deckNames, i) == kbs.deckFilter)
                     {
                         s_deckIdx = i;
                         break;
@@ -1254,8 +1261,9 @@ static void drawMenuScreen(KotobaBattle &game)
             kbs.lessonTo = lessonTo;
             const char *jlptLabels[] = {"", "N5", "N4", "N3", "N2", "N1"};
             kbs.jlptFilter = (srcIdx == 0) ? jlptLabels[jlptIdx] : jlptLabels[dictJlptIdx];
-            kbs.deckFilter =
-                (s_deckIdx > 0 && s_deckIdx < static_cast<int>(s_deckNames.size())) ? s_deckNames[s_deckIdx] : "";
+            kbs.deckFilter = (s_deckIdx > 0 && s_deckIdx < static_cast<int>(s_deckNames.size()))
+                                 ? elementAt(s_deckNames, s_deckIdx)
+                                 : "";
             kbs.posFilter = posIdx;
             kbs.excludeLoanWords = excludeLoan;
             kbs.wordLenMin = wLenMin;
@@ -1317,16 +1325,21 @@ static void drawMenuScreen(KotobaBattle &game)
 
             if (!s_deckNames.empty())
             {
+                // A deck list fetched again can be shorter than the index.
+                if (s_deckIdx < 0 || s_deckIdx >= static_cast<int>(s_deckNames.size()))
+                {
+                    s_deckIdx = 0;
+                }
                 ImGui::SetNextItemWidth(280);
-                if (ImGui::BeginCombo("Deck", s_deckNames[s_deckIdx].c_str()))
+                if (ImGui::BeginCombo("Deck", elementAt(s_deckNames, s_deckIdx).c_str()))
                 {
                     for (int i = 0; i < static_cast<int>(s_deckNames.size()); ++i)
                     {
                         bool sel = (i == s_deckIdx);
-                        if (ImGui::Selectable(s_deckNames[i].c_str(), sel))
+                        if (ImGui::Selectable(elementAt(s_deckNames, i).c_str(), sel))
                         {
                             s_deckIdx = i;
-                            game.setDeckFilter(s_deckIdx == 0 ? "" : s_deckNames[s_deckIdx]);
+                            game.setDeckFilter(s_deckIdx == 0 ? "" : elementAt(s_deckNames, s_deckIdx));
                             saveFilters();
                         }
                         if (sel)
@@ -1614,7 +1627,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
         {
             return false;
         }
-        auto &cl = clues[s_cwSelClue];
+        auto &cl = elementAt(clues, s_cwSelClue);
         int dr = (cl.direction == "Down") ? 1 : 0;
         int dc = (cl.direction == "Across") ? 1 : 0;
         for (int k = 0; k < cl.length; ++k)
@@ -1634,7 +1647,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
         {
             return;
         }
-        auto &cl = clues[s_cwSelClue];
+        auto &cl = elementAt(clues, s_cwSelClue);
         int dr = (cl.direction == "Down") ? 1 : 0;
         int dc = (cl.direction == "Across") ? 1 : 0;
         // Move one step forward first
@@ -1671,7 +1684,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
             s_cwCurRow = s_cwCurCol = -1;
             return;
         }
-        auto &cl = clues[clueIdx];
+        auto &cl = elementAt(clues, clueIdx);
         int dr = (cl.direction == "Down") ? 1 : 0;
         int dc = (cl.direction == "Across") ? 1 : 0;
         // Find first empty cell
@@ -1778,7 +1791,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
                     // Click on a cell: find which clue(s) it belongs to and select it
                     for (int ci = 0; ci < static_cast<int>(clues.size()); ++ci)
                     {
-                        auto &cl = clues[ci];
+                        auto &cl = elementAt(clues, ci);
                         int dr = (cl.direction == "Down") ? 1 : 0;
                         int dc = (cl.direction == "Across") ? 1 : 0;
                         for (int k = 0; k < cl.length; ++k)
@@ -1791,7 +1804,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
                                     // Try to find an alternate clue through this cell
                                     for (int aj = ci + 1; aj < static_cast<int>(clues.size()); ++aj)
                                     {
-                                        auto &al = clues[aj];
+                                        auto &al = elementAt(clues, aj);
                                         int adr = (al.direction == "Down") ? 1 : 0;
                                         int adc = (al.direction == "Across") ? 1 : 0;
                                         for (int ak = 0; ak < al.length; ++ak)
@@ -1852,7 +1865,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
     ImGui::TextUnformatted("Clues:");
     for (int ci = 0; ci < static_cast<int>(clues.size()); ++ci)
     {
-        auto &cl = clues[ci];
+        auto &cl = elementAt(clues, ci);
         bool selected = (ci == s_cwSelClue);
         if (selected)
         {
@@ -1924,7 +1937,7 @@ static void drawCrosswordScreen(KotobaBattle &game)
     // Backspace: clear current cell (or previous if current is empty) and step back
     if (s_kbdSignal.take(PendingKey::Backspace) && s_cwSelClue >= 0 && s_cwSelClue < static_cast<int>(clues.size()))
     {
-        auto &cl = clues[s_cwSelClue];
+        auto &cl = elementAt(clues, s_cwSelClue);
         int dr = (cl.direction == "Down") ? 1 : 0;
         int dc = (cl.direction == "Across") ? 1 : 0;
 
@@ -1993,7 +2006,7 @@ static void drawPlayingScreen(KotobaBattle &game)
     // Reset cells when target length changes (new round)
     if (static_cast<int>(s_cells.size()) != targetLen)
     {
-        s_cells.assign(targetLen, "");
+        s_cells.assign(static_cast<std::size_t>(targetLen), "");
         s_cursorPos = 0;
         s_kbdBuf[0] = '\0';
     }
@@ -2086,7 +2099,7 @@ static void drawPlayingScreen(KotobaBattle &game)
         for (int c = 0; c < targetLen; ++c)
         {
             bool isCursor = (c == s_cursorPos);
-            bool hasCh = !s_cells[c].empty();
+            bool hasCh = !elementAt(s_cells, c).empty();
 
             ImVec4 bg = isCursor ? cursorBg : (hasCh ? filledBg : emptyBg);
 
@@ -2100,7 +2113,7 @@ static void drawPlayingScreen(KotobaBattle &game)
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(bg.x + 0.08f, bg.y + 0.08f, bg.z + 0.08f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(bg.x + 0.15f, bg.y + 0.15f, bg.z + 0.15f, 1.0f));
 
-            const char *label = hasCh ? s_cells[c].c_str() : " ";
+            const char *label = hasCh ? elementAt(s_cells, c).c_str() : " ";
             ImGui::PushID(5000 + c);
             if (ImGui::Button(label, ImVec2(slotSize, slotSize)))
             {
@@ -2161,7 +2174,7 @@ static void drawPlayingScreen(KotobaBattle &game)
             // clear cells for next attempt
             if (game.getLastError().empty() || game.getState() == GameState::RoundResult)
             {
-                s_cells.assign(targetLen, "");
+                s_cells.assign(static_cast<std::size_t>(targetLen), "");
                 s_cursorPos = 0;
             }
         }
@@ -2194,7 +2207,7 @@ static void drawPlayingScreen(KotobaBattle &game)
     {
         if (s_cursorPos >= 0 && s_cursorPos < targetLen)
         {
-            s_cells[s_cursorPos] = s_kbdBuf;
+            elementAt(s_cells, s_cursorPos) = s_kbdBuf;
             s_kbdBuf[0] = '\0';
             // Advance to next empty cell
             for (int tries = 0; tries < targetLen; ++tries)
@@ -2204,7 +2217,7 @@ static void drawPlayingScreen(KotobaBattle &game)
                 {
                     s_cursorPos = 0;
                 }
-                if (s_cells[s_cursorPos].empty())
+                if (elementAt(s_cells, s_cursorPos).empty())
                 {
                     break;
                 }
@@ -2220,41 +2233,41 @@ static void drawPlayingScreen(KotobaBattle &game)
     if (s_kbdSignal.take(PendingKey::Dakuten))
     {
         int prev = (s_cursorPos - 1 + targetLen) % targetLen;
-        if (!s_cells[prev].empty())
+        if (!elementAt(s_cells, prev).empty())
         {
             char tmp[16] = {};
-            (void)snprintf(tmp, sizeof(tmp), "%s", s_cells[prev].c_str());
+            (void)snprintf(tmp, sizeof(tmp), "%s", elementAt(s_cells, prev).c_str());
             if (cycleDakuten(tmp, sizeof(tmp)))
             {
-                s_cells[prev] = tmp;
+                elementAt(s_cells, prev) = tmp;
             }
         }
     }
     if (s_kbdSignal.take(PendingKey::Small))
     {
         int prev = (s_cursorPos - 1 + targetLen) % targetLen;
-        if (!s_cells[prev].empty())
+        if (!elementAt(s_cells, prev).empty())
         {
             char tmp[16] = {};
-            (void)snprintf(tmp, sizeof(tmp), "%s", s_cells[prev].c_str());
+            (void)snprintf(tmp, sizeof(tmp), "%s", elementAt(s_cells, prev).c_str());
             if (cycleSmallKana(tmp, sizeof(tmp)))
             {
-                s_cells[prev] = tmp;
+                elementAt(s_cells, prev) = tmp;
             }
         }
     }
     // Backspace — clear current cell or step back
     if (s_kbdSignal.take(PendingKey::Backspace))
     {
-        if (s_cursorPos >= 0 && s_cursorPos < targetLen && !s_cells[s_cursorPos].empty())
+        if (s_cursorPos >= 0 && s_cursorPos < targetLen && !elementAt(s_cells, s_cursorPos).empty())
         {
-            s_cells[s_cursorPos].clear();
+            elementAt(s_cells, s_cursorPos).clear();
         }
         else
         {
             // Step back
             s_cursorPos = (s_cursorPos - 1 + targetLen) % targetLen;
-            s_cells[s_cursorPos].clear();
+            elementAt(s_cells, s_cursorPos).clear();
         }
     }
 
@@ -6013,7 +6026,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
             {
                 return false;
             }
-            auto &cl = clues[s_resultHlClue];
+            auto &cl = elementAt(clues, s_resultHlClue);
             int dr = (cl.direction == "Down") ? 1 : 0;
             int dc = (cl.direction == "Across") ? 1 : 0;
             for (int k = 0; k < cl.length; ++k)
@@ -6086,7 +6099,7 @@ static void drawRoundResultScreen(KotobaBattle &game)
         // Show clues — clickable to highlight the word in the grid
         for (int ci = 0; ci < static_cast<int>(clues.size()); ++ci)
         {
-            auto &cl = clues[ci];
+            auto &cl = elementAt(clues, ci);
             bool selected = (ci == s_resultHlClue);
 
             // Build label: "1 Across: absurd"

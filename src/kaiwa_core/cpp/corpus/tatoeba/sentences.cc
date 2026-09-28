@@ -36,11 +36,11 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
     std::string JPtext;
     size_t rows = doc.GetRowCount();
     size_t cols = doc.GetColumnCount();
-    uint32_t totalNodes = rows;
+    std::size_t totalNodes = rows;
     LOG_DEBUG("Rows: {0}, Cols: {1}\n", rows, cols);
 
-    uint32_t processedNodes = 0;
-    uint32_t lastLoggedProgress = 0;
+    std::size_t processedNodes = 0;
+    std::size_t lastLoggedProgress = 0;
 
     for (std::size_t i = 0; i < rows; i++)
     {
@@ -70,7 +70,7 @@ bool TatoebaDictCompiler::parseSentences(const std::string &filename, TableName 
         }
         processedNodes++;
 
-        uint32_t progress = (processedNodes * 100) / totalNodes;
+        std::size_t progress = (processedNodes * 100) / totalNodes;
 
         if (progress - lastLoggedProgress >= 1)
         {
