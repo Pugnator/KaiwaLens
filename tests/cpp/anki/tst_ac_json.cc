@@ -1,10 +1,10 @@
 /**
  * @file tst_ac_json.cc
- * @brief Unit tests for ac_json.hpp/cc — JSON builder and parser.
+ * @brief Unit tests for ac_json.hh/cc — JSON builder and parser.
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/anki/ac_json.hpp"
+#include "nihongo/anki/ac_json.hh"
 
 using namespace Anki;
 

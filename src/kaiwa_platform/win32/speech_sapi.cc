@@ -4,8 +4,8 @@
 /// application's choice (KaiwaUI::Speech::pickJapaneseVoice); this lists
 /// what is installed and speaks with the voice it is given.
 
-#include "kaiwa/platform/speech.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/speech.hh"
+#include "win32_internal.hh"
 
 // sapi.h wants these before it will define the interfaces.
 #include <objbase.h>

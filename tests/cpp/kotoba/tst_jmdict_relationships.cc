@@ -9,9 +9,9 @@
  * stored values are integer-castable, so it returned nothing for its whole
  * life. Run this test against a binary from before 2026-09-05 and it fails.
  */
-#include "kaiwalens.hpp"
-#include "nihongo/word_similarity.hpp"
-#include "../dict_requirements.hpp"
+#include "kaiwalens.hh"
+#include "nihongo/word_similarity.hh"
+#include "../dict_requirements.hh"
 
 #include <gtest/gtest.h>
 

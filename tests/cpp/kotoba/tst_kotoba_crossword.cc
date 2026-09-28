@@ -15,7 +15,7 @@
 
 #include <gtest/gtest.h>
 
-#include "nihongo/kotoba_crossword.hpp"
+#include "nihongo/kotoba_crossword.hh"
 
 #include <string>
 #include <vector>

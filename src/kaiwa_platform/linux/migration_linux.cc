@@ -2,7 +2,7 @@
 /// @brief Linux had no old layout to move from (spec 027 T020): spec 026's
 /// packages wrote to the XDG folders from the start.
 
-#include "kaiwa/platform/migration.hpp"
+#include "kaiwa/platform/migration.hh"
 
 namespace Kaiwa::Platform::Migration
 {

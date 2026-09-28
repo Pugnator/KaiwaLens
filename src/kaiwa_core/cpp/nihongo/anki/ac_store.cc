@@ -3,7 +3,7 @@
  * @brief SQLite repository implementation.
  */
 
-#include "ac_store.hpp"
+#include "ac_store.hh"
 #include <format>
 #include <stdexcept>
 

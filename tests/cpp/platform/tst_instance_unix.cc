@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include "linux/instance_unix.hpp"
+#include "linux/instance_unix.hh"
 
 #include <atomic>
 #include <cstdlib>

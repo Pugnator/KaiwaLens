@@ -2,7 +2,7 @@
  * @file kotoba_antonym.cc
  * @brief Reference-cell parser and the Antonym round (spec 021).
  */
-#include "nihongo/kotoba_antonym.hpp"
+#include "nihongo/kotoba_antonym.hh"
 
 #include <algorithm>
 #include <cctype>

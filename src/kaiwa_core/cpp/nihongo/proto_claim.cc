@@ -6,7 +6,7 @@
 /// nothing. Neglected slots accrue value, which is the incentive to learn the
 /// long tail rather than the first answer.
 
-#include "nihongo/proto_lab.hpp"
+#include "nihongo/proto_lab.hh"
 
 #include <algorithm>
 #include <map>

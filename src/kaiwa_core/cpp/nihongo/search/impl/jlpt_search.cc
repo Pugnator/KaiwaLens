@@ -1,8 +1,8 @@
-#include "nihongo/jlpt_search.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/jlpt_search.hh"
+#include "nihongo/unicode_convert.hh"
 #include "logger/log.hpp"
 #include <SQLiteCpp/SQLiteCpp.h>
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 namespace Search
 {
 static const std::vector<char32_t> delims = {U'{', U'(', U'|', U'['};

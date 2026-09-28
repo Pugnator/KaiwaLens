@@ -1,11 +1,11 @@
 /**
  * @file tst_ac_protocol.cc
- * @brief Unit tests for ac_protocol.hpp/cc — request builders & response parsers.
+ * @brief Unit tests for ac_protocol.hh/cc — request builders & response parsers.
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/anki/ac_protocol.hpp"
-#include "nihongo/anki/ac_json.hpp"
+#include "nihongo/anki/ac_protocol.hh"
+#include "nihongo/anki/ac_json.hh"
 #include <fstream>
 #include <sstream>
 #include <filesystem>

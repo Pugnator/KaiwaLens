@@ -1,7 +1,7 @@
 /// @file dbus.cc
 /// @brief The libdbus-1 wrapper (spec 026 T057, research R7). See the header.
 
-#include "dbus.hpp"
+#include "dbus.hh"
 
 #include <mutex>
 

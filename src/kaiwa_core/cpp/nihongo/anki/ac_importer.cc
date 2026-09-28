@@ -3,10 +3,10 @@
  * @brief Import pipeline implementation.
  */
 
-#include "ac_importer.hpp"
-#include "ac_context.hpp"
-#include "ac_http.hpp"
-#include "settings/manager.hpp"
+#include "ac_importer.hh"
+#include "ac_context.hh"
+#include "ac_http.hh"
+#include "settings/manager.hh"
 #include <algorithm>
 #include <array>
 #include <format>

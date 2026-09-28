@@ -12,8 +12,8 @@
 /// test answers for the frame in between - and for the card, the same
 /// thread's window, the one place HTTRANSPARENT works.
 
-#include "kaiwa/platform/overlay.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/overlay.hh"
+#include "win32_internal.hh"
 
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32

@@ -1,5 +1,5 @@
-#include "xmlcontent.hpp"
-#include "metrics/profiler.hpp"
+#include "xmlcontent.hh"
+#include "metrics/profiler.hh"
 
 xmlContent::xmlContent(xmlChar *value)
 {

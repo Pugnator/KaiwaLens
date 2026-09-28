@@ -4,14 +4,14 @@
  *        and compares versions to determine if an update is available.
  */
 
-#include "update/update_checker.hpp"
-#include "dicts/transfer_timeouts.hpp"
-#include "update/model_updater.hpp"
+#include "update/update_checker.hh"
+#include "dicts/transfer_timeouts.hh"
+#include "update/model_updater.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 #include <curl/curl.h>
-#include "dicts/curl_tls.hpp"
-#include "settings/manager.hpp"
+#include "dicts/curl_tls.hh"
+#include "settings/manager.hh"
 #include <charconv>
 #include <cstdio>
 #include <filesystem>
@@ -492,7 +492,7 @@ Attempt transfer(const std::string &url, const std::string &part, curl_off_t off
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     // No overall timeout — a big installer on a slow line is not an
-    // error. A stalled one is (dicts/transfer_timeouts.hpp).
+    // error. A stalled one is (dicts/transfer_timeouts.hh).
     Transfer::applyTimeouts(curl, Transfer::Kind::Download);
     if (offset > 0)
     {

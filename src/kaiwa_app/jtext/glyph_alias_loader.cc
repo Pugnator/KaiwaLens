@@ -4,9 +4,9 @@
  *        ink-less characters the font lacks (spec 025, research R12, T051).
  */
 
-#include "glyph_alias_loader.hpp"
+#include "glyph_alias_loader.hh"
 
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include "imgui_internal.h"
 #include "misc/freetype/imgui_freetype.h"

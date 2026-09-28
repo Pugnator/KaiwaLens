@@ -1,14 +1,14 @@
 /// @file ui_text.cc
-/// @brief The interface text lookup (spec 024). See ui_text.hpp.
+/// @brief The interface text lookup (spec 024). See ui_text.hh.
 
-#include "ui_text.hpp"
+#include "ui_text.hh"
 
-#include "lang_catalog.hpp"
+#include "lang_catalog.hh"
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 
-#include "kaiwa/platform/locale.hpp"
-#include "text_utf.hpp"
+#include "kaiwa/platform/locale.hh"
+#include "text_utf.hh"
 
 #include <algorithm>
 #include <chrono>

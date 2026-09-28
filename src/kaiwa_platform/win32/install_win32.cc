@@ -2,10 +2,10 @@
 /// @brief The install mode and the right to approve an elevation on
 /// Windows (spec 027 T013, research R7).
 
-#include "../common/locations_process.hpp"
-#include "kaiwa/platform/install.hpp"
+#include "../common/locations_process.hh"
+#include "kaiwa/platform/install.hh"
 #include "logger/log.hpp"
-#include "win32_internal.hpp"
+#include "win32_internal.hh"
 
 #include <knownfolders.h>
 

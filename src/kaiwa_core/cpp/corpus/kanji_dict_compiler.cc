@@ -6,14 +6,14 @@
 #include <optional>
 #include <string_view>
 
-#include "kanji_dict_compiler.hpp"
-#include "utils.hpp"
-#include "dict_mgmt.hpp"
-#include "xmlcontent.hpp"
-#include "dicts/unpacker.hpp"
+#include "kanji_dict_compiler.hh"
+#include "utils.hh"
+#include "dict_mgmt.hh"
+#include "xmlcontent.hh"
+#include "dicts/unpacker.hh"
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
-#include "metrics/profiler.hpp"
+#include "settings/manager.hh"
+#include "metrics/profiler.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
 
 namespace

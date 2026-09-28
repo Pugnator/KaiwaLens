@@ -2,7 +2,7 @@
 /// @brief Where each kind of file lives, as a pure rule (spec 026 FR-011,
 /// spec 027 T004, data-model.md "LocationSet").
 
-#include "kaiwa/platform/locations.hpp"
+#include "kaiwa/platform/locations.hh"
 
 namespace Kaiwa::Platform
 {

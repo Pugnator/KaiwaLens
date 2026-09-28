@@ -3,9 +3,9 @@
  * @brief ITokenizerDict adapters over the corpus dictionaries (JMdict / UniDic).
  */
 
-#include "nihongo/tokenizer_dicts.hpp"
+#include "nihongo/tokenizer_dicts.hh"
 
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/unicode_convert.hh"
 #include "logger/log.hpp"
 
 #include <algorithm>

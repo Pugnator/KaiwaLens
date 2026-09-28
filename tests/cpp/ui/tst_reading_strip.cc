@@ -7,7 +7,7 @@
  * here; what is NOT here, and is written down as the accepted gap in the
  * plan's Complexity Tracking table, is whether the pixels match the model.
  */
-#include "reading_strip.hpp"
+#include "reading_strip.hh"
 
 #include <gtest/gtest.h>
 

@@ -1,5 +1,5 @@
-#include <luabind/lua_bind.hpp>
-#include "metrics/profiler.hpp"
+#include <luabind/lua_bind.hh>
+#include "metrics/profiler.hh"
 
 namespace LuaScripting
 {

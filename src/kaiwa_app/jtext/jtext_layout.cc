@@ -4,9 +4,9 @@
  *        direction (spec 025, T008 horizontal, T033 vertical).
  */
 
-#include "jtext_layout.hpp"
+#include "jtext_layout.hh"
 
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 #include <cmath>

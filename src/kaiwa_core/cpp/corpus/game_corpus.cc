@@ -3,17 +3,17 @@
  * @brief The published corpora: both builders and the fetch. See the header.
  */
 
-#include "dicts/game_corpus.hpp"
-#include "dicts/transfer_timeouts.hpp"
-#include "update/scratch.hpp"
-#include "dicts/kanji_vg_stroke_groups.hpp"
-#include "base64.hpp"
+#include "dicts/game_corpus.hh"
+#include "dicts/transfer_timeouts.hh"
+#include "update/scratch.hh"
+#include "dicts/kanji_vg_stroke_groups.hh"
+#include "base64.hh"
 #include "logger/log.hpp"
-#include "dicts/unpacker.hpp"
-#include "dicts/curl_tls.hpp"
-#include "settings/manager.hpp"
-#include "update/model_updater.hpp"
-#include "nihongo/anki/ac_json.hpp"
+#include "dicts/unpacker.hh"
+#include "dicts/curl_tls.hh"
+#include "settings/manager.hh"
+#include "update/model_updater.hh"
+#include "nihongo/anki/ac_json.hh"
 
 #include <curl/curl.h>
 #include <cstdio>

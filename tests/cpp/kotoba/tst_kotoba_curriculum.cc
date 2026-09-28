@@ -7,8 +7,8 @@
  * game round.
  */
 
-#include <nihongo/kotoba_curriculum.hpp>
-#include <nihongo/kotoba_kanji_duel.hpp>
+#include <nihongo/kotoba_curriculum.hh>
+#include <nihongo/kotoba_kanji_duel.hh>
 
 #include <gtest/gtest.h>
 

@@ -11,9 +11,9 @@
 
 #include <gtest/gtest.h>
 
-#include "jtext/font_tables.hpp"
-#include "jtext/vertical_font.hpp"
-#include "jtext/vertical_orientation.hpp"
+#include "jtext/font_tables.hh"
+#include "jtext/vertical_font.hh"
+#include "jtext/vertical_orientation.hh"
 
 #include <fstream>
 #include <iterator>

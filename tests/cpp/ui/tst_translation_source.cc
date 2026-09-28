@@ -5,7 +5,7 @@
  * One rule matters more than the rest: text is never shown without a named
  * source. Everything else here is a way that rule could be broken.
  */
-#include "translation_source.hpp"
+#include "translation_source.hh"
 
 #include <gtest/gtest.h>
 

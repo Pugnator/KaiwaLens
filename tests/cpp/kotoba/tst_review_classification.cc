@@ -15,7 +15,7 @@
  */
 #include <gtest/gtest.h>
 
-#include "nihongo/kotoba_battle.hpp"
+#include "nihongo/kotoba_battle.hh"
 
 #include <set>
 #include <vector>

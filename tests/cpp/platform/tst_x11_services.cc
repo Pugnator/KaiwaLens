@@ -12,11 +12,11 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/capture.hpp"
-#include "kaiwa/platform/events.hpp"
-#include "kaiwa/platform/hotkeys.hpp"
-#include "kaiwa/platform/overlay.hpp"
-#include "kaiwa/platform/platform.hpp"
+#include "kaiwa/platform/capture.hh"
+#include "kaiwa/platform/events.hh"
+#include "kaiwa/platform/hotkeys.hh"
+#include "kaiwa/platform/overlay.hh"
+#include "kaiwa/platform/platform.hh"
 
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_X11

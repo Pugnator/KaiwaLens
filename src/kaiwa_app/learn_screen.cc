@@ -1,14 +1,14 @@
 /// @file learn_screen.cc
 /// @brief The daily run drawn: offer, encounter, reveal, second look, summary.
 
-#include "learn_screen.hpp"
+#include "learn_screen.hh"
 
 #include "imgui.h"
 
-#include "dict_search.hpp"
+#include "dict_search.hh"
 #include "logger/log.hpp"
-#include "nihongo/learn_run.hpp"
-#include "settings/manager.hpp"
+#include "nihongo/learn_run.hh"
+#include "settings/manager.hh"
 
 #include <algorithm>
 #include <atomic>

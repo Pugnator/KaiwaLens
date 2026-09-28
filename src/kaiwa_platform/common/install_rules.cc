@@ -2,7 +2,7 @@
 /// @brief The install mode from where the executable is, as a pure rule
 /// (spec 027 T013, research R7).
 
-#include "kaiwa/platform/install.hpp"
+#include "kaiwa/platform/install.hh"
 
 #include <algorithm>
 #include <string>

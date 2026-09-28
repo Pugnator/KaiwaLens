@@ -7,8 +7,8 @@
 /// and says what is true now - and the choice is posted as TrayCommand
 /// instead of being acted on inside the window procedure.
 
-#include "kaiwa/platform/tray.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/tray.hh"
+#include "win32_internal.hh"
 
 #include <shellapi.h>
 

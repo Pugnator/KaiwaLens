@@ -2,8 +2,8 @@
 /// @brief The install mode on Linux (spec 027 T013): a package, or a build
 /// tree. The package manager, not the program, installs updates.
 
-#include "../common/locations_process.hpp"
-#include "kaiwa/platform/install.hpp"
+#include "../common/locations_process.hh"
+#include "kaiwa/platform/install.hh"
 
 namespace Kaiwa::Platform::Install
 {

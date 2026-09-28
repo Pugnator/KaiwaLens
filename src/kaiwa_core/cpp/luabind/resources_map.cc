@@ -1,4 +1,4 @@
-#include <luabind/module_config.hpp>
+#include <luabind/module_config.hh>
 #define INCBIN_PREFIX lua_
 #include "incbin.h"
 

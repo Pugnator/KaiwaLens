@@ -1,17 +1,17 @@
 #include <string>
-#include "kaiwa/platform/desktop.hpp"
-#include "kaiwa/platform/prompt.hpp"
-#include "settings/manager.hpp"
-#include "window_identity.hpp"
-#include "tray.hpp"
-#include "kaiwa_app.hpp"
-#include "kaiwa_runtime.hpp"
+#include "kaiwa/platform/desktop.hh"
+#include "kaiwa/platform/prompt.hh"
+#include "settings/manager.hh"
+#include "window_identity.hh"
+#include "tray.hh"
+#include "kaiwa_app.hh"
+#include "kaiwa_runtime.hh"
 #include "logger/log.hpp"
-#include "ui_text.hpp"
+#include "ui_text.hh"
 #include "imgui.h"
 #include <GLFW/glfw3.h>
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 namespace KaiwaTray
 {

@@ -20,20 +20,20 @@
 
 #include <gtest/gtest.h>
 
-#include "dict_search.hpp"
-#include "kaiwalens.hpp"
-#include "nihongo/tokenizer.hpp"
-#include "nihongo/tokenizer_dicts.hpp"
+#include "dict_search.hh"
+#include "kaiwalens.hh"
+#include "nihongo/tokenizer.hh"
+#include "nihongo/tokenizer_dicts.hh"
 #ifdef KAIWA_HAS_MECAB
-#include "nihongo/mecab_tokenizer.hpp"
+#include "nihongo/mecab_tokenizer.hh"
 #include <cstdlib>
 #ifdef _WIN32
 #include <windows.h>
 #include <psapi.h>
 #endif
 #endif
-#include "nihongo/unicode_convert.hpp"
-#include "nihongo/grammar/unidic_lemmatizer_source.hpp"
+#include "nihongo/unicode_convert.hh"
+#include "nihongo/grammar/unidic_lemmatizer_source.hh"
 
 #include <algorithm>
 #include <chrono>

@@ -4,14 +4,14 @@
 #include <map>
 #include <set>
 
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/unicode_convert.hh"
 
-#include "base64.hpp"
-#include "dicts/kanji_vg_stroke_groups.hpp"
-#include "nihongo/graphics_search.hpp"
+#include "base64.hh"
+#include "dicts/kanji_vg_stroke_groups.hh"
+#include "nihongo/graphics_search.hh"
 #include "logger/log.hpp"
 #include <SQLiteCpp/SQLiteCpp.h>
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace GraphicsSearchStrategies
 {

@@ -2,7 +2,7 @@
  * @file kotoba_homophone_duel.cc
  * @brief Homophone Duel round generation (spec 021, US1).
  */
-#include "nihongo/kotoba_homophone_duel.hpp"
+#include "nihongo/kotoba_homophone_duel.hh"
 
 #include <algorithm>
 #include <cctype>

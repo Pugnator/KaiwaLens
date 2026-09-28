@@ -12,7 +12,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/hotkeys.hpp"
+#include "kaiwa/platform/hotkeys.hh"
 
 using namespace Kaiwa::Platform;
 
@@ -76,7 +76,7 @@ TEST(Combo, AnUnknownWordIsSkippedAsItAlwaysWas)
 
 TEST(Combo, WindowsKeysAreTheVirtualKeyCodes)
 {
-    // Letters and digits are Keys by their ASCII codes (hotkeys.hpp), which
+    // Letters and digits are Keys by their ASCII codes (hotkeys.hh), which
     // the fixed underlying type holds though no enumerator names them.
     // NOLINTBEGIN(clang-analyzer-optin.core.EnumCastOutOfRange)
     EXPECT_EQ(toWindowsVirtualKey(static_cast<Key>('X')), 0x58u); // 'X'

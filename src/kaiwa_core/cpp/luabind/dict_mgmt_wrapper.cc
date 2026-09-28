@@ -1,7 +1,7 @@
 #include <lua.hpp>
-#include "dict_mgmt.hpp"
-#include <luabind/lua_bind.hpp>
-#include "metrics/profiler.hpp"
+#include "dict_mgmt.hh"
+#include <luabind/lua_bind.hh>
+#include "metrics/profiler.hh"
 
 namespace LuaScripting
 {

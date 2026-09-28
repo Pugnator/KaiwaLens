@@ -20,9 +20,9 @@
  * about to install - so both go through a UAC prompt the user can refuse.
  */
 #include <lua.hpp>
-#include <luabind/lua_bind.hpp>
+#include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <string>
 #include <vector>

@@ -1,10 +1,10 @@
 /**
  * @file kotoba_cloze.cc
- * @brief Cloze Review round generation (#368). See kotoba_cloze.hpp.
+ * @brief Cloze Review round generation (#368). See kotoba_cloze.hh.
  */
 
-#include "nihongo/kotoba_cloze.hpp"
-#include "nihongo/word_similarity.hpp"
+#include "nihongo/kotoba_cloze.hh"
+#include "nihongo/word_similarity.hh"
 
 #include <algorithm>
 #include <cctype>

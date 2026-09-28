@@ -3,12 +3,12 @@
  * @brief Bridge to the Lua Constructions catalogue (issue #271).
  */
 
-#include "nihongo/grammar/constructions.hpp"
+#include "nihongo/grammar/constructions.hh"
 
-#include "luabind/lua_context.hpp"
-#include "luabind/lua_facade.hpp"
+#include "luabind/lua_context.hh"
+#include "luabind/lua_facade.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace Grammar
 {

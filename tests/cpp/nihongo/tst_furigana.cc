@@ -13,7 +13,7 @@
 
 #include <gtest/gtest.h>
 
-#include "nihongo/furigana.hpp"
+#include "nihongo/furigana.hh"
 
 #include <array>
 #include <string>

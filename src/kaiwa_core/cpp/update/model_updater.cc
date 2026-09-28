@@ -3,17 +3,17 @@
  * @brief Runtime OCR model bundle updates (issue #281).
  */
 
-#include "update/model_updater.hpp"
-#include "dicts/transfer_timeouts.hpp"
+#include "update/model_updater.hh"
+#include "dicts/transfer_timeouts.hh"
 
 #include "logger/log.hpp"
-#include "nihongo/anki/ac_json.hpp"
+#include "nihongo/anki/ac_json.hh"
 
 #include <picosha2.h>
 
 #include <curl/curl.h>
-#include "dicts/curl_tls.hpp"
-#include "settings/manager.hpp"
+#include "dicts/curl_tls.hh"
+#include "settings/manager.hh"
 
 #include <algorithm>
 #include <cctype>

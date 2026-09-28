@@ -6,8 +6,8 @@
 /// return 1 - the application would not start - although the notification
 /// is only logged. It is logged now, and the application runs.
 
-#include "kaiwa/platform/session_lock.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/session_lock.hh"
+#include "win32_internal.hh"
 
 #include <wtsapi32.h>
 

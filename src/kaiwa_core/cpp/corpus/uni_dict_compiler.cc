@@ -5,15 +5,15 @@
 #include <regex>
 #include <format>
 #include "rapidcsv.h"
-#include "uni_dict_compiler.hpp"
+#include "uni_dict_compiler.hh"
 #include <curl/curl.h>
-#include "utils.hpp"
-#include "dict_mgmt.hpp"
-#include "dicts/unpacker.hpp"
+#include "utils.hh"
+#include "dict_mgmt.hh"
+#include "dicts/unpacker.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace
 {

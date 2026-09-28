@@ -4,8 +4,8 @@
 /// depends on it enough to stop the application. Replaced by
 /// session_lock_logind.cc (T085).
 
-#include "kaiwa/platform/session_lock.hpp"
-#include "linux_internal.hpp"
+#include "kaiwa/platform/session_lock.hh"
+#include "linux_internal.hh"
 
 #include "logger/log.hpp"
 

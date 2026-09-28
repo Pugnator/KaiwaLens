@@ -11,7 +11,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/instance.hpp"
+#include "kaiwa/platform/instance.hh"
 
 #include <string>
 

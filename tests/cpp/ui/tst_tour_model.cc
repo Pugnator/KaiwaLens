@@ -11,7 +11,7 @@
 
 #include <gtest/gtest.h>
 
-#include "tour_model.hpp"
+#include "tour_model.hh"
 
 #include <string>
 #include <vector>

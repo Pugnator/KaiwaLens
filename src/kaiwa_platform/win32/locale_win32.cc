@@ -6,8 +6,8 @@
 /// 024 research R10): the language's own Windows locale gives the
 /// separators, the month-and-day picture and the clock.
 
-#include "kaiwa/platform/locale.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/locale.hh"
+#include "win32_internal.hh"
 
 #include <cstdio>
 #include <map>

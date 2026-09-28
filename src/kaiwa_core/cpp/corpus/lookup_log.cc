@@ -3,9 +3,9 @@
  * @brief Storage for the user's lookup history (#368).
  */
 
-#include "lookup_log.hpp"
+#include "lookup_log.hh"
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 
 #include <SQLiteCpp/SQLiteCpp.h>
 

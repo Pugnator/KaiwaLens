@@ -3,10 +3,10 @@
 /// research R4): SetUnhandledExceptionFilter and MiniDumpWriteDump, into
 /// the CrashDumps folder.
 
-#include "kaiwa/platform/crashdump.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/crashdump.hh"
+#include "win32_internal.hh"
 
-// Its own block: dbghelp.h needs windows.h (win32_internal.hpp) first.
+// Its own block: dbghelp.h needs windows.h (win32_internal.hh) first.
 #include <dbghelp.h>
 
 #include <cstdlib>

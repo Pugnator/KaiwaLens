@@ -3,19 +3,19 @@
  * @brief The popups over a capture, as JText widgets (spec 025 T024).
  */
 
-#include "ocr_popups.hpp"
+#include "ocr_popups.hh"
 
-#include "focus_tour.hpp"
+#include "focus_tour.hh"
 #include "imgui_internal.h"
-#include "jtext/jtext_widget.hpp"
-#include "kaiwa_app.hpp"
-#include "kaiwa_snippet.hpp"
-#include "kaiwa_theme.hpp"
+#include "jtext/jtext_widget.hh"
+#include "kaiwa_app.hh"
+#include "kaiwa_snippet.hh"
+#include "kaiwa_theme.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
-#include "nihongo/grammar/stemmer_base.hpp"
-#include "settings/manager.hpp"
-#include "tour_anchors.hpp"
+#include "metrics/profiler.hh"
+#include "nihongo/grammar/stemmer_base.hh"
+#include "settings/manager.hh"
+#include "tour_anchors.hh"
 
 #include <algorithm>
 #include <unordered_set>

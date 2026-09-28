@@ -21,7 +21,7 @@
 
 #include <gtest/gtest.h>
 
-#include "luabind/lua_facade.hpp"
+#include "luabind/lua_facade.hh"
 
 #include <string>
 #include <vector>

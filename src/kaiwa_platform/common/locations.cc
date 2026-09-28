@@ -5,9 +5,9 @@
 /// system says in processLocationInputs (win32/locations_win32.cc,
 /// linux/locations_xdg.cc).
 
-#include "locations_process.hpp"
+#include "locations_process.hh"
 
-#include "kaiwa/platform/install.hpp"
+#include "kaiwa/platform/install.hh"
 
 #include <algorithm>
 #include <mutex>

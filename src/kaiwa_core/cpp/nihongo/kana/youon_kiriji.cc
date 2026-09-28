@@ -1,7 +1,7 @@
 #include <string>
 #include <unordered_map>
-#include "kana_proc.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "kana_proc.hh"
+#include "nihongo/unicode_convert.hh"
 #include "logger/log.hpp"
 namespace KanaProc
 {

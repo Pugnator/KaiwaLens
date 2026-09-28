@@ -7,7 +7,7 @@
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/anki/ac_store.hpp"
+#include "nihongo/anki/ac_store.hh"
 #include <atomic>
 #include <filesystem>
 #include <set>

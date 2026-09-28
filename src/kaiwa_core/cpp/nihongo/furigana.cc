@@ -3,10 +3,10 @@
  * @brief Surface/reading alignment for ruby text (issue #289).
  */
 
-#include "nihongo/furigana.hpp"
+#include "nihongo/furigana.hh"
 
-#include "kana_proc.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "kana_proc.hh"
+#include "nihongo/unicode_convert.hh"
 
 #include <algorithm>
 

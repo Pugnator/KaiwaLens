@@ -11,10 +11,10 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/events.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "kaiwa/platform/tray.hpp"
-#include "linux/dbus.hpp"
+#include "kaiwa/platform/events.hh"
+#include "kaiwa/platform/platform.hh"
+#include "kaiwa/platform/tray.hh"
+#include "linux/dbus.hh"
 
 #include <atomic>
 #include <chrono>

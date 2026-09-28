@@ -2,8 +2,8 @@
 /// @brief Where things live on Linux (spec 026 T029): the XDG folders for
 /// an installed or packaged copy, beside the binary in a build tree.
 
-#include "../common/locations_process.hpp"
-#include "linux_internal.hpp"
+#include "../common/locations_process.hh"
+#include "linux_internal.hh"
 
 #include <unistd.h>
 

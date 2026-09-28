@@ -8,8 +8,8 @@
 
 #include <gtest/gtest.h>
 
-#include "mock_dict.hpp"
-#include "nihongo/tokenizer.hpp"
+#include "mock_dict.hh"
+#include "nihongo/tokenizer.hh"
 
 using Tokenizer::MaxMatchTokenizer;
 using Tokenizer::Options;

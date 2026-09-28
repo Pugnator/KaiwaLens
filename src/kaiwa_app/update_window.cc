@@ -9,22 +9,22 @@
 #include <string>
 #include <vector>
 
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
-#include "ui_text.hpp"
-#include "kaiwalens.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
+#include "ui_text.hh"
+#include "kaiwalens.hh"
 #include "logger/log.hpp"
-#include "dicts/dict_mgmt.hpp"
-#include "dicts/game_corpus.hpp"
-#include "nihongo/tokenizer_factory.hpp"
-#include "settings/manager.hpp"
+#include "dicts/dict_mgmt.hh"
+#include "dicts/game_corpus.hh"
+#include "nihongo/tokenizer_factory.hh"
+#include "settings/manager.hh"
 
 #include <atomic>
 #include <filesystem>
 #include <thread>
 
-#include "metrics/profiler.hpp"
-#include "kaiwa/platform/process.hpp"
+#include "metrics/profiler.hh"
+#include "kaiwa/platform/process.hh"
 
 namespace ui = KaiwaUI::Text;
 

@@ -29,31 +29,31 @@
 #include <string_view>
 #include <variant>
 
-#include "kaiwa/platform/crashdump.hpp"
-#include "kaiwa/platform/fatal.hpp"
-#include "kaiwa/platform/desktop.hpp"
-#include "kaiwa/platform/display.hpp"
-#include "kaiwa/platform/icon.hpp"
-#include "kaiwa/platform/install.hpp"
-#include "kaiwa/platform/instance.hpp"
-#include "kaiwa/platform/locations.hpp"
-#include "kaiwa/platform/migration.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "kaiwa/platform/process.hpp"
-#include "kaiwa/platform/prompt.hpp"
+#include "kaiwa/platform/crashdump.hh"
+#include "kaiwa/platform/fatal.hh"
+#include "kaiwa/platform/desktop.hh"
+#include "kaiwa/platform/display.hh"
+#include "kaiwa/platform/icon.hh"
+#include "kaiwa/platform/install.hh"
+#include "kaiwa/platform/instance.hh"
+#include "kaiwa/platform/locations.hh"
+#include "kaiwa/platform/migration.hh"
+#include "kaiwa/platform/platform.hh"
+#include "kaiwa/platform/process.hh"
+#include "kaiwa/platform/prompt.hh"
 
-#include "kaiwa_app.hpp"
+#include "kaiwa_app.hh"
 #include <resources.h>
-#include "dicts/game_corpus.hpp"
-#include "update/update_checker.hpp"
-#include "update/model_updater.hpp"
-#include "kaiwa_runtime.hpp"
-#include "kaiwa_snippet.hpp"
-#include "kaiwa_theme.hpp"
+#include "dicts/game_corpus.hh"
+#include "update/update_checker.hh"
+#include "update/model_updater.hh"
+#include "kaiwa_runtime.hh"
+#include "kaiwa_snippet.hh"
+#include "kaiwa_theme.hh"
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
-#include <dicts/dict_mgmt.hpp>
-#include <nihongo/kotoba_battle.hpp>
+#include "settings/manager.hh"
+#include <dicts/dict_mgmt.hh>
+#include <nihongo/kotoba_battle.hh>
 
 #include <atomic>
 #include <chrono>
@@ -64,8 +64,8 @@
 #include <thread>
 #include <vector>
 
-#include "app_fonts.hpp"
-#include "metrics/profiler.hpp"
+#include "app_fonts.hh"
+#include "metrics/profiler.hh"
 
 /* ── The app globals the shared windows expect ──────────────────────────
  * kaiwa_app defines these across main.cc/window.cc; here the shell owns
@@ -885,7 +885,7 @@ static int runKotobaBattle(int argc, char **argv)
     // Download debris from a previous run: an unpack that died beside the
     // corpus, installers this version has made redundant. The scratch
     // folder itself is swept by kaiwaCoreInit; these two live elsewhere
-    // for reasons of their own (update/scratch.hpp).
+    // for reasons of their own (update/scratch.hh).
     DictManagement::settleCorpusFiles(Settings::getMainDatabasePath());
     Update::pruneInstallerStaging(updateStagingDir().string(), "KotobaBattleInstaller-", KAIWA_VERSION);
 
@@ -967,7 +967,7 @@ static int runKotobaBattle(int argc, char **argv)
         // No glyph-range list: ImGui 1.92 loads glyphs on demand with this
         // backend, and the list was only ever read by the legacy preload
         // path (spec 024, research R12).
-        // The bundled fonts through FreeType, the fallback merged (app_fonts.hpp).
+        // The bundled fonts through FreeType, the fallback merged (app_fonts.hh).
         KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f)->Scale = 2.0f;
     }
 

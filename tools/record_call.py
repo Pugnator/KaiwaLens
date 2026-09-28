@@ -198,11 +198,11 @@ def process(path, write):
         for (_, brace, indent) in reversed(missing):
             lines.insert(brace + 1, indent + '    RECORD_CALL();')
         text = nl.join(lines)
-        if 'metrics/profiler.hpp' not in text:
+        if 'metrics/profiler.hh' not in text:
             includes = list(re.finditer(r'^#include .*$', text, re.MULTILINE))
             if includes:
                 at = includes[-1].end()
-                text = text[:at] + nl + '#include "metrics/profiler.hpp"' + text[at:]
+                text = text[:at] + nl + '#include "metrics/profiler.hh"' + text[at:]
         io.open(path, 'w', encoding='utf-8', newline='').write(text)
 
     return len(missing), text

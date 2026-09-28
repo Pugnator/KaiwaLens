@@ -3,8 +3,8 @@
 
 #ifdef KAIWA_HAS_PADDLEOCR
 
-#include "postprocess.hpp"
-#include "path_utils.hpp"
+#include "postprocess.hh"
+#include "path_utils.hh"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -17,9 +17,9 @@
 // findContours, dilate, cvtColor and the rest.
 #include <opencv2/geometry.hpp>
 #endif
-#include "ocr/geometry.hpp"
-#include "ocr/raster.hpp"
-#include "ocr/ocr_log.hpp"
+#include "ocr/geometry.hh"
+#include "ocr/raster.hh"
+#include "ocr/ocr_log.hh"
 
 namespace Kaiwa::OCR
 {

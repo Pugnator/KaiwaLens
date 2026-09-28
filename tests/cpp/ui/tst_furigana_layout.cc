@@ -11,8 +11,8 @@
 
 #include <gtest/gtest.h>
 
-#include "furigana_layout.hpp"
-#include "nihongo/furigana.hpp"
+#include "furigana_layout.hh"
+#include "nihongo/furigana.hh"
 
 #include <string>
 #include <vector>

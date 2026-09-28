@@ -4,8 +4,8 @@
 /// installer), tray.cc (the game) and kotoba_app's main.cc (its installer)
 /// (spec 026 T024).
 
-#include "kaiwa/platform/process.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/process.hh"
+#include "win32_internal.hh"
 
 #include "logger/log.hpp"
 

@@ -3,13 +3,13 @@
  * @brief Runtime tokenizer selection (#317).
  */
 
-#include "nihongo/tokenizer_factory.hpp"
+#include "nihongo/tokenizer_factory.hh"
 
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 
 #ifdef KAIWA_HAS_MECAB
-#include "nihongo/mecab_tokenizer.hpp"
+#include "nihongo/mecab_tokenizer.hh"
 #endif
 
 #include <filesystem>

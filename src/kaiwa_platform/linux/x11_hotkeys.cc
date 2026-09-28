@@ -13,9 +13,9 @@
 /// On a Wayland session the grab is XWayland's and sees keys only while
 /// an X window has focus; the shortcuts portal is the answer there (T075).
 
-#include "kaiwa/platform/hotkeys.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "linux_internal.hpp"
+#include "kaiwa/platform/hotkeys.hh"
+#include "kaiwa/platform/platform.hh"
+#include "linux_internal.hh"
 
 #include "logger/log.hpp"
 

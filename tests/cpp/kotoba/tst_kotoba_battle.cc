@@ -9,7 +9,7 @@
  */
 
 #include <gtest/gtest.h>
-#include <nihongo/kotoba_battle.hpp>
+#include <nihongo/kotoba_battle.hh>
 
 #include <algorithm>
 #include <unordered_set>

@@ -12,13 +12,13 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 
-#include "kaiwa_app.hpp"
-#include "kaiwa/platform/locale.hpp"
-#include "kanji_stroke_widget.hpp"
-#include "learn_screen.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include "kaiwa_snippet.hpp"
-#include <nihongo/kotoba_battle.hpp>
+#include "kaiwa_app.hh"
+#include "kaiwa/platform/locale.hh"
+#include "kanji_stroke_widget.hh"
+#include "learn_screen.hh"
+#include "nihongo/unicode_convert.hh"
+#include "kaiwa_snippet.hh"
+#include <nihongo/kotoba_battle.hh>
 #include <nihongo/anki/ankiconnect_api.h>
 #include "logger/log.hpp"
 
@@ -92,10 +92,10 @@ using enum AcStatus;
 #include <vector>
 #include <unordered_map>
 
-#include <settings/manager.hpp>
+#include <settings/manager.hh>
 
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 using namespace Kotoba;
 

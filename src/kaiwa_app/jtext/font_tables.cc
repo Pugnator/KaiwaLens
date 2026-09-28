@@ -3,9 +3,9 @@
  * @brief Reading cmap, GSUB `vert`, vmtx and the metrics headers (spec 025, R12).
  */
 
-#include "font_tables.hpp"
+#include "font_tables.hh"
 
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 

@@ -1,6 +1,6 @@
-#include "dicts/unpacker.hpp"
+#include "dicts/unpacker.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 #include <fstream>
 #include <iostream>
 #include <bzlib.h>

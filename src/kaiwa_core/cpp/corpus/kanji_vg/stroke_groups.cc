@@ -3,7 +3,7 @@
  * @brief KanjiVG SVG nesting → stroke/group rows (see the header).
  */
 
-#include "dicts/kanji_vg_stroke_groups.hpp"
+#include "dicts/kanji_vg_stroke_groups.hh"
 
 #include <libxml/parser.h>
 #include <libxml/tree.h>

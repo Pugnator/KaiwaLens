@@ -15,7 +15,7 @@
 
 #include <gtest/gtest.h>
 
-#include "release_notes.hpp"
+#include "release_notes.hh"
 
 using namespace KaiwaUI::Release;
 

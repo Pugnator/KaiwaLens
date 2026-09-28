@@ -3,7 +3,7 @@
  * @brief AnkiConnect request/response serialization implementation.
  */
 
-#include "ac_protocol.hpp"
+#include "ac_protocol.hh"
 #include <algorithm>
 #include <cctype>
 

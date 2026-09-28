@@ -9,8 +9,8 @@
  */
 #include "gtest/gtest.h"
 
-#include <update/update_checker.hpp>
-#include <update/model_updater.hpp>
+#include <update/update_checker.hh>
+#include <update/model_updater.hh>
 
 #include <string>
 
@@ -240,7 +240,7 @@ struct RangeServer
                     if (const auto at = request.find("Range: bytes="); at != std::string::npos)
                     {
                         range = request.substr(at + 13, request.find('-', at + 13) - (at + 13));
-                        from = static_cast<std::size_t>(std::stoul(range));
+                        from = std::stoul(range); // unsigned long: size_t on Linux, narrower on Windows
                     }
                     {
                         std::lock_guard<std::mutex> lock(mutex);

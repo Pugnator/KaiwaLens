@@ -14,8 +14,8 @@
 
 #include <gtest/gtest.h>
 
-#include "update/scratch.hpp"
-#include "update/update_checker.hpp"
+#include "update/scratch.hh"
+#include "update/update_checker.hh"
 
 #include <filesystem>
 #include <fstream>

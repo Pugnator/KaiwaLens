@@ -3,7 +3,7 @@
  * @brief Worker thread implementation.
  */
 
-#include "ac_worker.hpp"
+#include "ac_worker.hh"
 
 namespace Anki
 {

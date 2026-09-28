@@ -1,12 +1,12 @@
 /**
  * @file tst_version_compare.cc
- * @brief Which version is newer (update/update_checker.hpp). The manifest's
+ * @brief Which version is newer (update/update_checker.hh). The manifest's
  * version comes from a server: whatever it says must be compared, never
  * thrown on.
  */
 #include <gtest/gtest.h>
 
-#include "update/update_checker.hpp"
+#include "update/update_checker.hh"
 
 TEST(VersionCompare, AHigherPartIsNewer)
 {

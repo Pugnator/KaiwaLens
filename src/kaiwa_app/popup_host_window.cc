@@ -3,20 +3,20 @@
  * @brief The capture popups' own window (spec 025 T023, research R3).
  */
 
-#include "popup_host_window.hpp"
+#include "popup_host_window.hh"
 
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 
-#include "kaiwa/platform/display.hpp"
-#include "kaiwa/platform/overlay.hpp"
+#include "kaiwa/platform/display.hh"
+#include "kaiwa/platform/overlay.hh"
 
-#include "app_fonts.hpp"
-#include "jtext/jtext_widget.hpp"
+#include "app_fonts.hh"
+#include "jtext/jtext_widget.hh"
 #include "logger/log.hpp"
-#include "window_identity.hpp"
-#include "metrics/profiler.hpp"
+#include "window_identity.hh"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 #include <cfloat>

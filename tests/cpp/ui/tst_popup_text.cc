@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include "popup_text.hpp"
+#include "popup_text.hh"
 
 #include <string>
 

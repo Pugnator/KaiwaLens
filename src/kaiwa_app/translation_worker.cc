@@ -3,11 +3,11 @@
  * @brief The strip's translation lookup, on one worker thread.
  */
 
-#include "translation_worker.hpp"
+#include "translation_worker.hh"
 
-#include "kaiwa_snippet.hpp"
+#include "kaiwa_snippet.hh"
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>

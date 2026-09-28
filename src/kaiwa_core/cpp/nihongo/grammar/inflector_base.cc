@@ -1,12 +1,12 @@
-#include "nihongo/grammar/inflector_base.hpp"
-#include "luabind/lua_facade.hpp"
+#include "nihongo/grammar/inflector_base.hh"
+#include "luabind/lua_facade.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
-#include "nihongo/grammar/ichidan.hpp"
-#include "nihongo/grammar/godan.hpp"
-#include "nihongo/grammar/adjective.hpp"
-#include "nihongo/grammar/adverb.hpp"
-#include "nihongo/grammar/copula.hpp"
+#include "metrics/profiler.hh"
+#include "nihongo/grammar/ichidan.hh"
+#include "nihongo/grammar/godan.hh"
+#include "nihongo/grammar/adjective.hh"
+#include "nihongo/grammar/adverb.hh"
+#include "nihongo/grammar/copula.hh"
 
 namespace Grammar
 {

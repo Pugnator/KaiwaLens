@@ -7,7 +7,7 @@
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/kotoba_feedback.hpp"
+#include "nihongo/kotoba_feedback.hh"
 
 using Kotoba::CharFeedback;
 using Kotoba::computeFeedback;

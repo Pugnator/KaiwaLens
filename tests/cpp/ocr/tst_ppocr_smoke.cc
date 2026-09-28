@@ -10,9 +10,9 @@
 #include <iostream>
 #include <opencv2/imgcodecs.hpp>
 
-#include "ocr/paddleocr_engine.hpp"
-#include "ocr/preprocess.hpp"
-#include "ocr/postprocess.hpp"
+#include "ocr/paddleocr_engine.hh"
+#include "ocr/preprocess.hh"
+#include "ocr/postprocess.hh"
 
 namespace fs = std::filesystem;
 

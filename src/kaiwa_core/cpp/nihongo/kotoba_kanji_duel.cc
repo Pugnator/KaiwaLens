@@ -3,7 +3,7 @@
  * @brief Kanji Duel round generator (#350).
  */
 
-#include "nihongo/kotoba_kanji_duel.hpp"
+#include "nihongo/kotoba_kanji_duel.hh"
 
 #include <algorithm>
 #include <cctype>

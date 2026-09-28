@@ -5,7 +5,7 @@
 /// 16, not Scopa's 4, and that is not a preference: at layout 4 the simulation
 /// found 78% of turns contain no decision (PAPER_PLAYTEST.md §P01).
 
-#include "nihongo/proto_lab.hpp"
+#include "nihongo/proto_lab.hh"
 
 #include <algorithm>
 #include <sstream>

@@ -4,12 +4,12 @@
 #include <iostream>
 #include <cstddef>
 
-#include "utils.hpp"
-#include "nihongo/tatoeba_search.hpp"
-#include "nihongo/nihongo.hpp"
+#include "utils.hh"
+#include "nihongo/tatoeba_search.hh"
+#include "nihongo/nihongo.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace TatoebaSearchStrategies
 {

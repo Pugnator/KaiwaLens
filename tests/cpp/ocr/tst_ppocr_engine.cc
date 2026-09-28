@@ -11,7 +11,7 @@
 #include <iostream>
 #include <opencv2/imgcodecs.hpp>
 
-#include "ocr/paddleocr_engine.hpp"
+#include "ocr/paddleocr_engine.hh"
 
 namespace fs = std::filesystem;
 

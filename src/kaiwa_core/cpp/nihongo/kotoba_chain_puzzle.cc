@@ -3,7 +3,7 @@
  * @brief The Chain Puzzle's rules (D24; see the header).
  */
 
-#include "nihongo/kotoba_chain_puzzle.hpp"
+#include "nihongo/kotoba_chain_puzzle.hh"
 
 #include <algorithm>
 

@@ -1,14 +1,14 @@
 /**
  * @file tst_ac_session.cc
- * @brief Unit tests for ac_session.hpp/cc — deterministic session shuffle.
+ * @brief Unit tests for ac_session.hh/cc — deterministic session shuffle.
  *
  * Tests seed-based determinism, different seeds produce different orders,
  * limit < total returns stable subset, and edge cases.
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/anki/ac_store.hpp"
-#include "nihongo/anki/ac_session.hpp"
+#include "nihongo/anki/ac_store.hh"
+#include "nihongo/anki/ac_session.hh"
 #include <nihongo/anki/ac_types.h>
 #include <filesystem>
 #include <chrono>

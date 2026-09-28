@@ -12,7 +12,7 @@
  * These tests drive Site and ScopedTimer directly rather than through
  * RECORD_CALL(), so they measure the real thing in an ordinary build.
  */
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <gtest/gtest.h>
 

@@ -1,4 +1,4 @@
-#include "rc.hpp"
+#include "rc.hh"
 AppIcon ICON "kaiwa.ico"
 id ICON "kaiwa.ico"
 

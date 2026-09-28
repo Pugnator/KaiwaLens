@@ -3,7 +3,7 @@
  * @brief StudySession implementation with deterministic shuffle.
  */
 
-#include "ac_session.hpp"
+#include "ac_session.hh"
 #include <algorithm>
 #include <chrono>
 #include <cstring>

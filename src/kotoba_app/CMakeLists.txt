@@ -46,7 +46,7 @@ add_executable(KOTOBA_APP
   ${KAIWA_APP_DIR}/lang_table.cc
   ${KAIWA_APP_DIR}/ui_text.cc
   # The bundled fonts, loaded as the OCR app loads them: FreeType, the
-  # fallback merged, ink-less characters drawn as nothing (app_fonts.hpp).
+  # fallback merged, ink-less characters drawn as nothing (app_fonts.hh).
   ${KAIWA_APP_DIR}/app_fonts.cc
   ${KAIWA_APP_DIR}/jtext/glyph_alias_loader.cc
   $<$<PLATFORM_ID:Windows>:${CMAKE_CURRENT_SOURCE_DIR}/kotoba_app.rc>

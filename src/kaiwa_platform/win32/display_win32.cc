@@ -3,8 +3,8 @@
 /// window.cc (getMonitorAtCursor), tour_anchors.cc and word_info_window.cc
 /// (spec 026 T017).
 
-#include "kaiwa/platform/display.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/display.hh"
+#include "win32_internal.hh"
 
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32

@@ -1,30 +1,30 @@
 #include <chrono>
 #include <filesystem>
 
-#include "xmlhelper.hpp"
-#include "dict_mgmt.hpp"
-#include "nihongo/nihongo.hpp"
-#include "settings/manager.hpp"
+#include "xmlhelper.hh"
+#include "dict_mgmt.hh"
+#include "nihongo/nihongo.hh"
+#include "settings/manager.hh"
 
-#include "tatoeba_dict_compiler.hpp"
-#include "tatoeba_audio_compiler.hpp"
-#include "wordnet_syn_dict_compiler.hpp"
-#include "jm_dict_compiler_v2.hpp"
-#include "kanji_dict_compiler.hpp"
-#include "jlpt_dict_compiler.hpp"
-#include "kanji_vg_dict_compiler_v2.hpp"
-#include "uni_dict_compiler.hpp"
-#include "nihongo/tokenizer_factory.hpp"
+#include "tatoeba_dict_compiler.hh"
+#include "tatoeba_audio_compiler.hh"
+#include "wordnet_syn_dict_compiler.hh"
+#include "jm_dict_compiler_v2.hh"
+#include "kanji_dict_compiler.hh"
+#include "jlpt_dict_compiler.hh"
+#include "kanji_vg_dict_compiler_v2.hh"
+#include "uni_dict_compiler.hh"
+#include "nihongo/tokenizer_factory.hh"
 
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 #include "../sqlite3/sqlite3.h"
 
 #include "libxml/xmlmemory.h"
 #include <SQLiteCpp/SQLiteCpp.h>
-#include "utils.hpp"
-#include "update/scratch.hpp"
-#include "dicts/game_corpus.hpp"
+#include "utils.hh"
+#include "update/scratch.hh"
+#include "dicts/game_corpus.hh"
 #include <array>
 #include <atomic>
 #include <vector>
@@ -101,7 +101,7 @@ const DictionaryFactoryEntry *resolveDictionaryEntry(const std::string &dictName
 std::atomic<bool> cancelRequested{false};  // NOSONAR — std::atomic requires mutability
 std::atomic<bool> cancelledLastRun{false}; // NOSONAR — std::atomic requires mutability
 
-/// The progress tokens (see describeProgress in dict_mgmt.hpp), each with
+/// The progress tokens (see describeProgress in dict_mgmt.hh), each with
 /// the English the log and the CLI show for it. tools/check_lang.py reads
 /// this table: every token here needs an update.progress.<token> phrase.
 struct ProgressText

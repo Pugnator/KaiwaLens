@@ -1,28 +1,28 @@
-#include "kaiwa_app.hpp"
-#include "ui_text.hpp"
+#include "kaiwa_app.hh"
+#include "ui_text.hh"
 
 #include <algorithm>
 #include <thread>
 #include <chrono>
 #include <fstream>
 #include <iostream>
-#include "rc.hpp"
+#include "rc.hh"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#include "kaiwa/platform/overlay.hpp"
-#include "kaiwa/platform/display.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "window_identity.hpp"
+#include "kaiwa/platform/overlay.hh"
+#include "kaiwa/platform/display.hh"
+#include "kaiwa/platform/platform.hh"
+#include "window_identity.hh"
 #include "glad/glad.h"
-#include "kaiwa_snippet.hpp"
-#include "ocr/ocr_engine.hpp"
+#include "kaiwa_snippet.hh"
+#include "ocr/ocr_engine.hh"
 #include <nlohmann/json.hpp>
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include "ocr/ocr_manager.hpp"
-#include "ocr/image_utils.hpp"
+#include "ocr/ocr_manager.hh"
+#include "ocr/image_utils.hh"
 #endif
 
 bool selection_started = false;

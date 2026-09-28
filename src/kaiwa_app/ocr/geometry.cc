@@ -1,7 +1,7 @@
 /// @file geometry.cc
 /// @brief Border following, hull, calipers. No OpenCV (spec 019).
 
-#include "geometry.hpp"
+#include "geometry.hh"
 
 #include <algorithm>
 #include <cmath>

@@ -5,8 +5,8 @@
 /// detached thread, so a program started from here leaves no zombie behind
 /// while KaiwaLens runs on.
 
-#include "kaiwa/platform/process.hpp"
-#include "linux_internal.hpp"
+#include "kaiwa/platform/process.hh"
+#include "linux_internal.hh"
 
 #include <cerrno>
 #include <filesystem>

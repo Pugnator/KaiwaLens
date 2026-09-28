@@ -3,17 +3,17 @@
  * @brief The focus tour's controller (spec 023). See the header.
  */
 
-#include "focus_tour.hpp"
+#include "focus_tour.hh"
 
-#include "focus_layer.hpp"
-#include "kaiwa/platform/display.hpp"
+#include "focus_layer.hh"
+#include "kaiwa/platform/display.hh"
 #include "logger/log.hpp"
-#include "practice_page.hpp"
-#include "settings/manager.hpp"
-#include "tour_anchors.hpp"
-#include "tour_layout.hpp"
-#include "tour_script.hpp"
-#include "ui_text.hpp"
+#include "practice_page.hh"
+#include "settings/manager.hh"
+#include "tour_anchors.hh"
+#include "tour_layout.hh"
+#include "tour_script.hh"
+#include "ui_text.hh"
 
 #include <GLFW/glfw3.h>
 

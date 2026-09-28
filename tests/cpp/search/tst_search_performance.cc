@@ -1,11 +1,11 @@
 #include "gtest/gtest.h"
-#include "kaiwalens.hpp"
-#include "nihongo/unidic_search.hpp"
+#include "kaiwalens.hh"
+#include "nihongo/unidic_search.hh"
 #include <chrono>
 #include <numeric>
 #include <algorithm>
 #include <cstdio>
-#include "../dict_requirements.hpp"
+#include "../dict_requirements.hh"
 
 namespace
 {

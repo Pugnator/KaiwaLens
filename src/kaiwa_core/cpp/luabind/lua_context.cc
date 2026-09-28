@@ -8,7 +8,7 @@
 #endif
 #endif
 
-#include <luabind/lua_context.hpp>
+#include <luabind/lua_context.hh>
 #include "logger/log.hpp"
 
 #if defined(__GNUC__) && (__GNUC__ >= 4)

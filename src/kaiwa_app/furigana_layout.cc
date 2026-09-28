@@ -3,7 +3,7 @@
  * @brief Ruby text layout (issue #289 §3).
  */
 
-#include "furigana_layout.hpp"
+#include "furigana_layout.hh"
 
 #include <algorithm>
 

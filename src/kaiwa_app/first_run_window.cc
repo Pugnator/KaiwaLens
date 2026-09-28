@@ -43,13 +43,13 @@
 #include <string>
 #include <vector>
 
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
-#include "kaiwalens.hpp"
-#include "settings/manager.hpp"
-#include "ui_text.hpp"
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
+#include "kaiwalens.hh"
+#include "settings/manager.hh"
+#include "ui_text.hh"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 namespace ui = KaiwaUI::Text;
 

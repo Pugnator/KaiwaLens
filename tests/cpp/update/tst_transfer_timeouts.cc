@@ -1,11 +1,11 @@
 /**
  * @file tst_transfer_timeouts.cc
- * @brief The transfer-time rule (dicts/transfer_timeouts.hpp): nothing that
+ * @brief The transfer-time rule (dicts/transfer_timeouts.hh): nothing that
  * is still moving is stopped by a clock.
  */
 #include <gtest/gtest.h>
 
-#include "dicts/transfer_timeouts.hpp"
+#include "dicts/transfer_timeouts.hh"
 
 TEST(TransferTimeouts, ADownloadHasNoOverallLimit)
 {

@@ -7,9 +7,9 @@
  */
 #include <gtest/gtest.h>
 
-#include "nihongo/kotoba_jukugo.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include "nihongo/kotoba_match_log.hpp"
+#include "nihongo/kotoba_jukugo.hh"
+#include "nihongo/unicode_convert.hh"
+#include "nihongo/kotoba_match_log.hh"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>

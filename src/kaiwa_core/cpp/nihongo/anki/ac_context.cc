@@ -3,12 +3,12 @@
  * @brief AcContext implementation — lifecycle, config, command dispatch.
  */
 
-#include "ac_context.hpp"
-#include "ac_http.hpp"
-#include "ac_importer.hpp"
-#include "ac_exporter.hpp"
-#include "ac_session.hpp"
-#include "settings/manager.hpp"
+#include "ac_context.hh"
+#include "ac_http.hh"
+#include "ac_importer.hh"
+#include "ac_exporter.hh"
+#include "ac_session.hh"
+#include "settings/manager.hh"
 #include <chrono>
 #include <cstring>
 #include <format>

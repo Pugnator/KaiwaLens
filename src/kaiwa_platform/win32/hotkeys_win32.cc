@@ -9,8 +9,8 @@
 /// as a HotkeyPressed event for the main thread - where hotkeys.cc used to
 /// act on it on the listener itself.
 
-#include "kaiwa/platform/hotkeys.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/hotkeys.hh"
+#include "win32_internal.hh"
 
 #include "logger/log.hpp"
 

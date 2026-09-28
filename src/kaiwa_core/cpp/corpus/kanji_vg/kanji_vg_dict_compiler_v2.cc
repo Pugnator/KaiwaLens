@@ -1,6 +1,6 @@
-#include "dicts/kanji_vg_dict_compiler_v2.hpp"
+#include "dicts/kanji_vg_dict_compiler_v2.hh"
 
-#include "dicts/dict_mgmt.hpp"
+#include "dicts/dict_mgmt.hh"
 
 #include <chrono>
 #include <cstdio>
@@ -15,20 +15,20 @@
 #include <utility>
 #include <vector>
 #include <string_view>
-#include <util/string_hash.hpp>
+#include <util/string_hash.hh>
 
 #include <SQLiteCpp/SQLiteCpp.h>
 #include <libxml/xmlreader.h>
 
-#include "base64.hpp"
-#include "dict_mgmt.hpp"
-#include "dicts/sqlite_pragma_tuner.hpp"
-#include "error.hpp"
+#include "base64.hh"
+#include "dict_mgmt.hh"
+#include "dicts/sqlite_pragma_tuner.hh"
+#include "error.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
-#include "settings/manager.hpp"
-#include <dicts/unpacker.hpp>
-#include "utils.hpp"
+#include "metrics/profiler.hh"
+#include "settings/manager.hh"
+#include <dicts/unpacker.hh>
+#include "utils.hh"
 
 namespace
 {

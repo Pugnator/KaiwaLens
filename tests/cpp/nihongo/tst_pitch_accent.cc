@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include "nihongo/pitch_accent.hpp"
+#include "nihongo/pitch_accent.hh"
 
 #include <string>
 #include <vector>

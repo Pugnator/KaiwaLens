@@ -1,12 +1,12 @@
-#include "kaiwa_snippet.hpp"
-#include "popup_text.hpp"
-#include "lookup_log.hpp"
-#include "kana_proc.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include "nihongo/tokenizer.hpp"
-#include "nihongo/tokenizer_dicts.hpp"
-#include "nihongo/tokenizer_factory.hpp"
-#include "nihongo/grammar/unidic_lemmatizer_source.hpp"
+#include "kaiwa_snippet.hh"
+#include "popup_text.hh"
+#include "lookup_log.hh"
+#include "kana_proc.hh"
+#include "nihongo/unicode_convert.hh"
+#include "nihongo/tokenizer.hh"
+#include "nihongo/tokenizer_dicts.hh"
+#include "nihongo/tokenizer_factory.hh"
+#include "nihongo/grammar/unidic_lemmatizer_source.hh"
 #include "logger/log.hpp"
 #include <algorithm>
 #include <map>
@@ -15,7 +15,7 @@
 #include <mutex>
 #include <utility>
 #include <vector>
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 SnippetProcessor::SnippetProcessor() : shouldStop_(false), isLoading_(false), fetchExamples_(true)
 {

@@ -10,7 +10,7 @@
 
 #include <gtest/gtest.h>
 
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 
 #include <filesystem>
 #include <fstream>

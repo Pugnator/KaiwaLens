@@ -7,8 +7,8 @@
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/grammar/word_analyzer.hpp"
-#include "dicts/dict_mgmt.hpp"
+#include "nihongo/grammar/word_analyzer.hh"
+#include "dicts/dict_mgmt.hh"
 
 #include <string>
 #include <fstream>
@@ -21,7 +21,7 @@
 #include <iostream>
 #include <limits>
 #include <numeric>
-#include "../dict_requirements.hpp"
+#include "../dict_requirements.hh"
 
 namespace
 {

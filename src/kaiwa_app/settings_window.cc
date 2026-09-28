@@ -15,23 +15,23 @@
 #include <unordered_map>
 #include <vector>
 
-#include "kaiwa_app.hpp"
-#include "kaiwa/platform/locale.hpp"
-#include "kaiwa/platform/locations.hpp"
-#include "kaiwa/platform/process.hpp"
-#include "kaiwa_theme.hpp"
-#include "welcome_window.hpp"
-#include "kaiwalens.hpp"
-#include "settings/manager.hpp"
-#include "kaiwa_snippet.hpp"
-#include "ui_text.hpp"
-#include "update/model_updater.hpp"
-#include "metrics/profiler.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa/platform/locale.hh"
+#include "kaiwa/platform/locations.hh"
+#include "kaiwa/platform/process.hh"
+#include "kaiwa_theme.hh"
+#include "welcome_window.hh"
+#include "kaiwalens.hh"
+#include "settings/manager.hh"
+#include "kaiwa_snippet.hh"
+#include "ui_text.hh"
+#include "update/model_updater.hh"
+#include "metrics/profiler.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include "ocr/ocr_manager.hpp"
+#include "ocr/ocr_manager.hh"
 #endif
-#include "window_show.hpp"
+#include "window_show.hh"
 
 namespace ui = KaiwaUI::Text;
 

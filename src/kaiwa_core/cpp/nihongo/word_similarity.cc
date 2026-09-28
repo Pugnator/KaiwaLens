@@ -2,7 +2,7 @@
  * @file word_similarity.cc
  * @brief Resemblance between two words (spec 021, research R6).
  */
-#include "nihongo/word_similarity.hpp"
+#include "nihongo/word_similarity.hh"
 
 #include <algorithm>
 #include <cctype>

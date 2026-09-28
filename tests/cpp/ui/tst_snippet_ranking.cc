@@ -22,10 +22,10 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa_snippet.hpp"
-#include "../dict_requirements.hpp"
+#include "kaiwa_snippet.hh"
+#include "../dict_requirements.hh"
 
-#include <dict_search.hpp>
+#include <dict_search.hh>
 
 #include <algorithm>
 #include <string>

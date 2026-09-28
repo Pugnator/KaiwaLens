@@ -3,8 +3,8 @@
  * @brief Jukugo Dominoes match rules (PC prototype of the GDD's §58 MVP).
  */
 
-#include "nihongo/kotoba_jukugo.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/kotoba_jukugo.hh"
+#include "nihongo/unicode_convert.hh"
 
 #include <algorithm>
 #include <cmath>

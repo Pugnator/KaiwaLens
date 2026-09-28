@@ -3,7 +3,7 @@
  * @brief Kanji Forge round generator (#352).
  */
 
-#include "nihongo/kotoba_kanji_forge.hpp"
+#include "nihongo/kotoba_kanji_forge.hh"
 
 #include <algorithm>
 #include <cctype>

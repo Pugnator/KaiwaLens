@@ -1,13 +1,13 @@
-#include "base_dict_compiler.hpp"
-#include "dicts/transfer_timeouts.hpp"
-#include "dict_mgmt.hpp"
+#include "base_dict_compiler.hh"
+#include "dicts/transfer_timeouts.hh"
+#include "dict_mgmt.hh"
 #include <curl/curl.h>
 #include "logger/log.hpp"
-#include "dicts/curl_tls.hpp"
-#include "settings/manager.hpp"
+#include "dicts/curl_tls.hh"
+#include "settings/manager.hh"
 #include <chrono>
 #include <thread>
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 #include <filesystem>
 #include <map>
 #include <sstream>
@@ -192,7 +192,7 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
 
     curl_easy_setopt(curl_handle, CURLOPT_FAILONERROR, true);
     // No overall limit: ten minutes used to cut a 291 MB corpus off at
-    // about 75 MB on a 1 Mbit/s line (dicts/transfer_timeouts.hpp).
+    // about 75 MB on a 1 Mbit/s line (dicts/transfer_timeouts.hh).
     Transfer::applyTimeouts(curl_handle, Transfer::Kind::Download);
 
     char errbuf[CURL_ERROR_SIZE] = {0};

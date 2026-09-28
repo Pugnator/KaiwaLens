@@ -63,7 +63,7 @@ set_target_properties(kaiwa_platform_core PROPERTIES POSITION_INDEPENDENT_CODE O
 kaiwa_strict_warnings(kaiwa_platform_core)
 
 # The build tree marks itself, so a build run from here keeps its files
-# beside the binary (common/locations_process.hpp) on every system, the
+# beside the binary (common/locations_process.hh) on every system, the
 # CLI's included; the packages and the installers leave it out (spec 026
 # LocationSet, spec 027 T002, T008a).
 file(WRITE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/.kaiwa-build-tree"

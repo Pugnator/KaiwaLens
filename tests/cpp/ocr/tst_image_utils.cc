@@ -8,7 +8,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include <gtest/gtest.h>
-#include "ocr/image_utils.hpp"
+#include "ocr/image_utils.hh"
 
 using namespace Kaiwa::OCR;
 using Kaiwa::Platform::Image;

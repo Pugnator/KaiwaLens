@@ -7,9 +7,9 @@
  * set (research R7), the Antonym pool and lifecycle (US2), and the match
  * log's A ply line (research R10). Skips cleanly without the dictionaries.
  */
-#include <nihongo/kotoba_battle.hpp>
-#include <dict_search.hpp>
-#include "../dict_requirements.hpp"
+#include <nihongo/kotoba_battle.hh>
+#include <dict_search.hh>
+#include "../dict_requirements.hh"
 
 #include <gtest/gtest.h>
 

@@ -6,7 +6,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/crashdump.hpp"
+#include "kaiwa/platform/crashdump.hh"
 
 #include <chrono>
 #include <filesystem>

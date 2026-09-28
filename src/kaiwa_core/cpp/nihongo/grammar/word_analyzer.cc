@@ -3,17 +3,17 @@
  * @brief Implementation of WordAnalyzer class
  */
 
-#include "nihongo/grammar/word_analyzer.hpp"
-#include "nihongo/grammar/stemmer.hpp"
-#include "nihongo/grammar/inflector_base.hpp"
-#include "nihongo/grammar/adjective.hpp"
-#include "nihongo/grammar/constructions.hpp"
+#include "nihongo/grammar/word_analyzer.hh"
+#include "nihongo/grammar/stemmer.hh"
+#include "nihongo/grammar/inflector_base.hh"
+#include "nihongo/grammar/adjective.hh"
+#include "nihongo/grammar/constructions.hh"
 
-#include "dict_search.hpp"
-#include "kana_proc.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include "nihongo/unidic_search.hpp"
-#include "settings/manager.hpp"
+#include "dict_search.hh"
+#include "kana_proc.hh"
+#include "nihongo/unicode_convert.hh"
+#include "nihongo/unidic_search.hh"
+#include "settings/manager.hh"
 
 #include "logger/log.hpp"
 

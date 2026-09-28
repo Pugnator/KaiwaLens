@@ -6,7 +6,7 @@
  */
 #include <gtest/gtest.h>
 
-#include "nihongo/kotoba_chain_puzzle.hpp"
+#include "nihongo/kotoba_chain_puzzle.hh"
 
 #include <set>
 #include <string>

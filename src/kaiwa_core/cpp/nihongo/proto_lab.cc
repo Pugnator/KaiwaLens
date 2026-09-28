@@ -1,11 +1,11 @@
 /// @file proto_lab.cc
 /// @brief Prototype lab: world building, the match factory, and self-play.
 
-#include "nihongo/proto_lab.hpp"
+#include "nihongo/proto_lab.hh"
 
-#include "dict_search.hpp"
+#include "dict_search.hh"
 #include "logger/log.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/unicode_convert.hh"
 
 #include <algorithm>
 #include <cmath>

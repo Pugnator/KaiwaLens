@@ -6,7 +6,7 @@
  * piece a learner will notice being wrong. It queries nothing, which is what
  * makes these assertions possible at all.
  */
-#include "familiarity.hpp"
+#include "familiarity.hh"
 
 #include <gtest/gtest.h>
 

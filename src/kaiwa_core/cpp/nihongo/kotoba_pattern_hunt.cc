@@ -3,8 +3,8 @@
  * @brief Pattern Hunt round generator (#353 phase 2).
  */
 
-#include "nihongo/kotoba_pattern_hunt.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/kotoba_pattern_hunt.hh"
+#include "nihongo/unicode_convert.hh"
 
 #include <algorithm>
 #include <random>

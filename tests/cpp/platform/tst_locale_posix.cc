@@ -10,7 +10,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/locale.hpp"
+#include "kaiwa/platform/locale.hh"
 
 #include <clocale>
 #include <cstdlib>

@@ -3,8 +3,8 @@
  * @brief UniDic-primary lemmatizer implementation (pure — no direct DB dependency).
  */
 
-#include "nihongo/grammar/lemmatizer.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/grammar/lemmatizer.hh"
+#include "nihongo/unicode_convert.hh"
 
 #include <algorithm>
 #include <cstdint>

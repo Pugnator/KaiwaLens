@@ -3,11 +3,11 @@
  * @brief What DllMain and the ELF constructor used to do, made explicit (#366).
  */
 
-#include "kaiwa_runtime.hpp"
+#include "kaiwa_runtime.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
-#include "settings/manager.hpp"
-#include "update/scratch.hpp"
+#include "metrics/profiler.hh"
+#include "settings/manager.hh"
+#include "update/scratch.hh"
 
 #include <atomic>
 #include <cstdlib>
@@ -173,7 +173,7 @@ void kaiwaCoreInit()
 
     // What crashed processes left in the download scratch. After logging
     // is configured, so what it removes is on record; before any shell
-    // starts a download of its own. See update/scratch.hpp.
+    // starts a download of its own. See update/scratch.hh.
     try
     {
         Scratch::sweep();

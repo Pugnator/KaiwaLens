@@ -18,14 +18,14 @@
 #include <memory>
 #include <string>
 #include <optional>
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
-#include "nihongo/grammar/word_analyzer.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
+#include "nihongo/grammar/word_analyzer.hh"
 #include "logger/log.hpp"
-#include "ui_text.hpp"
+#include "ui_text.hh"
 
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 namespace ui = KaiwaUI::Text;
 

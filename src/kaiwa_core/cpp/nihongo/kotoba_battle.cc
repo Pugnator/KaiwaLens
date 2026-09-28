@@ -7,34 +7,34 @@
  * profile/scoring updates.
  */
 
-#include <nihongo/kotoba_battle.hpp>
-#include "kotoba_feedback.hpp"
-#include "kotoba_store.hpp"
-#include <nihongo/review_scheduler.hpp>
-#include "kotoba_crossword.hpp"
-#include <nihongo/kotoba_kanji_duel.hpp>
-#include <nihongo/kotoba_kanji_forge.hpp>
-#include <nihongo/kotoba_sentence.hpp>
-#include <nihongo/kotoba_curriculum.hpp>
-#include <nihongo/kotoba_pattern_hunt.hpp>
-#include <nihongo/kotoba_gairaigo.hpp>
-#include <nihongo/kotoba_antonym.hpp>
-#include <nihongo/kotoba_cloze.hpp>
-#include <nihongo/kotoba_match_log.hpp>
-#include <nihongo/kanji_strokes.hpp>
-#include <lookup_log.hpp>
-#include <nihongo/tokenizer.hpp>
-#include <nihongo/tokenizer_dicts.hpp>
-#include <nihongo/tokenizer_factory.hpp>
-#include <nihongo/grammar/unidic_lemmatizer_source.hpp>
-#include <dicts/dict_mgmt.hpp>
-#include <nihongo/unicode_convert.hpp>
+#include <nihongo/kotoba_battle.hh>
+#include "kotoba_feedback.hh"
+#include "kotoba_store.hh"
+#include <nihongo/review_scheduler.hh>
+#include "kotoba_crossword.hh"
+#include <nihongo/kotoba_kanji_duel.hh>
+#include <nihongo/kotoba_kanji_forge.hh>
+#include <nihongo/kotoba_sentence.hh>
+#include <nihongo/kotoba_curriculum.hh>
+#include <nihongo/kotoba_pattern_hunt.hh>
+#include <nihongo/kotoba_gairaigo.hh>
+#include <nihongo/kotoba_antonym.hh>
+#include <nihongo/kotoba_cloze.hh>
+#include <nihongo/kotoba_match_log.hh>
+#include <nihongo/kanji_strokes.hh>
+#include <lookup_log.hh>
+#include <nihongo/tokenizer.hh>
+#include <nihongo/tokenizer_dicts.hh>
+#include <nihongo/tokenizer_factory.hh>
+#include <nihongo/grammar/unidic_lemmatizer_source.hh>
+#include <dicts/dict_mgmt.hh>
+#include <nihongo/unicode_convert.hh>
 #include "logger/log.hpp"
 
 #include <nihongo/anki/ankiconnect_api.h>
-#include <kana_proc.hpp>
-#include <dict_search.hpp>
-#include <settings/manager.hpp>
+#include <kana_proc.hh>
+#include <dict_search.hh>
+#include <settings/manager.hh>
 #include <SQLiteCpp/SQLiteCpp.h>
 
 #include <filesystem>
@@ -54,7 +54,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <string_view>
-#include <util/string_hash.hpp>
+#include <util/string_hash.hh>
 #include <cstdlib>
 
 namespace Kotoba
@@ -1826,7 +1826,7 @@ struct KotobaBattle::Impl
     /* ── Jukugo Dominoes (prototype) ── */
     std::optional<Kotoba::Jukugo::Rules> jukugoRules;
     Kotoba::Jukugo::Match jukugoMatch;
-    /// The score sheet (see kotoba_match_log.hpp): one file per app run,
+    /// The score sheet (see kotoba_match_log.hh): one file per app run,
     /// so a playtest produces evidence instead of impressions.
     std::optional<Kotoba::Jukugo::MatchLog> jukugoLog;
     /// How much of the chain the log has already seen. The chain is the
@@ -3130,7 +3130,7 @@ struct KotobaBattle::Impl
     }
 
     /// Both live in the Kotoba namespace so they can be tested; see
-    /// kotoba_battle.hpp. These forwarders keep the call sites here short.
+    /// kotoba_battle.hh. These forwarders keep the call sites here short.
     static Review::Tier tierOf(GameMode m)
     {
         return reviewTierOf(m);

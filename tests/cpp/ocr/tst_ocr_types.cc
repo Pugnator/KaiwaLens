@@ -2,7 +2,7 @@
 /// @brief Unit tests for OCR result types and conversion helpers.
 
 #include <gtest/gtest.h>
-#include "ocr/ocr_engine.hpp"
+#include "ocr/ocr_engine.hh"
 
 using namespace Kaiwa::OCR;
 

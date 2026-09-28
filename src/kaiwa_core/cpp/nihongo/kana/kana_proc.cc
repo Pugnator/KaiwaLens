@@ -1,6 +1,6 @@
-#include "kana_proc.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include "metrics/profiler.hpp"
+#include "kana_proc.hh"
+#include "nihongo/unicode_convert.hh"
+#include "metrics/profiler.hh"
 
 namespace KanaProc
 {

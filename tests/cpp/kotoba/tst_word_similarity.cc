@@ -5,7 +5,7 @@
  * Every test here would fail without word_similarity.cc: the header declares
  * the functions and nothing else defines them.
  */
-#include "nihongo/word_similarity.hpp"
+#include "nihongo/word_similarity.hh"
 
 #include <gtest/gtest.h>
 

@@ -4,9 +4,9 @@
 /// every service's choice. Built into the OS half on both systems: it asks
 /// GLFW, which the portable half does not link.
 
-#include "kaiwa/platform/locations.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "kaiwa/platform/speech.hpp"
+#include "kaiwa/platform/locations.hh"
+#include "kaiwa/platform/platform.hh"
+#include "kaiwa/platform/speech.hh"
 
 #include <GLFW/glfw3.h>
 

@@ -1,18 +1,18 @@
 /// @file ocr_manager.cc
 /// @brief OCR manager singleton implementation.
 
-#include "ocr_manager.hpp"
+#include "ocr_manager.hh"
 
 #include <chrono>
 #ifdef KAIWA_HAS_PADDLEOCR
 #include <opencv2/imgproc.hpp>
 #endif
-#include "ocr_engine_factory.hpp"
-#include "ocr/ocr_log.hpp"
-#include "settings/manager.hpp"
+#include "ocr_engine_factory.hh"
+#include "ocr/ocr_log.hh"
+#include "settings/manager.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include "paddleocr_engine.hpp"
+#include "paddleocr_engine.hh"
 #endif
 
 namespace Kaiwa::OCR

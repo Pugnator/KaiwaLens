@@ -3,20 +3,20 @@
 #include <regex>
 #include <iostream>
 
-#include "dict_search.hpp"
-#include "kana_proc.hpp"
-#include "nihongo/nihongo.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "dict_search.hh"
+#include "kana_proc.hh"
+#include "nihongo/nihongo.hh"
+#include "nihongo/unicode_convert.hh"
 
-#include "nihongo/jmdict_search.hpp"
-#include "nihongo/kanjidict_search.hpp"
-#include "nihongo/jlpt_search.hpp"
-#include "nihongo/graphics_search.hpp"
-#include "nihongo/tatoeba_search.hpp"
-#include "nihongo/unidic_search.hpp"
+#include "nihongo/jmdict_search.hh"
+#include "nihongo/kanjidict_search.hh"
+#include "nihongo/jlpt_search.hh"
+#include "nihongo/graphics_search.hh"
+#include "nihongo/tatoeba_search.hh"
+#include "nihongo/unidic_search.hh"
 
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <SQLiteCpp/SQLiteCpp.h>
 

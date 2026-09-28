@@ -2,8 +2,8 @@
 /// @brief The application's icon on its Linux windows (spec 026 T029):
 /// every size built into the binary, and the window manager picks.
 
-#include "kaiwa/platform/icon.hpp"
-#include "icon_embedded.hpp"
+#include "kaiwa/platform/icon.hh"
+#include "icon_embedded.hh"
 
 #include <GLFW/glfw3.h>
 

@@ -8,8 +8,8 @@
 /// text also goes to stderr, always, and only there when there is neither
 /// tool nor a display; a question nobody can answer is answered "no".
 
-#include "kaiwa/platform/prompt.hpp"
-#include "linux_internal.hpp"
+#include "kaiwa/platform/prompt.hh"
+#include "linux_internal.hh"
 
 #include <algorithm>
 #include <cstdio>

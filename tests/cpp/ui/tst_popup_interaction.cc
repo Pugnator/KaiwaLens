@@ -11,7 +11,7 @@
 
 #include <gtest/gtest.h>
 
-#include "popup_interaction.hpp"
+#include "popup_interaction.hh"
 
 #include <string>
 #include <vector>

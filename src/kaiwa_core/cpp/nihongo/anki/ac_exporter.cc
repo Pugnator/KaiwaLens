@@ -3,9 +3,9 @@
  * @brief Add-note pipeline implementation with 3-layer deduplication.
  */
 
-#include "ac_exporter.hpp"
-#include "ac_context.hpp"
-#include "ac_http.hpp"
+#include "ac_exporter.hh"
+#include "ac_context.hh"
+#include "ac_http.hh"
 #include <algorithm>
 #include <array>
 #include <format>

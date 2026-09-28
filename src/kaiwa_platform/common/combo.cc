@@ -7,7 +7,7 @@
 /// unknown word skipped. What changed is only that the result is portable
 /// instead of RegisterHotKey's arguments.
 
-#include "kaiwa/platform/hotkeys.hpp"
+#include "kaiwa/platform/hotkeys.hh"
 
 #include <cctype>
 #include <charconv>

@@ -1,11 +1,11 @@
 /**
  * @file sense_tags.cc
- * @brief The tag table. See sense_tags.hpp and docs/SENSE-FILTERING.md.
+ * @brief The tag table. See sense_tags.hh and docs/SENSE-FILTERING.md.
  */
-#include "nihongo/sense_tags.hpp"
+#include "nihongo/sense_tags.hh"
 
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 
 #include <algorithm>
 #include <array>

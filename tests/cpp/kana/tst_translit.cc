@@ -1,5 +1,5 @@
 #include <string>
-#include <kaiwalens.hpp>
+#include <kaiwalens.hh>
 #include "gtest/gtest.h"
 
 using namespace KanaProc;

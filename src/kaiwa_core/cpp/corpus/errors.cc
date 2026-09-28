@@ -1,4 +1,4 @@
-#include <base_dict_compiler.hpp>
+#include <base_dict_compiler.hh>
 
 corpus_file_open_error::corpus_file_open_error(std::string_view what_arg)
 {

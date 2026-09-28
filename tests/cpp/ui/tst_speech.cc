@@ -8,7 +8,7 @@
  * English voice reading kana sounds like something, so nothing would look
  * broken.
  */
-#include "speech.hpp"
+#include "speech.hh"
 
 #include <gtest/gtest.h>
 

@@ -2,8 +2,8 @@
 /// @brief Clipboard changes and text on Windows, moved from kaiwa_app's
 /// capture.cc and main.cc (spec 026 T019).
 
-#include "kaiwa/platform/clipboard.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/clipboard.hh"
+#include "win32_internal.hh"
 
 #include "logger/log.hpp"
 

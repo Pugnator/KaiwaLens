@@ -1,4 +1,4 @@
-#include <luabind/lua_facade.hpp>
+#include <luabind/lua_facade.hh>
 
 namespace LuaScripting
 {

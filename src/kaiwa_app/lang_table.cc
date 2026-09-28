@@ -1,7 +1,7 @@
 /// @file lang_table.cc
-/// @brief Interface languages as data (spec 024). See lang_table.hpp.
+/// @brief Interface languages as data (spec 024). See lang_table.hh.
 
-#include "lang_table.hpp"
+#include "lang_table.hh"
 
 #include <algorithm>
 #include <array>

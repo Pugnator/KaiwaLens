@@ -9,10 +9,10 @@
 /// watch window's worker as well as the main thread, and GLFW's connection
 /// belongs to the main thread.
 
-#include "kaiwa/platform/capture.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "linux_internal.hpp"
-#include "x11_internal.hpp"
+#include "kaiwa/platform/capture.hh"
+#include "kaiwa/platform/platform.hh"
+#include "linux_internal.hh"
+#include "x11_internal.hh"
 
 #include "logger/log.hpp"
 

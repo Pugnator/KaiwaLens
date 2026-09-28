@@ -6,7 +6,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/input_region.hpp"
+#include "kaiwa/platform/input_region.hh"
 
 using namespace Kaiwa::Platform;
 

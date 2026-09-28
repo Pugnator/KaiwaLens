@@ -2,7 +2,7 @@
 /// @brief UTF-8 to UTF-16 and back, for every Windows implementation - in
 /// the platform's core library, which the tests link too (spec 026).
 
-#include "win32_internal.hpp"
+#include "win32_internal.hh"
 
 namespace Kaiwa::Platform::Win32
 {

@@ -8,7 +8,7 @@
 #include <fstream>
 #include <zlib.h>
 #include <cstdint>
-#include "update/scratch.hpp"
+#include "update/scratch.hh"
 #ifdef _WIN32
 #include <windows.h> // NOSONAR — MinGW SDK uses lowercase header names
 #endif
@@ -75,7 +75,7 @@ uint32_t calcCRC(const std::string &filename)
 
 /// A fresh, empty temp file for a dictionary download.
 ///
-/// In the download scratch (update/scratch.hpp), inside whichever Job is
+/// In the download scratch (update/scratch.hh), inside whichever Job is
 /// running on this thread - updateDictionaryDetailed holds one per
 /// dictionary. It used to be GetTempFileNameA straight into %TEMP%, which
 /// keeps only the first three letters of its prefix: the files were named

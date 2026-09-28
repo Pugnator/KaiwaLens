@@ -1,12 +1,12 @@
-#include "nihongo/grammar/stemmer_base.hpp"
+#include "nihongo/grammar/stemmer_base.hh"
 
 #include <utility>
 
-#include "luabind/lua_context.hpp"
+#include "luabind/lua_context.hh"
 
-#include "luabind/lua_facade.hpp"
+#include "luabind/lua_facade.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace Grammar
 {

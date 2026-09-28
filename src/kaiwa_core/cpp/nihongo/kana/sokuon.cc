@@ -3,10 +3,10 @@
 #include <string_view>
 #include <list>
 
-#include "kana_proc.hpp"
-#include "metrics/profiler.hpp"
+#include "kana_proc.hh"
+#include "metrics/profiler.hh"
 #include <logger/log.hpp>
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/unicode_convert.hh"
 
 namespace KanaProc
 {

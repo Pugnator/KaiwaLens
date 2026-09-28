@@ -10,16 +10,16 @@
  * app's own Japanese font, the one the popups and the card use.
  */
 
-#include "practice_page.hpp"
+#include "practice_page.hh"
 
-#include "host_window.hpp"
-#include "kaiwa_theme.hpp"
-#include "tour_anchors.hpp"
-#include "tour_script.hpp"
-#include "ui_text.hpp"
+#include "host_window.hh"
+#include "kaiwa_theme.hh"
+#include "tour_anchors.hh"
+#include "tour_script.hh"
+#include "ui_text.hh"
 
-#include "kaiwa/platform/display.hpp"
-#include "metrics/profiler.hpp"
+#include "kaiwa/platform/display.hh"
+#include "metrics/profiler.hh"
 
 #include <GLFW/glfw3.h>
 

@@ -10,7 +10,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/events.hpp"
+#include "kaiwa/platform/events.hh"
 
 #include <atomic>
 #include <set>

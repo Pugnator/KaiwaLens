@@ -7,7 +7,7 @@
 /// study under-teaches. Scoring is inverted so a large vocabulary must be
 /// managed rather than merely owned.
 
-#include "nihongo/proto_lab.hpp"
+#include "nihongo/proto_lab.hh"
 
 #include <algorithm>
 #include <sstream>

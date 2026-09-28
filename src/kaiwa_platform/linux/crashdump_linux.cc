@@ -2,7 +2,7 @@
 /// @brief Crash dumps on Linux: the system's core dumps stay (spec 027
 /// T016, research R4); the program writes none of its own.
 
-#include "kaiwa/platform/crashdump.hpp"
+#include "kaiwa/platform/crashdump.hh"
 
 #include <csignal>
 #include <cstdlib>

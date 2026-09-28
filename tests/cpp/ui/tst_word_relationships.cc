@@ -12,11 +12,11 @@
  * gets what, and what the card says for each outcome.
  */
 
-#include "kaiwalens.hpp"
-#include "../dict_requirements.hpp"
+#include "kaiwalens.hh"
+#include "../dict_requirements.hh"
 
-#include "flashcard_save.hpp"
-#include "word_relationships.hpp"
+#include "flashcard_save.hh"
+#include "word_relationships.hh"
 
 #include <nihongo/anki/ac_types.h>
 

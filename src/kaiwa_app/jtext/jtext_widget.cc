@@ -4,12 +4,12 @@
  *        item (spec 025, T010 horizontal, T034/T047 vertical).
  */
 
-#include "jtext_widget.hpp"
+#include "jtext_widget.hh"
 
-#include "glyph_alias_loader.hpp"
-#include "kaiwa_theme.hpp"
-#include "metrics/profiler.hpp"
-#include "vertical_font.hpp"
+#include "glyph_alias_loader.hh"
+#include "kaiwa_theme.hh"
+#include "metrics/profiler.hh"
+#include "vertical_font.hh"
 
 #include "imgui_internal.h"
 

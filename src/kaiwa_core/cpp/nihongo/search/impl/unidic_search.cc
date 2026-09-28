@@ -1,9 +1,9 @@
-#include "nihongo/unidic_search.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include "kana_proc.hpp"
+#include "nihongo/unidic_search.hh"
+#include "nihongo/unicode_convert.hh"
+#include "kana_proc.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <string>
 #include <vector>

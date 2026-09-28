@@ -4,7 +4,7 @@
  */
 
 #include <nihongo/anki/ankiconnect_api.h>
-#include "ac_context.hpp"
+#include "ac_context.hh"
 #include <cstdlib>
 #include <cstring>
 

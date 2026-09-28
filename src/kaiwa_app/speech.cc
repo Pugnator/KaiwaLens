@@ -6,8 +6,8 @@
  * system which voices exist and speaking is speech_system.cc, through the
  * platform (spec 026 T021: SAPI5 on Windows, speech-dispatcher on Linux).
  */
-#include "speech.hpp"
-#include "ui_text.hpp"
+#include "speech.hh"
+#include "ui_text.hh"
 
 #include <algorithm>
 #include <cctype>

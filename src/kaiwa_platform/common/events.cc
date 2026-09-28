@@ -1,7 +1,7 @@
 /// @file events.cc
 /// @brief The event queue (spec 026, data-model.md "Event").
 
-#include "kaiwa/platform/events.hpp"
+#include "kaiwa/platform/events.hh"
 
 #include <deque>
 #include <mutex>

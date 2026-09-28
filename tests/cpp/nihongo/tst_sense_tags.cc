@@ -12,7 +12,7 @@
  */
 #include <gtest/gtest.h>
 
-#include "nihongo/sense_tags.hpp"
+#include "nihongo/sense_tags.hh"
 
 #include <set>
 #include <string>

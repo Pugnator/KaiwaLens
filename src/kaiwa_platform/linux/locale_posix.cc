@@ -11,8 +11,8 @@
 /// the Windows code falls back to. T041 decides whether the learner's
 /// system locale should fill in for languages not listed here.
 
-#include "kaiwa/platform/locale.hpp"
-#include "linux_internal.hpp"
+#include "kaiwa/platform/locale.hh"
+#include "linux_internal.hh"
 
 #include <algorithm>
 #include <cstdio>

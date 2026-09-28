@@ -4,8 +4,8 @@
 /// nothing says when another application copies: no ClipboardChanged is
 /// ever posted. Replaced by x11_clipboard.cc (T084).
 
-#include "kaiwa/platform/clipboard.hpp"
-#include "linux_internal.hpp"
+#include "kaiwa/platform/clipboard.hh"
+#include "linux_internal.hh"
 
 #include <GLFW/glfw3.h>
 

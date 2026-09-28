@@ -11,8 +11,8 @@
 
 #include <gtest/gtest.h>
 
-#include "nihongo/grammar/constructions.hpp"
-#include "../dict_requirements.hpp"
+#include "nihongo/grammar/constructions.hh"
+#include "../dict_requirements.hh"
 
 #include <algorithm>
 #include <string>

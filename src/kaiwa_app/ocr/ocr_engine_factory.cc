@@ -1,12 +1,12 @@
 /// @file ocr_engine_factory.cc
 /// @brief OCR engine factory implementation.
 
-#include "ocr_engine_factory.hpp"
-#include "settings/manager.hpp"
-#include "ocr/ocr_log.hpp"
+#include "ocr_engine_factory.hh"
+#include "settings/manager.hh"
+#include "ocr/ocr_log.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include "paddleocr_engine.hpp"
+#include "paddleocr_engine.hh"
 
 #include <algorithm>
 #include <thread>

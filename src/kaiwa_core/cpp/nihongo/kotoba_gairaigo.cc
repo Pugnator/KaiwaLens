@@ -3,7 +3,7 @@
  * @brief 外来語 → 和語 round generator (#364).
  */
 
-#include "nihongo/kotoba_gairaigo.hpp"
+#include "nihongo/kotoba_gairaigo.hh"
 
 #include <algorithm>
 #include <random>

@@ -3,7 +3,7 @@
  * @brief Implementation of the pitch helpers (#289 §4).
  */
 
-#include "nihongo/pitch_accent.hpp"
+#include "nihongo/pitch_accent.hh"
 
 #include <algorithm>
 #include <charconv>

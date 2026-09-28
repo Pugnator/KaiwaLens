@@ -3,7 +3,7 @@
 /// environment, when KaiwaLens cannot run, and how the profile and the
 /// service choices are logged (spec 026 FR-008).
 
-#include "kaiwa/platform/session.hpp"
+#include "kaiwa/platform/session.hh"
 
 #include <format>
 #include <string_view>

@@ -7,15 +7,15 @@
 /// shown); its procedure turns what arrives into Events instead of acting
 /// on it, and pump() is the PeekMessage loop main.cc ran every frame.
 
-#include "../common/locations_process.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "kaiwa/platform/capture.hpp"
-#include "kaiwa/platform/clipboard.hpp"
-#include "kaiwa/platform/hotkeys.hpp"
-#include "kaiwa/platform/session_lock.hpp"
-#include "kaiwa/platform/speech.hpp"
-#include "kaiwa/platform/tray.hpp"
-#include "win32_internal.hpp"
+#include "../common/locations_process.hh"
+#include "kaiwa/platform/platform.hh"
+#include "kaiwa/platform/capture.hh"
+#include "kaiwa/platform/clipboard.hh"
+#include "kaiwa/platform/hotkeys.hh"
+#include "kaiwa/platform/session_lock.hh"
+#include "kaiwa/platform/speech.hh"
+#include "kaiwa/platform/tray.hh"
+#include "win32_internal.hh"
 
 #include <wtsapi32.h>
 

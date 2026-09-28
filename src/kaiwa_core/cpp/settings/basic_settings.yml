@@ -169,7 +169,7 @@ ocr:
     diff_threshold: 2.0
   models:
     # Runtime OCR model updates (issue #281): versioned bundle manifest.
-    # Format documented in include/update/model_updater.hpp.
+    # Format documented in include/update/model_updater.hh.
     # Models are welded at build time (#281): pinned by SHA256, verified on
     # download, shipped by the installer, replaced only by installing a newer
     # build. Empty means "no remote manifest" and the check is skipped rather

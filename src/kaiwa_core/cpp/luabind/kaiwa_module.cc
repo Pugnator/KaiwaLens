@@ -1,11 +1,11 @@
 #include <cstdio>
 #include <lua.hpp>
-#include <luabind/lua_bind.hpp>
+#include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
-#include "kaiwa_api.hpp"
-#include "settings/manager.hpp"
-#include <luabind/module_config.hpp>
-#include <luabind/lua_context.hpp>
+#include "kaiwa_api.hh"
+#include "settings/manager.hh"
+#include <luabind/module_config.hh>
+#include <luabind/lua_context.hh>
 
 /// Lua's `print`, routed to the logger *and* stdout (issue #303).
 ///

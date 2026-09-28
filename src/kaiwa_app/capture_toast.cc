@@ -3,13 +3,13 @@
  * @brief The small note above a capture. See the header.
  */
 
-#include "capture_toast.hpp"
+#include "capture_toast.hh"
 
-#include "host_window.hpp"
+#include "host_window.hh"
 
-#include "kaiwa/platform/display.hpp"
-#include "kaiwa/platform/overlay.hpp"
-#include "metrics/profiler.hpp"
+#include "kaiwa/platform/display.hh"
+#include "kaiwa/platform/overlay.hh"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 #include <cfloat>

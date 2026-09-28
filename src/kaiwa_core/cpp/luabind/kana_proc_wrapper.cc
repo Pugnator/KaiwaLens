@@ -1,10 +1,10 @@
 #include <lua.hpp>
 #include <utility>
-#include "kana_proc.hpp"
+#include "kana_proc.hh"
 #include "logger/log.hpp"
-#include <luabind/lua_bind.hpp>
-#include "dict_search.hpp"
-#include "metrics/profiler.hpp"
+#include <luabind/lua_bind.hh>
+#include "dict_search.hh"
+#include "metrics/profiler.hh"
 
 namespace LuaScripting
 {

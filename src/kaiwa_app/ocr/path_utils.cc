@@ -1,11 +1,11 @@
 /// @file path_utils.cc
 /// @brief UTF-8 aware filesystem path construction.
 ///
-/// Plain C++ now (spec 026 T025): the wide conversion is text_utf.hpp's.
+/// Plain C++ now (spec 026 T025): the wide conversion is text_utf.hh's.
 
-#include "path_utils.hpp"
+#include "path_utils.hh"
 
-#include "text_utf.hpp"
+#include "text_utf.hh"
 
 namespace Kaiwa::OCR
 {

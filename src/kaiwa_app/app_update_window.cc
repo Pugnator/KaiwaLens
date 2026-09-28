@@ -31,12 +31,12 @@
  * and then calls glfwPostEmptyEvent() on a library that no longer exists.
  */
 
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
-#include "ui_text.hpp"
-#include "update/update_checker.hpp"
-#include "update/model_updater.hpp"
-#include "settings/manager.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
+#include "ui_text.hh"
+#include "update/update_checker.hh"
+#include "update/model_updater.hh"
+#include "settings/manager.hh"
 #include "logger/log.hpp"
 #include "imgui.h"
 #include "imgui_internal.h" // a window's unclamped size, for fitting the Idle window
@@ -59,11 +59,11 @@
 
 #include <GLFW/glfw3.h>
 
-#include "kaiwa/platform/locations.hpp"
-#include "kaiwa/platform/install.hpp"
-#include "kaiwa/platform/process.hpp"
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "kaiwa/platform/locations.hh"
+#include "kaiwa/platform/install.hh"
+#include "kaiwa/platform/process.hh"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Shared state between background thread and UI

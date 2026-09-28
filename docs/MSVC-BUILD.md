@@ -149,7 +149,7 @@ ExternalProject still fetches the tarball; only the build of it moved.
 
 ### Small portability items
 
-- `KAIWA_PRETTY_FUNCTION` (`src/kaiwa_core/include/util/compiler.hpp`) —
+- `KAIWA_PRETTY_FUNCTION` (`src/kaiwa_core/include/util/compiler.hh`) —
   `__PRETTY_FUNCTION__` is GCC/Clang, `__FUNCSIG__` is its MSVC counterpart.
 - `-DNOMINMAX` for all Windows builds. `windows.h` defines `min`/`max` as
   macros; the codebase writes `(std::max)(a, b)` in 103 places to dodge that,
@@ -166,14 +166,14 @@ Each was invisible under GCC.
 
 | Finding | Where | Consequence |
 |---|---|---|
-| Export marker after the return type, 24 declarations | `settings/manager.hpp`, `user_notes.hpp` | `__declspec` must precede; MSVC calls it "redefinition; different linkage" |
-| Declaration and definition disagreeing about `KAIWA_API`, 10 more | `unicode_convert.hpp`, `kaiwalens.hpp` | same |
-| 22 functions re-declared by hand in an umbrella header | `kaiwalens.hpp` | the file already documented this defect class three times; two blocks survived the cleanup |
+| Export marker after the return type, 24 declarations | `settings/manager.hh`, `user_notes.hh` | `__declspec` must precede; MSVC calls it "redefinition; different linkage" |
+| Declaration and definition disagreeing about `KAIWA_API`, 10 more | `unicode_convert.hh`, `kaiwalens.hh` | same |
+| 22 functions re-declared by hand in an umbrella header | `kaiwalens.hh` | the file already documented this defect class three times; two blocks survived the cleanup |
 | Lua tarball downloaded with no `URL_HASH` | `CMakeLists.txt` | a 515-byte HTML error page was accepted as the tarball and failed later as "Unrecognized archive format" |
 | `nlohmann-json` never found by CMake | `src/kaiwa_core` | compiled only because MSYS2's include path is implicit |
 | `archive` / `bz2` linked by bare name | `src/kaiwa_core` | linked only because MSYS2's library path is implicit |
 | UTF-8 source encoding never stated | all Japanese-bearing sources | `U'ぁ'` reported as "too many characters in constant" |
-| `YAML_CPP_STATIC_DEFINE` set while yaml-cpp is built **shared** | `settings/manager.hpp`, `kaiwacli.cc` | **wrong on GCC too** — duplicated yaml-cpp's symbols into every consumer |
+| `YAML_CPP_STATIC_DEFINE` set while yaml-cpp is built **shared** | `settings/manager.hh`, `kaiwacli.cc` | **wrong on GCC too** — duplicated yaml-cpp's symbols into every consumer |
 | `INCTXT` declares `unsigned char` under MSVC | vendored `incbin.h` | upstream bug; contradicts its own documentation |
 | `std::any_of` without `<algorithm>` | `tst_kotoba_kanji_duel.cc` | transitive on libstdc++ only |
 | Pointer into a destroyed temporary | `tst_constructions.cc`, 2 sites | **a real test bug.** GCC returned the freed bytes and the test passed |

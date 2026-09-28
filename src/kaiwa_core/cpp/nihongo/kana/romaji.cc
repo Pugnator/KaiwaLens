@@ -1,9 +1,9 @@
 #include <algorithm>
 
-#include "kana_proc.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "kana_proc.hh"
+#include "nihongo/unicode_convert.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace
 {

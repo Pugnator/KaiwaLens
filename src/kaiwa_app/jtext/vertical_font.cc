@@ -3,10 +3,10 @@
  * @brief The browser's column rule over the font's tables (spec 025, R12).
  */
 
-#include "vertical_font.hpp"
+#include "vertical_font.hh"
 
-#include "metrics/profiler.hpp"
-#include "vertical_orientation.hpp"
+#include "metrics/profiler.hh"
+#include "vertical_orientation.hh"
 
 #include <algorithm>
 

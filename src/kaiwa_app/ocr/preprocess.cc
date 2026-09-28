@@ -3,8 +3,8 @@
 
 #ifdef KAIWA_HAS_PADDLEOCR
 
-#include "preprocess.hpp"
-#include "ocr/raster.hpp"
+#include "preprocess.hh"
+#include "ocr/raster.hh"
 #include <cstring>
 #include <algorithm>
 #include <cmath>

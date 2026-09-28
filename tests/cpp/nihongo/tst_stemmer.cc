@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "nihongo/grammar/stemmer_base.hpp"
+#include "nihongo/grammar/stemmer_base.hh"
 #include <algorithm>
 #include <initializer_list>
 #include <stdexcept>

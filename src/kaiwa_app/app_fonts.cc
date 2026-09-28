@@ -1,12 +1,12 @@
 /**
  * @file app_fonts.cc
- * @brief The bundled fonts and how they are loaded (see app_fonts.hpp).
+ * @brief The bundled fonts and how they are loaded (see app_fonts.hh).
  */
 
-#include "app_fonts.hpp"
+#include "app_fonts.hh"
 
-#include "jtext/glyph_alias_loader.hpp"
-#include "metrics/profiler.hpp"
+#include "jtext/glyph_alias_loader.hh"
+#include "metrics/profiler.hh"
 #include "misc/freetype/imgui_freetype.h"
 
 #define INCBIN_PREFIX font_

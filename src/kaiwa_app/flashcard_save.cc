@@ -3,11 +3,11 @@
  * @brief The card's Save, through AnkiConnect, off the UI thread.
  */
 
-#include "flashcard_save.hpp"
-#include "ui_text.hpp"
+#include "flashcard_save.hh"
+#include "ui_text.hh"
 
 #include <nihongo/anki/ankiconnect_api.h>
-#include <settings/manager.hpp>
+#include <settings/manager.hh>
 
 #include <algorithm>
 #include <atomic>

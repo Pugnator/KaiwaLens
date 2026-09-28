@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include "nihongo/kanji_strokes.hpp"
+#include "nihongo/kanji_strokes.hh"
 
 #include <cmath>
 #include <string>

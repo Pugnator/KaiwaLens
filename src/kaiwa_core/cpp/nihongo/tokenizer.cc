@@ -3,11 +3,11 @@
  * @brief Maximum Matching tokenizer implementation (pure — no database dependency).
  */
 
-#include "nihongo/tokenizer.hpp"
+#include "nihongo/tokenizer.hh"
 
-#include "kana_proc.hpp"
-#include "nihongo/grammar/lemmatizer.hpp" // IUniDicSource, MorphCandidate
-#include "nihongo/unicode_convert.hpp"
+#include "kana_proc.hh"
+#include "nihongo/grammar/lemmatizer.hh" // IUniDicSource, MorphCandidate
+#include "nihongo/unicode_convert.hh"
 
 #include <algorithm>
 #include <cstdint>

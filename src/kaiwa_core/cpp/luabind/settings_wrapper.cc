@@ -1,8 +1,8 @@
-#include "kaiwalens.hpp"
-#include "settings/manager.hpp"
-#include "luabind/lua_bind.hpp"
+#include "kaiwalens.hh"
+#include "settings/manager.hh"
+#include "luabind/lua_bind.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace LuaScripting
 {

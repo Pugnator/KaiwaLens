@@ -1,7 +1,7 @@
 /// @file input_region.cc
 /// @brief The click-taking region's rule (spec 026 T054). See the header.
 
-#include "kaiwa/platform/input_region.hpp"
+#include "kaiwa/platform/input_region.hh"
 
 #include <algorithm>
 #include <limits>

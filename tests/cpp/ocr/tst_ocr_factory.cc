@@ -2,11 +2,11 @@
 /// @brief Unit tests for OCREngineFactory selection logic.
 
 #include <gtest/gtest.h>
-#include "ocr/ocr_engine_factory.hpp"
-#include "settings/manager.hpp"
+#include "ocr/ocr_engine_factory.hh"
+#include "settings/manager.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include "ocr/paddleocr_engine.hpp"
+#include "ocr/paddleocr_engine.hh"
 #endif
 
 using namespace Kaiwa::OCR;

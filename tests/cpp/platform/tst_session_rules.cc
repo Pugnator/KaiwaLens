@@ -8,7 +8,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/session.hpp"
+#include "kaiwa/platform/session.hh"
 
 #include <map>
 #include <memory>

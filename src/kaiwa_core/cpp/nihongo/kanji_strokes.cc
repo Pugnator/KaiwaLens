@@ -3,7 +3,7 @@
  * @brief SVG path parsing and bézier flattening for KanjiVG strokes (#194).
  */
 
-#include "nihongo/kanji_strokes.hpp"
+#include "nihongo/kanji_strokes.hh"
 
 #include <algorithm>
 #include <cctype>

@@ -8,17 +8,17 @@
 #include <vector>
 #include <cstdint>
 
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
-#include "ui_text.hpp"
-#include "imgui_html.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
+#include "ui_text.hh"
+#include "imgui_html.hh"
 #include <nihongo/anki/ankiconnect_api.h>
 #include "logger/log.hpp"
-#include <settings/manager.hpp>
+#include <settings/manager.hh>
 #include <filesystem>
 
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 using enum AcErrorCode;
 using enum AcStatus;

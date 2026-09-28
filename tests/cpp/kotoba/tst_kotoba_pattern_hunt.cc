@@ -3,7 +3,7 @@
  * @brief Pattern Hunt needle extraction and round building (#353 phase 2).
  */
 
-#include <nihongo/kotoba_pattern_hunt.hpp>
+#include <nihongo/kotoba_pattern_hunt.hh>
 
 #include <gtest/gtest.h>
 

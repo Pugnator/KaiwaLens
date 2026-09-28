@@ -7,25 +7,25 @@
 /// (FR-019). What remains is What's New, and `showTour`, which every "Show
 /// me around" button calls and which now opens the focus tour.
 
-#include "welcome_window.hpp"
+#include "welcome_window.hh"
 
-#include "focus_tour.hpp"
-#include "kaiwa_theme.hpp"
-#include "kaiwalens.hpp"
+#include "focus_tour.hh"
+#include "kaiwa_theme.hh"
+#include "kaiwalens.hh"
 #include "logger/log.hpp"
-#include "release_notes.hpp"
-#include "settings/manager.hpp"
-#include "ui_text.hpp"
+#include "release_notes.hh"
+#include "settings/manager.hh"
+#include "ui_text.hh"
 
 #include "imgui.h"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <string>
 #include <vector>
-#include "window_show.hpp"
+#include "window_show.hh"
 
 namespace KaiwaUI::Welcome
 {

@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
-#include "kaiwa_runtime.hpp"
+#include "kaiwa_runtime.hh"
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <chrono>
 #include <cstdlib>

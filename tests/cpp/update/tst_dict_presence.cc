@@ -16,8 +16,8 @@
 
 #include <gtest/gtest.h>
 
-#include "dicts/dict_mgmt.hpp"
-#include "settings/manager.hpp"
+#include "dicts/dict_mgmt.hh"
+#include "settings/manager.hh"
 
 #include <SQLiteCpp/SQLiteCpp.h>
 

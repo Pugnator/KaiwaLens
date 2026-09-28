@@ -7,36 +7,36 @@
 #include <algorithm>
 #include <cfloat>
 #include <unordered_set>
-#include "kaiwa/platform/overlay.hpp"
-#include "kaiwa/platform/display.hpp"
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
-#include "kaiwa_snippet.hpp"
+#include "kaiwa/platform/overlay.hh"
+#include "kaiwa/platform/display.hh"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
+#include "kaiwa_snippet.hh"
 #ifdef KAIWA_HAS_PADDLEOCR
-#include "ocr/ocr_manager.hpp"
+#include "ocr/ocr_manager.hh"
 #endif
-#include "nihongo/furigana.hpp"
-#include "word_card_model.hpp"
-#include "jtext/jtext_widget.hpp"
-#include "word_relationships.hpp"
-#include "flashcard_save.hpp"
-#include "speech.hpp"
-#include <nihongo/voice_setup.hpp>
-#include "kanji_stroke_widget.hpp"
-#include "nihongo/grammar/constructions.hpp"
-#include "nihongo/grammar/word_analyzer.hpp"
-#include "nihongo/pitch_accent.hpp"
-#include "tour_anchors.hpp"
-#include "tour_script.hpp"
-#include "lookup_log.hpp"
+#include "nihongo/furigana.hh"
+#include "word_card_model.hh"
+#include "jtext/jtext_widget.hh"
+#include "word_relationships.hh"
+#include "flashcard_save.hh"
+#include "speech.hh"
+#include <nihongo/voice_setup.hh>
+#include "kanji_stroke_widget.hh"
+#include "nihongo/grammar/constructions.hh"
+#include "nihongo/grammar/word_analyzer.hh"
+#include "nihongo/pitch_accent.hh"
+#include "tour_anchors.hh"
+#include "tour_script.hh"
+#include "lookup_log.hh"
 #include "logger/log.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include <dict_search.hpp>
-#include "settings/manager.hpp"
-#include "ui_text.hpp"
+#include "nihongo/unicode_convert.hh"
+#include <dict_search.hh>
+#include "settings/manager.hh"
+#include "ui_text.hh"
 
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 namespace ui = KaiwaUI::Text;
 
@@ -275,7 +275,7 @@ static void drawPitchTooltip(const std::vector<std::string> &morae, const std::v
     ImGui::TextWrapped("%s", Nihongo::isFollowingParticleHigh(accent, moraCount) ? ui::tr("card.pitch.particle_high")
                                                                                  : ui::tr("card.pitch.particle_low"));
 
-    // One entry in six carries several accepted accents (pitch_accent.hpp).
+    // One entry in six carries several accepted accents (pitch_accent.hh).
     // The card draws the first; saying so is better than leaving the reader
     // to wonder why the other numbers have no line.
     if (accents.size() > 1)
@@ -294,7 +294,7 @@ static void drawPitchTooltip(const std::vector<std::string> &morae, const std::v
  *  @p accents: an overline above the high morae and a drop tick where the
  *  pitch falls (#341). After it, the accent number(s) and the shape name.
  *  Declines silently when the contour cannot describe this reading —
- *  drawing a wrong contour teaches something false (pitch_accent.hpp's own
+ *  drawing a wrong contour teaches something false (pitch_accent.hh's own
  *  rule).
  */
 static void drawPitchReading(const std::string &kana, const std::vector<int> &accents)

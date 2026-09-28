@@ -20,10 +20,10 @@
 
 #include <gtest/gtest.h>
 
-#include "../dict_requirements.hpp"
+#include "../dict_requirements.hh"
 
-#include <dict_search.hpp>
-#include <settings/manager.hpp>
+#include <dict_search.hh>
+#include <settings/manager.hh>
 
 #include <SQLiteCpp/SQLiteCpp.h>
 

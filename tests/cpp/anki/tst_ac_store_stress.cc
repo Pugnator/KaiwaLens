@@ -5,8 +5,8 @@
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/anki/ac_store.hpp"
-#include "nihongo/anki/ac_session.hpp"
+#include "nihongo/anki/ac_store.hh"
+#include "nihongo/anki/ac_session.hh"
 #include "nihongo/anki/ankiconnect_api.h"
 #include <chrono>
 #include <filesystem>

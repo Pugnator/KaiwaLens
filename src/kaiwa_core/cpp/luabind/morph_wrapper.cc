@@ -8,13 +8,13 @@
  *                               conj_type, conj_form, found, via_fallback }
  */
 
-#include "dict_search.hpp"
-#include "nihongo/grammar/lemmatizer.hpp"
-#include "nihongo/grammar/unidic_lemmatizer_source.hpp"
-#include "nihongo/grammar/stemmer.hpp"
-#include <luabind/lua_bind.hpp>
+#include "dict_search.hh"
+#include "nihongo/grammar/lemmatizer.hh"
+#include "nihongo/grammar/unidic_lemmatizer_source.hh"
+#include "nihongo/grammar/stemmer.hh"
+#include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace LuaScripting
 {

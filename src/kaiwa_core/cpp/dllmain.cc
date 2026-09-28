@@ -6,7 +6,7 @@
 // file I/O and YAML parsing while Windows holds the loader lock, which is
 // the classic setup for load-time deadlocks, and side effects no embedding
 // host can opt out of. That work now lives in kaiwaCoreInit() /
-// kaiwaCoreShutdown() (kaiwa_runtime.hpp), called explicitly by each shell.
+// kaiwaCoreShutdown() (kaiwa_runtime.hh), called explicitly by each shell.
 BOOL APIENTRY DllMain(HMODULE, DWORD, LPVOID)
 {
     return TRUE;

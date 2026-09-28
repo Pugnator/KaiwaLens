@@ -2,9 +2,9 @@
  * @file familiarity.cc
  * @brief The familiarity rule (spec 022, US2). No queries, no window.
  */
-#include "familiarity.hpp"
+#include "familiarity.hh"
 
-#include "ui_text.hpp"
+#include "ui_text.hh"
 
 #include <algorithm>
 #include <string>

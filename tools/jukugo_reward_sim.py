@@ -34,7 +34,7 @@ import random
 import sqlite3
 from collections import defaultdict
 
-# Rules mirrored from kotoba_jukugo.hpp (keep in sync when they change).
+# Rules mirrored from kotoba_jukugo.hh (keep in sync when they change).
 HAND_SIZE = 5
 WORLD_SIZE = 36
 DECK_COPIES = 3

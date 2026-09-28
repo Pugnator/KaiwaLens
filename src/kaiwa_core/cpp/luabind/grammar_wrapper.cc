@@ -1,9 +1,9 @@
-#include "kaiwalens.hpp"
-#include "luabind/lua_bind.hpp"
+#include "kaiwalens.hh"
+#include "luabind/lua_bind.hh"
 #include "logger/log.hpp"
 #include <utility>
-#include "metrics/profiler.hpp"
-#include "nihongo/grammar/word_analyzer.hpp"
+#include "metrics/profiler.hh"
+#include "nihongo/grammar/word_analyzer.hh"
 
 #include <cstdlib>
 

@@ -1,8 +1,8 @@
-#include "nihongo/synonyms_search.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/synonyms_search.hh"
+#include "nihongo/unicode_convert.hh"
 #include "logger/log.hpp"
 #include <SQLiteCpp/SQLiteCpp.h>
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace Search
 {

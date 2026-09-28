@@ -1,7 +1,7 @@
 /// @file raster.cc
 /// @brief Polygon fill, elliptical dilation, masked mean. No OpenCV.
 
-#include "raster.hpp"
+#include "raster.hh"
 
 #include <algorithm>
 #include <cmath>

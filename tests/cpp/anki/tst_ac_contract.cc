@@ -7,8 +7,8 @@
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/anki/ac_protocol.hpp"
-#include "nihongo/anki/ac_json.hpp"
+#include "nihongo/anki/ac_protocol.hh"
+#include "nihongo/anki/ac_json.hh"
 #include <fstream>
 #include <sstream>
 #include <filesystem>

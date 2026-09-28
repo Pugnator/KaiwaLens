@@ -9,11 +9,11 @@
 /// needs neither, so on a Wayland session without XWayland it is left to
 /// GLFW's own choice.
 
-#include "kaiwa/platform/platform.hpp"
-#include "kaiwa/platform/prompt.hpp"
-#include "kaiwa/platform/tray.hpp"
-#include "dbus.hpp"
-#include "linux_internal.hpp"
+#include "kaiwa/platform/platform.hh"
+#include "kaiwa/platform/prompt.hh"
+#include "kaiwa/platform/tray.hh"
+#include "dbus.hh"
+#include "linux_internal.hh"
 
 #include <GLFW/glfw3.h>
 

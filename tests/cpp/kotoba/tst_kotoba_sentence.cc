@@ -6,7 +6,7 @@
  * (Tatoeba sampling, JLPT filter) is exercised by the app.
  */
 
-#include <nihongo/kotoba_sentence.hpp>
+#include <nihongo/kotoba_sentence.hh>
 
 #include <gtest/gtest.h>
 

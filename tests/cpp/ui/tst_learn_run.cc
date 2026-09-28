@@ -12,10 +12,10 @@
 
 #include <gtest/gtest.h>
 
-#include "../dict_requirements.hpp"
-#include "nihongo/learn_run.hpp"
+#include "../dict_requirements.hh"
+#include "nihongo/learn_run.hh"
 
-#include <dict_search.hpp>
+#include <dict_search.hh>
 
 #include <filesystem>
 

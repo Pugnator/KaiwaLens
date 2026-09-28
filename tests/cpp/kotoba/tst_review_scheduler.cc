@@ -13,7 +13,7 @@
  */
 #include <gtest/gtest.h>
 
-#include "nihongo/review_scheduler.hpp"
+#include "nihongo/review_scheduler.hh"
 
 #include <vector>
 

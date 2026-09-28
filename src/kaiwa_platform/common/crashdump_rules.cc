@@ -1,7 +1,7 @@
 /// @file crashdump_rules.cc
 /// @brief Which crash dumps a folder keeps (spec 027 T016, research R4).
 
-#include "kaiwa/platform/crashdump.hpp"
+#include "kaiwa/platform/crashdump.hh"
 
 #include <algorithm>
 

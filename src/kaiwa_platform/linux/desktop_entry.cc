@@ -3,8 +3,8 @@
 /// T042). No window is involved, so this lives in kaiwa_platform_core and
 /// tst_desktop_entry.cc drives it with a temporary home.
 
-#include "desktop_entry.hpp"
-#include "linux_internal.hpp"
+#include "desktop_entry.hh"
+#include "linux_internal.hh"
 
 #include <fstream>
 #include <mutex>

@@ -34,35 +34,35 @@
 #include "imgui_te_context.h"
 #include "imgui_te_ui.h"
 
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
-#include "speech.hpp"
-#include "kaiwa_runtime.hpp"
-#include "kaiwa_snippet.hpp"
-#include "learn_screen.hpp"
-#include "reading_strip_window.hpp"
-#include "jtext/jtext_widget.hpp"
-#include "jtext/vertical_font.hpp"
-#include "ocr_popups.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
+#include "speech.hh"
+#include "kaiwa_runtime.hh"
+#include "kaiwa_snippet.hh"
+#include "learn_screen.hh"
+#include "reading_strip_window.hh"
+#include "jtext/jtext_widget.hh"
+#include "jtext/vertical_font.hh"
+#include "ocr_popups.hh"
 
 /// What the strip reported on its last draw in this host (spec 025 T015).
 static KaiwaUI::Strip::Hover g_lastStripHover;
-#include "settings/manager.hpp"
-#include "dicts/dict_mgmt.hpp"
-#include "welcome_window.hpp"
-#include "menu_window.hpp"
-#include "tray.hpp"
-#include "focus_layer.hpp"
-#include "focus_tour.hpp"
-#include "practice_page.hpp"
-#include "capture_toast.hpp"
-#include "tour_anchors.hpp"
-#include "tour_script.hpp"
-#include "ui_text.hpp"
-#include "kaiwa/platform/locations.hpp"
+#include "settings/manager.hh"
+#include "dicts/dict_mgmt.hh"
+#include "welcome_window.hh"
+#include "menu_window.hh"
+#include "tray.hh"
+#include "focus_layer.hh"
+#include "focus_tour.hh"
+#include "practice_page.hh"
+#include "capture_toast.hh"
+#include "tour_anchors.hh"
+#include "tour_script.hh"
+#include "ui_text.hh"
+#include "kaiwa/platform/locations.hh"
 #include "logger/log.hpp"
-#include <nihongo/kotoba_battle.hpp>
-#include <nihongo/learn_run.hpp>
+#include <nihongo/kotoba_battle.hh>
+#include <nihongo/learn_run.hh>
 
 #include <atomic>
 #include <chrono>
@@ -76,8 +76,8 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include <functional>
 #include <string_view>
 
-#include "app_fonts.hpp"
-#include "metrics/profiler.hpp"
+#include "app_fonts.hh"
+#include "metrics/profiler.hh"
 
 /* ── The app globals the shared battle window expects (same contract as
  * kotoba_app's main.cc; the runner is a second shell over the same view). */

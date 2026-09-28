@@ -3,8 +3,8 @@
  * @brief The focus tour's step machine (spec 023). See the header.
  */
 
-#include "kaiwa/platform/locale.hpp"
-#include "tour_model.hpp"
+#include "kaiwa/platform/locale.hh"
+#include "tour_model.hh"
 
 #include <charconv>
 #include <ctime>

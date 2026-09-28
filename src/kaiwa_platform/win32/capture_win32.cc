@@ -4,8 +4,8 @@
 /// (window.cc) and hbitmapToMat (ocr/image_utils.cc), which did these two
 /// halves with an HBITMAP passed between them (spec 026 T015).
 
-#include "kaiwa/platform/capture.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/capture.hh"
+#include "win32_internal.hh"
 
 #include "logger/log.hpp"
 

@@ -7,8 +7,8 @@
  */
 #include <gtest/gtest.h>
 
-#include "nihongo/kotoba_solitaire.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/kotoba_solitaire.hh"
+#include "nihongo/unicode_convert.hh"
 #include <algorithm>
 #include <set>
 

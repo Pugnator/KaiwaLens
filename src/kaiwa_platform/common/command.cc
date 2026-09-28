@@ -2,7 +2,7 @@
 /// @brief The command channel's grammar (spec 026,
 /// contracts/command-channel.md).
 
-#include "kaiwa/platform/instance.hpp"
+#include "kaiwa/platform/instance.hh"
 
 #include <array>
 

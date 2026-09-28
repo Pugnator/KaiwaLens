@@ -9,7 +9,7 @@
  *   Remainder: Mark as NotInWord (grey).
  */
 
-#include "kotoba_feedback.hpp"
+#include "kotoba_feedback.hh"
 #include "logger/log.hpp"
 
 #include <cstdint>

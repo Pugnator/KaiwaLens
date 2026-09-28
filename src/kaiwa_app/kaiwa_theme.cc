@@ -3,13 +3,13 @@
  * @brief The palette, and its mapping onto ImGuiStyle.
  */
 
-#include "kaiwa_theme.hpp"
+#include "kaiwa_theme.hh"
 
 #include "imgui_internal.h" // the current window: its flags, and where a clipped button sat
 
 #include "glad/glad.h"
-#include "settings/manager.hpp"
-#include "metrics/profiler.hpp"
+#include "settings/manager.hh"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 #include <cstdarg>
@@ -102,7 +102,7 @@ const KaiwaPalette kDark = {
     // It is NOT distinguishable from accent in greyscale (1.20:1), and no
     // colour would be: on a dark ground an amber warning and a gold accent
     // both have to be bright. That is why status also carries a glyph - see
-    // statusGlyph() in kaiwa_theme.hpp.
+    // statusGlyph() in kaiwa_theme.hh.
     /* warning     */ rgb(0xFFB259),
     // Was #D4756C: 4.23:1 on surface, under the 4.5:1 floor, and `danger` is
     // the colour error messages are drawn in - the text that most needs to

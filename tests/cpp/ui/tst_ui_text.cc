@@ -11,8 +11,8 @@
 
 #include <gtest/gtest.h>
 
-#include "lang_catalog.hpp"
-#include "ui_text.hpp"
+#include "lang_catalog.hh"
+#include "ui_text.hh"
 
 #include <ctime>
 #include <map>

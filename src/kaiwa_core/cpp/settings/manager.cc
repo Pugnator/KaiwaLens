@@ -1,6 +1,6 @@
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
-#include "kaiwa_api.hpp"
+#include "settings/manager.hh"
+#include "kaiwa_api.hh"
 #include <chrono>
 #include <filesystem>
 #include <mutex>
@@ -1291,4 +1291,4 @@ void SettingsManager::setBool(const std::string &key, bool value)
 }
 
 } // namespace Settings
-// Path: kaiwa_core/include/settings/manager.hpp
+// Path: kaiwa_core/include/settings/manager.hh

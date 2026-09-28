@@ -1,15 +1,15 @@
 /// @file reading_strip_window.cc
 /// @brief Measuring and blitting the reading strip (spec 022, T016 + T026).
 
-#include "reading_strip_window.hpp"
-#include "jtext/jtext_widget.hpp"
+#include "reading_strip_window.hh"
+#include "jtext/jtext_widget.hh"
 
-#include "furigana_layout.hpp"
-#include "kaiwa_theme.hpp"
-#include "ui_text.hpp"
+#include "furigana_layout.hh"
+#include "kaiwa_theme.hh"
+#include "ui_text.hh"
 
 #include "imgui.h"
-#include "nihongo/furigana.hpp"
+#include "nihongo/furigana.hh"
 
 #include <algorithm>
 #include <string>

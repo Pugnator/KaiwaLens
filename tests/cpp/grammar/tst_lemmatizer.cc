@@ -13,8 +13,8 @@
 
 #include <gtest/gtest.h>
 
-#include "mock_unidic.hpp"
-#include "nihongo/grammar/lemmatizer.hpp"
+#include "mock_unidic.hh"
+#include "nihongo/grammar/lemmatizer.hh"
 
 #include <algorithm>
 

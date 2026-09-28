@@ -3,8 +3,8 @@
 /// kotoba_app's update prompts (spec 026 T024). Wide, so any language
 /// survives the system code page (spec 024 FR-012).
 
-#include "kaiwa/platform/prompt.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/prompt.hh"
+#include "win32_internal.hh"
 
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32

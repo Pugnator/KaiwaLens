@@ -3,9 +3,9 @@
  * @brief The popups' interaction policy, by word (spec 025 T021).
  */
 
-#include "popup_interaction.hpp"
+#include "popup_interaction.hh"
 
-#include "popup_text.hpp"
+#include "popup_text.hh"
 
 namespace PopupInteraction
 {

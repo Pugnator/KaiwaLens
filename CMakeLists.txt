@@ -369,7 +369,7 @@ endif()
 
 find_package(OpenSSL REQUIRED)
 # Header-only JSON for the shells and the tests that compile shell sources
-# (kaiwa_app.hpp includes it). Both toolchains ship a CMake config - MSYS2 in
+# (kaiwa_app.hh includes it). Both toolchains ship a CMake config - MSYS2 in
 # share/cmake/nlohmann_json, vcpkg in share/nlohmann_json - so finding it is
 # the portable route; the GCC build only ever compiled because MSYS2's include
 # directory is on the compiler's default search path. Moved here from
@@ -408,7 +408,7 @@ set(CMAKE_USE_OPENSSL ON)
 #
 # Two things fall away with it. The obvious one is 6.2 MB: libcrypto and
 # libssl were the only OpenSSL consumers in the tree, pulled in by curl
-# alone. The better one is a defect class - see curl_tls.hpp and #374.
+# alone. The better one is a defect class - see curl_tls.hh and #374.
 # OpenSSL has no default trust store on Windows, so certificate
 # verification only worked where a ca-bundle.crt happened to exist, which
 # on a dev box meant MSYS2's and on a user's machine meant nowhere.
@@ -428,7 +428,7 @@ set(CMAKE_USE_OPENSSL ON)
 # Schannel cannot open the connection.
 #
 # So curl is built against OpenSSL again on Windows. The reason Schannel was
-# chosen is preserved rather than thrown away: curl_tls.hpp asks for
+# chosen is preserved rather than thrown away: curl_tls.hh asks for
 # CURLSSLOPT_NATIVE_CA first, and OpenSSL 3.2+ honours it by reading the
 # Windows certificate store, so there is still no ca-bundle.crt to ship.
 #

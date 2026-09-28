@@ -2,10 +2,10 @@
 /// @brief Where things live on Windows (spec 026 T029, spec 027): beside the
 /// executable in a build tree; the known folders otherwise (T005).
 
-#include "../common/locations_process.hpp"
-#include "kaiwa/platform/process.hpp"
+#include "../common/locations_process.hh"
+#include "kaiwa/platform/process.hh"
 #include "logger/log.hpp"
-#include "win32_internal.hpp"
+#include "win32_internal.hh"
 
 #include <knownfolders.h>
 #include <shlobj.h>

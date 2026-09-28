@@ -3,7 +3,7 @@
  * @brief Where the focus tour's hole and caption go (spec 023). See the header.
  */
 
-#include "tour_layout.hpp"
+#include "tour_layout.hh"
 
 #include <algorithm>
 #include <array>

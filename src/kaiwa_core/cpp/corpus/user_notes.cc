@@ -1,10 +1,10 @@
-#include "user_notes.hpp"
+#include "user_notes.hh"
 #include <format>
 #include <filesystem>
 #include <fstream>
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
 
 namespace Notes

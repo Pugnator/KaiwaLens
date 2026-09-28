@@ -12,7 +12,7 @@
 
 #include <gtest/gtest.h>
 
-#include <dicts/dict_mgmt.hpp>
+#include <dicts/dict_mgmt.hh>
 
 #include <set>
 #include <string>

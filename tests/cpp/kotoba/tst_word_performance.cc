@@ -22,7 +22,7 @@
  */
 #include <gtest/gtest.h>
 
-#include "nihongo/kotoba_store.hpp"
+#include "nihongo/kotoba_store.hh"
 
 #include <SQLiteCpp/SQLiteCpp.h>
 

@@ -12,10 +12,10 @@
  * this machine that nothing listens on.
  */
 
-#include "kaiwalens.hpp"
-#include "../dict_requirements.hpp"
+#include "kaiwalens.hh"
+#include "../dict_requirements.hh"
 
-#include "translation_worker.hpp"
+#include "translation_worker.hh"
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>

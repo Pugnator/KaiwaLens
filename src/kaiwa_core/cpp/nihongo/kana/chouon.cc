@@ -4,9 +4,9 @@
 #include <string_view>
 #include <cstdint>
 
-#include "kana_proc.hpp"
+#include "kana_proc.hh"
 #include <logger/log.hpp>
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/unicode_convert.hh"
 namespace KanaProc
 {
 std::unordered_map<char32_t, char32_t> createCharacterMapHepburn()

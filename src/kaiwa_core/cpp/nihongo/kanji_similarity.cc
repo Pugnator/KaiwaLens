@@ -3,7 +3,7 @@
  * @brief Component-overlap similarity between kanji (#176).
  */
 
-#include "nihongo/kanji_similarity.hpp"
+#include "nihongo/kanji_similarity.hh"
 
 #include <algorithm>
 #include <cstdlib>

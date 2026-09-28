@@ -1,12 +1,12 @@
-#include "jlpt_dict_compiler.hpp"
-#include "dict_mgmt.hpp"
+#include "jlpt_dict_compiler.hh"
+#include "dict_mgmt.hh"
 #include <format>
 #include <memory>
 #include <chrono>
-#include <utils.hpp>
+#include <utils.hh>
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 #include <ranges>
 
 #define INCBIN_PREFIX kaiwa_

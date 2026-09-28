@@ -8,7 +8,7 @@
  * (version 1-2 are owned by ac_store).
  */
 
-#include "kotoba_store.hpp"
+#include "kotoba_store.hh"
 #include "logger/log.hpp"
 
 #include <algorithm>

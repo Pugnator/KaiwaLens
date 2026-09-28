@@ -1,11 +1,11 @@
 /**
  * @file review_scheduler.cc
  * @brief SM-2 with a seeded opening and a tier that cannot inflate.
- *        See review_scheduler.hpp for why those two, and no more.
+ *        See review_scheduler.hh for why those two, and no more.
  */
 
-#include "nihongo/review_scheduler.hpp"
-#include "metrics/profiler.hpp"
+#include "nihongo/review_scheduler.hh"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 #include <cmath>

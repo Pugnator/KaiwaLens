@@ -3,10 +3,10 @@
  * @brief MeCab-backed tokenizer (#317).
  */
 
-#include "nihongo/mecab_tokenizer.hpp"
+#include "nihongo/mecab_tokenizer.hh"
 
 #include "logger/log.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/unicode_convert.hh"
 
 #include <mecab.h>
 

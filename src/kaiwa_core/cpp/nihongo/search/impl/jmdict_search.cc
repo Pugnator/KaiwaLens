@@ -1,9 +1,9 @@
-#include "nihongo/jmdict_search.hpp"
-#include "nihongo/nihongo.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include "search_request.hpp"
-#include "kana_proc.hpp"
-#include "utils.hpp"
+#include "nihongo/jmdict_search.hh"
+#include "nihongo/nihongo.hh"
+#include "nihongo/unicode_convert.hh"
+#include "search_request.hh"
+#include "kana_proc.hh"
+#include "utils.hh"
 #include <format>
 #include "logger/log.hpp"
 #include <regex>
@@ -11,11 +11,11 @@
 #include <unordered_set>
 #include <set>
 #include <SQLiteCpp/SQLiteCpp.h>
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 // The reference-cell parser is shared with the Antonym round on purpose: one
 // grammar for `word` / `word・N` cells, one place for it to be right.
-#include "nihongo/kotoba_antonym.hpp"
-#include "nihongo/sense_tags.hpp"
+#include "nihongo/kotoba_antonym.hh"
+#include "nihongo/sense_tags.hh"
 #include <algorithm>
 #include <charconv>
 

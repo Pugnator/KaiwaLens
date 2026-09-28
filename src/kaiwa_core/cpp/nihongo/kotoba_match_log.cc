@@ -1,10 +1,10 @@
 /**
  * @file kotoba_match_log.cc
- * @brief The match record (see kotoba_match_log.hpp).
+ * @brief The match record (see kotoba_match_log.hh).
  */
 
-#include "nihongo/kotoba_match_log.hpp"
-#include "nihongo/kotoba_jukugo.hpp"
+#include "nihongo/kotoba_match_log.hh"
+#include "nihongo/kotoba_jukugo.hh"
 #include "logger/log.hpp"
 
 #include <chrono>

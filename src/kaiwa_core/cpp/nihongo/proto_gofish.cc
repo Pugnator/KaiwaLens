@@ -6,7 +6,7 @@
 /// Go Fish out as the non-trivia use of questions — "both information and
 /// demands for resources".
 
-#include "nihongo/proto_lab.hpp"
+#include "nihongo/proto_lab.hh"
 
 #include <algorithm>
 #include <sstream>

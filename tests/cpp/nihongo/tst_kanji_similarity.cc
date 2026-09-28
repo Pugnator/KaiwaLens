@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include "nihongo/kanji_similarity.hpp"
+#include "nihongo/kanji_similarity.hh"
 
 #include <vector>
 

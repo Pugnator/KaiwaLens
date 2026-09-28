@@ -3,9 +3,9 @@
  * @brief The card's relationships, from the search layer alone.
  */
 
-#include "word_relationships.hpp"
+#include "word_relationships.hh"
 
-#include <dict_search.hpp>
+#include <dict_search.hh>
 
 #include <algorithm>
 

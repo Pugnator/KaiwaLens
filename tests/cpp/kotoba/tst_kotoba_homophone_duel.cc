@@ -5,7 +5,7 @@
  * Without kotoba_homophone_duel.cc nothing links; without the fairness and
  * banding rules inside generateRound the assertions below fail.
  */
-#include "nihongo/kotoba_homophone_duel.hpp"
+#include "nihongo/kotoba_homophone_duel.hh"
 
 #include <gtest/gtest.h>
 

@@ -3,7 +3,7 @@
  * @brief Sentence Builder round generator (#351).
  */
 
-#include "nihongo/kotoba_sentence.hpp"
+#include "nihongo/kotoba_sentence.hh"
 
 #include <algorithm>
 #include <random>

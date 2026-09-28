@@ -6,7 +6,7 @@
 
 #include <gtest/gtest.h>
 
-#include "linux/desktop_entry.hpp"
+#include "linux/desktop_entry.hh"
 
 #include <cstdlib>
 #include <filesystem>

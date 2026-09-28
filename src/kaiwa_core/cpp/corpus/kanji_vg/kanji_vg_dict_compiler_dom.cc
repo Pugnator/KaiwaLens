@@ -24,21 +24,21 @@
 #include <charconv>
 #include <memory>
 
-#include "base64.hpp"
-#include "error.hpp"
-#include "dict_mgmt.hpp"
-#include "kanji_vg_dict_compiler.hpp"
-#include "dict_search.hpp"
-#include "nihongo/nihongo.hpp"
+#include "base64.hh"
+#include "error.hh"
+#include "dict_mgmt.hh"
+#include "kanji_vg_dict_compiler.hh"
+#include "dict_search.hh"
+#include "nihongo/nihongo.hh"
 #include "logger/log.hpp"
-#include "xmlcontent.hpp"
+#include "xmlcontent.hh"
 #include <chrono>
 #include <format>
-#include "utils.hpp"
-#include <dicts/unpacker.hpp>
+#include "utils.hh"
+#include <dicts/unpacker.hh>
 #include <SQLiteCpp/SQLiteCpp.h>
-#include "settings/manager.hpp"
-#include "metrics/profiler.hpp"
+#include "settings/manager.hh"
+#include "metrics/profiler.hh"
 
 namespace
 {

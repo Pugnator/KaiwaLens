@@ -1,7 +1,7 @@
 /// @file x11_common.cc
 /// @brief GLFW's X connection, atoms and the error trap (spec 026 US3).
 
-#include "x11_internal.hpp"
+#include "x11_internal.hh"
 
 #include "logger/log.hpp"
 

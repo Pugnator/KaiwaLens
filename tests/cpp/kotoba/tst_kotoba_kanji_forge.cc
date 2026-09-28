@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include "nihongo/kotoba_kanji_forge.hpp"
+#include "nihongo/kotoba_kanji_forge.hh"
 
 #include <algorithm>
 #include <map>

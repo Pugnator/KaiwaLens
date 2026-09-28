@@ -4,15 +4,15 @@
 #include <functional>
 #include <memory>
 
-#include "jm_dict_compiler.hpp"
-#include "utils.hpp"
+#include "jm_dict_compiler.hh"
+#include "utils.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
-#include "xmlcontent.hpp"
-#include "dict_mgmt.hpp"
-#include "dicts/unpacker.hpp"
+#include "xmlcontent.hh"
+#include "dict_mgmt.hh"
+#include "dicts/unpacker.hh"
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
-#include "metrics/profiler.hpp"
+#include "settings/manager.hh"
+#include "metrics/profiler.hh"
 
 namespace
 {

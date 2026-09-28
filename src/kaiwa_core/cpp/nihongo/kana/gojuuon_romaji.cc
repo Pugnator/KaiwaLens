@@ -1,6 +1,6 @@
-#include "dict_search.hpp"
-#include "kana_proc.hpp"
-#include "nihongo/nihongo.hpp"
+#include "dict_search.hh"
+#include "kana_proc.hh"
+#include "nihongo/nihongo.hh"
 #include <algorithm>
 
 namespace KanaProc

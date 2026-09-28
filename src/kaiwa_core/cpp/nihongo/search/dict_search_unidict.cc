@@ -3,15 +3,15 @@
 #include <regex>
 #include <iostream>
 
-#include "nihongo/unidic_search.hpp"
+#include "nihongo/unidic_search.hh"
 
-#include "dict_search.hpp"
-#include "kana_proc.hpp"
-#include "nihongo/nihongo.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "dict_search.hh"
+#include "kana_proc.hh"
+#include "nihongo/nihongo.hh"
+#include "nihongo/unicode_convert.hh"
 
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <SQLiteCpp/SQLiteCpp.h>
 

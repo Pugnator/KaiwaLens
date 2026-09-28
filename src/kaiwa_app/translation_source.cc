@@ -2,9 +2,9 @@
  * @file translation_source.cc
  * @brief The translation line's one invariant, enforced (spec 022, US4).
  */
-#include "translation_source.hpp"
+#include "translation_source.hh"
 
-#include "ui_text.hpp"
+#include "ui_text.hh"
 
 namespace KaiwaUI
 {

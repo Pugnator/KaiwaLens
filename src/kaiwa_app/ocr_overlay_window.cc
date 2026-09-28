@@ -3,22 +3,22 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
-#include "kaiwa_app.hpp"
-#include "ocr/ocr_engine.hpp"
-#include "kaiwa_snippet.hpp"
-#include "ui_text.hpp"
-#include "nihongo/tokenizer.hpp"
-#include "nihongo/tokenizer_factory.hpp"
-#include "nihongo/tokenizer_dicts.hpp"
-#include "nihongo/grammar/constructions.hpp"
-#include "nihongo/grammar/stemmer_base.hpp"
-#include "nihongo/grammar/unidic_lemmatizer_source.hpp"
-#include "popup_text.hpp"
-#include "ocr_popups.hpp"
-#include "capture_toast.hpp"
-#include "focus_tour.hpp"
-#include "tour_anchors.hpp"
-#include "tour_script.hpp"
+#include "kaiwa_app.hh"
+#include "ocr/ocr_engine.hh"
+#include "kaiwa_snippet.hh"
+#include "ui_text.hh"
+#include "nihongo/tokenizer.hh"
+#include "nihongo/tokenizer_factory.hh"
+#include "nihongo/tokenizer_dicts.hh"
+#include "nihongo/grammar/constructions.hh"
+#include "nihongo/grammar/stemmer_base.hh"
+#include "nihongo/grammar/unidic_lemmatizer_source.hh"
+#include "popup_text.hh"
+#include "ocr_popups.hh"
+#include "capture_toast.hh"
+#include "focus_tour.hh"
+#include "tour_anchors.hh"
+#include "tour_script.hh"
 #include "logger/log.hpp"
 
 #include <algorithm>
@@ -26,13 +26,13 @@
 #include <thread>
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include "ocr/ocr_manager.hpp"
+#include "ocr/ocr_manager.hh"
 #endif
 
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 // ── UTF-8 helpers for vertical text ─────────────────────────────────
 // Pure text geometry lives in popup_text.{hpp,cc} so it can be unit-tested

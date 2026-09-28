@@ -3,8 +3,8 @@
 /// and the contract's own reason, so the card says what it says on a
 /// Windows without a speech service. Replaced by speechd.cc (T083).
 
-#include "kaiwa/platform/speech.hpp"
-#include "linux_internal.hpp"
+#include "kaiwa/platform/speech.hh"
+#include "linux_internal.hh"
 
 namespace Kaiwa::Platform
 {

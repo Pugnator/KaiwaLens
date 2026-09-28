@@ -3,14 +3,14 @@
 
 #ifdef KAIWA_HAS_PADDLEOCR
 
-#include "paddleocr_engine.hpp"
-#include "preprocess.hpp"
-#include "postprocess.hpp"
-#include "path_utils.hpp"
+#include "paddleocr_engine.hh"
+#include "preprocess.hh"
+#include "postprocess.hh"
+#include "path_utils.hh"
 #include <chrono>
 #include <filesystem>
 #include <opencv2/imgproc.hpp>
-#include "ocr/ocr_log.hpp"
+#include "ocr/ocr_log.hh"
 
 namespace Kaiwa::OCR
 {

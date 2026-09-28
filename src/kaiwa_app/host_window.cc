@@ -3,20 +3,20 @@
  * @brief A window of KaiwaLens's own beside the main one. See the header.
  */
 
-#include "host_window.hpp"
+#include "host_window.hh"
 
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 
-#include "kaiwa/platform/display.hpp"
-#include "kaiwa/platform/icon.hpp"
-#include "kaiwa/platform/overlay.hpp"
+#include "kaiwa/platform/display.hh"
+#include "kaiwa/platform/icon.hh"
+#include "kaiwa/platform/overlay.hh"
 
-#include "app_fonts.hpp"
+#include "app_fonts.hh"
 #include "logger/log.hpp"
-#include "window_identity.hpp"
-#include "metrics/profiler.hpp"
+#include "window_identity.hh"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 #include <cfloat>

@@ -37,7 +37,7 @@
  * anything. If you are touching TLS, run them:
  *     KAIWA_TLS_NETWORK_TEST=1 build/bin/cpp_tests.exe --gtest_filter=TlsReach.*
  */
-#include "dicts/curl_tls.hpp"
+#include "dicts/curl_tls.hh"
 
 #include <curl/curl.h>
 #include <gtest/gtest.h>

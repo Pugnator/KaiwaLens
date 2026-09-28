@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 
 #include <cstdlib>
 #include <filesystem>

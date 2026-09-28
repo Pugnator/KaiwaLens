@@ -9,15 +9,15 @@
  * monitor. The type is the app's own font rather than Segoe UI.
  */
 
-#include "focus_layer.hpp"
+#include "focus_layer.hh"
 
-#include "host_window.hpp"
-#include "kaiwa_theme.hpp"
-#include "ui_text.hpp"
+#include "host_window.hh"
+#include "kaiwa_theme.hh"
+#include "ui_text.hh"
 
-#include "kaiwa/platform/overlay.hpp"
+#include "kaiwa/platform/overlay.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 #include <atomic>

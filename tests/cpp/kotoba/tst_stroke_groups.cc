@@ -9,7 +9,7 @@
  */
 #include <gtest/gtest.h>
 
-#include <dicts/kanji_vg_stroke_groups.hpp>
+#include <dicts/kanji_vg_stroke_groups.hh>
 
 #include <string>
 

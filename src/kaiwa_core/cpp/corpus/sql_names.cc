@@ -12,7 +12,7 @@
  * alone.
  */
 
-#include "dicts/base_dict_compiler.hpp"
+#include "dicts/base_dict_compiler.hh"
 
 #include <map>
 #include <string>

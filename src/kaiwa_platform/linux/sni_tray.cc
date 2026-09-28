@@ -13,11 +13,11 @@
 /// dispatched by Platform::pump(), so the menu provider is asked there,
 /// as on Windows.
 
-#include "kaiwa/platform/platform.hpp"
-#include "kaiwa/platform/tray.hpp"
-#include "dbus.hpp"
-#include "icon_embedded.hpp"
-#include "linux_internal.hpp"
+#include "kaiwa/platform/platform.hh"
+#include "kaiwa/platform/tray.hh"
+#include "dbus.hh"
+#include "icon_embedded.hh"
+#include "linux_internal.hh"
 
 #include "logger/log.hpp"
 

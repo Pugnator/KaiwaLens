@@ -12,7 +12,7 @@
 
 #include <gtest/gtest.h>
 
-#include "lang_table.hpp"
+#include "lang_table.hh"
 
 #include <algorithm>
 #include <cctype>

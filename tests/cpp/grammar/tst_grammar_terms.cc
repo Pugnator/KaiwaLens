@@ -17,9 +17,9 @@
 
 #include <gtest/gtest.h>
 
-#include "../dict_requirements.hpp"
-#include "nihongo/grammar/word_analyzer.hpp"
-#include "ui_text.hpp"
+#include "../dict_requirements.hh"
+#include "nihongo/grammar/word_analyzer.hh"
+#include "ui_text.hh"
 
 #include <set>
 #include <string>

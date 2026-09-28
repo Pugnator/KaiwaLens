@@ -1,5 +1,5 @@
 #include "gtest/gtest.h"
-#include "kaiwalens.hpp"
+#include "kaiwalens.hh"
 
 namespace
 {

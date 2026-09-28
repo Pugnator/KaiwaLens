@@ -12,7 +12,7 @@
 
 #include <gtest/gtest.h>
 
-#include "jtext/jtext_layout.hpp"
+#include "jtext/jtext_layout.hh"
 
 #include <string>
 #include <vector>

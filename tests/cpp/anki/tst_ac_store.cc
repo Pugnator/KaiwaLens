@@ -1,13 +1,13 @@
 /**
  * @file tst_ac_store.cc
- * @brief Unit tests for ac_store.hpp/cc — SQLite repository.
+ * @brief Unit tests for ac_store.hh/cc — SQLite repository.
  *
  * Covers schema creation, study_items CRUD, exported_notes CRUD,
  * sync_meta, upsert idempotency, and query filters.
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/anki/ac_store.hpp"
+#include "nihongo/anki/ac_store.hh"
 #include <algorithm>
 #include <filesystem>
 #include <chrono>

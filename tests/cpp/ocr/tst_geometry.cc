@@ -17,7 +17,7 @@
  * say what the right answer was.
  *
  * The second half is differential, against OpenCV, while OpenCV is still
- * here. The tolerance is stated in `geometry.hpp` and was fixed before the
+ * here. The tolerance is stated in `geometry.hh` and was fixed before the
  * code was written — contour count exact, area within 1% or 1 px², bounding
  * box within 1 px, min-area-rect corners within 1.5 px after matching each to
  * its nearest partner.
@@ -25,7 +25,7 @@
 
 #include <gtest/gtest.h>
 
-#include "ocr/geometry.hpp"
+#include "ocr/geometry.hh"
 
 #include <opencv2/imgproc.hpp>
 #if __has_include(<opencv2/geometry.hpp>)
@@ -78,7 +78,7 @@ struct Canvas
     cv::Mat mat() const
     {
         // OpenCV writes its labels into the image it is given, so it gets a
-        // copy. That difference is deliberate and documented in geometry.hpp.
+        // copy. That difference is deliberate and documented in geometry.hh.
         return cv::Mat(h, w, CV_8UC1, const_cast<uint8_t *>(px.data())).clone();
     }
 };

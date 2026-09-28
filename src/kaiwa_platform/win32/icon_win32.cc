@@ -7,8 +7,8 @@
 /// only the small one, so its card showed GLFW's generic icon in Alt+Tab;
 /// it now gets the game's full treatment.
 
-#include "kaiwa/platform/icon.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/icon.hh"
+#include "win32_internal.hh"
 
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32

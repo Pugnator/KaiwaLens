@@ -6,10 +6,10 @@
 /// <dir>/cmd created by the lock's holder. It needs no window, so it lives
 /// in kaiwa_platform_core and cpp_tests can run two of everything.
 
-#include "instance_unix.hpp"
-#include "linux_internal.hpp"
+#include "instance_unix.hh"
+#include "linux_internal.hh"
 
-#include "kaiwa/platform/events.hpp"
+#include "kaiwa/platform/events.hh"
 
 #include <cerrno>
 #include <chrono>

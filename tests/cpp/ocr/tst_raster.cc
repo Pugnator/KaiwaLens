@@ -15,7 +15,7 @@
 
 #include <gtest/gtest.h>
 
-#include "ocr/raster.hpp"
+#include "ocr/raster.hh"
 
 #include <opencv2/imgproc.hpp>
 #if __has_include(<opencv2/geometry.hpp>)

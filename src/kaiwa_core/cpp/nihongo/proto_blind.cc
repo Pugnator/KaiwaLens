@@ -6,7 +6,7 @@
 /// things a player may say are linguistic categories, so giving a useful clue
 /// requires knowing the structure. The strong player must teach to win.
 
-#include "nihongo/proto_lab.hpp"
+#include "nihongo/proto_lab.hh"
 
 #include <algorithm>
 #include <sstream>

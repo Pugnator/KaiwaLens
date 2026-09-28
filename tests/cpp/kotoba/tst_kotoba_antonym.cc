@@ -5,7 +5,7 @@
  * Synthetic data only. Without kotoba_antonym.cc nothing here links; without
  * the fairness rules inside generateRound the assertions below fail.
  */
-#include "nihongo/kotoba_antonym.hpp"
+#include "nihongo/kotoba_antonym.hh"
 
 #include <gtest/gtest.h>
 

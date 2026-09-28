@@ -6,7 +6,7 @@
  * version pulled <iostream>, <sstream>, <fstream>, <random> and <stack> into
  * all 70 translation units that include it, two of which it never used.
  */
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 #include <chrono>

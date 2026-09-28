@@ -15,7 +15,7 @@
 
 #include <gtest/gtest.h>
 
-#include "dicts/game_corpus.hpp"
+#include "dicts/game_corpus.hh"
 
 #include <SQLiteCpp/SQLiteCpp.h>
 

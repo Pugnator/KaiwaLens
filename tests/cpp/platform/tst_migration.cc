@@ -10,8 +10,8 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/locations.hpp"
-#include "kaiwa/platform/migration.hpp"
+#include "kaiwa/platform/locations.hh"
+#include "kaiwa/platform/migration.hh"
 
 #include <algorithm>
 #include <filesystem>

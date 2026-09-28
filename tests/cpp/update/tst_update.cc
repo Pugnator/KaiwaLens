@@ -14,8 +14,8 @@
 
 #include "gtest/gtest.h"
 #include <string>
-#include "kaiwalens.hpp"
-#include "../dict_requirements.hpp"
+#include "kaiwalens.hh"
+#include "../dict_requirements.hh"
 
 namespace
 {

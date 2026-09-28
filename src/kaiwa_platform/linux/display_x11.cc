@@ -8,10 +8,10 @@
 /// already has an answer for (the primary monitor; a size saved at once).
 /// Monitors and scale come from GLFW; geometry from GLFW too.
 
-#include "kaiwa/platform/display.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "linux_internal.hpp"
-#include "x11_internal.hpp"
+#include "kaiwa/platform/display.hh"
+#include "kaiwa/platform/platform.hh"
+#include "linux_internal.hh"
+#include "x11_internal.hh"
 
 namespace Kaiwa::Platform
 {

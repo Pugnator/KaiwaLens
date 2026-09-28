@@ -16,11 +16,11 @@
 /// Battle on a Wayland session with no XWayland - it does what GLFW alone
 /// can, as overlay_glfw.cc used to.
 
-#include "kaiwa/platform/input_region.hpp"
-#include "kaiwa/platform/overlay.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "linux_internal.hpp"
-#include "x11_internal.hpp"
+#include "kaiwa/platform/input_region.hh"
+#include "kaiwa/platform/overlay.hh"
+#include "kaiwa/platform/platform.hh"
+#include "linux_internal.hh"
+#include "x11_internal.hh"
 
 #include <X11/Xutil.h>
 #include <X11/extensions/shape.h>

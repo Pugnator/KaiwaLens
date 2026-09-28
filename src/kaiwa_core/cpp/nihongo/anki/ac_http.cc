@@ -3,7 +3,7 @@
  * @brief Minimal libcurl POST wrapper for AnkiConnect.
  */
 
-#include "ac_http.hpp"
+#include "ac_http.hh"
 #include <curl/curl.h>
 #include <algorithm>
 #include <cctype>

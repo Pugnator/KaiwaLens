@@ -2,7 +2,7 @@
 /// @brief A Windows known folder as a path (spec 027): the locations, the
 /// install mode and the move all ask for them.
 
-#include "win32_internal.hpp"
+#include "win32_internal.hh"
 
 #include <shlobj.h>
 

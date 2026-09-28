@@ -15,10 +15,10 @@
 /// replacing its files under it. It stops nobody from starting: each account
 /// runs its own copy, with its own data.
 
-#include "kaiwa/platform/install.hpp"
-#include "kaiwa/platform/instance.hpp"
+#include "kaiwa/platform/install.hh"
+#include "kaiwa/platform/instance.hh"
 #include "logger/log.hpp"
-#include "win32_internal.hpp"
+#include "win32_internal.hh"
 
 #include <sddl.h>
 

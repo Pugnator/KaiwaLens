@@ -10,7 +10,7 @@
 
 #include <algorithm>
 
-#include "word_card_model.hpp"
+#include "word_card_model.hh"
 
 namespace
 {

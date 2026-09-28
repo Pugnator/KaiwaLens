@@ -12,9 +12,9 @@
  */
 
 #include <nihongo/kotoba_bridge.h>
-#include <nihongo/kotoba_battle.hpp>
-#include <settings/manager.hpp>
-#include "../dict_requirements.hpp"
+#include <nihongo/kotoba_battle.hh>
+#include <settings/manager.hh>
+#include "../dict_requirements.hh"
 
 #include <gtest/gtest.h>
 

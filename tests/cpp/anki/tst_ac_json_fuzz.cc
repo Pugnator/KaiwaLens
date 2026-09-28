@@ -7,7 +7,7 @@
  */
 
 #include <gtest/gtest.h>
-#include "nihongo/anki/ac_json.hpp"
+#include "nihongo/anki/ac_json.hh"
 #include <string>
 
 using namespace Anki;

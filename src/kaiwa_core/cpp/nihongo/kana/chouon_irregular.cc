@@ -1,12 +1,12 @@
-#include "kana_proc.hpp"
+#include "kana_proc.hh"
 #include <algorithm>
 #include <string>
 #include <string_view>
 #include <cstdint>
 #include <list>
 #include <logger/log.hpp>
-#include "metrics/profiler.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "metrics/profiler.hh"
+#include "nihongo/unicode_convert.hh"
 
 namespace
 {

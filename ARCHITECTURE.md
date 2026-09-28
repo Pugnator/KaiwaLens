@@ -171,7 +171,7 @@ grade "common" for the games.
 ## Runtime and lifecycle
 
 Library initialization is explicit: shells call `kaiwaCoreInit()` /
-`kaiwaCoreShutdown()` (`kaiwa_runtime.hpp`); loading the library has no side
+`kaiwaCoreShutdown()` (`kaiwa_runtime.hh`); loading the library has no side
 effects (#366 — DllMain used to parse config under the loader lock).
 Configuration is YAML per install directory; each shell owns its corpus
 location, so the OCR app and the game never share state unless pointed at the

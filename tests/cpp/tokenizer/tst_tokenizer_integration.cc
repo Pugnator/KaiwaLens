@@ -9,10 +9,10 @@
 
 #include <gtest/gtest.h>
 
-#include "dict_search.hpp"
-#include "kaiwalens.hpp"
-#include "nihongo/tokenizer.hpp"
-#include "nihongo/tokenizer_dicts.hpp"
+#include "dict_search.hh"
+#include "kaiwalens.hh"
+#include "nihongo/tokenizer.hh"
+#include "nihongo/tokenizer_dicts.hh"
 
 #include <cstddef>
 #include <memory>

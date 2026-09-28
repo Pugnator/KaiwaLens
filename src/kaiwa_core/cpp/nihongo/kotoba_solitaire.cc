@@ -3,7 +3,7 @@
  * @brief Kanji Solitaire match rules (D21 + D22; see the header).
  */
 
-#include "nihongo/kotoba_solitaire.hpp"
+#include "nihongo/kotoba_solitaire.hh"
 
 #include <algorithm>
 #include <climits>

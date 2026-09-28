@@ -10,7 +10,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/install.hpp"
+#include "kaiwa/platform/install.hh"
 
 #include <filesystem>
 #include <vector>

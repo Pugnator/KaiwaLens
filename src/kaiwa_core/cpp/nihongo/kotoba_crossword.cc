@@ -7,7 +7,7 @@
  * direction (H/V). Uses up to maxIterations backtrack attempts.
  */
 
-#include "kotoba_crossword.hpp"
+#include "kotoba_crossword.hh"
 #include "logger/log.hpp"
 
 #include <algorithm>
@@ -17,7 +17,7 @@
 #include <random>
 #include <chrono>
 #include <unordered_set>
-#include <util/string_hash.hpp>
+#include <util/string_hash.hh>
 
 namespace Kotoba
 {

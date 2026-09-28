@@ -7,15 +7,15 @@
  *   - `Tokenizer.words(text)`    → array of word strings
  */
 
-#include "dict_search.hpp"
-#include "dicts/dict_mgmt.hpp"
-#include "nihongo/tokenizer.hpp"
-#include "nihongo/tokenizer_dicts.hpp"
-#include "nihongo/tokenizer_factory.hpp"
-#include "nihongo/grammar/unidic_lemmatizer_source.hpp"
-#include <luabind/lua_bind.hpp>
+#include "dict_search.hh"
+#include "dicts/dict_mgmt.hh"
+#include "nihongo/tokenizer.hh"
+#include "nihongo/tokenizer_dicts.hh"
+#include "nihongo/tokenizer_factory.hh"
+#include "nihongo/grammar/unidic_lemmatizer_source.hh"
+#include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace LuaScripting
 {

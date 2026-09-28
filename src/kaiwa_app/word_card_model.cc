@@ -3,12 +3,12 @@
  * @brief Span arithmetic for the word card header (#338).
  */
 
-#include "word_card_model.hpp"
+#include "word_card_model.hh"
 
-#include "nihongo/furigana.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include "ui_text.hpp"
-#include "metrics/profiler.hpp"
+#include "nihongo/furigana.hh"
+#include "nihongo/unicode_convert.hh"
+#include "ui_text.hh"
+#include "metrics/profiler.hh"
 
 #include <algorithm>
 

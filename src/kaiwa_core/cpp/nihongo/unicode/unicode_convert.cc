@@ -1,6 +1,6 @@
-#include "nihongo/unicode_convert.hpp"
-#include "kaiwa_api.hpp"
-#include "metrics/profiler.hpp"
+#include "nihongo/unicode_convert.hh"
+#include "kaiwa_api.hh"
+#include "metrics/profiler.hh"
 
 #include <cstdint>
 

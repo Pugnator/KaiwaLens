@@ -2,7 +2,7 @@
  * @file reading_strip.cc
  * @brief Placement, wrapping, the strip model and its log line (spec 022).
  */
-#include "reading_strip.hpp"
+#include "reading_strip.hh"
 
 #include <algorithm>
 #include <string>

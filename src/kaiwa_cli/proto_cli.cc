@@ -6,10 +6,10 @@
 /// and dead loops, and it uses the same engine the human drives, so anything
 /// it finds is reproducible from the same seed.
 
-#include "proto_cli.hpp"
+#include "proto_cli.hh"
 
-#include "dict_search.hpp"
-#include "nihongo/proto_lab.hpp"
+#include "dict_search.hh"
+#include "nihongo/proto_lab.hh"
 
 #include <cmath>
 #include <iostream>

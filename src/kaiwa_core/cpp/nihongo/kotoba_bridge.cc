@@ -9,10 +9,10 @@
 
 #include "nihongo/kotoba_bridge.h"
 
-#include "nihongo/kotoba_battle.hpp"
-#include "anki/ac_json.hpp"
-#include "kaiwa_runtime.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/kotoba_battle.hh"
+#include "anki/ac_json.hh"
+#include "kaiwa_runtime.hh"
+#include "nihongo/unicode_convert.hh"
 #include "logger/log.hpp"
 
 #include <algorithm>

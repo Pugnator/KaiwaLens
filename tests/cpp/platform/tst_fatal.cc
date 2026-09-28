@@ -8,7 +8,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/fatal.hpp"
+#include "kaiwa/platform/fatal.hh"
 
 #include <exception>
 #include <stdexcept>

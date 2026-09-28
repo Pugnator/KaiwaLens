@@ -3,12 +3,12 @@
  * @brief ImGui half of the kanji stroke renderer (#194).
  */
 
-#include "kanji_stroke_widget.hpp"
+#include "kanji_stroke_widget.hh"
 
 #include "imgui.h"
-#include "kaiwa_app.hpp"
-#include "kaiwa_snippet.hpp"
-#include "nihongo/kanji_strokes.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa_snippet.hh"
+#include "nihongo/kanji_strokes.hh"
 
 #include <algorithm>
 #include <cfloat>

@@ -1,23 +1,23 @@
 #include "logger/log.hpp"
-#include "kaiwalens.hpp"
-#include "kaiwa_runtime.hpp"
-#include "kaiwa/platform/fatal.hpp"
-#include "kaiwa/platform/locations.hpp"
-#include "kaiwa/platform/migration.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "kaiwalens.hh"
+#include "kaiwa_runtime.hh"
+#include "kaiwa/platform/fatal.hh"
+#include "kaiwa/platform/locations.hh"
+#include "kaiwa/platform/migration.hh"
+#include "nihongo/unicode_convert.hh"
 #include <iostream>
 #include <algorithm>
 #include <ranges>
-#include "dict_search.hpp"
-#include "learn_cli.hpp"
-#include "proto_cli.hpp"
-#include "nihongo/tokenizer.hpp"
-#include "nihongo/tokenizer_dicts.hpp"
-#include "nihongo/tokenizer_factory.hpp"
-#include "nihongo/kanji_similarity.hpp"
-#include "nihongo/grammar/lemmatizer.hpp"
-#include "nihongo/grammar/unidic_lemmatizer_source.hpp"
-#include "nihongo/grammar/stemmer.hpp"
+#include "dict_search.hh"
+#include "learn_cli.hh"
+#include "proto_cli.hh"
+#include "nihongo/tokenizer.hh"
+#include "nihongo/tokenizer_dicts.hh"
+#include "nihongo/tokenizer_factory.hh"
+#include "nihongo/kanji_similarity.hh"
+#include "nihongo/grammar/lemmatizer.hh"
+#include "nihongo/grammar/unidic_lemmatizer_source.hh"
+#include "nihongo/grammar/stemmer.hh"
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -31,11 +31,11 @@ using enum AcStatus;
 using enum AcLogLevel;
 
 // The YAML_CPP_STATIC_DEFINE that used to sit here is gone for the same
-// reason it left settings/manager.hpp: yaml-cpp is built shared, and claiming
+// reason it left settings/manager.hh: yaml-cpp is built shared, and claiming
 // otherwise duplicates its symbols into every translation unit (#381).
-#include "settings/manager.hpp"
-#include "update/model_updater.hpp"
-#include "dicts/game_corpus.hpp"
+#include "settings/manager.hh"
+#include "update/model_updater.hh"
+#include "dicts/game_corpus.hh"
 
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
 #include <windows.h>

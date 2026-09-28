@@ -14,8 +14,8 @@
  */
 #include <gtest/gtest.h>
 
-#include "nihongo/kotoba_store.hpp"
-#include "nihongo/review_scheduler.hpp"
+#include "nihongo/kotoba_store.hh"
+#include "nihongo/review_scheduler.hh"
 
 #include <filesystem>
 #include <random>

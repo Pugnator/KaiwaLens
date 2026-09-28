@@ -8,10 +8,10 @@
 /// of tomorrow's anchors. Nothing is scored except whether the guess came
 /// before the reveal, and a second-look guess is never counted as a first.
 
-#include "learn_cli.hpp"
+#include "learn_cli.hh"
 
-#include "dict_search.hpp"
-#include "nihongo/learn_run.hpp"
+#include "dict_search.hh"
+#include "nihongo/learn_run.hh"
 
 #include <iostream>
 #include <set>

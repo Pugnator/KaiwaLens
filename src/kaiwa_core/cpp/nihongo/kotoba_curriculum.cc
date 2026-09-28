@@ -3,7 +3,7 @@
  * @brief Curriculum pack parsing (#353).
  */
 
-#include "nihongo/kotoba_curriculum.hpp"
+#include "nihongo/kotoba_curriculum.hh"
 #include "logger/log.hpp"
 
 #include "yaml-cpp/yaml.h"

@@ -63,7 +63,7 @@ def ratio(fg: int, bg: int) -> float:
 
 
 # Every pair in which one role paints text on top of another. Derived from
-# how the roles are documented in kaiwa_theme.hpp: ink/inkSoft are text,
+# how the roles are documented in kaiwa_theme.hh: ink/inkSoft are text,
 # ground/surface/surfaceAlt are the things text sits on, accentInk is text on
 # accent, and success/warning/danger are status text drawn on ground and
 # surface.

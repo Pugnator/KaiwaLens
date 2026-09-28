@@ -1,7 +1,7 @@
 #include "gtest/gtest.h"
-#include "kaiwalens.hpp"
-#include "nihongo/unidic_search.hpp"
-#include "../dict_requirements.hpp"
+#include "kaiwalens.hh"
+#include "nihongo/unidic_search.hh"
+#include "../dict_requirements.hh"
 
 namespace
 {

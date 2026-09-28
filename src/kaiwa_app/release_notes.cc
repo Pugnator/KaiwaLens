@@ -1,7 +1,7 @@
 /// @file release_notes.cc
 /// @brief Parsing the changelog, and deciding which greeting a launch earns.
 
-#include "release_notes.hpp"
+#include "release_notes.hh"
 
 #include <algorithm>
 #include <cctype>

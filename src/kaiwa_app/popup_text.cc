@@ -1,16 +1,16 @@
 /**
  * @file popup_text.cc
- * @brief Text helpers for the OCR result popups (see popup_text.hpp).
+ * @brief Text helpers for the OCR result popups (see popup_text.hh).
  */
 
-#include "popup_text.hpp"
+#include "popup_text.hh"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <type_traits>
 
-#include "text_utf.hpp"
+#include "text_utf.hh"
 
 namespace PopupText
 {

@@ -1,15 +1,15 @@
-#include "kaiwa_app.hpp"
-#include "ui_text.hpp"
+#include "kaiwa_app.hh"
+#include "ui_text.hh"
 #include "logger/log.hpp"
-#include "settings/manager.hpp"
-#include "kaiwa/platform/hotkeys.hpp"
+#include "settings/manager.hh"
+#include "kaiwa/platform/hotkeys.hh"
 
 #include <atomic>
 #include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 /*
  * KaiwaLens's hotkeys: which keys, from settings, and what each one does.

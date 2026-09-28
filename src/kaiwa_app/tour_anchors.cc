@@ -3,13 +3,13 @@
  * @brief Where the things the focus tour points at are. See the header.
  */
 
-#include "tour_anchors.hpp"
+#include "tour_anchors.hh"
 
-#include "kaiwa_app.hpp"
+#include "kaiwa_app.hh"
 
 #include "imgui.h"
 #include <GLFW/glfw3.h>
-#include "kaiwa/platform/display.hpp"
+#include "kaiwa/platform/display.hh"
 
 #include <map>
 

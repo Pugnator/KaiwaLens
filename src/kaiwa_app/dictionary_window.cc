@@ -7,15 +7,15 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
-#include "kaiwa_snippet.hpp"
-#include "kanji_stroke_widget.hpp"
-#include "ui_text.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
+#include "kaiwa_snippet.hh"
+#include "kanji_stroke_widget.hh"
+#include "ui_text.hh"
+#include "nihongo/unicode_convert.hh"
 
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 namespace ui = KaiwaUI::Text;
 

@@ -3,7 +3,7 @@
  * @brief Minimal JSON builder and parser implementation.
  */
 
-#include "ac_json.hpp"
+#include "ac_json.hh"
 #include <array>
 #include <cctype>
 #include <cstdlib>

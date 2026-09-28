@@ -13,7 +13,7 @@
 
 #include <gtest/gtest.h>
 
-#include "kaiwa/platform/locations.hpp"
+#include "kaiwa/platform/locations.hh"
 
 #include <array>
 #include <map>

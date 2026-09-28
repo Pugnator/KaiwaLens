@@ -17,7 +17,7 @@
 
 #include <gtest/gtest.h>
 
-#include "ocr/postprocess.hpp"
+#include "ocr/postprocess.hh"
 
 using Kaiwa::OCR::countFragments;
 using Kaiwa::OCR::DetectedBox;

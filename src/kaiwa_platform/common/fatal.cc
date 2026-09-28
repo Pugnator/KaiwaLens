@@ -1,8 +1,8 @@
 /// @file fatal.cc
 /// @brief The last resort for an error nothing else handled (see
-/// fatal.hpp).
+/// fatal.hh).
 
-#include "kaiwa/platform/fatal.hpp"
+#include "kaiwa/platform/fatal.hh"
 
 #include "logger/log.hpp"
 #include <tinylog/tinylog.hpp>

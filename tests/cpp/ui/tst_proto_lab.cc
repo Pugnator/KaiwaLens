@@ -12,10 +12,10 @@
 
 #include <gtest/gtest.h>
 
-#include "../dict_requirements.hpp"
-#include "nihongo/proto_lab.hpp"
+#include "../dict_requirements.hh"
+#include "nihongo/proto_lab.hh"
 
-#include <dict_search.hpp>
+#include <dict_search.hh>
 
 namespace
 {

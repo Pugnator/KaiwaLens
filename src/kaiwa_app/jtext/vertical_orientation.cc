@@ -3,7 +3,7 @@
  * @brief The UTR #50 lookup over the generated ranges (spec 025, R12).
  */
 
-#include "vertical_orientation.hpp"
+#include "vertical_orientation.hh"
 
 #include <algorithm>
 #include <iterator>

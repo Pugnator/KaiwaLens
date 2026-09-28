@@ -8,9 +8,9 @@
  * boundary and that no distractor is defensible.
  */
 
-#include <nihongo/kotoba_cloze.hpp>
-#include <nihongo/kotoba_battle.hpp>
-#include "../dict_requirements.hpp"
+#include <nihongo/kotoba_cloze.hh>
+#include <nihongo/kotoba_battle.hh>
+#include "../dict_requirements.hh"
 
 #include <gtest/gtest.h>
 

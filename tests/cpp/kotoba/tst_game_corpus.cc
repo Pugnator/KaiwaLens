@@ -13,11 +13,11 @@
  * fully populated source, which CI machines do not have.
  */
 
-#include <nihongo/kotoba_battle.hpp>
-#include <dict_search.hpp>
-#include <kaiwa_runtime.hpp>
-#include <settings/manager.hpp>
-#include <dicts/game_corpus.hpp>
+#include <nihongo/kotoba_battle.hh>
+#include <dict_search.hh>
+#include <kaiwa_runtime.hh>
+#include <settings/manager.hh>
+#include <dicts/game_corpus.hh>
 
 #include <SQLiteCpp/SQLiteCpp.h>
 #include <gtest/gtest.h>

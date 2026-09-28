@@ -6,9 +6,9 @@
  * action that follows each live in `src/kaiwa_core/lua/speech/voice.lua`,
  * where the pure half is unit tested without a registry.
  */
-#include "nihongo/voice_setup.hpp"
+#include "nihongo/voice_setup.hh"
 
-#include <luabind/lua_facade.hpp>
+#include <luabind/lua_facade.hh>
 #include "logger/log.hpp"
 
 namespace Kaiwa::Speech

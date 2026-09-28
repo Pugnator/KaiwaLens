@@ -1,4 +1,4 @@
-#include "dicts/jm_dict_compiler_v2.hpp"
+#include "dicts/jm_dict_compiler_v2.hh"
 
 #include <array>
 #include <chrono>
@@ -11,19 +11,19 @@
 #include <SQLiteCpp/SQLiteCpp.h>
 #include <libxml/xmlreader.h>
 
-#include "dicts/jm_dict_compiler_common.hpp"
-#include "dicts/sqlite_pragma_tuner.hpp"
-#include "dicts/base_dict_compiler.hpp"
-#include "corpus_base.hpp"
-#include "dict_mgmt.hpp"
-#include "error.hpp"
+#include "dicts/jm_dict_compiler_common.hh"
+#include "dicts/sqlite_pragma_tuner.hh"
+#include "dicts/base_dict_compiler.hh"
+#include "corpus_base.hh"
+#include "dict_mgmt.hh"
+#include "error.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 #include <string_view>
-#include "settings/manager.hpp"
-#include "dicts/unpacker.hpp"
-#include "utils.hpp"
+#include "settings/manager.hh"
+#include "dicts/unpacker.hh"
+#include "utils.hh"
 
 namespace
 {

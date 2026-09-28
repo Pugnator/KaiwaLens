@@ -1,7 +1,7 @@
 #include <lua.hpp>
-#include <luabind/lua_bind.hpp>
+#include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
-#include <luabind/module_config.hpp>
+#include <luabind/module_config.hh>
 
 namespace LuaScripting
 {

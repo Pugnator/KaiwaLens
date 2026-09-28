@@ -345,18 +345,18 @@ kaiwa_embed_release_notes(KaiwaCPP_tests)
 add_dependencies(KaiwaCPP_tests ac_c_contract)
 
 target_include_directories(KaiwaCPP_tests PUBLIC 
-    ${CMAKE_SOURCE_DIR}/src/kaiwa_platform  # linux/instance_unix.hpp (spec 026 T029)
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_platform  # linux/instance_unix.hh (spec 026 T029)
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include  # Public API headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include/nihongo/anki  # AnkiConnect public headers
-    ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp  # Internal source headers (ac_store.hpp, etc.)
-    ${CMAKE_SOURCE_DIR}/src/kaiwa_app  # popup_text.hpp (UI logic tests)
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp  # Internal source headers (ac_store.hh, etc.)
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app  # popup_text.hh (UI logic tests)
 )
 # Vendored: system headers, so our warnings stay on our code.
 target_include_directories(KaiwaCPP_tests SYSTEM PUBLIC
     ${GTestIncludes}
     ${CMAKE_SOURCE_DIR}/externals/curl/include  # For vendored libcurl
     ${CMAKE_SOURCE_DIR}/externals/picosha2  # SHA256 for model updater tests
-    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/readerwriterqueue  # kaiwa_snippet.hpp's queue
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/readerwriterqueue  # kaiwa_snippet.hh's queue
 )
 kaiwa_strict_warnings(KaiwaCPP_tests)
 
@@ -410,7 +410,7 @@ target_link_libraries(KaiwaCPP_tests PUBLIC
     # tst_lua_facade.cc says it "needs no lua_State access from the test
     # binary (see #300)", and that was true of the code it was written
     # against. It is not true of the build: LuaTableFacade::callInternal is a
-    # template in lua_facade.hpp, so it instantiates in THIS translation unit
+    # template in lua_facade.hh, so it instantiates in THIS translation unit
     # and calls lua_getfield, lua_pcallk and a dozen more directly.
     #
     # It linked anyway until now only because kaiwa_core.dll's import library

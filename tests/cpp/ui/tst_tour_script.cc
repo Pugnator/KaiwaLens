@@ -11,10 +11,10 @@
 
 #include <gtest/gtest.h>
 
-#include "lang_catalog.hpp"
-#include "lang_table.hpp"
-#include "tour_script.hpp"
-#include "ui_text.hpp"
+#include "lang_catalog.hh"
+#include "lang_table.hh"
+#include "tour_script.hh"
+#include "ui_text.hh"
 
 #include <algorithm>
 #include <cctype>

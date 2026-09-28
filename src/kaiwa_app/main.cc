@@ -8,57 +8,57 @@
 
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
-#include "rc.hpp"
+#include "rc.hh"
 #include "logger/log.hpp"
-#include "kaiwalens.hpp"
+#include "kaiwalens.hh"
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 #include <fstream>
-#include "kaiwa_snippet.hpp"
-#include "jtext/jtext_widget.hpp"
-#include "ocr_popups.hpp"
-#include "popup_host_window.hpp"
-#include "lookup_log.hpp"
-#include "nihongo/grammar/constructions.hpp"
-#include "nihongo/grammar/word_analyzer.hpp"
-#include "speech.hpp"
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
-#include "welcome_window.hpp"
-#include "kaiwa_runtime.hpp"
-#include <nihongo/kotoba_battle.hpp>
+#include "kaiwa_snippet.hh"
+#include "jtext/jtext_widget.hh"
+#include "ocr_popups.hh"
+#include "popup_host_window.hh"
+#include "lookup_log.hh"
+#include "nihongo/grammar/constructions.hh"
+#include "nihongo/grammar/word_analyzer.hh"
+#include "speech.hh"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
+#include "welcome_window.hh"
+#include "kaiwa_runtime.hh"
+#include <nihongo/kotoba_battle.hh>
 
-#include "settings/manager.hpp"
+#include "settings/manager.hh"
 #include <filesystem>
-#include "dicts/game_corpus.hpp"
-#include "focus_tour.hpp"
-#include "tour_anchors.hpp"
-#include "ui_text.hpp"
-#include "focus_layer.hpp"
-#include "practice_page.hpp"
-#include "capture_toast.hpp"
+#include "dicts/game_corpus.hh"
+#include "focus_tour.hh"
+#include "tour_anchors.hh"
+#include "ui_text.hh"
+#include "focus_layer.hh"
+#include "practice_page.hh"
+#include "capture_toast.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include "ocr/ocr_manager.hpp"
+#include "ocr/ocr_manager.hh"
 #endif
 
-#include "app_fonts.hpp"
-#include "metrics/profiler.hpp"
-#include "tray.hpp"
-#include "menu_window.hpp"
-#include "kaiwa/platform/crashdump.hpp"
-#include "kaiwa/platform/fatal.hpp"
-#include "kaiwa/platform/locations.hpp"
-#include "kaiwa/platform/migration.hpp"
-#include "kaiwa/platform/platform.hpp"
-#include "kaiwa/platform/desktop.hpp"
-#include "window_identity.hpp"
-#include "kaiwa/platform/clipboard.hpp"
-#include "kaiwa/platform/session_lock.hpp"
-#include "kaiwa/platform/overlay.hpp"
-#include "kaiwa/platform/instance.hpp"
-#include "kaiwa/platform/prompt.hpp"
-#include "kaiwa/platform/icon.hpp"
+#include "app_fonts.hh"
+#include "metrics/profiler.hh"
+#include "tray.hh"
+#include "menu_window.hh"
+#include "kaiwa/platform/crashdump.hh"
+#include "kaiwa/platform/fatal.hh"
+#include "kaiwa/platform/locations.hh"
+#include "kaiwa/platform/migration.hh"
+#include "kaiwa/platform/platform.hh"
+#include "kaiwa/platform/desktop.hh"
+#include "window_identity.hh"
+#include "kaiwa/platform/clipboard.hh"
+#include "kaiwa/platform/session_lock.hh"
+#include "kaiwa/platform/overlay.hh"
+#include "kaiwa/platform/instance.hh"
+#include "kaiwa/platform/prompt.hh"
+#include "kaiwa/platform/icon.hh"
 
 namespace
 {
@@ -512,7 +512,7 @@ static int runKaiwaLens(int argc, char **argv)
     // UI host's kaiwa_l10n test checks Cyrillic, the status glyphs and
     // kana against the live atlas (spec 024, research R12).
     // The bundled fonts through FreeType, with the fallback merged and the
-    // Japanese font's own vertical glyphs reachable (app_fonts.hpp).
+    // Japanese font's own vertical glyphs reachable (app_fonts.hh).
     KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont)->Scale = 2.0f;
 
     // OPENGLFW

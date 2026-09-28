@@ -1,10 +1,10 @@
-#include "kana_proc.hpp"
-#include "nihongo/kanjidict_search.hpp"
-#include "nihongo/unicode_convert.hpp"
-#include "error.hpp"
-#include "util/compiler.hpp"
+#include "kana_proc.hh"
+#include "nihongo/kanjidict_search.hh"
+#include "nihongo/unicode_convert.hh"
+#include "error.hh"
+#include "util/compiler.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
 
 #include <charconv> // std::from_chars — transitive on MinGW, not on libc++

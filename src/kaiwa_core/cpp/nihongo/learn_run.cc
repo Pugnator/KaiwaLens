@@ -1,12 +1,12 @@
 /// @file learn_run.cc
 /// @brief Dealing a day's new words in clusters, and judging a guess at one.
 
-#include "nihongo/learn_run.hpp"
+#include "nihongo/learn_run.hh"
 
-#include "dict_search.hpp"
-#include "nihongo/kotoba_curriculum.hpp"
-#include "nihongo/kotoba_jukugo.hpp"
-#include "nihongo/unicode_convert.hpp"
+#include "dict_search.hh"
+#include "nihongo/kotoba_curriculum.hh"
+#include "nihongo/kotoba_jukugo.hh"
+#include "nihongo/unicode_convert.hh"
 
 #include <algorithm>
 #include <cctype>

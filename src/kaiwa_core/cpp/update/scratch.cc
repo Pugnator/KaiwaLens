@@ -3,7 +3,7 @@
  * @brief Transient download files, and the rules that empty them. See the header.
  */
 
-#include "update/scratch.hpp"
+#include "update/scratch.hh"
 
 #include "logger/log.hpp"
 

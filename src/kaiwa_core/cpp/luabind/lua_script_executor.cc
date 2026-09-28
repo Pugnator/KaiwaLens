@@ -1,8 +1,8 @@
-#include <luabind/lua_script_executor.hpp>
+#include <luabind/lua_script_executor.hh>
 #include "logger/log.hpp"
-#include <luabind/lua_context.hpp>
-#include <luabind/lua_bind.hpp>
-#include "metrics/profiler.hpp"
+#include <luabind/lua_context.hh>
+#include <luabind/lua_bind.hh>
+#include "metrics/profiler.hh"
 
 namespace LuaScripting
 {

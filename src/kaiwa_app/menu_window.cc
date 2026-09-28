@@ -1,19 +1,19 @@
 /// @file menu_window.cc
 /// @brief The tray menu as a window (spec 026 T064). See the header.
 
-#include "menu_window.hpp"
+#include "menu_window.hh"
 
-#include "kaiwa_app.hpp"
-#include "kaiwa_theme.hpp"
+#include "kaiwa_app.hh"
+#include "kaiwa_theme.hh"
 #include "logger/log.hpp"
-#include "tray.hpp"
-#include "ui_text.hpp"
+#include "tray.hh"
+#include "ui_text.hh"
 
 #include "imgui.h"
 #include <GLFW/glfw3.h>
 
-#include "metrics/profiler.hpp"
-#include "window_show.hpp"
+#include "metrics/profiler.hh"
+#include "window_show.hh"
 
 namespace KaiwaMenu
 {

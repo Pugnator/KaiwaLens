@@ -3,9 +3,9 @@
 
 #ifdef KAIWA_HAS_PADDLEOCR
 
-#include "image_utils.hpp"
-#include "ocr/ocr_log.hpp"
-#include "ocr/raster.hpp"
+#include "image_utils.hh"
+#include "ocr/ocr_log.hh"
+#include "ocr/raster.hh"
 
 #include <cstring>
 

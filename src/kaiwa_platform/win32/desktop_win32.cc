@@ -3,7 +3,7 @@
 /// The Start menu and desktop shortcuts come from kaiwa.iss and
 /// kotoba.iss; the application has nothing to write.
 
-#include "kaiwa/platform/desktop.hpp"
+#include "kaiwa/platform/desktop.hh"
 
 namespace Kaiwa::Platform::Desktop
 {

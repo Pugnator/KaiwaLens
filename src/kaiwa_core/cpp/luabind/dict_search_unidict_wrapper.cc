@@ -1,8 +1,8 @@
-#include "dict_search.hpp"
-#include "nihongo/unidic_search.hpp"
-#include <luabind/lua_bind.hpp>
+#include "dict_search.hh"
+#include "nihongo/unidic_search.hh"
+#include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
+#include "metrics/profiler.hh"
 
 namespace LuaScripting
 {

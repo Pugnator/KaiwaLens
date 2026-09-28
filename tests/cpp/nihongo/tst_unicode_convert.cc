@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "nihongo/unicode_convert.hpp"
+#include "nihongo/unicode_convert.hh"
 
 namespace
 {

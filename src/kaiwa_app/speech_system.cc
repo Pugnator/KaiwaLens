@@ -8,9 +8,9 @@
  * rather than the 2.5% of sentences the audio dictionary happens to cover.
  * speech-dispatcher is the same choice on Linux.
  */
-#include "speech.hpp"
+#include "speech.hh"
 
-#include "kaiwa/platform/speech.hpp"
+#include "kaiwa/platform/speech.hh"
 
 #include <atomic>
 

@@ -7,10 +7,10 @@
  * building the real pool; what matters here is that a round is fair.
  */
 
-#include <nihongo/kotoba_gairaigo.hpp>
-#include <nihongo/kotoba_battle.hpp>
-#include "../dict_requirements.hpp"
-#include <nihongo/unicode_convert.hpp>
+#include <nihongo/kotoba_gairaigo.hh>
+#include <nihongo/kotoba_battle.hh>
+#include "../dict_requirements.hh"
+#include <nihongo/unicode_convert.hh>
 
 #include <gtest/gtest.h>
 

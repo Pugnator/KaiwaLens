@@ -3,7 +3,7 @@
 /// move of each file, and the record that lets a later start resume (spec
 /// 027 T020, research R5, data-model.md "MoveRecord").
 
-#include "kaiwa/platform/migration.hpp"
+#include "kaiwa/platform/migration.hh"
 
 #include <nlohmann/json.hpp>
 #include <picosha2/picosha2.h>

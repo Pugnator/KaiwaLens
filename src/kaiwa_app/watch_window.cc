@@ -29,40 +29,40 @@
  * path is untouched either way: it never used this file.
  */
 
-#include "kaiwa_app.hpp"
+#include "kaiwa_app.hh"
 #include "logger/log.hpp"
-#include "metrics/profiler.hpp"
-#include "settings/manager.hpp"
-#include "flashcard_save.hpp"
-#include "translation_worker.hpp"
+#include "metrics/profiler.hh"
+#include "settings/manager.hh"
+#include "flashcard_save.hh"
+#include "translation_worker.hh"
 // LOG_WARN/LOG_ERROR are defined here, not by the project logger. This must be
 // unconditional: the no-PaddleOCR branch below logs a warning, and pulling the
 // macro in only under KAIWA_HAS_PADDLEOCR meant that branch never compiled.
-#include "ocr/ocr_log.hpp"
+#include "ocr/ocr_log.hh"
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#include "kaiwa/platform/overlay.hpp"
+#include "kaiwa/platform/overlay.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include "kaiwa_snippet.hpp"
-#include "kaiwa_theme.hpp"
-#include "reading_strip.hpp"
-#include "reading_strip_window.hpp"
-#include "familiarity.hpp"
-#include "focus_tour.hpp"
+#include "kaiwa_snippet.hh"
+#include "kaiwa_theme.hh"
+#include "reading_strip.hh"
+#include "reading_strip_window.hh"
+#include "familiarity.hh"
+#include "focus_tour.hh"
 
 #include "imgui.h"
-#include "lookup_log.hpp"
-#include "nihongo/tokenizer.hpp"
-#include "nihongo/tokenizer_dicts.hpp"
-#include "nihongo/tokenizer_factory.hpp"
+#include "lookup_log.hh"
+#include "nihongo/tokenizer.hh"
+#include "nihongo/tokenizer_dicts.hh"
+#include "nihongo/tokenizer_factory.hh"
 
-#include "ocr/image_utils.hpp"
-#include "ocr/ocr_manager.hpp"
+#include "ocr/image_utils.hh"
+#include "ocr/ocr_manager.hh"
 #include <opencv2/core.hpp>
 
-#include "popup_text.hpp"
+#include "popup_text.hh"
 
 #include <algorithm>
 #include <optional>

@@ -22,12 +22,12 @@
 
 #include <opencv2/imgcodecs.hpp>
 
-#include "ocr/paddleocr_engine.hpp"
-#include "dict_search.hpp"
-#include "dicts/dict_mgmt.hpp"
-#include "nihongo/tokenizer.hpp"
-#include "nihongo/tokenizer_dicts.hpp"
-#include "nihongo/grammar/word_analyzer.hpp"
+#include "ocr/paddleocr_engine.hh"
+#include "dict_search.hh"
+#include "dicts/dict_mgmt.hh"
+#include "nihongo/tokenizer.hh"
+#include "nihongo/tokenizer_dicts.hh"
+#include "nihongo/grammar/word_analyzer.hh"
 
 #include <algorithm>
 #include <chrono>

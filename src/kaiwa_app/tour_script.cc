@@ -9,9 +9,9 @@
  * does not.
  */
 
-#include "tour_script.hpp"
+#include "tour_script.hh"
 
-#include "ui_text.hpp"
+#include "ui_text.hh"
 
 namespace Tour
 {

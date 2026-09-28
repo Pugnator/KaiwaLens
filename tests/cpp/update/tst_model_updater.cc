@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include "update/model_updater.hpp"
+#include "update/model_updater.hh"
 
 #include <picosha2.h>
 

@@ -1,7 +1,7 @@
 /// @file tray_menu.cc
 /// @brief The tray menu model (spec 026, data-model.md "TrayMenu").
 
-#include "kaiwa/platform/tray.hpp"
+#include "kaiwa/platform/tray.hh"
 
 namespace Kaiwa::Platform
 {

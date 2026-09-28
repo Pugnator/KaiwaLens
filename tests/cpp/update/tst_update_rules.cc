@@ -6,7 +6,7 @@
  */
 #include "gtest/gtest.h"
 
-#include <update/update_checker.hpp>
+#include <update/update_checker.hh>
 
 using Update::CheckOutcome;
 using Update::InstallLogVerdict;

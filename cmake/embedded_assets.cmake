@@ -58,7 +58,7 @@ function(kaiwa_add_embedded_assets target)
   # include_directories(include ... ${SRCDIR}) at
   # src/kaiwa_core/CMakeLists.txt:309, which orders include/ first on purpose:
   # cpp/luabind holds tripwire headers whose only content is
-  #   #error "Use <luabind/lua_bind.hpp> instead of including from cpp tree"
+  #   #error "Use <luabind/lua_bind.hh> instead of including from cpp tree"
   # Putting cpp/ first makes those win, and the whole luabind layer stops
   # compiling. The generator writes an absolute #include instead. (The
   # tripwires caught this the first time it was tried, which is what they are

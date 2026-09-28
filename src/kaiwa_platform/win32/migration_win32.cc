@@ -2,8 +2,8 @@
 /// @brief Where the old install folder is on Windows (spec 027 T020,
 /// research R3).
 
-#include "kaiwa/platform/migration.hpp"
-#include "win32_internal.hpp"
+#include "kaiwa/platform/migration.hh"
+#include "win32_internal.hh"
 
 #include <knownfolders.h>
 
