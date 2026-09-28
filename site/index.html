@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KaiwaLens</title>
+<meta name="description" content="Read the Japanese on your screen. KaiwaLens reads the Japanese in any part of your screen and shows the reading and meaning of each word. Free, offline, for Windows.">
+<!--
+  kaiwalens.org's home page. Source: site/index.html in the KaiwaLens
+  repository; deployed as /var/www/kaiwalens.org/index.html.
+
+  The download button is filled from /downloads/kaiwa_latest.json, the
+  manifest the application itself reads for updates, so a release updates
+  this page with no step of its own. Without it (no script, or the fetch
+  fails) the button still leads to the /downloads/ listing.
+-->
+<style>
+  :root {
+    --paper: #f6f1e7;
+    --surface: #fffdf8;
+    --ink: #1f1b16;
+    --ink-soft: #6b6257;
+    --line: #ddd3c2;
+    --accent: #b8862b;
+    --accent-ink: #fffdf8;
+    --shadow: rgba(0, 0, 0, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #16140f;
+      --surface: #221f18;
+      --ink: #f1ebdf;
+      --ink-soft: #aaa092;
+      --line: #3a342a;
+      --accent: #d9a441;
+      --accent-ink: #16140f;
+      --shadow: rgba(0, 0, 0, 0.45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans JP", sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 16px 64px; }
+  .banner { display: flex; align-items: center; justify-content: center; gap: 18px; }
+  .tile {
+    width: 62px; height: 62px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--line);
+    box-shadow: 0 3px 0 var(--shadow);
+    display: grid; place-items: center;
+    font: 44px/1 "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", serif;
+  }
+  .lens { width: 66px; height: 66px; }
+  h1 { text-align: center; font-size: 2.2rem; margin: 18px 0 2px; letter-spacing: 0.01em; }
+  .tagline { text-align: center; color: var(--ink-soft); font-size: 0.8rem; letter-spacing: 0.35em; margin: 0 0 32px; }
+  .lead { font-size: 1.2rem; text-align: center; margin: 0 0 8px; }
+  .intro { text-align: center; color: var(--ink-soft); margin: 0 auto 32px; max-width: 34em; }
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 24px; text-align: center; box-shadow: 0 4px 16px var(--shadow);
+  }
+  .button {
+    display: inline-block; padding: 14px 28px; border-radius: 10px;
+    background: var(--accent); color: var(--accent-ink);
+    font-weight: 650; font-size: 1.1rem; text-decoration: none;
+  }
+  .button:hover, .button:focus-visible { filter: brightness(1.08); }
+  .button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .meta { color: var(--ink-soft); font-size: 0.9rem; margin: 14px 0 0; }
+  .sha { font: 0.75rem/1.4 ui-monospace, Consolas, monospace; color: var(--ink-soft); overflow-wrap: anywhere; margin: 6px 0 0; }
+  h2 { font-size: 1.1rem; margin: 40px 0 8px; }
+  ol, ul { padding-left: 1.3em; margin: 0; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  footer { color: var(--ink-soft); font-size: 0.85rem; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="banner" aria-hidden="true">
+    <div class="tile">会</div>
+    <div class="tile">話</div>
+    <svg class="lens" viewBox="0 0 66 66">
+      <circle cx="28" cy="28" r="24" fill="currentColor" style="color: var(--accent)" fill-opacity="0.10"/>
+      <circle cx="28" cy="28" r="24" fill="none" stroke="currentColor" style="color: var(--accent)" stroke-width="3"/>
+      <line x1="45" y1="45" x2="60" y2="60" stroke="currentColor" style="color: var(--accent)" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <h1>KaiwaLens</h1>
+  <p class="tagline">JAPANESE ON SCREEN</p>
+
+  <p class="lead"><strong>Read the Japanese on your screen.</strong></p>
+  <p class="intro">Point KaiwaLens at any part of your screen and it reads the
+    Japanese there, splits it into words, and shows you the reading and
+    meaning of each one: a game, a manga page, a PDF, a video, a website that
+    will not let you select text. It runs on your computer. No account, no
+    subscription, nothing sent anywhere.</p>
+
+  <section class="card" aria-labelledby="download-title">
+    <h2 id="download-title" style="margin-top: 0">Download for Windows</h2>
+    <a id="download" class="button" href="/downloads/">Download KaiwaLens</a>
+    <p id="details" class="meta">Windows 10 and 11, 64-bit. Free.</p>
+    <p id="sha" class="sha" hidden></p>
+  </section>
+
+  <h2>Install</h2>
+  <ol>
+    <li>Run the installer. It asks whether to install for you only, which
+      needs no administrator, or for everyone on the computer.</li>
+    <li>On its first start KaiwaLens downloads its dictionaries, about
+      280&nbsp;MB, once.</li>
+    <li>After that it updates itself, and works offline.</li>
+  </ol>
+
+  <h2>Other files</h2>
+  <ul>
+    <li><a href="/downloads/">Every installer</a></li>
+    <li><a href="/corpus/">The dictionary corpus</a>, published under
+      CC&nbsp;BY-SA&nbsp;4.0 (<a href="/corpus/LICENSE.txt">its licence and
+      sources</a>)</li>
+    <li><a href="https://github.com/Pugnator/KaiwaLens">The source code</a> on GitHub</li>
+  </ul>
+
+  <footer>KaiwaLens is free software under the MIT licence.</footer>
+</main>
+<script>
+  // The current release, from the manifest the application reads itself.
+  fetch("/downloads/kaiwa_latest.json", { cache: "no-cache" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (m) {
+      if (!m.url || !m.version) return;
+      var a = document.getElementById("download");
+      a.href = m.url;
+      a.textContent = "Download KaiwaLens " + m.version;
+      var parts = ["Windows 10 and 11, 64-bit. Free."];
+      if (m.size_bytes) parts.push(Math.round(m.size_bytes / 1048576) + " MB");
+      if (m.released) parts.push("released " + String(m.released).slice(0, 10));
+      document.getElementById("details").textContent = parts.join(" · ");
+      if (m.sha256) {
+        var s = document.getElementById("sha");
+        s.textContent = "SHA-256 " + m.sha256;
+        s.hidden = false;
+      }
+    })
+    .catch(function () { /* the button still leads to the listing */ });
+</script>
+</body>
+</html>

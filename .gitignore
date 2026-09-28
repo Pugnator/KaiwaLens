@@ -32,6 +32,8 @@ gui.h
 *.hex
 *.css
 *.html
+# kaiwalens.org's home page is source, not output.
+!site/index.html
 
 # Debug files
 *.dSYM/

@@ -18,7 +18,7 @@ It runs on your computer. No account, no subscription, nothing sent anywhere.
 
 ## Install
 
-1. Download the installer from [kaiwalens.org](https://kaiwalens.org/downloads/)
+1. Download the installer from [kaiwalens.org](https://kaiwalens.org/)
    or from [Releases](https://github.com/Pugnator/KaiwaLens/releases).
 2. Run it. It asks whether to install for you only, which needs no
    administrator, or for everyone on the computer.
