@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.70.42 — Words need a dictionary, and now it says so
+
+- Reading text before the dictionary is installed now says so, instead of
+  showing the kanji one by one. The tray menu offers the download until
+  it is done.
+
 ## 0.70 — Your files where Windows keeps them
 
 - The installer asks whether to install KaiwaLens for you only, which
@@ -36,9 +42,6 @@ on screen.
   KaiwaLens says so instead of downloading what it cannot install.
 - Uninstalling asks whether to delete your files too, and how much space
   they take. They are kept unless you say yes.
-- Reading text before the dictionary is installed now says so, instead of
-  showing the kanji one by one. The tray menu offers the download until
-  it is done.
 
 ## 0.60.40 — Vertical text reads as columns
 
