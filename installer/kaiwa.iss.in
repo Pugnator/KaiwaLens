@@ -7,30 +7,48 @@
 #define MyAppURL "https://github.com/Pugnator/KaiwaLens"
 
 #define MyAppExeName "kaiwa_app.exe"
+; The AppId of every install before spec 027: administrative, in the
+; roaming profile. The legacy step (T022) finds that install by it. Its
+; uninstall key is {GUID}}_is1, two braces: the old AppId line escaped only
+; the opening one.
+#define LegacyAppId "7C4A4BA2-380B-4DA3-A600-31F195D8753F"
 
 [Setup]
-; NOTE: The value of AppId uniquely identifies this application.
-; Do not use the same AppId value in installers for other applications.
-; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
-AppId={{7C4A4BA2-380B-4DA3-A600-31F195D8753F}}
+; A new AppId for the new layout (spec 027 research R3): Inno's "previous
+; install" logic then sees only installs of this generation, and an old
+; administrative install cannot choose the mode or the folder for a new one.
+; basic_settings.yml's app_key is the same GUID.
+AppId={{04CD7AED-2BDD-4BF6-BD3B-FBC0740ADF50}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={userappdata}\{#MyAppName}
-DefaultGroupName={#MyAppName}
-AllowNoIcons=yes
+; Spec 027 (contracts/installer.md): the installer asks whether to install
+; for this account only (the default, no administrator: %LOCALAPPDATA%\
+; Programs) or for everyone (one approval: Program Files); /CURRENTUSER and
+; /ALLUSERS answer it on the command line. An update keeps the mode and the
+; folder it found. The program writes nothing here in either mode.
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog commandline
+UsePreviousPrivileges=yes
+UsePreviousAppDir=yes
+DefaultDirName={autopf}\{#MyAppName}
+; One Start menu entry, no folder of its own.
+DisableProgramGroupPage=yes
 
-; WER LocalDumps is supported only under HKLM, so setup must be elevated to
-; register crash capture for kaiwa_app.exe. The application itself remains in
-; the user's application-data directory.
-PrivilegesRequired=admin
-
-; 64-bit only. Without this the installer runs happily on 32-bit Windows and
-; produces an install that cannot start.
+; 64-bit only, into the 64-bit Program Files. Without this the installer
+; runs happily on 32-bit Windows and produces an install that cannot start.
+; x64compatible (Inno 6.3) also admits Windows 11 on ARM, which runs x64
+; programs; an older compiler knows only x64.
+#if Ver >= EncodeVer(6, 3, 0)
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+#else
 ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+#endif
 LicenseFile="..\LICENSE"
 OutputDir="..\build\bin"
 OutputBaseFilename="KaiwaLensInstaller-{#MyAppVersion}"
@@ -86,21 +104,11 @@ Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
-[Dirs]
-Name: "{app}\db"; Flags: uninsneveruninstall
-Name: "{app}\Docs"
-; WER requires the configured destination to exist and be writable by the
-; crashing process. {app} is user-owned even though setup is elevated.
-Name: "{app}\Dump"
-
-[Registry]
-; Per-executable Windows Error Reporting capture. LocalDumps is intentionally
-; written to the 64-bit HKLM view: kaiwa_app.exe is x64, and Microsoft does
-; not support these values in HKCU. DumpType=2 is a full user-mode dump;
-; DumpCount=3 makes WER replace the oldest dump after the third file.
-Root: HKLM64; Subkey: "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\{#MyAppExeName}"; ValueType: expandsz; ValueName: "DumpFolder"; ValueData: "{app}\Dump"; Flags: uninsdeletekey
-Root: HKLM64; Subkey: "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\{#MyAppExeName}"; ValueType: dword; ValueName: "DumpCount"; ValueData: "3"
-Root: HKLM64; Subkey: "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\{#MyAppExeName}"; ValueType: dword; ValueName: "DumpType"; ValueData: "2"
+; No [Dirs] and no [Registry] (spec 027): the learner's databases, the
+; crash dumps and the documents live in the account's application data,
+; which the program makes itself; crash dumps are written by the program
+; (T027), not by Windows Error Reporting under HKLM, which needed the
+; administrator this installer no longer asks for.
 
 [Messages]
 BeveledLabel=Pugnator
@@ -111,18 +119,19 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Run]
 ; Attended install: the classic launch checkbox on the finish page.
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 ; Unattended update (the app hands off with /RELAUNCH=1): come back up by
 ; ourselves - the user pressed "install and restart" and walked away.
-Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WantRelaunch
+Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Flags: nowait; Check: WantRelaunch
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
+; {autoprograms}: this account's Start menu, or every account's in all-users
+; mode. Removing the program is Settings > Apps, so no uninstall entry here.
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"
 ; {autodesktop}, not {commondesktop}: the all-users desktop needs admin, which
 ; a per-user install does not have. And the desktop icon must honour the task
 ; checkbox — it was created unconditionally, ignoring the user's choice.
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\kaiwa_app.exe"; Tasks: desktopicon; Check: DesktopShortcutNeeded
-Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\kaiwa.ico"
 
 
 [Code]
@@ -186,19 +195,4 @@ begin
     // Unreadable shortcut: recreate rather than leave the user without one.
     Result := True;
   end;
-end;
-
-
-function NeedsAddPath(Param: string): boolean;
-var
-  OrigPath: string;
-begin
-  if not RegQueryStringValue(HKEY_LOCAL_MACHINE,
-    'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
-    'Path', OrigPath)
-  then begin
-    Result := True;
-    exit;
-  end;  
-  Result := Pos(';' + Param + ';', ';' + OrigPath + ';') = 0;
 end;
