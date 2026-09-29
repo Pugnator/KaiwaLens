@@ -103,6 +103,13 @@ function test_CoverageHoldsOrRises()
     lu.assertEquals(regressions, {})
 end
 
+-- SC-006: every rule group cites the corpus families it serves, or says
+-- why the books have none; a cited family exists and names the group back.
+function test_EveryRuleGroupCitesItsSource()
+    local faults = grammarCorpus.checkRuleCitations(corpus, deinflector.transformIds(), deinflector.transformSources())
+    lu.assertEquals(faults, {})
+end
+
 -- SC-001: every paragraph of the source's morphology range is cited by a
 -- family or a pattern, or is listed in the file's inventory.no_family with
 -- why (a comparison, a "functions of", words that do not inflect).

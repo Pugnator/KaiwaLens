@@ -542,6 +542,58 @@ function M.writeResults(results, dir, suffix)
     return written
 end
 
+-- ── Rule citations (research R10, contracts/coverage-test.md) ───────────
+
+--- Every group of the rule table cites the families it serves, or says why
+--- the books have none; every cited family exists, and names the group in
+--- its engine.rules (so the mapping holds both ways).
+--- @param transformIds  Deinflector.transformIds()
+--- @param transformSources  Deinflector.transformSources()
+--- @return faults, each naming the group and the citation
+function M.checkRuleCitations(corpus, transformIds, transformSources)
+    local faults = {}
+    for _, id in ipairs(transformIds) do
+        local entry = transformSources[id]
+        if not entry or (entry.source == nil and entry.source_note == nil) then
+            table.insert(faults, string.format("group %s cites no family and has no source_note", id))
+        elseif entry.source and #entry.source == 0 and not entry.source_note then
+            table.insert(faults, string.format("group %s has an empty source and no source_note", id))
+        else
+            for _, citation in ipairs(entry.source or {}) do
+                local sourceId, familyId = citation:match("^([^:]+):(.+)$")
+                local data = sourceId and corpus.bySource[sourceId]
+                if not data then
+                    table.insert(faults, string.format("group %s cites %s: no corpus file for source '%s'", id,
+                        citation, tostring(sourceId)))
+                else
+                    local family
+                    for _, candidate in ipairs(data.families) do
+                        if candidate.id == familyId then
+                            family = candidate
+                        end
+                    end
+                    if not family then
+                        table.insert(faults, string.format("group %s cites %s, which %s.lua does not have", id,
+                            citation, sourceId))
+                    else
+                        local named = false
+                        for _, rule in ipairs(family.engine and family.engine.rules or {}) do
+                            if rule == id then
+                                named = true
+                            end
+                        end
+                        if not named then
+                            table.insert(faults, string.format("group %s cites %s, but that family's engine.rules does not name %s",
+                                id, citation, id))
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return faults
+end
+
 --- The citation of an entry, as the report and the failure message print it:
 --- "(p. 98, §51)" or "(p. 439, #1727)".
 function M.citationText(entry)

@@ -78,6 +78,21 @@ lines, among them `REGRESSION  lavrentiev:past  (p. 98, §51)  example 食べた
 -> 食べる [v1]  path chain: no chain reaches 食べる in class v1`; with the
 rule restored, three tests green, no `RAISE`.
 
+## The corpus's own cases
+
+`tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py
+cases`, which runs `tests/lua/grammar_corpus_cases.lua`) from every family
+the rule chains cover: each family's generators (the inflector methods it
+names) applied to our fixed lemmas per class, plus the family's own
+examples; each case is kept only if the chains resolve it today, and the
+rest are written to `third_party/results/cases-dropped.txt` as the rule
+table's backlog. `test_deinflect.lua`'s `test_CorpusCases` runs the list.
+First generation, 2026-09-29: 247 cases; 6 dropped: the forms of いい
+(よかった, よく, よくて, よくない, よくなかった resolve to よい, not いい)
+and 泳いじゃう (the てしまう contraction has no いじゃう → ぐ rule).
+Generating it found the two adjective inflectors sharing one global table
+(いい conjugated as a な-adjective when both were loaded): fixed.
+
 ## Yomitan's cases, as a cross-check
 
 [Yomitan](https://github.com/yomidevs/yomitan) tests its Japanese
@@ -112,6 +127,7 @@ Recorded results:
 | Date | Yomitan commit | Valid cases in our classes | Passed | Rate |
 |---|---|---:|---:|---:|
 | 2026-09-29 | 77e20042 | 1257 (of 1330 fetched; 73 are ～ずる verbs) | 727 | 57.8% |
+| 2026-09-29, after spec 030's Phase 3 and 5 (citations on every group, no rule changed) | 77e20042 | 1257 | 727 | 57.8% |
 
 The first run's failures, by group: the irregular verbs lose most (257 of
 363: the する and 来る paradigms, many in kanji spellings and honorific

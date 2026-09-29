@@ -29,6 +29,13 @@
     Every group has a case in tests/lua/test_deinflect.lua that proves it;
     that test lists the ids it knows, so a new group fails it until it has
     one (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
+
+    Every group also says where its forms come from (spec 030): `source`
+    lists the corpus families it serves, "<source>:<family>" as
+    tests/data/grammar/<source>.lua names them, or is empty with a
+    `source_note` saying why the books have none (a dialect contraction, a
+    chapter not yet read). The shape is checked at load; that every cited
+    family exists and names the group back is tests/lua/test_grammar_corpus.lua's.
 ]] local M = {}
 
 M.conditions = {
@@ -69,6 +76,7 @@ M.transforms = {
     -- ── Politeness ──────────────────────────────────────────────────────
     {
         id = "masu",
+        source = {"lavrentiev:polite_masu"},
         formality = "polite",
         name = "～ます (polite)",
         description = "Polite non-past. Attaches to the continuative stem.",
@@ -88,6 +96,7 @@ M.transforms = {
         }
     }, {
         id = "mashita",
+        source = {"lavrentiev:polite_masu", "lavrentiev:volitional"},
         tense = "past",
         formality = "polite",
         name = "～ました (polite past)",
@@ -100,6 +109,7 @@ M.transforms = {
     }, -- ── te-form and the auxiliary hub ───────────────────────────────────
     {
         id = "te",
+        source = {"lavrentiev:te_form", "lavrentiev:adj_te"},
         name = "～て (te-form)",
         description = "Connective form; the attachment point of most auxiliaries.",
         rules = {
@@ -122,6 +132,7 @@ M.transforms = {
         }
     }, {
         id = "teiru",
+        source = {"lavrentiev:progressive_teiru"},
         name = "～ている (progressive/resultative)",
         description = "Ongoing action or resulting state. い is often dropped in speech.",
         rules = { -- full and contracted; both land on the te-form state
@@ -131,6 +142,7 @@ M.transforms = {
         r("ておる", "て", {"v5"}, {"te"}), r("でおる", "で", {"v5"}, {"te"})}
     }, {
         id = "teshimau",
+        source = {"lavrentiev:completive_teshimau"},
         name = "～てしまう (completion/regret)",
         rules = {
             r("てしまう", "て", {"v5"}, {"te"}),
@@ -152,6 +164,7 @@ M.transforms = {
         }
     }, {
         id = "teoku",
+        source = {"lavrentiev:preparatory_teoku"},
         name = "～ておく (preparation)",
         rules = {
             r("ておく", "て", {"v5"}, {"te"}),
@@ -161,6 +174,7 @@ M.transforms = {
         }
     }, {
         id = "temiru",
+        source = {"lavrentiev:attempt_temiru"},
         name = "～てみる (try doing)",
         rules = {
             r("てみる", "て", {"v1"}, {"te"}),
@@ -168,6 +182,7 @@ M.transforms = {
         }
     }, {
         id = "tearu",
+        source = {"lavrentiev:resultative_tearu"},
         name = "～てある (resulting state)",
         rules = {
             r("てある", "て", {"v5"}, {"te"}),
@@ -175,6 +190,7 @@ M.transforms = {
         }
     }, {
         id = "teiku_tekuru",
+        source = {"lavrentiev:directional_teiku", "lavrentiev:directional_tekuru"},
         name = "～ていく・てくる (directional)",
         rules = {
             r("ていく", "て", {"v5"}, {"te"}),
@@ -188,6 +204,7 @@ M.transforms = {
         }
     }, {
         id = "tekudasai",
+        source = {"lavrentiev:imperative_negative_request"},
         formality = "polite",
         name = "～てください (polite request)",
         rules = {
@@ -198,6 +215,7 @@ M.transforms = {
     }, -- ── Negation ────────────────────────────────────────────────────────
     {
         id = "nai",
+        source = {"lavrentiev:negative_nai", "lavrentiev:adj_negative", "lavrentiev:negative_naide"},
         polarity = "negative",
         name = "～ない (negative)",
         description = "Plain negative. Conjugates as an i-adjective.",
@@ -219,12 +237,14 @@ M.transforms = {
         }
     }, {
         id = "nakatta",
+        source = {"lavrentiev:negative_past", "lavrentiev:adj_negative"},
         tense = "past",
         polarity = "negative",
         name = "～なかった (past negative)",
         rules = {r("なかった", "ない", {}, {"nai"})}
     }, {
         id = "nakereba",
+        source = {"lavrentiev:negative_nakute", "lavrentiev:conditional_ba", "lavrentiev:adj_negative"},
         polarity = "negative",
         name = "～なければ (negative conditional)",
         rules = {
@@ -235,6 +255,7 @@ M.transforms = {
     }, -- ── Past ────────────────────────────────────────────────────────────
     {
         id = "ta",
+        source = {"lavrentiev:past", "lavrentiev:adj_past", "lavrentiev:verbal_adjective_ta"},
         tense = "past",
         name = "～た (plain past)",
         rules = {
@@ -257,6 +278,7 @@ M.transforms = {
         }
     }, {
         id = "tara",
+        source = {"lavrentiev:conditional_tara", "lavrentiev:adj_tara"},
         name = "～たら (conditional)",
         rules = {
             r("たら", "た", {}, {"ta"}),
@@ -264,6 +286,7 @@ M.transforms = {
         }
     }, {
         id = "tari",
+        source = {"lavrentiev:representative_tari", "lavrentiev:adj_tari"},
         name = "～たり (representative)",
         rules = {
             r("たり", "た", {}, {"ta"}),
@@ -272,6 +295,7 @@ M.transforms = {
     }, -- ── Desire / potential / passive / causative ───────────────────────
     {
         id = "tai",
+        source = {"lavrentiev:desiderative_tai", "lavrentiev:desiderative_tagaru"},
         name = "～たい (desire)",
         description = "Wanting to do. Conjugates as an i-adjective.",
         rules = {
@@ -290,6 +314,7 @@ M.transforms = {
         }
     }, {
         id = "potential",
+        source = {"lavrentiev:potential"},
         name = "potential (～られる/～える)",
         rules = {
             r("られる", "る", {"v1"}, {"v1"}),
@@ -307,6 +332,7 @@ M.transforms = {
         }
     }, {
         id = "passive",
+        source = {"lavrentiev:passive", "lavrentiev:causative_passive"},
         name = "passive (～られる/～れる)",
         rules = {
             r("られる", "る", {"v1"}, {"v1"}),
@@ -324,6 +350,7 @@ M.transforms = {
         }
     }, {
         id = "causative",
+        source = {"lavrentiev:causative", "lavrentiev:causative_passive"},
         name = "causative (～させる/～せる)",
         rules = {
             r("させる", "る", {"v1"}, {"v1"}),
@@ -342,6 +369,7 @@ M.transforms = {
     }, -- ── Conditional / volitional / stems ────────────────────────────────
     {
         id = "ba",
+        source = {"lavrentiev:conditional_ba", "lavrentiev:adj_conditional"},
         name = "～ば (conditional)",
         rules = {
             r("れば", "る", {}, {"v1"}),
@@ -360,6 +388,7 @@ M.transforms = {
         }
     }, {
         id = "volitional",
+        source = {"lavrentiev:volitional", "lavrentiev:presumptive_simple"},
         name = "volitional (～よう/～おう)",
         rules = {
             r("よう", "る", {}, {"v1"}),
@@ -377,6 +406,7 @@ M.transforms = {
         }
     }, {
         id = "masu_stem",
+        source = {"lavrentiev:continuative_stem"},
         name = "continuative stem (連用形)",
         description = "The stem ます/たい/ながら/etc. attach to. Reached when stripping those suffixes.",
         rules = { -- masu-stem back to dictionary form: text in 'masu' state whose
@@ -388,10 +418,13 @@ M.transforms = {
         r("り", "る", {"masu"}, {"v5"})}
     }, {
         id = "nagara",
+        source = {"lavrentiev:simultaneous_nagara"},
         name = "～ながら (simultaneous)",
         rules = {r("ながら", "", {}, {"masu"})}
     }, {
         id = "sugiru",
+        source = {},
+        source_note = "S1 treats すぎる among the function words after §97, outside the morphology slice; cite when that slice is read.",
         name = "～すぎる (excess)",
         rules = {
             r("すぎる", "", {}, {"masu"}),
@@ -401,6 +434,8 @@ M.transforms = {
     }, -- ── Evidentials / hearsay / appearance ─────────────────────────────
     {
         id = "souda_hearsay",
+        source = {},
+        source_note = "Hearsay そうだ is a modal ending in S1's chapters after §97, outside the morphology slice; cite when read.",
         name = "～そうだ (hearsay)",
         description = "I hear that ...; they say that ... Attaches to the plain form.",
         -- What remains must itself be a dictionary form, so these rules emit
@@ -411,6 +446,8 @@ M.transforms = {
         }
     }, {
         id = "souda_appearance",
+        source = {},
+        source_note = "Appearance そう is a modal ending in S1's chapters after §97, outside the morphology slice; cite when read.",
         name = "～そう (looks like)",
         description = "Looks/seems ... Attaches to the continuative stem, or to an adjective stem.",
         rules = {
@@ -422,6 +459,8 @@ M.transforms = {
         }
     }, {
         id = "rashii",
+        source = {},
+        source_note = "らしい is a modal ending in S1's chapters after §97, outside the morphology slice; cite when read.",
         name = "～らしい (seems)",
         description = "Seems/apparently, based on indirect evidence.",
         rules = {
@@ -430,6 +469,8 @@ M.transforms = {
         }
     }, {
         id = "you",
+        source = {},
+        source_note = "ようだ and みたいだ are modal endings in S1's chapters after §97, outside the morphology slice; cite when read.",
         name = "～ようだ (appears)",
         rules = {
             r("ようだ", "", {}, {"v1", "v5", "vk", "vs", "adj-i"}),
@@ -440,6 +481,8 @@ M.transforms = {
     }, -- ── Honorific / humble ─────────────────────────────────────────────
     {
         id = "honorific",
+        source = {},
+        source_note = "The honorific verb forms are S1 §152-§159 (speech styles), outside the morphology slice; cite when read.",
         name = "honorific (お～になる)",
         rules = {
             r("になる", "", {"masu"}, {"masu"}),
@@ -449,6 +492,8 @@ M.transforms = {
         }
     }, {
         id = "humble",
+        source = {},
+        source_note = "The humble verb forms are S1 §152-§159 (speech styles), outside the morphology slice; cite when read.",
         name = "humble (お～する)",
         rules = {
             r("いたす", "", {"masu"}, {"masu"}),
@@ -457,6 +502,7 @@ M.transforms = {
     }, -- ── Negative volitional / colloquial contractions ──────────────────
     {
         id = "mai",
+        source = {"lavrentiev:negative_mai"},
         polarity = "negative",
         name = "～まい (negative volitional)",
         rules = {
@@ -465,6 +511,7 @@ M.transforms = {
         }
     }, {
         id = "n_contraction",
+        source = {"lavrentiev:negative_nu"},
         polarity = "negative",
         name = "～ん (colloquial negative)",
         description = "Casual/Kansai contraction of ～ない.",
@@ -474,6 +521,7 @@ M.transforms = {
         }
     }, {
         id = "zaru",
+        source = {"lavrentiev:negative_zaru"},
         name = "～ざるを得ない (unavoidable)",
         rules = {
             r("ざるを得ない", "ない", {}, {"nai"}),
@@ -482,6 +530,7 @@ M.transforms = {
     }, -- ── Imperative & classical negation (issue #289) ───────────────────
     {
         id = "imperative",
+        source = {"lavrentiev:imperative"},
         name = "命令形 (imperative)",
         description = "Plain command. Godan shifts the final mora to the え row.",
         rules = {
@@ -503,6 +552,7 @@ M.transforms = {
         }
     }, {
         id = "nasai",
+        source = {"lavrentiev:imperative_nasai"},
         formality = "polite",
         name = "～なさい (soft command)",
         rules = {
@@ -511,6 +561,7 @@ M.transforms = {
         }
     }, {
         id = "zu",
+        source = {"lavrentiev:negative_zu", "lavrentiev:negative_nu"},
         polarity = "negative",
         name = "～ず (classical negative)",
         description = "Literary/adverbial negation. Common in writing and set phrases.",
@@ -534,6 +585,7 @@ M.transforms = {
         }
     }, {
         id = "nu",
+        source = {"lavrentiev:negative_nu"},
         polarity = "negative",
         name = "～ぬ (classical negative, attributive)",
         rules = {
@@ -551,6 +603,7 @@ M.transforms = {
         }
     }, {
         id = "short_causative",
+        source = {"lavrentiev:causative_short", "lavrentiev:causative_passive"},
         name = "～す (short causative)",
         description = "Contracted causative: 行かす for 行かせる. Conjugates as godan.",
         rules = {
@@ -568,6 +621,7 @@ M.transforms = {
     }, -- ── Adjective derivations (issue #289) ─────────────────────────────
     {
         id = "adj_derivation",
+        source = {"lavrentiev:adj_stem_noun", "lavrentiev:adj_garu", "lavrentiev:adj_adverbial", "lavrentiev:adj_presumptive", "lavrentiev:desiderative_tagaru"},
         name = "adjective stems (～く・～さ・～げ・～がる)",
         description = "Adverbial, nominalised and emotive forms built on the い-stem.",
         rules = {
@@ -586,6 +640,7 @@ M.transforms = {
         -- table, where no other path could see them: the card answered 静
         -- for 静かな (GRAMMAR-CPP-SWEEP, finding 2).
         id = "na_adjective",
+        source = {"lavrentiev:adj_na"},
         name = "な-adjective (形容動詞)",
         description = "Attributive な, and the copula after a な-adjective stem.",
         rules = {
@@ -602,6 +657,7 @@ M.transforms = {
     }, -- ── Compound verbs on the continuative stem (issue #289) ───────────
     {
         id = "aux_compound",
+        source = {"lavrentiev:aspect_compound"},
         name = "auxiliary compounds (～やすい・～始める・～すぎ…)",
         description = "Verbs and adjectives that attach to the 連用形 and carry their own conjugation.",
         rules = {
@@ -628,6 +684,8 @@ M.transforms = {
     }, -- ── Colloquial & dialectal (issue #289) ────────────────────────────
     {
         id = "cha_ja",
+        source = {},
+        source_note = "A speech contraction of ては/では; S1 §79 has only the full form, as the pattern lavrentiev:prohibition_tewa_ikenai.",
         name = "～ちゃ・～じゃ (contracted ては/では)",
         rules = {
             r("ちゃ", "て", {}, {"te"}),
@@ -639,6 +697,7 @@ M.transforms = {
         }
     }, {
         id = "tatte",
+        source = {"lavrentiev:concessive_temo"},
         name = "～たって (concessive, = ～ても)",
         rules = {
             r("たって", "た", {}, {"ta"}),
@@ -646,6 +705,8 @@ M.transforms = {
         }
     }, {
         id = "yagaru",
+        source = {},
+        source_note = "Contemptuous やがる: in none of the books read so far.",
         name = "～やがる (contemptuous)",
         rules = {
             r("やがる", "", {"v5"}, {"masu"}),
@@ -653,6 +714,8 @@ M.transforms = {
         }
     }, {
         id = "kansai",
+        source = {},
+        source_note = "Kansai dialect: in none of the books.",
         name = "関西弁 (Kansai forms)",
         description = "Regional forms common in speech and subtitles.",
         rules = {
@@ -672,6 +735,7 @@ M.transforms = {
     }, -- ── Second pass on issue #289 ──────────────────────────────────────
     {
         id = "zaru_bare",
+        source = {"lavrentiev:negative_zaru"},
         polarity = "negative",
         name = "～ざる (classical negative, attributive)",
         description = "Literary negation modifying a noun: 行かざる客, 己を知らざる者.",
@@ -690,6 +754,7 @@ M.transforms = {
         }
     }, {
         id = "chimau",
+        source = {"lavrentiev:completive_teshimau"},
         name = "～ちまう (completion/regret, regional)",
         description = "Eastern counterpart of ～ちゃう: 行っちまう for 行ってしまう.",
         rules = {
@@ -708,6 +773,7 @@ M.transforms = {
         }
     }, {
         id = "rya",
+        source = {"lavrentiev:conditional_ba"},
         name = "～りゃ・～きゃ (contracted ～ば)",
         description = "Speech contraction of the conditional: 行きゃ, 食べりゃ, 高けりゃ.",
         rules = {
@@ -727,6 +793,8 @@ M.transforms = {
         }
     }, {
         id = "volitional_slang",
+        source = {},
+        source_note = "The clipped volitional (行こっ) is speech; in none of the books.",
         name = "volitional (～っ, casual)",
         description = "The volitional with its final vowel clipped: 行こっ, 食べよっ.",
         rules = {
@@ -745,6 +813,7 @@ M.transforms = {
         }
     }, {
         id = "imperative_negative",
+        source = {"lavrentiev:prohibitive_na"},
         polarity = "negative",
         name = "禁止 (～な, prohibitive)",
         description = "Blunt prohibition attached to the dictionary form: 行くな, 見るな.",
@@ -756,6 +825,8 @@ M.transforms = {
         }
     }, {
         id = "ee_dialect",
+        source = {},
+        source_note = "Rough-speech ee endings: in none of the books.",
         name = "～えぇ (rough speech)",
         description = "Rough/eastern speech flattens a two-mora ending to ee: すげえ, やべえ, 知らねえ.",
         rules = { -- ～ねえ for ～ない is the one that matters most: it carries the
@@ -772,6 +843,8 @@ M.transforms = {
         r("ええ", "あい", {}, {"adj-i"}), r("ええ", "やい", {}, {"adj-i"})}
     }, {
         id = "literary",
+        source = {},
+        source_note = "Literary attributive き and negative ん: S1 treats the written style after §97, outside the morphology slice; cite when read.",
         name = "文語 (literary forms)",
         description = "Written and set-phrase forms: 高き理想, 言わんばかり, 言わんとする.",
         rules = {

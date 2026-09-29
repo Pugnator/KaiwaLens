@@ -310,6 +310,28 @@ function test_EveryRuleGroupHasACase()
     lu.assertEquals(misses, {})
 end
 
+-- The corpus's own case list (spec 030, research R11): every family the
+-- chains cover, over our own lemmas, generated into
+-- tests/data/grammar/cases.lua by grammar_corpus.py cases. Every case must
+-- still reach its lemma in its class; a rule change that loses one fails
+-- here naming the family the corpus cites.
+function test_CorpusCases()
+    local f = io.open("tests/data/grammar/cases.lua", "r")
+    lu.assertNotIsNil(f, "tests/data/grammar/cases.lua is missing; run grammar_corpus.py cases")
+    f:close()
+    local cases = dofile("tests/data/grammar/cases.lua")
+    lu.assertTrue(#cases > 0, "cases.lua is empty")
+    local misses = {}
+    for _, case in ipairs(cases) do
+        local results = deinflector.deinflect(case.surface)
+        local hit = findBase(results, case.lemma, case.class)
+        if not hit and case.surface ~= case.lemma then
+            table.insert(misses, string.format("%s: %s -> %s [%s]", case.family, case.surface, case.lemma, case.class))
+        end
+    end
+    lu.assertEquals(misses, {})
+end
+
 function test_FeaturesComeFromTheGroups()
     local hit = assertResolves("読んでいました", "読む", "v5", 3)
     local features = deinflector.features(hit.ids)
