@@ -403,7 +403,9 @@ local function collect_chains(word)
                 table.insert(candidates, {
                     base = result.text,
                     classes = classes,
-                    trace = result.trace
+                    trace = result.trace,
+                    ids = result.ids,
+                    features = deinflector.features(result.ids)
                 })
             end
         end
@@ -489,9 +491,14 @@ function Stemmer.getPlainForms(word)
 
     local chainDetails = {}
     for _, candidate in ipairs(chainCandidates) do
+        local features = candidate.features or {}
         table.insert(chainDetails, {
             base = candidate.base,
-            matches = candidate.trace
+            matches = candidate.trace,
+            ids = candidate.ids,
+            tense = features.tense,
+            polarity = features.polarity,
+            formality = features.formality
         })
     end
 
@@ -1059,6 +1066,56 @@ function Stemmer.endsWithGrammar(text, needle)
         end
     end
     return false
+end
+
+--- What the engine makes of @p word, as text for a person: the best plain
+--- form, then every chain candidate with its rule ids, the classes it may
+--- validate as, and whether the dictionary validates it. For
+--- `kaiwa_cli --explain` (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
+function Stemmer.explainText(word)
+    if type(word) ~= "string" or word == "" then
+        return ""
+    end
+    local lines = {word}
+    local best = Stemmer.getBestPlainForm(word)
+    table.insert(lines, "  best plain form: " .. (best ~= nil and best ~= "" and best or "(none)"))
+    if not deinflector then
+        table.insert(lines, "  (no deinflector loaded)")
+        return table.concat(lines, "\n")
+    end
+    local chains = collect_chains(word)
+    if #chains == 0 then
+        table.insert(lines, "  no rule chain reaches a dictionary-form state")
+    end
+    -- The dictionary's answers first, in the engine's own order (least
+    -- stripped first); then everything the engine over-generated, which is
+    -- what a person debugging a rule wants to see too.
+    local rows = {}
+    for index, candidate in ipairs(chains) do
+        local validated = nil
+        for _, class in ipairs(candidate.classes) do
+            if validates_with(chain_class_matchers[class], candidate.base) then
+                validated = class
+                break
+            end
+        end
+        table.insert(rows, {candidate = candidate, validated = validated, order = index})
+    end
+    table.sort(rows, function(a, b)
+        if (a.validated ~= nil) ~= (b.validated ~= nil) then
+            return a.validated ~= nil
+        end
+        return a.order < b.order
+    end)
+    for _, row in ipairs(rows) do
+        local candidate = row.candidate
+        local features = candidate.features or {}
+        table.insert(lines, string.format("  %s %s  <- %s  [%s]  %s %s %s", row.validated and "*" or " ",
+            candidate.base, table.concat(candidate.ids or {}, " <- "), table.concat(candidate.classes, ","),
+            features.tense or "?", features.polarity or "?", features.formality or "?"))
+    end
+    table.insert(lines, "  * = the dictionary validates it")
+    return table.concat(lines, "\n")
 end
 
 return Stemmer

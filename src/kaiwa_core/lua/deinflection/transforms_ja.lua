@@ -19,6 +19,16 @@
 
     The engine over-generates by design — impossible candidates are dropped by
     dictionary validation. Rules therefore favour coverage over precision.
+
+    Each group is checked when the table loads (deinflection/main.lua): a
+    stable id, a name, rules of four fields naming known conditions, and
+    the grammar it contributes to a chain as data - `tense = "past"`,
+    `polarity = "negative"`, `formality = "polite"` - which the analyzer
+    reads instead of guessing from the English of the name. A group with
+    no such field contributes the default (present, positive, plain).
+    Every group has a case in tests/lua/test_deinflect.lua that proves it;
+    that test lists the ids it knows, so a new group fails it until it has
+    one (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
 ]] local M = {}
 
 M.conditions = {
@@ -59,6 +69,7 @@ M.transforms = {
     -- ── Politeness ──────────────────────────────────────────────────────
     {
         id = "masu",
+        formality = "polite",
         name = "～ます (polite)",
         description = "Polite non-past. Attaches to the continuative stem.",
         rules = {
@@ -77,6 +88,8 @@ M.transforms = {
         }
     }, {
         id = "mashita",
+        tense = "past",
+        formality = "polite",
         name = "～ました (polite past)",
         rules = {
             r("ました", "ます", {}, {"masu"}),
@@ -175,6 +188,7 @@ M.transforms = {
         }
     }, {
         id = "tekudasai",
+        formality = "polite",
         name = "～てください (polite request)",
         rules = {
             r("てください", "て", {}, {"te"}),
@@ -184,6 +198,7 @@ M.transforms = {
     }, -- ── Negation ────────────────────────────────────────────────────────
     {
         id = "nai",
+        polarity = "negative",
         name = "～ない (negative)",
         description = "Plain negative. Conjugates as an i-adjective.",
         rules = {
@@ -204,10 +219,13 @@ M.transforms = {
         }
     }, {
         id = "nakatta",
+        tense = "past",
+        polarity = "negative",
         name = "～なかった (past negative)",
         rules = {r("なかった", "ない", {}, {"nai"})}
     }, {
         id = "nakereba",
+        polarity = "negative",
         name = "～なければ (negative conditional)",
         rules = {
             r("なければ", "ない", {}, {"nai"}),
@@ -217,6 +235,7 @@ M.transforms = {
     }, -- ── Past ────────────────────────────────────────────────────────────
     {
         id = "ta",
+        tense = "past",
         name = "～た (plain past)",
         rules = {
             r("た", "る", {"ta"}, {"v1"}),
@@ -438,6 +457,7 @@ M.transforms = {
     }, -- ── Negative volitional / colloquial contractions ──────────────────
     {
         id = "mai",
+        polarity = "negative",
         name = "～まい (negative volitional)",
         rules = {
             r("まい", "る", {}, {"v1"}),
@@ -445,6 +465,7 @@ M.transforms = {
         }
     }, {
         id = "n_contraction",
+        polarity = "negative",
         name = "～ん (colloquial negative)",
         description = "Casual/Kansai contraction of ～ない.",
         rules = {
@@ -482,6 +503,7 @@ M.transforms = {
         }
     }, {
         id = "nasai",
+        formality = "polite",
         name = "～なさい (soft command)",
         rules = {
             r("なさい", "", {}, {"masu"}),
@@ -489,6 +511,7 @@ M.transforms = {
         }
     }, {
         id = "zu",
+        polarity = "negative",
         name = "～ず (classical negative)",
         description = "Literary/adverbial negation. Common in writing and set phrases.",
         rules = {
@@ -511,6 +534,7 @@ M.transforms = {
         }
     }, {
         id = "nu",
+        polarity = "negative",
         name = "～ぬ (classical negative, attributive)",
         rules = {
             r("ぬ", "る", {}, {"v1"}),
@@ -648,6 +672,7 @@ M.transforms = {
     }, -- ── Second pass on issue #289 ──────────────────────────────────────
     {
         id = "zaru_bare",
+        polarity = "negative",
         name = "～ざる (classical negative, attributive)",
         description = "Literary negation modifying a noun: 行かざる客, 己を知らざる者.",
         rules = {
@@ -720,6 +745,7 @@ M.transforms = {
         }
     }, {
         id = "imperative_negative",
+        polarity = "negative",
         name = "禁止 (～な, prohibitive)",
         description = "Blunt prohibition attached to the dictionary form: 行くな, 見るな.",
         -- What remains has to be a dictionary form in its own right, so the

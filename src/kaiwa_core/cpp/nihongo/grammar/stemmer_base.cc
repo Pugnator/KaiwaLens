@@ -38,18 +38,30 @@ std::vector<std::string> readStringField(lua_State *L, int tableIndex, const cha
     return result;
 }
 
-StemMatch readSingleStemMatch(lua_State *L, int tableIndex)
+std::string readStringValue(lua_State *L, int tableIndex, const char *field)
 {
-    StemMatch detail;
-
-    lua_getfield(L, tableIndex, "base");
+    std::string result;
+    lua_getfield(L, tableIndex, field);
     if (lua_isstring(L, -1))
     {
         size_t len = 0;
         const char *value = lua_tolstring(L, -1, &len);
-        detail.base.assign(value, len);
+        result.assign(value, len);
     }
     lua_pop(L, 1);
+    return result;
+}
+
+StemMatch readSingleStemMatch(lua_State *L, int tableIndex)
+{
+    StemMatch detail;
+
+    detail.base = readStringValue(L, tableIndex, "base");
+    // The chain records' extras; absent on the per-class records.
+    detail.ids = readStringField(L, tableIndex, "ids");
+    detail.tense = readStringValue(L, tableIndex, "tense");
+    detail.polarity = readStringValue(L, tableIndex, "polarity");
+    detail.formality = readStringValue(L, tableIndex, "formality");
 
     lua_getfield(L, tableIndex, "matches");
     if (lua_istable(L, -1))
@@ -262,6 +274,16 @@ class BaseStemmer::Impl
         return bestPlainForm_;
     }
 
+    std::string explain() const
+    {
+        if (input_.empty())
+        {
+            return {};
+        }
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+        return facade_->callFunction<std::string>("explainText", input_);
+    }
+
   private:
     void parseResults(LuaScripting::TableReference tableRef)
     {
@@ -428,6 +450,12 @@ std::string scanLookupPrefix(const std::string &utf8)
         LOG_DEBUG("scanLookupPrefix Lua exception: {}\n", e.what());
         return {};
     }
+}
+
+std::string BaseStemmer::explain() const
+{
+    RECORD_CALL();
+    return pimpl_->explain();
 }
 
 std::string BaseStemmer::bestPlainForm() const

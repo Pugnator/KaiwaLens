@@ -153,7 +153,7 @@ static int runCli(int argc, char *argv[])
 
     CLI::App app{"Kaiwa_cli - Japanese language tool"};
     std::string luaScript, dictName, userInput, configOverride, tokenizeInput;
-    std::string lemmaInput, morphInput;
+    std::string lemmaInput, morphInput, explainInput;
     bool doUpdate = false, force = false;
     bool fetchMecabDic = false;
     std::string similarKanjiOut;
@@ -214,6 +214,9 @@ static int runCli(int argc, char *argv[])
     app.add_option("--max-results", sentenceLimit, "Find sentences: stop after this many matches (default 20)");
     app.add_option("--lemma", lemmaInput, "Lemmatize a single Japanese word (UniDic surface → dictionary form)");
     app.add_option("--morph", morphInput, "Morpheme-segment and lemmatize a Japanese phrase");
+    app.add_option("--explain", explainInput,
+                   "Show every rule chain the deinflector finds for a word: its rule ids, the classes it may "
+                   "validate as, and what the dictionary validates");
 
     // ──────── Anki subcommand ────────
     auto *ankiCmd = app.add_subcommand("anki", "AnkiConnect integration commands");
@@ -1023,6 +1026,21 @@ static int runCli(int argc, char *argv[])
             std::cerr << "Tokenize failed: " << e.what() << " (are the dictionaries built?)" << std::endl;
             return 1;
         }
+    }
+    else if (!explainInput.empty())
+    {
+        // The stemmer validates through the dictionary when it is there;
+        // without one it still prints the chains, marked unvalidated.
+        try
+        {
+            Search::DictSearch::sharedInstance()->preload();
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "No dictionary: chains are shown unvalidated (" << e.what() << ")" << std::endl;
+        }
+        const Grammar::Stemmer stemmer(explainInput);
+        std::cout << stemmer.explain() << std::endl;
     }
     else if (!lemmaInput.empty() || !morphInput.empty())
     {

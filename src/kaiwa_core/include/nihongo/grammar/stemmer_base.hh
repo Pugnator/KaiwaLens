@@ -22,6 +22,14 @@ struct StemMatch
 {
     std::string base;                 ///< Candidate base/dictionary form
     std::vector<std::string> matches; ///< Conjugation patterns that matched
+    /// Rule-chain records only (chainDetails): the applied groups' stable
+    /// ids in strip order, and the grammar the chain carries as the rule
+    /// table states it - "past", "negative", "polite", or the default
+    /// ("present", "positive", "plain"). Empty on the per-class records.
+    std::vector<std::string> ids;
+    std::string tense;
+    std::string polarity;
+    std::string formality;
 };
 
 /**
@@ -90,6 +98,13 @@ class KAIWA_API BaseStemmer
     std::vector<StemMatch> chainDetails() const;
     /** @brief Return the single best candidate dictionary form */
     std::string bestPlainForm() const;
+    /**
+     * @brief What the engine makes of the word, as text for a person: the
+     * best plain form, then every rule chain with its ids, the classes it
+     * may validate as, and whether the dictionary validates it
+     * (`kaiwa_cli --explain`).
+     */
+    std::string explain() const;
 
   private:
     class Impl;

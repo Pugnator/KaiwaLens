@@ -1024,6 +1024,30 @@ TEST_F(WordAnalyzerTest, AmbiguousRareruReportsBothReadings)
 }
 
 /**
+ * @test GRAMMAR-CPP-SWEEP 2026-09-29, finding 3: a rule chain's tense,
+ * polarity and formality come from the rule table's data, not from the
+ * English of the rule names. Both surfaces reach the analyzer through the
+ * chain path: no inflector method generates them whole.
+ */
+TEST_F(WordAnalyzerTest, ChainGrammarComesFromTheRuleTable)
+{
+    const auto passivePastNegative = analyzer->analyze(
+        "\xe6\x9b\xb8\xe3\x81\x8b\xe3\x82\x8c\xe3\x81\xaa\xe3\x81\x8b\xe3\x81\xa3\xe3\x81\x9f"); // 書かれなかった
+    ASSERT_TRUE(passivePastNegative.conjugation.has_value()) << passivePastNegative.note;
+    EXPECT_EQ(passivePastNegative.conjugation->tense, "past");
+    EXPECT_EQ(passivePastNegative.conjugation->polarity, "negative");
+    EXPECT_EQ(passivePastNegative.conjugation->formality, "plain");
+
+    const auto causativePassivePolitePast =
+        analyzer->analyze("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81\x95\xe3\x81\x9b\xe3\x82\x89\xe3\x82\x8c\xe3\x81\xa6\xe3\x81"
+                          "\x84\xe3\x81\xbe\xe3\x81\x97\xe3\x81\x9f"); // 食べさせられていました
+    ASSERT_TRUE(causativePassivePolitePast.conjugation.has_value()) << causativePassivePolitePast.note;
+    EXPECT_EQ(causativePassivePolitePast.conjugation->tense, "past");
+    EXPECT_EQ(causativePassivePolitePast.conjugation->polarity, "positive");
+    EXPECT_EQ(causativePassivePolitePast.conjugation->formality, "polite");
+}
+
+/**
  * @test GRAMMAR-CPP-SWEEP 2026-09-29, finding 1: する normalisation kept only
  * for する itself. It used to fire for every word ending in する, so 愛する,
  * 関する and 勉強する all came back as する; and a conjugated サ変 compound

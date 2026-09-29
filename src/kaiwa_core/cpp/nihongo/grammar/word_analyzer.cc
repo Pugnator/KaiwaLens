@@ -1591,9 +1591,6 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromChains(const G
 
     // Trace is in strip order; render base-outward (向く + ～て + ～ている + ～ます).
     std::string label;
-    bool past = false;
-    bool negative = false;
-    bool polite = false;
     for (auto it = chain->matches.rbegin(); it != chain->matches.rend(); ++it)
     {
         if (!label.empty())
@@ -1601,21 +1598,13 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromChains(const G
             label += " + ";
         }
         label += *it;
-        if (it->find("past") != std::string::npos)
-        {
-            past = true;
-        }
-        if (it->find("negative") != std::string::npos)
-        {
-            negative = true;
-        }
-        if (it->find("polite") != std::string::npos)
-        {
-            polite = true;
-        }
     }
-    return ConjugationInfo{past ? "past" : "present", negative ? "negative" : "positive", polite ? "polite" : "plain",
-                           label};
+    // The grammar comes from the rule table's own data (Deinflector.features),
+    // not from searching the names for "past", "negative" and "polite", which
+    // a renamed rule silently changed (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
+    return ConjugationInfo{chain->tense.empty() ? "present" : chain->tense,
+                           chain->polarity.empty() ? "positive" : chain->polarity,
+                           chain->formality.empty() ? "plain" : chain->formality, label};
 }
 
 void WordAnalyzer::Impl::applyConjugationDetection(const Grammar::Stemmer &stemmer, const std::string &word,

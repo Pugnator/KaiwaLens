@@ -211,3 +211,7 @@ __pycache__/
 # Profiler dumps, written next to the running binary (#380).
 metrics.txt
 metrics.csv
+
+# The owner's reference books (the grammar oracle, spec 030): never in the repository.
+*.djvu
+*.pdf

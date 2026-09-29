@@ -186,6 +186,176 @@ function test_TraceNamesAreDescriptive()
     lu.assertTrue(sawTe, "trace should name the te-form step")
 end
 
+-- ----------------------------------------------------------------------------
+-- Every rule group has a case (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
+--
+-- One surface per group id, resolving to the given base with the group in
+-- its chain. The list is checked against Deinflector.transformIds(), so a
+-- group added to the table without a case here fails this test, and a case
+-- naming a group that no longer exists fails it too. A rule that lived
+-- unexercised (てか, removed 2026-09-29) is what this exists to prevent.
+-- ----------------------------------------------------------------------------
+local COVERAGE = {
+    {"masu", "食べます", "食べる", "v1"},
+    {"mashita", "食べました", "食べる", "v1"},
+    {"te", "食べて", "食べる", "v1"},
+    {"teiru", "食べている", "食べる", "v1"},
+    {"teshimau", "食べてしまう", "食べる", "v1"},
+    {"teoku", "食べておく", "食べる", "v1"},
+    {"temiru", "食べてみる", "食べる", "v1"},
+    {"tearu", "書いてある", "書く", "v5"},
+    {"teiku_tekuru", "持っていく", "持つ", "v5"},
+    {"tekudasai", "待ってください", "待つ", "v5"},
+    {"nai", "食べない", "食べる", "v1"},
+    {"nakatta", "食べなかった", "食べる", "v1"},
+    {"nakereba", "食べなければ", "食べる", "v1"},
+    {"ta", "食べた", "食べる", "v1"},
+    {"tara", "食べたら", "食べる", "v1"},
+    {"tari", "食べたり", "食べる", "v1"},
+    {"tai", "食べたい", "食べる", "v1"},
+    {"potential", "食べられる", "食べる", "v1"},
+    {"passive", "書かれる", "書く", "v5"},
+    {"causative", "食べさせる", "食べる", "v1"},
+    {"ba", "食べれば", "食べる", "v1"},
+    {"volitional", "食べよう", "食べる", "v1"},
+    {"masu_stem", "見せなさい", "見せる", "v1"},
+    {"nagara", "食べながら", "食べる", "v1"},
+    {"sugiru", "食べすぎる", "食べる", "v1"},
+    {"souda_hearsay", "食べるそうだ", "食べる", "v1"},
+    {"souda_appearance", "食べそう", "食べる", "v1"}, -- そう on the stem; そうだ is the hearsay group
+    {"rashii", "食べるらしい", "食べる", "v1"},
+    {"you", "食べるようだ", "食べる", "v1"},
+    {"honorific", "読みになる", "読む", "v5"},
+    {"humble", "待ちいたします", "待つ", "v5"},
+    {"mai", "行くまい", "行く", "v5"},
+    {"n_contraction", "食べん", "食べる", "v1"},
+    {"zaru", "行かざるを得ない", "行く", "v5"},
+    {"imperative", "書け", "書く", "v5"},
+    {"nasai", "食べなさい", "食べる", "v1"},
+    {"zu", "食べず", "食べる", "v1"},
+    {"nu", "食べぬ", "食べる", "v1"},
+    {"short_causative", "行かす", "行く", "v5"},
+    {"adj_derivation", "高く", "高い", "adj-i"},
+    {"na_adjective", "静かな", "静か", "adj-na"},
+    {"aux_compound", "食べやすい", "食べる", "v1"},
+    {"cha_ja", "食べちゃ", "食べる", "v1"},
+    {"tatte", "食べたって", "食べる", "v1"},
+    {"yagaru", "食べやがる", "食べる", "v1"},
+    {"kansai", "行きまへん", "行く", "v5"}, -- 行かへん also resolves through ～ん, so it proves nothing here
+    {"zaru_bare", "行かざる", "行く", "v5"},
+    {"chimau", "行っちまう", "行く", "v5"},
+    {"rya", "食べりゃ", "食べる", "v1"},
+    {"volitional_slang", "行こっ", "行く", "v5"},
+    {"imperative_negative", "行くな", "行く", "v5"},
+    {"ee_dialect", "知らねえ", "知る", "v5"},
+    {"literary", "高き", "高い", "adj-i"},
+}
+
+local function chainWithGroup(results, base, class, group)
+    for _, result in ipairs(results) do
+        if result.text == base then
+            local hasClass = false
+            for _, name in ipairs(deinflector.conditionNames(result.conditions)) do
+                if name == class then
+                    hasClass = true
+                end
+            end
+            if hasClass then
+                for _, id in ipairs(result.ids) do
+                    if id == group then
+                        return result
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function test_EveryRuleGroupHasACase()
+    local misses = {}
+    local covered = {}
+    for _, case in ipairs(COVERAGE) do
+        local group, word, base, class = case[1], case[2], case[3], case[4]
+        covered[group] = true
+        local hit = chainWithGroup(deinflector.deinflect(word), base, class, group)
+        if not hit then
+            local seen = {}
+            for _, result in ipairs(deinflector.deinflect(word)) do
+                if result.text == base then
+                    table.insert(seen, table.concat(result.ids, "<-") .. " [" ..
+                        table.concat(deinflector.conditionNames(result.conditions), ",") .. "]")
+                end
+            end
+            table.insert(misses, string.format("%s: %s -> %s [%s] not reached through it (chains to that base: %s)",
+                group, word, base, class, #seen > 0 and table.concat(seen, "; ") or "none"))
+        end
+    end
+    for _, id in ipairs(deinflector.transformIds()) do
+        if not covered[id] then
+            table.insert(misses, id .. ": no case in COVERAGE")
+        end
+    end
+    for group in pairs(covered) do
+        local known = false
+        for _, id in ipairs(deinflector.transformIds()) do
+            if id == group then
+                known = true
+            end
+        end
+        if not known then
+            table.insert(misses, group .. ": a case for a group that is not in the table")
+        end
+    end
+    lu.assertEquals(misses, {})
+end
+
+function test_FeaturesComeFromTheGroups()
+    local hit = assertResolves("読んでいました", "読む", "v5", 3)
+    local features = deinflector.features(hit.ids)
+    lu.assertEquals(features, {tense = "past", polarity = "positive", formality = "polite"})
+    local plain = assertResolves("食べる", "食べる")
+    lu.assertEquals(deinflector.features(plain.ids), {tense = "present", polarity = "positive", formality = "plain"})
+    local negative = assertResolves("書かれなかった", "書く", "v5")
+    lu.assertEquals(deinflector.features(negative.ids), {tense = "past", polarity = "negative", formality = "plain"})
+end
+
+-- The checker at load: a table with a fault is refused, naming the group
+-- and the fault, rather than loading with a rule that never fires.
+local function loadWith(transforms)
+    local real = package.loaded["JapaneseTransforms"]
+    package.loaded["JapaneseTransforms"] = {conditions = real.conditions, transforms = transforms}
+    local ok, err = pcall(dofile, "src/kaiwa_core/lua/deinflection/main.lua")
+    package.loaded["JapaneseTransforms"] = real
+    return ok, err
+end
+
+function test_MalformedTableIsRefused()
+    local ok, err = loadWith({{id = "bad", name = "bad", rules = {{"a", "b", {}, {"nowhere"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "unknown condition 'nowhere'")
+
+    ok, err = loadWith({{id = "bad", name = "bad", tence = "past", rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "unknown field 'tence'")
+
+    ok, err = loadWith({{id = "bad", name = "bad", tense = "future", rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "tense = 'future'")
+
+    ok, err = loadWith({{id = "twice", name = "x", rules = {{"a", "b", {}, {"v1"}}}},
+                        {id = "twice", name = "y", rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "declared twice")
+
+    ok, err = loadWith({{id = "Bad Id", name = "x", rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "has no id")
+
+    ok, err = loadWith({{id = "fine", name = "x", tense = "past", rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertTrue(ok, tostring(err))
+end
+
 -- ============================================================================
 -- Rule families added for issue #289.
 --

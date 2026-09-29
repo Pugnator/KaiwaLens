@@ -60,8 +60,6 @@ function IchidanInflector:new(inputWord)
     self.conjugatedForm = nil
     self.current = nil
 
-    print("IchidanInflector:new() called with inputWord: " .. inputWord)
-
     -- Step 0. Check if the verb is irregular.
     if self:isIrregularIchidan(inputWord) then
         self.originalForm = inputWord
@@ -90,7 +88,6 @@ function IchidanInflector:new(inputWord)
         return self
     end
 
-    print("IchidanInflector:new() failed to find the verb in the dictionary.")
     -- it's definitely not an ichidan verb
     return nil, "The provided verb is not an ichidan verb."
 end

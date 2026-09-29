@@ -98,9 +98,89 @@ end
 -- ── Transform compilation ───────────────────────────────────────────────
 
 local compiledTransforms = {}
+local transformsById = {}
+
+-- The schema every group must satisfy (transforms_ja.lua's header). A
+-- violation is an error at load, named by group, so a typo in the table
+-- cannot ride into a release as a rule that never fires or a feature the
+-- analyzer never sees.
+local allowedKeys = {
+    id = true,
+    name = true,
+    description = true,
+    rules = true,
+    tense = true,
+    polarity = true,
+    formality = true
+}
+local allowedValues = {
+    tense = {
+        past = true
+    },
+    polarity = {
+        negative = true
+    },
+    formality = {
+        polite = true
+    }
+}
+
+local function checkTransform(transform, index)
+    local where = "Deinflector: transform #" .. index
+    if type(transform) ~= "table" then
+        error(where .. " is not a table")
+    end
+    if type(transform.id) ~= "string" or not transform.id:match("^[a-z][a-z0-9_]*$") then
+        error(where .. " has no id (lower-case letters, digits and _)")
+    end
+    where = "Deinflector: transform '" .. transform.id .. "'"
+    if transformsById[transform.id] then
+        error(where .. " is declared twice")
+    end
+    if type(transform.name) ~= "string" or transform.name == "" then
+        error(where .. " has no name")
+    end
+    if transform.description ~= nil and type(transform.description) ~= "string" then
+        error(where .. ": description is not a string")
+    end
+    for key, value in pairs(transform) do
+        if not allowedKeys[key] then
+            error(where .. ": unknown field '" .. tostring(key) .. "'")
+        end
+        if allowedValues[key] and not allowedValues[key][value] then
+            error(where .. ": " .. key .. " = '" .. tostring(value) .. "' is not a value it can take")
+        end
+    end
+    if type(transform.rules) ~= "table" or #transform.rules == 0 then
+        error(where .. " has no rules")
+    end
+    for ruleIndex, rule in ipairs(transform.rules) do
+        local ruleWhere = where .. ", rule #" .. ruleIndex
+        if type(rule) ~= "table" or #rule ~= 4 then
+            error(ruleWhere .. " does not have four fields")
+        end
+        if type(rule[1]) ~= "string" or type(rule[2]) ~= "string" then
+            error(ruleWhere .. ": the suffixes are not strings")
+        end
+        if type(rule[3]) ~= "table" or type(rule[4]) ~= "table" or #rule[4] == 0 then
+            error(ruleWhere .. ": conditions are lists of names, and a rule must lead to a state")
+        end
+        for _, name in ipairs(rule[3]) do
+            if not conditionFlags[name] then
+                error(ruleWhere .. ": unknown condition '" .. tostring(name) .. "'")
+            end
+        end
+        for _, name in ipairs(rule[4]) do
+            if not conditionFlags[name] then
+                error(ruleWhere .. ": unknown condition '" .. tostring(name) .. "'")
+            end
+        end
+    end
+end
 
 local function compileTransforms(transforms)
-    for _, transform in ipairs(transforms) do
+    for index, transform in ipairs(transforms) do
+        checkTransform(transform, index)
         local rules = {}
         for _, rule in ipairs(transform.rules) do
             table.insert(rules, {
@@ -110,12 +190,17 @@ local function compileTransforms(transforms)
                 cond_out = flagsFor(rule[4])
             })
         end
-        table.insert(compiledTransforms, {
+        local compiled = {
             id = transform.id,
             name = transform.name,
             description = transform.description,
+            tense = transform.tense,
+            polarity = transform.polarity,
+            formality = transform.formality,
             rules = rules
-        })
+        }
+        table.insert(compiledTransforms, compiled)
+        transformsById[transform.id] = compiled
     end
 end
 
@@ -146,9 +231,10 @@ local function conditionsMatch(current, ruleIn)
 end
 
 --- Deinflect @p text.
---- @return array of { text, conditions, trace } where trace lists the applied
----         transform display names in strip order (outermost suffix first).
----         The first entry is always the raw text itself.
+--- @return array of { text, conditions, trace, ids } where trace lists the
+---         applied transform display names in strip order (outermost suffix
+---         first) and ids their stable ids in the same order. The first
+---         entry is always the raw text itself.
 function Deinflector.deinflect(text)
     if type(text) ~= "string" or text == "" then
         return {}
@@ -157,7 +243,8 @@ function Deinflector.deinflect(text)
     local results = {{
         text = text,
         conditions = 0,
-        trace = {}
+        trace = {},
+        ids = {}
     }}
     local seen = {} -- "text|conditions" -> true, prunes duplicate states
 
@@ -174,14 +261,20 @@ function Deinflector.deinflect(text)
                             if not seen[key] then
                                 seen[key] = true
                                 local trace = {}
+                                local ids = {}
                                 for _, frame in ipairs(current.trace) do
                                     table.insert(trace, frame)
                                 end
+                                for _, id in ipairs(current.ids) do
+                                    table.insert(ids, id)
+                                end
                                 table.insert(trace, transform.name)
+                                table.insert(ids, transform.id)
                                 table.insert(results, {
                                     text = produced,
                                     conditions = rule.cond_out,
-                                    trace = trace
+                                    trace = trace,
+                                    ids = ids
                                 })
                             end
                         end
@@ -210,6 +303,37 @@ function Deinflector.conditionNames(conditions)
     end
     table.sort(names)
     return names
+end
+
+--- The grammar a chain carries, from its groups' data: the tense, polarity
+--- and formality of the form, with the defaults where no group says
+--- otherwise. Replaces the analyzer's search of the English names for
+--- "past", "negative" and "polite" (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
+function Deinflector.features(ids)
+    local features = {
+        tense = "present",
+        polarity = "positive",
+        formality = "plain"
+    }
+    for _, id in ipairs(ids or {}) do
+        local transform = transformsById[id]
+        if transform then
+            features.tense = transform.tense or features.tense
+            features.polarity = transform.polarity or features.polarity
+            features.formality = transform.formality or features.formality
+        end
+    end
+    return features
+end
+
+--- Every group's id, sorted: what a coverage test has to prove.
+function Deinflector.transformIds()
+    local ids = {}
+    for _, transform in ipairs(compiledTransforms) do
+        table.insert(ids, transform.id)
+    end
+    table.sort(ids)
+    return ids
 end
 
 --- Human-readable description for a transform display name (for UI cards).
