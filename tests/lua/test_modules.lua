@@ -20,7 +20,7 @@ local lu = require('LuaUnit')
 local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "Inflector", "IchidanInflector",
                          "GodanInflector", "IrregularInflector", "IAdjectiveInflector", "NaAdjectiveInflector",
                          "AdjectiveInflector", "CopulaInflector", "AdverbInflector", "Stemmer", "Deinflector",
-                         "MayBePosDeinflector", "JapaneseTransforms", "Constructions",
+                         "MayBePosDeinflector", "JapaneseTransforms", "Constructions", "InflectionForms",
                          "Lexicon", "LexiconPOS", "LexiconNumerals",
                          "TextNormalize", "SpeechVoice"}
 -- Removed 2026-09-06: JlptTraining and the five Training* modules. They were
@@ -32,7 +32,7 @@ local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "
 -- Entry points reached from C++ via LuaTableFacade. A rename on the Lua side
 -- otherwise only surfaces as a LuaException when a user triggers the feature.
 local entryPoints = {
-    Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix"},
+    Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix", "inflectionForms", "stemIfInflected"},
     Deinflector = {"deinflect", "conditionNames", "describe"},
     Constructions = {"find"},
     Inflector = {"getInflectionDescription"},

@@ -28,6 +28,10 @@ package.preload["NaAdjectiveInflector"] = function()
     return {}
 end
 
+package.preload["InflectionForms"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/forms.lua")
+end
+
 local stemmer = require("Stemmer")
 
 JmdictSearch = JmdictSearch or {}
@@ -186,6 +190,57 @@ function test_AllListUniqueness()
         lu.assertNil(seenNoun[base], "Duplicate base detected in combined list: " .. base)
         seenNoun[base] = true
     end
+end
+
+-- inflection/forms.lua is what C++ reads for a form's tense, polarity,
+-- formality and label (spec 030, Phase 8). Every *Form method of the
+-- ichidan, godan and irregular inflectors has an entry, and no entry names
+-- a method that no inflector has; the two lists cannot drift apart again.
+function test_EveryInflectorMethodHasAForm()
+    local forms = stemmer.inflectionForms()
+    lu.assertEquals(type(forms), "table")
+    local inflectors = {
+        ichidan = require("IchidanInflector"),
+        godan = require("GodanInflector"),
+        irregular = require("IrregularInflector")
+    }
+    local misses = {}
+    local known = {}
+    for name, module in pairs(inflectors) do
+        for key, value in pairs(module) do
+            -- The helpers (getTeForm, getTaForm) are not forms.
+            if type(value) == "function" and key:match("Form$") and not key:match("^get") then
+                known[key] = true
+                local entry = forms[key]
+                if type(entry) ~= "table" then
+                    table.insert(misses, string.format("%s.%s has no entry in inflection/forms.lua", name, key))
+                else
+                    for _, field in ipairs({"tense", "polarity", "formality", "label"}) do
+                        if type(entry[field]) ~= "string" or entry[field] == "" then
+                            table.insert(misses, string.format("forms.%s has no %s", key, field))
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for key in pairs(forms) do
+        if not known[key] then
+            table.insert(misses, string.format("forms.%s names a method no verb inflector has", key))
+        end
+    end
+    table.sort(misses)
+    lu.assertEquals(misses, {})
+end
+
+-- The CLI's fallback policy, in Lua now: a word that does not end in
+-- hiragana is not an inflected form and gets no stem.
+function test_StemIfInflected()
+    lu.assertEquals(stemmer.stemIfInflected("日本"), "")
+    lu.assertEquals(stemmer.stemIfInflected("テレビ"), "")
+    lu.assertEquals(stemmer.stemIfInflected(""), "")
+    lu.assertEquals(stemmer.stemIfInflected(nil), "")
+    lu.assertNotEquals(stemmer.stemIfInflected("食べた"), "")
 end
 
 os.exit(lu.LuaUnit.run())

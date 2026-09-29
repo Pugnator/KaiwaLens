@@ -1055,27 +1055,18 @@ static int runCli(int argc, char *argv[])
             auto search = Search::DictSearch::sharedInstance();
             search->preload();
             Grammar::UniDicLemmatizerSource src(search->unidict.get());
-            // Fallback: only apply the rule-based Stemmer when the input ends in
-            // hiragana — bare kanji / katakana are not conjugated forms.
+            // Fallback: the rule-based Stemmer, when the word can be an
+            // inflected form. Which words can is Lua's policy
+            // (Stemmer.stemIfInflected: the last codepoint is hiragana), not
+            // this file's (spec 030, Phase 8).
             Grammar::Lemmatizer::OovFallback fallback = [](std::string_view s) -> std::string
             {
                 if (s.empty())
                 {
                     return {};
                 }
-                const auto cp32 = UnicodeConvert::detail::utf8ToUtf32(s);
-                if (cp32.empty())
-                {
-                    return {};
-                }
-                const char32_t last = cp32.back();
-                // Hiragana: U+3040–U+309F
-                if (last < U'\u3040' || last > U'\u309f')
-                {
-                    return {};
-                }
                 Grammar::Stemmer st{std::string(s)};
-                return st.getStemmed();
+                return st.stemIfInflected();
             };
             Grammar::Lemmatizer lem(src, std::move(fallback));
 

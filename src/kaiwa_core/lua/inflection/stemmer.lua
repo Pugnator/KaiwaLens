@@ -1068,6 +1068,36 @@ function Stemmer.endsWithGrammar(text, needle)
     return false
 end
 
+--- The inflector methods and the grammar of their forms (inflection/forms.lua):
+--- method name -> { tense, polarity, formality, label }. C++ reads this once
+--- and holds no table of its own (spec 030, Phase 8).
+function Stemmer.inflectionForms()
+    return require("InflectionForms")
+end
+
+--- The stem of @p text when it can be an inflected form, else "": a word
+--- whose last codepoint is not hiragana (bare kanji, katakana) is not
+--- conjugated, and no stemming is tried on it. The CLI's UniDic fallback
+--- policy, here rather than in C++ (spec 030, Phase 8).
+function Stemmer.stemIfInflected(text)
+    if type(text) ~= "string" or text == "" then
+        return ""
+    end
+    local last
+    for _, cp in utf8.codes(text) do
+        last = cp
+    end
+    if not last or last < 0x3040 or last > 0x309F then
+        return ""
+    end
+    local best = Stemmer.getBestPlainForm(text)
+    if best and best ~= "" then
+        return best
+    end
+    local forms = Stemmer.getPlainForms(text)
+    return forms and forms.all and forms.all[1] or ""
+end
+
 --- What the engine makes of @p word, as text for a person: the best plain
 --- form, then every chain candidate with its rule ids, the classes it may
 --- validate as, and whether the dictionary validates it. For

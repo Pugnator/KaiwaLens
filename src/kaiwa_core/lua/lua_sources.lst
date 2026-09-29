@@ -14,6 +14,7 @@ inflection/adjective_na.lua
 inflection/adjective.lua
 inflection/copula.lua
 inflection/adverb.lua
+inflection/forms.lua
 deinflection/main.lua
 deinflection/maybe_pos.lua
 deinflection/transforms_ja.lua
