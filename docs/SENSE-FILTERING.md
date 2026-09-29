@@ -136,7 +136,7 @@ Worth revisiting once it can be seen in use.
 - `sense_no` on `GLOSS`, `SenseElement`, `MISC` — schema and compiler.
 - Tag → group mapping, one table, in `nihongo/sense_tags.{hpp,cc}`.
 - `gloss_by_id` filters hidden senses, so every consumer inherits it: the OCR
-  popup, eight sites in Kotoba Battle, the Lua binding, the web app.
+  popup, the word card, the Lua binding, the web app.
 - Graceful no-op on a corpus without `sense_no`.
 
 ## Still open

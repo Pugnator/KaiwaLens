@@ -6,7 +6,7 @@ live, the three commands you need, and what has to happen before a
 translation reaches learners.
 
 Only the interface is translated. Dictionary meanings, example sentences and
-release notes stay in English, and Kotoba Battle's screens are English only.
+release notes stay in English.
 
 ## Where the words live
 
