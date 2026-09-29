@@ -5,10 +5,13 @@
 /// - Above everything, on every Space: the status window level, and the
 ///   collection behaviour that lets a window join every Space and sit over a
 ///   full-screen application - a video in its own Space [H].
-/// - No focus taken: a GLFW window can always become key, so a window that
-///   must never take the keyboard gets a subclass, made once at run time,
-///   that answers no; it adds no fields, so the swap is safe. Shown with
-///   orderFrontRegardless, never made key. The card is the exception: the
+/// - No focus taken: GLFW's window class always answers yes to "may become
+///   key". Its two answers are replaced once, class-wide, by one that says
+///   no for a window marked noActivate and yes for every other, as GLFW's
+///   did. (Swapping the class of a live window instead - isa swizzling -
+///   left the first-run window 0x0 and invisible to the window server,
+///   2026-09-29: AppKit swizzles windows' classes itself for KVO.) Shown
+///   with orderFrontRegardless, never made key. The card is the exception: the
 ///   application turns noActivate off while a word is pinned, and the window
 ///   may become key then.
 /// - Click-through between popups: macOS has no per-region click-through.
@@ -40,21 +43,25 @@ BOOL mayBecomeKey(id self, SEL)
     return never == nil || !never.boolValue;
 }
 
-/// @p base with canBecomeKeyWindow and canBecomeMainWindow answering from
-/// the window's own flag; one subclass per base class, made the first time.
-Class keylessClassFor(Class base)
+/// GLFW's own window class, above any subclass AppKit put in for KVO:
+/// its canBecomeKeyWindow and canBecomeMainWindow answer from the window's
+/// flag from now on. Once per class.
+void answerKeyFromFlag(NSWindow *ns)
 {
-    NSString *name = [@"KaiwaKeyless" stringByAppendingString:NSStringFromClass(base)];
-    Class made = NSClassFromString(name);
-    if (made == nil)
+    static Class done = nil;
+    Class cls = object_getClass(ns);
+    while (cls != nil && ![NSStringFromClass(cls) isEqualToString:@"GLFWWindow"])
     {
-        made = objc_allocateClassPair(base, name.UTF8String, 0);
-        const char *types = [[NSString stringWithFormat:@"%s@:", @encode(BOOL)] UTF8String];
-        class_addMethod(made, @selector(canBecomeKeyWindow), reinterpret_cast<IMP>(&mayBecomeKey), types);
-        class_addMethod(made, @selector(canBecomeMainWindow), reinterpret_cast<IMP>(&mayBecomeKey), types);
-        objc_registerClassPair(made);
+        cls = class_getSuperclass(cls);
     }
-    return made;
+    if (cls == nil || cls == done)
+    {
+        return;
+    }
+    const char *types = [[NSString stringWithFormat:@"%s@:", @encode(BOOL)] UTF8String];
+    class_replaceMethod(cls, @selector(canBecomeKeyWindow), reinterpret_cast<IMP>(&mayBecomeKey), types);
+    class_replaceMethod(cls, @selector(canBecomeMainWindow), reinterpret_cast<IMP>(&mayBecomeKey), types);
+    done = cls;
 }
 
 NSWindow *native(GLFWwindow *window)
@@ -107,10 +114,7 @@ void configure(GLFWwindow *window, const Style &style)
         ns.collectionBehavior |= NSWindowCollectionBehaviorIgnoresCycle; // out of the ⌘` cycle
     }
     ns.hidesOnDeactivate = NO; // KaiwaLens is never the active application while a video plays
-    if (![NSStringFromClass(object_getClass(ns)) hasPrefix:@"KaiwaKeyless"])
-    {
-        object_setClass(ns, keylessClassFor(object_getClass(ns)));
-    }
+    answerKeyFromFlag(ns);
     setNoActivate(window, style.noActivate);
 }
 
