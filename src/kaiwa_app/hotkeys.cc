@@ -123,6 +123,7 @@ std::vector<std::pair<std::string, std::string>> activeHotkeys()
 
 std::string shownShortcut(const std::string &settingText)
 {
+    RECORD_CALL();
     if (Kaiwa::Platform::session().system != Kaiwa::Platform::System::MacOS)
     {
         return settingText;
@@ -225,6 +226,10 @@ void onHotkeyPressed(int id)
     {
     case HOTKEY_CAPTURE_SCREEN:
         LOG_DEBUG("OCR requested\n");
+        if (!ensureScreenPermission())
+        {
+            break; // macOS: explained, or told where to allow it
+        }
         kaiwaCurrentMode.store(KaiwaMode::OCR, std::memory_order_relaxed);
         break;
     case HOTKEY_DICTIONARY:
@@ -263,6 +268,10 @@ void onHotkeyPressed(int id)
         const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
         const bool watching = mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect;
         LOG_DEBUG("Watch mode {}\n", watching ? "stopped" : "requested");
+        if (!watching && !ensureScreenPermission())
+        {
+            break;
+        }
         kaiwaCurrentMode.store(watching ? KaiwaMode::Idle : KaiwaMode::WatchSelect, std::memory_order_relaxed);
         break;
     }

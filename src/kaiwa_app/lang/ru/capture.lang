@@ -23,3 +23,9 @@ capture.status.dictionaries_incomplete = Не хватает некоторых 
 capture.status.screen_refused = Рабочий стол не разрешил KaiwaLens читать экран. Попробуйте ещё раз и выберите экраны, которыми делитесь.
 # en: The screen could not be read: {reason}
 capture.status.screen_failed = Не удалось прочитать экран: {reason}
+# en: KaiwaLens needs to see the screen
+capture.permission.title = KaiwaLens нужно видеть экран
+# en: To read the Japanese text you select, KaiwaLens needs macOS's Screen Recording permission. It reads only the area you select, and only when you ask. macOS asks you next: turn KaiwaLens on in the list, then start KaiwaLens again.
+capture.permission.explain = Чтобы читать выделенный вами японский текст, KaiwaLens нужно разрешение macOS «Запись экрана». Он читает только выделенную область и только по вашей просьбе. Сейчас macOS спросит вас: включите KaiwaLens в списке, затем запустите KaiwaLens снова.
+# en: KaiwaLens cannot read the screen yet. Turn it on in System Settings, Privacy & Security, Screen Recording, then start KaiwaLens again.
+capture.permission.missing = KaiwaLens пока не может читать экран. Включите его в Системных настройках: «Конфиденциальность и безопасность», «Запись экрана», затем запустите KaiwaLens снова.

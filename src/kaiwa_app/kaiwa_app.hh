@@ -355,5 +355,10 @@ void noteCaptureSubmitted(double x, double y, bool engineReady);
 /// The screen could not be read at all (spec 026 FR-007): @p refused when
 /// the learner or the desktop said no, else @p reason in the system's words.
 void showCaptureFailed(double x, double y, bool refused, const std::string &reason);
+/// Whether the screen may be read now. On macOS, when Screen Recording is
+/// missing: the first time KaiwaLens explains and asks, later it says where
+/// to turn it on; either way false, and no capture starts (spec 028 T033).
+/// Always true on the other systems.
+bool ensureScreenPermission();
 void updateCaptureStatus();
 void hideCaptureStatus();

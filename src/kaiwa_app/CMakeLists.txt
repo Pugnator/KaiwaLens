@@ -128,6 +128,7 @@ set(CPPSRC
   main.cc
   window.cc
   hotkeys.cc
+  capture_permission.cc
   tray.cc
   menu_window.cc
   ocr_overlay_window.cc
@@ -324,6 +325,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   anki_deck_window.cc
   # Settings lists the bound shortcuts; the listener thread never starts.
   hotkeys.cc
+  capture_permission.cc
   # The tray menu and its window form (spec 026 T064).
   tray.cc
   menu_window.cc

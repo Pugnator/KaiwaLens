@@ -96,4 +96,13 @@ ServiceState state()
     return ServiceState::Ready;
 }
 
+bool permitted()
+{
+    return true; // Windows guards no screen reads
+}
+
+void askPermission()
+{
+}
+
 } // namespace Kaiwa::Platform::ScreenCapture

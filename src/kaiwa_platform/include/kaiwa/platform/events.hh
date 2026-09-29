@@ -23,6 +23,7 @@ enum class HotkeySource
     Win32,  ///< RegisterHotKey
     Grab,   ///< XGrabKey on an X11 session
     Portal, ///< the desktop's GlobalShortcuts portal
+    Carbon, ///< macOS's RegisterEventHotKey (spec 028)
     Command ///< the command channel: `kaiwa_app --capture`
 };
 

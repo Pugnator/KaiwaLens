@@ -251,7 +251,9 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
         // of the picture. On Linux it is an ordinary window and would be read
         // with the screen - OCR saw only the overlay. Hidden first, with a
         // moment for what was under it to be drawn again [H] (spec 026 US3).
-        if (Kaiwa::Platform::session().system != Kaiwa::Platform::System::Windows)
+        // macOS leaves KaiwaLens's own windows out of the picture (spec 028
+        // R7), so nothing is hidden and nothing flickers there.
+        if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::Linux)
         {
             Kaiwa::Platform::Overlay::hide(window);
             std::this_thread::sleep_for(std::chrono::milliseconds(120));

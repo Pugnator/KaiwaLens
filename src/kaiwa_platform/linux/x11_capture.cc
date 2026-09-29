@@ -260,6 +260,15 @@ ServiceState state()
     }
     return session().session == SessionType::X11 ? ServiceState::Ready : ServiceState::Unavailable;
 }
+
+bool permitted()
+{
+    return true; // X11 guards nothing; the portal asks inside grab()
+}
+
+void askPermission()
+{
+}
 } // namespace ScreenCapture
 
 ServiceChoice Linux::captureChoice()

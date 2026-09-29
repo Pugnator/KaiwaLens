@@ -56,6 +56,16 @@ std::string lastError();
 
 ServiceState state();
 
+/// Whether the system lets this program read the screen now. macOS guards
+/// it with the Screen Recording permission (spec 028 T032); elsewhere it is
+/// always true, and a desktop that asks does so inside grab().
+bool permitted();
+
+/// Ask the system for that permission: on macOS its own prompt, the first
+/// time only, and the program's entry in System Settings. Nothing elsewhere.
+/// The application explains first (FR-006); grab() never asks by itself.
+void askPermission();
+
 } // namespace ScreenCapture
 
 } // namespace Kaiwa::Platform
