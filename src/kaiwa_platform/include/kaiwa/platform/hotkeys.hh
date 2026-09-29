@@ -98,7 +98,8 @@ unsigned toMacKeyCode(Key key);
 /// Option, the same physical keys as on Windows; Win binds Command (FR-014).
 unsigned toMacModifiers(std::uint8_t modifiers);
 
-/// @p combo as a Mac shows it: ⌃⌥⇧⌘ in Apple's order, then the key ("⌃⌥X").
+/// @p combo with the names on a Mac keyboard, in Apple's order
+/// ("Control+Option+X").
 std::string toMacDisplay(const Combo &combo);
 
 /// The GlobalShortcuts portal's trigger string for @p combo

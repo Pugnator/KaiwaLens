@@ -140,15 +140,21 @@ TEST(Combo, EveryShippedDefaultHasAMacKey)
     }
 }
 
-TEST(Combo, AMacShowsShortcutsWithItsOwnSymbols)
+TEST(Combo, AMacShowsShortcutsWithItsOwnKeyNames)
 {
-    // Apple's order: Control, Option, Shift, Command, then the key.
-    EXPECT_EQ(toMacDisplay(*parseCombo("Ctrl+Alt+X")), "⌃⌥X");
-    EXPECT_EQ(toMacDisplay(*parseCombo("Shift+Win+Ctrl+F5")), "⌃⇧⌘F5");
+    // The names on a Mac keyboard, in Apple's order: Control, Option, Shift,
+    // Command, then the key. Not the symbols: the interface's fonts lack them.
+    EXPECT_EQ(toMacDisplay(*parseCombo("Ctrl+Alt+X")), "Control+Option+X");
+    EXPECT_EQ(toMacDisplay(*parseCombo("Shift+Win+Ctrl+F5")), "Control+Shift+Command+F5");
+    EXPECT_EQ(toMacDisplay(*parseCombo("Ctrl+7")), "Control+7");
     // The dismiss key and the card's Space: not in the settings' grammar.
-    EXPECT_EQ(toMacDisplay(Combo{ModAlt, Key::Escape, {}}), "⌥⎋");
-    EXPECT_EQ(toMacDisplay(Combo{ModCtrl, Key::Space, {}}), "⌃Space");
-    EXPECT_EQ(toMacDisplay(*parseCombo("Ctrl+7")), "⌃7");
+    EXPECT_EQ(toMacDisplay(Combo{ModAlt, Key::Escape, {}}), "Option+Esc");
+    EXPECT_EQ(toMacDisplay(Combo{ModCtrl, Key::Space, {}}), "Control+Space");
+    // Plain ASCII: every font the interface uses has it.
+    for (char c : toMacDisplay(*parseCombo("Shift+Win+Ctrl+Alt+F12")))
+    {
+        EXPECT_LT(static_cast<unsigned char>(c), 0x80u);
+    }
 }
 
 TEST(Combo, X11KeysAreKeysyms)

@@ -354,53 +354,86 @@ unsigned toMacModifiers(std::uint8_t modifiers)
 
 std::string toMacDisplay(const Combo &combo)
 {
+    // The names printed on a Mac keyboard, in Apple's order. Not the symbols
+    // (⌃ ⌥): the interface's fonts have none of them, and the shortcut on the
+    // tour's button came out as boxes (2026-09-30).
     std::string out;
-    out += (combo.modifiers & ModCtrl) ? "⌃" : "";
-    out += (combo.modifiers & ModAlt) ? "⌥" : "";
-    out += (combo.modifiers & ModShift) ? "⇧" : "";
-    out += (combo.modifiers & ModSuper) ? "⌘" : "";
+    const auto add = [&out](const std::string &part) { out += out.empty() ? part : "+" + part; };
+    if (combo.modifiers & ModCtrl)
+    {
+        add("Control");
+    }
+    if (combo.modifiers & ModAlt)
+    {
+        add("Option");
+    }
+    if (combo.modifiers & ModShift)
+    {
+        add("Shift");
+    }
+    if (combo.modifiers & ModSuper)
+    {
+        add("Command");
+    }
     if (isLetter(combo.key) || isDigit(combo.key))
     {
-        return out + static_cast<char>(combo.key);
+        add(std::string(1, static_cast<char>(combo.key)));
+        return out;
     }
     if (isFunction(combo.key))
     {
-        return out + "F" + std::to_string(functionNumber(combo.key));
+        add("F" + std::to_string(functionNumber(combo.key)));
+        return out;
     }
     switch (combo.key)
     {
     case Key::Escape:
-        return out + "⎋";
+        add("Esc");
+        break;
     case Key::Return:
-        return out + "↩";
+        add("Return");
+        break;
     case Key::Space:
-        return out + "Space";
+        add("Space");
+        break;
     case Key::Tab:
-        return out + "⇥";
+        add("Tab");
+        break;
     case Key::Backspace:
-        return out + "⌫";
+        add("Delete"); // the key above Return is labelled "delete" on a Mac
+        break;
     case Key::Delete:
-        return out + "⌦";
+        add("Forward Delete");
+        break;
     case Key::Left:
-        return out + "←";
+        add("Left Arrow");
+        break;
     case Key::Right:
-        return out + "→";
+        add("Right Arrow");
+        break;
     case Key::Up:
-        return out + "↑";
+        add("Up Arrow");
+        break;
     case Key::Down:
-        return out + "↓";
+        add("Down Arrow");
+        break;
     case Key::PageUp:
-        return out + "⇞";
+        add("Page Up");
+        break;
     case Key::PageDown:
-        return out + "⇟";
+        add("Page Down");
+        break;
     case Key::Home:
-        return out + "↖";
+        add("Home");
+        break;
     case Key::End:
-        return out + "↘";
+        add("End");
+        break;
     default:
         // Punctuation and the rest: as the settings wrote it.
         return combo.text.empty() ? out : combo.text;
     }
+    return out;
 }
 
 std::string toPortalTrigger(const Combo &combo)
