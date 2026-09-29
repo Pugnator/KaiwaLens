@@ -224,6 +224,7 @@ set(TESTCASE_PLATFORM
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_fatal.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_session_rules.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_input_region.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_capture_mapping.cc
 )
 # The lock and the command channel are Linux's own; the test reaches the
 # pieces through their internal header.
@@ -419,9 +420,11 @@ if(TARGET kaiwa_platform AND UNIX AND NOT APPLE AND NOT ANDROID)
     if(NOT TARGET X11::Xtst)
         message(FATAL_ERROR "platform_linux_tests needs libXtst (libxtst-dev)")
     endif()
+    # T068/T069: the portal clients against a fake portal on the same bus.
     add_executable(platform_linux_tests main.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_x11_services.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_sni_tray.cc)
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_sni_tray.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_portals.cc)
     kaiwa_embed_icon(platform_linux_tests "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
     target_include_directories(platform_linux_tests PRIVATE
         ${CMAKE_SOURCE_DIR}/src/kaiwa_platform

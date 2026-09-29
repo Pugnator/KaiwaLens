@@ -182,6 +182,18 @@ void handlePlatformEvent(const Kaiwa::Platform::Event &event)
     {
         isAppRunning = false;
     }
+    else if (const auto *changed = std::get_if<ServiceStateChanged>(&event))
+    {
+        // A desktop that answers later (the portals, spec 026 US4): what it
+        // said, and the learner told when it said no to the shortcuts.
+        LOG_INFO("Platform: {} changed state: {}\n", changed->service, changed->reason);
+        if (changed->service == "Hotkeys" && changed->state == ServiceState::Refused)
+        {
+            showTrayBalloon(KaiwaUI::Text::tr("tray.hotkey_portal.title"),
+                            KaiwaUI::Text::fill("tray.hotkey_portal.body",
+                                                {{"reason", changed->reason}, {"command", "kaiwa_app --capture"}}));
+        }
+    }
     else if (const auto *command = std::get_if<InstanceCommand>(&event))
     {
         // A second start's request (contracts/command-channel.md), logged

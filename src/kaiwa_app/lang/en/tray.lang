@@ -36,3 +36,6 @@ tray.migration.old_copy.body = Your files have moved to this version. The old on
 # Once, at the start after an update that did not finish. {version} is the version still running.
 tray.update_failed.title = KaiwaLens: the update did not finish
 tray.update_failed.body = You are still on {version}, and the next check offers the update again. What went wrong is in the logs folder: Settings, under "Where your files are".
+# A Wayland desktop binds the shortcuts itself and may decline (spec 026 US4); {command} still starts a capture.
+tray.hotkey_portal.title = KaiwaLens: the keyboard shortcuts were not set
+tray.hotkey_portal.body = The desktop declined them: {reason}. A capture can still be started with "{command}", or from this menu.

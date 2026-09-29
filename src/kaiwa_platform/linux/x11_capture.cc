@@ -2,8 +2,9 @@
 /// @brief Reading the screen on X11 (spec 026 T059, research R5):
 /// XShmGetImage of the root window, XGetImage where shared memory is not
 /// offered (a remote display). Wayland sessions read the screen through
-/// the ScreenCast portal instead (T073); XWayland's root holds only X
-/// windows there.
+/// the ScreenCast portal instead (T073, portal_screencast.cc); XWayland's
+/// root holds only X windows there. ScreenCapture's functions dispatch by
+/// the session's type.
 ///
 /// A connection of its own, under a lock: a capture may come from the
 /// watch window's worker as well as the main thread, and GLFW's connection
@@ -12,6 +13,7 @@
 #include "kaiwa/platform/capture.hh"
 #include "kaiwa/platform/platform.hh"
 #include "linux_internal.hh"
+#include "portal_screencast.hh"
 #include "x11_internal.hh"
 
 #include "logger/log.hpp"
@@ -172,15 +174,15 @@ namespace ScreenCapture
 {
 Image grab(const Rect &area)
 {
+    if (session().session == SessionType::Wayland)
+    {
+        return PortalCapture::grab(area);
+    }
     std::lock_guard lock(g_mutex);
     const auto started = std::chrono::steady_clock::now();
     if (area.empty())
     {
         return fail("an empty area was asked for");
-    }
-    if (session().session == SessionType::Wayland)
-    {
-        return fail("this is a Wayland session: the screen is read through the ScreenCast portal (spec 026 T073)");
     }
     if (g_display == nullptr)
     {
@@ -242,12 +244,20 @@ Image grab(const Rect &area)
 
 std::string lastError()
 {
+    if (session().session == SessionType::Wayland)
+    {
+        return PortalCapture::lastError();
+    }
     std::lock_guard lock(g_mutex);
     return g_lastError;
 }
 
 ServiceState state()
 {
+    if (session().session == SessionType::Wayland)
+    {
+        return PortalCapture::state();
+    }
     return session().session == SessionType::X11 ? ServiceState::Ready : ServiceState::Unavailable;
 }
 } // namespace ScreenCapture
@@ -258,8 +268,7 @@ ServiceChoice Linux::captureChoice()
     {
         return {"ScreenCapture", "x11-shm", ServiceState::Ready, {}};
     }
-    return {"ScreenCapture", "none", ServiceState::Unavailable,
-            "a Wayland session reads the screen through the ScreenCast portal (spec 026 US4, T073)"};
+    return PortalCapture::choice();
 }
 
 } // namespace Kaiwa::Platform

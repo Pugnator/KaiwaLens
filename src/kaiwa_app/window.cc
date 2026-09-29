@@ -102,6 +102,57 @@ GLFWmonitor *getMonitorAtCursor()
     return Kaiwa::Platform::Display::monitorAtPointer();
 }
 
+OverlayBounds overlayBounds()
+{
+    RECORD_CALL();
+    if (Kaiwa::Platform::session().session == Kaiwa::Platform::SessionType::Wayland)
+    {
+        // Through XWayland the pointer is seen only over an X window, and a
+        // capture starts before there is one: the overlay covers every
+        // monitor, and the selection says which one was meant.
+        int count = 0;
+        GLFWmonitor **monitors = glfwGetMonitors(&count);
+        OverlayBounds bounds;
+        int right = 0;
+        int bottom = 0;
+        bool any = false;
+        for (int i = 0; i < count; ++i)
+        {
+            const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
+            if (mode == nullptr)
+            {
+                continue;
+            }
+            int mx = 0, my = 0;
+            glfwGetMonitorPos(monitors[i], &mx, &my);
+            if (!any)
+            {
+                bounds.x = mx;
+                bounds.y = my;
+                right = mx + mode->width;
+                bottom = my + mode->height;
+                any = true;
+                continue;
+            }
+            bounds.x = (std::min)(bounds.x, mx);
+            bounds.y = (std::min)(bounds.y, my);
+            right = (std::max)(right, mx + mode->width);
+            bottom = (std::max)(bottom, my + mode->height);
+        }
+        if (any)
+        {
+            bounds.width = right - bounds.x;
+            bounds.height = bottom - bounds.y;
+            return bounds;
+        }
+    }
+    GLFWmonitor *monitor = getMonitorAtCursor();
+    const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+    int mx = 0, my = 0;
+    glfwGetMonitorPos(monitor, &mx, &my);
+    return {mx, my, mode->width, mode->height};
+}
+
 void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
 {
     RECORD_CALL();
@@ -212,6 +263,15 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
         // is an error it has logged, never a black image.
         const Kaiwa::Platform::Image capture = Kaiwa::Platform::ScreenCapture::grab(
             {static_cast<int>(screenInitX), static_cast<int>(screenInitY), static_cast<int>(w), static_cast<int>(h)});
+        if (capture.empty())
+        {
+            // The system said no, or could not: said where the selection
+            // was, not only in the log (spec 026 FR-007, US4).
+            showCaptureFailed(screenInitX, screenInitY,
+                              Kaiwa::Platform::ScreenCapture::state() == Kaiwa::Platform::ServiceState::Refused,
+                              Kaiwa::Platform::ScreenCapture::lastError());
+        }
+        else
         {
             cv::Mat mat = Kaiwa::OCR::imageToMat(capture);
             if (!mat.empty())
@@ -269,8 +329,7 @@ void captureOverlayKeystrokeCb(GLFWwindow * /*window*/, int key, int /*scancode*
 GLFWwindow *captureOverlayInit()
 {
     RECORD_CALL();
-    GLFWmonitor *display = getMonitorAtCursor();
-    const GLFWvidmode *mode = glfwGetVideoMode(display);
+    const OverlayBounds bounds = overlayBounds();
 
     // Created hidden, undecorated and topmost, and shown only once it is
     // fully transparent. Created with the default hints it was shown at
@@ -281,7 +340,7 @@ GLFWwindow *captureOverlayInit()
     glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
     glfwWindowHint(GLFW_FLOATING, GLFW_TRUE);
     hintKaiwaWindowIdentity();
-    GLFWwindow *win = glfwCreateWindow(mode->width, mode->height, "KaiwaLens", nullptr, nullptr);
+    GLFWwindow *win = glfwCreateWindow(bounds.width, bounds.height, "KaiwaLens", nullptr, nullptr);
     glfwDefaultWindowHints();
     if (!win)
     {
@@ -316,9 +375,7 @@ GLFWwindow *captureOverlayInit()
     glfwSetWindowFocusCallback(win, overlayWindowFocusCb);
     glfwSetCursorEnterCallback(win, overlayWindowFocusCb);
     glfwSetKeyCallback(win, captureOverlayKeystrokeCb);
-    int monX = 0, monY = 0;
-    glfwGetMonitorPos(display, &monX, &monY);
-    glfwSetWindowPos(win, monX, monY);
+    glfwSetWindowPos(win, bounds.x, bounds.y);
     glfwShowWindow(win); // now, transparent and in place
     glfwFocusWindow(win);
     return win;

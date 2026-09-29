@@ -4,7 +4,7 @@ Architecture: amd64
 Maintainer: Pugnator <ookami@mail.ru>
 Installed-Size: @_installed_kb@
 Depends: @_depends@, ca-certificates
-Recommends: speech-dispatcher
+Recommends: speech-dispatcher, libpipewire-0.3-0, xdg-desktop-portal
 Suggests: speech-dispatcher-openjtalk, open-jtalk, open-jtalk-mecab-naist-jdic, hts-voice-nitech-jp-atr503-m001
 Section: education
 Priority: optional

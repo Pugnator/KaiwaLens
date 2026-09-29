@@ -57,6 +57,19 @@ void getGlobalMousePosX(GLFWwindow *window, double *x, double *y);
 /// Falls back to the primary monitor if detection fails.
 GLFWmonitor *getMonitorAtCursor();
 
+/// Where the capture overlay goes (desktop coordinates): the monitor under
+/// the pointer, or on a Wayland session every monitor at once, since the
+/// pointer's monitor is unknown there until it is over one of our windows
+/// (spec 026 US4).
+struct OverlayBounds
+{
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+};
+OverlayBounds overlayBounds();
+
 /// Centre a window of the given size on the monitor under the cursor.
 void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH);
 
@@ -335,5 +348,8 @@ TourHotkey takeTourHotkey();
 /// Capture status toast (#278): shown from submit until popups appear, and
 /// used to surface failures that would otherwise be silent.
 void noteCaptureSubmitted(double x, double y, bool engineReady);
+/// The screen could not be read at all (spec 026 FR-007): @p refused when
+/// the learner or the desktop said no, else @p reason in the system's words.
+void showCaptureFailed(double x, double y, bool refused, const std::string &reason);
 void updateCaptureStatus();
 void hideCaptureStatus();

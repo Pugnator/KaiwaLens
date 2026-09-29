@@ -173,6 +173,29 @@ std::uint32_t Reader::u32()
     return v;
 }
 
+std::uint64_t Reader::u64()
+{
+    dbus_uint64_t v = 0;
+    if (type() == DBUS_TYPE_UINT64)
+    {
+        dbus_message_iter_get_basic(&iter_, &v);
+    }
+    skip();
+    return v;
+}
+
+int Reader::unixFd()
+{
+    int fd = -1;
+    if (type() == DBUS_TYPE_UNIX_FD)
+    {
+        // libdbus hands out a duplicate; it is ours from here.
+        dbus_message_iter_get_basic(&iter_, &fd);
+    }
+    skip();
+    return fd;
+}
+
 bool Reader::boolean()
 {
     dbus_bool_t v = FALSE;

@@ -14,3 +14,7 @@ capture.status.no_japanese = No Japanese text found
 capture.status.no_dictionary = No dictionary is installed, so words cannot be looked up. Tray menu: Install the dictionaries
 # As above, but only some of the dictionaries are missing.
 capture.status.dictionaries_incomplete = Some dictionaries are missing, so lookups are incomplete. Tray menu: Install the dictionaries
+# On a Wayland desktop the screen is read through the desktop's own sharing dialog (spec 026 US4).
+capture.status.screen_refused = The desktop did not allow KaiwaLens to read the screen. Try again and choose the screens to share.
+# {reason} is the system's own words, as logged.
+capture.status.screen_failed = The screen could not be read: {reason}

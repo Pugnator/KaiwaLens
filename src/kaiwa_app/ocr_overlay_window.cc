@@ -179,16 +179,13 @@ void drawOCR_UI()
         restoreAndShow(overlayWindow);
     }
 
-    GLFWmonitor *monitor = getMonitorAtCursor();
-    const GLFWvidmode *mode = glfwGetVideoMode(monitor);
-    int monX = 0, monY = 0;
-    glfwGetMonitorPos(monitor, &monX, &monY);
+    const OverlayBounds bounds = overlayBounds();
 
-    glViewport(0, 0, mode->width, mode->height);
+    glViewport(0, 0, bounds.width, bounds.height);
     glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
-    glfwSetWindowPos(overlayWindow, monX, monY);
-    glfwSetWindowSize(overlayWindow, mode->width - 1, mode->height - 1);
+    glfwSetWindowPos(overlayWindow, bounds.x, bounds.y);
+    glfwSetWindowSize(overlayWindow, bounds.width - 1, bounds.height - 1);
     glfwSetWindowOpacity(overlayWindow, getSelectionOpacity());
 
     if (selection_started)
@@ -290,6 +287,21 @@ void noteCaptureSubmitted(double x, double y, bool engineReady)
     g_awaitingResult = true;
     g_statusStartedAt = glfwGetTime();
     showStatus(KaiwaUI::Text::tr("capture.status.recognizing"), false, 0.0);
+}
+
+void showCaptureFailed(double x, double y, bool refused, const std::string &reason)
+{
+    RECORD_CALL();
+    g_statusX = static_cast<int>(x);
+    g_statusY = static_cast<int>(y) - 40;
+    if (g_statusY < 0)
+    {
+        g_statusY = static_cast<int>(y) + 8;
+    }
+    g_awaitingResult = false;
+    showStatus(refused ? KaiwaUI::Text::tr("capture.status.screen_refused")
+                       : KaiwaUI::Text::fill("capture.status.screen_failed", {{"reason", reason}}),
+               true, 5.0);
 }
 
 void updateCaptureStatus()

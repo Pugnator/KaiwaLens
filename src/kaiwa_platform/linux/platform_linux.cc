@@ -14,6 +14,9 @@
 #include "kaiwa/platform/tray.hh"
 #include "dbus.hh"
 #include "linux_internal.hh"
+#include "portal.hh"
+#include "portal_globalshortcuts.hh"
+#include "portal_screencast.hh"
 
 #include <GLFW/glfw3.h>
 
@@ -38,12 +41,21 @@ void onQuitSignal(int)
 
 /// What the session bus says about this desktop (T057): a tray host, and
 /// which portals it offers at which version. Nothing when there is no bus.
-void askTheBus(SessionProfile &profile)
+/// The first word to the portal is who we are (Registry.Register, FR-019):
+/// it must come before any other portal call, and a desktop without the
+/// Registry says so, which is only logged.
+void askTheBus(SessionProfile &profile, const std::string &appId)
 {
     DBus::Connection *bus = DBus::Connection::session();
     if (bus == nullptr)
     {
         return;
+    }
+    std::string reason;
+    profile.appRegistered = Portal::registerApp(*bus, appId, reason);
+    if (!profile.appRegistered)
+    {
+        LOG_DEBUG("Platform: the portal did not register {}: {}\n", appId, reason);
     }
     profile.trayHost = bus->nameHasOwner("org.kde.StatusNotifierWatcher");
     // The first call may start xdg-desktop-portal: a second is its budget [H].
@@ -70,7 +82,7 @@ bool init(const Options &options)
 {
     g_appId = options.appId;
     g_profile = profileFromEnvironment(Linux::environment);
-    askTheBus(g_profile);
+    askTheBus(g_profile, options.appId);
     LOG_INFO("Platform: {} on Linux\n", options.appId);
     for (const auto &line : describe(g_profile))
     {
@@ -135,6 +147,12 @@ const std::string &Linux::appId()
 void pump()
 {
     Linux::dispatchSessionBus();
+    if (g_profile.session == SessionType::Wayland)
+    {
+        // The portals' slow answers and quiet spells (spec 026 US4).
+        PortalShortcuts::flush();
+        PortalCapture::idle();
+    }
     if (g_quitSignal.exchange(false))
     {
         LOG_INFO("Platform: asked to quit by a signal\n");
@@ -144,6 +162,7 @@ void pump()
 
 void shutdown()
 {
+    PortalCapture::shutdown();
     Tray::remove();
 }
 

@@ -21,6 +21,7 @@ set(KAIWA_PLATFORM_COMMON
     common/tray_menu.cc
     common/session_rules.cc
     common/input_region.cc
+    common/capture_mapping.cc
 )
 
 # The portable half: what cpp_tests links on every system, with or without
@@ -93,8 +94,10 @@ if(KAIWA_LENS_WITH_APP)
     set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp)
   elseif(UNIX AND NOT APPLE AND NOT ANDROID)
     # X11 (US3): key grabs, XShm capture, XShape click-through, the
-    # pointer. Stand-ins (unavailable_*) for the rest until their story:
-    # they say so in the log, never pretend.
+    # pointer. Wayland (US4): the ScreenCast and GlobalShortcuts portals
+    # over the session bus, frames from PipeWire (dlopen'd). Stand-ins
+    # (unavailable_*) for the rest until their story: they say so in the
+    # log, never pretend.
     set(KAIWA_PLATFORM_OS
         linux/platform_linux.cc
         linux/x11_common.cc
@@ -103,6 +106,10 @@ if(KAIWA_LENS_WITH_APP)
         linux/overlay_x11.cc
         linux/display_x11.cc
         linux/dbus.cc
+        linux/portal.cc
+        linux/portal_screencast.cc
+        linux/portal_globalshortcuts.cc
+        linux/pipewire_stream.cc
         linux/sni_tray.cc
         linux/unavailable_clipboard.cc
         linux/unavailable_session_lock.cc
@@ -122,7 +129,11 @@ if(KAIWA_LENS_WITH_APP)
     # libdbus-1: the tray, notifications, portals (research R7).
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(DBUS1 REQUIRED IMPORTED_TARGET dbus-1)
-    set(KAIWA_PLATFORM_OS_LIBS X11::X11 X11::Xext X11::xcb PkgConfig::DBUS1)
+    # PipeWire: headers only (its types and the SPA pod builder, all inline);
+    # the library is opened at run time (linux/pipewire_stream.cc), so the
+    # packages do not depend on it and an X11 desktop never loads it.
+    pkg_check_modules(PIPEWIRE REQUIRED libpipewire-0.3)
+    set(KAIWA_PLATFORM_OS_LIBS X11::X11 X11::Xext X11::xcb PkgConfig::DBUS1 ${CMAKE_DL_LIBS})
   endif()
   if(KAIWA_PLATFORM_OS)
     add_library(kaiwa_platform STATIC ${KAIWA_PLATFORM_OS})
@@ -130,6 +141,9 @@ if(KAIWA_LENS_WITH_APP)
     # directory; CMake resolves the name when it generates.
     target_link_libraries(kaiwa_platform PUBLIC kaiwa_platform_core PRIVATE glfw tinyLog ${KAIWA_PLATFORM_OS_LIBS})
     target_include_directories(kaiwa_platform SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/externals)
+    if(PIPEWIRE_FOUND)
+      target_include_directories(kaiwa_platform SYSTEM PRIVATE ${PIPEWIRE_INCLUDE_DIRS})
+    endif()
     kaiwa_strict_warnings(kaiwa_platform)
   endif()
 endif()

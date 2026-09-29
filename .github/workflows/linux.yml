@@ -64,7 +64,7 @@ jobs:
           pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
           libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl \
           file xvfb xauth libgl1-mesa-dri libglx-mesa0 libxtst-dev libdbus-1-dev dbus \
-          dpkg-dev lintian
+          libpipewire-0.3-dev dpkg-dev lintian
         # gh fetches the PP-OCR models: release assets of this private
         # repository, which an anonymous download cannot reach.
         curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
@@ -282,9 +282,10 @@ jobs:
         retention-days: 14
 
     # The Linux services against a real X server and a real bus: capture,
-    # key grabs, the click-through shape, the window hints, the tray. Only
-    # on this private display and bus (constitution, automation safety);
-    # the binary skips anywhere else.
+    # key grabs, the click-through shape, the window hints, the tray, and
+    # the portal clients against a fake portal. Only on this private
+    # display and bus (constitution, automation safety); the binary skips
+    # anywhere else.
     - name: Linux services (Xvfb, private bus)
       run: |
         set -o pipefail
@@ -292,7 +293,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1920x1080x24" \
           stdbuf -oL -eL ./build/bin/platform_linux_tests 2>&1 | tee x11_tests.log
         passed=$(grep -oP 'Passed tests:\s*\K[0-9]+' x11_tests.log | tail -1)
-        [[ "${passed:-0}" -ge 8 ]] || { echo "::error title=Linux services::only ${passed:-0} ran"; exit 1; }
+        [[ "${passed:-0}" -ge 12 ]] || { echo "::error title=Linux services::only ${passed:-0} ran"; exit 1; }
 
     - name: Run the OCR suites
       run: |
@@ -439,7 +440,7 @@ jobs:
           libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev \
           pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
           libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl \
-          file libxtst-dev libdbus-1-dev
+          file libxtst-dev libdbus-1-dev libpipewire-0.3-dev
         curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
           -o /usr/share/keyrings/githubcli-archive-keyring.gpg
         echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \

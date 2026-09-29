@@ -110,7 +110,11 @@ class Reader
     std::string str();
     std::int32_t i32();
     std::uint32_t u32();
+    std::uint64_t u64();
     bool boolean();
+    /// A unix file descriptor passed with the message (type 'h'): a
+    /// descriptor of the caller's own, to close; -1 when there is none.
+    int unixFd();
     /// The container at the cursor, and the cursor moved past it.
     Reader recurse();
     /// Past the value at the cursor, whatever it is.

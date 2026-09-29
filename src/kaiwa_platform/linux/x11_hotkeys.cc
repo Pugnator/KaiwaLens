@@ -11,11 +11,14 @@
 /// both - and a press is matched with them masked out.
 ///
 /// On a Wayland session the grab is XWayland's and sees keys only while
-/// an X window has focus; the shortcuts portal is the answer there (T075).
+/// an X window has focus; where the desktop offers the GlobalShortcuts
+/// portal, Hotkeys dispatches to it (T075, portal_globalshortcuts.cc) and
+/// the grab stays for desktops without one.
 
 #include "kaiwa/platform/hotkeys.hh"
 #include "kaiwa/platform/platform.hh"
 #include "linux_internal.hh"
+#include "portal_globalshortcuts.hh"
 
 #include "logger/log.hpp"
 
@@ -56,6 +59,12 @@ int g_wake[2] = {-1, -1};
 /// thread left for static destruction is std::terminate, and stop() may
 /// never be reached on the way out.
 std::atomic<bool> g_listening{false};
+
+/// A Wayland session whose desktop offers the shortcuts portal.
+bool usePortal()
+{
+    return session().session == SessionType::Wayland && session().portals.count("GlobalShortcuts") > 0;
+}
 
 std::uint16_t modifiersOf(std::uint8_t mods)
 {
@@ -201,6 +210,11 @@ namespace Hotkeys
 {
 void start()
 {
+    if (usePortal())
+    {
+        PortalShortcuts::start();
+        return;
+    }
     std::lock_guard lock(g_mutex);
     if (g_ready.load())
     {
@@ -238,6 +252,10 @@ void start()
 
 bool bind(int id, const Combo &combo)
 {
+    if (usePortal())
+    {
+        return PortalShortcuts::bind(id, combo);
+    }
     std::lock_guard lock(g_mutex);
     if (!g_ready.load())
     {
@@ -284,6 +302,11 @@ bool bind(int id, const Combo &combo)
 
 void unbind(int id)
 {
+    if (usePortal())
+    {
+        PortalShortcuts::unbind(id);
+        return;
+    }
     std::lock_guard lock(g_mutex);
     if (auto found = g_bindings.find(id); found != g_bindings.end())
     {
@@ -297,6 +320,12 @@ void unbind(int id)
 
 void setDismissActive(bool active, int id)
 {
+    // A global Escape is not the portal's to give (and would ask the
+    // learner); the overlay's own key callback dismisses while it has focus.
+    if (usePortal())
+    {
+        return;
+    }
     if (active)
     {
         Combo escape;
@@ -312,17 +341,30 @@ void setDismissActive(bool active, int id)
 
 std::string lastRefusal()
 {
+    if (usePortal())
+    {
+        return PortalShortcuts::lastRefusal();
+    }
     std::lock_guard lock(g_mutex);
     return g_lastRefusal;
 }
 
 ServiceState state()
 {
+    if (usePortal())
+    {
+        return PortalShortcuts::state();
+    }
     return g_ready.load() ? ServiceState::Ready : ServiceState::Unavailable;
 }
 
 void stop()
 {
+    if (usePortal())
+    {
+        PortalShortcuts::stop();
+        return;
+    }
     {
         std::lock_guard lock(g_mutex);
         if (!g_ready.load())
@@ -354,11 +396,19 @@ void stop()
 
 ServiceChoice Linux::hotkeysChoice()
 {
+    if (usePortal())
+    {
+        const ServiceState state = PortalShortcuts::state();
+        return {"Hotkeys", "portal-globalshortcuts", state,
+                state == ServiceState::Refused || state == ServiceState::Unavailable
+                    ? PortalShortcuts::lastRefusal()
+                    : "GlobalShortcuts portal v" + std::to_string(session().portals.at("GlobalShortcuts"))};
+    }
     if (session().session == SessionType::Wayland)
     {
         return {"Hotkeys", "x11-grab", Hotkeys::state(),
-                "through XWayland, seen only while an X window has focus; the shortcuts portal arrives with US4 "
-                "(T075)"};
+                "through XWayland, seen only while an X window has focus; this desktop offers no GlobalShortcuts "
+                "portal"};
     }
     return {"Hotkeys", "x11-grab", Hotkeys::state(), Hotkeys::state() == ServiceState::Ready ? "" : "not started"};
 }

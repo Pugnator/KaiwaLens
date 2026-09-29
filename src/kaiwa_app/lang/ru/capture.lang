@@ -19,3 +19,7 @@ capture.status.no_japanese = Японский текст не найден
 capture.status.no_dictionary = Словари не установлены, поэтому слова не находятся. Меню в трее: Установить словари
 # en: Some dictionaries are missing, so lookups are incomplete. Tray menu: Install the dictionaries
 capture.status.dictionaries_incomplete = Не хватает некоторых словарей, поэтому поиск неполный. Меню в трее: Установить словари
+# en: The desktop did not allow KaiwaLens to read the screen. Try again and choose the screens to share.
+capture.status.screen_refused = Рабочий стол не разрешил KaiwaLens читать экран. Попробуйте ещё раз и выберите экраны, которыми делитесь.
+# en: The screen could not be read: {reason}
+capture.status.screen_failed = Не удалось прочитать экран: {reason}

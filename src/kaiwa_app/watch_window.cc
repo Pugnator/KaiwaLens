@@ -434,14 +434,11 @@ void releaseWatchStrip()
     // Back to the monitor-sized surface every other mode in this shell
     // expects. Leaving it strip-sized would hand the next window a 40px
     // tall viewport, which is how a fixed layout becomes an empty screen.
-    GLFWmonitor *monitor = getMonitorAtCursor();
-    const GLFWvidmode *mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
-    if (mode != nullptr)
+    const OverlayBounds bounds = overlayBounds();
+    if (bounds.width > 0 && bounds.height > 0)
     {
-        int mx = 0, my = 0;
-        glfwGetMonitorPos(monitor, &mx, &my);
-        glfwSetWindowPos(overlayWindow, mx, my);
-        glfwSetWindowSize(overlayWindow, mode->width - 1, mode->height - 1);
+        glfwSetWindowPos(overlayWindow, bounds.x, bounds.y);
+        glfwSetWindowSize(overlayWindow, bounds.width - 1, bounds.height - 1);
     }
     glfwSetWindowOpacity(overlayWindow, 0.0f);
     KaiwaUI::Strip::clearLine();
