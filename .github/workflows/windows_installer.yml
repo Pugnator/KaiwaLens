@@ -8,8 +8,14 @@ name: Windows installer
 # approval, and an upgrade from the old layout.
 #
 # The second job is the upgrade from the old layout (T023, quickstart §4):
-# the published 0.40 build, administrative and in the roaming profile, then
-# the new installer run the way that build's updater runs it.
+# 0.40.33, the last old-layout build, administrative and in the roaming
+# profile, then the new installer run the way that build's updater runs it.
+# It is pinned as a release asset (tag legacy-0.40.33) and checked by its
+# SHA-256: kaiwalens.org offers 0.70 builds now, and 0.40 is gone from it.
+#
+# The third job is the update most learners get now: the version
+# kaiwalens.org publishes, installed for this account, then the new
+# installer run the way that version's updater runs it.
 
 concurrency:
   group: ${{ github.workflow }} ${{ github.ref }}
@@ -249,21 +255,25 @@ jobs:
         name: kaiwalens-installer
         path: new
 
-    - name: Install the last old-layout build, as it was published
+    - name: Install the last old-layout build, 0.40.33
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        # What a learner has today: the build kaiwalens.org offers, installed
-        # the way it installs (administrative, into %APPDATA%\KaiwaLens).
-        $manifest = Invoke-RestMethod 'https://kaiwalens.org/downloads/kaiwa_latest.json'
-        $old = Join-Path $env:RUNNER_TEMP ("KaiwaLensInstaller-" + $manifest.version + ".exe")
-        Invoke-WebRequest $manifest.url -OutFile $old
+        # What a learner of the old layout has: 0.40.33, installed the way it
+        # installs (administrative, into %APPDATA%\KaiwaLens). The repository
+        # is private, so the asset comes through gh and the job's token.
+        gh release download legacy-0.40.33 -R $env:GITHUB_REPOSITORY -p 'KaiwaLensInstaller-0.40.33.exe' -D $env:RUNNER_TEMP
+        $old = Join-Path $env:RUNNER_TEMP 'KaiwaLensInstaller-0.40.33.exe'
         $hash = (Get-FileHash $old -Algorithm SHA256).Hash
-        if ($hash -ne $manifest.sha256) { Write-Error "the published installer's checksum is $hash, not $($manifest.sha256)"; exit 1 }
+        if ($hash -ne '70FC1D749E918BD85BE605FAB75D580BA76BFF8CFB2B45D824C152F8E1C20FF4') {
+          Write-Error "the pinned 0.40.33 installer's checksum is $hash"; exit 1
+        }
         $log = Join-Path $env:RUNNER_TEMP 'old-install.log'
         $p = Start-Process $old -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`""
         if ($p.ExitCode -ne 0) { Write-Error "the old setup exited with $($p.ExitCode)"; exit 1 }
         $folder = Join-Path $env:APPDATA 'KaiwaLens'
         if (-not (Test-Path (Join-Path $folder 'kaiwa_app.exe'))) { Write-Error "the old build is not in $folder"; exit 1 }
-        "Old build $($manifest.version) installed in $folder"
+        "Old build 0.40.33 installed in $folder"
 
     - name: Give the old install a learner's files
       run: |
@@ -338,4 +348,95 @@ jobs:
           ${{ runner.temp }}/old-install.log
           ${{ runner.temp }}/upgrade-install.log
           ${{ runner.temp }}/migration.json
+        if-no-files-found: warn
+
+  published-upgrade:
+    name: Update from the published version
+    needs: per-user
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: kaiwalens-installer
+        path: new
+
+    - name: Install the published version for this account
+      run: |
+        # What most learners have now: the build kaiwalens.org offers,
+        # installed for this account, the installer's default.
+        $manifest = Invoke-RestMethod 'https://kaiwalens.org/downloads/kaiwa_latest.json'
+        $published = Join-Path $env:RUNNER_TEMP ("KaiwaLensInstaller-" + $manifest.version + ".exe")
+        Invoke-WebRequest $manifest.url -OutFile $published
+        $hash = (Get-FileHash $published -Algorithm SHA256).Hash
+        if ($hash -ne $manifest.sha256) { Write-Error "the published installer's checksum is $hash, not $($manifest.sha256)"; exit 1 }
+        $log = Join-Path $env:RUNNER_TEMP 'published-install.log'
+        $p = Start-Process $published -Wait -PassThru -ArgumentList '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`""
+        if ($p.ExitCode -ne 0) { Write-Error "the published setup exited with $($p.ExitCode)"; exit 1 }
+        $app = Join-Path $env:LOCALAPPDATA 'Programs\KaiwaLens'
+        if (-not (Test-Path (Join-Path $app 'kaiwa_app.exe'))) { Write-Error "the published build is not in $app"; exit 1 }
+        # The learner's files, where this layout keeps them.
+        $local = Join-Path $env:LOCALAPPDATA 'KaiwaLens'
+        New-Item -ItemType Directory -Force (Join-Path $local 'db') | Out-Null
+        python -c "import sqlite3,sys; sqlite3.connect(sys.argv[1]).execute('create table seeded(x)').connection.commit()" (Join-Path $local 'db\userdict.db3')
+        Set-Content -Path (Join-Path $local 'learn_progress.txt') -Value 'met-under-the-published-version' -Encoding utf8
+        $seeded = (Get-FileHash (Join-Path $local 'db\userdict.db3') -Algorithm SHA256).Hash
+        "SEEDED_USERDICT_SHA256=$seeded" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        "PUBLISHED_VERSION=$($manifest.version)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        "KAIWA_APP_DIR=$app" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        "Published $($manifest.version) installed in $app"
+
+    - name: Update the way the published version's updater does
+      run: |
+        # app_update_window.cc since spec 027: the downloaded installer,
+        # silently, with no mode on the command line (UsePreviousPrivileges
+        # keeps this account's install). /RELAUNCH is left out: the checks
+        # below start the program themselves.
+        $installer = Get-Item new\KaiwaLensInstaller-*.exe | Select-Object -First 1
+        $log = Join-Path $env:RUNNER_TEMP 'published-upgrade.log'
+        $p = Start-Process $installer.FullName -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`""
+        if ($p.ExitCode -ne 0) { Write-Error "setup exited with $($p.ExitCode)"; exit 1 }
+        $version = $installer.BaseName -replace '^KaiwaLensInstaller-', ''
+        "NEW_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        "Updated $env:PUBLISHED_VERSION to $version"
+
+    - name: One copy, the new one, for this account; the learner's files untouched
+      run: |
+        $failed = $false
+        $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{04CD7AED-2BDD-4BF6-BD3B-FBC0740ADF50}_is1'
+        if (-not (Test-Path $key)) { Write-Host "::error::no uninstall entry at $key"; $failed = $true }
+        else {
+          $shown = (Get-ItemProperty $key).DisplayVersion
+          if ($shown -ne $env:NEW_VERSION) { Write-Host "::error::the uninstall entry says $shown, not $env:NEW_VERSION"; $failed = $true }
+        }
+        foreach ($pf in $env:ProgramFiles, ${env:ProgramFiles(x86)}) {
+          if (Test-Path (Join-Path $pf 'KaiwaLens')) { Write-Host "::error::the update wrote into $pf"; $failed = $true }
+        }
+        if (-not (Test-Path (Join-Path $env:KAIWA_APP_DIR 'kaiwa_app.exe'))) { Write-Host '::error::kaiwa_app.exe is gone'; $failed = $true }
+        $report = Join-Path $env:RUNNER_TEMP 'published-log-session.txt'
+        Start-Process -FilePath (Join-Path $env:KAIWA_APP_DIR 'kaiwa_app.exe') -ArgumentList '--log-session' `
+          -Wait -NoNewWindow -RedirectStandardError $report
+        $lines = Get-Content $report -Encoding utf8
+        $lines
+        if (-not ($lines -match '^\s*install: current user$')) { Write-Host '::error::not a current-user install after the update'; $failed = $true }
+        $local = Join-Path $env:LOCALAPPDATA 'KaiwaLens'
+        $hash = (Get-FileHash (Join-Path $local 'db\userdict.db3') -Algorithm SHA256).Hash
+        if ($hash -ne $env:SEEDED_USERDICT_SHA256) { Write-Host '::error::userdict.db3 changed in the update'; $failed = $true }
+        if ((Get-Content (Join-Path $local 'learn_progress.txt') -Raw).Trim() -ne 'met-under-the-published-version') {
+          Write-Host '::error::learn_progress.txt changed in the update'; $failed = $true
+        }
+        if ($failed) { exit 1 }
+
+    - name: Keep the logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: published-upgrade-logs
+        path: |
+          ${{ runner.temp }}/published-install.log
+          ${{ runner.temp }}/published-upgrade.log
+          ${{ runner.temp }}/published-log-session.txt
         if-no-files-found: warn
