@@ -43,6 +43,41 @@ Everything the tool renders or reads lives under `third_party/cache/`,
 ignored; the test halves write their results under `third_party/results/`,
 ignored too.
 
+## The coverage tests and the recorded statuses
+
+Two halves run every example of every entry through the engine and compare
+the result with the `coverage` recorded in the entry:
+
+    build/bin/kaiwa_cli --script tests/lua/test_grammar_corpus.lua     # chain, stemmer, finder
+    build/bin/cpp_tests --gtest_filter=GrammarCorpus.*                  # analyzer, card (from build/bin)
+
+A recorded path that stops resolving is a `REGRESSION` and fails the test,
+naming the entry, its page and §, the example and the path; a path that
+starts resolving is printed as `RAISE`. `py -3 tools/grammar_corpus.py
+record <source>` runs both halves and rewrites the recorded statuses for a
+person to commit; `report` prints them with the not-covered entries in the
+book's order (the backlog). Both halves together ran in under 10 s on the
+S1 slice (2026-09-29).
+
+First statuses, `lavrentiev` §36–§97, recorded 2026-09-29: families 17
+covered, 23 partial, 19 none (of 59); patterns 9 covered, 1 none (of 10).
+The gaps cluster: the 来る paradigm written in kanji (来ない, 来た, 来て,
+来られる, 来させる) has no rule; ないで, ても, だろう/でしょう, てほしい,
+つつ(ある), てみせる, たがる and the うる potential have none; the stemmer
+answers a fabricated base for a bare adjective (赤い → 赤いる), an
+imperative (読め → 読める) and 来て (来てる); the analyzer keeps 飛んだ,
+飛んで, 曲がった and the bare continuative stems as they are. One answer
+is not stable between runs: 来ませんでした gets 来る from the stemmer in
+some runs and 来ませんでしる in others (four `--explain` runs, 2026-09-29:
+one 来る, three fabricated), so its stemmer path is recorded as not
+resolving and prints `RAISE` when it does.
+
+**SC-003, checked 2026-09-29**: with `r("た", "る", {"ta"}, {"v1"})`
+commented out of group `ta`, the Lua half failed with seven `REGRESSION`
+lines, among them `REGRESSION  lavrentiev:past  (p. 98, §51)  example 食べた
+-> 食べる [v1]  path chain: no chain reaches 食べる in class v1`; with the
+rule restored, three tests green, no `RAISE`.
+
 ## Yomitan's cases, as a cross-check
 
 [Yomitan](https://github.com/yomidevs/yomitan) tests its Japanese

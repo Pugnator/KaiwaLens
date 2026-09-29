@@ -96,11 +96,54 @@ function test_CoverageHoldsOrRises()
     for _, line in ipairs(raises) do
         print(line)
     end
-    local written = grammarCorpus.writeResults(results)
+    local written = grammarCorpus.writeResults(results, nil, "-lua")
     for _, path in ipairs(written) do
         print("results written to " .. path)
     end
     lu.assertEquals(regressions, {})
+end
+
+-- SC-001: every paragraph of the source's morphology range is cited by a
+-- family or a pattern, or is listed in the file's inventory.no_family with
+-- why (a comparison, a "functions of", words that do not inflect).
+function test_EveryMorphologyParagraphHasAFamily()
+    local misses = {}
+    for _, sourceId in ipairs(corpus.order) do
+        local data = corpus.bySource[sourceId]
+        local inventory = data.source.inventory or {}
+        local range = inventory.paragraphs
+        if range then
+            local cited = {}
+            for _, section in ipairs({"families", "patterns"}) do
+                for _, entry in ipairs(data[section]) do
+                    for _, citation in ipairs(entry.citations or {}) do
+                        if citation.source == sourceId and citation.paragraph ~= nil then
+                            cited[tonumber(citation.paragraph)] = true
+                        end
+                    end
+                end
+            end
+            local excused = {}
+            for _, item in ipairs(inventory.no_family or {}) do
+                if type(item.reason) ~= "string" or item.reason == "" then
+                    table.insert(misses, string.format("%s: inventory.no_family §%s has no reason", sourceId,
+                        tostring(item.paragraph)))
+                end
+                excused[tonumber(item.paragraph)] = true
+                if cited[tonumber(item.paragraph)] then
+                    table.insert(misses, string.format("%s: §%s is in inventory.no_family but a family cites it",
+                        sourceId, tostring(item.paragraph)))
+                end
+            end
+            for paragraph = range[1], range[2] do
+                if not cited[paragraph] and not excused[paragraph] then
+                    table.insert(misses, string.format("%s: §%d is cited by no family and not excused in inventory.no_family",
+                        sourceId, paragraph))
+                end
+            end
+        end
+    end
+    lu.assertEquals(misses, {})
 end
 
 os.exit(lu.LuaUnit.run())
