@@ -290,7 +290,7 @@ TEST(Locations, AMacBundleWritesToTheLibraryFolders)
     EXPECT_EQ(at(LocationRole::Cache, in), "/Users/aki/Library/Caches/KaiwaLens/updates");
     // macOS writes the crash reports; the program only names where.
     EXPECT_EQ(at(LocationRole::CrashDumps, in), "/Users/aki/Library/Logs/DiagnosticReports");
-    EXPECT_EQ(at(LocationRole::Runtime, in), "/var/folders/xy/abc123/T/KaiwaLens");
+    EXPECT_EQ(at(LocationRole::Runtime, in), "/var/folders/xy/abc123/T/KaiwaLens-runtime");
     EXPECT_TRUE(keepsFilesApart(in));
 }
 
@@ -344,4 +344,16 @@ TEST(Locations, WithoutAUserTempFolderTheMacRuntimeIsAPrivateTmpFolder)
     auto in = onMac("/Applications/KaiwaLens.app/Contents/MacOS");
     in.userTempDir.clear();
     EXPECT_EQ(at(LocationRole::Runtime, in), "/tmp/KaiwaLens-501");
+}
+
+TEST(Locations, TheMacRuntimeFolderIsNotTheCoresScratchRoot)
+{
+    // kaiwa_core keeps scratch space in <temp>/<App> and sweeps from it
+    // every entry not named for a running process. The lock and the socket
+    // lived there, and the sweep took them from a running copy: a second
+    // start found the lock free and ran too (2026-09-29).
+    const auto in = onMac("/Applications/KaiwaLens.app/Contents/MacOS");
+    const std::string runtime = at(LocationRole::Runtime, in);
+    EXPECT_NE(runtime, "/var/folders/xy/abc123/T/KaiwaLens");
+    EXPECT_EQ(runtime.rfind("/var/folders/xy/abc123/T/KaiwaLens/", 0), std::string::npos) << runtime;
 }

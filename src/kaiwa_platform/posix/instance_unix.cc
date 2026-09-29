@@ -180,11 +180,13 @@ std::filesystem::path instanceDir(const std::string &appId, const std::function<
     }
 #if defined(__APPLE__)
     // macOS has no runtime directory: the per-user temporary folder, which
-    // only this user can enter (spec 028 R13).
+    // only this user can enter (spec 028 R13). Beside kaiwa_core's scratch
+    // root <temp>/<appId>, never in it: its sweep removes whatever is not
+    // named for a running process, and took the lock with it.
     char temp[PATH_MAX];
     if (const std::size_t n = ::confstr(_CS_DARWIN_USER_TEMP_DIR, temp, sizeof temp); n > 0 && n <= sizeof temp)
     {
-        return fs::path(temp) / appId / session;
+        return fs::path(temp) / (appId + "-runtime") / session;
     }
 #endif
     return fs::path("/tmp") / (appId + "-" + std::to_string(uid)) / session;

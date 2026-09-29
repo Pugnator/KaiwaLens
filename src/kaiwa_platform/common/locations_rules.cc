@@ -105,7 +105,11 @@ fs::path onMac(LocationRole role, const LocationInputs &in)
     case LocationRole::CrashDumps: // macOS's own reports; the program writes none
         return library / "Logs" / "DiagnosticReports";
     case LocationRole::Runtime:
-        return in.userTempDir.empty() ? fs::path("/tmp") / (in.appId + "-" + in.uid) : in.userTempDir / in.appId;
+        // Not <temp>/<App>: that is kaiwa_core's scratch root, whose sweep
+        // removes every entry not named for a running process - the lock
+        // and socket included, which let a second copy start (2026-09-29).
+        return in.userTempDir.empty() ? fs::path("/tmp") / (in.appId + "-" + in.uid)
+                                      : in.userTempDir / (in.appId + "-runtime");
     }
     return library / "Application Support" / in.appId;
 }

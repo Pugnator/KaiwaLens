@@ -76,7 +76,10 @@ TEST_F(InstanceUnix, TheFolderIsPerAppAndPerLogin)
     char temp[PATH_MAX];
     ASSERT_GT(::confstr(_CS_DARWIN_USER_TEMP_DIR, temp, sizeof temp), 0U);
     EXPECT_EQ(instanceDir("KotobaBattle", env({{"XDG_SESSION_ID", "c2"}}), 1000),
-              fs::path(temp) / "KotobaBattle" / "c2");
+              fs::path(temp) / "KotobaBattle-runtime" / "c2");
+    // Never inside kaiwa_core's scratch root, <temp>/<appId>, whose sweep
+    // removes what is not named for a running process.
+    EXPECT_NE(instanceDir("KaiwaLens", env({}), 1000).parent_path(), fs::path(temp) / "KaiwaLens");
 #else
     // No runtime folder: /tmp, with the uid so users do not collide.
     EXPECT_EQ(instanceDir("KotobaBattle", env({{"XDG_SESSION_ID", "c2"}}), 1000),
