@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- KaiwaLens.app's Info.plist (spec 028 T016, research R12). A developer
+     build, not a release. LSUIElement: no Dock icon and no app menu, as
+     KaiwaLens has no taskbar button on Windows (FR-008). -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleExecutable</key>
+  <string>kaiwa_app</string>
+  <key>CFBundleIdentifier</key>
+  <string>org.kaiwalens.KaiwaLens</string>
+  <key>CFBundleName</key>
+  <string>KaiwaLens</string>
+  <key>CFBundleDisplayName</key>
+  <string>KaiwaLens</string>
+  <key>CFBundleIconFile</key>
+  <string>KaiwaLens</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>@VERSION@</string>
+  <key>CFBundleVersion</key>
+  <string>@VERSION4@</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>@MINIMUM@</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+</dict>
+</plist>

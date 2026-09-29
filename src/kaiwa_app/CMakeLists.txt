@@ -195,6 +195,7 @@ kaiwa_embed_fonts(KAIWA_APP)
 separate_release_and_debug(KAIWA_APP)
 # Linux: the .deb for the supported Ubuntu releases (spec 026 T106).
 kaiwa_add_deb(TARGET KAIWA_APP ICONS kaiwa OUTPUT_TARGET kaiwa_deb)
+kaiwa_add_macos_bundle(TARGET KAIWA_APP OUTPUT_TARGET kaiwa_macos_bundle)
 target_include_directories(KAIWA_APP PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(KAIWA_APP SYSTEM PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS})
 kaiwa_strict_warnings(KAIWA_APP)

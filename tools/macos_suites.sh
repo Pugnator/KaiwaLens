@@ -45,6 +45,13 @@ if [[ "${1:-}" != "--no-build" ]]; then
     grep -c "warning:" "$logs/build.log" | xargs echo "warnings in the log (vendored code included):"
 fi
 
+step "KaiwaLens.app (its libraries inside, its signature)"
+if [[ -d build/bin/KaiwaLens.app ]] && codesign --verify --deep --strict build/bin/KaiwaLens.app; then
+    codesign -dv build/bin/KaiwaLens.app 2>&1 | grep -E '^(Identifier|Signature|Authority)' | head -3
+else
+    fail "KaiwaLens.app missing or its signature does not verify"
+fi
+
 step "session report"
 ./build/bin/kaiwa_app --log-session 2>&1 | tee "$logs/session-kaiwa.log" | sed -n '/session report/,$p'
 

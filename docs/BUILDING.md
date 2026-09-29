@@ -146,7 +146,53 @@ unless told `nocorpus`). See [RELEASING.md](RELEASING.md).
 | Mini-app web server | — | yes |
 
 Windows is the primary target, built with MSYS2 UCRT64 GCC. Linux is the target
-for the CLI and the server. macOS is not targeted.
+for the CLI and the server. macOS has a developer build from source, not a
+release (spec 028; see [macOS](#macos-a-developer-build) below).
+
+## macOS: a developer build
+
+KaiwaLens builds and runs on a Mac from source (spec 028). It is not a release:
+no disk image, no notarization, no update check. Most platform services are
+still arriving; `--log-session` names each one that is not ready and the task
+that brings it.
+
+```shell
+xcode-select --install          # or the full Xcode
+brew install cmake ninja openssl@3 libarchive nlohmann-json
+git clone --recursive https://github.com/Pugnator/KaiwaLens.git
+cd KaiwaLens
+cmake --preset macos            # finds Homebrew's OpenSSL and libarchive itself
+cmake --build --preset macos    # the first build also builds OpenCV: 15-25 minutes
+```
+
+The build gives `build/bin/kaiwa_app` and the tests, as on the other systems,
+and `build/bin/KaiwaLens.app`: the program with its libraries, models and CA
+bundle inside, signed, and checked (every library it loads is in the bundle,
+and the signature verifies).
+
+- `open build/bin/KaiwaLens.app` runs it from the build tree: its files stay in
+  `build/bin`.
+- Copied anywhere else (`/Applications`), it keeps its settings and data in
+  `~/Library/Application Support/KaiwaLens`, its log in
+  `~/Library/Logs/KaiwaLens`, and downloads in `~/Library/Caches/KaiwaLens`.
+
+**Signing.** Without an identity the bundle is signed ad hoc: it runs, but
+macOS treats every rebuild as a new program and asks for Screen Recording
+again. To keep the permission, sign in to Xcode (Settings → Accounts) with a
+free Apple ID, and let it create an "Apple Development" certificate. Then:
+
+```shell
+security find-identity -v -p codesigning     # the identity's name
+cmake --preset macos -DKAIWA_CODESIGN_IDENTITY="Apple Development: Name (TEAMID)"
+cmake --build --preset macos
+```
+
+The configure log names the identity it signs with.
+
+**Tests.** `tools/macos_suites.sh` builds and runs what the Windows and Linux
+jobs run: `cpp_tests`, the OCR suites, the dictionary-free Lua suites, the
+platform-boundary check and the bundle's signature. It runs on the Mac only;
+no macOS job runs on GitHub.
 
 ## Third-party libraries
 
