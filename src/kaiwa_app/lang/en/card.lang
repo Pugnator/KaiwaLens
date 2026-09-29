@@ -64,8 +64,6 @@ card.kanji.no_strokes = This word is written without kanji.
 card.kanji.strokes[one] = {count} stroke
 card.kanji.strokes[other] = {count} strokes
 card.kanji.strokes.tip = Strokes in the character, in the order the diagram animates them.
-card.kanji.kun.tip = Kun reading: the native Japanese word written with this character, used when it stands alone or with kana endings.
-card.kanji.on.tip = On reading: the reading borrowed from Chinese, used mostly in compounds of two or more kanji.
 
 # == Pitch accent ==
 card.pitch.heading = Pitch accent

@@ -1714,17 +1714,16 @@ void drawKaiwa_wordInfoWindow()
                 {
                     ImGui::SameLine();
                     ImGui::BeginGroup();
-                    // Two kana lines, one plain and one grey, and nothing on
-                    // the card ever said which was which.
+                    // Kun readings plain, on readings grey (in katakana, as
+                    // KANJIDIC writes them). No hover text: the owner wants
+                    // the readings shown, not explained (2026-09-29).
                     if (!row.kun.empty())
                     {
                         ImGui::TextUnformatted(row.kun.c_str());
-                        ImGui::SetItemTooltip("%s", ui::tr("card.kanji.kun.tip"));
                     }
                     if (!row.on.empty())
                     {
                         ImGui::TextDisabled("%s", row.on.c_str());
-                        ImGui::SetItemTooltip("%s", ui::tr("card.kanji.on.tip"));
                     }
                     if (!row.meanings.empty())
                     {

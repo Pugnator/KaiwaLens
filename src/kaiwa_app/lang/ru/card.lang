@@ -94,10 +94,6 @@ card.kanji.strokes[few] = {count} черты
 card.kanji.strokes[many] = {count} черт
 # en: Strokes in the character, in the order the diagram animates them.
 card.kanji.strokes.tip = Черты иероглифа в том порядке, в каком их показывает анимация.
-# en: Kun reading: the native Japanese word written with this character, used when it stands alone or with kana endings.
-card.kanji.kun.tip = Кун-чтение: исконно японское слово, которое записывается этим иероглифом. Используется, когда иероглиф стоит отдельно или с окончаниями каной.
-# en: On reading: the reading borrowed from Chinese, used mostly in compounds of two or more kanji.
-card.kanji.on.tip = Он-чтение: чтение, заимствованное из китайского. Используется в основном в сочетаниях из двух и более иероглифов.
 # en: Pitch accent
 card.pitch.heading = Тональное ударение
 # en: [0] means there is no downstep: the pitch never falls inside the word.
