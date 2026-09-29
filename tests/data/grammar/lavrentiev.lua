@@ -73,7 +73,7 @@ return {
       names = {ru = "предикативные прилагательные (прилагательные на Й)", en = "i-adjective, dictionary form"},
       classes = {"adj-i"},
       formation = "The dictionary form ends in い and serves as predicate and as attribute unchanged.",
-      citations = {{source = "lavrentiev", page = 57, paragraph = 36}, {source = "lavrentiev", page = 58, paragraph = 37}},
+      citations = {{source = "lavrentiev", page = 57, paragraph = 36}, {source = "lavrentiev", page = 58, paragraph = 37}, {source = "kaiser", page = 159, paragraph = "6.5.1"}},
       examples = {
         {surface = "赤い", lemma = "赤い", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "長い", lemma = "長い", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -87,7 +87,7 @@ return {
       names = {ru = "полупредикативные прилагательные (прилагательные на НА)", en = "na-adjective with な and the copula"},
       classes = {"adj-na"},
       formation = "The stem takes な before a noun and the copula (だ, です, だった, ではない) as predicate.",
-      citations = {{source = "lavrentiev", page = 57, paragraph = 36}, {source = "lavrentiev", page = 145, paragraph = 70}},
+      citations = {{source = "lavrentiev", page = 57, paragraph = 36}, {source = "lavrentiev", page = 145, paragraph = 70}, {source = "kaiser", page = 156, paragraph = "6.3"}},
       examples = {
         {surface = "静かな", lemma = "静か", class = "adj-na", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "静かだった", lemma = "静か", class = "adj-na", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -102,7 +102,7 @@ return {
       names = {ru = "2-я основа прилагательного с суффиксом СА", en = "adjective stem + さ (nominalised)"},
       classes = {"adj-i"},
       formation = "The bare stem (the 2nd stem, い dropped) takes さ and becomes a noun.",
-      citations = {{source = "lavrentiev", page = 60, paragraph = 38}},
+      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "kaiser", page = 151, paragraph = "6.1.1"}},
       examples = {
         {surface = "あつさ", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "高さ", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -116,7 +116,7 @@ return {
       names = {ru = "глаголы на ГАРУ от 2-й основы прилагательного", en = "adjective stem + がる"},
       classes = {"adj-i"},
       formation = "The bare stem takes がる and conjugates as a godan verb of showing the feeling.",
-      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "lavrentiev", page = 155, paragraph = 72}},
+      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "lavrentiev", page = 155, paragraph = 72}, {source = "kaiser", page = 177, paragraph = "6.8.1"}},
       examples = {
         {surface = "うれしがる", lemma = "うれしい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "欲しがる", lemma = "欲しい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -130,7 +130,7 @@ return {
       names = {ru = "форма прошедшего времени прилагательного на КАТТА", en = "i-adjective past, かった"},
       classes = {"adj-i"},
       formation = "The bare stem takes かった.",
-      citations = {{source = "lavrentiev", page = 60, paragraph = 38}},
+      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "kaiser", page = 151, paragraph = "6.1.1"}},
       examples = {
         {surface = "あつかった", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "高かった", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -144,7 +144,7 @@ return {
       names = {ru = "условная форма прилагательного на КАТТАРА", en = "i-adjective conditional, かったら"},
       classes = {"adj-i"},
       formation = "The past form takes ら.",
-      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "lavrentiev", page = 162, paragraph = 76}},
+      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "lavrentiev", page = 162, paragraph = 76}, {source = "kaiser", page = 575, paragraph = "26.1.2"}},
       examples = {
         {surface = "あつかったら", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
@@ -157,7 +157,7 @@ return {
       names = {ru = "форма репрезентативного вида прилагательного на КАТТАРИ", en = "i-adjective representative, かったり"},
       classes = {"adj-i"},
       formation = "The past form takes り.",
-      citations = {{source = "lavrentiev", page = 60, paragraph = 38}},
+      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "kaiser", page = 656, paragraph = "26.7.1"}},
       examples = {
         {surface = "あつかったり", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
@@ -170,7 +170,7 @@ return {
       names = {ru = "3-я основа прилагательного (форма на КУ)", en = "i-adjective adverbial and connective, く"},
       classes = {"adj-i"},
       formation = "The bare stem takes く; the form is adverbial and, in writing, connective.",
-      citations = {{source = "lavrentiev", page = 60, paragraph = 38}},
+      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "kaiser", page = 290, paragraph = "10.1.1"}},
       examples = {
         {surface = "あつく", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "新しく", lemma = "新しい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -184,7 +184,7 @@ return {
       names = {ru = "соединительная форма прилагательного на КУТЭ", en = "i-adjective て form, くて"},
       classes = {"adj-i"},
       formation = "The く form takes て; the spoken connective.",
-      citations = {{source = "lavrentiev", page = 60, paragraph = 38}},
+      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "kaiser", page = 556, paragraph = "25.1.3"}},
       examples = {
         {surface = "高くて", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
@@ -197,7 +197,7 @@ return {
       names = {ru = "отрицательная форма прилагательного на КУ НАЙ", en = "i-adjective negative, くない"},
       classes = {"adj-i"},
       formation = "The く form takes ない, which then conjugates as an i-adjective (くなかった, くなくて).",
-      citations = {{source = "lavrentiev", page = 61, paragraph = 38}, {source = "lavrentiev", page = 162, paragraph = 76}},
+      citations = {{source = "lavrentiev", page = 61, paragraph = 38}, {source = "lavrentiev", page = 162, paragraph = 76}, {source = "kaiser", page = 154, paragraph = "6.1.2"}},
       examples = {
         {surface = "高くない", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "高くなかった", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -212,7 +212,7 @@ return {
       names = {ru = "4-я основа прилагательного с суффиксом БА (форма на КЭРЭБА)", en = "i-adjective conditional, ければ"},
       classes = {"adj-i"},
       formation = "The 4th stem (bare stem + けれ) takes ば.",
-      citations = {{source = "lavrentiev", page = 59, paragraph = 38}, {source = "lavrentiev", page = 162, paragraph = 76}},
+      citations = {{source = "lavrentiev", page = 59, paragraph = 38}, {source = "lavrentiev", page = 162, paragraph = 76}, {source = "kaiser", page = 570, paragraph = "26.1.1"}},
       examples = {
         {surface = "あつければ", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
@@ -225,7 +225,7 @@ return {
       names = {ru = "5-я основа прилагательного (форма на КАРО)", en = "i-adjective presumptive, かろう"},
       classes = {"adj-i"},
       formation = "The bare stem takes かろう (present) or かったろう (past).",
-      citations = {{source = "lavrentiev", page = 59, paragraph = 38}, {source = "lavrentiev", page = 145, paragraph = 70}},
+      citations = {{source = "lavrentiev", page = 59, paragraph = 38}, {source = "lavrentiev", page = 145, paragraph = 70}, {source = "kaiser", page = 232, paragraph = "9.1.2"}},
       examples = {
         {surface = "あつかろう", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "寒かったろう", lemma = "寒い", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -239,7 +239,7 @@ return {
       names = {ru = "предикативные отглагольные прилагательные на ТА", en = "lexicalised た form as an attributive adjective"},
       classes = {"v5", "v1"},
       formation = "The た form of some intransitive verbs stands as an attribute with no past meaning; resolved to the verb.",
-      citations = {{source = "lavrentiev", page = 65, paragraph = 40}, {source = "lavrentiev", page = 67, paragraph = 40}},
+      citations = {{source = "lavrentiev", page = 65, paragraph = 40}, {source = "lavrentiev", page = 67, paragraph = 40}, {source = "kaiser", page = 166, paragraph = "6.6.7"}},
       examples = {
         {surface = "曲がった", lemma = "曲がる", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "知れた", lemma = "知れる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -253,7 +253,7 @@ return {
       names = {ru = "непредикативные (неизменяемые) прилагательные, 連体詞", en = "attributive-only adjectives (rentaishi)"},
       classes = {"v5"},
       formation = "Uninflected attributive words such as 明くる, 来たる, 去る; each is its own dictionary entry.",
-      citations = {{source = "lavrentiev", page = 69, paragraph = 42}},
+      citations = {{source = "lavrentiev", page = 69, paragraph = 42}, {source = "kaiser", page = 161, paragraph = "6.6.1"}},
       examples = {
         {surface = "去る", lemma = "去る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
@@ -267,7 +267,7 @@ return {
       names = {ru = "2-я основа глагола; соединительное деепричастие (中止形)", en = "continuative stem (連用形)"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "Godan: the い-row stem (書き); ichidan: the dictionary form without る (食べ); する → し, 来る → 来; it is also the written connective form.",
-      citations = {{source = "lavrentiev", page = 88, paragraph = 49}, {source = "lavrentiev", page = 107, paragraph = 53}},
+      citations = {{source = "lavrentiev", page = 88, paragraph = 49}, {source = "lavrentiev", page = 107, paragraph = 53}, {source = "kaiser", page = 184, paragraph = "7.1.1"}},
       examples = {
         {surface = "話し", lemma = "話す", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "読み", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -284,7 +284,7 @@ return {
       names = {ru = "утвердительная форма настоящего-будущего времени (3-я основа)", en = "dictionary form, non-past affirmative"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The dictionary form itself: godan う-row, ichidan る, する, 来る.",
-      citations = {{source = "lavrentiev", page = 88, paragraph = 49}, {source = "lavrentiev", page = 92, paragraph = 50}},
+      citations = {{source = "lavrentiev", page = 88, paragraph = 49}, {source = "lavrentiev", page = 92, paragraph = 50}, {source = "kaiser", page = 211, paragraph = "8.1"}},
       examples = {
         {surface = "取る", lemma = "取る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べる", lemma = "食べる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -300,7 +300,7 @@ return {
       names = {ru = "форма на МАС (вежливая)", en = "polite ます and its forms"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The continuative stem takes ます; ません, ました, ませんでした, ましょう follow the same stem.",
-      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 160, paragraph = 75}},
+      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 160, paragraph = 75}, {source = "kaiser", page = 184, paragraph = "7.1.1"}},
       examples = {
         {surface = "読みます", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べません", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -316,7 +316,7 @@ return {
       names = {ru = "отрицательная форма с суффиксом НАЙ", en = "plain negative, ない"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 1st stem (godan あ-row, う → わ) takes ない; ichidan drops る; する → しない, 来る → 来ない; the result conjugates as an i-adjective.",
-      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 93, paragraph = 50}},
+      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 93, paragraph = 50}, {source = "kaiser", page = 443, paragraph = "17.1"}},
       examples = {
         {surface = "取らない", lemma = "取る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "見ない", lemma = "見る", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -333,7 +333,7 @@ return {
       names = {ru = "прошедшее время отрицательной формы (НАКАТТА)", en = "plain negative past, なかった"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The ない form's い becomes かった.",
-      citations = {{source = "lavrentiev", page = 93, paragraph = 50}},
+      citations = {{source = "lavrentiev", page = 93, paragraph = 50}, {source = "kaiser", page = 443, paragraph = "17.1"}},
       examples = {
         {surface = "取らなかった", lemma = "取る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べなかった", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -349,7 +349,7 @@ return {
       names = {ru = "срединная форма отрицания на НАКУТЭ", en = "negative connective, なくて"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The ない form's い becomes くて; a clause connective with its own subject.",
-      citations = {{source = "lavrentiev", page = 93, paragraph = 50}},
+      citations = {{source = "lavrentiev", page = 93, paragraph = 50}, {source = "kaiser", page = 563, paragraph = "25.6.3"}},
       examples = {
         {surface = "来なくて", lemma = "来る", class = "vk", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "入らなくて", lemma = "入る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -365,7 +365,7 @@ return {
       names = {ru = "отрицательное деепричастие предшествования на НАЙДЭ", en = "negative て form, ないで"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The ない form takes で; an adverbial 'without doing', and the base of ないでください.",
-      citations = {{source = "lavrentiev", page = 93, paragraph = 50}, {source = "lavrentiev", page = 160, paragraph = 74}},
+      citations = {{source = "lavrentiev", page = 93, paragraph = 50}, {source = "lavrentiev", page = 160, paragraph = 74}, {source = "kaiser", page = 565, paragraph = "25.6.4"}},
       examples = {
         {surface = "食べないで", lemma = "食べる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "しないで", lemma = "する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -381,7 +381,7 @@ return {
       names = {ru = "отрицательная форма с суффиксом ДЗУ (ДЗУНИ)", en = "literary negative, ず and ずに"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 1st stem takes ず (adverbial) or ずに ('without doing'); する → せず, 来る → 来ず.",
-      citations = {{source = "lavrentiev", page = 92, paragraph = 50}},
+      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "kaiser", page = 567, paragraph = "25.6.5"}},
       examples = {
         {surface = "響かず", lemma = "響く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べずに", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -397,7 +397,7 @@ return {
       names = {ru = "отрицательная форма с суффиксом ДЗАРУ", en = "literary attributive negative, ざる"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 1st stem takes ざる before a noun, and ざるを得ない for 'cannot but'.",
-      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 168, paragraph = 77}},
+      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 168, paragraph = 77}, {source = "kaiser", page = 445, paragraph = "17.1.2"}},
       examples = {
         {surface = "ならざる", lemma = "なる", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "ならざるをえない", lemma = "なる", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -414,7 +414,7 @@ return {
       names = {ru = "отрицательная форма с суффиксом НУ (Н)", en = "classical negative, ぬ and its contraction ん"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 1st stem takes ぬ, spoken ん; する → せぬ, せん; the conditional is ねば, the connective んで.",
-      citations = {{source = "lavrentiev", page = 96, paragraph = 50}},
+      citations = {{source = "lavrentiev", page = 96, paragraph = 50}, {source = "kaiser", page = 445, paragraph = "17.1.2"}},
       examples = {
         {surface = "許されぬ", lemma = "許す", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "行かねば", lemma = "行く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -431,7 +431,7 @@ return {
       names = {ru = "суффикс предположительного отрицания МАЙ", en = "negative presumptive, まい"},
       classes = {"v5", "v1", "vs"},
       formation = "Godan: the dictionary form takes まい; ichidan: the 1st stem takes まい; する: するまい or すまい.",
-      citations = {{source = "lavrentiev", page = 96, paragraph = 50}},
+      citations = {{source = "lavrentiev", page = 96, paragraph = 50}, {source = "kaiser", page = 246, paragraph = "9.3.1"}},
       examples = {
         {surface = "読むまい", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べまい", lemma = "食べる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -446,7 +446,7 @@ return {
       names = {ru = "прошедшее время глаголов (форма на ТА)", en = "plain past, た"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "Godan by final syllable: す → した, う/つ/る → った, く → いた, ぐ → いだ, ぬ/ぶ/む → んだ (行く → 行った); ichidan stem + た; した, 来た.",
-      citations = {{source = "lavrentiev", page = 98, paragraph = 51}, {source = "lavrentiev", page = 102, paragraph = 52}},
+      citations = {{source = "lavrentiev", page = 98, paragraph = 51}, {source = "lavrentiev", page = 102, paragraph = 52}, {source = "kaiser", page = 212, paragraph = "8.2"}},
       examples = {
         {surface = "話した", lemma = "話す", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "勝った", lemma = "勝つ", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -469,7 +469,7 @@ return {
       names = {ru = "деепричастие предшествования (форма на ТЭ)", en = "て form"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "Built like the past with て/で in place of た/だ.",
-      citations = {{source = "lavrentiev", page = 102, paragraph = 52}},
+      citations = {{source = "lavrentiev", page = 102, paragraph = 52}, {source = "kaiser", page = 559, paragraph = "25.3"}},
       examples = {
         {surface = "話して", lemma = "話す", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "勝って", lemma = "勝つ", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -489,7 +489,7 @@ return {
       names = {ru = "деепричастие одновременности на НАГАРА", en = "while doing, ながら"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The continuative stem takes ながら.",
-      citations = {{source = "lavrentiev", page = 110, paragraph = 55}},
+      citations = {{source = "lavrentiev", page = 110, paragraph = 55}, {source = "kaiser", page = 637, paragraph = "26.4.3"}},
       examples = {
         {surface = "聞きながら", lemma = "聞く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べながら", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -505,7 +505,7 @@ return {
       names = {ru = "деепричастие одновременности на ЦУЦУ", en = "while doing (written), つつ"},
       classes = {"v5", "v1", "vs"},
       formation = "The continuative stem takes つつ; the written counterpart of ながら.",
-      citations = {{source = "lavrentiev", page = 110, paragraph = 55}},
+      citations = {{source = "lavrentiev", page = 110, paragraph = 55}, {source = "kaiser", page = 639, paragraph = "26.4.4"}},
       examples = {
         {surface = "眺めつつ", lemma = "眺める", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "読みつつ", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -521,7 +521,7 @@ return {
       names = {ru = "длительный вид в форме на ТЭ (ДЭ) ИРУ", en = "progressive and resultative state, ている"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The て form takes いる, which conjugates as ichidan; speech drops the い (てる).",
-      citations = {{source = "lavrentiev", page = 111, paragraph = 56}, {source = "lavrentiev", page = 116, paragraph = 58}},
+      citations = {{source = "lavrentiev", page = 111, paragraph = 56}, {source = "lavrentiev", page = 116, paragraph = 58}, {source = "kaiser", page = 216, paragraph = "8.4"}},
       examples = {
         {surface = "残っている", lemma = "残る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "読んでいます", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -539,7 +539,7 @@ return {
       names = {ru = "длительный вид в форме на ЦУЦУ АРУ", en = "in the course of, つつある"},
       classes = {"v5", "v1", "vs"},
       formation = "The continuative stem takes つつある; written style.",
-      citations = {{source = "lavrentiev", page = 116, paragraph = 57}},
+      citations = {{source = "lavrentiev", page = 116, paragraph = 57}, {source = "kaiser", page = 218, paragraph = "8.5"}},
       examples = {
         {surface = "変りつつある", lemma = "変る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "崩壊しつつあった", lemma = "崩壊する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -554,7 +554,7 @@ return {
       names = {ru = "результативный вид в форме на ТЭ АРУ", en = "resulting state of a transitive action, てある"},
       classes = {"v5", "v1", "vs"},
       formation = "The て form of a transitive verb takes ある.",
-      citations = {{source = "lavrentiev", page = 116, paragraph = 58}},
+      citations = {{source = "lavrentiev", page = 116, paragraph = 58}, {source = "kaiser", page = 214, paragraph = "8.3"}},
       examples = {
         {surface = "あけてある", lemma = "あける", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "残してある", lemma = "残す", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -569,7 +569,7 @@ return {
       names = {ru = "репрезентативный (многократный) вид в форме на ТАРИ (ДАРИ)", en = "representative, たり"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The past form takes り; usually paired and closed with する.",
-      citations = {{source = "lavrentiev", page = 120, paragraph = 60}},
+      citations = {{source = "lavrentiev", page = 120, paragraph = 60}, {source = "kaiser", page = 656, paragraph = "26.7.1"}},
       examples = {
         {surface = "読んだり", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べたり", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -585,7 +585,7 @@ return {
       names = {ru = "видовая форма на ТЭ СИМАУ", en = "completion, てしまう and its contraction ちゃう"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The て form takes しまう (godan); speech contracts てしまう to ちゃう, でしまう to じゃう.",
-      citations = {{source = "lavrentiev", page = 123, paragraph = 61}, {source = "lavrentiev", page = 143, paragraph = 69}},
+      citations = {{source = "lavrentiev", page = 123, paragraph = 61}, {source = "lavrentiev", page = 143, paragraph = 69}, {source = "kaiser", page = 226, paragraph = "8.11"}},
       examples = {
         {surface = "読んでしまっている", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "読んじゃった", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -603,7 +603,7 @@ return {
       names = {ru = "видовая форма на ТЭ КУРУ", en = "toward the speaker or up to now, てくる"},
       classes = {"v5", "v1", "vs"},
       formation = "The て form takes 来る, which conjugates as 来る.",
-      citations = {{source = "lavrentiev", page = 127, paragraph = 62}},
+      citations = {{source = "lavrentiev", page = 127, paragraph = 62}, {source = "kaiser", page = 221, paragraph = "8.7"}},
       examples = {
         {surface = "歩いてきました", lemma = "歩く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "買ってくる", lemma = "買う", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -619,7 +619,7 @@ return {
       names = {ru = "видовая форма на ТЭ ИКУ", en = "away from the speaker or from now on, ていく"},
       classes = {"v5", "v1", "vs"},
       formation = "The て form takes 行く (godan); speech contracts ていく to てく.",
-      citations = {{source = "lavrentiev", page = 130, paragraph = 63}, {source = "lavrentiev", page = 143, paragraph = 69}},
+      citations = {{source = "lavrentiev", page = 130, paragraph = 63}, {source = "lavrentiev", page = 143, paragraph = 69}, {source = "kaiser", page = 218, paragraph = "8.6"}},
       examples = {
         {surface = "かけていって", lemma = "かける", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "持っていく", lemma = "持つ", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -635,7 +635,7 @@ return {
       names = {ru = "видовая форма на ТЭ ОКУ", en = "doing in advance, ておく and its contraction とく"},
       classes = {"v5", "v1", "vs"},
       formation = "The て form takes おく (godan); speech contracts ておく to とく.",
-      citations = {{source = "lavrentiev", page = 133, paragraph = 65}, {source = "lavrentiev", page = 143, paragraph = 69}},
+      citations = {{source = "lavrentiev", page = 133, paragraph = 65}, {source = "lavrentiev", page = 143, paragraph = 69}, {source = "kaiser", page = 224, paragraph = "8.10"}},
       examples = {
         {surface = "買っておいてある", lemma = "買う", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "買っておく", lemma = "買う", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -652,7 +652,7 @@ return {
       names = {ru = "видовая форма на ТЭ МИРУ", en = "trying and seeing, てみる"},
       classes = {"v5", "v1", "vs"},
       formation = "The て form takes みる (ichidan).",
-      citations = {{source = "lavrentiev", page = 135, paragraph = 66}},
+      citations = {{source = "lavrentiev", page = 135, paragraph = 66}, {source = "kaiser", page = 223, paragraph = "8.8"}},
       examples = {
         {surface = "読んでみる", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べてみた", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -701,7 +701,7 @@ return {
       names = {ru = "простая форма предположительного наклонения (5-я основа, форма на О/Ё)", en = "presumptive, the volitional stem as conjecture"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 5th stem: godan お-row + う, ichidan stem + よう, しよう, 来よう; in modern use mostly the volitional (§75).",
-      citations = {{source = "lavrentiev", page = 144, paragraph = 70}},
+      citations = {{source = "lavrentiev", page = 144, paragraph = 70}, {source = "kaiser", page = 232, paragraph = "9.1.2"}},
       examples = {
         {surface = "来よう", lemma = "来る", class = "vk", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "読もう", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -717,7 +717,7 @@ return {
       names = {ru = "составная форма предположительного наклонения на ДАРО (ДЭСЁ)", en = "presumptive with the copula, だろう and でしょう"},
       classes = {"v5", "v1", "vs", "vk", "adj-i"},
       formation = "The plain present or past takes だろう (polite でしょう); adjectives likewise.",
-      citations = {{source = "lavrentiev", page = 145, paragraph = 70}},
+      citations = {{source = "lavrentiev", page = 145, paragraph = 70}, {source = "kaiser", page = 232, paragraph = "9.1.2"}},
       examples = {
         {surface = "読むだろう", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "書いたでしょう", lemma = "書く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -735,7 +735,7 @@ return {
       names = {ru = "желательное наклонение I (форма на ТАЙ)", en = "wanting to, たい"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The continuative stem takes たい, which conjugates as an i-adjective (たくない, たかった).",
-      citations = {{source = "lavrentiev", page = 151, paragraph = 71}},
+      citations = {{source = "lavrentiev", page = 151, paragraph = 71}, {source = "kaiser", page = 238, paragraph = "9.2.1"}},
       examples = {
         {surface = "読みたい", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "読みたくない", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -752,7 +752,7 @@ return {
       names = {ru = "желательное наклонение II (форма на ТАГАРУ)", en = "showing a wish (third person), たがる"},
       classes = {"v5", "v1", "vs"},
       formation = "The たい form's い becomes がる; a godan verb.",
-      citations = {{source = "lavrentiev", page = 154, paragraph = 72}},
+      citations = {{source = "lavrentiev", page = 154, paragraph = 72}, {source = "kaiser", page = 177, paragraph = "6.8.1"}},
       examples = {
         {surface = "読みたがる", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べたがっている", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -767,7 +767,7 @@ return {
       names = {ru = "желательное наклонение III (форма на ТЭ ХОСИЙ)", en = "wanting someone to do, てほしい"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The て form takes ほしい, which conjugates as an i-adjective; the negative is ないでほしい.",
-      citations = {{source = "lavrentiev", page = 155, paragraph = 73}},
+      citations = {{source = "lavrentiev", page = 155, paragraph = 73}, {source = "kaiser", page = 429, paragraph = "15.7"}},
       examples = {
         {surface = "来てほしい", lemma = "来る", class = "vk", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "行ってほしい", lemma = "行く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -784,7 +784,7 @@ return {
       names = {ru = "повелительное наклонение (простая форма)", en = "plain imperative"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "Godan: the 4th stem (え-row); ichidan: stem + よ or ろ; する → しろ, せよ; 来る → 来い.",
-      citations = {{source = "lavrentiev", page = 156, paragraph = 74}, {source = "lavrentiev", page = 157, paragraph = 74}},
+      citations = {{source = "lavrentiev", page = 156, paragraph = 74}, {source = "lavrentiev", page = 157, paragraph = 74}, {source = "kaiser", page = 493, paragraph = "20.1.1"}},
       examples = {
         {surface = "書け", lemma = "書く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "読め", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -803,7 +803,7 @@ return {
       names = {ru = "повелительное наклонение на НАСАЙ и его сокращение", en = "soft command, なさい, and the clipped お～ form"},
       classes = {"v5", "v1", "vs"},
       formation = "The continuative stem takes なさい (often with お before the stem); the clipped form is お + stem alone.",
-      citations = {{source = "lavrentiev", page = 157, paragraph = 74}},
+      citations = {{source = "lavrentiev", page = 157, paragraph = 74}, {source = "kaiser", page = 494, paragraph = "20.1.5"}},
       examples = {
         {surface = "読みなさい", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べなさい", lemma = "食べる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -818,7 +818,7 @@ return {
       names = {ru = "отрицательная форма повелительного наклонения (НАЙДЭ КУДАСАЙ, НАЙДЭ КУРЭ)", en = "negative request, ないでください"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The ないで form takes ください or くれ.",
-      citations = {{source = "lavrentiev", page = 160, paragraph = 74}},
+      citations = {{source = "lavrentiev", page = 160, paragraph = 74}, {source = "kaiser", page = 495, paragraph = "20.1.7"}},
       examples = {
         {surface = "電話しないでください", lemma = "電話する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "行かないでください", lemma = "行く", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -834,7 +834,7 @@ return {
       names = {ru = "просторечная форма отрицательного повеления на НА", en = "blunt prohibition, dictionary form + な"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The dictionary form takes な; よ after it softens it.",
-      citations = {{source = "lavrentiev", page = 160, paragraph = 74}},
+      citations = {{source = "lavrentiev", page = 160, paragraph = 74}, {source = "kaiser", page = 495, paragraph = "20.1.7"}},
       examples = {
         {surface = "使うな", lemma = "使う", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "するな", lemma = "する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -850,7 +850,7 @@ return {
       names = {ru = "форма на О (Ё) в значениях приглашения, призыва и решимости", en = "volitional and invitation, おう/よう and ましょう"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 5th stem (godan お-row + う, ichidan stem + よう, しよう, 来よう); politely ましょう on the continuative stem.",
-      citations = {{source = "lavrentiev", page = 160, paragraph = 75}},
+      citations = {{source = "lavrentiev", page = 160, paragraph = 75}, {source = "kaiser", page = 229, paragraph = "9.1.1"}},
       examples = {
         {surface = "帰ろう", lemma = "帰る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "入りましょう", lemma = "入る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -868,7 +868,7 @@ return {
       names = {ru = "условно-временная форма на БА (4-я основа)", en = "conditional, ば"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 4th stem takes ば: godan え-row + ば, ichidan stem + れば, すれば, 来れば; the negative is なければ.",
-      citations = {{source = "lavrentiev", page = 162, paragraph = 76}},
+      citations = {{source = "lavrentiev", page = 162, paragraph = 76}, {source = "kaiser", page = 570, paragraph = "26.1.1"}},
       examples = {
         {surface = "読めば", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べれば", lemma = "食べる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -885,7 +885,7 @@ return {
       names = {ru = "условно-временная форма на ТАРА (ДАРА)", en = "conditional, たら"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The past form takes ら.",
-      citations = {{source = "lavrentiev", page = 162, paragraph = 76}},
+      citations = {{source = "lavrentiev", page = 162, paragraph = 76}, {source = "kaiser", page = 575, paragraph = "26.1.2"}},
       examples = {
         {surface = "読んだら", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べたら", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -901,7 +901,7 @@ return {
       names = {ru = "уступительная форма на ТЭМО (ДЭМО)", en = "even if, ても"},
       classes = {"v5", "v1", "vs", "vk", "adj-i"},
       formation = "The て form takes も; adjectives くても; the negative is なくても.",
-      citations = {{source = "lavrentiev", page = 93, paragraph = 50}, {source = "lavrentiev", page = 168, paragraph = 78}},
+      citations = {{source = "lavrentiev", page = 93, paragraph = 50}, {source = "lavrentiev", page = 168, paragraph = 78}, {source = "kaiser", page = 624, paragraph = "26.3.1"}},
       examples = {
         {surface = "取らなくても", lemma = "取る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "入っても", lemma = "入る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -920,7 +920,7 @@ return {
       names = {ru = "страдательный залог (суффиксы РЭРУ / РАРЭРУ)", en = "passive, れる/られる"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 1st stem takes れる (godan) or られる (ichidan, 来る → 来られる); する → される; the result is ichidan.",
-      citations = {{source = "lavrentiev", page = 181, paragraph = 84}, {source = "lavrentiev", page = 182, paragraph = 85}},
+      citations = {{source = "lavrentiev", page = 181, paragraph = 84}, {source = "lavrentiev", page = 182, paragraph = 85}, {source = "kaiser", page = 385, paragraph = "12.1"}},
       examples = {
         {surface = "除かれる", lemma = "除く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "表わされる", lemma = "表わす", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -943,7 +943,7 @@ return {
       names = {ru = "побудительный залог (каузатив; суффиксы СЭРУ / САСЭРУ)", en = "causative, せる/させる"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 1st stem takes せる (godan) or させる (ichidan, 来る → 来させる); する → させる; the result is ichidan.",
-      citations = {{source = "lavrentiev", page = 197, paragraph = 87}, {source = "lavrentiev", page = 197, paragraph = 88}},
+      citations = {{source = "lavrentiev", page = 197, paragraph = 87}, {source = "lavrentiev", page = 197, paragraph = 88}, {source = "kaiser", page = 391, paragraph = "13.1"}},
       examples = {
         {surface = "洗わせる", lemma = "洗う", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "分らせる", lemma = "分る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -976,7 +976,7 @@ return {
       names = {ru = "побудительно-страдательный залог (СЭРАРЭРУ / САСЭРАРЭРУ; сокращённо САРЭРУ)", en = "causative-passive, せられる/させられる and the short される"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The causative's 1st stem takes られる; godan verbs also contract to される on the short causative (待たされる).",
-      citations = {{source = "lavrentiev", page = 208, paragraph = 93}, {source = "lavrentiev", page = 209, paragraph = 93}},
+      citations = {{source = "lavrentiev", page = 208, paragraph = 93}, {source = "lavrentiev", page = 209, paragraph = 93}, {source = "kaiser", page = 396, paragraph = "13.2"}},
       examples = {
         {surface = "読ませられる", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "待たされる", lemma = "待つ", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -996,7 +996,7 @@ return {
       names = {ru = "потенциальный залог (суффикс РУ к 4-й основе; РАРЭРУ; ДЭКИРУ)", en = "potential, godan える / ichidan られる / できる"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "Godan: the 4th stem takes る (読める); ichidan and 来る: the 1st stem takes られる; する → できる, and 漢語+する → 漢語できる; one-kanji する verbs take せる (愛せる).",
-      citations = {{source = "lavrentiev", page = 210, paragraph = 94}, {source = "lavrentiev", page = 211, paragraph = 94}, {source = "lavrentiev", page = 212, paragraph = 94}},
+      citations = {{source = "lavrentiev", page = 210, paragraph = 94}, {source = "lavrentiev", page = 211, paragraph = 94}, {source = "lavrentiev", page = 212, paragraph = 94}, {source = "kaiser", page = 398, paragraph = "14.1"}},
       examples = {
         {surface = "読める", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "書ける", lemma = "書く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -1035,7 +1035,7 @@ return {
       names = {ru = "долженствовательное наклонение (НАКЭРЭБА НАРАНАЙ, НАКУТЭ ВА НАРАНАЙ)", en = "must, なければならない and its variants"},
       meaning = "The negative conditional of the verb or adjective plus ならない, なりません, いけない, いけません or だめです: must do.",
       attaches_to = {"nai"},
-      citations = {{source = "lavrentiev", page = 163, paragraph = 77}},
+      citations = {{source = "lavrentiev", page = 163, paragraph = 77}, {source = "kaiser", page = 451, paragraph = "17.2.2"}},
       examples = {
         {surface = "しなければならない", origin = "read", paths = {"finder"}},
         {surface = "待たなければならない", origin = "read", paths = {"finder"}},
@@ -1053,7 +1053,7 @@ return {
       names = {ru = "форма на НАЙ ТО ИКЭМАСЭН (наименее категоричная)", en = "must (mild), ないといけない"},
       meaning = "The ない form plus といけない, とだめです or とこまります: must, or it will not do.",
       attaches_to = {"nai"},
-      citations = {{source = "lavrentiev", page = 163, paragraph = 77}},
+      citations = {{source = "lavrentiev", page = 163, paragraph = 77}, {source = "kaiser", page = 451, paragraph = "17.2.2"}},
       examples = {
         {surface = "行かないといけない", origin = "supplied", paths = {"finder"}},
       },
@@ -1068,7 +1068,7 @@ return {
       names = {ru = "форма на ДЗАРУ О ЭНАЙ", en = "cannot but, ざるを得ない"},
       meaning = "The 1st stem plus ざるを得ない: cannot avoid doing.",
       attaches_to = {"nai"},
-      citations = {{source = "lavrentiev", page = 168, paragraph = 77}},
+      citations = {{source = "lavrentiev", page = 168, paragraph = 77}, {source = "kaiser", page = 450, paragraph = "17.2.1"}},
       examples = {
         {surface = "ならざるをえない", origin = "read", paths = {"finder"}},
       },
@@ -1083,7 +1083,7 @@ return {
       names = {ru = "разрешительное наклонение (пермиссив; ТЭМО ИЙ, ТЭМО ЁРОСИЙ, ТЭМО КЭККО)", en = "may, てもいい"},
       meaning = "The concessive ても plus いい, よろしい or 結構: it is all right to do.",
       attaches_to = {"te"},
-      citations = {{source = "lavrentiev", page = 168, paragraph = 78}},
+      citations = {{source = "lavrentiev", page = 168, paragraph = 78}, {source = "kaiser", page = 557, paragraph = "25.2.2"}},
       examples = {
         {surface = "入ってもいい", origin = "read", paths = {"finder"}},
         {surface = "使ってもいいでしょうか", origin = "read", paths = {"finder"}},
@@ -1099,7 +1099,7 @@ return {
       names = {ru = "разрешение не совершать действие (НАКУТЭ МО ИЙ; ДЗУНИ / НАКУТЭ СУМУ)", en = "need not, なくてもいい"},
       meaning = "The negative concessive なくても plus いい: need not do.",
       attaches_to = {"nai"},
-      citations = {{source = "lavrentiev", page = 170, paragraph = 78}},
+      citations = {{source = "lavrentiev", page = 170, paragraph = 78}, {source = "kaiser", page = 557, paragraph = "25.2.2"}},
       examples = {
         {surface = "行かなくてもいい", origin = "supplied", paths = {"finder"}},
       },
@@ -1114,7 +1114,7 @@ return {
       names = {ru = "запретительное наклонение (прохибитив; ТЭ ВА ИКЭНАЙ, ТЭ ВА НАРАНАЙ, ТЭ ВА ДАМЭ ДЭС)", en = "must not, てはいけない"},
       meaning = "The conditional ては plus いけない, ならない or だめです: must not do.",
       attaches_to = {"te"},
-      citations = {{source = "lavrentiev", page = 170, paragraph = 79}},
+      citations = {{source = "lavrentiev", page = 170, paragraph = 79}, {source = "kaiser", page = 558, paragraph = "25.2.3"}},
       examples = {
         {surface = "泳いではいけない", origin = "read", paths = {"finder"}},
         {surface = "すってはいけません", origin = "read", paths = {"finder"}},
@@ -1130,7 +1130,7 @@ return {
       names = {ru = "директив: формы на ТЭ ЯРУ, ТЭ АГЭРУ, ТЭ САСИАГЭРУ", en = "doing for someone, てやる / てあげる / てさしあげる"},
       meaning = "The て form plus やる, あげる or 差し上げる: the subject does the action for another's benefit.",
       attaches_to = {"te"},
-      citations = {{source = "lavrentiev", page = 174, paragraph = 81}},
+      citations = {{source = "lavrentiev", page = 174, paragraph = 81}, {source = "kaiser", page = 405, paragraph = "15.1"}},
       examples = {
         {surface = "読んであげる", origin = "supplied", paths = {"finder"}},
         {surface = "買ってやった", origin = "supplied", paths = {"finder"}},
@@ -1146,7 +1146,7 @@ return {
       names = {ru = "директив: формы на ТЭ КУРЭРУ, ТЭ КУДАСАРУ", en = "someone doing for me, てくれる / てくださる"},
       meaning = "The て form plus くれる or 下さる: another does the action for the speaker's side.",
       attaches_to = {"te"},
-      citations = {{source = "lavrentiev", page = 174, paragraph = 81}},
+      citations = {{source = "lavrentiev", page = 174, paragraph = 81}, {source = "kaiser", page = 412, paragraph = "15.3"}},
       examples = {
         {surface = "読んでくれた", origin = "supplied", paths = {"finder"}},
         {surface = "教えてくださいました", origin = "supplied", paths = {"finder"}},
@@ -1162,7 +1162,7 @@ return {
       names = {ru = "директив: формы на ТЭ МОРАУ, ТЭ ИТАДАКУ", en = "having someone do, てもらう / ていただく"},
       meaning = "The て form plus もらう or 頂く: the subject receives the action from another.",
       attaches_to = {"te"},
-      citations = {{source = "lavrentiev", page = 174, paragraph = 81}, {source = "lavrentiev", page = 207, paragraph = 92}},
+      citations = {{source = "lavrentiev", page = 174, paragraph = 81}, {source = "lavrentiev", page = 207, paragraph = 92}, {source = "kaiser", page = 420, paragraph = "15.5"}},
       examples = {
         {surface = "読んでもらった", origin = "supplied", paths = {"finder"}},
         {surface = "教えていただきました", origin = "supplied", paths = {"finder"}},
@@ -1178,7 +1178,7 @@ return {
       names = {ru = "конструкция потенциального залога КОТО-ГА ДЭКИРУ", en = "can, ことができる"},
       meaning = "The dictionary form plus ことができる: can do.",
       attaches_to = {"plain"},
-      citations = {{source = "lavrentiev", page = 212, paragraph = 94}},
+      citations = {{source = "lavrentiev", page = 212, paragraph = 94}, {source = "kaiser", page = 398, paragraph = "14.1"}},
       examples = {
         {surface = "読むことができる", origin = "read", paths = {"finder"}},
         {surface = "見ることができる", origin = "read", paths = {"finder"}},
