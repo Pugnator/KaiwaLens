@@ -49,6 +49,7 @@ end
 
 local deinflector = require("Deinflector")
 local constructions = require("Constructions")
+local stemmer = require("Stemmer")
 local grammarCorpus = dofile("tests/lua/grammar_corpus.lua")
 
 local corpus = grammarCorpus.load()
@@ -60,6 +61,46 @@ function test_CorpusFilesAreWellFormed()
         patternIds = constructions.patternIds()
     })
     lu.assertEquals(faults, {})
+end
+
+-- Every example through this half's paths; each entry's result against its
+-- recorded coverage. A recorded path that stops resolving fails here naming
+-- the family, the example and the page; a path that starts resolving is
+-- printed as RAISE for `grammar_corpus.py record` to take up.
+function test_CoverageHoldsOrRises()
+    local dictionary = grammarCorpus.dictionaryAvailable()
+    if not dictionary then
+        print("NOTICE: JMdict is not available; the stemmer path is skipped for every family")
+    end
+    local results, regressions, raises, lines = grammarCorpus.computeAll(corpus, {
+        deinflector = deinflector,
+        stemmer = stemmer,
+        constructions = constructions,
+        dictionary = dictionary
+    })
+    print(string.format("%-10s %-42s %-8s %s", "recorded", "entry", "", "this half's paths"))
+    for _, line in ipairs(lines) do
+        print(line)
+    end
+    -- What did not resolve, entry by entry, so a gap can be read without
+    -- --explain: the backlog for the rule table.
+    for _, sourceId in ipairs(corpus.order) do
+        for _, section in ipairs({"families", "patterns"}) do
+            for _, entry in ipairs(corpus.bySource[sourceId][section]) do
+                for _, failure in ipairs(results[sourceId][section][entry.id].failures) do
+                    print(string.format("  gap  %s:%s  %s", sourceId, entry.id, failure))
+                end
+            end
+        end
+    end
+    for _, line in ipairs(raises) do
+        print(line)
+    end
+    local written = grammarCorpus.writeResults(results)
+    for _, path in ipairs(written) do
+        print("results written to " .. path)
+    end
+    lu.assertEquals(regressions, {})
 end
 
 os.exit(lu.LuaUnit.run())

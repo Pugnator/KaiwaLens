@@ -302,6 +302,246 @@ function M.validate(corpus, engine)
     return faults
 end
 
+-- ── Coverage (contracts/coverage-test.md) ───────────────────────────────
+--
+-- Each half of the test handles some of the paths an example names: this
+-- half `chain`, `stemmer` and `finder`; the C++ half `analyzer` and `card`.
+-- A path resolves an entry when it resolves every example that names it.
+-- The recorded `coverage.by` lists the paths that resolved the entry at the
+-- last confirmed run (and the rule groups the chains used, as "rule:<id>");
+-- a recorded path this half now fails is a REGRESSION, a path not recorded
+-- that now resolves is a RAISE. `status` follows from `by` against the
+-- paths the examples expect: covered (all), partial (some), none.
+
+M.LUA_PATHS = {chain = true, stemmer = true, finder = true}
+
+local function chainReaches(deinflector, surface, lemma, class)
+    for _, result in ipairs(deinflector.deinflect(surface)) do
+        if result.text == lemma then
+            if surface == lemma then
+                return true, result.ids
+            end
+            for _, name in ipairs(deinflector.conditionNames(result.conditions)) do
+                if name == class then
+                    return true, result.ids
+                end
+            end
+        end
+    end
+    return false, nil
+end
+
+--- Is the dictionary there for the stemmer path? (JMdict answers 食べる.)
+function M.dictionaryAvailable()
+    local ok, ids = pcall(function()
+        return JmdictSearch.IDbyKanji("食べる")
+    end)
+    return ok and type(ids) == "table" and #ids > 0
+end
+
+--- Compute this half's results for one entry.
+--- @param engine { deinflector, stemmer, constructions, dictionary = bool }
+--- @return { paths = {name -> true|false|"skipped"}, rules = {ids}, failures = {strings} }
+function M.computeEntry(entry, section, engine)
+    local result = {paths = {}, rules = {}, failures = {}}
+    local rulesSeen = {}
+    local expected = {}
+    for _, example in ipairs(entry.examples or {}) do
+        for _, path in ipairs(example.paths or {}) do
+            if M.LUA_PATHS[path] then
+                expected[path] = true
+            end
+        end
+    end
+    for path in pairs(expected) do
+        result.paths[path] = true
+    end
+    for _, example in ipairs(entry.examples or {}) do
+        for _, path in ipairs(example.paths or {}) do
+            if path == "chain" and section == "families" then
+                local ok, ids = chainReaches(engine.deinflector, example.surface, example.lemma, example.class)
+                if ok then
+                    for _, id in ipairs(ids or {}) do
+                        if not rulesSeen[id] then
+                            rulesSeen[id] = true
+                            table.insert(result.rules, id)
+                        end
+                    end
+                else
+                    result.paths.chain = false
+                    table.insert(result.failures, string.format("example %s -> %s [%s]  path chain: no chain reaches %s in class %s",
+                        example.surface, example.lemma, example.class, example.lemma, example.class))
+                end
+            elseif path == "stemmer" and section == "families" then
+                if not engine.dictionary then
+                    result.paths.stemmer = "skipped"
+                else
+                    local ok, best = pcall(engine.stemmer.getBestPlainForm, example.surface)
+                    if not ok or best ~= example.lemma then
+                        result.paths.stemmer = false
+                        table.insert(result.failures, string.format("example %s -> %s [%s]  path stemmer: best plain form is %s",
+                            example.surface, example.lemma, example.class, ok and tostring(best) or ("an error: " .. tostring(best))))
+                    end
+                end
+            elseif path == "finder" and section == "patterns" then
+                local wanted = {}
+                for _, id in ipairs(entry.catalogue or {}) do
+                    wanted[id] = true
+                end
+                local found = nil
+                if next(wanted) ~= nil then
+                    local ok, matches = pcall(engine.constructions.find, example.surface)
+                    if ok then
+                        for _, match in ipairs(matches) do
+                            if wanted[match.id] then
+                                found = match.id
+                                break
+                            end
+                        end
+                    end
+                end
+                if not found then
+                    result.paths.finder = false
+                    table.insert(result.failures, string.format("example %s  path finder: %s", example.surface,
+                        next(wanted) == nil and "no catalogue pattern is mapped" or
+                            ("Constructions.find does not return " .. table.concat(entry.catalogue, " or "))))
+                end
+            end
+        end
+    end
+    table.sort(result.rules)
+    return result
+end
+
+--- The status a `by` list implies for an entry: every expected path in it →
+--- covered; some → partial; none → none. Expected paths are the union of the
+--- examples' paths (all four halves' paths, not only this half's).
+function M.statusFor(entry, by)
+    local expected, count = {}, 0
+    for _, example in ipairs(entry.examples or {}) do
+        for _, path in ipairs(example.paths or {}) do
+            if not expected[path] then
+                expected[path] = true
+                count = count + 1
+            end
+        end
+    end
+    local have = 0
+    local bySet = toSet(by)
+    for path in pairs(expected) do
+        if bySet[path] then
+            have = have + 1
+        end
+    end
+    if count > 0 and have == count then
+        return "covered"
+    elseif have > 0 then
+        return "partial"
+    end
+    return "none"
+end
+
+--- Compare a computed result with the entry's recorded coverage.
+--- @return regressions (list of strings), raises (list of strings)
+function M.compare(sourceId, entry, computed)
+    local recorded = toSet(entry.coverage and entry.coverage.by or {})
+    local regressions, raises = {}, {}
+    local label = sourceId .. ":" .. entry.id
+    for path, value in pairs(computed.paths) do
+        if value == false and recorded[path] then
+            for _, failure in ipairs(computed.failures) do
+                if failure:find("path " .. path, 1, true) then
+                    table.insert(regressions, string.format("REGRESSION  %s  %s  %s", label, M.citationText(entry), failure))
+                end
+            end
+        elseif value == true and not recorded[path] then
+            table.insert(raises, string.format("RAISE  %s  %s now resolves on path %s", label, M.citationText(entry), path))
+        end
+    end
+    table.sort(regressions)
+    table.sort(raises)
+    return regressions, raises
+end
+
+--- Run this half over the whole corpus.
+--- @return results { [sourceId] = { families = {[id] = computed}, patterns = {[id] = computed} } },
+---         regressions, raises, lines (one per entry, for the log)
+function M.computeAll(corpus, engine)
+    local results, regressions, raises, lines = {}, {}, {}, {}
+    for _, sourceId in ipairs(corpus.order) do
+        local data = corpus.bySource[sourceId]
+        results[sourceId] = {families = {}, patterns = {}}
+        for _, section in ipairs({"families", "patterns"}) do
+            for _, entry in ipairs(data[section]) do
+                local computed = M.computeEntry(entry, section, engine)
+                results[sourceId][section][entry.id] = computed
+                local r, up = M.compare(sourceId, entry, computed)
+                for _, line in ipairs(r) do
+                    table.insert(regressions, line)
+                end
+                for _, line in ipairs(up) do
+                    table.insert(raises, line)
+                end
+                local parts = {}
+                for _, path in ipairs({"chain", "stemmer", "finder"}) do
+                    local value = computed.paths[path]
+                    if value ~= nil then
+                        table.insert(parts, path .. "=" .. (value == true and "ok" or value == false and "FAIL" or value))
+                    end
+                end
+                local recorded = entry.coverage and entry.coverage.status or "unrecorded"
+                table.insert(lines, string.format("%-10s %-42s %-8s %s", recorded, sourceId .. ":" .. entry.id,
+                    #computed.rules > 0 and ("rules:" .. table.concat(computed.rules, ",")) or "", table.concat(parts, " ")))
+            end
+        end
+    end
+    return results, regressions, raises, lines
+end
+
+--- Write this half's results where `grammar_corpus.py record` reads them:
+--- tests/data/grammar/third_party/results/<source>.lua (ignored).
+function M.writeResults(results, dir, suffix)
+    dir = dir or (M.CORPUS_DIR .. "/third_party/results")
+    os.execute(string.format('mkdir "%s" 2>nul', (dir:gsub("/", package.config:sub(1, 1)))))
+    local written = {}
+    for sourceId, sections in pairs(results) do
+        local path = string.format("%s/%s%s.lua", dir, sourceId, suffix or "")
+        local f = io.open(path, "w")
+        if f then
+            f:write("-- written by tests/lua/test_grammar_corpus.lua; read by grammar_corpus.py record\nreturn {\n")
+            for _, section in ipairs({"families", "patterns"}) do
+                f:write("  ", section, " = {\n")
+                local ids = {}
+                for id in pairs(sections[section]) do
+                    table.insert(ids, id)
+                end
+                table.sort(ids)
+                for _, id in ipairs(ids) do
+                    local computed = sections[section][id]
+                    local paths = {}
+                    for _, path in ipairs({"chain", "stemmer", "finder", "analyzer", "card"}) do
+                        local value = computed.paths[path]
+                        if value ~= nil then
+                            table.insert(paths, string.format("%s = %s", path, value == true and "true" or value == false and "false" or '"skipped"'))
+                        end
+                    end
+                    local rules = {}
+                    for _, rule in ipairs(computed.rules) do
+                        table.insert(rules, string.format("%q", rule))
+                    end
+                    f:write(string.format("    [%q] = {paths = {%s}, rules = {%s}},\n", id, table.concat(paths, ", "),
+                        table.concat(rules, ", ")))
+                end
+                f:write("  },\n")
+            end
+            f:write("}\n")
+            f:close()
+            table.insert(written, path)
+        end
+    end
+    return written
+end
+
 --- The citation of an entry, as the report and the failure message print it:
 --- "(p. 98, §51)" or "(p. 439, #1727)".
 function M.citationText(entry)
