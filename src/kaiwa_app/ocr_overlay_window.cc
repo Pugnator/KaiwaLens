@@ -409,6 +409,7 @@ static KaiwaUI::Popups::Model buildPopupModel(const KaiwaUI::PopupHost::Rect &bo
             if (begin < to && end > from && model.words[w].span < 0)
             {
                 model.words[w].span = span;
+                model.words[w].overhangs = begin < from || end > to;
                 covered = true;
             }
         }

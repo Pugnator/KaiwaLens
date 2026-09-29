@@ -77,6 +77,22 @@ TEST(PopupInteraction, ClickOutsideTheConstructionFallsBackToTheWord)
     EXPECT_EQ(decision.fallback, "向い");
 }
 
+// The field report of 2026-09-29: the scanner makes 聞いておいてください one
+// popup word, and ～ておく (ておいて) sits inside it. Looking up ておいて found
+// no entry and fell back to て, 手 "hand". The word is bigger than the
+// construction, so it scans from itself, to 聞く.
+TEST(PopupInteraction, AWordLargerThanItsConstructionScans)
+{
+    std::vector<Word> words = {{"聞いておいてください", true, 0}, {"。", false, -1}};
+    words[0].overhangs = true;
+    const auto decision = onClick(words, 0, {"ておいて"});
+    EXPECT_EQ(decision.action, Action::ScanFrom);
+    EXPECT_EQ(decision.payload, "聞いておいてください。");
+    EXPECT_EQ(decision.fallback, "聞いておいてください");
+    EXPECT_EQ(decision.identity, "聞いておいてください");
+    EXPECT_EQ(onHover(words, 0, {"ておいて"}, "").action, Action::ScanFrom);
+}
+
 TEST(PopupInteraction, AnEmptyConstructionSurfaceIsIgnored)
 {
     EXPECT_EQ(onClick(chainWithTeimasu(), 1, {""}).action, Action::ScanFrom);

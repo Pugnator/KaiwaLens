@@ -27,8 +27,8 @@ Decision onClick(const std::vector<Word> &words, int index, const std::vector<st
     }
     const Word &word = words[static_cast<std::size_t>(index)];
 
-    // A construction wins over the word inside it.
-    if (word.span >= 0 && word.span < static_cast<int>(spanSurfaces.size()) &&
+    // A construction wins over the word inside it, and only inside it.
+    if (!word.overhangs && word.span >= 0 && word.span < static_cast<int>(spanSurfaces.size()) &&
         !spanSurfaces[static_cast<std::size_t>(word.span)].empty())
     {
         decision.action = Action::LookupExact;

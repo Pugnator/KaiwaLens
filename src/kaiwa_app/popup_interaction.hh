@@ -29,6 +29,11 @@ struct Word
     std::string text;  ///< As recognised.
     bool word = false; ///< Japanese, so it can be looked up; false for punctuation, Latin, digits.
     int span = -1;     ///< The construction span it belongs to, or -1.
+    /// The word runs past its construction on either side. The popup words
+    /// are the scanner's, not the tokenizer's, so one word can hold a whole
+    /// chain: 聞いておいてください is one word around ～ておく. The span
+    /// still underlines it, but the construction does not speak for it.
+    bool overhangs = false;
 };
 
 enum class Action
@@ -54,7 +59,9 @@ struct Decision
  * @brief A click on word @p index.
  *
  * A construction wins over the word inside it: clicking anywhere in
- * ～なければならない explains the pattern, not one morpheme of it. Otherwise
+ * ～なければならない explains the pattern, not one morpheme of it. A word
+ * that only overlaps the construction (Word::overhangs) scans like any
+ * other: looking up ておいて for 聞いておいてください found 手. Otherwise
  * the scan runs from the word through the rest of the line, so an
  * auxiliary chain resolves whole, with the word alone as the fallback.
  * Not a word (punctuation, Latin): nothing.
