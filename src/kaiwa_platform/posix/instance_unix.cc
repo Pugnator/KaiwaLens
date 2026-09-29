@@ -1,13 +1,14 @@
 /// @file instance_unix.cc
-/// @brief One running copy per login on Linux, and the command channel a
-/// second start forwards to (spec 026 T029, contracts/command-channel.md).
+/// @brief One running copy per login on Linux and macOS, and the command
+/// channel a second start forwards to (spec 026 T029,
+/// contracts/command-channel.md; shared since spec 028 T010).
 ///
 /// The lock is flock on <dir>/lock, the channel an AF_UNIX socket at
 /// <dir>/cmd created by the lock's holder. It needs no window, so it lives
 /// in kaiwa_platform_core and cpp_tests can run two of everything.
 
 #include "instance_unix.hh"
-#include "linux_internal.hh"
+#include "posix_internal.hh"
 
 #include "kaiwa/platform/events.hh"
 
@@ -23,10 +24,14 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#if defined(__APPLE__)
+#include <climits>
+#endif
+
 namespace Kaiwa::Platform
 {
 
-namespace Linux
+namespace Posix
 {
 
 namespace
@@ -107,12 +112,44 @@ std::string readLine(int fd, int timeoutMs)
     return line;
 }
 
+/// Linux's SOCK_CLOEXEC, pipe2 and accept4 set the flag in the same call;
+/// Darwin has none of them, so the flag follows the call there. Nothing is
+/// started between the two on these threads.
+bool closeOnExec(int fd)
+{
+    return fd >= 0 && ::fcntl(fd, F_SETFD, FD_CLOEXEC) == 0;
+}
+
+int streamSocket()
+{
+#if defined(SOCK_CLOEXEC)
+    return ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+#else
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd >= 0)
+    {
+        closeOnExec(fd);
+        // A peer that hung up must not kill the program with SIGPIPE:
+        // Darwin has no MSG_NOSIGNAL, and says so per socket instead.
+        const int on = 1;
+        ::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
+    }
+    return fd;
+#endif
+}
+
+#if defined(MSG_NOSIGNAL)
+constexpr int kSendFlags = MSG_NOSIGNAL;
+#else
+constexpr int kSendFlags = 0; // SO_NOSIGPIPE on the socket instead (streamSocket, answer)
+#endif
+
 void writeAll(int fd, const std::string &text)
 {
     std::size_t sent = 0;
     while (sent < text.size())
     {
-        const ssize_t n = ::send(fd, text.data() + sent, text.size() - sent, MSG_NOSIGNAL);
+        const ssize_t n = ::send(fd, text.data() + sent, text.size() - sent, kSendFlags);
         if (n <= 0)
         {
             return;
@@ -141,6 +178,15 @@ std::filesystem::path instanceDir(const std::string &appId, const std::function<
     {
         return fs::path(runtime) / appId / session;
     }
+#if defined(__APPLE__)
+    // macOS has no runtime directory: the per-user temporary folder, which
+    // only this user can enter (spec 028 R13).
+    char temp[PATH_MAX];
+    if (const std::size_t n = ::confstr(_CS_DARWIN_USER_TEMP_DIR, temp, sizeof temp); n > 0 && n <= sizeof temp)
+    {
+        return fs::path(temp) / appId / session;
+    }
+#endif
     return fs::path("/tmp") / (appId + "-" + std::to_string(uid)) / session;
 }
 
@@ -207,14 +253,15 @@ bool CommandServer::start(const std::filesystem::path &socketPath, unsigned expe
     // A socket left by a copy that crashed: the lock says it is ours now.
     ::unlink(socketPath.c_str());
 
-    listenFd_ = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    listenFd_ = streamSocket();
     if (listenFd_ < 0)
     {
         error_ = errorText("socket");
         return false;
     }
     if (::bind(listenFd_, reinterpret_cast<sockaddr *>(&address), sizeof address) != 0 ||
-        ::chmod(socketPath.c_str(), 0600) != 0 || ::listen(listenFd_, 8) != 0 || ::pipe2(wakeFd_, O_CLOEXEC) != 0)
+        ::chmod(socketPath.c_str(), 0600) != 0 || ::listen(listenFd_, 8) != 0 || ::pipe(wakeFd_) != 0 ||
+        !closeOnExec(wakeFd_[0]) || !closeOnExec(wakeFd_[1]))
     {
         error_ = errorText(socketPath.c_str());
         stop();
@@ -270,7 +317,14 @@ void CommandServer::serve()
         }
         if ((fds[0].revents & POLLIN) != 0)
         {
+#if defined(SOCK_CLOEXEC)
             const int client = ::accept4(listenFd_, nullptr, nullptr, SOCK_CLOEXEC);
+#else
+            const int client = ::accept(listenFd_, nullptr, nullptr);
+            closeOnExec(client);
+            const int on = 1;
+            ::setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
+#endif
             if (client >= 0)
             {
                 answer(client);
@@ -282,9 +336,18 @@ void CommandServer::serve()
 
 void CommandServer::answer(int client)
 {
+#if defined(SO_PEERCRED)
     ucred peer{};
     socklen_t size = sizeof peer;
-    if (::getsockopt(client, SOL_SOCKET, SO_PEERCRED, &peer, &size) != 0 || peer.uid != expectedUid_)
+    const bool known = ::getsockopt(client, SOL_SOCKET, SO_PEERCRED, &peer, &size) == 0;
+    const uid_t peerUid = peer.uid;
+#else
+    // BSD and Darwin: the same answer through getpeereid.
+    uid_t peerUid = 0;
+    gid_t peerGid = 0;
+    const bool known = ::getpeereid(client, &peerUid, &peerGid) == 0;
+#endif
+    if (!known || peerUid != expectedUid_)
     {
         return; // another user: closed, unanswered
     }
@@ -313,7 +376,7 @@ std::string sendCommand(const std::filesystem::path &socketPath, std::string lin
     {
         return {};
     }
-    const int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    const int fd = streamSocket();
     if (fd < 0)
     {
         return {};
@@ -340,7 +403,7 @@ std::string sendCommand(const std::filesystem::path &socketPath, std::string lin
     return reply;
 }
 
-} // namespace Linux
+} // namespace Posix
 
 // ── Instance: the application's one lock and one channel ─────────────
 
@@ -349,14 +412,14 @@ namespace Instance
 
 namespace
 {
-Linux::InstanceLock g_lock;
-Linux::CommandServer g_server;
+Posix::InstanceLock g_lock;
+Posix::CommandServer g_server;
 std::filesystem::path g_dir;
 int g_waitedMs = 0;
 
 std::filesystem::path dirFor(const std::string &appId)
 {
-    return Linux::instanceDir(appId, Linux::environment, ::getuid());
+    return Posix::instanceDir(appId, Posix::environment, ::getuid());
 }
 } // namespace
 
@@ -384,7 +447,7 @@ int waitedMs()
 
 std::string send(const std::string &appId, const std::string &command, int timeoutMs)
 {
-    return Linux::sendCommand(dirFor(appId) / "cmd", command, timeoutMs);
+    return Posix::sendCommand(dirFor(appId) / "cmd", command, timeoutMs);
 }
 
 void listen()
@@ -412,7 +475,7 @@ void release()
 
 } // namespace Instance
 
-ServiceChoice Linux::instanceChoice()
+ServiceChoice Posix::instanceChoice()
 {
     // Where the lock is, once taken: the first thing to look at when a
     // second start says "already running".

@@ -36,7 +36,10 @@ else()
     add_definitions(-DKAIWA_DEBUG)
     set(CMAKE_CXX_FLAGS_DEBUG  "-ggdb -Og")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -Og -fPIC -fprofile-arcs -ftest-coverage")
-    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -lgcov --coverage -Wl,--build-id")
+    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -lgcov --coverage")
+    if(NOT APPLE)
+      set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--build-id")
+    endif()
 
     message("**********************************************************")
     message("Debug optimisation is on. Pausing for 5 seconds...")
@@ -55,7 +58,11 @@ else()
     # the engine's floating point to non-IEEE semantics, while
     # docs/perf/baseline-2026-09-06.md records the build as plain -O3. The
     # optimisation level is unchanged: -O3 was always what applied.
-    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--build-id")
+    # ld64 (macOS) has no build ID option: a Mach-O carries its LC_UUID
+    # without being asked (spec 028 T006).
+    if(NOT APPLE)
+      set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--build-id")
+    endif()
     message("**********************************************************")
     message("Release optimisation is on. Pausing for 5 seconds...")
     message("**********************************************************")
@@ -295,7 +302,13 @@ set_target_properties(KAIWA_CORE PROPERTIES
   CXX_VISIBILITY_PRESET hidden
   C_VISIBILITY_PRESET hidden
   VISIBILITY_INLINES_HIDDEN ON)
-set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
+# Linked by the C driver, which ELF tolerates for a C++ library; ld64 does
+# not find libc++ that way, so macOS links it as what it is (spec 028 T006).
+if(APPLE)
+  set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE CXX)
+else()
+  set_target_properties(KAIWA_CORE PROPERTIES LINKER_LANGUAGE C)
+endif()
 
 set_target_properties(KAIWA_CORE PROPERTIES PREFIX "")
 set_target_properties(KAIWA_CORE PROPERTIES OUTPUT_NAME "kaiwa_core")

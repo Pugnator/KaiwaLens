@@ -1,12 +1,14 @@
 /// @file process_posix.cc
-/// @brief Starting programs on Linux, and this one again (spec 026 T029).
+/// @brief Starting programs on Linux and macOS, and this one again (spec 026
+/// T029; shared since spec 028 T010).
 ///
 /// posix_spawn, each argument one argv entry. A child is waited for on a
 /// detached thread, so a program started from here leaves no zombie behind
 /// while KaiwaLens runs on.
 
 #include "kaiwa/platform/process.hh"
-#include "linux_internal.hh"
+#include "posix_internal.hh"
+#include "util/self_path.hh"
 
 #include <cerrno>
 #include <filesystem>
@@ -65,13 +67,11 @@ std::string selfPath()
 {
     // Inside an AppImage, /proc/self/exe is the binary in the mounted image,
     // which is gone once this process ends: the image itself is $APPIMAGE.
-    if (const char *image = Linux::environment("APPIMAGE"); image != nullptr && image[0] == '/')
+    if (const char *image = Posix::environment("APPIMAGE"); image != nullptr && image[0] == '/')
     {
         return image;
     }
-    std::error_code ec;
-    const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
-    return ec ? std::string() : self.string();
+    return Util::selfPath().string();
 }
 
 bool launch(const std::string &path, const std::vector<std::string> &args)
@@ -92,9 +92,14 @@ bool relaunchSelf(const std::vector<std::string> &args)
 
 bool openFolder(const std::string &folder)
 {
-    // The desktop's own file manager, whichever it is; xdg-open is found on
-    // PATH, which posix_spawn alone does not search.
+    // The desktop's own file manager, whichever it is: Finder through open
+    // on macOS, xdg-open elsewhere, found on PATH, which posix_spawn alone
+    // does not search.
+#if defined(__APPLE__)
+    char program[] = "open";
+#else
     char program[] = "xdg-open";
+#endif
     std::string target = folder;
     char *argv[] = {program, target.data(), nullptr};
     pid_t pid = 0;
@@ -122,7 +127,7 @@ void exitNow(int code)
 
 } // namespace Process
 
-ServiceChoice Linux::processChoice()
+ServiceChoice Posix::processChoice()
 {
     return {"Process", "posix-spawn", ServiceState::Ready, {}};
 }

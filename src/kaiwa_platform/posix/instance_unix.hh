@@ -1,8 +1,8 @@
 /// @file instance_unix.hh
-/// @brief The single-instance lock and the command channel on Linux, as
-/// pieces the tests can hold two of (spec 026 T029,
-/// contracts/command-channel.md). Instance:: in instance_unix.cc is the
-/// application's one of each.
+/// @brief The single-instance lock and the command channel on Linux and
+/// macOS, as pieces the tests can hold two of (spec 026 T029,
+/// contracts/command-channel.md; shared since spec 028 T010). Instance:: in
+/// instance_unix.cc is the application's one of each.
 #pragma once
 
 #include "kaiwa/platform/instance.hh"
@@ -12,14 +12,14 @@
 #include <string>
 #include <thread>
 
-namespace Kaiwa::Platform::Linux
+namespace Kaiwa::Platform::Posix
 {
 
 /// Where one login's copy keeps its lock and socket:
-/// $XDG_RUNTIME_DIR/<appId>/<session>, or /tmp/<appId>-<uid>/<session>
-/// without a runtime directory. <session> is $XDG_SESSION_ID ("default"
-/// when unset), so two logins of one user each run their own copy, as on
-/// Windows.
+/// $XDG_RUNTIME_DIR/<appId>/<session>; without a runtime directory, the
+/// per-user temporary folder on macOS, else /tmp/<appId>-<uid>/<session>.
+/// <session> is $XDG_SESSION_ID ("default" when unset), so two logins of
+/// one user each run their own copy, as on Windows.
 std::filesystem::path instanceDir(const std::string &appId, const std::function<const char *(const char *)> &getenv,
                                   unsigned uid);
 
@@ -54,7 +54,7 @@ class InstanceLock
 
 /// The channel's listening end: an AF_UNIX stream socket, one line per
 /// connection, answered with one line, then closed. Connections from any
-/// uid but @p expectedUid are closed unanswered (SO_PEERCRED).
+/// uid but @p expectedUid are closed unanswered (SO_PEERCRED, getpeereid).
 class CommandServer
 {
   public:
@@ -93,4 +93,4 @@ class CommandServer
 /// nothing listens there or it did not answer within @p timeoutMs.
 std::string sendCommand(const std::filesystem::path &socketPath, std::string line, int timeoutMs);
 
-} // namespace Kaiwa::Platform::Linux
+} // namespace Kaiwa::Platform::Posix

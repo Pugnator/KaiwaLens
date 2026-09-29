@@ -5,8 +5,10 @@
 /// Windows: the roaming and local application data folders, in either
 /// install mode, with the read-only resources in the program folder. Linux:
 /// the XDG folders, with the resources inside the AppImage or under
-/// /usr/share. A build tree, on any system: everything beside the binary,
-/// so the developer loop does not change.
+/// /usr/share. macOS: the per-user Library folders, with the resources in
+/// the bundle (spec 028). A build tree, on any system: everything beside the
+/// binary - on macOS beside its bundle - so the developer loop does not
+/// change.
 #pragma once
 
 #include <filesystem>
@@ -43,14 +45,26 @@ struct LocationInputs
     /// copy has none.
     bool devBuild = false;
     std::string uid; ///< for the /tmp fallback of Runtime
+    bool macos = false;
+    /// macOS's per-user temporary folder (confstr _CS_DARWIN_USER_TEMP_DIR),
+    /// for Runtime; empty elsewhere.
+    std::filesystem::path userTempDir;
 };
+
+/// The rule, pure: the folder a build tree keeps its files in, and where its
+/// marker is looked for. The executable's own folder, except inside a macOS
+/// bundle (`<name>.app/Contents/MacOS`), where it is the folder holding the
+/// bundle: nothing is ever written inside one (spec 028 FR-009).
+std::filesystem::path buildTreeFolder(const std::filesystem::path &executableDir);
 
 /// The rule, pure: where @p role lives for @p in.
 std::filesystem::path resolveLocation(LocationRole role, const LocationInputs &in);
 
 /// The rule, pure: whether a copy described by @p in keeps its files apart
 /// from its executable - every installed copy, on every system. Not a build
-/// tree, where everything stays beside the binary.
+/// tree, where everything stays beside the binary, unless the binary is in a
+/// macOS bundle: its folders are then beside the bundle, and the core must
+/// be told them.
 bool keepsFilesApart(const LocationInputs &in);
 
 namespace Locations

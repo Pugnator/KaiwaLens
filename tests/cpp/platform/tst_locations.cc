@@ -18,6 +18,7 @@
 #include <array>
 #include <map>
 #include <string>
+#include <string_view>
 
 using namespace Kaiwa::Platform;
 
@@ -257,4 +258,90 @@ TEST(Locations, InAnAppImageNothingWritableIsBesideTheBinary)
     }
     // Only what the program ships is read from the image.
     EXPECT_EQ(at(LocationRole::Resources, in), "/tmp/.mount_KotobaQ1/usr/share/kaiwalens");
+}
+
+// macOS (spec 028 T014, data-model.md "LocationSet"): each role in the
+// per-user Library folder macOS keeps for it, and nothing inside the bundle,
+// whose signature a written file would break (FR-009).
+namespace
+{
+LocationInputs onMac(std::string executableDir, bool devBuild = false)
+{
+    LocationInputs in;
+    in.appId = "KaiwaLens";
+    in.executableDir = std::move(executableDir);
+    in.macos = true;
+    in.devBuild = devBuild;
+    in.uid = "501";
+    in.userTempDir = "/var/folders/xy/abc123/T";
+    in.getenv = [](const char *name) -> const char *
+    { return std::string_view(name) == "HOME" ? "/Users/aki" : nullptr; };
+    return in;
+}
+} // namespace
+
+TEST(Locations, AMacBundleWritesToTheLibraryFolders)
+{
+    const auto in = onMac("/Applications/KaiwaLens.app/Contents/MacOS");
+    EXPECT_EQ(at(LocationRole::Resources, in), "/Applications/KaiwaLens.app/Contents/Resources");
+    EXPECT_EQ(at(LocationRole::Config, in), "/Users/aki/Library/Application Support/KaiwaLens");
+    EXPECT_EQ(at(LocationRole::Data, in), "/Users/aki/Library/Application Support/KaiwaLens");
+    EXPECT_EQ(at(LocationRole::State, in), "/Users/aki/Library/Logs/KaiwaLens");
+    EXPECT_EQ(at(LocationRole::Cache, in), "/Users/aki/Library/Caches/KaiwaLens/updates");
+    // macOS writes the crash reports; the program only names where.
+    EXPECT_EQ(at(LocationRole::CrashDumps, in), "/Users/aki/Library/Logs/DiagnosticReports");
+    EXPECT_EQ(at(LocationRole::Runtime, in), "/var/folders/xy/abc123/T/KaiwaLens");
+    EXPECT_TRUE(keepsFilesApart(in));
+}
+
+TEST(Locations, NothingAMacBundleWritesIsInsideIt)
+{
+    for (const char *app : {"KaiwaLens", "KotobaBattle"})
+    {
+        auto in = onMac(std::string("/Users/aki/Desktop/") + app + ".app/Contents/MacOS");
+        in.appId = app;
+        for (auto role : kWritten)
+        {
+            const std::string path = at(role, in);
+            EXPECT_EQ(path.find(".app/"), std::string::npos) << path;
+        }
+    }
+}
+
+TEST(Locations, AMacBuildTreeKeepsItsFilesBesideTheBundleNotInIt)
+{
+    // build/bin/KaiwaLens.app/Contents/MacOS/kaiwa_app: "beside the binary"
+    // would be inside the signed bundle. The build tree's folder is the one
+    // the bundle is in, and the core is told so.
+    const auto in = onMac("/Users/aki/KaiwaLens/build/bin/KaiwaLens.app/Contents/MacOS", /*devBuild=*/true);
+    for (auto role : {LocationRole::Resources, LocationRole::Config, LocationRole::Data, LocationRole::State})
+    {
+        EXPECT_EQ(at(role, in), "/Users/aki/KaiwaLens/build/bin");
+    }
+    EXPECT_EQ(at(LocationRole::Cache, in), "/Users/aki/KaiwaLens/build/bin/updates");
+    EXPECT_TRUE(keepsFilesApart(in));
+}
+
+TEST(Locations, AMacBuildTreeOutsideABundleIsLikeAnyOther)
+{
+    // kaiwa_cli and the tests: plain executables in build/bin.
+    const auto in = onMac("/Users/aki/KaiwaLens/build/bin", /*devBuild=*/true);
+    EXPECT_EQ(at(LocationRole::Data, in), "/Users/aki/KaiwaLens/build/bin");
+    EXPECT_FALSE(keepsFilesApart(in));
+}
+
+TEST(Locations, TheBuildTreeMarkerIsLookedForBesideTheBundleToo)
+{
+    EXPECT_EQ(buildTreeFolder("/w/build/bin/KaiwaLens.app/Contents/MacOS").generic_string(), "/w/build/bin");
+    EXPECT_EQ(buildTreeFolder("/w/build/bin").generic_string(), "/w/build/bin");
+    // Only a real bundle's executable folder counts.
+    EXPECT_EQ(buildTreeFolder("/w/build/bin/KaiwaLens/Contents/MacOS").generic_string(),
+              "/w/build/bin/KaiwaLens/Contents/MacOS");
+}
+
+TEST(Locations, WithoutAUserTempFolderTheMacRuntimeIsAPrivateTmpFolder)
+{
+    auto in = onMac("/Applications/KaiwaLens.app/Contents/MacOS");
+    in.userTempDir.clear();
+    EXPECT_EQ(at(LocationRole::Runtime, in), "/tmp/KaiwaLens-501");
 }

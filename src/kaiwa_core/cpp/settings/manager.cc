@@ -1,6 +1,7 @@
 #include "logger/log.hpp"
 #include "settings/manager.hh"
 #include "kaiwa_api.hh"
+#include "util/self_path.hh"
 #include <chrono>
 #include <filesystem>
 #include <mutex>
@@ -450,13 +451,10 @@ std::string SettingsManager::getRunningProcessDirectory() const
     }
 #endif
 #ifndef _WIN32
-    std::array<char, PATH_MAX> pathBuffer{};
-    ssize_t length = ::readlink("/proc/self/exe", pathBuffer.data(), pathBuffer.size() - 1);
-    if (length > 0)
+    // /proc/self/exe on Linux, the loader's answer on macOS (spec 028 T007).
+    if (const auto self = Util::selfPath(); !self.empty())
     {
-        pathBuffer[static_cast<std::size_t>(length)] = '\0';
-        std::filesystem::path fullPath(pathBuffer.data());
-        return fullPath.parent_path().string();
+        return self.parent_path().string();
     }
 #endif
     return std::string();

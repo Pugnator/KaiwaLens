@@ -1,6 +1,7 @@
-/// @file crashdump_linux.cc
-/// @brief Crash dumps on Linux: the system's core dumps stay (spec 027
-/// T016, research R4); the program writes none of its own.
+/// @file crashdump_posix.cc
+/// @brief Crash dumps on Linux and macOS: the system's own core dumps and
+/// crash reports stay (spec 027 T016, research R4; spec 028 R11); the
+/// program writes none of its own.
 
 #include "kaiwa/platform/crashdump.hh"
 

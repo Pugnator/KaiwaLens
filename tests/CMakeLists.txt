@@ -103,6 +103,7 @@ set(TESTCASE_SETTINGS
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_settings_manager.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_path_overrides.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_unicode_paths.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/settings/tst_self_path.cc
 )
 set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_analyzer.cc
@@ -228,11 +229,13 @@ set(TESTCASE_PLATFORM
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_input_region.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_capture_mapping.cc
 )
-# The lock and the command channel are Linux's own; the test reaches the
-# pieces through their internal header.
-if(UNIX AND NOT APPLE AND NOT ANDROID)
+# The lock and the command channel are Linux's and macOS's (spec 028 T010);
+# the test reaches the pieces through their internal header.
+if(UNIX AND NOT ANDROID)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_instance_unix.cc)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_locale_posix.cc)
+endif()
+if(UNIX AND NOT APPLE AND NOT ANDROID)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_desktop_entry.cc)
 endif()
 
@@ -304,7 +307,7 @@ kaiwa_embed_release_notes(KaiwaCPP_tests)
 add_dependencies(KaiwaCPP_tests ac_c_contract)
 
 target_include_directories(KaiwaCPP_tests PUBLIC 
-    ${CMAKE_SOURCE_DIR}/src/kaiwa_platform  # linux/instance_unix.hh (spec 026 T029)
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_platform  # posix/instance_unix.hh (spec 026 T029, spec 028 T010)
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include  # Public API headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include/nihongo/anki  # AnkiConnect public headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp  # Internal source headers (ac_store.hh, etc.)

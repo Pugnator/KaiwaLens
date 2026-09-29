@@ -1,7 +1,8 @@
 /**
  * @file tst_instance_unix.cc
- * @brief One running copy per login on Linux, and the command channel
- * (spec 026 T029, contracts/command-channel.md). Linux only.
+ * @brief One running copy per login on Linux and macOS, and the command
+ * channel (spec 026 T029, contracts/command-channel.md; macOS since spec 028
+ * T010).
  *
  * Each test works in its own temporary runtime folder; exclusivity is
  * checked across two processes, since that is what a second start is.
@@ -9,7 +10,7 @@
 
 #include <gtest/gtest.h>
 
-#include "linux/instance_unix.hh"
+#include "posix/instance_unix.hh"
 
 #include <atomic>
 #include <cstdlib>
@@ -21,8 +22,12 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#if defined(__APPLE__)
+#include <climits>
+#endif
+
 using namespace Kaiwa::Platform;
-using namespace Kaiwa::Platform::Linux;
+using namespace Kaiwa::Platform::Posix;
 namespace fs = std::filesystem;
 
 namespace
@@ -65,9 +70,18 @@ TEST_F(InstanceUnix, TheFolderIsPerAppAndPerLogin)
     EXPECT_EQ(dirFor("3"), runtime_ / "KaiwaLens" / "3");
     EXPECT_EQ(instanceDir("KaiwaLens", env({{"XDG_RUNTIME_DIR", "/run/user/1000"}}), 1000),
               fs::path("/run/user/1000/KaiwaLens/default"));
+#if defined(__APPLE__)
+    // No runtime folder on macOS: the per-user temporary folder, which only
+    // this user can enter (spec 028 R13).
+    char temp[PATH_MAX];
+    ASSERT_GT(::confstr(_CS_DARWIN_USER_TEMP_DIR, temp, sizeof temp), 0U);
+    EXPECT_EQ(instanceDir("KotobaBattle", env({{"XDG_SESSION_ID", "c2"}}), 1000),
+              fs::path(temp) / "KotobaBattle" / "c2");
+#else
     // No runtime folder: /tmp, with the uid so users do not collide.
     EXPECT_EQ(instanceDir("KotobaBattle", env({{"XDG_SESSION_ID", "c2"}}), 1000),
               fs::path("/tmp/KotobaBattle-1000/c2"));
+#endif
     // A session id cannot climb out of its folder.
     EXPECT_EQ(instanceDir("KaiwaLens", env({{"XDG_RUNTIME_DIR", "/run/user/1"}, {"XDG_SESSION_ID", "../x"}}), 1),
               fs::path("/run/user/1/KaiwaLens/default"));

@@ -76,31 +76,75 @@ fs::path onWindows(LocationRole role, const LocationInputs &in)
     }
     return local;
 }
+
+/// Whether @p executableDir is a bundle's `<name>.app/Contents/MacOS`.
+bool inBundle(const fs::path &executableDir)
+{
+    const fs::path contents = executableDir.parent_path();
+    return executableDir.filename() == "MacOS" && contents.filename() == "Contents" &&
+           contents.parent_path().extension() == ".app";
+}
+
+/// macOS, a bundle outside a build tree: the per-user Library folders
+/// (spec 028 R13). Settings and data share Application Support: config.yml
+/// is not a property list, so ~/Library/Preferences is not its place.
+fs::path onMac(LocationRole role, const LocationInputs &in)
+{
+    const fs::path library = home(in) / "Library";
+    switch (role)
+    {
+    case LocationRole::Resources:
+        return inBundle(in.executableDir) ? in.executableDir.parent_path() / "Resources" : in.executableDir;
+    case LocationRole::Config:
+    case LocationRole::Data:
+        return library / "Application Support" / in.appId;
+    case LocationRole::State:
+        return library / "Logs" / in.appId;
+    case LocationRole::Cache:
+        return library / "Caches" / in.appId / "updates";
+    case LocationRole::CrashDumps: // macOS's own reports; the program writes none
+        return library / "Logs" / "DiagnosticReports";
+    case LocationRole::Runtime:
+        return in.userTempDir.empty() ? fs::path("/tmp") / (in.appId + "-" + in.uid) : in.userTempDir / in.appId;
+    }
+    return library / "Application Support" / in.appId;
+}
 } // namespace
+
+std::filesystem::path buildTreeFolder(const std::filesystem::path &executableDir)
+{
+    return inBundle(executableDir) ? executableDir.parent_path().parent_path().parent_path() : executableDir;
+}
 
 bool keepsFilesApart(const LocationInputs &in)
 {
-    return !in.devBuild;
+    return !in.devBuild || inBundle(in.executableDir);
 }
 
 std::filesystem::path resolveLocation(LocationRole role, const LocationInputs &in)
 {
-    // A build tree, on any system: beside the executable, as always.
-    if (!keepsFilesApart(in))
+    // A build tree, on any system: beside the executable, as always; on
+    // macOS beside its bundle.
+    if (in.devBuild)
     {
+        const fs::path tree = buildTreeFolder(in.executableDir);
         if (role == LocationRole::Cache)
         {
-            return in.executableDir / "updates";
+            return tree / "updates";
         }
         if (role == LocationRole::CrashDumps)
         {
-            return in.executableDir / "crashdumps";
+            return tree / "crashdumps";
         }
-        return in.executableDir;
+        return tree;
     }
     if (in.windows)
     {
         return onWindows(role, in);
+    }
+    if (in.macos)
+    {
+        return onMac(role, in);
     }
 
     const fs::path h = home(in);

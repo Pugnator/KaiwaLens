@@ -31,6 +31,30 @@ if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   endif()
 endif()
 
+# ─── Homebrew's keg-only packages on macOS (spec 028 T003) ──────────────
+#
+# OpenSSL 3 and libarchive are keg-only: Homebrew keeps them out of its
+# prefix's include and lib so they cannot shadow the system's, and CMake
+# then does not find them. A preset cannot run `brew --prefix`, so the
+# configure asks Homebrew itself, and only for what was not named: an
+# OPENSSL_ROOT_DIR given on the command line still wins.
+if(APPLE)
+  find_program(KAIWA_BREW brew PATHS /opt/homebrew/bin /usr/local/bin)
+  if(KAIWA_BREW)
+    foreach(_kaiwa_keg openssl@3 libarchive)
+      execute_process(COMMAND "${KAIWA_BREW}" --prefix ${_kaiwa_keg} OUTPUT_VARIABLE _kaiwa_keg_prefix
+                      OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _kaiwa_brew_result)
+      if(_kaiwa_brew_result EQUAL 0 AND IS_DIRECTORY "${_kaiwa_keg_prefix}")
+        list(APPEND CMAKE_PREFIX_PATH "${_kaiwa_keg_prefix}")
+        if(_kaiwa_keg STREQUAL "openssl@3" AND NOT OPENSSL_ROOT_DIR)
+          set(OPENSSL_ROOT_DIR "${_kaiwa_keg_prefix}")
+        endif()
+        message(STATUS "Homebrew ${_kaiwa_keg}: ${_kaiwa_keg_prefix}")
+      endif()
+    endforeach()
+  endif()
+endif()
+
 # ─── ccache, when the machine has one ───────────────────────────────────
 #
 # Compilation is ~58% our own code and the tree rebuilds it constantly:

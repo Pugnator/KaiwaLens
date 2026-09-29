@@ -143,8 +143,8 @@ std::vector<ServiceChoice> services()
         Linux::speechChoice(),
         // Numbers and dates follow the interface language (locale_posix.cc).
         {"Locale", "posix-builtin", ServiceState::Ready, {}},
-        Linux::instanceChoice(),
-        Linux::processChoice(),
+        Posix::instanceChoice(),
+        Posix::processChoice(),
         Linux::promptChoice(),
         Linux::locationsChoice(),
         // Every size built into the binary (cmake/embedded_icons.cmake).

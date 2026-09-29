@@ -12,7 +12,7 @@
 /// system locale should fill in for languages not listed here.
 
 #include "kaiwa/platform/locale.hh"
-#include "linux_internal.hh"
+#include "posix_internal.hh"
 
 #include <algorithm>
 #include <cstdio>
@@ -42,7 +42,7 @@ std::vector<std::string> uiLanguages()
         std::replace(value.begin(), value.end(), '_', '-');
         languages.push_back(value);
     };
-    if (const char *list = Linux::environment("LANGUAGE"); list != nullptr && *list != '\0')
+    if (const char *list = Posix::environment("LANGUAGE"); list != nullptr && *list != '\0')
     {
         std::string all(list);
         for (std::size_t start = 0; start <= all.size();)
@@ -54,7 +54,7 @@ std::vector<std::string> uiLanguages()
     }
     for (const char *name : {"LC_ALL", "LC_MESSAGES", "LANG"})
     {
-        if (const char *value = Linux::environment(name); value != nullptr && *value != '\0')
+        if (const char *value = Posix::environment(name); value != nullptr && *value != '\0')
         {
             add(value);
             break;

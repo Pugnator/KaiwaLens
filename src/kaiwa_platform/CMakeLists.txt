@@ -1,7 +1,8 @@
 # The platform boundary (spec 026, research R1).
 #
 # The only code in the tree that speaks to an operating system lives here:
-# win32/ on Windows, linux/ on Linux, and common/ - the portable rules both
+# win32/ on Windows, linux/ on Linux, macos/ on macOS, posix/ for what Linux
+# and macOS share (spec 028 T010), and common/ - the portable rules all
 # share (hotkey combos, the command channel's grammar, where files live,
 # the event queue) - which is what cpp_tests checks on every system.
 # tools/check_platform_boundary.py fails on OS code anywhere else.
@@ -38,9 +39,14 @@ if(WIN32)
        win32/process_win32.cc win32/locations_win32.cc common/locations.cc win32/install_win32.cc
        win32/known_folders_win32.cc win32/migration_win32.cc)
 else()
-  list(APPEND KAIWA_PLATFORM_COMMON linux/locale_posix.cc)
-  if(NOT APPLE AND NOT ANDROID)
-    list(APPEND KAIWA_PLATFORM_COMMON linux/instance_unix.cc linux/desktop_entry.cc linux/process_posix.cc
+  list(APPEND KAIWA_PLATFORM_COMMON posix/locale_posix.cc)
+  if(APPLE)
+    # macOS (spec 028): the POSIX lock, channel and process spawning Linux
+    # uses, with the Library folders and a bundle's install mode.
+    list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc posix/process_posix.cc macos/locations_macos.cc
+         common/locations.cc macos/install_macos.cc macos/migration_macos.cc)
+  elseif(NOT ANDROID)
+    list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc linux/desktop_entry.cc posix/process_posix.cc
          linux/locations_xdg.cc common/locations.cc linux/install_linux.cc linux/migration_linux.cc)
   endif()
 endif()
@@ -56,6 +62,9 @@ endif()
 # The move's record (nlohmann_json) and its check (picosha2, in externals).
 target_link_libraries(kaiwa_platform_core PRIVATE tinyLog nlohmann_json::nlohmann_json)
 target_include_directories(kaiwa_platform_core SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/externals)
+# The core's header-only util/self_path.hh: the executable's own path on
+# every system, written once (spec 028 T007).
+target_include_directories(kaiwa_platform_core PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include)
 if(WIN32)
   target_link_libraries(kaiwa_platform_core PRIVATE shell32 ole32 advapi32)
 endif()
@@ -115,7 +124,7 @@ if(KAIWA_LENS_WITH_APP)
         linux/unavailable_session_lock.cc
         linux/unavailable_speech.cc
         linux/prompt_linux.cc
-        linux/crashdump_linux.cc
+        posix/crashdump_posix.cc
         common/session_report.cc
         # Needs the application's kEmbeddedIcons: kaiwa_embed_icon().
         linux/icon_linux.cc

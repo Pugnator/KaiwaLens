@@ -2,9 +2,8 @@
 /// @brief What the Linux services tell each other (spec 026).
 #pragma once
 
+#include "../posix/posix_internal.hh"
 #include "kaiwa/platform/session.hh"
-
-#include <cstdlib>
 
 namespace Kaiwa::Platform::Linux
 {
@@ -20,18 +19,12 @@ ServiceChoice trayChoice();
 ServiceChoice clipboardChoice();
 ServiceChoice sessionLockChoice();
 ServiceChoice speechChoice();
-ServiceChoice instanceChoice();
-ServiceChoice processChoice();
 ServiceChoice promptChoice();
 ServiceChoice locationsChoice();
 
-/// std::getenv, in the one place that says why it is safe here: nothing in
-/// the program writes its environment (no setenv, putenv or unsetenv), so
-/// a read cannot race a writer however many threads read.
-inline const char *environment(const char *name)
-{
-    return std::getenv(name); // NOLINT(concurrency-mt-unsafe) never written, see above
-}
+/// The environment, read as the services shared with macOS read it
+/// (posix/posix_internal.hh says why that is safe).
+using Posix::environment;
 
 /// The application's ID as init() was given it ("KaiwaLens").
 const std::string &appId();
