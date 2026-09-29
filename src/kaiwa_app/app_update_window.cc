@@ -61,6 +61,7 @@
 
 #include "kaiwa/platform/locations.hh"
 #include "kaiwa/platform/install.hh"
+#include "kaiwa/platform/platform.hh"
 #include "kaiwa/platform/process.hh"
 #include "metrics/profiler.hh"
 #include "window_show.hh"
@@ -387,9 +388,22 @@ bool takeFailedInstallNote()
     return g_failedInstallNote.exchange(false);
 }
 
+/// The macOS developer build is offered no update: the manifest names a
+/// Windows installer, and a newer Mac build is built from the source (spec
+/// 028 FR-015). The tray says so instead of offering a check.
+static bool updatesOfferedHere()
+{
+    return Kaiwa::Platform::session().system != Kaiwa::Platform::System::MacOS;
+}
+
 void startBackgroundUpdateCheck()
 {
     RECORD_CALL();
+    if (!updatesOfferedHere())
+    {
+        LOG_INFO("Update: not checked; the macOS developer build is offered no updates\n");
+        return;
+    }
     // Whatever the settings say about checking: an install that failed is
     // news either way.
     judgeLastInstall();
@@ -413,6 +427,10 @@ void startBackgroundUpdateCheck()
 void triggerManualUpdateCheck()
 {
     RECORD_CALL();
+    if (!updatesOfferedHere())
+    {
+        return; // the tray's entry is greyed out there; nothing else asks
+    }
     startCheckThread(true);
 }
 

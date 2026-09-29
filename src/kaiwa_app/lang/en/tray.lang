@@ -7,6 +7,9 @@ tray.install_dictionaries = Install the dictionaries
 tray.settings = Settings
 tray.anki = Anki Deck Browser
 tray.check_updates = Check for Updates
+# In place of the entry above on the macOS developer build, greyed out:
+# nothing is offered there, a newer build is built from the source (spec 028 FR-015).
+tray.updates_not_offered = No updates for this build
 tray.exit = Exit
 # Linux, when KaiwaLens runs from its downloaded file: takes it back out of the
 # desktop's applications menu, where its first start put it.

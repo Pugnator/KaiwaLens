@@ -1,5 +1,6 @@
 #include <string>
 #include "kaiwa/platform/desktop.hh"
+#include "kaiwa/platform/platform.hh"
 #include "kaiwa/platform/prompt.hh"
 #include "settings/manager.hh"
 #include "window_identity.hh"
@@ -63,7 +64,18 @@ Kaiwa::Platform::TrayMenu buildMenu()
     }
     item(kSettings, KaiwaUI::Text::key("tray.settings"));
     item(kAnki, KaiwaUI::Text::key("tray.anki"));
-    item(kCheckUpdates, KaiwaUI::Text::key("tray.check_updates"));
+    if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS)
+    {
+        // The macOS developer build is offered nothing: the manifest names a
+        // Windows installer (spec 028 FR-015). Said where the learner would
+        // look, greyed out.
+        item(kCheckUpdates, KaiwaUI::Text::key("tray.updates_not_offered"));
+        menu.items.back().enabled = false;
+    }
+    else
+    {
+        item(kCheckUpdates, KaiwaUI::Text::key("tray.check_updates"));
+    }
     if (Kaiwa::Platform::Desktop::applies() && Settings::SettingsManager::get().getBool("linux.desktop_entry", true))
     {
         // What the package put in the applications menu on its first start

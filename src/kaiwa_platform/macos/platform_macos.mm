@@ -10,6 +10,10 @@
 #include "../posix/posix_internal.hh"
 #include "macos_internal.hh"
 
+#import <AppKit/AppKit.h>
+
+#include <GLFW/glfw3.h>
+
 #include <atomic>
 #include <csignal>
 
@@ -37,6 +41,19 @@ bool init(const Options &options)
     g_profile.system = System::MacOS;
     g_profile.session = SessionType::MacOS;
     g_profile.trayHost = true; // the menu bar is always there
+
+    // KaiwaLens, as on Windows, has no taskbar (Dock) button and no menus of
+    // its own: the Accessory policy (T018, FR-008). Set before GLFW starts,
+    // which would otherwise make an unbundled program a Regular one with a
+    // menu bar; the bundle says the same with LSUIElement. A regular window
+    // application keeps GLFW's defaults. Other threads reach the main thread
+    // through the main dispatch queue, which glfwPollEvents drains.
+    if (options.overlay)
+    {
+        [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        glfwInitHint(GLFW_COCOA_MENUBAR, GLFW_FALSE);
+    }
     LOG_INFO("Platform: {} on macOS\n", options.appId);
     for (const auto &line : describe(g_profile))
     {
