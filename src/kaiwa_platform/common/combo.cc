@@ -258,6 +258,151 @@ unsigned long toX11Keysym(Key key)
     }
 }
 
+unsigned toMacKeyCode(Key key)
+{
+    // kVK_ANSI_*: a key's place on a US keyboard, in HIToolbox's Events.h.
+    // Letters and digits sit where the keyboard puts them, not in order.
+    static constexpr unsigned kLetters[26] = {0x00, 0x0B, 0x08, 0x02, 0x0E, 0x03, 0x05, 0x04, 0x22,
+                                              0x26, 0x28, 0x25, 0x2E, 0x2D, 0x1F, 0x23, 0x0C, 0x0F,
+                                              0x01, 0x11, 0x20, 0x09, 0x0D, 0x07, 0x10, 0x06};
+    static constexpr unsigned kDigits[10] = {0x1D, 0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19};
+    // kVK_F1..kVK_F20; a Mac keyboard stops there.
+    static constexpr unsigned kFunctions[20] = {0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D,
+                                                0x67, 0x6F, 0x69, 0x6B, 0x71, 0x6A, 0x40, 0x4F, 0x50, 0x5A};
+    if (isLetter(key))
+    {
+        return kLetters[static_cast<int>(key) - 'A'];
+    }
+    if (isDigit(key))
+    {
+        return kDigits[static_cast<int>(key) - '0'];
+    }
+    if (isFunction(key))
+    {
+        const int n = functionNumber(key);
+        return n <= 20 ? kFunctions[n - 1] : kNoMacKey;
+    }
+    switch (key)
+    {
+    case Key::Escape:
+        return 0x35;
+    case Key::Return:
+        return 0x24;
+    case Key::Space:
+        return 0x31;
+    case Key::Tab:
+        return 0x30;
+    case Key::Backspace:
+        return 0x33; // kVK_Delete: the key above Return
+    case Key::Insert:
+        return 0x72; // kVK_Help, where a Mac keyboard has Insert
+    case Key::Delete:
+        return 0x75; // kVK_ForwardDelete
+    case Key::Home:
+        return 0x73;
+    case Key::End:
+        return 0x77;
+    case Key::PageUp:
+        return 0x74;
+    case Key::PageDown:
+        return 0x79;
+    case Key::Left:
+        return 0x7B;
+    case Key::Right:
+        return 0x7C;
+    case Key::Down:
+        return 0x7D;
+    case Key::Up:
+        return 0x7E;
+    case Key::Grave:
+        return 0x32;
+    case Key::Minus:
+        return 0x1B;
+    case Key::Equals:
+        return 0x18;
+    case Key::Comma:
+        return 0x2B;
+    case Key::Period:
+        return 0x2F;
+    case Key::Slash:
+        return 0x2C;
+    case Key::Semicolon:
+        return 0x29;
+    case Key::Quote:
+        return 0x27;
+    case Key::LBracket:
+        return 0x21;
+    case Key::RBracket:
+        return 0x1E;
+    case Key::Backslash:
+        return 0x2A;
+    default:
+        return kNoMacKey; // Pause, Print Screen, F21-F24: no such keys
+    }
+}
+
+unsigned toMacModifiers(std::uint8_t modifiers)
+{
+    // Carbon's Events.h: cmdKey, shiftKey, optionKey, controlKey.
+    unsigned mask = 0;
+    mask |= (modifiers & ModSuper) ? 0x0100u : 0u;
+    mask |= (modifiers & ModShift) ? 0x0200u : 0u;
+    mask |= (modifiers & ModAlt) ? 0x0800u : 0u;
+    mask |= (modifiers & ModCtrl) ? 0x1000u : 0u;
+    return mask;
+}
+
+std::string toMacDisplay(const Combo &combo)
+{
+    std::string out;
+    out += (combo.modifiers & ModCtrl) ? "⌃" : "";
+    out += (combo.modifiers & ModAlt) ? "⌥" : "";
+    out += (combo.modifiers & ModShift) ? "⇧" : "";
+    out += (combo.modifiers & ModSuper) ? "⌘" : "";
+    if (isLetter(combo.key) || isDigit(combo.key))
+    {
+        return out + static_cast<char>(combo.key);
+    }
+    if (isFunction(combo.key))
+    {
+        return out + "F" + std::to_string(functionNumber(combo.key));
+    }
+    switch (combo.key)
+    {
+    case Key::Escape:
+        return out + "⎋";
+    case Key::Return:
+        return out + "↩";
+    case Key::Space:
+        return out + "Space";
+    case Key::Tab:
+        return out + "⇥";
+    case Key::Backspace:
+        return out + "⌫";
+    case Key::Delete:
+        return out + "⌦";
+    case Key::Left:
+        return out + "←";
+    case Key::Right:
+        return out + "→";
+    case Key::Up:
+        return out + "↑";
+    case Key::Down:
+        return out + "↓";
+    case Key::PageUp:
+        return out + "⇞";
+    case Key::PageDown:
+        return out + "⇟";
+    case Key::Home:
+        return out + "↖";
+    case Key::End:
+        return out + "↘";
+    default:
+        // Punctuation and the rest: as the settings wrote it.
+        return combo.text.empty() ? out : combo.text;
+    }
+}
+
 std::string toPortalTrigger(const Combo &combo)
 {
     // The XDG shortcuts specification's order and names: CTRL, ALT, SHIFT,

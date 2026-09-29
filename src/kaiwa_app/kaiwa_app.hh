@@ -319,6 +319,10 @@ void stopHotkeyListener();
 /// Active combinations as {combo, phrase key of what it does} for display
 /// in settings.
 std::vector<std::pair<std::string, std::string>> activeHotkeys();
+/// A shortcut as the settings write it ("Ctrl+Alt+X"), as this system shows
+/// it: unchanged, except on a Mac, which shows its own symbols ("⌃⌥X",
+/// spec 028 FR-014).
+std::string shownShortcut(const std::string &settingText);
 /// Move any pending registration failures into @p out, as {combo, phrase
 /// key of what it does}. @return true when there were any - the main
 /// thread raises a tray balloon for them (#283), worded when it is shown.

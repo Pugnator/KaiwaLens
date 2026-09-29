@@ -6,6 +6,7 @@
 #include "focus_tour.hh"
 
 #include "focus_layer.hh"
+#include "kaiwa_app.hh"
 #include "kaiwa/platform/display.hh"
 #include "logger/log.hpp"
 #include "practice_page.hh"
@@ -129,7 +130,7 @@ std::string keyLookup(const std::string &setting)
     {
         if (known.setting == setting)
         {
-            return Settings::SettingsManager::get().getString(setting, std::string(known.fallback));
+            return shownShortcut(Settings::SettingsManager::get().getString(setting, std::string(known.fallback)));
         }
     }
     return {};

@@ -89,6 +89,68 @@ TEST(Combo, WindowsKeysAreTheVirtualKeyCodes)
     EXPECT_EQ(toWindowsVirtualKey(Key::None), 0u);
 }
 
+TEST(Combo, MacKeysAreTheVirtualKeyCodesOfAUSKeyboard)
+{
+    // Spec 028 T029: Carbon's RegisterEventHotKey takes kVK_* codes, the
+    // key's place on a US keyboard, whatever the layout.
+    // NOLINTBEGIN(clang-analyzer-optin.core.EnumCastOutOfRange)
+    EXPECT_EQ(toMacKeyCode(static_cast<Key>('A')), 0x00u); // kVK_ANSI_A
+    EXPECT_EQ(toMacKeyCode(static_cast<Key>('X')), 0x07u); // kVK_ANSI_X
+    EXPECT_EQ(toMacKeyCode(static_cast<Key>('S')), 0x01u);
+    EXPECT_EQ(toMacKeyCode(static_cast<Key>('G')), 0x05u);
+    EXPECT_EQ(toMacKeyCode(static_cast<Key>('W')), 0x0Du);
+    EXPECT_EQ(toMacKeyCode(static_cast<Key>('Z')), 0x06u);
+    EXPECT_EQ(toMacKeyCode(static_cast<Key>('0')), 0x1Du); // kVK_ANSI_0
+    EXPECT_EQ(toMacKeyCode(static_cast<Key>('7')), 0x1Au);
+    // NOLINTEND(clang-analyzer-optin.core.EnumCastOutOfRange)
+    EXPECT_EQ(toMacKeyCode(Key::F1), 0x7Au);         // kVK_F1
+    EXPECT_EQ(toMacKeyCode(functionKey(5)), 0x60u);  // kVK_F5
+    EXPECT_EQ(toMacKeyCode(functionKey(12)), 0x6Fu); // kVK_F12
+    EXPECT_EQ(toMacKeyCode(functionKey(20)), 0x5Au);
+    EXPECT_EQ(toMacKeyCode(Key::Escape), 0x35u);
+    EXPECT_EQ(toMacKeyCode(Key::Space), 0x31u);
+    EXPECT_EQ(toMacKeyCode(Key::Return), 0x24u);
+    // What a Mac keyboard does not have: F21-F24, Pause, Print Screen.
+    EXPECT_EQ(toMacKeyCode(functionKey(21)), kNoMacKey);
+    EXPECT_EQ(toMacKeyCode(Key::PrintScreen), kNoMacKey);
+    EXPECT_EQ(toMacKeyCode(Key::None), kNoMacKey);
+}
+
+TEST(Combo, CtrlAndAltAreControlAndOptionOnAMac)
+{
+    // FR-014: the same physical keys as on Windows, so the defaults do not
+    // collide with other applications' Command shortcuts. Carbon's masks:
+    // controlKey, optionKey, shiftKey, cmdKey.
+    EXPECT_EQ(toMacModifiers(ModCtrl), 0x1000u);
+    EXPECT_EQ(toMacModifiers(ModAlt), 0x0800u);
+    EXPECT_EQ(toMacModifiers(ModShift), 0x0200u);
+    EXPECT_EQ(toMacModifiers(ModSuper), 0x0100u);
+    EXPECT_EQ(toMacModifiers(ModCtrl | ModAlt), 0x1800u);
+    EXPECT_EQ(toMacModifiers(ModNone), 0u);
+}
+
+TEST(Combo, EveryShippedDefaultHasAMacKey)
+{
+    for (const char *text : {"Ctrl+Alt+X", "Ctrl+Alt+S", "Ctrl+Alt+G", "Ctrl+Alt+W"})
+    {
+        const auto combo = parseCombo(text);
+        ASSERT_TRUE(combo.has_value()) << text;
+        EXPECT_NE(toMacKeyCode(combo->key), kNoMacKey) << text;
+        EXPECT_EQ(toMacModifiers(combo->modifiers), 0x1800u) << text;
+    }
+}
+
+TEST(Combo, AMacShowsShortcutsWithItsOwnSymbols)
+{
+    // Apple's order: Control, Option, Shift, Command, then the key.
+    EXPECT_EQ(toMacDisplay(*parseCombo("Ctrl+Alt+X")), "⌃⌥X");
+    EXPECT_EQ(toMacDisplay(*parseCombo("Shift+Win+Ctrl+F5")), "⌃⇧⌘F5");
+    // The dismiss key and the card's Space: not in the settings' grammar.
+    EXPECT_EQ(toMacDisplay(Combo{ModAlt, Key::Escape, {}}), "⌥⎋");
+    EXPECT_EQ(toMacDisplay(Combo{ModCtrl, Key::Space, {}}), "⌃Space");
+    EXPECT_EQ(toMacDisplay(*parseCombo("Ctrl+7")), "⌃7");
+}
+
 TEST(Combo, X11KeysAreKeysyms)
 {
     // ASCII keys, as in WindowsKeysAreTheVirtualKeyCodes.

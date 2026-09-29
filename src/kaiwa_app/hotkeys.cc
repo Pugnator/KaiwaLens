@@ -3,6 +3,7 @@
 #include "logger/log.hpp"
 #include "settings/manager.hh"
 #include "kaiwa/platform/hotkeys.hh"
+#include "kaiwa/platform/platform.hh"
 
 #include <atomic>
 #include <mutex>
@@ -61,7 +62,7 @@ void recordFailure(const std::string &combo, const char *description)
                    combo, description);
     {
         std::lock_guard<std::mutex> lock(g_failureMutex);
-        g_failures.emplace_back(combo, description);
+        g_failures.emplace_back(shownShortcut(combo), description);
     }
     g_failuresPending.store(true, std::memory_order_release);
 }
@@ -114,9 +115,20 @@ std::vector<std::pair<std::string, std::string>> activeHotkeys()
     const auto &settings = Settings::SettingsManager::get();
     for (const auto &hotkey : kHotkeys)
     {
-        result.emplace_back(settings.getString(hotkey.settingsKey, hotkey.defaultCombo), hotkey.description);
+        result.emplace_back(shownShortcut(settings.getString(hotkey.settingsKey, hotkey.defaultCombo)),
+                            hotkey.description);
     }
     return result;
+}
+
+std::string shownShortcut(const std::string &settingText)
+{
+    if (Kaiwa::Platform::session().system != Kaiwa::Platform::System::MacOS)
+    {
+        return settingText;
+    }
+    const auto combo = Kaiwa::Platform::parseCombo(settingText);
+    return combo ? Kaiwa::Platform::toMacDisplay(*combo) : settingText;
 }
 
 bool takeHotkeyFailures(std::vector<std::pair<std::string, std::string>> &out)

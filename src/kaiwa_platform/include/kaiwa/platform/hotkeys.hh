@@ -87,6 +87,20 @@ unsigned toWindowsVirtualKey(Key key);
 /// The X11 keysym for @p key (XK_* values); 0 when it has none.
 unsigned long toX11Keysym(Key key);
 
+/// No key on a Mac keyboard: kVK_ANSI_A is 0, so 0 cannot say it.
+inline constexpr unsigned kNoMacKey = 0xFFFF;
+
+/// The macOS virtual key code for @p key (kVK_*: its place on a US keyboard,
+/// whatever the layout); kNoMacKey when a Mac keyboard has none (spec 028).
+unsigned toMacKeyCode(Key key);
+
+/// Carbon's modifier mask for @p modifiers: Ctrl binds Control and Alt binds
+/// Option, the same physical keys as on Windows; Win binds Command (FR-014).
+unsigned toMacModifiers(std::uint8_t modifiers);
+
+/// @p combo as a Mac shows it: ⌃⌥⇧⌘ in Apple's order, then the key ("⌃⌥X").
+std::string toMacDisplay(const Combo &combo);
+
 /// The GlobalShortcuts portal's trigger string for @p combo
 /// ("CTRL+ALT+x", per the XDG shortcuts specification).
 std::string toPortalTrigger(const Combo &combo);
