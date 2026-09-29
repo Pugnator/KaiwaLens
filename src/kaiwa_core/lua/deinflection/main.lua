@@ -111,7 +111,9 @@ local allowedKeys = {
     rules = true,
     tense = true,
     polarity = true,
-    formality = true
+    formality = true,
+    source = true,
+    source_note = true
 }
 local allowedValues = {
     tense = {
@@ -150,6 +152,28 @@ local function checkTransform(transform, index)
         if allowedValues[key] and not allowedValues[key][value] then
             error(where .. ": " .. key .. " = '" .. tostring(value) .. "' is not a value it can take")
         end
+    end
+    -- Where the group's forms come from (spec 030, research R10): a list of
+    -- corpus family ids, "<source>:<family>", or an empty list with a
+    -- source_note saying why the books have none. The shape is checked here;
+    -- whether a cited family exists is the corpus test's business, since the
+    -- corpus is test data the engine never sees.
+    if transform.source ~= nil then
+        if type(transform.source) ~= "table" then
+            error(where .. ": source is not a list of \"<source>:<family>\" strings")
+        end
+        for _, citation in ipairs(transform.source) do
+            if type(citation) ~= "string" or not citation:match("^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$") then
+                error(where .. ": source entry '" .. tostring(citation) ..
+                          "' is not of the form <source>:<family> (lower-case letters, digits and _)")
+            end
+        end
+        if #transform.source == 0 and type(transform.source_note) ~= "string" then
+            error(where .. ": an empty source needs a source_note saying why the books have no such family")
+        end
+    end
+    if transform.source_note ~= nil and (type(transform.source_note) ~= "string" or transform.source_note == "") then
+        error(where .. ": source_note is not a string")
     end
     if type(transform.rules) ~= "table" or #transform.rules == 0 then
         error(where .. " has no rules")
@@ -197,6 +221,8 @@ local function compileTransforms(transforms)
             tense = transform.tense,
             polarity = transform.polarity,
             formality = transform.formality,
+            source = transform.source,
+            source_note = transform.source_note,
             rules = rules
         }
         table.insert(compiledTransforms, compiled)
@@ -334,6 +360,22 @@ function Deinflector.transformIds()
     end
     table.sort(ids)
     return ids
+end
+
+--- What each group cites (spec 030): id -> { source = {"<source>:<family>", …},
+--- source_note = "…" or nil }. Groups that cite nothing are absent, so the
+--- corpus test can name them.
+function Deinflector.transformSources()
+    local sources = {}
+    for _, transform in ipairs(compiledTransforms) do
+        if transform.source ~= nil or transform.source_note ~= nil then
+            sources[transform.id] = {
+                source = transform.source,
+                source_note = transform.source_note
+            }
+        end
+    end
+    return sources
 end
 
 --- Human-readable description for a transform display name (for UI cards).

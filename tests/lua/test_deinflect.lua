@@ -354,6 +354,33 @@ function test_MalformedTableIsRefused()
 
     ok, err = loadWith({{id = "fine", name = "x", tense = "past", rules = {{"a", "b", {}, {"v1"}}}}})
     lu.assertTrue(ok, tostring(err))
+
+    -- Citations of the corpus (spec 030, research R10): "<source>:<family>"
+    -- strings, or an empty list with a note. Existence is the corpus test's.
+    ok, err = loadWith({{id = "bad", name = "x", source = {"lavrentiev past"}, rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "not of the form <source>:<family>")
+
+    ok, err = loadWith({{id = "bad", name = "x", source = {}, rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "needs a source_note")
+
+    ok, err = loadWith({{id = "fine", name = "x", source = {"lavrentiev:past", "kaiser:past"},
+                         rules = {{"a", "b", {}, {"v1"}}}},
+                        {id = "none", name = "y", source = {}, source_note = "a Kansai contraction",
+                         rules = {{"c", "d", {}, {"v1"}}}}})
+    lu.assertTrue(ok, tostring(err))
+end
+
+function test_TransformSourcesAreReadable()
+    -- The corpus test reads the citations back through this; a group with
+    -- neither field is absent from the map, so the test can name it.
+    local sources = deinflector.transformSources()
+    lu.assertEquals(type(sources), "table")
+    for id, entry in pairs(sources) do
+        lu.assertEquals(type(id), "string")
+        lu.assertTrue(entry.source ~= nil or entry.source_note ~= nil, id .. ": empty entry")
+    end
 end
 
 -- ============================================================================

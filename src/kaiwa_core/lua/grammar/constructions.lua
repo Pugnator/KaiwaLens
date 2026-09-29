@@ -784,6 +784,21 @@ local function passesGuards(candidate, text, starts, codes, firstIndex, lastInde
     return true
 end
 
+--- Every pattern id in the catalogue, sorted and unique (a pattern split
+--- into several entries by guard shares one id). What the grammar corpus
+--- (spec 030) maps its pattern entries onto.
+function Constructions.patternIds()
+    local seen, ids = {}, {}
+    for _, entry in ipairs(catalogue) do
+        if not seen[entry.id] then
+            seen[entry.id] = true
+            table.insert(ids, entry.id)
+        end
+    end
+    table.sort(ids)
+    return ids
+end
+
 --- Find known grammar constructions in @p text.
 --- @return array of { surface, id, name, meaning, from, to } with 0-based
 ---         codepoint offsets ([from, to) like the tokenizer). Substantive
