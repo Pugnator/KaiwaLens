@@ -260,6 +260,20 @@ float HostWindow::scale() const
     float x = 1.0f;
     float y = 1.0f;
     glfwGetWindowContentScale(m_window, &x, &y);
+    // Per window unit: where the system scales the framebuffer itself (a
+    // Retina Mac: content scale 2, framebuffer twice the window), layout
+    // needs none of it; elsewhere the two sizes are equal and this is the
+    // content scale as before.
+    int fbW = 0;
+    int fbH = 0;
+    int winW = 0;
+    int winH = 0;
+    glfwGetFramebufferSize(m_window, &fbW, &fbH);
+    glfwGetWindowSize(m_window, &winW, &winH);
+    if (fbW > 0 && winW > 0)
+    {
+        x /= static_cast<float>(fbW) / static_cast<float>(winW);
+    }
     return x > 0.0f ? x : 1.0f;
 }
 
@@ -313,8 +327,15 @@ void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear)
     int w = 0;
     int h = 0;
     glfwGetFramebufferSize(m_window, &w, &h);
-    io.DisplaySize = ImVec2(static_cast<float>(w), static_cast<float>(h));
-    io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+    // ImGui works in window units, the desktop's, where the pointer is
+    // measured; the framebuffer may hold more pixels (a Retina Mac: twice).
+    // Elsewhere the two are equal and this is what it always was.
+    int winW = 0;
+    int winH = 0;
+    glfwGetWindowSize(m_window, &winW, &winH);
+    io.DisplaySize = ImVec2(static_cast<float>(winW), static_cast<float>(winH));
+    io.DisplayFramebufferScale = ImVec2(winW > 0 ? static_cast<float>(w) / static_cast<float>(winW) : 1.0f,
+                                        winH > 0 ? static_cast<float>(h) / static_cast<float>(winH) : 1.0f);
     const double now = glfwGetTime();
     io.DeltaTime = static_cast<float>((std::max)(now - m_lastFrame, 1.0 / 240.0));
     m_lastFrame = now;

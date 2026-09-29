@@ -231,8 +231,14 @@ void frame(const std::function<void()> &draw)
     int w = 0;
     int h = 0;
     glfwGetFramebufferSize(g_window, &w, &h);
-    io.DisplaySize = ImVec2(static_cast<float>(w), static_cast<float>(h));
-    io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+    // Window units, where the pointer is measured; the framebuffer may hold
+    // more pixels (a Retina Mac: twice). Elsewhere the two are equal.
+    int winW = 0;
+    int winH = 0;
+    glfwGetWindowSize(g_window, &winW, &winH);
+    io.DisplaySize = ImVec2(static_cast<float>(winW), static_cast<float>(winH));
+    io.DisplayFramebufferScale = ImVec2(winW > 0 ? static_cast<float>(w) / static_cast<float>(winW) : 1.0f,
+                                        winH > 0 ? static_cast<float>(h) / static_cast<float>(winH) : 1.0f);
     const double now = glfwGetTime();
     io.DeltaTime = static_cast<float>((std::max)(now - g_lastFrame, 1.0 / 240.0));
     g_lastFrame = now;

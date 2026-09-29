@@ -54,15 +54,15 @@ GLFWmonitor *monitorAtPointer()
     return glfwGetPrimaryMonitor();
 }
 
-float scale(GLFWmonitor *monitor)
+float scale(GLFWmonitor *)
 {
-    float x = 1.0f;
-    float y = 1.0f;
-    if (monitor != nullptr)
-    {
-        glfwGetMonitorContentScale(monitor, &x, &y);
-    }
-    return x;
+    // Physical per desktop unit, as the other systems mean it: on Windows a
+    // desktop unit is a pixel and 150% is 1.5. On macOS a desktop unit is a
+    // point, already scaled by the system, so layout needs no factor at all;
+    // a Retina display's 2x belongs to the framebuffer, which the windows
+    // hand ImGui as DisplayFramebufferScale. GLFW's content scale (2.0) here
+    // doubled the practice page and the tour (2026-09-30).
+    return 1.0f;
 }
 
 std::pair<int, int> clientToDesktop(GLFWwindow *window, int x, int y)
