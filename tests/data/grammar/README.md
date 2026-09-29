@@ -61,16 +61,31 @@ S1 slice (2026-09-29).
 
 First statuses, `lavrentiev` §36–§97, recorded 2026-09-29: families 17
 covered, 23 partial, 19 none (of 59); patterns 9 covered, 1 none (of 10).
-The gaps cluster: the 来る paradigm written in kanji (来ない, 来た, 来て,
-来られる, 来させる) has no rule; ないで, ても, だろう/でしょう, てほしい,
-つつ(ある), てみせる, たがる and the うる potential have none; the stemmer
-answers a fabricated base for a bare adjective (赤い → 赤いる), an
-imperative (読め → 読める) and 来て (来てる); the analyzer keeps 飛んだ,
-飛んで, 曲がった and the bare continuative stems as they are. One answer
-is not stable between runs: 来ませんでした gets 来る from the stemmer in
-some runs and 来ませんでしる in others (four `--explain` runs, 2026-09-29:
-one 来る, three fabricated), so its stemmer path is recorded as not
-resolving and prints `RAISE` when it does.
+The gaps clustered: the 来る paradigm written in kanji had rules only in
+kana; ないで, ても, だろう/でしょう, てほしい, つつ(ある), てみせる, たがる
+and the うる potential had none; する's stems (し, せずに, せん, するまい,
+愛せる) were missing; the short causative could not follow a passive
+(待たされる); the stemmer answered a fabricated base when nothing validated
+(赤い → 赤いる), and one answer flipped between runs (来ませんでした →
+来る or 来ませんでしる: the fallback took the first entry of a list built
+in `pairs()` order).
+
+Second recording, the same day, after those went into the rule table and the
+stemmer: families **30 covered, 29 partial, 0 none**; patterns 10 covered
+(なくてはなりません joined the obligation catalogue). Every family reaches
+its lemma through the rule chains; what stays partial is the stemmer, the
+analyzer or the card preferring a headword the dictionary has for the
+surface itself - 読める, 打たれる, 持っていく, 飛び出す, 食べはじめる,
+うれしがる, 待たす, できる, ありえる, and 来たる/したる for the たり forms -
+or, in the C++ half, a surface that is also a non-conjugating entry (飛んだ,
+曲がった, 止まれ, しろ, 話し) or a する form the card leads with another
+entry for (した → 下). Those are policy, not gaps: a dictionary-first answer
+against the book's grammatical one. The stemmer now settles one such
+conflict by frequency: a catalog answer UniDic has never seen loses to a
+chain answer it knows, and at one strip depth the more frequent wins
+(来て → 来る, not 来てる; したい → する, not 慕う; 来させる → 来る, not
+来す; 読め → 読む, not 読める); deeper chains still lose to a catalog word
+UniDic knows.
 
 **SC-003, checked 2026-09-29**: with `r("た", "る", {"ta"}, {"v1"})`
 commented out of group `ta`, the Lua half failed with seven `REGRESSION`
@@ -91,7 +106,11 @@ First generation, 2026-09-29: 247 cases; 6 dropped: the forms of いい
 (よかった, よく, よくて, よくない, よくなかった resolve to よい, not いい)
 and 泳いじゃう (the てしまう contraction has no いじゃう → ぐ rule).
 Generating it found the two adjective inflectors sharing one global table
-(いい conjugated as a な-adjective when both were loaded): fixed.
+(いい conjugated as a な-adjective when both were loaded): fixed. Second
+generation the same day, after the rule table grew: 520 cases, the same 6
+dropped. It also found the ichidan inflector's `pastPresumptiveForm` giving
+食べらしい for 食べたらしい (the た was missing): fixed; the form is a
+らしい one and no longer stands as the だろう family's generator.
 
 ## Yomitan's cases, as a cross-check
 
@@ -136,3 +155,9 @@ forms), then the ～え slang forms (28 of 45), the historical kana spellings
 slang (6 of 6) and ～ないでいる (2 of 2); the plain verb classes pass about
 three in four each, and their failures cluster on the same few chains. The
 per-chain breakdown is `failures.txt` after a run.
+
+Rerun 2026-09-29 after the S1 backlog went into the rule table (the kanji
+来る paradigm, する's stems, nine new groups): **837 of 1257 (66.6%)**, from
+727; the floor in `tests/lua/test_yomitan_cases.lua` is raised to 837. The
+gaps left are mostly the historical kana, the honorific ます verbs, n-slang
+and the irregular-verb group's kanji spellings.

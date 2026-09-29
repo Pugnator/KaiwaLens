@@ -105,6 +105,10 @@ local function to_plain_list(collection)
     for _, entry in ipairs(collection.list) do
         table.insert(result, entry.base)
     end
+    -- The collectors walk their catalogs with pairs(), so the insertion
+    -- order differs between runs; the legacy fallback below takes the first
+    -- entry, and an answer must not depend on the hash seed.
+    table.sort(result)
     return result
 end
 
@@ -876,11 +880,16 @@ function Stemmer.getBestPlainForm(word)
     -- closed three-verb catalog (する/くる/ある), so its evidence outranks the
     -- suffix-derived guesses (e.g. しない must resolve to する, not to the
     -- rare-but-real godan 撓う whose conjunctive form is also しない).
-    for _, group in ipairs({"irregular", "ichidan", "godan"}) do
-        local validated = first_validated(group, results[group])
+    do
+        local validated = first_validated("irregular", results.irregular)
         if validated then
             return validated
         end
+    end
+    local catalog = first_validated("ichidan", results.ichidan) or first_validated("godan", results.godan)
+    if catalog == word then
+        -- The word is a headword as it is (読める, 打たれる, 持っていく).
+        return catalog
     end
 
     -- Rule-chain candidates (#286): deep auxiliary stacks the catalogs cannot
@@ -892,6 +901,15 @@ function Stemmer.getBestPlainForm(word)
     -- Frequency only breaks ties WITHIN one strip depth (#322): 行っちまう
     -- yields 行う and 行く at the same depth, and without a tiebreak the winner
     -- was whichever the collector happened to emit first.
+    --
+    -- A catalog answer is one inflection stripped, like a depth-one chain, and
+    -- it used to win outright. The books' forms showed where that misleads
+    -- (spec 030, lavrentiev:te_form, desiderative_tai, causative, imperative):
+    -- 来て read as the stem of 来てる, したい as 慕う, 来させる as 来す, 読め as
+    -- 読める - each a real headword, each rarer than the verb the form belongs
+    -- to. So a catalog answer UniDic has never seen loses to a chain answer
+    -- it knows, and at one strip depth the more frequent of the two wins;
+    -- deeper chains still lose to a catalog word UniDic knows (来たり → 来たる).
     do
         local chains = results.chains or {}
         local ranked = {}
@@ -916,12 +934,39 @@ function Stemmer.getBestPlainForm(word)
             return a.order < b.order
         end)
 
+        local chain, chainDepth = nil, nil
         for _, entry in ipairs(ranked) do
             for _, class in ipairs(entry.candidate.classes) do
                 if validates_with(chain_class_matchers[class], entry.candidate.base) then
-                    return entry.candidate.base
+                    chain, chainDepth = entry.candidate.base, entry.depth
+                    break
                 end
             end
+            if chain then
+                break
+            end
+        end
+        if catalog and chain and chain ~= catalog then
+            local catalogCost, chainCost = surface_cost(catalog), surface_cost(chain)
+            if chainCost ~= nil and (catalogCost == nil or (chainDepth == 1 and chainCost < catalogCost)) then
+                return chain
+            end
+        end
+        if catalog then
+            return catalog
+        end
+        if chain then
+            return chain
+        end
+    end
+
+    -- A word the dictionary has as an inflecting word as it is - a bare
+    -- adjective (赤い), an imperative that is also a headword - is its own
+    -- plain form; a guessed ichidan base (赤いる) is not (spec 030,
+    -- lavrentiev:adj_i_predicative). A noun stays nil: it has no plain form.
+    for _, class in ipairs({"adj-i", "v1", "v5", "vs", "vk"}) do
+        if validates_with(chain_class_matchers[class], word) then
+            return word
         end
     end
 

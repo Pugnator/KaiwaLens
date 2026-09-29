@@ -92,7 +92,8 @@ M.transforms = {
             r("みます", "む", {"masu"}, {"v5"}),
             r("ります", "る", {"masu"}, {"v5"}),
             r("します", "する", {"masu"}, {"vs"}),
-            r("きます", "くる", {"masu"}, {"vk"})
+            r("きます", "くる", {"masu"}, {"vk"}),
+            r("来ます", "来る", {"masu"}, {"vk"})
         }
     }, {
         id = "mashita",
@@ -250,7 +251,8 @@ M.transforms = {
         rules = {
             r("なければ", "ない", {}, {"nai"}),
             r("なきゃ", "ない", {}, {"nai"}),
-            r("なくて", "ない", {}, {"nai"})
+            -- Also from the te state: なくても comes back through temo as なくて.
+            r("なくて", "ない", {"te"}, {"nai"})
         }
     }, -- ── Past ────────────────────────────────────────────────────────────
     {
@@ -310,7 +312,8 @@ M.transforms = {
             r("みたい", "む", {"adj-i"}, {"v5"}),
             r("りたい", "る", {"adj-i"}, {"v5"}),
             r("したい", "する", {"adj-i"}, {"vs"}),
-            r("きたい", "くる", {"adj-i"}, {"vk"})
+            r("きたい", "くる", {"adj-i"}, {"vk"}),
+            r("来たい", "来る", {"adj-i"}, {"vk"})
         }
     }, {
         id = "potential",
@@ -328,7 +331,9 @@ M.transforms = {
             r("める", "む", {"v1"}, {"v5"}),
             r("れる", "る", {"v1"}, {"v5"}),
             r("できる", "する", {"v1"}, {"vs"}),
-            r("こられる", "くる", {"v1"}, {"vk"})
+            r("せる", "する", {"v1"}, {"vs"}),
+            r("こられる", "くる", {"v1"}, {"vk"}),
+            r("来られる", "来る", {"v1"}, {"vk"})
         }
     }, {
         id = "passive",
@@ -346,7 +351,8 @@ M.transforms = {
             r("まれる", "む", {"v1"}, {"v5"}),
             r("られる", "る", {"v1"}, {"v5"}),
             r("される", "する", {"v1"}, {"vs"}),
-            r("こられる", "くる", {"v1"}, {"vk"})
+            r("こられる", "くる", {"v1"}, {"vk"}),
+            r("来られる", "来る", {"v1"}, {"vk"})
         }
     }, {
         id = "causative",
@@ -364,7 +370,8 @@ M.transforms = {
             r("ませる", "む", {"v1"}, {"v5"}),
             r("らせる", "る", {"v1"}, {"v5"}),
             r("させる", "する", {"v1"}, {"vs"}),
-            r("こさせる", "くる", {"v1"}, {"vk"})
+            r("こさせる", "くる", {"v1"}, {"vk"}),
+            r("来させる", "来る", {"v1"}, {"vk"})
         }
     }, -- ── Conditional / volitional / stems ────────────────────────────────
     {
@@ -384,6 +391,7 @@ M.transforms = {
             r("れば", "る", {}, {"v5"}),
             r("すれば", "する", {}, {"vs"}),
             r("くれば", "くる", {}, {"vk"}),
+            r("来れば", "来る", {}, {"vk"}),
             r("ければ", "い", {}, {"adj-i"})
         }
     }, {
@@ -402,7 +410,8 @@ M.transforms = {
             r("もう", "む", {}, {"v5"}),
             r("ろう", "る", {}, {"v5"}),
             r("しよう", "する", {}, {"vs"}),
-            r("こよう", "くる", {}, {"vk"})
+            r("こよう", "くる", {}, {"vk"}),
+            r("来よう", "来る", {}, {"vk"})
         }
     }, {
         id = "masu_stem",
@@ -415,12 +424,77 @@ M.transforms = {
         r("", "る", {"masu"}, {"v1"}), r("い", "う", {"masu"}, {"v5"}), r("き", "く", {"masu"}, {"v5"}),
         r("ぎ", "ぐ", {"masu"}, {"v5"}), r("し", "す", {"masu"}, {"v5"}), r("ち", "つ", {"masu"}, {"v5"}),
         r("に", "ぬ", {"masu"}, {"v5"}), r("び", "ぶ", {"masu"}, {"v5"}), r("み", "む", {"masu"}, {"v5"}),
-        r("り", "る", {"masu"}, {"v5"})}
+        r("り", "る", {"masu"}, {"v5"}), r("し", "する", {"masu"}, {"vs"}), r("き", "くる", {"masu"}, {"vk"}),
+        r("来", "来る", {"masu"}, {"vk"})}
     }, {
         id = "nagara",
         source = {"lavrentiev:simultaneous_nagara"},
         name = "～ながら (simultaneous)",
         rules = {r("ながら", "", {}, {"masu"})}
+    }, {
+        id = "tsutsu",
+        source = {"lavrentiev:simultaneous_tsutsu"},
+        name = "～つつ (while doing, written)",
+        description = "The written ながら: continuative stem + つつ.",
+        rules = {r("つつ", "", {}, {"masu"})}
+    }, {
+        id = "tsutsu_aru",
+        source = {"lavrentiev:progressive_tsutsu_aru"},
+        name = "～つつある (in the course of)",
+        description = "ある conjugates as godan, so あった and あります reach here through the v5 rules.",
+        rules = {r("つつある", "", {"v5"}, {"masu"})}
+    }, {
+        id = "uru",
+        source = {"lavrentiev:potential_uru"},
+        name = "～うる・える (literary potential)",
+        description = "Continuative stem + 得る, which conjugates as ichidan (ありえない, 考えうる).",
+        rules = {r("うる", "", {"v1"}, {"masu"}), r("える", "", {"v1"}, {"masu"}), r("得る", "", {"v1"}, {"masu"})}
+    }, {
+        id = "naide",
+        source = {"lavrentiev:negative_naide", "lavrentiev:imperative_negative_request"},
+        polarity = "negative",
+        name = "～ないで (negative て form)",
+        description = "ない + で: without doing; the negative request ないでください strips ください first.",
+        rules = {r("ないで", "ない", {"te"}, {"nai"})}
+    }, {
+        id = "temo",
+        source = {"lavrentiev:concessive_temo"},
+        name = "～ても・でも (concessive)",
+        description = "Even if: the て form + も, so なくても and くても come back through it too.",
+        rules = {r("ても", "て", {}, {"te"}), r("でも", "で", {}, {"te"})}
+    }, {
+        id = "darou",
+        source = {"lavrentiev:presumptive_darou", "lavrentiev:adj_presumptive"},
+        name = "～だろう・でしょう (presumptive)",
+        description = "Conjecture after a finished form, which is left as it is; たろう is た + ろう.",
+        rules = {
+            r("だろう", "", {}, {"v1", "v5", "vs", "vk", "adj-i", "ta"}),
+            r("でしょう", "", {}, {"v1", "v5", "vs", "vk", "adj-i", "ta"}),
+            r("たろう", "た", {}, {"ta"}),
+            r("だろう", "だ", {}, {"ta"})
+        }
+    }, {
+        id = "te_hoshii",
+        source = {"lavrentiev:desiderative_te_hoshii"},
+        name = "～てほしい (wanting someone to)",
+        description = "ほしい conjugates as an i-adjective (てほしかった, ないでほしい).",
+        rules = {
+            r("てほしい", "て", {"adj-i"}, {"te"}),
+            r("でほしい", "で", {"adj-i"}, {"te"}),
+            r("て欲しい", "て", {"adj-i"}, {"te"}),
+            r("で欲しい", "で", {"adj-i"}, {"te"})
+        }
+    }, {
+        id = "temiseru",
+        source = {"lavrentiev:demonstrative_temiseru"},
+        name = "～てみせる (showing how; resolve)",
+        rules = {r("てみせる", "て", {"v1"}, {"te"}), r("でみせる", "で", {"v1"}, {"te"})}
+    }, {
+        id = "tagaru",
+        source = {"lavrentiev:desiderative_tagaru"},
+        name = "～たがる (a third person's wish)",
+        description = "たい + がる, conjugating as godan; it comes back to たい.",
+        rules = {r("たがる", "たい", {"v5"}, {"adj-i"})}
     }, {
         id = "sugiru",
         source = {},
@@ -507,7 +581,11 @@ M.transforms = {
         name = "～まい (negative volitional)",
         rules = {
             r("まい", "る", {}, {"v1"}),
-            r("まい", "", {}, {"v5"})
+            r("まい", "", {}, {"v5"}),
+            r("するまい", "する", {}, {"vs"}),
+            r("すまい", "する", {}, {"vs"}),
+            r("くるまい", "くる", {}, {"vk"}),
+            r("来るまい", "来る", {}, {"vk"})
         }
     }, {
         id = "n_contraction",
@@ -578,6 +656,10 @@ M.transforms = {
             r("わず", "う", {}, {"v5"}),
             r("せず", "する", {}, {"vs"}),
             r("こず", "くる", {}, {"vk"}),
+            r("来ず", "来る", {}, {"vk"}),
+            r("せずに", "する", {}, {"vs"}),
+            r("来ずに", "来る", {}, {"vk"}),
+            r("こずに", "くる", {}, {"vk"}),
             -- ～ずに / ～ねば route through ない so the negative chain applies.
             r("ずに", "ない", {}, {"nai"}),
             r("ねば", "ない", {}, {"nai"}),
@@ -599,7 +681,10 @@ M.transforms = {
             r("らぬ", "る", {}, {"v5"}),
             r("わぬ", "う", {}, {"v5"}),
             r("せぬ", "する", {}, {"vs"}),
-            r("こぬ", "くる", {}, {"vk"})
+            r("こぬ", "くる", {}, {"vk"}),
+            r("来ぬ", "来る", {}, {"vk"}),
+            r("せん", "する", {}, {"vs"}),
+            r("来ん", "来る", {}, {"vk"})
         }
     }, {
         id = "short_causative",
@@ -607,16 +692,16 @@ M.transforms = {
         name = "～す (short causative)",
         description = "Contracted causative: 行かす for 行かせる. Conjugates as godan.",
         rules = {
-            r("かす", "く", {}, {"v5"}),
-            r("がす", "ぐ", {}, {"v5"}),
-            r("たす", "つ", {}, {"v5"}),
-            r("なす", "ぬ", {}, {"v5"}),
-            r("ばす", "ぶ", {}, {"v5"}),
-            r("ます", "む", {}, {"v5"}),
-            r("らす", "る", {}, {"v5"}),
-            r("わす", "う", {}, {"v5"}),
-            r("さす", "る", {}, {"v1"}),
-            r("さす", "する", {}, {"vs"})
+            r("かす", "く", {"v5"}, {"v5"}),
+            r("がす", "ぐ", {"v5"}, {"v5"}),
+            r("たす", "つ", {"v5"}, {"v5"}),
+            r("なす", "ぬ", {"v5"}, {"v5"}),
+            r("ばす", "ぶ", {"v5"}, {"v5"}),
+            r("ます", "む", {"v5"}, {"v5"}),
+            r("らす", "る", {"v5"}, {"v5"}),
+            r("わす", "う", {"v5"}, {"v5"}),
+            r("さす", "る", {"v5"}, {"v1"}),
+            r("さす", "する", {"v5"}, {"vs"})
         }
     }, -- ── Adjective derivations (issue #289) ─────────────────────────────
     {
@@ -750,7 +835,8 @@ M.transforms = {
             r("らざる", "る", {}, {"v5"}),
             r("わざる", "う", {}, {"v5"}),
             r("せざる", "する", {}, {"vs"}),
-            r("こざる", "くる", {}, {"vk"})
+            r("こざる", "くる", {}, {"vk"}),
+            r("来ざる", "来る", {}, {"vk"})
         }
     }, {
         id = "chimau",
