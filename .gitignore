@@ -215,3 +215,6 @@ metrics.csv
 # The owner's reference books (the grammar oracle, spec 030): never in the repository.
 *.djvu
 *.pdf
+
+# Third-party test data fetched by tools/, never committed (Yomitan is GPL-3.0; spec 030).
+tests/data/grammar/third_party/

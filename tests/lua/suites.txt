@@ -36,3 +36,4 @@ test_unidic_search        corpus
 test_usernotes            corpus
 test_word_info            corpus
 test_word_info_no_init    corpus
+test_yomitan_cases       none
