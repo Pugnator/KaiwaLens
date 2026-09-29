@@ -63,6 +63,21 @@ TextBox boxAround(const std::vector<std::pair<float, float>> &corners);
  */
 std::vector<std::size_t> readingOrder(const std::vector<TextBox> &boxes);
 
+/**
+ * @brief Which boxes are the page's own furigana, printed over its kanji.
+ *
+ * A textbook prints readings over its kanji, and the detector finds each
+ * such run as a line of its own: a small box of けんしゅう over 研修, shown
+ * as a popup of its own and often misread, the small ゅ lost (けんしう, field
+ * report 2026-09-29). A box is furigana when its text is all kana and it
+ * sits against a box with kanji in it that is clearly larger: above it in
+ * horizontal writing, to its right in vertical, its centre over that box.
+ *
+ * @param texts The recognised text of each box, in the order of @p boxes.
+ * @return One flag per box; all false when the two lists differ in length.
+ */
+std::vector<bool> printedFurigana(const std::vector<TextBox> &boxes, const std::vector<std::string> &texts);
+
 /// Whether @p utf8 holds any Japanese (isJapaneseChar).
 /// A recognised box without any is not what KaiwaLens reads: English UI
 /// text, a score, noise. It is not shown at all.

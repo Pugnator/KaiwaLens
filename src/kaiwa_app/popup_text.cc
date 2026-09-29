@@ -164,4 +164,81 @@ bool hasJapanese(const std::string &utf8)
     return std::any_of(wide.begin(), wide.end(), isJapaneseChar);
 }
 
+namespace
+{
+/// Hiragana and katakana, small kana and the long vowel mark: what a reading is written in.
+bool isKanaOnly(const std::wstring &text)
+{
+    return !text.empty() &&
+           std::all_of(text.begin(), text.end(), [](wchar_t ch)
+                       { return (ch >= 0x3041 && ch <= 0x3096) || (ch >= 0x30A1 && ch <= 0x30FA) || ch == 0x30FC; });
+}
+
+bool hasKanji(const std::wstring &text)
+{
+    return std::any_of(text.begin(), text.end(),
+                       [](wchar_t ch)
+                       {
+                           return (ch >= 0x3400 && ch <= 0x4DBF) || (ch >= 0x4E00 && ch <= 0x9FFF) ||
+                                  (ch >= 0xF900 && ch <= 0xFAFF) || ch == 0x3005 || (ch >= 0xD840 && ch <= 0xD8BF);
+                       });
+}
+
+/// The reading's size across its line, at most, as a share of the line's.
+/// Measured: 29 px of furigana over a 50 px line (0.58), padding included.
+constexpr float kMaxRubyShare = 0.75f;
+/// How far the reading may stand off its line, in the line's size.
+constexpr float kMaxGapShare = 0.6f;
+/// How far it may reach into its line: detector boxes overlap a little.
+constexpr float kMaxOverlapShare = 0.3f;
+} // namespace
+
+std::vector<bool> printedFurigana(const std::vector<TextBox> &boxes, const std::vector<std::string> &texts)
+{
+    std::vector<bool> furigana(boxes.size(), false);
+    if (texts.size() != boxes.size())
+    {
+        return furigana;
+    }
+    std::vector<std::wstring> wide;
+    wide.reserve(texts.size());
+    for (const auto &text : texts)
+    {
+        wide.push_back(utf8ToWide(text));
+    }
+    for (std::size_t r = 0; r < boxes.size(); ++r)
+    {
+        if (!isKanaOnly(wide[r]))
+        {
+            continue;
+        }
+        const TextBox &ruby = boxes[r];
+        for (std::size_t b = 0; b < boxes.size() && !furigana[r]; ++b)
+        {
+            if (b == r || !hasKanji(wide[b]))
+            {
+                continue;
+            }
+            const TextBox &line = boxes[b];
+            if (!line.vertical)
+            {
+                // Above the row, over it.
+                const float centreX = ruby.x + ruby.w / 2.0f;
+                const float bottom = ruby.y + ruby.h;
+                furigana[r] = ruby.h <= kMaxRubyShare * line.h && centreX >= line.x && centreX <= line.x + line.w &&
+                              line.y - bottom <= kMaxGapShare * line.h && bottom <= line.y + kMaxOverlapShare * line.h;
+            }
+            else
+            {
+                // Right of the column, beside it.
+                const float centreY = ruby.y + ruby.h / 2.0f;
+                const float right = line.x + line.w;
+                furigana[r] = ruby.w <= kMaxRubyShare * line.w && centreY >= line.y && centreY <= line.y + line.h &&
+                              ruby.x - right <= kMaxGapShare * line.w && ruby.x >= right - kMaxOverlapShare * line.w;
+            }
+        }
+    }
+    return furigana;
+}
+
 } // namespace PopupText

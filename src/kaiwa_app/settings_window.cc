@@ -615,6 +615,16 @@ void drawKaiwa_settingsWindow()
 
             auto &sm = Settings::SettingsManager::get();
 
+            // The page's own furigana, read as lines of their own. Hidden by
+            // default; the owner asked for it to stay switchable for now.
+            bool hideFurigana = sm.getBool("ocr.hide_printed_furigana", true);
+            if (ImGui::Checkbox(ui::label("settings.recognition.hide_furigana"), &hideFurigana))
+            {
+                sm.setBool("ocr.hide_printed_furigana", hideFurigana);
+                sm.save();
+            }
+            kaiwaHint(ui::tr("settings.recognition.hide_furigana.hint"));
+
             // ── Tuneable OCR parameters ──────────────────────────────────
             ImGui::Spacing();
             ImGui::TextUnformatted(ui::tr("settings.recognition.tuning"));

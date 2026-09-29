@@ -162,6 +162,9 @@ ocr:
   overlay:
     opacity_selection: 0.3
     opacity_results: 0.7
+  # A page's own furigana is found as small text of its own over its kanji.
+  # true: those boxes are not shown or read (the default).
+  hide_printed_furigana: true
   watch:
     # Watch zone (Ctrl+Alt+W): how often the region is re-captured, and the
     # mean absolute pixel difference above which it is re-OCR'd.

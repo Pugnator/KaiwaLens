@@ -198,11 +198,23 @@ std::string joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
         boxes.push_back(PopupText::boxAround(corners));
         boxes.back().vertical = item.vertical; // the engine's decision (spec 025 R8)
     }
+    // The page's own furigana, as in the popups: not part of the line.
+    std::vector<bool> furigana(boxes.size(), false);
+    if (Settings::SettingsManager::get().getBool("ocr.hide_printed_furigana", true))
+    {
+        std::vector<std::string> texts;
+        texts.reserve(result.items.size());
+        for (const auto &item : result.items)
+        {
+            texts.push_back(item.text);
+        }
+        furigana = PopupText::printedFurigana(boxes, texts);
+    }
     std::string text;
     for (const std::size_t index : PopupText::readingOrder(boxes))
     {
         const auto &item = result.items[index];
-        if (item.confidence < 0.3f || !PopupText::hasJapanese(item.text))
+        if (item.confidence < 0.3f || !PopupText::hasJapanese(item.text) || furigana[index])
         {
             continue;
         }

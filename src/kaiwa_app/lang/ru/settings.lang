@@ -108,6 +108,10 @@ settings.recognition.status = Состояние
 settings.recognition.ready = Готово
 # en: Not available
 settings.recognition.unavailable = Недоступно
+# en: Skip the small readings printed over kanji
+settings.recognition.hide_furigana = Пропускать мелкие чтения, напечатанные над кандзи
+# en: A page's own furigana is read as text of its own, and often misread. The kanji under it can still be looked up.
+settings.recognition.hide_furigana.hint = Фуригана на самой странице распознаётся как отдельный текст и часто с ошибками. Кандзи под ней по-прежнему можно посмотреть в словаре.
 # en: Detection and recognition
 settings.recognition.tuning = Поиск и распознавание текста
 # en: Detection threshold

@@ -12,6 +12,7 @@
 #include "popup_text.hh"
 
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -113,6 +114,60 @@ TEST(PopupText, RoundTripsUtf8AndWide)
     EXPECT_EQ(wideToUtf8(utf8ToWide(original)), original);
     EXPECT_TRUE(utf8ToWide("").empty());
     EXPECT_TRUE(wideToUtf8(L"").empty());
+}
+
+// The field capture (2026-09-29): a textbook line with its furigana printed
+// over 研修, which the detector read as a 100x29 box of its own above the
+// 638x50 line, and recognised as けんしう. Box positions as a page lays them out.
+const std::string kKenshuMisread = "\xe3\x81\x91\xe3\x82\x93\xe3\x81\x97\xe3\x81\x86"; // けんしう
+const std::string kKenshuLine =
+    "\xe7\xa0\x94\xe4\xbf\xae\xe3\x82\x92\xe5\x8f\x97\xe3\x81\x91\xe3\x81\xa6"; // 研修を受けて
+
+TEST(PopupText, PrintedFuriganaOverItsKanjiIsFound)
+{
+    const std::vector<TextBox> boxes = {{10.0f, 2.0f, 100.0f, 29.0f}, {0.0f, 30.0f, 638.0f, 50.0f}};
+    const auto furigana = printedFurigana(boxes, {kKenshuMisread, kKenshuLine});
+    EXPECT_EQ(furigana, (std::vector<bool>{true, false}));
+}
+
+TEST(PopupText, AKanaLineIsNotFurigana)
+{
+    // As tall as the line below it: a line of its own, not a reading.
+    const std::vector<TextBox> sameSize = {{10.0f, 0.0f, 100.0f, 50.0f}, {0.0f, 55.0f, 638.0f, 50.0f}};
+    EXPECT_EQ(printedFurigana(sameSize, {kKenshuMisread, kKenshuLine}), (std::vector<bool>{false, false}));
+    // Small, but under the line rather than over it.
+    const std::vector<TextBox> below = {{10.0f, 85.0f, 100.0f, 29.0f}, {0.0f, 30.0f, 638.0f, 50.0f}};
+    EXPECT_EQ(printedFurigana(below, {kKenshuMisread, kKenshuLine}), (std::vector<bool>{false, false}));
+    // Small and above, but nowhere over the line.
+    const std::vector<TextBox> aside = {{700.0f, 2.0f, 100.0f, 29.0f}, {0.0f, 30.0f, 638.0f, 50.0f}};
+    EXPECT_EQ(printedFurigana(aside, {kKenshuMisread, kKenshuLine}), (std::vector<bool>{false, false}));
+}
+
+TEST(PopupText, OnlyKanaOverKanjiIsFurigana)
+{
+    const std::vector<TextBox> boxes = {{10.0f, 2.0f, 100.0f, 29.0f}, {0.0f, 30.0f, 638.0f, 50.0f}};
+    // Small text with kanji in it is text, not a reading.
+    EXPECT_EQ(printedFurigana(boxes, {kKenshuLine, kKenshuLine}), (std::vector<bool>{false, false}));
+    // A reading over a line of kana only has no kanji to be the reading of.
+    EXPECT_EQ(printedFurigana(boxes, {kKenshuMisread, kKenshuMisread}), (std::vector<bool>{false, false}));
+}
+
+TEST(PopupText, VerticalFuriganaStandsRightOfItsColumn)
+{
+    TextBox column{100.0f, 0.0f, 50.0f, 638.0f};
+    column.vertical = true;
+    TextBox ruby{152.0f, 10.0f, 29.0f, 100.0f};
+    ruby.vertical = true;
+    EXPECT_EQ(printedFurigana({ruby, column}, {kKenshuMisread, kKenshuLine}), (std::vector<bool>{true, false}));
+    // Left of the column is where the next column is, not a reading.
+    ruby.x = 60.0f;
+    EXPECT_EQ(printedFurigana({ruby, column}, {kKenshuMisread, kKenshuLine}), (std::vector<bool>{false, false}));
+}
+
+TEST(PopupText, FuriganaNeedsATextPerBox)
+{
+    const std::vector<TextBox> boxes = {{10.0f, 2.0f, 100.0f, 29.0f}, {0.0f, 30.0f, 638.0f, 50.0f}};
+    EXPECT_EQ(printedFurigana(boxes, {kKenshuMisread}), (std::vector<bool>{false, false}));
 }
 
 } // namespace

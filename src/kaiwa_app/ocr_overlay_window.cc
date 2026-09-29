@@ -508,11 +508,29 @@ void presentOcrResult(bool takeFocus)
         boxes.back().vertical = item.vertical; // the engine's decision (R8)
     }
     g_pendingModels.clear();
+    // The page's own furigana, read as lines of their own: skipped unless the
+    // learner asked for them (Settings, Text recognition).
+    std::vector<bool> furigana(boxes.size(), false);
+    if (Settings::SettingsManager::get().getBool("ocr.hide_printed_furigana", true))
+    {
+        std::vector<std::string> texts;
+        texts.reserve(cachedOcrResult.items.size());
+        for (const auto &item : cachedOcrResult.items)
+        {
+            texts.push_back(item.text);
+        }
+        furigana = PopupText::printedFurigana(boxes, texts);
+    }
     for (const std::size_t i : PopupText::readingOrder(boxes))
     {
         const auto &item = cachedOcrResult.items[i];
         if (item.confidence < 0.3f)
         {
+            continue;
+        }
+        if (furigana[i])
+        {
+            LOG_DEBUG("[OCR] Box[{}] skipped, printed furigana: {}\n", i, item.text);
             continue;
         }
         if (item.polygon.size() < 4)
