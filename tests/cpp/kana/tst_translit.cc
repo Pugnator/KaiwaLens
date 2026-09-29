@@ -1,4 +1,5 @@
 #include <string>
+#include <stdexcept>
 #include <kaiwalens.hh>
 #include "gtest/gtest.h"
 
@@ -100,6 +101,52 @@ TEST(Transliteration, FromKirijiUppercase)
     std::u32string input(U"ИРОХАНИХОХЭТО");
     std::u32string expected(U"いろはにほへと");
     EXPECT_EQ(fromKiriji(input, KanaProc::KanaType::Hiragana), expected);
+}
+
+TEST(Transliteration, SokuonUsesCurrentPosition)
+{
+    EXPECT_EQ(addSokuonToHiragana(U"kこk"), U"っこk");
+    EXPECT_EQ(addSokuonToHiragana(U"k!kこ"), U"k!っこ");
+    EXPECT_EQ(addSokuonToKatakana(U"kコk"), U"ッコk");
+}
+
+TEST(Transliteration, KatakanaNBeforeVowel)
+{
+    EXPECT_EQ(toRomaji(U"コンア"), U"kon'a");
+    EXPECT_EQ(fromRomaji(U"kon'a", KanaProc::KanaType::Katakana), U"コンア");
+    EXPECT_EQ(toRomaji(U"コンヤ"), U"kon'ya");
+    EXPECT_EQ(fromRomaji(U"kon'ya", KanaProc::KanaType::Katakana), U"コンヤ");
+    EXPECT_EQ(toKiriji(U"コンア"), U"конъа");
+    EXPECT_EQ(fromKiriji(U"конъа", KanaProc::KanaType::Katakana), U"コンア");
+    EXPECT_EQ(toKiriji(U"コンヤ"), U"конъя");
+    EXPECT_EQ(fromKiriji(U"конъя", KanaProc::KanaType::Katakana), U"コンヤ");
+    EXPECT_EQ(fromKiriji(U"канъа"), U"かんあ");
+}
+
+TEST(Transliteration, FromKirijiHandlesMixedText)
+{
+    EXPECT_EQ(fromKiriji(U"2мотто"), U"2もっと");
+    EXPECT_EQ(fromKiriji(U"A-мотто", KanaProc::KanaType::Katakana), U"A-モット");
+}
+
+TEST(Transliteration, PreserveExistingRomanAndCyrillicText)
+{
+    EXPECT_EQ(toRomaji(U"book と コーヒー"), U"book to kōhī");
+    EXPECT_EQ(toKiriji(U"тоо もっと"), U"тоо мотто");
+}
+
+TEST(Transliteration, RejectUnsupportedRomanization)
+{
+    bool rejected = false;
+    try
+    {
+        (void)toRomaji(U"し", KanaProc::RomanizationType::KunreiShiki);
+    }
+    catch (const std::invalid_argument &)
+    {
+        rejected = true;
+    }
+    EXPECT_TRUE(rejected);
 }
 
 } // namespace

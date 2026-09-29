@@ -64,7 +64,7 @@ std::u32string nasalizedVowelReplacement(std::u32string_view romaji)
  */
 bool handleUvularNKiriji(std::u32string &result, size_t &pos)
 {
-    if (result[pos] != U'ん')
+    if (result[pos] != U'ん' && result[pos] != U'ン')
     {
         return false;
     }
@@ -92,12 +92,8 @@ bool handleUvularNKiriji(std::u32string &result, size_t &pos)
     return false; // fall through to rest of loop body
 }
 
-constexpr char32_t toLowerLatinCyrillic(char32_t c) noexcept
+constexpr char32_t toLowerCyrillic(char32_t c) noexcept
 {
-    if (c >= U'A' && c <= U'Z')
-    {
-        return static_cast<char32_t>(c + (U'a' - U'A'));
-    }
     if (c >= U'А' && c <= U'Я')
     {
         return static_cast<char32_t>(c + (U'а' - U'А'));
@@ -113,7 +109,7 @@ void normalizeKirijiString(std::u32string &text)
 {
     for (auto &ch : text)
     {
-        ch = toLowerLatinCyrillic(ch);
+        ch = toLowerCyrillic(ch);
     }
 }
 
@@ -121,15 +117,8 @@ void normalizeKirijiString(std::u32string &text)
 
 namespace KanaProc
 {
-std::u32string toKiriji(const std::u32string &input)
+static std::u32string transliterateKirijiRun(const std::u32string &input)
 {
-    RECORD_CALL();
-    if (input.empty())
-    {
-        LOG_DEBUG("Input is empty");
-        return std::u32string();
-    }
-
     std::u32string result = handleYouonKiriji(input);
 
     auto vowelsSubstitution = mergeMaps(kirijiKatakanaVowels, kirijiHiraganaVowels);
@@ -176,6 +165,30 @@ std::u32string toKiriji(const std::u32string &input)
     return addChouonPolivanov(addSokuonToRomajiKiriji(result));
 }
 
+std::u32string toKiriji(const std::u32string &input)
+{
+    RECORD_CALL();
+    std::u32string result;
+    result.reserve(input.size());
+    std::size_t pos = 0;
+    while (pos < input.size())
+    {
+        if (!isJHiragana(input[pos]) && !isJKatakana(input[pos]))
+        {
+            result += input[pos++];
+            continue;
+        }
+
+        const std::size_t start = pos;
+        do
+        {
+            ++pos;
+        } while (pos < input.size() && (isJHiragana(input[pos]) || isJKatakana(input[pos])));
+        result += transliterateKirijiRun(input.substr(start, pos - start));
+    }
+    return result;
+}
+
 std::u32string fromKiriji(const std::u32string &input, KanaType kana)
 {
     RECORD_CALL();
@@ -185,12 +198,6 @@ std::u32string fromKiriji(const std::u32string &input, KanaType kana)
         return std::u32string();
     }
 
-    if (!isCyrillic(input.at(0)))
-    {
-        LOG_DEBUG("Input is not cyrillic, returning input as is:\n'{}'\n", UnicodeConvert::toUTF8(input));
-        return input;
-    }
-
     auto youonSubstitution = kana == KanaType::Katakana ? kirijiKatakanaYouon : kirijiHiraganaYouon;
     auto vowelsSubstitution = kana == KanaType::Katakana ? kirijiKatakanaVowels : kirijiHiraganaVowels;
     auto consonantPhonemesSubstitution =
@@ -198,6 +205,15 @@ std::u32string fromKiriji(const std::u32string &input, KanaType kana)
 
     std::u32string result = input;
     normalizeKirijiString(result);
+
+    for (std::size_t pos = 0; pos + 2 < result.size(); ++pos)
+    {
+        if (result[pos] == U'н' && result[pos + 1] == U'ъ' &&
+            std::u32string_view(U"аиуэо").find(result[pos + 2]) != std::u32string_view::npos)
+        {
+            result.replace(pos, 2, 1, kana == KanaType::Katakana ? U'ン' : U'ん');
+        }
+    }
 
     {
         size_t pos = 0;

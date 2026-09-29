@@ -139,6 +139,8 @@ static int l_toRomaji_string(lua_State *L)
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
     const auto mode = static_cast<int>(luaL_checkinteger(L, 2));
+    luaL_argcheck(L, mode == std::to_underlying(KanaProc::RomanizationType::Hepburn), 2,
+                  "Only Hepburn romanization is supported");
     std::string result = KanaProc::toRomaji(input, static_cast<KanaProc::RomanizationType>(mode));
     luaPushString(L, result);
     return 1;

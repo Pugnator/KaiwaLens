@@ -24,20 +24,12 @@ bool isJConsonant(const char32_t character)
 std::u32string addSokuonToHiragana(const std::u32string &input)
 {
     std::u32string result;
-    for (auto const &c : input)
+    for (std::size_t pos = 0; pos < input.size(); ++pos)
     {
-        if (!isJConsonant(c))
+        const char32_t c = input[pos];
+        if (isJConsonant(c) && pos + 1 < input.size() && (isLatin(c) || isCyrillic(c)) && isJHiragana(input[pos + 1]))
         {
-            result += c;
-            continue;
-        }
-
-        if (c != input.back() && (isLatin(c) || isCyrillic(c)))
-        {
-            if (isJHiragana(input.at(input.find(c) + 1)))
-            {
-                result += U'っ';
-            }
+            result += U'っ';
         }
         else
         {
@@ -50,20 +42,12 @@ std::u32string addSokuonToHiragana(const std::u32string &input)
 std::u32string addSokuonToKatakana(const std::u32string &input)
 {
     std::u32string result;
-    for (auto const &c : input)
+    for (std::size_t pos = 0; pos < input.size(); ++pos)
     {
-        if (!isJConsonant(c))
+        const char32_t c = input[pos];
+        if (isJConsonant(c) && pos + 1 < input.size() && (isLatin(c) || isCyrillic(c)) && isJKatakana(input[pos + 1]))
         {
-            result += c;
-            continue;
-        }
-
-        if (c != input.back() && (isLatin(c) || isCyrillic(c)))
-        {
-            if (isJKatakana(input.at(input.find(c) + 1)))
-            {
-                result += U'ッ';
-            }
+            result += U'ッ';
         }
         else
         {

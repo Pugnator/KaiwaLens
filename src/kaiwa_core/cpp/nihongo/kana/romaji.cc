@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <stdexcept>
 
 #include "kana_proc.hh"
 #include "nihongo/unicode_convert.hh"
@@ -101,6 +102,17 @@ std::u32string fromRomaji(const std::u32string &input, KanaType kana)
     normalizeRomaji(result);
 
     result = (kana == KanaType::Katakana) ? addChouonKatakana(result) : addChouonHiragana(result);
+    // Keep the syllabic n separate from the following vowel/y syllable in
+    // both scripts. The hiragana map has some n' entries, but katakana needs
+    // the same behavior and an apostrophe must not survive in the output.
+    for (std::size_t pos = 0; pos + 2 < result.size(); ++pos)
+    {
+        if (result[pos] == U'n' && result[pos + 1] == U'\'' &&
+            std::u32string_view(U"aeiouy").find(result[pos + 2]) != std::u32string_view::npos)
+        {
+            result.replace(pos, 2, 1, kana == KanaType::Katakana ? U'ン' : U'ん');
+        }
+    }
     // Search for 3-character matches
     {
         size_t pos = 0;
@@ -164,15 +176,8 @@ std::u32string fromRomaji(const std::u32string &input, KanaType kana)
     return replaceIrregularChouon(result);
 }
 
-std::u32string toRomaji(const std::u32string &input, RomanizationType /*type*/)
+static std::u32string transliterateRomajiRun(const std::u32string &input)
 {
-    RECORD_CALL();
-    if (input.empty())
-    {
-        LOG_DEBUG("Input is empty");
-        return std::u32string();
-    }
-
     std::u32string result = handleYouonRomaji(input);
 
     auto vowelsSubstitution = mergeMaps(romajiKatakanaVowels, romajiHiraganaVowels);
@@ -183,7 +188,7 @@ std::u32string toRomaji(const std::u32string &input, RomanizationType /*type*/)
     while (pos < result.size())
     {
         // check for uvular n
-        if (result[pos] == U'ん')
+        if (result[pos] == U'ん' || result[pos] == U'ン')
         {
             processUvularNRomaji(result, pos);
             ++pos;
@@ -221,6 +226,34 @@ std::u32string toRomaji(const std::u32string &input, RomanizationType /*type*/)
     return addChouonHepburn(addSokuonToRomajiKiriji(result));
 }
 
+std::u32string toRomaji(const std::u32string &input, RomanizationType type)
+{
+    RECORD_CALL();
+    if (type != RomanizationType::Hepburn)
+    {
+        throw std::invalid_argument("Only Hepburn romanization is supported");
+    }
+    std::u32string result;
+    result.reserve(input.size());
+    std::size_t pos = 0;
+    while (pos < input.size())
+    {
+        if (!isJHiragana(input[pos]) && !isJKatakana(input[pos]))
+        {
+            result += input[pos++];
+            continue;
+        }
+
+        const std::size_t start = pos;
+        do
+        {
+            ++pos;
+        } while (pos < input.size() && (isJHiragana(input[pos]) || isJKatakana(input[pos])));
+        result += transliterateRomajiRun(input.substr(start, pos - start));
+    }
+    return result;
+}
+
 std::string fromRomaji(const std::string &input, KanaType kana)
 {
     RECORD_CALL();
@@ -230,18 +263,18 @@ std::string fromRomaji(const std::string &input, KanaType kana)
     return result;
 }
 
-std::string toRomaji(const std::string &input, RomanizationType /*type*/)
+std::string toRomaji(const std::string &input, RomanizationType type)
 {
     RECORD_CALL();
-    std::string result = UnicodeConvert::toUTF8(toRomaji(UnicodeConvert::toUTF32(input)));
+    std::string result = UnicodeConvert::toUTF8(toRomaji(UnicodeConvert::toUTF32(input), type));
     LOG_DEBUG("Transliterate to romaji:\n'{}'\n'{}'\n", input, result);
     return result;
 }
 
-std::u32string toRomaji(const char32_t *input, RomanizationType /*type*/)
+std::u32string toRomaji(const char32_t *input, RomanizationType type)
 {
     RECORD_CALL();
     const std::u32string str(input);
-    return toRomaji(str);
+    return toRomaji(str, type);
 }
 } // namespace KanaProc
