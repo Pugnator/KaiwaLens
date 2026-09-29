@@ -170,7 +170,9 @@ std::vector<VariantDefinition> buildIchidanVariants(const std::string &base)
     addVariant(variants, stem + "ていない", {"presentContinuousNegativeForm"});
     addVariant(variants, stem + "なさい", {"politeImperativeForm"});
     addVariant(variants, stem + "ろ", {"imperativeForm"});
-    addVariant(variants, stem + "らしい", {"pastPresumptiveForm"});
+    // 食べたらしい: the past + らしい, as the godan table has it (it was 食べらしい,
+    // which pinned the inflector's missing た; spec 030 cases).
+    addVariant(variants, stem + "たらしい", {"pastPresumptiveForm"});
 
     return makeVariantList(std::move(variants));
 }
