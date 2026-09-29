@@ -1,8 +1,97 @@
 # The grammar corpus (spec 030)
 
 What the grammar engine claims to cover, as facts with citations, in a form
-the tests read. The corpus files come with spec 030; this file records the
-cross-checks that run against the engine and their last results.
+the tests read. One Lua file per source book holds its inflection families
+and sentence patterns (`contracts/corpus-format.md` in the spec has the
+shape); `tests/lua/test_grammar_corpus.lua` and
+`tests/cpp/grammar/tst_grammar_corpus.cc` run every example through the
+engine and hold each entry's recorded coverage status;
+`tools/grammar_corpus.py` renders, reads and parses the books' own indexes
+into candidates a person confirms. This file names the sources and records
+the cross-checks that run against the engine and their last results.
+
+## Sources
+
+The books are the owner's, in `docs/`, and never enter the repository: the
+ignore rules keep `*.djvu` and `*.pdf` out, and no passage, example
+sentence or page image of theirs is written anywhere here. A corpus entry
+holds a headword, its forms and classes, a page (and § or entry number),
+our own example forms, and a formation rule or meaning in our own words of
+one sentence at most.
+
+| Id | Book | Kind | Scan page = printed page + | Its own inventory |
+|---|---|---|---:|---|
+| `lavrentiev` | Б. П. Лаврентьев, *Практическая грамматика японского языка*, 3-е изд., испр., Живой язык, Москва 2002, 352 pp. | DjVu scan, Russian, no text layer | 1 | index of forms and function words pp. 341–346; contents §1–§159 pp. 347–352 |
+| `kaiser` | Stefan Kaiser, Yasuko Ichikawa, Noriko Kobayashi, Hilofumi Yamamoto, *Japanese: A Comprehensive Grammar*, 2nd ed., Routledge 2013, 729 pp. | PDF with text layer | 29 | numbered contents (1.1.1 … 28.4.3); index pp. 683–698 |
+| `makino_tsutsui` | Seiichi Makino, Michio Tsutsui, *A Dictionary of Advanced Japanese Grammar*, The Japan Times 2008, 849 pp. | PDF with text layer | 54 | main entries pp. 1–758; Japanese index pp. 772–792 |
+| `iori` | 庵功雄, 高梨信乃, 中西久実子, 山田敏弘 (白川博之 監修), *中上級を教える人のための日本語文法ハンドブック*, スリーエーネットワーク 2001, 626 pp. | PDF scan, Japanese, no text layer | 25 | subject index (事項索引) pp. 575–601 |
+| `jamashii` | グループ・ジャマシイ, *日本語文型辞典 改訂版*, くろしお出版 2023, 666 pp. | PDF scan, Japanese, no text layer | 12 (body) | numbered index (50音順索引) appended after the book, scan pages 621–666, its own "Page 1–46" |
+
+Offsets were measured 2026-09-29 on each book's index or a numbered body
+page (`lavrentiev`: scan 342 is printed 341; `kaiser`: every footer over
+600 pages; `makino_tsutsui`: every footer over 770 pages; `iori`: scan 600
+is printed 575; `jamashii`: scan 30 is printed 18). Citations use printed
+pages; `scan_offset` in each file's `source` header turns one into the other.
+
+The first slice is `lavrentiev`'s morphology (§36–§97: adjectives, verbs,
+the connective forms, aspect, mood, the directive, the voices), the
+families the rule table and the form generators must cover. The pattern
+slice (`jamashii`'s index, `makino_tsutsui`'s entries, `kaiser`'s sections,
+`iori`'s terms) is measured against the pattern catalogue.
+
+Everything the tool renders or reads lives under `third_party/cache/`,
+ignored; the test halves write their results under `third_party/results/`,
+ignored too.
+
+## The coverage tests and the recorded statuses
+
+Two halves run every example of every entry through the engine and compare
+the result with the `coverage` recorded in the entry:
+
+    build/bin/kaiwa_cli --script tests/lua/test_grammar_corpus.lua     # chain, stemmer, finder
+    build/bin/cpp_tests --gtest_filter=GrammarCorpus.*                  # analyzer, card (from build/bin)
+
+A recorded path that stops resolving is a `REGRESSION` and fails the test,
+naming the entry, its page and §, the example and the path; a path that
+starts resolving is printed as `RAISE`. `py -3 tools/grammar_corpus.py
+record <source>` runs both halves and rewrites the recorded statuses for a
+person to commit; `report` prints them with the not-covered entries in the
+book's order (the backlog). Both halves together ran in under 10 s on the
+S1 slice (2026-09-29).
+
+First statuses, `lavrentiev` §36–§97, recorded 2026-09-29: families 17
+covered, 23 partial, 19 none (of 59); patterns 9 covered, 1 none (of 10).
+The gaps cluster: the 来る paradigm written in kanji (来ない, 来た, 来て,
+来られる, 来させる) has no rule; ないで, ても, だろう/でしょう, てほしい,
+つつ(ある), てみせる, たがる and the うる potential have none; the stemmer
+answers a fabricated base for a bare adjective (赤い → 赤いる), an
+imperative (読め → 読める) and 来て (来てる); the analyzer keeps 飛んだ,
+飛んで, 曲がった and the bare continuative stems as they are. One answer
+is not stable between runs: 来ませんでした gets 来る from the stemmer in
+some runs and 来ませんでしる in others (four `--explain` runs, 2026-09-29:
+one 来る, three fabricated), so its stemmer path is recorded as not
+resolving and prints `RAISE` when it does.
+
+**SC-003, checked 2026-09-29**: with `r("た", "る", {"ta"}, {"v1"})`
+commented out of group `ta`, the Lua half failed with seven `REGRESSION`
+lines, among them `REGRESSION  lavrentiev:past  (p. 98, §51)  example 食べた
+-> 食べる [v1]  path chain: no chain reaches 食べる in class v1`; with the
+rule restored, three tests green, no `RAISE`.
+
+## The corpus's own cases
+
+`tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py
+cases`, which runs `tests/lua/grammar_corpus_cases.lua`) from every family
+the rule chains cover: each family's generators (the inflector methods it
+names) applied to our fixed lemmas per class, plus the family's own
+examples; each case is kept only if the chains resolve it today, and the
+rest are written to `third_party/results/cases-dropped.txt` as the rule
+table's backlog. `test_deinflect.lua`'s `test_CorpusCases` runs the list.
+First generation, 2026-09-29: 247 cases; 6 dropped: the forms of いい
+(よかった, よく, よくて, よくない, よくなかった resolve to よい, not いい)
+and 泳いじゃう (the てしまう contraction has no いじゃう → ぐ rule).
+Generating it found the two adjective inflectors sharing one global table
+(いい conjugated as a な-adjective when both were loaded): fixed.
 
 ## Yomitan's cases, as a cross-check
 
@@ -29,15 +118,16 @@ are reported, not asserted: without a dictionary our engine over-generates by
 design. The failures of the last run are written beside the fetched file,
 `failures.txt`, as the backlog.
 
-Rewriting these cases as our own list, in the corpus's own format and
-with the book's citations, is a spec 030 task; until then the list is used
-as it is.
+The corpus's own case list, `cases.lua`, is generated from the families
+(`tools/grammar_corpus.py cases`, research R11) and run by
+`test_deinflect.lua`; the fetched list stays as the cross-check only.
 
 Recorded results:
 
 | Date | Yomitan commit | Valid cases in our classes | Passed | Rate |
 |---|---|---:|---:|---:|
 | 2026-09-29 | 77e20042 | 1257 (of 1330 fetched; 73 are ～ずる verbs) | 727 | 57.8% |
+| 2026-09-29, after spec 030's Phase 3 and 5 (citations on every group, no rule changed) | 77e20042 | 1257 | 727 | 57.8% |
 
 The first run's failures, by group: the irregular verbs lose most (257 of
 363: the する and 来る paradigms, many in kanji spellings and honorific

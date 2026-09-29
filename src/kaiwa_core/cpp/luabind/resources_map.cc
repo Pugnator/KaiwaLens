@@ -15,6 +15,7 @@ INCBIN(GodanInflector, "kaiwa_core/lua/inflection/godan.luac");
 INCBIN(IrregularInflector, "kaiwa_core/lua/inflection/irregular.luac");
 INCBIN(IAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_i.luac");
 INCBIN(NaAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_na.luac");
+INCBIN(InflectionForms, "kaiwa_core/lua/inflection/forms.luac");
 INCBIN(AdjectiveInflector, "kaiwa_core/lua/inflection/adjective.luac");
 INCBIN(CopulaInflector, "kaiwa_core/lua/inflection/copula.luac");
 INCBIN(AdverbInflector, "kaiwa_core/lua/inflection/adverb.luac");
@@ -28,6 +29,7 @@ INCBIN(Constructions, "kaiwa_core/lua/grammar/constructions.luac");
 INCBIN(SpeechVoice, "kaiwa_core/lua/speech/voice.luac");
 
 INCBIN(Lexicon, "kaiwa_core/lua/lexicon/main.luac");
+INCBIN(LexiconParticles, "kaiwa_core/lua/lexicon/particles.luac");
 INCBIN(LexiconPOS, "kaiwa_core/lua/lexicon/word_pos.luac");
 INCBIN(LexiconNumerals, "kaiwa_core/lua/lexicon/numerals.luac");
 
@@ -50,12 +52,14 @@ const std::vector<std::string> modulesToPreload = {
     "AdjectiveInflector",
     "CopulaInflector",
     "AdverbInflector",
+    "InflectionForms",
     "Constructions",
     "SpeechVoice",
     "Vowels",
     "Lexicon",
     "LexiconPOS",
     "LexiconNumerals",
+    "LexiconParticles",
 };
 
 const std::map<std::string, Resource, std::less<>> resourceMap = {
@@ -78,10 +82,12 @@ const std::map<std::string, Resource, std::less<>> resourceMap = {
     {"AdjectiveInflector", {reinterpret_cast<const char *>(lua_AdjectiveInflectorData), lua_AdjectiveInflectorSize}},
     {"CopulaInflector", {reinterpret_cast<const char *>(lua_CopulaInflectorData), lua_CopulaInflectorSize}},
     {"AdverbInflector", {reinterpret_cast<const char *>(lua_AdverbInflectorData), lua_AdverbInflectorSize}},
+    {"InflectionForms", {reinterpret_cast<const char *>(lua_InflectionFormsData), lua_InflectionFormsSize}},
     {"Constructions", {reinterpret_cast<const char *>(lua_ConstructionsData), lua_ConstructionsSize}},
     {"SpeechVoice", {reinterpret_cast<const char *>(lua_SpeechVoiceData), lua_SpeechVoiceSize}},
     {"Vowels", {reinterpret_cast<const char *>(lua_VowelsData), lua_VowelsSize}},
     {"Lexicon", {reinterpret_cast<const char *>(lua_LexiconData), lua_LexiconSize}},
     {"LexiconPOS", {reinterpret_cast<const char *>(lua_LexiconPOSData), lua_LexiconPOSSize}},
     {"LexiconNumerals", {reinterpret_cast<const char *>(lua_LexiconNumeralsData), lua_LexiconNumeralsSize}},
+    {"LexiconParticles", {reinterpret_cast<const char *>(lua_LexiconParticlesData), lua_LexiconParticlesSize}},
 };

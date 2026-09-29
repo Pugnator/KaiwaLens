@@ -108,6 +108,8 @@ class KAIWA_API BaseInflector
     BaseInflector &past();
     /** @brief Conjunctive / te-form: 食べる → 食べて */
     BaseInflector &conjunctive();
+    /// The adverbial form (i-adjectives: the く form), `adverbialForm` in Lua.
+    BaseInflector &adverbial();
     /** @brief Imperative: 食べる → 食べろ */
     BaseInflector &imperative();
 

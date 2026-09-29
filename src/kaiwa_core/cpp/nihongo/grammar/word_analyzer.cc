@@ -1252,31 +1252,15 @@ WordAnalyzer::Impl::buildAdjectiveConjugations(BaseInflector &inflector, const s
 std::vector<WordAnalyzer::Impl::FormCandidate>
 WordAnalyzer::Impl::buildIAdjectiveFallback(const std::string &dictionaryForm) const
 {
+    // The forms come from inflection/adjective_i.lua through the adjective
+    // facade, the いい -> よ stem included. Until spec 030's Phase 8 this
+    // function built them itself from the stem, a second catalogue of the
+    // same rules (GRAMMAR-CPP-SWEEP 2026-09-29, finding 2).
     std::vector<FormCandidate> forms;
     if (dictionaryForm.empty())
     {
         return forms;
     }
-
-    bool ok = false;
-    auto utf32 = UnicodeConvert::detail::utf8ToUtf32(dictionaryForm, &ok);
-    if (!ok || utf32.empty())
-    {
-        return forms;
-    }
-
-    std::u32string stem;
-    if (dictionaryForm == "いい")
-    {
-        stem = U"よ";
-    }
-    else
-    {
-        stem = utf32;
-        stem.pop_back();
-    }
-
-    const auto stemUtf8 = UnicodeConvert::detail::utf32ToUtf8(stem);
 
     auto append = [&forms](const std::string &label, const std::string &value, const std::string &tense,
                            const std::string &polarity, const std::string &formality)
@@ -1288,11 +1272,16 @@ WordAnalyzer::Impl::buildIAdjectiveFallback(const std::string &dictionaryForm) c
     };
 
     append("dictionary form", dictionaryForm, "present", "positive", "plain");
-    append("plain past", stemUtf8 + "かった", "past", "positive", "plain");
-    append("plain negative", stemUtf8 + "くない", "present", "negative", "plain");
-    append("plain past negative", stemUtf8 + "くなかった", "past", "negative", "plain");
-    append("te-form", stemUtf8 + "くて", "present", "positive", "plain");
-    append("adverbial", stemUtf8 + "く", "present", "positive", "plain");
+    auto inflector = createInflectorForPos("i-adjective", dictionaryForm);
+    if (!inflector)
+    {
+        return forms;
+    }
+    append("plain past", inflector->restart().pastPlain().String(), "past", "positive", "plain");
+    append("plain negative", inflector->restart().presentNegative().String(), "present", "negative", "plain");
+    append("plain past negative", inflector->restart().pastNegative().String(), "past", "negative", "plain");
+    append("te-form", inflector->restart().conjunctive().String(), "present", "positive", "plain");
+    append("adverbial", inflector->restart().adverbial().String(), "present", "positive", "plain");
 
     return forms;
 }
@@ -1455,65 +1444,27 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromStemmer(const 
                                                                           const std::string &dictionaryForm,
                                                                           const std::string &pos) const
 {
-    // Inflector method name → conjugation description. Mirrors the method
-    // inventory of the Lua inflectors (src/kaiwa_core/lua/inflection/):
-    // ichidan/godan share names; the irregular table adds gerund*/imperative*.
+    // Inflector method name → the grammar of its form, from
+    // src/kaiwa_core/lua/inflection/forms.lua through Stemmer.inflectionForms(),
+    // read once. C++ held a copy of this table until spec 030's Phase 8, and
+    // the two drifted (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
     struct FormDescription
     {
-        const char *tense;
-        const char *polarity;
-        const char *formality;
-        const char *label;
+        std::string tense;
+        std::string polarity;
+        std::string formality;
+        std::string label;
     };
-    // The eight tense-grid labels and "te-form" keep the exact legacy strings
-    // (spec 001 data-model; asserted by existing tests). Suffix hints appear
-    // only on forms that previously produced no label at all.
-    static const std::unordered_map<std::string_view, FormDescription> kForms = {
-        {"presentSimpleForm", {"present", "positive", "plain", "dictionary form"}},
-        {"presentPoliteForm", {"present", "positive", "polite", "polite present"}},
-        {"presentSimpleNegativeForm", {"present", "negative", "plain", "plain negative"}},
-        {"presentNegativePoliteForm", {"present", "negative", "polite", "polite negative"}},
-        {"pastSimpleForm", {"past", "positive", "plain", "plain past"}},
-        {"pastPoliteForm", {"past", "positive", "polite", "polite past"}},
-        {"pastSimpleNegativeForm", {"past", "negative", "plain", "plain past negative"}},
-        {"pastNegativePoliteForm", {"past", "negative", "polite", "polite past negative"}},
-        {"conjunctiveForm", {"present", "positive", "plain", "te-form"}},
-        {"gerundForm", {"present", "positive", "plain", "te-form"}},
-        {"gerundNegativeForm", {"present", "negative", "plain", "negative te-form (～なくて)"}},
-        {"formalConjunctiveForm", {"present", "positive", "plain", "conjunctive stem (連用形)"}},
-        {"conditionalForm", {"present", "positive", "plain", "conditional (～ば)"}},
-        {"imperativeForm", {"present", "positive", "plain", "imperative"}},
-        {"imperativeNegativeForm", {"present", "negative", "plain", "negative imperative (～な)"}},
-        {"politeImperativeForm", {"present", "positive", "polite", "polite imperative (～なさい)"}},
-        {"imperativePoliteForm", {"present", "positive", "polite", "polite imperative (～なさい)"}},
-        {"volitionalSuggestiveForm", {"present", "positive", "plain", "volitional (～よう)"}},
-        {"potentialForm", {"present", "positive", "plain", "potential (～られる/～える)"}},
-        {"passiveForm", {"present", "positive", "plain", "passive (～られる/～れる)"}},
-        {"causativeForm", {"present", "positive", "plain", "causative (～させる/～せる)"}},
-        {"causativePassiveForm", {"present", "positive", "plain", "causative-passive (～させられる)"}},
-        {"desireForm", {"present", "positive", "plain", "desiderative (～たい)"}},
-        {"easeOfActionForm", {"present", "positive", "plain", "ease of action (～易い)"}},
-        {"difficultyOfActionForm", {"present", "positive", "plain", "difficulty of action (～難い)"}},
-        {"excessiveActionForm", {"present", "positive", "plain", "excessive (～過ぎる)"}},
-        {"simultaneousActionForm", {"present", "positive", "plain", "simultaneous (～ながら)"}},
-        {"presentContinuousForm", {"present", "positive", "plain", "progressive (～ている)"}},
-        {"presentContinuousNegativeForm", {"present", "negative", "plain", "negative progressive (～ていない)"}},
-        {"presentContinuousPoliteForm", {"present", "positive", "polite", "polite progressive (～ています)"}},
-        {"presentContinuousNegativePoliteForm",
-         {"present", "negative", "polite", "polite negative progressive (～ていません)"}},
-        {"pastContinuousForm", {"past", "positive", "plain", "past progressive (～ていた)"}},
-        {"pastContinuousPoliteForm", {"past", "positive", "polite", "polite past progressive (～ていました)"}},
-        {"presentContinuousCasualForm", {"present", "positive", "plain", "progressive, contracted (～てる)"}},
-        {"presentContinuousPoliteCasualForm",
-         {"present", "positive", "polite", "polite progressive, contracted (～てます)"}},
-        {"pastContinuousCasualForm", {"past", "positive", "plain", "past progressive, contracted (～てた)"}},
-        {"preparednessForm", {"present", "positive", "plain", "preparatory (～ておく)"}},
-        {"completedAndRemainsForm", {"present", "positive", "plain", "resultative (～てある)"}},
-        {"attemptForm", {"present", "positive", "plain", "attempt (～てみる)"}},
-        {"emphatizedCompletedForm", {"present", "positive", "plain", "completive (～てしまう)"}},
-        {"accidentalForm", {"present", "positive", "plain", "completive casual (～ちゃう)"}},
-        {"pastPresumptiveForm", {"past", "positive", "plain", "presumptive (～たらしい)"}},
-    };
+    static const std::unordered_map<std::string, FormDescription> kForms = []
+    {
+        std::unordered_map<std::string, FormDescription> loaded;
+        for (auto &form : Grammar::BaseStemmer::inflectionForms())
+        {
+            loaded.emplace(std::move(form.method), FormDescription{std::move(form.tense), std::move(form.polarity),
+                                                                   std::move(form.formality), std::move(form.label)});
+        }
+        return loaded;
+    }();
 
     // Use the detail list of the verb class the dictionary validated —
     // fabricated candidates from other classes must not contribute labels.

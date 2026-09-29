@@ -310,6 +310,28 @@ function test_EveryRuleGroupHasACase()
     lu.assertEquals(misses, {})
 end
 
+-- The corpus's own case list (spec 030, research R11): every family the
+-- chains cover, over our own lemmas, generated into
+-- tests/data/grammar/cases.lua by grammar_corpus.py cases. Every case must
+-- still reach its lemma in its class; a rule change that loses one fails
+-- here naming the family the corpus cites.
+function test_CorpusCases()
+    local f = io.open("tests/data/grammar/cases.lua", "r")
+    lu.assertNotIsNil(f, "tests/data/grammar/cases.lua is missing; run grammar_corpus.py cases")
+    f:close()
+    local cases = dofile("tests/data/grammar/cases.lua")
+    lu.assertTrue(#cases > 0, "cases.lua is empty")
+    local misses = {}
+    for _, case in ipairs(cases) do
+        local results = deinflector.deinflect(case.surface)
+        local hit = findBase(results, case.lemma, case.class)
+        if not hit and case.surface ~= case.lemma then
+            table.insert(misses, string.format("%s: %s -> %s [%s]", case.family, case.surface, case.lemma, case.class))
+        end
+    end
+    lu.assertEquals(misses, {})
+end
+
 function test_FeaturesComeFromTheGroups()
     local hit = assertResolves("読んでいました", "読む", "v5", 3)
     local features = deinflector.features(hit.ids)
@@ -354,6 +376,33 @@ function test_MalformedTableIsRefused()
 
     ok, err = loadWith({{id = "fine", name = "x", tense = "past", rules = {{"a", "b", {}, {"v1"}}}}})
     lu.assertTrue(ok, tostring(err))
+
+    -- Citations of the corpus (spec 030, research R10): "<source>:<family>"
+    -- strings, or an empty list with a note. Existence is the corpus test's.
+    ok, err = loadWith({{id = "bad", name = "x", source = {"lavrentiev past"}, rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "not of the form <source>:<family>")
+
+    ok, err = loadWith({{id = "bad", name = "x", source = {}, rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "needs a source_note")
+
+    ok, err = loadWith({{id = "fine", name = "x", source = {"lavrentiev:past", "kaiser:past"},
+                         rules = {{"a", "b", {}, {"v1"}}}},
+                        {id = "none", name = "y", source = {}, source_note = "a Kansai contraction",
+                         rules = {{"c", "d", {}, {"v1"}}}}})
+    lu.assertTrue(ok, tostring(err))
+end
+
+function test_TransformSourcesAreReadable()
+    -- The corpus test reads the citations back through this; a group with
+    -- neither field is absent from the map, so the test can name it.
+    local sources = deinflector.transformSources()
+    lu.assertEquals(type(sources), "table")
+    for id, entry in pairs(sources) do
+        lu.assertEquals(type(id), "string")
+        lu.assertTrue(entry.source ~= nil or entry.source_note ~= nil, id .. ": empty entry")
+    end
 end
 
 -- ============================================================================

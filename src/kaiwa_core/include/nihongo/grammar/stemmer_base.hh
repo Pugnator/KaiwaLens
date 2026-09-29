@@ -106,6 +106,35 @@ class KAIWA_API BaseStemmer
      */
     std::string explain() const;
 
+    /**
+     * @brief The stem when the word can be an inflected form, else empty:
+     * a word whose last codepoint is not hiragana (bare kanji, katakana) is
+     * not conjugated. The policy lives in Lua (`Stemmer.stemIfInflected`);
+     * this only transports it (spec 030, Phase 8).
+     */
+    std::string stemIfInflected() const;
+
+    /**
+     * @brief One inflector method and the grammar of the form it makes, as
+     * `inflection/forms.lua` records it: the tense, polarity and formality,
+     * and the label the interface shows.
+     */
+    struct InflectionForm
+    {
+        std::string method;
+        std::string tense;
+        std::string polarity;
+        std::string formality;
+        std::string label;
+    };
+
+    /**
+     * @brief Every entry of `inflection/forms.lua`, read through
+     * `Stemmer.inflectionForms()`. C++ keeps no table of its own (spec 030,
+     * Phase 8; before, WordAnalyzer mirrored the Lua inventory by hand).
+     */
+    static std::vector<InflectionForm> inflectionForms();
+
   private:
     class Impl;
     std::unique_ptr<Impl> pimpl_;

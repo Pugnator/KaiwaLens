@@ -8,6 +8,7 @@
 
 #include <gtest/gtest.h>
 #include "nihongo/grammar/word_analyzer.hh"
+#include "nihongo/grammar/adjective.hh"
 #include "dicts/dict_mgmt.hh"
 
 #include <string>
@@ -901,6 +902,36 @@ TEST_F(WordAnalyzerTest, PerformanceProfile)
  * forms. Before the fix, every one of these reported "This conjugation form
  * could not be identified".
  */
+/**
+ * @test The i-adjective table comes from inflection/adjective_i.lua through
+ * the facade, the いい -> よ stem included (spec 030, Phase 8):
+ * いい conjugates to よかった and よくない.
+ */
+TEST_F(WordAnalyzerTest, IiAdjectiveFormsComeFromLua)
+{
+    // The analyzer reads \u3044\u3044 as JMdict's adverb entry and builds no
+    // table for it, so the path generateConjugationTable takes for an
+    // i-adjective is exercised as the analyzer calls it: the adjective facade
+    // over the Lua inflector, which knows the \u3088 stem.
+    Grammar::AdjectiveInflector inflector;
+    inflector.plainForm("\xe3\x81\x84\xe3\x81\x84");                                                         // ii
+    EXPECT_EQ(inflector.restart().pastPlain().String(), "\xe3\x82\x88\xe3\x81\x8b\xe3\x81\xa3\xe3\x81\x9f"); // yokatta
+    EXPECT_EQ(inflector.restart().presentNegative().String(),
+              "\xe3\x82\x88\xe3\x81\x8f\xe3\x81\xaa\xe3\x81\x84");                                 // yokunai
+    EXPECT_EQ(inflector.restart().adverbial().String(), "\xe3\x82\x88\xe3\x81\x8f");               // yoku
+    EXPECT_EQ(inflector.restart().conjunctive().String(), "\xe3\x82\x88\xe3\x81\x8f\xe3\x81\xa6"); // yokute
+
+    // And the analyzer's own table for a regular i-adjective carries the
+    // adverbial form the facade now generates.
+    const WordAnalysisResult result = analyzer->analyze("\xe9\xab\x98\xe3\x81\x84"); // takai
+    bool adverbial = false;
+    for (const auto &form : result.conjugation_table)
+    {
+        adverbial = adverbial || (form.form_label == "adverbial" && form.conjugation == "\xe9\xab\x98\xe3\x81\x8f");
+    }
+    EXPECT_TRUE(adverbial) << "no adverbial form in the table (pos='" << result.pos << "')";
+}
+
 TEST_F(WordAnalyzerTest, DetectsExtendedConjugationForms)
 {
     struct Expectation

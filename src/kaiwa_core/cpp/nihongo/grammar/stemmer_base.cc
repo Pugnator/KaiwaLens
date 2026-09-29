@@ -284,6 +284,54 @@ class BaseStemmer::Impl
         return facade_->callFunction<std::string>("explainText", input_);
     }
 
+    std::string stemIfInflected() const
+    {
+        if (input_.empty())
+        {
+            return {};
+        }
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+        return facade_->callFunction<std::string>("stemIfInflected", input_);
+    }
+
+    /// The whole of inflection/forms.lua, walked once; the caller keeps it.
+    static std::vector<BaseStemmer::InflectionForm> inflectionForms()
+    {
+        std::vector<BaseStemmer::InflectionForm> forms;
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+        auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
+        LuaScripting::LuaTableFacade facade(kDefaultStemmerModule);
+        const LuaScripting::TableReference tableRef =
+            facade.callFunction<LuaScripting::TableReference>("inflectionForms");
+        if (tableRef == LUA_NOREF)
+        {
+            return forms;
+        }
+        lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
+        const int tableIndex = lua_gettop(L);
+        lua_pushnil(L);
+        while (lua_next(L, tableIndex) != 0)
+        {
+            if (lua_isstring(L, -2) && lua_istable(L, -1))
+            {
+                const int entryIndex = lua_absindex(L, -1);
+                BaseStemmer::InflectionForm form;
+                size_t len = 0;
+                const char *method = lua_tolstring(L, -2, &len);
+                form.method.assign(method, len);
+                form.tense = readStringValue(L, entryIndex, "tense");
+                form.polarity = readStringValue(L, entryIndex, "polarity");
+                form.formality = readStringValue(L, entryIndex, "formality");
+                form.label = readStringValue(L, entryIndex, "label");
+                forms.push_back(std::move(form));
+            }
+            lua_pop(L, 1);
+        }
+        lua_pop(L, 1);
+        luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
+        return forms;
+    }
+
   private:
     void parseResults(LuaScripting::TableReference tableRef)
     {
@@ -375,6 +423,16 @@ std::string BaseStemmer::String() const
 std::string BaseStemmer::bareStem() const
 {
     return pimpl_->bareStem();
+}
+
+std::string BaseStemmer::stemIfInflected() const
+{
+    return pimpl_->stemIfInflected();
+}
+
+std::vector<BaseStemmer::InflectionForm> BaseStemmer::inflectionForms()
+{
+    return Impl::inflectionForms();
 }
 
 std::string BaseStemmer::terminalForm() const
