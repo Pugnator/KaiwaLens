@@ -21,7 +21,7 @@ local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "
                          "GodanInflector", "IrregularInflector", "IAdjectiveInflector", "NaAdjectiveInflector",
                          "AdjectiveInflector", "CopulaInflector", "AdverbInflector", "Stemmer", "Deinflector",
                          "MayBePosDeinflector", "JapaneseTransforms", "Constructions", "InflectionForms",
-                         "Lexicon", "LexiconPOS", "LexiconNumerals",
+                         "Lexicon", "LexiconPOS", "LexiconNumerals", "LexiconParticles",
                          "TextNormalize", "SpeechVoice"}
 -- Removed 2026-09-06: JlptTraining and the five Training* modules. They were
 -- deleted in #298 - "nothing outside the Lua wrapper ever called it" - and

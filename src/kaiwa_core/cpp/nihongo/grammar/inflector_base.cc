@@ -154,6 +154,12 @@ BaseInflector &BaseInflector::conjunctive()
     return *this;
 }
 
+BaseInflector &BaseInflector::adverbial()
+{
+    pimpl_->inflectedForm_ = pimpl_->callMethod("adverbialForm");
+    return *this;
+}
+
 BaseInflector &BaseInflector::causativePassive()
 {
     pimpl_->inflectedForm_ = pimpl_->callMethod("causativePassiveForm");

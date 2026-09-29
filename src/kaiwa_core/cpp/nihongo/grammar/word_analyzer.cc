@@ -1252,31 +1252,15 @@ WordAnalyzer::Impl::buildAdjectiveConjugations(BaseInflector &inflector, const s
 std::vector<WordAnalyzer::Impl::FormCandidate>
 WordAnalyzer::Impl::buildIAdjectiveFallback(const std::string &dictionaryForm) const
 {
+    // The forms come from inflection/adjective_i.lua through the adjective
+    // facade, the いい -> よ stem included. Until spec 030's Phase 8 this
+    // function built them itself from the stem, a second catalogue of the
+    // same rules (GRAMMAR-CPP-SWEEP 2026-09-29, finding 2).
     std::vector<FormCandidate> forms;
     if (dictionaryForm.empty())
     {
         return forms;
     }
-
-    bool ok = false;
-    auto utf32 = UnicodeConvert::detail::utf8ToUtf32(dictionaryForm, &ok);
-    if (!ok || utf32.empty())
-    {
-        return forms;
-    }
-
-    std::u32string stem;
-    if (dictionaryForm == "いい")
-    {
-        stem = U"よ";
-    }
-    else
-    {
-        stem = utf32;
-        stem.pop_back();
-    }
-
-    const auto stemUtf8 = UnicodeConvert::detail::utf32ToUtf8(stem);
 
     auto append = [&forms](const std::string &label, const std::string &value, const std::string &tense,
                            const std::string &polarity, const std::string &formality)
@@ -1288,11 +1272,16 @@ WordAnalyzer::Impl::buildIAdjectiveFallback(const std::string &dictionaryForm) c
     };
 
     append("dictionary form", dictionaryForm, "present", "positive", "plain");
-    append("plain past", stemUtf8 + "かった", "past", "positive", "plain");
-    append("plain negative", stemUtf8 + "くない", "present", "negative", "plain");
-    append("plain past negative", stemUtf8 + "くなかった", "past", "negative", "plain");
-    append("te-form", stemUtf8 + "くて", "present", "positive", "plain");
-    append("adverbial", stemUtf8 + "く", "present", "positive", "plain");
+    auto inflector = createInflectorForPos("i-adjective", dictionaryForm);
+    if (!inflector)
+    {
+        return forms;
+    }
+    append("plain past", inflector->restart().pastPlain().String(), "past", "positive", "plain");
+    append("plain negative", inflector->restart().presentNegative().String(), "present", "negative", "plain");
+    append("plain past negative", inflector->restart().pastNegative().String(), "past", "negative", "plain");
+    append("te-form", inflector->restart().conjunctive().String(), "present", "positive", "plain");
+    append("adverbial", inflector->restart().adverbial().String(), "present", "positive", "plain");
 
     return forms;
 }

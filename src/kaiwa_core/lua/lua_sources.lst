@@ -23,3 +23,4 @@ speech/voice.lua
 lexicon/main.lua
 lexicon/word_pos.lua
 lexicon/numerals.lua
+lexicon/particles.lua

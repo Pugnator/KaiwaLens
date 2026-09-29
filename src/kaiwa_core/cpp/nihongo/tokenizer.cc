@@ -4,6 +4,8 @@
  */
 
 #include "nihongo/tokenizer.hh"
+#include "luabind/lua_context.hh"
+#include "luabind/lua_facade.hh"
 
 #include "kana_proc.hh"
 #include "nihongo/grammar/lemmatizer.hh" // IUniDicSource, MorphCandidate
@@ -14,6 +16,7 @@
 #include <limits>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 
 namespace Tokenizer
@@ -25,25 +28,32 @@ bool isWhitespace(char32_t c)
     return c == U' ' || c == U'\t' || c == U'\n' || c == U'\r' || c == U'\u3000';
 }
 
+// The particles a match may not swallow at its end: lexicon/particles.lua's
+// tokenizer_split, read once. C++ held the list itself until spec 030's
+// Phase 8 (GRAMMAR-CPP-SWEEP 2026-09-29, finding 5).
+const std::unordered_set<char32_t> &particleSet()
+{
+    static const std::unordered_set<char32_t> particles = []
+    {
+        std::unordered_set<char32_t> set;
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+        LuaScripting::LuaTableFacade facade("LexiconParticles");
+        for (const std::string &particle : facade.callFunction<std::vector<std::string>>("tokenizerSplit"))
+        {
+            const std::u32string codepoints = UnicodeConvert::detail::utf8ToUtf32(particle);
+            if (codepoints.size() == 1)
+            {
+                set.insert(codepoints.front());
+            }
+        }
+        return set;
+    }();
+    return particles;
+}
+
 bool isParticle(char32_t c)
 {
-    switch (c)
-    {
-    case U'は':
-    case U'が':
-    case U'を':
-    case U'に':
-    case U'へ':
-    case U'と':
-    case U'も':
-    case U'の':
-    case U'で':
-    case U'や':
-    case U'か':
-        return true;
-    default:
-        return false;
-    }
+    return particleSet().contains(c);
 }
 
 CharClass classify(char32_t c)

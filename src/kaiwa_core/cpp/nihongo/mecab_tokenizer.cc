@@ -4,6 +4,8 @@
  */
 
 #include "nihongo/mecab_tokenizer.hh"
+#include "luabind/lua_context.hh"
+#include "luabind/lua_facade.hh"
 
 #include "logger/log.hpp"
 #include "nihongo/unicode_convert.hh"
@@ -221,7 +223,16 @@ class MeCabTokenizer::Impl
         // particle boundary in ordinary sentences where the words simply
         // happen to be adjacent. 助動詞 stays mergeable on purpose: 本当に is
         // 本当 + auxiliary に, and that merge is the wanted one.
-        const auto isParticle = [&pos1](std::size_t index) { return index < pos1.size() && pos1[index] == "助詞"; };
+        // The pos1 names come from lexicon/particles.lua (merge_refuses_pos), read
+        // once (spec 030, Phase 8).
+        static const std::vector<std::string> refused = []
+        {
+            LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+            LuaScripting::LuaTableFacade facade("LexiconParticles");
+            return facade.callFunction<std::vector<std::string>>("mergeRefusesPos");
+        }();
+        const auto isParticle = [&pos1](std::size_t index)
+        { return index < pos1.size() && std::find(refused.begin(), refused.end(), pos1[index]) != refused.end(); };
 
         std::size_t i = 0;
         while (i < tokens.size())

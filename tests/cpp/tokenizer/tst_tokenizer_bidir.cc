@@ -24,6 +24,20 @@ TEST(TokenizerParticle, SplitsTrailingParticle)
     EXPECT_EQ(t[1].text, "は");
 }
 
+// The particle set is lexicon/particles.lua's (spec 030, Phase 8): a second
+// particle of the table, を (wo), splits like は (wa) does.
+TEST(TokenizerParticle, SplitsAnotherParticleOfTheTable)
+{
+    MockDict dict{U"本", U"を", U"本を"}; // hon, wo, hon-wo
+    Options opts;
+    opts.particle_aware = true; //-V1048
+    MaxMatchTokenizer tk(dict, opts);
+    const auto words = tk.words("\xe6\x9c\xac\xe3\x82\x92");
+    ASSERT_EQ(words.size(), 2u);
+    EXPECT_EQ(words[0], "\xe6\x9c\xac");
+    EXPECT_EQ(words[1], "\xe3\x82\x92");
+}
+
 // B1 control — without particle awareness the compound wins
 TEST(TokenizerParticle, ParticleUnawareMergesCompound)
 {
