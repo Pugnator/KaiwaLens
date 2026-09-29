@@ -16,21 +16,24 @@ namespace Kaiwa::Platform
 enum class System
 {
     Windows,
-    Linux
+    Linux,
+    MacOS ///< a developer build, not a release (spec 028)
 };
 
 enum class SessionType
 {
     Windows,
     X11,
-    Wayland
+    Wayland,
+    MacOS ///< AppKit's one session (spec 028 T009)
 };
 
 enum class SpeechEngine
 {
     None,
     Sapi,
-    SpeechDispatcher
+    SpeechDispatcher,
+    AVSpeech ///< macOS's AVSpeechSynthesizer (spec 028 T009)
 };
 
 struct MonitorInfo

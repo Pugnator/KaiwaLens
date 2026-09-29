@@ -83,6 +83,12 @@ else()
     ICONV_CONST=)
   find_package(Threads REQUIRED)
   target_link_libraries(mecab_engine PRIVATE Threads::Threads)
+  # macOS's iconv is libiconv's, a library of its own rather than part of
+  # libc; its iconv() takes char ** too, so ICONV_CONST stays empty (spec 028
+  # T005).
+  if(APPLE)
+    target_link_libraries(mecab_engine PRIVATE iconv)
+  endif()
 endif()
 target_compile_definitions(mecab_engine PUBLIC MECAB_STATIC)
 

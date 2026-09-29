@@ -62,6 +62,7 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include "tour_anchors.hh"
 #include "tour_script.hh"
 #include "ui_text.hh"
+#include "window_identity.hh"
 #include "kaiwa/platform/locations.hh"
 #include "logger/log.hpp"
 #include "lookup_log.hh"
@@ -2181,8 +2182,7 @@ int main(int argc, char **argv)
         (void)std::fprintf(stderr, "glfwInit failed\n");
         return 1;
     }
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    applyContextHints();
     overlayWindow = glfwCreateWindow(860, 720, "KaiwaLens UI tests", nullptr, nullptr);
     if (overlayWindow == nullptr)
     {

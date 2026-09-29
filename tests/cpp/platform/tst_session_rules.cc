@@ -107,3 +107,18 @@ TEST(SessionRules, TheProfileIsLoggedInFull)
     EXPECT_EQ(lines[1], "portals: GlobalShortcuts=v1 ScreenCast=v5");
     EXPECT_EQ(lines[2], "app registered=no tray host=no");
 }
+
+TEST(SessionRules, AMacProfileSaysSo)
+{
+    // Spec 028 T009: macos/platform_macos.mm fills this in; the report names
+    // the Mac and its speech engine as it names the other systems'.
+    SessionProfile p;
+    p.system = System::MacOS;
+    p.session = SessionType::MacOS;
+    p.speech = SpeechEngine::AVSpeech;
+    p.japaneseVoices = 2;
+    const auto lines = describe(p);
+    ASSERT_GE(lines.size(), 4u);
+    EXPECT_EQ(lines[0], "session=macos desktop=- xwayland=no");
+    EXPECT_EQ(lines.back(), "speech=avspeech japanese voices=2");
+}

@@ -101,9 +101,7 @@ bool create()
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
     glfwWindowHint(GLFW_FOCUSED, GLFW_FALSE);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    applyContextHints();
     hintKaiwaWindowIdentity();
     g_window = glfwCreateWindow(64, 64, "KaiwaLens popups", nullptr, nullptr);
     glfwDefaultWindowHints();

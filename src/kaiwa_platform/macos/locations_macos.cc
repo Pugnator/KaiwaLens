@@ -4,6 +4,7 @@
 
 #include "../common/locations_process.hh"
 #include "../posix/posix_internal.hh"
+#include "macos_internal.hh"
 #include "util/self_path.hh"
 
 #include <climits>
@@ -31,6 +32,12 @@ LocationInputs Locations::processLocationInputs(const std::string &appId)
         in.userTempDir = fs::path(temp);
     }
     return in;
+}
+
+ServiceChoice MacOS::locationsChoice()
+{
+    const LocationInputs in = Locations::processLocationInputs("KaiwaLens");
+    return {"Locations", in.devBuild ? "build-tree" : "library", ServiceState::Ready, {}};
 }
 
 } // namespace Kaiwa::Platform

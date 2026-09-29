@@ -95,6 +95,8 @@ function(kaiwa_ui_test_host target)
       $<$<CONFIG:Debug>:-ggdb;-Og>
       # -O3, IEEE arithmetic: the reasons are in cmake/ocr_shared.cmake.
       $<$<NOT:$<CONFIG:Debug>>:-O3;-fno-math-errno>)
-    target_link_options(${target} PRIVATE -Wl,--build-id)
+    if(NOT APPLE) # ld64 has no build ID option (spec 028 T006)
+      target_link_options(${target} PRIVATE -Wl,--build-id)
+    endif()
   endif()
 endfunction()

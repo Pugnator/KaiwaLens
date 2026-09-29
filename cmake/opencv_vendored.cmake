@@ -75,6 +75,17 @@ if(NOT EXISTS "${_ocv_prefix}/OpenCVConfig.cmake"
   endif()
 
   message(STATUS "OpenCV: configuring ${KAIWA_OPENCV_VERSION} (static; modules: ${_ocv_modules})")
+  # A separate CMake run inherits none of ours: on macOS it must build for
+  # the same architecture, deployment target and SDK, or the static
+  # libraries link with warnings or not at all (spec 028 T005).
+  set(_ocv_apple_args)
+  if(APPLE)
+    foreach(_ocv_var CMAKE_OSX_ARCHITECTURES CMAKE_OSX_DEPLOYMENT_TARGET CMAKE_OSX_SYSROOT)
+      if(${_ocv_var})
+        list(APPEND _ocv_apple_args "-D${_ocv_var}=${${_ocv_var}}")
+      endif()
+    endforeach()
+  endif()
   # Codecs: PNG only, from OpenCV's own bundled copy. imdecode/imencode
   # handle screenshots and the test fixtures, both PNG; every other decoder
   # drags a library we would then have to ship and keep in step, which is
@@ -92,6 +103,7 @@ if(NOT EXISTS "${_ocv_prefix}/OpenCVConfig.cmake"
       # one thing ccache never sees.
       -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
       -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
+      ${_ocv_apple_args}
       -DBUILD_LIST=${_ocv_modules}
       -DBUILD_SHARED_LIBS=OFF
       -DWITH_PNG=ON -DBUILD_PNG=ON -DBUILD_ZLIB=ON

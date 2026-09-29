@@ -55,6 +55,7 @@ set(TESTCASE_DICT_UPDATE
     # TLS 1.3-only host, and that trust comes from the OS store rather
     # than a bundle that only exists on a build machine.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_tls_reach.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_tls_source.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update_summary.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_progress_tokens.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_model_updater.cc

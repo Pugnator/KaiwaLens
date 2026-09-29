@@ -2,6 +2,15 @@ cmake_minimum_required(VERSION 3.21)
 
 project(KaiwaLens)
 
+# macOS's platform services speak to AppKit in Objective-C++ (spec 028 R3).
+# Enabled here: a language enabled in a subdirectory is missing when the
+# build files are generated.
+# OBJC too: with OBJCXX alone, CMake compiles GLFW's Cocoa .m files as
+# Objective-C++, where they do not build.
+if(APPLE)
+  enable_language(OBJC OBJCXX)
+endif()
+
 # ─── Where the MinGW toolchain keeps its libraries ──────────────────────
 #
 # A GCC build gets its headers and import libraries from the compiler's own
@@ -53,6 +62,24 @@ if(APPLE)
       endif()
     endforeach()
   endif()
+endif()
+
+# OpenGL is deprecated on macOS, and every use of it warns; the warnings
+# would fail a -Werror build for an interface that still works (spec 028
+# R4). Moving to Metal is a separate feature.
+if(APPLE)
+  add_compile_definitions(GL_SILENCE_DEPRECATION)
+  # incbin warns that it breaks bitcode, which only an App Store upload
+  # uses; the developer build is never uploaded (spec 028 FR-016).
+  add_compile_definitions(INCBIN_SILENCE_BITCODE_WARNING)
+endif()
+
+# The folder a binary finds its shipped libraries in: its own. ELF says so
+# with $ORIGIN, Mach-O with @loader_path (spec 028 T006).
+if(APPLE)
+  set(KAIWA_RPATH_SELF "@loader_path")
+else()
+  set(KAIWA_RPATH_SELF "$ORIGIN")
 endif()
 
 # ─── ccache, when the machine has one ───────────────────────────────────
@@ -221,8 +248,9 @@ set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
 
 # Desktop Linux builds both applications too (spec 026 R13). The OCR
 # stack follows there with T033-T035; until then a Linux configure finds
-# no OpenCV and builds KaiwaLens without OCR, saying so.
-if(WIN32 OR (UNIX AND NOT APPLE AND NOT ANDROID))
+# no OpenCV and builds KaiwaLens without OCR, saying so. macOS builds them
+# as a developer build, not a release (spec 028).
+if(WIN32 OR APPLE OR (UNIX AND NOT ANDROID))
   set(KAIWA_DESKTOP ON)
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
   set(KAIWA_WITH_PADDLEOCR ON CACHE BOOL "Build with PaddleOCR native inference (ONNX Runtime)")
@@ -622,7 +650,11 @@ endif()
 #
 # Sourced from the toolchain's own Mozilla bundle when present, else fetched.
 # It is a snapshot and it ages; refreshing it is a release chore.
-if(WIN32)
+#
+# macOS ships it too (spec 028 R6): the vendored curl 8.15 with OpenSSL
+# cannot read the Apple keychain (8.17 can), so a bundle is what a Mac has.
+# There the source is the system's own /etc/ssl/cert.pem.
+if(WIN32 OR APPLE)
   set(KAIWA_CA_BUNDLE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/ca-bundle.crt")
   if(NOT EXISTS "${KAIWA_CA_BUNDLE}")
     get_filename_component(_kaiwa_tc_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
@@ -630,7 +662,8 @@ if(WIN32)
     foreach(_ca_candidate
         "${_kaiwa_tc_bin}/../etc/ssl/certs/ca-bundle.crt"
         "${_kaiwa_tc_bin}/../ssl/certs/ca-bundle.crt"
-        "C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt")
+        "C:/msys64/ucrt64/etc/ssl/certs/ca-bundle.crt"
+        "/etc/ssl/cert.pem")
       if(EXISTS "${_ca_candidate}")
         set(_ca_found "${_ca_candidate}")
         break()
@@ -991,7 +1024,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
         "$<TARGET_FILE_DIR:ocr_smoke_tests>/${ONNXRUNTIME_RUNTIME_NAME}"
       COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} for OCR smoke tests")
     if(NOT WIN32)
-      set_target_properties(ocr_smoke_tests PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+      set_target_properties(ocr_smoke_tests PROPERTIES BUILD_RPATH "${KAIWA_RPATH_SELF}" INSTALL_RPATH "${KAIWA_RPATH_SELF}")
     endif()
 
     add_dependencies(ocr_smoke_tests PaddleOCRModels KAIWA_CORE)
@@ -1048,7 +1081,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
         "$<TARGET_FILE_DIR:kaiwa_bench>/${ONNXRUNTIME_RUNTIME_NAME}"
       COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} for kaiwa_bench")
     if(NOT WIN32)
-      set_target_properties(kaiwa_bench PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+      set_target_properties(kaiwa_bench PROPERTIES BUILD_RPATH "${KAIWA_RPATH_SELF}" INSTALL_RPATH "${KAIWA_RPATH_SELF}")
     endif()
 
     add_dependencies(kaiwa_bench PaddleOCRModels KAIWA_CORE)
@@ -1107,7 +1140,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
         "$<TARGET_FILE_DIR:ocr_unit_tests>/${ONNXRUNTIME_RUNTIME_NAME}"
       COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} for OCR unit tests")
     if(NOT WIN32)
-      set_target_properties(ocr_unit_tests PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+      set_target_properties(ocr_unit_tests PROPERTIES BUILD_RPATH "${KAIWA_RPATH_SELF}" INSTALL_RPATH "${KAIWA_RPATH_SELF}")
     endif()
 
     add_dependencies(ocr_unit_tests PaddleOCRModels KAIWA_CORE)

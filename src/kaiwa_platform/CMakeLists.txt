@@ -44,7 +44,7 @@ else()
     # macOS (spec 028): the POSIX lock, channel and process spawning Linux
     # uses, with the Library folders and a bundle's install mode.
     list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc posix/process_posix.cc macos/locations_macos.cc
-         common/locations.cc macos/install_macos.cc macos/migration_macos.cc)
+         common/locations.cc macos/install_macos.cc macos/migration_macos.cc macos/desktop_macos.cc)
   elseif(NOT ANDROID)
     list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc linux/desktop_entry.cc posix/process_posix.cc
          linux/locations_xdg.cc common/locations.cc linux/install_linux.cc linux/migration_linux.cc)
@@ -129,6 +129,30 @@ if(KAIWA_LENS_WITH_APP)
         # Needs the application's kEmbeddedIcons: kaiwa_embed_icon().
         linux/icon_linux.cc
     )
+  elseif(APPLE)
+    # macOS (spec 028 T011, contracts/platform-macos.md): Objective-C++
+    # where a service speaks to AppKit, with ARC. Each service a stand-in
+    # until its task, saying so in the log and the session report. OBJCXX is
+    # enabled at the top level.
+    set(KAIWA_PLATFORM_OS
+        macos/platform_macos.mm
+        macos/hotkeys_macos.mm
+        macos/capture_macos.mm
+        macos/overlay_macos.mm
+        macos/display_macos.mm
+        macos/tray_macos.mm
+        macos/clipboard_macos.mm
+        macos/session_lock_macos.mm
+        macos/speech_avfoundation.mm
+        macos/prompt_macos.mm
+        macos/icon_macos.cc
+        posix/crashdump_posix.cc
+        common/session_report.cc
+    )
+    set_source_files_properties(${KAIWA_PLATFORM_OS} PROPERTIES COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
+    find_library(KAIWA_APPKIT AppKit REQUIRED)
+    find_library(KAIWA_COREFOUNDATION CoreFoundation REQUIRED)
+    set(KAIWA_PLATFORM_OS_LIBS ${KAIWA_APPKIT} ${KAIWA_COREFOUNDATION})
   endif()
   if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(X11 REQUIRED)

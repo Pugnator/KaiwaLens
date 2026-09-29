@@ -26,6 +26,29 @@ class SettingsManager;
 namespace Kaiwa::OCR
 {
 
+/// A shared_ptr read and replaced from several threads: what
+/// std::atomic<std::shared_ptr<T>> gives, which libc++ does not have yet
+/// (spec 028, the macOS build). A lock held only while the pointer is
+/// copied; libstdc++'s specialisation is a lock inside too.
+template <typename T> class SharedSlot
+{
+  public:
+    std::shared_ptr<T> load() const
+    {
+        std::lock_guard lock(mutex_);
+        return value_;
+    }
+    void store(std::shared_ptr<T> value)
+    {
+        std::lock_guard lock(mutex_);
+        value_.swap(value); // the old engine is released after the lock
+    }
+
+  private:
+    mutable std::mutex mutex_;
+    std::shared_ptr<T> value_;
+};
+
 /// Thread-safe OCR manager.
 ///
 /// One owned worker thread and a condition-variable queue.
@@ -143,7 +166,7 @@ class OCRManager
     // data race — the control-block refcount is atomic, the pointer object
     // is not (#F03). Always load() into a local and use that, so the engine
     // cannot be swapped out between the null check and the call.
-    std::atomic<std::shared_ptr<IOCREngine>> engine_;
+    SharedSlot<IOCREngine> engine_;
 
     // Worker thread
     std::thread worker_;

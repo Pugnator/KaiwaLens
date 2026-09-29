@@ -82,6 +82,7 @@ std::vector<std::string> describe(const SessionProfile &p)
     std::vector<std::string> lines;
     const char *session = p.session == SessionType::Windows ? "windows"
                           : p.session == SessionType::X11   ? "x11"
+                          : p.session == SessionType::MacOS ? "macos"
                                                             : "wayland";
     lines.push_back(std::format("session={} desktop={} xwayland={}{}", session, p.desktop.empty() ? "-" : p.desktop,
                                 p.xwayland ? "yes" : "no",
@@ -101,6 +102,7 @@ std::vector<std::string> describe(const SessionProfile &p)
     }
     const char *speech = p.speech == SpeechEngine::Sapi               ? "sapi"
                          : p.speech == SpeechEngine::SpeechDispatcher ? "speech-dispatcher"
+                         : p.speech == SpeechEngine::AVSpeech         ? "avspeech"
                                                                       : "none";
     lines.push_back(std::format("speech={} japanese voices={}", speech, p.japaneseVoices));
     return lines;

@@ -37,7 +37,9 @@
  * So on Windows the answer is a SHIPPED bundle, and the flag is off there.
  * The bundle is staged into the output directory by CMakeLists.txt and
  * installed next to the executable, which is what step 3 below looks for.
- * NATIVE_CA is still used where it actually works (macOS SecureTransport).
+ * NATIVE_CA is left for Android. macOS ships the bundle too (spec 028 R6):
+ * with OpenSSL, curl reads the Apple keychain only from 8.17 on, and this
+ * is 8.15, so the flag would have left a Mac with no trust at all.
  *
  * What remains below still earns its place: the explicit VERIFYPEER /
  * VERIFYHOST (never let a fix for a broken download become a silent
@@ -61,13 +63,13 @@ namespace DictManagement
  * @brief Configure certificate trust on @p handle.
  *
  * Order:
- *   1. The OS certificate store — macOS only; see the header for why not
- *      Windows.
+ *   1. The OS certificate store — Android only; see the header for why not
+ *      Windows or macOS.
  *   2. CURL_CA_BUNDLE, for anyone who needs to point at their own.
  *   3. A ca-bundle.crt shipped beside the executable. On Windows this is
  *      the one that matters: it is what a user actually has.
  *   4. On desktop Linux, the system's bundle, wherever the distribution
- *      keeps it.
+ *      keeps it; on macOS, /etc/ssl/cert.pem.
  *   5. MSYS2 locations, i.e. development machines only.
  *
  * @param exeDir The folder of files shipped with the program
@@ -90,8 +92,13 @@ inline std::string applyTlsTrust(CURL *handle, const std::string &exeDir = {})
     curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, 2L);
 
-#if defined(CURLSSLOPT_NATIVE_CA) && !defined(_WIN32) && !(defined(__linux__) && !defined(__ANDROID__))
-    // The OS certificate store. Left ON for macOS, where it works.
+#if defined(CURLSSLOPT_NATIVE_CA) && !defined(_WIN32) && !defined(__APPLE__) &&                                        \
+    !(defined(__linux__) && !defined(__ANDROID__))
+    // The OS certificate store.
+    //
+    // Not on macOS (spec 028 R6): with OpenSSL, curl imports the keychain
+    // only from 8.17 on, and the vendored curl is 8.15. The shipped bundle
+    // at step 3 is what a Mac uses, as Windows does.
     //
     // Not on desktop Linux either (spec 026 T030): with OpenSSL the flag is
     // ignored there, and curl falls back to the bundle path found where it
@@ -133,15 +140,16 @@ inline std::string applyTlsTrust(CURL *handle, const std::string &exeDir = {})
         missing = " (no bundle at " + shipped.string() + ")";
     }
 
-#if defined(__linux__) && !defined(__ANDROID__)
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(__APPLE__)
     // The system's own bundle, where each family of distributions keeps it
-    // (the list Go's crypto/x509 searches). This is what a Linux user has -
-    // not a developer-machine fallback - so KAIWA_TLS_NO_DEV_FALLBACK keeps it.
+    // (the list Go's crypto/x509 searches); macOS keeps one at
+    // /etc/ssl/cert.pem. This is what a Linux user has - not a
+    // developer-machine fallback - so KAIWA_TLS_NO_DEV_FALLBACK keeps it.
     for (const char *path : {"/etc/ssl/certs/ca-certificates.crt",                // Debian, Ubuntu, Arch, Gentoo
                              "/etc/pki/tls/certs/ca-bundle.crt",                  // Fedora, RHEL
                              "/etc/ssl/ca-bundle.pem",                            // openSUSE
                              "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", // CentOS, RHEL 7
-                             "/etc/ssl/cert.pem"})                                // Alpine
+                             "/etc/ssl/cert.pem"})                                // Alpine, macOS
     {
         if (std::filesystem::exists(path, ec))
         {

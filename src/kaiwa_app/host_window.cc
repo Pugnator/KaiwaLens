@@ -83,9 +83,7 @@ bool HostWindow::create()
         glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
         glfwWindowHint(GLFW_FOCUSED, GLFW_FALSE);
     }
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    applyContextHints();
     hintKaiwaWindowIdentity();
     m_window = glfwCreateWindow(64, 64, m_options.name, nullptr, nullptr);
     glfwDefaultWindowHints();

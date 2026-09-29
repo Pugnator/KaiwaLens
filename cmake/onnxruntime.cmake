@@ -1,11 +1,13 @@
 # cmake/onnxruntime.cmake
 # Auto-download and configure ONNX Runtime: Windows x64 (MinGW/GCC
-# compatible), and Linux x64 (spec 026 T033).
+# compatible), Linux x64 (spec 026 T033), and macOS on x86_64 or arm64,
+# whichever this machine is (spec 028 T004).
 #
 # Creates imported target: onnxruntime::onnxruntime
 # Sets ONNXRUNTIME_DIR, ONNXRUNTIME_DLL_PATH (the runtime library to ship
-# beside the binaries: onnxruntime.dll, or libonnxruntime.so.<version> by
-# its soname) and ONNXRUNTIME_RUNTIME_NAME (the file name it ships under).
+# beside the binaries: onnxruntime.dll, libonnxruntime.so.<version> by its
+# soname, or libonnxruntime.<version>.dylib by its install name) and
+# ONNXRUNTIME_RUNTIME_NAME (the file name it ships under).
 
 set(ONNXRUNTIME_VERSION "1.17.3" CACHE STRING "ONNX Runtime version to download")
 set(ONNXRUNTIME_DIR "${CMAKE_BINARY_DIR}/externals/onnxruntime" CACHE PATH "ONNX Runtime extracted directory")
@@ -14,6 +16,24 @@ if(WIN32)
     set(_ORT_ZIP_NAME "onnxruntime-win-x64-${ONNXRUNTIME_VERSION}")
     set(_ORT_ARCHIVE_EXT "zip")
     set(_ORT_HASH_ARGS)
+elseif(APPLE)
+    # One archive per architecture; no universal build (spec 028, Out of
+    # Scope). Pinned (2026-09-29) as the Linux one is: the release assets as
+    # downloaded over TLS from GitHub, 8269089 and 7256903 bytes.
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+        set(_ORT_ARCH "arm64")
+        set(_ORT_SHA256 236c49c9065213b0ec9dec874e3619da3d01cbc8b984bb24291247293454d0f4)
+    else()
+        set(_ORT_ARCH "x86_64")
+        set(_ORT_SHA256 6292ad3d2e095b54b012a9fce7361f39fbac0b75fb6e9b1d9c320874515182e8)
+    endif()
+    set(_ORT_ZIP_NAME "onnxruntime-osx-${_ORT_ARCH}-${ONNXRUNTIME_VERSION}")
+    set(_ORT_ARCHIVE_EXT "tgz")
+    if(ONNXRUNTIME_VERSION STREQUAL "1.17.3")
+        set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=${_ORT_SHA256})
+    else()
+        message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for macOS has no pinned SHA-256 in cmake/onnxruntime.cmake")
+    endif()
 else()
     set(_ORT_ZIP_NAME "onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}")
     set(_ORT_ARCHIVE_EXT "tgz")
@@ -127,6 +147,23 @@ endif()
 # ---------------------------------------------------------------------------
 # 3. Create imported target
 # ---------------------------------------------------------------------------
+if(APPLE)
+    # macOS: the dylib by its install name, @rpath/libonnxruntime.<version>.dylib
+    # as the archive builds it; a bundle carries it in Contents/Frameworks.
+    set(_ORT_DYLIB "${ONNXRUNTIME_DIR}/lib/libonnxruntime.${ONNXRUNTIME_VERSION}.dylib")
+    if(NOT TARGET onnxruntime::onnxruntime)
+        add_library(onnxruntime::onnxruntime SHARED IMPORTED GLOBAL)
+        set_target_properties(onnxruntime::onnxruntime PROPERTIES
+            IMPORTED_LOCATION "${_ORT_DYLIB}"
+            IMPORTED_SONAME "@rpath/libonnxruntime.${ONNXRUNTIME_VERSION}.dylib"
+            INTERFACE_INCLUDE_DIRECTORIES "${ONNXRUNTIME_DIR}/include"
+        )
+    endif()
+    set(ONNXRUNTIME_DLL_PATH "${_ORT_DYLIB}" CACHE FILEPATH "The ONNX Runtime library to ship" FORCE)
+    set(ONNXRUNTIME_RUNTIME_NAME "libonnxruntime.${ONNXRUNTIME_VERSION}.dylib" CACHE STRING "" FORCE)
+    message(STATUS "ONNX Runtime: ${ONNXRUNTIME_DIR} (${_ORT_DYLIB})")
+    return()
+endif()
 if(NOT WIN32)
     # Linux: the shared object by its soname, which is what a binary asks the
     # loader for. It ships in bin/ beside the binaries, found through their

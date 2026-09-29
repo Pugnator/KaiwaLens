@@ -346,6 +346,7 @@ GLFWwindow *captureOverlayInit()
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
     glfwWindowHint(GLFW_FLOATING, GLFW_TRUE);
+    applyContextHints();
     hintKaiwaWindowIdentity();
     GLFWwindow *win = glfwCreateWindow(bounds.width, bounds.height, "KaiwaLens", nullptr, nullptr);
     glfwDefaultWindowHints();

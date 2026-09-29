@@ -46,9 +46,7 @@
 #include <filesystem>
 #include <string>
 
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "util/self_path.hh"
 
 namespace
 {
@@ -66,19 +64,7 @@ std::size_t discard(void *, std::size_t size, std::size_t nmemb, void *)
 /// test exercise the shipped arrangement rather than a bare handle.
 std::string exeDirectory()
 {
-#ifdef _WIN32
-    char buf[MAX_PATH] = {0};
-    const DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH)
-    {
-        return {};
-    }
-    return std::filesystem::path(buf).parent_path().string();
-#else
-    std::error_code ec;
-    const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
-    return ec ? std::string{} : self.parent_path().string();
-#endif
+    return Util::selfPath().parent_path().string();
 }
 
 /// HEAD the URL with the application's own trust configuration.

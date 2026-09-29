@@ -238,7 +238,7 @@ if(KAIWA_WITH_PADDLEOCR)
       "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${ONNXRUNTIME_RUNTIME_NAME}"
     COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} to bin/")
   if(NOT WIN32)
-    set_target_properties(KAIWA_APP PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+    set_target_properties(KAIWA_APP PROPERTIES BUILD_RPATH "${KAIWA_RPATH_SELF}" INSTALL_RPATH "${KAIWA_RPATH_SELF}")
   endif()
   add_dependencies(KAIWA_APP PaddleOCRModels)
 endif()
@@ -254,7 +254,9 @@ else()
     $<$<CONFIG:Debug>:-ggdb;-Og>
     # -O3, IEEE arithmetic: the reasons are in cmake/ocr_shared.cmake.
     $<$<NOT:$<CONFIG:Debug>>:-O3;-fno-math-errno>)
-  target_link_options(KAIWA_APP PRIVATE -Wl,--build-id)
+  if(NOT APPLE) # ld64 has no build ID option; a Mach-O carries LC_UUID (spec 028 T006)
+    target_link_options(KAIWA_APP PRIVATE -Wl,--build-id)
+  endif()
 endif()
 
 # ── KaiwaLens's interface tests (spec 029 T007) ────────────────────────────
