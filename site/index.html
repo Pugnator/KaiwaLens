@@ -104,6 +104,10 @@
     <a id="download" class="button" href="/downloads/">Download KaiwaLens</a>
     <p id="details" class="meta">Windows 10 and 11, 64-bit. Free.</p>
     <p id="sha" class="sha" hidden></p>
+    <p id="linux" class="meta">Linux: <a id="linux-download" href="/downloads/">the package for
+      Ubuntu 26.04</a> (.deb, 64-bit). Install it with
+      <code>sudo apt install ./kaiwalens_&lt;version&gt;_amd64.deb</code>.</p>
+    <p id="linux-sha" class="sha" hidden></p>
   </section>
 
   <h2>Install</h2>
@@ -146,6 +150,21 @@
       }
     })
     .catch(function () { /* the button still leads to the listing */ });
+  // The Linux package, from its own manifest (the same shape, with platform).
+  fetch("/downloads/kaiwa_latest-linux-x86_64-deb.json", { cache: "no-cache" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (m) {
+      if (!m.url || !m.version) return;
+      var a = document.getElementById("linux-download");
+      a.href = m.url;
+      a.textContent = "KaiwaLens " + m.version + " for Ubuntu 26.04";
+      if (m.sha256) {
+        var s = document.getElementById("linux-sha");
+        s.textContent = "SHA-256 " + m.sha256;
+        s.hidden = false;
+      }
+    })
+    .catch(function () { /* the link still leads to the listing */ });
 </script>
 </body>
 </html>

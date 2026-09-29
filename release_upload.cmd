@@ -24,14 +24,24 @@ REM  application under CC BY-SA 4.0 with attribution - see
 REM  THIRD-PARTY-NOTICES.md, which is what makes offering it at all
 REM  permissible.
 REM
+REM  Since 0.70.43 the release is two packages: the Windows installer and
+REM  the Linux .deb (spec 026 US6), built in the Ubuntu 26.04 baseline
+REM  container with Docker (packaging/linux/build_deb_in_container.sh) so
+REM  what is published is what CI tests. Each has its own manifest:
+REM  kaiwa_latest.json for Windows, kaiwa_latest-linux-x86_64-deb.json for
+REM  the .deb (specs/026-linux-port/contracts/update-manifest.md).
+REM
 REM  Usage:  release_upload.cmd                    -> bump, build, publish all
 REM          release_upload.cmd 7                  -> force build number 7
 REM          release_upload.cmd 7 nocorpus         -> skip the corpus
+REM          release_upload.cmd 7 nocorpus nodeb   -> Windows only (no Docker here)
 REM
 REM  nocorpus is the routine case: the corpus changes only when the
 REM  dictionaries are rebuilt, and re-uploading 277 MB with every installer
 REM  fix is a quarter of an hour spent publishing a file that is already
-REM  there. noreadercorpus, its old name, still works.
+REM  there. noreadercorpus, its old name, still works. nodeb is for a
+REM  machine without the container; a release without the .deb leaves the
+REM  Linux manifest at the previous version.
 REM ---------------------------------------------------------------------
 setlocal EnableDelayedExpansion
 
@@ -43,6 +53,16 @@ set "CLI=%BUILD_DIR%\bin\kaiwa_cli.exe"
 set "WITH_READER_CORPUS=1"
 if /I "%~2"=="nocorpus" set "WITH_READER_CORPUS=0"
 if /I "%~2"=="noreadercorpus" set "WITH_READER_CORPUS=0"
+set "WITH_DEB=1"
+if /I "%~2"=="nodeb" set "WITH_DEB=0"
+if /I "%~3"=="nodeb" set "WITH_DEB=0"
+REM  The container image and volumes the Linux package is built in: the
+REM  image mirrors .github/workflows/linux.yml's baseline; the volumes keep
+REM  the build tree and the compiler cache between releases.
+set "DEB_IMAGE=kaiwa-linux-2604:pw"
+set "DEB_WORK_VOLUME=kaiwa-work-2604"
+set "DEB_CCACHE_VOLUME=kaiwa-ccache-2604"
+set "DEB_DIR=%BUILD_DIR%\linux-dist"
 
 REM  The tests run here, before the bump, and nowhere else: not on commits,
 REM  not on pushes (constitution 1.2.0, "Tests run before a version, not
@@ -85,6 +105,8 @@ set "BASE=!BASE: =!"
 set "BUILD_NUMBER=!BUILD_NUMBER: =!"
 set "VERSION=!BASE!.!BUILD_NUMBER!"
 set "APPSETUP=KaiwaLensInstaller-!VERSION!.exe"
+set "DEB=kaiwalens_!VERSION!_amd64.deb"
+set "DEB_MANIFEST=kaiwa_latest-linux-x86_64-deb.json"
 echo     version !VERSION!
 
 git -C "%~dp0." add "src/kaiwa_core/BUILD_NUMBER"
@@ -154,6 +176,49 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "Write-Host ('    %APPSETUP% sha256 ' + $h)"
 if errorlevel 1 goto :fail
 
+if "%WITH_DEB%"=="1" (
+    echo.
+    echo ==^> Building the Linux package at !VERSION! ^(Docker, Ubuntu 26.04; a few minutes^)
+    docker image inspect %DEB_IMAGE% >nul 2>&1
+    if errorlevel 1 (
+        echo.
+        echo The container image %DEB_IMAGE% is not here, or Docker is not running.
+        echo Start Docker, or release the Windows installer alone with nodeb.
+        goto :fail
+    )
+    if not exist "%DEB_DIR%" mkdir "%DEB_DIR%"
+    REM  %~dp0 ends in a backslash, which Docker reads as escaping the colon.
+    set "SRC_DIR=%~dp0"
+    set "SRC_DIR=!SRC_DIR:~0,-1!"
+    set "DEB_LOG=%BUILD_DIR%\release_deb.log"
+    docker run --rm -v "!SRC_DIR!:/src:ro" -v "%DEB_DIR%:/out" -v %DEB_WORK_VOLUME%:/work -v %DEB_CCACHE_VOLUME%:/ccache %DEB_IMAGE% bash /src/packaging/linux/build_deb_in_container.sh !BUILD_NUMBER! >"!DEB_LOG!" 2>&1
+    if errorlevel 1 (
+        echo.
+        echo The Linux package did not build. Full log: !DEB_LOG!
+        powershell -NoProfile -Command "Get-Content '!DEB_LOG!' -Tail 25"
+        goto :fail
+    )
+    if not exist "%DEB_DIR%\%DEB%" (
+        echo ERROR: %DEB_DIR%\%DEB% was not produced. Log: !DEB_LOG!
+        goto :fail
+    )
+    echo ==^> Checksumming the Linux package
+    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+      "$ErrorActionPreference='Stop';" ^
+      "$enc=New-Object Text.UTF8Encoding($false);" ^
+      "$deb='%DEB_DIR%\%DEB%';" ^
+      "$h=(Get-FileHash $deb -Algorithm SHA256).Hash.ToLower();" ^
+      "$m=[ordered]@{version='!VERSION!';" ^
+      "  url='https://kaiwalens.org/downloads/%DEB%';" ^
+      "  sha256=$h; size_bytes=(Get-Item $deb).Length;" ^
+      "  platform='linux-x86_64-deb';" ^
+      "  min_version='0.0.0'; notes='';" ^
+      "  released=(Get-Date -Format s)};" ^
+      "[IO.File]::WriteAllText('%BUILD_DIR%\%DEB_MANIFEST%',($m|ConvertTo-Json),$enc);" ^
+      "Write-Host ('    %DEB% sha256 ' + $h)"
+    if errorlevel 1 goto :fail
+)
+
 set "READER_ARTIFACT="
 if "%WITH_READER_CORPUS%"=="1" (
     if not exist "%CLI%" (
@@ -209,6 +274,13 @@ if errorlevel 1 goto :fail
 scp "%BUILD_DIR%\kaiwa_latest.json" %DEPLOY_HOST%:%DOWNLOAD_ROOT%/kaiwa_latest.json.part
 if errorlevel 1 goto :fail
 
+if "%WITH_DEB%"=="1" (
+    scp "%DEB_DIR%\%DEB%" %DEPLOY_HOST%:%DOWNLOAD_ROOT%/%DEB%.part
+    if errorlevel 1 goto :fail
+    scp "%BUILD_DIR%\%DEB_MANIFEST%" %DEPLOY_HOST%:%DOWNLOAD_ROOT%/%DEB_MANIFEST%.part
+    if errorlevel 1 goto :fail
+)
+
 if "%WITH_READER_CORPUS%"=="1" (
     scp "%BUILD_DIR%\!READER_ARTIFACT!" %DEPLOY_HOST%:%CORPUS_ROOT%/!READER_ARTIFACT!.part
     if errorlevel 1 goto :fail
@@ -226,6 +298,11 @@ if errorlevel 1 goto :fail
 echo ==^> Verifying and publishing
 ssh %DEPLOY_HOST% "set -e; cd %DOWNLOAD_ROOT%; echo -n '    remote sha256: '; sha256sum %APPSETUP%.part | cut -d' ' -f1; mv %APPSETUP%.part %APPSETUP%; mv kaiwa_latest.json.part kaiwa_latest.json; chown www-data:www-data %APPSETUP% kaiwa_latest.json; chmod 644 %APPSETUP% kaiwa_latest.json"
 if errorlevel 1 goto :fail
+
+if "%WITH_DEB%"=="1" (
+    ssh %DEPLOY_HOST% "set -e; cd %DOWNLOAD_ROOT%; echo -n '    deb remote sha256: '; sha256sum %DEB%.part | cut -d' ' -f1; mv %DEB%.part %DEB%; mv %DEB_MANIFEST%.part %DEB_MANIFEST%; chown www-data:www-data %DEB% %DEB_MANIFEST%; chmod 644 %DEB% %DEB_MANIFEST%"
+    if errorlevel 1 goto :fail
+)
 
 if "%WITH_READER_CORPUS%"=="1" (
     ssh %DEPLOY_HOST% "set -e; cd %CORPUS_ROOT%; echo -n '    reader corpus remote sha256: '; sha256sum !READER_ARTIFACT!.part | cut -d' ' -f1; mv !READER_ARTIFACT!.part !READER_ARTIFACT!; mv kaiwa_corpus_manifest.json.part kaiwa_corpus_manifest.json; chown www-data:www-data !READER_ARTIFACT! kaiwa_corpus_manifest.json; chmod 644 !READER_ARTIFACT! kaiwa_corpus_manifest.json"
@@ -270,6 +347,15 @@ REM  kotoba_latest.json and corpus_manifest.json; a pattern that reaches
 REM  them strands every copy of the game.
 ssh %DEPLOY_HOST% "cd %DOWNLOAD_ROOT% && find . -maxdepth 1 -name 'KaiwaLensInstaller-*.exe' -not -name '%APPSETUP%' -delete; rm -f KaiwaLensInstaller-*.exe.part"
 if errorlevel 1 echo     WARNING: server installer cleanup failed - old files remain.
+REM  The .deb only when one was published this run: on a nodeb release the
+REM  Linux manifest still names the previous package.
+if "%WITH_DEB%"=="1" (
+    ssh %DEPLOY_HOST% "cd %DOWNLOAD_ROOT% && find . -maxdepth 1 -name 'kaiwalens_*_amd64.deb' -not -name '%DEB%' -delete; rm -f kaiwalens_*_amd64.deb.part"
+    if errorlevel 1 echo     WARNING: server .deb cleanup failed - old files remain.
+    for %%f in ("%DEB_DIR%\kaiwalens_*_amd64.deb") do (
+        if /I not "%%~nxf"=="%DEB%" del "%%f"
+    )
+)
 REM  Corpus cleanup only when a corpus was published this run: on a
 REM  nocorpus release the live manifest still points at an older
 REM  artifact, and deleting it would strand every client.
@@ -293,6 +379,10 @@ echo.
 echo Published KaiwaLens !VERSION!:
 echo   https://kaiwalens.org/downloads/%APPSETUP%
 echo   https://kaiwalens.org/downloads/kaiwa_latest.json
+if "%WITH_DEB%"=="1" (
+    echo   https://kaiwalens.org/downloads/%DEB%
+    echo   https://kaiwalens.org/downloads/%DEB_MANIFEST%
+)
 if "%WITH_READER_CORPUS%"=="1" (
     echo   https://kaiwalens.org/corpus/!READER_ARTIFACT!
     echo   https://kaiwalens.org/corpus/kaiwa_corpus_manifest.json

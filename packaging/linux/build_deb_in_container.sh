@@ -1,0 +1,41 @@
+#!/bin/bash
+# Build KaiwaLens's .deb at a given build number, inside the Ubuntu 26.04
+# baseline container (release_upload.cmd runs this; docs/RELEASING.md).
+#
+# Mounts the caller provides:
+#   /src     the repository, read-only
+#   /work    the build volume: /work/src is a mirror of /src, /work/build the
+#            incremental build tree (kaiwa-work-2604)
+#   /ccache  the compiler cache (kaiwa-ccache-2604)
+#   /out     where the package is copied
+#
+# Usage: build_deb_in_container.sh <build-number>
+set -euo pipefail
+
+build_number="${1:?build number}"
+[[ "$build_number" =~ ^[0-9]+$ ]] || { echo "build number must be digits: $build_number" >&2; exit 1; }
+
+# The mirror, without what the build never reads: the git store, other
+# build trees, the owner's reference books and the third-party corpora
+# (never published, spec 030).
+rsync -a --delete \
+  --exclude .git --exclude build --exclude 'build-*' --exclude '.claude' \
+  --exclude '*.djvu' --exclude '*.pdf' --exclude tests/data/grammar/third_party \
+  /src/ /work/src/
+
+base=$(head -1 /work/src/src/kaiwa_core/VERSION.txt | tr -d '[:space:]')
+version="${base}.${build_number}"
+deb="kaiwalens_${version}_amd64.deb"
+
+export CCACHE_DIR=/ccache
+cd /work
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+  -DKAIWA_LENS_WITH_APP=ON -DKAIWA_WITH_PADDLEOCR=ON -DKAIWA_REQUIRE_OCR=ON -DKAIWA_WERROR=ON \
+  -DKAIWA_BUILD_NUMBER="$build_number" src
+cmake --build build --target kaiwa_deb
+
+[[ -f "build/$deb" ]] || { echo "build/$deb was not produced" >&2; ls build/*.deb >&2 || true; exit 1; }
+dpkg-deb --info "build/$deb" | grep -E '^ (Package|Version|Depends|Recommends):'
+cp "build/$deb" /out/
+echo "deb: /out/$deb ($(du -m "build/$deb" | cut -f1) MB)"
