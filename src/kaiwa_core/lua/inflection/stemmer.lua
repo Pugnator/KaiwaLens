@@ -723,8 +723,13 @@ local function exists_in_jmdict(candidate)
     return jmdict_ids_for(candidate) ~= nil
 end
 
+local validates_suru_compound
+
 local function validates_with(matcher, candidate)
     local ids = jmdict_ids_for(candidate)
+    if matcher == pos_matches_suru and not ids then
+        return validates_suru_compound(candidate)
+    end
     if not matcher or not ids then
         return false
     end
@@ -739,6 +744,36 @@ local function validates_with(matcher, candidate)
         if ok and type(posList) == "table" then
             for _, pos in ipairs(posList) do
                 if type(pos) == "string" and matcher(pos:lower()) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- 勉強する: JMdict has no such headword, only 勉強, a noun "which takes the
+-- aux. verb suru". Without this a conjugated サ変 compound (勉強した) had no
+-- validated plain form at all (GRAMMAR-CPP-SWEEP 2026-09-29, finding 1).
+validates_suru_compound = function(candidate)
+    local suru = "する"
+    if #candidate <= #suru or candidate:sub(-#suru) ~= suru then
+        return false
+    end
+    local ids = jmdict_ids_for(candidate:sub(1, -#suru - 1))
+    if not ids then
+        return false
+    end
+    for index, id in ipairs(ids) do
+        if index > MAX_IDS_CHECKED then
+            break
+        end
+        local ok, posList = pcall(function()
+            return JmdictSearch.posByID(id)
+        end)
+        if ok and type(posList) == "table" then
+            for _, pos in ipairs(posList) do
+                if type(pos) == "string" and pos:lower():find("takes the aux. verb suru", 1, true) then
                     return true
                 end
             end

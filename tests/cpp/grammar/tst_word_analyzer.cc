@@ -1023,4 +1023,32 @@ TEST_F(WordAnalyzerTest, AmbiguousRareruReportsBothReadings)
     EXPECT_NE(label.find("potential"), std::string::npos) << label;
 }
 
+/**
+ * @test GRAMMAR-CPP-SWEEP 2026-09-29, finding 1: する normalisation kept only
+ * for する itself. It used to fire for every word ending in する, so 愛する,
+ * 関する and 勉強する all came back as する; and a conjugated サ変 compound
+ * (勉強した) had no validated plain form at all, because JMdict lists 勉強,
+ * not 勉強する.
+ */
+TEST_F(WordAnalyzerTest, SuruVerbsKeepTheirOwnLemma)
+{
+    const std::vector<std::pair<const char *, const char *>> cases = {
+        {"愛する", "愛する"},           // a JMdict headword of its own (vs-s)
+        {"関する", "関する"},           // likewise
+        {"勉強する", "勉強する"},       // noun + する
+        {"勉強した", "勉強する"},       // conjugated サ変 compound
+        {"運動しています", "運動する"}, // through ～ている and ～ます
+        {"する", "する"},               // the verb itself
+        {"した", "する"},
+        {"させる", "する"}, // its causative
+    };
+    for (const auto &[word, lemma] : cases)
+    {
+        SCOPED_TRACE(word);
+        const auto result = analyzer->analyze(word);
+        EXPECT_EQ(result.dictionary_form, lemma) << "note: " << result.note;
+        EXPECT_EQ(result.pos, "Irregular verb");
+    }
+}
+
 } // anonymous namespace

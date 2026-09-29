@@ -83,10 +83,12 @@ class WordAnalyzer::Impl
     std::vector<std::string> generateIAdjectiveFallbacks(std::string_view word) const;
     std::vector<std::string> generateNaAdjectiveFallbacks(std::string_view word) const;
     ValidationResult validateCandidate(const Candidate &candidate) const;
+    ValidationResult validateSuruCompound(const Candidate &candidate) const;
     int scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const;
     int scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     std::string sanitizeUniDicLemma(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     bool isLikelySuruConjugation(const std::string &word) const;
+    bool isBareSuruForm(const std::string &word) const;
     void normalizeIrregularResults(const std::string &word, WordAnalysisResult &result) const;
     int jmdictPosPriority(std::string_view normalizedPos) const;
     bool isPosCompatible(CandidateType type, const std::string &pos) const;
@@ -606,30 +608,19 @@ std::vector<std::string> WordAnalyzer::Impl::generateNaAdjectiveFallbacks(std::s
     return results;
 }
 
-bool WordAnalyzer::Impl::isLikelySuruConjugation(const std::string &word) const
+/// する itself, in one of its common forms - not a word that ends in it.
+bool WordAnalyzer::Impl::isBareSuruForm(const std::string &word) const
 {
-    if (word.empty())
-    {
-        return false;
-    }
-
     static const std::array<std::string_view, 8> suruForms = {"する",   "した",       "して",   "します",
                                                               "しない", "しなかった", "しよう", "させる"};
+    return std::find(suruForms.begin(), suruForms.end(), word) != suruForms.end();
+}
 
-    for (const auto form : suruForms)
-    {
-        if (word == form)
-        {
-            return true;
-        }
-    }
-
-    if (word.ends_with("する"))
-    {
-        return true;
-    }
-
-    return false;
+/// Worth offering する as a candidate: する itself, or anything ending in it
+/// (勉強する, 愛する). A candidate only - validation and ranking decide.
+bool WordAnalyzer::Impl::isLikelySuruConjugation(const std::string &word) const
+{
+    return !word.empty() && (isBareSuruForm(word) || word.ends_with("する"));
 }
 
 int WordAnalyzer::Impl::scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const
@@ -821,7 +812,11 @@ void WordAnalyzer::Impl::normalizeIrregularResults(const std::string &word, Word
 {
     const auto lowerPos = toLowerAscii(result.pos);
     const bool looksIrregular = lowerPos.contains("irregular");
-    const bool looksSuruInput = isLikelySuruConjugation(word);
+    // The bare verb only. A word that merely ends in する keeps the lemma it
+    // was validated with: 愛する and 関する are JMdict headwords, and
+    // turning them into する threw that answer away (GRAMMAR-CPP-SWEEP
+    // 2026-09-29, finding 1).
+    const bool looksSuruInput = isBareSuruForm(word);
     if (const bool looksSuruDictionary =
             result.dictionary_form == "スル" || result.dictionary_form == "為る" || result.dictionary_form == "する";
         looksSuruInput || looksSuruDictionary)
@@ -863,7 +858,56 @@ WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateCandidate(const
         return unidicResult;
     }
 
+    if (auto compound = validateSuruCompound(candidate); compound.found)
+    {
+        return compound;
+    }
+
     return ValidationResult{};
+}
+
+/// 勉強する: JMdict has no such headword, only 勉強, a noun marked as taking
+/// する. Without this the only candidate that validated was する itself, and
+/// the analyzer answered する for every サ変 compound (GRAMMAR-CPP-SWEEP
+/// 2026-09-29, finding 1).
+WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateSuruCompound(const Candidate &candidate) const
+{
+    ValidationResult result;
+    constexpr std::string_view kSuru = "する";
+    if (!dictSearch_->jmdict || !candidate.form.ends_with(kSuru) || candidate.form.size() == kSuru.size())
+    {
+        return result;
+    }
+    const std::string stem = candidate.form.substr(0, candidate.form.size() - kSuru.size());
+    try
+    {
+        std::vector<uint32_t> ids = dictSearch_->jmdict->id_by_kanji(stem);
+        const auto byReading = dictSearch_->jmdict->id_by_reading(stem);
+        ids.insert(ids.end(), byReading.begin(), byReading.end());
+        for (const auto id : ids)
+        {
+            for (const auto &pos : dictSearch_->jmdict->pos_by_id(id))
+            {
+                // JMdict's words for vs: "noun or participle which takes the
+                // aux. verb suru".
+                if (toLowerAscii(pos).contains("takes the aux. verb suru"))
+                {
+                    result.found = true;
+                    result.dictionary_form = candidate.form;
+                    result.pos = "Irregular verb";
+                    result.source = "JMdict (noun + する)";
+                    result.surface = candidate.form;
+                    result.lemma = candidate.form;
+                    return result;
+                }
+            }
+        }
+    }
+    catch (const std::runtime_error &ex) // NOSONAR — most specific type for this context
+    {
+        LOG_EXCEPTION("WordAnalyzer::validateSuruCompound", ex);
+    }
+    return result;
 }
 
 bool WordAnalyzer::Impl::isPosCompatible(CandidateType type, const std::string &pos) const
