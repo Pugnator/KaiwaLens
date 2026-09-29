@@ -412,6 +412,16 @@ GLFWwindow *captureOverlayInit()
     glfwSetCursorEnterCallback(win, overlayWindowFocusCb);
     glfwSetKeyCallback(win, captureOverlayKeystrokeCb);
     glfwSetWindowPos(win, bounds.x, bounds.y);
+    if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS)
+    {
+        // Not shown here on macOS. main.cc hides the overlay before its
+        // loop, and a window shown and hidden again before the event loop
+        // has run once never gets its place on the screen: the window server
+        // keeps it at 0x0, and every later show is invisible (2026-09-30:
+        // no KaiwaLens window ever appeared on the Mac). The first screen
+        // that needs it shows it, from the loop.
+        return win;
+    }
     glfwShowWindow(win); // now, transparent and in place
     glfwFocusWindow(win);
     return win;
