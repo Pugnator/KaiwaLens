@@ -659,8 +659,11 @@ constexpr int kCardHostMinH = 360;
 /// ImGui window inside it cannot move out of its way.
 ImVec2 wordCardHostPos(int cardW, int cardH)
 {
-    int workX = 0, workY = 0, workW = 0, workH = 0;
-    glfwGetMonitorWorkarea(getMonitorAtCursor(), &workX, &workY, &workW, &workH);
+    int workX = 0, workY = 0, workW = 1280, workH = 720; // no monitor seen: a sleeping display
+    if (GLFWmonitor *monitor = getMonitorAtCursor(); monitor != nullptr)
+    {
+        glfwGetMonitorWorkarea(monitor, &workX, &workY, &workW, &workH);
+    }
 
     double cursorX = 0.0, cursorY = 0.0;
     getGlobalMousePosX(overlayWindow, &cursorX, &cursorY);
@@ -754,8 +757,11 @@ void drawKaiwa_wordInfoWindow()
     if (enteringLookup)
     {
         auto &settings = Settings::SettingsManager::get();
-        int workX = 0, workY = 0, workW = 0, workH = 0;
-        glfwGetMonitorWorkarea(getMonitorAtCursor(), &workX, &workY, &workW, &workH);
+        int workX = 0, workY = 0, workW = 1280, workH = 720; // no monitor seen: a sleeping display
+        if (GLFWmonitor *monitor = getMonitorAtCursor(); monitor != nullptr)
+        {
+            glfwGetMonitorWorkarea(monitor, &workX, &workY, &workW, &workH);
+        }
         const int width =
             (std::max)(kCardHostMinW, (std::min)(settings.getInt("ui.word_lookup.width", kCardHostDefaultW), workW));
         const int height =

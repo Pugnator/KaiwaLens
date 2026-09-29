@@ -176,6 +176,16 @@ void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
     // honoured. Every caller's number is a preference chosen on somebody's
     // desktop, and a 1366x768 laptop has less room than any of them assume.
     int wax = 0, way = 0, waw = 0, wah = 0;
+    if (monitor == nullptr)
+    {
+        // No display GLFW can see: a sleeping one on macOS is left out, and
+        // a start then (a login item, `--capture`) crashed here in
+        // glfwGetMonitorWorkarea(NULL), 2026-09-30. The size alone, left
+        // where it is: better off-centre than not started.
+        LOG_WARN("Window: no monitor to centre on; sized only\n");
+        glfwSetWindowSize(window, winW, winH);
+        return;
+    }
     glfwGetMonitorWorkarea(monitor, &wax, &way, &waw, &wah);
     if (waw <= 0 || wah <= 0)
     {
