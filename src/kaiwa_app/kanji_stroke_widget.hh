@@ -33,6 +33,20 @@ namespace KaiwaUI
 bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder = true);
 
 /**
+ * @brief The same diagram, large, over the small one while it is hovered:
+ *        call right after drawKanjiStrokes when ImGui::IsItemHovered().
+ *
+ * A small canvas holds a kanji of twenty strokes and more as lines and
+ * numbers on top of each other; this one is as large as the window allows,
+ * up to 360 px, with bigger numbers, on the foreground draw list and kept
+ * inside the window.
+ *
+ * @param codepoint The kanji.
+ * @param cellMin Top-left screen position of the small diagram.
+ */
+void drawKanjiZoom(uint32_t codepoint, ImVec2 cellMin);
+
+/**
  * @brief The Cut quiz canvas (Jukugo D17): the kanji drawn large, every
  *        stroke clickable, the selected ones lit gold.
  *

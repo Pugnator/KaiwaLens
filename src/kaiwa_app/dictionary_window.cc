@@ -281,7 +281,14 @@ void drawKaiwa_dictionaryWindow()
                             {
                                 ImGui::SameLine();
                             }
-                            anyDrawn |= KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(cp), 96.0f);
+                            if (KaiwaUI::drawKanjiStrokes(static_cast<uint32_t>(cp), 96.0f))
+                            {
+                                anyDrawn = true;
+                                if (ImGui::IsItemHovered())
+                                {
+                                    KaiwaUI::drawKanjiZoom(static_cast<uint32_t>(cp), ImGui::GetItemRectMin());
+                                }
+                            }
                         }
                     }
 

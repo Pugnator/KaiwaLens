@@ -1676,7 +1676,14 @@ void drawKaiwa_wordInfoWindow()
             for (const auto &row : s_kanjiRows)
             {
                 ImGui::PushID(static_cast<int>(row.cp));
-                if (!KaiwaUI::drawKanjiStrokes(row.cp, 110.0f))
+                if (KaiwaUI::drawKanjiStrokes(row.cp, 110.0f))
+                {
+                    if (ImGui::IsItemHovered())
+                    {
+                        KaiwaUI::drawKanjiZoom(row.cp, ImGui::GetItemRectMin());
+                    }
+                }
+                else
                 {
                     // No stroke order for it: the character itself, large, so
                     // the readings and meaning beside it say what they are of.

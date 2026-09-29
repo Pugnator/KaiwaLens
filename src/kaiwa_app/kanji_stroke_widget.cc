@@ -94,6 +94,10 @@ ImU32 strokeColour(std::size_t index, std::size_t total, bool showOrder)
     return ImGui::GetColorU32(
         ImVec4(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t, 1.0f));
 }
+/// The strokes and, with @p showOrder, their numbers, on @p draw in the
+/// square at @p origin of edge @p size. The numbers are @p numberPx high.
+void renderStrokes(ImDrawList *draw, ImVec2 origin, float size, const std::vector<Nihongo::KanjiStroke> &strokes,
+                   bool showOrder, float numberPx);
 } // namespace
 
 bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
@@ -103,9 +107,54 @@ bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
     {
         return false;
     }
+    // Numbers sized to the canvas, not to the card's font: at the font's
+    // size a number was a fifth of a small canvas and pushed off it. [H] a
+    // sixth of the canvas, 11 px at least (an eighth, tried first, was too
+    // small to read on the card).
+    const float numberPx = std::clamp(size * 0.16f, 11.0f, (std::max)(11.0f, ImGui::GetFontSize() * 0.6f));
+    renderStrokes(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), size, strokes, showOrder, numberPx);
+    ImGui::Dummy(ImVec2(size, size));
+    return true;
+}
 
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    ImDrawList *draw = ImGui::GetWindowDrawList();
+void drawKanjiZoom(uint32_t codepoint, ImVec2 cellMin)
+{
+    const auto &strokes = strokesFor(codepoint);
+    if (strokes.empty())
+    {
+        return;
+    }
+    // As large as the window allows, up to [H] 360 px: at the card's 110 px
+    // a kanji of twenty strokes and more was lines and numbers on top of
+    // each other (field report, 鶴 on the card, 2026-09-29).
+    const ImGuiViewport *viewport = ImGui::GetMainViewport();
+    const float margin = 8.0f;
+    const float size = (std::min)({360.0f, viewport->WorkSize.x - 2.0f * margin, viewport->WorkSize.y - 2.0f * margin});
+    if (size < 120.0f)
+    {
+        return;
+    }
+    // Over the small diagram, moved in as far as the window needs.
+    const ImVec2 lo(viewport->WorkPos.x + margin, viewport->WorkPos.y + margin);
+    const ImVec2 hi(viewport->WorkPos.x + viewport->WorkSize.x - margin - size,
+                    viewport->WorkPos.y + viewport->WorkSize.y - margin - size);
+    const ImVec2 origin(std::clamp(cellMin.x, lo.x, (std::max)(lo.x, hi.x)),
+                        std::clamp(cellMin.y, lo.y, (std::max)(lo.y, hi.y)));
+    ImDrawList *draw = ImGui::GetForegroundDrawList();
+    const float pad = 10.0f;
+    const float rounding = 8.0f;
+    draw->AddRectFilled(ImVec2(origin.x - pad, origin.y - pad), ImVec2(origin.x + size + pad, origin.y + size + pad),
+                        ImGui::GetColorU32(ImGuiCol_PopupBg), rounding);
+    draw->AddRect(ImVec2(origin.x - pad, origin.y - pad), ImVec2(origin.x + size + pad, origin.y + size + pad),
+                  ImGui::GetColorU32(ImGuiCol_Border), rounding, 0, 1.5f);
+    renderStrokes(draw, origin, size, strokes, /*showOrder=*/true, (std::max)(15.0f, ImGui::GetFontSize() * 0.75f));
+}
+
+namespace
+{
+void renderStrokes(ImDrawList *draw, ImVec2 origin, float size, const std::vector<Nihongo::KanjiStroke> &strokes,
+                   bool showOrder, float numberPx)
+{
     const float scale = size / Nihongo::kKanjiVgViewBox;
     // KanjiVG authors strokes for a 3px pen on a 109px canvas; keep that
     // ratio so small renders do not become hairlines.
@@ -132,11 +181,8 @@ bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
     {
         // Numbers drawn after every stroke so no line covers them, each
         // beside its pen-down point in the clear space behind the stroke
-        // (placeStrokeNumbers). Sized to the canvas, not to the card's font:
-        // at the font's size a number was a fifth of a small canvas and
-        // pushed off it. [H] a sixth of the canvas, 11 px at least (an
-        // eighth, tried first, was too small to read on the card).
-        const float textPx = std::clamp(size * 0.16f, 11.0f, (std::max)(11.0f, ImGui::GetFontSize() * 0.6f));
+        // (placeStrokeNumbers).
+        const float textPx = numberPx;
         const float radius = 0.5f * textPx * (strokes.size() >= 10 ? 1.0f : 0.8f) / scale;
         const auto centres = Nihongo::placeStrokeNumbers(strokes, radius);
         ImFont *font = ImGui::GetFont();
@@ -150,10 +196,8 @@ bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
             draw->AddText(font, textPx, at, ImGui::GetColorU32(ImGuiCol_TextDisabled), label);
         }
     }
-
-    ImGui::Dummy(ImVec2(size, size));
-    return true;
 }
+} // namespace
 
 int drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &selected)
 {
