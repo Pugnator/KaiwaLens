@@ -18,7 +18,7 @@ update.progress.cancelling = Stopping the update…
 update.progress.cancelled = Update stopped.
 
 # == Dictionary download stages ==
-# One phrase per stage the download reports (game_corpus.cc,
+# One phrase per stage the download reports (published_corpus.cc,
 # fetchPublishedCorpus).
 update.corpus.checking = Asking which dictionaries are current.
 update.corpus.downloading = Downloading the dictionaries. You can keep using KaiwaLens while this runs.

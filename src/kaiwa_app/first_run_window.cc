@@ -198,10 +198,9 @@ bool nothingInstalledYet()
 /// The product's face, in the game's visual language: paper tiles carrying
 /// ink glyphs, with gold for the one thing that matters.
 ///
-/// Kotoba Battle sets 大学生 as three tiles joined by gold arrows. KaiwaLens
-/// is 会話 - conversation - read through a lens, so the lens IS the third
-/// element: a gold ring where the game puts its last tile. Same grammar,
-/// different word, which is the point of a shared language.
+/// KaiwaLens is 会話 - conversation - read through a lens, so the lens IS
+/// the third element: two paper tiles joined by gold arrows, then a gold
+/// ring where a third tile would go.
 void drawKaiwaBanner()
 {
     const KaiwaPalette &p = kaiwaTheme();

@@ -16,8 +16,6 @@ settings.theme = Тема
 settings.theme.light = Светлая
 # en: Dark
 settings.theme.dark = Тёмная
-# en: Kotoba Battle keeps its own board colours.
-settings.theme.kotoba_note = У Kotoba Battle свои цвета доски.
 # en: Database path
 settings.database_path = Путь к базе данных
 # en: Romanization

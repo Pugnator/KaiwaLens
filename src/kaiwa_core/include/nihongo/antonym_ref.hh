@@ -12,11 +12,15 @@
  * Spec 021, research R2: a cell holds `word` or `word・N` (1-based sense),
  * several joined by '\n'. Resolution to an entry is the caller's:
  * id_by_kanji first, then id_by_reading.
+ *
+ * The parser for those cells is declared here too. SenseElement's `ant` and
+ * `xref` columns share the format, so one parser serves both.
  */
 #pragma once
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace Search
 {
@@ -32,3 +36,16 @@ struct AntonymRef
     int sourceSense = 0;
 };
 } // namespace Search
+
+namespace Nihongo::Antonym
+{
+/// One parsed dictionary reference: `インナー・1` → {"インナー", 1}.
+struct Ref
+{
+    std::string word;
+    std::optional<int> sense;
+};
+
+/// Split a SenseElement.ant / .xref cell into references. Empty cell → empty.
+std::vector<Ref> parseReferenceCell(const std::string &cell);
+} // namespace Nihongo::Antonym

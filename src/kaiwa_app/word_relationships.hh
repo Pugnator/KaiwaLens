@@ -3,10 +3,8 @@
  * @brief What a word is related to, for the card (spec 022, US3, FR-007).
  *
  * Read from the SEARCH layer - JMdict's homophones and recorded antonyms, the
- * synonym dictionary's family - and never through the Kotoba Battle engine
- * (research R9): the engine owns rounds, pools and a match log, none of which
- * a word card should need, and the OCR app must not depend on the game. The
- * signature enforces it: all this gets is a Search::DictSearch.
+ * synonym dictionary's family (research R9). The signature enforces it: all
+ * this gets is a Search::DictSearch.
  */
 #pragma once
 

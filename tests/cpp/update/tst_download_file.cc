@@ -51,9 +51,9 @@ inline void sendText(SOCKET s, const std::string &text)
 
 namespace
 {
-/// SHA256 of exactly "kotoba update download test payload".
-constexpr const char *kPayload = "kotoba update download test payload";
-constexpr const char *kPayloadSha = "cfc7eaef857dc15a7bce2751b9a6b7c0efc9f149f4b7742f081901585f22a1a0";
+/// SHA256 of exactly "kaiwa update download test payload".
+constexpr const char *kPayload = "kaiwa update download test payload";
+constexpr const char *kPayloadSha = "afa397a1ae356883bbd00c684d7caf3d62dafcb261c5b397d3964a2305b612fb";
 
 std::filesystem::path scratchDir()
 {

@@ -262,14 +262,6 @@ void captureOverlayKeystrokeCb(GLFWwindow * /*window*/, int key, int /*scancode*
             }
         }
 
-        // Reset decorated-window attributes when leaving KotobaBattle so the
-        // overlay doesn't remain in a non-transparent, non-passthrough state.
-        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::KotobaBattle)
-        {
-            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
-            glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
-        }
-
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
     }
 }

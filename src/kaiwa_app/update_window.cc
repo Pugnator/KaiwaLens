@@ -15,7 +15,7 @@
 #include "kaiwalens.hh"
 #include "logger/log.hpp"
 #include "dicts/dict_mgmt.hh"
-#include "dicts/game_corpus.hh"
+#include "dicts/published_corpus.hh"
 #include "nihongo/tokenizer_factory.hh"
 #include "settings/manager.hh"
 

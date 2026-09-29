@@ -2,10 +2,10 @@
 # test engine's hooks, the test engine itself, and the application sources
 # it hosts (#376; spec 029 T002).
 #
-# Two hosts use it: kaiwa_ui_tests (KaiwaLens's screens) and kotoba_ui_tests
-# (the game's). It cannot use the shared kaiwa_imgui library: the engine's
-# hooks are compiled into imgui itself via IMGUI_ENABLE_TEST_ENGINE, so each
-# host needs its own copy with a different macro set. imgui_demo.cpp is here
+# kaiwa_ui_tests (KaiwaLens's screens) is its host. It cannot use the shared
+# kaiwa_imgui library: the engine's hooks are compiled into imgui itself via
+# IMGUI_ENABLE_TEST_ENGINE, so the host needs its own copy with a different
+# macro set. imgui_demo.cpp is here
 # and not in the shared library because ShowMetricsWindow lives in it and
 # imgui_te_ui.cpp calls it.
 #

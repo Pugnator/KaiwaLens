@@ -68,7 +68,6 @@ include(cmake/cppcheck.cmake)
 include(cmake/embedded_assets.cmake)
 include(cmake/KaiwaLanguages.cmake)
 include(cmake/embedded_icons.cmake)
-include(cmake/appimage.cmake)
 include(cmake/deb.cmake)
 include(cmake/strict_warnings.cmake)
 include(cmake/imgui_test_engine.cmake)
@@ -582,33 +581,6 @@ if(KAIWA_LENS_WITH_INSTALLER)
   if(KAIWA_LENS_WITH_APP)
     add_dependencies(BuildInstaller KAIWA_APP)
   endif()
-
-  # Kotoba Battle's own installer (#360): own AppId, own install dir, a
-  # game-specific basic_settings.yml with only the needed dictionaries.
-  configure_file(
-    "${CMAKE_SOURCE_DIR}/installer/kotoba.iss.in"
-    "${CMAKE_BINARY_DIR}/kotoba.iss"
-    @ONLY
-  )
-  # Next to the generated kotoba.iss — Inno resolves relative Source paths
-  # against the script's own directory.
-  configure_file(
-    "${CMAKE_SOURCE_DIR}/installer/kotoba_settings.yml"
-    "${CMAKE_BINARY_DIR}/kotoba_settings.yml"
-    COPYONLY
-  )
-  configure_file(
-    "${CMAKE_SOURCE_DIR}/installer/kotoba.ico"
-    "${CMAKE_BINARY_DIR}/kotoba.ico"
-    COPYONLY
-  )
-  add_custom_target(BuildKotobaInstaller
-                    COMMAND ISCC.exe "${CMAKE_BINARY_DIR}/kotoba.iss"
-                    COMMENT "Building the Kotoba Battle installer using Inno Setup..."
-  )
-  if(KAIWA_LENS_WITH_APP)
-    add_dependencies(BuildKotobaInstaller KOTOBA_APP)
-  endif()
 endif()
 
 # ─── CA bundle, because OpenSSL has no trust store on Windows ────────────────
@@ -807,16 +779,13 @@ if(WIN32 AND MINGW)
     COMMENT "Copying UCRT64 runtime DLLs to ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
   )
 
-  # BOTH installers, not just one. BuildKotobaInstaller was missing this,
-  # and it packages the same build/bin/*.dll wildcard — so with `-j 12` it
-  # could be zipped while CopyRuntimeDeps was still running, producing a
-  # game installer missing whichever DLLs had not landed yet. A race that
-  # only shows up under parallelism is the worst kind to ship blind.
-  foreach(_installer BuildInstaller BuildKotobaInstaller)
-    if(TARGET ${_installer})
-      add_dependencies(${_installer} CopyRuntimeDeps)
-    endif()
-  endforeach()
+  # The installer packages the build/bin/*.dll wildcard, so with `-j 12` it
+  # could be zipped while CopyRuntimeDeps was still running, missing
+  # whichever DLLs had not landed yet. A race that only shows up under
+  # parallelism is the worst kind to ship blind.
+  if(TARGET BuildInstaller)
+    add_dependencies(BuildInstaller CopyRuntimeDeps)
+  endif()
 endif()
 
 add_custom_target(BasicSettings ALL DEPENDS ${BasicSettingsFile})
@@ -871,25 +840,9 @@ if (KAIWA_LENS_WITH_APP)
     target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog nlohmann_json::nlohmann_json)
     add_dependencies(KAIWA_APP KAIWA_CORE)
 
-    # Kotoba Battle as its own application (#360): same battle window and
-    # engine, its own process and shell, no OCR linked. Added after
-    # kaiwa_app so the glfw target it reuses exists.
-    add_subdirectory(src/kotoba_app)
-    target_include_directories(KOTOBA_APP PUBLIC
-      src/kaiwa_core/include
-      src/kaiwa_core/include/dicts
-      src/kaiwa_core/cpp
-      src/kaiwa_core/src)
-    target_include_directories(KOTOBA_APP SYSTEM PUBLIC
-      ${LUA_INCLUDE_DIR}
-      externals/logger
-      externals/yaml-cpp/include)
-    target_link_libraries(KOTOBA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog nlohmann_json::nlohmann_json)
-    add_dependencies(KOTOBA_APP KAIWA_CORE)
-
-    # The standalone ZIP updater (#370) is gone, source and all. Both
-    # shells download their own installer, verify it and hand off to a
-    # silent Inno install (app_update_window.cc / kotoba_app main.cc).
+    # The standalone ZIP updater (#370) is gone, source and all. The
+    # application downloads its own installer, verifies it and hands off to
+    # a silent Inno install (app_update_window.cc).
     # It survived as unbuilt source for a while; it also contained an
     # unsafe archive extraction, so leaving it lying about was a liability
     # for no benefit. git history has it if it is ever wanted.

@@ -174,10 +174,10 @@ jobs:
           ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"
         done
 
-    # kotoba_ui_tests is NOT run here, and the reason is measured rather than
-    # assumed (#379). It drives the real ImGui game window through
-    # imgui_test_engine — 25 tests, about 15 s, green on a developer machine — and
-    # needs a GLFW window with an OpenGL 3.3 core context. Asked directly, run
+    # kaiwa_ui_tests is NOT run here, and the reason is measured rather than
+    # assumed (#379). It drives the real ImGui windows through
+    # imgui_test_engine, green on a developer machine, and needs a GLFW
+    # window with an OpenGL 3.3 core context. Asked directly, run
     # 34048517356 answered:
     #
     #     glfwCreateWindow failed: WGL: The driver does not appear to support

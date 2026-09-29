@@ -267,8 +267,6 @@ void drawKaiwa_settingsWindow()
             {
                 setKaiwaTheme(current == 1 ? KaiwaThemeMode::Dark : KaiwaThemeMode::Light);
             }
-            ImGui::SameLine();
-            ImGui::TextDisabled("%s", ui::tr("settings.theme.kotoba_note"));
 
             ImGui::TextUnformatted(ui::tr("settings.language"));
             ImGui::SameLine();

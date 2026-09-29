@@ -36,7 +36,7 @@ namespace
 
 // UTF-8 as escapes throughout. A Japanese literal that has been through one
 // bad save is indistinguishable from a lookup that found nothing, and this
-// repo has already lost a day to exactly that (src/kotoba_app/ui_tests_main.cc).
+// repo has already lost a day to exactly that.
 constexpr const char *kKoto = "\xe3\x81\x93\xe3\x81\xa8";  // こと
 constexpr const char *kKotoThing = "\xe4\xba\x8b";         // 事
 constexpr const char *kKotoZither = "\xe7\x90\xb4";        // 琴

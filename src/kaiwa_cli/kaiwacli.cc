@@ -9,8 +9,6 @@
 #include <algorithm>
 #include <ranges>
 #include "dict_search.hh"
-#include "learn_cli.hh"
-#include "proto_cli.hh"
 #include "nihongo/tokenizer.hh"
 #include "nihongo/tokenizer_dicts.hh"
 #include "nihongo/tokenizer_factory.hh"
@@ -35,7 +33,7 @@ using enum AcLogLevel;
 // otherwise duplicates its symbols into every translation unit (#381).
 #include "settings/manager.hh"
 #include "update/model_updater.hh"
-#include "dicts/game_corpus.hh"
+#include "dicts/published_corpus.hh"
 
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
 #include <windows.h>
@@ -168,9 +166,7 @@ static int runCli(int argc, char *argv[])
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
     bool listDictionaries = false;
-    std::string gameCorpusOut;
     std::string readerCorpusOut;
-    int gameCorpusSentences = 12;
     std::string corpusManifestUrl;
     std::string corpusOverride;
     std::string fetchCorpusTo;
@@ -192,16 +188,12 @@ static int runCli(int argc, char *argv[])
                  "touching the corpus");
     app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
     app.add_option("--corpus", corpusOverride, "Use this corpus file instead of the configured one (#370)");
-    app.add_option("--fetch-corpus,--fetch-game-corpus", fetchCorpusTo,
+    app.add_option("--fetch-corpus", fetchCorpusTo,
                    "Download a published corpus to this path (the same artifact the apps use)");
     app.add_option("--corpus-manifest", corpusManifestUrl,
-                   "Which corpus --fetch-corpus downloads (default: the game corpus manifest)");
-    app.add_option("--make-game-corpus", gameCorpusOut,
-                   "Write a trimmed, game-only copy of the corpus to this path (#360)");
+                   "Which corpus --fetch-corpus downloads (default: KaiwaLens's corpus manifest)");
     app.add_option("--make-reader-corpus", readerCorpusOut,
                    "Write the reader's published corpus - everything, verified - to this path");
-    app.add_option("--game-corpus-sentences", gameCorpusSentences,
-                   "Sentences kept per word when making a game corpus (0 = all, default 12)");
     app.add_option("--config", configOverride, "Override configuration file path");
     app.add_option("--tokenize", tokenizeInput, "Tokenize a Japanese string into dictionary words");
     app.add_flag("--bidirectional", tokenizeBidirectional,
@@ -275,45 +267,6 @@ static int runCli(int argc, char *argv[])
     auto *ankiCreateDeck = ankiCmd->add_subcommand("create-deck", "Create a new deck in Anki");
     ankiCreateDeck->add_option("name", ankiNewDeckName, "Deck name (use :: for nesting)")->required();
 
-    // ── proto: the card-game prototype lab (GAME_RESEARCH/) ─────────────
-    // Headless on purpose. These are experiments that exist to answer the
-    // questions in GAME_RESEARCH/FINALISTS.md before any of them costs a UI.
-    std::string protoGame = "scopa";
-    int protoSeed = 1;
-    int protoPlayers = 2;
-    int protoWorld = 48;
-    int protoFreq = 800;
-    int protoAuto = 0;
-    int protoDegree = 8;
-    auto *protoCmd = app.add_subcommand("proto", "Play a card-game prototype (GAME_RESEARCH)");
-    protoCmd->add_option("game", protoGame, "scopa | gofish | trick | claim | blind");
-    protoCmd->add_option("--seed", protoSeed, "Deal seed (same seed = same deal)");
-    protoCmd->add_option("--players,-p", protoPlayers, "Seats, including you");
-    protoCmd->add_option("--world", protoWorld, "Kanji in the world (deck size)");
-    protoCmd->add_option("--freq", protoFreq, "Keep kanji at or under this frequency rank (0 = all)");
-    protoCmd->add_option("--degree", protoDegree,
-                         "Thin the world to this average compound degree (0 = leave it dense)");
-    protoCmd->add_option("--auto", protoAuto, "Bot self-play this many games and print statistics");
-
-    // ── learn: a day's run of new words (acquisition, not review) ────────
-    // Headless for the same reason as proto: the question is whether meeting
-    // a word next to a kanji you hold, inside a sentence, and guessing it
-    // before the reveal, is worth a screen. The terminal answers that.
-    std::string learnLevels = "N5";
-    int learnCount = 30;
-    int learnSeed = 0;
-    // Relative to where the command runs, as a file named on a command line
-    // is: not the application's own learn_progress.txt (Data), which a test
-    // run from the build tree would otherwise overwrite (spec 027 T018).
-    std::string learnProgress = "learn_progress.txt";
-    int learnAuto = 0;
-    auto *learnCmd = app.add_subcommand("learn", "Meet a day's batch of new JLPT words");
-    learnCmd->add_option("--level,-l", learnLevels, "N5 | 5,4,3 (tried in that order)");
-    learnCmd->add_option("--count,-n", learnCount, "Words per day");
-    learnCmd->add_option("--seed", learnSeed, "Deal seed (0 = derived from progress)");
-    learnCmd->add_option("--progress", learnProgress, "File of words met so far");
-    learnCmd->add_option("--auto", learnAuto, "Simulate this many days and print how the ordering did");
-
     CLI11_PARSE(app, argc, argv);
 
     if (!configOverride.empty())
@@ -334,8 +287,8 @@ static int runCli(int argc, char *argv[])
     }
 
     // After the config so it wins over it: point every lookup at one file
-    // (#370). Inspecting a game corpus, or any corpus that is not the
-    // installed one, needs no settings surgery.
+    // (#370). Inspecting a corpus that is not the installed one needs no
+    // settings surgery.
     if (!corpusOverride.empty())
     {
         if (!std::filesystem::exists(corpusOverride))
@@ -344,19 +297,6 @@ static int runCli(int argc, char *argv[])
             return 1;
         }
         Settings::setDatabasePathOverrides(corpusOverride, "");
-    }
-
-    // ──────── Daily run ────────
-    if (learnCmd->parsed())
-    {
-        return runLearn(learnLevels, learnCount, static_cast<uint32_t>(learnSeed), learnProgress, learnAuto);
-    }
-
-    // ──────── Prototype lab ────────
-    if (protoCmd->parsed())
-    {
-        return runProtoLab(protoGame, static_cast<uint32_t>(protoSeed), protoPlayers, protoWorld, protoFreq, protoAuto,
-                           protoDegree);
     }
 
     // ──────── Anki subcommand handlers ────────
@@ -429,8 +369,7 @@ static int runCli(int argc, char *argv[])
             if (count < 0)
             {
                 // Anki is not answering. The imported cards still name their
-                // decks, and that is what the game filters on, so report
-                // those rather than nothing.
+                // decks, so report those rather than nothing.
                 count = ac_get_cached_deck_names(anki, &names);
                 fromCache = count > 0;
             }
@@ -944,7 +883,7 @@ static int runCli(int argc, char *argv[])
     if (!fetchCorpusTo.empty())
     {
         const std::string manifest =
-            corpusManifestUrl.empty() ? "https://kaiwalens.org/corpus/corpus_manifest.json" : corpusManifestUrl;
+            corpusManifestUrl.empty() ? "https://kaiwalens.org/corpus/kaiwa_corpus_manifest.json" : corpusManifestUrl;
         const auto result = DictManagement::fetchPublishedCorpus(
             manifest, fetchCorpusTo,
             [](const std::string &stage, int percent)
@@ -969,9 +908,9 @@ static int runCli(int argc, char *argv[])
     if (!readerCorpusOut.empty())
     {
         // What KaiwaLens downloads instead of compiling dictionaries. No
-        // trimming happens here: the reader queries everything the game
-        // trimmer removes, so the artifact is a snapshot of this machine's
-        // corpus, checked first for the dictionaries the reader needs.
+        // trimming happens here: the reader queries every table, so the
+        // artifact is a snapshot of this machine's corpus, checked first for
+        // the dictionaries the reader needs.
         const std::string source = Settings::getMainDatabasePath();
         std::cout << "Building the reader corpus from " << source << std::endl;
 
@@ -984,82 +923,6 @@ static int runCli(int argc, char *argv[])
         }
         std::cout << "Wrote " << readerCorpusOut << " (" << (result.outputBytes / (std::uint64_t{1024} * 1024))
                   << " MB from " << (result.sourceBytes / (std::uint64_t{1024} * 1024)) << " MB)" << std::endl;
-        return 0;
-    }
-
-    if (!gameCorpusOut.empty())
-    {
-        // The mobile shells never compile dictionaries; they download the
-        // output of this command (#360 phase 2, #370 phase 0).
-        const std::string source = Settings::getMainDatabasePath();
-        std::cout << "Building a game corpus from " << source << std::endl;
-
-        DictManagement::GameCorpusOptions options;
-        options.sentencesPerWord = gameCorpusSentences;
-
-        // Which sentences the beginner modes can actually use is a question
-        // only the tokenizer can answer — the games count recognized TOKENS,
-        // particles and all, and no SQL approximation over the index table
-        // agrees with it. So scan the source with the real rig (#138) and
-        // hand the generator the ids that must survive its cap.
-        {
-            std::cout << "  scanning for beginner-level sentences (the level filters need them)" << std::endl;
-            Search::DictSearch search;
-            Tokenizer::JMDictTokenizerDict tokDict(search.jmdict.get());
-            Tokenizer::Options tokOptions;
-            const auto tk = Tokenizer::makeTokenizer(tokDict, tokOptions, nullptr);
-
-            // Floor N4: a superset of the N5-only sentences, so one pass
-            // protects the pool for every level the games offer.
-            constexpr uint32_t kFloor = 4;
-            constexpr float kRatio = 0.75f;
-            for (const uint32_t id : search.example->random_translated_examples(1'000'000))
-            {
-                const std::string sentence = search.example->tatoeba_example(id);
-                if (sentence.empty())
-                {
-                    continue;
-                }
-                const auto tokens = tk->tokenize(sentence);
-                if (tokens.size() < 4 || tokens.size() > 14)
-                {
-                    continue; // never a puzzle, whatever its vocabulary
-                }
-                std::size_t words = 0;
-                std::size_t known = 0;
-                for (const auto &tok : tokens)
-                {
-                    if (!tok.known)
-                    {
-                        continue;
-                    }
-                    ++words;
-                    if (search.jlpt->level_by_word(tok.text) >= kFloor)
-                    {
-                        ++known;
-                    }
-                }
-                if (words != 0 && static_cast<float>(known) >= kRatio * static_cast<float>(words))
-                {
-                    options.protectSentences.push_back(id);
-                }
-            }
-            std::cout << "  " << options.protectSentences.size() << " beginner sentences will be kept whole"
-                      << std::endl;
-        }
-        const auto result = DictManagement::makeGameCorpus(source, gameCorpusOut, options, [](const std::string &line)
-                                                           { std::cout << "  " << line << std::endl; });
-
-        if (!result.ok)
-        {
-            std::cerr << "Game corpus failed: " << result.error << std::endl;
-            return 1;
-        }
-        const double srcMb = static_cast<double>(result.sourceBytes) / 1e6;
-        const double outMb = static_cast<double>(result.outputBytes) / 1e6;
-        std::cout << std::format("Wrote {} — {:.1f} MB from {:.1f} MB ({:.0f}% smaller)", gameCorpusOut, outMb, srcMb,
-                                 srcMb > 0.0 ? (1.0 - outMb / srcMb) * 100.0 : 0.0)
-                  << std::endl;
         return 0;
     }
 

@@ -24,7 +24,7 @@
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "utils.hh"
 #include "update/scratch.hh"
-#include "dicts/game_corpus.hh"
+#include "dicts/published_corpus.hh"
 #include <array>
 #include <atomic>
 #include <vector>

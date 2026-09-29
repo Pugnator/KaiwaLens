@@ -183,8 +183,6 @@ set(CPPSRC
   ${KAIWA_APP_RESOURCES}
   kaiwa_snippet.cc
   anki_deck_window.cc
-  kotoba_battle_window.cc
-  learn_screen.cc
   app_update_window.cc
 )
 
@@ -262,9 +260,9 @@ endif()
 # ── KaiwaLens's interface tests (spec 029 T007) ────────────────────────────
 # Its screens hosted by imgui_test_engine: the word card, the capture popups
 # headless, the reading strip, the update prompt, Settings, the tour, the
-# welcome screen, the menu. They lived in Kotoba Battle's test host until the
-# game left; they rest in Idle now (ui_tests/ui_tests_main.cc). A host is one
-# call: cmake/imgui_test_engine.cmake.
+# welcome screen, the menu. They rest in Idle between tests
+# (ui_tests/ui_tests_main.cc). A host is one call:
+# cmake/imgui_test_engine.cmake.
 kaiwa_ui_test_host(KAIWA_UI_TESTS
   OUTPUT_NAME kaiwa_ui_tests
   ICON "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" ICON_NAME kaiwa

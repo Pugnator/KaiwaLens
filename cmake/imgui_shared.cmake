@@ -1,9 +1,9 @@
 # ─── Dear ImGui, compiled once ───────────────────────────────────────────
 #
-# kaiwa_app and kotoba_app are two shells over the same UI code, and each
-# was compiling the whole of Dear ImGui for itself. Measured from ninja's
-# own log: imgui.cpp 26s, imgui_widgets 17s, imgui_draw 13s, imgui_demo
-# 12s - paid twice, every clean build.
+# One library for every target that draws with ImGui and has no test-engine
+# hooks. Each shell used to compile the whole of Dear ImGui for itself.
+# Measured from ninja's own log: imgui.cpp 26s, imgui_widgets 17s,
+# imgui_draw 13s, imgui_demo 12s - paid per shell, every clean build.
 #
 # imgui_demo.cpp is deliberately absent: the apps never call
 # ShowDemoWindow, and the only caller of anything in that file is
@@ -12,8 +12,7 @@
 # IMGUI_ENABLE_TEST_ENGINE. That target cannot share this library and is
 # not meant to.
 #
-# glad is here too: it is the GL loader both shells link, and it was
-# likewise compiled twice.
+# glad is here too: it is the GL loader the application links.
 
 set(_imgui_dir "${CMAKE_SOURCE_DIR}/src/kaiwa_app/imgui")
 

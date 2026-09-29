@@ -5,8 +5,8 @@
  * WordRelationships runs against the real corpus and skips without JMdict.
  * What it proves beyond the queries themselves (tst_jmdict_relationships.cc
  * covers those): the card gets its answers from a Search::DictSearch and
- * nothing else - no Kotoba engine is built anywhere in this file, and
- * gatherRelationships has no way to be handed one.
+ * nothing else, and gatherRelationships has no way to be handed anything
+ * more.
  *
  * FlashcardSave covers the decisions a save makes without Anki: which field
  * gets what, and what the card says for each outcome.

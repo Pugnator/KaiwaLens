@@ -376,12 +376,12 @@ void CorpusAccessPoint::ensureIndexes()
     static constexpr int kSchemaVersion = 2;
 
     /// user_version at or above this means the corpus was built to a
-    /// deliberate shape (kaiwa_cli --make-game-corpus) and must be left
-    /// alone. Healing is for corpora this application compiled itself; a
-    /// curated one ships exactly the indexes its consumer needs, and
-    /// "helpfully" adding the rest undoes the trimming it exists for. The
-    /// game corpus grew 13.6 MB on first open — the English-gloss search
-    /// index, rebuilt on a phone for a search no game performs (#370).
+    /// deliberate shape - a trimmed one - and must be left alone. Healing
+    /// is for corpora this application compiled itself; a curated one ships
+    /// exactly the indexes its consumer needs, and "helpfully" adding the
+    /// rest undoes the trimming it exists for. A trimmed corpus grew 13.6 MB
+    /// on first open - the English-gloss search index, rebuilt for a search
+    /// its consumer never performs (#370).
     static constexpr int kCuratedCorpus = 1000;
     static constexpr std::array<const char *, 16> kMigrationDrops = {
         "DROP INDEX IF EXISTS idx_gloss_lang_gloss;",

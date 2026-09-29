@@ -141,8 +141,8 @@ TEST_F(ScratchTest, SweepRemovesWhatDeadProcessesLeft)
 
 // ──────────────────────────────────────────────────────────────────────
 // And never one whose process still runs. The KaiwaLens install ships
-// Kotoba Battle beside it; the two can run at once, and one starting up
-// must not delete the other's download in flight. Our own id stands in
+// kaiwa_cli beside the application; the two can run at once, and one
+// starting up must not delete the other's download in flight. Our own id stands in
 // for "a live process" - it is the one live process we can name.
 // ──────────────────────────────────────────────────────────────────────
 TEST_F(ScratchTest, SweepLeavesALiveProcessAlone)

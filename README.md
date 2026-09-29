@@ -136,17 +136,12 @@ list after it updates itself.
 
 ---
 
-## Also in this repository: Kotoba Battle
+## Kotoba Battle
 
-A word-game app with its own installer. It is a side project rather than the
-main event, and it is where new ideas get tried before they earn a place in
-the reader. KaiwaLens does not open it.
-
-It has twelve games built from the same dictionary, a daily challenge, and a
-daily set of new words to learn at the level you pick. It can draw its words
-from your Anki decks.
-
-You can ignore it entirely. Nothing in KaiwaLens depends on it.
+The word game that grew up beside KaiwaLens now lives in its own repository,
+[github.com/Pugnator/KotobaBattle](https://github.com/Pugnator/KotobaBattle).
+Its last release stays downloadable from kaiwalens.org. Nothing in KaiwaLens
+depends on it.
 
 ---
 

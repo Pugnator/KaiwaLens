@@ -2,7 +2,7 @@
  * @file app_update_window.cc
  * @brief ImGui overlay for application update prompts.
  *
- * The flow (ported from Kotoba Battle, #370): check on a worker, offer,
+ * The flow (#370): check on a worker, offer,
  * download the INSTALLER ourselves with a progress bar, verify it against
  * the manifest's SHA256, ask, then hand off to a silent Inno install and
  * exit. The installer waits for this process's named mutex to vanish
@@ -150,7 +150,7 @@ static bool g_overlayRaised = false;
 static ImVec2 g_idleContent{0.0f, 0.0f};
 static ImVec2 g_idleHost{0.0f, 0.0f};
 
-/// The platform's cache folder (spec 027 T007), as Kotoba Battle has it:
+/// The platform's cache folder (spec 027 T007):
 /// %LOCALAPPDATA%\KaiwaLens\updates, ~/.cache/KaiwaLens/updates, or
 /// updates/ in a build tree. A verified installer survives a declined ask,
 /// so the next launch skips the download.

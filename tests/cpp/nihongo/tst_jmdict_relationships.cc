@@ -10,7 +10,6 @@
  * life. Run this test against a binary from before 2026-09-05 and it fails.
  */
 #include "kaiwalens.hh"
-#include "nihongo/word_similarity.hh"
 #include "../dict_requirements.hh"
 
 #include <gtest/gtest.h>
@@ -84,16 +83,6 @@ TEST_F(JmdictRelationships, AntonymsById)
                                            return r.word == "\xE5\x8D\xB1\xE9\x99\xBA"; // 危険
                                        });
     EXPECT_TRUE(hasDanger);
-}
-
-TEST_F(JmdictRelationships, KindsById)
-{
-    const auto noun = search->jmdict->kinds_by_id(idOf("\xE5\xAD\xA6\xE6\xA0\xA1"));             // 学校
-    const auto verb = search->jmdict->kinds_by_id(idOf("\xE9\xA3\x9F\xE3\x81\xB9\xE3\x82\x8B")); // 食べる
-    EXPECT_TRUE(noun.test(Nihongo::KindNoun));
-    EXPECT_TRUE(verb.test(Nihongo::KindVerb));
-    EXPECT_FALSE(verb.test(Nihongo::KindNoun));
-    EXPECT_TRUE(search->jmdict->kinds_by_id(0).none()) << "no entry → no kinds, never a distractor";
 }
 
 // ── Gloss order (field report, 2026-09-10) ──────────────────────────────

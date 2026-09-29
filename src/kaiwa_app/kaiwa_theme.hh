@@ -4,17 +4,15 @@
  *
  * KaiwaLens had no style at all: every window ran Dear ImGui's built-in dark
  * theme over a flat 0.78 grey clear colour, which is what made the welcome and
- * download screens look unfinished next to the game.
+ * download screens look unfinished.
  *
- * The palette is not invented here. Kotoba Battle already established the
- * project's visual language - paper tiles (#F7F3EA) carrying ink glyphs
- * (#1A2030), gold (#B08A2E) for emphasis, over a navy board (#262E42) - and
- * that language is already a light/dark pair. Light is paper with ink on it;
- * dark is the board with paper on it. Same accent either way, because a
- * mid-tone gold is legible on both.
+ * The palette is the project's visual language - paper tiles (#F7F3EA)
+ * carrying ink glyphs (#1A2030), gold (#B08A2E) for emphasis, over a navy
+ * board (#262E42) - and that language is already a light/dark pair. Light is
+ * paper with ink on it; dark is the board with paper on it. Same accent
+ * either way, because a mid-tone gold is legible on both.
  *
- * Light is the default (field request). The game keeps its own dark board on
- * purpose: it is the game's identity, not a theme.
+ * Light is the default (field request).
  */
 #pragma once
 
@@ -151,13 +149,8 @@ const KaiwaPalette &kaiwaTheme();
 
 KaiwaThemeMode kaiwaThemeMode();
 
-/// Choose the palette WITHOUT touching ImGuiStyle.
-///
-/// For a shell that paints its own look but shares screens with the themed
-/// app - kotoba_app draws the same dictionary-download screen over its dark
-/// board. It needs the dark palette's status colours (the light success green
-/// sits at roughly 2.5:1 on that ground) and must not have the application
-/// style imposed on the game.
+/// Choose the palette WITHOUT touching ImGuiStyle: the first half of
+/// applyKaiwaTheme.
 void kaiwaSetPalette(KaiwaThemeMode mode);
 
 /// Rewrite ImGuiStyle from the palette. Safe to call between frames at any
@@ -173,19 +166,6 @@ void applyKaiwaThemeFromSettings();
 /// to call per frame; use this rather than applyKaiwaThemeFromSettings() in a
 /// render loop, which would re-read the config sixty times a second.
 void kaiwaReapplyTheme();
-
-/// Remember ImGui's untouched style. Call once, after CreateContext and
-/// BEFORE the first applyKaiwaTheme.
-void kaiwaCaptureBaselineStyle();
-
-/// Hand ImGui back the style it had before this file touched anything.
-///
-/// Kotoba Battle is a dark board by design - that is the game's identity, not
-/// a theme preference - and it is drawn by the same process as the rest of
-/// the app. Without this, choosing Light would repaint the game's buttons and
-/// panels in paper tones and quietly ruin the one screen nobody asked to
-/// change.
-void kaiwaApplyBaselineStyle();
 
 /// Persist the choice AND apply it.
 void setKaiwaTheme(KaiwaThemeMode mode);

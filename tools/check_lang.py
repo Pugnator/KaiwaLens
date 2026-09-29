@@ -55,10 +55,8 @@ LOADED_FONTS = [ROOT / "fonts" / "NotoSansJP-Regular.ttf"]
 ALLOW_FILE = ROOT / "tools" / "check_lang_allow.txt"
 BASELINE_FILE = ROOT / "tools" / "check_lang_bypass_baseline.txt"
 DICT_MGMT = ROOT / "src" / "kaiwa_core" / "cpp" / "corpus" / "dict_mgmt.cc"
-GAME_CORPUS = ROOT / "src" / "kaiwa_core" / "cpp" / "corpus" / "game_corpus.cc"
+PUBLISHED_CORPUS = ROOT / "src" / "kaiwa_core" / "cpp" / "corpus" / "published_corpus.cc"
 
-# Kotoba Battle is out of scope (spec 024): its screens stay English.
-EXCLUDED_SOURCES = {"kotoba_battle_window.cc", "learn_screen.cc"}
 # Files that build interface text without drawing it themselves. Files that
 # draw (ImGui, GDI text, native menus, message boxes) are found by looking.
 TEXT_MODULES = {
@@ -553,8 +551,6 @@ def scan_source(name: str, src: str) -> list[Finding]:
 def interface_sources(src_dir: Path = SRC_DIR) -> dict[str, str]:
     out = {}
     for f in sorted(src_dir.glob("*.cc")):
-        if f.name in EXCLUDED_SOURCES:
-            continue
         src = f.read_text(encoding="utf-8", errors="replace")
         if f.name in TEXT_MODULES or DRAWS.search(prepared(src)):
             out[f.name] = src
@@ -591,10 +587,10 @@ def core_token_keys() -> list[tuple[str, str]]:
         table = re.search(r"kProgressTexts\[\]\s*=\s*\{(.*?)\};", text, re.DOTALL)
         for m in re.finditer(r'\{\s*"([a-z_.]+)"\s*,\s*"[^"]*"\s*\}', table.group(1) if table else ""):
             keys.append((f"update.progress.{m.group(1)}", "src/kaiwa_core/cpp/corpus/dict_mgmt.cc"))
-    if GAME_CORPUS.exists():
-        text = GAME_CORPUS.read_text(encoding="utf-8", errors="replace")
+    if PUBLISHED_CORPUS.exists():
+        text = PUBLISHED_CORPUS.read_text(encoding="utf-8", errors="replace")
         for stage in sorted(set(re.findall(r'(?:\bsay|\(\*s->progress\))\(\s*"([a-z_]+)"\s*,', text))):
-            keys.append((f"update.corpus.{stage}", "src/kaiwa_core/cpp/corpus/game_corpus.cc"))
+            keys.append((f"update.corpus.{stage}", "src/kaiwa_core/cpp/corpus/published_corpus.cc"))
     return keys
 
 

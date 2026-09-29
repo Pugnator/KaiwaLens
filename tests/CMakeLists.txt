@@ -91,6 +91,12 @@ set(TESTCASE_UNICODE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_kanji_similarity.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_sense_tags.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_stemmer.cc
+    # The reference-cell parser under the card's opposites (spec 021).
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_antonym_ref.cc
+    # The relationship queries, against the real corpus (spec 021).
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_jmdict_relationships.cc
+    # KanjiVG's nesting, flattened to strokes and groups.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_stroke_groups.cc
 )
 
 set(TESTCASE_SETTINGS
@@ -121,34 +127,6 @@ set(TESTCASE_ANKICONNECT
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_session.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_json_fuzz.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_store_stress.cc
-)
-
-set(TESTCASE_KOTOBA
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_feedback.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_battle.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_crossword.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_kanji_duel.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_kanji_forge.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_sentence.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_curriculum.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_pattern_hunt.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_gairaigo.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_scheduler.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_store.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_review_classification.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_word_performance.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_cloze.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_jukugo.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_solitaire.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_chain_puzzle.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_homophone_duel.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_antonym.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_word_similarity.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_jmdict_relationships.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_word_modes.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_game_corpus.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_stroke_groups.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/kotoba/tst_kotoba_bridge.cc
 )
 
 # UI logic without a UI: popup text geometry (click targets, highlight spans).
@@ -186,11 +164,6 @@ set(TESTCASE_UI
     # window — so the card's RANKING compiles in here and can be checked
     # against the real dictionary.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_snippet_ranking.cc
-    # The card-game prototype lab (GAME_RESEARCH/): a smoke test only -
-    # these are experiments, so what is guarded is that they still run.
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_proto_lab.cc
-    # The daily run: deals unmet words, ordered next to held kanji.
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_learn_run.cc
     # What the application greets you with after an install or an update.
     # Renderer-free like the rest of cpp/ui: the version arithmetic and the
     # changelog parser are where this feature can actually be wrong.
@@ -288,28 +261,10 @@ set(ANKI_INTERNAL_SRCS
     ${ANKI_CORE_DIR}/ac_session.cc
 )
 
-# Kotoba Battle internal sources — same reasoning and same caveat as above.
-set(KOTOBA_CORE_DIR ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp/nihongo)
-set(KOTOBA_INTERNAL_SRCS
-    ${KOTOBA_CORE_DIR}/kotoba_feedback.cc
-    ${KOTOBA_CORE_DIR}/kotoba_crossword.cc
-    ${KOTOBA_CORE_DIR}/kotoba_jukugo.cc
-    ${KOTOBA_CORE_DIR}/kotoba_homophone_duel.cc
-    ${KOTOBA_CORE_DIR}/kotoba_antonym.cc
-    ${KOTOBA_CORE_DIR}/word_similarity.cc
-    ${KOTOBA_CORE_DIR}/kotoba_solitaire.cc
-    ${KOTOBA_CORE_DIR}/kotoba_chain_puzzle.cc
-    ${KOTOBA_CORE_DIR}/kotoba_match_log.cc
-    # Compiled in so the review schema can be tested against a real database.
-    # KotobaStore had no tests at all before this (docs/TESTS.md), which is
-    # part of why word_performance's reading key survived as long as it did.
-    #
-    # Only the store. review_scheduler.cc is KAIWA_API-exported and therefore
-    # comes from the DLL like any other public symbol - compiling it here as
-    # well is a multiple-definition link error, which is the same distinction
-    # the ANKI_INTERNAL_SRCS comment above draws: internal sources are built
-    # in, exported ones are linked.
-    ${KOTOBA_CORE_DIR}/kotoba_store.cc
+# The reference-cell parser, internal to the core like the Anki sources
+# above, with the same caveat: it holds no process state.
+set(NIHONGO_INTERNAL_SRCS
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp/nihongo/antonym_ref.cc
 )
 
 set(ALL_TESTS
@@ -323,7 +278,6 @@ set(ALL_TESTS
     ${TESTCASE_GRAMMAR}
     ${TESTCASE_LUABIND}
     ${TESTCASE_ANKICONNECT}
-    ${TESTCASE_KOTOBA}
     ${TESTCASE_TOKENIZER}
     ${TESTCASE_UI}
     ${TESTCASE_PLATFORM}
@@ -336,7 +290,7 @@ set_target_properties(ac_c_contract PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED
 target_include_directories(ac_c_contract PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include)
 kaiwa_strict_warnings(ac_c_contract)
 
-add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${KOTOBA_INTERNAL_SRCS} ${GTestFiles})
+add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${NIHONGO_INTERNAL_SRCS} ${GTestFiles})
 # The applications' manifest, UTF-8 code page included, so the tests run
 # under the code page the applications do (spec 027 T001).
 kaiwa_windows_manifest(KaiwaCPP_tests)

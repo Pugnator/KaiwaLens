@@ -75,8 +75,7 @@ const KaiwaPalette kLight = {
     },
 };
 
-/// The board with paper on it - the game's own ground, so the two products
-/// look like one when the user picks dark.
+/// The board with paper on it.
 const KaiwaPalette kDark = {
     /* ground      */ rgb(0x1A2030),
     /* surface     */ rgb(0x262E42),
@@ -136,13 +135,6 @@ const KaiwaPalette kDark = {
 
 KaiwaThemeMode g_mode = KaiwaThemeMode::Light;
 const KaiwaPalette *g_palette = &kLight;
-
-/// ImGui's own style, as it was before this file touched it. Kept whole
-/// rather than as a colour array: applyKaiwaTheme also rewrites rounding and
-/// padding, so restoring only the colours would leave the game with the
-/// application's geometry.
-ImGuiStyle g_baselineStyle;
-bool g_baselineCaptured = false;
 } // namespace
 
 const KaiwaPalette &kaiwaTheme()
@@ -367,25 +359,6 @@ void kaiwaReapplyTheme()
 {
     RECORD_CALL();
     applyKaiwaTheme(g_mode);
-}
-
-void kaiwaCaptureBaselineStyle()
-{
-    RECORD_CALL();
-    if (!g_baselineCaptured)
-    {
-        g_baselineStyle = ImGui::GetStyle();
-        g_baselineCaptured = true;
-    }
-}
-
-void kaiwaApplyBaselineStyle()
-{
-    RECORD_CALL();
-    if (g_baselineCaptured)
-    {
-        ImGui::GetStyle() = g_baselineStyle;
-    }
 }
 
 void setKaiwaTheme(KaiwaThemeMode mode)

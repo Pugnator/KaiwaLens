@@ -119,22 +119,6 @@ struct AnkiSettings
     AnkiGameSettings game;
 };
 
-struct KotobaBattleSettings
-{
-    std::string wordSource = "dictionary"; // "anki" or "dictionary"
-    std::string jlptFilter;                // "" = any, "N5".."N1"
-    std::string deckFilter;                // "" = all decks
-    int posFilter = 0;                     // 0=All, 1=Nouns, 2=Verbs, 3=Adj, 4=Adv
-    bool excludeLoanWords = false;
-    int wordLenMin = 2;
-    int wordLenMax = 8;
-    int minReviewCount = 0;
-    int kanjiDuelPrompt = 0; // 0=mixed, 1=meaning, 2=reading (#350)
-    int kanjiForgePlace = 0; // 0=pick, 1=place into slots, 2=recall (#352)
-    int lessonFrom = 0;      // curriculum lesson scope (#353); 0 = open end
-    int lessonTo = 0;
-};
-
 class KAIWA_API SettingsManager
 {
   public:
@@ -198,10 +182,6 @@ class KAIWA_API SettingsManager
     /// and a persisted `false` would be a poor place to grow one from.
     std::string getUiTheme() const;
     void setUiTheme(const std::string &theme);
-
-    // KotobaBattle settings
-    KotobaBattleSettings getKotobaBattleSettings() const;
-    bool setKotobaBattleSettings(const KotobaBattleSettings &settings);
 
     /// Directory containing the running executable — the base for
     /// exe-relative resources (config file, models/). Public so consumers

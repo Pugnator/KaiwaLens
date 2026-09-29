@@ -11,9 +11,9 @@ for updates closed the app.
 
 That is now structural rather than a thing to remember. `main()` opens one
 frame per iteration and closes it before the swap; the windows draw into it.
-kotoba_app and the UI-test host do the same. It is also what makes the
-windows testable at all — imgui_test_engine drives a host loop shaped
-exactly like this one, which is how kotoba_ui_tests works.
+The UI-test host does the same. It is also what makes the windows testable
+at all — imgui_test_engine drives a host loop shaped exactly like this one,
+which is how kaiwa_ui_tests works.
 
 This check enforces the arrangement in both directions:
 
@@ -36,14 +36,12 @@ from pathlib import Path
 # Loops that legitimately own a frame. Everything else that draws must not.
 HOSTS = {
     Path("src/kaiwa_app/main.cc"),
-    Path("src/kotoba_app/main.cc"),
-    Path("src/kotoba_app/ui_tests_main.cc"),
     Path("src/kaiwa_app/ui_tests/ui_tests_main.cc"),
 }
 
 # Each folder is read on its own (no recursion): ui_tests is listed because
 # KaiwaLens's test host lives there (spec 029).
-WINDOW_DIRS = [Path("src/kaiwa_app"), Path("src/kaiwa_app/ui_tests"), Path("src/kotoba_app")]
+WINDOW_DIRS = [Path("src/kaiwa_app"), Path("src/kaiwa_app/ui_tests")]
 
 NEWFRAME = re.compile(r"\bImGui::NewFrame\s*\(\s*\)")
 RENDER = re.compile(r"\bImGui::Render\s*\(\s*\)")

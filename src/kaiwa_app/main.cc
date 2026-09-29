@@ -26,11 +26,10 @@
 #include "kaiwa_theme.hh"
 #include "welcome_window.hh"
 #include "kaiwa_runtime.hh"
-#include <nihongo/kotoba_battle.hh>
 
 #include "settings/manager.hh"
 #include <filesystem>
-#include "dicts/game_corpus.hh"
+#include "dicts/published_corpus.hh"
 #include "focus_tour.hh"
 #include "tour_anchors.hh"
 #include "ui_text.hh"
@@ -470,9 +469,7 @@ static int runKaiwaLens(int argc, char **argv)
 
     // Before the first frame: every window reads its colours from the style,
     // so this has to be in place or the first frame flashes ImGui's default
-    // dark over what is now a light application. The baseline is captured
-    // first, because Kotoba Battle is handed it back below.
-    kaiwaCaptureBaselineStyle();
+    // dark over what is now a light application.
     applyKaiwaThemeFromSettings();
 
     ImGuiIO &io = ImGui::GetIO();
@@ -824,19 +821,6 @@ static int runKaiwaLens(int argc, char **argv)
             KaiwaMenu::draw();
         }
 
-        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::KotobaBattle)
-        {
-            // The game is exempt from the application theme. Its dark board is
-            // an identity, not a preference - it is the look this restyle was
-            // asked to imitate - so it gets ImGui's untouched style back and
-            // paints itself exactly as it always has. Swapped HERE rather than
-            // inside the draw function, which is long and returns early in
-            // several places; here the restore cannot be skipped.
-            kaiwaApplyBaselineStyle();
-            drawKaiwa_kotobaBattleWindow();
-            kaiwaReapplyTheme();
-        }
-
         // Always render update prompt overlay (mode-independent)
         drawKaiwa_appUpdatePrompt();
 
@@ -895,9 +879,6 @@ static int runKaiwaLens(int argc, char **argv)
     // Stop background threads FIRST so they don't touch torn-down resources.
     stopHotkeyListener();
     SnippetProcessor::get().stop();
-    // Before shutdown(), not after: it frees what they are still using.
-    joinKotobaBackgroundWork();
-    Kotoba::KotobaBattle::get().shutdown();
     // Cancels a download in flight and joins both updater workers. Before
     // GLFW goes: they post to its event loop, and a joinable thread left
     // for static teardown is std::terminate.

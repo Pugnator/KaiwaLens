@@ -37,7 +37,6 @@ import sys
 # the report in rows nobody is looking for.
 DEFAULT_DIRS = [
     'src/kaiwa_app',
-    'src/kotoba_app',
 ]
 
 SKIP_FILE_PARTS = (

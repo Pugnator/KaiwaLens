@@ -31,13 +31,13 @@
  *      process that died cannot clean up, so the next one does.
  *
  * Why a folder per process rather than one folder emptied wholesale: the
- * KaiwaLens install ships Kotoba Battle beside it, the two can run at once,
- * and "delete everything at startup" would delete the other one's download
- * mid-flight. A folder whose process is alive is never touched.
+ * KaiwaLens install ships kaiwa_cli beside the application, the two can run
+ * at once, and "delete everything at startup" would delete the other one's
+ * download mid-flight. A folder whose process is alive is never touched.
  *
  * Deliberately NOT scratch, because they must outlive the process:
  * `<corpus>.pending` (a verified corpus waiting for the next start, see
- * game_corpus.hh) and a verified installer in updates/ (kept across a
+ * published_corpus.hh) and a verified installer in updates/ (kept across a
  * declined update). Each of those has its own rule, stated where it lives.
  */
 

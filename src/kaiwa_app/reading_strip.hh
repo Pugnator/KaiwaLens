@@ -10,8 +10,8 @@
  *
  * The split is the same one popup_text, popup_interaction, word_card_model and
  * furigana_layout already use in this application, and for a harder reason
- * here: kaiwa_app has NO GUI test harness (the imgui_test_engine host is built
- * only for kotoba_app). Every statement the spec makes about the strip is
+ * here: the interface tests (kaiwa_ui_tests) drive the window, but only a
+ * few paths through it. Every statement the spec makes about the strip is
  * therefore a statement about a function in this file - where it goes, whether
  * it wraps, what colour a word is, what the log records - and the window is
  * reduced to measuring text and drawing.

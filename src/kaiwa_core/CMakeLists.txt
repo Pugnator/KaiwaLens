@@ -19,7 +19,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # symbol we meant to publish from one that leaked. With it OFF the marking is
 # the whole answer, and the resulting table is 629 symbols covering exactly
 # the public types (DictSearch and its sub-searches, KanaProc, SettingsManager,
-# the grammar stack, DictManagement, Notes, KotobaBattle, JlptTraining) with no
+# the grammar stack, DictManagement, Notes, JlptTraining) with no
 # internals in it.
 #
 # Turning it off needed no other change: the markings were already sufficient,
@@ -105,7 +105,7 @@ set(LUABIND_SRCS
 set(CORPUS_SRCS
   ${SRCDIR}/corpus/user_notes.cc
   ${SRCDIR}/corpus/lookup_log.cc
-  ${SRCDIR}/corpus/game_corpus.cc
+  ${SRCDIR}/corpus/published_corpus.cc
   ${SRCDIR}/corpus/base64.cc
   ${SRCDIR}/corpus/errors.cc
   ${SRCDIR}/corpus/utils.cc
@@ -140,6 +140,7 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/furigana.cc
   ${SRCDIR}/nihongo/pitch_accent.cc
   ${SRCDIR}/nihongo/kanji_strokes.cc
+  ${SRCDIR}/nihongo/antonym_ref.cc
   ${SRCDIR}/nihongo/kanji_similarity.cc
   ${SRCDIR}/nihongo/search/dict_search.cc
   ${SRCDIR}/nihongo/search/dict_search_jlpt.cc
@@ -196,43 +197,12 @@ set(ANKI_SRCS
   ${SRCDIR}/nihongo/anki/ankiconnect_api.cc
 )
 
-# Kotoba Battle Block
-set(KOTOBA_SRCS
-  ${SRCDIR}/nihongo/kotoba_battle.cc
-  ${SRCDIR}/nihongo/kotoba_feedback.cc
-  ${SRCDIR}/nihongo/kotoba_store.cc
-  ${SRCDIR}/nihongo/kotoba_crossword.cc
-  ${SRCDIR}/nihongo/kotoba_kanji_duel.cc
-  ${SRCDIR}/nihongo/kotoba_kanji_forge.cc
-  ${SRCDIR}/nihongo/kotoba_sentence.cc
-  ${SRCDIR}/nihongo/kotoba_curriculum.cc
-  ${SRCDIR}/nihongo/kotoba_pattern_hunt.cc
-  ${SRCDIR}/nihongo/kotoba_gairaigo.cc
-  ${SRCDIR}/nihongo/review_scheduler.cc
-  ${SRCDIR}/nihongo/kotoba_homophone_duel.cc
-  ${SRCDIR}/nihongo/kotoba_antonym.cc
+# Runtime Block: the profiler, the voice check, the sense tags and the
+# runtime's start-up, which the applications and the command line share.
+set(RUNTIME_SRCS
   ${SRCDIR}/nihongo/sense_tags.cc
-  ${SRCDIR}/nihongo/word_similarity.cc
   ${SRCDIR}/nihongo/voice_setup.cc
   ${SRCDIR}/metrics/profiler.cc
-  ${SRCDIR}/nihongo/kotoba_cloze.cc
-  ${SRCDIR}/nihongo/kotoba_jukugo.cc
-  # The card-game prototype lab (GAME_RESEARCH/). Headless experiments, not
-  # modes; they exist to answer FINALISTS.md's questions before any of them
-  # costs an ImGui screen.
-  ${SRCDIR}/nihongo/proto_lab.cc
-  ${SRCDIR}/nihongo/proto_scopa.cc
-  ${SRCDIR}/nihongo/proto_gofish.cc
-  ${SRCDIR}/nihongo/proto_trick.cc
-  ${SRCDIR}/nihongo/proto_claim.cc
-  ${SRCDIR}/nihongo/proto_blind.cc
-  # The daily run of new words: the acquisition step none of the modes
-  # has. Headless; driven by kaiwa_cli learn.
-  ${SRCDIR}/nihongo/learn_run.cc
-  ${SRCDIR}/nihongo/kotoba_solitaire.cc
-  ${SRCDIR}/nihongo/kotoba_chain_puzzle.cc
-  ${SRCDIR}/nihongo/kotoba_match_log.cc
-  ${SRCDIR}/nihongo/kotoba_bridge.cc
   ${SRCDIR}/kaiwa_runtime.cc
 )
 
@@ -270,7 +240,7 @@ set(CPPSRC
   ${NIHONGO_SRCS}
   ${TRAINING_SRCS}
   ${ANKI_SRCS}
-  ${KOTOBA_SRCS}
+  ${RUNTIME_SRCS}
   ${TOKENIZER_SRCS}
   ${UPDATE_SRCS}
   ${SETTINGS_SRCS}
@@ -288,12 +258,11 @@ add_library(KAIWA_CORE SHARED ${CPPSRC})
 kaiwa_strict_warnings(KAIWA_CORE)
 
 # MSVC has no inline assembler, so incbin.h can only declare the embedded
-# assets there; these four sources are the ones that ask for them (#381).
+# assets there; these three sources are the ones that ask for them (#381).
 # A no-op on GCC/Clang, which keep the .incbin path.
 kaiwa_add_embedded_assets(KAIWA_CORE
   ${CMAKE_CURRENT_SOURCE_DIR}/${SRCDIR}/settings/manager.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/${SRCDIR}/corpus/jlpt_dict_compiler.cc
-  ${CMAKE_CURRENT_SOURCE_DIR}/${SRCDIR}/nihongo/kotoba_curriculum.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/${SRCDIR}/luabind/resources_map.cc)
 # KAIWA_API reads as dllexport only while building this target; every
 # consumer of the headers gets dllimport (#300). PRIVATE on purpose — the

@@ -14,7 +14,7 @@
 #include "metrics/profiler.hh"
 // The reference-cell parser is shared with the Antonym round on purpose: one
 // grammar for `word` / `word・N` cells, one place for it to be right.
-#include "nihongo/kotoba_antonym.hh"
+#include "nihongo/antonym_ref.hh"
 #include "nihongo/sense_tags.hh"
 #include <algorithm>
 #include <charconv>
@@ -197,7 +197,7 @@ std::vector<uint32_t> JmdictSearch::cross_refs_by_id(uint32_t origId) const
         while (xrefList.executeStep())
         {
             const std::string cell = xrefList.getColumn("xref").getString();
-            for (const auto &ref : Kotoba::Antonym::parseReferenceCell(cell))
+            for (const auto &ref : Nihongo::Antonym::parseReferenceCell(cell))
             {
                 // const_cast: id_by_kanji/id_by_reading are cached lookups
                 // that were never marked const; this method's constness
@@ -270,7 +270,7 @@ std::vector<AntonymRef> JmdictSearch::antonyms_by_id(uint32_t id) const
         while (q.executeStep())
         {
             const int sourceSense = q.getColumn("sense_no").getInt();
-            for (const auto &ref : Kotoba::Antonym::parseReferenceCell(q.getColumn("ant").getString()))
+            for (const auto &ref : Nihongo::Antonym::parseReferenceCell(q.getColumn("ant").getString()))
             {
                 result.push_back(AntonymRef{ref.word, ref.sense, sourceSense});
             }
@@ -282,16 +282,6 @@ std::vector<AntonymRef> JmdictSearch::antonyms_by_id(uint32_t id) const
         return {};
     }
     return result;
-}
-
-Nihongo::WordKinds JmdictSearch::kinds_by_id(uint32_t id)
-{
-    RECORD_CALL();
-    if (id == 0)
-    {
-        return {};
-    }
-    return Nihongo::kindsFromPos(pos_by_id(id));
 }
 
 namespace

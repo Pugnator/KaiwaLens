@@ -1,10 +1,10 @@
 @echo off
 REM ---------------------------------------------------------------------
-REM  Build both Windows installers, and nothing else (#360).
+REM  Build the Windows installer, and nothing else (#360).
 REM
 REM  release_upload.cmd already builds these, but it also bumps the build
 REM  number, COMMITS it, cuts a corpus and uploads to kaiwalens.org. That is
-REM  the wrong tool for "I changed something, give me installers to try":
+REM  the wrong tool for "I changed something, give me an installer to try":
 REM  every such build would burn a release number and push to the server.
 REM  This does the build half on its own.
 REM
@@ -18,8 +18,8 @@ REM  claims to be a published version and is not. 99999 is above anything CI
 REM  will reach, so a custom build always outranks the release it was built
 REM  from and the updater never offers to "upgrade" it backwards.
 REM
-REM  The build directory must be called `build`: installer/*.iss.in reference
-REM  ..\build\bin literally, and Inno resolves those against the generated
+REM  The build directory must be called `build`: installer/kaiwa.iss.in refers
+REM  to ..\build\bin literally, and Inno resolves those against the generated
 REM  script's own directory. A differently named build tree produces an
 REM  installer that silently ships the wrong files, or none.
 REM ---------------------------------------------------------------------
@@ -56,7 +56,6 @@ if errorlevel 1 (
 for /f "usebackq delims=" %%v in ("%ROOT%src\kaiwa_core\VERSION.txt") do set "BASE=%%v"
 set "BASE=!BASE: =!"
 set "VERSION=!BASE!.!BUILD_NUMBER!"
-set "SETUP=KotobaBattleInstaller-!VERSION!.exe"
 set "APPSETUP=KaiwaLensInstaller-!VERSION!.exe"
 
 echo ==^> Version !VERSION!
@@ -93,10 +92,8 @@ if errorlevel 1 (
     goto :fail
 )
 
-REM  Both shells from one build: they share kaiwa_core, so a version that
-REM  exists for one and not the other is an API skew waiting to happen.
-echo ==^> Building both installers
-cmake --build "%BUILD_DIR%" --target BuildKotobaInstaller BuildInstaller >>"%BUILD_LOG%" 2>&1
+echo ==^> Building the installer
+cmake --build "%BUILD_DIR%" --target BuildInstaller >>"%BUILD_LOG%" 2>&1
 if errorlevel 1 (
     echo.
     echo Build failed. Full log: %BUILD_LOG%
@@ -107,22 +104,18 @@ if errorlevel 1 (
 )
 
 REM  Same DLL check the release script gates on. A local installer that
-REM  is missing a runtime DLL behaves exactly like the released one did:
+REM  that is missing a runtime DLL behaves exactly like the released one did:
 REM  fine here, dead on any machine without MSYS2 on PATH.
 echo ==^> Checking the shipped DLL set
 python "%ROOT%tools\check_shipped_dlls.py" "%BUILD_DIR%"
 if errorlevel 1 (
     echo.
-    echo The installers would ship an application that cannot start.
+    echo The installer would ship an application that cannot start.
     goto :fail
 )
 
 REM  Named explicitly rather than globbed. A stale installer from an earlier
 REM  version sitting in bin\ would otherwise pass for this one's output.
-if not exist "%BUILD_DIR%\bin\!SETUP!" (
-    echo ERROR: %BUILD_DIR%\bin\!SETUP! was not produced.
-    goto :fail
-)
 if not exist "%BUILD_DIR%\bin\!APPSETUP!" (
     echo ERROR: %BUILD_DIR%\bin\!APPSETUP! was not produced.
     goto :fail
@@ -131,13 +124,13 @@ if not exist "%BUILD_DIR%\bin\!APPSETUP!" (
 echo.
 echo ==^> Done
 powershell -NoProfile -Command ^
-  "foreach ($n in @('!SETUP!','!APPSETUP!')) {" ^
+  "foreach ($n in @('!APPSETUP!')) {" ^
   "  $f = Get-Item ('%BUILD_DIR%\bin\' + $n);" ^
   "  '{0,14:N0} bytes  {1}' -f $f.Length, $f.FullName }"
 exit /b 0
 
 :usage
-echo Build both Windows installers at a custom version.
+echo Build the Windows installer at a custom version.
 echo.
 echo   build_installers.cmd          version ^<major.minor^>.99999
 echo   build_installers.cmd 7        version ^<major.minor^>.7

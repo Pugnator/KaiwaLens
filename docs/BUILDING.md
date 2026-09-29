@@ -13,7 +13,6 @@ How the code is arranged, and the rules that keep the core free of UI, is in
 | `kaiwa_app` | Windows | **The product.** Translucent overlay: screen-capture OCR, hover-to-lookup, the reading strip, dictionary search, grammar analysis, Anki deck browser, settings. |
 | `kaiwa_cli` | Windows, Linux | Scriptable access to the engine: tokenize, lemmatize, kana/romaji, dictionary updates, Lua automation, Anki push. |
 | `kaiwa_core` | Windows, Linux | The shared engine. Dictionaries, morphology, Unicode, Lua bindings. No UI. |
-| `kotoba_app` | Windows | The word-game app, shipped alongside with its own installer. A side project. |
 | `kaiwa_bench` | Windows | Times the OCR path over a corpus of known screenshots and reports accuracy beside it. |
 
 ## Prerequisites
@@ -118,9 +117,8 @@ unless told `nocorpus`). See [RELEASING.md](RELEASING.md).
   Lua bindings. No UI, ever.
 - `src/kaiwa_app/` — the Windows overlay, the OCR pipeline, the word card, the
   reading strip.
-- `src/kotoba_app/` — the standalone game app. Shares the battle window sources
-  with `kaiwa_app`; no OCR dependencies. Also hosts the ImGui UI tests, because
-  it is the only target in the tree with a GL context and the test engine.
+- `src/kaiwa_app/ui_tests/` — `kaiwa_ui_tests`, the interface tests: the
+  application's windows hosted by imgui_test_engine.
 - `src/kaiwa_cli/` — the command-line client, on
   [CLI11](https://github.com/CLIUtils/CLI11).
 - `src/kaiwa_bench/` — the OCR benchmark.

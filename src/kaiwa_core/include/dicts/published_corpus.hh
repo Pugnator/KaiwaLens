@@ -1,26 +1,15 @@
 /**
- * @file game_corpus.hh
- * @brief The published corpora: how each is built, and how one is fetched.
+ * @file published_corpus.hh
+ * @brief The published corpus: how it is built, and how one is fetched.
  *
- * Two artifacts are published, from the same source corpus on a desktop:
+ * makeReaderCorpus writes the whole corpus (871 MB, 277 MB compressed) as
+ * one verified file for kaiwalens.org; fetchPublishedCorpus downloads and
+ * installs the one a manifest names. Nothing compiles dictionaries on a
+ * user's machine unless they ask it to.
  *
- *   makeGameCorpus   - trimmed to what the games read (~195 MB), for the
- *                      standalone game and the phone.
- *   makeReaderCorpus - the whole thing (871 MB, 277 MB compressed), for
- *                      KaiwaLens, which reads every table the trimmer cuts.
- *
- * fetchPublishedCorpus downloads either one: it is the manifest URL that
- * decides which, and both shells provision through it.
- *
- * The full corpus is ~720 MB because it serves an OCR reading tool: every
- * JMdict gloss language, every Tatoeba sentence and its Russian
- * translations, raw KanjiVG SVG, morphology. A game shell needs a fraction
- * of that, and on mobile the difference decides whether the app ships at
- * all — so the trimming happens here, on a desktop or in CI, and the phone
- * only ever downloads the result. Nothing compiles dictionaries on a phone.
- *
- * Every cut below is a measured one, not a guess; the numbers in the
- * comments come from the real corpus this was developed against.
+ * The game's trimmed corpus and its builder left with Kotoba Battle, for
+ * its own repository (spec 029). Its files on kaiwalens.org stay as they
+ * are.
  */
 
 #pragma once
@@ -36,61 +25,11 @@
 namespace DictManagement
 {
 
-struct GameCorpusOptions
-{
-    /**
-     * @brief Sentences kept per indexed word (0 = keep all).
-     *
-     * The single biggest lever. The corpus averages ~40 sentences per word;
-     * the games sample a handful and stop. Keeping 12 (best examples first)
-     * costs no vocabulary coverage — all ~29k indexed words survive — and
-     * cascades into the sentence and translation tables.
-     */
-    int sentencesPerWord = 12;
-    /// Drop non-English glosses. 70% of GLOSS is German/Dutch/Hungarian/…,
-    /// and the app only ever displays English (gloss_by_id hardcodes it).
-    bool englishGlossesOnly = true;
-    /// Blank KanjiVG's raw SVG column (38 MB): the games draw from the
-    /// parsed stroke table. The column stays so the schema is identical.
-    bool dropRawSvg = true;
-    /**
-     * @brief Tatoeba ids that must survive the cap, whatever it says.
-     *
-     * The level-filtered modes need sentences where nearly every word is
-     * N5/N4, and those are rare — a few hundred in a quarter-million. Which
-     * sentences those are cannot be decided in SQL: the test counts
-     * TOKENIZER tokens (particles included), and a plain-SQL approximation
-     * over the index table picks a different, largely disjoint set — it
-     * measured 142 survivors where the real rig found 13. So the caller
-     * tokenizes and says; kaiwa_cli --make-game-corpus does this.
-     */
-    std::vector<std::uint32_t> protectSentences;
-};
-
-struct GameCorpusResult
-{
-    bool ok = false;
-    std::string error;
-    std::uint64_t sourceBytes = 0;
-    std::uint64_t outputBytes = 0;
-};
-
-/**
- * @brief Write a game-sized copy of @p sourcePath to @p destPath.
- *
- * The source is opened read-only and never modified. @p destPath is
- * overwritten if it exists. @p progress, when set, receives one line per
- * step for CLI reporting.
- */
-KAIWA_API GameCorpusResult makeGameCorpus(const std::string &sourcePath, const std::string &destPath,
-                                          const GameCorpusOptions &options = {},
-                                          const std::function<void(const std::string &)> &progress = {});
-
 /**
  * @brief The reader's corpus: everything, verified, as one file.
  *
- * Deliberately NOT a trim. The OCR reader queries what the game trimmer
- * removes - raw KanjiVG SVG for the stroke widget, UniDic for segmentation
+ * Deliberately NOT a trim. The OCR reader queries what a trim would
+ * remove - raw KanjiVG SVG for the stroke widget, UniDic for segmentation
  * and pitch accent, Russian Tatoeba translations - so the one shape that
  * is provably right is the shape the application builds for itself. The
  * artifact is a snapshot of a corpus this machine compiled, not a
@@ -130,7 +69,7 @@ struct ReaderCorpusResult
  * single file with no WAL to lose and a consistent snapshot even though
  * the source may be open elsewhere.
  *
- * user_version is deliberately left alone. The game corpus marks itself
+ * user_version is deliberately left alone. A trimmed corpus marks itself
  * curated (1000+) so the reader's index self-healing cannot undo its
  * trimming; this corpus IS the untrimmed shape, so healing is exactly
  * what should happen when a later version adds an index.
@@ -220,14 +159,12 @@ KAIWA_API PendingCorpusInstall settleCorpusFiles(const std::string &destPath,
 /**
  * @brief Download the corpus @p manifestUrl names and install it at @p destPath.
  *
- * The counterpart to the builders above: those cut an artifact on a
- * desktop, this one fetches it. Every shell provisions through here - the
- * game, the phone and the reader - and none of them compiles a dictionary;
- * only the manifest URL differs.
+ * The counterpart to the builder above: that one cuts an artifact on a
+ * desktop, this one fetches it.
  *
  * Verifies the SHA-256 the manifest declares BEFORE decompressing: a
  * truncated SQLite file does not announce itself, it fails strangely
- * later, deep inside a game.
+ * later, deep inside a lookup.
  *
  * @param progress Receives (stage, percent); percent is -1 when unknown.
  * @param cancelled Polled during the transfer; returning true aborts.

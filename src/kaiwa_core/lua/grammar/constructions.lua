@@ -480,7 +480,7 @@ local catalogue = {{
     meaning = "do thoroughly / cannot finish doing",
     variants = {"きれない", "切れない", "きれる", "り切る"}
 }, -- ── Curriculum coverage (#271 x #353) ───────────────────────────────
--- The Manabou! Shokyu 2 pack (dicts/curriculum) names 59 patterns; these
+-- The Manabou! Shokyu 2 grammar list names 59 patterns; these
 -- close the catalogue's gaps against that book. Deliberately NOT here:
 -- plain conjugation families (可能・命令/禁止・受身・使役・～ば — the
 -- deinflection engine's domain, not a chain), お～になります／お～します

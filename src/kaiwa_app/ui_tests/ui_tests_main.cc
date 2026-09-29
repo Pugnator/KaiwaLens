@@ -8,10 +8,9 @@
  * included), and a nonzero exit when a test fails. It needs the corpus
  * installed, like the application.
  *
- * Until spec 029 these tests lived in Kotoba Battle's test host and rested on
- * the game's window between tests. They rest in Idle now, as the application
- * does (research R2): nothing of the product is drawn, and restHost() puts
- * the window back the way the next test expects it.
+ * Between tests they rest in Idle, as the application does (spec 029,
+ * research R2): nothing of the product is drawn, and restHost() puts the
+ * window back the way the next test expects it.
  *
  * License note (#292): imgui_test_engine is used under the Dear ImGui
  * Test Engine License - free for individuals, open source and entities

@@ -27,7 +27,6 @@ enum class KaiwaMode
     Settings,
     GrammarAnalysis,
     AnkiDeckBrowser,
-    KotobaBattle,
     WatchSelect, ///< Selecting the region for watch mode (rubber-band UI).
     Watch,       ///< Watch mode armed: region is re-captured and re-OCR'd on change.
     FirstRun,    ///< No corpus yet: licence acceptance + dictionary download (#311).
@@ -68,24 +67,6 @@ void drawKaiwa_dictionaryWindow();
 void drawKaiwa_settingsWindow();
 void drawKaiwa_grammarWindow();
 void drawKaiwa_ankiDeckWindow();
-void drawKaiwa_kotobaBattleWindow();
-/// Tell the battle window its host window is already centred, so its
-/// first frame does not move it again. The standalone game places the
-/// window BEFORE the splash; jumping to a new position seconds later —
-/// splash here, game there — read as a glitch (field feedback). The OCR
-/// app never calls this and keeps the first-frame centring it needs.
-void kotobaBattleWindowAlreadyPlaced();
-/// Wait for the battle window's background workers — round start, lazy
-/// init, word-pool reload — to finish.
-///
-/// Call this before KotobaBattle::shutdown(). shutdown() drops the store,
-/// the dictionary connection and the word pool, and those workers are the
-/// threads still using them (#F04).
-void joinKotobaBackgroundWork();
-/// The game's banner - tile chain, name, status line - drawn into the
-/// CURRENT window at @p centerY (0..1). Shared by the standalone shell's
-/// startup splash and the in-game loading screen.
-void drawKotobaBanner(const char *status, float centerY);
 void drawKaiwa_appUpdatePrompt();
 void startBackgroundUpdateCheck();
 void triggerManualUpdateCheck();

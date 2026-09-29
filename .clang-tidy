@@ -38,4 +38,4 @@ Checks: >
   -cert-dcl51-cpp,
   -cert-int09-c,
   -clang-analyzer-optin.performance.Padding
-HeaderFilterRegex: '(src/(kaiwa_core|kaiwa_platform|kaiwa_app/(jtext|ocr)|kotoba_app|kaiwa_cli|kaiwa_bench)|tests/cpp)/'
+HeaderFilterRegex: '(src/(kaiwa_core|kaiwa_platform|kaiwa_app/(jtext|ocr)|kaiwa_cli|kaiwa_bench)|tests/cpp)/'

@@ -4,7 +4,6 @@
 #include "dicts/query_cache.hh"
 #include "search_request.hh"
 #include "nihongo.hh"
-#include "nihongo/word_similarity.hh"
 #include "nihongo/antonym_ref.hh"
 #include "nihongo/sense_tags.hh"
 #include <iterator>
@@ -58,8 +57,6 @@ class JmdictSearch
     std::vector<uint32_t> homophones_by_reading(const std::string &reb);
     /// Curated antonym references on any sense of `id` (research R2).
     std::vector<AntonymRef> antonyms_by_id(uint32_t id) const;
-    /// Coarse kind of word from POS (research R4); empty when no POS row.
-    Nihongo::WordKinds kinds_by_id(uint32_t id);
     std::vector<std::string> misc_list() const;
     std::vector<std::string> dialect_list() const;
     std::vector<std::string> fields_list() const;

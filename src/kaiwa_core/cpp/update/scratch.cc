@@ -198,8 +198,8 @@ SweepReport sweep(const fs::path &under)
         const bool processFolder = err == std::errc() && ptr == name.data() + name.size();
 
         // A folder named for a process that still runs belongs to it -
-        // including this one, and including a Kotoba Battle started from
-        // the same install that is downloading right now.
+        // including this one, and including a kaiwa_cli started from the
+        // same install that is downloading right now.
         if (processFolder && (pid == self || processAlive(pid)))
         {
             continue;

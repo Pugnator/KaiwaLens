@@ -10,7 +10,6 @@ settings.appearance = Appearance
 settings.theme = Theme
 settings.theme.light = Light
 settings.theme.dark = Dark
-settings.theme.kotoba_note = Kotoba Battle keeps its own board colours.
 # The interface language. {name} is a language's name in itself, such as
 # Русский; a draft is a translation nobody fluent has reviewed yet.
 settings.language = Language
