@@ -2,7 +2,8 @@
 """The platform boundary's guard (spec 026, FR-017, research R17).
 
 After the Linux port, the only code in the tree that may speak to an
-operating system is src/kaiwa_platform/win32/ and src/kaiwa_platform/linux/.
+operating system is src/kaiwa_platform/win32/, linux/, macos/ and posix/
+(what Linux and macOS share; spec 028 T012).
 This finds everything else that does, and every include or CMakeLists.txt
 whose name only matches the file on disk when case is ignored - Windows
 forgives that and Linux does not, so it would reach Linux only as a build
@@ -33,12 +34,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "data" / "platform_boundary"
 
-SOURCE_EXT = {".cc", ".cpp", ".c", ".hpp", ".h", ".hh", ".inc"}
+# .mm and .m: macOS's Objective-C++ and Objective-C (spec 028).
+SOURCE_EXT = {".cc", ".cpp", ".c", ".hpp", ".h", ".hh", ".inc", ".mm", ".m"}
 
 # Directories whose OS code is allowed or not ours to police.
 ALLOWED = [
     "src/kaiwa_platform/win32",
     "src/kaiwa_platform/linux",
+    "src/kaiwa_platform/macos",
+    "src/kaiwa_platform/posix",
     "src/kaiwa_core",
     "src/kaiwa_cli",
     "src/llm",
@@ -66,7 +70,10 @@ OS_HEADERS = re.compile(
         wincrypt\.h | winhttp\.h | wininet\.h | mmsystem\.h | knownfolders\.h | io\.h | direct\.h |
         x11/.* | xcb/.* | dbus/.* | pipewire/.* | spa/.* | wayland-.* | libspeechd\.h | speech-dispatcher/.* |
         sys/socket\.h | sys/un\.h | sys/file\.h | sys/mman\.h | sys/ipc\.h | sys/shm\.h | dlfcn\.h |
-        glfw/glfw3native\.h
+        glfw/glfw3native\.h |
+        cocoa/.* | appkit/.* | foundation/.* | carbon/.* | coregraphics/.* | corefoundation/.* |
+        screencapturekit/.* | avfoundation/.* | usernotifications/.* | applicationservices/.* |
+        objc/.* | mach-o/dyld\.h
     )$""",
     re.IGNORECASE | re.VERBOSE,
 )
@@ -104,6 +111,10 @@ XOpenDisplay XCloseDisplay XGrabKey XUngrabKey XQueryPointer XShapeCombineRectan
 XShmGetImage XGetImage XFixesSelectSelectionInput XChangeProperty XInternAtom XSendEvent
 dbus_connection_open dbus_bus_get dbus_message_new_method_call pw_init pw_stream_new
 spd_open spd_say dlopen dlsym flock
+NSWindow NSApp NSApplication NSStatusItem NSMenu NSAlert NSPasteboard NSEvent NSScreen NSString
+CGDisplayCreateImage CGMainDisplayID CGPreflightScreenCaptureAccess CGRequestScreenCaptureAccess
+RegisterEventHotKey UnregisterEventHotKey SCScreenshotManager AVSpeechSynthesizer
+glfwGetCocoaWindow glfwGetCocoaMonitor _NSGetExecutablePath
 """.split()
 IDENT_RE = re.compile(r"\b(" + "|".join(sorted(set(OS_IDENTIFIERS), key=len, reverse=True)) + r")\b")
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
@@ -279,6 +290,7 @@ def self_test() -> int:
         "src/app/native_glfw.cc": ["exposes native GLFW handles", "includes OS header <GLFW/glfw3native.h>"],
         "src/app/wrong_case.cc": ["include 'Lib/Header.hpp' matches"],
         "src/app/Cmakelists.txt": ["named 'Cmakelists.txt'"],
+        "src/app/uses_cocoa.mm": ["includes OS header <Cocoa/Cocoa.h>", "uses NSWindow", "uses glfwGetCocoaWindow"],
     }
     ok = True
     for path, needles in expect.items():
@@ -287,7 +299,8 @@ def self_test() -> int:
             if not any(g.startswith(needle) for g in got):
                 print(f"self-test: {path} should report '{needle}', got {got}")
                 ok = False
-    for clean in ("src/app/clean.cc", "src/kaiwa_platform/win32/allowed.cc", "src/app/comments_only.cc"):
+    for clean in ("src/app/clean.cc", "src/kaiwa_platform/win32/allowed.cc", "src/kaiwa_platform/macos/allowed.mm",
+                  "src/app/comments_only.cc"):
         if findings.get(clean):
             print(f"self-test: {clean} should be clean, got {findings[clean]}")
             ok = False
