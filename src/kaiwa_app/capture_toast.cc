@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <cmath>
 
 namespace CaptureToast
 {
@@ -62,8 +63,8 @@ void show(const std::string &text, bool error, int x, int y)
     float textWidth = 0.0f;
     g_host.withContext(
         [&] { textWidth = g_host.font()->CalcTextSizeA(kTextSize * g_scale, FLT_MAX, 0.0f, g_text.c_str()).x; });
-    const int width = static_cast<int>((std::max)(kMinWidth * g_scale, textWidth + 2 * kMargin * g_scale) + 0.5f);
-    const int height = static_cast<int>(kHeight * g_scale + 0.5f);
+    const int width = static_cast<int>(std::lround((std::max)(kMinWidth * g_scale, textWidth + 2 * kMargin * g_scale)));
+    const int height = static_cast<int>(std::lround(kHeight * g_scale));
     g_host.place(x, y, width, height);
     g_host.setInputRegion({}); // every click reaches what is below
     g_host.show();

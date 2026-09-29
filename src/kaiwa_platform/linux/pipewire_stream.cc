@@ -72,8 +72,7 @@ template <typename Fn> bool load(void *handle, Fn &fn, const char *name, std::st
         return false;
     }
     // A function pointer from dlsym's object pointer, as POSIX means it.
-    static_assert(sizeof(fn) == sizeof(symbol));
-    std::memcpy(&fn, &symbol, sizeof(fn));
+    fn = reinterpret_cast<Fn>(symbol);
     return true;
 }
 
@@ -88,7 +87,9 @@ const Api *api(std::string &reason)
         loaded.handle = dlopen("libpipewire-0.3.so.0", RTLD_NOW | RTLD_LOCAL);
         if (loaded.handle == nullptr)
         {
-            const char *why = dlerror();
+            // Under g_apiMutex, and dlopen is called nowhere else here: the
+            // one caller of dlerror reads its own failure.
+            const char *why = dlerror(); // NOLINT(concurrency-mt-unsafe)
             g_apiReason = why != nullptr ? why : "libpipewire-0.3.so.0 cannot be loaded";
         }
         else
@@ -414,9 +415,11 @@ bool Streams::Impl::open(int fd, const std::vector<std::uint32_t> &nodes, std::s
                             SPA_FORMAT_VIDEO_framerate, SPA_POD_CHOICE_RANGE_Fraction(&rateDefault, &rateMin, &rateMax),
                             0);
         const spa_pod *params[1] = {static_cast<const spa_pod *>(spa_pod_builder_pop(&builder, &frame))};
-        const int connected = api->streamConnect(
-            state->stream, PW_DIRECTION_INPUT, node,
-            static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), params, 1);
+        // pw_stream_flags is a flag set the C API combines with |; C++ needs
+        // the cast, and the combined value is one the library expects.
+        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+        const auto flags = static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS);
+        const int connected = api->streamConnect(state->stream, PW_DIRECTION_INPUT, node, flags, params, 1);
         if (connected < 0)
         {
             LOG_ERROR("PipeWire: node {} refused the connection ({})\n", node, connected);
