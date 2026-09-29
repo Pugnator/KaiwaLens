@@ -56,8 +56,12 @@ naming the entry, its page and §, the example and the path; a path that
 starts resolving is printed as `RAISE`. `py -3 tools/grammar_corpus.py
 record <source>` runs both halves and rewrites the recorded statuses for a
 person to commit; `report` prints them with the not-covered entries in the
-book's order (the backlog). Both halves together ran in under 10 s on the
-S1 slice (2026-09-29).
+book's order (the backlog). Measured 2026-09-29 on the S1 slice (59 families, 10 patterns, 520
+generated cases): the Lua half 0.5 s, the C++ half 10 s (its cost is the
+card, which looks each example up as the application does); under the 30 s
+of research R12 together. `ctest -N -L corpus` lists `lua_grammar_corpus`;
+`tools/release_check.py --run-tests` runs every suite in `tests/lua/suites.txt`,
+so the version gate picks both halves up.
 
 First statuses, `lavrentiev` §36–§97, recorded 2026-09-29: families 17
 covered, 23 partial, 19 none (of 59); patterns 9 covered, 1 none (of 10).

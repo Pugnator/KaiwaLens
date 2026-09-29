@@ -739,6 +739,20 @@ local function exists_in_jmdict(candidate)
     return jmdict_ids_for(candidate) ~= nil
 end
 
+-- Whether JMdict answers at all (食べる is in every copy): asked once. Without
+-- it the stemmer falls back to its catalog guesses, as it did before the
+-- dictionaries were downloaded on first start.
+local dictionary_present_cache = nil
+local function dictionary_present()
+    if dictionary_present_cache == nil then
+        local ok, ids = pcall(function()
+            return JmdictSearch.IDbyKanji("食べる")
+        end)
+        dictionary_present_cache = ok and type(ids) == "table" and #ids > 0
+    end
+    return dictionary_present_cache
+end
+
 local validates_suru_compound
 
 local function validates_with(matcher, candidate)
@@ -968,6 +982,13 @@ function Stemmer.getBestPlainForm(word)
         if validates_with(chain_class_matchers[class], word) then
             return word
         end
+    end
+
+    -- With the dictionary present, nothing validated means the word is not an
+    -- inflected verb or adjective the dictionary knows: no answer, rather than
+    -- an ichidan guess (本 → 本る, から → からる) for a consumer to display.
+    if dictionary_present() then
+        return nil
     end
 
     -- Legacy fallback for unknown verbs and dictionary-less environments.
