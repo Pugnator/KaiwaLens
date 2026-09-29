@@ -7,6 +7,7 @@
 #include "nihongo/tokenizer_dicts.hh"
 #include "nihongo/tokenizer_factory.hh"
 #include "nihongo/grammar/unidic_lemmatizer_source.hh"
+#include "nihongo/grammar/constructions.hh"
 #include "logger/log.hpp"
 #include <algorithm>
 #include <map>
@@ -628,6 +629,26 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
                     rememberWhole(MatchRank::WholeSpanStem, alt);
                 }
             }
+        }
+    }
+
+    // ── A construction is grammar, not words (field report, 2026-09-29) ──
+    //
+    // Pointing into ～てからでなければ looks up that text, and no dictionary
+    // has it. Taken apart it is て|から|で|なければ, and the first piece, て,
+    // led the card as 手 "hand". When the whole text is one construction and
+    // nothing answered for it whole, the card has no entry and says what the
+    // construction means instead (word_info_window.cc).
+    if (candidatesFound.empty() && !snippetText.empty())
+    {
+        const Grammar::ConstructionFinder finder; // not thread-safe: one per call, like the stemmer above
+        const auto matches = finder.find(snippetText);
+        if (std::any_of(matches.begin(), matches.end(),
+                        [&](const Grammar::ConstructionMatch &m) { return m.surface == snippetText; }))
+        {
+            LOG_DEBUG("Snippet '{}' is a construction; no word entries\n", snippetText);
+            newInfo.ok = true;
+            return newInfo;
         }
     }
 

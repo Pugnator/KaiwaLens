@@ -179,6 +179,13 @@ local catalogue = {{
     meaning = "after doing",
     variants = {"てから", "でから"}
 }, {
+    -- Longer than ～てから, so it wins wherever both match.
+    id = "not-until-after",
+    name = "～てからでないと (not until after)",
+    meaning = "not until after doing; only once it is done",
+    variants = {"てからでないと", "でからでないと", "てからでなければ", "でからでなければ", "てからじゃないと",
+                "でからじゃないと"}
+}, {
     id = "without-doing",
     name = "～ずに (without doing)",
     meaning = "without doing",

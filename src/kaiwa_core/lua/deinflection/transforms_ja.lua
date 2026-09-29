@@ -162,6 +162,10 @@ M.transforms = {
         rules = {
             r("ていく", "て", {"v5"}, {"te"}),
             r("でいく", "で", {"v5"}, {"te"}),
+            -- The spoken contraction: 持ってく, and through the godan
+            -- negative, 持ってかない.
+            r("てく", "て", {"v5"}, {"te"}),
+            r("でく", "で", {"v5"}, {"te"}),
             r("てくる", "て", {"vk"}, {"te"}),
             r("でくる", "で", {"vk"}, {"te"})
         }
@@ -442,14 +446,6 @@ M.transforms = {
         rules = {
             r("ん", "ない", {}, {"nai"}),
             r("へん", "ない", {}, {"nai"})
-        }
-    }, {
-        id = "chau_teru_stems",
-        name = "colloquial stem contraction",
-        description = "Speech contractions that drop a mora (とく < ておく, どく < でおく).",
-        rules = {
-            r("てか", "て", {}, {"te"}),
-            r("でか", "で", {}, {"te"})
         }
     }, {
         id = "zaru",

@@ -208,3 +208,24 @@ TEST_F(SnippetRanking, AKanjiLookupIsUnaffected)
     const std::size_t zither = rankOf(*search, ids, kKotoZither);
     EXPECT_EQ(zither, 0u) << "looking up \xe7\x90\xb4 should answer \xe7\x90\xb4";
 }
+
+// ──────────────────────────────────────────────────────────────────────
+// A construction on its own is grammar, not a word (field report,
+// 2026-09-29): ～てからでなければ and ～ておく taken apart led with て, 手.
+// ──────────────────────────────────────────────────────────────────────
+TEST_F(SnippetRanking, AConstructionOnItsOwnHasNoWordEntries)
+{
+    // てからでなければ, ておいて
+    for (const char *construction :
+         {"\xe3\x81\xa6\xe3\x81\x8b\xe3\x82\x89\xe3\x81\xa7\xe3\x81\xaa\xe3\x81\x91\xe3\x82\x8c\xe3\x81\xb0",
+          "\xe3\x81\xa6\xe3\x81\x8a\xe3\x81\x84\xe3\x81\xa6"})
+    {
+        SCOPED_TRACE(construction);
+        const SnippetInfo info = buildSnippetCard(*search, construction, /*includeExamples=*/false);
+        EXPECT_TRUE(info.ok);
+        EXPECT_TRUE(info.getWords().empty()) << "the card was given word entries for a construction";
+    }
+    // A construction that IS a dictionary word keeps its entry: でなければ.
+    const auto ids = rankedIds(*search, "\xe3\x81\xa7\xe3\x81\xaa\xe3\x81\x91\xe3\x82\x8c\xe3\x81\xb0");
+    EXPECT_FALSE(ids.empty());
+}

@@ -143,6 +143,12 @@ function test_Scan_StopsAtPunctuation()  expectScan("食べた。そして", "�
 function test_Scan_ExactCompound()       expectScan("日本語能力試験を受ける", "日本語能力試験") end
 function test_Scan_KatakanaWord()        expectScan("ダメだよ", "ダメ") end
 function test_Scan_NonJapaneseIsEmpty()  expectScan("hello world", "") end
+-- A rule once let any word ending in てか pass as a verb form, so the scan
+-- stopped inside から: 受けてか | ら | でなければ (field report, 2026-09-29).
+function test_Scan_TeKaraIsNotAWord()     expectScan("受けてからでなければ", "受けて") end
+function test_Scan_TeKaraAfterTeForm()    expectScan("決まってからでないと", "決まって") end
+-- What that rule seems to have been for: ていく, contracted.
+function test_Chain_TeikuContracted()     expectLemma("持ってかない", {"持つ"}) end
 -- 行った is genuinely ambiguous: いった (行く) / おこなった (行う).
 function test_Godan_Itta()          expectLemma("行った",     {"行く", "行う"}) end
 

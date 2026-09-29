@@ -245,6 +245,35 @@ TEST_F(ConstructionsTest, CharClassGuardsRejectLookalikes)
     }
 }
 
+// ── ～てからでないと (field report, 2026-09-29) ─────────────────────────
+
+TEST_F(ConstructionsTest, NotUntilAfterWinsOverTeKara)
+{
+    struct Case
+    {
+        const char *text;
+        const char *surface;
+    };
+    const std::vector<Case> cases = {
+        {"研修を受けてからでなければ、買えない", "てからでなければ"},
+        {"店長に確認してからでないと、判断できません", "てからでないと"},
+        {"読んでからじゃないと分からない", "でからじゃないと"},
+    };
+    for (const auto &testCase : cases)
+    {
+        SCOPED_TRACE(testCase.text);
+        const std::vector<ConstructionMatch> matches = finder.find(testCase.text);
+        const auto *match = findId(matches, "not-until-after");
+        ASSERT_NE(match, nullptr) << "construction not found";
+        EXPECT_EQ(match->surface, testCase.surface); //-V522
+        EXPECT_EQ(findId(matches, "sequence"), nullptr) << "～てから claimed the longer pattern's text";
+    }
+    // ～てから alone stays what it was.
+    const std::vector<ConstructionMatch> plain = finder.find("ご飯を食べてから出かけます");
+    EXPECT_NE(findId(plain, "sequence"), nullptr);
+    EXPECT_EQ(findId(plain, "not-until-after"), nullptr);
+}
+
 // ── Curriculum coverage (#271 x #353) ───────────────────────────────────
 
 TEST_F(ConstructionsTest, RecognizesCurriculumConstructions)

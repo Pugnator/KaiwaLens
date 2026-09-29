@@ -887,7 +887,8 @@ void drawKaiwa_wordInfoWindow()
         // with the snippet. Cached on the snippet text, like the strokes (#337).
         static std::string cachedFor;
         static KaiwaUI::WordCardModel cardModel;
-        if (cachedFor != snippet || !hasWordInfo)
+        const bool lookupSettled = hasWordInfo || (info.ok && !isLoading);
+        if (cachedFor != snippet || !lookupSettled)
         {
             s_entryPage = 0; // a new word starts at its top-ranked entry
             std::string dictForm;
@@ -981,6 +982,12 @@ void drawKaiwa_wordInfoWindow()
                 static Notes::LookupLog lookupLog;
                 s_lookupStats = lookupLog.stats(snippet);
                 cachedFor = snippet; // only pin the cache once the entry is in
+            }
+            else if (info.ok && !isLoading)
+            {
+                // Finished with no entry (a construction on its own): pin it
+                // too, or this block re-enters Lua every frame.
+                cachedFor = snippet;
             }
         }
 
@@ -1208,6 +1215,20 @@ void drawKaiwa_wordInfoWindow()
         if (isLoading)
         {
             ImGui::TextDisabled("%s", ui::tr("card.looking_up"));
+        }
+        else if (!hasWordInfo && !cardModel.constructions.empty())
+        {
+            // A construction on its own (～てからでなければ): no dictionary
+            // has it, and its pieces are not what was asked about. What it
+            // means is the answer, as the Grammar panel would say it.
+            for (const auto &span : cardModel.constructions)
+            {
+                ImGui::TextUnformatted((span.fullName.empty() ? span.label : span.fullName).c_str());
+                if (!span.meaning.empty())
+                {
+                    ImGui::TextWrapped("%s", span.meaning.c_str());
+                }
+            }
         }
         else if (!hasWordInfo)
         {
