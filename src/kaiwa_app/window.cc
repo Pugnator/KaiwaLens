@@ -357,6 +357,13 @@ GLFWwindow *captureOverlayInit()
         glfwTerminate();
         return nullptr;
     }
+    if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS)
+    {
+        // GLFW's "floating" level does not reach a full-screen video's Space
+        // on macOS: the capture overlay joins every Space, above it (spec 028
+        // T035). It takes the keyboard - the selection's Escape, Settings.
+        Kaiwa::Platform::Overlay::configure(win, {/*topmost=*/true, /*noActivate=*/false, /*toolWindow=*/true});
+    }
 
     glfwMakeContextCurrent(win);
     // Idle's own opacity (main.cc sets it every idle frame): the window
