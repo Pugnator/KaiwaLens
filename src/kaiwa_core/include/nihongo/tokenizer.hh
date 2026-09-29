@@ -86,11 +86,13 @@ struct Options
     bool particle_aware = true;       ///< Do not let a match swallow a trailing particle.
     bool frequency_weighted = false;  ///< Prefer higher-frequency words when segmentations tie.
     /**
-     * Re-segment all-hiragana JMDict tokens that are immediately followed by a
-     * verb auxiliary (る/ます/た/て/ない). Such tokens are very likely verb chains
-     * (e.g. してい = し+て+い) mis-identified as kana-spelled nouns. When enabled,
-     * the span is re-analyzed via a UniDic min-cost lattice and the result replaces
-     * the original token when UniDic finds a multi-morpheme split.
+     * Re-segment every known all-hiragana JMDict token of two or more
+     * characters that UniDic reads as several morphemes. Such tokens are often
+     * verb chains (e.g. してい = し+て+い) mis-identified as kana-spelled nouns.
+     * UniDic's min-cost lattice is the arbiter: a token it keeps whole
+     * (ください, よろしく) is left alone. There is no check on what follows the
+     * token; an earlier version of this comment claimed one (GRAMMAR-CPP-SWEEP
+     * 2026-09-29, finding 5).
      *
      * Requires a @ref Grammar::IUniDicSource to be passed to the tokenizer constructor.
      * No-op when the source is null.
