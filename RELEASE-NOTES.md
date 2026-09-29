@@ -19,6 +19,23 @@ on screen.
 
 ---
 
+## 0.70.43 — Reads Wayland desktops, and looks words up whole
+
+- Linux: on a Wayland desktop (Ubuntu's GNOME, Kubuntu's Plasma) KaiwaLens
+  reads the screen through the desktop's own sharing dialog and asks it for
+  the keyboard shortcuts. The dialog appears once; the desktop remembers
+  your answer.
+- Furigana printed on the page is no longer offered as words of its own.
+  Settings > Recognition has the switch if you want it back.
+- Words are looked up whole: 手 no longer appears under ておいて, する verbs
+  keep their own entry, and ～てからでないと is recognized as one phrase.
+- The update window says "Downloading…" while it downloads. A dropped
+  download resumes where it stopped, and a failed install says so and
+  names the folder.
+- Kotoba Battle is no longer part of KaiwaLens: the installer brings
+  KaiwaLens alone. The game continues as a program of its own.
+- Vertical text keeps its shape after a message or a tour window opens.
+
 ## 0.70.42 — Words need a dictionary, and now it says so
 
 - Reading text before the dictionary is installed now says so, instead of
