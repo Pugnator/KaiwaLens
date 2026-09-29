@@ -1,8 +1,47 @@
 # The grammar corpus (spec 030)
 
 What the grammar engine claims to cover, as facts with citations, in a form
-the tests read. The corpus files come with spec 030; this file records the
-cross-checks that run against the engine and their last results.
+the tests read. One Lua file per source book holds its inflection families
+and sentence patterns (`contracts/corpus-format.md` in the spec has the
+shape); `tests/lua/test_grammar_corpus.lua` and
+`tests/cpp/grammar/tst_grammar_corpus.cc` run every example through the
+engine and hold each entry's recorded coverage status;
+`tools/grammar_corpus.py` renders, reads and parses the books' own indexes
+into candidates a person confirms. This file names the sources and records
+the cross-checks that run against the engine and their last results.
+
+## Sources
+
+The books are the owner's, in `docs/`, and never enter the repository: the
+ignore rules keep `*.djvu` and `*.pdf` out, and no passage, example
+sentence or page image of theirs is written anywhere here. A corpus entry
+holds a headword, its forms and classes, a page (and § or entry number),
+our own example forms, and a formation rule or meaning in our own words of
+one sentence at most.
+
+| Id | Book | Kind | Scan page = printed page + | Its own inventory |
+|---|---|---|---:|---|
+| `lavrentiev` | Б. П. Лаврентьев, *Практическая грамматика японского языка*, 3-е изд., испр., Живой язык, Москва 2002, 352 pp. | DjVu scan, Russian, no text layer | 1 | index of forms and function words pp. 341–346; contents §1–§159 pp. 347–352 |
+| `kaiser` | Stefan Kaiser, Yasuko Ichikawa, Noriko Kobayashi, Hilofumi Yamamoto, *Japanese: A Comprehensive Grammar*, 2nd ed., Routledge 2013, 729 pp. | PDF with text layer | 29 | numbered contents (1.1.1 … 28.4.3); index pp. 683–698 |
+| `makino_tsutsui` | Seiichi Makino, Michio Tsutsui, *A Dictionary of Advanced Japanese Grammar*, The Japan Times 2008, 849 pp. | PDF with text layer | 54 | main entries pp. 1–758; Japanese index pp. 772–792 |
+| `iori` | 庵功雄, 高梨信乃, 中西久実子, 山田敏弘 (白川博之 監修), *中上級を教える人のための日本語文法ハンドブック*, スリーエーネットワーク 2001, 626 pp. | PDF scan, Japanese, no text layer | 25 | subject index (事項索引) pp. 575–601 |
+| `jamashii` | グループ・ジャマシイ, *日本語文型辞典 改訂版*, くろしお出版 2023, 666 pp. | PDF scan, Japanese, no text layer | 12 (body) | numbered index (50音順索引) appended after the book, scan pages 621–666, its own "Page 1–46" |
+
+Offsets were measured 2026-09-29 on each book's index or a numbered body
+page (`lavrentiev`: scan 342 is printed 341; `kaiser`: every footer over
+600 pages; `makino_tsutsui`: every footer over 770 pages; `iori`: scan 600
+is printed 575; `jamashii`: scan 30 is printed 18). Citations use printed
+pages; `scan_offset` in each file's `source` header turns one into the other.
+
+The first slice is `lavrentiev`'s morphology (§36–§97: adjectives, verbs,
+the connective forms, aspect, mood, the directive, the voices), the
+families the rule table and the form generators must cover. The pattern
+slice (`jamashii`'s index, `makino_tsutsui`'s entries, `kaiser`'s sections,
+`iori`'s terms) is measured against the pattern catalogue.
+
+Everything the tool renders or reads lives under `third_party/cache/`,
+ignored; the test halves write their results under `third_party/results/`,
+ignored too.
 
 ## Yomitan's cases, as a cross-check
 
@@ -29,9 +68,9 @@ are reported, not asserted: without a dictionary our engine over-generates by
 design. The failures of the last run are written beside the fetched file,
 `failures.txt`, as the backlog.
 
-Rewriting these cases as our own list, in the corpus's own format and
-with the book's citations, is a spec 030 task; until then the list is used
-as it is.
+The corpus's own case list, `cases.lua`, is generated from the families
+(`tools/grammar_corpus.py cases`, research R11) and run by
+`test_deinflect.lua`; the fetched list stays as the cross-check only.
 
 Recorded results:
 

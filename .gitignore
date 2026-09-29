@@ -217,4 +217,7 @@ metrics.csv
 *.pdf
 
 # Third-party test data fetched by tools/, never committed (Yomitan is GPL-3.0; spec 030).
+# Also under it: cache/<source>/ (what grammar_corpus.py renders and reads from the
+# books: page images, OCR text, the review log) and results/ (what the corpus tests
+# computed last, read back by `grammar_corpus.py record`). Neither is ever committed.
 tests/data/grammar/third_party/
