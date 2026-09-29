@@ -19,6 +19,15 @@ on screen.
 
 ---
 
+## 0.70.44 — Wayland works, and big kanji diagrams
+
+- Linux: on Ubuntu's GNOME the screen is read, hovering a word opens its
+  card, a click pins it and Escape closes the popups. The package also
+  loads its grammar rules now; 0.70.43's could not.
+- Hover a kanji's stroke diagram to see it large.
+- More verb forms are recognised: 来る written in kanji, ないで, ても,
+  だろう and でしょう, てほしい, つつ, てみせる, たがる and more.
+
 ## 0.70.43 — Reads Wayland desktops, and looks words up whole
 
 - Linux: on a Wayland desktop (Ubuntu's GNOME, Kubuntu's Plasma) KaiwaLens
