@@ -62,6 +62,22 @@ function test_DocumentedEntryPointsExist()
     end
 end
 
+-- The two adjective inflectors both named their table AdjectiveInflector,
+-- as globals, so with both loaded (as the app loads them) an i-adjective
+-- built through IAdjectiveInflector got the な-adjective's methods: いい
+-- conjugated to よだった (found by spec 030's case generator, 2026-09-29).
+-- いい needs no dictionary, so this runs anywhere.
+function test_AdjectiveInflectorsDoNotShareATable()
+    local iAdjective = require("IAdjectiveInflector")
+    local naAdjective = require("NaAdjectiveInflector")
+    lu.assertNotEquals(iAdjective, naAdjective)
+    local good = iAdjective:new("いい")
+    lu.assertNotIsNil(good)
+    lu.assertEquals(good:pastSimpleForm(), "よかった")
+    lu.assertEquals(good:presentSimpleNegativeForm(), "よくない")
+    lu.assertEquals(good:presentSimpleForm(), "いい")
+end
+
 function test_TransformTableIsWellFormed()
     -- The deinflection rule data drives the whole engine; a malformed entry
     -- would otherwise only explode when a specific surface hits that rule.

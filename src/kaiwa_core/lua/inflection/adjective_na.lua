@@ -3,7 +3,9 @@
 ]] local utf = require("UtfChars")
 local vowels = require("Vowels")
 
-AdjectiveInflector = {}
+-- Local on purpose: adjective_i.lua names its table the same (see the note
+-- there); as globals the two modules overwrote each other.
+local AdjectiveInflector = {}
 AdjectiveInflector.__index = AdjectiveInflector
 
 function AdjectiveInflector:new(inputWord)
