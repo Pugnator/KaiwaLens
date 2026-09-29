@@ -147,7 +147,16 @@ OverlayBounds overlayBounds()
         }
     }
     GLFWmonitor *monitor = getMonitorAtCursor();
-    const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+    const GLFWvidmode *mode = monitor != nullptr ? glfwGetVideoMode(monitor) : nullptr;
+    if (mode == nullptr)
+    {
+        // GLFW sees no display: a stalled window server on macOS gave no
+        // monitor at all, and glfwGetVideoMode(NULL) crashed the start
+        // (2026-09-29). A size to start with; the overlay is placed again
+        // at each capture.
+        LOG_WARN("Overlay: no monitor to size the overlay by; starting at 1280x720\n");
+        return {0, 0, 1280, 720};
+    }
     int mx = 0, my = 0;
     glfwGetMonitorPos(monitor, &mx, &my);
     return {mx, my, mode->width, mode->height};
