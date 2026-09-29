@@ -141,7 +141,11 @@ end
 function test_Scan_ChainBeatsFragment()  expectScan("向いていますね", "向いています") end
 function test_Scan_StopsAtPunctuation()  expectScan("食べた。そして", "食べた") end
 function test_Scan_ExactCompound()       expectScan("日本語能力試験を受ける", "日本語能力試験") end
-function test_Scan_KatakanaWord()        expectScan("ダメだよ", "ダメ") end
+-- ダメ is a な-adjective, and since the な-adjective rules moved into Lua
+-- (GRAMMAR-CPP-SWEEP 2026-09-29) the copula comes with it, as 静かだ does:
+-- in school grammar that is the 形容動詞's own dictionary form.
+function test_Scan_KatakanaWord()        expectScan("ダメだよ", "ダメだ") end
+function test_Scan_NaAdjectivePast()     expectScan("静かだったね", "静かだった") end
 function test_Scan_NonJapaneseIsEmpty()  expectScan("hello world", "") end
 -- A rule once let any word ending in てか pass as a verb form, so the scan
 -- stopped inside から: 受けてか | ら | でなければ (field report, 2026-09-29).

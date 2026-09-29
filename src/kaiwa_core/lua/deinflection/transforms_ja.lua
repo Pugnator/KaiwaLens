@@ -40,6 +40,10 @@ M.conditions = {
     ["adj-i"] = {
         isDictionaryForm = true
     },
+    -- な-adjectives (形容動詞): the stem is the dictionary form (静か).
+    ["adj-na"] = {
+        isDictionaryForm = true
+    },
     ["te"] = {},
     ["masu"] = {},
     ["nai"] = {},
@@ -549,7 +553,27 @@ M.transforms = {
             r("がる", "い", {}, {"adj-i"}), -- 嬉しがる、～たがる
             r("がり", "い", {}, {"adj-i"}),
             r("くする", "い", {}, {"adj-i"}), -- 高くする
-            r("くなる", "い", {}, {"adj-i"}) -- 高くなる
+            r("くなる", "い", {}, {"adj-i"}), -- 高くなる
+            r("かろう", "い", {}, {"adj-i"}), -- 高かろう
+            r("けれど", "い", {}, {"adj-i"}) -- 高けれど (literary concessive)
+        }
+    }, {
+        -- These lived in C++ until 2026-09-29, in WordAnalyzer's fallback
+        -- table, where no other path could see them: the card answered 静
+        -- for 静かな (GRAMMAR-CPP-SWEEP, finding 2).
+        id = "na_adjective",
+        name = "な-adjective (形容動詞)",
+        description = "Attributive な, and the copula after a な-adjective stem.",
+        rules = {
+            r("な", "", {}, {"adj-na"}), -- 静かな
+            r("だ", "", {}, {"adj-na"}), -- 静かだ
+            r("です", "", {}, {"adj-na"}),
+            r("だった", "", {}, {"adj-na"}),
+            r("でした", "", {}, {"adj-na"}),
+            r("ではない", "", {}, {"adj-na"}),
+            r("じゃない", "", {}, {"adj-na"}),
+            r("ではなかった", "", {}, {"adj-na"}),
+            r("じゃなかった", "", {}, {"adj-na"})
         }
     }, -- ── Compound verbs on the continuative stem (issue #289) ───────────
     {

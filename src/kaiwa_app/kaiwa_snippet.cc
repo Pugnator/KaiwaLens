@@ -504,6 +504,10 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         /// own stem. Above everything found inside it: the reader pointed at
         /// 食べて, and 食 is a different word that happens to start it.
         WholeSpan = 0,
+        /// The stemmer's own pick among the span's plain forms: 行く for
+        /// 行った, chosen by UniDic frequency (#322).
+        WholeSpanBest,
+        /// The span's other plain forms (行う for 行った), after the pick.
         WholeSpanStem,
         DirectHit,    ///< The tokenizer resolved this token to this entry.
         ExactSurface, ///< The entry is spelled/read exactly as written.
@@ -615,7 +619,7 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
             const std::string best = spanStemmer.bestPlainForm();
             if (!best.empty() && best != snippetText)
             {
-                rememberWhole(MatchRank::WholeSpanStem, best);
+                rememberWhole(MatchRank::WholeSpanBest, best);
             }
             const std::string stemmed = spanStemmer.getStemmed();
             if (!stemmed.empty() && stemmed != snippetText && stemmed != best)
@@ -671,7 +675,10 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
 
         if (!tok.known || !tok.dict_id.has_value())
         {
-            // Stemmer fallback for inflected/OOV tokens.
+            // Stemmer fallback for inflected/OOV tokens. Adjectives too: the
+            // Lua rules cover 高く/高くて/高かった/高くない and な-adjectives,
+            // so the card's own suffix table went (GRAMMAR-CPP-SWEEP
+            // 2026-09-29, finding 2).
             Grammar::Stemmer stemmer;
             stemmer.setWord(tok.text);
             const std::string stemmed = stemmer.getStemmed();
@@ -684,27 +691,6 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
                 if (!alt.empty() && alt != tok.text && alt != stemmed)
                 {
                     candidates.push_back(alt);
-                }
-            }
-
-            // i-adjective suffix heuristic.
-            static const std::pair<const char *, const char *> kIAdjSuffixes[] = {
-                {"\xe3\x81\x8f\xe3\x81\xa6", "\xe3\x81\x84"},             // くて → い
-                {"\xe3\x81\x8b\xe3\x81\xa3\xe3\x81\x9f", "\xe3\x81\x84"}, // かった → い
-                {"\xe3\x81\x8f\xe3\x81\xaa\xe3\x81\x84", "\xe3\x81\x84"}, // くない → い
-                {"\xe3\x81\x8f", "\xe3\x81\x84"}};                        // く → い
-            for (const auto &[suf, repl] : kIAdjSuffixes)
-            {
-                std::string sufStr(suf);
-                if (tok.text.size() > sufStr.size() &&
-                    tok.text.compare(tok.text.size() - sufStr.size(), sufStr.size(), sufStr) == 0)
-                {
-                    std::string cand = tok.text.substr(0, tok.text.size() - sufStr.size()) + repl;
-                    if (std::find(candidates.begin(), candidates.end(), cand) == candidates.end())
-                    {
-                        candidates.push_back(std::move(cand));
-                    }
-                    break;
                 }
             }
         }
@@ -743,16 +729,25 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
     // the tier, JMdict's own priority tags order the homographs — the
     // frequency dictionary was in the corpus all along. The tokenizer's
     // pick and the id return only as final tiebreaks for determinism.
-    // Three tiers now. The whole span outranks its own pieces; within the
+    // Four tiers now. The whole span outranks its own pieces; within the
     // per-token tier, DirectHit and ExactSurface still compare as one (the
-    // とき/斎 case below); stem-derived stays last.
+    // とき/斎 case below); stem-derived stays last. The whole span as
+    // written and the stemmer's pick for it compare by frequency; the
+    // stemmer's other plain forms come after them. They used to share the
+    // first tier, and frequency then put 行う over the stemmer's 行く for
+    // 行った, and 向く over 向いている (GRAMMAR-CPP-SWEEP 2026-09-29, found by
+    // tst_lemma_parity).
     const auto tierOf = [](MatchRank r)
     {
-        if (r == MatchRank::WholeSpan || r == MatchRank::WholeSpanStem)
+        if (r == MatchRank::WholeSpan || r == MatchRank::WholeSpanBest)
         {
             return 0;
         }
-        return r == MatchRank::StemDerived ? 2 : 1;
+        if (r == MatchRank::WholeSpanStem)
+        {
+            return 1;
+        }
+        return r == MatchRank::StemDerived ? 3 : 2;
     };
     // Frequency, with the kana-written entries favoured when the reader is
     // looking at kana. Added to the frequency rather than compared ahead of

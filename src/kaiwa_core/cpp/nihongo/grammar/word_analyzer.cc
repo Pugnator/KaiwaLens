@@ -80,8 +80,6 @@ class WordAnalyzer::Impl
     };
 
     std::vector<Candidate> collectCandidates(const Grammar::Stemmer &stemmer, const std::string &word) const;
-    std::vector<std::string> generateIAdjectiveFallbacks(std::string_view word) const;
-    std::vector<std::string> generateNaAdjectiveFallbacks(std::string_view word) const;
     ValidationResult validateCandidate(const Candidate &candidate) const;
     ValidationResult validateSuruCompound(const Candidate &candidate) const;
     int scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const;
@@ -504,16 +502,6 @@ std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates
     pushVector(stemmer.irregularPlainForms(), CandidateType::Irregular);
     pushVector(stemmer.allPlainForms(), CandidateType::Generic);
 
-    for (const auto &fallback : generateIAdjectiveFallbacks(word))
-    {
-        pushCandidate(fallback, CandidateType::Generic);
-    }
-
-    for (const auto &fallback : generateNaAdjectiveFallbacks(word))
-    {
-        pushCandidate(fallback, CandidateType::Generic);
-    }
-
     if (isLikelySuruConjugation(word))
     {
         pushCandidate("する", CandidateType::Irregular);
@@ -542,70 +530,6 @@ std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates
     }
 
     return ordered;
-}
-
-std::vector<std::string> WordAnalyzer::Impl::generateIAdjectiveFallbacks(std::string_view word) const
-{
-    static const std::array<std::pair<std::string_view, std::string_view>, 8> patterns = {
-        std::pair<std::string_view, std::string_view>{"くなかった", "い"},
-        {"くなくて", "い"},
-        {"くない", "い"},
-        {"かった", "い"},
-        {"くて", "い"},
-        {"ければ", "い"},
-        {"けれど", "い"},
-        {"かろう", "い"}};
-
-    std::vector<std::string> results;
-    results.reserve(patterns.size());
-
-    for (const auto &[suffix, replacement] : patterns)
-    {
-        if (suffix.size() >= word.size())
-        {
-            continue;
-        }
-
-        if (word.size() >= suffix.size() && std::equal(suffix.rbegin(), suffix.rend(), word.rbegin()))
-        {
-            std::string candidate(word.substr(0, word.size() - suffix.size()));
-            candidate.append(replacement);
-            if (!candidate.empty())
-            {
-                results.push_back(std::move(candidate));
-            }
-        }
-    }
-
-    return results;
-}
-
-std::vector<std::string> WordAnalyzer::Impl::generateNaAdjectiveFallbacks(std::string_view word) const
-{
-    static const std::array<std::string_view, 8> suffixes = {"ではなかった", "じゃなかった", "ではない", "じゃない",
-                                                             "だった",       "だ",           "です",     "な"};
-
-    std::vector<std::string> results;
-    results.reserve(suffixes.size());
-
-    for (const auto &suffix : suffixes)
-    {
-        if (suffix.size() >= word.size())
-        {
-            continue;
-        }
-
-        if (word.size() >= suffix.size() && std::equal(suffix.rbegin(), suffix.rend(), word.rbegin()))
-        {
-            std::string candidate(word.substr(0, word.size() - suffix.size()));
-            if (!candidate.empty())
-            {
-                results.push_back(std::move(candidate));
-            }
-        }
-    }
-
-    return results;
 }
 
 /// する itself, in one of its common forms - not a word that ends in it.

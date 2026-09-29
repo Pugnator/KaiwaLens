@@ -540,6 +540,10 @@ local function pos_matches_iadjective(pos)
     return pos:find("keiyoushi", 1, true) ~= nil and pos:find("keiyodoshi", 1, true) == nil
 end
 
+local function pos_matches_naadjective(pos)
+    return pos:find("keiyodoshi", 1, true) ~= nil
+end
+
 local group_pos_matchers = {
     ichidan = pos_matches_ichidan,
     godan = pos_matches_godan,
@@ -555,7 +559,8 @@ local chain_class_matchers = {
     ["v5"] = pos_matches_godan,
     ["vs"] = pos_matches_suru,
     ["vk"] = pos_matches_kuru,
-    ["adj-i"] = pos_matches_iadjective
+    ["adj-i"] = pos_matches_iadjective,
+    ["adj-na"] = pos_matches_naadjective
 }
 
 local MAX_IDS_CHECKED = 8
