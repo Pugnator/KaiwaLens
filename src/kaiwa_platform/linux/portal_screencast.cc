@@ -11,11 +11,15 @@
 
 #include "logger/log.hpp"
 
+#include <X11/Xlib.h>
+
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <functional>
 #include <mutex>
+#include <vector>
 
 namespace Kaiwa::Platform::PortalCapture
 {
@@ -35,6 +39,27 @@ PipeWire::Streams g_streams;
 ServiceState g_state = ServiceState::Unavailable;
 std::string g_lastError;
 std::chrono::steady_clock::time_point g_lastGrab;
+
+/// The X root window's size: the coordinates XWayland gives our windows,
+/// and so the selection's. A connection of the capture's own, under
+/// g_mutex (GLFW's belongs to the main thread, and a watch grabs from its
+/// worker). False when there is no X server.
+bool xRootSize(int &width, int &height)
+{
+    static ::Display *display = XOpenDisplay(nullptr);
+    if (display == nullptr)
+    {
+        return false;
+    }
+    XWindowAttributes root{};
+    if (XGetWindowAttributes(display, DefaultRootWindow(display), &root) == 0)
+    {
+        return false;
+    }
+    width = root.width;
+    height = root.height;
+    return width > 0 && height > 0;
+}
 
 Image fail(const std::string &why)
 {
@@ -151,7 +176,8 @@ bool startSession(DBus::Connection &bus, int portalVersion, const std::string &r
     }
     out.handle = handle->second;
 
-    // Monitors only, all of them, the cursor drawn in, remembered for next
+    // Monitors only, all of them, the cursor left out (cursor_mode 1, hidden:
+    // it would stand in front of the text to be read), remembered for next
     // time.
     if (!request(
             bus, "SelectSources",
@@ -351,7 +377,29 @@ Image grab(const Rect &area)
     }
     g_lastGrab = std::chrono::steady_clock::now();
 
-    const int index = streamFor(g_session.streams, area);
+    // The selection is in XWayland's coordinates, the streams in the
+    // desktop's logical ones; on a scaled GNOME desktop the first are the
+    // second times a whole factor (capture_mapping.hh). The X root's width
+    // over the streams' bounding box says by how much.
+    std::vector<Rect> rects;
+    for (const Portal::Stream &s : g_session.streams)
+    {
+        rects.push_back({s.x, s.y, s.width, s.height});
+    }
+    const Rect layout = boundingBox(rects);
+    float factor = 1.0f;
+    if (int rootWidth = 0, rootHeight = 0; !layout.empty() && xRootSize(rootWidth, rootHeight))
+    {
+        factor = static_cast<float>(rootWidth) / static_cast<float>(layout.width);
+    }
+    const Rect logical = std::abs(factor - 1.0f) < 0.01f ? area : toLogical(area, layout, factor);
+    if (logical != area)
+    {
+        LOG_DEBUG("ScreenCapture (portal): the selection {},{} {}x{} is {},{} {}x{} on the portal's layout (x{:.2f})\n",
+                  area.x, area.y, area.width, area.height, logical.x, logical.y, logical.width, logical.height, factor);
+    }
+
+    const int index = streamFor(g_session.streams, logical);
     if (index < 0)
     {
         return fail("the selection lies on no shared screen");
@@ -366,29 +414,35 @@ Image grab(const Rect &area)
     }
     const Rect monitor = stream.width > 0 && stream.height > 0 ? Rect{stream.x, stream.y, stream.width, stream.height}
                                                                : Rect{stream.x, stream.y, frame.width, frame.height};
-    const Rect pixels = mapAreaToImage(area, monitor, frame.width, frame.height);
+    const Rect pixels = mapAreaToImage(logical, monitor, frame.width, frame.height);
     if (pixels.empty())
     {
         return fail("the selection is off the shared screen");
     }
-    Image image;
-    image.width = pixels.width;
-    image.height = pixels.height;
-    image.stride = pixels.width * 4;
-    image.pixels.resize(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(image.height));
+    Image cut;
+    cut.width = pixels.width;
+    cut.height = pixels.height;
+    cut.stride = pixels.width * 4;
+    cut.pixels.resize(static_cast<std::size_t>(cut.stride) * static_cast<std::size_t>(cut.height));
     for (int y = 0; y < pixels.height; ++y)
     {
         const std::uint8_t *in = frame.pixels.data() +
                                  static_cast<std::size_t>(pixels.y + y) * static_cast<std::size_t>(frame.stride) +
                                  static_cast<std::size_t>(pixels.x) * 4;
-        std::copy_n(in, image.stride,
-                    image.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride));
+        std::copy_n(in, cut.stride,
+                    cut.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(cut.stride));
     }
-    image.originX = std::max(area.x, monitor.x);
-    image.originY = std::max(area.y, monitor.y);
-    image.scale = imageScale(monitor, frame.width);
-    LOG_DEBUG("ScreenCapture (portal): {}x{} at {},{} from node {} (scale {:.2f})\n", image.width, image.height,
-              image.originX, image.originY, stream.nodeId, image.scale);
+    // One pixel per desktop unit, as on X11 and Windows: the application
+    // places the popups by the image's pixels from the selection's corner.
+    const Rect onScreen =
+        mapImageToArea(pixels, monitor, frame.width, frame.height); // logical, the part on this screen
+    const Rect desktop = std::abs(factor - 1.0f) < 0.01f ? onScreen : fromLogical(onScreen, layout, factor);
+    Image image = resampled(cut, desktop.width, desktop.height);
+    image.originX = desktop.x;
+    image.originY = desktop.y;
+    image.scale = 1.0f;
+    LOG_DEBUG("ScreenCapture (portal): {}x{} pixels of node {} as {}x{} at {},{}\n", cut.width, cut.height,
+              stream.nodeId, image.width, image.height, image.originX, image.originY);
     g_lastError.clear();
     return image;
 }

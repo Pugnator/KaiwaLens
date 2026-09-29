@@ -1,36 +1,8 @@
-#if defined(__GNUC__) && (__GNUC__ >= 4)
-#if not defined(_WIN32) and not defined(__MINGW32__) and not defined(__MINGW64__)
-#include <dlfcn.h>
-#include <unistd.h>
-
-#include <climits>
-#include <filesystem>
-#endif
-#endif
-
 #include <luabind/lua_context.hh>
 #include "logger/log.hpp"
 
-#if defined(__GNUC__) && (__GNUC__ >= 4)
-#if not defined(_WIN32) and not defined(__MINGW32__) and not defined(__MINGW64__)
-namespace
-{
-std::string getKaiwaLibPath()
-{
-    char exePath[PATH_MAX];
-    ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
-    if (len == -1)
-    {
-        LOG_DEBUG("Error finding executable path\n");
-        return std::string();
-    }
-    exePath[len] = '\0';
-    // Beside the executable; /proc/self/exe is always absolute.
-    return (std::filesystem::path(exePath).parent_path() / "kaiwa_core.so").string();
-}
-} // namespace
-#endif
-#endif
+// The module's entry point is in this same library (kaiwa_module.cc).
+extern "C" int luaopen_kaiwa_core(lua_State *L);
 
 namespace LuaScripting
 {
@@ -56,18 +28,16 @@ LuaContextManager::LuaContextManager()
 
     luaL_openlibs(L_);
 
-#if defined(__GNUC__) && (__GNUC__ >= 4)
-#if not defined(_WIN32) and not defined(__MINGW32__) and not defined(__MINGW64__)
-    std::string wakaPath = getKaiwaLibPath();
-    LOG_DEBUG("Kaiwa library is located at {}\n", wakaPath);
+    // require('kaiwa_core') is answered from this library itself, whatever
+    // the file is called and wherever it was installed. It used to be
+    // looked up as a file beside the executable, which the .deb does not
+    // have (/usr/lib/kaiwalens/kaiwa_core.so, /usr/bin/kaiwalens): every Lua
+    // rule failed to load there (field report, Ubuntu 26.04, 2026-09-29).
     lua_getglobal(L_, "package");
-    lua_getfield(L_, -1, "cpath");
-    lua_pushfstring(L_, ";%s", wakaPath.c_str());
-    lua_concat(L_, 2);
-    lua_setfield(L_, -2, "cpath");
-    lua_pop(L_, 1);
-#endif
-#endif
+    lua_getfield(L_, -1, "preload");
+    lua_pushcfunction(L_, luaopen_kaiwa_core);
+    lua_setfield(L_, -2, "kaiwa_core");
+    lua_pop(L_, 2);
 
     // Verify require is available
     lua_getglobal(L_, "require");

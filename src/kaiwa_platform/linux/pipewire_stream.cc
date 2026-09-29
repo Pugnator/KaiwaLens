@@ -213,7 +213,11 @@ void Streams::Impl::onStateChanged(void *data, pw_stream_state, pw_stream_state 
         self->owner->frames.notify_all();
         return;
     }
-    LOG_DEBUG("PipeWire: node {} state {}\n", self->node, static_cast<int>(state));
+    // Said at info: a stream that stops at "paused" is the one fact a field
+    // log needs to tell a link that never formed from a format never agreed.
+    static constexpr const char *kNames[] = {"unconnected", "connecting", "paused", "streaming"};
+    const int index = static_cast<int>(state);
+    LOG_INFO("PipeWire: node {} {}\n", self->node, index >= 0 && index < 4 ? kNames[index] : "in an unknown state");
 }
 
 void Streams::Impl::onParamChanged(void *data, std::uint32_t id, const spa_pod *param)
@@ -228,11 +232,14 @@ void Streams::Impl::onParamChanged(void *data, std::uint32_t id, const spa_pod *
     if (spa_format_parse(param, &mediaType, &mediaSubtype) < 0 || mediaType != SPA_MEDIA_TYPE_video ||
         mediaSubtype != SPA_MEDIA_SUBTYPE_raw)
     {
+        LOG_ERROR("PipeWire: node {} offers a format that is not raw video ({}/{})\n", self->node, mediaType,
+                  mediaSubtype);
         return;
     }
     spa_video_info_raw format{};
     if (spa_format_video_raw_parse(param, &format) < 0)
     {
+        LOG_ERROR("PipeWire: node {}: its raw video format could not be read\n", self->node);
         return;
     }
     {
@@ -384,10 +391,13 @@ bool Streams::Impl::open(int fd, const std::vector<std::uint32_t> &nodes, std::s
         auto state = std::make_unique<StreamState>();
         state->owner = this;
         state->node = node;
-        const std::string target = std::to_string(node);
-        pw_properties *properties =
-            api->propertiesNew(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE,
-                               "Screen", PW_KEY_TARGET_OBJECT, target.c_str(), nullptr);
+        // The node is named by the connect call's target id, as the portal
+        // gives it. Not by target.object: the session manager reads that as
+        // an object serial or a node name, and the portal's number is
+        // neither, so the stream was never linked - it sat in PAUSED and no
+        // frame came (Ubuntu 26.04, GNOME 50, 2026-09-29).
+        pw_properties *properties = api->propertiesNew(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture",
+                                                       PW_KEY_MEDIA_ROLE, "Screen", nullptr);
         state->stream = api->streamNew(core_, "KaiwaLens", properties);
         if (state->stream == nullptr)
         {

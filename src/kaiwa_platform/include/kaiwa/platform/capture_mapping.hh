@@ -12,6 +12,8 @@
 
 #include "kaiwa/platform/capture.hh"
 
+#include <vector>
+
 namespace Kaiwa::Platform
 {
 
@@ -25,5 +27,23 @@ Rect mapImageToArea(const Rect &pixels, const Rect &monitor, int imageWidth, int
 
 /// Physical pixels per desktop unit of @p monitor's image, horizontally.
 float imageScale(const Rect &monitor, int imageWidth);
+
+/// XWayland's coordinates and the portal's are not the same on a scaled
+/// desktop: GNOME's native XWayland scaling gives X11 the logical layout
+/// times a whole factor (1536x864 at 125% is an X root of 3072x1728), while
+/// the ScreenCast streams report the logical rectangles. @p factor is the
+/// X root's width over @p layout's (the streams' bounding box).
+/// @p area (X11 coordinates) in the streams' logical ones, rounded outward.
+Rect toLogical(const Rect &area, const Rect &layout, float factor);
+
+/// @p area (logical) in X11 coordinates, rounded outward: the inverse.
+Rect fromLogical(const Rect &area, const Rect &layout, float factor);
+
+/// The rectangle that bounds every rectangle in @p rects with a size.
+Rect boundingBox(const std::vector<Rect> &rects);
+
+/// @p image resampled to @p width x @p height (bilinear), so one pixel is
+/// one desktop unit again, as the application places what it reads.
+Image resampled(const Image &image, int width, int height);
 
 } // namespace Kaiwa::Platform

@@ -20,8 +20,11 @@
 
 #include <GLFW/glfw3.h>
 
+#include <algorithm>
 #include <atomic>
 #include <csignal>
+#include <filesystem>
+#include <vector>
 
 #include "logger/log.hpp"
 
@@ -51,11 +54,21 @@ void askTheBus(SessionProfile &profile, const std::string &appId)
     {
         return;
     }
+    // The portal knows an application by its desktop entry's name: the
+    // .deb's is org.kaiwalens.KaiwaLens.desktop; an AppImage writes
+    // KaiwaLens.desktop (desktop_entry.cc). Without a match the portal
+    // refuses, and GNOME then refuses the shortcuts too ("An app id is
+    // required", field report 2026-09-29).
+    const std::string desktopId = Linux::desktopEntryId(appId);
     std::string reason;
-    profile.appRegistered = Portal::registerApp(*bus, appId, reason);
-    if (!profile.appRegistered)
+    profile.appRegistered = Portal::registerApp(*bus, desktopId, reason);
+    if (profile.appRegistered)
     {
-        LOG_DEBUG("Platform: the portal did not register {}: {}\n", appId, reason);
+        LOG_INFO("Platform: registered with the portal as {}\n", desktopId);
+    }
+    else
+    {
+        LOG_INFO("Platform: the portal did not register {}: {}\n", desktopId, reason);
     }
     profile.trayHost = bus->nameHasOwner("org.kde.StatusNotifierWatcher");
     // The first call may start xdg-desktop-portal: a second is its budget [H].
@@ -142,6 +155,41 @@ std::vector<ServiceChoice> services()
 const std::string &Linux::appId()
 {
     return g_appId;
+}
+
+std::string Linux::desktopEntryId(const std::string &appId)
+{
+    const std::string packaged = "org.kaiwalens." + appId;
+    // The XDG data directories, as the desktop searches them.
+    std::vector<std::filesystem::path> dirs;
+    if (const char *home = Linux::environment("XDG_DATA_HOME"); home != nullptr && *home != '\0')
+    {
+        dirs.emplace_back(home);
+    }
+    else if (const char *user = Linux::environment("HOME"); user != nullptr)
+    {
+        dirs.push_back(std::filesystem::path(user) / ".local" / "share");
+    }
+    const char *system = Linux::environment("XDG_DATA_DIRS");
+    std::string list = system != nullptr && *system != '\0' ? system : "/usr/local/share:/usr/share";
+    for (std::size_t start = 0; start <= list.size();)
+    {
+        const std::size_t end = std::min(list.find(':', start), list.size());
+        if (end > start)
+        {
+            dirs.emplace_back(list.substr(start, end - start));
+        }
+        start = end + 1;
+    }
+    std::error_code error;
+    for (const auto &dir : dirs)
+    {
+        if (std::filesystem::exists(dir / "applications" / (packaged + ".desktop"), error))
+        {
+            return packaged;
+        }
+    }
+    return appId;
 }
 
 void pump()

@@ -55,3 +55,39 @@ TEST(CaptureMapping, ImageToAreaInvertsAreaToImage)
     EXPECT_EQ(pixels, (Rect{160, 200, 600, 400}));
     EXPECT_EQ(mapImageToArea(pixels, monitor, 3840, 2160), area);
 }
+
+TEST(CaptureMapping, XWaylandCoordinatesAreTheLogicalOnesTimesTheFactor)
+{
+    // GNOME at 125%: a 1536x864 logical desktop, an X root of 3072x1728.
+    const Rect layout{0, 0, 1536, 864};
+    EXPECT_EQ(toLogical({200, 100, 400, 300}, layout, 2.0f), (Rect{100, 50, 200, 150}));
+    // Odd edges round outward, so the whole selection is inside.
+    EXPECT_EQ(toLogical({201, 101, 3, 3}, layout, 2.0f), (Rect{100, 50, 2, 2}));
+    EXPECT_EQ(fromLogical({100, 50, 200, 150}, layout, 2.0f), (Rect{200, 100, 400, 300}));
+    // A layout that does not start at 0,0: X's origin is its corner.
+    EXPECT_EQ(toLogical({0, 0, 20, 20}, {-1920, 0, 3456, 1080}, 2.0f), (Rect{-1920, 0, 10, 10}));
+}
+
+TEST(CaptureMapping, TheBoundingBoxSkipsRectanglesWithoutASize)
+{
+    EXPECT_EQ(boundingBox({{0, 0, 1536, 864}, {1536, 0, 1920, 1080}, {9, 9, 0, 0}}), (Rect{0, 0, 3456, 1080}));
+    EXPECT_TRUE(boundingBox({}).empty());
+}
+
+TEST(CaptureMapping, ResamplingGivesOnePixelPerDesktopUnit)
+{
+    Image image;
+    image.width = 2;
+    image.height = 1;
+    image.stride = 8;
+    image.pixels = {0, 0, 0, 255, 200, 200, 200, 255};
+    const Image out = resampled(image, 4, 2);
+    ASSERT_EQ(out.width, 4);
+    ASSERT_EQ(out.height, 2);
+    ASSERT_EQ(out.pixels.size(), 32u);
+    EXPECT_EQ(out.pixels[0], 0);       // the left edge keeps the left pixel
+    EXPECT_EQ(out.pixels[3 * 4], 200); // the right edge keeps the right pixel
+    EXPECT_GT(out.pixels[1 * 4], 0);   // between them, a blend
+    EXPECT_LT(out.pixels[1 * 4], 200);
+    EXPECT_EQ(resampled(image, 2, 1).pixels, image.pixels); // the same size is a copy
+}

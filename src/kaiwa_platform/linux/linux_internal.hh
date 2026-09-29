@@ -36,6 +36,11 @@ inline const char *environment(const char *name)
 /// The application's ID as init() was given it ("KaiwaLens").
 const std::string &appId();
 
+/// The desktop entry the portal knows @p appId by: "org.kaiwalens.<appId>"
+/// when a package installed that entry (the .deb), else @p appId (an
+/// AppImage's own entry, desktop_entry.cc).
+std::string desktopEntryId(const std::string &appId);
+
 /// Answer what the session bus has waiting (the tray's calls): from pump().
 void dispatchSessionBus();
 
