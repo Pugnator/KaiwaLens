@@ -321,7 +321,8 @@ void unbind(int id)
 void setDismissActive(bool active, int id)
 {
     // A global Escape is not the portal's to give (and would ask the
-    // learner); the overlay's own key callback dismisses while it has focus.
+    // learner); after a capture the invisible overlay takes the keyboard
+    // (presentOcrResult) and its own key callback dismisses.
     if (usePortal())
     {
         return;

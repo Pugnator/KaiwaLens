@@ -53,12 +53,32 @@ void applyInputRegion()
     Kaiwa::Platform::Overlay::setInputRegion(g_window, region);
 }
 
+/// The pointer as the host's own window sees it: where the platform cannot
+/// say where the pointer is on the screen (a Wayland session, research R4),
+/// the host still gets motion over its popups - they are an X window's
+/// input region - and that is where hover matters.
+bool g_pointerInside = false;
+double g_pointerX = 0.0;
+double g_pointerY = 0.0;
+
 void onMouseButton(GLFWwindow *, int button, int action, int)
 {
     if (button == GLFW_MOUSE_BUTTON_LEFT)
     {
         g_buttonEvents.push_back(action == GLFW_PRESS);
     }
+}
+
+void onCursorPos(GLFWwindow *, double x, double y)
+{
+    g_pointerInside = true;
+    g_pointerX = x;
+    g_pointerY = y;
+}
+
+void onCursorEnter(GLFWwindow *, int entered)
+{
+    g_pointerInside = entered == GLFW_TRUE;
 }
 
 bool create()
@@ -99,6 +119,8 @@ bool create()
     Kaiwa::Platform::Overlay::configure(g_window, {/*topmost=*/true, /*noActivate=*/true, /*toolWindow=*/true});
     Kaiwa::Platform::Overlay::setInputRegion(g_window, {});
     glfwSetMouseButtonCallback(g_window, onMouseButton);
+    glfwSetCursorPosCallback(g_window, onCursorPos);
+    glfwSetCursorEnterCallback(g_window, onCursorEnter);
 
     glfwMakeContextCurrent(g_window);
     glfwSwapInterval(0); // the main window already waits for vsync; a second wait would halve the frame rate
@@ -167,6 +189,7 @@ void hide()
         glfwHideWindow(g_window);
     }
     g_visible = false;
+    g_pointerInside = false;
     g_hitRects.clear();
     g_buttonEvents.clear();
     if (g_window != nullptr)
@@ -224,6 +247,10 @@ void frame(const std::function<void()> &draw)
     {
         io.AddMousePosEvent(static_cast<float>(cursor->first - g_area.left),
                             static_cast<float>(cursor->second - g_area.top));
+    }
+    else if (g_pointerInside)
+    {
+        io.AddMousePosEvent(static_cast<float>(g_pointerX), static_cast<float>(g_pointerY));
     }
     else
     {

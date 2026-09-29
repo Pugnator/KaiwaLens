@@ -323,6 +323,13 @@ void captureOverlayKeystrokeCb(GLFWwindow * /*window*/, int key, int /*scancode*
         }
 
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        // On Wayland the overlay held the keyboard only to hear this key
+        // (presentOcrResult): hidden again, the keyboard goes back to the
+        // window it came from.
+        if (Kaiwa::Platform::session().session == Kaiwa::Platform::SessionType::Wayland)
+        {
+            Kaiwa::Platform::Overlay::hide(overlayWindow);
+        }
     }
 }
 

@@ -37,6 +37,24 @@ void HostWindow::onMouseButton(GLFWwindow *window, int button, int action, int)
     }
 }
 
+void HostWindow::onCursorPos(GLFWwindow *window, double x, double y)
+{
+    if (auto *self = static_cast<HostWindow *>(glfwGetWindowUserPointer(window)); self != nullptr)
+    {
+        self->m_pointerInside = true;
+        self->m_pointerX = x;
+        self->m_pointerY = y;
+    }
+}
+
+void HostWindow::onCursorEnter(GLFWwindow *window, int entered)
+{
+    if (auto *self = static_cast<HostWindow *>(glfwGetWindowUserPointer(window)); self != nullptr)
+    {
+        self->m_pointerInside = entered == GLFW_TRUE;
+    }
+}
+
 bool HostWindow::create()
 {
     RECORD_CALL();
@@ -78,6 +96,8 @@ bool HostWindow::create()
     }
     glfwSetWindowUserPointer(m_window, this);
     glfwSetMouseButtonCallback(m_window, onMouseButton);
+    glfwSetCursorPosCallback(m_window, onCursorPos);
+    glfwSetCursorEnterCallback(m_window, onCursorEnter);
 
     if (m_options.ordinary)
     {
@@ -172,6 +192,7 @@ void HostWindow::hide()
         glfwHideWindow(m_window);
     }
     m_visible = false;
+    m_pointerInside = false;
     m_buttonEvents.clear();
 }
 
@@ -306,6 +327,10 @@ void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear)
     if (const auto cursor = Kaiwa::Platform::Display::pointer())
     {
         io.AddMousePosEvent(static_cast<float>(cursor->first - wx), static_cast<float>(cursor->second - wy));
+    }
+    else if (m_pointerInside)
+    {
+        io.AddMousePosEvent(static_cast<float>(m_pointerX), static_cast<float>(m_pointerY));
     }
     else
     {

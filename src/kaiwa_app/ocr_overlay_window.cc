@@ -33,6 +33,7 @@
 
 #include "metrics/profiler.hh"
 #include "window_show.hh"
+#include "kaiwa/platform/platform.hh"
 
 // ── UTF-8 helpers for vertical text ─────────────────────────────────
 // Pure text geometry lives in popup_text.{hpp,cc} so it can be unit-tested
@@ -593,6 +594,20 @@ void presentOcrResult(bool takeFocus)
                        true, 6.0);
         }
         requestDismissHotkey(true);
+        // A Wayland session has no global Escape to lend while the popups
+        // are up: the shortcuts portal binds keys for good, and asks the
+        // learner each time. So after a capture the invisible overlay takes
+        // the keyboard instead - click-through, so the popups and whatever
+        // is under them still get the pointer - and Escape reaches its key
+        // callback (window.cc). A click elsewhere takes the focus back, as
+        // anywhere (field report, GNOME 50, 2026-09-29).
+        if (takeFocus && Kaiwa::Platform::session().session == Kaiwa::Platform::SessionType::Wayland)
+        {
+            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+            glfwSetWindowOpacity(overlayWindow, 0.0f);
+            restoreAndShow(overlayWindow);
+            glfwFocusWindow(overlayWindow);
+        }
         // The popups are up; the user is about to point at a word in one.
         // Start building those cards now, so the hover finds them ready.
         SnippetProcessor::get().prefetch(KaiwaUI::Popups::prefetchLookups());

@@ -100,6 +100,8 @@ class HostWindow
 
   private:
     static void onMouseButton(GLFWwindow *window, int button, int action, int mods);
+    static void onCursorPos(GLFWwindow *window, double x, double y);
+    static void onCursorEnter(GLFWwindow *window, int entered);
 
     Options m_options;
     GLFWwindow *m_window = nullptr;
@@ -112,6 +114,11 @@ class HostWindow
     /// Button changes since the last frame, in order: a press and its release
     /// inside one frame are both seen.
     std::vector<bool> m_buttonEvents;
+    /// The pointer as the window's own events place it, for a session where
+    /// the platform cannot say where it is on the screen (Wayland, R4).
+    bool m_pointerInside = false;
+    double m_pointerX = 0.0;
+    double m_pointerY = 0.0;
 };
 
 } // namespace KaiwaUI
