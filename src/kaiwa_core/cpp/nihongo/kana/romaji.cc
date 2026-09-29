@@ -2,6 +2,7 @@
 #include <stdexcept>
 
 #include "kana_proc.hh"
+#include "reverse_match.hh"
 #include "nihongo/unicode_convert.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
@@ -118,15 +119,10 @@ std::u32string fromRomaji(const std::u32string &input, KanaType kana)
         size_t pos = 0;
         while (pos < result.size())
         {
-            for (const auto &[charPair, mappedKana] : youonSubstitution)
+            if (const auto *found = reverseMatch(youonSubstitution, result, pos))
             {
-                std::u32string match = result.substr(pos, mappedKana.size());
-                if (mappedKana == match)
-                {
-                    result.replace(pos, match.size(), 1, charPair.first);
-                    result.insert(pos + 1, 1, charPair.second);
-                    break;
-                }
+                result.replace(pos, found->second.size(), 1, found->first.first);
+                result.insert(pos + 1, 1, found->first.second);
             }
             ++pos;
         }
@@ -138,14 +134,9 @@ std::u32string fromRomaji(const std::u32string &input, KanaType kana)
         while (pos < result.size())
         {
             // Double check if we check against the 2-character match
-            for (const auto &[replacement, mappedKana] : consonantPhonemesSubstitution)
+            if (const auto *found = reverseMatch(consonantPhonemesSubstitution, result, pos))
             {
-                std::u32string match = result.substr(pos, mappedKana.size());
-                if (mappedKana == match)
-                {
-                    result.replace(pos, match.size(), replacement);
-                    break;
-                }
+                result.replace(pos, found->second.size(), found->first);
             }
             ++pos;
         }
@@ -156,13 +147,10 @@ std::u32string fromRomaji(const std::u32string &input, KanaType kana)
         while (pos < result.size())
         {
             // Double check if we check against the 1-character match
-            for (const auto &[replacement, mappedKana] : vowelsSubstitution)
+            if (const auto *found = reverseMatch(vowelsSubstitution, result, pos);
+                found != nullptr && found->second.size() == 1)
             {
-                if (mappedKana == result.substr(pos, 1))
-                {
-                    result.replace(pos, 1, replacement);
-                    break;
-                }
+                result.replace(pos, 1, found->first);
             }
             ++pos;
         }

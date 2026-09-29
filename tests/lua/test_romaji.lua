@@ -98,10 +98,14 @@ function test_KatakanaBasic()
     convertTwoWaysK("ジャップ", "jappu")
     convertTwoWaysK("ピヨピヨ", "piyopiyo")
     convertK("ヂリマ", "jirima")
-    convertTwoWaysK("ヅツジ", "zutsuji")
+    -- One way only: ヅ and ズ are both "zu", and the way back gives the ざ
+    -- row's ズ (kana/reverse_match.hh). Two ways, this passed by the hash
+    -- map's order, and failed on macOS.
+    convertK("ヅツジ", "zutsuji")
+    convertTwoWaysK("ズツジ", "zutsuji")
     convertTwoWaysK("ヒゲ", "hige")
     convertTwoWaysK("ツジ", "tsuji")
-    convertTwoWaysK("ヅツ", "zutsu")
+    convertK("ヅツ", "zutsu") -- one way: see ヅツジ above
     convertTwoWaysK("パン", "pan")
 end
 

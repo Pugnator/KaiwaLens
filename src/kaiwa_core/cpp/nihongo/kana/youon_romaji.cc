@@ -7,7 +7,7 @@ namespace KanaProc
 {
 const std::unordered_map<std::pair<char32_t, char32_t>, std::u32string, PairHash> romajiKatakanaYouon = {
     {{U'ジ', U'ャ'}, U"ja"},  {{U'ジ', U'ュ'}, U"ju"},   {{U'ジ', U'ョ'}, U"jo"},  {{U'ジ', U'ェ'}, U"je"},
-    {{U'シ', U'ャ'}, U"sha"}, {{U'チ', U'ャ'}, U"cha"},  {{U'ツ', U'ャ'}, U"tsa"}, {{U'キ', U'ャ'}, U"kya"},
+    {{U'シ', U'ャ'}, U"sha"}, {{U'チ', U'ャ'}, U"cha"},  {{U'ツ', U'ァ'}, U"tsa"}, {{U'キ', U'ャ'}, U"kya"},
     {{U'キ', U'ュ'}, U"kyu"}, {{U'キ', U'ョ'}, U"kyo"},  {{U'シ', U'ャ'}, U"sha"}, {{U'シ', U'ュ'}, U"shu"},
     {{U'シ', U'ョ'}, U"sho"}, {{U'チ', U'ャ'}, U"cha"},  {{U'チ', U'ュ'}, U"chu"}, {{U'チ', U'ョ'}, U"cho"},
     {{U'ニ', U'ャ'}, U"nya"}, {{U'ン', U'ヤ'}, U"n'ya"}, {{U'ニ', U'ュ'}, U"nyu"}, {{U'ン', U'ユ'}, U"n'yu"},
@@ -33,8 +33,8 @@ const std::unordered_map<std::pair<char32_t, char32_t>, std::u32string, PairHash
     {{U'み', U'ょ'}, U"myo"},  {{U'り', U'ゃ'}, U"rya"}, {{U'り', U'ゅ'}, U"ryu"},  {{U'り', U'ょ'}, U"ryo"},
     {{U'ぎ', U'ゃ'}, U"gya"},  {{U'ぎ', U'ゅ'}, U"gyu"}, {{U'ぎ', U'ょ'}, U"gyo"},  {{U'び', U'ゃ'}, U"bya"},
     {{U'び', U'ゅ'}, U"byu"},  {{U'び', U'ょ'}, U"byo"}, {{U'ぴ', U'ゃ'}, U"pya"},  {{U'ぴ', U'ゅ'}, U"pyu"},
-    {{U'ぴ', U'ょ'}, U"pyo"},  {{U'し', U'ぁ'}, U"sha"}, {{U'ち', U'ぁ'}, U"cha"},  {{U'つ', U'ぁ'}, U"tsa"},
-    {{U'じ', U'ゃ'}, U"ja"},   {{U'じ', U'ゅ'}, U"ju"},  {{U'じ', U'ょ'}, U"jo"},   {{U'じ', U'ぇ'}, U"je"}};
+    {{U'ぴ', U'ょ'}, U"pyo"},  {{U'つ', U'ぁ'}, U"tsa"}, {{U'じ', U'ゃ'}, U"ja"},   {{U'じ', U'ゅ'}, U"ju"},
+    {{U'じ', U'ょ'}, U"jo"},   {{U'じ', U'ぇ'}, U"je"}};
 
 std::u32string handleYouonRomaji(const std::u32string &input)
 {
