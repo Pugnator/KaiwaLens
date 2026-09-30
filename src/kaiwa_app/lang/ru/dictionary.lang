@@ -8,22 +8,22 @@ dictionary.title = KaiwaLens
 dictionary.tab.search = Поиск
 # en: Empty
 dictionary.tab.empty = Пусто
-# en: Enter query:
-dictionary.enter_query = Запрос:
+# en: Search for:
+dictionary.enter_query = Искать:
 # en: Search
 dictionary.search = Найти
-# en: Enter a query to begin.
-dictionary.status.ready = Введите запрос, чтобы начать.
-# en: Please enter a search term.
-dictionary.status.empty = Введите слово для поиска.
-# en: The dictionary is not available.
-dictionary.status.unavailable = Словарь недоступен.
-# en: No results for “{query}”.
-dictionary.status.no_results = По запросу «{query}» ничего не найдено.
-# en: {count} result. | {count} results.
-dictionary.status.results[one] = Найден {count} результат.
-dictionary.status.results[few] = Найдено {count} результата.
-dictionary.status.results[many] = Найдено {count} результатов.
+# en: Enter a word to search for
+dictionary.status.ready = Введите слово для поиска
+# en: Enter a word to search for
+dictionary.status.empty = Введите слово для поиска
+# en: The dictionaries are not available
+dictionary.status.unavailable = Словари недоступны
+# en: No results for “{query}”
+dictionary.status.no_results = По запросу «{query}» ничего не найдено
+# en: {count} result | {count} results
+dictionary.status.results[one] = Найден {count} результат
+dictionary.status.results[few] = Найдено {count} результата
+dictionary.status.results[many] = Найдено {count} результатов
 # en: Results
 dictionary.results = Результаты
 # en: Entry {id}

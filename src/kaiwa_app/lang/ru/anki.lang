@@ -4,31 +4,31 @@
 
 # en: KaiwaLens
 anki.title = KaiwaLens
-# en: Anki Deck Browser
+# en: Anki decks
 anki.heading = Колоды Anki
-# en: {count} deck loaded. | {count} decks loaded.
-anki.status.loaded[one] = Загружена {count} колода.
-anki.status.loaded[few] = Загружено {count} колоды.
-anki.status.loaded[many] = Загружено {count} колод.
-# en: No decks found in Anki.
-anki.status.no_decks = В Anki нет ни одной колоды.
-# en: Could not get the decks. Is Anki running?
-anki.status.fetch_failed = Не удалось получить колоды. Anki запущена?
-# en: Could not start the connection to Anki.
-anki.status.no_context = Не удалось подключиться к Anki.
+# en: {count} deck | {count} decks
+anki.status.loaded[one] = {count} колода
+anki.status.loaded[few] = {count} колоды
+anki.status.loaded[many] = {count} колод
+# en: Anki has no decks
+anki.status.no_decks = В Anki нет колод
+# en: Could not get the decks. Start Anki, then press Refresh.
+anki.status.fetch_failed = Не удалось получить колоды. Запустите Anki и нажмите «Обновить».
+# en: Could not connect to Anki
+anki.status.no_context = Не удалось подключиться к Anki
 # en: Connected (AnkiConnect {version})
 anki.status.connected = Подключено (AnkiConnect {version})
-# en: Not connected. Is Anki running with AnkiConnect?
-anki.status.disconnected = Нет подключения. Запущена ли Anki с AnkiConnect?
-# en: No cards found in “{deck}”.
-anki.status.no_cards = В колоде «{deck}» нет карточек.
+# en: Not connected. Start Anki with the AnkiConnect add-on.
+anki.status.disconnected = Нет подключения. Запустите Anki с дополнением AnkiConnect.
+# en: “{deck}” has no cards
+anki.status.no_cards = В колоде «{deck}» нет карточек
 # en: Refresh
 anki.refresh = Обновить
-# en: Preview Card
-anki.preview_card = Просмотр карточки
-# en: No decks available.
-anki.no_decks = Нет доступных колод.
-# en: Deck Name
+# en: Preview card
+anki.preview_card = Показать карточку
+# en: No decks
+anki.no_decks = Нет колод
+# en: Deck
 anki.column.deck = Колода
 # en: {count} deck selected | {count} decks selected
 anki.selected[one] = Выбрана {count} колода
@@ -36,7 +36,7 @@ anki.selected[few] = Выбрано {count} колоды
 anki.selected[many] = Выбрано {count} колод
 # en: Close
 anki.close = Закрыть
-# en: Card Preview
+# en: Card preview
 anki.preview.title = Просмотр карточки
 # en: Deck: {deck}
 anki.preview.deck = Колода: {deck}
@@ -52,5 +52,5 @@ anki.preview.tags = Метки: {tags}
 anki.preview.jlpt = [{level}]
 # en: Close
 anki.preview.close = Закрыть
-# en: Fetching a card from Anki...
-anki.preview.loading = Запрашиваем карточку у Anki...
+# en: Loading card…
+anki.preview.loading = Загрузка карточки…

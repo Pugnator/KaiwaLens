@@ -2,25 +2,25 @@
 # Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
 # read the whole file (specs/024-ui-localization/contracts/lang-file.md).
 
-# en: no words recognised
-watch.no_words = слова не распознаны
+# en: no Japanese words
+watch.no_words = нет японских слов
 # en: example sentences
 watch.source.examples = примеры предложений
 # en: {text}   — {source}
 watch.translation_from = {text}   — {source}
-# en: No translation for this line.
-watch.no_translation = Для этой строки нет перевода.
-# en: A line that is exactly one of the example sentences comes with its translation. For any other line, set a translator in Settings > Reading strip.
-watch.no_translation.how = Строка, которая в точности совпадает с примером предложения, показывается с его переводом. Для остальных строк укажите переводчик в Настройках > Строка чтения.
-# en: The translator is set in Settings > Reading strip. Check its address, and that it is running.
-watch.translator.how = Переводчик задаётся в Настройках > Строка чтения. Проверьте его адрес и что он запущен.
-# en: From the example sentences, found at {time}. Only a line that is exactly an example sentence has one.
-watch.translation.note.examples = Из примеров предложений, найдено в {time}. Перевод есть только у строки, в точности совпадающей с примером.
+# en: No translation for this line
+watch.no_translation = Для этой строки нет перевода
+# en: To translate any line, set a translator in Settings > Reading strip.
+watch.no_translation.how = Чтобы переводить любые строки, укажите переводчик в Настройках > Строка чтения.
+# en: Check that the translator is running, and its address in Settings > Reading strip.
+watch.translator.how = Проверьте, что переводчик запущен, и его адрес в Настройках > Строка чтения.
+# en: From the example sentences, at {time}
+watch.translation.note.examples = Из примеров предложений, {time}
 # en: Machine translation by {source}, at {time}. It can be wrong.
 watch.translation.note.translator = Машинный перевод ({source}), {time}. Он может быть неверным.
 # en: Looking for a translation...
 watch.translation.pending = Ищем перевод...
-# en: {name} was unreachable
+# en: Cannot reach {name}
 watch.translator.unreachable = {name} недоступен
 # en: {name} failed: {detail}
 watch.translator.failed = Ошибка {name}: {detail}

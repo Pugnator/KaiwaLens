@@ -21,60 +21,60 @@ settings.language.content_note = Dictionary meanings and example sentences stay 
 # == The reading strip ==
 settings.strip = Reading strip
 # Off, Watch mode shows the boxes over the video instead of the line under it.
-settings.strip.enabled = Show one line under the video instead of boxes over it
-settings.strip.hint = A word's colour on the strip comes from how many different days you have looked it up.
+settings.strip.enabled = Show the words in a line under the video, not over it
+settings.strip.hint = Colours each word by how many different days you have looked it up.
 settings.strip.learning_days = Learning: days looked up
 settings.strip.known_days = Known: days looked up
 # LibreTranslate is a product name; keep it as it is.
-settings.strip.translator.hint = Optional: a translator for lines that are not example sentences. It must accept LibreTranslate requests. With no address, KaiwaLens sends your subtitles nowhere.
+settings.strip.translator.hint = Translates lines not found in the example sentences, through any translator that accepts LibreTranslate requests. With no address, your subtitles stay on this computer.
 settings.strip.translator_endpoint = Translator address
 settings.strip.translator_name = Translator name
 
 # == Flashcards ==
 # Where the word card's Save puts a word. {model} is not used here.
-settings.flashcards = Flashcards
-settings.flashcards.hint = The word card's "Save to Anki" adds words to this Anki deck, made if it is missing, as notes of this type.
+settings.flashcards = Anki
+settings.flashcards.hint = “Save to Anki” adds words to this deck, as this note type, and creates the deck if it is missing.
 settings.flashcards.deck = Anki deck
 settings.flashcards.note_type = Note type
-settings.database_path = Database path
+settings.database_path = Dictionary file
 settings.romanization = Romanization
 settings.reload = Reload settings
-settings.download_dictionaries = Download the current dictionaries
+settings.download_dictionaries = Download dictionaries
 settings.update_dictionaries = Update dictionaries
-settings.build_from_source = Build the dictionaries from their original sources
-settings.build_from_source.hint = Off: one 280 MB download of the finished dictionaries. On: about 800 MB of source archives, processed here - slower, and the only way to data newer than the last published dictionaries.
+settings.build_from_source = Build dictionaries from their original sources
+settings.build_from_source.hint = Downloads about 800 MB instead of 280 MB and takes longer, but gets entries newer than the last published dictionaries.
 settings.cancelling = Cancelling…
-settings.cancel_download = Cancel the download
-settings.downloaded = Dictionaries downloaded and checked. Restart KaiwaLens to start using them.
+settings.cancel_download = Cancel download
+settings.downloaded = Dictionaries downloaded. They are used from the next start.
 settings.restart_now = Restart now
-settings.installed = Dictionaries installed. They are in use from the next lookup.
+settings.installed = Dictionaries installed and in use.
 # {detail} is the download's own error, in English.
-settings.download_failed = The dictionary download failed: {detail}
+settings.download_failed = Dictionary download failed: {detail}
 
 # The status line under the buttons. {name} is a dictionary's name.
-settings.status.ready = Ready.
-settings.status.reloaded = Settings reloaded.
-settings.status.downloading = Downloading the dictionaries…
-settings.status.job_running = A dictionary job is already running.
+settings.status.ready = Ready
+settings.status.reloaded = Settings reloaded
+settings.status.downloading = Downloading dictionaries…
+settings.status.job_running = Dictionaries are already being updated
 settings.status.updating = Updating dictionaries…
-settings.status.source_build_on = Building from the sources is available again. It downloads about 800 MB and takes considerably longer than the finished dictionaries.
-settings.status.source_build_off = New installs will download the finished dictionaries.
-settings.status.restart_failed = Could not restart by itself. Quit from the tray and open KaiwaLens again.
-settings.status.dictionary_on = {name} enabled.
-settings.status.dictionary_off = {name} disabled.
+settings.status.source_build_on = Update dictionaries now builds them from their sources
+settings.status.source_build_off = New installs download the finished dictionaries
+settings.status.restart_failed = KaiwaLens did not restart. Choose Exit in the tray menu, then open KaiwaLens again.
+settings.status.dictionary_on = {name} enabled
+settings.status.dictionary_off = {name} disabled
 
 # == Word splitting and pitch accent ==
 # {engine} is one of the settings.engine.* phrases below.
 settings.engine = Word splitting: {engine}
 settings.engine.maxmatch = basic
 settings.engine.mecab = more accurate
-settings.accent.missing = Pitch accent marks are not installed. Adding them downloads about 1 GB and takes a few minutes.
-settings.accent.missing_with_splitting = Pitch accent marks are not installed. Adding them downloads about 1 GB and takes a few minutes, and also restores more accurate word splitting.
+settings.accent.missing = Pitch accent marks are not installed. The download is about 1 GB and takes a few minutes.
+settings.accent.missing_with_splitting = Pitch accent marks are not installed. The download is about 1 GB, takes a few minutes, and also restores more accurate word splitting.
 settings.accent.add = Add pitch accent marks
 settings.accent.adding = Adding pitch accent marks…
-settings.splitting.available = More accurate word splitting is available. It downloads about 1 GB and keeps about 724 MB.
+settings.splitting.available = More accurate word splitting is available: about 1 GB to download, 724 MB on disk.
 settings.splitting.download = Download more accurate word splitting
-settings.splitting.downloading = Downloading the word-splitting dictionary…
+settings.splitting.downloading = Downloading more accurate word splitting…
 
 # == The dictionaries table ==
 settings.dictionaries = Dictionaries
@@ -84,7 +84,7 @@ settings.dictionaries.sources = Sources
 settings.dictionaries.last_update = Last update
 settings.dictionaries.never = Never
 settings.dictionaries.unknown = Unknown
-settings.dictionaries.none = No dictionaries found in the settings.
+settings.dictionaries.none = No dictionaries in the settings.
 
 # == Text recognition ==
 settings.recognition = Text recognition
@@ -92,17 +92,17 @@ settings.recognition.engine = Engine
 settings.recognition.status = Status
 settings.recognition.ready = Ready
 settings.recognition.unavailable = Not available
-settings.recognition.hide_furigana = Skip the small readings printed over kanji
-settings.recognition.hide_furigana.hint = A page's own furigana is read as text of its own, and often misread. The kanji under it can still be looked up.
+settings.recognition.hide_furigana = Skip furigana printed over kanji
+settings.recognition.hide_furigana.hint = Leaves the page’s own furigana out of the text, where it is often misread. The kanji under it can still be looked up.
 settings.recognition.tuning = Detection and recognition
 settings.recognition.det_threshold = Detection threshold
-settings.recognition.det_threshold.tip = How sure it must be that a box holds text.\nLower: more boxes, some of them noise.\nHigher: fewer boxes, each more certain.
+settings.recognition.det_threshold.tip = Lower: finds more text, and more noise.\nHigher: finds less text, with fewer mistakes.
 settings.recognition.rec_threshold = Recognition threshold
-settings.recognition.rec_threshold.tip = How sure it must be of what the text says.\nLower: accepts less certain readings.\nHigher: only confident ones.
+settings.recognition.rec_threshold.tip = Lower: keeps less certain text.\nHigher: keeps only confident text.
 settings.recognition.max_side = Largest side (px)
-settings.recognition.max_side.tip = The largest image size it works on.\nHigher: better for small text, but slower.\nLower: faster, but may miss tiny text.
+settings.recognition.max_side.tip = Higher: reads small text better, but slower.\nLower: faster, but may miss small text.
 settings.recognition.timeout = Time limit (ms)
-settings.recognition.timeout.tip = How long to wait for one recognition.\nRaise it if large boxes run out of time.
+settings.recognition.timeout.tip = Raise it if large boxes run out of time
 settings.recognition.models = Model files
 settings.recognition.det_model = Detection model
 settings.recognition.rec_model = Recognition model
@@ -110,12 +110,12 @@ settings.recognition.char_list = Character list
 # {version} is the model set's version, or settings.recognition.unversioned.
 settings.recognition.bundle = Model set: {version}
 settings.recognition.unversioned = (unversioned)
-settings.recognition.models_fixed = Fixed at build time. Install a newer build to change models.
+settings.recognition.models_fixed = Models change only with a KaiwaLens update.
 settings.recognition.checking_models = Checking for model updates…
 settings.recognition.check_models = Check for model updates
 # The model update stopped on an error; {detail} is the error as the program has it.
-settings.recognition.update_failed = The model update failed: {detail}
-settings.recognition.not_built = Text recognition is not available in this build.
+settings.recognition.update_failed = Model update failed: {detail}
+settings.recognition.not_built = This version of KaiwaLens has no text recognition.
 
 # == Where your files are (spec 027) ==
 settings.folders = Where your files are
@@ -132,10 +132,10 @@ settings.getting_started = Getting started
 settings.show_tour = Show me around
 settings.whats_new = What's new
 settings.licences = Licences & acknowledgements
-settings.licences.intro = KaiwaLens is MIT-licensed. Its dictionary data is contributed by volunteers and carries its own terms:
+settings.licences.intro = KaiwaLens is MIT-licensed. Its dictionaries are the work of volunteers, under their own terms:
 settings.source.models = PP-OCRv5 models
 settings.licence.models = Apache-2.0 - PaddlePaddle
 settings.source.font = Noto Sans JP
 settings.licence.font = SIL Open Font License 1.1 - Google
-settings.licences.libraries = Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua and others) are listed with their licences in THIRD-PARTY-NOTICES.md, shipped alongside the application.
+settings.licences.libraries = Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua and others) and their licences are listed in THIRD-PARTY-NOTICES.md, which comes with KaiwaLens.
 settings.close = Close

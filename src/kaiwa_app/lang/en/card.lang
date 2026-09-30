@@ -4,17 +4,17 @@
 
 # == Familiarity legend ==
 # {count} is a number of different days.
-card.familiarity.new = new - you have not looked this up yet
-card.familiarity.learning[one] = learning - looked up on {count} day, or saved to your flashcards
-card.familiarity.learning[other] = learning - looked up on {count} different days, or saved to your flashcards
+card.familiarity.new = new - not looked up yet
+card.familiarity.learning[one] = learning - looked up on {count} day, or saved to Anki
+card.familiarity.learning[other] = learning - looked up on {count} different days, or saved to Anki
 card.familiarity.known[one] = known - looked up on {count} day
 card.familiarity.known[other] = known - looked up on {count} different days
-card.familiarity.note = Different days, not repeats: five lookups in a minute say less than one on each of five days.
+card.familiarity.note = Repeat lookups on one day count once.
 
 # == Hearing a word ==
 # Names the Windows menus on the way to installing a voice, as Windows
 # labels them in this language.
-card.voice.missing = No Japanese voice is installed on this PC. Add one in Windows Settings > Time & language > Language & region > Japanese > Language options > Speech, then restart KaiwaLens.
+card.voice.missing = No Japanese voice is installed. Add one in Windows Settings > Time & language > Language & region > Japanese > Language options > Speech, then restart KaiwaLens.
 # Shown beside the play button: a synthesiser, not a recording.
 card.voice.computer = computer voice
 
@@ -31,23 +31,23 @@ card.tab.examples = Examples
 card.entry_of = Entry {index} of {count}
 # One numbered line in a list: {index} is the number, {text} the line.
 card.numbered = {index}. {text}
-card.no_meanings = No meaning entries available.
-card.no_examples = No examples yet.
+card.no_meanings = No meanings listed.
+card.no_examples = No example sentences yet.
 # Pointing at a word in an example sentence: its dictionary form, its reading, its first meaning.
 card.example.word = {word} ({reading}): {meaning}
 # The same for a word written in kana, whose reading is the word itself.
 card.example.kana_word = {word}: {meaning}
 card.stem = Stem
-card.stem.explained = The part of the word that survives conjugation - the bracket marks how much of what is on screen is the word itself.
+card.stem.explained = The part that stays the same when the word conjugates.
 card.ending.explained = The ending the word carries here.
 # {form} is the word as the dictionary lists it, in Japanese.
 card.dictionary_form = Dictionary form: {form}
-card.dictionary_form.tip = Dictionary form: how the word is listed, before the ending it has on screen.
-card.inflected_reading.tip = How the form on screen is read.
+card.dictionary_form.tip = Dictionary form, without the ending on screen
+card.inflected_reading.tip = Reading of the form on screen
 # How many times the learner has looked the word up; {date} is when first.
 card.lookups[one] = Looked up once, since {date}.
 card.lookups[other] = Looked up {count} times since {date}.
-card.lookups.tip = How many times you have looked this word up, counting this one. It first appeared on {date}. A word you keep meeting is a word worth learning.
+card.lookups.tip = Includes this lookup; the first was on {date}.
 
 # == The inflection under the bracket ==
 card.inflection.polite = polite
@@ -63,70 +63,70 @@ card.kanji.no_entry = No kanji dictionary entry.
 card.kanji.no_strokes = This word is written without kanji.
 card.kanji.strokes[one] = {count} stroke
 card.kanji.strokes[other] = {count} strokes
-card.kanji.strokes.tip = Strokes in the character, in the order the diagram animates them.
+card.kanji.strokes.tip = The diagram draws the strokes in order
 
 # == Pitch accent ==
 card.pitch.heading = Pitch accent
-card.pitch.flat = [0] means there is no downstep: the pitch never falls inside the word.
+card.pitch.flat = [0]: the pitch does not fall inside the word.
 # {mora} is the number in the brackets, such as [2].
-card.pitch.falls_after = [{mora}] means the pitch falls after mora {mora}.
-card.pitch.notation = On the card, the line runs over the high morae and the tick is where the pitch drops.
+card.pitch.falls_after = [{mora}]: the pitch falls after mora {mora}.
+card.pitch.notation = On the card, the line marks the high morae and the tick marks the drop.
 card.pitch.particle_high = A particle after the word (が, は) stays high.
 card.pitch.particle_low = A particle after the word (が, は) is low.
-card.pitch.several = The dictionary accepts more than one accent for this word. The contour drawn is the first.
-card.pitch.source = Accent data from UniDic. A mora is a beat: きょ is one, きよ is two.
+card.pitch.several = This word has more than one accepted accent; the first is drawn.
+card.pitch.source = A mora is a beat: きょ is one, きよ is two.
 # The four accent shapes: their names, romanised Japanese terms, and what each sounds like.
 card.pitch.name.heiban = heiban
 card.pitch.name.atamadaka = atamadaka
 card.pitch.name.nakadaka = nakadaka
 card.pitch.name.odaka = odaka
-card.pitch.desc.heiban = Flat: low on the first mora, high for the rest, and a particle after the word stays high.
-card.pitch.desc.atamadaka = Head-high: the first mora is high, everything after it is low.
-card.pitch.desc.nakadaka = Middle-high: it rises after the first mora and falls again inside the word.
-card.pitch.desc.odaka = Tail-high: high to the end of the word, but a particle after it drops.
+card.pitch.desc.heiban = Flat: low on the first mora, high for the rest.
+card.pitch.desc.atamadaka = Head-high: the first mora is high, the rest low.
+card.pitch.desc.nakadaka = Middle-high: rises after the first mora and falls inside the word.
+card.pitch.desc.odaka = Tail-high: high to the end of the word.
 
 # == Hearing a word ==
 card.hear_it = Hear it
-card.hear_it.tip = Windows reads this aloud. It is a synthesiser, not a native recording.
-card.hear_it.setup = Hear it: set up a Japanese voice
+card.hear_it.tip = A synthesised voice, not a native speaker
+card.hear_it.setup = Set up a Japanese voice
 # {voice} is card.voice.computer.
 card.voice.computer_note = ({voice})
 card.voice.title = Japanese voice
 card.voice.open_settings = Open Windows settings
 card.voice.close = Close
-card.voice.status.ready = A Japanese voice is installed. "Hear it" reads words aloud with it.
-card.voice.status.hidden = Windows has a Japanese voice, but only in its newer voice store, where KaiwaLens cannot reach it. Making it visible is one registry change and needs administrator rights.
-card.voice.status.missing = Windows has no Japanese voice on this PC, so words cannot be read aloud yet. It is a free Windows component: installing it needs administrator rights and an internet connection, and takes a few minutes.
+card.voice.status.ready = A Japanese voice is installed.
+card.voice.status.hidden = Windows has a Japanese voice, but KaiwaLens cannot use it until it is made visible. This needs administrator rights.
+card.voice.status.missing = No Japanese voice is installed. Installing one is free, needs administrator rights and an internet connection, and takes a few minutes.
 card.voice.status.unknown = Could not check this PC for a Japanese voice.
 card.voice.action.hidden = Make it visible
 card.voice.action.missing = Install the Japanese voice
-card.voice.outcome.ready = A Japanese voice is installed. "Hear it" reads words aloud with it.
+card.voice.outcome.ready = "Hear it" now reads words aloud.
 card.voice.outcome.unsupported = Voice installation is only available on Windows.
-card.voice.outcome.refused = Nothing was changed. Installing a Windows voice needs administrator rights; you can also do it in Settings > Time & language > Language & region.
-card.voice.outcome.pending_hidden = Windows is asking for permission. Once the change is made, restart KaiwaLens and the voice will appear.
-card.voice.outcome.pending_missing = Windows is asking for permission, then it downloads the voice. When it has finished, restart KaiwaLens.
+card.voice.outcome.refused = Nothing changed: installing a voice needs administrator rights.
+card.voice.outcome.pending_hidden = Allow the change in the Windows prompt, then restart KaiwaLens.
+card.voice.outcome.pending_missing = Allow the change in the Windows prompt. When the voice has downloaded, restart KaiwaLens.
 card.voice.outcome.failed = Could not start the Windows voice installer.
 
 # == The action row ==
 # Buttons under the word. Save sends the word to Anki, the flashcard app.
 card.action.save = Save to Anki
-card.action.save.tip = Adds this word, its reading and its meaning to your Anki flashcards. Anki must be running with the AnkiConnect add-on.
-card.action.saving = Saving...
-card.action.saved = In your flashcards
-card.action.saved.tip = This word is already in your Anki flashcards.
+card.action.save.tip = Adds the word, its reading and meaning. Anki must be running with the AnkiConnect add-on.
+card.action.saving = Saving…
+card.action.saved = Saved
+card.action.saved.tip = Already in Anki
 card.action.grammar = Grammar
 card.action.relations = Related words
 # Why an action is not on the row, shown on the (?) that ends it.
-card.action.save.no_entry = Save needs a dictionary entry, and this word has none.
-card.action.grammar.none = Grammar: no grammar pattern was found in this word.
-card.action.relations.no_entry = Related words need a dictionary entry, and this word has none.
+card.action.save.no_entry = Save to Anki: this word has no dictionary entry.
+card.action.grammar.none = Grammar: no grammar pattern in this word.
+card.action.relations.no_entry = Related words: this word has no dictionary entry.
 
 # == Related words ==
 # Each label starts a line of words.
 card.relations.sounds_like = Sounds like:
 card.relations.opposite = Opposite of:
 card.relations.family = Same family:
-card.relations.none = The dictionaries record no related words for this word.
+card.relations.none = No related words in the dictionaries.
 # Shown when the pointer rests on a related word. {reading} is its kana reading.
 card.relations.reading = {reading}. Click to open its card.
 card.relations.open = Click to open its card.
@@ -135,9 +135,9 @@ card.relations.open = Click to open its card.
 # {word} is the word saved; {deck} and {model} are an Anki deck and note
 # type, as named in Settings; {error} is Anki's own message, in English.
 card.save.saved = Saved {word} to the Anki deck "{deck}".
-card.save.already = {word} is already in your Anki flashcards.
+card.save.already = {word} is already in Anki.
 card.save.unreachable = Could not reach Anki. Start Anki with the AnkiConnect add-on installed, then save again.
 card.save.old_ankiconnect = Your AnkiConnect add-on is too old. Update it in Anki, then save again.
-card.save.no_note_type = Anki has no note type called "{model}". Choose one in Settings > Flashcards.
+card.save.no_note_type = Anki has no note type called "{model}". Choose one in Settings > Anki.
 card.save.refused = Anki did not add the word: {error}
 card.save.failed = Could not save the word: {error}

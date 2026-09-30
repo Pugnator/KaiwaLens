@@ -4,5 +4,5 @@
 
 # en: KaiwaLens practice page
 practice.title = Учебная страница KaiwaLens
-# en: Practise here as often as you like. Closing this page does not end the tour.
-practice.footnote = Тренируйтесь здесь сколько угодно. Если закрыть эту страницу, экскурсия не закончится.
+# en: Closing this page does not end the tour.
+practice.footnote = Если закрыть эту страницу, экскурсия не закончится.

@@ -4,4 +4,4 @@
 # The window's name; not shown as a title bar.
 menu.title = KaiwaLens
 # Shown once, the first time the window stands in for the tray.
-menu.no_tray = This desktop shows no tray icons, so KaiwaLens keeps its menu in this window. To open it again, start KaiwaLens again.
+menu.no_tray = This desktop shows no tray icons, so the tray menu is here. To open it again, start KaiwaLens again.

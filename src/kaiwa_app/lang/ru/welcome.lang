@@ -6,8 +6,8 @@
 welcome.title = Что нового
 # en: What's new in KaiwaLens {version}
 welcome.heading = Что нового в KaiwaLens {version}
-# en: This build has no release notes. Everything that changed is in RELEASE-NOTES.md alongside the application.
-welcome.no_notes = В этой сборке нет описания изменений. Все изменения перечислены в файле RELEASE-NOTES.md рядом с программой.
+# en: No notes for this version. The full list of changes is in RELEASE-NOTES.md, next to KaiwaLens.
+welcome.no_notes = Для этой версии нет описания изменений. Полный список — в файле RELEASE-NOTES.md рядом с KaiwaLens.
 # en: Continue
 welcome.continue = Продолжить
 # en: Show me around

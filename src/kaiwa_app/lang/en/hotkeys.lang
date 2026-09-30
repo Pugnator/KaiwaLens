@@ -4,7 +4,7 @@
 
 # What each keyboard shortcut does, as the "shortcut unavailable" balloon
 # and Settings name it.
-hotkeys.does.capture = read text on screen
-hotkeys.does.dictionary = dictionary search
-hotkeys.does.grammar = grammar analysis
-hotkeys.does.watch = watch zone on or off
+hotkeys.does.capture = capture text
+hotkeys.does.dictionary = search the dictionary
+hotkeys.does.grammar = analyze grammar
+hotkeys.does.watch = turn Watch on or off

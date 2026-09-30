@@ -6,55 +6,55 @@
 setup.title = Установка KaiwaLens
 # en: J A P A N E S E   O N   S C R E E N
 setup.tagline = Я П О Н С К И Й   Н А   Э К Р А Н Е
-# en: KaiwaLens needs its Japanese dictionaries before it can look anything up. They are not bundled with the installer: the data is contributed by volunteers under licences of its own, so it is published separately and downloaded here.
-setup.intro = Прежде чем что-то искать, KaiwaLens нужны японские словари. Они не входят в установщик: данные собирают добровольцы и распространяют под собственными лицензиями, поэтому словари публикуются отдельно и скачиваются здесь.
-# en: Some dictionaries are still missing: the last run did not finish. Downloading the ready-made dictionaries replaces what is here with a complete set, so this run does not depend on how far the last one got.
-setup.resume = Некоторых словарей ещё нет: прошлый запуск не завершился. Готовые словари заменят всё, что уже есть, полным набором, так что этот запуск не зависит от того, докуда дошёл прошлый.
-# en: Some dictionaries are still missing: the last run did not finish. Downloading the ready-made dictionaries replaces what is here with a complete set; building from the sources keeps it and fetches only what is absent.
-setup.resume_with_sources = Некоторых словарей ещё нет: прошлый запуск не завершился. Готовые словари заменят всё, что уже есть, полным набором; сборка из первоисточников сохранит уже скачанное и загрузит только недостающее.
+# en: KaiwaLens needs its Japanese dictionaries before it can look words up.
+setup.intro = Чтобы искать слова, KaiwaLens нужны японские словари.
+# en: Setup did not finish last time.
+setup.resume = Прошлая установка не завершилась.
+# en: Setup did not finish last time. Downloading replaces what is installed; building from sources keeps it and downloads only what is missing.
+setup.resume_with_sources = Прошлая установка не завершилась. Загрузка заменит то, что уже установлено; сборка из первоисточников сохранит это и скачает только недостающее.
 # en: Still missing:
 setup.still_missing = Ещё не хватает:
-# en: About 280 MB to download, and about 900 MB once installed. You can keep using KaiwaLens while it runs.
-setup.size = Скачать нужно около 280 МБ, после установки словари займут около 900 МБ. Пока идёт загрузка, KaiwaLens можно пользоваться.
-# en: The data and its licences
-setup.licences_heading = Данные и их лицензии
-# en: These terms cover the dictionary data only. KaiwaLens itself is MIT-licensed. Full details are in THIRD-PARTY-NOTICES.md, next to the application.
-setup.terms_note = Эти условия относятся только к данным словарей. Сама KaiwaLens распространяется по лицензии MIT. Подробности — в файле THIRD-PARTY-NOTICES.md рядом с программой.
-# en: I accept the licences of the dictionary data
-setup.accept = Я принимаю лицензии на данные словарей
-# en: Accept the licences above to enable the download.
-setup.accept_hint = Чтобы начать загрузку, примите лицензии выше.
+# en: About 280 MB to download, 900 MB once installed.
+setup.size = Загрузка — около 280 МБ, после установки — около 900 МБ.
+# en: Dictionary licences
+setup.licences_heading = Лицензии словарей
+# en: Details are in THIRD-PARTY-NOTICES.md, next to KaiwaLens.
+setup.terms_note = Подробности — в файле THIRD-PARTY-NOTICES.md рядом с KaiwaLens.
+# en: I accept the dictionary licences
+setup.accept = Я принимаю лицензии словарей
+# en: Accept the licences to start the download.
+setup.accept_hint = Чтобы начать загрузку, примите лицензии.
 # en: Download dictionaries
 setup.download = Скачать словари
 # en: Build from sources
 setup.build_from_sources = Собрать из первоисточников
-# en: Not now
-setup.not_now = Не сейчас
-# en: Getting the dictionaries ready.
-setup.stage.default = Подготовка словарей.
+# en: Skip for now
+setup.not_now = Пропустить
+# en: Getting the dictionaries ready…
+setup.stage.default = Подготовка словарей…
 # en: working
 setup.working = идёт работа
 # en: Cancel
 setup.cancel = Отмена
 # en: Cancelling…
 setup.cancelling = Отмена…
-# en: Downloaded and checked.
-setup.downloaded = Скачано и проверено.
-# en: KaiwaLens restarts to put the dictionaries in place. It takes a few seconds, and the window opens again by itself.
-setup.restart_explained = Чтобы подключить словари, KaiwaLens перезапустится. Это займёт несколько секунд, окно откроется само.
-# en: Restart now
-setup.restart_now = Перезапустить
-# en: Later
-setup.later = Позже
-# en: Later is fine: the download is kept, and goes in the next time KaiwaLens starts.
-setup.later_explained = Можно и позже: скачанное сохранится и установится при следующем запуске KaiwaLens.
-# en: Dictionaries are ready.
+# en: Ready to install.
+setup.downloaded = Готово к установке.
+# en: Installing restarts KaiwaLens. It opens again in a few seconds.
+setup.restart_explained = Для установки KaiwaLens перезапустится и через несколько секунд откроется снова.
+# en: Install now
+setup.restart_now = Установить сейчас
+# en: Install later
+setup.later = Установить позже
+# en: The dictionaries install the next time KaiwaLens starts.
+setup.later_explained = Словари установятся при следующем запуске KaiwaLens.
+# en: The dictionaries are ready.
 setup.ready = Словари готовы.
-# en: Dictionaries are ready, with some skipped.
+# en: The dictionaries are ready, with some skipped.
 setup.ready_with_skips = Словари готовы, но некоторые пропущены.
 # en: Start using KaiwaLens
 setup.start = Начать работу
-# en: The dictionaries were not installed.
+# en: The dictionaries are not installed.
 setup.not_installed = Словари не установлены.
 # en: Setup is not finished.
 setup.not_finished = Установка не завершена.
@@ -62,20 +62,20 @@ setup.not_finished = Установка не завершена.
 setup.retry = Повторить
 # en: Close
 setup.close = Закрыть
-# en: Building the dictionaries from their original sources. You can keep using KaiwaLens while this runs.
-setup.building = Словари собираются из первоисточников. Пока идёт сборка, KaiwaLens можно пользоваться.
+# en: Building the dictionaries from sources…
+setup.building = Сборка словарей из первоисточников…
 # en: Skipped (off in Settings):
 setup.skipped_list = Пропущены (отключены в настройках):
-# en: Turn them on in Settings and run Update dictionaries to add them.
+# en: To add them, turn them on in Settings, then run Update dictionaries.
 setup.skipped_hint = Чтобы добавить их, включите их в настройках и нажмите «Обновить словари».
 # en: Failed to download:
 setup.failed_list = Не удалось скачать:
-# en: Could not start the download. Check the log for details.
-setup.status.download_not_started = Не удалось начать загрузку. Подробности — в журнале.
-# en: Could not start the build. Check the log for details.
-setup.status.build_not_started = Не удалось начать сборку. Подробности — в журнале.
-# en: Could not restart by itself. Quit KaiwaLens from the tray and open it again: the dictionaries are installed as it starts.
-setup.status.restart_failed = Не удалось перезапуститься автоматически. Закройте KaiwaLens через значок в области уведомлений и откройте снова: словари установятся при запуске.
+# en: The download could not start. Details are in the logs folder.
+setup.status.download_not_started = Загрузка не началась. Подробности — в папке с журналами.
+# en: The build could not start. Details are in the logs folder.
+setup.status.build_not_started = Сборка не началась. Подробности — в папке с журналами.
+# en: KaiwaLens could not restart. Exit it from the tray menu and open it again to install the dictionaries.
+setup.status.restart_failed = KaiwaLens не удалось перезапуститься. Выберите «Выход» в меню значка в области уведомлений и откройте KaiwaLens снова, чтобы установить словари.
 # en: JMdict (words)
 setup.dict.jmdict = JMdict (слова)
 # en: KANJIDIC (kanji)

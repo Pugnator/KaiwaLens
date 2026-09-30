@@ -4,15 +4,15 @@
 
 # en: Updating the JLPT word lists…
 update.progress.dict.jlpt = Обновляются списки слов JLPT…
-# en: Updating the dictionary…
-update.progress.dict.jmdict = Обновляется словарь…
+# en: Updating the word dictionary…
+update.progress.dict.jmdict = Обновляется словарь слов…
 # en: Updating the example sentences…
 update.progress.dict.tatoeba = Обновляются примеры предложений…
 # en: Updating the example sentence recordings…
 update.progress.dict.tatoeba_audio = Обновляются записи примеров предложений…
 # en: Updating the kanji dictionary…
 update.progress.dict.kanjidic = Обновляется словарь иероглифов…
-# en: Updating the kanji stroke orders…
+# en: Updating kanji stroke order…
 update.progress.dict.kanjivg = Обновляется порядок черт иероглифов…
 # en: Updating the synonyms…
 update.progress.dict.wordnet = Обновляются синонимы…
@@ -26,106 +26,106 @@ update.progress.done = Обновление завершено.
 update.progress.cancelling = Обновление останавливается…
 # en: Update stopped.
 update.progress.cancelled = Обновление остановлено.
-# en: Asking which dictionaries are current.
-update.corpus.checking = Проверяется, какие словари актуальны.
-# en: Downloading the dictionaries. You can keep using KaiwaLens while this runs.
-update.corpus.downloading = Скачиваются словари. Пока идёт загрузка, KaiwaLens можно пользоваться.
-# en: Checking the download.
-update.corpus.verifying = Проверяется загрузка.
-# en: Unpacking the dictionaries. They take about 900 MB.
-update.corpus.unpacking = Распаковываются словари. Они займут около 900 МБ.
-# en: Checking the unpacked dictionaries.
-update.corpus.staging = Проверяются распакованные словари.
-# en: Installing the dictionaries.
-update.corpus.installing = Устанавливаются словари.
-# en: Installing the dictionaries. Waiting for a file that is still in use.
-update.corpus.installing_retry = Устанавливаются словари. Ожидание файла, который ещё занят.
-# en: The dictionaries are ready.
-update.corpus.ready = Словари готовы.
-# en: Ready.
-update.dict.ready = Готово.
+# en: Checking for the latest dictionaries…
+update.corpus.checking = Поиск последних версий словарей…
+# en: Downloading the dictionaries… You can keep using KaiwaLens.
+update.corpus.downloading = Скачиваются словари… KaiwaLens можно пользоваться.
+# en: Checking the download…
+update.corpus.verifying = Проверяется загрузка…
+# en: Unpacking the dictionaries…
+update.corpus.unpacking = Распаковываются словари…
+# en: Checking the unpacked dictionaries…
+update.corpus.staging = Проверяются распакованные словари…
+# en: Installing the dictionaries…
+update.corpus.installing = Устанавливаются словари…
+# en: Installing the dictionaries… Waiting for a file that is in use.
+update.corpus.installing_retry = Устанавливаются словари… Ожидание занятого файла.
+# en: Dictionaries downloaded.
+update.corpus.ready = Словари скачаны.
+# en: Ready to update.
+update.dict.ready = Готово к обновлению.
 # en: Preparing the dictionary update…
 update.dict.preparing = Подготовка к обновлению словарей…
 # en: Dictionaries updated.
 update.dict.success = Словари обновлены.
-# en: Update finished, but some dictionaries were skipped.
-update.dict.skipped = Обновление завершено, но некоторые словари пропущены.
+# en: Dictionaries updated. Some were skipped.
+update.dict.skipped = Словари обновлены. Некоторые пропущены.
 # en: Dictionary update failed.
 update.dict.failed = Не удалось обновить словари.
-# en: Dictionary update status
+# en: Dictionary update
 update.dict.heading = Обновление словарей
-# en: Updating dictionaries
+# en: Updating the dictionaries
 update.dict.heading_running = Словари обновляются
 # en: Update failed.
 update.dict.result_failed = Обновление не удалось.
-# en: Update complete.
-update.dict.result_complete = Обновление завершено.
-# en: Update finished with dictionaries skipped.
-update.dict.result_skipped = Обновление завершено, некоторые словари пропущены.
+# en: Dictionaries updated.
+update.dict.result_complete = Словари обновлены.
+# en: Dictionaries updated. Some were skipped.
+update.dict.result_skipped = Словари обновлены. Некоторые пропущены.
 # en: Failed: {names}
 update.dict.failed_list = Не удалось: {names}
 # en: Skipped (off in Settings): {names}
 update.dict.skipped_list = Пропущены (отключены в настройках): {names}
-# en: Cancel
-update.dict.cancel = Отмена
-# en: Cancelling…
-update.dict.cancelling = Отмена…
+# en: Stop
+update.dict.cancel = Остановить
+# en: Stopping…
+update.dict.cancelling = Остановка…
 # en: Close
 update.dict.close = Закрыть
-# en: Downloading the word-splitting dictionary. Your other dictionaries are not changed.
-update.engine.downloading = Скачивается словарь для разбивки на слова. Остальные словари не меняются.
+# en: Downloading the word-splitting dictionary…
+update.engine.downloading = Скачивается словарь для разбивки на слова…
 # en: More accurate word splitting is installed. It is used from the next lookup.
 update.engine.installed = Более точная разбивка на слова установлена. Она используется со следующего поиска.
-# en: Could not download it. Word splitting is unchanged.
-update.engine.failed = Не удалось скачать. Разбивка на слова не изменилась.
-# en: Adding pitch accent marks. This takes a few minutes.
-update.accent.adding = Добавляются отметки тонального ударения. Это займёт несколько минут.
+# en: Could not download the word-splitting dictionary. Word splitting is unchanged.
+update.engine.failed = Не удалось скачать словарь для разбивки на слова. Разбивка на слова не изменилась.
+# en: Adding pitch accent marks… This takes a few minutes.
+update.accent.adding = Добавляются отметки тонального ударения… Это займёт несколько минут.
 # en: Pitch accent marks installed.
 update.accent.installed = Отметки тонального ударения установлены.
 # en: Could not add the pitch accent marks. The dictionary is unchanged.
 update.accent.failed = Не удалось добавить отметки тонального ударения. Словарь не изменился.
-# en: Update Available
-update.prompt.title = Доступно обновление
-# en: A new version of KaiwaLens is available!
-update.app.available = Вышла новая версия KaiwaLens!
+# en: KaiwaLens update
+update.prompt.title = Обновление KaiwaLens
+# en: A new version of KaiwaLens is available.
+update.app.available = Вышла новая версия KaiwaLens.
 # en: Current version:
 update.app.current_version = Текущая версия:
 # en: New version:
 update.app.new_version = Новая версия:
-# en: Release Notes:
-update.app.release_notes = Примечания к выпуску:
+# en: Release notes:
+update.app.release_notes = Что нового:
 # en: starting…
 update.app.starting = запуск…
-# en: Downloading…
-update.app.downloading = Загрузка…
+# en: Downloading the update…
+update.app.downloading = Скачивается обновление…
 # en: Ready to install.
 update.app.ready = Готово к установке.
-# en: The update could not be completed.
-update.app.failed = Не удалось завершить обновление.
+# en: Update failed.
+update.app.failed = Обновление не удалось.
 # en: KaiwaLens is up to date (v{version})
 update.app.up_to_date = У вас последняя версия KaiwaLens (v{version})
-# en: Couldn't check for updates.
+# en: Could not check for updates.
 update.app.check_failed = Не удалось проверить обновления.
 # en: Check your internet connection and try again.
 update.app.check_failed_hint = Проверьте подключение к интернету и повторите попытку.
-# en: The update information has no download in it.
+# en: The update information has no download link.
 update.app.error.manifest = В сведениях об обновлении нет ссылки на загрузку.
-# en: The download failed: {detail}
-update.app.error.download = Загрузка не удалась: {detail}
-# en: No verified installer is on disk. Download it again.
-update.app.error.no_installer = Проверенного установщика на диске нет. Скачайте его ещё раз.
+# en: Could not download the update: {detail}
+update.app.error.download = Не удалось скачать обновление: {detail}
+# en: The downloaded update is missing. Download it again.
+update.app.error.no_installer = Скачанного обновления нет на диске. Скачайте его ещё раз.
 # en: Could not start the installer (error {detail}).
 update.app.error.start_installer = Не удалось запустить установщик (ошибка {detail}).
 # en: KaiwaLens cannot save the update in {detail}. Check that the folder can be written to, then try again.
 update.app.error.staging_unwritable = KaiwaLens не может сохранить обновление в {detail}. Проверьте, что в эту папку можно записывать, и попробуйте снова.
-# en: There is not enough free space in {detail} for the update. Free some space there, then try again.
+# en: Not enough free space in {detail} for the update. Free some space there, then try again.
 update.app.error.staging_full = В {detail} не хватает места для обновления. Освободите там место и попробуйте снова.
 # en: Download
 update.prompt.download = Скачать
-# en: Later
-update.prompt.later = Позже
-# en: KaiwaLens is installed for everyone on this computer, so an administrator needs to install this version. Ask whoever looks after this computer to update KaiwaLens.
-update.app.admin_needed = KaiwaLens установлен для всех пользователей этого компьютера, поэтому новую версию должен установить администратор. Попросите того, кто обслуживает этот компьютер, обновить KaiwaLens.
+# en: Not now
+update.prompt.later = Не сейчас
+# en: Only an administrator can install this update. Ask whoever looks after this computer to install it.
+update.app.admin_needed = Это обновление может установить только администратор. Попросите того, кто обслуживает этот компьютер, установить его.
 # en: Install and restart
 update.prompt.install = Установить и перезапустить
 # en: Not now

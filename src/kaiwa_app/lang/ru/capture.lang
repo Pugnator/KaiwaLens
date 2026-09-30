@@ -6,26 +6,26 @@
 capture.status.recognizing = Распознавание…
 # en: Text recognition is unavailable
 capture.status.unavailable = Распознавание текста недоступно
-# en: Text recognition is unavailable: its models did not load.
-capture.status.models_failed = Распознавание текста недоступно: не загрузились его модели.
-# en: Text recognition took too long.
-capture.status.timed_out = Распознавание текста заняло слишком много времени.
+# en: Text recognition is unavailable: its models did not load
+capture.status.models_failed = Распознавание текста недоступно: не загрузились его модели
+# en: Text recognition took too long
+capture.status.timed_out = Распознавание текста заняло слишком много времени
 # en: No text recognized
 capture.status.no_text = Текст не распознан
 
 # en: No Japanese text found
 capture.status.no_japanese = Японский текст не найден
-# en: No dictionary is installed, so words cannot be looked up. Tray menu: Install the dictionaries
-capture.status.no_dictionary = Словари не установлены, поэтому слова не находятся. Меню в трее: Установить словари
-# en: Some dictionaries are missing, so lookups are incomplete. Tray menu: Install the dictionaries
-capture.status.dictionaries_incomplete = Не хватает некоторых словарей, поэтому поиск неполный. Меню в трее: Установить словари
-# en: The desktop did not allow KaiwaLens to read the screen. Try again and choose the screens to share.
-capture.status.screen_refused = Рабочий стол не разрешил KaiwaLens читать экран. Попробуйте ещё раз и выберите экраны, которыми делитесь.
-# en: The screen could not be read: {reason}
+# en: Dictionaries are not installed. Tray menu: Install the dictionaries
+capture.status.no_dictionary = Словари не установлены. Меню в области уведомлений: Установить словари
+# en: Some dictionaries are missing. Tray menu: Install the dictionaries
+capture.status.dictionaries_incomplete = Не хватает некоторых словарей. Меню в области уведомлений: Установить словари
+# en: The screen was not shared. Capture again and choose a screen to share.
+capture.status.screen_refused = Доступ к экрану не дан. Попробуйте снова и выберите экран, которым поделиться.
+# en: Could not capture the screen: {reason}
 capture.status.screen_failed = Не удалось прочитать экран: {reason}
 # en: KaiwaLens needs to see the screen
 capture.permission.title = KaiwaLens нужно видеть экран
-# en: To read the Japanese text you select, KaiwaLens needs macOS's Screen Recording permission. It reads only the area you select, and only when you ask. macOS asks you next: turn KaiwaLens on in the list, then start KaiwaLens again.
-capture.permission.explain = Чтобы читать выделенный вами японский текст, KaiwaLens нужно разрешение macOS «Запись экрана». Он читает только выделенную область и только по вашей просьбе. Сейчас macOS спросит вас: включите KaiwaLens в списке, затем запустите KaiwaLens снова.
-# en: KaiwaLens cannot read the screen yet. Turn it on in System Settings, Privacy & Security, Screen Recording, then start KaiwaLens again.
-capture.permission.missing = KaiwaLens пока не может читать экран. Включите его в Системных настройках: «Конфиденциальность и безопасность», «Запись экрана», затем запустите KaiwaLens снова.
+# en: KaiwaLens needs the Screen Recording permission to capture the box you draw, and sees nothing else. Turn on KaiwaLens in System Settings, Privacy & Security, Screen Recording, then start KaiwaLens again.
+capture.permission.explain = KaiwaLens нужно разрешение «Запись экрана», чтобы читать текст в нарисованной вами рамке; больше ничего KaiwaLens не видит. Включите KaiwaLens в Системных настройках: «Конфиденциальность и безопасность», «Запись экрана», затем запустите KaiwaLens снова.
+# en: To capture the screen, turn on KaiwaLens in System Settings, Privacy & Security, Screen Recording, then start KaiwaLens again.
+capture.permission.missing = Чтобы читать экран, включите KaiwaLens в Системных настройках: «Конфиденциальность и безопасность», «Запись экрана», затем запустите KaiwaLens снова.

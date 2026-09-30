@@ -3,26 +3,26 @@
 
 
 anki.title = KaiwaLens
-anki.heading = Anki Deck Browser
-anki.status.loaded[one] = {count} deck loaded.
-anki.status.loaded[other] = {count} decks loaded.
-anki.status.no_decks = No decks found in Anki.
-anki.status.fetch_failed = Could not get the decks. Is Anki running?
-anki.status.no_context = Could not start the connection to Anki.
+anki.heading = Anki decks
+anki.status.loaded[one] = {count} deck
+anki.status.loaded[other] = {count} decks
+anki.status.no_decks = Anki has no decks
+anki.status.fetch_failed = Could not get the decks. Start Anki, then press Refresh.
+anki.status.no_context = Could not connect to Anki
 # {version} is AnkiConnect's version number.
 anki.status.connected = Connected (AnkiConnect {version})
-anki.status.disconnected = Not connected. Is Anki running with AnkiConnect?
-anki.status.no_cards = No cards found in “{deck}”.
+anki.status.disconnected = Not connected. Start Anki with the AnkiConnect add-on.
+anki.status.no_cards = “{deck}” has no cards
 anki.refresh = Refresh
-anki.preview_card = Preview Card
-anki.no_decks = No decks available.
-anki.column.deck = Deck Name
+anki.preview_card = Preview card
+anki.no_decks = No decks
+anki.column.deck = Deck
 anki.selected[one] = {count} deck selected
 anki.selected[other] = {count} decks selected
 anki.close = Close
-anki.preview.title = Card Preview
-# Beside the Preview Card button while a card is being fetched from Anki.
-anki.preview.loading = Fetching a card from Anki...
+anki.preview.title = Card preview
+# Beside the Preview card button while a card is being fetched from Anki.
+anki.preview.loading = Loading card…
 anki.preview.deck = Deck: {deck}
 anki.preview.reading = Reading:
 anki.preview.meaning = Meaning:

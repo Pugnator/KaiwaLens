@@ -6,7 +6,7 @@
 tray.install_dictionaries = Install the dictionaries
 tray.settings = Settings
 tray.anki = Anki Deck Browser
-tray.check_updates = Check for Updates
+tray.check_updates = Check for updates
 # In place of the entry above on the macOS developer build, greyed out:
 # nothing is offered there, a newer build is built from the source (spec 028 FR-015).
 tray.updates_not_offered = No updates for this build
@@ -14,9 +14,9 @@ tray.exit = Exit
 # Linux, when KaiwaLens runs from its downloaded file: takes it back out of the
 # desktop's applications menu, where its first start put it.
 tray.remove_desktop_entry = Remove from the applications menu
-tray.desktop_entry_removed = KaiwaLens is no longer in the applications menu, and will not add itself again.
+tray.desktop_entry_removed = Removed from the applications menu. KaiwaLens will not add itself again.
 # {reason}: what the system said, in its own words.
-tray.desktop_entry_not_removed = KaiwaLens could not take itself out of the applications menu: {reason}
+tray.desktop_entry_not_removed = Could not remove KaiwaLens from the applications menu: {reason}
 # The notification-area tooltip: the name and version on the first line,
 # then what the text recognition is doing. {engine} is its engine's name.
 tray.tip.title = KaiwaLens {version}
@@ -28,17 +28,17 @@ tray.hotkey_unavailable.body = Already used by another application:
 tray.hotkey_unavailable.item = {shortcut} ({action})
 # Once, after an update from a version that kept everything beside the
 # program (spec 027 FR-009). Settings names each folder, with a button.
-tray.migration.done.title = KaiwaLens: your files have a new home
-tray.migration.done.body = Your dictionaries, words and settings are now where Windows keeps each program's own files. Settings, under "Where your files are", shows them.
+tray.migration.done.title = KaiwaLens: your files have moved
+tray.migration.done.body = Settings shows the new folders, under “Where your files are”.
 # While some files could not move yet: they are used where they are. {count} is how many.
 tray.migration.pending.title = KaiwaLens: some files could not move yet
-tray.migration.pending.body = Files still in the old folder: {count}. KaiwaLens uses them there and moves them at the next start; its log says why.
+tray.migration.pending.body = Files still in the old folder: {count}. They work from there and move at the next start; the log says why.
 # Once, when the installer could not remove the previous version (it needed an administrator's approval).
 tray.migration.old_copy.title = KaiwaLens: the previous version is still installed
-tray.migration.old_copy.body = Your files have moved to this version. The old one can go: Settings > Apps > Installed apps, the KaiwaLens entry with the older version number.
+tray.migration.old_copy.body = It can be removed without losing any files: Settings > Apps > Installed apps, the KaiwaLens entry with the older version number.
 # Once, at the start after an update that did not finish. {version} is the version still running.
 tray.update_failed.title = KaiwaLens: the update did not finish
-tray.update_failed.body = You are still on {version}, and the next check offers the update again. What went wrong is in the logs folder: Settings, under "Where your files are".
+tray.update_failed.body = You are still on {version}; the next check offers the update again. Details are in the logs folder: Settings, under “Where your files are”.
 # A Wayland desktop binds the shortcuts itself and may decline (spec 026 US4); {command} still starts a capture.
 tray.hotkey_portal.title = KaiwaLens: the keyboard shortcuts were not set
-tray.hotkey_portal.body = The desktop declined them: {reason}. A capture can still be started with "{command}", or from this menu.
+tray.hotkey_portal.body = The desktop declined them: {reason}. Start a capture with “{command}” or from the tray menu.

@@ -5,7 +5,7 @@
 welcome.title = What's new
 welcome.heading = What's new in KaiwaLens {version}
 # Shown when an update brought no notes for the versions in between.
-welcome.no_notes = This build has no release notes. Everything that changed is in RELEASE-NOTES.md alongside the application.
+welcome.no_notes = No notes for this version. The full list of changes is in RELEASE-NOTES.md, next to KaiwaLens.
 # Above the notes in every language but English: the notes themselves are
 # not translated (FR-024).
 welcome.notes_in_english = Release notes are written in English.

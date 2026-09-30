@@ -4,5 +4,5 @@
 
 # en: KaiwaLens
 menu.title = KaiwaLens
-# en: This desktop shows no tray icons, so KaiwaLens keeps its menu in this window. To open it again, start KaiwaLens again.
-menu.no_tray = На этом рабочем столе нет значков в трее, поэтому меню KaiwaLens открывается в этом окне. Чтобы открыть его снова, запустите KaiwaLens ещё раз.
+# en: This desktop shows no tray icons, so the tray menu is here. To open it again, start KaiwaLens again.
+menu.no_tray = На этом рабочем столе нет значков в области уведомлений, поэтому меню KaiwaLens здесь. Чтобы открыть его снова, запустите KaiwaLens ещё раз.

@@ -3,21 +3,21 @@
 
 
 # The reading strip's small line under text that has no Japanese word in it.
-watch.no_words = no words recognised
+watch.no_words = no Japanese words
 
 # == The strip's translation line ==
 # Named under a translation that comes from the example sentences.
 watch.source.examples = example sentences
 # {text} is the translation, {source} where it came from.
 watch.translation_from = {text}   — {source}
-watch.no_translation = No translation for this line.
+watch.no_translation = No translation for this line
 # Shown while the learner points at the translation row.
-watch.no_translation.how = A line that is exactly one of the example sentences comes with its translation. For any other line, set a translator in Settings > Reading strip.
-watch.translator.how = The translator is set in Settings > Reading strip. Check its address, and that it is running.
+watch.no_translation.how = To translate any line, set a translator in Settings > Reading strip.
+watch.translator.how = Check that the translator is running, and its address in Settings > Reading strip.
 # {time} is when it was found, such as 14:05; {source} the translator's name.
-watch.translation.note.examples = From the example sentences, found at {time}. Only a line that is exactly an example sentence has one.
+watch.translation.note.examples = From the example sentences, at {time}
 watch.translation.note.translator = Machine translation by {source}, at {time}. It can be wrong.
 watch.translation.pending = Looking for a translation...
 # {name} is the translator's name, such as DeepL; {detail} its own error, in English.
-watch.translator.unreachable = {name} was unreachable
+watch.translator.unreachable = Cannot reach {name}
 watch.translator.failed = {name} failed: {detail}

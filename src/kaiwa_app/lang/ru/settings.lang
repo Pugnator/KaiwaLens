@@ -16,72 +16,72 @@ settings.theme = Тема
 settings.theme.light = Светлая
 # en: Dark
 settings.theme.dark = Тёмная
-# en: Database path
-settings.database_path = Путь к базе данных
+# en: Dictionary file
+settings.database_path = Файл словарей
 # en: Romanization
 settings.romanization = Запись латиницей
 # en: Reload settings
 settings.reload = Перечитать настройки
-# en: Download the current dictionaries
-settings.download_dictionaries = Скачать актуальные словари
+# en: Download dictionaries
+settings.download_dictionaries = Скачать словари
 # en: Update dictionaries
 settings.update_dictionaries = Обновить словари
-# en: Build the dictionaries from their original sources
+# en: Build dictionaries from their original sources
 settings.build_from_source = Собирать словари из первоисточников
-# en: Off: one 280 MB download of the finished dictionaries. On: about 800 MB of source archives, processed here - slower, and the only way to data newer than the last published dictionaries.
-settings.build_from_source.hint = Выключено: одна загрузка готовых словарей, 280 МБ. Включено: около 800 МБ исходных архивов, которые обрабатываются на этом компьютере. Это дольше, зато только так можно получить данные новее последних опубликованных словарей.
+# en: Downloads about 800 MB instead of 280 MB and takes longer, but gets entries newer than the last published dictionaries.
+settings.build_from_source.hint = Скачивает около 800 МБ вместо 280 МБ и работает дольше, зато даёт записи новее последних опубликованных словарей.
 # en: Cancelling…
 settings.cancelling = Отмена…
-# en: Cancel the download
+# en: Cancel download
 settings.cancel_download = Отменить загрузку
-# en: Dictionaries downloaded and checked. Restart KaiwaLens to start using them.
-settings.downloaded = Словари скачаны и проверены. Перезапустите KaiwaLens, чтобы начать ими пользоваться.
+# en: Dictionaries downloaded. They are used from the next start.
+settings.downloaded = Словари скачаны. Они начнут работать после перезапуска.
 # en: Restart now
 settings.restart_now = Перезапустить
-# en: Dictionaries installed. They are in use from the next lookup.
-settings.installed = Словари установлены. Они используются со следующего поиска.
-# en: The dictionary download failed: {detail}
+# en: Dictionaries installed and in use.
+settings.installed = Словари установлены и уже работают.
+# en: Dictionary download failed: {detail}
 settings.download_failed = Не удалось скачать словари: {detail}
-# en: Ready.
-settings.status.ready = Готово.
-# en: Settings reloaded.
-settings.status.reloaded = Настройки перечитаны.
-# en: Downloading the dictionaries…
-settings.status.downloading = Скачиваются словари…
-# en: A dictionary job is already running.
-settings.status.job_running = Работа со словарями уже идёт.
+# en: Ready
+settings.status.ready = Готово
+# en: Settings reloaded
+settings.status.reloaded = Настройки перечитаны
+# en: Downloading dictionaries…
+settings.status.downloading = Скачивание словарей…
+# en: Dictionaries are already being updated
+settings.status.job_running = Словари уже обновляются
 # en: Updating dictionaries…
-settings.status.updating = Словари обновляются…
-# en: Building from the sources is available again. It downloads about 800 MB and takes considerably longer than the finished dictionaries.
-settings.status.source_build_on = Сборка из первоисточников снова доступна. Она скачивает около 800 МБ и занимает заметно больше времени, чем готовые словари.
-# en: New installs will download the finished dictionaries.
-settings.status.source_build_off = При новой установке будут скачиваться готовые словари.
-# en: Could not restart by itself. Quit from the tray and open KaiwaLens again.
-settings.status.restart_failed = Не удалось перезапуститься автоматически. Закройте KaiwaLens через значок в области уведомлений и откройте снова.
-# en: {name} enabled.
-settings.status.dictionary_on = Словарь {name} включён.
-# en: {name} disabled.
-settings.status.dictionary_off = Словарь {name} выключен.
+settings.status.updating = Обновление словарей…
+# en: Update dictionaries now builds them from their sources
+settings.status.source_build_on = «Обновить словари» теперь собирает их из первоисточников
+# en: New installs download the finished dictionaries
+settings.status.source_build_off = Новые установки скачивают готовые словари
+# en: KaiwaLens did not restart. Choose Exit in the tray menu, then open KaiwaLens again.
+settings.status.restart_failed = KaiwaLens не перезапустился. Выберите «Выход» в меню значка в области уведомлений, затем снова откройте KaiwaLens.
+# en: {name} enabled
+settings.status.dictionary_on = Словарь {name} включён
+# en: {name} disabled
+settings.status.dictionary_off = Словарь {name} выключен
 # en: Word splitting: {engine}
 settings.engine = Разбивка на слова: {engine}
 # en: basic
 settings.engine.maxmatch = простая
 # en: more accurate
 settings.engine.mecab = более точная
-# en: Pitch accent marks are not installed. Adding them downloads about 1 GB and takes a few minutes.
-settings.accent.missing = Отметки тонального ударения не установлены. Для этого нужно скачать около 1 ГБ; это займёт несколько минут.
-# en: Pitch accent marks are not installed. Adding them downloads about 1 GB and takes a few minutes, and also restores more accurate word splitting.
-settings.accent.missing_with_splitting = Отметки тонального ударения не установлены. Для этого нужно скачать около 1 ГБ; это займёт несколько минут и заодно вернёт более точную разбивку на слова.
+# en: Pitch accent marks are not installed. The download is about 1 GB and takes a few minutes.
+settings.accent.missing = Отметки тонального ударения не установлены. Загрузка — около 1 ГБ, несколько минут.
+# en: Pitch accent marks are not installed. The download is about 1 GB, takes a few minutes, and also restores more accurate word splitting.
+settings.accent.missing_with_splitting = Отметки тонального ударения не установлены. Загрузка — около 1 ГБ, несколько минут; заодно вернётся более точная разбивка на слова.
 # en: Add pitch accent marks
 settings.accent.add = Добавить отметки ударения
 # en: Adding pitch accent marks…
 settings.accent.adding = Добавляются отметки ударения…
-# en: More accurate word splitting is available. It downloads about 1 GB and keeps about 724 MB.
-settings.splitting.available = Доступна более точная разбивка на слова. Скачать нужно около 1 ГБ, на диске останется около 724 МБ.
+# en: More accurate word splitting is available: about 1 GB to download, 724 MB on disk.
+settings.splitting.available = Доступна более точная разбивка на слова: скачать около 1 ГБ, на диске — около 724 МБ.
 # en: Download more accurate word splitting
 settings.splitting.download = Скачать более точную разбивку на слова
-# en: Downloading the word-splitting dictionary…
-settings.splitting.downloading = Скачивается словарь для разбивки на слова…
+# en: Downloading more accurate word splitting…
+settings.splitting.downloading = Скачивание более точной разбивки на слова…
 # en: Dictionaries
 settings.dictionaries = Словари
 # en: Name
@@ -96,8 +96,8 @@ settings.dictionaries.last_update = Обновлён
 settings.dictionaries.never = Никогда
 # en: Unknown
 settings.dictionaries.unknown = Неизвестно
-# en: No dictionaries found in the settings.
-settings.dictionaries.none = В настройках нет ни одного словаря.
+# en: No dictionaries in the settings.
+settings.dictionaries.none = В настройках нет словарей.
 # en: Text recognition
 settings.recognition = Распознавание текста
 # en: Engine
@@ -108,28 +108,28 @@ settings.recognition.status = Состояние
 settings.recognition.ready = Готово
 # en: Not available
 settings.recognition.unavailable = Недоступно
-# en: Skip the small readings printed over kanji
-settings.recognition.hide_furigana = Пропускать мелкие чтения, напечатанные над кандзи
-# en: A page's own furigana is read as text of its own, and often misread. The kanji under it can still be looked up.
-settings.recognition.hide_furigana.hint = Фуригана на самой странице распознаётся как отдельный текст и часто с ошибками. Кандзи под ней по-прежнему можно посмотреть в словаре.
+# en: Skip furigana printed over kanji
+settings.recognition.hide_furigana = Пропускать фуригану над кандзи
+# en: Leaves the page’s own furigana out of the text, where it is often misread. The kanji under it can still be looked up.
+settings.recognition.hide_furigana.hint = Не распознаёт фуригану самой страницы — её часто читают с ошибками. Кандзи под ней по-прежнему можно найти в словаре.
 # en: Detection and recognition
 settings.recognition.tuning = Поиск и распознавание текста
 # en: Detection threshold
 settings.recognition.det_threshold = Порог обнаружения
-# en: How sure it must be that a box holds text.\nLower: more boxes, some of them noise.\nHigher: fewer boxes, each more certain.
-settings.recognition.det_threshold.tip = Насколько уверенно рамка должна содержать текст.\nНиже: больше рамок, часть из них — шум.\nВыше: меньше рамок, но каждая надёжнее.
+# en: Lower: finds more text, and more noise.\nHigher: finds less text, with fewer mistakes.
+settings.recognition.det_threshold.tip = Ниже: находит больше текста, но и больше шума.\nВыше: меньше текста, но меньше ошибок.
 # en: Recognition threshold
 settings.recognition.rec_threshold = Порог распознавания
-# en: How sure it must be of what the text says.\nLower: accepts less certain readings.\nHigher: only confident ones.
-settings.recognition.rec_threshold.tip = Насколько уверенно должен быть прочитан текст.\nНиже: принимаются менее уверенные варианты.\nВыше: только уверенные.
+# en: Lower: keeps less certain text.\nHigher: keeps only confident text.
+settings.recognition.rec_threshold.tip = Ниже: оставляет и неуверенно распознанный текст.\nВыше: только уверенно распознанный.
 # en: Largest side (px)
 settings.recognition.max_side = Наибольшая сторона (пикс.)
-# en: The largest image size it works on.\nHigher: better for small text, but slower.\nLower: faster, but may miss tiny text.
-settings.recognition.max_side.tip = Наибольший размер изображения, с которым идёт работа.\nБольше: лучше для мелкого текста, но медленнее.\nМеньше: быстрее, но мелкий текст можно пропустить.
+# en: Higher: reads small text better, but slower.\nLower: faster, but may miss small text.
+settings.recognition.max_side.tip = Больше: лучше читает мелкий текст, но медленнее.\nМеньше: быстрее, но может пропустить мелкий текст.
 # en: Time limit (ms)
 settings.recognition.timeout = Лимит времени (мс)
-# en: How long to wait for one recognition.\nRaise it if large boxes run out of time.
-settings.recognition.timeout.tip = Сколько ждать одного распознавания.\nУвеличьте, если на больших рамках не хватает времени.
+# en: Raise it if large boxes run out of time
+settings.recognition.timeout.tip = Увеличьте, если на больших рамках не хватает времени
 # en: Model files
 settings.recognition.models = Файлы моделей
 # en: Detection model
@@ -142,16 +142,16 @@ settings.recognition.char_list = Список символов
 settings.recognition.bundle = Набор моделей: {version}
 # en: (unversioned)
 settings.recognition.unversioned = (без версии)
-# en: Fixed at build time. Install a newer build to change models.
-settings.recognition.models_fixed = Задаются при сборке программы. Чтобы сменить модели, установите более новую версию.
+# en: Models change only with a KaiwaLens update.
+settings.recognition.models_fixed = Модели меняются только вместе с обновлением KaiwaLens.
 # en: Checking for model updates…
 settings.recognition.checking_models = Проверка обновлений моделей…
 # en: Check for model updates
 settings.recognition.check_models = Проверить обновления моделей
-# en: The model update failed: {detail}
+# en: Model update failed: {detail}
 settings.recognition.update_failed = Не удалось обновить модели: {detail}
-# en: Text recognition is not available in this build.
-settings.recognition.not_built = В этой сборке нет распознавания текста.
+# en: This version of KaiwaLens has no text recognition.
+settings.recognition.not_built = В этой версии KaiwaLens нет распознавания текста.
 # en: Where your files are
 settings.folders = Где хранятся ваши файлы
 # en: Settings
@@ -167,7 +167,7 @@ settings.folders.open_logs = Открыть папку с журналами
 # en: Keyboard shortcuts
 settings.hotkeys = Сочетания клавиш
 # en: Change them under `hotkeys:` in config.yml, then restart KaiwaLens.
-settings.hotkeys.rebind = Их можно изменить в разделе `hotkeys:` файла config.yml, затем перезапустите KaiwaLens.
+settings.hotkeys.rebind = Измените их в разделе `hotkeys:` файла config.yml, затем перезапустите KaiwaLens.
 # en: Getting started
 settings.getting_started = Первые шаги
 # en: Show me around
@@ -176,8 +176,8 @@ settings.show_tour = Пройти экскурсию
 settings.whats_new = Что нового
 # en: Licences & acknowledgements
 settings.licences = Лицензии и благодарности
-# en: KaiwaLens is MIT-licensed. Its dictionary data is contributed by volunteers and carries its own terms:
-settings.licences.intro = KaiwaLens распространяется по лицензии MIT. Данные словарей собраны добровольцами и распространяются на собственных условиях:
+# en: KaiwaLens is MIT-licensed. Its dictionaries are the work of volunteers, under their own terms:
+settings.licences.intro = KaiwaLens распространяется по лицензии MIT. Словари — труд добровольцев, у них собственные условия:
 # en: PP-OCRv5 models
 settings.source.models = Модели PP-OCRv5
 # en: Apache-2.0 - PaddlePaddle
@@ -186,8 +186,8 @@ settings.licence.models = Apache-2.0 — PaddlePaddle
 settings.source.font = Noto Sans JP
 # en: SIL Open Font License 1.1 - Google
 settings.licence.font = SIL Open Font License 1.1 — Google
-# en: Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua and others) are listed with their licences in THIRD-PARTY-NOTICES.md, shipped alongside the application.
-settings.licences.libraries = Встроенные библиотеки (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua и другие) перечислены вместе с их лицензиями в файле THIRD-PARTY-NOTICES.md, который поставляется вместе с программой.
+# en: Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua and others) and their licences are listed in THIRD-PARTY-NOTICES.md, which comes with KaiwaLens.
+settings.licences.libraries = Встроенные библиотеки (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua и другие) и их лицензии перечислены в файле THIRD-PARTY-NOTICES.md, который поставляется с KaiwaLens.
 # en: Close
 settings.close = Закрыть
 
@@ -202,26 +202,26 @@ settings.language.content_note = Значения слов и примеры п�
 
 # en: Reading strip
 settings.strip = Строка чтения
-# en: Show one line under the video instead of boxes over it
-settings.strip.enabled = Показывать одну строку под видео вместо рамок поверх него
-# en: A word's colour on the strip comes from how many different days you have looked it up.
-settings.strip.hint = Цвет слова в строке зависит от того, в сколько разных дней вы его искали.
+# en: Show the words in a line under the video, not over it
+settings.strip.enabled = Показывать слова строкой под видео, а не поверх него
+# en: Colours each word by how many different days you have looked it up.
+settings.strip.hint = Окрашивает слово по тому, в сколько разных дней вы его искали.
 # en: Learning: days looked up
 settings.strip.learning_days = Изучаемое: дней поиска
 # en: Known: days looked up
 settings.strip.known_days = Знакомое: дней поиска
-# en: Optional: a translator for lines that are not example sentences. It must accept LibreTranslate requests. With no address, KaiwaLens sends your subtitles nowhere.
-settings.strip.translator.hint = Необязательно: переводчик для строк, которых нет среди примеров предложений. Он должен принимать запросы LibreTranslate. Без адреса KaiwaLens никуда не отправляет ваши субтитры.
+# en: Translates lines not found in the example sentences, through any translator that accepts LibreTranslate requests. With no address, your subtitles stay on this computer.
+settings.strip.translator.hint = Переводит строки, которых нет среди примеров предложений, через любой переводчик, принимающий запросы LibreTranslate. Без адреса ваши субтитры остаются на этом компьютере.
 # en: Translator address
 settings.strip.translator_endpoint = Адрес переводчика
 # en: Translator name
 settings.strip.translator_name = Название переводчика
 
 # == Flashcards ==
-# en: Flashcards
-settings.flashcards = Карточки
-# en: The word card's "Save to Anki" adds words to this Anki deck, made if it is missing, as notes of this type.
-settings.flashcards.hint = Кнопка «Сохранить в Anki» на карточке слова добавляет слова в эту колоду Anki (она создаётся, если её нет) как записи этого типа.
+# en: Anki
+settings.flashcards = Anki
+# en: “Save to Anki” adds words to this deck, as this note type, and creates the deck if it is missing.
+settings.flashcards.hint = «Сохранить в Anki» добавляет слова в эту колоду как записи этого типа и создаёт колоду, если её нет.
 # en: Anki deck
 settings.flashcards.deck = Колода Anki
 # en: Note type

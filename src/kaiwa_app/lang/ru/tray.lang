@@ -8,7 +8,7 @@ tray.install_dictionaries = Установить словари
 tray.settings = Настройки
 # en: Anki Deck Browser
 tray.anki = Колоды Anki
-# en: Check for Updates
+# en: Check for updates
 tray.check_updates = Проверить обновления
 # en: No updates for this build
 tray.updates_not_offered = Для этой сборки обновлений нет
@@ -16,10 +16,10 @@ tray.updates_not_offered = Для этой сборки обновлений н�
 tray.exit = Выход
 # en: Remove from the applications menu
 tray.remove_desktop_entry = Убрать из меню приложений
-# en: KaiwaLens is no longer in the applications menu, and will not add itself again.
-tray.desktop_entry_removed = KaiwaLens больше нет в меню приложений, и он не добавит себя туда снова.
-# en: KaiwaLens could not take itself out of the applications menu: {reason}
-tray.desktop_entry_not_removed = KaiwaLens не удалось убрать себя из меню приложений: {reason}
+# en: Removed from the applications menu. KaiwaLens will not add itself again.
+tray.desktop_entry_removed = Убрано из меню приложений. KaiwaLens больше не добавит себя туда.
+# en: Could not remove KaiwaLens from the applications menu: {reason}
+tray.desktop_entry_not_removed = Не удалось убрать KaiwaLens из меню приложений: {reason}
 # en: KaiwaLens {version}
 tray.tip.title = KaiwaLens {version}
 # en: Text recognition ({engine}): loading…
@@ -32,23 +32,23 @@ tray.hotkey_unavailable.title = KaiwaLens: сочетание клавиш не�
 tray.hotkey_unavailable.body = Уже занято другим приложением:
 # en: {shortcut} ({action})
 tray.hotkey_unavailable.item = {shortcut} ({action})
-# en: KaiwaLens: your files have a new home
-tray.migration.done.title = KaiwaLens: ваши файлы переехали
-# en: Your dictionaries, words and settings are now where Windows keeps each program's own files. Settings, under "Where your files are", shows them.
-tray.migration.done.body = Словари, ваши слова и настройки теперь лежат там, где Windows хранит файлы каждой программы. Где именно — в Настройках, раздел «Где хранятся ваши файлы».
+# en: KaiwaLens: your files have moved
+tray.migration.done.title = KaiwaLens: ваши файлы перенесены
+# en: Settings shows the new folders, under “Where your files are”.
+tray.migration.done.body = Новые папки показаны в Настройках, в разделе «Где хранятся ваши файлы».
 # en: KaiwaLens: some files could not move yet
 tray.migration.pending.title = KaiwaLens: не все файлы удалось перенести
-# en: Files still in the old folder: {count}. KaiwaLens uses them there and moves them at the next start; its log says why.
-tray.migration.pending.body = Файлов в старой папке: {count}. KaiwaLens пользуется ими там и перенесёт их при следующем запуске; причины — в журнале.
+# en: Files still in the old folder: {count}. They work from there and move at the next start; the log says why.
+tray.migration.pending.body = Файлов в старой папке: {count}. Они работают оттуда и будут перенесены при следующем запуске; причина — в журнале.
 # en: KaiwaLens: the previous version is still installed
 tray.migration.old_copy.title = KaiwaLens: предыдущая версия всё ещё установлена
-# en: Your files have moved to this version. The old one can go: Settings > Apps > Installed apps, the KaiwaLens entry with the older version number.
-tray.migration.old_copy.body = Ваши файлы уже перенесены в эту версию. Старую можно удалить: Параметры > Приложения > Установленные приложения, запись KaiwaLens с более старым номером версии.
+# en: It can be removed without losing any files: Settings > Apps > Installed apps, the KaiwaLens entry with the older version number.
+tray.migration.old_copy.body = Её можно удалить, файлы не пропадут: Параметры > Приложения > Установленные приложения, запись KaiwaLens с более старым номером версии.
 # en: KaiwaLens: the update did not finish
 tray.update_failed.title = KaiwaLens: обновление не завершилось
-# en: You are still on {version}, and the next check offers the update again. What went wrong is in the logs folder: Settings, under "Where your files are".
-tray.update_failed.body = У вас по-прежнему версия {version}; следующая проверка снова предложит обновление. Что пошло не так — в папке журналов: Настройки, раздел «Где хранятся ваши файлы».
+# en: You are still on {version}; the next check offers the update again. Details are in the logs folder: Settings, under “Where your files are”.
+tray.update_failed.body = У вас по-прежнему версия {version}; следующая проверка снова предложит обновление. Подробности — в папке журналов: Настройки, раздел «Где хранятся ваши файлы».
 # en: KaiwaLens: the keyboard shortcuts were not set
 tray.hotkey_portal.title = KaiwaLens: сочетания клавиш не назначены
-# en: The desktop declined them: {reason}. A capture can still be started with "{command}", or from this menu.
-tray.hotkey_portal.body = Рабочий стол их отклонил: {reason}. Захват можно запустить командой «{command}» или из этого меню.
+# en: The desktop declined them: {reason}. Start a capture with “{command}” or from the tray menu.
+tray.hotkey_portal.body = Рабочий стол их отклонил: {reason}. Прочитать текст можно командой «{command}» или из меню значка в области уведомлений.

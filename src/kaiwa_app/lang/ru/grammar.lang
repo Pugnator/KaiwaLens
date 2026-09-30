@@ -6,33 +6,33 @@
 grammar.title = KaiwaLens — Грамматика
 # en: Analyze
 grammar.tab.analyze = Разбор
-# en: Conjugation Table
+# en: Conjugation table
 grammar.tab.table = Таблица спряжения
-# en: Full conjugation reference table
-grammar.tab.table_tip = Полная справочная таблица спряжения
-# en: Enter Japanese word:
+# en: All forms of the analyzed word
+grammar.tab.table_tip = Все формы разобранного слова
+# en: Japanese word:
 grammar.enter_word = Японское слово:
 # en: Analyze
 grammar.analyze = Разобрать
-# en: Enter a Japanese word to analyze.
-grammar.status.ready = Введите японское слово для разбора.
+# en: Enter a word in any form.
+grammar.status.ready = Введите слово в любой форме.
 # en: Loading the dictionary…
 grammar.status.loading = Загрузка словаря…
-# en: Please enter a word.
+# en: Enter a word.
 grammar.status.empty = Введите слово.
 # en: Analyzing…
 grammar.status.analyzing = Разбор…
 # en: Input:
 grammar.field.input = Ввод:
-# en: Part of Speech:
+# en: Part of speech:
 grammar.field.pos = Часть речи:
-# en: Dictionary Form:
+# en: Dictionary form:
 grammar.field.dictionary_form = Словарная форма:
 # en: Note:
 grammar.field.note = Примечание:
 # en: Confidence:
 grammar.field.confidence = Уверенность:
-# en: Conjugation Details
+# en: Conjugation details
 grammar.details = Подробности спряжения
 # en: Tense:
 grammar.field.tense = Время:
@@ -40,10 +40,10 @@ grammar.field.tense = Время:
 grammar.field.polarity = Утверждение или отрицание:
 # en: Formality:
 grammar.field.formality = Вежливость:
-# en: Form Type:
+# en: Form type:
 grammar.field.form_type = Тип формы:
-# en: Run an analysis first to see the conjugation table.
-grammar.table.none = Сначала выполните разбор, чтобы увидеть таблицу спряжения.
+# en: Analyze a word to see its conjugations.
+grammar.table.none = Разберите слово, чтобы увидеть его спряжение.
 # en: No conjugation table for “{word}” ({pos}).
 grammar.table.unavailable = Для «{word}» ({pos}) нет таблицы спряжения.
 # en: Conjugations for {word} ({pos})
