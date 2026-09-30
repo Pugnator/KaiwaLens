@@ -126,6 +126,7 @@ class KAIWA_API BaseStemmer
         std::string polarity;
         std::string formality;
         std::string label;
+        bool dictionary = false; ///< the dictionary form itself
     };
 
     /**

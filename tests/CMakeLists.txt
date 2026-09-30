@@ -115,6 +115,10 @@ set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lemma_parity.cc
     # The grammar corpus against the analyzer and the card (spec 030); the Lua half is test_grammar_corpus.lua.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_grammar_corpus.cc
+    # The conjugation table and the generated-form match, row by row, with no
+    # dictionary: which forms, their names and grammar come from Lua
+    # (inflection/conjugation_tables.lua), and this holds C++ to them.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_conjugation_tables.cc
 )
 
 set(TESTCASE_LUABIND

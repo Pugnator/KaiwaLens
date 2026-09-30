@@ -323,6 +323,9 @@ class BaseStemmer::Impl
                 form.polarity = readStringValue(L, entryIndex, "polarity");
                 form.formality = readStringValue(L, entryIndex, "formality");
                 form.label = readStringValue(L, entryIndex, "label");
+                lua_getfield(L, entryIndex, "dictionary");
+                form.dictionary = lua_toboolean(L, -1) != 0;
+                lua_pop(L, 1);
                 forms.push_back(std::move(form));
             }
             lua_pop(L, 1);

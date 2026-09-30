@@ -112,6 +112,9 @@ class KAIWA_API BaseInflector
     BaseInflector &adverbial();
     /** @brief Imperative: 食べる → 食べろ */
     BaseInflector &imperative();
+    /// The form the Lua method @p luaMethod makes, for the rows of
+    /// inflection/conjugation_tables.lua, which name their forms by method.
+    BaseInflector &form(const std::string &luaMethod);
 
     /** @brief Reset inflected form back to dictionary form for a new chain */
     BaseInflector &restart(); //-V1071

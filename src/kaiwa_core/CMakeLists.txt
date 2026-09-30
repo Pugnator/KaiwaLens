@@ -182,6 +182,7 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/kana/kurikaeshi.cc
   ${SRCDIR}/nihongo/grammar/inflector_base.cc
   ${SRCDIR}/nihongo/grammar/stemmer_base.cc
+  ${SRCDIR}/nihongo/grammar/conjugation_tables.cc
   ${SRCDIR}/nihongo/grammar/word_analyzer.cc
   ${SRCDIR}/nihongo/grammar/lemmatizer.cc
   ${SRCDIR}/nihongo/grammar/constructions.cc

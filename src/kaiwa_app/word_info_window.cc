@@ -23,6 +23,7 @@
 #include "speech.hh"
 #include <nihongo/voice_setup.hh>
 #include "kanji_stroke_widget.hh"
+#include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/constructions.hh"
 #include "nihongo/grammar/word_analyzer.hh"
 #include "nihongo/pitch_accent.hh"
@@ -928,32 +929,20 @@ void drawKaiwa_wordInfoWindow()
                     if (analysis.conjugation)
                     {
                         const auto &c = *analysis.conjugation;
-                        // A key for the combination, not English words
-                        // joined with spaces: "polite negative past" is one
-                        // phrase, ordered as each language orders it
-                        // (spec 024, research R17 F9).
-                        std::string combination;
-                        const auto add = [&combination](const char *part)
-                        { combination += (combination.empty() ? "" : "_") + std::string(part); };
-                        if (c.formality == "polite")
+                        // Which grammar goes into the bracket, and in which
+                        // order, is inflection/conjugation_tables.lua's
+                        // (AGENTS.md). The key names the combination as one
+                        // phrase, ordered as each language orders it (spec
+                        // 024, research R17 F9); the card only translates it.
+                        const auto label =
+                            Grammar::ConjugationTables::cardLabel(c.tense, c.polarity, c.formality, c.form_type);
+                        if (label.family == "combination")
                         {
-                            add("polite");
+                            inflectionLabel = ui::term("card.inflection.", label.key);
                         }
-                        if (c.polarity == "negative")
+                        else if (label.family == "form")
                         {
-                            add("negative");
-                        }
-                        if (c.tense == "past")
-                        {
-                            add("past");
-                        }
-                        if (!combination.empty())
-                        {
-                            inflectionLabel = ui::term("card.inflection.", combination);
-                        }
-                        else if (!c.form_type.empty() && c.form_type != "plain")
-                        {
-                            inflectionLabel = ui::term("grammar.term.", c.form_type);
+                            inflectionLabel = ui::term("grammar.term.", label.key);
                         }
                     }
                 }

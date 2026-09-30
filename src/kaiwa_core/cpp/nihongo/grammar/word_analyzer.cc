@@ -7,6 +7,7 @@
 #include "nihongo/grammar/stemmer.hh"
 #include "nihongo/grammar/inflector_base.hh"
 #include "nihongo/grammar/adjective.hh"
+#include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/constructions.hh"
 
 #include "dict_search.hh"
@@ -48,6 +49,11 @@ class WordAnalyzer::Impl
 
     WordAnalysisResult analyze(const std::string &word);
     bool isAnalyzing() const;
+
+    std::optional<ConjugationInfo> detectConjugation(const std::string &input, const std::string &dictionaryForm,
+                                                     const std::string &pos) const;
+    std::vector<ConjugationForm> generateConjugationTable(const std::string &dictionaryForm,
+                                                          const std::string &pos) const;
 
   private:
     enum class CandidateType
@@ -93,34 +99,29 @@ class WordAnalyzer::Impl
     std::string normalizePosFromJmdict(const std::string &raw) const;
     std::string normalizePosFromUniDic(const Search::UniDicEntry &entry) const;
     bool containsJapaneseScript(const std::u32string &text) const;
-    bool isNonConjugatingPos(const std::string &pos) const;
-    std::string noteForNonConjugatingPos(const std::string &pos) const;
     std::string toLowerAscii(const std::string &value) const;
     int scoreCandidate(const Candidate &candidate, const ValidationResult &validation, bool posCompatible) const;
     int baseScoreForType(CandidateType type) const;
 
-    struct FormCandidate
+    /// A row of inflection/conjugation_tables.lua and the form it makes of
+    /// one word.
+    struct GeneratedForm
     {
-        std::string label;
+        ConjugationTables::Row row;
         std::string value;
-        std::string tense;
-        std::string polarity;
-        std::string formality;
     };
 
-    std::optional<ConjugationInfo> detectConjugation(const std::string &input, const std::string &dictionaryForm,
-                                                     const std::string &pos) const;
-    BaseInflector::Ptr createInflectorForPos(const std::string &pos, const std::string &dictionaryForm) const;
-    std::vector<FormCandidate> buildVerbConjugations(BaseInflector &inflector, const std::string &dictionaryForm) const;
-    std::vector<FormCandidate> buildAdjectiveConjugations(BaseInflector &inflector,
-                                                          const std::string &dictionaryForm) const;
-    std::vector<FormCandidate> buildIAdjectiveFallback(const std::string &dictionaryForm) const;
-    std::vector<ConjugationForm> generateConjugationTable(const std::string &dictionaryForm,
-                                                          const std::string &pos) const;
+    BaseInflector::Ptr createInflector(const ConjugationTables::WordClass &wordClass,
+                                       const std::string &dictionaryForm) const;
+    /// The forms of @p dictionaryForm that its class's @p purpose rows name
+    /// ("detect" or "table"), in the rows' order; rows that make nothing are
+    /// left out.
+    std::vector<GeneratedForm> generateForms(const ConjugationTables::WordClass &wordClass,
+                                             const std::string &dictionaryForm, const std::string &purpose) const;
 
     // Extracted helpers for analyze() — reduce cognitive complexity
     void appendNote(WordAnalysisResult &result, std::string_view text) const;
-    void applyNonConjugatingResult(WordAnalysisResult &result) const;
+    void applyNonConjugatingResult(WordAnalysisResult &result, std::string_view note) const;
     /// Issue #271: name multi-morpheme grammar patterns present in the input
     /// (行かなければならない → obligation) — information no single-token
     /// analysis can produce.
@@ -163,9 +164,6 @@ class WordAnalyzer::Impl
 
     void updateJmdictScoring(const Candidate &candidate, uint32_t id, JmdictScoring &scoring) const;
     ValidationResult resolveJmdictEntry(const Candidate &candidate, const JmdictScoring &scoring) const;
-
-    // Extracted helper for generateConjugationTable() — reduce cognitive complexity
-    static std::string relabelFormForDisplay(const std::string &label, bool isAdjective);
 
     // Issue #269: analyzer, stemmer Lua bindings, and the rest of the
     // UI/grammar call chain share one corpus connection.
@@ -347,9 +345,9 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
 
             normalizeIrregularResults(word, result);
 
-            if (isNonConjugatingPos(result.pos))
+            if (const auto wordClass = ConjugationTables::classOf(result.pos); wordClass.known && !wordClass.conjugates)
             {
-                applyNonConjugatingResult(result);
+                applyNonConjugatingResult(result, wordClass.note);
             }
             else
             {
@@ -361,7 +359,7 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
                 // is a listed entry, but a learner meeting it needs 食べる plus
                 // "passive/potential", not a note that it is its own headword.
                 const bool conjugationUninformative =
-                    !result.conjugation.has_value() || result.conjugation->form_type == "dictionary form";
+                    !result.conjugation.has_value() || result.conjugation->dictionary_form;
 
                 // Restricted to the auxiliary voice endings on purpose. Those
                 // are the surfaces JMdict lists *because* they are formed from
@@ -389,7 +387,7 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
                     derivedView.pos = bestDerived.pos.empty() ? result.pos : bestDerived.pos;
                     applyConjugationDetection(stemmer, word, derivedView);
 
-                    if (derivedView.conjugation.has_value() && derivedView.conjugation->form_type != "dictionary form")
+                    if (derivedView.conjugation.has_value() && !derivedView.conjugation->dictionary_form)
                     {
                         result.conjugation = derivedView.conjugation;
                         result.dictionary_form = derivedView.dictionary_form;
@@ -1079,210 +1077,108 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::detectConjugation(const std::
                                                                      const std::string &pos) const
 {
     LOG_DEBUG("WordAnalyzer::detectConjugation - input='{}' dictForm='{}' pos='{}'", input, dictionaryForm, pos);
-    const auto loweredPos = toLowerAscii(pos);
-    auto inflector = createInflectorForPos(pos, dictionaryForm);
-
-    // i-adjectives: the fallback list is richer than the generated set
-    // (te-form, adverbial) — consult it first even when a backend exists
-    // (issue #262).
-    if (loweredPos.contains("i-adjective"))
+    const auto wordClass = ConjugationTables::classOf(pos);
+    if (!wordClass.conjugates)
     {
-        const auto fallbackForms = buildIAdjectiveFallback(dictionaryForm);
-        for (const auto &entry : fallbackForms)
-        {
-            if (!entry.value.empty() && entry.value == input)
-            {
-                LOG_INFO("WordAnalyzer::detectConjugation - matched i-adjective fallback form '{}'", entry.label);
-                return ConjugationInfo{entry.tense, entry.polarity, entry.formality, entry.label};
-            }
-        }
-    }
-
-    if (!inflector)
-    {
-        Log::get().log(TraceSeverity::warning, "WordAnalyzer::detectConjugation - no inflector available for '{}' ({})",
-                       dictionaryForm, pos);
+        LOG_DEBUG("WordAnalyzer::detectConjugation - POS '{}' does not conjugate, skipping", pos);
         return std::nullopt;
     }
 
-    std::vector<FormCandidate> candidates;
-
-    try
+    // Which forms to compare against, in which order, and what each is
+    // called: inflection/conjugation_tables.lua. The first that equals the
+    // input names it.
+    const auto forms = generateForms(wordClass, dictionaryForm, "detect");
+    LOG_DEBUG("WordAnalyzer::detectConjugation - comparing '{}' against {} generated forms", input, forms.size());
+    for (const auto &form : forms)
     {
-        if (loweredPos.contains("verb"))
+        if (form.value == input)
         {
-            LOG_DEBUG("WordAnalyzer::detectConjugation - building verb conjugations for '{}'", dictionaryForm);
-            candidates = buildVerbConjugations(*inflector, dictionaryForm);
-        }
-        else if (loweredPos.contains("adjective"))
-        {
-            LOG_DEBUG("WordAnalyzer::detectConjugation - building adjective conjugations for '{}'", dictionaryForm);
-            candidates = buildAdjectiveConjugations(*inflector, dictionaryForm);
-        }
-        else
-        {
-            LOG_DEBUG("WordAnalyzer::detectConjugation - POS '{}' is not verb or adjective, skipping", pos);
-            return std::nullopt;
+            LOG_INFO("WordAnalyzer::detectConjugation - matched form '{}' for '{}'", form.row.label, input);
+            ConjugationInfo info{form.row.tense, form.row.polarity, form.row.formality, form.row.label};
+            info.dictionary_form = form.row.dictionary;
+            return info;
         }
     }
-    catch (const std::runtime_error &ex) // NOSONAR — most specific type for this context
-    {
-        Log::get().log(TraceSeverity::warning,
-                       "WordAnalyzer::detectConjugation - conjugation generation failed for '{}': {}", dictionaryForm,
-                       ex.what());
-        return std::nullopt;
-    }
-
-    LOG_DEBUG("WordAnalyzer::detectConjugation - comparing '{}' against {} generated forms", input, candidates.size());
-    for (const auto &entry : candidates)
-    {
-        if (!entry.value.empty() && entry.value == input)
-        {
-            LOG_INFO("WordAnalyzer::detectConjugation - matched form '{}' for '{}'", entry.label, input);
-            return ConjugationInfo{entry.tense, entry.polarity, entry.formality, entry.label};
-        }
-    }
-
-    if (!dictionaryForm.empty() && input == dictionaryForm)
-    {
-        LOG_DEBUG("WordAnalyzer::detectConjugation - input matches dictionary form");
-        return ConjugationInfo{"present", "positive", "plain", "dictionary form"};
-    }
-
     return std::nullopt;
 }
 
-BaseInflector::Ptr WordAnalyzer::Impl::createInflectorForPos(const std::string &pos,
-                                                             const std::string &dictionaryForm) const
+BaseInflector::Ptr WordAnalyzer::Impl::createInflector(const ConjugationTables::WordClass &wordClass,
+                                                       const std::string &dictionaryForm) const
 {
-    LOG_DEBUG("WordAnalyzer::createInflectorForPos - creating inflector for '{}' ({})", dictionaryForm, pos);
-    const auto lowered = toLowerAscii(pos);
-
+    LOG_DEBUG("WordAnalyzer::createInflector - '{}' inflector for '{}'", wordClass.inflector, dictionaryForm);
     try
     {
-        if (lowered.contains("verb"))
+        if (wordClass.inflector == "any")
         {
             Grammar::AnyInflector generator(dictionaryForm);
             auto inflector = generator.createInflector();
             if (inflector)
             {
                 inflector->restart();
-                LOG_DEBUG("WordAnalyzer::createInflectorForPos - verb inflector created for '{}'", dictionaryForm);
             }
             else
             {
                 Log::get().log(TraceSeverity::warning,
-                               "WordAnalyzer::createInflectorForPos - AnyInflector returned null for '{}'",
-                               dictionaryForm);
+                               "WordAnalyzer::createInflector - AnyInflector returned null for '{}'", dictionaryForm);
             }
             return inflector;
         }
 
-        if (lowered.contains("adjective"))
+        if (wordClass.inflector == "adjective")
         {
             auto inflector = std::make_unique<Grammar::AdjectiveInflector>();
             inflector->plainForm(dictionaryForm);
-            LOG_DEBUG("WordAnalyzer::createInflectorForPos - adjective inflector created for '{}'", dictionaryForm);
             return inflector;
         }
     }
     catch (const std::runtime_error &ex) // NOSONAR — most specific type for this context
     {
-        Log::get().log(TraceSeverity::warning, "WordAnalyzer::createInflectorForPos - failed for '{}' ({}): {}",
-                       dictionaryForm, pos, ex.what());
+        Log::get().log(TraceSeverity::warning, "WordAnalyzer::createInflector - failed for '{}' ({}): {}",
+                       dictionaryForm, wordClass.inflector, ex.what());
     }
 
-    LOG_DEBUG("WordAnalyzer::createInflectorForPos - no inflector applicable for POS '{}'", pos);
+    LOG_DEBUG("WordAnalyzer::createInflector - no inflector '{}'", wordClass.inflector);
     return nullptr;
 }
 
-std::vector<WordAnalyzer::Impl::FormCandidate>
-WordAnalyzer::Impl::buildVerbConjugations(BaseInflector &inflector, const std::string &dictionaryForm) const
+std::vector<WordAnalyzer::Impl::GeneratedForm>
+WordAnalyzer::Impl::generateForms(const ConjugationTables::WordClass &wordClass, const std::string &dictionaryForm,
+                                  const std::string &purpose) const
 {
-    std::vector<FormCandidate> forms;
-    forms.reserve(8);
-
-    auto append = [&forms](const std::string &label, const std::string &value, const std::string &tense,
-                           const std::string &polarity, const std::string &formality)
-    {
-        if (!value.empty())
-        {
-            forms.emplace_back(label, value, tense, polarity, formality);
-        }
-    };
-
-    append("dictionary form", dictionaryForm, "present", "positive", "plain");
-
-    append("plain past", inflector.restart().pastPlain().String(), "past", "positive", "plain");
-    append("plain negative", inflector.restart().presentNegative().String(), "present", "negative", "plain");
-    append("plain past negative", inflector.restart().pastNegative().String(), "past", "negative", "plain");
-    append("polite present", inflector.restart().politeForm().String(), "present", "positive", "polite");
-    append("te-form", inflector.restart().conjunctive().String(), "present", "positive", "plain");
-
-    return forms;
-}
-
-std::vector<WordAnalyzer::Impl::FormCandidate>
-WordAnalyzer::Impl::buildAdjectiveConjugations(BaseInflector &inflector, const std::string &dictionaryForm) const
-{
-    std::vector<FormCandidate> forms;
-    forms.reserve(6);
-
-    auto append = [&forms](const std::string &label, const std::string &value, const std::string &tense,
-                           const std::string &polarity, const std::string &formality)
-    {
-        if (!value.empty())
-        {
-            forms.emplace_back(label, value, tense, polarity, formality);
-        }
-    };
-
-    append("dictionary form", dictionaryForm, "present", "positive", "plain");
-    append("plain past", inflector.restart().pastPlain().String(), "past", "positive", "plain");
-    append("plain negative", inflector.restart().presentNegative().String(), "present", "negative", "plain");
-    append("plain past negative", inflector.restart().pastNegative().String(), "past", "negative", "plain");
-    // Issue #262: with the adjective backend registered, the polite and
-    // te-forms are generatable too (na-adjectives: です/でした/で).
-    append("polite present", inflector.restart().politeForm().String(), "present", "positive", "polite");
-    append("te-form", inflector.restart().conjunctive().String(), "present", "positive", "plain");
-
-    return forms;
-}
-
-std::vector<WordAnalyzer::Impl::FormCandidate>
-WordAnalyzer::Impl::buildIAdjectiveFallback(const std::string &dictionaryForm) const
-{
-    // The forms come from inflection/adjective_i.lua through the adjective
-    // facade, the いい -> よ stem included. Until spec 030's Phase 8 this
-    // function built them itself from the stem, a second catalogue of the
-    // same rules (GRAMMAR-CPP-SWEEP 2026-09-29, finding 2).
-    std::vector<FormCandidate> forms;
+    std::vector<GeneratedForm> forms;
     if (dictionaryForm.empty())
     {
         return forms;
     }
 
-    auto append = [&forms](const std::string &label, const std::string &value, const std::string &tense,
-                           const std::string &polarity, const std::string &formality)
+    try
     {
-        if (!value.empty())
+        // Without an inflector (the class refused the word) only the
+        // dictionary form itself is left.
+        auto inflector = createInflector(wordClass, dictionaryForm);
+        for (auto &row : ConjugationTables::rows(wordClass.name, purpose))
         {
-            forms.emplace_back(label, value, tense, polarity, formality);
+            std::string value;
+            if (row.dictionary)
+            {
+                value = dictionaryForm;
+            }
+            else if (inflector)
+            {
+                value = inflector->restart().form(row.method).String();
+            }
+            if (!value.empty())
+            {
+                forms.push_back(GeneratedForm{std::move(row), std::move(value)});
+            }
         }
-    };
-
-    append("dictionary form", dictionaryForm, "present", "positive", "plain");
-    auto inflector = createInflectorForPos("i-adjective", dictionaryForm);
-    if (!inflector)
-    {
-        return forms;
     }
-    append("plain past", inflector->restart().pastPlain().String(), "past", "positive", "plain");
-    append("plain negative", inflector->restart().presentNegative().String(), "present", "negative", "plain");
-    append("plain past negative", inflector->restart().pastNegative().String(), "past", "negative", "plain");
-    append("te-form", inflector->restart().conjunctive().String(), "present", "positive", "plain");
-    append("adverbial", inflector->restart().adverbial().String(), "present", "positive", "plain");
-
+    catch (const std::runtime_error &ex) // NOSONAR — most specific type for this context
+    {
+        Log::get().log(TraceSeverity::warning, "WordAnalyzer::generateForms - failed for '{}': {}", dictionaryForm,
+                       ex.what());
+        forms.clear();
+    }
     return forms;
 }
 
@@ -1293,109 +1189,25 @@ bool WordAnalyzer::Impl::containsJapaneseScript(const std::u32string &text) cons
         [](char32_t ch) { return KanaProc::isJKanji(ch) || KanaProc::isJHiragana(ch) || KanaProc::isJKatakana(ch); });
 }
 
-bool WordAnalyzer::Impl::isNonConjugatingPos(const std::string &pos) const
-{
-    const auto lowered = toLowerAscii(pos);
-    return lowered.contains("noun") || lowered.contains("particle") || lowered.contains("adverb");
-}
-
-std::string WordAnalyzer::Impl::noteForNonConjugatingPos(const std::string &pos) const
-{
-    const auto lowered = toLowerAscii(pos);
-    if (lowered.contains("noun"))
-    {
-        return "Nouns do not conjugate";
-    }
-    if (lowered.contains("particle"))
-    {
-        return "Particles do not conjugate";
-    }
-    if (lowered.contains("adverb"))
-    {
-        return "Adverbs do not conjugate";
-    }
-    return std::string();
-}
-
 std::vector<ConjugationForm> WordAnalyzer::Impl::generateConjugationTable(const std::string &dictionaryForm,
                                                                           const std::string &pos) const
 {
     std::vector<ConjugationForm> table;
-
-    if (isNonConjugatingPos(pos) || dictionaryForm.empty())
+    const auto wordClass = ConjugationTables::classOf(pos);
+    if (!wordClass.conjugates)
     {
         return table;
     }
 
-    try
+    // The rows, their order and their names in the table are
+    // inflection/conjugation_tables.lua's.
+    const auto forms = generateForms(wordClass, dictionaryForm, "table");
+    table.reserve(forms.size());
+    for (const auto &form : forms)
     {
-        std::vector<FormCandidate> candidates;
-        const auto loweredPos = toLowerAscii(pos);
-
-        // Try to create an inflector (may fail for some adjectives)
-        auto inflector = createInflectorForPos(pos, dictionaryForm);
-
-        if (loweredPos.contains("verb"))
-        {
-            if (!inflector)
-            {
-                LOG_DEBUG("WordAnalyzer::generateConjugationTable - no inflector for verb '{}'", dictionaryForm);
-                return table;
-            }
-
-            // Generate comprehensive verb conjugation table
-            candidates = buildVerbConjugations(*inflector, dictionaryForm);
-
-            // Add additional verb forms: potential, passive, causative
-            auto append = [&candidates](const std::string &label, const std::string &value)
-            {
-                if (!value.empty())
-                {
-                    candidates.emplace_back(label, value, "", "", "");
-                }
-            };
-
-            append("potential", inflector->restart().potential().String());
-            append("passive", inflector->restart().passive().String());
-            append("causative", inflector->restart().causative().String());
-        }
-        else if (loweredPos.contains("adjective") || loweredPos.contains("i-adjective"))
-        {
-            // Generate adjective conjugation table
-            // Always use fallback for i-adjectives as it's more reliable
-            if (loweredPos.contains("i-adjective"))
-            {
-                candidates = buildIAdjectiveFallback(dictionaryForm);
-            }
-            else if (inflector)
-            {
-                candidates = buildAdjectiveConjugations(*inflector, dictionaryForm);
-
-                // Add adverbial form (くform)
-                auto adverbial = inflector->restart().conjunctive().String();
-                if (!adverbial.empty())
-                {
-                    candidates.emplace_back("adverbial", adverbial, "", "", "");
-                }
-            }
-        }
-
-        // Convert FormCandidate to ConjugationForm
-        const bool isAdjective = loweredPos.contains("adjective");
-
-        table.reserve(candidates.size());
-        for (const auto &candidate : candidates)
-        {
-            table.emplace_back(relabelFormForDisplay(candidate.label, isAdjective), candidate.value);
-        }
-
-        LOG_DEBUG("WordAnalyzer::generateConjugationTable - generated {} forms for '{}'", table.size(), dictionaryForm);
+        table.emplace_back(form.row.label, form.value);
     }
-    catch (const std::runtime_error &ex) // NOSONAR — most specific type for this context
-    {
-        LOG_EXCEPTION("WordAnalyzer::generateConjugationTable", ex);
-    }
-
+    LOG_DEBUG("WordAnalyzer::generateConjugationTable - generated {} forms for '{}'", table.size(), dictionaryForm);
     return table;
 }
 
@@ -1414,11 +1226,11 @@ void WordAnalyzer::Impl::appendNote(WordAnalysisResult &result, std::string_view
     result.note += text;
 }
 
-void WordAnalyzer::Impl::applyNonConjugatingResult(WordAnalysisResult &result) const
+void WordAnalyzer::Impl::applyNonConjugatingResult(WordAnalysisResult &result, std::string_view note) const
 {
     result.conjugation.reset();
     result.conjugation_table.clear();
-    appendNote(result, noteForNonConjugatingPos(result.pos));
+    appendNote(result, note);
 }
 
 void WordAnalyzer::Impl::annotateConstructions(const std::string &word, WordAnalysisResult &result) const
@@ -1454,48 +1266,47 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromStemmer(const 
         std::string polarity;
         std::string formality;
         std::string label;
+        bool dictionary = false;
     };
     static const std::unordered_map<std::string, FormDescription> kForms = []
     {
         std::unordered_map<std::string, FormDescription> loaded;
         for (auto &form : Grammar::BaseStemmer::inflectionForms())
         {
-            loaded.emplace(std::move(form.method), FormDescription{std::move(form.tense), std::move(form.polarity),
-                                                                   std::move(form.formality), std::move(form.label)});
+            loaded.emplace(std::move(form.method),
+                           FormDescription{std::move(form.tense), std::move(form.polarity), std::move(form.formality),
+                                           std::move(form.label), form.dictionary});
         }
         return loaded;
     }();
 
-    // Use the detail list of the verb class the dictionary validated —
-    // fabricated candidates from other classes must not contribute labels.
-    // A generic "Verb" POS (class unknown, e.g. UniDic compound entries)
-    // searches every list: the base still has to equal the *validated*
-    // dictionary form, which is what keeps fabrications out.
-    const auto lowered = toLowerAscii(pos);
+    // Only the records of the class the dictionary validated: fabricated
+    // candidates from other classes must not contribute labels. Which
+    // records a part of speech reads is inflection/conjugation_tables.lua's
+    // (a verb of unknown class reads all three; the base still has to equal
+    // the *validated* dictionary form, which keeps fabrications out). An
+    // adjective reads none: the generation path answers, then the chains.
     std::vector<StemMatch> details;
-    if (lowered.contains("ichidan"))
+    for (const std::string &kind : ConjugationTables::classOf(pos).records)
     {
-        details = stemmer.ichidanDetails();
+        std::vector<StemMatch> records;
+        if (kind == "ichidan")
+        {
+            records = stemmer.ichidanDetails();
+        }
+        else if (kind == "godan")
+        {
+            records = stemmer.godanDetails();
+        }
+        else if (kind == "irregular")
+        {
+            records = stemmer.irregularDetails();
+        }
+        details.insert(details.end(), records.begin(), records.end());
     }
-    else if (lowered.contains("godan"))
+    if (details.empty())
     {
-        details = stemmer.godanDetails();
-    }
-    else if (lowered.contains("irregular"))
-    {
-        details = stemmer.irregularDetails();
-    }
-    else if (lowered.contains("verb"))
-    {
-        details = stemmer.ichidanDetails();
-        const auto godan = stemmer.godanDetails();
-        const auto irregular = stemmer.irregularDetails();
-        details.insert(details.end(), godan.begin(), godan.end());
-        details.insert(details.end(), irregular.begin(), irregular.end());
-    }
-    else
-    {
-        return std::nullopt; // adjectives etc.: generation path, then chains
+        return std::nullopt;
     }
 
     const auto entry = std::find_if(details.begin(), details.end(),
@@ -1519,11 +1330,13 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromStemmer(const 
         if (!info)
         {
             info = ConjugationInfo{description.tense, description.polarity, description.formality, description.label};
+            info->dictionary_form = description.dictionary;
         }
         else if (info->form_type.find(description.label) == std::string::npos)
         {
             info->form_type += " / ";
             info->form_type += description.label;
+            info->dictionary_form = false;
         }
     }
     return info;
@@ -1553,9 +1366,8 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromChains(const G
     // The grammar comes from the rule table's own data (Deinflector.features),
     // not from searching the names for "past", "negative" and "polite", which
     // a renamed rule silently changed (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
-    return ConjugationInfo{chain->tense.empty() ? "present" : chain->tense,
-                           chain->polarity.empty() ? "positive" : chain->polarity,
-                           chain->formality.empty() ? "plain" : chain->formality, label};
+    // Lua fills all three, defaults included; C++ keeps none of its own.
+    return ConjugationInfo{chain->tense, chain->polarity, chain->formality, label};
 }
 
 void WordAnalyzer::Impl::applyConjugationDetection(const Grammar::Stemmer &stemmer, const std::string &word,
@@ -1823,33 +1635,6 @@ WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateViaUniDic(const
     return result;
 }
 
-// ── Extracted helper: generateConjugationTable() ────────────────────────────
-
-std::string WordAnalyzer::Impl::relabelFormForDisplay(const std::string &label, bool isAdjective)
-{
-    if (label == "plain past negative")
-    {
-        return "past negative";
-    }
-    if (!isAdjective)
-    {
-        return label;
-    }
-    if (label == "dictionary form")
-    {
-        return "present";
-    }
-    if (label == "plain past")
-    {
-        return "past";
-    }
-    if (label == "plain negative")
-    {
-        return "negative";
-    }
-    return label;
-}
-
 // WordAnalyzer public interface implementation
 
 WordAnalyzer::WordAnalyzer()
@@ -1874,6 +1659,19 @@ WordAnalysisResult WordAnalyzer::analyze(const std::string &word)
 bool WordAnalyzer::isAnalyzing() const
 {
     return pImpl->isAnalyzing();
+}
+
+std::vector<ConjugationForm> WordAnalyzer::conjugationTable(const std::string &dictionaryForm,
+                                                            const std::string &pos) const
+{
+    return pImpl->generateConjugationTable(dictionaryForm, pos);
+}
+
+std::optional<ConjugationInfo> WordAnalyzer::conjugationByGeneration(const std::string &surface,
+                                                                     const std::string &dictionaryForm,
+                                                                     const std::string &pos) const
+{
+    return pImpl->detectConjugation(surface, dictionaryForm, pos);
 }
 
 } // namespace Grammar

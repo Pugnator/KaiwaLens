@@ -61,6 +61,9 @@ struct ConjugationInfo
     std::string polarity;  ///< Affirmation: "positive" or "negative"
     std::string formality; ///< Politeness: "plain" or "polite"
     std::string form_type; ///< Specific grammatical form (e.g., "te-form", "potential")
+    /// The form is the dictionary form itself. Set from the Lua tables'
+    /// own flag, so nothing compares form_type's wording (AGENTS.md).
+    bool dictionary_form = false;
 
     /**
      * @brief Construct conjugation information
@@ -189,6 +192,24 @@ class KAIWA_API WordAnalyzer
      *       during the call. Future async implementation may use this.
      */
     bool isAnalyzing() const;
+
+    /**
+     * @brief The conjugation table of @p dictionaryForm as a word of class
+     * @p pos: what analyze() puts in conjugation_table, without asking the
+     * dictionary. Which forms the table shows, their names and their order
+     * come from Lua (inflection/conjugation_tables.lua), as every language
+     * rule does (AGENTS.md).
+     */
+    std::vector<ConjugationForm> conjugationTable(const std::string &dictionaryForm, const std::string &pos) const;
+
+    /**
+     * @brief Which form @p surface is of @p dictionaryForm (class @p pos),
+     * found by generating the class's forms and comparing: analyze()'s way
+     * when the stemmer's own record names no form. Nothing when none matches.
+     */
+    std::optional<ConjugationInfo> conjugationByGeneration(const std::string &surface,
+                                                           const std::string &dictionaryForm,
+                                                           const std::string &pos) const;
 
   private:
     class Impl;                  ///< Forward declaration for PIMPL

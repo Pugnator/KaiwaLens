@@ -20,7 +20,7 @@ local lu = require('LuaUnit')
 local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "Inflector", "IchidanInflector",
                          "GodanInflector", "IrregularInflector", "IAdjectiveInflector", "NaAdjectiveInflector",
                          "AdjectiveInflector", "CopulaInflector", "AdverbInflector", "Stemmer", "Deinflector",
-                         "MayBePosDeinflector", "JapaneseTransforms", "Constructions", "InflectionForms",
+                         "MayBePosDeinflector", "JapaneseTransforms", "Constructions", "InflectionForms", "ConjugationTables",
                          "Lexicon", "LexiconPOS", "LexiconNumerals", "LexiconParticles",
                          "TextNormalize", "SpeechVoice"}
 -- Removed 2026-09-06: JlptTraining and the five Training* modules. They were
@@ -35,6 +35,8 @@ local entryPoints = {
     Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix", "inflectionForms", "stemIfInflected"},
     Deinflector = {"deinflect", "conditionNames", "describe"},
     Constructions = {"find"},
+    -- AGENTS.md: the analyzer's classes, rows and card labels (conjugation_tables.cc).
+    ConjugationTables = {"classOf", "rows", "cardLabel"},
     Inflector = {"getInflectionDescription"},
     TextNormalize = {"variants", "collapseEmphatic", "composeVoicedMarks", "narrowAlphanumerics"},
     -- spec 022 US5: voice_setup.cc calls every one of these.

@@ -226,6 +226,12 @@ BaseInflector &BaseInflector::past()
     return *this;
 }
 
+BaseInflector &BaseInflector::form(const std::string &luaMethod)
+{
+    pimpl_->inflectedForm_ = pimpl_->callMethod(luaMethod);
+    return *this;
+}
+
 BaseInflector &BaseInflector::restart()
 {
     pimpl_->inflectedForm_ = pimpl_->plainForm_;

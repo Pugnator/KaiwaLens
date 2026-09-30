@@ -16,6 +16,7 @@ INCBIN(IrregularInflector, "kaiwa_core/lua/inflection/irregular.luac");
 INCBIN(IAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_i.luac");
 INCBIN(NaAdjectiveInflector, "kaiwa_core/lua/inflection/adjective_na.luac");
 INCBIN(InflectionForms, "kaiwa_core/lua/inflection/forms.luac");
+INCBIN(ConjugationTables, "kaiwa_core/lua/inflection/conjugation_tables.luac");
 INCBIN(AdjectiveInflector, "kaiwa_core/lua/inflection/adjective.luac");
 INCBIN(CopulaInflector, "kaiwa_core/lua/inflection/copula.luac");
 INCBIN(AdverbInflector, "kaiwa_core/lua/inflection/adverb.luac");
@@ -53,6 +54,7 @@ const std::vector<std::string> modulesToPreload = {
     "CopulaInflector",
     "AdverbInflector",
     "InflectionForms",
+    "ConjugationTables",
     "Constructions",
     "SpeechVoice",
     "Vowels",
@@ -83,6 +85,7 @@ const std::map<std::string, Resource, std::less<>> resourceMap = {
     {"CopulaInflector", {reinterpret_cast<const char *>(lua_CopulaInflectorData), lua_CopulaInflectorSize}},
     {"AdverbInflector", {reinterpret_cast<const char *>(lua_AdverbInflectorData), lua_AdverbInflectorSize}},
     {"InflectionForms", {reinterpret_cast<const char *>(lua_InflectionFormsData), lua_InflectionFormsSize}},
+    {"ConjugationTables", {reinterpret_cast<const char *>(lua_ConjugationTablesData), lua_ConjugationTablesSize}},
     {"Constructions", {reinterpret_cast<const char *>(lua_ConstructionsData), lua_ConstructionsSize}},
     {"SpeechVoice", {reinterpret_cast<const char *>(lua_SpeechVoiceData), lua_SpeechVoiceSize}},
     {"Vowels", {reinterpret_cast<const char *>(lua_VowelsData), lua_VowelsSize}},

@@ -495,7 +495,8 @@ function Stemmer.getPlainForms(word)
 
     local chainDetails = {}
     for _, candidate in ipairs(chainCandidates) do
-        local features = candidate.features or {}
+        -- Always the three values: C++ keeps no defaults of its own.
+        local features = candidate.features or (deinflector and deinflector.features(candidate.ids)) or {}
         table.insert(chainDetails, {
             base = candidate.base,
             matches = candidate.trace,
