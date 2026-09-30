@@ -34,9 +34,6 @@
 [submodule "src/kaiwa_app/readerwriterqueue"]
 	path = src/kaiwa_app/readerwriterqueue
 	url = https://github.com/cameron314/readerwriterqueue.git
-[submodule "externals/llama.cpp"]
-	path = externals/llama.cpp
-	url = https://github.com/ggml-org/llama.cpp.git
 [submodule "docs/ui/oracle"]
 	path = docs/ui/oracle
 	url = https://github.com/Pugnator/llm-ui-design-oracle.git

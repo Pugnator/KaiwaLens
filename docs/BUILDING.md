@@ -144,7 +144,6 @@ demand. See [RELEASING.md](RELEASING.md).
 - `src/kaiwa_cli/` — the command-line client, on
   [CLI11](https://github.com/CLIUtils/CLI11).
 - `src/kaiwa_bench/` — the OCR benchmark.
-- `src/llm/` — a llama.cpp wrapper. Parked, built by nothing.
 - `packaging/linux/` — the `.deb`'s control file, desktop entry, AppStream
   metadata, and the container build and smoke test.
 - `installer/` — the Inno Setup script for Windows.
@@ -288,9 +287,6 @@ model weights, converted to ONNX once by `tools/convert_ppocrv5_models.sh`),
 [OpenCV](https://opencv.org/) (Apache-2.0). The OpenCV dependency is the
 largest in the tree and
 [spec 019](../specs/019-opencv-free-ocr/spec.md) is the plan to remove it.
-
-**Parked** — [llama.cpp](https://github.com/ggerganov/llama.cpp) (MIT,
-submodule, built by nothing; `src/llm/README.md` says how to remove it).
 
 **CLI and testing** — [CLI11](https://github.com/CLIUtils/CLI11) (BSD-3),
 [GoogleTest](https://github.com/google/googletest) (BSD-3),

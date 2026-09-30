@@ -84,7 +84,7 @@ elseif(LCOV_EXECUTABLE AND GENHTML_EXECUTABLE)
         COMMAND ${LCOV_EXECUTABLE}
             --remove "${COVERAGE_OUTPUT_DIR}/coverage.info"
             "*/externals/*" "*/googletest/*" "*/imgui/*" "*/glfw/*" "*/CLI11/*"
-            "*/llama.cpp/*" "*/luaunit/*" "/usr/*"
+            "*/luaunit/*" "/usr/*"
             --output-file "${COVERAGE_OUTPUT_DIR}/coverage.filtered.info" --quiet
         COMMAND ${GENHTML_EXECUTABLE} "${COVERAGE_OUTPUT_DIR}/coverage.filtered.info"
             --output-directory "${COVERAGE_OUTPUT_DIR}" --quiet

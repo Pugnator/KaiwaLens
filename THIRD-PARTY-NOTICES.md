@@ -309,15 +309,6 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 The `AUTHORS`, `COPYING`, `GPL`, `LGPL` and `BSD` files are kept alongside the
 vendored sources in `externals/mecab/` so the full grant travels with the code.
 
-### Present in the tree but not built
-
-**`externals/llama.cpp/` — MIT.** A submodule, but nothing in the build
-references it, so no llama.cpp code is compiled, linked, or distributed. It is
-listed here so its presence is not mistaken for an undeclared dependency; if it
-is ever wired into the build it belongs in the table above instead. Whether it
-stays is the owner's decision (#293); `src/llm/README.md` gives the recipe for
-removing it.
-
 ---
 
 ## 3. Reference material — not distributed

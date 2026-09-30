@@ -16,7 +16,7 @@ failure (src/kaiwa_app/CmakeLists.txt and a dozen `<glfw/...>` includes did).
 Scanned: src/, except the boundary itself, vendored code, and the
 directories whose OS branches are already complete and out of the port's
 scope (kaiwa_core: small _WIN32/POSIX pairs that must also build for
-Android; kaiwa_cli: its console handler; llm: parked). Case is checked
+Android; kaiwa_cli: its console handler). Case is checked
 everywhere under src/ and tests/.
 
 Identifiers are matched in code only: comments and string literals are
@@ -45,7 +45,6 @@ ALLOWED = [
     "src/kaiwa_platform/posix",
     "src/kaiwa_core",
     "src/kaiwa_cli",
-    "src/llm",
 ]
 VENDORED = [
     "src/kaiwa_app/imgui",
