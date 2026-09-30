@@ -623,6 +623,18 @@ static int runKaiwaLens(int argc, char **argv)
 
     // MAIN LOOP
     LOG_DEBUG("Entering main loop...\n");
+    // A floor under each frame: 90% of the display's refresh interval. Vsync
+    // paces the loop while the overlay is on screen, and a paced frame
+    // already takes a whole interval, so this never waits then. It waits
+    // when nothing paces it: macOS returns from a swap at once for a window
+    // that is hidden or covered, and KaiwaLens's overlay is hidden whenever
+    // it is idle there - the loop ran 650 frames a second and kept a core
+    // busy doing nothing (2026-09-30).
+    GLFWmonitor *paceMonitor = glfwGetPrimaryMonitor();
+    const GLFWvidmode *paceMode = paceMonitor != nullptr ? glfwGetVideoMode(paceMonitor) : nullptr;
+    const auto frameFloor = std::chrono::microseconds(
+        900000 / (paceMode != nullptr && paceMode->refreshRate > 0 ? paceMode->refreshRate : 60));
+    auto frameStarted = std::chrono::steady_clock::now();
     std::uint32_t nativeTextGeneration = KaiwaUI::Text::generation();
 #ifdef KAIWA_HAS_PADDLEOCR
     bool ocrStatusPublished = false;
@@ -869,6 +881,11 @@ static int runKaiwaLens(int argc, char **argv)
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         glfwSwapBuffers(overlayWindow);
+        if (const auto due = frameStarted + frameFloor; std::chrono::steady_clock::now() < due)
+        {
+            std::this_thread::sleep_until(due);
+        }
+        frameStarted = std::chrono::steady_clock::now();
 
         // The capture popups live in a window of their own (spec 025):
         // their frame after this one, whatever mode the shell is in - the
