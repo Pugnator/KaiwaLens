@@ -19,6 +19,16 @@ on screen.
 
 ---
 
+## 0.70.45 — Plainer words, steadier start
+
+- The interface speaks more plainly: shorter labels and messages
+  throughout.
+- KaiwaLens no longer closes at start when no monitor is found or the
+  display is asleep.
+- Less processor time while it waits, on screens where the display does
+  not set the pace.
+- The kanji page shows the readings without hover explanations.
+
 ## 0.70.44 — Wayland works, and big kanji diagrams
 
 - Linux: on Ubuntu's GNOME the screen is read, hovering a word opens its
