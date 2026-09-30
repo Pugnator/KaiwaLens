@@ -1,40 +1,41 @@
-[![Linux CI](https://github.com/Pugnator/KaiwaLens/actions/workflows/linux_build.yml/badge.svg)](https://github.com/Pugnator/KaiwaLens/actions/workflows/linux_build.yml)
-[![Windows CI](https://github.com/Pugnator/KaiwaLens/actions/workflows/windows_build.yml/badge.svg)](https://github.com/Pugnator/KaiwaLens/actions/workflows/windows_build.yml)
-
 # KaiwaLens
 
 **Read the Japanese on your screen.**
 
-Point KaiwaLens at any part of your screen and it reads the Japanese there,
-splits it into words, and shows you the reading and meaning of each one. It
-works on anything you can see: a game, a manga page, a PDF, a video, a website
-that will not let you select text.
+Press a shortcut, drag a box around some Japanese, and KaiwaLens reads it,
+splits it into words, and shows you the reading and meaning of each one, right
+where the text is. It works on anything you can see: a game, a manga page, a
+PDF, a video's subtitles, a website that will not let you select text.
 
 It runs on your computer. No account, no subscription, nothing sent anywhere.
 
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-blue) ![Offline](https://img.shields.io/badge/works-offline-brightgreen) ![MIT](https://img.shields.io/badge/licence-MIT-lightgrey)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-blue)
+![Ubuntu 26.04](https://img.shields.io/badge/Ubuntu-26.04-orange)
+![Works offline](https://img.shields.io/badge/works-offline-brightgreen)
+![MIT licence](https://img.shields.io/badge/licence-MIT-lightgrey)
 
 ---
 
-## Install
+## Get it
 
-1. Download the installer from [kaiwalens.org](https://kaiwalens.org/)
-   or from [Releases](https://github.com/Pugnator/KaiwaLens/releases).
-2. Run it. It asks whether to install for you only, which needs no
-   administrator, or for everyone on the computer.
-3. On first launch KaiwaLens downloads its dictionaries: about 280 MB, a few
-   minutes, once. They take about 900 MB on disk when unpacked.
+| | Where | What you get |
+|---|---|---|
+| **Windows 10 and 11** | [kaiwalens.org](https://kaiwalens.org/) | An installer. It asks whether to install for you only, which needs no administrator, or for everyone on the computer. |
+| **Ubuntu 26.04** | [kaiwalens.org](https://kaiwalens.org/) | A `.deb` package. Open it in App Center, or run `sudo apt install ./kaiwalens_<version>_amd64.deb`. Other Linux systems are not tested. |
+| **Mac** | [Build it from the source](docs/BUILDING.md#macos-a-developer-build) | KaiwaLens runs on a Mac, but there is no download yet: you build it yourself, and it does not update itself. |
 
-KaiwaLens then sits in your system tray and waits for a shortcut. It checks for
-its own updates and installs them when you say yes.
+### The first start
 
-**Windows 10 and 11.** There is no macOS version. On Linux you get the
-command-line tool, not the screen reader.
+1. KaiwaLens shows the licences of its dictionaries and asks you to accept
+   them. They are made by volunteers, on their terms.
+2. It downloads the dictionaries: about 280 MB, once. They take about 900 MB
+   on disk. After that it works offline.
+3. A short tour opens and walks you through reading a word on screen. You can
+   take it again any time from **Settings → Show me around**.
 
-## First time
-
-A short tour opens by itself and shows you the first thing below: reading a
-word on screen. You can reopen it any time from **Settings → Getting started**.
+KaiwaLens then sits in your system tray, or in the menu bar on a Mac, and
+waits for a shortcut. On Windows it checks for its own updates and installs
+them when you say yes.
 
 ## What you can do
 
@@ -42,29 +43,67 @@ word on screen. You can reopen it any time from **Settings → Getting started**
 
 Press **Ctrl + Alt + X**, then drag a box around some Japanese.
 
-The words appear on top of what you captured. Point at one to see its reading,
-its meaning, example sentences, and how it is written stroke by stroke.
+The words appear over what you captured, each in its own box, in columns
+where the text runs top to bottom. Point at a word and its card opens:
+
+- the reading, and the dictionary form of a word that is conjugated, with
+  the ending named;
+- every meaning;
+- the pitch accent, drawn over the word, with a note on what the shape
+  means;
+- each kanji in the word, with its stroke order drawn stroke by stroke;
+- example sentences, with the words in them ready to point at;
+- a **Hear it** button, if your computer has a Japanese voice;
+- **Grammar**, which names the pattern a phrase belongs to, and **Related
+  words**: the ones that sound the same, the opposite, and words of the
+  same family.
+
+Click a word to keep its card open, then press **Space** and
+**Shift + Space** to walk through the words. **Esc** closes the card, and
+**Esc** again clears the screen.
 
 ### Follow along with a video
 
 Press **Ctrl + Alt + W** and drag a box around the subtitles.
 
-KaiwaLens rereads that box whenever it changes and shows one line underneath:
-the sentence word by word, with the reading above each word. Words are coloured
-by how often you have looked them up, so the ones you keep forgetting stand
-out. Your video keeps playing and keeps focus.
+KaiwaLens reads that box again whenever it changes and shows one line under
+it: the sentence word by word, with the reading over each word. The words are
+coloured by how often you have looked them up, so the ones you keep
+forgetting stand out. Under the line is the sentence's translation, when it is
+one of the example sentences. Your video keeps playing and keeps the keyboard.
 
-### Look a word up
+If you would rather have the boxes over the video than the line under it,
+switch in **Settings → Reading strip**. The same page lets you name a
+translator of your own for the lines that have no translation.
 
-Press **Ctrl + Alt + S** to search the dictionary by word, reading or meaning.
+### Look a word up, or take a sentence apart
 
-Press **Ctrl + Alt + G** to take a sentence apart and see what each piece is
-doing.
+Press **Ctrl + Alt + S** to search the dictionary by word, by reading or by
+meaning.
+
+Press **Ctrl + Alt + G** to type in any form of a word and see what it is: its
+part of speech, its dictionary form, its tense, polarity and politeness, and
+a table of all its forms.
 
 ### Keep the words you meet
 
-Every word you look up is remembered. That history is what colours the words on
-the subtitle line, and you can send any of them to Anki.
+Every word you look up is remembered on your own disk. That history is what
+colours the words under a video.
+
+Any card has a **Save to Anki** button. Choose the deck and the note type once
+in **Settings → Anki**, and each saved word becomes a card in Anki. KaiwaLens
+can also show you your Anki decks and preview their cards. For this it needs
+Anki running with the [AnkiConnect](https://foosoft.net/projects/anki-connect/)
+add-on.
+
+### Make it yours
+
+- **More accurate word splitting and pitch accent.** An extra download of
+  about 1 GB, from Settings. Without it words are still split and looked
+  up; with it the split is better and every card shows its pitch accent.
+- **Language.** The interface is in English. A Russian translation is there
+  as a draft, until a fluent speaker has read it.
+- **Theme.** Light or dark, in Settings.
 
 ## Shortcuts
 
@@ -73,16 +112,29 @@ the subtitle line, and you can send any of them to Anki.
 | `Ctrl + Alt + X` | Read a part of the screen |
 | `Ctrl + Alt + W` | Watch a part of the screen and follow it |
 | `Ctrl + Alt + S` | Search the dictionary |
-| `Ctrl + Alt + G` | Take a sentence apart |
+| `Ctrl + Alt + G` | Take a word apart |
+| `Space`, `Shift + Space` | The next word, the previous word, with the card open |
 | `Esc` | Close what is on screen |
 
-You can change these in Settings.
+On a Mac the same shortcuts are **Control + Option** and the letter.
 
-## Anki
+To change them, edit the `hotkeys:` lines of `config.yml` (Settings shows
+where it is) and start KaiwaLens again. If a shortcut is already used by
+another program, KaiwaLens tells you so when it starts.
 
-KaiwaLens can send words to Anki and read your decks back. It needs the
-[AnkiConnect](https://foosoft.net/projects/anki-connect/) add-on and Anki
-running.
+## On Linux
+
+- **Ubuntu's own desktop (GNOME on Wayland)** is where KaiwaLens is tested.
+  The first time you capture, the desktop asks once whether KaiwaLens may
+  share the screen, and once whether it may have its shortcuts. It remembers
+  your answers.
+- **No tray icon?** Ubuntu's desktop shows one. On a desktop that shows
+  none, KaiwaLens opens its menu as a small window instead, and says so
+  once.
+- **Hear it** is not offered on Linux yet.
+- **New versions** are installed from [kaiwalens.org](https://kaiwalens.org/)
+  with `apt`, like the first one. KaiwaLens on Linux does not update itself
+  yet.
 
 ## Your data stays yours
 
@@ -90,60 +142,54 @@ Everything runs on your computer: the dictionaries, the text recognition, the
 word history. Nothing is uploaded, there is no account, and there is no
 tracking of any kind.
 
+KaiwaLens goes online for three things, each of them something you asked for:
+the dictionary download, the check for a new version, and a translator, only
+if you named one in Settings. Anki is reached on your own computer only.
+
 What KaiwaLens stores is a settings file and a record of the words you have
 looked up, both on your own disk. You can delete either.
 
 ## Where KaiwaLens keeps your files
 
-Settings, under *Where your files are*, shows these folders, with a button that
+**Settings → Where your files are** shows these folders, with a button that
 opens the logs.
 
-| | Windows | Linux |
-|---|---|---|
-| Settings (`config.yml`) | `%APPDATA%\KaiwaLens` | `~/.config/KaiwaLens` |
-| Dictionaries and your words | `%LOCALAPPDATA%\KaiwaLens` | `~/.local/share/KaiwaLens` |
-| Logs | `%LOCALAPPDATA%\KaiwaLens\logs` | `~/.local/state/KaiwaLens` |
-| Crash reports | `%LOCALAPPDATA%\KaiwaLens\crashdumps` | the system's own |
-| Downloaded updates | `%LOCALAPPDATA%\KaiwaLens\updates` | `~/.cache/KaiwaLens/updates` |
+| | Windows | Linux | Mac |
+|---|---|---|---|
+| Settings (`config.yml`) | `%APPDATA%\KaiwaLens` | `~/.config/KaiwaLens` | `~/Library/Application Support/KaiwaLens` |
+| Dictionaries and your words | `%LOCALAPPDATA%\KaiwaLens` | `~/.local/share/KaiwaLens` | `~/Library/Application Support/KaiwaLens` |
+| Logs | `%LOCALAPPDATA%\KaiwaLens\logs` | `~/.local/state/KaiwaLens` | `~/Library/Logs/KaiwaLens` |
+| Crash reports | `%LOCALAPPDATA%\KaiwaLens\crashdumps` | `~/.local/state/KaiwaLens/crashdumps` | `~/Library/Logs/DiagnosticReports` |
+| Downloads | `%LOCALAPPDATA%\KaiwaLens\updates` | `~/.cache/KaiwaLens/updates` | `~/Library/Caches/KaiwaLens` |
 
-On Linux, the `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` and
-`XDG_CACHE_HOME` variables move these as usual.
+The program itself never writes into its own folder. Each account on a shared
+computer keeps its own dictionaries and words.
 
-The program itself is in `%LOCALAPPDATA%\Programs\KaiwaLens` when it is
-installed for you, or in `Program Files` when it is installed for everyone. It
-writes nothing there. Each account keeps its own data, even when KaiwaLens is
-installed for everyone.
-
-An update from a version before 0.70 moves your files out of the old install
-folder on the first start, and says so once. Uninstalling asks whether to
-delete your files too; they are kept unless you say yes.
+On Windows, an update from a version before 0.70 moves your files out of the
+old install folder on the first start, and says so once. Uninstalling asks
+whether to delete your files too; they are kept unless you say yes. On Linux,
+removing the package leaves your files where they are.
 
 ## If something is wrong
 
-- **The card says nothing was found.** The dictionaries may still be
-  downloading. Check Settings.
+- **The card says no dictionary entry was found.** The dictionaries may still
+  be downloading, or the download was put off. The tray menu offers it again.
 - **Nothing happens when I press the shortcut.** Another program may already
-  use it. Change it in Settings.
-- **The text came back wrong.** Try a tighter box around just the Japanese, or
-  a larger region if the text is very small.
+  use it. Change it in `config.yml`, as above.
+- **The text came back wrong.** Try a tighter box around just the Japanese,
+  or a larger box if the text is very small.
+- **The box has no Japanese in it, says KaiwaLens.** English menus, scores
+  and names in Latin letters are left alone on purpose.
+- **KaiwaLens closed by itself.** It saved a crash report; Settings shows
+  where. Attach it when you tell us.
 
-Anything else, please [open an issue](https://github.com/Pugnator/KaiwaLens/issues).
+Anything else, please [open an issue](https://github.com/Pugnator/KaiwaLens/issues)
+and say what you saw. The logs folder, from Settings, has the details.
 
 ## What's new
 
-See [RELEASE-NOTES.md](./RELEASE-NOTES.md). KaiwaLens also shows you the same
-list after it updates itself.
-
----
-
-## Kotoba Battle
-
-The word game that grew up beside KaiwaLens now lives in its own repository,
-[github.com/Pugnator/KotobaBattle](https://github.com/Pugnator/KotobaBattle).
-Its last release stays downloadable from kaiwalens.org. Nothing in KaiwaLens
-depends on it.
-
----
+See [RELEASE-NOTES.md](./RELEASE-NOTES.md). KaiwaLens shows you the same list
+after it updates itself.
 
 ## Thanks
 
@@ -156,11 +202,19 @@ people spend their time maintaining:
 - **KanjiVG** — Ulrich Apel, CC BY-SA 3.0.
 - **Tatoeba** example sentences — CC BY 2.0 FR.
 - **UniDic** — the National Institute for Japanese Language and Linguistics.
-- **Noto Sans JP** and the **Noto** families in the fallback font — Google, SIL Open Font License 1.1.
-- **FreeType** — portions of this software are copyright © 2026 The FreeType Project (www.freetype.org). All rights reserved.
+- **Japanese WordNet** — the National Institute of Information and
+  Communications Technology.
+- **PP-OCRv5** text recognition models — PaddlePaddle, Apache-2.0.
+- **Noto Sans JP** and the **Noto** families in the fallback font — Google,
+  SIL Open Font License 1.1.
+- **FreeType** — portions of this software are copyright © 2026 The FreeType
+  Project (www.freetype.org). All rights reserved.
 
 Full terms are in [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md), and in
 the application under **Settings → Licences**.
+
+The word game that grew up beside KaiwaLens, Kotoba Battle, now lives in its
+own repository: [github.com/Pugnator/KotobaBattle](https://github.com/Pugnator/KotobaBattle).
 
 ## Licence
 
@@ -168,6 +222,7 @@ MIT. Copyright © 2023-2026 Lavrentii Ivanov. See [LICENSE](./LICENSE).
 
 ---
 
-**Building it yourself?** Everything a developer needs is in
-[docs/BUILDING.md](./docs/BUILDING.md), and how the code is put together is in
-[ARCHITECTURE.md](./ARCHITECTURE.md).
+**Building it yourself, or want to help?** Everything a developer needs is in
+[docs/BUILDING.md](./docs/BUILDING.md), how the code is put together is in
+[ARCHITECTURE.md](./ARCHITECTURE.md), and the rules for working in the
+repository are in [AGENTS.md](./AGENTS.md).
