@@ -23,9 +23,11 @@ One C++23 engine, two shells:
         └──────────────┘
 ```
 
-- **`kaiwa_app`** — the Windows overlay: screen-capture OCR (PaddleOCR/ONNX),
-  hover-to-lookup, the word card, dictionary and grammar windows, Anki deck
-  browser. The only shell that links OpenCV/ONNX.
+- **`kaiwa_app`** — the overlay, on Windows, Linux and (as a developer build)
+  macOS: screen-capture OCR (PaddleOCR/ONNX), hover-to-lookup, the word card,
+  dictionary and grammar windows, Anki deck browser. The only shell that links
+  OpenCV/ONNX; `kaiwa_bench`, the OCR benchmark, links them too. What only the
+  operating system can do sits behind `src/kaiwa_platform` (spec 026).
 - **`kaiwa_cli`** — scriptable access to everything, plus the batch tools
   (corpus generators, sentence search) that deliberately bypass the facade.
 
@@ -84,10 +86,11 @@ a gloss." Three cooperating pieces deliver it:
   on everywhere: token texts concatenate back to the input exactly — it is the
   geometry basis of furigana and of the reading strip.
 - **Deinflection** (`lua/deinflection`, `lua/inflection`): a declarative rule
-  table (70+ families, from ～ません to Kansai-ben ～へん) that chains
+  table (62 rule groups on 2026-09-30, from ～ません to Kansai-ben ～へん,
+  each citing the grammar-corpus family it serves, spec 030) that chains
   candidate dictionary forms, validated against JMdict — the dictionary is the
   morphology oracle that refutes false chains (あたらしい is not あたる).
-- **Constructions** (`lua/grammar/constructions.lua`): a catalogue of 79
+- **Constructions** (`lua/grammar/constructions.lua`): a catalogue of some 80
   multi-morpheme patterns (～てしまう, ～ざるを得ない, ～ので…) with guard
   predicates — character-class attachment checks, deinflection confirmation,
   and dictionary-word rejection — because a wrong grammar annotation on a real
@@ -114,8 +117,11 @@ corpus itself is never redistributed (a licensing decision, recorded in
 | WordNet-ja | WordNetSynonyms | synonyms |
 
 Per-dictionary **compilers** (`cpp/corpus/*_compiler.cc`) download, parse and
-merge into the corpus; `basic_settings.yml` beside each executable decides
-which dictionaries that install wants. The
+merge into the corpus; the defaults in `basic_settings.yml`, compiled into the
+library, and the learner's `config.yml` in the settings folder decide which
+dictionaries an install wants. A fresh install downloads the published corpus
+instead, checked against its manifest's SHA-256; building from the sources is
+the option in Settings. The
 update flow is presence-checked, not just date-checked: a dictionary whose
 tables are missing is re-imported even if its timestamp says current — the
 timestamp records when we last imported, not whether the corpus still holds
@@ -150,9 +156,10 @@ share the install's corpus, and a command line pointed elsewhere (`--corpus`,
 
 ## Portability status
 
-Windows (MSYS2 UCRT64/GCC) is primary. On Linux (spec 026) the application,
-the CLI and the tests build and run; it is released once it works under
-Wayland. macOS is a developer build (spec 028). The mobile port went with the
+Windows (MSYS2 UCRT64/GCC) is primary. Linux (spec 026) is released as a
+`.deb` for Ubuntu 26.04 since 0.70.43, on X11 and on Wayland through XWayland
+and the desktop's portals; it is updated by installing the new package, not by
+the program. macOS is a developer build (spec 028). The mobile port went with the
 word game to its own repository. A design review of the library boundary and its
 disposition — what was fixed, what was declined and why — is in
 [docs/design-review.md](docs/design-review.md).

@@ -10,10 +10,15 @@ How the code is arranged, and the rules that keep the core free of UI, is in
 
 | Target | Platform | What it is |
 | --- | --- | --- |
-| `kaiwa_app` | Windows | **The product.** Translucent overlay: screen-capture OCR, hover-to-lookup, the reading strip, dictionary search, grammar analysis, Anki deck browser, settings. |
-| `kaiwa_cli` | Windows, Linux | Scriptable access to the engine: tokenize, lemmatize, kana/romaji, dictionary updates, Lua automation, Anki push. |
-| `kaiwa_core` | Windows, Linux | The shared engine. Dictionaries, morphology, Unicode, Lua bindings. No UI. |
-| `kaiwa_bench` | Windows | Times the OCR path over a corpus of known screenshots and reports accuracy beside it. |
+| `kaiwa_app` | Windows, Linux, macOS | **The product.** Translucent overlay: screen-capture OCR, hover-to-lookup, the reading strip, dictionary search, grammar analysis, Anki deck browser, settings. |
+| `kaiwa_cli` | Windows, Linux, macOS | Scriptable access to the engine: tokenize, lemmatize, explain a form (`--explain`), kana/romaji/kiriji, dictionary and corpus updates, Lua automation, Anki, and the batch tools (sentence search, the reader corpus, similar-kanji packs). `kaiwa_cli --help` lists them. |
+| `kaiwa_core` | Windows, Linux, macOS | The shared engine. Dictionaries, morphology, Unicode, Lua bindings. No UI. |
+| `kaiwa_platform` | Windows, Linux, macOS | The operating-system services behind one boundary: capture, hotkeys, overlay, tray, locations, speech (spec 026). |
+| `kaiwa_bench` | Windows, Linux | Times the OCR path over a corpus of known screenshots and reports accuracy beside it. |
+| `kaiwa_ui_tests` | Windows, Linux | The interface tests: the application's windows hosted by imgui_test_engine. |
+| `kaiwa_deb` | Linux | The `.deb` for Ubuntu 26.04 (spec 026 T106): `cmake/deb.cmake`. |
+| `BuildInstaller` | Windows | The Inno Setup installer. |
+| `KaiwaLens.app` | macOS | The signed developer bundle (spec 028), built with `kaiwa_app`. |
 
 ## Prerequisites
 
@@ -25,8 +30,8 @@ How the code is arranged, and the rules that keep the core free of UI, is in
 - Ninja, or another generator CMake supports.
 - Git, Python 3.8+, and curl or wget if you are behind a proxy.
 
-On Windows the repository expects the MSYS2 runtime DLLs on `PATH`. Linux
-builds need development packages for OpenSSL, zlib and OpenGL/GLX.
+On Windows the repository expects the MSYS2 runtime DLLs on `PATH`. Linux and
+macOS are in their own sections below.
 
 ## Configure and build
 
@@ -41,15 +46,27 @@ All cache variables.
 
 | Option | Default | Description |
 | ------ | ------- | ----------- |
-| `KAIWA_LENS_WITH_APP` | `ON` (Windows) | Build the ImGui desktop app. |
+| `KAIWA_LENS_WITH_APP` | `ON` (desktop) | Build the ImGui desktop app. |
 | `KAIWA_LENS_WITH_CMDTOOL` | `ON` | Build the CLI front-end. |
-| `KAIWA_LENS_WITH_TESTS` | `ON` | Enable the GoogleTest targets. |
-| `KAIWA_LENS_WITH_SERVER` | `ON` (Linux) | Build the Crow mini-app web server. |
-| `KAIWA_WITH_PADDLEOCR` | `ON` (Windows) | Native OCR inference through ONNX Runtime. |
+| `KAIWA_LENS_WITH_TESTS` | `ON` | Enable the GoogleTest targets and the interface-test host. |
+| `KAIWA_WITH_PADDLEOCR` | `ON` (desktop) | Native OCR inference through ONNX Runtime. |
+| `KAIWA_VENDOR_OPENCV` | `ON` (desktop) | Build OpenCV from source, static, rather than use a system package. The first build takes 15-25 minutes; the install is cached in the build tree. |
+| `KAIWA_REQUIRE_OCR` | `OFF` | Fail the configure when OCR cannot be built. Release builds and CI set it, so a package can never ship an application that cannot read. |
+| `KAIWA_WITH_MECAB` | `ON` (desktop) | Build the vendored MeCab engine for the more accurate word splitting. |
+| `KAIWA_LENS_WITH_INSTALLER` | `ON` (Windows) | Build the Inno Setup installer target. |
+| `KAIWA_PROFILING` | `ON` | Record per-call-site timing (`RECORD_CALL`). |
+| `KAIWA_USE_CCACHE` | `ON` | Use ccache when it is installed. |
+| `KAIWA_WERROR` | `OFF` | Warnings in in-house code are errors. CI and the release builds set it. |
+| `KAIWA_BUILD_NUMBER` | `BUILD_NUMBER` | The third part of the version; `release_upload.cmd` passes it. |
+| `KAIWA_CODESIGN_IDENTITY` | ad hoc | macOS: the signing identity for `KaiwaLens.app`. |
 
-With `KAIWA_WITH_PADDLEOCR=ON` the build downloads ONNX Runtime, Paddle2ONNX
-with protobuf, and the PP-OCR model checkpoints. Once per build directory. Turn
-the flag off for offline environments and stage the assets by hand.
+"Desktop" is Windows, Linux and macOS. With `KAIWA_WITH_PADDLEOCR=ON` the build
+downloads ONNX Runtime and the PP-OCR models, once per build directory. The
+models are release assets of this repository; while it is private, the
+download needs a GitHub token in `GH_TOKEN`. Turn the flag off for offline
+environments and stage the assets by hand. The Lua 5.4.8 tarball is checked
+against its pinned SHA-256; the identical file is also Ubuntu's
+`lua5.4_5.4.8.orig.tar.gz`, if lua.org cannot be reached.
 
 ## Tests
 
@@ -95,8 +112,9 @@ The ones that cost seconds and compile nothing (`format_check.yml`):
   [CODE-STYLE.md](CODE-STYLE.md) together.
 - `tools/record_call.py --check` — every non-trivial function carries
   `RECORD_CALL()`.
-- `tools/check_platform_boundary.py` — nothing OS-specific outside
-  `src/kaiwa_platform`.
+- `tools/check_platform_boundary.py --enforce` — nothing OS-specific outside
+  `src/kaiwa_platform`. Enforcing since 2026-09-30, when the count reached
+  zero (spec 026 T089).
 - `tools/check_contrast.py` — every text/background pair in both themes against
   the 4.5:1 floor.
 - `tools/check_imgui_frames.py` — a window must not open an ImGui frame, a host
@@ -107,24 +125,30 @@ The ones that cost seconds and compile nothing (`format_check.yml`):
 ## Releasing
 
 `release_upload.cmd` does the whole thing in one command: run the checks and
-the suites, then bump the build number and commit it, build the KaiwaLens
-installer at that version, and upload it with its manifest (and the corpus,
-unless told `nocorpus`). See [RELEASING.md](RELEASING.md).
+the suites, then bump the build number and commit it, build the Windows
+installer and the Linux `.deb` at that version, and upload them with their
+manifests (and the corpus, unless told `nocorpus`). The GitHub release is a
+copy of what kaiwalens.org then offers, made by the `release.yml` workflow on
+demand. See [RELEASING.md](RELEASING.md).
 
 ## Repository layout
 
 - `src/kaiwa_core/` — the engine. Dictionaries, morphology, Unicode helpers,
   Lua bindings. No UI, ever.
-- `src/kaiwa_app/` — the Windows overlay, the OCR pipeline, the word card, the
-  reading strip.
+- `src/kaiwa_app/` — the overlay, the OCR pipeline, the word card, the reading
+  strip, the interface text (`lang/`).
+- `src/kaiwa_platform/` — the operating-system services: `win32/`, `linux/`,
+  `macos/`, `posix/` and what they share in `common/` (spec 026).
 - `src/kaiwa_app/ui_tests/` — `kaiwa_ui_tests`, the interface tests: the
   application's windows hosted by imgui_test_engine.
 - `src/kaiwa_cli/` — the command-line client, on
   [CLI11](https://github.com/CLIUtils/CLI11).
 - `src/kaiwa_bench/` — the OCR benchmark.
 - `src/llm/` — a llama.cpp wrapper. Parked, built by nothing.
-- `src/kaiwa_updater/` — retired ZIP self-update helper, superseded by the
-  in-app installer hand-off. Built by nothing.
+- `packaging/linux/` — the `.deb`'s control file, desktop entry, AppStream
+  metadata, and the container build and smoke test.
+- `installer/` — the Inno Setup script for Windows.
+- `site/` — kaiwalens.org's home page.
 - `dicts/` — build recipes and documentation for the dictionary sources.
 - `fonts/` — the bundled fonts: Noto Sans JP, and `KaiwaFallback-Regular.ttf`
   for what it lacks, built by `tools/build_fallback_font.py` from the corpus
@@ -136,18 +160,56 @@ unless told `nocorpus`). See [RELEASING.md](RELEASING.md).
 
 ## Platform support
 
-| Capability | Windows | Linux |
-| ---------- | :-----: | :---: |
-| Core engine and corpus | yes | yes |
-| `kaiwa_cli` | yes | yes |
-| Desktop overlay | yes | — |
-| Screen-capture OCR | yes | — |
-| Installer and auto-update | yes | — |
-| Mini-app web server | — | yes |
+| Capability | Windows | Linux | macOS |
+| ---------- | :-----: | :---: | :---: |
+| Core engine and corpus | yes | yes | yes |
+| `kaiwa_cli` | yes | yes | yes |
+| Desktop overlay | yes | yes (X11, and Wayland through XWayland) | developer build |
+| Screen-capture OCR | yes | yes (X11; Wayland through the portal) | developer build |
+| Package | installer | `.deb` for Ubuntu 26.04 | none |
+| The program updates itself | yes | no: a new package | no |
+| Speech, clipboard, screen lock | yes | not yet | not yet |
 
-Windows is the primary target, built with MSYS2 UCRT64 GCC. Linux is the target
-for the CLI and the server. macOS has a developer build from source, not a
-release (spec 028; see [macOS](#macos-a-developer-build) below).
+Windows is the primary target, built with MSYS2 UCRT64 GCC. Linux is released
+as the `.deb` (spec 026; see [Linux](#linux) below). macOS has a developer build
+from source, not a release (spec 028; see [macOS](#macos-a-developer-build)
+below).
+
+## Linux
+
+The supported system is Ubuntu 26.04 LTS, and packages are built on it: in the
+`ubuntu:26.04` container, as `linux.yml` and `release_upload.cmd` build them.
+Other distributions are best effort. On Ubuntu 26.04:
+
+```shell
+sudo apt install gcc g++ make cmake ninja-build ccache python3 python3-pip \
+  libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev \
+  pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
+  libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl \
+  file xvfb xauth libgl1-mesa-dri libglx-mesa0 libxtst-dev libdbus-1-dev dbus \
+  libpipewire-0.3-dev dpkg-dev lintian
+git clone --recursive https://github.com/Pugnator/KaiwaLens.git
+cd KaiwaLens
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DKAIWA_WERROR=ON
+cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KAIWA_UI_TESTS platform_linux_tests
+cmake --build build --target kaiwa_deb      # build/kaiwalens_<version>_amd64.deb
+```
+
+The package is built exactly as a release builds it with
+`packaging/linux/build_deb_in_container.sh`, and checked on a clean system with
+`packaging/linux/smoke_deb.sh` (install, start, quit, remove).
+
+The tests that need a display or a session bus run only on ones the run owns
+(constitution, automation safety):
+
+```shell
+KAIWA_PRIVATE_X_DISPLAY=1 KAIWA_PRIVATE_BUS=1 dbus-run-session -- \
+  xvfb-run -a -s "-screen 0 1920x1080x24" ./build/bin/platform_linux_tests
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
+  ./build/bin/kaiwa_ui_tests --corpus <corpus.db3>
+```
+
+`kaiwa_ui_tests` needs a corpus with JMdict and exits 77 without one.
 
 ## macOS: a developer build
 
@@ -201,14 +263,15 @@ submodule roots; the user-facing acknowledgements are in
 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
 
 **Core and networking** — [Lua 5.4.8](https://www.lua.org/) (MIT, downloaded at
-build time), [Asio](https://think-async.com/Asio) (BSL-1.0),
-[libcurl](https://curl.se/libcurl/) (curl licence),
+build time), [libcurl](https://curl.se/libcurl/) (curl licence),
 [OpenSSL](https://www.openssl.org/) (Apache-2.0),
 [libxml2](http://xmlsoft.org/) (MIT), [SQLite3](https://www.sqlite.org/)
 (public domain) via [SQLiteCpp](https://github.com/SRombauts/SQLiteCpp) (MIT),
 [yaml-cpp](https://github.com/jbeder/yaml-cpp) (MIT),
 [rapidcsv](https://github.com/d99kris/rapidcsv) (BSD-3),
-[libarchive](https://www.libarchive.org/) (BSD-2),
+[libarchive](https://www.libarchive.org/) (BSD-2) with bzip2 and zlib,
+[nlohmann/json](https://github.com/nlohmann/json) (MIT),
+[MeCab](https://taku910.github.io/mecab/) (BSD-3, vendored),
 [picosha2](https://github.com/okdshin/PicoSHA2) (MIT),
 [TinyLog](https://github.com/Pugnator/TinyLog) (MIT).
 
@@ -220,15 +283,14 @@ statically with no optional dependencies - ImGui's font rasteriser),
 [readerwriterqueue](https://github.com/cameron314/readerwriterqueue) (BSD-2).
 
 **OCR** — [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0,
-model weights), [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT),
-[Paddle2ONNX](https://github.com/PaddlePaddle/Paddle2ONNX) (Apache-2.0),
-[protobuf](https://github.com/protocolbuffers/protobuf) (BSD-3),
+model weights, converted to ONNX once by `tools/convert_ppocrv5_models.sh`),
+[ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT),
 [OpenCV](https://opencv.org/) (Apache-2.0). The OpenCV dependency is the
 largest in the tree and
 [spec 019](../specs/019-opencv-free-ocr/spec.md) is the plan to remove it.
 
-**Server** — [Crow](https://github.com/CrowCpp/Crow) (BSD-3),
-[llama.cpp](https://github.com/ggerganov/llama.cpp) (MIT, submodule, not built).
+**Parked** — [llama.cpp](https://github.com/ggerganov/llama.cpp) (MIT,
+submodule, built by nothing; `src/llm/README.md` says how to remove it).
 
 **CLI and testing** — [CLI11](https://github.com/CLIUtils/CLI11) (BSD-3),
 [GoogleTest](https://github.com/google/googletest) (BSD-3),

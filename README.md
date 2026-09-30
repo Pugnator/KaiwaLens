@@ -24,6 +24,11 @@ It runs on your computer. No account, no subscription, nothing sent anywhere.
 | **Ubuntu 26.04** | [kaiwalens.org](https://kaiwalens.org/) | A `.deb` package. Open it in App Center, or run `sudo apt install ./kaiwalens_<version>_amd64.deb`. Other Linux systems are not tested. |
 | **Mac** | [Build it from the source](docs/BUILDING.md#macos-a-developer-build) | KaiwaLens runs on a Mac, but there is no download yet: you build it yourself, and it does not update itself. |
 
+**Windows may warn you.** The installer is not signed yet, so Windows can
+say "Windows protected your PC". Choose **More info**, then **Run anyway**.
+The download page shows the installer's SHA-256 if you want to check the file
+first.
+
 ### The first start
 
 1. KaiwaLens shows the licences of its dictionaries and asks you to accept

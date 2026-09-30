@@ -128,8 +128,10 @@ version of this section set out for exactly that case:
   download is disabled until the user accepts them, whichever road they
   then take.
 
-Two corpora are published: the complete one KaiwaLens reads, and a trimmed
-copy for the games and the phone. Both are derivatives of the same data and
+One corpus is published: the complete one KaiwaLens reads. Until spec 029 a
+trimmed copy for the word game and the phone was published too; it stays on
+the server, frozen, and belongs to Kotoba Battle
+(github.com/Pugnator/KotobaBattle). Both are derivatives of the same data and
 carry the same terms.
 
 None of this affects the MIT licence on KaiwaLens's own source code, which
@@ -167,7 +169,6 @@ Verified from the licence files in each checkout unless marked otherwise.
 | libcurl — Daniel Stenberg | curl licence (MIT/X derivative) |
 | yaml-cpp — Jesse Beder | MIT |
 | rapidcsv — Kristofer Berggren | BSD-3-Clause |
-| Asio — Christopher Kohlhoff | Boost Software License 1.0 |
 | readerwriterqueue — Cameron Desrochers | zlib |
 | CLI11 — University of Cincinnati | BSD-3-Clause |
 | picosha2 — okdshin | MIT |
@@ -177,15 +178,59 @@ Verified from the licence files in each checkout unless marked otherwise.
 | GoogleTest — Google Inc. | BSD-3-Clause |
 | ONNX Runtime — Microsoft | MIT *(declared upstream)* |
 | OpenCV | Apache-2.0 *(declared upstream)* |
-| Crow — ipkn, CrowCpp | BSD-3-Clause |
+| nlohmann/json — Niels Lohmann | MIT |
+| libarchive — Tim Kientzle and contributors | BSD-2-Clause *(declared upstream)* |
 | MeCab — Taku Kudo, Nippon Telegraph and Telephone Corporation | GPL-2.0 / LGPL-2.1 / BSD-3 (triple) — used under the BSD-3-Clause arm; see below |
 | FreeType 2.14.3 — The FreeType Project | FreeType License (FTL) / GPL-2.0 (dual) — used under the FTL; see below. Statically linked, built without zlib, bzip2, libpng, HarfBuzz or Brotli |
 
 All of the above are compatible with distributing KaiwaLens under MIT.
 
-Build- and test-only, not shipped in the installer or release ZIP, and listed
-here for completeness rather than obligation: **GoogleTest** (BSD-3-Clause) and
-**LuaUnit** (BSD).
+Build- and test-only, not shipped in the installer or the package, and listed
+here for completeness rather than obligation: **GoogleTest** (BSD-3-Clause),
+**LuaUnit** (BSD), **imgui_test_engine** (the interface-test host; Omar Cornut,
+the Dear ImGui Test Engine License) and, for converting the PP-OCR models once,
+**Paddle2ONNX** (Apache-2.0) with **protobuf** (BSD-3-Clause).
+
+Asio and Crow were listed here until 2026-09-30: they served the web server
+deleted on 2026-09-18, and nothing in the tree uses them any more.
+
+### The Windows installer's runtime libraries
+
+The Windows build is made with MSYS2's UCRT64 toolchain, and the installer
+carries the libraries from it that the program loads, each as the unmodified
+DLL MSYS2 builds (`CMakeLists.txt`, "Copy UCRT64 / MinGW runtime DLLs";
+`tools/check_shipped_dlls.py` checks that the set is complete). Their sources
+are MSYS2's packages of the same names. The licences below are as each project
+declares them; check them against the MSYS2 packages at a release that changes
+the set.
+
+| Library (DLL) | Licence |
+|---|---|
+| GCC runtime (`libgcc_s_seh-1`, `libstdc++-6`) | GPL-3.0-or-later with the GCC Runtime Library Exception 3.1, which allows it here |
+| mingw-w64 winpthreads (`libwinpthread-1`) | MIT and BSD-3-Clause *(declared upstream)* |
+| OpenSSL 3 (`libssl-3-x64`, `libcrypto-3-x64`), libcurl's TLS since #383 | Apache-2.0 |
+| libarchive (`libarchive-13`) | BSD-2-Clause |
+| bzip2 (`libbz2-1`) | bzip2-1.0.6 (BSD-style) |
+| xz / liblzma (`liblzma-5`) | 0BSD |
+| Zstandard (`libzstd`) | BSD-3-Clause (dual with GPL-2.0; used under BSD-3-Clause) |
+| LZ4 (`liblz4`) | BSD-2-Clause |
+| libb2, BLAKE2 (`libb2-1`) | CC0-1.0 |
+| zlib (`zlib1`) | Zlib |
+| Expat (`libexpat-1`) | MIT |
+| Brotli (`libbrotlidec`, `libbrotlicommon`) | MIT |
+| nghttp2 (`libnghttp2-14`) | MIT |
+| libssh2 (`libssh2-1`) | BSD-3-Clause |
+| GNU libiconv (`libiconv-2`) | LGPL-2.1-or-later |
+| GNU gettext runtime (`libintl-8`) | LGPL-2.1-or-later |
+| GNU libidn2 (`libidn2-0`) | LGPL-3.0-or-later or GPL-2.0-or-later; used under the LGPL |
+| GNU libunistring (`libunistring-5`) | LGPL-3.0-or-later or GPL-2.0-or-later; used under the LGPL |
+| Microsoft Visual C++ runtime (`msvcp140`, `vcruntime140`, `vcruntime140_1`), which ONNX Runtime needs | Microsoft's redistributable terms for the Visual C++ runtime |
+
+The four LGPL libraries are separate DLLs beside the program, loaded
+dynamically and unmodified: anyone may replace them with their own build of
+the same interface, which is what the LGPL asks. The Linux `.deb` carries none
+of these: it depends on the distribution's own packages, which `dpkg-shlibdeps`
+names in its `Depends`.
 
 ### Decision — FreeType is used under the FreeType License
 
@@ -269,8 +314,9 @@ vendored sources in `externals/mecab/` so the full grant travels with the code.
 **`externals/llama.cpp/` — MIT.** A submodule, but nothing in the build
 references it, so no llama.cpp code is compiled, linked, or distributed. It is
 listed here so its presence is not mistaken for an undeclared dependency; if it
-is ever wired into the build it belongs in the table above instead. Its future
-is being decided in #293.
+is ever wired into the build it belongs in the table above instead. Whether it
+stays is the owner's decision (#293); `src/llm/README.md` gives the recipe for
+removing it.
 
 ---
 
