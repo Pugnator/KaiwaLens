@@ -181,7 +181,12 @@ end
 out:write("}\n")
 out:close()
 
-os.execute('mkdir "tests\\data\\grammar\\third_party\\results" 2>nul')
+-- cmd's mkdir makes the parents too; POSIX needs -p and /dev/null.
+if package.config:sub(1, 1) == "\\" then
+    os.execute('mkdir "tests\\data\\grammar\\third_party\\results" 2>nul')
+else
+    os.execute("mkdir -p tests/data/grammar/third_party/results 2>/dev/null")
+end
 local drop = io.open(DROPPED, "wb")
 if drop then
     drop:write("family\tsurface\tlemma\tclass\torigin\n")

@@ -502,7 +502,13 @@ end
 --- tests/data/grammar/third_party/results/<source>.lua (ignored).
 function M.writeResults(results, dir, suffix)
     dir = dir or (M.CORPUS_DIR .. "/third_party/results")
-    os.execute(string.format('mkdir "%s" 2>nul', (dir:gsub("/", package.config:sub(1, 1)))))
+    -- cmd's mkdir makes the parents too; POSIX needs -p, and its null device
+    -- is not "nul" (2>nul there wrote a file of that name into the checkout).
+    if package.config:sub(1, 1) == "\\" then
+        os.execute(string.format('mkdir "%s" 2>nul', (dir:gsub("/", "\\"))))
+    else
+        os.execute(string.format("mkdir -p '%s' 2>/dev/null", dir))
+    end
     local written = {}
     for sourceId, sections in pairs(results) do
         local path = string.format("%s/%s%s.lua", dir, sourceId, suffix or "")
