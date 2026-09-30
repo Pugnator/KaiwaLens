@@ -21,9 +21,10 @@ M.STATUSES = {covered = true, partial = true, none = true}
 M.CLASSES = {["v1"] = true, ["v5"] = true, ["vk"] = true, ["vs"] = true, ["adj-i"] = true, ["adj-na"] = true}
 M.FAMILY_PATHS = {chain = true, stemmer = true, analyzer = true, card = true}
 M.PATTERN_PATHS = {finder = true}
-M.FAMILY_FIELDS = {"id", "names", "classes", "formation", "citations", "examples", "engine", "coverage", "confirmed"}
-M.PATTERN_FIELDS = {"id", "headword", "kana", "names", "meaning", "attaches_to", "citations", "examples",
-                    "catalogue", "coverage", "confirmed"}
+M.FAMILY_FIELDS = {"id", "names", "classes", "formation", "citations", "differences", "examples", "engine", "coverage",
+                   "confirmed"}
+M.PATTERN_FIELDS = {"id", "headword", "kana", "names", "meaning", "attaches_to", "citations", "differences",
+                    "examples", "catalogue", "coverage", "confirmed"}
 
 local function toSet(list)
     local set = {}
@@ -103,6 +104,40 @@ function M.validate(corpus, engine)
         elseif (utf8.len(value) or #value) > M.FREE_TEXT_LIMIT then
             fault(where, string.format("%s is %d characters; the limit is %d", field, utf8.len(value) or #value,
                 M.FREE_TEXT_LIMIT))
+        end
+    end
+
+    -- Where another book says otherwise: its citation, what it says and the
+    -- maintainer's choice, each in our words (spec 030, T036).
+    local function checkDifferences(where, entry)
+        local differences = entry.differences
+        if differences == nil then
+            return
+        end
+        if not isList(differences) or #differences == 0 then
+            fault(where, "differences: a list with at least one entry, or absent")
+            return
+        end
+        for n, difference in ipairs(differences) do
+            if type(difference) ~= "table" then
+                fault(where, "difference #" .. n .. " is not a table")
+            else
+                local data = corpus.bySource[difference.source or ""]
+                if not data then
+                    fault(where, string.format("difference #%d names an unknown source '%s'", n,
+                        tostring(difference.source)))
+                else
+                    local header = data.source
+                    local last = (header.pages or 0) - (header.scan_offset or 0)
+                    local page = difference.page
+                    if math.type(page) ~= "integer" or page < 1 or page > last then
+                        fault(where, string.format("difference #%d: page %s is not within 1..%d of %s", n,
+                            tostring(page), last, difference.source))
+                    end
+                end
+                checkText(where .. " difference #" .. n, difference, "says", true)
+                checkText(where .. " difference #" .. n, difference, "choice", true)
+            end
         end
     end
 
@@ -235,6 +270,7 @@ function M.validate(corpus, engine)
                         end
                     end
                     checkCitations(where, entry)
+                    checkDifferences(where, entry)
                     checkExamples(where, entry, section)
                     checkCoverage(where, entry)
                     if not isDate(entry.confirmed) then

@@ -79,7 +79,7 @@ return {
         {surface = "長い", lemma = "長い", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {}, generators = {"presentSimpleForm"}, patterns = {}, dictionary = true},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -94,7 +94,7 @@ return {
         {surface = "平和ではない", lemma = "平和", class = "adj-na", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"na_adjective"}, generators = {"presentSimpleForm", "pastSimpleForm", "presentSimpleNegativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:na_adjective"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:na_adjective"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -102,13 +102,16 @@ return {
       names = {ru = "2-я основа прилагательного с суффиксом СА", en = "adjective stem + さ (nominalised)"},
       classes = {"adj-i"},
       formation = "The bare stem (the 2nd stem, い dropped) takes さ and becomes a noun.",
-      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "kaiser", page = 151, paragraph = "6.1.1"}},
+      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "kaiser", page = 33, paragraph = "1.10.1.1"}},
+      differences = {
+        {source = "kaiser", page = 33, paragraph = "1.10.1.1", says = "Na-adjectives take さ too (陽気さ).", choice = "S1's i-adjective family kept; na-adjective さ is a gap for the rule table."},
+      },
       examples = {
         {surface = "あつさ", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "高さ", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"adj_derivation"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:adj_derivation"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:adj_derivation"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -117,12 +120,15 @@ return {
       classes = {"adj-i"},
       formation = "The bare stem takes がる and conjugates as a godan verb of showing the feeling.",
       citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "lavrentiev", page = 155, paragraph = 72}, {source = "kaiser", page = 177, paragraph = "6.8.1"}},
+      differences = {
+        {source = "kaiser", page = 177, paragraph = "6.8.1", says = "がる also follows na-adjective stems (いやがる), and only adjectives of feeling take it.", choice = "S1's i-adjective family kept; na-adjective がる is a gap for the rule table."},
+      },
       examples = {
         {surface = "うれしがる", lemma = "うれしい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "欲しがる", lemma = "欲しい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"adj_derivation"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:adj_derivation"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "rule:adj_derivation"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -130,13 +136,13 @@ return {
       names = {ru = "форма прошедшего времени прилагательного на КАТТА", en = "i-adjective past, かった"},
       classes = {"adj-i"},
       formation = "The bare stem takes かった.",
-      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "kaiser", page = 151, paragraph = "6.1.1"}},
+      citations = {{source = "lavrentiev", page = 60, paragraph = 38}, {source = "kaiser", page = 151, paragraph = "6.1"}},
       examples = {
         {surface = "あつかった", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "高かった", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ta"}, generators = {"pastSimpleForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -149,7 +155,7 @@ return {
         {surface = "あつかったら", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tara", "ta"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta", "rule:tara"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta", "rule:tara"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -162,7 +168,7 @@ return {
         {surface = "あつかったり", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tari", "ta"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta", "rule:tari"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta", "rule:tari"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -176,7 +182,7 @@ return {
         {surface = "新しく", lemma = "新しい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"adj_derivation"}, generators = {"adverbialForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:adj_derivation"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:adj_derivation"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -189,7 +195,7 @@ return {
         {surface = "高くて", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"te"}, generators = {"gerundForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:te"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:te"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -198,13 +204,16 @@ return {
       classes = {"adj-i"},
       formation = "The く form takes ない, which then conjugates as an i-adjective (くなかった, くなくて).",
       citations = {{source = "lavrentiev", page = 61, paragraph = 38}, {source = "lavrentiev", page = 162, paragraph = 76}, {source = "kaiser", page = 154, paragraph = "6.1.2"}},
+      differences = {
+        {source = "kaiser", page = 154, paragraph = "6.1.2", says = "The polite forms are くないです or くありません.", choice = "S1 kept; くありません is a polite form the engine must also resolve."},
+      },
       examples = {
         {surface = "高くない", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "高くなかった", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "赤くなければ", lemma = "赤い", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"nai", "nakatta", "nakereba"}, generators = {"presentSimpleNegativeForm", "pastSimpleNegativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:nakatta", "rule:nakereba"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:nakatta", "rule:nakereba"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -213,11 +222,14 @@ return {
       classes = {"adj-i"},
       formation = "The 4th stem (bare stem + けれ) takes ば.",
       citations = {{source = "lavrentiev", page = 59, paragraph = 38}, {source = "lavrentiev", page = 162, paragraph = 76}, {source = "kaiser", page = 570, paragraph = "26.1.1"}},
+      differences = {
+        {source = "kaiser", page = 570, paragraph = "26.1.1", says = "Spoken けりゃ beside ければ.", choice = "S1 kept; けりゃ is a colloquial variant for the rule table."},
+      },
       examples = {
         {surface = "あつければ", lemma = "あつい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ba"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ba"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ba"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -231,7 +243,7 @@ return {
         {surface = "寒かったろう", lemma = "寒い", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"adj_derivation", "darou", "ta"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:adj_derivation", "rule:darou", "rule:ta"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:adj_derivation", "rule:darou", "rule:ta"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -240,12 +252,15 @@ return {
       classes = {"v5", "v1"},
       formation = "The た form of some intransitive verbs stands as an attribute with no past meaning; resolved to the verb.",
       citations = {{source = "lavrentiev", page = 65, paragraph = 40}, {source = "lavrentiev", page = 67, paragraph = 40}, {source = "kaiser", page = 166, paragraph = "6.6.7"}},
+      differences = {
+        {source = "kaiser", page = 166, paragraph = "6.6.7", says = "Any verb or する noun whose ている form is a state, transitive ones included (目指した).", choice = "S2 followed: the criterion is a stative ている, not intransitivity; する nouns belong here (vs to add with an example)."},
+      },
       examples = {
         {surface = "曲がった", lemma = "曲がる", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "知れた", lemma = "知れる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ta"}, generators = {"pastSimpleForm"}, patterns = {}, dictionary = true},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -254,11 +269,14 @@ return {
       classes = {"v5"},
       formation = "Uninflected attributive words such as 明くる, 来たる, 去る; each is its own dictionary entry.",
       citations = {{source = "lavrentiev", page = 69, paragraph = 42}, {source = "kaiser", page = 161, paragraph = "6.6.1"}},
+      differences = {
+        {source = "kaiser", page = 161, paragraph = "6.6.1", says = "A closed set of noun-modifying words that are not verbs (あらゆる, いわゆる, 去る).", choice = "S1 kept: each is its own dictionary entry; v5 stands only as 去る's dictionary tag."},
+      },
       examples = {
         {surface = "去る", lemma = "去る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {}, generators = {}, patterns = {}, dictionary = true},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     -- ── Verbs, §48-§55 ───────────────────────────────────────────────────
@@ -276,7 +294,7 @@ return {
         {surface = "来", lemma = "来る", class = "vk", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"masu_stem"}, generators = {"formalConjunctiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:masu_stem"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:masu_stem"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -292,7 +310,7 @@ return {
         {surface = "来る", lemma = "来る", class = "vk", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {}, generators = {"presentSimpleForm"}, patterns = {}, dictionary = true},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -300,7 +318,7 @@ return {
       names = {ru = "форма на МАС (вежливая)", en = "polite ます and its forms"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The continuative stem takes ます; ません, ました, ませんでした, ましょう follow the same stem.",
-      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 160, paragraph = 75}, {source = "kaiser", page = 184, paragraph = "7.1.1"}},
+      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 160, paragraph = 75}, {source = "kaiser", page = 190, paragraph = "7.1.2.4"}},
       examples = {
         {surface = "読みます", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べません", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -308,7 +326,7 @@ return {
         {surface = "来ませんでした", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"masu", "mashita"}, generators = {"presentPoliteForm", "presentNegativePoliteForm", "pastPoliteForm", "pastNegativePoliteForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mashita", "rule:masu"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mashita", "rule:masu"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -325,7 +343,7 @@ return {
         {surface = "買わない", lemma = "買う", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"nai"}, generators = {"presentSimpleNegativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "analyzer", "rule:nai"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "analyzer", "rule:nai"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -333,7 +351,7 @@ return {
       names = {ru = "прошедшее время отрицательной формы (НАКАТТА)", en = "plain negative past, なかった"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The ない form's い becomes かった.",
-      citations = {{source = "lavrentiev", page = 93, paragraph = 50}, {source = "kaiser", page = 443, paragraph = "17.1"}},
+      citations = {{source = "lavrentiev", page = 93, paragraph = 50}, {source = "kaiser", page = 186, paragraph = "7.1.1.5"}},
       examples = {
         {surface = "取らなかった", lemma = "取る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べなかった", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -341,7 +359,7 @@ return {
         {surface = "来なかった", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"nakatta", "nai"}, generators = {"pastSimpleNegativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:nakatta"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:nakatta"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -357,7 +375,7 @@ return {
         {surface = "しなくて", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"nakereba", "nai"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:nakereba"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:nakereba"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -373,7 +391,7 @@ return {
         {surface = "来ないで", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"naide", "nai"}, generators = {"gerundNegativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:naide"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:naide"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -389,7 +407,7 @@ return {
         {surface = "来ず", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"zu"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:nai", "rule:zu"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:nai", "rule:zu"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -397,7 +415,7 @@ return {
       names = {ru = "отрицательная форма с суффиксом ДЗАРУ", en = "literary attributive negative, ざる"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 1st stem takes ざる before a noun, and ざるを得ない for 'cannot but'.",
-      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 168, paragraph = 77}, {source = "kaiser", page = 445, paragraph = "17.1.2"}},
+      citations = {{source = "lavrentiev", page = 92, paragraph = 50}, {source = "lavrentiev", page = 168, paragraph = 77}, {source = "kaiser", page = 448, paragraph = "17.1.5.4"}},
       examples = {
         {surface = "ならざる", lemma = "なる", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "ならざるをえない", lemma = "なる", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -406,7 +424,7 @@ return {
         {surface = "来ざる", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"zaru_bare", "zaru"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:zaru", "rule:zaru_bare"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:zaru", "rule:zaru_bare"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -423,7 +441,7 @@ return {
         {surface = "来ぬ", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"nu", "n_contraction", "zu"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:nai", "rule:nu", "rule:passive", "rule:zu"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:nai", "rule:nu", "rule:passive", "rule:zu"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -432,13 +450,16 @@ return {
       classes = {"v5", "v1", "vs"},
       formation = "Godan: the dictionary form takes まい; ichidan: the 1st stem takes まい; する: するまい or すまい.",
       citations = {{source = "lavrentiev", page = 96, paragraph = 50}, {source = "kaiser", page = 246, paragraph = "9.3.1"}},
+      differences = {
+        {source = "kaiser", page = 246, paragraph = "9.3", says = "まい follows the dictionary form; only する, 来る, できる and causatives take the stem (しまい, 来まい).", choice = "Both forms kept (食べまい, 食べるまい); しまい and 来まい are gaps for the rule table."},
+      },
       examples = {
         {surface = "読むまい", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べまい", lemma = "食べる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "するまい", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"mai"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mai"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mai"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -461,7 +482,7 @@ return {
         {surface = "来た", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ta"}, generators = {"pastSimpleForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:ta"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:ta"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -481,7 +502,7 @@ return {
         {surface = "来て", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"te"}, generators = {"gerundForm", "conjunctiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:te"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:te"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -490,6 +511,9 @@ return {
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The continuative stem takes ながら.",
       citations = {{source = "lavrentiev", page = 110, paragraph = 55}, {source = "kaiser", page = 637, paragraph = "26.4.3"}},
+      differences = {
+        {source = "kaiser", page = 637, paragraph = "26.4.3", says = "Not with instantaneous verbs; the concessive ながら also follows adjectives and nouns (若いながら).", choice = "S1's verb form kept; the concessive attachment is a pattern for the catalogue."},
+      },
       examples = {
         {surface = "聞きながら", lemma = "聞く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べながら", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -497,7 +521,7 @@ return {
         {surface = "来ながら", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"nagara", "masu_stem"}, generators = {"simultaneousActionForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:masu_stem", "rule:nagara"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:masu_stem", "rule:nagara"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -512,7 +536,7 @@ return {
         {surface = "しつつ", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tsutsu", "masu_stem"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu_stem", "rule:tsutsu"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu_stem", "rule:tsutsu"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     -- ── Aspect, §56-§69 ──────────────────────────────────────────────────
@@ -531,7 +555,7 @@ return {
         {surface = "来ている", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"teiru", "te"}, generators = {"presentContinuousForm", "presentContinuousCasualForm"}, patterns = {"progressive"}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu", "rule:te", "rule:teiru"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu", "rule:te", "rule:teiru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -546,7 +570,7 @@ return {
         {surface = "消えつつある", lemma = "消える", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tsutsu_aru", "masu_stem", "ta"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu_stem", "rule:ta", "rule:tsutsu_aru"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu_stem", "rule:ta", "rule:tsutsu_aru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -555,13 +579,16 @@ return {
       classes = {"v5", "v1", "vs"},
       formation = "The て form of a transitive verb takes ある.",
       citations = {{source = "lavrentiev", page = 116, paragraph = 58}, {source = "kaiser", page = 214, paragraph = "8.3"}},
+      differences = {
+        {source = "kaiser", page = 214, paragraph = "8.3", says = "Only volitional transitive verbs take てある.", choice = "S1 kept; volitional is recorded as the restriction."},
+      },
       examples = {
         {surface = "あけてある", lemma = "あける", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "残してある", lemma = "残す", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "してある", lemma = "する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tearu", "te"}, generators = {"completedAndRemainsForm"}, patterns = {"resultative"}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:te", "rule:tearu"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:te", "rule:tearu"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -570,6 +597,9 @@ return {
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The past form takes り; usually paired and closed with する.",
       citations = {{source = "lavrentiev", page = 120, paragraph = 60}, {source = "kaiser", page = 656, paragraph = "26.7.1"}},
+      differences = {
+        {source = "kaiser", page = 656, paragraph = "26.7.1", says = "Na-adjectives and nouns take it too, through だったり.", choice = "S1 kept; だったり is a gap for the rule table."},
+      },
       examples = {
         {surface = "読んだり", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べたり", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -577,7 +607,7 @@ return {
         {surface = "来たり", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tari", "ta"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:ta", "rule:tari"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "rule:ta", "rule:tari"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -595,7 +625,7 @@ return {
         {surface = "来てしまった", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"teshimau", "te", "chimau"}, generators = {"emphatizedCompletedForm", "accidentalForm"}, patterns = {"completive"}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta", "rule:te", "rule:teiru", "rule:teshimau"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta", "rule:te", "rule:teiru", "rule:teshimau"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -611,7 +641,7 @@ return {
         {surface = "してくる", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"teiku_tekuru", "te"}, generators = {}, patterns = {"direction-come"}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mashita", "rule:masu", "rule:ta", "rule:te", "rule:teiku_tekuru"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mashita", "rule:masu", "rule:ta", "rule:te", "rule:teiku_tekuru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -627,7 +657,7 @@ return {
         {surface = "していく", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"teiku_tekuru", "te"}, generators = {}, patterns = {"direction-go"}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:ta", "rule:te", "rule:teiku_tekuru"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "rule:ta", "rule:te", "rule:teiku_tekuru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -636,6 +666,9 @@ return {
       classes = {"v5", "v1", "vs"},
       formation = "The て form takes おく (godan); speech contracts ておく to とく.",
       citations = {{source = "lavrentiev", page = 133, paragraph = 65}, {source = "lavrentiev", page = 143, paragraph = 69}, {source = "kaiser", page = 224, paragraph = "8.10"}},
+      differences = {
+        {source = "kaiser", page = 224, paragraph = "8.10", says = "Only volitional verbs take ておく.", choice = "S1 kept; volitional is recorded as the restriction."},
+      },
       examples = {
         {surface = "買っておいてある", lemma = "買う", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "買っておく", lemma = "買う", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -644,7 +677,7 @@ return {
         {surface = "しておく", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"teoku", "te"}, generators = {"preparednessForm"}, patterns = {"preparatory"}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta", "rule:te", "rule:tearu", "rule:teoku"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta", "rule:te", "rule:tearu", "rule:teoku"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -653,13 +686,16 @@ return {
       classes = {"v5", "v1", "vs"},
       formation = "The て form takes みる (ichidan).",
       citations = {{source = "lavrentiev", page = 135, paragraph = 66}, {source = "kaiser", page = 223, paragraph = "8.8"}},
+      differences = {
+        {source = "kaiser", page = 223, paragraph = "8.8", says = "Only volitional verbs take てみる.", choice = "S1 kept; volitional is recorded as the restriction."},
+      },
       examples = {
         {surface = "読んでみる", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べてみた", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "してみます", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"temiru", "te"}, generators = {"attemptForm"}, patterns = {"attempt"}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu", "rule:ta", "rule:te", "rule:temiru"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu", "rule:ta", "rule:te", "rule:temiru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -674,7 +710,7 @@ return {
         {surface = "成功してみせる", lemma = "成功する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"temiseru", "te", "ta", "mashita", "masu"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mashita", "rule:masu", "rule:ta", "rule:te", "rule:temiseru"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mashita", "rule:masu", "rule:ta", "rule:te", "rule:temiseru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -692,7 +728,7 @@ return {
         {surface = "食べはじめる", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"aux_compound", "masu_stem"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:aux_compound", "rule:masu_stem", "rule:ta", "rule:te", "rule:teshimau"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "rule:aux_compound", "rule:masu_stem", "rule:ta", "rule:te", "rule:teshimau"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     -- ── Moods, §70-§79 ───────────────────────────────────────────────────
@@ -709,7 +745,7 @@ return {
         {surface = "しよう", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"volitional"}, generators = {"volitionalSuggestiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "analyzer", "rule:volitional"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "analyzer", "rule:volitional"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -718,6 +754,9 @@ return {
       classes = {"v5", "v1", "vs", "vk", "adj-i"},
       formation = "The plain present or past takes だろう (polite でしょう); adjectives likewise.",
       citations = {{source = "lavrentiev", page = 145, paragraph = 70}, {source = "kaiser", page = 232, paragraph = "9.1.2"}},
+      differences = {
+        {source = "kaiser", page = 233, paragraph = "9.1.2", says = "Na-adjectives and nouns take it too (大丈夫だろう), and たろう follows the past.", choice = "S1 kept; na-adjective and noun だろう are gaps; たろう is in the rule table."},
+      },
       examples = {
         {surface = "読むだろう", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "書いたでしょう", lemma = "書く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -727,7 +766,7 @@ return {
         {surface = "寒いだろう", lemma = "寒い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"darou", "ta"}, generators = {}, patterns = {"conjecture-copula"}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:darou", "rule:ta"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:darou", "rule:ta"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -744,7 +783,7 @@ return {
         {surface = "来たい", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tai"}, generators = {"desireForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:nai", "rule:ta", "rule:tai"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:nai", "rule:ta", "rule:tai"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -759,7 +798,7 @@ return {
         {surface = "したがる", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tagaru", "tai", "adj_derivation", "teiru", "te"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:tagaru", "rule:tai", "rule:te", "rule:teiru"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "rule:tagaru", "rule:tai", "rule:te", "rule:teiru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -776,7 +815,7 @@ return {
         {surface = "してほしい", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"te_hoshii", "te", "naide", "nai", "ta"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:naide", "rule:ta", "rule:te", "rule:te_hoshii"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:naide", "rule:ta", "rule:te", "rule:te_hoshii"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -785,6 +824,9 @@ return {
       classes = {"v5", "v1", "vs", "vk"},
       formation = "Godan: the 4th stem (え-row); ichidan: stem + よ or ろ; する → しろ, せよ; 来る → 来い.",
       citations = {{source = "lavrentiev", page = 156, paragraph = 74}, {source = "lavrentiev", page = 157, paragraph = 74}, {source = "kaiser", page = 493, paragraph = "20.1.1"}},
+      differences = {
+        {source = "kaiser", page = 493, paragraph = "20.1.1", says = "くれる → くれ is irregular too; くださる and なさる give ください and なさい.", choice = "S1 kept; くれ is a gap; ください and なさい are families of their own."},
+      },
       examples = {
         {surface = "書け", lemma = "書く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "読め", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -795,7 +837,7 @@ return {
         {surface = "来い", lemma = "来る", class = "vk", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"imperative"}, generators = {"imperativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:imperative"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:imperative"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -810,7 +852,7 @@ return {
         {surface = "しなさい", lemma = "する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"nasai", "masu_stem"}, generators = {"politeImperativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu_stem", "rule:nasai"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu_stem", "rule:nasai"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -818,7 +860,7 @@ return {
       names = {ru = "отрицательная форма повелительного наклонения (НАЙДЭ КУДАСАЙ, НАЙДЭ КУРЭ)", en = "negative request, ないでください"},
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The ないで form takes ください or くれ.",
-      citations = {{source = "lavrentiev", page = 160, paragraph = 74}, {source = "kaiser", page = 495, paragraph = "20.1.7"}},
+      citations = {{source = "lavrentiev", page = 160, paragraph = 74}, {source = "kaiser", page = 498, paragraph = "20.2.1.1.2"}},
       examples = {
         {surface = "電話しないでください", lemma = "電話する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "行かないでください", lemma = "行く", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -826,7 +868,7 @@ return {
         {surface = "来ないでください", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tekudasai", "naide", "nai"}, generators = {}, patterns = {"request"}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:naide", "rule:tekudasai"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:naide", "rule:tekudasai"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -835,6 +877,9 @@ return {
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The dictionary form takes な; よ after it softens it.",
       citations = {{source = "lavrentiev", page = 160, paragraph = 74}, {source = "kaiser", page = 495, paragraph = "20.1.7"}},
+      differences = {
+        {source = "kaiser", page = 495, paragraph = "20.1.7", says = "Spoken んな (すんな) and written なかれ.", choice = "S1 kept; んな is a colloquial gap."},
+      },
       examples = {
         {surface = "使うな", lemma = "使う", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "するな", lemma = "する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -842,7 +887,7 @@ return {
         {surface = "来るな", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"imperative_negative"}, generators = {"imperativeNegativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:imperative_negative"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:imperative_negative"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -851,6 +896,9 @@ return {
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 5th stem (godan お-row + う, ichidan stem + よう, しよう, 来よう); politely ましょう on the continuative stem.",
       citations = {{source = "lavrentiev", page = 160, paragraph = 75}, {source = "kaiser", page = 229, paragraph = "9.1.1"}},
+      differences = {
+        {source = "kaiser", page = 229, paragraph = "9.1.1", says = "The invitation needs a verb the speaker can control.", choice = "Formation kept; the restriction is on the invitation reading only."},
+      },
       examples = {
         {surface = "帰ろう", lemma = "帰る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "入りましょう", lemma = "入る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -860,7 +908,7 @@ return {
         {surface = "来よう", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"volitional", "mashita"}, generators = {"volitionalSuggestiveForm"}, patterns = {"volitional-intent", "invitation"}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:mashita", "rule:masu", "rule:volitional"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:mashita", "rule:masu", "rule:volitional"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -869,6 +917,9 @@ return {
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The 4th stem takes ば: godan え-row + ば, ichidan stem + れば, すれば, 来れば; the negative is なければ.",
       citations = {{source = "lavrentiev", page = 162, paragraph = 76}, {source = "kaiser", page = 570, paragraph = "26.1.1"}},
+      differences = {
+        {source = "kaiser", page = 570, paragraph = "26.1.1", says = "Spoken けりゃ, なけりゃ and なきゃ.", choice = "S1 kept; なきゃ is in the rule table, the りゃ contractions as far as the rya group reaches."},
+      },
       examples = {
         {surface = "読めば", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べれば", lemma = "食べる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -877,7 +928,7 @@ return {
         {surface = "読まなければ", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ba", "nakereba", "rya"}, generators = {"conditionalForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:ba", "rule:nai", "rule:nakereba"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:ba", "rule:nai", "rule:nakereba"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -886,6 +937,9 @@ return {
       classes = {"v5", "v1", "vs", "vk"},
       formation = "The past form takes ら.",
       citations = {{source = "lavrentiev", page = 162, paragraph = 76}, {source = "kaiser", page = 575, paragraph = "26.1.2"}},
+      differences = {
+        {source = "kaiser", page = 575, paragraph = "26.1.2", says = "Na-adjectives and nouns take it too (だったら).", choice = "S1 kept; だったら is a gap for the rule table."},
+      },
       examples = {
         {surface = "読んだら", lemma = "読む", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "食べたら", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -893,7 +947,7 @@ return {
         {surface = "来たら", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tara", "ta"}, generators = {}, patterns = {"conditional-tara"}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta", "rule:tara"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta", "rule:tara"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -902,6 +956,9 @@ return {
       classes = {"v5", "v1", "vs", "vk", "adj-i"},
       formation = "The て form takes も; adjectives くても; the negative is なくても.",
       citations = {{source = "lavrentiev", page = 93, paragraph = 50}, {source = "lavrentiev", page = 168, paragraph = 78}, {source = "kaiser", page = 624, paragraph = "26.3.1"}},
+      differences = {
+        {source = "kaiser", page = 624, paragraph = "26.3.1", says = "Na-adjectives and nouns take it too (でも); informal たって.", choice = "S1 kept; でも after a noun is a gap; たって is in the rule table."},
+      },
       examples = {
         {surface = "取らなくても", lemma = "取る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "入っても", lemma = "入る", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -911,7 +968,7 @@ return {
         {surface = "高くても", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"temo", "tatte", "te", "nakereba", "nai"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:nakereba", "rule:te", "rule:temo"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:nakereba", "rule:te", "rule:temo"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     -- ── Voices, §84-§97 ──────────────────────────────────────────────────
@@ -935,7 +992,7 @@ return {
         {surface = "書かれていた", lemma = "書く", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"passive"}, generators = {"passiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "analyzer", "rule:passive", "rule:potential", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "analyzer", "rule:passive", "rule:potential", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -954,7 +1011,7 @@ return {
         {surface = "喜ばせました", lemma = "喜ぶ", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"causative"}, generators = {"causativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:causative", "rule:mashita", "rule:masu"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "rule:causative", "rule:mashita", "rule:masu"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -968,7 +1025,7 @@ return {
         {surface = "歩かす", lemma = "歩く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"short_causative"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:short_causative"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "rule:short_causative"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -988,7 +1045,7 @@ return {
         {surface = "食べさせられていませんでした", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"passive", "causative", "short_causative"}, generators = {"causativePassiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:causative", "rule:mashita", "rule:masu", "rule:passive", "rule:potential", "rule:short_causative", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "rule:causative", "rule:mashita", "rule:masu", "rule:passive", "rule:potential", "rule:short_causative", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -997,6 +1054,9 @@ return {
       classes = {"v5", "v1", "vs", "vk"},
       formation = "Godan: the 4th stem takes る (読める); ichidan and 来る: the 1st stem takes られる; する → できる, and 漢語+する → 漢語できる; one-kanji する verbs take せる (愛せる).",
       citations = {{source = "lavrentiev", page = 210, paragraph = 94}, {source = "lavrentiev", page = 211, paragraph = 94}, {source = "lavrentiev", page = 212, paragraph = 94}, {source = "kaiser", page = 398, paragraph = "14.1"}},
+      differences = {
+        {source = "kaiser", page = 398, paragraph = "14.1", says = "Ra-less 食べれる, 見れる, 来れる are widely used, still counted as incorrect.", choice = "られる kept as the standard; the ra-less forms are to be accepted as colloquial."},
+      },
       examples = {
         {surface = "読める", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
         {surface = "書ける", lemma = "書く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
@@ -1008,7 +1068,7 @@ return {
         {surface = "愛せる", lemma = "愛する", class = "vs", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"potential"}, generators = {"potentialForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:potential"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "rule:potential"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1023,7 +1083,7 @@ return {
         {surface = "考えうる", lemma = "考える", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"uru", "masu_stem", "nai"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:masu_stem", "rule:nai", "rule:uru"}, checked = "2026-09-29"},
+      coverage = {status = "partial", by = {"chain", "rule:masu_stem", "rule:nai", "rule:uru"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
   },
@@ -1036,6 +1096,9 @@ return {
       meaning = "The negative conditional of the verb or adjective plus ならない, なりません, いけない, いけません or だめです: must do.",
       attaches_to = {"nai"},
       citations = {{source = "lavrentiev", page = 163, paragraph = 77}, {source = "kaiser", page = 451, paragraph = "17.2.2"}},
+      differences = {
+        {source = "kaiser", page = 451, paragraph = "17.2.2", says = "Also ねば, なきゃ, なくちゃ, にゃ and いかん; the second part is often dropped.", choice = "Pattern kept; the contractions and the bare なきゃ are catalogue variants to add."},
+      },
       examples = {
         {surface = "しなければならない", origin = "read", paths = {"finder"}},
         {surface = "待たなければならない", origin = "read", paths = {"finder"}},
@@ -1043,7 +1106,7 @@ return {
         {surface = "くわしくなければなりません", origin = "read", paths = {"finder"}},
       },
       catalogue = {"obligation"},
-      coverage = {status = "covered", by = {"finder", "pattern:obligation"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:obligation"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1054,11 +1117,14 @@ return {
       meaning = "The ない form plus といけない, とだめです or とこまります: must, or it will not do.",
       attaches_to = {"nai"},
       citations = {{source = "lavrentiev", page = 163, paragraph = 77}, {source = "kaiser", page = 451, paragraph = "17.2.2"}},
+      differences = {
+        {source = "kaiser", page = 451, paragraph = "17.2.2", says = "Also ないといかん, and a bare ないと.", choice = "Pattern kept; いかん and the bare ないと are catalogue variants to add."},
+      },
       examples = {
         {surface = "行かないといけない", origin = "supplied", paths = {"finder"}},
       },
       catalogue = {"obligation"},
-      coverage = {status = "covered", by = {"finder", "pattern:obligation"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:obligation"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1068,12 +1134,12 @@ return {
       names = {ru = "форма на ДЗАРУ О ЭНАЙ", en = "cannot but, ざるを得ない"},
       meaning = "The 1st stem plus ざるを得ない: cannot avoid doing.",
       attaches_to = {"nai"},
-      citations = {{source = "lavrentiev", page = 168, paragraph = 77}, {source = "kaiser", page = 450, paragraph = "17.2.1"}},
+      citations = {{source = "lavrentiev", page = 168, paragraph = 77}, {source = "kaiser", page = 454, paragraph = "17.2.2.5"}},
       examples = {
         {surface = "ならざるをえない", origin = "read", paths = {"finder"}},
       },
       catalogue = {"unavoidable"},
-      coverage = {status = "covered", by = {"finder", "pattern:unavoidable"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:unavoidable"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1084,12 +1150,15 @@ return {
       meaning = "The concessive ても plus いい, よろしい or 結構: it is all right to do.",
       attaches_to = {"te"},
       citations = {{source = "lavrentiev", page = 168, paragraph = 78}, {source = "kaiser", page = 557, paragraph = "25.2.2"}},
+      differences = {
+        {source = "kaiser", page = 557, paragraph = "25.2.2", says = "Also たっていい, and adjectives and nouns (でもいい).", choice = "Pattern kept; たっていい and でもいい are catalogue variants to add."},
+      },
       examples = {
         {surface = "入ってもいい", origin = "read", paths = {"finder"}},
         {surface = "使ってもいいでしょうか", origin = "read", paths = {"finder"}},
       },
       catalogue = {"permission"},
-      coverage = {status = "covered", by = {"finder", "pattern:permission"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:permission"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1099,12 +1168,12 @@ return {
       names = {ru = "разрешение не совершать действие (НАКУТЭ МО ИЙ; ДЗУНИ / НАКУТЭ СУМУ)", en = "need not, なくてもいい"},
       meaning = "The negative concessive なくても plus いい: need not do.",
       attaches_to = {"nai"},
-      citations = {{source = "lavrentiev", page = 170, paragraph = 78}, {source = "kaiser", page = 557, paragraph = "25.2.2"}},
+      citations = {{source = "lavrentiev", page = 170, paragraph = 78}, {source = "kaiser", page = 563, paragraph = "25.6.3.1"}},
       examples = {
         {surface = "行かなくてもいい", origin = "supplied", paths = {"finder"}},
       },
       catalogue = {"no-obligation"},
-      coverage = {status = "covered", by = {"finder", "pattern:no-obligation"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:no-obligation"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1115,12 +1184,15 @@ return {
       meaning = "The conditional ては plus いけない, ならない or だめです: must not do.",
       attaches_to = {"te"},
       citations = {{source = "lavrentiev", page = 170, paragraph = 79}, {source = "kaiser", page = 558, paragraph = "25.2.3"}},
+      differences = {
+        {source = "kaiser", page = 558, paragraph = "25.2.3", says = "Also ちゃ and じゃ, and adjectives and nouns (では).", choice = "Pattern kept; ちゃ and じゃ are in the catalogue, では after nouns to add."},
+      },
       examples = {
         {surface = "泳いではいけない", origin = "read", paths = {"finder"}},
         {surface = "すってはいけません", origin = "read", paths = {"finder"}},
       },
       catalogue = {"prohibition"},
-      coverage = {status = "covered", by = {"finder", "pattern:prohibition"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:prohibition"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1136,7 +1208,7 @@ return {
         {surface = "買ってやった", origin = "supplied", paths = {"finder"}},
       },
       catalogue = {"favor-do-for"},
-      coverage = {status = "covered", by = {"finder", "pattern:favor-do-for"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:favor-do-for"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1152,7 +1224,7 @@ return {
         {surface = "教えてくださいました", origin = "supplied", paths = {"finder"}},
       },
       catalogue = {"favor-give"},
-      coverage = {status = "covered", by = {"finder", "pattern:favor-give"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:favor-give"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1168,7 +1240,7 @@ return {
         {surface = "教えていただきました", origin = "supplied", paths = {"finder"}},
       },
       catalogue = {"favor-receive"},
-      coverage = {status = "covered", by = {"finder", "pattern:favor-receive"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:favor-receive"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
     {
@@ -1184,7 +1256,7 @@ return {
         {surface = "見ることができる", origin = "read", paths = {"finder"}},
       },
       catalogue = {"ability"},
-      coverage = {status = "covered", by = {"finder", "pattern:ability"}, checked = "2026-09-29"},
+      coverage = {status = "covered", by = {"finder", "pattern:ability"}, checked = "2026-09-30"},
       confirmed = "2026-09-29",
     },
   },

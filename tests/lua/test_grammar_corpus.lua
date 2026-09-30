@@ -153,4 +153,29 @@ function test_EveryMorphologyParagraphHasAFamily()
     lu.assertEquals(misses, {})
 end
 
+-- T036: a difference between two books names where the other book says it,
+-- what it says and the choice made; without one of them the file is refused.
+function test_ADifferenceNeedsWhatItSaysAndTheChoice()
+    local entry
+    for _, family in ipairs(corpus.bySource.lavrentiev.families) do
+        if family.differences then
+            entry = family
+            break
+        end
+    end
+    lu.assertNotNil(entry, "no family carries a difference to test with")
+    local kept = entry.differences[1].choice
+    entry.differences[1].choice = nil
+    local faults = grammarCorpus.validate(corpus, {})
+    entry.differences[1].choice = kept
+    local found = false
+    for _, fault in ipairs(faults) do
+        if fault:find(entry.id, 1, true) and fault:find("choice is missing", 1, true) then
+            found = true
+        end
+    end
+    lu.assertTrue(found, "a difference without its choice was accepted")
+    lu.assertEquals(grammarCorpus.validate(corpus, {}), {})
+end
+
 os.exit(lu.LuaUnit.run())

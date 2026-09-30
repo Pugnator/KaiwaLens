@@ -115,6 +115,24 @@ lines, among them `REGRESSION  lavrentiev:past  (p. 98, §51)  example 食べた
 -> 食べる [v1]  path chain: no chain reaches 食べる in class v1`; with the
 rule restored, three tests green, no `RAISE`.
 
+## Where the books disagree
+
+`lavrentiev.lua`'s 55 cited families and 10 patterns were compared with
+Kaiser's sections on 2026-09-30 (T036): 34 agree, 24 carry a `differences`
+entry naming Kaiser's section, what it says and the choice made, and 8 had
+cited the wrong Kaiser section, corrected. Most differences are Kaiser adding
+na-adjectives and nouns (だったら, でも, だったり, 大丈夫だろう), spoken
+contractions (けりゃ, んな, なきゃ, なくちゃ, ちゃ, じゃ) or a restriction to
+volitional verbs (てある, ておく, てみる). Two changed our reading of a family:
+`verbal_adjective_ta`'s criterion is a stative ている, not intransitivity, and
+`negative_mai` takes both 食べまい and 食べるまい, with しまい and 来まい.
+
+The choices name the gaps they leave, as the rule table's backlog:
+na-adjective がる and さ; くありません; the りゃ contractions; だったり,
+だったら and だろう after na-adjectives and nouns; しまい and 来まい; くれ as
+くれる's imperative; んな; the ra-less potential (食べれる); and in the
+catalogue, the obligation, permission and prohibition contractions.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py
