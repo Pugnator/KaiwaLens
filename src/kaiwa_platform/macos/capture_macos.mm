@@ -2,9 +2,11 @@
 /// @brief Screen capture on macOS (spec 028 T032, research R7):
 /// ScreenCaptureKit's one-shot screenshot.
 ///
-/// The display under the selection is read with KaiwaLens's own windows left
-/// out, so the capture overlay needs no hiding first (window.cc hides it on
-/// the other systems). The picture is taken at one pixel per point, the
+/// The display under the selection is read with KaiwaLens's floating windows
+/// left out - the capture overlay, the popups, the card, the tour's dim and
+/// caption - so the overlay needs no hiding first (window.cc hides it on the
+/// other systems). Its ordinary windows stay in the picture: the practice
+/// page is what the tour asks the learner to capture. The picture is taken at one pixel per point, the
 /// desktop unit the application places its popups in, as the Wayland
 /// capture resamples to one pixel per desktop unit; a Retina display's full
 /// resolution waits for the application to honour Image::scale.
@@ -133,18 +135,18 @@ Image grab(const Rect &area)
     {
         return fail("the selection lies on no display");
     }
-    // Left out: every window of this program - the overlay, the popups.
-    NSMutableArray<SCRunningApplication *> *ours = [NSMutableArray array];
-    for (SCRunningApplication *app in content.applications)
+    // Left out: this program's floating windows, above the normal level (0).
+    // Not the whole application: that took the practice page out too, and the
+    // tour's capture read whatever was behind it (2026-09-30).
+    NSMutableArray<SCWindow *> *floating = [NSMutableArray array];
+    for (SCWindow *window in content.windows)
     {
-        if (app.processID == getpid())
+        if (window.owningApplication.processID == getpid() && window.windowLayer != 0)
         {
-            [ours addObject:app];
+            [floating addObject:window];
         }
     }
-    SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:display
-                                                 excludingApplications:ours
-                                                      exceptingWindows:@[]];
+    SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:display excludingWindows:floating];
     const CGRect onDisplay = CGRectIntersection(
         CGRectMake(area.x - display.frame.origin.x, area.y - display.frame.origin.y, area.width, area.height),
         CGRectMake(0, 0, display.frame.size.width, display.frame.size.height));
