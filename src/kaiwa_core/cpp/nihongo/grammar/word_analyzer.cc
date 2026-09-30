@@ -9,6 +9,9 @@
 #include "nihongo/grammar/adjective.hh"
 #include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/constructions.hh"
+#include "nihongo/grammar/godan.hh"
+#include "nihongo/grammar/ichidan.hh"
+#include "nihongo/grammar/irregular.hh"
 
 #include "dict_search.hh"
 #include "kana_proc.hh"
@@ -1105,39 +1108,54 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::detectConjugation(const std::
 BaseInflector::Ptr WordAnalyzer::Impl::createInflector(const ConjugationTables::WordClass &wordClass,
                                                        const std::string &dictionaryForm) const
 {
-    LOG_DEBUG("WordAnalyzer::createInflector - '{}' inflector for '{}'", wordClass.inflector, dictionaryForm);
-    try
+    // The class's backends in its own order (inflection/conjugation_tables.lua);
+    // the first that takes the word makes its forms.
+    for (const std::string &backend : wordClass.inflectors)
     {
-        if (wordClass.inflector == "any")
+        try
         {
-            Grammar::AnyInflector generator(dictionaryForm);
-            auto inflector = generator.createInflector();
-            if (inflector)
+            BaseInflector::Ptr inflector;
+            if (backend == "any")
             {
-                inflector->restart();
+                inflector = Grammar::AnyInflector(dictionaryForm).createInflector();
             }
             else
             {
-                Log::get().log(TraceSeverity::warning,
-                               "WordAnalyzer::createInflector - AnyInflector returned null for '{}'", dictionaryForm);
+                if (backend == "ichidan")
+                {
+                    inflector = std::make_unique<Grammar::IchidanInflector>();
+                }
+                else if (backend == "godan")
+                {
+                    inflector = std::make_unique<Grammar::GodanInflector>();
+                }
+                else if (backend == "irregular")
+                {
+                    inflector = std::make_unique<Grammar::IrregularInflector>();
+                }
+                else if (backend == "adjective")
+                {
+                    inflector = std::make_unique<Grammar::AdjectiveInflector>();
+                }
+                if (inflector)
+                {
+                    inflector->plainForm(dictionaryForm);
+                }
             }
-            return inflector;
+            if (inflector)
+            {
+                inflector->restart();
+                LOG_DEBUG("WordAnalyzer::createInflector - '{}' takes '{}'", backend, dictionaryForm);
+                return inflector;
+            }
         }
-
-        if (wordClass.inflector == "adjective")
+        catch (const std::runtime_error &ex) // NOSONAR — most specific type for this context
         {
-            auto inflector = std::make_unique<Grammar::AdjectiveInflector>();
-            inflector->plainForm(dictionaryForm);
-            return inflector;
+            LOG_DEBUG("WordAnalyzer::createInflector - '{}' refuses '{}': {}", backend, dictionaryForm, ex.what());
         }
     }
-    catch (const std::runtime_error &ex) // NOSONAR — most specific type for this context
-    {
-        Log::get().log(TraceSeverity::warning, "WordAnalyzer::createInflector - failed for '{}' ({}): {}",
-                       dictionaryForm, wordClass.inflector, ex.what());
-    }
 
-    LOG_DEBUG("WordAnalyzer::createInflector - no inflector '{}'", wordClass.inflector);
+    Log::get().log(TraceSeverity::warning, "WordAnalyzer::createInflector - no inflector takes '{}'", dictionaryForm);
     return nullptr;
 }
 

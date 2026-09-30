@@ -24,12 +24,12 @@ namespace Grammar::ConjugationTables
 /// What a part of speech makes of a word.
 struct WordClass
 {
-    bool known = false;               ///< some entry matched the part of speech
-    bool conjugates = false;          ///< the word has forms
-    std::string name;                 ///< the rows it conjugates by: "verb", "adjective", "i_adjective"
-    std::string inflector;            ///< the backend that makes the forms: "any", "adjective"
-    std::vector<std::string> records; ///< the stemmer records that may name a form: "ichidan", "godan", "irregular"
-    std::string note;                 ///< for a word that does not conjugate
+    bool known = false;                  ///< some entry matched the part of speech
+    bool conjugates = false;             ///< the word has forms
+    std::string name;                    ///< the rows it conjugates by: "verb", "adjective", "i_adjective"
+    std::vector<std::string> inflectors; ///< the backends that make the forms, tried in order
+    std::vector<std::string> records;    ///< the stemmer records that may name a form: "ichidan", "godan", "irregular"
+    std::string note;                    ///< for a word that does not conjugate
 };
 
 /// The class of a word whose part of speech is @p pos. `known` is false

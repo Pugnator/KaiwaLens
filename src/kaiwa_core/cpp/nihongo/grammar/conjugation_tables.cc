@@ -105,7 +105,7 @@ WordClass classOf(const std::string &pos)
             result.known = !readString(L, index, "pos").empty();
             result.conjugates = readBool(L, index, "conjugates");
             result.name = readString(L, index, "class");
-            result.inflector = readString(L, index, "inflector");
+            result.inflectors = readStrings(L, index, "inflectors");
             result.records = readStrings(L, index, "records");
             result.note = readString(L, index, "note");
         },

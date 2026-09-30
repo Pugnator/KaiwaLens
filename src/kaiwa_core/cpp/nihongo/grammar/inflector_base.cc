@@ -62,6 +62,8 @@ class BaseInflector::Impl
             return "IchidanInflector";
         case Godan:
             return "GodanInflector";
+        case IrregVerb:
+            return "IrregularInflector";
         case Adjective:
             return "AdjectiveInflector";
         case Adverb:

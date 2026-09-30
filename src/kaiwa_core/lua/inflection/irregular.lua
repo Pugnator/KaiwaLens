@@ -68,6 +68,20 @@ local irregularVerbs = {
 
 }
 
+-- The irregular verbs a compound ends in: 勉強する conjugates as する with
+-- 勉強 before every form, やってくる as くる. ある is left out: a word that
+-- merely ends in ある is not a compound of it.
+local compoundBases = {"する", "くる"}
+
+-- The forms of @p base with @p prefix before each.
+local function prefixed(prefix, base)
+    local forms = {}
+    for name, form in pairs(irregularVerbs[base]) do
+        forms[name] = prefix .. form
+    end
+    return forms
+end
+
 function IrregularInflector:new(inputWord)
     if not inputWord then
         return nil, "No input word provided."
@@ -75,6 +89,15 @@ function IrregularInflector:new(inputWord)
     local self = setmetatable({}, IrregularInflector)
     self.verb = inputWord
     self.conjugations = irregularVerbs[inputWord]
+
+    if not self.conjugations then
+        for _, base in ipairs(compoundBases) do
+            if #inputWord > #base and inputWord:sub(-#base) == base then
+                self.conjugations = prefixed(inputWord:sub(1, #inputWord - #base), base)
+                break
+            end
+        end
+    end
 
     if not self.conjugations then
         return nil, "The provided verb is not an irregular verb."
@@ -125,6 +148,12 @@ function IrregularInflector:pastNegativePoliteForm()
 end
 
 function IrregularInflector:gerundForm()
+    return self.conjugations.gerundForm
+end
+
+-- The te-form under the name the ichidan and godan classes give it, which
+-- the analyzer's conjugation rows use (inflection/conjugation_tables.lua).
+function IrregularInflector:conjunctiveForm()
     return self.conjugations.gerundForm
 end
 

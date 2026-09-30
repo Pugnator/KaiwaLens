@@ -18,9 +18,9 @@ namespace Grammar
 /**
  * @brief Identifies which Lua inflection backend to use
  *
- * @note IrregVerb is currently unused — irregular verbs are handled
- *       by the Ichidan/Godan backends with special-case logic.
- *       Kept for future expansion.
+ * IrregVerb is the IrregularInflector backend (する, くる and their
+ * compounds), which the analyzer's conjugation tables use for the
+ * irregular class (inflection/conjugation_tables.lua).
  */
 enum class InflectorType
 {

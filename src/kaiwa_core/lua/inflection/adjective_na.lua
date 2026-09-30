@@ -101,4 +101,9 @@ function AdjectiveInflector:conjunctiveForm()
     return self:gerundForm()
 end
 
+-- The adverbial form: 静か -> 静かに (the i-adjective's is 高く).
+function AdjectiveInflector:adverbialForm()
+    return self.bareStem .. "に"
+end
+
 return AdjectiveInflector

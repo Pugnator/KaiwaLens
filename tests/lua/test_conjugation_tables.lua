@@ -39,6 +39,9 @@ end
 function test_AdjectiveTablesNameTheTenseGridByTenseAlone()
     lu.assertEquals(labels(tables.rows("adjective", "table")),
         {"present", "past", "negative", "past negative", "polite present", "te-form", "adverbial"})
+    -- The na-adjective's adverbial row is its own form, not the te-form again.
+    local rows = tables.rows("adjective", "table")
+    lu.assertEquals(rows[7].method, "adverbialForm")
     lu.assertEquals(labels(tables.rows("i_adjective", "table")),
         {"present", "past", "negative", "past negative", "te-form", "adverbial"})
 end
@@ -77,6 +80,13 @@ end
 
 function test_ClassOfReadsThePartOfSpeech()
     lu.assertEquals(tables.classOf("Ichidan verb").class, "verb")
+    -- A verb conjugates by the class the dictionary gave it; only a verb of
+    -- unknown class guesses (ichidan first, then godan).
+    lu.assertEquals(tables.classOf("Ichidan verb").inflectors, {"ichidan"})
+    lu.assertEquals(tables.classOf("Godan verb").inflectors, {"godan"})
+    lu.assertEquals(tables.classOf("Irregular verb").inflectors, {"irregular", "any"})
+    lu.assertEquals(tables.classOf("Verb").inflectors, {"any"})
+    lu.assertEquals(tables.classOf("Na-adjective").inflectors, {"adjective"})
     lu.assertEquals(tables.classOf("Ichidan verb").records, {"ichidan"})
     lu.assertEquals(tables.classOf("Godan verb").records, {"godan"})
     lu.assertEquals(tables.classOf("Irregular verb").records, {"irregular"})
@@ -107,22 +117,39 @@ function test_CardLabelJoinsThePartsInOrder()
     lu.assertEquals(label(nil, nil, nil, nil), ":")
 end
 
--- Every row names a method the backend of its class really has, so a row
+-- Every row names a method each backend of its class really has, so a row
 -- cannot quietly make nothing. "any" is the ichidan class, then the godan.
+-- The one gap is on purpose, and says why.
+local gaps = {
+    ["IrregularInflector.potentialForm"] = "する's potential is できる, a verb of its own: as a form of する it " ..
+        "would enter the stemmer's irregular catalog and make する its answer for できる"
+}
+
 function test_EveryRowNamesAMethodItsInflectorsHave()
+    local ichidan = require("IchidanInflector")
+    local godan = require("GodanInflector")
     local backends = {
-        verb = {IchidanInflector = require("IchidanInflector"), GodanInflector = require("GodanInflector")},
+        ichidan = {IchidanInflector = ichidan},
+        godan = {GodanInflector = godan},
+        any = {IchidanInflector = ichidan, GodanInflector = godan},
+        irregular = {IrregularInflector = require("IrregularInflector")}
+    }
+    local adjectives = {
         adjective = {NaAdjectiveInflector = require("NaAdjectiveInflector")},
         i_adjective = {IAdjectiveInflector = require("IAdjectiveInflector")}
     }
     local misses = {}
-    for class, modules in pairs(backends) do
-        for _, purpose in ipairs({"detect", "table"}) do
-            for _, row in ipairs(tables.rows(class, purpose)) do
-                if not row.dictionary then
+    for _, entry in ipairs(tables.classes) do
+        for _, backend in ipairs(entry.inflectors or {}) do
+            local modules = backend == "adjective" and adjectives[entry.class] or backends[backend]
+            lu.assertNotIsNil(modules, entry.pos .. ": no module for " .. backend)
+            for _, purpose in ipairs({"detect", "table"}) do
+                for _, row in ipairs(tables.rows(entry.class, purpose)) do
                     for name, module in pairs(modules) do
-                        if type(module[row.method]) ~= "function" then
-                            table.insert(misses, string.format("%s %s: %s has no %s", class, purpose, name, row.method))
+                        if not row.dictionary and type(module[row.method]) ~= "function" and
+                            not gaps[name .. "." .. row.method] then
+                            table.insert(misses, string.format("%s (%s) %s: %s has no %s", entry.pos, backend,
+                                purpose, name, row.method))
                         end
                     end
                 end
@@ -131,6 +158,29 @@ function test_EveryRowNamesAMethodItsInflectorsHave()
     end
     table.sort(misses)
     lu.assertEquals(misses, {})
+end
+
+-- する and くる compounds conjugate as their base with the prefix before
+-- every form; a word that merely ends in ある is not a compound.
+function test_IrregularCompounds()
+    local irregular = require("IrregularInflector")
+    local study = irregular:new("勉強する")
+    lu.assertNotIsNil(study)
+    lu.assertEquals(study:pastSimpleForm(), "勉強した")
+    lu.assertEquals(study:presentSimpleNegativeForm(), "勉強しない")
+    lu.assertEquals(study:conjunctiveForm(), "勉強して")
+    local come = irregular:new("やってくる")
+    lu.assertNotIsNil(come)
+    lu.assertEquals(come:presentSimpleNegativeForm(), "やってこない")
+    lu.assertEquals(irregular:new("する"):conjunctiveForm(), "して")
+    lu.assertIsNil(irregular:new("はある"))
+    -- 来る in kanji is written like an ichidan verb; the ichidan class makes it.
+    lu.assertIsNil(irregular:new("来る"))
+end
+
+function test_NaAdjectiveAdverbial()
+    local na = require("NaAdjectiveInflector")
+    lu.assertEquals(na.adverbialForm({bareStem = "静か"}), "静かに")
 end
 
 function test_MalformedTableIsRefused()
@@ -142,14 +192,14 @@ function test_MalformedTableIsRefused()
     lu.assertStrContains(table.concat(problems, "\n"), "noSuchForm has no tense")
 
     local savedClasses = tables.classes
-    tables.classes = {{pos = "Verb", conjugates = true, class = "nothing", inflector = "none", records = {"x"}}}
+    tables.classes = {{pos = "Verb", conjugates = true, class = "nothing", inflectors = {"none"}, records = {"x"}}}
     ok, problems = tables.check()
     tables.classes = savedClasses
     lu.assertFalse(ok)
     local text = table.concat(problems, "\n")
     lu.assertStrContains(text, "needs a lowercase pos")
 
-    tables.classes = {{pos = "verb", conjugates = true, class = "nothing", inflector = "none", records = {"x"}}}
+    tables.classes = {{pos = "verb", conjugates = true, class = "nothing", inflectors = {"none"}, records = {"x"}}}
     ok, problems = tables.check()
     tables.classes = savedClasses
     text = table.concat(problems, "\n")

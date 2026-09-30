@@ -25,9 +25,11 @@ local ConjugationTables = {}
 --- entry whose `pos` is a substring of the lowercased name wins. "Adverb"
 --- contains "verb", so the words that do not conjugate come first.
 ---   class      the rows the word conjugates by (rows below)
----   inflector  the backend that generates the forms: "any" tries the
----              ichidan class, then the godan one; "adjective" dispatches
----              between the i- and na-adjective classes (adjective.lua)
+---   inflectors the backends that generate the forms, tried in order until
+---              one takes the word: "ichidan", "godan" and "irregular" are
+---              the verb classes; "any" tries the ichidan class, then the
+---              godan one, for a verb whose class is unknown; "adjective"
+---              dispatches between the i- and na-adjective classes
 ---   records    which of the stemmer's per-class records may name the form
 ---              of an inflected word (Stemmer.getPlainForms), in order
 ---   note       for a word that does not conjugate: what the analysis says
@@ -35,18 +37,23 @@ ConjugationTables.classes = {
     {pos = "noun", conjugates = false, note = "Nouns do not conjugate"},
     {pos = "particle", conjugates = false, note = "Particles do not conjugate"},
     {pos = "adverb", conjugates = false, note = "Adverbs do not conjugate"},
-    {pos = "i-adjective", conjugates = true, class = "i_adjective", inflector = "adjective", records = {}},
-    {pos = "adjective", conjugates = true, class = "adjective", inflector = "adjective", records = {}},
-    {pos = "ichidan", conjugates = true, class = "verb", inflector = "any", records = {"ichidan"}},
-    {pos = "godan", conjugates = true, class = "verb", inflector = "any", records = {"godan"}},
-    {pos = "irregular", conjugates = true, class = "verb", inflector = "any", records = {"irregular"}},
+    {pos = "i-adjective", conjugates = true, class = "i_adjective", inflectors = {"adjective"}, records = {}},
+    {pos = "adjective", conjugates = true, class = "adjective", inflectors = {"adjective"}, records = {}},
+    -- A verb conjugates by the class the dictionary gave it. Until
+    -- 2026-09-30 every verb went to "any", and the ichidan class takes any
+    -- word in る: 分かる came out as 分かた, 死ぬ as 死た, する as すた.
+    {pos = "ichidan", conjugates = true, class = "verb", inflectors = {"ichidan"}, records = {"ichidan"}},
+    {pos = "godan", conjugates = true, class = "verb", inflectors = {"godan"}, records = {"godan"}},
+    -- する, くる and their compounds; the irregular class refuses 来る in
+    -- kanji, which is written like an ichidan verb (来た, 来ない).
+    {pos = "irregular", conjugates = true, class = "verb", inflectors = {"irregular", "any"}, records = {"irregular"}},
     -- The class unknown (a UniDic compound, say): every record may answer;
     -- the base still has to be the validated dictionary form.
-    {pos = "verb", conjugates = true, class = "verb", inflector = "any", records = {"ichidan", "godan", "irregular"}}
+    {pos = "verb", conjugates = true, class = "verb", inflectors = {"any"}, records = {"ichidan", "godan", "irregular"}}
 }
 
 --- The backends C++ knows how to build, and the stemmer records it reads.
-ConjugationTables.inflectors = {any = true, adjective = true}
+ConjugationTables.inflectors = {any = true, ichidan = true, godan = true, irregular = true, adjective = true}
 ConjugationTables.recordKinds = {ichidan = true, godan = true, irregular = true}
 
 --- The forms of each class, in order. A row names an inflector method; its
@@ -96,7 +103,8 @@ ConjugationTables.classRows = {
             {method = "presentSimpleNegativeForm"},
             {method = "pastSimpleNegativeForm"},
             {method = "presentPoliteForm"},
-            {method = "conjunctiveForm"}
+            {method = "conjunctiveForm"},
+            adverbial
         },
         table = {
             {method = "presentSimpleForm", dictionary = true, label = "present"},
@@ -105,7 +113,8 @@ ConjugationTables.classRows = {
             {method = "pastSimpleNegativeForm", label = "past negative"},
             {method = "presentPoliteForm"},
             {method = "conjunctiveForm"},
-            {method = "conjunctiveForm", label = "adverbial"}
+            -- 静かに. Until 2026-09-30 this row made the te-form again (静かで).
+            adverbial
         }
     },
     i_adjective = {
@@ -213,8 +222,14 @@ function ConjugationTables.check()
             if not ConjugationTables.classRows[entry.class] then
                 problem("classes[%d] (%s) names class '%s', which has no rows", index, entry.pos, tostring(entry.class))
             end
-            if not ConjugationTables.inflectors[entry.inflector] then
-                problem("classes[%d] (%s) names inflector '%s'", index, entry.pos, tostring(entry.inflector))
+            if type(entry.inflectors) ~= "table" or #entry.inflectors == 0 then
+                problem("classes[%d] (%s) names no inflector", index, entry.pos)
+            else
+                for _, name in ipairs(entry.inflectors) do
+                    if not ConjugationTables.inflectors[name] then
+                        problem("classes[%d] (%s) names inflector '%s'", index, entry.pos, tostring(name))
+                    end
+                end
             end
             if type(entry.records) ~= "table" then
                 problem("classes[%d] (%s) has no records list", index, entry.pos)

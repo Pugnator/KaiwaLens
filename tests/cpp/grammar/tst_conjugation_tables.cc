@@ -116,6 +116,47 @@ TEST_F(ConjugationTables, VerbTables)
                                                              {"potential", "行ける"},
                                                              {"passive", "行かれる"},
                                                              {"causative", "行かせる"}}));
+    // A godan verb in る conjugates as a godan verb. Until 2026-09-30 every
+    // verb went to the ichidan class first, which takes any word in る:
+    // 分かる came out as 分かた, 分かない.
+    EXPECT_EQ(table("分かる", "Godan verb"), (std::vector<Row>{{"dictionary form", "分かる"},
+                                                               {"plain past", "分かった"},
+                                                               {"plain negative", "分からない"},
+                                                               {"past negative", "分からなかった"},
+                                                               {"polite present", "分かります"},
+                                                               {"te-form", "分かって"},
+                                                               {"potential", "分かれる"},
+                                                               {"passive", "分かられる"},
+                                                               {"causative", "分からせる"}}));
+    // する and its compounds by the irregular class (before: すた, すない).
+    // No potential row: する's potential is できる, a verb of its own.
+    EXPECT_EQ(table("する", "Irregular verb"), (std::vector<Row>{{"dictionary form", "する"},
+                                                                 {"plain past", "した"},
+                                                                 {"plain negative", "しない"},
+                                                                 {"past negative", "しなかった"},
+                                                                 {"polite present", "します"},
+                                                                 {"te-form", "して"},
+                                                                 {"passive", "される"},
+                                                                 {"causative", "させる"}}));
+    EXPECT_EQ(table("勉強する", "Irregular verb"), (std::vector<Row>{{"dictionary form", "勉強する"},
+                                                                     {"plain past", "勉強した"},
+                                                                     {"plain negative", "勉強しない"},
+                                                                     {"past negative", "勉強しなかった"},
+                                                                     {"polite present", "勉強します"},
+                                                                     {"te-form", "勉強して"},
+                                                                     {"passive", "勉強される"},
+                                                                     {"causative", "勉強させる"}}));
+    EXPECT_EQ(table("くる", "Irregular verb"), (std::vector<Row>{{"dictionary form", "くる"},
+                                                                 {"plain past", "きた"},
+                                                                 {"plain negative", "こない"},
+                                                                 {"past negative", "こなかった"},
+                                                                 {"polite present", "きます"},
+                                                                 {"te-form", "きて"},
+                                                                 {"passive", "こられる"},
+                                                                 {"causative", "こさせる"}}));
+    // A word the irregular class does not take goes to the ichidan and godan
+    // classes, as before: 来る in kanji conjugates like an ichidan verb in
+    // writing.
     EXPECT_EQ(table("来る", "Irregular verb"), (std::vector<Row>{{"dictionary form", "来る"},
                                                                  {"plain past", "来た"},
                                                                  {"plain negative", "来ない"},
@@ -125,6 +166,16 @@ TEST_F(ConjugationTables, VerbTables)
                                                                  {"potential", "来られる"},
                                                                  {"passive", "来られる"},
                                                                  {"causative", "来させる"}}));
+    // The ichidan class also claims 死ぬ, as a classical nidan verb (死た).
+    EXPECT_EQ(table("死ぬ", "Godan verb"), (std::vector<Row>{{"dictionary form", "死ぬ"},
+                                                             {"plain past", "死んだ"},
+                                                             {"plain negative", "死なない"},
+                                                             {"past negative", "死ななかった"},
+                                                             {"polite present", "死にます"},
+                                                             {"te-form", "死んで"},
+                                                             {"potential", "死ねる"},
+                                                             {"passive", "死なれる"},
+                                                             {"causative", "死なせる"}}));
 }
 
 TEST_F(ConjugationTables, AdjectiveTables)
@@ -149,7 +200,8 @@ TEST_F(ConjugationTables, AdjectiveTables)
                                                                {"past negative", "静かではなかった"},
                                                                {"polite present", "静かです"},
                                                                {"te-form", "静かで"},
-                                                               {"adverbial", "静かで"}}));
+                                                               // Until 2026-09-30 the te-form again.
+                                                               {"adverbial", "静かに"}}));
 }
 
 TEST_F(ConjugationTables, WordsThatDoNotConjugateHaveNoTable)
@@ -188,6 +240,9 @@ TEST_F(ConjugationTables, GeneratedFormsNameTheInflectedWord)
         {"食べられる", "食べる", "Ichidan verb", nullptr},
         {"食べさせる", "食べる", "Ichidan verb", nullptr},
         {"書いた", "書く", "Godan verb", "past", "positive", "plain", "plain past"},
+        {"分かった", "分かる", "Godan verb", "past", "positive", "plain", "plain past"},
+        {"した", "する", "Irregular verb", "past", "positive", "plain", "plain past"},
+        {"勉強しない", "勉強する", "Irregular verb", "present", "negative", "plain", "plain negative"},
         {"書きます", "書く", "Godan verb", "present", "positive", "polite", "polite present"},
         {"行って", "行く", "Godan verb", "present", "positive", "plain", "te-form"},
         {"来なかった", "来る", "Irregular verb", "past", "negative", "plain", "plain past negative"},
@@ -207,6 +262,7 @@ TEST_F(ConjugationTables, GeneratedFormsNameTheInflectedWord)
         {"静かではない", "静か", "Na-adjective", "present", "negative", "plain", "plain negative"},
         {"静かです", "静か", "Na-adjective", "present", "positive", "polite", "polite present"},
         {"静かで", "静か", "Na-adjective", "present", "positive", "plain", "te-form"},
+        {"静かに", "静か", "Na-adjective", "present", "positive", "plain", "adverbial"},
         {"本", "本", "Noun", nullptr},
         {"とても", "とても", "Adverb", nullptr},
     };
@@ -237,6 +293,8 @@ TEST_F(ConjugationTables, ClassesComeFromThePartOfSpeech)
     EXPECT_TRUE(ichidan.conjugates);
     EXPECT_EQ(ichidan.name, "verb");
     EXPECT_EQ(ichidan.records, (std::vector<std::string>{"ichidan"}));
+    EXPECT_EQ(ichidan.inflectors, (std::vector<std::string>{"ichidan"}));
+    EXPECT_EQ(CT::classOf("Irregular verb").inflectors, (std::vector<std::string>{"irregular", "any"}));
     // A verb of no known class may be named by any record.
     EXPECT_EQ(CT::classOf("Verb").records, (std::vector<std::string>{"ichidan", "godan", "irregular"}));
     EXPECT_EQ(CT::classOf("I-adjective").name, "i_adjective");
