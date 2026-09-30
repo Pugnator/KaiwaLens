@@ -43,6 +43,24 @@ Everything the tool renders or reads lives under `third_party/cache/`,
 ignored; the test halves write their results under `third_party/results/`,
 ignored too.
 
+### The full reading, 2026-09-30
+
+All five books were read once, whole, by `tools/grammar_corpus_ocr_night.cmd`
+on the owner's PC (a first attempt on the night of 2026-09-29 stopped in
+mokuro after three minutes; the rerun from 10:19 to 17:50 finished):
+
+| Book | Reader | Pages | Median per page | Total | Index candidates | Unparsed index rows |
+|---|---|---:|---:|---:|---:|---:|
+| `kaiser` | pdftotext | 729 | — | 4 s | 626 | 11 |
+| `makino_tsutsui` | pdftotext | 849 | — | 6 s | 1,477 | 4 |
+| `jamashii` | mokuro columns; Tesseract rows for the index | 666 | 20.0 s | 3 h 46 min | 2,290 | 44 |
+| `iori` | mokuro columns; Tesseract rows for the index | 626 | 11.9 s | 2 h 4 min | 685 | 174 |
+| `lavrentiev` | mokuro columns (rendered in the container) | 353 | 28.9 s | 1 h 42 min | 329 | 426 |
+
+The cache is 2.1 GB. The unparsed rows are listed in each book's
+`unparsed.txt`; `lavrentiev`'s are mostly the noisy Cyrillic index (as on
+2026-09-29), `iori`'s the subject index's multi-line entries.
+
 ## The coverage tests and the recorded statuses
 
 Two halves run every example of every entry through the engine and compare
