@@ -1,4 +1,14 @@
-
+# Cppcheck over the source tree, on demand.
+#
+# Until 2026-09-30 this ran in a gcc:13 image with Boost (an Asio leftover
+# from the web server deleted on 2026-09-18) and configured with the
+# defaults, which on Linux build the application, OCR and MeCab and need
+# the X11, Wayland, D-Bus and PipeWire headers the image did not have: it
+# could not configure (sweep 2026-09-30, F18). The cppcheck target scans the
+# whole source directory whatever is built, so the configure here builds
+# the least that lets CMake finish: the core, the CLI and the tests, on the
+# Ubuntu 26.04 baseline linux.yml uses. linux.yml's strict-clang job runs
+# clang-tidy, which is the stricter check.
 name: Cppcheck Static Analysis
 
 on:
@@ -6,27 +16,36 @@ on:
 
 jobs:
   cppcheck:
-    runs-on: ubuntu-latest
-    container: gcc:13
-    
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+
     defaults:
       run:
         shell: bash
 
+    env:
+      DEBIAN_FRONTEND: noninteractive
+
     steps:
+    # git before checkout, or actions/checkout falls back to the REST API
+    # and fetches no submodules.
+    - name: Install cppcheck and the build's own dependencies
+      run: |
+        apt-get update -y
+        apt-get install -y --no-install-recommends ca-certificates git
+        apt-get install -y --no-install-recommends \
+          cppcheck gcc g++ make cmake ninja-build python3 pkg-config \
+          libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev
+
     - uses: actions/checkout@v4
       with:
         fetch-depth: 1
         submodules: 'recursive'
 
-
-    - name: Install Cppcheck
-      run: |
-        apt update -y
-        apt install -y cmake libboost-system-dev ninja-build cppcheck
-
     - name: Configure CMake
-      run: cmake -B build -G Ninja
+      run: |
+        cmake -B build -G Ninja \
+          -DKAIWA_LENS_WITH_APP=OFF -DKAIWA_WITH_PADDLEOCR=OFF -DKAIWA_WITH_MECAB=OFF
 
     - name: Run Cppcheck
       run: cmake --build build --target cppcheck

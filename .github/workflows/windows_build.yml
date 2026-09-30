@@ -165,14 +165,30 @@ jobs:
     - name: Run the Lua suites
       run: |
         # Dictionary-free suites only: the rest need a corpus this runner does
-        # not have. test_modules is the one that matters most here — it checks
-        # that every embedded Lua module is registered, and it had been failing
-        # unnoticed precisely because nothing ran it.
-        for suite in test_modules test_stemmer test_deinflect test_text_normalize \
-                     test_speech_voice test_char test_kiriji test_numerals test_romaji; do
+        # not have. Which is which comes from tests/lua/suites.txt, as in
+        # tests.yml and linux.yml: this list was written out by hand here and
+        # missed test_yomitan_cases when it was added (sweep 2026-09-30, F08).
+        # test_modules is the one that matters most - it checks that every
+        # embedded Lua module is registered, and it had been failing unnoticed
+        # precisely because nothing ran it.
+        ran=0
+        failed=0
+        while read -r suite needs; do
+          [[ "$needs" == "none" ]] || continue
           echo "=== $suite ==="
-          ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"
-        done
+          if ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"; then
+            ran=$((ran + 1))
+          else
+            echo "::error title=Lua suite failed::$suite"
+            failed=$((failed + 1))
+          fi
+        done < <(grep -E '^[a-z0-9_]+[[:space:]]+(none|corpus)[[:space:]]*$' tests/lua/suites.txt)
+        echo "::notice title=Lua suites::$ran dictionary-free suites ran, $failed failed"
+        if [[ "$ran" -lt 5 ]]; then
+          echo "::error title=Lua manifest::only $ran suites ran; tests/lua/suites.txt is not being read"
+          exit 1
+        fi
+        [[ "$failed" -eq 0 ]]
 
     # kaiwa_ui_tests is NOT run here, and the reason is measured rather than
     # assumed (#379). It drives the real ImGui windows through

@@ -11,9 +11,6 @@
 # every push). Before this file, CTest knew six suites, CI nine and the disk
 # twenty, and nothing said which was right (repo review 2026-09-14, R08).
 # A suite that is not listed here runs nowhere: add it here first.
-#
-# tests/functional/*.lua are not suites; they are driven by
-# scripts/run_integration_tests.py, which needs a populated corpus.
 
 test_modules              none
 test_stemmer              none

@@ -39,7 +39,7 @@
 	url = https://github.com/ggml-org/llama.cpp.git
 [submodule "docs/ui/oracle"]
 	path = docs/ui/oracle
-	url = git@github.com:Pugnator/llm-ui-design-oracle.git
+	url = https://github.com/Pugnator/llm-ui-design-oracle.git
 	branch = main
 [submodule "externals/freetype"]
 	path = externals/freetype

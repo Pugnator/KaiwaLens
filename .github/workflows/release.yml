@@ -1,231 +1,168 @@
-name: Release & Update Channel
+# The GitHub copy of a release that release_upload.cmd has already published
+# to kaiwalens.org (sweep 2026-09-30, F01; docs/RELEASING.md).
+#
+# Until 2026-09-30 this workflow BUILT a release: any v* tag compiled a
+# Windows build numbered by the run number, packed a ZIP in the pre-0.70
+# layout (settings, dictionaries and fonts beside the program), and published
+# it as a GitHub release. That was a second release path beside
+# release_upload.cmd, with no .deb, no manifests and a version sequence of its
+# own, against the constitution's "one tag, every package, manifests last".
+# It had not run since v0.27, and one stray tag would have published it.
+#
+# The release is release_upload.cmd's: it runs the suites, bumps the number,
+# builds every package and publishes the manifests last. This workflow builds
+# nothing. It reads the manifests the application itself reads, downloads the
+# files they name, checks each against the manifest's SHA-256, and makes the
+# GitHub release from those same bytes: tagged at the "Build <version>" commit
+# release_upload.cmd made, with that version's RELEASE-NOTES.md entry, a
+# SHA256SUMS file, and the files. It is created as a draft, completed, then
+# published - GitHub's form of ".part, then rename".
+#
+# Started by hand after a release: gh workflow run release.yml. No tag can
+# publish anything by itself. Only the version kaiwalens.org offers now can
+# be copied, because release_upload.cmd removes the previous installers.
+name: GitHub release (copy of kaiwalens.org)
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to copy, e.g. 0.70.45. Empty: the one kaiwalens.org offers now."
+        required: false
+        default: ""
 
 permissions:
-  contents: write    # create GitHub Release + upload assets
-  packages: read
+  contents: write
+
+concurrency:
+  group: github-release
+  cancel-in-progress: false
 
 jobs:
-  build-release:
-    name: Build Windows Release
-    runs-on: windows-2022
+  copy:
+    name: Copy the published release to GitHub
+    runs-on: ubuntu-24.04
 
     defaults:
       run:
-        shell: msys2 {0}
+        shell: bash
+
+    env:
+      SITE: https://kaiwalens.org/downloads
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-          submodules: recursive
+    - uses: actions/checkout@v4
+      with:
+        # The "Build <version>" commit is found by its message.
+        fetch-depth: 0
 
-      - uses: msys2/setup-msys2@v2
-        with:
-          release: true
-          msystem: UCRT64
-          update: true
-          install: |
-            make git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
-            mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
-            mingw-w64-ucrt-x86_64-tools-git zip
-            mingw-w64-ucrt-x86_64-github-cli
-            mingw-w64-ucrt-x86_64-opencv
-
-      # OpenCV comes from the repo now, not a pin (#330).
-      #
-      # It was pinned to 4.12.0-13 because OpenCV 5 relocated the
-      # contour/geometry entry points the OCR code calls, and nobody had
-      # checked whether 5 produced the same RESULTS. That check has now been
-      # run (opencv5_validation.yml, and the workflow is kept for re-asking):
-      # every OCR ground-truth test - recognised text, vertical text, box
-      # geometry, confidence - agrees across both majors.
-      #
-      # So `update: true` resolving opencv to 5.x is the intended state, and
-      # the version-suffixed runtime DLLs (libopencv_core-412 vs -500, the
-      # OpenEXR/Imath chain) are globbed in CMakeLists rather than named.
-
-      - name: Restore OCR model cache
-        id: cache-ocr-models
-        uses: actions/cache/restore@v4
-        with:
-          path: build/models/ppocr
-          key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}
-          restore-keys: ${{ runner.os }}-ppocr-models-
-
-      # The vendored OpenCV install prefix (#020). The superbuild skips
-      # download, configure and build outright when this exists, so a
-      # release no longer compiles OpenCV from source every time.
-      #
-      # Note what is NOT cached here: ccache. A release is the one build
-      # where a general compiler cache in the path is a risk not worth
-      # taking. This prefix is a different thing - pinned source, pinned
-      # flags, and the key is the hash of the file that sets both.
-      - name: Restore vendored OpenCV
-        id: cache-vendored-opencv
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            build/vendored-opencv/install
-          key: ${{ runner.os }}-vendored-opencv-${{ hashFiles('cmake/opencv_vendored.cmake') }}
-
-      - name: CMake configure & build (Release)
-        # Without a token `gh release download` cannot reach the PP-OCR model
-        # assets (private repo), the anonymous URL 404s, and the build used to
-        # continue with no models at all — which is exactly the silent
-        # model-less release the packaging step now refuses to produce.
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          # KAIWA_REQUIRE_OCR makes a missing OpenCV 4 fatal instead of
-          # silently building the app with OCR compiled out (#294). Without
-          # it a release could ship the models and an app unable to use them:
-          # the model download happens in the root list file and is unaffected
-          # by the OCR opt-out, which is directory-scoped to src/kaiwa_app.
-          cmake -B build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DKAIWA_WITH_PADDLEOCR=ON \
-            -DKAIWA_REQUIRE_OCR=ON \
-            -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
-          cmake --build build
-
-      # Populate the cache the restore above depends on. The key is shared
-      # with windows_build.yml, so a release normally rides on a cache the
-      # CI job already built - but a release must not DEPEND on another
-      # workflow having run first.
-      - name: Save vendored OpenCV
-        if: success() && steps.cache-vendored-opencv.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            build/vendored-opencv/install
-          key: ${{ runner.os }}-vendored-opencv-${{ hashFiles('cmake/opencv_vendored.cmake') }}
-
-      - name: Run integration tests
-        run: |
-          python3 scripts/run_integration_tests.py --skip-build
-
-      - name: Extract version
-        id: version
-        shell: bash
-        run: |
-          RAW=$(head -1 src/kaiwa_core/VERSION.txt | tr -d '[:space:]')
-          VERSION="${RAW}.${{ github.run_number }}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Building release for version $VERSION"
-
-      - name: Assemble release ZIP
-        id: zip
-        run: |
-          set -euo pipefail
-          VERSION="${{ steps.version.outputs.version }}"
-          ZIP_NAME="KaiwaLens-${VERSION}-win64.zip"
-          STAGE="release_staging"
-
-          mkdir -p "$STAGE" "$STAGE/dicts" "$STAGE/fonts"
-
-          # Binaries (exclude test executables, dev tools, and debug symbols).
-          # The DLL pass used to run again unfiltered right after this loop,
-          # which put the excluded test DLLs back into the ZIP.
-          for f in build/bin/*.exe build/bin/*.dll; do
-            [ -f "$f" ] || continue
-            base=$(basename "$f")
-            case "$base" in
-              ocr_*|*_tests*|*.dbg|paddle2onnx_converter*|spm_*) continue ;;
-            esac
-            cp "$f" "$STAGE/"
-          done
-
-          # The app must have been built WITH OCR. Model files prove only that
-          # the download ran — they are fetched from the root list file whether
-          # or not the app opted out of OCR (#294). These test binaries are
-          # produced only when OpenCV 4 was found, so their presence in the
-          # build tree is evidence the OCR sources actually compiled. They are
-          # deliberately not shipped.
-          if [ ! -f build/bin/ocr_smoke_tests.exe ]; then
-            echo "::error::OCR was not built (build/bin/ocr_smoke_tests.exe missing) — refusing to package a release whose app cannot OCR"
-            exit 1
+    - name: Read the manifests
+      id: read
+      env:
+        ASKED: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        curl -fsSL "$SITE/kaiwa_latest.json" -o windows.json
+        offered="$(jq -r '.version // empty' windows.json)"
+        [ -n "$offered" ] || { echo "::error::kaiwa_latest.json names no version"; exit 1; }
+        version="${ASKED:-$offered}"
+        if [ "$version" != "$offered" ]; then
+          echo "::error::kaiwalens.org offers $offered, not $version. Only the current release can be copied: the site keeps no older installers."
+          exit 1
+        fi
+        # The Linux package, when the site offers it at the same version.
+        # release_upload.cmd's nodeb leaves it a version behind; the GitHub
+        # release then carries Windows alone and says so.
+        deb=false
+        if curl -fsSL "$SITE/kaiwa_latest-linux-x86_64-deb.json" -o linux.json; then
+          if [ "$(jq -r '.version // empty' linux.json)" = "$version" ]; then
+            deb=true
+          else
+            echo "::notice::The Linux package on kaiwalens.org is $(jq -r '.version // "unknown"' linux.json), not $version: this release carries Windows only."
           fi
+        fi
+        if gh release view "v$version" > /dev/null 2>&1; then
+          echo "::error::v$version is already on GitHub. Delete that release first to copy it again."
+          exit 1
+        fi
+        commit="$(git log --format=%H --grep="^Build ${version}\$" -1)"
+        if [ -z "$commit" ]; then
+          echo "::error::No 'Build $version' commit on this branch. Start the workflow on the branch release_upload.cmd committed to (develop)."
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "deb=$deb" >> "$GITHUB_OUTPUT"
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+        echo "Copying $version, tagged at $commit (Linux package: $deb)"
 
-          # Config & assets
-          cp build/basic_settings.yml "$STAGE/"
-          cp -r build/dicts/jlpt     "$STAGE/dicts/"
-          cp -r build/fonts/.         "$STAGE/fonts/"
+    - name: Download the files and check them against the manifests
+      env:
+        DEB: ${{ steps.read.outputs.deb }}
+      run: |
+        set -euo pipefail
+        mkdir files
+        fetch() {
+          local manifest="$1" url sha name
+          url="$(jq -r '.url // empty' "$manifest")"
+          sha="$(jq -r '.sha256 // empty' "$manifest" | tr 'A-F' 'a-f')"
+          [ -n "$url" ] && [ -n "$sha" ] || { echo "::error::$manifest names no url or sha256"; exit 1; }
+          case "$url" in https://*) ;; *) echo "::error::$manifest names a URL that is not HTTPS: $url"; exit 1 ;; esac
+          name="$(basename "$url")"
+          curl -fsSL "$url" -o "files/$name"
+          echo "$sha  $name" | (cd files && sha256sum -c -) ||
+            { echo "::error::$name does not match the SHA-256 its manifest publishes"; exit 1; }
+        }
+        fetch windows.json
+        if [ "$DEB" = true ]; then
+          fetch linux.json
+        fi
+        (cd files && sha256sum -- * > ../SHA256SUMS)
+        mv SHA256SUMS files/
+        cat files/SHA256SUMS
 
-          # Licences (#292). The dictionary data is CC BY-SA / CC BY and the
-          # bundled libraries have their own terms; both must ship.
-          cp LICENSE                  "$STAGE/"
-          cp THIRD-PARTY-NOTICES.md   "$STAGE/"
-
-          # OCR models — a release without them produces an app that silently
-          # cannot OCR, so fail here rather than shipping it (#294).
-          if [ ! -d build/models/ppocr ]; then
-            echo "::error::build/models/ppocr is missing — refusing to package a release without OCR models"
-            exit 1
+    - name: Write the release notes
+      env:
+        VERSION: ${{ steps.read.outputs.version }}
+        DEB: ${{ steps.read.outputs.deb }}
+      run: |
+        set -euo pipefail
+        python3 tools/release_notes_entry.py "$VERSION" --headline > headline.txt
+        {
+          python3 tools/release_notes_entry.py "$VERSION"
+          echo
+          echo "## Install"
+          echo
+          echo "- **Windows 10 and 11**: run \`$(basename "$(jq -r .url windows.json)")\`. Windows may warn that the installer is from an unknown publisher: choose *More info*, then *Run anyway*."
+          if [ "$DEB" = true ]; then
+            echo "- **Ubuntu 26.04**: \`sudo apt install ./$(basename "$(jq -r .url linux.json)")\`"
           fi
-          for required in det.onnx rec.onnx japan_dict.txt models_version.txt models.sha256; do
-            if [ ! -f "build/models/ppocr/$required" ]; then
-              echo "::error::build/models/ppocr/$required is missing — refusing to package an incomplete model bundle"
-              exit 1
-            fi
-          done
-          mkdir -p "$STAGE/models"
-          cp -r build/models/ppocr "$STAGE/models/"
-          echo "Model bundle: $(cat build/models/ppocr/models_version.txt)"
+          echo
+          echo "The same files, and the update KaiwaLens offers itself on Windows, come from [kaiwalens.org](https://kaiwalens.org/). On first start KaiwaLens downloads its dictionaries, about 280 MB, once."
+          echo
+          echo "## SHA-256"
+          echo
+          echo '```'
+          grep -v ' SHA256SUMS$' files/SHA256SUMS
+          echo '```'
+        } > notes.md
+        cat notes.md
 
-          # Create ZIP
-          (cd "$STAGE" && zip -r "../${ZIP_NAME}" .)
-
-          # Compute SHA256
-          SHA=$(sha256sum "$ZIP_NAME" | cut -d' ' -f1)
-
-          echo "zip_name=$ZIP_NAME"   >> "$GITHUB_OUTPUT"
-          echo "sha256=$SHA"          >> "$GITHUB_OUTPUT"
-          echo "ZIP: $ZIP_NAME"
-          echo "SHA256: $SHA"
-
-      - name: Build installer (Inno Setup)
-        id: installer
-        shell: pwsh
-        run: |
-          # Inno Setup is pre-installed on windows-2022 runners
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) {
-            Write-Error "Inno Setup not found at $iscc"
-            exit 1
-          }
-          & $iscc "build\kaiwa.iss"
-          $version = "${{ steps.version.outputs.version }}"
-          $installer = "build\bin\KaiwaLensInstaller-${version}.exe"
-          if (-not (Test-Path $installer)) {
-            Write-Error "Installer not found at $installer"
-            exit 1
-          }
-          echo "installer_name=KaiwaLensInstaller-${version}.exe" >> $env:GITHUB_OUTPUT
-          echo "installer_path=$installer" >> $env:GITHUB_OUTPUT
-
-      - name: Create GitHub Release
-        id: release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: KaiwaLens ${{ steps.version.outputs.version }}
-          draft: false
-          prerelease: false
-          generate_release_notes: true
-          files: |
-            ${{ steps.zip.outputs.zip_name }}
-            ${{ steps.installer.outputs.installer_path }}
-
-      - name: Save OCR model cache
-        if: success() && steps.cache-ocr-models.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: build/models/ppocr
-          key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}
+    - name: Publish, as a draft first
+      env:
+        VERSION: ${{ steps.read.outputs.version }}
+        COMMIT: ${{ steps.read.outputs.commit }}
+      run: |
+        set -euo pipefail
+        title="KaiwaLens $VERSION"
+        headline="$(cat headline.txt)"
+        [ -z "$headline" ] || title="$title: $headline"
+        gh release create "v$VERSION" --draft --target "$COMMIT" --title "$title" --notes-file notes.md files/*
+        # Every asset uploaded and the same size as ours, before anyone sees it.
+        for f in files/*; do
+          name="$(basename "$f")"
+          remote="$(gh release view "v$VERSION" --json assets --jq ".assets[] | select(.name == \"$name\") | .size")"
+          [ "$remote" = "$(stat -c %s "$f")" ] || { echo "::error::$name did not upload whole"; exit 1; }
+        done
+        gh release edit "v$VERSION" --draft=false --latest
+        echo "::notice::https://github.com/${GITHUB_REPOSITORY}/releases/tag/v$VERSION"

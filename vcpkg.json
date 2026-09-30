@@ -11,8 +11,8 @@
     "build is green and reproducibility starts to matter more than setup cost."
   ],
   "name": "kaiwalens",
-  "version-string": "0.40",
-  "description": "Offline Japanese reading companion - MSVC dependency manifest",
+  "version-string": "0.70",
+  "description": "Read the Japanese on your screen - MSVC dependency manifest",
   "homepage": "https://github.com/Pugnator/KaiwaLens",
   "dependencies": [
     "openssl",
