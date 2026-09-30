@@ -1,0 +1,97 @@
+.\" The manual page of the Linux package (Debian policy 12.1; lintian's
+.\" no-manual-page). Installed as /usr/share/man/man1/kaiwalens.1.gz by
+.\" cmake/deb_build.cmake. Keep it to what a learner types; the program's
+.\" options are read in src/kaiwa_app/main.cc.
+.TH KAIWALENS 1 "2026-09-30" "KaiwaLens" "User Commands"
+.SH NAME
+kaiwalens \- read the Japanese on your screen, word by word
+.SH SYNOPSIS
+.B kaiwalens
+.RB [ \-\-capture | \-\-menu | \-\-quit | \-\-log\-session ]
+.SH DESCRIPTION
+.B kaiwalens
+reads the Japanese in any part of the screen: a game, a manga page, a PDF,
+a video's subtitles, a web page that will not let you select text.
+It splits the text into words and shows each one's reading and meaning
+over the text itself.
+Resting the pointer on a word opens its card: the reading, the meanings,
+the pitch accent, each kanji's stroke order, example sentences, and the
+grammar pattern a phrase belongs to.
+.PP
+KaiwaLens runs in the background with an icon in the system tray and
+waits for a keyboard shortcut.
+Everything runs on this computer.
+On its first start it downloads its dictionaries, about 280 MB, once.
+.PP
+Started while KaiwaLens is already running, the command passes its option
+to the running copy and exits; there is only ever one KaiwaLens.
+.SH OPTIONS
+.TP
+.B \-\-capture
+Start a capture, as the capture shortcut does: drag a box around the
+Japanese to read.
+Desktops that offer KaiwaLens no global shortcut can bind this command
+to a key in their own keyboard settings.
+.TP
+.B \-\-menu
+Open KaiwaLens's menu, as its tray icon does.
+For desktops that show no tray icons.
+.TP
+.B \-\-quit
+Close the running KaiwaLens.
+Nothing happens when none is running.
+.TP
+.B \-\-log\-session
+Print what this desktop offers KaiwaLens (the session type, the screen
+capture and shortcut services, the tray) and where it keeps its files,
+then exit.
+Attach the output to a bug report.
+.SH KEYBOARD SHORTCUTS
+.TP
+.B Ctrl+Alt+X
+Read a part of the screen.
+.TP
+.B Ctrl+Alt+W
+Watch a part of the screen and follow it, for subtitles.
+.TP
+.B Ctrl+Alt+S
+Search the dictionary.
+.TP
+.B Ctrl+Alt+G
+Take a word apart.
+.PP
+On a Wayland desktop the first capture asks, through the desktop, for
+permission to share the screen, and the shortcuts are asked for the same
+way. The desktop remembers both answers.
+To change the shortcuts, edit the
+.B hotkeys:
+lines of the settings file and start KaiwaLens again.
+.SH FILES
+.TP
+.I ~/.config/KaiwaLens/config.yml
+The settings.
+.TP
+.I ~/.local/share/KaiwaLens/
+The dictionaries and the record of the words looked up.
+.TP
+.I ~/.local/state/KaiwaLens/
+The log, and crash reports.
+.TP
+.I ~/.cache/KaiwaLens/
+Downloads in progress.
+.PP
+The XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME and XDG_CACHE_HOME
+variables move these as usual.
+Removing the package leaves them in place.
+.SH EXIT STATUS
+.B 0
+when KaiwaLens ran, or passed its option to the running copy.
+.B 2
+when a copy is running but did not answer.
+.SH SEE ALSO
+https://kaiwalens.org/
+.SH COPYRIGHT
+Copyright \(co 2023\-2026 Lavrentii Ivanov.
+KaiwaLens is free software under the MIT licence.
+The dictionaries it downloads are the work of volunteers, under their own
+terms: /usr/share/doc/kaiwalens/THIRD\-PARTY\-NOTICES.md.

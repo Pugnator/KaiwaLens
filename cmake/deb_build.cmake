@@ -16,7 +16,8 @@ set(_work "${BINARY_DIR}/deb")
 set(_root "${_work}/kaiwalens")
 file(REMOVE_RECURSE "${_work}")
 file(MAKE_DIRECTORY "${_root}/DEBIAN" "${_root}/usr/bin" "${_root}/usr/lib/kaiwalens" "${_root}/usr/share/kaiwalens"
-     "${_root}/usr/share/applications" "${_root}/usr/share/metainfo" "${_root}/usr/share/doc/kaiwalens")
+     "${_root}/usr/share/applications" "${_root}/usr/share/metainfo" "${_root}/usr/share/doc/kaiwalens"
+     "${_root}/usr/share/man/man1")
 
 # ── The program and its own libraries ──────────────────────────────────
 # /usr/bin/kaiwalens is the binary itself, not a link: Locations finds the
@@ -61,8 +62,15 @@ message(STATUS "deb: private libraries: ${_private_list}")
 file(COPY "${MODELS_DIR}" DESTINATION "${_root}/usr/share/kaiwalens")
 file(COPY "${SOURCE_DIR}/packaging/linux/org.kaiwalens.KaiwaLens.desktop"
      DESTINATION "${_root}/usr/share/applications")
-file(COPY "${SOURCE_DIR}/packaging/linux/org.kaiwalens.KaiwaLens.metainfo.xml"
-     DESTINATION "${_root}/usr/share/metainfo")
+# The AppStream metadata, with the release this package is: software centres
+# show the version from it, and `appstreamcli validate --pedantic` reports
+# releases-info-missing without it (sweep 2026-09-30).
+file(READ "${SOURCE_DIR}/packaging/linux/org.kaiwalens.KaiwaLens.metainfo.xml" _metainfo)
+string(TIMESTAMP _release_date "%Y-%m-%d" UTC)
+string(REPLACE "</component>"
+               "  <releases>\n    <release version=\"${VERSION}\" date=\"${_release_date}\"/>\n  </releases>\n</component>"
+               _metainfo "${_metainfo}")
+file(WRITE "${_root}/usr/share/metainfo/org.kaiwalens.KaiwaLens.metainfo.xml" "${_metainfo}")
 file(GLOB _pngs "${ICON_DIR}/*.png")
 if(NOT _pngs)
   message(FATAL_ERROR "deb: no icons in ${ICON_DIR}")
@@ -109,6 +117,14 @@ execute_process(COMMAND gzip -9n -c "${_work}/changelog.Debian"
                 OUTPUT_FILE "${_root}/usr/share/doc/kaiwalens/changelog.gz" RESULT_VARIABLE _rc)
 if(NOT _rc EQUAL 0)
   message(FATAL_ERROR "deb: gzip failed (${_rc})")
+endif()
+
+# The manual page, compressed as Debian policy asks (lintian: no-manual-page,
+# sweep 2026-09-30).
+execute_process(COMMAND gzip -9n -c "${SOURCE_DIR}/packaging/linux/kaiwalens.1"
+                OUTPUT_FILE "${_root}/usr/share/man/man1/kaiwalens.1.gz" RESULT_VARIABLE _rc)
+if(NOT _rc EQUAL 0)
+  message(FATAL_ERROR "deb: gzip failed on the manual page (${_rc})")
 endif()
 
 # What lintian is told about the libraries we carry, and why.
