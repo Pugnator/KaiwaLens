@@ -1022,54 +1022,184 @@ local function is_japanese_cp(cp)
         or cp == 0x3005 -- 々
 end
 
---- @param text UTF-8 text beginning at the scan position.
---- @return the longest lookup-worthy prefix ("" when none validates).
-function Stemmer.scanPrefix(text)
-    if type(text) ~= "string" or text == "" then
-        return ""
+--- Whether @p prefix is worth looking up: a dictionary word as written
+--- (nouns, compounds, expressions), or text that deinflects to a word the
+--- dictionary confirms in the class the rule chain says.
+local function lookup_worthy(prefix)
+    if exists_in_jmdict(prefix) then
+        return true
     end
-
-    -- Collect codepoint offsets of the scan window; stop at the first
-    -- non-Japanese character (punctuation, latin, digits end a scan).
-    local offsets = {}
-    for pos, cp in utf8.codes(text) do
-        if #offsets >= SCAN_MAX_CODEPOINTS or not is_japanese_cp(cp) then
-            break
-        end
-        table.insert(offsets, pos)
-    end
-    if #offsets == 0 then
-        return ""
-    end
-
-    for len = #offsets, 1, -1 do
-        local lastStart = offsets[len]
-        local nextPos = utf8.offset(text, 2, lastStart)
-        local prefix = text:sub(1, (nextPos or (#text + 1)) - 1)
-
-        -- Exact dictionary hit (covers nouns, compounds, expressions).
-        if exists_in_jmdict(prefix) then
-            return prefix
-        end
-
-        -- Deinflectable to a validated dictionary word.
-        if deinflector then
-            local ok, results = pcall(deinflector.deinflect, prefix)
-            if ok and type(results) == "table" then
-                for _, result in ipairs(results) do
-                    if result.text ~= prefix then
-                        for _, class in ipairs(deinflector.conditionNames(result.conditions)) do
-                            if validates_with(chain_class_matchers[class], result.text) then
-                                return prefix
-                            end
+    if deinflector then
+        local ok, results = pcall(deinflector.deinflect, prefix)
+        if ok and type(results) == "table" then
+            for _, result in ipairs(results) do
+                if result.text ~= prefix then
+                    for _, class in ipairs(deinflector.conditionNames(result.conditions)) do
+                        if validates_with(chain_class_matchers[class], result.text) then
+                            return true
                         end
                     end
                 end
             end
         end
     end
+    return false
+end
 
-    return ""
+--- The codepoint offsets (0 = the start) at which UniDic's best
+--- segmentation of @p run ends a morpheme, as a set; nil when there is no
+--- Morph binding or its morphemes do not spell the run. Without UniDic data
+--- every codepoint is a morpheme of its own, which makes every offset a
+--- boundary: the guard below then changes nothing.
+local function morpheme_boundaries(run)
+    if type(Morph) ~= "table" or type(Morph.analyze) ~= "function" then
+        return nil
+    end
+    local ok, morphemes = pcall(Morph.analyze, run)
+    if not ok or type(morphemes) ~= "table" then
+        return nil
+    end
+    local boundaries, offset, spelled = {[0] = true}, 0, {}
+    for _, morpheme in ipairs(morphemes) do
+        local surface = morpheme.surface
+        if type(surface) ~= "string" or surface == "" then
+            return nil
+        end
+        table.insert(spelled, surface)
+        offset = offset + utf8.len(surface)
+        boundaries[offset] = true
+    end
+    if table.concat(spelled) ~= run then
+        return nil
+    end
+    return boundaries
+end
+
+--- One Japanese run, as codepoints, with its lookups remembered and its
+--- UniDic boundaries asked for only when a word could end inside a morpheme.
+local function scan_run(run)
+    local offsets = {}
+    for pos in utf8.codes(run) do
+        table.insert(offsets, pos)
+    end
+    local state = {length = #offsets, worthy = {}}
+    function state.text(first, count)
+        local stop = offsets[first + count]
+        return run:sub(offsets[first], (stop or (#run + 1)) - 1)
+    end
+    function state.isWorthy(first, count)
+        local text = state.text(first, count)
+        local known = state.worthy[text]
+        if known == nil then
+            known = lookup_worthy(text)
+            state.worthy[text] = known
+        end
+        return known
+    end
+    function state.isBoundary(offset)
+        if offset == state.length then
+            return true
+        end
+        if state.boundaries == nil then
+            state.boundaries = morpheme_boundaries(run) or false
+        end
+        return state.boundaries == false or state.boundaries[offset] == true
+    end
+    return state
+end
+
+--- The word starting at codepoint @p first of @p state's run, as a count of
+--- codepoints (nil when none is lookup-worthy): the longest lookup-worthy
+--- prefix, unless it ends inside a UniDic morpheme and a shorter one ends on
+--- a boundary. 3～4個食べたら: the longest word at 個 is 個食 ("eating
+--- alone"), which ends inside 食べ and strands べ; the guard takes 個, and
+--- 食べたら follows whole. 所です likewise reads 所 | です, not 所で | す.
+--- A word that ends where UniDic's morpheme does (元気 in 元気になる) is
+--- kept, and when no shorter word ends on a boundary the longest stays.
+local function word_at(state, first)
+    local window = math.min(SCAN_MAX_CODEPOINTS, state.length - first + 1)
+    local longest
+    for count = window, 1, -1 do
+        if state.isWorthy(first, count) then
+            longest = longest or count
+            if state.isBoundary(first - 1 + count) then
+                return count
+            end
+        end
+    end
+    return longest
+end
+
+--- @p text in runs: Japanese ones, which are scanned, and the rest.
+local function runs_of(text)
+    local runs = {}
+    for _, cp in utf8.codes(text) do
+        local japanese = is_japanese_cp(cp)
+        local last = runs[#runs]
+        if last and last.japanese == japanese then
+            last.text = last.text .. utf8.char(cp)
+        else
+            table.insert(runs, {text = utf8.char(cp), japanese = japanese})
+        end
+    end
+    return runs
+end
+
+--- @param text UTF-8 text beginning at the scan position.
+--- @return the word the text starts with, as word_at chooses it ("" when no
+--- prefix validates).
+function Stemmer.scanPrefix(text)
+    if type(text) ~= "string" or text == "" then
+        return ""
+    end
+    local first = runs_of(text)[1]
+    if not first or not first.japanese then
+        return ""
+    end
+    local state = scan_run(first.text)
+    local count = word_at(state, 1)
+    return count and state.text(1, count) or ""
+end
+
+--- A line of text as the words the overlay shows: each Japanese run walked
+--- word by word as scanPrefix chooses them, so that what is shown and what
+--- a click looks up agree. Until 2026-09-30 the overlay built this in C++
+--- from the plain longest match, which read 3～4個食べたら as 個食 | べ | たら.
+--- @return array of {text = string, known = boolean}. Characters no word
+--- takes and everything that is not Japanese (digits, latin, punctuation)
+--- come as unknown entries, adjacent ones joined.
+function Stemmer.segment(text)
+    local words = {}
+    if type(text) ~= "string" or text == "" then
+        return words
+    end
+    local function add(piece, known)
+        local last = words[#words]
+        if not known and last and not last.known then
+            last.text = last.text .. piece
+        else
+            table.insert(words, {text = piece, known = known})
+        end
+    end
+    for _, run in ipairs(runs_of(text)) do
+        if not run.japanese then
+            add(run.text, false)
+        else
+            local state = scan_run(run.text)
+            local first = 1
+            while first <= state.length do
+                local count = word_at(state, first)
+                if count then
+                    add(state.text(first, count), true)
+                    first = first + count
+                else
+                    add(state.text(first, 1), false)
+                    first = first + 1
+                end
+            end
+        end
+    end
+    return words
 end
 
 -- ── Construction confirmation (#271 phase 3) ────────────────────────────

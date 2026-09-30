@@ -55,70 +55,21 @@ static float getSelectionOpacity()
 static std::string scanMergedDisplay(const std::string &raw)
 {
     RECORD_CALL();
-    if (raw.empty())
-    {
-        return {};
-    }
-
-    auto cpLen = [](unsigned char lead) -> size_t
-    {
-        if (lead < 0x80)
-        {
-            return 1;
-        }
-        if (lead < 0xE0)
-        {
-            return 2;
-        }
-        if (lead < 0xF0)
-        {
-            return 3;
-        }
-        return 4;
-    };
-
+    // The words, and where each ends, are the scan's (Stemmer.segment): the
+    // word scanLookupPrefix chooses at each position, so a click on a word
+    // looks up that word. Until 2026-09-30 this loop took the plain longest
+    // match itself and read 3～4個食べたら as 個食 | べ | たら.
     std::string out;
-    std::string pending; // run of non-scannable chars (latin, digits, punct)
     bool sawJapanese = false;
-    size_t pos = 0;
-
-    auto flushPending = [&]()
+    for (const Grammar::ScanWord &word : Grammar::scanSegments(raw))
     {
-        if (pending.empty())
-        {
-            return;
-        }
+        sawJapanese = sawJapanese || word.known;
         if (!out.empty())
         {
             out += ' ';
         }
-        out += pending;
-        pending.clear();
-    };
-
-    while (pos < raw.size())
-    {
-        const std::string scanned = Grammar::scanLookupPrefix(raw.substr(pos));
-        if (!scanned.empty())
-        {
-            sawJapanese = true;
-            flushPending();
-            if (!out.empty())
-            {
-                out += ' ';
-            }
-            out += scanned;
-            pos += scanned.size();
-        }
-        else
-        {
-            const size_t len = cpLen(static_cast<unsigned char>(raw[pos]));
-            pending += raw.substr(pos, len);
-            pos += len;
-        }
+        out += word.text;
     }
-    flushPending();
-
     // Nothing resolved at all — dictionary probably unavailable; let the
     // caller use the tokenizer output instead.
     return sawJapanese ? out : std::string();

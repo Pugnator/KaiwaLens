@@ -15,6 +15,7 @@
 test_modules              none
 test_stemmer              none
 test_conjugation_tables   none
+test_scan_segment         none
 test_deinflect            none
 test_text_normalize       none
 test_speech_voice         none

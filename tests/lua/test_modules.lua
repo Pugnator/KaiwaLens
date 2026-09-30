@@ -32,7 +32,7 @@ local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "
 -- Entry points reached from C++ via LuaTableFacade. A rename on the Lua side
 -- otherwise only surfaces as a LuaException when a user triggers the feature.
 local entryPoints = {
-    Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix", "inflectionForms", "stemIfInflected"},
+    Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix", "segment", "inflectionForms", "stemIfInflected"},
     Deinflector = {"deinflect", "conditionNames", "describe"},
     Constructions = {"find"},
     -- AGENTS.md: the analyzer's classes, rows and card labels (conjugation_tables.cc).

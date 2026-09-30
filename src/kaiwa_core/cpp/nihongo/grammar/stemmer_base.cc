@@ -513,6 +513,60 @@ std::string scanLookupPrefix(const std::string &utf8)
     }
 }
 
+std::vector<ScanWord> scanSegments(const std::string &utf8)
+{
+    std::vector<ScanWord> words;
+    if (utf8.empty())
+    {
+        return words;
+    }
+    // The walk and its lookups under one lock, with the table read back
+    // before another thread can enter the state (#329).
+    LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+    auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
+    static LuaScripting::LuaTableFacade facade("Stemmer"); // NOSONAR — lazy init by design
+    LuaScripting::TableReference tableRef = LUA_NOREF;
+    try
+    {
+        tableRef = facade.callFunction<LuaScripting::TableReference>("segment", utf8);
+        lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
+        if (lua_istable(L, -1))
+        {
+            const int listIndex = lua_gettop(L);
+            const auto count = static_cast<lua_Integer>(lua_rawlen(L, listIndex));
+            for (lua_Integer i = 1; i <= count; ++i)
+            {
+                lua_rawgeti(L, listIndex, i);
+                if (lua_istable(L, -1))
+                {
+                    const int entryIndex = lua_absindex(L, -1);
+                    ScanWord word;
+                    word.text = readStringValue(L, entryIndex, "text");
+                    lua_getfield(L, entryIndex, "known");
+                    word.known = lua_toboolean(L, -1) != 0;
+                    lua_pop(L, 1);
+                    if (!word.text.empty())
+                    {
+                        words.push_back(std::move(word));
+                    }
+                }
+                lua_pop(L, 1);
+            }
+        }
+        lua_pop(L, 1);
+    }
+    catch (const LuaScripting::LuaException &e)
+    {
+        LOG_DEBUG("scanSegments Lua exception: {}\n", e.what());
+        words.clear();
+    }
+    if (tableRef > 0)
+    {
+        luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
+    }
+    return words;
+}
+
 std::string BaseStemmer::explain() const
 {
     RECORD_CALL();

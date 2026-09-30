@@ -142,10 +142,27 @@ class KAIWA_API BaseStemmer
 };
 
 /**
- * @brief Yomitan-style scan lookup (issue #286): the longest prefix of
- * @p utf8 that is a dictionary word or deinflects to one via the rule
- * chains. Empty when nothing validates. Same threading contract as the
- * stemmer (UI/grammar/Lua call chain).
+ * @brief Yomitan-style scan lookup (issue #286): the word @p utf8 starts
+ * with - the longest prefix that is a dictionary word or deinflects to one
+ * via the rule chains, unless it ends inside a UniDic morpheme and a
+ * shorter one does not (`Stemmer.scanPrefix`). Empty when nothing
+ * validates. Same threading contract as the stemmer (UI/grammar/Lua call
+ * chain).
  */
 KAIWA_API std::string scanLookupPrefix(const std::string &utf8);
+
+/// One word of a line as the overlay shows it: `known` when the scan
+/// chose it, false for text no word takes and for what is not Japanese.
+struct ScanWord
+{
+    std::string text;
+    bool known = false;
+};
+
+/**
+ * @brief @p utf8 as the overlay's words, each the word scanLookupPrefix
+ * would choose at its position (`Stemmer.segment`): what is shown and what
+ * a click looks up agree. Empty when the scan could not run.
+ */
+KAIWA_API std::vector<ScanWord> scanSegments(const std::string &utf8);
 } // namespace Grammar
