@@ -19,6 +19,14 @@ on screen.
 
 ---
 
+## 0.70.46 — More forms recognised
+
+- More forms are recognised: 静かだったら, 大丈夫だろう, 高くありません,
+  食べれる, 来まい, くれ, 見んな, 行かなくちゃ, 食べたっていい and more.
+- Conjugation tables follow the word's dictionary class: 分かる, する and
+  静かに come out right.
+- Counters read correctly in captures: 3～4個食べたら is 個 and 食べたら.
+
 ## 0.70.45 — Plainer words, steadier start
 
 - The interface speaks more plainly: shorter labels and messages
