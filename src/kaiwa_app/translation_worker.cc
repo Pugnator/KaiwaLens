@@ -76,9 +76,16 @@ size_t collect(void *data, size_t size, size_t count, std::string *out)
     out->append(static_cast<const char *>(data), size * count);
     return size * count;
 }
+
+/// curl's progress callback: a non-zero answer ends the transfer. It is
+/// called at least about once a second, even while nothing arrives.
+int abortWhenCancelled(void *cancel, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+{
+    return static_cast<const std::atomic<bool> *>(cancel)->load() ? 1 : 0;
+}
 } // namespace
 
-Reply translate(const Translator &translator, const std::string &text, int timeoutMs)
+Reply translate(const Translator &translator, const std::string &text, int timeoutMs, const std::atomic<bool> *cancel)
 {
     Reply reply;
     CURL *curl = curl_easy_init();
@@ -98,6 +105,12 @@ Reply translate(const Translator &translator, const std::string &text, int timeo
     curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, static_cast<long>(timeoutMs));
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, static_cast<long>(timeoutMs));
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    if (cancel != nullptr)
+    {
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, abortWhenCancelled);
+        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, const_cast<std::atomic<bool> *>(cancel));
+        curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    }
     const CURLcode res = curl_easy_perform(curl);
     long status = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
@@ -136,8 +149,8 @@ std::string asSentence(const std::string &recognised)
 
 namespace
 {
-/// Heap-held and never freed, like the thread that uses it: a lookup in
-/// flight at exit must not find its mutex destroyed.
+/// Heap-held and never freed: nothing in it may be destroyed under a
+/// worker, whatever order the statics go in at exit.
 struct State
 {
     std::mutex mutex;
@@ -145,6 +158,10 @@ struct State
     std::optional<std::string> next;
     std::optional<Result> done;
     bool started = false;
+    bool stopping = false;
+    std::thread worker;
+    /// Read by a translator's request in flight: shutdown() sets it.
+    std::atomic<bool> cancel{false};
 };
 State &state()
 {
@@ -179,7 +196,7 @@ Result lookUp(const std::string &recognised)
     // already has - and one not configured is never asked at all.
     if (corpus.empty() && !translator.endpoint.empty())
     {
-        reply = translate(translator, recognised);
+        reply = translate(translator, recognised, 8000, &state().cancel);
     }
     return {recognised, buildTranslationLine(corpus, translator.endpoint.empty() ? std::string() : translator.name,
                                              reply.text, reply.error, std::time(nullptr))};
@@ -195,9 +212,13 @@ void work()
             std::unique_lock lock(s.mutex);
             // The loop wait(lock, pred) is, spelled out so the read below
             // sits visibly under its test.
-            while (!s.next.has_value())
+            while (!s.next.has_value() && !s.stopping)
             {
                 s.wake.wait(lock); //-V1089
+            }
+            if (s.stopping)
+            {
+                return;
             }
             recognised = std::move(*s.next);
             s.next.reset();
@@ -229,7 +250,7 @@ void request(const std::string &recognised)
         if (!s.started)
         {
             s.started = true;
-            std::thread(work).detach();
+            s.worker = std::thread(work);
         }
     }
     s.wake.notify_one();
@@ -242,6 +263,32 @@ std::optional<Result> takeResult()
     std::optional<Result> result;
     result.swap(s.done);
     return result;
+}
+
+void shutdown()
+{
+    State &s = state();
+    std::thread worker;
+    {
+        std::scoped_lock lock(s.mutex);
+        if (!s.started)
+        {
+            return;
+        }
+        s.stopping = true;
+        worker = std::move(s.worker);
+    }
+    s.cancel.store(true);
+    s.wake.notify_all();
+    if (worker.joinable())
+    {
+        worker.join();
+    }
+    std::scoped_lock lock(s.mutex);
+    s.started = false;
+    s.stopping = false;
+    s.next.reset();
+    s.cancel.store(false);
 }
 
 } // namespace KaiwaUI::Translation

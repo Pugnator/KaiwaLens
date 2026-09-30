@@ -42,21 +42,6 @@ BOOL WINAPI ctrlCHandler(DWORD ctrlType)
 {
     if (ctrlType == CTRL_C_EVENT)
     {
-        /*
-        LOG_DEBUG("OUCH, did you hit Ctrl-C?\n"
-                  "Do you really want to quit? [y/n] ");
-
-        auto c = getchar();
-        if (c == 'y' || c == 'Y')
-        {
-          exit(0);
-        }
-        else
-          return FALSE;
-
-        getchar();
-        return TRUE;
-        */
         LOG_DEBUG("User pressed Ctrl-C.\n");
         exit(0);
     }
@@ -109,48 +94,6 @@ static int runCli(int argc, char *argv[])
 #ifdef KAIWA_DEBUG
     LOG_DEBUG("The tool is running in debug mode.\n");
 #endif
-    /*
-    try
-    {
-
-      auto inflector = std::make_unique<Grammar::AnyInflector>("食べる")->createInflector();
-      if (!inflector)
-      {
-        LOG_DEBUG("Failed to create inflector.\n");
-        return 1;
-      }
-
-      inflector->presentNegative();
-      inflector->pastPlain();
-      inflector->presentNegative();
-      inflector->presentPlain();
-      inflector->pastPlain();
-      inflector->pastNegative();
-      inflector->presentNegativeContinous();
-      inflector->presumptiveVolitional();
-      inflector->pastPresumptive();
-      inflector->passive();
-      inflector->potential();
-      inflector->causative();
-      inflector->causativePassive();
-      inflector->imperative();
-      inflector->politeForm();
-      inflector->desire();
-      inflector->easyToDo();
-      inflector->difficultyToDo();
-      inflector->excessiveness();
-      inflector->simultaneous();
-      inflector->politeImparative();
-      LOG_DEBUG("Result: {}\n", inflector->String());
-    }
-    catch (std::runtime_error &e)
-    {
-      LOG_DEBUG("Inflector failed: {}\n", e.what());
-    }
-
-    return 0;
-    */
-
     CLI::App app{"Kaiwa_cli - Japanese language tool"};
     std::string luaScript, dictName, userInput, configOverride, tokenizeInput;
     std::string lemmaInput, morphInput, explainInput;

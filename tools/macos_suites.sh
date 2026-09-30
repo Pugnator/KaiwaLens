@@ -83,7 +83,7 @@ echo "$ran ran"
 
 step "platform boundary"
 python3 tools/check_platform_boundary.py --self-test || fail "boundary self-test"
-python3 tools/check_platform_boundary.py | tail -3
+python3 tools/check_platform_boundary.py --enforce | tail -3 || fail "platform boundary"
 
 printf '\n'
 if [[ ${#failed[@]} -eq 0 ]]; then

@@ -81,6 +81,13 @@ void drawKaiwa_settingsWindow();
 void drawKaiwa_grammarWindow();
 void drawKaiwa_ankiDeckWindow();
 void drawKaiwa_appUpdatePrompt();
+/// Whether this copy updates itself. Only the Windows installer does: the
+/// manifest names a Windows installer. The macOS developer build is built
+/// again from the source (spec 028 FR-015), and a Linux package is updated
+/// by installing its new package, never by the program replacing itself
+/// (spec 026; sweep 2026-09-30, F02). Where false, no check runs and the
+/// tray says where a new version comes from.
+bool appUpdatesOffered();
 void startBackgroundUpdateCheck();
 void triggerManualUpdateCheck();
 /// True once when the last update did not finish (spec 017 T016): the tray

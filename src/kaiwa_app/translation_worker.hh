@@ -18,6 +18,7 @@
 
 #include "translation_source.hh"
 
+#include <atomic>
 #include <optional>
 #include <string>
 
@@ -49,8 +50,11 @@ std::string requestBody(const std::string &text);
 Reply parseReply(long status, const std::string &body);
 
 /// One request to @p translator, blocking up to @p timeoutMs. Never called
-/// with an empty endpoint.
-Reply translate(const Translator &translator, const std::string &text, int timeoutMs = 8000);
+/// with an empty endpoint. When @p cancel is given and becomes true, the
+/// request ends within about a second, unanswered, instead of running out
+/// its timeout (shutdown() uses it).
+Reply translate(const Translator &translator, const std::string &text, int timeoutMs = 8000,
+                const std::atomic<bool> *cancel = nullptr);
 
 /// The recognised text as the corpus would store it: without the spaces
 /// and line breaks OCR puts between boxes, which a sentence does not have.
@@ -68,5 +72,12 @@ struct Result
 
 /// The newest finished lookup, once.
 std::optional<Result> takeResult();
+
+/// Stop the worker and wait for it. A corpus lookup in flight finishes; a
+/// translator's request is cut short. The application calls it once at exit,
+/// before the dictionaries close: the worker used to be detached and could
+/// still be reading them (sweep 2026-09-30, F12). A later request() starts a
+/// new worker.
+void shutdown();
 
 } // namespace KaiwaUI::Translation

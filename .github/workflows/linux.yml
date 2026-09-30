@@ -64,7 +64,7 @@ jobs:
           pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
           libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl \
           file xvfb xauth libgl1-mesa-dri libglx-mesa0 libxtst-dev libdbus-1-dev dbus \
-          libpipewire-0.3-dev dpkg-dev lintian
+          libpipewire-0.3-dev dpkg-dev lintian appstream desktop-file-utils
         # gh fetches the PP-OCR models: release assets of this private
         # repository, which an anonymous download cannot reach.
         curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
@@ -243,7 +243,9 @@ jobs:
       run: |
         cd build/bin
         set +e
-        LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
+        # KAIWA_UI_PORT_COMPLETE=1 (spec 026 T089): no interface test may
+        # skip on Linux any more, as none may on Windows; T087 lifted the last.
+        KAIWA_UI_PORT_COMPLETE=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
           ./kaiwa_ui_tests --corpus "$GITHUB_WORKSPACE/corpus/corpus.db3" > "$GITHUB_WORKSPACE/ui_tests.log" 2>&1
         code=$?
         set -e
@@ -345,6 +347,11 @@ jobs:
         dpkg-deb --contents "$deb" | awk '{print $NF}' | grep -v '/$' | head -40
         # Errors fail the job; warnings are listed for a person to read.
         lintian --fail-on error --no-tag-display-limit "$deb" 2>&1 | tee lintian.log
+        # The desktop entry and the AppStream metadata as the package
+        # installs them: what App Center and GNOME Software read.
+        mkdir -p deb-check && dpkg-deb -x "$deb" deb-check
+        desktop-file-validate deb-check/usr/share/applications/org.kaiwalens.KaiwaLens.desktop
+        appstreamcli validate --no-net deb-check/usr/share/metainfo/org.kaiwalens.KaiwaLens.metainfo.xml
 
     # With the script that checks it: the clean system has no git to check
     # the repository out with, and installing one would bring libraries

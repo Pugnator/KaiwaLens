@@ -52,12 +52,43 @@
 
 #include <curl/curl.h>
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
 
 namespace DictManagement
 {
+
+/**
+ * @brief Which schemes a redirect of a request for @p url may lead to.
+ *
+ * "https" when @p url is HTTPS: a request that starts encrypted and
+ * verified stays so, however many redirects it follows. curl's default
+ * allows HTTP, HTTPS, FTP and FTPS, so an HTTPS origin, or anything able to
+ * answer for it, could send the update manifest, the installer or a
+ * dictionary to plain HTTP (sweep 2026-09-30, F23). Empty otherwise: a
+ * request that already starts elsewhere (a test's local http:// server,
+ * file:// for the model updater's offline tests) keeps curl's defaults.
+ */
+inline std::string redirectProtocolsFor(const std::string &url)
+{
+    std::string scheme = url.substr(0, url.find("://"));
+    std::transform(scheme.begin(), scheme.end(), scheme.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return scheme == "https" && url.find("://") != std::string::npos ? "https" : "";
+}
+
+/// Applies redirectProtocolsFor(@p url) to @p handle. Call beside
+/// CURLOPT_FOLLOWLOCATION, with the URL the request starts from.
+inline void keepRedirectsOnHttps(CURL *handle, const std::string &url)
+{
+    if (const std::string allowed = redirectProtocolsFor(url); handle != nullptr && !allowed.empty())
+    {
+        curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS_STR, allowed.c_str());
+    }
+}
 
 /**
  * @brief Configure certificate trust on @p handle.

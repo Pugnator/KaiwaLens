@@ -388,20 +388,23 @@ bool takeFailedInstallNote()
     return g_failedInstallNote.exchange(false);
 }
 
-/// The macOS developer build is offered no update: the manifest names a
-/// Windows installer, and a newer Mac build is built from the source (spec
-/// 028 FR-015). The tray says so instead of offering a check.
-static bool updatesOfferedHere()
+bool appUpdatesOffered()
 {
-    return Kaiwa::Platform::session().system != Kaiwa::Platform::System::MacOS;
+    return Kaiwa::Platform::session().system == Kaiwa::Platform::System::Windows;
 }
 
 void startBackgroundUpdateCheck()
 {
     RECORD_CALL();
-    if (!updatesOfferedHere())
+    if (!appUpdatesOffered())
     {
-        LOG_INFO("Update: not checked; the macOS developer build is offered no updates\n");
+        // Not a check that failed: there is nothing here to check for. Until
+        // 2026-09-30 only macOS was excluded, and a Linux copy read the
+        // Windows manifest and would have downloaded and started the Windows
+        // installer (sweep 2026-09-30, F02).
+        LOG_INFO("Update: not checked; {}\n", Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS
+                                                  ? "the macOS developer build is offered no updates"
+                                                  : "a Linux copy is updated by installing its new package");
         return;
     }
     // Whatever the settings say about checking: an install that failed is
@@ -427,7 +430,7 @@ void startBackgroundUpdateCheck()
 void triggerManualUpdateCheck()
 {
     RECORD_CALL();
-    if (!updatesOfferedHere())
+    if (!appUpdatesOffered())
     {
         return; // the tray's entry is greyed out there; nothing else asks
     }

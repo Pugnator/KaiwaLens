@@ -280,3 +280,26 @@ TEST_F(X11Services, ATopmostWindowAsksToBeAbove)
     XFree(hints);
     glfwDestroyWindow(window);
 }
+
+// Overlay::framed reads the frame back from the window's own properties -
+// what the word card's interface test asks since 2026-09-30, on every system
+// (sweep 2026-09-30, F13). A window configured as an overlay keeps the frame
+// GLFW gave it; one made without a frame or a resize border is not framed.
+TEST_F(X11Services, AFramedWindowIsReadBackFromItsProperties)
+{
+    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+    GLFWwindow *card = glfwCreateWindow(300, 200, "framed", nullptr, nullptr);
+    ASSERT_NE(card, nullptr);
+    Overlay::configure(card, {/*topmost=*/true, /*noActivate=*/false, /*toolWindow=*/true});
+    EXPECT_TRUE(Overlay::framed(card));
+
+    glfwSetWindowAttrib(card, GLFW_DECORATED, GLFW_FALSE);
+    EXPECT_FALSE(Overlay::framed(card)) << "no title bar";
+    glfwSetWindowAttrib(card, GLFW_DECORATED, GLFW_TRUE);
+    EXPECT_TRUE(Overlay::framed(card));
+
+    glfwSetWindowAttrib(card, GLFW_RESIZABLE, GLFW_FALSE);
+    EXPECT_FALSE(Overlay::framed(card)) << "no resize border";
+    glfwDestroyWindow(card);
+    glfwDefaultWindowHints();
+}

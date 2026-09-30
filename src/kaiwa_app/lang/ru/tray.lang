@@ -12,6 +12,8 @@ tray.anki = Колоды Anki
 tray.check_updates = Проверить обновления
 # en: No updates for this build
 tray.updates_not_offered = Для этой сборки обновлений нет
+# en: Get new versions from kaiwalens.org
+tray.updates_from_site = Новые версии — на kaiwalens.org
 # en: Exit
 tray.exit = Выход
 # en: Remove from the applications menu

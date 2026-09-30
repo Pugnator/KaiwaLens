@@ -111,6 +111,9 @@ struct State
     std::mutex mutex;
     std::atomic<bool> saving{false};
     std::optional<Result> result;
+    /// The last save's thread, joined by the next save() or by shutdown().
+    /// Touched only from the thread that calls those.
+    std::thread worker;
 };
 State &state()
 {
@@ -230,7 +233,13 @@ bool save(const Note &note)
     const auto &settings = Settings::SettingsManager::get();
     const std::string deck = settings.getString("anki.save.deck", "KaiwaLens");
     const std::string model = settings.getString("anki.save.model", "Basic");
-    std::thread(
+    // The previous save has cleared `saving`, so its thread is at its last
+    // line: this join waits for nothing but its return.
+    if (state().worker.joinable())
+    {
+        state().worker.join();
+    }
+    state().worker = std::thread(
         [note, deck, model]
         {
             Result result;
@@ -248,14 +257,21 @@ bool save(const Note &note)
                 state().result = std::move(result);
             }
             state().saving = false;
-        })
-        .detach();
+        });
     return true;
 }
 
 bool saving()
 {
     return state().saving;
+}
+
+void shutdown()
+{
+    if (state().worker.joinable())
+    {
+        state().worker.join();
+    }
 }
 
 std::optional<Result> takeResult()

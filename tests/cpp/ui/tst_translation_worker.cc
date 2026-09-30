@@ -21,8 +21,18 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <optional>
+#include <thread>
+
+#if !defined(_WIN32)
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -118,5 +128,80 @@ TEST(TranslationWorker, AnUnreachableTranslatorIsNamedAndNothingIsSubstituted)
     EXPECT_EQ(KaiwaUI::translationRowText(line), line.failure);
     std::printf("T041 unreachable translator: '%s' after %lld ms\n", line.failure.c_str(), static_cast<long long>(ms));
 }
+
+// Sweep 2026-09-30, F12: the worker was detached and never stopped, so at
+// exit it could still be reading the dictionaries while they closed.
+// shutdown() stops it and returns only once it has ended; a request after
+// that starts a new one. No corpus and no translator are needed: the lookup
+// then finds nothing, quickly, and a result still comes back.
+TEST(TranslationWorker, ShutdownJoinsTheWorkerAndALaterRequestStartsAnother)
+{
+    const auto waitForResult = []() -> std::optional<Result>
+    {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (std::chrono::steady_clock::now() < until)
+        {
+            if (auto result = takeResult())
+            {
+                return result;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return std::nullopt;
+    };
+
+    shutdown(); // nothing started yet: returns at once
+    request("\xE9\x9B\xA8");
+    const auto first = waitForResult();
+    ASSERT_TRUE(first.has_value()) << "the worker never answered";
+    EXPECT_EQ(first->recognised, "\xE9\x9B\xA8");
+
+    shutdown();
+    shutdown(); // twice is harmless
+    EXPECT_FALSE(takeResult().has_value());
+
+    request("\xE9\x9B\xAA");
+    const auto second = waitForResult();
+    ASSERT_TRUE(second.has_value()) << "a request after shutdown() started no new worker";
+    EXPECT_EQ(second->recognised, "\xE9\x9B\xAA");
+    shutdown();
+}
+
+#if !defined(_WIN32)
+// A translator that accepts the connection and never answers holds a
+// request for its whole timeout. With the cancel flag set, it ends within
+// about a second - which is what lets shutdown() join the worker at exit
+// instead of waiting out a translator's eight seconds.
+TEST(TranslationWorker, ACancelledRequestEndsWithoutWaitingOutItsTimeout)
+{
+    const int listener = ::socket(AF_INET, SOCK_STREAM, 0);
+    ASSERT_GE(listener, 0);
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_port = 0;
+    ASSERT_EQ(::bind(listener, reinterpret_cast<sockaddr *>(&address), sizeof(address)), 0);
+    ASSERT_EQ(::listen(listener, 1), 0);
+    socklen_t length = sizeof(address);
+    ASSERT_EQ(::getsockname(listener, reinterpret_cast<sockaddr *>(&address), &length), 0);
+    const Translator silent{"Silent", "http://127.0.0.1:" + std::to_string(ntohs(address.sin_port)) + "/translate"};
+
+    std::atomic<bool> cancel{false};
+    Reply reply;
+    const auto start = std::chrono::steady_clock::now();
+    std::thread request([&] { reply = translate(silent, "\xE9\x9B\xA8", 20000, &cancel); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    cancel.store(true);
+    request.join();
+    const auto ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+    ::close(listener);
+
+    EXPECT_FALSE(reply.reached);
+    EXPECT_TRUE(reply.text.empty());
+    EXPECT_LT(ms, 5000) << "the request ran on after it was cancelled";
+    std::printf("cancelled translator request ended after %lld ms\n", static_cast<long long>(ms));
+}
+#endif
 
 } // namespace

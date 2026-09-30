@@ -19,6 +19,9 @@
 
 #include <wtsapi32.h>
 
+#include <atomic>
+#include <csignal>
+
 #include "logger/log.hpp"
 
 namespace Kaiwa::Platform
@@ -28,6 +31,16 @@ namespace
 {
 HWND g_window = nullptr;
 SessionProfile g_profile;
+/// Set by SIGINT or SIGTERM, read by pump(): all a handler may safely do
+/// (the Linux and macOS layers do the same). The application's own handler
+/// used to log and call GLFW from here, and replaced this one on the
+/// systems that had it (sweep 2026-09-30, F11).
+std::atomic<bool> g_quitSignal{false};
+
+void onQuitSignal(int)
+{
+    g_quitSignal.store(true);
+}
 
 LRESULT CALLBACK messageProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -109,6 +122,10 @@ bool init(const Options &options)
         LOG_INFO("Platform: the message window was not created (error {})\n", GetLastError());
         return false;
     }
+    // Ctrl+C in the console a developer started it from, or a TERM from a
+    // tool: a quit asked for, through the event queue like any other.
+    (void)std::signal(SIGTERM, onQuitSignal);
+    (void)std::signal(SIGINT, onQuitSignal);
     LOG_INFO("Platform: {} on Windows\n", options.appId);
     return true;
 }
@@ -157,6 +174,11 @@ void pump()
         }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
+    }
+    if (g_quitSignal.exchange(false))
+    {
+        LOG_INFO("Platform: asked to quit by a signal\n");
+        post(QuitRequested{});
     }
 }
 

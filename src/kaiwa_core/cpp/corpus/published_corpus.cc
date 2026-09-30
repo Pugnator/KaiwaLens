@@ -263,6 +263,7 @@ bool httpGet(const std::string &url, std::FILE *file, std::string *body, Transfe
     LOG_DEBUG("Corpus fetch TLS trust: {}\n", trust);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    keepRedirectsOnHttps(curl, url);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
     // No overall timeout: a 62 MB body on a slow line is not an error.
     // Stalling is, so fail only when nothing moves for a while.

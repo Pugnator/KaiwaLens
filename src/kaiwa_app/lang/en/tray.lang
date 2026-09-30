@@ -10,6 +10,10 @@ tray.check_updates = Check for updates
 # In place of the entry above on the macOS developer build, greyed out:
 # nothing is offered there, a newer build is built from the source (spec 028 FR-015).
 tray.updates_not_offered = No updates for this build
+# In place of "Check for updates" on Linux, greyed out: a package is updated by
+# installing the new package, which kaiwalens.org offers (spec 026). A web
+# address; keep it as it is.
+tray.updates_from_site = Get new versions from kaiwalens.org
 tray.exit = Exit
 # Linux, when KaiwaLens runs from its downloaded file: takes it back out of the
 # desktop's applications menu, where its first start put it.

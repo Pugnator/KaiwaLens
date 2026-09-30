@@ -49,4 +49,12 @@ void hide(GLFWwindow *window);
 /// @p window holds the keyboard focus now.
 bool isForeground(GLFWwindow *window);
 
+/// Whether the system frames @p window: a title bar, and a border that
+/// resizes it - what GLFW's DECORATED and RESIZABLE become. Read back from
+/// the window rather than from GLFW's own record, which the style changes
+/// made here bypass. The word card's window must keep both (the interface
+/// test the_native_window_owns_move_and_resize), which it used to check
+/// through Windows' own API from the test host (sweep 2026-09-30, F13).
+bool framed(GLFWwindow *window);
+
 } // namespace Kaiwa::Platform::Overlay

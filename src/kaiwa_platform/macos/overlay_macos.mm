@@ -190,6 +190,13 @@ bool isForeground(GLFWwindow *window)
     NSWindow *ns = native(window);
     return ns != nil && ns.keyWindow && NSApp.active;
 }
+
+bool framed(GLFWwindow *window)
+{
+    NSWindow *ns = native(window);
+    return ns != nil && (ns.styleMask & NSWindowStyleMaskTitled) != 0 &&
+           (ns.styleMask & NSWindowStyleMaskResizable) != 0;
+}
 } // namespace Overlay
 
 ServiceChoice MacOS::overlayChoice()

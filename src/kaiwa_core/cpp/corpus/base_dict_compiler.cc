@@ -184,6 +184,7 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     curl_easy_setopt(curl_handle, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(curl_handle, CURLOPT_XFERINFOFUNCTION, &abortOnCancel);
     curl_easy_setopt(curl_handle, CURLOPT_FOLLOWLOCATION, 1L);
+    DictManagement::keepRedirectsOnHttps(curl_handle, url);
     curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, &downloadCallback);
     curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 2L);

@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <thread>
 #include <iostream>
-#include <csignal>
 
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
@@ -36,6 +35,8 @@
 #include "focus_layer.hh"
 #include "practice_page.hh"
 #include "capture_toast.hh"
+#include "flashcard_save.hh"
+#include "translation_worker.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hh"
@@ -62,14 +63,6 @@
 namespace
 {
 using json = nlohmann::json;
-
-void SignalHandler(int signum)
-{
-    LOG_DEBUG("Signal received: {}\n", signum);
-    isAppRunning = false;
-    glfwSetWindowShouldClose(overlayWindow, GLFW_TRUE);
-    glfwPostEmptyEvent();
-}
 
 TraceType logTypeFromName(const std::string &name)
 {
@@ -581,9 +574,13 @@ static int runKaiwaLens(int argc, char **argv)
     //
     // Warming different instances still pays the expensive part exactly once:
     // what costs is the Lua module load and the database open, both global.
-    // Detached, because nothing waits for it - a hover arriving mid-warm-up
-    // simply queues behind the same Lua lock it would have taken anyway.
-    std::thread(
+    // Nothing waits for it - a hover arriving mid-warm-up simply queues behind
+    // the same Lua lock it would have taken anyway - except the exit, which
+    // joins it before the library closes. Detached, a fast exit could run
+    // kaiwaCoreShutdown() under it (sweep 2026-09-30, F12).
+    // A jthread, so an exception unwinding past it joins rather than
+    // terminates (Fatal::guard reports it as it always has).
+    std::jthread warmUp(
         []
         {
             try
@@ -606,8 +603,7 @@ static int runKaiwaLens(int argc, char **argv)
                 // first hover then pays what it always used to.
                 LOG_INFO("Warm-up skipped: {}\n", e.what());
             }
-        })
-        .detach();
+        });
 
     // Check for application updates in the background.
     startBackgroundUpdateCheck();
@@ -617,8 +613,6 @@ static int runKaiwaLens(int argc, char **argv)
     // Decided once, here, after the settings are loaded.
     KaiwaUI::Welcome::armAtStartup();
 
-    (void)std::signal(SIGTERM, SignalHandler);
-    (void)std::signal(SIGINT, SignalHandler);
     Kaiwa::Platform::Overlay::hide(overlayWindow);
 
     // MAIN LOOP
@@ -925,6 +919,14 @@ static int runKaiwaLens(int argc, char **argv)
 
     // Stop background threads FIRST so they don't touch torn-down resources.
     stopHotkeyListener();
+    // The three that read the dictionaries and the library: joined while
+    // both are still open (sweep 2026-09-30, F12).
+    if (warmUp.joinable())
+    {
+        warmUp.join();
+    }
+    KaiwaUI::Translation::shutdown();
+    KaiwaUI::Flashcards::shutdown();
     SnippetProcessor::get().stop();
     // Cancels a download in flight and joins both updater workers. Before
     // GLFW goes: they post to its event loop, and a joinable thread left

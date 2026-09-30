@@ -187,4 +187,15 @@ bool isForeground(GLFWwindow *window)
     return hwnd != nullptr && GetForegroundWindow() == hwnd;
 }
 
+bool framed(GLFWwindow *window)
+{
+    HWND hwnd = handle(window);
+    if (hwnd == nullptr)
+    {
+        return false;
+    }
+    const LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
+    return (style & WS_CAPTION) != 0 && (style & WS_THICKFRAME) != 0;
+}
+
 } // namespace Kaiwa::Platform::Overlay

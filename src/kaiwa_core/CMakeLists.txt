@@ -367,8 +367,8 @@ add_dependencies(KAIWA_CORE LibXml2 SQLiteCpp sqlite3 libcurl)
 #   LINK : fatal error LNK1181: cannot open input file 'archive.lib'
 # Both are CMake-provided find modules, so asking for them properly works on
 # either toolchain and stops the link depending on where the compiler happens
-# to look. (externals/libarchive and externals/bzip2 do not exist despite
-# being on the include path - nothing was ever vendored.)
+# to look. (externals/libarchive and externals/bzip2 never existed; the
+# include path that named them was removed on 2026-09-30.)
 find_package(LibArchive REQUIRED)
 find_package(BZip2 REQUIRED)
 

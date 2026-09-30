@@ -335,6 +335,7 @@ UpdateInfo checkForUpdate(const std::string &currentVersion, const std::string &
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &responseBody);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    DictManagement::keepRedirectsOnHttps(curl, updateUrl);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     // Patient for slow lines (it used to allow 8 s in all), and cancellable,
     // so a patient check never holds up an application that is quitting.
@@ -489,6 +490,7 @@ Attempt transfer(const std::string &url, const std::string &part, curl_off_t off
     LOG_DEBUG("Update check TLS trust: {}\n", trust);
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    DictManagement::keepRedirectsOnHttps(curl, url);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     // No overall timeout — a big installer on a slow line is not an

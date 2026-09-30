@@ -64,17 +64,22 @@ Kaiwa::Platform::TrayMenu buildMenu()
     }
     item(kSettings, KaiwaUI::Text::key("tray.settings"));
     item(kAnki, KaiwaUI::Text::key("tray.anki"));
-    if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS)
+    if (appUpdatesOffered())
     {
-        // The macOS developer build is offered nothing: the manifest names a
-        // Windows installer (spec 028 FR-015). Said where the learner would
-        // look, greyed out.
-        item(kCheckUpdates, KaiwaUI::Text::key("tray.updates_not_offered"));
+        item(kCheckUpdates, KaiwaUI::Text::key("tray.check_updates"));
+    }
+    else if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::Linux)
+    {
+        // A package is updated by installing the new one (appUpdatesOffered).
+        // Said where the learner would look for a check, greyed out.
+        item(kCheckUpdates, KaiwaUI::Text::key("tray.updates_from_site"));
         menu.items.back().enabled = false;
     }
     else
     {
-        item(kCheckUpdates, KaiwaUI::Text::key("tray.check_updates"));
+        // The macOS developer build is offered nothing (spec 028 FR-015).
+        item(kCheckUpdates, KaiwaUI::Text::key("tray.updates_not_offered"));
+        menu.items.back().enabled = false;
     }
     if (Kaiwa::Platform::Desktop::applies() && Settings::SettingsManager::get().getBool("linux.desktop_entry", true))
     {

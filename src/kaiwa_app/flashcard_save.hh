@@ -95,6 +95,12 @@ bool saving();
 /// save finishes.
 std::optional<Result> takeResult();
 
+/// Wait for a save still running. The application calls it once at exit,
+/// before the library closes: the save used to be detached and could still
+/// be talking to Anki then (sweep 2026-09-30, F12). A save is bounded by
+/// AnkiConnect's request timeout.
+void shutdown();
+
 /// Whether @p word is in the flashcards, from the local record alone -
 /// never contacts Anki, so it is safe per line.
 bool isSaved(const std::string &word);

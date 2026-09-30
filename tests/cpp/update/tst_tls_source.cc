@@ -19,6 +19,27 @@
 #include <filesystem>
 #include <string>
 
+// Sweep 2026-09-30, F23: a request that starts on HTTPS may be redirected
+// only to HTTPS - curl's default would follow it to plain HTTP. Requests
+// that start elsewhere (the tests' local http:// server, file://) are left
+// as curl has them.
+TEST(TlsSource, AnHttpsRequestIsRedirectedOnlyToHttps)
+{
+    EXPECT_EQ(DictManagement::redirectProtocolsFor("https://kaiwalens.org/downloads/kaiwa_latest.json"), "https");
+    EXPECT_EQ(DictManagement::redirectProtocolsFor("HTTPS://www.edrdg.org/pub/Nihongo/JMdict.gz"), "https");
+    EXPECT_EQ(DictManagement::redirectProtocolsFor("http://127.0.0.1:8080/installer.exe"), "");
+    EXPECT_EQ(DictManagement::redirectProtocolsFor("file:///tmp/models/manifest.json"), "");
+    EXPECT_EQ(DictManagement::redirectProtocolsFor("https"), "") << "no scheme separator: not a URL";
+    EXPECT_EQ(DictManagement::redirectProtocolsFor(""), "");
+
+    // And the option takes: curl accepts the list on a real handle.
+    CURL *handle = curl_easy_init();
+    ASSERT_NE(handle, nullptr);
+    EXPECT_EQ(curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS_STR, "https"), CURLE_OK);
+    DictManagement::keepRedirectsOnHttps(handle, "https://kaiwalens.org/");
+    curl_easy_cleanup(handle);
+}
+
 TEST(TlsSource, TheTrustSetupNamesACertificateSourceThatExists)
 {
     CURL *handle = curl_easy_init();

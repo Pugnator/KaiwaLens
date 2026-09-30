@@ -22,13 +22,6 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
-#ifdef _WIN32
-// The tour's windows and the card's frame are native Windows windows; the
-// checks on them are Windows-only until spec 026 US5 (T079-T081).
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
-#include <Windows.h>
-#endif
 
 #include <cstdint>
 #include <vector>
@@ -64,6 +57,7 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include "ui_text.hh"
 #include "window_identity.hh"
 #include "kaiwa/platform/locations.hh"
+#include "kaiwa/platform/overlay.hh"
 #include "logger/log.hpp"
 #include "lookup_log.hh"
 #include "nihongo/grammar/constructions.hh"
@@ -2078,13 +2072,9 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK((card->Flags & ImGuiWindowFlags_NoTitleBar) != 0);
         IM_CHECK(glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_TRUE);
         IM_CHECK(glfwGetWindowAttrib(overlayWindow, GLFW_RESIZABLE) == GLFW_TRUE);
-
-#ifdef _WIN32
-        // What GLFW's two attributes above become on Windows.
-        const LONG_PTR nativeStyle = GetWindowLongPtr(glfwGetWin32Window(overlayWindow), GWL_STYLE);
-        IM_CHECK((nativeStyle & WS_CAPTION) != 0);
-        IM_CHECK((nativeStyle & WS_THICKFRAME) != 0);
-#endif
+        // What GLFW's two attributes above become, read back from the system
+        // (on every system since 2026-09-30; on Windows alone before).
+        IM_CHECK(Kaiwa::Platform::Overlay::framed(overlayWindow));
         hideWordCardForTest();
         ctx->Yield(2);
     };

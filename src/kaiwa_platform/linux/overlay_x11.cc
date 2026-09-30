@@ -285,6 +285,45 @@ bool isForeground(GLFWwindow *window)
     }
     return ours;
 }
+
+bool framed(GLFWwindow *window)
+{
+    ::Display *display = X11::glfwDisplay();
+    const ::Window xwindow = X11::windowOf(window);
+    if (display == nullptr || xwindow == 0)
+    {
+        return window != nullptr && glfwGetWindowAttrib(window, GLFW_DECORATED) == GLFW_TRUE &&
+               glfwGetWindowAttrib(window, GLFW_RESIZABLE) == GLFW_TRUE;
+    }
+    X11::ErrorTrap trap;
+    // A title bar: the window manager draws one unless _MOTIF_WM_HINTS says
+    // decorations are set (flags bit 1) and none (decorations 0), which is
+    // how GLFW writes an undecorated window.
+    bool decorated = true;
+    unsigned long *motif = nullptr;
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long after = 0;
+    if (XGetWindowProperty(display, xwindow, X11::atom(display, "_MOTIF_WM_HINTS"), 0, 5, False, AnyPropertyType, &type,
+                           &format, &count, &after, reinterpret_cast<unsigned char **>(&motif)) == Success &&
+        motif != nullptr)
+    {
+        decorated = !(count >= 3 && (motif[0] & 2UL) != 0 && motif[2] == 0);
+        XFree(motif);
+    }
+    // A border that resizes: not when the size hints pin the minimum and the
+    // maximum to one size, which is how GLFW writes a fixed-size window.
+    bool resizable = true;
+    XSizeHints hints{};
+    long supplied = 0;
+    if (XGetWMNormalHints(display, xwindow, &hints, &supplied) != 0 && (hints.flags & PMinSize) != 0 &&
+        (hints.flags & PMaxSize) != 0 && hints.min_width == hints.max_width && hints.min_height == hints.max_height)
+    {
+        resizable = false;
+    }
+    return decorated && resizable;
+}
 } // namespace Overlay
 
 ServiceChoice Linux::overlayChoice()
