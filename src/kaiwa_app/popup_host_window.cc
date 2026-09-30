@@ -277,8 +277,22 @@ void frame(const std::function<void()> &draw)
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     glfwSwapBuffers(g_window);
 
-    // The hand over a word: ImGui asks, GLFW sets it on this window.
-    glfwSetCursor(g_window, ImGui::GetMouseCursor() == ImGuiMouseCursor_Hand ? g_hand : g_arrow);
+    // The hand over a word: ImGui asks, GLFW sets it on this window - only
+    // while the pointer is over a popup, and the arrow back once when it
+    // leaves. macOS has one cursor for the application, set whenever the
+    // pointer is inside a window's rectangle, and every window setting its
+    // own each frame made it flash (host_window.cc says more).
+    static bool handShown = false;
+    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow))
+    {
+        handShown = ImGui::GetMouseCursor() == ImGuiMouseCursor_Hand;
+        glfwSetCursor(g_window, handShown ? g_hand : g_arrow);
+    }
+    else if (handShown)
+    {
+        handShown = false;
+        glfwSetCursor(g_window, g_arrow);
+    }
 
     ImGui::SetCurrentContext(previousContext);
     glfwMakeContextCurrent(previousWindow);

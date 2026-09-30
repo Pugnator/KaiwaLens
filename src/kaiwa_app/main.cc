@@ -781,6 +781,24 @@ static int runKaiwaLens(int argc, char **argv)
         // (kaiwaClearToGround), and the glClear below picks it up.
         glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
         ImGui_ImplOpenGL3_NewFrame();
+        // The cursor is this window's to set only while it is on screen and
+        // takes clicks. On macOS a hidden or click-through overlay still
+        // covers the screen, and its arrow every frame fought the tour's and
+        // the popups' hand (2026-09-30).
+        {
+            ImGuiIO &cursorIo = ImGui::GetIO();
+            const bool ownsCursor = glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE &&
+                                    glfwGetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH) == GLFW_FALSE &&
+                                    glfwGetWindowOpacity(overlayWindow) > 0.0f;
+            if (ownsCursor)
+            {
+                cursorIo.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
+            }
+            else
+            {
+                cursorIo.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+            }
+        }
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
         // What ImGui items reported last frame is forgotten: this frame's

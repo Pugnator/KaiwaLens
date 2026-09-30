@@ -109,6 +109,7 @@ class HostWindow
     ImFont *m_font = nullptr;
     GLFWcursor *m_hand = nullptr;
     GLFWcursor *m_arrow = nullptr;
+    bool m_handShown = false; ///< the hand was the last cursor this window set
     bool m_visible = false;
     double m_lastFrame = 0.0;
     /// Button changes since the last frame, in order: a press and its release

@@ -371,7 +371,23 @@ void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear)
     glClear(GL_COLOR_BUFFER_BIT);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     glfwSwapBuffers(m_window);
-    glfwSetCursor(m_window, ImGui::GetMouseCursor() == ImGuiMouseCursor_Hand ? m_hand : m_arrow);
+    // The cursor only while the pointer is over this window's own content, and
+    // the arrow back once when it leaves. macOS has one cursor for the whole
+    // application, set whenever the pointer is inside a window's rectangle,
+    // shown or not: the tour's full-screen dim and its caption each set theirs
+    // every frame, and the pointer flashed between arrow and hand over the
+    // caption's buttons (2026-09-30). Windows asks only the window under the
+    // pointer, so it is unchanged there.
+    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow))
+    {
+        m_handShown = ImGui::GetMouseCursor() == ImGuiMouseCursor_Hand;
+        glfwSetCursor(m_window, m_handShown ? m_hand : m_arrow);
+    }
+    else if (m_handShown)
+    {
+        m_handShown = false;
+        glfwSetCursor(m_window, m_arrow);
+    }
 
     ImGui::SetCurrentContext(previousContext);
     glfwMakeContextCurrent(previousWindow);
