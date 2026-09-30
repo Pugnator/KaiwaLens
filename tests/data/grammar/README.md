@@ -133,6 +133,18 @@ na-adjective がる and さ; くありません; the りゃ contractions; だっ
 くれる's imperative; んな; the ra-less potential (食べれる); and in the
 catalogue, the obligation, permission and prohibition contractions.
 
+Taken up the same day: every gap above except the nouns (the rule table has
+no noun class; だったら after a noun is the tokenizer's) went into the rule
+table or the catalogue, each with an example on its family. One stays open
+on the stemmer path: くれ reaches くれる through the chains, but the stemmer
+prefers 繰る (くる, whose surface UniDic counts with 来る's); its example
+names the chain, analyzer and card paths only. And one on the analyzer
+path: JMdict lists すんな as an expression of its own ("contraction of
+するな"), and the analyzer lets a surface's own entry win (#290), so it
+answers すんな, not する; its example names the chain, stemmer and card
+paths, and 見んな holds the analyzer path. Leading with the book's lemma
+when a headword is also an inflection is T045.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py

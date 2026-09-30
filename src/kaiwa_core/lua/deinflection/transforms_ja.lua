@@ -432,6 +432,32 @@ M.transforms = {
         name = "～ながら (simultaneous)",
         rules = {r("ながら", "", {}, {"masu"})}
     }, {
+        id = "adj_arimasen",
+        source = {"lavrentiev:adj_negative"},
+        polarity = "negative",
+        formality = "polite",
+        name = "～くありません (adjective, polite negative)",
+        description = "The other polite negative of an い-adjective, beside ～くないです.",
+        rules = {r("くありません", "い", {}, {"adj-i"})}
+    }, {
+        id = "adj_arimasen_deshita",
+        source = {"lavrentiev:adj_negative"},
+        tense = "past",
+        polarity = "negative",
+        formality = "polite",
+        name = "～くありませんでした (adjective, polite negative past)",
+        rules = {r("くありませんでした", "い", {}, {"adj-i"})}
+    }, {
+        id = "ra_nuki",
+        source = {"lavrentiev:potential"},
+        name = "ら抜き (ra-less potential)",
+        description = "Spoken potential of ichidan verbs and 来る without ら: 食べれる, 見れる, 来れる.",
+        rules = {
+            r("れる", "る", {"v1"}, {"v1"}),
+            r("来れる", "来る", {"v1"}, {"vk"}),
+            r("これる", "くる", {"v1"}, {"vk"})
+        }
+    }, {
         id = "tsutsu",
         source = {"lavrentiev:simultaneous_tsutsu"},
         name = "～つつ (while doing, written)",
@@ -582,6 +608,10 @@ M.transforms = {
         rules = {
             r("まい", "る", {}, {"v1"}),
             r("まい", "", {}, {"v5"}),
+            r("まい", "", {}, {"v1"}), -- 食べるまい beside 食べまい
+            r("しまい", "する", {}, {"vs"}),
+            r("来まい", "来る", {}, {"vk"}),
+            r("こまい", "くる", {}, {"vk"}),
             r("するまい", "する", {}, {"vs"}),
             r("すまい", "する", {}, {"vs"}),
             r("くるまい", "くる", {}, {"vk"}),
@@ -626,7 +656,8 @@ M.transforms = {
             r("しろ", "する", {}, {"vs"}),
             r("せよ", "する", {}, {"vs"}),
             r("こい", "くる", {}, {"vk"}),
-            r("来い", "来る", {}, {"vk"})
+            r("来い", "来る", {}, {"vk"}),
+            r("くれ", "くれる", {}, {"v1"}) -- irregular: not くれろ
         }
     }, {
         id = "nasai",
@@ -714,6 +745,7 @@ M.transforms = {
             r("さ", "い", {}, {"adj-i"}), -- 高さ
             r("げ", "い", {}, {"adj-i"}), -- 嬉しげ
             r("がる", "い", {}, {"adj-i"}), -- 嬉しがる、～たがる
+            r("がる", "い", {"v5"}, {"adj-i"}), -- 嬉しがって: がる conjugates as godan
             r("がり", "い", {}, {"adj-i"}),
             r("くする", "い", {}, {"adj-i"}), -- 高くする
             r("くなる", "い", {}, {"adj-i"}), -- 高くなる
@@ -725,7 +757,9 @@ M.transforms = {
         -- table, where no other path could see them: the card answered 静
         -- for 静かな (GRAMMAR-CPP-SWEEP, finding 2).
         id = "na_adjective",
-        source = {"lavrentiev:adj_na"},
+        source = {"lavrentiev:adj_na", "lavrentiev:conditional_tara", "lavrentiev:representative_tari",
+                  "lavrentiev:presumptive_darou", "lavrentiev:concessive_temo", "lavrentiev:adj_stem_noun",
+                  "lavrentiev:adj_garu"},
         name = "な-adjective (形容動詞)",
         description = "Attributive な, and the copula after a な-adjective stem.",
         rules = {
@@ -737,7 +771,15 @@ M.transforms = {
             r("ではない", "", {}, {"adj-na"}),
             r("じゃない", "", {}, {"adj-na"}),
             r("ではなかった", "", {}, {"adj-na"}),
-            r("じゃなかった", "", {}, {"adj-na"})
+            r("じゃなかった", "", {}, {"adj-na"}),
+            r("だったら", "", {}, {"adj-na"}), -- 静かだったら
+            r("だったり", "", {}, {"adj-na"}), -- 静かだったり
+            r("だろう", "", {}, {"adj-na"}), -- 大丈夫だろう
+            r("でしょう", "", {}, {"adj-na"}),
+            r("でも", "", {}, {"adj-na"}), -- 静かでも
+            r("さ", "", {}, {"adj-na"}), -- 陽気さ
+            r("がる", "", {}, {"adj-na"}), -- 不思議がる
+            r("がる", "", {"v5"}, {"adj-na"}) -- 不思議がって: がる conjugates as godan
         }
     }, -- ── Compound verbs on the continuative stem (issue #289) ───────────
     {
@@ -907,7 +949,11 @@ M.transforms = {
         -- rule emits the dictionary classes rather than an intermediate state.
         rules = {
             r("な", "", {}, {"v1", "v5", "vk", "vs"}),
-            r("なよ", "", {}, {"v1", "v5", "vk", "vs"})
+            r("なよ", "", {}, {"v1", "v5", "vk", "vs"}),
+            r("んな", "る", {}, {"v1", "v5"}), -- 見んな, やんな
+            r("すんな", "する", {}, {"vs"}),
+            r("くんな", "くる", {}, {"vk"}),
+            r("来んな", "来る", {}, {"vk"})
         }
     }, {
         id = "ee_dialect",
