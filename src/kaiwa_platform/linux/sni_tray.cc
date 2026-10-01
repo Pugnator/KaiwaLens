@@ -13,6 +13,7 @@
 /// dispatched by Platform::pump(), so the menu provider is asked there,
 /// as on Windows.
 
+#include "kaiwa/platform/session.hh"
 #include "kaiwa/platform/platform.hh"
 #include "kaiwa/platform/tray.hh"
 #include "dbus.hh"
@@ -540,7 +541,9 @@ bool show(const std::string &tooltip, std::function<TrayMenu()> menu)
     }
     if (!s.bus->nameHasOwner(kWatcher))
     {
-        s.reason = "no tray on this desktop (no StatusNotifierWatcher; on GNOME, the AppIndicator extension)";
+        s.reason = Refusal::withCode(
+            Refusal::NoTray,
+            "no tray on this desktop (no StatusNotifierWatcher; on GNOME, the AppIndicator extension)");
         LOG_INFO("Tray: {}\n", s.reason);
         return false;
     }

@@ -1,6 +1,7 @@
 /// @file portal_screencast.cc
 /// @brief The ScreenCast portal client (portal_screencast.hh).
 
+#include "kaiwa/platform/session.hh"
 #include "portal_screencast.hh"
 
 #include "kaiwa/platform/capture_mapping.hh"
@@ -210,7 +211,8 @@ bool startSession(DBus::Connection &bus, int portalVersion, const std::string &r
     if (response.code != 0)
     {
         state = ServiceState::Refused;
-        error = "SelectSources was refused (" + std::to_string(response.code) + ")";
+        error = Refusal::withCode(Refusal::ScreenDenied,
+                                  "SelectSources was refused (" + std::to_string(response.code) + ")");
         closeSession(bus, out.handle);
         return false;
     }
@@ -234,14 +236,14 @@ bool startSession(DBus::Connection &bus, int portalVersion, const std::string &r
     if (response.code == 1)
     {
         state = ServiceState::Refused;
-        error = "the screen sharing dialog was cancelled";
+        error = Refusal::withCode(Refusal::ScreenDenied, "the screen sharing dialog was cancelled");
         closeSession(bus, out.handle);
         return false;
     }
     if (response.code != 0)
     {
         state = ServiceState::Refused;
-        error = "the desktop refused to share the screen";
+        error = Refusal::withCode(Refusal::ScreenDenied, "the desktop refused to share the screen");
         closeSession(bus, out.handle);
         return false;
     }

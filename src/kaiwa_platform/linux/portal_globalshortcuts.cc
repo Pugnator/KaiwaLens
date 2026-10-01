@@ -1,6 +1,7 @@
 /// @file portal_globalshortcuts.cc
 /// @brief The GlobalShortcuts portal client (portal_globalshortcuts.hh).
 
+#include "kaiwa/platform/session.hh"
 #include "portal_globalshortcuts.hh"
 
 #include "kaiwa/platform/events.hh"
@@ -288,7 +289,8 @@ void flush()
         {
             g_state = ServiceState::Refused;
             g_lastRefusal =
-                response.code == 1 ? "the shortcuts dialog was cancelled" : "the desktop refused the shortcuts";
+                Refusal::withCode(Refusal::ShortcutRefused, response.code == 1 ? "the shortcuts dialog was cancelled"
+                                                                               : "the desktop refused the shortcuts");
             LOG_ERROR("Hotkeys (portal): {}\n", g_lastRefusal);
             post(ServiceStateChanged{"Hotkeys", g_state, g_lastRefusal});
         }

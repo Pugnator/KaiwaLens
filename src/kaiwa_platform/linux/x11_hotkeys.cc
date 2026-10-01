@@ -215,6 +215,20 @@ void start()
         PortalShortcuts::start();
         return;
     }
+    // A Wayland session without the GlobalShortcuts portal (GNOME before
+    // 48): XWayland's key grabs fire only while one of our windows has
+    // focus, so the learner has no shortcut that works over a video. Said
+    // once (spec 032 T014); the grabs below are still made.
+    static bool told = false;
+    if (session().session == SessionType::Wayland && !told)
+    {
+        told = true;
+        post(ServiceStateChanged{
+            "Hotkeys", ServiceState::Unavailable,
+            Refusal::withCode(Refusal::NoShortcutService,
+                              "no GlobalShortcuts portal on this Wayland session; XWayland's key grabs work only "
+                              "while a KaiwaLens window has focus")});
+    }
     std::lock_guard lock(g_mutex);
     if (g_ready.load())
     {

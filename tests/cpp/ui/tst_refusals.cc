@@ -14,9 +14,11 @@
 #include "lang_catalog.hh"
 #include "lang_table.hh"
 #include "refusals.hh"
+#include "ui_text.hh"
 
 #include <map>
 #include <string>
+#include <vector>
 
 using namespace KaiwaUI;
 namespace R = Kaiwa::Platform::Refusal;
@@ -127,4 +129,61 @@ TEST_F(RefusalsTest, NoXWaylandHasAPhraseInEveryLanguage)
         EXPECT_FALSE(textOf(lang, e->body).empty()) << code;
         EXPECT_FALSE(textOf(lang, e->doKey).empty()) << code;
     }
+}
+
+// Spec 032 T015 (closes spec 026 T070): every refusal said by notification
+// comes out in English, Russian and the pseudo-language with its title, what
+// is wrong and what to do; a second report of it says nothing.
+TEST_F(RefusalsTest, EachRefusalSaysWhatToDo)
+{
+    // The shipped files, loaded the way a test may also pick the
+    // pseudo-language (ui_text.cc allows it for test files).
+    Text::useFilesForTests(std::vector<Lang::EmbeddedLanguageFile>(
+        Lang::kEmbeddedLanguageFiles, Lang::kEmbeddedLanguageFiles + Lang::kEmbeddedLanguageFileCount));
+    for (const std::string_view language : {"en", "ru", "pseudo"})
+    {
+        Text::initFrom(language == "pseudo" ? "en" : language, {}, /*showDrafts=*/true);
+        if (language == "pseudo")
+        {
+            ASSERT_TRUE(Text::setLanguage("pseudo"));
+        }
+        ASSERT_EQ(Text::currentCode(), language);
+        for (const Refusals::Entry &e : Refusals::catalogue())
+        {
+            if (e.surface != Refusals::Surface::TrayBalloon)
+            {
+                continue;
+            }
+            Refusals::resetForTests();
+            const std::string reason = Kaiwa::Platform::Refusal::withCode(e.code, "the desktop said no");
+            const auto said = Refusals::messageFor("Hotkeys", reason, "kaiwa_app --capture");
+            ASSERT_TRUE(said.has_value()) << language << ": " << e.code;
+            EXPECT_FALSE(said->title.empty()) << language << ": " << e.code;
+            // What to do is in the body, with its values filled in.
+            const std::string todo =
+                Text::fill(e.doKey, {{"reason", "the desktop said no"}, {"command", "kaiwa_app --capture"}});
+            EXPECT_NE(said->body.find(todo), std::string::npos) << language << ": " << e.code << ": " << said->body;
+            EXPECT_EQ(said->body.find('{'), std::string::npos) << "an unfilled placeholder: " << said->body;
+            // Said once per run.
+            EXPECT_FALSE(Refusals::messageFor("Hotkeys", reason, "kaiwa_app --capture").has_value()) << e.code;
+        }
+        // The startup refusal, said before any window, every time.
+        const auto startup = Refusals::startupMessage(Kaiwa::Platform::Refusal::NoXWayland);
+        ASSERT_TRUE(startup.has_value()) << language;
+        EXPECT_FALSE(startup->title.empty());
+        EXPECT_NE(startup->body.find(Text::tr("refusal.no_xwayland.do")), std::string::npos) << startup->body;
+    }
+    Text::resetForTests();
+}
+
+// The portal's older reasons carry no code: a Hotkeys refusal still reads
+// as the shortcuts refused, and an unknown code is not said here.
+TEST_F(RefusalsTest, AnUncodedShortcutRefusalIsStillSaid)
+{
+    Text::initFrom("en", {}, false);
+    const auto said = Refusals::messageFor("Hotkeys", "the desktop refused the shortcuts", "kaiwa_app --capture");
+    ASSERT_TRUE(said.has_value());
+    EXPECT_NE(said->body.find("the desktop refused the shortcuts"), std::string::npos) << said->body;
+    EXPECT_FALSE(Refusals::messageFor("Tray", "no-tray: no watcher", "").has_value()) << "the menu window says that";
+    EXPECT_FALSE(Refusals::messageFor("Capture", "something else entirely", "").has_value());
 }

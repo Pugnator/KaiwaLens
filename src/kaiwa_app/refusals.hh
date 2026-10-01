@@ -11,6 +11,8 @@
 /// prompt - so this module only answers "which phrases" and "shown yet?".
 #pragma once
 
+#include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -53,6 +55,26 @@ enum class Show
 /// Whether the refusal @p code should be shown now. A known code is shown
 /// once per run (FR-009); every later call answers AlreadyShown.
 Show show(std::string_view code);
+
+/// A refusal in the learner's language, ready for its surface.
+struct Message
+{
+    std::string title;
+    std::string body; ///< what is wrong, then on its own line what to do
+};
+
+/// What to say about a service's refusal reported as @p reason ("<code>:
+/// <detail>"), in the current interface language, or nothing: a code
+/// without a message surface of its own here (the capture status, the
+/// menu window and the card's voice popup draw theirs), or an unasked
+/// refusal already said this run. @p command fills {command}. A Hotkeys
+/// refusal without a code is the portal's older wording, read as
+/// shortcut-refused.
+std::optional<Message> messageFor(std::string_view service, std::string_view reason, std::string_view command);
+
+/// The startup refusal @p code (no-xwayland), said every time: the
+/// application stops after it.
+std::optional<Message> startupMessage(std::string_view code);
 
 /// Forget what was shown (tests only).
 void resetForTests();

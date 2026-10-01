@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include "kaiwa/platform/session.hh"
 #include "kaiwa/platform/events.hh"
 #include "kaiwa/platform/hotkeys.hh"
 #include "linux/dbus.hh"
@@ -467,6 +468,26 @@ TEST_F(Portals, ACancelledDialogIsARefusal)
     EXPECT_EQ(state, ServiceState::Refused);
     EXPECT_NE(error.find("cancelled"), std::string::npos) << error;
     // The session was closed again.
+    EXPECT_TRUE(pumpUntil(*bus, 2000, [&] { return portal.closed() > 0; }));
+}
+
+// Spec 032 T014: a refusal reaches the application as a code it can say in
+// the learner's language, with the portal's own words kept for the log.
+TEST_F(Portals, ARefusedShareCarriesItsCode)
+{
+    FakePortal portal;
+    if (!portal.ok())
+    {
+        GTEST_SKIP() << "another portal owns " << Portal::kBusName << " on this bus";
+    }
+    portal.refuseStart();
+    PortalCapture::Session session;
+    ServiceState state = ServiceState::Unavailable;
+    std::string error;
+    EXPECT_FALSE(PortalCapture::startSession(*bus, 5, "", 10000, session, state, error));
+    const auto [code, detail] = Refusal::splitReason(error);
+    EXPECT_EQ(code, Refusal::ScreenDenied) << error;
+    EXPECT_NE(detail.find("cancelled"), std::string_view::npos) << error;
     EXPECT_TRUE(pumpUntil(*bus, 2000, [&] { return portal.closed() > 0; }));
 }
 

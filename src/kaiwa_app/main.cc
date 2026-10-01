@@ -177,11 +177,15 @@ void handlePlatformEvent(const Kaiwa::Platform::Event &event)
         // A desktop that answers later (the portals, spec 026 US4): what it
         // said, and the learner told when it said no to the shortcuts.
         LOG_INFO("Platform: {} changed state: {}\n", changed->service, changed->reason);
-        if (changed->service == "Hotkeys" && changed->state == ServiceState::Refused)
+        // Unasked refusals are said once per run, in the learner's
+        // language (spec 032 FR-009); the English detail is only logged.
+        if (changed->state != ServiceState::Ready)
         {
-            showTrayBalloon(KaiwaUI::Text::tr("tray.hotkey_portal.title"),
-                            KaiwaUI::Text::fill("tray.hotkey_portal.body",
-                                                {{"reason", changed->reason}, {"command", "kaiwa_app --capture"}}));
+            if (const auto said =
+                    KaiwaUI::Refusals::messageFor(changed->service, changed->reason, "kaiwa_app --capture"))
+            {
+                showTrayBalloon(said->title, said->body);
+            }
         }
     }
     else if (const auto *command = std::get_if<InstanceCommand>(&event))
@@ -405,14 +409,10 @@ static int runKaiwaLens(int argc, char **argv)
         // A refusal the platform names by code is said in the learner's
         // language, title, what is wrong and what to do (spec 032 T012);
         // anything else is the generic message, as before.
-        const KaiwaUI::Refusals::Entry *refusal = KaiwaUI::Refusals::find(started.code);
         LOG_DEBUG("Platform start refused: {} ({})\n", started.code.empty() ? "no code" : started.code, started.detail);
-        if (refusal != nullptr)
+        if (const auto said = KaiwaUI::Refusals::startupMessage(started.code))
         {
-            Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr(refusal->title),
-                                          std::string(KaiwaUI::Text::tr(refusal->body)) + "\n\n" +
-                                              KaiwaUI::Text::tr(refusal->doKey),
-                                          Kaiwa::Platform::Prompt::Kind::Error);
+            Kaiwa::Platform::Prompt::tell(said->title, said->body, Kaiwa::Platform::Prompt::Kind::Error);
         }
         else
         {
@@ -689,6 +689,10 @@ static int runKaiwaLens(int argc, char **argv)
                 body += KaiwaUI::Text::fill("tray.hotkey_unavailable.item",
                                             {{"shortcut", combo}, {"action", KaiwaUI::Text::tr(what)}});
             }
+            // Answers the learner's own binding, so said each time; with
+            // what to do about it (spec 032 T003).
+            body += '\n';
+            body += KaiwaUI::Text::tr("tray.hotkey_unavailable.do");
             showTrayBalloon(KaiwaUI::Text::tr("tray.hotkey_unavailable.title"), body);
         }
 

@@ -5,6 +5,7 @@
 
 #include "kaiwa/platform/session.hh"
 #include "metrics/profiler.hh"
+#include "ui_text.hh"
 
 #include <mutex>
 #include <set>
@@ -66,6 +67,51 @@ Show show(std::string_view code)
     }
     const std::scoped_lock lock(g_mutex);
     return g_shown.emplace(code).second ? Show::First : Show::AlreadyShown;
+}
+
+namespace
+{
+/// The entry's phrases with @p detail and @p command filled in.
+Message phrasesOf(const Entry &e, std::string_view detail, std::string_view command)
+{
+    const Lang::Args args{{"reason", detail}, {"command", command}};
+    Message m;
+    m.title = e.title.empty() ? std::string() : std::string(Text::tr(e.title));
+    m.body = Text::fill(e.body, args);
+    if (e.doKey != e.body)
+    {
+        m.body += '\n';
+        m.body += Text::fill(e.doKey, args);
+    }
+    return m;
+}
+} // namespace
+
+std::optional<Message> messageFor(std::string_view service, std::string_view reason, std::string_view command)
+{
+    RECORD_CALL();
+    auto [code, detail] = Kaiwa::Platform::Refusal::splitReason(reason);
+    if (code.empty() && service == "Hotkeys")
+    {
+        code = Kaiwa::Platform::Refusal::ShortcutRefused;
+    }
+    const Entry *e = find(code);
+    if (e == nullptr || e->surface != Surface::TrayBalloon || show(code) != Show::First)
+    {
+        return std::nullopt;
+    }
+    return phrasesOf(*e, detail, command);
+}
+
+std::optional<Message> startupMessage(std::string_view code)
+{
+    RECORD_CALL();
+    const Entry *e = find(code);
+    if (e == nullptr || e->surface != Surface::StartupPrompt)
+    {
+        return std::nullopt;
+    }
+    return phrasesOf(*e, {}, {});
 }
 
 void resetForTests()
