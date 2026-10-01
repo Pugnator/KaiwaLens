@@ -81,6 +81,9 @@ function(kaiwa_ui_test_host target)
   target_compile_definitions(${target} PRIVATE
     IMGUI_ENABLE_TEST_ENGINE
     IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=1
+    # Off: a failing test's frame is taken by the host itself, the frame
+    # after the failing check (spec 032 US2), not by the engine at the
+    # test's end, when the test has already put the screen back.
     IMGUI_TEST_ENGINE_ENABLE_CAPTURE=0
     # Compiles appUpdateSetStateForTests, which reaches the update UI's
     # states without a network call. Not defined for any shipping target.

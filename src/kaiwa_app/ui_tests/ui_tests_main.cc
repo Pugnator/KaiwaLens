@@ -368,16 +368,14 @@ std::string g_captureLanguage;
 std::string g_captureName;  ///< requested, not yet taken
 std::string g_capturedPath; ///< the last one taken, "" if it failed
 
-void takeRequestedCapture()
+/// The back buffer - this frame, before the swap - as a 32-bit BMP at
+/// @p file. False, and no file, if there was no frame or the write failed.
+bool writeBackBufferBmp(const std::filesystem::path &file)
 {
-    if (g_captureName.empty())
-    {
-        return;
-    }
     int w = 0;
     int h = 0;
     glfwGetFramebufferSize(overlayWindow, &w, &h);
-    g_capturedPath.clear();
+    bool saved = false;
     if (w > 0 && h > 0)
     {
         std::vector<unsigned char> pixels(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
@@ -386,10 +384,8 @@ void takeRequestedCapture()
         // BGRA, bottom row first: exactly the layout a 32-bit BMP stores.
         glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_BYTE, pixels.data());
 
-        const std::filesystem::path dir = std::filesystem::path("l10n-captures") / g_captureLanguage;
         std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-        const std::filesystem::path file = dir / (g_captureName + ".bmp");
+        std::filesystem::create_directories(file.parent_path(), ec);
         // The BMP headers byte for byte, on any system (spec 026 T038):
         // BITMAPFILEHEADER and BITMAPINFOHEADER are Windows' names for them.
 #pragma pack(push, 1)
@@ -432,7 +428,7 @@ void takeRequestedCapture()
             const bool closed = std::fclose(out) == 0;
             if (written && closed)
             {
-                g_capturedPath = file.string();
+                saved = true;
             }
             else
             {
@@ -440,7 +436,81 @@ void takeRequestedCapture()
             }
         }
     }
+    return saved;
+}
+
+void takeRequestedCapture()
+{
+    if (g_captureName.empty())
+    {
+        return;
+    }
+    const std::filesystem::path file =
+        std::filesystem::path("l10n-captures") / g_captureLanguage / (g_captureName + ".bmp");
+    g_capturedPath = writeBackBufferBmp(file) ? file.string() : std::string();
     g_captureName.clear();
+}
+
+// ── A failing test's frame (spec 032 US2) ───────────────────────────
+//
+// The engine marks a test failed at the failing check itself. The loop
+// looks once per frame, after rendering and before the swap, and saves the
+// first frame after a test's first failure: the screen as the check saw
+// it, before the test goes on and puts things back. One BMP per failing
+// test in ui-test-failures/, named <group>__<name>.bmp, and the summary
+// names it. A test still running when the run gives up gets its last
+// frame the same way, as <group>__<name>__unfinished.bmp.
+constexpr const char *kFailureDir = "ui-test-failures";
+
+/// A run starts with no pictures from the last one.
+void clearFailurePictures()
+{
+    std::error_code ec;
+    std::filesystem::remove_all(kFailureDir, ec);
+}
+
+std::filesystem::path failurePicture(const ImGuiTest *t, const char *suffix = "")
+{
+    return std::filesystem::path(kFailureDir) / (std::string(t->Category) + "__" + t->Name + suffix + ".bmp");
+}
+
+/// Tests whose failure frame was taken (or tried) this run.
+std::set<const ImGuiTest *> g_failureFramed;
+
+/// Once per frame, before the swap: the frame of each newly failed test.
+void takeFailureFrames(ImGuiTestEngine *engine, bool pastDeadline)
+{
+    ImVector<ImGuiTest *> all;
+    ImGuiTestEngine_GetTestList(engine, &all);
+    for (ImGuiTest *t : all)
+    {
+        if (t->Output.Status == ImGuiTestStatus_Error && g_failureFramed.insert(t).second)
+        {
+            (void)writeBackBufferBmp(failurePicture(t));
+        }
+        else if (pastDeadline && t->Output.Status == ImGuiTestStatus_Running)
+        {
+            (void)writeBackBufferBmp(failurePicture(t, "__unfinished"));
+        }
+    }
+}
+
+/// " -> path" for a saved picture, " (no frame to save)" otherwise.
+std::string pictureNote(const std::filesystem::path &picture)
+{
+    std::error_code ec;
+    return std::filesystem::exists(picture, ec) ? " -> " + picture.generic_string() : " (no frame to save)";
+}
+
+/// KAIWA_UI_TESTS_FAIL_ON_PURPOSE=<group>/<name>: that test fails at its
+/// failHereOnPurpose() check, with its screen up, as a real failing check
+/// would - to prove a failure leaves its picture (spec 018 T014). Read by
+/// this test host only; no shipping program has it.
+bool failHereOnPurpose(ImGuiTestContext *ctx)
+{
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) the program never writes its environment
+    const char *wanted = std::getenv("KAIWA_UI_TESTS_FAIL_ON_PURPOSE");
+    return wanted != nullptr && std::string(ctx->Test->Category) + "/" + ctx->Test->Name == wanted;
 }
 
 /// Asks the loop for a capture of the current screen and waits for it.
@@ -1701,6 +1771,7 @@ void registerTests(ImGuiTestEngine *engine)
         showWordCardForTest("\xE5\xAE\x89\xE5\x85\xA8"); // 安全, which records 危険 as its opposite
         IM_CHECK_NO_RET(waitForCardContent(ctx));
         ctx->Yield(4);
+        IM_CHECK_NO_RET(!failHereOnPurpose(ctx)); // spec 032 T011: the card is up here
         ImGuiWindow *header = ctx->WindowInfo("//###KaiwaLensWordInfo/##card_header").Window;
         IM_CHECK_NO_RET(header != nullptr);
         if (header != nullptr)
@@ -2656,6 +2727,7 @@ int main(int argc, char **argv)
     testIo.ConfigVerboseLevel = ImGuiTestVerboseLevel_Info;
     testIo.ConfigVerboseLevelOnError = ImGuiTestVerboseLevel_Debug;
     testIo.ConfigLogToTTY = true; // a failing step must NAME itself in CI output
+    clearFailurePictures();       // a failing test leaves its frame (spec 032 US2)
     registerTests(engine);
     ImGuiTestEngine_Start(engine, ImGui::GetCurrentContext());
     ImGuiTestEngine_QueueTests(engine, ImGuiTestGroup_Tests, only.c_str());
@@ -2753,6 +2825,8 @@ int main(int argc, char **argv)
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         takeRequestedCapture(); // before the swap: the back buffer is this frame
+        const bool pastDeadline = glfwGetTime() > deadline;
+        takeFailureFrames(engine, pastDeadline); // the same buffer, for a test that just failed
 
         glfwSwapBuffers(overlayWindow);
         ImGuiTestEngine_PostSwap(engine);
@@ -2763,7 +2837,7 @@ int main(int argc, char **argv)
         {
             break;
         }
-        if (glfwGetTime() > deadline)
+        if (pastDeadline)
         {
             (void)std::fprintf(stderr, "UI tests: 300s deadline hit; aborting\n");
             break;
@@ -2796,12 +2870,18 @@ int main(int argc, char **argv)
         // Never queued is not a failure: --only runs some of them.
         if (t->Output.Status == ImGuiTestStatus_Error)
         {
-            (void)std::fprintf(stderr, "UI tests: FAILED %s/%s\n", t->Category, t->Name);
+            (void)std::fprintf(stderr, "UI tests: FAILED %s/%s%s\n", t->Category, t->Name,
+                               pictureNote(failurePicture(t)).c_str());
         }
-        else if (t->Output.Status == ImGuiTestStatus_Queued || t->Output.Status == ImGuiTestStatus_Running ||
-                 t->Output.Status == ImGuiTestStatus_Suspended)
+        else if (t->Output.Status == ImGuiTestStatus_Running || t->Output.Status == ImGuiTestStatus_Suspended)
         {
-            (void)std::fprintf(stderr, "UI tests: DID NOT FINISH %s/%s\n", t->Category, t->Name);
+            (void)std::fprintf(stderr, "UI tests: DID NOT FINISH %s/%s%s\n", t->Category, t->Name,
+                               pictureNote(failurePicture(t, "__unfinished")).c_str());
+        }
+        else if (t->Output.Status == ImGuiTestStatus_Queued)
+        {
+            // Never started: no frame is this test's.
+            (void)std::fprintf(stderr, "UI tests: DID NOT FINISH %s/%s (not started)\n", t->Category, t->Name);
         }
     }
 

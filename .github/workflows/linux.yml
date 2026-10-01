@@ -280,6 +280,7 @@ jobs:
           ui_tests.log
           build/bin/log.txt
           build/bin/l10n-captures
+          build/bin/ui-test-failures
         if-no-files-found: ignore
         retention-days: 14
 
