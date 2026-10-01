@@ -30,10 +30,7 @@ struct Popup
 {
     Model model;
     std::vector<JText::Token> tokens;
-    /// The layout, cached per ImGui context (the host's and the test host's
-    /// fonts differ), since the font does not change under it.
-    std::optional<JText::Layout> layout;
-    ImGuiContext *layoutContext = nullptr;
+    LayoutCache layout;
     std::string lastHovered; ///< The hover debounce: the word last requested.
 };
 
@@ -53,7 +50,6 @@ PopupInteraction::WordPosition g_pinned;
 PopupInteraction::WordPosition g_shown;
 
 constexpr float kDefaultResultOpacity = 1.0f; ///< Only if the setting is missing; it ships as 0.7.
-constexpr float kPad = 4.0f;                  ///< The box's padding, kBoxPad in the overlay.
 
 float resultOpacity()
 {
@@ -172,28 +168,6 @@ bool execute(Popup &popup, const PopupInteraction::Decision &decision)
     }
 }
 
-std::vector<JText::Token> tokensOf(const Model &model)
-{
-    std::vector<JText::Token> tokens;
-    tokens.reserve(model.words.size());
-    int hue = 0;
-    for (const auto &word : model.words)
-    {
-        JText::Token token;
-        token.text = word.text;
-        token.actionable = word.word;
-        token.span = word.span;
-        // Five hues cycled over the words that are words, so neighbours
-        // differ - the palette role the card's examples use, measured on
-        // the popup's ground like every other text role.
-        token.role = word.word ? static_cast<JText::ColourRole>(static_cast<int>(JText::ColourRole::PopupWord0) +
-                                                                (hue++ % KaiwaPalette::kExampleWords))
-                               : JText::ColourRole::Ink;
-        tokens.push_back(std::move(token));
-    }
-    return tokens;
-}
-
 /// Every popup as an ImGui window of the current context, at its box
 /// relative to @p origin; the decisions acted on. Returns the hit
 /// rectangles (screen pixels).
@@ -202,7 +176,6 @@ std::vector<PopupHost::Rect> drawAll(const ImVec2 &origin)
     RECORD_CALL();
     std::vector<PopupHost::Rect> hits;
     hits.reserve(g_popups.size());
-    const KaiwaPalette &palette = kaiwaTheme();
     const float opacity = resultOpacity();
     const bool pinned = wordPinned();
     // A hover is the pointer arriving at a word, as WM_MOUSEMOVE was for the
@@ -220,59 +193,9 @@ std::vector<PopupHost::Rect> drawAll(const ImVec2 &origin)
         const ImVec2 size(static_cast<float>(box.right - box.left), static_cast<float>(box.bottom - box.top));
         hits.push_back(box);
 
-        ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
-        ImGui::SetNextWindowSize(size, ImGuiCond_Always);
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, palette.popupGround);
-        ImGui::PushStyleColor(ImGuiCol_Border, palette.popupFrame);
-        ImGui::PushStyleColor(ImGuiCol_Text, palette.popupInk);
-        // The whole popup at the result opacity - ground, frame and words -
-        // as the layered RichEdit windows were (LWA_ALPHA): every colour the
-        // widget takes goes through GetColorU32, which applies it.
-        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, opacity);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(kPad, kPad));
-        const std::string name = "##popup" + std::to_string(p);
-        JText::Interaction seen;
-        bool background = false;
-        if (ImGui::Begin(name.c_str(), nullptr,
-                         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
-                             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
-                             ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
-                             ImGuiWindowFlags_NoBringToFrontOnFocus))
-        {
-            if (g_headless)
-            {
-                // In the app the host is a topmost window over the card; in
-                // the test host both are windows of one context, so the
-                // popups are kept in front here instead.
-                ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-            }
-            if (!popup.layout || popup.layoutContext != ImGui::GetCurrentContext())
-            {
-                JText::Request request;
-                request.tokens = popup.tokens;
-                request.direction = popup.model.vertical ? JText::Direction::Vertical : JText::Direction::Horizontal;
-                // Fit the recognised box itself: the window is the box plus
-                // its padding, so the drawing area is the box (R4).
-                request.fit = {(std::max)(1.0f, size.x - 2.0f * kPad), (std::max)(1.0f, size.y - 2.0f * kPad)};
-                request.lineGap = 0.0f;
-                popup.layout = JText::layout(request, JText::measureWithCurrentFont());
-                popup.layoutContext = ImGui::GetCurrentContext();
-                LOG_INFO("Popup[{}]: {}, {} words, {:.0f} px, {:.0f}x{:.0f} at {},{}\n", p,
-                         popup.model.vertical ? "vertical" : "horizontal", popup.tokens.size(), popup.layout->fontSize,
-                         size.x, size.y, box.left, box.top);
-            }
-            const ImVec2 at(ImGui::GetWindowPos().x + kPad, ImGui::GetWindowPos().y + kPad);
-            seen = JText::draw("w", *popup.layout, popup.tokens, at);
-            // A click on the popup's own ground, outside every word: the
-            // whole line, as clicking the RichEdit's border did.
-            background = seen.clicked < 0 && ImGui::IsWindowHovered(ImGuiHoveredFlags_None) &&
-                         ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-        }
-        ImGui::End();
-        ImGui::PopStyleVar(4);
-        ImGui::PopStyleColor(3);
+        const Seen seen = drawOne("##popup" + std::to_string(p), static_cast<int>(p), popup.model, popup.tokens, pos,
+                                  size, opacity, Host::Window, /*front=*/g_headless, popup.layout);
+        const bool background = seen.background;
 
         // What the pointer did, in the policy's terms.
         if (seen.clicked >= 0)

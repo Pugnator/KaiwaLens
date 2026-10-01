@@ -18,6 +18,7 @@
  */
 #pragma once
 
+#include "popup_draw.hh"
 #include "popup_host_window.hh"
 #include "popup_interaction.hh"
 
@@ -33,15 +34,7 @@ struct Rect;
 namespace KaiwaUI::Popups
 {
 
-/// One popup, as the capture presents it.
-struct Model
-{
-    PopupHost::Rect box;   ///< Screen pixels, the recognised box plus its padding.
-    bool vertical = false; ///< From the engine (OCRTextResult::vertical).
-    std::string text;      ///< The raw recognised line, for the whole-line lookup and the log.
-    std::vector<PopupInteraction::Word> words;
-    std::vector<std::string> spanSurfaces; ///< Construction surface by span index.
-};
+// Model and the drawing of one popup: popup_draw.hh (spec 031 T014).
 
 /// Replace the popups with @p models and show the host over them. In
 /// headless mode (the UI test host) the host window is not shown.

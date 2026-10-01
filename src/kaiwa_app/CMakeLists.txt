@@ -145,7 +145,10 @@ set(CPPSRC
   app_fonts.cc
   popup_host_window.cc
   ocr_popups.cc
+  popup_draw.cc
   kanji_stroke_widget.cc
+  kanji_stroke_draw.cc
+  card_pitch.cc
   word_card_model.cc
   word_relationships.cc
   flashcard_save.cc
@@ -285,6 +288,8 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   flashcard_save.cc
   furigana_layout.cc
   kanji_stroke_widget.cc
+  kanji_stroke_draw.cc
+  card_pitch.cc
   kaiwa_snippet.cc
   jtext/jtext_layout.cc
   jtext/font_tables.cc
@@ -297,6 +302,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   # The capture popups as widgets (spec 025 US2), headless here.
   popup_host_window.cc
   ocr_popups.cc
+  popup_draw.cc
   popup_interaction.cc
   popup_text.cc
   # The reading strip's drawing half (spec 022).

@@ -118,7 +118,7 @@ struct Measured
     float height = 0.0f;
 };
 
-Measured measureLine(const Line &line, float maxWidth)
+Measured measureLine(const Line &line, float maxWidth, const std::string &note)
 {
     Measured m;
     const float baseHeight = ImGui::GetTextLineHeight();
@@ -170,12 +170,12 @@ Measured measureLine(const Line &line, float maxWidth)
     m.width = std::min(inner, std::max(widest, translationWidth)) + 2.0f * kPadX;
     m.height = m.rowHeight * static_cast<float>(std::max<std::size_t>(1, m.rows.size())) + kTranslationGap +
                translationHeight + 2.0f * kPadY;
-    if (!g_note.empty())
+    if (!note.empty())
     {
         // Wrapped to the strip's width, at the translation's size.
         const float wrap = (m.width - 2.0f * kPadX) / kRubyScale;
-        const ImVec2 note = ImGui::CalcTextSize(g_note.c_str(), nullptr, false, wrap);
-        m.height += kTranslationGap + note.y * kRubyScale;
+        const ImVec2 noteSize = ImGui::CalcTextSize(note.c_str(), nullptr, false, wrap);
+        m.height += kTranslationGap + noteSize.y * kRubyScale;
     }
     return m;
 }
@@ -221,7 +221,12 @@ Rect desiredSize(float maxWidth)
     {
         return Rect{};
     }
-    const Measured m = measureLine(g_line, maxWidth);
+    return desiredSize(g_line, maxWidth, g_note);
+}
+
+Rect desiredSize(const Line &line, float maxWidth, const std::string &note)
+{
+    const Measured m = measureLine(line, maxWidth, note);
     Rect out;
     out.w = m.width;
     out.h = m.height;
@@ -230,11 +235,16 @@ Rect desiredSize(float maxWidth)
 
 Hover draw()
 {
-    Hover hover;
     if (!g_hasLine)
     {
-        return hover;
+        return Hover{};
     }
+    return draw(g_line, g_note);
+}
+
+Hover draw(const Line &line, const std::string &note)
+{
+    Hover hover;
     // Only this window's own pointer: the strip never takes focus, but it
     // does see the mouse (it is not click-through; research R1).
     const bool pointerHere = ImGui::IsWindowHovered();
@@ -243,7 +253,7 @@ Hover draw()
 
     const KaiwaPalette &palette = kaiwaTheme();
     const float avail = ImGui::GetContentRegionAvail().x + 2.0f * kPadX;
-    const Measured m = measureLine(g_line, avail);
+    const Measured m = measureLine(line, avail, note);
 
     ImDrawList *drawList = ImGui::GetWindowDrawList();
     ImFont *font = ImGui::GetFont();
@@ -253,12 +263,12 @@ Hover draw()
 
     float y = origin.y + kPadY;
 
-    if (g_line.noWordsRecognised || g_line.tokens.empty())
+    if (line.noWordsRecognised || line.tokens.empty())
     {
         // Say what was on screen, and say that none of it was a word. A
         // strip that renders blank here looks like a strip that is broken.
         drawList->AddText(font, fontSize, ImVec2(origin.x + kPadX, y), ImGui::GetColorU32(palette.ink),
-                          g_line.text.c_str());
+                          line.text.c_str());
         y += ImGui::GetTextLineHeight() + kTranslationGap;
         drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), rubyColour,
                           KaiwaUI::Text::tr("watch.no_words"));
@@ -274,9 +284,9 @@ Hover draw()
     for (const Row &row : m.rows)
     {
         JText::Request request;
-        for (std::size_t i = row.firstToken; i < row.endToken && i < g_line.tokens.size(); ++i)
+        for (std::size_t i = row.firstToken; i < row.endToken && i < line.tokens.size(); ++i)
         {
-            const Token &token = g_line.tokens[i];
+            const Token &token = line.tokens[i];
             JText::Token word;
             word.text = token.surface;
             word.rubySegments = segmentsFor(token);
@@ -317,17 +327,17 @@ Hover draw()
     hover.legend = pointingAt(ImVec2(origin.x + kPadX, y), ImVec2(sx, y + lineHeight));
 
     const float textX = origin.x + kPadX + legendWidth();
-    const std::string translation = translationText(g_line);
+    const std::string translation = translationText(line);
     drawList->AddText(font, fontSize * kRubyScale, ImVec2(textX, y), rubyColour, translation.c_str());
     const float translationRight = textX + ImGui::CalcTextSize(translation.c_str()).x * kRubyScale;
     hover.translation = pointingAt(ImVec2(textX, y), ImVec2(translationRight, y + lineHeight));
 
-    if (!g_note.empty())
+    if (!note.empty())
     {
         y += lineHeight + kTranslationGap;
         const float wrap = (m.width - 2.0f * kPadX) / kRubyScale;
         drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), ImGui::GetColorU32(palette.ink),
-                          g_note.c_str(), nullptr, wrap * kRubyScale);
+                          note.c_str(), nullptr, wrap * kRubyScale);
     }
 
     ImGui::Dummy(ImVec2(m.width, m.height));

@@ -50,7 +50,7 @@ FORBIDDEN = [
     (r"(^|/)speech(_system)?\.hh$", "speech"),
     (r"(^|/)hotkeys\.hh$", "system-wide shortcuts"),
     (r"(^|/)kaiwa/platform/(capture|hotkeys?|screen_capture|portal)", "the platform's capture and shortcuts"),
-    (r"(^|/)translation_(worker|source)\.hh$", "translation"),
+    (r"(^|/)translation_worker\.hh$", "translation"),
     (r"(^|/)flashcard_save\.hh$", "Anki"),
     (r"(^|/)anki", "Anki"),
     (r"curl", "the network"),

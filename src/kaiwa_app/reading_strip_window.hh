@@ -69,4 +69,9 @@ struct Hover
 /// Draw the line into the current ImGui window, filling it.
 Hover draw();
 
+/// The same, for a line that is not the strip's: the tour's pretend reading
+/// line (spec 031 T015). @p note as setNote's.
+Hover draw(const Line &line, const std::string &note = {});
+Rect desiredSize(const Line &line, float maxWidth, const std::string &note = {});
+
 } // namespace KaiwaUI::Strip
