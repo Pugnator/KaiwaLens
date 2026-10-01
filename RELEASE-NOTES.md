@@ -28,6 +28,9 @@ on screen.
   notification-area menu and in Settings, which lists where you are.
 - The word card shows the pitch of 日本 read にほん, and of other words
   whose reading the accent dictionary files under another name.
+- A captured line, the reading strip and the card's example sentences
+  show a sentence in the same words, and pointing at one looks up that
+  word: なる in になることがある, not 鳴子.
 
 ## 0.70.46 — More forms recognised
 

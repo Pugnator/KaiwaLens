@@ -27,6 +27,7 @@
 #include "dicts/dict_mgmt.hh"
 #include "kaiwa_runtime.hh"
 #include "nihongo/tokenizer.hh"
+#include "nihongo/segmenter.hh"
 #include "nihongo/tokenizer_dicts.hh"
 #include "nihongo/tokenizer_factory.hh"
 #include "nihongo/unicode_convert.hh"
@@ -331,12 +332,10 @@ int main(int argc, char **argv)
     }
 
     auto search = Search::DictSearch::sharedInstance();
-    Tokenizer::JMDictTokenizerDict tokenizerDict(search->jmdict.get());
-    Tokenizer::Options options;
-    options.frequency_weighted = true;
-    Tokenizer::MaxMatchTokenizer tokenizer(tokenizerDict, options);
+    // The words the overlay shows (Segmenter::words), timed as it runs them.
+    const auto tokenize = [&](const std::string &text) { return Segmenter::words(text, *search); };
     // The surface index builds once per process; the app builds it at startup.
-    (void)tokenizer.tokenize("\xe6\x97\xa5\xe6\x9c\xac");
+    (void)tokenize("\xe6\x97\xa5\xe6\x9c\xac");
 
     std::vector<fs::path> cases;
     std::error_code ec;
@@ -404,7 +403,7 @@ int main(int argc, char **argv)
                                                         tokenCount = 0;
                                                         for (const auto &item : recognised.items)
                                                         {
-                                                            tokens = tokenizer.tokenize(item.text);
+                                                            tokens = tokenize(item.text);
                                                             tokenCount += tokens.size();
                                                         }
                                                     });
@@ -414,7 +413,7 @@ int main(int argc, char **argv)
         std::string cardWord;
         for (const auto &item : recognised.items)
         {
-            for (const auto &token : tokenizer.tokenize(item.text))
+            for (const auto &token : tokenize(item.text))
             {
                 if (token.known)
                 {
@@ -481,6 +480,7 @@ int main(int argc, char **argv)
     {
         const char *word = nullptr;
         const char *note = nullptr;
+        Stage first{}; ///< The fast pass: what the hover shows first, no examples.
         Stage stage{};
         std::size_t entries = 0;
     };
@@ -491,9 +491,13 @@ int main(int argc, char **argv)
         {"\xE9\xA3\x9F\xE3\x81\xB9\xE3\x82\x8B", "a common verb"},
         {"\xE3\x81\x99\xE3\x82\x8B", "the commonest reading: 28,678 example rows"}, // é£ã¹ã
     };
-    std::printf("\ncard build, fixed words   %9s %9s %8s\n", "p50", "p95", "entries");
+    std::printf("\ncard build, fixed words   %9s %9s %9s %8s\n", "first", "p50", "p95", "entries");
     for (auto &fixed : fixedWords)
     {
+        // The worker publishes the card without examples first and fills
+        // them in after (kaiwa_snippet.cc): "first" is that first view.
+        fixed.first = summarise(timeIterations(
+            iterations, [&] { (void)buildSnippetCard(*search, fixed.word, false); }));
         const auto samples = timeIterations(iterations,
                                             [&]
                                             {
@@ -501,8 +505,8 @@ int main(int argc, char **argv)
                                                 fixed.entries = info.getWords().size();
                                             });
         fixed.stage = summarise(samples);
-        std::printf("  %-24s %9.1f %9.1f %8zu   (%s)\n", fixed.word, fixed.stage.p50, fixed.stage.p95, fixed.entries,
-                    fixed.note);
+        std::printf("  %-24s %9.1f %9.1f %9.1f %8zu   (%s)\n", fixed.word, fixed.first.p50, fixed.stage.p50,
+                    fixed.stage.p95, fixed.entries, fixed.note);
     }
     std::printf("\nCER is character error rate against the case's expected text: 0%% is perfect,\n"
                 "and it rises when the engine misreads OR drops text. Read it beside the timing:\n"
@@ -529,7 +533,8 @@ int main(int argc, char **argv)
             for (std::size_t i = 0; i < std::size(fixedWords); ++i)
             {
                 const auto &f = fixedWords[i];
-                out << "    {\"word\": \"" << f.word << "\", \"p50_ms\": " << f.stage.p50
+                out << "    {\"word\": \"" << f.word << "\", \"first_p50_ms\": " << f.first.p50
+                    << ", \"p50_ms\": " << f.stage.p50
                     << ", \"p95_ms\": " << f.stage.p95 << ", \"entries\": " << f.entries << "}"
                     << (i + 1 < std::size(fixedWords) ? "," : "") << "\n";
             }

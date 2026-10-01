@@ -1,5 +1,6 @@
 #include "dict_search.hh"
 #include "nihongo/jmdict_search.hh"
+#include "nihongo/tokenizer_dicts.hh"
 #include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
@@ -220,7 +221,15 @@ static int DictSearch_JMDICT_id_by_kanji(lua_State *L)
     std::string searchForWord(word);
     LOG_DEBUG("[LUA] Possible IDs for the word {}\n", searchForWord);
 
-    auto result = getDictSearchInstance()->jmdict->id_by_kanji(searchForWord);
+    auto &jmdict = getDictSearchInstance()->jmdict;
+    // A spelling that is no keb and no reb has no id: answered from memory.
+    // The scan asks this of every prefix of a line (Stemmer.segment), and
+    // nearly all of them are no word.
+    if (Tokenizer::indexedSurface(jmdict.get(), searchForWord) == false)
+    {
+        return luaPushVectorInt(L, std::vector<uint32_t>{});
+    }
+    auto result = jmdict->id_by_kanji(searchForWord);
     return luaPushVectorInt(L, result);
 }
 
@@ -231,7 +240,13 @@ static int DictSearch_id_by_reading(lua_State *L)
     const char *word = luaL_checkstring(L, -1);
     std::string searchForWord(word);
 
-    auto result = getDictSearchInstance()->jmdict->id_by_reading(searchForWord);
+    auto &jmdict = getDictSearchInstance()->jmdict;
+    // As IDbyKanji: no keb and no reb, no id.
+    if (Tokenizer::indexedSurface(jmdict.get(), searchForWord) == false)
+    {
+        return luaPushVectorInt(L, std::vector<uint32_t>{});
+    }
+    auto result = jmdict->id_by_reading(searchForWord);
     return luaPushVectorInt(L, result);
 }
 

@@ -7,12 +7,8 @@
 #include "ocr/ocr_engine.hh"
 #include "kaiwa_snippet.hh"
 #include "ui_text.hh"
-#include "nihongo/tokenizer.hh"
-#include "nihongo/tokenizer_factory.hh"
-#include "nihongo/tokenizer_dicts.hh"
+#include "nihongo/segmenter.hh"
 #include "nihongo/grammar/constructions.hh"
-#include "nihongo/grammar/stemmer_base.hh"
-#include "nihongo/grammar/unidic_lemmatizer_source.hh"
 #include "popup_text.hh"
 #include "ocr_popups.hh"
 #include "capture_toast.hh"
@@ -49,29 +45,6 @@ static float getSelectionOpacity()
     // never existed there, so the shipped values were dead (#284).
     return Settings::SettingsManager::get().getFloat("ocr.overlay.opacity_selection", kDefaultSelectionOpacity);
 }
-static std::string scanMergedDisplay(const std::string &raw)
-{
-    RECORD_CALL();
-    // The words, and where each ends, are the scan's (Stemmer.segment): the
-    // word scanLookupPrefix chooses at each position, so a click on a word
-    // looks up that word. Until 2026-09-30 this loop took the plain longest
-    // match itself and read 3～4個食べたら as 個食 | べ | たら.
-    std::string out;
-    bool sawJapanese = false;
-    for (const Grammar::ScanWord &word : Grammar::scanSegments(raw))
-    {
-        sawJapanese = sawJapanese || word.known;
-        if (!out.empty())
-        {
-            out += ' ';
-        }
-        out += word.text;
-    }
-    // Nothing resolved at all — dictionary probably unavailable; let the
-    // caller use the tokenizer output instead.
-    return sawJapanese ? out : std::string();
-}
-
 std::string tokenizeForDisplay(const std::string &text)
 {
     RECORD_CALL();
@@ -83,32 +56,20 @@ std::string tokenizeForDisplay(const std::string &text)
         return text; // DictSearch not ready yet (before first snippet)
     }
 
-    // Whether UniDic holds data cannot change while the app runs, and answering
-    // it opens a connection and counts a whole table — resolve it once rather
-    // than for every recognised line.
-    static const bool unidicPopulated = !DictManagement::isUniDicEmpty();
-
-    Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
-    Tokenizer::Options opts;
-    opts.morph_recheck = search->unidict && unidicPopulated;
-    // Corpus-verified (tst_tokenizer_corpus.cc): frequency weighting adds
-    // +1.5pt F1 on top of morph_recheck; bidirectional measurably hurts.
-    opts.frequency_weighted = true;
-    Grammar::UniDicLemmatizerSource morphSrc(search->unidict.get());
-    // Engine chosen by the factory (#317): MeCab when its dictionary is
-    // retained, this max-match profile as the fallback.
-    const auto tk = Tokenizer::makeTokenizer(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
-
-    const auto tokens = tk->tokenize(text);
+    // The words are the scan's (Segmenter::words): the word a click at each
+    // position looks up, so what is shown and what is looked up agree. Until
+    // 2026-09-30 the overlay took the plain longest match and read
+    // 3～4個食べたら as 個食 | べ | たら; until 2026-10-01 it read the scan
+    // only on the render thread and fell back to a tokenizer of its own.
     std::string out;
-    out.reserve(text.size() + tokens.size());
-    for (const auto &t : tokens)
+    out.reserve(text.size() + text.size() / 2);
+    for (const auto &word : Segmenter::words(text, *search))
     {
         if (!out.empty())
         {
             out += ' ';
         }
-        out += t.text;
+        out += word.text;
     }
     return out.empty() ? text : out;
 }
@@ -305,10 +266,10 @@ void destroyOcrPopups()
 }
 
 /// One popup's model (spec 025): the recognised box, which way it runs,
-/// the raw line, and its words - the scan-merged display when the
-/// dictionary is up (認めました whole, ならない as the lexicalised
-/// expression), the tokenizer's words otherwise, the raw text as the last
-/// resort - with the construction spans the grammar finds in the line.
+/// the raw line, and its words - tokenizeForDisplay's (認めました whole,
+/// ならない as the lexicalised expression), the raw text when the
+/// dictionary is not up - with the construction spans the grammar finds in
+/// the line.
 static KaiwaUI::Popups::Model buildPopupModel(const KaiwaUI::PopupHost::Rect &box, const std::string &text,
                                               const std::string &displayText, bool vertical)
 {
@@ -318,8 +279,9 @@ static KaiwaUI::Popups::Model buildPopupModel(const KaiwaUI::PopupHost::Rect &bo
     model.vertical = vertical;
     model.text = text;
 
-    const std::string merged = scanMergedDisplay(text);
-    const std::string display = !merged.empty() ? merged : (displayText.empty() ? text : displayText);
+    // The OCR worker splits each line before it gets here (main.cc); a line
+    // that reached us some other way is split now.
+    const std::string display = !displayText.empty() ? displayText : tokenizeForDisplay(text);
     std::string joined;
     std::vector<std::size_t> starts; // codepoint offset of each word in `joined`
     std::size_t cp = 0;

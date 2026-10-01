@@ -437,4 +437,9 @@ std::vector<std::string> MaxMatchTokenizer::words(std::string_view utf8) const
     }
     return result;
 }
+
+CharClass classifyCodepoint(char32_t c)
+{
+    return classify(c);
+}
 } // namespace Tokenizer

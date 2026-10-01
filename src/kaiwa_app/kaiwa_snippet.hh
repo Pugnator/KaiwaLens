@@ -16,7 +16,6 @@
 #include <unordered_map>
 #include <vector>
 #include <readerwriterqueue.h>
-#include "nihongo/tokenizer_factory.hh"
 
 using namespace moodycamel;
 
@@ -44,11 +43,8 @@ class WordInfo
     ///        lookup came from a token. Kept so the card can put the reading
     ///        over the conjugated word the user is actually looking at
     ///        (#289 §3); empty when the entry was reached some other way.
-    /// @param tokenizer Cuts the example sentences into words; the card
-    ///        builder lends it the one it already made. Without it the
-    ///        examples are plain text.
-    explicit WordInfo(uint32_t id, bool includeExamples = true, std::string surface = {},
-                      const Tokenizer::ITokenizer *tokenizer = nullptr);
+    /// The example sentences are cut into words by Segmenter::words.
+    explicit WordInfo(uint32_t id, bool includeExamples = true, std::string surface = {});
     void addReading(const std::string &reading)
     {
         auto cleaned = trimTrailingWhitespaceCopy(reading);

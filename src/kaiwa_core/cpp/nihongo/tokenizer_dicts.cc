@@ -134,6 +134,21 @@ JMDictTokenizerDict::JMDictTokenizerDict(Search::DictSearch::JMDICT *jmdict) : j
 {
 }
 
+std::optional<bool> indexedSurface(Search::DictSearch::JMDICT *jmdict, std::string_view utf8)
+{
+    if (jmdict == nullptr)
+    {
+        return std::nullopt;
+    }
+    auto &index = surfaceIndex();
+    std::call_once(index.once, [jmdict] { buildSurfaceIndex(*jmdict); });
+    if (!index.ready)
+    {
+        return std::nullopt;
+    }
+    return index.forms.contains(UnicodeConvert::detail::utf8ToUtf32(utf8));
+}
+
 bool JMDictTokenizerDict::contains(std::u32string_view word) const
 {
     if (jm_ == nullptr)

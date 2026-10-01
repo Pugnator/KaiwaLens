@@ -1,6 +1,9 @@
 /**
  * @file tokenizer_wrapper.cc
- * @brief Lua bindings for the Maximum Matching tokenizer.
+ * @brief Lua bindings for the tokenizer engine.
+ *
+ * The engine as Segmenter::engine configures it, for comparing engines; a
+ * line's words, as every surface shows them, are `Stemmer.segment`.
  *
  * Exposes a global `Tokenizer` table with:
  *   - `Tokenizer.tokenize(text)` → array of { text, start, end, known, dict_id }
@@ -8,11 +11,8 @@
  */
 
 #include "dict_search.hh"
-#include "dicts/dict_mgmt.hh"
-#include "nihongo/tokenizer.hh"
+#include "nihongo/segmenter.hh"
 #include "nihongo/tokenizer_dicts.hh"
-#include "nihongo/tokenizer_factory.hh"
-#include "nihongo/grammar/unidic_lemmatizer_source.hh"
 #include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
@@ -25,18 +25,6 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
     return Search::DictSearch::sharedInstance();
 }
 
-/// Single source of truth for the Lua tokenizer's options, so tokenize()
-/// and words() cannot disagree about segmentation (#265).
-/// Corpus-verified (tst_tokenizer_corpus.cc): frequency weighting improves
-/// segmentation on top of morph_recheck; bidirectional measurably hurts.
-static Tokenizer::Options defaultTokenizerOptions()
-{
-    Tokenizer::Options opts;
-    opts.morph_recheck = !DictManagement::isUniDicEmpty();
-    opts.frequency_weighted = true;
-    return opts;
-}
-
 static int Tokenizer_tokenize(lua_State *L)
 {
     RECORD_CALL();
@@ -44,9 +32,7 @@ static int Tokenizer_tokenize(lua_State *L)
     const char *input = luaL_checkstring(L, 1);
     auto &ds = getDictSearchInstance();
     Tokenizer::JMDictTokenizerDict dict(ds->jmdict.get());
-    Tokenizer::Options opts = defaultTokenizerOptions();
-    Grammar::UniDicLemmatizerSource morphSrc(ds->unidict.get());
-    const auto tk = Tokenizer::makeTokenizer(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+    const auto tk = Segmenter::engine(dict, *ds);
     const std::vector<Tokenizer::Token> tokens = tk->tokenize(input);
 
     lua_createtable(L, static_cast<int>(tokens.size()), 0);
@@ -85,13 +71,9 @@ static int Tokenizer_words(lua_State *L)
     const char *input = luaL_checkstring(L, 1);
     auto &ds = getDictSearchInstance();
     Tokenizer::JMDictTokenizerDict dict(ds->jmdict.get());
-
-    // Must use the same options as Tokenizer.tokenize, or words() and
-    // tokenize() disagree about where the boundaries are for the same input
-    // (#265). Options are constructed identically here and there.
-    Tokenizer::Options opts = defaultTokenizerOptions();
-    Grammar::UniDicLemmatizerSource morphSrc(ds->unidict.get());
-    const auto tk = Tokenizer::makeTokenizer(dict, opts, opts.morph_recheck ? &morphSrc : nullptr);
+    // The same engine as Tokenizer.tokenize, or the two disagree about where
+    // the boundaries are for the same input (#265).
+    const auto tk = Segmenter::engine(dict, *ds);
 
     return luaPushVectorString(L, tk->words(input));
 }

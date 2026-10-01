@@ -53,9 +53,7 @@
 
 #include "imgui.h"
 #include "lookup_log.hh"
-#include "nihongo/tokenizer.hh"
-#include "nihongo/tokenizer_dicts.hh"
-#include "nihongo/tokenizer_factory.hh"
+#include "nihongo/segmenter.hh"
 
 #include "ocr/image_utils.hh"
 #include "ocr/ocr_manager.hh"
@@ -241,15 +239,10 @@ std::vector<KaiwaUI::Strip::Token> tokenizeForStrip(const std::string &text)
         return out;
     }
 
-    Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
-    Tokenizer::Options opts;
-    const auto tokenizer = Tokenizer::makeTokenizer(dict, opts, nullptr);
-    if (!tokenizer)
-    {
-        return out;
-    }
-
-    for (const Tokenizer::Token &token : tokenizer->tokenize(text))
+    // The words the overlay shows for the same line (Segmenter::words).
+    // Until 2026-10-01 the strip ran the tokenizer with no options at all,
+    // neither the overlay's words nor the engine's shipping profile.
+    for (const Tokenizer::Token &token : Segmenter::words(text, *search))
     {
         if (token.text.empty())
         {

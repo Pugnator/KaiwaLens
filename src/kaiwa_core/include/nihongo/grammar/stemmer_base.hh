@@ -162,6 +162,10 @@ struct ScanWord
 {
     std::string text;
     bool known = false;
+    /// On a known word, the JMdict headword that validated it: the word
+    /// itself, or what it deinflects to (食べたら → 食べる, 勉強しています →
+    /// 勉強). Empty otherwise.
+    std::string base;
 };
 
 /**

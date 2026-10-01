@@ -12,6 +12,7 @@
 #include "nihongo/tokenizer.hh"
 #include "nihongo/tokenizer_dicts.hh"
 #include "nihongo/tokenizer_factory.hh"
+#include "nihongo/segmenter.hh"
 #include "nihongo/kanji_similarity.hh"
 #include "nihongo/grammar/lemmatizer.hh"
 #include "nihongo/grammar/unidic_lemmatizer_source.hh"
@@ -108,6 +109,7 @@ static int runCli(int argc, char *argv[])
     bool doUpdateModels = false;
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
+    bool tokenizeEngine = false;
     bool listDictionaries = false;
     std::string readerCorpusOut;
     std::string corpusManifestUrl;
@@ -138,13 +140,16 @@ static int runCli(int argc, char *argv[])
     app.add_option("--make-reader-corpus", readerCorpusOut,
                    "Write the reader's published corpus - everything, verified - to this path");
     app.add_option("--config", configOverride, "Override configuration file path");
-    app.add_option("--tokenize", tokenizeInput, "Tokenize a Japanese string into dictionary words");
+    app.add_option("--tokenize", tokenizeInput,
+                   "Split a Japanese string into words, as the overlay, the strip and the card show it");
+    app.add_flag("--engine-tokens", tokenizeEngine,
+                 "Tokenize: the tokenizer engine's tokens instead, to compare engine profiles");
     app.add_flag("--bidirectional", tokenizeBidirectional,
-                 "Tokenize: run forward+backward and keep the cleaner result");
+                 "Engine tokens: run forward+backward and keep the cleaner result");
     app.add_flag("--frequency-weighted,--freq-weighted", tokenizeFreqWeighted,
-                 "Tokenize: prefer higher-frequency words on ties");
+                 "Engine tokens: prefer higher-frequency words on ties");
     app.add_flag("--morph-recheck", tokenizeMorphRecheck,
-                 "Tokenize: re-segment all-hiragana tokens before verb auxiliaries using UniDic");
+                 "Engine tokens: re-segment all-hiragana tokens before verb auxiliaries using UniDic");
     app.add_option("--similar-kanji-pack", similarKanjiOut,
                    "Generate a YAML pack of visually similar kanji (KanjiVG component overlap) to the given file");
     app.add_flag("--find-sentences", findSentences,
@@ -652,11 +657,6 @@ static int runCli(int argc, char *argv[])
                 q.bind(static_cast<int>(i + 1), likes[i]);
             }
 
-            Tokenizer::JMDictTokenizerDict tokDict(search->jmdict.get());
-            Tokenizer::Options opts;
-            opts.morph_recheck = search->unidict && !DictManagement::isUniDicEmpty();
-            Grammar::UniDicLemmatizerSource morphSrc(search->unidict.get());
-            const auto tk = Tokenizer::makeTokenizer(tokDict, opts, opts.morph_recheck ? &morphSrc : nullptr);
 
             std::size_t shown = 0;
             std::size_t scanned = 0;
@@ -673,7 +673,7 @@ static int runCli(int argc, char *argv[])
                     // that is what they are.
                     std::size_t words = 0;
                     std::size_t known = 0;
-                    for (const auto &tok : tk->tokenize(sentence))
+                    for (const auto &tok : Segmenter::words(sentence, *search))
                     {
                         if (!tok.known)
                         {
@@ -920,6 +920,37 @@ static int runCli(int argc, char *argv[])
         }
 
         return 0;
+    }
+    else if (!tokenizeInput.empty() && !tokenizeEngine)
+    {
+        // What the app shows for this line (Segmenter::words), so a report
+        // about a popup can be reproduced here; until 2026-10-01 this printed
+        // the engine's tokens, which no surface but the strip showed.
+        try
+        {
+            auto search = Search::DictSearch::sharedInstance();
+            if (!search->jmdict)
+            {
+                std::cerr << "Tokenize failed: no JMdict (are the dictionaries built?)" << std::endl;
+                return 1;
+            }
+            const auto words = Segmenter::words(tokenizeInput, *search);
+            std::cout << words.size() << " word(s) [segmenter]:" << std::endl;
+            for (const auto &t : words)
+            {
+                std::cout << "  [" << t.start << '-' << t.end << "] " << t.text << (t.known ? "  known" : "  unknown");
+                if (t.dict_id)
+                {
+                    std::cout << " id=" << *t.dict_id;
+                }
+                std::cout << std::endl;
+            }
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "Tokenize failed: " << e.what() << " (are the dictionaries built?)" << std::endl;
+            return 1;
+        }
     }
     else if (!tokenizeInput.empty())
     {

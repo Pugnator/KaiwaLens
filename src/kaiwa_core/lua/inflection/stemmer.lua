@@ -601,6 +601,12 @@ local halfwidth_map = {
 --- Convert half-width kana to full-width; returns nil when nothing changed.
 --- Combining voiced marks (ﾞ/ﾟ) merge into the preceding kana.
 local function halfwidth_to_fullwidth(text)
+    -- Everything this rewrites is U+FF61..U+FF9F, which UTF-8 writes as
+    -- EF BD or EF BE then a byte: without those the answer is nil, and the
+    -- scan asks this of every prefix that missed (Stemmer.segment).
+    if not text:find("\239[\189\190]") then
+        return nil
+    end
     local voiced = {
         ["カ"] = "ガ", ["キ"] = "ギ", ["ク"] = "グ", ["ケ"] = "ゲ", ["コ"] = "ゴ",
         ["サ"] = "ザ", ["シ"] = "ジ", ["ス"] = "ズ", ["セ"] = "ゼ", ["ソ"] = "ゾ",
@@ -640,6 +646,11 @@ local function halfwidth_to_fullwidth(text)
 end
 
 local function katakana_to_hiragana(text)
+    -- Katakana (U+30A1..U+30F6) is E3 82 A1..BF or E3 83 80..B6 in UTF-8:
+    -- without those there is nothing to convert.
+    if not text:find("\227\130[\161-\191]") and not text:find("\227\131[\128-\182]") then
+        return nil
+    end
     local out = {}
     local changed = false
     for _, cp in utf8.codes(text) do
@@ -1140,12 +1151,14 @@ local function is_japanese_cp(cp)
         or cp == 0x3005 -- 々
 end
 
---- Whether @p prefix is worth looking up: a dictionary word as written
---- (nouns, compounds, expressions), or text that deinflects to a word the
---- dictionary confirms in the class the rule chain says.
+--- The dictionary headword that makes @p prefix worth looking up: @p
+--- prefix itself when it is a dictionary word as written (nouns, compounds,
+--- expressions), or the form it deinflects to when the dictionary confirms
+--- that form in the class the rule chain says (食べたら → 食べる; 勉強した →
+--- 勉強, the noun a サ変 compound is listed under). False when neither.
 local function lookup_worthy(prefix)
     if exists_in_jmdict(prefix) then
-        return true
+        return prefix
     end
     if deinflector then
         local ok, results = pcall(deinflector.deinflect, prefix)
@@ -1154,7 +1167,12 @@ local function lookup_worthy(prefix)
                 if result.text ~= prefix then
                     for _, class in ipairs(deinflector.conditionNames(result.conditions)) do
                         if validates_with(chain_class_matchers[class], result.text) then
-                            return true
+                            -- 勉強する validates as a サ変 compound, and its
+                            -- entry is the noun's: JMdict has 勉強 only.
+                            if not exists_in_jmdict(result.text) and class == "vs" then
+                                return result.text:sub(1, -#"する" - 1)
+                            end
+                            return result.text
                         end
                     end
                 end
@@ -1205,14 +1223,19 @@ local function scan_run(run)
         local stop = offsets[first + count]
         return run:sub(offsets[first], (stop or (#run + 1)) - 1)
     end
-    function state.isWorthy(first, count)
+    --- The dictionary form that validates the word (see lookup_worthy),
+    --- or false.
+    function state.baseOf(first, count)
         local text = state.text(first, count)
-        local known = state.worthy[text]
-        if known == nil then
-            known = lookup_worthy(text)
-            state.worthy[text] = known
+        local base = state.worthy[text]
+        if base == nil then
+            base = lookup_worthy(text)
+            state.worthy[text] = base
         end
-        return known
+        return base
+    end
+    function state.isWorthy(first, count)
+        return state.baseOf(first, count) ~= false
     end
     function state.isBoundary(offset)
         if offset == state.length then
@@ -1283,20 +1306,28 @@ end
 --- word by word as scanPrefix chooses them, so that what is shown and what
 --- a click looks up agree. Until 2026-09-30 the overlay built this in C++
 --- from the plain longest match, which read 3～4個食べたら as 個食 | べ | たら.
---- @return array of {text = string, known = boolean}. Characters no word
---- takes and everything that is not Japanese (digits, latin, punctuation)
---- come as unknown entries, adjacent ones joined.
+--- Every place that shows a line as words reads it from here, through
+--- Segmenter::words in C++ (the overlay, the watch strip, the card's
+--- examples, kaiwa_cli --tokenize); until 2026-10-01 each of them but the
+--- overlay ran the C++ tokenizer with options of its own, and one sentence
+--- came out three ways.
+--- @return array of {text = string, known = boolean, base = string}. base,
+--- on known words only, is the headword that validated the word (see
+--- lookup_worthy): the word itself, or what it deinflects to (食べたら →
+--- 食べる, 勉強しています → 勉強). Characters no
+--- word takes and everything that is not Japanese (digits, latin,
+--- punctuation) come as unknown entries, adjacent ones joined.
 function Stemmer.segment(text)
     local words = {}
     if type(text) ~= "string" or text == "" then
         return words
     end
-    local function add(piece, known)
+    local function add(piece, known, base)
         local last = words[#words]
         if not known and last and not last.known then
             last.text = last.text .. piece
         else
-            table.insert(words, {text = piece, known = known})
+            table.insert(words, {text = piece, known = known, base = base})
         end
     end
     for _, run in ipairs(runs_of(text)) do
@@ -1308,7 +1339,7 @@ function Stemmer.segment(text)
             while first <= state.length do
                 local count = word_at(state, first)
                 if count then
-                    add(state.text(first, count), true)
+                    add(state.text(first, count), true, state.baseOf(first, count))
                     first = first + count
                 else
                     add(state.text(first, 1), false)

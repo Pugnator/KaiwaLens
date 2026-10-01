@@ -223,9 +223,10 @@ TEST(FuriganaDisplay, AnnotatesTheFormOnScreenRatherThanTheDictionaryForm)
 TEST(FuriganaDisplay, AnnotatesTheShortUnitsMeCabActuallyProduces)
 {
     // The shapes that reach the card in practice, taken from what the shipping
-    // tokenizer emits (kaiwa_cli --tokenize): MeCab splits 高くて into 高く|て
-    // and 食べさせられた into 食べ|させ|られ|た, so the surface handed to the
-    // card is a bare stem, not the full conjugation. Those stems are exactly
+    // tokenizer engine emits (kaiwa_cli --tokenize --engine-tokens): MeCab
+    // splits 高くて into 高く|て and 食べさせられた into 食べ|させ|られ|た, so
+    // the surface handed to the card is a bare stem, not the full
+    // conjugation. Those stems are exactly
     // the tokens the stemmer fallback resolves to a dictionary entry, which is
     // where scanned and dictionary forms diverge — and therefore the only
     // place this feature can fire at all.

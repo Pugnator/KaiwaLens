@@ -40,6 +40,9 @@ enum class CharClass
     Other
 };
 
+/// The class of codepoint @p c, as a token's @ref Token::klass carries it.
+KAIWA_API CharClass classifyCodepoint(char32_t c);
+
 /// A single token produced by the tokenizer.
 struct Token
 {

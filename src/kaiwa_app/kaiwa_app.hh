@@ -311,7 +311,7 @@ void drawKaiwa_watchWindow();
 /// strip never took the window.
 void releaseWatchStrip();
 
-/// Tokenize @p text and join the tokens with spaces for display in OCR popups.
+/// @p text as the OCR popups show it: Segmenter::words joined with spaces.
 /// Dictionary-backed and therefore too slow for the render thread — call it
 /// from the OCR worker (see OCRManager::setResultPostProcessor).
 std::string tokenizeForDisplay(const std::string &text);

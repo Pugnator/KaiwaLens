@@ -560,6 +560,7 @@ std::vector<ScanWord> scanSegments(const std::string &utf8)
                     lua_getfield(L, entryIndex, "known");
                     word.known = lua_toboolean(L, -1) != 0;
                     lua_pop(L, 1);
+                    word.base = readStringValue(L, entryIndex, "base");
                     if (!word.text.empty())
                     {
                         words.push_back(std::move(word));

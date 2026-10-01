@@ -3,10 +3,8 @@
 #include "lookup_log.hh"
 #include "kana_proc.hh"
 #include "nihongo/unicode_convert.hh"
-#include "nihongo/tokenizer.hh"
+#include "nihongo/segmenter.hh"
 #include "nihongo/tokenizer_dicts.hh"
-#include "nihongo/tokenizer_factory.hh"
-#include "nihongo/grammar/unidic_lemmatizer_source.hh"
 #include "nihongo/grammar/constructions.hh"
 #include "logger/log.hpp"
 #include <algorithm>
@@ -472,17 +470,10 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         return newInfo;
     }
 
-    // ── Step 1: tokenize the snippet so each word is looked up independently ──
-    Tokenizer::JMDictTokenizerDict tokDict(search.jmdict.get());
-    Tokenizer::Options opts;
-    // The memoised probe, not a count query per card (#380).
-    opts.morph_recheck = search.unidict && search.unidict->available();
-    Grammar::UniDicLemmatizerSource morphSrc(search.unidict.get());
-    // Engine chosen by the factory (#317). MeCab tokens carry the same
-    // known/dict_id shape, so the stemmer-fallback flow below is unchanged.
-    const auto tk = Tokenizer::makeTokenizer(tokDict, opts, opts.morph_recheck ? &morphSrc : nullptr);
-
-    const std::vector<Tokenizer::Token> tokens = tk->tokenize(snippetText);
+    // ── Step 1: the snippet as words, so each word is looked up independently ──
+    // The words the overlay shows (Segmenter::words): a hovered word comes
+    // back whole, and a whole line (Enter) in the words it was shown in.
+    const std::vector<Tokenizer::Token> tokens = Segmenter::words(snippetText, search);
     LOG_DEBUG("Snippet '{}' tokenised into {} token(s)\n", snippetText, tokens.size());
 
     // Candidate entries, with enough context to rank them (#337).
@@ -819,7 +810,7 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         }
 
         LOG_DEBUG("  Adding WordInfo id={} surface='{}'\n", candidate.id, candidate.surface);
-        newInfo.addWordInfo(WordInfo(candidate.id, includeExamples, candidate.surface, tk.get()));
+        newInfo.addWordInfo(WordInfo(candidate.id, includeExamples, candidate.surface));
     }
     newInfo.ok = true;
     return newInfo;
@@ -865,19 +856,18 @@ static std::string utf8Between(const std::string &utf8, std::size_t fromCp, std:
 
 /// The sentence cut into words, each with what the dictionary says of it,
 /// so the card can colour and explain it the way the popups do a captured
-/// line. Text the tokenizer skipped is kept as plain runs, so the sentence
-/// on the card is the sentence in the corpus.
-static std::vector<ExampleToken>
-describeExampleWords(Search::DictSearch &search, const Tokenizer::ITokenizer *tokenizer, const std::string &sentence)
+/// line: in the same words (Segmenter::words). Text no word took is kept as
+/// plain runs, so the sentence on the card is the sentence in the corpus.
+static std::vector<ExampleToken> describeExampleWords(Search::DictSearch &search, const std::string &sentence)
 {
     RECORD_CALL();
     std::vector<ExampleToken> words;
-    if (!tokenizer || !search.jmdict)
+    if (!search.jmdict)
     {
         return words;
     }
     std::size_t covered = 0;
-    for (const auto &token : tokenizer->tokenize(sentence))
+    for (const auto &token : Segmenter::words(sentence, search))
     {
         if (token.start > covered)
         {
@@ -916,7 +906,7 @@ describeExampleWords(Search::DictSearch &search, const Tokenizer::ITokenizer *to
     return words;
 }
 
-WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface, const Tokenizer::ITokenizer *tokenizer)
+WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface)
     : surface_(std::move(surface))
 {
     RECORD_CALL();
@@ -983,7 +973,7 @@ WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface, const
         {
             example.translation = trimTrailingWhitespaceCopy(translations.front());
         }
-        example.tokens = describeExampleWords(*search, tokenizer, example.japanese);
+        example.tokens = describeExampleWords(*search, example.japanese);
         addExample(std::move(example));
         ++addedExamples;
     }

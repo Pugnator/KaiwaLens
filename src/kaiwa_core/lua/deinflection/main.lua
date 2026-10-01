@@ -233,27 +233,68 @@ end
 compileConditions(transformsModule.conditions)
 compileTransforms(transformsModule.transforms)
 
--- ── Engine ──────────────────────────────────────────────────────────────
-
-local function endsWith(text, suffix)
-    -- Every string ends with the empty suffix. This case must be handled
-    -- explicitly: text:sub(-0) is text:sub(0), which Lua evaluates to the
-    -- whole string, so the generic path would compare "見せ" == "" and say
-    -- no. That silently disabled every zero-suffix rule — notably the bare
-    -- continuative-stem rule r("", "る", {masu}, {v1}), which meant a stem
-    -- reached by stripping an auxiliary (見せなさい -> 見せ, 食べにくい ->
-    -- 食べ) could never be closed back to its dictionary form.
-    if suffix == "" then
-        return true
+-- Every rule by the suffix it strips, each with its place in the table, and
+-- the byte lengths those suffixes come in. deinflect() asks the index for
+-- the text's own endings rather than testing every rule against the text:
+-- the scan deinflects every prefix of a line (Stemmer.segment), and testing
+-- each of the table's rules on each state was most of what a line cost.
+-- Matches are taken in table order, so the results are the same.
+local rulesBySuffix = {} -- suffix_in -> array of {order, transform, rule}
+local suffixLengths = {} -- distinct #suffix_in, ascending
+do
+    local order, lengths = 0, {}
+    for _, transform in ipairs(compiledTransforms) do
+        for _, rule in ipairs(transform.rules) do
+            order = order + 1
+            local list = rulesBySuffix[rule.suffix_in]
+            if not list then
+                list = {}
+                rulesBySuffix[rule.suffix_in] = list
+            end
+            table.insert(list, {order = order, transform = transform, rule = rule})
+            lengths[#rule.suffix_in] = true
+        end
     end
-    if #suffix > #text then
-        return false
+    for length in pairs(lengths) do
+        table.insert(suffixLengths, length)
     end
-    return text:sub(-#suffix) == suffix
+    table.sort(suffixLengths)
 end
+
+-- ── Engine ──────────────────────────────────────────────────────────────
 
 local function conditionsMatch(current, ruleIn)
     return current == 0 or (current & ruleIn) ~= 0
+end
+
+local function byOrder(a, b)
+    return a.order < b.order
+end
+
+--- The rules whose suffix @p text ends with and whose conditions @p
+--- conditions meets, in table order.
+local function rulesFor(text, conditions)
+    local matches = {}
+    for _, length in ipairs(suffixLengths) do
+        if length > #text then
+            break
+        end
+        -- Every string ends with the empty suffix, and it must be asked for
+        -- explicitly: text:sub(-0) is the whole string. Missing it once
+        -- disabled every zero-suffix rule, notably the bare continuative
+        -- stem r("", "る", {masu}, {v1}), so 見せなさい -> 見せ could never
+        -- close back to 見せる.
+        local list = rulesBySuffix[length == 0 and "" or text:sub(-length)]
+        if list then
+            for _, entry in ipairs(list) do
+                if conditionsMatch(conditions, entry.rule.cond_in) then
+                    table.insert(matches, entry)
+                end
+            end
+        end
+    end
+    table.sort(matches, byOrder)
+    return matches
 end
 
 --- Deinflect @p text.
@@ -278,32 +319,29 @@ function Deinflector.deinflect(text)
     while index <= #results and #results < MAX_RESULTS do
         local current = results[index]
         if #current.trace < MAX_TRACE_DEPTH then
-            for _, transform in ipairs(compiledTransforms) do
-                for _, rule in ipairs(transform.rules) do
-                    if conditionsMatch(current.conditions, rule.cond_in) and endsWith(current.text, rule.suffix_in) then
-                        local produced = current.text:sub(1, #current.text - #rule.suffix_in) .. rule.suffix_out
-                        if #produced > 0 then
-                            local key = produced .. "|" .. tostring(rule.cond_out)
-                            if not seen[key] then
-                                seen[key] = true
-                                local trace = {}
-                                local ids = {}
-                                for _, frame in ipairs(current.trace) do
-                                    table.insert(trace, frame)
-                                end
-                                for _, id in ipairs(current.ids) do
-                                    table.insert(ids, id)
-                                end
-                                table.insert(trace, transform.name)
-                                table.insert(ids, transform.id)
-                                table.insert(results, {
-                                    text = produced,
-                                    conditions = rule.cond_out,
-                                    trace = trace,
-                                    ids = ids
-                                })
-                            end
+            for _, entry in ipairs(rulesFor(current.text, current.conditions)) do
+                local transform, rule = entry.transform, entry.rule
+                local produced = current.text:sub(1, #current.text - #rule.suffix_in) .. rule.suffix_out
+                if #produced > 0 then
+                    local key = produced .. "|" .. tostring(rule.cond_out)
+                    if not seen[key] then
+                        seen[key] = true
+                        local trace = {}
+                        local ids = {}
+                        for _, frame in ipairs(current.trace) do
+                            table.insert(trace, frame)
                         end
+                        for _, id in ipairs(current.ids) do
+                            table.insert(ids, id)
+                        end
+                        table.insert(trace, transform.name)
+                        table.insert(ids, transform.id)
+                        table.insert(results, {
+                            text = produced,
+                            conditions = rule.cond_out,
+                            trace = trace,
+                            ids = ids
+                        })
                     end
                 end
             end

@@ -42,7 +42,18 @@ local entries = {
     ["所"] = "noun (common) (futsuumeishi)",
     ["所で"] = "conjunction",
     ["です"] = "auxiliary verb",
-    ["す"] = "noun (common) (futsuumeishi)"
+    ["す"] = "noun (common) (futsuumeishi)",
+    -- JLPTで「0点」になることがある？ (reported 2026-10-01): なるこ is 鳴子,
+    -- "clapper", and the plain longest match took it, stranding と.
+    ["で"] = "particle",
+    ["点"] = "noun (common) (futsuumeishi)",
+    ["なるこ"] = "noun (common) (futsuumeishi)",
+    ["こと"] = "noun (common) (futsuumeishi)",
+    ["が"] = "particle",
+    ["ある"] = "Godan verb with 'ru' ending (irregular verb)",
+    ["ことがある"] = "expressions (phrases, clauses, etc.)",
+    -- A サ変 compound: JMdict lists the noun, never 勉強する.
+    ["勉強"] = "noun or participle which takes the aux. verb suru"
 }
 local ids, posById = {}, {}
 do
@@ -77,8 +88,11 @@ local morphemes = {
     ["柿を"] = {"柿", "を"},
     ["個食べたら胃は大丈夫"] = {"個", "食べ", "たら", "胃", "は", "大丈夫"},
     ["食べたら胃は大丈夫"] = {"食べ", "たら", "胃", "は", "大丈夫"},
+    ["個食べたら"] = {"個", "食べ", "たら"},
     ["元気になる"] = {"元気", "に", "なる"},
     ["所です"] = {"所", "です"},
+    ["になることがある"] = {"に", "なる", "こと", "が", "ある"},
+    ["なることがある"] = {"なる", "こと", "が", "ある"},
     -- UniDic offering no boundary inside: no shorter word can end on one.
     ["個食べ"] = {"個食べ"}
 }
@@ -173,6 +187,35 @@ function test_MorphemesThatDoNotSpellTheRunAreIgnored()
     withMorph(misspelled, function()
         lu.assertEquals((words("個食べたら")), {"個食", "べ", "たら"})
     end)
+end
+
+-- The line from the report of 2026-10-01: hovering な showed 鳴子 and the
+-- colours ran なるこ | とがある. なるこ ends inside UniDic's こと and なる ends
+-- on a boundary, so なる is the word; ことがある is one expression.
+function test_NaruKotoGaAru()
+    local texts, known = words("JLPTで「0点」になることがある？")
+    lu.assertEquals(texts, {"JLPT", "で", "「0", "点", "」", "に", "なる", "ことがある", "？"})
+    lu.assertEquals(known, {false, true, false, true, false, true, true, true, false})
+    lu.assertEquals(stemmer.scanPrefix("なることがある？"), "なる")
+end
+
+-- Each known word carries the dictionary form that validated it, which is
+-- what Segmenter::words resolves an entry id from: the word itself, or the
+-- form it deinflects to. Unknown runs carry none.
+function test_KnownWordsCarryTheirDictionaryForm()
+    local bases = {}
+    for _, word in ipairs(stemmer.segment("柿を3～4個食べたら")) do
+        table.insert(bases, word.base or "-")
+    end
+    lu.assertEquals(bases, {"柿", "を", "-", "個", "食べる"})
+end
+
+-- A サ変 compound's entry is the noun it is listed under.
+function test_ASuruCompoundCarriesItsNoun()
+    local segmented = stemmer.segment("勉強しています")
+    lu.assertEquals(#segmented, 1)
+    lu.assertEquals(segmented[1].text, "勉強しています")
+    lu.assertEquals(segmented[1].base, "勉強")
 end
 
 function test_EmptyAndNonJapanese()

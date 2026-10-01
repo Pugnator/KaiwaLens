@@ -26,6 +26,7 @@
 #include "dict_search.hh"
 #include "dicts/dict_mgmt.hh"
 #include "nihongo/tokenizer.hh"
+#include "nihongo/segmenter.hh"
 #include "nihongo/tokenizer_dicts.hh"
 #include "nihongo/grammar/word_analyzer.hh"
 
@@ -123,19 +124,17 @@ TEST(E2ELatency, HotkeyPathBudget)
 
     // ── Stage 2: tokenization of every recognized line ─────────────────────
     Search::DictSearch::Ptr search = Search::DictSearch::sharedInstance();
-    Tokenizer::JMDictTokenizerDict dict(search->jmdict.get());
-    Tokenizer::Options opts;
-    opts.frequency_weighted = true;
-    Tokenizer::MaxMatchTokenizer tokenizer(dict, opts);
+    // The words the overlay shows (Segmenter::words), timed as it runs them.
+    const auto tokenize = [&](const std::string &text) { return Segmenter::words(text, *search); };
 
     std::vector<Tokenizer::Token> tokens;
-    tokens = tokenizer.tokenize(ocrResult.items[0].text); // surface-index warm-up
+    tokens = tokenize(ocrResult.items[0].text); // surface-index warm-up
     const auto tokStats = stats(timeIterations(50,
                                                [&]
                                                {
                                                    for (const auto &item : ocrResult.items)
                                                    {
-                                                       tokens = tokenizer.tokenize(item.text);
+                                                       tokens = tokenize(item.text);
                                                    }
                                                }));
 
@@ -143,7 +142,7 @@ TEST(E2ELatency, HotkeyPathBudget)
     std::string word;
     for (const auto &item : ocrResult.items)
     {
-        for (const auto &token : tokenizer.tokenize(item.text))
+        for (const auto &token : tokenize(item.text))
         {
             if (token.known && token.text.size() > 3)
             {

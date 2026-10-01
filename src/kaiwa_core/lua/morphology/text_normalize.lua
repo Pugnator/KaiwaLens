@@ -82,6 +82,40 @@ local SEMI_VOICED_MARK = {
 
 -- ── Helpers ─────────────────────────────────────────────────────────────
 
+-- The scan asks for the variants of every prefix of a line that is not a
+-- word as written (Stemmer.segment), and nearly all of them hold none of the
+-- characters a normaliser rewrites. Each normaliser first asks whether its
+-- characters occur at all, by their UTF-8 bytes, and answers "nothing
+-- changed" at once when they do not; the answers are the same.
+
+-- U+3099..U+309C, the voiced and semi-voiced marks: E3 82 99..9C.
+local HAS_VOICED_MARK = "\227\130[\153-\156]"
+-- U+FF01..U+FF5E, full-width ASCII: EF BC 81..BF and EF BD 80..9E.
+local HAS_FULLWIDTH = "\239[\188\189]"
+-- U+3000, the ideographic space: E3 80 80.
+local HAS_IDEOGRAPHIC_SPACE = "\227\128\128"
+
+--- Whether collapseEmphatic(@p text, @p full) could change anything: an
+--- emphatic character, a small vowel when @p full, or a run of three or
+--- more of one character. False means it changes nothing.
+local function mayCollapse(text, full)
+    for ch in pairs(EMPHATIC) do
+        if text:find(ch, 1, true) then
+            return true
+        end
+    end
+    if full then
+        for ch in pairs(SMALL_VOWEL) do
+            if text:find(ch, 1, true) then
+                return true
+            end
+        end
+    end
+    -- One character (a lead byte and its continuation bytes) and the same
+    -- twice more.
+    return text:find("([\0-\127\194-\244][\128-\191]*)%1%1") ~= nil
+end
+
 local function toChars(text)
     local out = {}
     for _, cp in utf8.codes(text) do
@@ -95,7 +129,7 @@ end
 --- Merge a trailing voiced/semi-voiced mark into the kana before it.
 --- か + ゛ -> が. Returns nil when nothing changed.
 function M.composeVoicedMarks(text)
-    if type(text) ~= "string" or text == "" then
+    if type(text) ~= "string" or text == "" or not text:find(HAS_VOICED_MARK) then
         return nil
     end
 
@@ -124,6 +158,9 @@ end
 --- Ａ -> A, ９ -> 9, ！ -> !. Returns nil when nothing changed.
 function M.narrowAlphanumerics(text)
     if type(text) ~= "string" or text == "" then
+        return nil
+    end
+    if not text:find(HAS_FULLWIDTH) and not text:find(HAS_IDEOGRAPHIC_SPACE, 1, true) then
         return nil
     end
 
@@ -163,7 +200,7 @@ end
 ---        (がっこう would become がこう), so this level still belongs last.
 --- @return the collapsed text, or nil when nothing changed.
 function M.collapseEmphatic(text, full)
-    if type(text) ~= "string" or text == "" then
+    if type(text) ~= "string" or text == "" or not mayCollapse(text, full) then
         return nil
     end
 
