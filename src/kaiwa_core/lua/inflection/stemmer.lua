@@ -1031,14 +1031,55 @@ local function unidic_reads_as(word, lemma)
     return names_lemma(first.lemma, first.reading, lemma)
 end
 
+-- Whether @p candidate's chain passes through the short causative (待たす
+-- from 待つ). The books read a short causative as a form of its verb
+-- (lavrentiev:causative_short, p. 209, §93), while JMdict and UniDic list
+-- 待たす and 歩かす as verbs of their own, so UniDic's word is not asked for
+-- these (spec 032 T027). Named by the rule group, never by a list of verbs.
+local function through_short_causative(candidate)
+    for _, id in ipairs(candidate.ids or {}) do
+        if id == "short_causative" then
+            return true
+        end
+    end
+    return false
+end
+
+-- Whether UniDic lists @p word as a lemma of its own (歩かす, 待たす).
+local function unidic_lists_as_lemma(word)
+    if type(UnidicSearch) ~= "table" or type(UnidicSearch.lemmaCosts) ~= "function" then
+        return false
+    end
+    local ok, rows = pcall(UnidicSearch.lemmaCosts, word)
+    if not ok or type(rows) ~= "table" then
+        return false
+    end
+    for _, row in ipairs(rows) do
+        if row.lemma == word then
+            return true
+        end
+    end
+    return false
+end
+
 local function book_reading(word, chains)
-    if type(word) ~= "string" or word == "" or not exists_in_jmdict(word) then
+    if type(word) ~= "string" or word == "" then
         return nil
     end
+    -- A surface the dictionary has as an entry; or, for a short causative,
+    -- one UniDic alone lists as a verb of its own (歩かす): the books read
+    -- both as forms. Not any surface a chain happens to cross: しました
+    -- parses as the short causative of しむ, and UniDic has no such verb.
+    local headword = exists_in_jmdict(word)
+    local unidicVerb = nil
     for _, entry in ipairs(ranked_chains(chains)) do
         local candidate = entry.candidate
-        if candidate.base ~= word and not only_masu_stem(candidate) and chain_validates(candidate)
-            and unidic_reads_as(word, candidate.base) then
+        local short = through_short_causative(candidate)
+        if short and not headword and unidicVerb == nil then
+            unidicVerb = unidic_lists_as_lemma(word)
+        end
+        if (headword or (short and unidicVerb)) and candidate.base ~= word and not only_masu_stem(candidate)
+            and chain_validates(candidate) and (short or unidic_reads_as(word, candidate.base)) then
             return candidate
         end
     end
@@ -1098,6 +1139,14 @@ function Stemmer.getBestPlainForm(word)
     -- it knows, and at one strip depth the more frequent of the two wins;
     -- deeper chains still lose to a catalog word UniDic knows (来たり → 来たる).
     do
+        -- A chain through the short causative names the verb the books do,
+        -- not the short causative a catalog would stop at (待たされる is 待つ's,
+        -- not 待たす's: spec 032 T027).
+        for _, entry in ipairs(ranked_chains(results.chains)) do
+            if through_short_causative(entry.candidate) and chain_validates(entry.candidate) then
+                return entry.candidate.base
+            end
+        end
         local chain, chainDepth = nil, nil
         for _, entry in ipairs(ranked_chains(results.chains)) do
             if chain_validates(entry.candidate) then

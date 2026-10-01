@@ -1038,7 +1038,7 @@ return {
         {surface = "歩かす", lemma = "歩く", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"short_causative"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:short_causative"}, checked = "2026-10-02"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:short_causative"}, checked = "2026-10-02"},
       confirmed = "2026-09-29",
     },
     {

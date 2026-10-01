@@ -233,4 +233,11 @@ function test_Book_Kure()           expectOwnWord("くれ") end
 -- 下 written in kanji has no verb in it.
 function test_Book_Shita_Kanji()    expectOwnWord("下") end
 
+-- Short causatives (spec 032 T027): the books read 待たす as 待つ's, though
+-- JMdict and UniDic list it as a verb, and 歩かす (UniDic's alone) as 歩く's.
+-- A surface a chain merely crosses is not one: しました is not しむ's.
+function test_Book_ShortCausative_Matasu()   expectBook("待たす", "待つ") end
+function test_Book_ShortCausative_Arukasu()  expectBook("歩かす", "歩く") end
+function test_Book_ShortCausative_NotShimashita() expectOwnWord("しました") end
+
 os.exit(lu.LuaUnit.run())
