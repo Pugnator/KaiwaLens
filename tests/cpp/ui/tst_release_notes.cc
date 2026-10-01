@@ -209,3 +209,17 @@ TEST(ReleaseNotesSelection, TheShippedNotesAreScreenTextNotMarkdown)
         }
     }
 }
+
+// ──────────────────────────────────────────────────────────────────────
+// Spec 031 FR-017: whoever finished the old tour is offered the new one,
+// once, and never has it started for them.
+// ──────────────────────────────────────────────────────────────────────
+TEST(ReleaseNotes, TheNewTourIsOfferedOnceToAnOldTourGraduate)
+{
+    EXPECT_TRUE(offerNewTour(true, false, false));
+    EXPECT_FALSE(offerNewTour(true, true, false)) << "once";
+    EXPECT_FALSE(offerNewTour(true, false, true)) << "not to someone already in it";
+    EXPECT_FALSE(offerNewTour(false, false, false)) << "a newcomer gets the tour itself, not an offer";
+    // An old graduate's update is What's New, not a tour that starts itself.
+    EXPECT_EQ(decideGreeting("0.70.47", "0.70.46", true), Greeting::WhatsNew);
+}

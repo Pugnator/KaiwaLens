@@ -11,3 +11,4 @@ welcome.no_notes = No notes for this version. The full list of changes is in REL
 welcome.notes_in_english = Release notes are written in English.
 welcome.continue = Continue
 welcome.show_tour = Show me around
+welcome.new_tour = There is a new tour: KaiwaLens on a pretend screen, step by step.

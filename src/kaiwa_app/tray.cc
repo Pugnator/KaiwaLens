@@ -1,3 +1,4 @@
+#include "tour/tour_window.hh"
 #include <string>
 #include "kaiwa/platform/desktop.hh"
 #include "kaiwa/platform/platform.hh"
@@ -30,7 +31,8 @@ enum Item : int
     // 8 was Write profile now: a developer's tool, not a learner's (the
     // owner, 2026-09-29). The report is still written at exit.
     kRemoveDesktopEntry = 9, ///< Linux AppImage: out of the applications menu (FR-019)
-    kInstallDictionaries = 10
+    kInstallDictionaries = 10,
+    kShowTour = 11 ///< The tour, where the learner is in it (spec 031 T039)
 };
 
 void raiseOverlay(KaiwaMode mode)
@@ -62,6 +64,7 @@ Kaiwa::Platform::TrayMenu buildMenu()
         // screen once it was put off, which the capture toast points at.
         item(kInstallDictionaries, KaiwaUI::Text::key("tray.install_dictionaries"));
     }
+    item(kShowTour, KaiwaUI::Text::key("tray.show_tour"));
     item(kSettings, KaiwaUI::Text::key("tray.settings"));
     item(kAnki, KaiwaUI::Text::key("tray.anki"));
     if (appUpdatesOffered())
@@ -99,6 +102,10 @@ void onCommand(int id)
     RECORD_CALL();
     switch (id)
     {
+    case kShowTour:
+        LOG_DEBUG("Show me around clicked\n");
+        Tour::Window::startWhereLeft();
+        break;
     case kSettings:
         LOG_DEBUG("Settings clicked\n");
         raiseOverlay(KaiwaMode::Settings);

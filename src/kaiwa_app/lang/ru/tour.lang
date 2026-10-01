@@ -63,6 +63,8 @@ tour.everything.shortcuts.caption = Ваши сочетания клавиш п�
 tour.search.no_result = Ничего не найдено.
 # en: Next
 tour.window.next = Дальше
+# en: Start over
+tour.window.start_over = Начать сначала
 # en: Show again
 tour.window.show_again = Показать ещё раз
 # en: Skip

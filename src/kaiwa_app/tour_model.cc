@@ -109,6 +109,17 @@ void Model::start(ChapterId id, Clock::time_point now)
     }
 }
 
+void Model::startOver(Clock::time_point now)
+{
+    if (!active_)
+    {
+        return;
+    }
+    const ChapterId id = *active_;
+    states_[id] = ChapterState{};
+    start(id, now);
+}
+
 const Step *Model::current() const
 {
     if (!active_)

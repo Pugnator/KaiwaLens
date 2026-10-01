@@ -185,6 +185,11 @@ Greeting decideGreeting(const std::string &current, const std::string &lastSeen,
     return tourDone ? Greeting::None : Greeting::Tour;
 }
 
+bool offerNewTour(bool oldTourDone, bool alreadyOffered, bool newTourStarted)
+{
+    return oldTourDone && !alreadyOffered && !newTourStarted;
+}
+
 std::vector<Entry> entriesSince(const std::vector<Entry> &all, const std::string &lastSeen, const std::string &current,
                                 std::size_t max)
 {

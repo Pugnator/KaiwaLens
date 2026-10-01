@@ -26,6 +26,11 @@ namespace Tour::Window
 /// starts it from its first step (a finished chapter replays).
 void start(ChapterId chapter);
 
+/// Open the tour where the learner is in it: the chapter in progress, else
+/// the first not done, else the reading chapter again (the notification
+/// area's and Settings' Show me around, T039).
+void startWhereLeft();
+
 /// Whether the tour is on screen.
 bool open();
 
@@ -76,6 +81,8 @@ struct Snapshot
     std::map<std::string, std::pair<float, float>> parts;
     /// The pretend card's page: 0 word, 1 kanji, 2 examples.
     int cardPage = 0;
+    /// The chapter was resumed part-way and offers to start over.
+    bool resumed = false;
 };
 Snapshot snapshot();
 

@@ -352,3 +352,17 @@ TEST(TourModel, ShortcutPlaceholdersAreFilledFromTheSettings)
     EXPECT_EQ(substituteKeys("Press {key:hotkeys.nope}.", lookup), "Press {key:hotkeys.nope}.");
     EXPECT_EQ(substituteKeys("No placeholder.", lookup), "No placeholder.");
 }
+
+// ──────────────────────────────────────────────────────────────────────
+// Spec 031 T038: the resume offer's other answer starts the chapter over.
+// ──────────────────────────────────────────────────────────────────────
+TEST(TourModel, StartingOverBeginsAtTheFirstStep)
+{
+    Model model(script(), {{ChapterId::Reading, {ChapterStatus::InProgress, 2}}});
+    model.start(ChapterId::Reading, at(0));
+    ASSERT_EQ(model.stepIndex(), 2) << "it resumes first";
+    model.startOver(at(1));
+    EXPECT_EQ(model.stepIndex(), 0);
+    EXPECT_EQ(model.states().at(ChapterId::Reading), (ChapterState{ChapterStatus::InProgress, 0}));
+    EXPECT_TRUE(model.takeRecords().empty()) << "starting over is not an outcome of the step";
+}

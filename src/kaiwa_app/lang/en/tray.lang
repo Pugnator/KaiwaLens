@@ -5,6 +5,7 @@
 # Only while a dictionary is missing: opens the setup screen again after it was put off.
 tray.install_dictionaries = Install the dictionaries
 tray.settings = Settings
+tray.show_tour = Show me around
 tray.anki = Anki Deck Browser
 tray.check_updates = Check for updates
 # In place of the entry above on the macOS developer build, greyed out:

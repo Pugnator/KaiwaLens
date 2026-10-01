@@ -35,3 +35,4 @@ card.pitch.source	unidic	# the accent data's attribution names its source
 main.cc	--test-fatal: a background task failed on purpose	# the error --test-fatal throws to prove the last resort; only the tester who passed the switch sees it
 card_body.cc	strokes.	# the name of a part the card reports to the tour (Sink::placed), not interface text
 tour/tour_panels.cc	kaiwalens.org	# a domain name, where the pretend Settings say the dictionaries come from; not translated
+settings_window.cc	tour.	# the prefix of the tour's settings keys, not interface text

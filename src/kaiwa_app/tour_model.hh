@@ -187,6 +187,10 @@ class Model
     /// chapter, which is how a replay begins (US5).
     void start(ChapterId chapter, Clock::time_point now);
 
+    /// The active chapter from its first step, its saved place forgotten
+    /// (the resume offer's other answer, T038).
+    void startOver(Clock::time_point now);
+
     /// An action happened. Advances when it completes the current step.
     /// @return true when it did.
     bool event(Event event, std::string_view detail, Clock::time_point now);

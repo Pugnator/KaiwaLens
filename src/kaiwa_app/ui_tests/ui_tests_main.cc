@@ -810,6 +810,63 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "leaving_and_coming_back");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string savedReading = settings.getString("tour.reading", "not_started");
+        const std::string savedCard = settings.getString("tour.card", "not_started");
+        settings.setString("tour.reading", "done");
+        settings.setString("tour.card", "not_started");
+
+        // Into the card chapter, a step in, then leave.
+        Tour::Window::start(Tour::ChapterId::Card);
+        ctx->Yield(3);
+        ctx->ItemClick("**/###tour.window.next");
+        ctx->Yield(2);
+        ctx->ItemClick("**/###tour.window.leave");
+        ctx->Yield(2);
+        IM_CHECK(!Tour::Window::open());
+        IM_CHECK(settings.getString("tour.card", "") == "in_progress:1");
+
+        // Show me around (the notification area's and Settings' own call):
+        // back where the learner was, with the offer to start over.
+        Tour::Window::startWhereLeft();
+        ctx->Yield(3);
+        Tour::Window::Snapshot shot = Tour::Window::snapshot();
+        IM_CHECK(shot.step == "card.pitch");
+        IM_CHECK(shot.resumed);
+        IM_CHECK(ctx->ItemInfo("**/###tour.window.start_over", ImGuiTestOpFlags_NoError).ID != 0);
+        ctx->ItemClick("**/###tour.window.start_over");
+        ctx->Yield(2);
+        shot = Tour::Window::snapshot();
+        IM_CHECK(shot.step == "card.meanings");
+        IM_CHECK(!shot.resumed);
+        ctx->ItemClick("**/###tour.window.leave");
+        ctx->Yield(2);
+
+        // Settings lists the chapters with their states, each one a button away.
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(3);
+        ctx->ItemOpen("**/###settings.getting_started");
+        ctx->Yield(2);
+        // (The rows below the fold are not on screen to be found; the first
+        // one stands for them.)
+        IM_CHECK(ctx->ItemInfo("**/reading/###settings.tour.open", ImGuiTestOpFlags_NoError).ID != 0);
+        ctx->ItemClick("**/reading/###settings.tour.open");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::open());
+        IM_CHECK(Tour::Window::snapshot().step == "reading.welcome"); // a finished chapter replays
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Tour);
+        Tour::Window::leave();
+        ctx->Yield(2);
+
+        settings.setString("tour.reading", savedReading);
+        settings.setString("tour.card", savedCard);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_tour", "a_step_can_be_interrupted_replayed_skipped_and_left");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

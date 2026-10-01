@@ -83,6 +83,9 @@ struct Session
     bool forwardPending = false;
     /// When the pretend video last changed its subtitle.
     float lastSubtitle = 0.0f;
+    /// Opened part-way: until the learner moves on, the caption bar offers
+    /// to start the chapter over (T038).
+    bool resumed = false;
 };
 
 std::unique_ptr<Session> g_session;
@@ -427,6 +430,7 @@ void drawCaption(const Step &step)
     const char *again = ui::label("tour.window.show_again");
     const char *skip = ui::label("tour.window.skip");
     const char *leaveLabel = ui::label("tour.window.leave");
+    const char *over = ui::label("tour.window.start_over");
     const ImGuiStyle &style = ImGui::GetStyle();
     const auto width = [&style](const char *label)
     { return ImGui::CalcTextSize(label, nullptr, true).x + style.FramePadding.x * 2.0f; };
@@ -439,6 +443,10 @@ void drawCaption(const Step &step)
     {
         total += width(next) + style.ItemSpacing.x;
     }
+    if (s.resumed)
+    {
+        total += width(over) + style.ItemSpacing.x;
+    }
 
     // The controls on the right, one row; the words on the left, wrapped
     // short of them.
@@ -448,6 +456,12 @@ void drawCaption(const Step &step)
     ImGui::SetCursorPos(ImVec2(controlsX, start.y));
     bool moved = false;
     bool left = false;
+    bool startOver = false;
+    if (s.resumed)
+    {
+        startOver = kaiwaButton(over);
+        ImGui::SameLine();
+    }
     if (showOnly)
     {
         if (kaiwaPrimaryButton(next) || ImGui::IsKeyPressed(ImGuiKey_Enter, false))
@@ -494,8 +508,17 @@ void drawCaption(const Step &step)
         leave();
         return;
     }
+    if (startOver)
+    {
+        s.resumed = false;
+        s.model->startOver(wallNow());
+        saveStates(s.model->states());
+        showStep();
+        return;
+    }
     if (moved)
     {
+        s.resumed = false;
         afterModelMoved();
     }
 }
@@ -539,10 +562,36 @@ void start(ChapterId chapter)
         g_session.reset();
         return;
     }
+    g_session->resumed = g_session->model->stepIndex() > 0;
     showStep();
     saveStates(g_session->model->states());
     LOG_INFO("Tour: {} chapter, step {}\n", chapterKey(chapter), g_session->model->stepIndex());
     kaiwaCurrentMode.store(KaiwaMode::Tour, std::memory_order_relaxed);
+}
+
+void startWhereLeft()
+{
+    const ChapterStates states = loadStates();
+    const ChapterId order[] = {ChapterId::Reading, ChapterId::Card, ChapterId::Watch, ChapterId::Everything};
+    for (const ChapterId id : order)
+    {
+        const auto it = states.find(id);
+        if (it != states.end() && it->second.status == ChapterStatus::InProgress)
+        {
+            start(id);
+            return;
+        }
+    }
+    for (const ChapterId id : order)
+    {
+        const auto it = states.find(id);
+        if (it == states.end() || it->second.status == ChapterStatus::NotStarted)
+        {
+            start(id);
+            return;
+        }
+    }
+    start(ChapterId::Reading);
 }
 
 bool open()
@@ -808,6 +857,7 @@ Snapshot snapshot()
         out.parts[name] = {centre.x, centre.y};
     }
     out.cardPage = static_cast<int>(s.screen.cardPage);
+    out.resumed = s.resumed;
     return out;
 }
 

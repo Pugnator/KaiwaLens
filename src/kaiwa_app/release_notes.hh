@@ -92,6 +92,14 @@ enum class Greeting
 Greeting decideGreeting(const std::string &current, const std::string &lastSeen, bool tourDone);
 
 /**
+ * @brief Whether What's New offers the new tour (spec 031 FR-017).
+ *
+ * Once, to a learner who finished spec 023's tour, until it has been offered
+ * or they have started the new one themselves. Never a start: an offer.
+ */
+bool offerNewTour(bool oldTourDone, bool alreadyOffered, bool newTourStarted);
+
+/**
  * @brief The entries the reader has not seen, newest first.
  *
  * Everything newer than @p lastSeen and no newer than @p current, so a

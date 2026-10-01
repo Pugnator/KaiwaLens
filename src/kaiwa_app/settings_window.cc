@@ -1,3 +1,5 @@
+#include "tour/tour_chapters.hh"
+#include "tour/tour_window.hh"
 #include "imgui.h"
 #include "misc/cpp/imgui_stdlib.h"
 #include "backends/imgui_impl_glfw.h"
@@ -814,16 +816,58 @@ void drawKaiwa_settingsWindow()
         ImGui::Spacing();
         if (ImGui::CollapsingHeader(ui::label("settings.getting_started")))
         {
+            // The tour takes this window; Settings is left (spec 031 TD-1).
             if (ImGui::Button(ui::label("settings.show_tour")))
             {
-                KaiwaUI::Welcome::showTour();
-                kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
+                Tour::Window::startWhereLeft();
             }
             ImGui::SameLine();
             if (ImGui::Button(ui::label("settings.whats_new")))
             {
                 KaiwaUI::Welcome::showWhatsNew();
                 kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
+            }
+            // Each chapter of the tour, where the learner is in it, and the
+            // way into it (spec 031 FR-016).
+            if (ImGui::BeginTable("##tour_chapters", 3, ImGuiTableFlags_SizingFixedFit))
+            {
+                for (const Tour::Chapter &chapter : Tour::pretendScript())
+                {
+                    const char *key = Tour::chapterKey(chapter.id);
+                    const Tour::ChapterState state = Tour::stateFromString(
+                        Settings::SettingsManager::get().getString(std::string("tour.") + key, "not_started"));
+                    ImGui::PushID(key);
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(ui::tr(chapter.title.c_str()));
+                    ImGui::TableNextColumn();
+                    switch (state.status)
+                    {
+                    case Tour::ChapterStatus::NotStarted:
+                        ImGui::TextDisabled("%s", ui::tr("settings.tour.not_started"));
+                        break;
+                    case Tour::ChapterStatus::InProgress:
+                        ImGui::TextDisabled(
+                            "%s", ui::fill("settings.tour.in_progress",
+                                           {{"index", ui::number(static_cast<long long>(state.step) + 1)},
+                                            {"count", ui::number(static_cast<long long>(chapter.steps.size()))}})
+                                      .c_str());
+                        break;
+                    case Tour::ChapterStatus::Done:
+                        ImGui::TextDisabled("%s", ui::tr("settings.tour.done"));
+                        break;
+                    case Tour::ChapterStatus::Skipped:
+                        ImGui::TextDisabled("%s", ui::tr("settings.tour.skipped"));
+                        break;
+                    }
+                    ImGui::TableNextColumn();
+                    if (ImGui::SmallButton(ui::label("settings.tour.open")))
+                    {
+                        Tour::Window::start(chapter.id);
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
             }
         }
 

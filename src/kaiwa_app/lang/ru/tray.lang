@@ -6,6 +6,8 @@
 tray.install_dictionaries = Установить словари
 # en: Settings
 tray.settings = Настройки
+# en: Show me around
+tray.show_tour = Пройти экскурсию
 # en: Anki Deck Browser
 tray.anki = Колоды Anki
 # en: Check for updates

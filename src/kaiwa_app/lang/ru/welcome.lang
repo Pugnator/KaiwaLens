@@ -12,6 +12,8 @@ welcome.no_notes = Для этой версии нет описания изме
 welcome.continue = Продолжить
 # en: Show me around
 welcome.show_tour = Пройти экскурсию
+# en: There is a new tour: KaiwaLens on a pretend screen, step by step.
+welcome.new_tour = Есть новая экскурсия: KaiwaLens на учебном экране, шаг за шагом.
 
 # en: Release notes are written in English.
 welcome.notes_in_english = Описание изменений написано на английском языке.

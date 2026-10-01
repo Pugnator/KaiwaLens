@@ -37,6 +37,7 @@ tour.everything.theme.caption = Switch the theme. Only this picture changes.
 tour.everything.shortcuts.caption = Your shortcuts are listed in Settings.
 tour.search.no_result = Nothing found for that.
 tour.window.next = Next
+tour.window.start_over = Start over
 tour.window.show_again = Show again
 tour.window.skip = Skip
 tour.window.leave = Leave

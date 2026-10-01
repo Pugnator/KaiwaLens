@@ -55,6 +55,8 @@ struct State
     Screen screen = Screen::Hidden;
     std::vector<Release::Entry> notes;
     std::string version;
+    /// What's New offers the new tour this time (FR-017).
+    bool offerTour = false;
 };
 
 State g_state;
@@ -112,6 +114,21 @@ void drawWhatsNew()
     ImGui::TextColored(palette.accentText, "%s", ui::fill("welcome.heading", {{"version", KAIWA_VERSION}}).c_str());
     ImGui::SetWindowFontScale(0.5f);
     ImGui::Spacing();
+    // The new tour, offered once to whoever finished the old one (spec 031
+    // FR-017): the offer is the line and the Show me around below it.
+    if (g_state.offerTour)
+    {
+        kaiwaHint(ui::tr("welcome.new_tour"));
+        ImGui::Spacing();
+        auto &settings = Settings::SettingsManager::get();
+        if (!settings.getBool("tour.offered", false))
+        {
+            settings.setBool("tour.offered", true);
+#ifndef KAIWA_UI_TESTS
+            settings.save();
+#endif
+        }
+    }
     // The notes are English whatever the interface language (FR-024):
     // say so, rather than let them read as a translation that failed.
     if (!g_state.notes.empty() && ui::currentCode() != "en")
@@ -192,6 +209,8 @@ void armAtStartup()
     case Release::Greeting::WhatsNew:
         g_state.notes = Release::entriesSince(Release::embeddedNotes(), lastSeen, current);
         g_state.screen = Screen::WhatsNew;
+        g_state.offerTour = Release::offerNewTour(tourDone, settings.getBool("tour.offered", false),
+                                                  settings.getString("tour.reading", "not_started") != "not_started");
         markSeen();
         LOG_INFO("Welcome: updated {} -> {}, {} release note(s)\n", lastSeen, current, g_state.notes.size());
         break;

@@ -172,6 +172,16 @@ settings.hotkeys.rebind = Измените их в разделе `hotkeys:` ф�
 settings.getting_started = Первые шаги
 # en: Show me around
 settings.show_tour = Пройти экскурсию
+# en: Not started
+settings.tour.not_started = Не начата
+# en: Step {index} of {count}
+settings.tour.in_progress = Шаг {index} из {count}
+# en: Done
+settings.tour.done = Пройдена
+# en: Skipped
+settings.tour.skipped = Пропущена
+# en: Open
+settings.tour.open = Открыть
 # en: What's new
 settings.whats_new = Что нового
 # en: Licences & acknowledgements
