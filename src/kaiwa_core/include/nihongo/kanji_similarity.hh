@@ -20,6 +20,9 @@
 #include "kaiwa_api.hh"
 
 #include <cstdint>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -73,5 +76,56 @@ struct SimilarKanji
 KAIWA_API std::vector<SimilarKanji> mostSimilarKanji(const KanjiComponents &target,
                                                      const std::vector<KanjiComponents> &pool, std::size_t limit,
                                                      float minScore = 0.25f);
+
+/// One look-alike of a kanji, for the card (spec 032 US7, spec 011 D002-D003).
+struct LookAlike
+{
+    uint32_t codepoint = 0;
+    std::string literal; ///< the kanji itself, UTF-8
+    float score = 0.0f;
+    /// The components the target has and this one lacks, and the reverse:
+    /// the multiset difference of the two decompositions ("彳" against "扌").
+    std::vector<std::string> onlyInTarget;
+    std::vector<std::string> onlyInThis;
+};
+
+/**
+ * @brief The look-alikes of any kanji, from the downloaded corpus.
+ *
+ * The pool - every kanji KANJIDIC knows, with its KanjiVG decomposition and
+ * stroke count - is read once (load); each kanji's look-alikes are scored
+ * on demand by mostSimilarKanji and kept. About seven thousand comparisons
+ * of a few components each: milliseconds, so nothing is stored in the
+ * corpus (spec 032 research R10). The data is KanjiVG's and KANJIDIC2's,
+ * both CC BY-SA, and stays in the downloaded corpus. Thread-safe: the card
+ * loads the pool on a worker and asks from the main thread.
+ */
+class KAIWA_API LookAlikes
+{
+  public:
+    /// Read the pool from @p corpusPath; false, with nothing loaded, when
+    /// the corpus has no KanjiVG decompositions or cannot be opened.
+    bool load(const std::string &corpusPath);
+    bool loaded() const;
+
+    /// Up to @p limit look-alikes of @p codepoint above the scorer's
+    /// threshold, most similar first; empty for a kanji with none, or
+    /// before load().
+    std::vector<LookAlike> find(uint32_t codepoint, std::size_t limit = 8);
+
+    /// The pool as loaded, and each kanji's KANJIDIC JLPT level (0: none).
+    std::vector<KanjiComponents> pool() const;
+    int jlptLevel(uint32_t codepoint) const;
+    std::string literal(uint32_t codepoint) const;
+
+  private:
+    mutable std::mutex mutex_;
+    bool loaded_ = false;
+    std::vector<KanjiComponents> pool_;
+    std::map<uint32_t, std::size_t> index_; ///< codepoint -> position in pool_
+    std::map<uint32_t, std::string> literals_;
+    std::map<uint32_t, int> jlpt_;
+    std::map<uint32_t, std::vector<LookAlike>> cache_;
+};
 
 } // namespace Nihongo

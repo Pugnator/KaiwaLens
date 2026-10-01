@@ -90,6 +90,7 @@ set(TESTCASE_UNICODE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_practice_words.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_kanji_strokes.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_kanji_similarity.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_look_alikes.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_sense_tags.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/nihongo/tst_stemmer.cc
     # The reference-cell parser under the card's opposites (spec 021).
