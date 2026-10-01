@@ -230,7 +230,7 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
     try
     {
         Grammar::Stemmer stemmer(word);
-        const auto candidates = collectCandidates(stemmer, word);
+        auto candidates = collectCandidates(stemmer, word);
 
         ValidationResult bestCompatible;
         int bestCompatibleScore = std::numeric_limits<int>::min();
@@ -279,6 +279,19 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
         // an inflection, not the word as written; it competes with the other
         // derived readings (spec 032 T026: 帰ろう had come out as 返る).
         const std::string bookLemma = stemmer.bookLemma();
+        // The book's word is always weighed: Lua names it from the rule
+        // chains (Stemmer.bookLemma), but the candidates come from the plain
+        // forms, which can miss it - したり gave したる and no する, すれば
+        // only itself (spec 032 T026). Its class is the dictionary's to say.
+        if (!bookLemma.empty() && std::none_of(candidates.begin(), candidates.end(),
+                                               [&bookLemma](const Candidate &c) { return c.form == bookLemma; }))
+        {
+            Candidate book;
+            book.form = bookLemma;
+            book.type = CandidateType::Generic;
+            book.preferred = true;
+            candidates.push_back(book);
+        }
         auto candidateTier = [&bookLemma](const Candidate &candidate, const ValidationResult &attempt)
         {
             if (!bookLemma.empty() && candidate.type != CandidateType::Original && candidate.form == bookLemma)
@@ -320,7 +333,12 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
                 continue;
             }
 
-            const bool posCompatible = isPosCompatible(candidate.type, attempt.pos);
+            // The book's word is compatible whatever the stemmer's class hint
+            // said: Lua validated its chain, and its class is the dictionary's
+            // (spec 032 T026: する for すれば carried an ichidan hint).
+            const bool isBookWord =
+                !bookLemma.empty() && candidate.type != CandidateType::Original && candidate.form == bookLemma;
+            const bool posCompatible = isBookWord || isPosCompatible(candidate.type, attempt.pos);
             const int score = scoreCandidate(candidate, attempt, posCompatible);
 
             if (posCompatible)

@@ -1127,4 +1127,25 @@ TEST_F(WordAnalyzerTest, AnInflectedSurfaceUniDicKnowsIsNotTheWordAsWritten)
     }
 }
 
+/*
+ * Spec 032 T026: the book's word (Stemmer.bookLemma) is always weighed, and
+ * counts whatever class hint the stemmer gave its plain form. すれば had
+ * する among its candidates with an ichidan hint, so the expression すれば
+ * won; ありえない never had ある at all (grammar corpus: conditional_ba,
+ * potential_uru).
+ */
+TEST_F(WordAnalyzerTest, TheBooksWordIsAlwaysWeighed)
+{
+    const std::vector<std::pair<const char *, const char *>> cases = {
+        {"\xE3\x81\x99\xE3\x82\x8C\xE3\x81\xB0", "\xE3\x81\x99\xE3\x82\x8B"}, // すれば -> する
+        {"\xE3\x81\x82\xE3\x82\x8A\xE3\x81\x88\xE3\x81\xAA\xE3\x81\x84",
+         "\xE3\x81\x82\xE3\x82\x8B"}, // ありえない -> ある
+    };
+    for (const auto &[word, lemma] : cases)
+    {
+        SCOPED_TRACE(word);
+        EXPECT_EQ(analyzer->analyze(word).dictionary_form, lemma);
+    }
+}
+
 } // anonymous namespace
