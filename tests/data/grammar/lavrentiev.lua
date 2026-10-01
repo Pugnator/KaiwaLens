@@ -184,7 +184,7 @@ return {
         {surface = "新しく", lemma = "新しい", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"adj_derivation"}, generators = {"adverbialForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:adj_derivation"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:adj_derivation"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -247,7 +247,7 @@ return {
         {surface = "寒かったろう", lemma = "寒い", class = "adj-i", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"adj_derivation", "darou", "ta"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:adj_derivation", "rule:darou", "rule:ta"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:adj_derivation", "rule:darou", "rule:ta"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -919,7 +919,7 @@ return {
         {surface = "来よう", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"volitional", "mashou"}, generators = {"volitionalSuggestiveForm"}, patterns = {"volitional-intent", "invitation"}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:mashou", "rule:masu", "rule:volitional"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mashou", "rule:masu", "rule:volitional"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -959,7 +959,7 @@ return {
         {surface = "静かだったら", lemma = "静か", class = "adj-na", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tara", "ta", "na_adjective"}, generators = {}, patterns = {"conditional-tara"}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:na_adjective", "rule:ta", "rule:tara"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:na_adjective", "rule:ta", "rule:tara"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {

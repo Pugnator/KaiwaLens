@@ -271,8 +271,15 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
         // 返る for 帰ろう, あつかう for あつかった and 食べさす for 食べさせる,
         // where the stemmer, ranking by the rule table and UniDic, had 帰る,
         // あつい and 食べる.
+        //
+        // The surface's own tier is for a surface that is a word of its own:
+        // JMdict's entry, or UniDic's with the surface as its lemma. UniDic
+        // also knows inflected surfaces - 帰ろう, under its lexeme 返る, which
+        // UniDic files 帰る under - and such a match is one more reading of
+        // an inflection, not the word as written; it competes with the other
+        // derived readings (spec 032 T026: 帰ろう had come out as 返る).
         const std::string bookLemma = stemmer.bookLemma();
-        auto candidateTier = [&bookLemma](const Candidate &candidate)
+        auto candidateTier = [&bookLemma](const Candidate &candidate, const ValidationResult &attempt)
         {
             if (!bookLemma.empty() && candidate.type != CandidateType::Original && candidate.form == bookLemma)
             {
@@ -280,7 +287,9 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             }
             if (candidate.type == CandidateType::Original)
             {
-                return 2;
+                const bool inflectedInUniDic = attempt.source == "UniDic" && !attempt.dictionary_form.empty() &&
+                                               attempt.dictionary_form != candidate.form;
+                return inflectedInUniDic ? 0 : 2;
             }
             return candidate.preferred ? 1 : 0;
         };
@@ -329,7 +338,7 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             LOG_DEBUG("WordAnalyzer::analyze - candidate '{}' assigned score {}",
                       attempt.dictionary_form.empty() ? candidate.form : attempt.dictionary_form, score);
 
-            const int tier = candidateTier(candidate);
+            const int tier = candidateTier(candidate, attempt);
 
             if (tier < 2 && score > bestDerivedScore)
             {
