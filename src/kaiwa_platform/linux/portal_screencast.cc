@@ -40,6 +40,8 @@ PipeWire::Streams g_streams;
 ServiceState g_state = ServiceState::Unavailable;
 std::string g_lastError;
 std::chrono::steady_clock::time_point g_lastGrab;
+AskLatch g_ask;          ///< no dialog again until the learner acts (T021)
+bool g_hadFrame = false; ///< the open session has delivered a frame
 
 /// The X root window's size: the coordinates XWayland gives our windows,
 /// and so the selection's. A connection of the capture's own, under
@@ -342,6 +344,13 @@ Image grab(const Rect &area)
         g_state = ServiceState::Unavailable;
         return fail("this desktop offers no ScreenCast portal");
     }
+    if (!g_streams.isOpen() && !g_ask.mayAsk())
+    {
+        // Refused or revoked: asked again only on the learner's next action,
+        // never by a Watch tick (contracts/refusal-codes.md rule 2).
+        g_state = ServiceState::Refused;
+        return {};
+    }
     if (!g_streams.isOpen())
     {
         std::string reason;
@@ -355,6 +364,10 @@ Image grab(const Rect &area)
         g_state = ServiceState::WaitingPermission;
         if (!startSession(*bus, portal->second, readToken(), kDialogTimeoutMs, fresh, g_state, error))
         {
+            if (g_state == ServiceState::Refused)
+            {
+                g_ask.refused();
+            }
             return fail(error);
         }
         if (!fresh.restoreToken.empty())
@@ -376,6 +389,7 @@ Image grab(const Rect &area)
         }
         g_session = fresh;
         g_state = ServiceState::Ready;
+        g_hadFrame = false;
     }
     g_lastGrab = std::chrono::steady_clock::now();
 
@@ -412,8 +426,20 @@ Image grab(const Rect &area)
     // The first frame takes the stream's negotiation; later ones are there.
     if (!g_streams.latestFrame(stream.nodeId, frame, 3000, error))
     {
+        if (g_hadFrame)
+        {
+            // A stream that was sending and has stopped: the desktop's "stop
+            // sharing". Released, said once, and not asked for again until
+            // the learner acts (spec 032 T021).
+            release(bus);
+            g_state = ServiceState::Refused;
+            g_ask.refused();
+            return fail(
+                Refusal::withCode(Refusal::ScreenRevoked, "the desktop stopped sharing the screen (" + error + ")"));
+        }
         return fail(error);
     }
+    g_hadFrame = true;
     const Rect monitor = stream.width > 0 && stream.height > 0 ? Rect{stream.x, stream.y, stream.width, stream.height}
                                                                : Rect{stream.x, stream.y, frame.width, frame.height};
     const Rect pixels = mapAreaToImage(logical, monitor, frame.width, frame.height);
@@ -447,6 +473,16 @@ Image grab(const Rect &area)
               stream.nodeId, image.width, image.height, image.originX, image.originY);
     g_lastError.clear();
     return image;
+}
+
+void learnerAsked()
+{
+    std::lock_guard lock(g_mutex);
+    if (!g_ask.mayAsk())
+    {
+        LOG_INFO("ScreenCapture (portal): the learner asked again; the sharing dialog may be shown\n");
+    }
+    g_ask.learnerAsked();
 }
 
 std::string lastError()

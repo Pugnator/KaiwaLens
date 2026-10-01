@@ -47,6 +47,32 @@ void closeSession(DBus::Connection &bus, const std::string &handle);
 int streamFor(const std::vector<Portal::Stream> &streams, const Rect &area);
 
 /// ScreenCapture::grab for a Wayland session.
+/// Whether the screen-sharing dialog may be shown again (spec 032 T021,
+/// contracts/refusal-codes.md rule 2). After the learner refuses it, or the
+/// desktop stops sharing, grab() answers "refused" at once and asks nothing
+/// until the learner acts again - a capture pressed, Watch started - which
+/// the application says through ScreenCapture::askPermission().
+struct AskLatch
+{
+    bool latched = false;
+
+    void refused()
+    {
+        latched = true;
+    }
+    void learnerAsked()
+    {
+        latched = false;
+    }
+    bool mayAsk() const
+    {
+        return !latched;
+    }
+};
+
+/// The learner acted again: the dialog may be shown on the next grab().
+void learnerAsked();
+
 Image grab(const Rect &area);
 std::string lastError();
 ServiceState state();

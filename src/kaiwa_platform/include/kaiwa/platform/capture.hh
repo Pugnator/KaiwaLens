@@ -62,8 +62,11 @@ ServiceState state();
 bool permitted();
 
 /// Ask the system for that permission: on macOS its own prompt, the first
-/// time only, and the program's entry in System Settings. Nothing elsewhere.
-/// The application explains first (FR-006); grab() never asks by itself.
+/// time only, and the program's entry in System Settings. On a Linux portal
+/// desktop, after the learner refused the sharing dialog (or the desktop
+/// stopped sharing), grab() asks nothing until this is called on the
+/// learner's next action (spec 032 T021). Nothing on Windows. The
+/// application explains first (FR-006); grab() never asks by itself.
 void askPermission();
 
 } // namespace ScreenCapture

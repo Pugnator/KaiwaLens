@@ -24,6 +24,12 @@ bool ensureScreenPermission()
     // is found granted, so a later refusal is explained again.
     constexpr const char *kExplained = "capture.screen_recording_explained";
     auto &settings = Settings::SettingsManager::get();
+    // A refusal is asked about again only now, on the learner's own action
+    // (spec 032 T021): never by a Watch tick.
+    if (Capture::state() == Kaiwa::Platform::ServiceState::Refused)
+    {
+        Capture::askPermission();
+    }
     if (Capture::permitted())
     {
         if (settings.getBool(kExplained, false))

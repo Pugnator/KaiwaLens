@@ -492,6 +492,21 @@ void drawKaiwa_watchWindow()
         const Kaiwa::Platform::Image capture =
             Kaiwa::Platform::ScreenCapture::grab({static_cast<int>(g_watch.x), static_cast<int>(g_watch.y),
                                                   static_cast<int>(g_watch.w), static_cast<int>(g_watch.h)});
+        // A refused or stopped share says so once, where Watch is, rather
+        // than leave Watch looking at nothing (spec 032 T021).
+        static bool toldRefused = false;
+        if (capture.empty() && Kaiwa::Platform::ScreenCapture::state() == Kaiwa::Platform::ServiceState::Refused)
+        {
+            if (!toldRefused)
+            {
+                toldRefused = true;
+                showCaptureFailed(g_watch.x, g_watch.y, /*refused=*/true, Kaiwa::Platform::ScreenCapture::lastError());
+            }
+        }
+        else if (!capture.empty())
+        {
+            toldRefused = false;
+        }
         {
             cv::Mat frame = Kaiwa::OCR::imageToMat(capture);
             if (!frame.empty() && frameChanged(frame))

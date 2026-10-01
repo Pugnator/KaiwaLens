@@ -268,6 +268,9 @@ bool permitted()
 
 void askPermission()
 {
+    // The learner acted again after a refusal: on a portal desktop the
+    // sharing dialog may be shown on the next grab (spec 032 T021).
+    PortalCapture::learnerAsked();
 }
 } // namespace ScreenCapture
 

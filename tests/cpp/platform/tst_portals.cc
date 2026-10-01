@@ -386,6 +386,20 @@ TEST(PortalRules, TheRequestPathIsTheSenderWithTheToken)
     EXPECT_NE(Portal::newToken(), Portal::newToken());
 }
 
+// Spec 032 T021: after a refusal the dialog is not shown again by itself -
+// a Watch tick would otherwise ask every 400 ms - only after the learner
+// acts again (ScreenCapture::askPermission on their next capture).
+TEST(PortalRules, ARefusalIsNotAskedAgainUntilTheLearnerAsks)
+{
+    PortalCapture::AskLatch ask;
+    EXPECT_TRUE(ask.mayAsk());
+    ask.refused();
+    EXPECT_FALSE(ask.mayAsk());
+    EXPECT_FALSE(ask.mayAsk()) << "asking twice does not lift it";
+    ask.learnerAsked();
+    EXPECT_TRUE(ask.mayAsk());
+}
+
 TEST(PortalRules, StreamForPicksTheScreenWithMostOfTheSelection)
 {
     const std::vector<Portal::Stream> streams = {{42, 0, 0, 1920, 1080, 1}, {43, 1920, 0, 1280, 1024, 1}};
