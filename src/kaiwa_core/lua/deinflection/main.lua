@@ -352,6 +352,48 @@ function Deinflector.deinflect(text)
     return results
 end
 
+--- The candidates deinflect(@p text) gives, as {text, conditions} only, in
+--- the same order: what a caller that only asks "does any of these
+--- validate?" needs (Stemmer.segment, for every prefix of a line). Building
+--- each candidate's trace and ids was half of what deinflect cost there.
+function Deinflector.candidates(text)
+    if type(text) ~= "string" or text == "" then
+        return {}
+    end
+
+    local results = {{
+        text = text,
+        conditions = 0,
+        depth = 0
+    }}
+    local seen = {}
+
+    local index = 1
+    while index <= #results and #results < MAX_RESULTS do
+        local current = results[index]
+        if current.depth < MAX_TRACE_DEPTH then
+            for _, entry in ipairs(rulesFor(current.text, current.conditions)) do
+                local rule = entry.rule
+                local produced = current.text:sub(1, #current.text - #rule.suffix_in) .. rule.suffix_out
+                if #produced > 0 then
+                    local key = produced .. "|" .. tostring(rule.cond_out)
+                    if not seen[key] then
+                        seen[key] = true
+                        table.insert(results, {
+                            text = produced,
+                            conditions = rule.cond_out,
+                            depth = current.depth + 1
+                        })
+                    end
+                end
+            end
+        end
+        index = index + 1
+    end
+
+    return results
+end
+
 --- Names of dictionary-form conditions matching @p conditions — used by the
 --- caller to decide which dictionary POS may validate this candidate.
 --- Empty for raw/intermediate states.

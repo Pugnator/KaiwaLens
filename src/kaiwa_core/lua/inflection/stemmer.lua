@@ -666,15 +666,17 @@ local function katakana_to_hiragana(text)
     return table.concat(out)
 end
 
+local SPELLING_LOOKUPS = {"IDbyKanji", "IDbyReading"}
+
 --- JMdict ids for one exact spelling, by headword then by reading.
 local function ids_by_spelling(text)
     if not text or text == "" then
         return nil
     end
-    for _, lookup in ipairs({"IDbyKanji", "IDbyReading"}) do
-        local ok, ids = pcall(function()
-            return JmdictSearch[lookup](text)
-        end)
+    -- No table and no closure per call: the scan asks this a few hundred
+    -- times a line.
+    for _, lookup in ipairs(SPELLING_LOOKUPS) do
+        local ok, ids = pcall(JmdictSearch[lookup], text)
         if ok and type(ids) == "table" and #ids > 0 then
             return ids
         end
@@ -699,11 +701,37 @@ local function ids_by_spelling_or_reading(text)
     return ids_by_spelling(katakana_to_hiragana(text))
 end
 
+-- The answers of jmdict_ids_for while one scan runs (see with_scan_memo):
+-- a line's prefixes and their deinflections ask the same spellings again,
+-- about a quarter of the time. Nil outside a scan, so nothing is kept
+-- between lookups and a dictionary that changes is never answered from an
+-- old copy.
+local scan_memo = nil
+
+local jmdict_ids_uncached
+
 --- @return ids, why — `why` is nil when the candidate matched as written,
 --- and otherwise a short phrase naming what had to change for it to match.
 --- The caller shows that to the user rather than presenting a rewritten hit
 --- as a plain one (#290).
 local function jmdict_ids_for(candidate)
+    if not scan_memo then
+        return jmdict_ids_uncached(candidate)
+    end
+    local hit = scan_memo[candidate]
+    if not hit then
+        hit = table.pack(jmdict_ids_uncached(candidate))
+        scan_memo[candidate] = hit
+    end
+    return hit[1], hit[2]
+end
+
+-- Marked, not done (owner, 2026-10-01): the spellings below are also tried
+-- for every form a deinflection produces, not only for the text as written.
+-- Skipping them there would make the scan faster, but a stretched spelling
+-- that is also inflected (ながーかった) would then find nothing. Dangerous
+-- for now; decide with cases in the grammar corpus.
+jmdict_ids_uncached = function(candidate)
     local ids = ids_by_spelling_or_reading(candidate)
     if ids then
         return ids, nil
@@ -1161,7 +1189,7 @@ local function lookup_worthy(prefix)
         return prefix
     end
     if deinflector then
-        local ok, results = pcall(deinflector.deinflect, prefix)
+        local ok, results = pcall(deinflector.candidates, prefix)
         if ok and type(results) == "table" then
             for _, result in ipairs(results) do
                 if result.text ~= prefix then
@@ -1257,18 +1285,38 @@ end
 --- 食べたら follows whole. 所です likewise reads 所 | です, not 所で | す.
 --- A word that ends where UniDic's morpheme does (元気 in 元気になる) is
 --- kept, and when no shorter word ends on a boundary the longest stays.
+---
+--- That is: the longest worthy prefix ending on a boundary, else the longest
+--- worthy prefix. The lengths that end on a boundary are asked first, so the
+--- others are only asked when none of those is a word - which is rare, and
+--- they were most of what a line cost. Without UniDic every length ends on
+--- a boundary and the first walk is the whole of it.
 local function word_at(state, first)
     local window = math.min(SCAN_MAX_CODEPOINTS, state.length - first + 1)
-    local longest
     for count = window, 1, -1 do
-        if state.isWorthy(first, count) then
-            longest = longest or count
-            if state.isBoundary(first - 1 + count) then
-                return count
-            end
+        if state.isBoundary(first - 1 + count) and state.isWorthy(first, count) then
+            return count
         end
     end
-    return longest
+    for count = window, 1, -1 do
+        if not state.isBoundary(first - 1 + count) and state.isWorthy(first, count) then
+            return count
+        end
+    end
+    return nil
+end
+
+--- @p fn run with jmdict_ids_for remembering its answers (scan_memo), and
+--- forgetting them after, also when @p fn fails.
+local function with_scan_memo(fn, ...)
+    local outer = scan_memo
+    scan_memo = outer or {}
+    local results = table.pack(pcall(fn, ...))
+    scan_memo = outer
+    if not results[1] then
+        error(results[2], 0)
+    end
+    return table.unpack(results, 2, results.n)
 end
 
 --- @p text in runs: Japanese ones, which are scanned, and the rest.
@@ -1297,9 +1345,11 @@ function Stemmer.scanPrefix(text)
     if not first or not first.japanese then
         return ""
     end
-    local state = scan_run(first.text)
-    local count = word_at(state, 1)
-    return count and state.text(1, count) or ""
+    return with_scan_memo(function()
+        local state = scan_run(first.text)
+        local count = word_at(state, 1)
+        return count and state.text(1, count) or ""
+    end)
 end
 
 --- A line of text as the words the overlay shows: each Japanese run walked
@@ -1330,24 +1380,26 @@ function Stemmer.segment(text)
             table.insert(words, {text = piece, known = known, base = base})
         end
     end
-    for _, run in ipairs(runs_of(text)) do
-        if not run.japanese then
-            add(run.text, false)
-        else
-            local state = scan_run(run.text)
-            local first = 1
-            while first <= state.length do
-                local count = word_at(state, first)
-                if count then
-                    add(state.text(first, count), true, state.baseOf(first, count))
-                    first = first + count
-                else
-                    add(state.text(first, 1), false)
-                    first = first + 1
+    with_scan_memo(function()
+        for _, run in ipairs(runs_of(text)) do
+            if not run.japanese then
+                add(run.text, false)
+            else
+                local state = scan_run(run.text)
+                local first = 1
+                while first <= state.length do
+                    local count = word_at(state, first)
+                    if count then
+                        add(state.text(first, count), true, state.baseOf(first, count))
+                        first = first + count
+                    else
+                        add(state.text(first, 1), false)
+                        first = first + 1
+                    end
                 end
             end
         end
-    end
+    end)
     return words
 end
 
