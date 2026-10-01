@@ -120,8 +120,8 @@ if(KAIWA_LENS_WITH_APP)
         linux/portal_globalshortcuts.cc
         linux/pipewire_stream.cc
         linux/sni_tray.cc
-        linux/unavailable_clipboard.cc
-        linux/unavailable_session_lock.cc
+        linux/x11_clipboard.cc
+        linux/session_lock_logind.cc
         linux/speechd.cc
         linux/prompt_linux.cc
         posix/crashdump_posix.cc
@@ -162,8 +162,8 @@ if(KAIWA_LENS_WITH_APP)
   endif()
   if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(X11 REQUIRED)
-    if(NOT TARGET X11::xcb OR NOT TARGET X11::Xext)
-      message(FATAL_ERROR "The Linux platform needs libX11, libXext and libxcb (their -dev packages)")
+    if(NOT TARGET X11::xcb OR NOT TARGET X11::Xext OR NOT TARGET X11::Xfixes)
+      message(FATAL_ERROR "The Linux platform needs libX11, libXext, libXfixes and libxcb (their -dev packages)")
     endif()
     # libdbus-1: the tray, notifications, portals (research R7).
     find_package(PkgConfig REQUIRED)
@@ -172,7 +172,7 @@ if(KAIWA_LENS_WITH_APP)
     # the library is opened at run time (linux/pipewire_stream.cc), so the
     # packages do not depend on it and an X11 desktop never loads it.
     pkg_check_modules(PIPEWIRE REQUIRED libpipewire-0.3)
-    set(KAIWA_PLATFORM_OS_LIBS X11::X11 X11::Xext X11::xcb PkgConfig::DBUS1 ${CMAKE_DL_LIBS})
+    set(KAIWA_PLATFORM_OS_LIBS X11::X11 X11::Xext X11::Xfixes X11::xcb PkgConfig::DBUS1 ${CMAKE_DL_LIBS})
   endif()
   if(KAIWA_PLATFORM_OS)
     add_library(kaiwa_platform STATIC ${KAIWA_PLATFORM_OS})

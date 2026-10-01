@@ -37,4 +37,16 @@ std::string desktopEntryId(const std::string &appId);
 /// Answer what the session bus has waiting (the tray's calls): from pump().
 void dispatchSessionBus();
 
+/// The X server's release, as XWayland numbers itself: X.Org's release
+/// number 1.24.1 is XWayland 24.1 (spec 032 T013). "" without a server.
+std::string xServerRelease();
+
+/// Dispatch the system bus, where logind's lock signals arrive (spec 032
+/// T019): from pump(), never blocking; nothing until the lock is watched.
+void dispatchSystemBus();
+
+/// Drain the clipboard watcher's X events and post ClipboardChanged for a
+/// copy (spec 032 T018): from pump(), never blocking.
+void pumpClipboard();
+
 } // namespace Kaiwa::Platform::Linux

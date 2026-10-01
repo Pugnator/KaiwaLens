@@ -13,10 +13,12 @@
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/capture.hh"
+#include "kaiwa/platform/clipboard.hh"
 #include "kaiwa/platform/events.hh"
 #include "kaiwa/platform/hotkeys.hh"
 #include "kaiwa/platform/overlay.hh"
 #include "kaiwa/platform/platform.hh"
+#include "linux/linux_internal.hh"
 
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_X11
@@ -302,4 +304,47 @@ TEST_F(X11Services, AFramedWindowIsReadBackFromItsProperties)
     EXPECT_FALSE(Overlay::framed(card)) << "no resize border";
     glfwDestroyWindow(card);
     glfwDefaultWindowHints();
+}
+
+// Spec 032 T018 (spec 026 T084): another program's copy - the test's own
+// connection taking CLIPBOARD - arrives as ClipboardChanged within a second,
+// as Windows' listener reports it. pump() moves it to the queue.
+TEST_F(X11Services, AnotherClientsCopyArrivesAsClipboardChanged)
+{
+    Clipboard::watch(true);
+    ASSERT_EQ(Clipboard::state(), ServiceState::Ready);
+    clearEvents();
+
+    const ::Window owner = ownWindow(10, 10, 4, 4);
+    const Atom clipboard = XInternAtom(display_, "CLIPBOARD", False);
+    XSetSelectionOwner(display_, clipboard, owner, CurrentTime);
+    XSync(display_, False);
+
+    bool arrived = false;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1000);
+    while (!arrived && std::chrono::steady_clock::now() < deadline)
+    {
+        pump();
+        Event event;
+        while (nextEvent(event))
+        {
+            arrived = arrived || std::holds_alternative<ClipboardChanged>(event);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    EXPECT_TRUE(arrived) << "no ClipboardChanged within a second of another client's copy";
+    XDestroyWindow(display_, owner);
+    XSync(display_, False);
+    Clipboard::watch(false);
+}
+
+// Spec 032 T013 (spec 026 T071): the X server's release, as XWayland numbers
+// itself, for the session report a bug report starts with.
+TEST_F(X11Services, SessionReportNamesTheXServerRelease)
+{
+    const std::string release = Linux::xServerRelease();
+    ASSERT_FALSE(release.empty());
+    // Xvfb is X.Org's: digits and dots, at least one dot.
+    EXPECT_NE(release.find('.'), std::string::npos) << release;
+    EXPECT_EQ(release.find_first_not_of("0123456789."), std::string::npos) << release;
 }

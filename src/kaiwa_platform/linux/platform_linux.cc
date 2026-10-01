@@ -19,11 +19,14 @@
 #include "portal_screencast.hh"
 
 #include <GLFW/glfw3.h>
+#include <X11/Xlib.h>
 
 #include <algorithm>
 #include <atomic>
 #include <csignal>
 #include <filesystem>
+#include <format>
+#include <string>
 #include <vector>
 
 #include "logger/log.hpp"
@@ -91,11 +94,40 @@ void askTheBus(SessionProfile &profile, const std::string &appId)
 }
 } // namespace
 
+std::string Linux::xServerRelease()
+{
+    Display *display = XOpenDisplay(nullptr);
+    if (display == nullptr)
+    {
+        return {};
+    }
+    const int release = XVendorRelease(display);
+    const std::string vendor = ServerVendor(display) != nullptr ? ServerVendor(display) : "";
+    XCloseDisplay(display);
+    // X.Org's scheme: major * 10^7 + minor * 10^5 + patch * 10^3 + snapshot.
+    const int major = release / 10000000;
+    const int minor = (release / 100000) % 100;
+    const int patch = (release / 1000) % 100;
+    if (vendor.find("X.Org") == std::string::npos)
+    {
+        return std::format("{} {}", vendor, release);
+    }
+    // Since 2021 XWayland (and Xorg) carry their own version in minor.patch.
+    return major == 1 ? std::format("{}.{}", minor, patch) : std::format("{}.{}.{}", major, minor, patch);
+}
+
 InitResult init(const Options &options)
 {
     g_appId = options.appId;
     g_profile = profileFromEnvironment(Linux::environment);
     askTheBus(g_profile, options.appId);
+    // Spec 032 T013: which XWayland, for a bug report; and the speech engine
+    // (its voices are counted by --log-session, not at every start).
+    if (g_profile.xwayland)
+    {
+        g_profile.xwaylandVersion = Linux::xServerRelease();
+    }
+    g_profile.speech = SpeechEngine::SpeechDispatcher;
     LOG_INFO("Platform: {} on Linux\n", options.appId);
     for (const auto &line : describe(g_profile))
     {
@@ -196,6 +228,8 @@ std::string Linux::desktopEntryId(const std::string &appId)
 void pump()
 {
     Linux::dispatchSessionBus();
+    Linux::dispatchSystemBus();
+    Linux::pumpClipboard();
     if (g_profile.session == SessionType::Wayland)
     {
         // The portals' slow answers and quiet spells (spec 026 US4).

@@ -455,7 +455,9 @@ if(TARGET kaiwa_platform AND UNIX AND NOT APPLE AND NOT ANDROID)
         ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_sni_tray.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_portals.cc
         # Spec 032 T016: speech-dispatcher against a stand-in library.
-        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_speechd.cc)
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_speechd.cc
+        # Spec 032 T019: the session lock against a fake logind.
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_logind.cc)
     kaiwa_embed_icon(platform_linux_tests "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
     target_include_directories(platform_linux_tests PRIVATE
         ${CMAKE_SOURCE_DIR}/src/kaiwa_platform
