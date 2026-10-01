@@ -6,6 +6,8 @@
 tour.chapter.reading = Чтение с экрана
 # en: The word card
 tour.chapter.card = Карточка слова
+# en: Following a video
+tour.chapter.watch = Чтение субтитров
 # en: Step {index} of {count}
 tour.step_of = Шаг {index} из {count}
 # en: KaiwaLens tour
@@ -37,6 +39,14 @@ tour.card.examples.caption = Откройте «Примеры».
 tour.card.hear.caption = Нажмите «Послушать», чтобы услышать слово.
 # en: The card keeps the size and place you give it.
 tour.card.size.caption = Карточка запоминает свой размер и место.
+# en: Press {key:hotkeys.watch} to read along with a video.
+tour.watch.shortcut.caption = Нажмите {key:hotkeys.watch}, чтобы читать вместе с видео.
+# en: Drag a box around the subtitles.
+tour.watch.box.caption = Обведите субтитры рамкой.
+# en: The line under the video follows each subtitle.
+tour.watch.follows.caption = Строка под видео следует за каждым субтитром.
+# en: Point at a word in the line.
+tour.watch.point.caption = Наведите указатель на слово в строке.
 # en: Next
 tour.window.next = Дальше
 # en: Show again

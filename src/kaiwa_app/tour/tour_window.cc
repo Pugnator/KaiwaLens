@@ -80,6 +80,8 @@ struct Session
     /// A second start asked for the window: done on the next frame, on the
     /// thread that owns the window.
     bool forwardPending = false;
+    /// When the pretend video last changed its subtitle.
+    float lastSubtitle = 0.0f;
 };
 
 std::unique_ptr<Session> g_session;
@@ -190,11 +192,14 @@ void showStep()
     // The word the learner pointed at stays the card's word: the card step
     // shows their word, not the script's.
     const std::optional<std::string> learnersWord = s.screen.cardWord;
+    const int subtitle = s.screen.subtitle;
     s.screen = PretendScreen::fromScene(step->scene, kaiwaThemeMode() == KaiwaThemeMode::Dark);
     if (learnersWord && s.screen.cardWord)
     {
         s.screen.cardWord = learnersWord;
     }
+    // The pretend video does not start over with each step.
+    s.screen.subtitle = subtitle;
     s.draw = ScreenDrawState{};
     // The last frame's geometry is the last scene's: the demonstration waits
     // for this one to be drawn.
@@ -319,6 +324,31 @@ void playDemo()
         const Step *step = s.model->current();
         s.screen = PretendScreen::fromScene(step != nullptr ? step->scene : "page", s.screen.pretendDark);
         s.draw = ScreenDrawState{};
+    }
+}
+
+/// The pretend video's subtitle changes every few seconds [H], as a video's
+/// do, whatever the learner is doing; the reading line follows it, and the
+/// follow step counts the subtitles it has followed (T030).
+void tickVideo()
+{
+    constexpr float kSubtitleSeconds = 4.0f; // [H]
+    Session &s = *g_session;
+    if (s.screen.scene != Scene::Video)
+    {
+        s.lastSubtitle = clockNow();
+        return;
+    }
+    if (clockNow() - s.lastSubtitle < kSubtitleSeconds)
+    {
+        return;
+    }
+    s.lastSubtitle = clockNow();
+    s.screen.apply(Event::SubtitleAdvanced, {}, *mockSet(), clockNow());
+    if (s.screen.stripFollowing &&
+        s.model->event(Event::SubtitleAdvanced, std::to_string(s.screen.followed), wallNow()))
+    {
+        afterModelMoved();
     }
 }
 
@@ -659,6 +689,12 @@ void draw()
         return;
     }
     playDemo();
+    tickVideo();
+    if (!g_session)
+    {
+        ImGui::End();
+        return;
+    }
 
     // The canvas, scaled uniformly and letterboxed in what is left.
     const ImVec2 avail = ImGui::GetContentRegionAvail();

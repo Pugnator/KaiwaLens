@@ -66,6 +66,9 @@ struct PretendScreen
     bool stripFollowing = false;
     /// Which subtitle the pretend video shows.
     int subtitle = 0;
+    /// How many subtitles the reading line has followed since it started:
+    /// the follow step's detail (spec 031 T030).
+    int followed = 0;
 
     bool trayMenuOpen = false;
     bool settingsOpen = false;
@@ -77,7 +80,7 @@ struct PretendScreen
     bool pretendDark = false;
 
     /// A step's starting screen, from its `scene` (`page`, `page.armed`,
-    /// `page.card:nihon`, `page.card:nihon.kanji`, `page.popups`, `video`, `video.following`, `desktop`,
+    /// `page.card:nihon`, `page.card:nihon.kanji`, `page.popups`, `video`, `video.armed`, `video.following`, `desktop`,
     /// `desktop.settings`). An unknown scene is the page.
     static PretendScreen fromScene(std::string_view scene, bool learnerDark);
 

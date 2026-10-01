@@ -26,6 +26,7 @@ PretendScreen PretendScreen::fromScene(std::string_view scene, bool learnerDark)
     if (scene.starts_with("video"))
     {
         screen.scene = Scene::Video;
+        screen.watchArmed = scene == "video.armed";
         screen.stripFollowing = scene == "video.following";
         return screen;
     }
@@ -71,6 +72,7 @@ void PretendScreen::apply(Event event, std::string_view detail, const MockSet &s
         if (detail == "watch")
         {
             watchArmed = true;
+            nothingRecognised = false;
         }
         else
         {
@@ -88,6 +90,7 @@ void PretendScreen::apply(Event event, std::string_view detail, const MockSet &s
         break;
     case Event::BoxMissedText:
         captureArmed = false;
+        watchArmed = false;
         popupsShown = false;
         nothingRecognised = true;
         break;
@@ -130,12 +133,17 @@ void PretendScreen::apply(Event event, std::string_view detail, const MockSet &s
         {
             watchArmed = false;
             stripFollowing = true;
+            followed = 0;
         }
         break;
     case Event::SubtitleAdvanced:
         if (!set.subtitles.empty())
         {
             subtitle = (subtitle + 1) % static_cast<int>(set.subtitles.size());
+        }
+        if (stripFollowing)
+        {
+            ++followed;
         }
         break;
     case Event::TrayIconClicked:

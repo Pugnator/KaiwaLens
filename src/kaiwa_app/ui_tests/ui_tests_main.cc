@@ -705,6 +705,62 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_watch_chapter_is_done_by_the_learner");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string saved = settings.getString("tour.watch", "not_started");
+        settings.setString("tour.watch", "not_started");
+
+        Tour::Window::start(Tour::ChapterId::Watch);
+        ctx->Yield(4);
+        IM_CHECK(Tour::Window::snapshot().step == "watch.shortcut");
+        const ImGuiKeyChord watch =
+            Tour::chordOf(settings.getString("hotkeys.watch", "Ctrl+Alt+W"), ImGui::GetIO().ConfigMacOSXBehaviors);
+        ctx->KeyPress(watch);
+        ctx->Yield(3);
+        Tour::Window::Snapshot shot = Tour::Window::snapshot();
+        IM_CHECK(shot.step == "watch.box");
+
+        // A box over the pretend video's subtitle: the reading line starts.
+        ctx->MouseMoveToPos(ImVec2(shot.lineMinX - 16.0f, shot.lineMinY - 12.0f));
+        ctx->MouseDown(ImGuiMouseButton_Left);
+        ctx->MouseMoveToPos(ImVec2(shot.lineMaxX + 16.0f, shot.lineMaxY + 12.0f));
+        ctx->MouseUp(ImGuiMouseButton_Left);
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "watch.follows");
+        g_captureName = "tour_watch_follows";
+        ctx->Yield(2);
+
+        // Two subtitles later the line has followed them, and the step is done.
+        ctx->SleepNoSkip(9.0f, 0.1f);
+        shot = Tour::Window::snapshot();
+        IM_CHECK(shot.step == "watch.point");
+
+        // A word on the line: its pretend card.
+        const auto strip = shot.parts.find("strip");
+        IM_CHECK(strip != shot.parts.end());
+        if (strip != shot.parts.end())
+        {
+            const auto parts = Tour::Window::snapshot().parts;
+            ctx->MouseMoveToPos(ImVec2(strip->second.first, strip->second.second));
+            ctx->Yield(2);
+            // The line's first word, at its left.
+            for (float dx = -200.0f; dx <= 200.0f && Tour::Window::open(); dx += 25.0f)
+            {
+                ctx->MouseMoveToPos(ImVec2(strip->second.first + dx, strip->second.second - 6.0f));
+                ctx->Yield(1);
+            }
+        }
+        ctx->Yield(2);
+        IM_CHECK(!Tour::Window::open());
+        IM_CHECK(settings.getString("tour.watch", "") == "done");
+
+        settings.setString("tour.watch", saved);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_tour", "a_step_can_be_interrupted_replayed_skipped_and_left");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

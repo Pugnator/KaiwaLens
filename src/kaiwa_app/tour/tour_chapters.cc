@@ -68,11 +68,26 @@ Chapter card()
     chapter.steps.push_back(show("card.size", "tour.card.size.caption", "page.card:nihon"));
     return chapter;
 }
+Chapter watch()
+{
+    Chapter chapter{ChapterId::Watch, "tour.chapter.watch", false, {}};
+    chapter.steps.push_back(act("watch.shortcut", "tour.watch.shortcut.caption", Event::ShortcutPressed, "watch",
+                                "watch.shortcut", "video"));
+    chapter.steps.push_back(
+        act("watch.box", "tour.watch.box.caption", Event::SubtitleBoxDrawn, {}, "watch.box", "video.armed"));
+    // Completed by the pretend video itself: the second subtitle the line
+    // has followed. Nothing for the learner to do but watch.
+    chapter.steps.push_back(
+        act("watch.follows", "tour.watch.follows.caption", Event::SubtitleAdvanced, "2", {}, "video.following"));
+    chapter.steps.push_back(
+        act("watch.point", "tour.watch.point.caption", Event::WordPointed, {}, "watch.point", "video.following"));
+    return chapter;
+}
 } // namespace
 
 std::vector<Chapter> pretendScript()
 {
-    return {reading(), card()};
+    return {reading(), card(), watch()};
 }
 
 } // namespace Tour

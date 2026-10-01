@@ -76,6 +76,31 @@ Timeline demoFor(std::string_view id, const SceneGeometry &geometry)
                          Keyframe::emit(demoEvent("WordPointed", first.word)), Keyframe::wait(2.2f)},
                         rest);
     }
+    if (id == "watch.shortcut")
+    {
+        return Timeline({Keyframe::wait(0.6f), Keyframe::chord("hotkeys.watch", 1.4f),
+                         Keyframe::emit(demoEvent("ShortcutPressed", "watch")), Keyframe::wait(1.6f)},
+                        rest);
+    }
+    if (id == "watch.box")
+    {
+        const CanvasRect box = aroundText(geometry);
+        return Timeline({Keyframe::move(box.min, 1.2f), Keyframe::drag(box.min, box.max, 2.0f),
+                         Keyframe::emit(demoEvent("SubtitleBoxDrawn")), Keyframe::wait(2.0f)},
+                        rest);
+    }
+    if (id == "watch.point")
+    {
+        const auto strip = geometry.parts.find("strip");
+        if (strip == geometry.parts.end())
+        {
+            return Timeline({Keyframe::wait(1.0f)}, rest);
+        }
+        // The line's first word sits at its left, on its first row.
+        const CanvasRect &at = strip->second;
+        const CanvasPoint word{at.min.x + (at.max.x - at.min.x) * 0.12f, at.min.y + (at.max.y - at.min.y) * 0.35f};
+        return Timeline({Keyframe::move(word, 1.6f), Keyframe::wait(2.2f)}, rest);
+    }
     // The card chapter: each one points at the part of the real card it is
     // about, where the card's drawing said that part is.
     const auto part = [&geometry](const char *name) -> const CanvasRect *

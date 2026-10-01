@@ -8,6 +8,7 @@
 
 #include "kaiwa_theme.hh"
 #include "metrics/profiler.hh"
+#include "reading_strip_window.hh"
 #include "tour/tour_views.hh"
 #include "ui_text.hh"
 
@@ -27,6 +28,11 @@ constexpr float kTitleBar = 40.0f;
 constexpr CanvasPoint kFirstLine{110.0f, 190.0f};
 constexpr float kLineStep = 96.0f;
 constexpr float kTextSize = 42.0f;
+// The pretend video player, and where its subtitle and the reading line sit.
+constexpr CanvasRect kPlayer{{60.0f, 50.0f}, {1220.0f, 560.0f}};
+constexpr float kSubtitleSize = 40.0f;
+constexpr float kSubtitleFromBottom = 70.0f;
+constexpr CanvasRect kStrip{{160.0f, 590.0f}, {1120.0f, 770.0f}};
 // The pretend card, beside the text as the real one opens beside a capture.
 constexpr CanvasRect kCard{{720.0f, 60.0f}, {1250.0f, 740.0f}};
 
@@ -175,6 +181,82 @@ void drawNotice(ImDrawList *draw, const Canvas &canvas, const KaiwaPalette &pale
     draw->AddText(font, size, ImVec2(min.x + pad, min.y + pad), colour(palette.ink), text);
 }
 
+/// The pretend player: a dark frame with a picture's worth of shade, the
+/// current subtitle near its foot, measured for the box and the demonstration.
+void drawVideo(ImDrawList *draw, const Canvas &canvas, const KaiwaPalette &palette, const PretendScreen &screen,
+               const MockSet &set, SceneGeometry &geometry)
+{
+    const ImVec2 min = canvas.toScreen(kPlayer.min);
+    const ImVec2 max = canvas.toScreen(kPlayer.max);
+    const float rounding = 10.0f * canvas.scale;
+    const ImU32 top = ImGui::GetColorU32(ImVec4(0.18f, 0.22f, 0.30f, 1.0f));
+    const ImU32 bottom = ImGui::GetColorU32(ImVec4(0.06f, 0.07f, 0.10f, 1.0f));
+    draw->AddRectFilledMultiColor(min, max, top, top, bottom, bottom);
+    draw->AddRect(min, max, colour(palette.line), rounding, 0, std::max(1.5f, 3.0f * canvas.scale));
+    // A play mark and a progress bar, so it reads as a video at a glance.
+    const ImVec2 bar0(min.x + 30.0f * canvas.scale, max.y - 22.0f * canvas.scale);
+    const ImVec2 bar1(max.x - 30.0f * canvas.scale, bar0.y + 5.0f * canvas.scale);
+    draw->AddRectFilled(bar0, bar1, ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, 0.25f)), 2.0f);
+    const float progress = set.subtitles.empty()
+                               ? 0.0f
+                               : static_cast<float>(screen.subtitle + 1) / static_cast<float>(set.subtitles.size());
+    draw->AddRectFilled(bar0, ImVec2(bar0.x + (bar1.x - bar0.x) * progress, bar1.y), colour(palette.accent), 2.0f);
+
+    geometry.textLines.clear();
+    geometry.words.clear();
+    if (set.subtitles.empty())
+    {
+        return;
+    }
+    const MockLine &line = set.subtitles[static_cast<std::size_t>(screen.subtitle) % set.subtitles.size()];
+    ImFont *font = ImGui::GetFont();
+    const float size = kSubtitleSize * canvas.scale;
+    const ImVec2 extent = font->CalcTextSizeA(size, FLT_MAX, 0.0f, line.text.c_str());
+    const ImVec2 at((min.x + max.x - extent.x) * 0.5f, max.y - kSubtitleFromBottom * canvas.scale - extent.y);
+    const float shadow = std::max(1.0f, 2.0f * canvas.scale);
+    draw->AddText(font, size, ImVec2(at.x + shadow, at.y + shadow), ImGui::GetColorU32(ImVec4(0, 0, 0, 0.8f)),
+                  line.text.c_str());
+    draw->AddText(font, size, at, ImGui::GetColorU32(ImVec4(1, 1, 1, 1)), line.text.c_str());
+    geometry.textLines.push_back(canvasRectOf(canvas, at, ImVec2(at.x + extent.x, at.y + extent.y)));
+}
+
+/// The real reading line, following the pretend video's subtitle.
+void drawStrip(const PretendScreen &screen, const Canvas &canvas, const ScreenContext &context, SceneGeometry &geometry,
+               std::vector<LearnerAct> &acts)
+{
+    const MockSet &set = *context.set;
+    if (set.subtitles.empty())
+    {
+        return;
+    }
+    const MockLine &subtitle = set.subtitles[static_cast<std::size_t>(screen.subtitle) % set.subtitles.size()];
+    const KaiwaUI::Strip::Line line = stripLineOf(set, subtitle);
+    const ImVec2 min = canvas.toScreen(kStrip.min);
+    const ImVec2 max = canvas.toScreen(kStrip.max);
+    ImGui::PushFont(nullptr, std::max(9.0f, 22.0f * canvas.scale));
+    const KaiwaUI::Strip::Rect want = KaiwaUI::Strip::desiredSize(line, max.x - min.x);
+    const ImVec2 size(std::min(want.w, max.x - min.x), std::min(want.h, max.y - min.y));
+    const ImVec2 at((min.x + max.x - size.x) * 0.5f, min.y);
+    ImGui::SetCursorScreenPos(at);
+    const KaiwaPalette &palette = kaiwaTheme();
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, palette.ground);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    if (ImGui::BeginChild("##tour_strip", size, ImGuiChildFlags_Borders,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
+    {
+        const KaiwaUI::Strip::Hover hover = KaiwaUI::Strip::draw(line);
+        if (hover.token >= 0 && static_cast<std::size_t>(hover.token) < subtitle.tokens.size())
+        {
+            acts.push_back({Event::WordPointed, subtitle.tokens[static_cast<std::size_t>(hover.token)].word});
+        }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+    ImGui::PopFont();
+    geometry.parts["strip"] = canvasRectOf(canvas, at, ImVec2(at.x + size.x, at.y + size.y));
+}
+
 /// The real popups over the page's lines.
 void drawPopups(const Canvas &canvas, const ScreenContext &context, const SceneGeometry &geometry,
                 ScreenDrawState &state, std::vector<LearnerAct> &acts)
@@ -307,16 +389,23 @@ std::vector<LearnerAct> drawScreen(const PretendScreen &screen, const Canvas &ca
     const CanvasPoint mouse = canvas.toCanvas(ImGui::GetMousePos());
 
     drawDesktop(draw, canvas, palette);
+    geometry.parts.clear();
     if (screen.scene == Scene::Page)
     {
         drawDocument(draw, canvas, palette);
         drawPage(draw, canvas, palette, *context.set, geometry);
     }
+    else if (screen.scene == Scene::Video)
+    {
+        drawVideo(draw, canvas, palette, screen, *context.set, geometry);
+    }
     geometry.rest = {kCanvasWidth * 0.5f, kCanvasHeight * 0.92f};
     geometry.known = true;
 
-    // Capture: the screen dims and waits for a box (as the overlay does).
-    if (screen.captureArmed)
+    // Capture, or Watch: the screen dims and waits for a box (as the overlay
+    // does). Over the page's text it recognises words; over the subtitle,
+    // Watch starts following it.
+    if (screen.captureArmed || screen.watchArmed)
     {
         draw->AddRectFilled(canvas.toScreen({0.0f, 0.0f}), canvas.toScreen({kCanvasWidth, kCanvasHeight}),
                             colour(ImVec4(0.0f, 0.0f, 0.0f, 1.0f), 0.28f), 18.0f * canvas.scale);
@@ -338,7 +427,14 @@ std::vector<LearnerAct> drawScreen(const PretendScreen &screen, const Canvas &ca
             // A click is not a box.
             if (box.max.x - box.min.x > 8.0f && box.max.y - box.min.y > 8.0f)
             {
-                acts.push_back({overText ? Event::BoxOverText : Event::BoxMissedText, {}});
+                if (screen.watchArmed)
+                {
+                    acts.push_back({overText ? Event::SubtitleBoxDrawn : Event::BoxMissedText, {}});
+                }
+                else
+                {
+                    acts.push_back({overText ? Event::BoxOverText : Event::BoxMissedText, {}});
+                }
             }
         }
     }
@@ -370,7 +466,10 @@ std::vector<LearnerAct> drawScreen(const PretendScreen &screen, const Canvas &ca
     {
         drawPopups(canvas, context, geometry, state, acts);
     }
-    geometry.parts.clear();
+    if (screen.stripFollowing && screen.scene == Scene::Video)
+    {
+        drawStrip(screen, canvas, context, geometry, acts);
+    }
     if (screen.cardWord)
     {
         drawCard(screen, canvas, context, state, geometry, acts);

@@ -7,6 +7,7 @@
 
 tour.chapter.reading = Reading on screen
 tour.chapter.card = The word card
+tour.chapter.watch = Following a video
 tour.step_of = Step {index} of {count}
 # The window's title while the tour has it.
 tour.window_title = KaiwaLens tour
@@ -24,6 +25,10 @@ tour.card.strokes.caption = Point at a diagram to see its strokes large.
 tour.card.examples.caption = Open Examples.
 tour.card.hear.caption = Click Hear it to hear the word.
 tour.card.size.caption = The card keeps the size and place you give it.
+tour.watch.shortcut.caption = Press {key:hotkeys.watch} to read along with a video.
+tour.watch.box.caption = Drag a box around the subtitles.
+tour.watch.follows.caption = The line under the video follows each subtitle.
+tour.watch.point.caption = Point at a word in the line.
 tour.window.next = Next
 tour.window.show_again = Show again
 tour.window.skip = Skip
